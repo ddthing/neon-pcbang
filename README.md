@@ -46,6 +46,10 @@
 node scripts/install-notion-art.mjs <DowntownEats_FREE> <Weather_FX> <Food_Icons>
 ```
 
+### 타이쿤 아트 업그레이드 진행 상황
+
+pixelfx 이펙트·캐릭터 시트·존 바닥 플레이트 작업의 현재 상태, 남은 일, 작업 규칙은 [docs/tycoon-art-upgrade-handoff.md](docs/tycoon-art-upgrade-handoff.md)에 있습니다. 이어서 작업하는 사람(에이전트 포함)은 먼저 읽어 주세요.
+
 ### 에셋 라이선스
 
 - Office Interior Pack by Maru, Bedroom Stuff by Kakapo Pixels, Pixel Top-down Cozy House Tileset by reodesuxz, Character Creator by 5yvalia

@@ -289,10 +289,13 @@ class Painting:
 
     def __init__(self, zone_id, width):
         src = ROOT / "art/zones" / zone_id / "src.png"; out = ROOT / "art/zones" / zone_id / "paint1x.png"
-        npy = out.with_suffix(".npy")
-        if not npy.exists() or npy.stat().st_mtime < src.stat().st_mtime:
+        if src.exists() and (not out.exists() or out.stat().st_mtime < src.stat().st_mtime):
+            # the Gemini original is kept locally only; re-pixelize when it is present and newer
             subprocess.check_call(["python3", str(ROOT / "scripts/zones/pixelize_plate.py"), str(src), str(out), "--width", str(width)])
-        self.idx = np.load(npy)
+        # paint1x.png (tracked in git) is already in the house palette: map each colour back to its index
+        rgb = np.array(Image.open(out).convert("RGB")).astype(int)
+        pal = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in PAL])
+        self.idx = np.abs(rgb[:, :, None, :] - pal[None, None]).sum(-1).argmin(-1)
 
     def sprite(self, box, clear=FLOORISH + (WOOD_M,), parts=1):
         """Cut a prop: keep the largest connected blob(s) of non-floor pixels (parquet seams and neighbouring
