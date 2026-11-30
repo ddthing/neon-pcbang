@@ -47,3 +47,6 @@ yarn-error.log*
 # Agent Sprite Forge / pixelfx working files (masters, takes, reports) stay local; only the shared palette is tracked
 /art/*
 !/art/palette/
+
+# Python bytecode from scripts/chars
+__pycache__/
