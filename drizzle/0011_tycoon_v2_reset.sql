@@ -1,10 +1,12 @@
-DELETE FROM cafe_visitors;
---> statement-breakpoint
 DELETE FROM cafe_orders;
+--> statement-breakpoint
+DELETE FROM cafe_visitors;
 --> statement-breakpoint
 DELETE FROM cafe_loyalty;
 --> statement-breakpoint
-DELETE FROM cafe_chat;
+DELETE FROM cafe_chat_messages;
+--> statement-breakpoint
+DELETE FROM cafe_chat_rate_limits;
 --> statement-breakpoint
 DELETE FROM cafe_pvp_matches;
 --> statement-breakpoint
