@@ -68,7 +68,7 @@ test("props sheet draws at integer coordinates with smoothing off and supports f
 test("pcbang-props atlas has valid bounds, binary alpha, no pure black/white, and compact size", () => {
   const meta = JSON.parse(readFileSync(new URL("public/assets/props/props.json", root), "utf8"));
   const pngUrl = new URL(`public/assets/props/${meta.image}`, root);
-  assert.ok(statSync(pngUrl).size < 100_000, "props atlas stays compact (<100 KB)");
+  assert.ok(statSync(pngUrl).size < 150_000, "props atlas stays compact (<150 KB)");
   const { w, h, px } = decodePng(readFileSync(pngUrl));
 
   for (const key of [

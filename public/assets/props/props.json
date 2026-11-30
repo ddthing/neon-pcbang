@@ -1,353 +1,469 @@
 {
   "image": "pcbang-props.png",
   "sprites": {
-    "desk_dual_blue": {
+    "fridge_iso": {
       "x": 2,
       "y": 2,
-      "w": 34,
-      "h": 32
+      "w": 45,
+      "h": 64,
+      "drawW": 26,
+      "drawH": 36
+    },
+    "desk_dual_blue": {
+      "x": 49,
+      "y": 2,
+      "w": 55,
+      "h": 61,
+      "drawW": 34,
+      "drawH": 34
     },
     "desk_dual_dark": {
-      "x": 38,
+      "x": 106,
       "y": 2,
-      "w": 34,
-      "h": 32
-    },
-    "desk_basic_on": {
-      "x": 74,
-      "y": 2,
-      "w": 32,
-      "h": 28
-    },
-    "desk_basic_off": {
-      "x": 108,
-      "y": 2,
-      "w": 32,
-      "h": 28
-    },
-    "desk_tower_on": {
-      "x": 142,
-      "y": 2,
-      "w": 32,
-      "h": 28
-    },
-    "desk_tower_off": {
-      "x": 176,
-      "y": 2,
-      "w": 32,
-      "h": 28
-    },
-    "desk_headset_on": {
-      "x": 210,
-      "y": 2,
-      "w": 32,
-      "h": 28
-    },
-    "desk_pro_pink": {
-      "x": 244,
-      "y": 2,
-      "w": 32,
-      "h": 28
-    },
-    "desk_pro_blue": {
-      "x": 278,
-      "y": 2,
-      "w": 32,
-      "h": 28
-    },
-    "desk_side_basic": {
-      "x": 312,
-      "y": 2,
-      "w": 20,
-      "h": 32
-    },
-    "desk_side_tower": {
-      "x": 334,
-      "y": 2,
-      "w": 20,
-      "h": 32
-    },
-    "chair_up_blue": {
-      "x": 356,
-      "y": 2,
-      "w": 18,
-      "h": 26
-    },
-    "chair_up_plum": {
-      "x": 2,
-      "y": 36,
-      "w": 18,
-      "h": 26
-    },
-    "chair_right_blue": {
-      "x": 22,
-      "y": 36,
-      "w": 16,
-      "h": 26
-    },
-    "chair_right_pink": {
-      "x": 40,
-      "y": 36,
-      "w": 16,
-      "h": 26
-    },
-    "chair_right_lav": {
-      "x": 58,
-      "y": 36,
-      "w": 16,
-      "h": 26
-    },
-    "chair_down_lav": {
-      "x": 76,
-      "y": 36,
-      "w": 18,
-      "h": 26
-    },
-    "chair_down_pink": {
-      "x": 96,
-      "y": 36,
-      "w": 18,
-      "h": 26
-    },
-    "food_ramen": {
-      "x": 116,
-      "y": 36,
-      "w": 18,
-      "h": 18
-    },
-    "food_hotdog": {
-      "x": 136,
-      "y": 36,
-      "w": 18,
-      "h": 14
-    },
-    "food_drink": {
-      "x": 156,
-      "y": 36,
-      "w": 10,
-      "h": 16
-    },
-    "food_snack": {
-      "x": 168,
-      "y": 36,
-      "w": 12,
-      "h": 12
-    },
-    "trash_tray": {
-      "x": 182,
-      "y": 36,
-      "w": 18,
-      "h": 14
-    },
-    "bubble_coin": {
-      "x": 202,
-      "y": 36,
-      "w": 20,
-      "h": 20
-    },
-    "bubble_repair": {
-      "x": 224,
-      "y": 36,
-      "w": 20,
-      "h": 20
-    },
-    "bubble_angry": {
-      "x": 246,
-      "y": 36,
-      "w": 20,
-      "h": 20
-    },
-    "bubble_heart": {
-      "x": 268,
-      "y": 36,
-      "w": 20,
-      "h": 20
-    },
-    "bubble_food": {
-      "x": 290,
-      "y": 36,
-      "w": 20,
-      "h": 20
-    },
-    "bubble_clean": {
-      "x": 312,
-      "y": 36,
-      "w": 20,
-      "h": 20
-    },
-    "bubble_wifi": {
-      "x": 334,
-      "y": 36,
-      "w": 20,
-      "h": 20
-    },
-    "counter_pos_front": {
-      "x": 2,
-      "y": 64,
-      "w": 36,
-      "h": 30
-    },
-    "counter_pos_iso": {
-      "x": 40,
-      "y": 64,
-      "w": 34,
-      "h": 34
-    },
-    "counter_panel_4": {
-      "x": 76,
-      "y": 64,
-      "w": 68,
-      "h": 22
-    },
-    "counter_corner_l": {
-      "x": 146,
-      "y": 64,
-      "w": 32,
-      "h": 32
-    },
-    "counter_corner_r": {
-      "x": 180,
-      "y": 64,
-      "w": 26,
-      "h": 32
-    },
-    "kitchen_sink_stove": {
-      "x": 208,
-      "y": 64,
-      "w": 68,
-      "h": 32
+      "w": 56,
+      "h": 61,
+      "drawW": 34,
+      "drawH": 34
     },
     "fridge_front": {
-      "x": 278,
-      "y": 64,
-      "w": 30,
-      "h": 34
-    },
-    "fridge_iso": {
-      "x": 310,
-      "y": 64,
-      "w": 26,
-      "h": 36
-    },
-    "snack_rack_1": {
-      "x": 338,
-      "y": 64,
-      "w": 30,
-      "h": 32
-    },
-    "snack_rack_2": {
-      "x": 2,
-      "y": 102,
-      "w": 30,
-      "h": 32
-    },
-    "snack_rack_ramen": {
-      "x": 34,
-      "y": 102,
-      "w": 36,
-      "h": 32
-    },
-    "ramen_stove_3": {
-      "x": 72,
-      "y": 102,
-      "w": 42,
-      "h": 24
-    },
-    "kiosk_front": {
-      "x": 116,
-      "y": 102,
-      "w": 20,
-      "h": 34
+      "x": 164,
+      "y": 2,
+      "w": 53,
+      "h": 59,
+      "drawW": 30,
+      "drawH": 34
     },
     "kiosk_iso": {
-      "x": 138,
-      "y": 102,
-      "w": 20,
-      "h": 34
+      "x": 219,
+      "y": 2,
+      "w": 27,
+      "h": 58,
+      "drawW": 20,
+      "drawH": 34
     },
     "water_cooler": {
-      "x": 160,
-      "y": 102,
-      "w": 16,
-      "h": 34
+      "x": 248,
+      "y": 2,
+      "w": 21,
+      "h": 58,
+      "drawW": 16,
+      "drawH": 34
     },
-    "cup_stand": {
-      "x": 178,
-      "y": 102,
-      "w": 18,
-      "h": 30
+    "counter_pos_iso": {
+      "x": 271,
+      "y": 2,
+      "w": 53,
+      "h": 57,
+      "drawW": 34,
+      "drawH": 34
     },
-    "microwave_rack": {
-      "x": 198,
-      "y": 102,
-      "w": 36,
-      "h": 28
+    "desk_pro_pink": {
+      "x": 326,
+      "y": 2,
+      "w": 55,
+      "h": 57,
+      "drawW": 32,
+      "drawH": 30
     },
-    "recycle_bins": {
-      "x": 236,
-      "y": 102,
-      "w": 42,
-      "h": 26
+    "desk_side_tower": {
+      "x": 383,
+      "y": 2,
+      "w": 34,
+      "h": 57,
+      "drawW": 20,
+      "drawH": 32
     },
-    "sofa_1": {
-      "x": 280,
-      "y": 102,
-      "w": 22,
-      "h": 24
+    "snack_rack_1": {
+      "x": 419,
+      "y": 2,
+      "w": 52,
+      "h": 56,
+      "drawW": 30,
+      "drawH": 32
     },
-    "sofa_mint": {
-      "x": 304,
-      "y": 102,
-      "w": 44,
-      "h": 24
+    "snack_rack_2": {
+      "x": 473,
+      "y": 2,
+      "w": 52,
+      "h": 56,
+      "drawW": 30,
+      "drawH": 32
     },
-    "sofa_lav": {
+    "snack_rack_ramen": {
+      "x": 527,
+      "y": 2,
+      "w": 64,
+      "h": 56,
+      "drawW": 36,
+      "drawH": 32
+    },
+    "desk_basic_off": {
+      "x": 593,
+      "y": 2,
+      "w": 57,
+      "h": 55,
+      "drawW": 32,
+      "drawH": 30
+    },
+    "desk_tower_on": {
+      "x": 652,
+      "y": 2,
+      "w": 55,
+      "h": 55,
+      "drawW": 32,
+      "drawH": 30
+    },
+    "kiosk_front": {
+      "x": 709,
+      "y": 2,
+      "w": 28,
+      "h": 55,
+      "drawW": 20,
+      "drawH": 34
+    },
+    "counter_corner_l": {
       "x": 2,
-      "y": 138,
-      "w": 44,
-      "h": 24
+      "y": 68,
+      "w": 53,
+      "h": 54,
+      "drawW": 32,
+      "drawH": 32
+    },
+    "counter_corner_r": {
+      "x": 57,
+      "y": 68,
+      "w": 41,
+      "h": 54,
+      "drawW": 26,
+      "drawH": 32
     },
     "arcade_cab": {
-      "x": 48,
-      "y": 138,
-      "w": 20,
-      "h": 32
+      "x": 100,
+      "y": 68,
+      "w": 34,
+      "h": 53,
+      "drawW": 20,
+      "drawH": 32
     },
-    "gacha_machine": {
-      "x": 70,
-      "y": 138,
-      "w": 16,
-      "h": 32
+    "desk_headset_on": {
+      "x": 136,
+      "y": 68,
+      "w": 56,
+      "h": 53,
+      "drawW": 32,
+      "drawH": 30
     },
-    "vending_pink": {
-      "x": 88,
-      "y": 138,
-      "w": 18,
-      "h": 32
+    "desk_pro_blue": {
+      "x": 194,
+      "y": 68,
+      "w": 55,
+      "h": 53,
+      "drawW": 32,
+      "drawH": 30
     },
-    "change_machine": {
-      "x": 108,
-      "y": 138,
-      "w": 18,
-      "h": 32
+    "desk_side_basic": {
+      "x": 251,
+      "y": 68,
+      "w": 33,
+      "h": 53,
+      "drawW": 20,
+      "drawH": 32
+    },
+    "kitchen_sink_stove": {
+      "x": 286,
+      "y": 68,
+      "w": 115,
+      "h": 53,
+      "drawW": 68,
+      "drawH": 32
     },
     "plant_tall": {
-      "x": 128,
-      "y": 138,
-      "w": 20,
-      "h": 32
+      "x": 403,
+      "y": 68,
+      "w": 32,
+      "h": 53,
+      "drawW": 20,
+      "drawH": 32
     },
-    "plant_small": {
-      "x": 150,
-      "y": 138,
-      "w": 16,
-      "h": 20
+    "cup_stand": {
+      "x": 437,
+      "y": 68,
+      "w": 29,
+      "h": 52,
+      "drawW": 18,
+      "drawH": 30
+    },
+    "desk_basic_on": {
+      "x": 468,
+      "y": 68,
+      "w": 56,
+      "h": 52,
+      "drawW": 32,
+      "drawH": 30
+    },
+    "desk_tower_off": {
+      "x": 526,
+      "y": 68,
+      "w": 56,
+      "h": 52,
+      "drawW": 32,
+      "drawH": 30
+    },
+    "gacha_machine": {
+      "x": 584,
+      "y": 68,
+      "w": 25,
+      "h": 52,
+      "drawW": 16,
+      "drawH": 32
     },
     "plant_tree": {
+      "x": 611,
+      "y": 68,
+      "w": 26,
+      "h": 51,
+      "drawW": 18,
+      "drawH": 32
+    },
+    "counter_pos_front": {
+      "x": 639,
+      "y": 68,
+      "w": 57,
+      "h": 49,
+      "drawW": 36,
+      "drawH": 30
+    },
+    "vending_pink": {
+      "x": 698,
+      "y": 68,
+      "w": 27,
+      "h": 49,
+      "drawW": 18,
+      "drawH": 32
+    },
+    "change_machine": {
+      "x": 727,
+      "y": 68,
+      "w": 28,
+      "h": 48,
+      "drawW": 18,
+      "drawH": 32
+    },
+    "microwave_rack": {
+      "x": 2,
+      "y": 124,
+      "w": 59,
+      "h": 48,
+      "drawW": 36,
+      "drawH": 28
+    },
+    "chair_down_lav": {
+      "x": 63,
+      "y": 124,
+      "w": 28,
+      "h": 45,
+      "drawW": 18,
+      "drawH": 28
+    },
+    "chair_down_pink": {
+      "x": 93,
+      "y": 124,
+      "w": 28,
+      "h": 45,
+      "drawW": 18,
+      "drawH": 28
+    },
+    "chair_right_blue": {
+      "x": 123,
+      "y": 124,
+      "w": 26,
+      "h": 45,
+      "drawW": 17,
+      "drawH": 28
+    },
+    "chair_right_lav": {
+      "x": 151,
+      "y": 124,
+      "w": 26,
+      "h": 45,
+      "drawW": 17,
+      "drawH": 28
+    },
+    "chair_right_pink": {
+      "x": 179,
+      "y": 124,
+      "w": 26,
+      "h": 45,
+      "drawW": 17,
+      "drawH": 28
+    },
+    "chair_up_plum": {
+      "x": 207,
+      "y": 124,
+      "w": 28,
+      "h": 45,
+      "drawW": 18,
+      "drawH": 28
+    },
+    "chair_up_blue": {
+      "x": 237,
+      "y": 124,
+      "w": 27,
+      "h": 44,
+      "drawW": 18,
+      "drawH": 28
+    },
+    "recycle_bins": {
+      "x": 266,
+      "y": 124,
+      "w": 70,
+      "h": 42,
+      "drawW": 42,
+      "drawH": 26
+    },
+    "ramen_stove_3": {
+      "x": 338,
+      "y": 124,
+      "w": 73,
+      "h": 38,
+      "drawW": 42,
+      "drawH": 24
+    },
+    "sofa_1": {
+      "x": 413,
+      "y": 124,
+      "w": 34,
+      "h": 37,
+      "drawW": 22,
+      "drawH": 24
+    },
+    "sofa_lav": {
+      "x": 449,
+      "y": 124,
+      "w": 72,
+      "h": 37,
+      "drawW": 44,
+      "drawH": 24
+    },
+    "sofa_mint": {
+      "x": 523,
+      "y": 124,
+      "w": 73,
+      "h": 37,
+      "drawW": 44,
+      "drawH": 24
+    },
+    "counter_panel_4": {
+      "x": 598,
+      "y": 124,
+      "w": 114,
+      "h": 36,
+      "drawW": 68,
+      "drawH": 22
+    },
+    "bubble_angry": {
+      "x": 714,
+      "y": 124,
+      "w": 31,
+      "h": 31,
+      "drawW": 22,
+      "drawH": 22
+    },
+    "bubble_clean": {
+      "x": 2,
+      "y": 174,
+      "w": 31,
+      "h": 31,
+      "drawW": 22,
+      "drawH": 22
+    },
+    "bubble_coin": {
+      "x": 35,
+      "y": 174,
+      "w": 31,
+      "h": 31,
+      "drawW": 22,
+      "drawH": 22
+    },
+    "bubble_food": {
+      "x": 68,
+      "y": 174,
+      "w": 32,
+      "h": 31,
+      "drawW": 22,
+      "drawH": 22
+    },
+    "bubble_heart": {
+      "x": 102,
+      "y": 174,
+      "w": 31,
+      "h": 31,
+      "drawW": 22,
+      "drawH": 22
+    },
+    "bubble_repair": {
+      "x": 135,
+      "y": 174,
+      "w": 31,
+      "h": 31,
+      "drawW": 22,
+      "drawH": 22
+    },
+    "bubble_wifi": {
       "x": 168,
-      "y": 138,
-      "w": 18,
-      "h": 32
+      "y": 174,
+      "w": 31,
+      "h": 31,
+      "drawW": 22,
+      "drawH": 22
+    },
+    "plant_small": {
+      "x": 201,
+      "y": 174,
+      "w": 23,
+      "h": 31,
+      "drawW": 16,
+      "drawH": 20
+    },
+    "food_ramen": {
+      "x": 226,
+      "y": 174,
+      "w": 31,
+      "h": 30,
+      "drawW": 18,
+      "drawH": 18
+    },
+    "food_drink": {
+      "x": 259,
+      "y": 174,
+      "w": 15,
+      "h": 28,
+      "drawW": 10,
+      "drawH": 18
+    },
+    "trash_tray": {
+      "x": 276,
+      "y": 174,
+      "w": 31,
+      "h": 24,
+      "drawW": 18,
+      "drawH": 14
+    },
+    "food_hotdog": {
+      "x": 309,
+      "y": 174,
+      "w": 31,
+      "h": 23,
+      "drawW": 18,
+      "drawH": 14
+    },
+    "food_snack": {
+      "x": 342,
+      "y": 174,
+      "w": 16,
+      "h": 19,
+      "drawW": 12,
+      "drawH": 13
     }
   }
 }

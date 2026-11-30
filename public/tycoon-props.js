@@ -38,8 +38,8 @@ export function createPropsSheet({ base = BASE, loadSheet = defaultLoadSheet } =
     if (!sp) return false;
     const dx = Math.round(x);
     const dy = Math.round(y);
-    const dw = Math.round(w ?? sp.w);
-    const dh = Math.round(h ?? sp.h);
+    const dw = Math.round(w ?? sp.drawW ?? sp.w);
+    const dh = Math.round(h ?? sp.drawH ?? sp.h);
     const prev = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     if (flipX) {
