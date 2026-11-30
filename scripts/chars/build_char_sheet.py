@@ -69,10 +69,21 @@ def walk_frames(img, side):
 rows, meta = [], {}
 for d in ('down', 'up', 'right', 'left'):
     rows.append(('idle_' + d, [views[d], views[d], breathe(views[d], True), breathe(views[d], True)]))
+def stride_frames(base, stride):
+    """Side walk from a drawn stride pose: contact (stride) -> passing (standing) -> passing up 1px, twice."""
+    up = blank(); paste(up, base, 0, 0, rows=slice(LEG, CH)); paste(up, base, -1, 0, rows=slice(0, LEG))
+    underlay(up, base, slice(LEG - 2, LEG + 1))
+    return [stride, base, up, stride, base, up]
+
+STRIDE = F + 'walk_right_stride.png'
+side_walk = stride_frames(views['right'], L('walk_right_stride')) if os.path.exists(STRIDE) else walk_frames(views['right'], True)
 for d in ('down', 'up', 'right', 'left'):
-    fr = walk_frames(views[d], d in ('right', 'left'))
-    if d == 'left':  # mirrored art: swap which foot leads so it matches 'right'
-        fr = [np.array(ImageOps.mirror(Image.fromarray(x))) for x in walk_frames(views['right'], True)]
+    if d == 'right':
+        fr = side_walk
+    elif d == 'left':  # mirrored art
+        fr = [np.array(ImageOps.mirror(Image.fromarray(x))) for x in side_walk]
+    else:
+        fr = walk_frames(views[d], False)
     rows.append(('walk_' + d, fr))
 for n in ('sit_play', 'serve_clean', 'happy_chat'):
     if os.path.exists(F + n + '.png'):

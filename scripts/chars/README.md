@@ -7,7 +7,7 @@ API 비용 없이 Gemini 앱에서 그린 그림을 게임 시트로 바꾸는 �
 3. 눈·입처럼 줄이면 뭉개지는 곳은 `scripts/chars/touchup.py`의 `put()`으로 직접 찍습니다.
 4. `art/<이름>/final/`에 `front, side_right, back, sit_play, serve_clean, happy_chat`(.png)을 두고 `python3 scripts/chars/build_char_sheet.py <이름>` → `public/assets/chars/<이름>/<이름>.png` + `animation.json`. 포즈 파일이 없으면 idle·walk만 만듭니다.
 
-시트 규격: 셀 32×48, 발바닥 y=47, 12fps. 행은 idle 4방향(4프레임) · walk 4방향(6프레임) · sit_play · serve_clean · happy_chat(2프레임 숨쉬기). 걷기 프레임은 정지 포즈의 발을 들어 올려 만들고, 왼쪽은 오른쪽을 좌우 반전합니다.
+시트 규격: 셀 32×48, 발바닥 y=47, 12fps. 행은 idle 4방향(4프레임) · walk 4방향(6프레임) · sit_play · serve_clean · happy_chat(2프레임 숨쉬기). 걷기 프레임은 정지 포즈의 발을 들어 올려 만들고, 왼쪽은 오른쪽을 좌우 반전합니다. `art/<이름>/final/walk_right_stride.png`(옆으로 크게 내딛은 그림)가 있으면 옆걸음은 내딛기 → 서기 → 서기(1px 위) 순서로 그 그림을 씁니다.
 
 소품(청소기 등)이 붙은 그림은 `--drop sky,teal,steel,steel-sh,gray`처럼 소품 색을 빼고, 그 소품만 둘렀던 외곽선도 함께 지웁니다. 곰처럼 사장님과 다른 색의 캐릭터는 `--palette bear`처럼 팔레트를 지정합니다.
 
