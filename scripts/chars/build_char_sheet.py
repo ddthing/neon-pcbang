@@ -1,11 +1,18 @@
-"""Assemble the boss cat sheet (32x48 cells, feet on y=47) from the cleaned poses.
-Rows: idle down/up/right/left (4f) · walk down/up/right/left (6f) · sit_play · serve_clean · happy_chat (2f breath)."""
+"""Assemble a character sheet (32x48 cells, feet on y=47) from cleaned poses.
+
+  python3 scripts/chars/build_boss_sheet.py [name]      (default: boss)
+
+Inputs: art/<name>/final/{front,side_right,back}.png and, when present, sit_play/serve_clean/happy_chat.png.
+Output: public/assets/chars/<name>/<name>.png + animation.json.
+Rows: idle down/up/right/left (4f) · walk down/up/right/left (6f) · then each pose present (2f breath)."""
+import sys
 import json, numpy as np
 from PIL import Image, ImageOps
 import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-F = str(ROOT / 'art/boss/final') + '/'
-OUT = str(ROOT / 'public/assets/chars/boss') + '/'
+NAME = sys.argv[1] if len(sys.argv) > 1 else 'boss'
+F = str(ROOT / 'art' / NAME / 'final') + '/'
+OUT = str(ROOT / 'public/assets/chars' / NAME) + '/'
 import os; os.makedirs(OUT, exist_ok=True)
 CW, CH, LEG = 32, 48, 43          # rows >= LEG are legs/feet
 def L(n): return np.array(Image.open(F + n + '.png').convert('RGBA'))
@@ -68,14 +75,15 @@ for d in ('down', 'up', 'right', 'left'):
         fr = [np.array(ImageOps.mirror(Image.fromarray(x))) for x in walk_frames(views['right'], True)]
     rows.append(('walk_' + d, fr))
 for n in ('sit_play', 'serve_clean', 'happy_chat'):
-    p = L(n); rows.append((n, [p, breathe(p, True)]))
+    if os.path.exists(F + n + '.png'):
+        p = L(n); rows.append((n, [p, breathe(p, True)]))
 COLS = 6
 sheet = np.zeros((len(rows) * CH, COLS * CW, 4), np.uint8)
 anims = {}
 for r, (name, frames) in enumerate(rows):
     for c, f in enumerate(frames): sheet[r*CH:(r+1)*CH, c*CW:(c+1)*CW] = f
     anims[name] = {"row": r, "frames": len(frames)}
-Image.fromarray(sheet).save(OUT + 'boss.png', optimize=True)
-json.dump({"schema": "pcbang.chars.v1", "image": "boss.png", "cell": [CW, CH], "foot": [16, 47],
+Image.fromarray(sheet).save(OUT + NAME + '.png', optimize=True)
+json.dump({"schema": "pcbang.chars.v1", "image": NAME + ".png", "cell": [CW, CH], "foot": [16, 47],
            "fps": 12, "columns": COLS, "animations": anims}, open(OUT + 'animation.json', 'w'), indent=2)
-print(sheet.shape, os.path.getsize(OUT + 'boss.png'), list(anims))
+print(NAME, sheet.shape, os.path.getsize(OUT + NAME + '.png'), list(anims))

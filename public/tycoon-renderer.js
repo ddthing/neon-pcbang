@@ -256,6 +256,8 @@ export function createTycoonRenderer(canvas) {
   let hitTargets = []; // clickable boxes in screen coordinates: { x, y, w, h, kind, data }
   const fxLayer = createFxLayer();
   const bossSheet = createCharSheet("boss");
+  // Drawn staff sheets (public/assets/chars/<name>/); staff without one keep the code-drawn chibi
+  const staffSheets = { bear_cleaner: createCharSheet("bear") };
   let bossPose = null; // { name, pending: true } until the boss stops walking, then { name, until }
   let lastFxNow = null;
 
@@ -617,9 +619,21 @@ export function createTycoonRenderer(canvas) {
       const tag = stf.type === "cat_server" ? "서빙"
         : stf.type === "bear_cleaner" ? "청소"
         : stf.type === "tech_squirrel" ? "수리" : "매니저";
+      const sheet = staffSheets[stf.type];
       drawables.push({
         y: stf.y,
-        fn: () => drawChibiEntity(code, stf.x, stf.y, stf.dir, moving ? "walk" : "idle", animTick + 2, tag),
+        fn: () => {
+          if (!sheet?.ready) {
+            drawChibiEntity(code, stf.x, stf.y, stf.dir, moving ? "walk" : "idle", animTick + 2, tag);
+            return;
+          }
+          r(ctx, stf.x - 8, stf.y - 2, 16, 4, "rgba(92, 71, 66, 0.25)");
+          sheet.draw(ctx, `${moving ? "walk" : "idle"}_${stf.dir || "down"}`, stf.x, stf.y, now);
+          drawRoundedPanel(ctx, stf.x - 18, stf.y + 3, 36, 12, CREAM, INK);
+          ctx.fillStyle = INK;
+          ctx.font = "bold 7px sans-serif";
+          ctx.fillText(tag, stf.x, stf.y + 9);
+        },
       });
     }
 

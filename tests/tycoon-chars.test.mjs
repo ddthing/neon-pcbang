@@ -62,15 +62,15 @@ function decodePng(buf) {
   return { w, h, px: out };
 }
 
-test("boss sheet: 32x48 cells, feet on y=47, binary alpha, warm-brown outline, no pure black/white", () => {
-  const meta = JSON.parse(readFileSync(new URL("public/assets/chars/boss/animation.json", root), "utf8"));
+for (const [name, poses] of [["boss", ["sit_play", "serve_clean", "happy_chat"]], ["bear", []]]) test(`${name} sheet: 32x48 cells, feet on y=47, binary alpha, warm-brown outline, no pure black/white`, () => {
+  const meta = JSON.parse(readFileSync(new URL(`public/assets/chars/${name}/animation.json`, root), "utf8"));
   assert.deepEqual(meta.cell, [32, 48]);
   assert.deepEqual(meta.foot, [16, 47]);
   assert.equal(meta.fps, 12);
-  for (const a of ["idle_down", "idle_up", "idle_right", "idle_left", "walk_down", "walk_up", "walk_right", "walk_left", "sit_play", "serve_clean", "happy_chat"]) {
+  for (const a of ["idle_down", "idle_up", "idle_right", "idle_left", "walk_down", "walk_up", "walk_right", "walk_left", ...poses]) {
     assert.ok(meta.animations[a], a);
   }
-  const { w, h, px } = decodePng(readFileSync(new URL(`public/assets/chars/boss/${meta.image}`, root)));
+  const { w, h, px } = decodePng(readFileSync(new URL(`public/assets/chars/${name}/${meta.image}`, root)));
   assert.equal(w, meta.columns * 32);
   assert.equal(h, Object.keys(meta.animations).length * 48);
   const colors = new Set();
