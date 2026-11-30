@@ -2,7 +2,7 @@
   "schema": "pcbang.zone-plate.v1",
   "zone": "solo",
   "image": "plate.png",
-  "scale": 2,
+  "scale": 1,
   "rect": {
     "x": 24,
     "y": 58,

@@ -73,11 +73,11 @@ function decodePng(buf) {
 }
 
 test("zone plates match their rect at an integer scale and use only the house palette", () => {
-  for (const id of ["solo", "couple"]) {
+  for (const id of ["solo", "couple", "guild"]) {
     const meta = JSON.parse(readFileSync(new URL(`public/assets/zones/${id}/plate.json`, root), "utf8"));
     const zone = ZONES.find((z) => z.id === id);
     assert.deepEqual(meta.rect, zone.rect, "plate built for the engine's rect");
-    assert.ok(Number.isInteger(meta.scale) && meta.scale >= 2);
+    assert.ok(Number.isInteger(meta.scale) && meta.scale >= 1);
     const { w, h, colors } = decodePng(readFileSync(new URL(`public/assets/zones/${id}/${meta.image}`, root)));
     assert.equal(w * meta.scale, zone.rect.w);
     assert.equal(h * meta.scale, zone.rect.h);
