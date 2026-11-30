@@ -12,6 +12,7 @@ Outputs:
   - Zoomed preview PNGs in the artifact directory for visual review.
 """
 from collections import Counter, deque
+import hashlib
 import json
 import pathlib
 import numpy as np
@@ -495,9 +496,19 @@ def main():
     atlas, coords = pack_atlas(sprites, draw_sizes, max_w=768)
     atlas_path = OUT_DIR / "pcbang-props.png"
     atlas.save(atlas_path, optimize=True)
+    digest = hashlib.sha256(atlas_path.read_bytes()).hexdigest()[:10]
     meta_path = OUT_DIR / "props.json"
     meta_path.write_text(
-        json.dumps({"image": "pcbang-props.png", "sprites": coords}, indent=2),
+        json.dumps(
+            {
+                "image": "pcbang-props.png",
+                "version": digest,
+                "width": atlas.width,
+                "height": atlas.height,
+                "sprites": coords,
+            },
+            indent=2,
+        ),
         encoding="utf-8",
     )
 

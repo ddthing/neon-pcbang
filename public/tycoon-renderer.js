@@ -781,36 +781,39 @@ export function createTycoonRenderer(canvas) {
         continue;
       }
 
-      r(ctx, x, y, w, zh, INK);
-      r(ctx, x + 2, y + 2, w - 4, zh - 4, unlocked ? pal[0] : "#dfd5cc");
-      r(ctx, x + 4, y + 4, w - 8, zh - 8, unlocked ? pal[0] : "#e8e0d8");
-      r(ctx, x + 2, y + 2, w - 4, 4, unlocked ? pal[1] : "#c2b5ab");
-
       if (!unlocked) {
-        // Locked pastel blueprint + construction vibe + clickable unlock ribbon!
-        r(ctx, x + 6, y + 6, w - 12, zh - 12, "rgba(244, 225, 210, 0.42)");
+        // Cozy warm parchment blueprint over wood planks (keeps Day 1 floor inviting, never dull gray)
+        r(ctx, x, y, w, zh, "rgba(250, 240, 226, 0.56)");
+        r(ctx, x, y, w, 3, pal[1]);
+        r(ctx, x, y + zh - 3, w, 3, pal[1]);
+        r(ctx, x, y, 3, zh, pal[1]);
+        r(ctx, x + w - 3, y, 3, zh, pal[1]);
         ctx.save();
-        ctx.strokeStyle = "#b59a8a";
+        ctx.strokeStyle = pal[1];
         ctx.lineWidth = 1.5;
         ctx.setLineDash([5, 4]);
-        ctx.strokeRect(x + 8, y + 8, w - 16, zh - 16);
+        ctx.strokeRect(x + 7, y + 7, w - 14, zh - 14);
         ctx.restore();
         for (const s of zone.seats) {
-          r(ctx, s.deskX + 2, s.deskY + 2, 20, 14, "rgba(180, 160, 150, 0.3)");
+          const vert = s.dir === "left" || s.dir === "right";
+          r(ctx, s.deskX + 2, s.deskY + 2, vert ? 16 : 26, vert ? 26 : 18, "rgba(180, 152, 134, 0.22)");
         }
         const bx = x + w / 2 - 64;
-        const by = y + zh / 2 - 16;
+        const by = y + zh / 2 - 17;
         const canAfford = state.gold >= zone.cost;
-        drawRoundedPanel(ctx, bx, by, 128, 32, canAfford ? "#ffe082" : CREAM, INK);
+        r(ctx, bx + 2, by + 3, 128, 34, "rgba(70, 55, 56, 0.20)");
+        r(ctx, bx, by, 128, 34, INK);
+        r(ctx, bx + 2, by + 2, 124, 30, canAfford ? "#ffe082" : "#fff7ec");
+        r(ctx, bx + 2, by + 2, 124, 3, canAfford ? "#fff2bf" : "#fffbf5");
         ctx.fillStyle = INK;
         ctx.font = `bold 9px ${PIXEL_FONT_FAMILY}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`🔒 ${zone.name}`, x + w / 2, by + 11);
-        ctx.fillText(`${zone.cost} G 해금`, x + w / 2, by + 23);
+        ctx.fillText(`🔒 ${zone.name}`, x + w / 2, by + 12);
+        ctx.fillText(`${zone.cost.toLocaleString("ko-KR")} G 해금`, x + w / 2, by + 24);
 
         const tl = worldToScreen(bx, by);
-        const br = worldToScreen(bx + 128, by + 32);
+        const br = worldToScreen(bx + 128, by + 34);
         pushHitTarget(tl, br, { kind: "unlock-zone", zoneId: zone.id });
         continue;
       }

@@ -1,5 +1,8 @@
 {
   "image": "pcbang-props.png",
+  "version": "ae64e19de1",
+  "width": 768,
+  "height": 207,
   "sprites": {
     "fridge_iso": {
       "x": 2,

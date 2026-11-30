@@ -2,17 +2,25 @@
 // Draws desks, gaming chairs, snacks, trash trays, status bubbles, counter/kiosk & decor at integer world pixels.
 
 const BASE = "./assets/props/";
+const ATLAS_REV = "2";
 
 function defaultLoadSheet(base) {
   if (typeof fetch !== "function" || typeof Image === "undefined") return Promise.reject(new Error("no browser"));
-  return fetch(`${base}props.json`)
+  return fetch(`${base}props.json?v=${ATLAS_REV}`, { cache: "no-cache" })
     .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
     .then((meta) => new Promise((resolve, reject) => {
       const img = new Image();
       img.decoding = "async";
-      img.onload = () => resolve({ meta, img });
+      img.onload = () => {
+        if (meta.width && img.naturalWidth && img.naturalWidth !== meta.width) {
+          reject(new Error(`props atlas size mismatch: ${img.naturalWidth} !== ${meta.width}`));
+          return;
+        }
+        resolve({ meta, img });
+      };
       img.onerror = reject;
-      img.src = `${base}${meta.image}`;
+      const ver = encodeURIComponent(meta.version || ATLAS_REV);
+      img.src = `${base}${meta.image}?v=${ver}`;
     }));
 }
 
