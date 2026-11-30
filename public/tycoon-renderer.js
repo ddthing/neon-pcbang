@@ -913,18 +913,19 @@ export function createTycoonRenderer(canvas) {
     if (bossPose?.pending && !bossMoving) bossPose = { name: bossPose.name, until: now + 1000 };
     if (bossPose && !bossPose.pending && now > bossPose.until) bossPose = null;
     const useCat = bossSkin(state) === "cat" && bossSheet.ready;
+    const ownerLabel = (state.ownerName || "").trim() || "사장님";
     drawables.push({
       y: state.boss.y,
       fn: () => {
         if (!useCat) {
-          drawChibiEntity(state.avatar, state.boss.x, state.boss.y, state.boss.dir, bossMoving ? "walk" : "idle", animTick, "사장님", true);
+          drawChibiEntity(state.avatar, state.boss.x, state.boss.y, state.boss.dir, bossMoving ? "walk" : "idle", animTick, ownerLabel, true);
           return;
         }
         const { x, y } = state.boss;
         r(ctx, x - 9, y - 3, 18, 6, "rgba(132, 201, 155, 0.55)");
         const anim = bossMoving ? `walk_${state.boss.dir}` : (bossPose && !bossPose.pending ? bossPose.name : `idle_${state.boss.dir}`);
         bossSheet.draw(ctx, anim, x, y, now);
-        drawPixelTag(ctx, "사장님", x, y + 8, "#ffe99e", INK, 8);
+        drawPixelTag(ctx, ownerLabel, x, y + 8, "#ffe99e", INK, 8);
       },
     });
 
