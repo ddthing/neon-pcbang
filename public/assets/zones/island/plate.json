@@ -1,0 +1,13 @@
+{
+  "schema": "pcbang.zone-plate.v1",
+  "zone": "island",
+  "image": "plate.png",
+  "scale": 1,
+  "rect": {
+    "x": 218,
+    "y": 58,
+    "w": 368,
+    "h": 140
+  },
+  "palette": "art/palette/palette.json"
+}

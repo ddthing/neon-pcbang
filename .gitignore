@@ -43,3 +43,18 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+# Art working files: Gemini originals, takes and intermediates stay local. Tracked: the shared palette, each
+# character's cleaned poses (art/<name>/final/, input of build_char_sheet.py) and each zone painting pixelized to
+# 1x (art/zones/<id>/paint1x.png, input of build_<id>_plate.py) so the sheets and plates can be rebuilt.
+/art/*
+!/art/palette/
+!/art/*/
+/art/*/*
+!/art/*/final/
+!/art/zones/*/
+/art/zones/*/*
+!/art/zones/*/paint1x.png
+
+# Python bytecode from scripts/chars
+__pycache__/

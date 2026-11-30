@@ -1,0 +1,13 @@
+{
+  "schema": "pcbang.zone-plate.v1",
+  "zone": "couple",
+  "image": "plate.png",
+  "scale": 1,
+  "rect": {
+    "x": 612,
+    "y": 58,
+    "w": 164,
+    "h": 248
+  },
+  "palette": "art/palette/palette.json"
+}

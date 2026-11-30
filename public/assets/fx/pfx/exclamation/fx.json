@@ -1,0 +1,31 @@
+{
+  "schema": "pcbang.pfx.v1",
+  "name": "exclamation",
+  "image": "exclamation.png",
+  "source": {
+    "tool": "pixelfx",
+    "id": "ui/exclamation",
+    "version": "0.3.1",
+    "commit": "5294518ce7c72e48b6100a744596e0acf57f2826",
+    "ramp": [
+      "#5C4742",
+      "#CFA882",
+      "#E3CCA8",
+      "#F7EFE5"
+    ],
+    "seed": 7
+  },
+  "fps": 30,
+  "frames": 39,
+  "frameSize": [
+    50,
+    40
+  ],
+  "columns": 6,
+  "pivot": [
+    25,
+    80
+  ],
+  "alpha": "binary",
+  "palette": "art/palette/palette.json"
+}

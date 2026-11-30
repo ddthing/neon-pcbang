@@ -2,8 +2,11 @@
 import { drawAvatarSheet, normalizeAvatarCode, encodeAvatarCode } from "./avatar-sprites.js";
 import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, ENTRANCE, KIOSK_POINT,
-  ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, canPlaceFurniture, isPeakTime,
+  ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, canPlaceFurniture, isPeakTime, bossSkin,
 } from "./tycoon-engine.mjs";
+import { createFxLayer } from "./tycoon-fx.js";
+import { createCharSheet } from "./tycoon-chars.js";
+import { createZonePlates } from "./tycoon-zones.js";
 
 const INK = "#5c4742";
 const CREAM = "#f7efe5";
@@ -252,6 +255,14 @@ export function createTycoonRenderer(canvas) {
   };
 
   let hitTargets = []; // clickable boxes in screen coordinates: { x, y, w, h, kind, data }
+  const fxLayer = createFxLayer();
+  const bossSheet = createCharSheet("boss");
+  // Drawn staff sheets (public/assets/chars/<name>/); staff without one keep the code-drawn chibi
+  // Zone floor plates (Notion 7-C step 3); zones without a plate keep the code-drawn floor
+  const zonePlates = createZonePlates(["solo", "couple", "guild", "island", "vip"]);
+  const staffSheets = { bear_cleaner: createCharSheet("bear"), cat_server: createCharSheet("calico"), tech_squirrel: createCharSheet("squirrel"), dog_manager: createCharSheet("dog") };
+  let bossPose = null; // { name, pending: true } until the boss stops walking, then { name, until }
+  let lastFxNow = null;
 
   function updateViewport() {
     const rect = canvas.getBoundingClientRect();
@@ -422,6 +433,7 @@ export function createTycoonRenderer(canvas) {
 
     // 5. Render 6 Zones (Pastel Floor Rugs, Unique Table Silhouettes, or Locked Veils)
     const unlockedSet = new Set(state.unlockedZones || ["starter"]);
+    zonePlates.track(unlockedSet, now);
     const zonePal = {
       starter: ["#e8f2df", "#b2d9bf"],
       solo: ["#fae0ea", "#f0b6ca"],
@@ -435,6 +447,13 @@ export function createTycoonRenderer(canvas) {
       const unlocked = unlockedSet.has(zone.id);
       const { x, y, w, h: zh } = zone.rect;
       const pal = zonePal[zone.style] || zonePal.starter;
+
+      if (unlocked && zonePlates.draw(ctx, zone, now)) {
+        // plate paints floor, walls, booths and rugs; only the PCs/desks are drawn on top
+        const tierP = state.zonePcTier[zone.id] || 1;
+        for (const s of zone.seats) drawMonitorAndDesk(ctx, s, tierP, state.seatStates[s.id], now);
+        continue;
+      }
 
       r(ctx, x, y, w, zh, INK);
       r(ctx, x + 2, y + 2, w - 4, zh - 4, unlocked ? pal[0] : "#dfd5cc");
@@ -581,9 +600,25 @@ export function createTycoonRenderer(canvas) {
     const animTick = Math.floor(now / 150);
     // Boss playable owner character
     const bossMoving = Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2;
+    if (bossPose?.pending && !bossMoving) bossPose = { name: bossPose.name, until: now + 1000 };
+    if (bossPose && !bossPose.pending && now > bossPose.until) bossPose = null;
+    const useCat = bossSkin(state) === "cat" && bossSheet.ready;
     drawables.push({
       y: state.boss.y,
-      fn: () => drawChibiEntity(state.avatar, state.boss.x, state.boss.y, state.boss.dir, bossMoving ? "walk" : "idle", animTick, "사장님", true),
+      fn: () => {
+        if (!useCat) {
+          drawChibiEntity(state.avatar, state.boss.x, state.boss.y, state.boss.dir, bossMoving ? "walk" : "idle", animTick, "사장님", true);
+          return;
+        }
+        const { x, y } = state.boss;
+        r(ctx, x - 9, y - 3, 18, 6, "rgba(132, 201, 155, 0.55)");
+        const anim = bossMoving ? `walk_${state.boss.dir}` : (bossPose && !bossPose.pending ? bossPose.name : `idle_${state.boss.dir}`);
+        bossSheet.draw(ctx, anim, x, y, now);
+        drawRoundedPanel(ctx, x - 18, y + 3, 36, 12, CREAM, INK);
+        ctx.fillStyle = INK;
+        ctx.font = "bold 7px sans-serif";
+        ctx.fillText("사장님", x, y + 9);
+      },
     });
 
     // Physically walking staff
@@ -595,9 +630,21 @@ export function createTycoonRenderer(canvas) {
       const tag = stf.type === "cat_server" ? "서빙"
         : stf.type === "bear_cleaner" ? "청소"
         : stf.type === "tech_squirrel" ? "수리" : "매니저";
+      const sheet = staffSheets[stf.type];
       drawables.push({
         y: stf.y,
-        fn: () => drawChibiEntity(code, stf.x, stf.y, stf.dir, moving ? "walk" : "idle", animTick + 2, tag),
+        fn: () => {
+          if (!sheet?.ready) {
+            drawChibiEntity(code, stf.x, stf.y, stf.dir, moving ? "walk" : "idle", animTick + 2, tag);
+            return;
+          }
+          r(ctx, stf.x - 8, stf.y - 2, 16, 4, "rgba(92, 71, 66, 0.25)");
+          sheet.draw(ctx, `${moving ? "walk" : "idle"}_${stf.dir || "down"}`, stf.x, stf.y, now);
+          drawRoundedPanel(ctx, stf.x - 18, stf.y + 3, 36, 12, CREAM, INK);
+          ctx.fillStyle = INK;
+          ctx.font = "bold 7px sans-serif";
+          ctx.fillText(tag, stf.x, stf.y + 9);
+        },
       });
     }
 
@@ -686,7 +733,22 @@ export function createTycoonRenderer(canvas) {
       }
     }
 
+    // 11. pixelfx effect layer (above characters, bubbles and lighting), world pixels at 30 fps
+    fxLayer.update(lastFxNow === null ? 0 : now - lastFxNow);
+    lastFxNow = now;
+    fxLayer.draw(ctx);
+
     ctx.restore();
+  }
+
+  /** Play a boss pose (serve_clean, happy_chat) for 1 s once the boss has finished walking. */
+  function queueBossPose(name) {
+    bossPose = { name, pending: true };
+  }
+
+  /** Spawn a pixel effect at a WORLD position (px). The renderer converts to screen while drawing. */
+  function spawnFx(tag, worldX, worldY) {
+    return fxLayer.spawn(tag, worldX, worldY);
   }
 
   function hitTest(clientX, clientY) {
@@ -708,5 +770,8 @@ export function createTycoonRenderer(canvas) {
     worldToScreen,
     render,
     hitTest,
+    spawnFx,
+    preloadFx: fxLayer.preload,
+    queueBossPose,
   };
 }
