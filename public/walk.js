@@ -1300,6 +1300,11 @@ document.addEventListener("cafe-regular", () => {
   syncHudProfile();
   drawSelf(wasWalking);
 });
+document.addEventListener("cafe-avatar-sheet-ready", () => {
+  for (const visitor of visitors.values()) visitor.avatarCode = "";
+  syncHudProfile();
+  draw();
+});
 reducedMotion.addEventListener("change", () => {
   if (!reducedMotion.matches || !remoteJourneys.size) return;
   remoteJourneys.clear();

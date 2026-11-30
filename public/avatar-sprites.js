@@ -94,6 +94,10 @@ export function encodeAvatarCode(cfg) {
 
 const WIDTH = 16;
 const HEIGHT = 32;
+const CELL_W = 32;
+const CELL_H = 64;
+const SHEET_CELL_W = 32;
+const SHEET_CELL_H = 48;
 const OUTLINE = "#5c4742";
 const CREAM = "#f7efe5";
 const PINK = "#f4c2d7";
@@ -102,6 +106,21 @@ const spriteCache = new Map();
 const serviceActions = ["idle", "cook", "plate", "lift", "carry", "serve", "walk"];
 export const BUILTIN_AVATAR_CODES = new Set(Array.from({ length: 16 }, (_, seed) =>
   encodeAvatarCode(normalizeAvatarCode(null, seed))));
+
+let speciesSheet = null;
+if (typeof Image !== "undefined" && typeof document !== "undefined") {
+  const sheetImg = new Image();
+  sheetImg.onload = () => {
+    speciesSheet = sheetImg;
+    spriteCache.clear();
+    document.dispatchEvent(new Event("cafe-avatar-sheet-ready"));
+  };
+  sheetImg.src = "./assets/chars/species-base-11x4.png";
+}
+
+export function isSpeciesSheetReady() {
+  return Boolean(speciesSheet);
+}
 const head = [
   "....oooooooo....",
   "...o########o...",
@@ -124,7 +143,7 @@ function pastel(hex, cream = .29) {
   return "rgb(" + rgb.map((channel, index) => Math.round(channel * (1 - cream) + [247, 239, 229][index] * cream)).join(",") + ")";
 }
 
-function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
+function drawProceduralChibi(ctx, ox, oy, cfg, dir, action, frame) {
   const skin = AVATAR_WARDROBE.skins[cfg.skin];
   const hair = AVATAR_WARDROBE.hairColors[cfg.hairColor];
   const outfit = AVATAR_WARDROBE.outfits[cfg.outfit];
@@ -140,7 +159,7 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
   const stride = isWalk ? [0, 1, 2, 0, -1, -2][frame % 6] : 0;
   const legSpread = isWalk && side ? [0, 1, 2, 0, -1, -2][frame % 6] : 0;
   const drop = sitting ? 4 : action === "sit-transition" ? frame + 1 : 0;
-  const headBob = isWalk ? (Math.abs(stride) === 2 ? -1 : stride === 0 ? 0 : 0) : (isSmoke || isCoffee || isCandy) && fMod === 1 ? 1 : 0;
+  const headBob = isWalk ? (Math.abs(stride) === 2 ? -1 : 0) : (isSmoke || isCoffee || isCandy) && fMod === 1 ? 1 : 0;
   const top = 3 + drop + headBob;
   const face = pastel(skin.base, .16);
   const shadeColor = pastel(skin.shade, .16);
@@ -182,22 +201,18 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
 
   // Opposite-phase arm swing when walking + expressive break poses!
   if (isSmoke || isCoffee || isCandy) {
-    // Left relaxed arm at side / pocket
     block(2, top + 15, 3, 6, OUTLINE);
     block(3, top + 16, 1, 3, clothes);
     point(3, top + 19, face);
-    // Right animated action arm (inhale vs exhale / sip vs hold)
     const rightArmY = top + (fMod === 0 ? (isSmoke ? 10 : 12) : (isCoffee || isCandy ? 10 : 14));
     block(11, rightArmY, 3, 5, OUTLINE);
     block(12, rightArmY + 1, 1, 2, clothes);
     point(12, rightArmY + 1, face);
     if (isSmoke) {
       if (fMod === 0) {
-        // Inhale: cigarette raised near mouth with warm glowing ember
         block(10, top + 9, 3, 1, CREAM);
         point(13, top + 9, "#e6915c");
       } else {
-        // Exhale: cigarette lowered at side + visible pastel smoke curl drifting up
         block(13, rightArmY, 3, 1, CREAM);
         point(15, rightArmY, "#e6915c");
         point(10, top + 7, CREAM);
@@ -251,7 +266,6 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
   if (cfg.skin !== 0) {
     const sp = skin.species;
     if (sp === "dog") {
-      // Floppy side ears
       if (side) {
         block(3, top + 5, 4, 5, OUTLINE);
         block(4, top + 6, 2, 3, shadeColor);
@@ -265,7 +279,6 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
       else if (back) block(7, top + 19, 2, 2, shadeColor);
       else point(2, top + 19, shadeColor);
     } else if (sp === "penguin") {
-      // Clean slate back view & subtle side flipper/tail (no mammal top ears!)
       if (side) {
         block(1, top + 18, 2, 2, OUTLINE);
         point(2, top + 19, shadeColor);
@@ -273,7 +286,6 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
         block(7, top + 20, 2, 1, shadeColor);
       }
     } else if (sp === "dolphin") {
-      // Dolphin snout bump on side, dorsal fin on side/back, tail fluke hint (no mammal ears!)
       if (side) {
         block(13, top + 8, 3, 3, OUTLINE);
         block(13, top + 9, 2, 1, face);
@@ -285,7 +297,6 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
         block(7, top + 15, 2, 3, shadeColor);
       }
     } else if (sp === "squirrel") {
-      // Small rounded ears + big curled fluffy tail
       for (const x of [2, 11]) {
         block(x, top - 1, 3, 3, OUTLINE);
         point(x + 1, top, shadeColor);
@@ -334,7 +345,6 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
     const eyes = side ? [10] : [5, 10];
     for (const x of eyes) {
       if ((isSmoke && fMod === 0) || ((isCoffee || isCandy) && fMod === 1)) {
-        // Relaxed squinting eyes during inhale / sip
         block(x - 1, top + 7, 2, 1, OUTLINE);
       } else {
         point(x, top + 7, OUTLINE);
@@ -347,7 +357,7 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
       }
     }
     if (isSmoke && fMod === 1) {
-      block(8, top + 9, 2, 1, OUTLINE); // Exhale O-mouth
+      block(8, top + 9, 2, 1, OUTLINE);
     } else if (skin.species === "penguin") {
       block(side ? 13 : 7, top + 8, 2, 2, skin.beak);
     } else {
@@ -373,12 +383,230 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
   }
 }
 
+function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
+  if (!speciesSheet) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(ox, oy);
+    ctx.scale(2, 2);
+    drawProceduralChibi(ctx, 0, 0, cfg, dir, action, frame);
+    ctx.restore();
+    return;
+  }
+
+  const skin = AVATAR_WARDROBE.skins[cfg.skin];
+  const hair = AVATAR_WARDROBE.hairColors[cfg.hairColor];
+  const outfit = AVATAR_WARDROBE.outfits[cfg.outfit];
+  const hat = AVATAR_WARDROBE.headsets[cfg.headset];
+  const side = dir === "left" || dir === "right";
+  const back = dir === "up";
+  const sitting = action === "sit" || action === "eat";
+  const isWalk = action === "walk" || action === "carry";
+  const isSmoke = action === "smoke";
+  const isCoffee = action === "coffee";
+  const isCandy = action === "candy";
+  const fMod = frame % 2;
+
+  const sheetCol = cfg.skin % AVATAR_WARDROBE.skins.length;
+  const sheetRow = back
+    ? (sitting || (action === "sit-transition" && frame >= 1) ? 3 : 2)
+    : side ? 1 : 0;
+
+  const bobY = isWalk
+    ? [0, -2, -3, 0, -2, -3][frame % 6]
+    : (isSmoke || isCoffee || isCandy) && fMod === 1 ? 1
+    : sitting && !back ? 4
+    : action === "sit-transition" && !back ? frame + 1
+    : sitting && back ? [0, -1, 0, 1][frame % 4]
+    : 0;
+  const bobX = isWalk && side
+    ? [0, 1, 2, 0, -1, -2][frame % 6]
+    : isWalk ? [-1, 0, 1, 1, 0, -1][frame % 6] : 0;
+
+  // Draw crisp 32x47 extracted paper-doll base sprite at y = 15..62 in 32x64 frame
+  const baseX = 0;
+  const baseY = 15 + bobY;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(ox, oy);
+  if (dir === "left") {
+    ctx.translate(CELL_W, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.translate(bobX, 0);
+  ctx.drawImage(
+    speciesSheet,
+    sheetCol * SHEET_CELL_W,
+    sheetRow * SHEET_CELL_H,
+    SHEET_CELL_W,
+    SHEET_CELL_H - 1,
+    baseX,
+    baseY,
+    SHEET_CELL_W,
+    SHEET_CELL_H - 1,
+  );
+
+  // Clean helpers inside mirrored/shifted local 32x64 coordinate space
+  const rect = (x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  };
+
+  // 1. Fitted paper-doll outfit over chest-to-waist torso (preserving face, ears, arms, paws & tails!)
+  const torsoTop = sheetRow === 3 ? baseY + 34 : baseY + 32;
+  const isSlim = side || skin.species === "dolphin";
+  const tx = side ? 12 : (skin.species === "dolphin" ? 12 : 10);
+  const tw = side ? 8 : (skin.species === "dolphin" ? 8 : 12);
+  const th = sheetRow === 3 ? 8 : 9;
+  const bodyCol = pastel(outfit.body, .18);
+  const hiCol = pastel(outfit.hi || outfit.body, .15);
+  const subCol = pastel(outfit.sub || OUTLINE, .15);
+  const accCol = pastel(outfit.accent || CREAM, .15);
+  const tieCol = pastel(outfit.tie || PINK, .15);
+
+  if (cfg.skin !== 10 || !back) {
+    rect(tx, torsoTop, tw, th, OUTLINE);
+    rect(tx + 1, torsoTop + 1, tw - 2, th - 2, bodyCol);
+    rect(tx + 1, torsoTop + 1, tw - 2, 2, hiCol);
+    rect(tx + 1, torsoTop + th - 2, tw - 2, 1, subCol);
+    if (!isSlim && cfg.outfit % 2 === 0) {
+      // Straps / apron bib detail
+      rect(tx + 2, torsoTop - 1, 2, 2, bodyCol);
+      rect(tx + tw - 4, torsoTop - 1, 2, 2, bodyCol);
+      if (!back) rect(tx + Math.floor(tw / 2) - 2, torsoTop + 3, 4, 3, accCol);
+    } else if (!back) {
+      // Hoodie pocket / collar / stripe detail
+      rect(tx + 2, torsoTop + 1, tw - 4, 1, accCol);
+      rect(tx + Math.floor(tw / 2) - 1, torsoTop + 2, 2, 2, tieCol);
+    }
+  }
+
+  // 2. Human subtle hair color & top style accents (animals keep sheet head/ears untouched!)
+  if (cfg.skin === 0) {
+    const hColor = pastel(hair.base, .12);
+    const hShade = pastel(hair.sh || hair.base, .12);
+    if (cfg.hair === 1 || cfg.hair === 2) {
+      // Side bangs / bob hair
+      rect(6, baseY + 13, 3, 12, OUTLINE);
+      rect(7, baseY + 14, 2, 10, hColor);
+      if (!side) {
+        rect(23, baseY + 13, 3, 12, OUTLINE);
+        rect(23, baseY + 14, 2, 10, hColor);
+      }
+    } else if (cfg.hair === 3) {
+      // Twin buns
+      rect(6, baseY + 7, 5, 5, OUTLINE);
+      rect(7, baseY + 8, 3, 3, hColor);
+      if (!side) {
+        rect(21, baseY + 7, 5, 5, OUTLINE);
+        rect(22, baseY + 8, 3, 3, hColor);
+      }
+    } else if (cfg.hair === 5) {
+      // Cozy knit beanie
+      rect(7, baseY + 8, 18, 6, OUTLINE);
+      rect(8, baseY + 9, 16, 4, hColor);
+      rect(7, baseY + 12, 18, 2, hShade);
+    } else if (cfg.hair === 6 && !side) {
+      // Ribbon hair clip
+      rect(21, baseY + 11, 5, 3, OUTLINE);
+      rect(22, baseY + 12, 3, 1, PINK);
+    }
+  }
+
+  // 3. Accessories (glasses across eyes / cozy scarf or bow around neck)
+  const headTop = sheetRow === 3 ? baseY + 15 : baseY + 11;
+  if (!back && (cfg.accessory === 1 || cfg.accessory === 2)) {
+    const glCol = cfg.accessory === 2 ? "#bd4664" : OUTLINE;
+    const eyeY = headTop + 12;
+    if (side) {
+      rect(18, eyeY, 6, 4, glCol);
+      rect(19, eyeY + 1, 4, 2, CREAM);
+    } else {
+      rect(9, eyeY, 5, 4, glCol);
+      rect(18, eyeY, 5, 4, glCol);
+      rect(14, eyeY + 1, 4, 1, glCol);
+      rect(10, eyeY + 1, 3, 2, CREAM);
+      rect(19, eyeY + 1, 3, 2, CREAM);
+    }
+  }
+  if (cfg.accessory >= 3) {
+    const scarfY = torsoTop - 1;
+    const scarfCol = cfg.accessory === 4 ? "#bd4664" : PINK;
+    rect(tx + 1, scarfY, tw - 2, 3, OUTLINE);
+    rect(tx + 2, scarfY + 1, tw - 4, 1, scarfCol);
+  }
+
+  // 4. Hats & Gaming Headsets
+  if (hat.color) {
+    const hCol = pastel(hat.color, .22);
+    const hBand = pastel(hat.band || OUTLINE, .15);
+    const hatY = Math.max(2, headTop - 1);
+    if (cfg.headset < 3) {
+      rect(7, hatY, 18, 2, hBand);
+      rect(8, hatY, 16, 1, hCol);
+      if (side) {
+        rect(12, hatY + 8, 5, 8, OUTLINE);
+        rect(13, hatY + 9, 3, 6, hCol);
+      } else {
+        rect(4, hatY + 8, 3, 8, OUTLINE);
+        rect(5, hatY + 9, 2, 6, hCol);
+        rect(25, hatY + 8, 3, 8, OUTLINE);
+        rect(25, hatY + 9, 2, 6, hCol);
+      }
+      if (hat.ears) {
+        rect(7, Math.max(0, hatY - 4), 5, 4, OUTLINE);
+        rect(8, Math.max(1, hatY - 3), 3, 3, hCol);
+        rect(20, Math.max(0, hatY - 4), 5, 4, OUTLINE);
+        rect(21, Math.max(1, hatY - 3), 3, 3, hCol);
+      }
+    } else if (hat.crown) {
+      rect(10, Math.max(0, hatY - 4), 12, 4, OUTLINE);
+      rect(11, Math.max(1, hatY - 3), 10, 2, hCol);
+      rect(15, Math.max(1, hatY - 3), 2, 1, PINK);
+    } else {
+      rect(8, Math.max(0, hatY - 3), 16, 5, OUTLINE);
+      rect(9, Math.max(1, hatY - 2), 14, 3, hCol);
+      rect(6, hatY + 1, 20, 2, hBand);
+    }
+  }
+
+  // 5. Smoking / Coffee / Candy Props (clearly animated in 2 frames!)
+  if (isSmoke || isCoffee || isCandy) {
+    if (isSmoke) {
+      const cigY = fMod === 0 ? headTop + 16 : torsoTop + 2;
+      const cigX = fMod === 0 ? 20 : 22;
+      rect(cigX, cigY, 5, 2, OUTLINE);
+      rect(cigX + 1, cigY, 3, 1, CREAM);
+      rect(cigX + 4, cigY, 2, 2, "#e6915c");
+      if (fMod === 1) {
+        rect(22, headTop + 11, 2, 2, CREAM);
+        rect(24, headTop + 7, 2, 2, LAVENDER);
+        rect(25, headTop + 3, 2, 2, CREAM);
+        rect(27, headTop, 2, 2, LAVENDER);
+      }
+    } else if (isCoffee) {
+      const cupY = fMod === 0 ? torsoTop - 1 : headTop + 15;
+      rect(21, cupY, 5, 6, OUTLINE);
+      rect(22, cupY + 1, 3, 4, "#a67e68");
+      rect(22, cupY, 3, 1, CREAM);
+      rect(23, cupY - 3, 2, 2, CREAM);
+    } else if (isCandy) {
+      const candY = fMod === 0 ? torsoTop - 1 : headTop + 15;
+      rect(23, candY + 3, 1, 5, CREAM);
+      rect(21, candY, 5, 4, OUTLINE);
+      rect(22, candY + 1, 3, 2, PINK);
+    }
+  }
+
+  ctx.restore();
+}
+
 export function drawAvatarSheet(canvas, avatarCode) {
   const cfg = normalizeAvatarCode(avatarCode);
-  canvas.width = WIDTH * 7;
-  canvas.height = HEIGHT * 13;
+  canvas.width = CELL_W * 7;
+  canvas.height = CELL_H * 13;
   const ctx = canvas.getContext("2d");
-  const draw = (col, row, dir, action, frame) => drawChibiFrame(ctx, col * WIDTH, row * HEIGHT, cfg, dir, action, frame);
+  const draw = (col, row, dir, action, frame) => drawChibiFrame(ctx, col * CELL_W, row * CELL_H, cfg, dir, action, frame);
 
   ["down", "up", "right", "left"].forEach((dir, row) => {
     draw(0, row, dir, "idle", 0);
@@ -412,13 +640,13 @@ export function getAvatarSheetUrl(avatarCode, fallbackColor = 0) {
 }
 
 export function drawClerkSheet(canvas) {
-  canvas.width = WIDTH * 4;
-  canvas.height = HEIGHT * serviceActions.length;
+  canvas.width = CELL_W * 4;
+  canvas.height = CELL_H * serviceActions.length;
   const ctx = canvas.getContext("2d");
   const clerk = normalizeAvatarCode("100040");
   serviceActions.forEach((pose, row) => {
     for (let frame = 0; frame < 4; frame++) {
-      drawChibiFrame(ctx, frame * WIDTH, row * HEIGHT, clerk, pose === "idle" ? "down" : "left", pose, frame);
+      drawChibiFrame(ctx, frame * CELL_W, row * CELL_H, clerk, pose === "idle" ? "down" : "left", pose, frame);
     }
   });
 }
@@ -438,13 +666,16 @@ function renderAvatar(canvas, avatarCode, action, frame, dir, height) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
   const source = document.createElement("canvas");
-  source.width = WIDTH;
-  source.height = HEIGHT;
+  source.width = CELL_W;
+  source.height = CELL_H;
   drawChibiFrame(source.getContext("2d"), 0, 0, normalizeAvatarCode(avatarCode), dir, action, frame);
-  const scale = Math.max(1, Math.floor(Math.min(canvas.width / WIDTH, canvas.height / height)));
-  const x = Math.floor((canvas.width - WIDTH * scale) / 2);
-  const y = Math.floor((canvas.height - height * scale) / 2);
-  ctx.drawImage(source, 0, 0, WIDTH, height, x, y, WIDTH * scale, height * scale);
+  const isPortrait = height < HEIGHT;
+  const srcY = isPortrait ? 20 : 0;
+  const srcH = isPortrait ? 28 : CELL_H;
+  const scale = Math.max(1, Math.floor(Math.min(canvas.width / CELL_W, canvas.height / srcH)));
+  const x = Math.floor((canvas.width - CELL_W * scale) / 2);
+  const y = Math.floor((canvas.height - srcH * scale) / 2);
+  ctx.drawImage(source, 0, srcY, CELL_W, srcH, x, y, CELL_W * scale, srcH * scale);
 }
 
 export function renderAvatarPreview(canvas, avatarCode, action = "idle", frame = 0, dir = "down") {

@@ -30,8 +30,8 @@
 .cafe-fullscreen .scene[data-canvas-world] { box-shadow: none; outline: 2px solid #6b5b7b; }
 .scene[data-canvas-world] .cafe-avatars { container-type: inline-size; }
 .scene[data-canvas-world] .cafe-visitor {
-  width: calc(16 * var(--world-pixel, 1px));
-  height: calc(32 * var(--world-pixel, 1px));
+  width: calc(20 * var(--world-pixel, 1px));
+  height: calc(40 * var(--world-pixel, 1px));
   margin-top: 0;
 }
 .scene[data-canvas-world] .cafe-visitor.seated { transform: translate(-50%, -100%); }
