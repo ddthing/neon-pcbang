@@ -667,10 +667,10 @@ body.tycoon-v2-mode dialog {
   .tv2-exp-bar { width: 58px; height: 5px; }
   .tv2-pill { padding: 1px 5px; font-size: 10px; }
   .tv2-pill-rep { display: none; }
-  .tv2-hud-right { padding: 3px 5px; }
+  .tv2-hud-right { padding: 3px 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 158px; }
   .tv2-clock { font-size: 10px; padding: 1px 5px; }
   .tv2-speeds button { min-width: 20px; height: 20px; font-size: 10px; }
-  .tv2-quests { top: calc(78px + env(safe-area-inset-top)); }
-  .tv2-peak { top: calc(78px + env(safe-area-inset-top)); font-size: 10px; }
+  .tv2-quests { top: calc(102px + env(safe-area-inset-top)); }
+  .tv2-peak { top: calc(102px + env(safe-area-inset-top)); font-size: 10px; }
   .tv2-grid { grid-template-columns: 1fr; }
 }
