@@ -27,6 +27,10 @@ PALETTES = {
                "apron": (0xFD, 0xBE, 0xD8), "apron-sh": (0xC8, 0x85, 0x9A), "cheek": (0xF7, 0xB5, 0xA9),
                "mop": (0xD6, 0xD2, 0xD6), "mop-sh": (0xA4, 0x96, 0x94), "mop-b": (0x9A, 0x97, 0xA6), "handle": (0xAD, 0x9B, 0x89),
                "mop-c": (0xC5, 0xB1, 0xB2)},
+    "squirrel": {**COMMON, "fur": (0xDE, 0x9D, 0x76), "fur-sh": (0xA0, 0x66, 0x52), "cream": (0xFE, 0xE8, 0xD0),
+                 "patch": (0x7E, 0x53, 0x49), "orange": (0xEE, 0x8E, 0x5E), "blue": (0xA5, 0xCC, 0xE8),
+                 "blue-sh": (0x80, 0x92, 0xB9), "cheek": (0xF8, 0xB5, 0x9A), "wrench": (0xCC, 0xC2, 0xC4),
+                 "wrench-sh": (0xB3, 0x9C, 0x99), "wrench-d": (0x80, 0x74, 0x7F)},
     "bear": {**COMMON, "fur": (0xD4, 0x9A, 0x88), "fur-sh": (0xB0, 0x76, 0x6E), "tan": (0xFD, 0xDD, 0xBC),
              "apron": (0xFE, 0xC2, 0xDA), "apron-sh": (0xF2, 0xA2, 0xB8), "heart": (0xE8, 0x7F, 0x9A)},
 }
@@ -34,12 +38,13 @@ BASE = {
     "cat": ["outline", "fur", "cream", "mint", "mint-sh", "lav", "lav-sh", "sky", "pink", "eye", "gray", "taupe"],
     "bear": ["outline", "fur", "fur-sh", "tan", "apron", "apron-sh", "heart", "pink"],
     "calico": ["outline", "fur", "orange", "patch", "apron", "apron-sh", "cheek"],
+    "squirrel": ["outline", "fur", "fur-sh", "cream", "patch", "orange", "blue", "blue-sh", "cheek"],
 }
 KEY = {"outline": "o", "fur": "#", "cream": ".", "mint": "m", "mint-sh": "M", "lav": "L", "lav-sh": "V", "sky": "s",
        "pink": "p", "eye": "y", "mouth": "r", "gray": "g", "taupe": "t", "bread": "b", "bread-sh": "B", "wood": "w",
        "kbd": "k", "fur-sh": "f", "tan": "n", "apron": "a", "apron-sh": "A", "heart": "h", "teal": "T", "steel": "S",
        "steel-sh": "Z", "orange": "O", "patch": "P", "cheek": "c", "mop": "1", "mop-sh": "2", "mop-b": "3",
-       "handle": "4", "mop-c": "5"}
+       "handle": "4", "mop-c": "5", "blue": "u", "blue-sh": "U", "wrench": "6", "wrench-sh": "7", "wrench-d": "8"}
 
 S0 = 657 / 40
 GX0, GY0 = 1158 - 2 * S0, 388 - 8 * S0
@@ -51,6 +56,8 @@ ap.add_argument("--fit", default=None)
 ap.add_argument("--allow", default="")
 ap.add_argument("--drop", default="")
 ap.add_argument("--cut-below", type=int, default=None)
+ap.add_argument("--width", type=int, default=32, help="cell width (wide characters such as a big tail: 64)")
+ap.add_argument("--anchor-x", type=int, default=None, help="with --fit: source x that lands on the cell centre (e.g. between the feet)")
 ap.add_argument("--patch", type=int, default=0,
                 help="dark fur patches: dark areas thicker than this many source px become 'patch' instead of outline")
 a = ap.parse_args()
@@ -80,15 +87,17 @@ if a.fit:
     clip = np.zeros_like(fg); clip[fy0:fy1, fx0:fx1] = True; fg &= clip
     S = (fy1 - fy0) / 40; GY = fy0 - 8 * S
     body = fg & ~np.isin(idx, list(drop)) & (idx != o)
-    GX = np.where(body)[1].mean() - 16 * S
+    cx = a.anchor_x if a.anchor_x is not None else np.where(body)[1].mean()
+    GX = cx - (a.width / 2) * S
 else:
     lab, k = ndimage.label(fg); fg = lab == (np.argmax(ndimage.sum(fg, lab, range(1, k + 1))) + 1)
-    S, GX, GY = S0, GX0, GY0
+    S, GX, GY = S0, GX0 + (32 - a.width) / 2 * S0, GY0
 if a.cut_below: fg[a.cut_below:] = False
 
-out = np.full((48, 32), -1)
+CW = a.width
+out = np.full((48, CW), -1)
 for ty in range(48):
-    for tx in range(32):
+    for tx in range(CW):
         y0, y1 = int(GY + ty * S), int(GY + (ty + 1) * S); x0, x1 = int(GX + tx * S), int(GX + (tx + 1) * S)
         if y1 <= 0 or x1 <= 0 or y0 >= H or x0 >= W: continue
         mm = fg[max(0, y0):y1, max(0, x0):x1]; ii = idx[max(0, y0):y1, max(0, x0):x1]
@@ -99,7 +108,7 @@ for ty in range(48):
 def neighbours(y, x, r=1):
     for dy in range(-r, r + 1):
         for dx in range(-r, r + 1):
-            if (dy or dx) and 0 <= y + dy < 48 and 0 <= x + dx < 32: yield out[y + dy, x + dx]
+            if (dy or dx) and 0 <= y + dy < 48 and 0 <= x + dx < CW: yield out[y + dy, x + dx]
 
 # outline pixels that only outlined a dropped prop: no body colour anywhere around them
 for _ in range(3):
@@ -113,8 +122,8 @@ for (y, x), v in np.ndenumerate(out):
     if v < 0: continue
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
         yy, xx = y + dy, x + dx
-        if not (0 <= yy < 48 and 0 <= xx < 32) or out[yy, xx] < 0: edge[y, x] = o; break
-rgba = np.zeros((48, 32, 4), np.uint8)
+        if not (0 <= yy < 48 and 0 <= xx < CW) or out[yy, xx] < 0: edge[y, x] = o; break
+rgba = np.zeros((48, CW, 4), np.uint8)
 for (y, x), v in np.ndenumerate(edge):
     if v >= 0: rgba[y, x, :3] = PAL[use[v]]; rgba[y, x, 3] = 255
 Image.fromarray(rgba).save(a.out)

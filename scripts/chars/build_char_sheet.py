@@ -18,6 +18,7 @@ CW, CH, LEG = 32, 48, 43          # rows >= LEG are legs/feet
 def L(n): return np.array(Image.open(F + n + '.png').convert('RGBA'))
 views = {'down': L('front'), 'up': L('back'), 'right': L('side_right')}
 views['left'] = np.array(ImageOps.mirror(Image.fromarray(views['right'])))
+CW = views['down'].shape[1]  # 32, or wider for big tails (feet stay on the cell centre)
 
 def blank(): return np.zeros((CH, CW, 4), np.uint8)
 def paste(dst, src, dy=0, dx=0, rows=slice(0, CH), cols=slice(0, CW)):
@@ -95,6 +96,6 @@ for r, (name, frames) in enumerate(rows):
     for c, f in enumerate(frames): sheet[r*CH:(r+1)*CH, c*CW:(c+1)*CW] = f
     anims[name] = {"row": r, "frames": len(frames)}
 Image.fromarray(sheet).save(OUT + NAME + '.png', optimize=True)
-json.dump({"schema": "pcbang.chars.v1", "image": NAME + ".png", "cell": [CW, CH], "foot": [16, 47],
+json.dump({"schema": "pcbang.chars.v1", "image": NAME + ".png", "cell": [CW, CH], "foot": [CW // 2, 47],
            "fps": 12, "columns": COLS, "animations": anims}, open(OUT + 'animation.json', 'w'), indent=2)
 print(NAME, sheet.shape, os.path.getsize(OUT + NAME + '.png'), list(anims))

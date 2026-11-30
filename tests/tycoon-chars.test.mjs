@@ -62,17 +62,19 @@ function decodePng(buf) {
   return { w, h, px: out };
 }
 
-for (const [name, poses] of [["boss", ["sit_play", "serve_clean", "happy_chat"]], ["bear", []], ["calico", []]]) test(`${name} sheet: 32x48 cells, feet on y=47, binary alpha, warm-brown outline, no pure black/white`, () => {
+for (const [name, poses] of [["boss", ["sit_play", "serve_clean", "happy_chat"]], ["bear", []], ["calico", []], ["squirrel", []]]) test(`${name} sheet: 32x48 cells, feet on y=47, binary alpha, warm-brown outline, no pure black/white`, () => {
   const meta = JSON.parse(readFileSync(new URL(`public/assets/chars/${name}/animation.json`, root), "utf8"));
-  assert.deepEqual(meta.cell, [32, 48]);
-  assert.deepEqual(meta.foot, [16, 47]);
+  const [cw, ch] = meta.cell;
+  assert.equal(ch, 48);
+  assert.ok(cw === 32 || cw === 64, "32 wide, or 64 for big tails");
+  assert.deepEqual(meta.foot, [cw / 2, 47], "feet centred on the cell floor");
   assert.equal(meta.fps, 12);
   for (const a of ["idle_down", "idle_up", "idle_right", "idle_left", "walk_down", "walk_up", "walk_right", "walk_left", ...poses]) {
     assert.ok(meta.animations[a], a);
   }
   const { w, h, px } = decodePng(readFileSync(new URL(`public/assets/chars/${name}/${meta.image}`, root)));
-  assert.equal(w, meta.columns * 32);
-  assert.equal(h, Object.keys(meta.animations).length * 48);
+  assert.equal(w, meta.columns * cw);
+  assert.equal(h, Object.keys(meta.animations).length * ch);
   const colors = new Set();
   for (let i = 0; i < w * h; i++) {
     const a = px[i * 4 + 3];
@@ -85,8 +87,8 @@ for (const [name, poses] of [["boss", ["sit_play", "serve_clean", "happy_chat"]]
   for (const a of ["idle_down", "idle_up", "idle_right", "walk_down"]) {
     const row = meta.animations[a].row;
     let top = 48, bottom = -1;
-    for (let y = 0; y < 48; y++) for (let x = 0; x < 32; x++) {
-      if (px[((row * 48 + y) * w + x) * 4 + 3]) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
+    for (let y = 0; y < 48; y++) for (let x = 0; x < cw; x++) {
+      if (px[((row * 48 + y) * w + (meta.animations[a].col0 || 0) + x) * 4 + 3]) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
     }
     assert.equal(bottom, 47, `${a} feet on y=47`);
     assert.ok(bottom - top + 1 >= 31 && bottom - top + 1 <= 42, `${a} height ${bottom - top + 1}`);

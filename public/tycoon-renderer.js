@@ -257,7 +257,7 @@ export function createTycoonRenderer(canvas) {
   const fxLayer = createFxLayer();
   const bossSheet = createCharSheet("boss");
   // Drawn staff sheets (public/assets/chars/<name>/); staff without one keep the code-drawn chibi
-  const staffSheets = { bear_cleaner: createCharSheet("bear"), cat_server: createCharSheet("calico") };
+  const staffSheets = { bear_cleaner: createCharSheet("bear"), cat_server: createCharSheet("calico"), tech_squirrel: createCharSheet("squirrel") };
   let bossPose = null; // { name, pending: true } until the boss stops walking, then { name, until }
   let lastFxNow = null;
 
