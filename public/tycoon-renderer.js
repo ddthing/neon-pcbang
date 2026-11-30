@@ -6,6 +6,7 @@ import {
 } from "./tycoon-engine.mjs";
 import { createFxLayer } from "./tycoon-fx.js";
 import { createCharSheet } from "./tycoon-chars.js";
+import { createZonePlates } from "./tycoon-zones.js";
 
 const INK = "#5c4742";
 const CREAM = "#f7efe5";
@@ -257,6 +258,8 @@ export function createTycoonRenderer(canvas) {
   const fxLayer = createFxLayer();
   const bossSheet = createCharSheet("boss");
   // Drawn staff sheets (public/assets/chars/<name>/); staff without one keep the code-drawn chibi
+  // Zone floor plates (Notion 7-C step 3); zones without a plate keep the code-drawn floor
+  const zonePlates = createZonePlates(["solo"]);
   const staffSheets = { bear_cleaner: createCharSheet("bear"), cat_server: createCharSheet("calico"), tech_squirrel: createCharSheet("squirrel"), dog_manager: createCharSheet("dog") };
   let bossPose = null; // { name, pending: true } until the boss stops walking, then { name, until }
   let lastFxNow = null;
@@ -430,6 +433,7 @@ export function createTycoonRenderer(canvas) {
 
     // 5. Render 6 Zones (Pastel Floor Rugs, Unique Table Silhouettes, or Locked Veils)
     const unlockedSet = new Set(state.unlockedZones || ["starter"]);
+    zonePlates.track(unlockedSet, now);
     const zonePal = {
       starter: ["#e8f2df", "#b2d9bf"],
       solo: ["#fae0ea", "#f0b6ca"],
@@ -443,6 +447,13 @@ export function createTycoonRenderer(canvas) {
       const unlocked = unlockedSet.has(zone.id);
       const { x, y, w, h: zh } = zone.rect;
       const pal = zonePal[zone.style] || zonePal.starter;
+
+      if (unlocked && zonePlates.draw(ctx, zone, now)) {
+        // plate paints floor, walls, booths and rugs; only the PCs/desks are drawn on top
+        const tierP = state.zonePcTier[zone.id] || 1;
+        for (const s of zone.seats) drawMonitorAndDesk(ctx, s, tierP, state.seatStates[s.id], now);
+        continue;
+      }
 
       r(ctx, x, y, w, zh, INK);
       r(ctx, x + 2, y + 2, w - 4, zh - 4, unlocked ? pal[0] : "#dfd5cc");
