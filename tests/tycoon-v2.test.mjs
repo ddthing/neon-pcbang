@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  RECIPES, getCookingSpec, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, unlockZone, placeFurniture, removeFurniture, upgradeZonePcs,
   unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, stepSimulation,
   computeDaySummary, completeDay, talkToNpc, giftNpc, computeDecorScore, computeReputation, getUnlockedSeats,
@@ -127,6 +128,48 @@ test("tycoon-v2 engine: customer lifecycle, neglect penalty, daily upkeep, walki
   for (let d = 0; d < 6; d++) completeDay(s);
   assert.equal(s.day, 8);
   assert.equal(s.seasonIndex, 1);
+});
+
+test("tycoon-v2 cooking minigame: 3 cook modes grade accurately and scale order rewards", () => {
+  for (const r of RECIPES) {
+    assert.ok(["timing", "pour", "sequence"].includes(r.cookMode), `valid cookMode for ${r.id}`);
+  }
+  const ramen = getCookingSpec("cup_ramen");
+  assert.equal(evaluateCookingGauge(50, ramen), "perfect");
+  assert.equal(evaluateCookingGauge(35, ramen), "good");
+  assert.equal(evaluateCookingGauge(10, ramen), "miss");
+
+  const tea = getCookingSpec("iced_tea");
+  assert.equal(evaluateCookingGauge(78, tea), "perfect");
+  assert.equal(evaluateCookingGauge(60, tea), "good");
+  assert.equal(evaluateCookingGauge(98, tea), "miss");
+
+  assert.equal(evaluateCookingSequence({ completed: true, mistakes: 0, remainingSec: 1.5, timeLimit: 3.6 }), "perfect");
+  assert.equal(evaluateCookingSequence({ completed: true, mistakes: 1, remainingSec: 1.5, timeLimit: 3.6 }), "good");
+  assert.equal(evaluateCookingSequence({ completed: false, mistakes: 2, remainingSec: 1.0, timeLimit: 3.6 }), "miss");
+
+  const runOrder = (cookQuality, byStaff = false) => {
+    const st = createCleanState();
+    st.minutes = 10 * 60; // non-peak
+    st.seatStates["st-0"] = { occupantId: "c1", need: "order", recipeId: "cup_ramen", vip: false, dirty: false, progress: 0.5 };
+    const h0 = st.hearts;
+    const res = resolveSeatAction(st, "st-0", { byStaff, now: 1000, cookQuality });
+    return { res, heartGain: st.hearts - h0 };
+  };
+
+  const perf = runOrder("perfect");
+  const good = runOrder("good");
+  const miss = runOrder("miss");
+  const staff = runOrder("perfect", true);
+
+  // cup_ramen basePrice = 24 -> perfect 34, good 24, miss 14
+  assert.equal(perf.res.gold, 34);
+  assert.equal(good.res.gold, 24);
+  assert.equal(miss.res.gold, 14);
+  assert.equal(staff.res.gold, 24);
+  assert.equal(perf.heartGain, 7);
+  assert.equal(good.heartGain, 4);
+  assert.equal(miss.heartGain, 3);
 });
 
 test("cafe-tycoon API: saves, returns leaderboard rankings, and cleanly resets member save", async () => {

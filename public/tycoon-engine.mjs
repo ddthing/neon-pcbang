@@ -133,16 +133,80 @@ export const FURNITURE_CATALOG = [
   { id: "garland_set", name: "파스텔 가랜드 전구", category: "rug", cost: 110, decor: 14, w: 2, h: 1, desc: "매장 상단에 알록달록 가랜드와 야간 꼬마전구 장식" },
 ];
 
+export const COOK_QUALITY = {
+  perfect: { id: "perfect", mult: 1.4, bonusHearts: 3, label: "✨ PERFECT!", sound: "level" },
+  good: { id: "good", mult: 1.0, bonusHearts: 0, label: "👍 GOOD!", sound: "coin" },
+  miss: { id: "miss", mult: 0.6, bonusHearts: -1, label: "💨 살짝 탐", sound: "clean" },
+};
+
 export const RECIPES = [
-  { id: "cup_ramen", name: "김치 컵라면", unlockCost: 0, basePrice: 24, baseExp: 12, desc: "PC방 영원한 스테디셀러" },
-  { id: "iced_tea", name: "복숭아 아이스티", unlockCost: 0, basePrice: 22, baseExp: 10, desc: "달콤 시원한 기본 샷추 음료" },
-  { id: "jjagyechi", name: "짜계치 (짜파+계란+치즈)", unlockCost: 280, basePrice: 40, baseExp: 18, desc: "황금 레시피 고단가 시그니처 메뉴" },
-  { id: "bungeoppang", name: "슈크림 붕어빵", unlockCost: 440, basePrice: 44, baseExp: 20, desc: "바삭하고 달콤한 힐링 간식" },
-  { id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 680, basePrice: 56, baseExp: 24, desc: "든든한 한 끼로 높은 수익!" },
-  { id: "eolbaksa", name: "얼박사 (에너지 콤보)", unlockCost: 860, basePrice: 52, baseExp: 22, desc: "밤샘 게이머들이 찾는 필수 드링크" },
-  { id: "ashatchu", name: "아샷추 얼음가득", unlockCost: 1050, basePrice: 54, baseExp: 24, desc: "고정 팬층이 두터운 스페셜 음료" },
-  { id: "seasonal_special", name: "계절 한정 스페셜", unlockCost: 1450, basePrice: 80, baseExp: 32, desc: "계절마다 바뀌는 스페셜 메뉴 (최고 수익!)" },
+  {
+    id: "cup_ramen", name: "김치 컵라면", unlockCost: 0, basePrice: 24, baseExp: 12,
+    desc: "PC방 영원한 스테디셀러",
+    cookMode: "timing", cookIcon: "🍜", cookHint: "황금 불조절 구간에 딱 맞춰 멈추세요!",
+    cookSpeed: 1.05, perfectRange: [42, 58], goodRange: [28, 72],
+  },
+  {
+    id: "iced_tea", name: "복숭아 아이스티", unlockCost: 0, basePrice: 22, baseExp: 10,
+    desc: "달콤 시원한 기본 샷추 음료",
+    cookMode: "pour", cookIcon: "🧋", cookHint: "꾹 눌러서 황금 눈금선에 맞춰 떼세요!",
+    cookSpeed: 0.62, perfectRange: [70, 84], goodRange: [54, 92],
+  },
+  {
+    id: "jjagyechi", name: "짜계치 (짜파+계란+치즈)", unlockCost: 280, basePrice: 40, baseExp: 18,
+    desc: "황금 레시피 고단가 시그니처 메뉴",
+    cookMode: "timing", cookIcon: "🍳", cookHint: "반숙 계란 황금 타이밍에 멈추세요!",
+    cookSpeed: 1.25, perfectRange: [44, 56], goodRange: [30, 70],
+  },
+  {
+    id: "bungeoppang", name: "슈크림 붕어빵", unlockCost: 440, basePrice: 44, baseExp: 20,
+    desc: "바삭하고 달콤한 힐링 간식",
+    cookMode: "sequence", cookIcon: "🐟", cookHint: "표시된 3단계를 순서대로 톡톡 탭하세요!",
+    cookSteps: [["🥣", "반죽"], ["🍮", "슈크림"], ["🔥", "뒤집기"]], cookTimeLimit: 3.6,
+  },
+  {
+    id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 680, basePrice: 56, baseExp: 24,
+    desc: "든든한 한 끼로 높은 수익!",
+    cookMode: "timing", cookIcon: "🍗", cookHint: "바삭한 치킨 황금 불조절에 멈추세요!",
+    cookSpeed: 1.35, perfectRange: [44, 56], goodRange: [31, 69],
+  },
+  {
+    id: "eolbaksa", name: "얼박사 (에너지 콤보)", unlockCost: 860, basePrice: 52, baseExp: 22,
+    desc: "밤샘 게이머들이 찾는 필수 드링크",
+    cookMode: "pour", cookIcon: "⚡", cookHint: "얼음+박카스+사이다 황금 비율에 떼세요!",
+    cookSpeed: 0.72, perfectRange: [72, 84], goodRange: [56, 92],
+  },
+  {
+    id: "ashatchu", name: "아샷추 얼음가득", unlockCost: 1050, basePrice: 54, baseExp: 24,
+    desc: "고정 팬층이 두터운 스페셜 음료",
+    cookMode: "pour", cookIcon: "☕", cookHint: "에스프레소 샷 황금 라인에 맞춰 떼세요!",
+    cookSpeed: 0.76, perfectRange: [73, 85], goodRange: [58, 92],
+  },
+  {
+    id: "seasonal_special", name: "계절 한정 스페셜", unlockCost: 1450, basePrice: 80, baseExp: 32,
+    desc: "계절마다 바뀌는 스페셜 메뉴 (최고 수익!)",
+    cookMode: "sequence", cookIcon: "✨", cookHint: "스페셜 토핑 3단계를 순서대로 완성하세요!",
+    cookSteps: [["🍽️", "접시"], ["🍓", "제철토핑"], ["✨", "마무리"]], cookTimeLimit: 3.3,
+  },
 ];
+
+export function getCookingSpec(recipeId) {
+  return RECIPES.find((r) => r.id === recipeId) || RECIPES[0];
+}
+
+export function evaluateCookingGauge(value, spec) {
+  const [pMin, pMax] = spec?.perfectRange || [42, 58];
+  const [gMin, gMax] = spec?.goodRange || [28, 72];
+  if (value >= pMin && value <= pMax) return "perfect";
+  if (value >= gMin && value <= gMax) return "good";
+  return "miss";
+}
+
+export function evaluateCookingSequence({ completed = false, mistakes = 0, remainingSec = 0, timeLimit = 3.5 } = {}) {
+  if (!completed) return "miss";
+  if (mistakes === 0 && remainingSec >= timeLimit * 0.22) return "perfect";
+  return "good";
+}
 
 export function pcUpgradeCost(zone, tier) {
   return tier === 1 ? Math.round(450 * zone.mult) : Math.round(1100 * zone.mult);
@@ -429,7 +493,7 @@ export function hireOrUpgradeStaff(state, typeId, now = Date.now()) {
   return { ok: true, level: lv + 1 };
 }
 
-export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.now() } = {}) {
+export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.now(), cookQuality = "good" } = {}) {
   const ss = state.seatStates[seatId];
   const seat = getSeatDef(seatId);
   if (!ss || !seat) return { ok: false };
@@ -446,21 +510,24 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     const rec = RECIPES.find((r) => r.id === ss.recipeId) || RECIPES[0];
     const rLv = state.recipes[rec.id] || 1;
     const vipMult = ss.vip ? 1.6 : 1.0;
-    const gold = Math.round(recipeSellPrice(rec, rLv) * vipMult * peakMult * comboMult);
-    const hearts = ss.vip ? 9 : 4;
+    const qDef = byStaff ? COOK_QUALITY.good : (COOK_QUALITY[cookQuality] || COOK_QUALITY.good);
+    const gold = Math.max(1, Math.round(recipeSellPrice(rec, rLv) * vipMult * peakMult * comboMult * qDef.mult));
+    const hearts = Math.max(0, (ss.vip ? 9 : 4) + qDef.bonusHearts);
     ss.need = null;
     ss.recipeId = null;
     ss.vip = false;
     state.dayLedger.served += 1;
     state.stats.served += 1;
     bumpQuest(state, "serve", 1);
-    const label = !byStaff && state.combo >= 2 ? `+${gold}G (🔥${state.combo}콤보!)` : `+${gold}G`;
-    award(state, { gold, hearts, exp: rec.baseExp, ledgerKey: "orders", x: seat.x, y: seat.y - 26, text: label, sound: "coin", fx: "coin" });
+    const comboSuffix = !byStaff && state.combo >= 2 ? ` (🔥${state.combo}콤보!)` : "";
+    const qualityPrefix = qDef.id === "perfect" ? "✨PERFECT! " : qDef.id === "miss" ? "💨살짝 탐 " : "";
+    const label = `${qualityPrefix}+${gold}G${comboSuffix}`;
+    award(state, { gold, hearts, exp: rec.baseExp, ledgerKey: "orders", x: seat.x, y: seat.y - 26, text: label, sound: qDef.sound, fx: "coin" });
     if (!byStaff) {
       state.boss.targetX = seat.x;
       state.boss.targetY = Math.min(WORLD_H - 32, seat.y + 16);
     }
-    return { ok: true, kind: "order", gold };
+    return { ok: true, kind: "order", gold, quality: qDef.id };
   }
 
   if (ss.need === "repair") {

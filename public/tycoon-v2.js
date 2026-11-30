@@ -1,8 +1,8 @@
 // 길모퉁이 PC방 타이쿤 v2 — Interactive Controller, Free-Pan Camera, Bottom Sheets, Cloud Save & Reset
 import { AVATAR_WARDROBE, renderAvatarPreview, renderAvatarPortrait, normalizeAvatarCode, encodeAvatarCode, isSpeciesSheetReady } from "./avatar-sprites.js";
 import {
-  WORLD_W, WORLD_H, TILE, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS,
-  pcUpgradeCost, recipeUpgradeCost, recipeSellPrice,
+  WORLD_W, WORLD_H, TILE, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
+  pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpec, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, expForLevel, unlockZone, canPlaceFurniture, placeFurniture, removeFurniture,
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
@@ -89,6 +89,8 @@ function initTycoonV2() {
   let wardrobeDir = "down";
   let audioCtx = null;
   let ledgerOpen = false;
+  let cookSession = null;
+  let cookSessionSeq = 0;
   let cloudRankings = [];
 
   function playChime(kind) {
@@ -104,6 +106,8 @@ function initTycoonV2() {
         clean: [[587.33, 0.05], [880, 0.08]],
         level: [[523.25, 0.06], [659.25, 0.06], [783.99, 0.06], [1046.5, 0.14]],
         day: [[440, 0.07], [554.37, 0.07], [659.25, 0.12]],
+        tap: [[783.99, 0.04], [1046.5, 0.05]],
+        miss: [[311.13, 0.07], [233.08, 0.11]],
       };
       let t = audioCtx.currentTime;
       for (const [f, d] of (seqs[kind] || seqs.coin)) {
@@ -350,12 +354,13 @@ function initTycoonV2() {
       title.textContent = "🍽️ 매점 오픈키친 레시피";
       const grid = document.createElement("div");
       grid.className = "tv2-grid";
+      const modeLabels = { timing: "🔥 불조절", pour: "🧊 붓기", sequence: "🥞 3콤보" };
       for (const rec of RECIPES) {
         const lv = state.recipes[rec.id] || 0;
         const cost = recipeUpgradeCost(rec, lv);
         const card = document.createElement("div");
         card.className = "tv2-item-card";
-        card.innerHTML = `<div class="tv2-item-head"><span>${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p>${rec.desc} (판매가 ${recipeSellPrice(rec, lv)}G)</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${rec.cookIcon || "🍽️"} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p>${rec.desc} (${modeLabels[rec.cookMode] || "조리"} · 판매가 ${recipeSellPrice(rec, lv)}G)</p>`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (lv > 0 ? " is-pink" : "");
@@ -631,6 +636,336 @@ function initTycoonV2() {
     document.getElementById("tv2-ledger").hidden = false;
   }
 
+  function closeCookingMinigame() {
+    cookSession = null;
+    const wrap = document.getElementById("tv2-cook");
+    if (wrap) wrap.hidden = true;
+  }
+
+  function finishCookingMinigame(quality, customNote = null) {
+    if (!cookSession || cookSession.done) return;
+    const sess = cookSession;
+    sess.done = true;
+    const sid = sess.id;
+    const resEl = document.getElementById("tv2-cook-result");
+    const ss = state.seatStates[sess.seatId];
+
+    if (!ss || ss.need !== "order") {
+      if (resEl) {
+        resEl.hidden = false;
+        resEl.className = "tv2-cook-result is-good";
+        resEl.textContent = "🐾 알바냥이 먼저 서빙했어요!";
+      }
+      setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 420);
+      return;
+    }
+
+    const act = resolveSeatAction(state, sess.seatId, { byStaff: false, cookQuality: quality });
+    if (act.ok) {
+      renderer.queueBossPose("serve_clean");
+      flushEvents();
+      persistLocalSave(state);
+      renderHud();
+      renderQuests();
+    }
+    if (quality === "miss") playChime("miss");
+    const qDef = COOK_QUALITY[quality] || COOK_QUALITY.good;
+    if (resEl) {
+      resEl.hidden = false;
+      resEl.className = `tv2-cook-result is-${qDef.id}`;
+      const suffix = act.ok ? ` +${act.gold}G` : "";
+      resEl.textContent = `${customNote || qDef.label}${suffix}`;
+    }
+    setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 480);
+  }
+
+  function startCookingMinigame(seatId) {
+    const ss = state.seatStates[seatId];
+    if (!ss || ss.need !== "order") return false;
+    const wrap = document.getElementById("tv2-cook");
+    const stage = document.getElementById("tv2-cook-stage");
+    const resEl = document.getElementById("tv2-cook-result");
+    if (!wrap || !stage) {
+      const act = resolveSeatAction(state, seatId, { byStaff: false, cookQuality: "good" });
+      if (act.ok) {
+        renderer.queueBossPose("serve_clean");
+        flushEvents(); persistLocalSave(state); renderHud(); renderQuests();
+      }
+      return act.ok;
+    }
+
+    closeSheet();
+    const spec = getCookingSpec(ss.recipeId);
+    const modeTagMap = { timing: "🔥 불조절", pour: "🧊 붓기", sequence: "🥞 3콤보" };
+    document.getElementById("tv2-cook-icon").textContent = spec.cookIcon || "🍜";
+    document.getElementById("tv2-cook-name").textContent = spec.name;
+    document.getElementById("tv2-cook-mode").textContent = modeTagMap[spec.cookMode] || "🍳 조리";
+    document.getElementById("tv2-cook-hint").textContent = spec.cookHint;
+    const vipEl = document.getElementById("tv2-cook-vip");
+    if (vipEl) vipEl.hidden = !ss.vip;
+    if (resEl) { resEl.hidden = true; resEl.textContent = ""; }
+
+    // Walk boss to open kitchen stove while cooking
+    state.boss.targetX = KITCHEN_ANCHOR.x;
+    state.boss.targetY = KITCHEN_ANCHOR.y;
+    playChime("tap");
+
+    stage.replaceChildren();
+    const id = ++cookSessionSeq;
+
+    if (spec.cookMode === "timing") {
+      const [gMin, gMax] = spec.goodRange;
+      const [pMin, pMax] = spec.perfectRange;
+      const track = document.createElement("div");
+      track.className = "tv2-cook-track";
+      const zGood = document.createElement("div");
+      zGood.className = "tv2-cook-zone-good";
+      zGood.style.left = `${gMin}%`;
+      zGood.style.width = `${gMax - gMin}%`;
+      const zPerf = document.createElement("div");
+      zPerf.className = "tv2-cook-zone-perfect";
+      zPerf.style.left = `${pMin}%`;
+      zPerf.style.width = `${pMax - pMin}%`;
+      const needle = document.createElement("div");
+      needle.className = "tv2-cook-needle";
+      needle.style.left = "6%";
+      track.append(zGood, zPerf, needle);
+
+      const scale = document.createElement("div");
+      scale.className = "tv2-cook-scale-row";
+      scale.innerHTML = "<span>약불</span><span>★ 황금 타이밍 ★</span><span>강불</span>";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tv2-btn is-mint tv2-cook-action-btn";
+      btn.textContent = "🔥 지금 멈추기! (Space)";
+      const triggerStop = (e) => {
+        e?.preventDefault?.();
+        if (!cookSession || cookSession.id !== id || cookSession.done) return;
+        const q = evaluateCookingGauge(cookSession.pos, spec);
+        finishCookingMinigame(q);
+      };
+      btn.addEventListener("pointerdown", triggerStop);
+      stage.append(track, scale, btn);
+
+      cookSession = {
+        id, seatId, spec, mode: "timing", done: false,
+        pos: 6, dir: 1, needle, triggerStop,
+      };
+    } else if (spec.cookMode === "pour") {
+      const [gMin, gMax] = spec.goodRange;
+      const [pMin, pMax] = spec.perfectRange;
+      const cupRow = document.createElement("div");
+      cupRow.className = "tv2-cook-pour-wrap";
+
+      const cup = document.createElement("div");
+      cup.className = "tv2-cook-cup";
+      const zGood = document.createElement("div");
+      zGood.className = "tv2-cook-cup-good";
+      zGood.style.bottom = `${gMin}%`;
+      zGood.style.height = `${gMax - gMin}%`;
+      const zPerf = document.createElement("div");
+      zPerf.className = "tv2-cook-cup-perfect";
+      zPerf.style.bottom = `${pMin}%`;
+      zPerf.style.height = `${pMax - pMin}%`;
+      const liquid = document.createElement("div");
+      liquid.className = "tv2-cook-liquid";
+      if (spec.id === "eolbaksa") liquid.style.background = "linear-gradient(180deg, #f8e185 0%, #e7b848 100%)";
+      else if (spec.id === "ashatchu") liquid.style.background = "linear-gradient(180deg, #b88462 0%, #734c3a 100%)";
+      cup.append(liquid, zGood, zPerf);
+
+      const meta = document.createElement("div");
+      meta.className = "tv2-cook-pour-meta";
+      const pctRow = document.createElement("div");
+      pctRow.className = "tv2-cook-pour-pct";
+      const pctLabel = document.createElement("strong");
+      pctLabel.textContent = "0%";
+      pctRow.innerHTML = `<span>목표: ${pMin}~${pMax}%</span>`;
+      pctRow.append(pctLabel);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tv2-btn is-pink tv2-cook-action-btn";
+      btn.textContent = "🧊 꾹 눌러서 붓기 (Space)";
+
+      const startPour = (e) => {
+        e?.preventDefault?.();
+        if (!cookSession || cookSession.id !== id || cookSession.done) return;
+        cookSession.holding = true;
+        cookSession.started = true;
+        btn.classList.add("is-holding");
+        btn.textContent = "🫧 붓는 중... 눈금에 떼기!";
+      };
+      const releasePour = () => {
+        if (!cookSession || cookSession.id !== id || cookSession.done || !cookSession.holding) return;
+        cookSession.holding = false;
+        btn.classList.remove("is-holding");
+        const q = evaluateCookingGauge(cookSession.fill, spec);
+        finishCookingMinigame(q);
+      };
+      btn.addEventListener("pointerdown", startPour);
+      meta.append(pctRow, btn);
+      cupRow.append(cup, meta);
+      stage.append(cupRow);
+
+      cookSession = {
+        id, seatId, spec, mode: "pour", done: false,
+        fill: 0, holding: false, started: false, liquid, pctLabel, startPour, releasePour,
+      };
+    } else {
+      const steps = spec.cookSteps || [["🥣", "반죽"], ["🍮", "속재료"], ["🔥", "완성"]];
+      const timeLimit = spec.cookTimeLimit || 3.4;
+
+      const timerWrap = document.createElement("div");
+      timerWrap.className = "tv2-cook-timer-bar";
+      const timerFill = document.createElement("i");
+      timerWrap.append(timerFill);
+
+      const stepRow = document.createElement("div");
+      stepRow.className = "tv2-cook-steps";
+      const stepChips = steps.map(([ico, lbl], idx) => {
+        const chip = document.createElement("div");
+        chip.className = "tv2-cook-step-chip" + (idx === 0 ? " is-current" : "");
+        chip.textContent = `${idx + 1}. ${ico} ${lbl}`;
+        stepRow.append(chip);
+        return chip;
+      });
+
+      const orderIdx = [0, 1, 2];
+      for (let i = orderIdx.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [orderIdx[i], orderIdx[j]] = [orderIdx[j], orderIdx[i]];
+      }
+      if (orderIdx[0] === 0 && orderIdx[1] === 1 && orderIdx[2] === 2) {
+        [orderIdx[0], orderIdx[2]] = [orderIdx[2], orderIdx[0]];
+      }
+
+      const pad = document.createElement("div");
+      pad.className = "tv2-cook-pad";
+      const padBtns = [];
+      const tapSlot = (slotIdx) => {
+        if (!cookSession || cookSession.id !== id || cookSession.done) return;
+        const pickedStep = orderIdx[slotIdx];
+        if (pickedStep === cookSession.stepIndex) {
+          playChime("tap");
+          stepChips[cookSession.stepIndex].classList.remove("is-current");
+          stepChips[cookSession.stepIndex].classList.add("is-done");
+          stepChips[cookSession.stepIndex].textContent = `✓ ${steps[cookSession.stepIndex][0]} ${steps[cookSession.stepIndex][1]}`;
+          cookSession.stepIndex += 1;
+          if (cookSession.stepIndex >= steps.length) {
+            const q = evaluateCookingSequence({
+              completed: true,
+              mistakes: cookSession.mistakes,
+              remainingSec: cookSession.remaining,
+              timeLimit,
+            });
+            finishCookingMinigame(q);
+          } else {
+            stepChips[cookSession.stepIndex].classList.add("is-current");
+          }
+        } else {
+          playChime("miss");
+          cookSession.mistakes += 1;
+          const b = padBtns[slotIdx];
+          if (b) {
+            b.classList.remove("is-wrong");
+            void b.offsetWidth;
+            b.classList.add("is-wrong");
+          }
+          if (cookSession.mistakes >= 2) {
+            finishCookingMinigame("miss", "💨 재료 순서 실수!");
+          }
+        }
+      };
+
+      orderIdx.forEach((stepIdx, slotIdx) => {
+        const [ico, lbl] = steps[stepIdx];
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tv2-cook-pad-btn";
+        b.innerHTML = `<span>${ico}</span><strong>${lbl}</strong><small>키 ${slotIdx + 1}</small>`;
+        b.addEventListener("pointerdown", (e) => { e.preventDefault(); tapSlot(slotIdx); });
+        padBtns.push(b);
+        pad.append(b);
+      });
+
+      stage.append(timerWrap, stepRow, pad);
+      cookSession = {
+        id, seatId, spec, mode: "sequence", done: false,
+        stepIndex: 0, mistakes: 0, remaining: timeLimit, timeLimit, timerFill, tapSlot,
+      };
+    }
+
+    wrap.hidden = false;
+    return true;
+  }
+
+  function stepCookingMinigame(dt) {
+    if (!cookSession || cookSession.done) return;
+    const ss = state.seatStates[cookSession.seatId];
+    if (!ss || ss.need !== "order") {
+      finishCookingMinigame("good");
+      return;
+    }
+    if (cookSession.mode === "timing") {
+      cookSession.pos += cookSession.dir * (cookSession.spec.cookSpeed || 1.1) * 100 * dt;
+      if (cookSession.pos >= 96) { cookSession.pos = 96; cookSession.dir = -1; }
+      else if (cookSession.pos <= 4) { cookSession.pos = 4; cookSession.dir = 1; }
+      cookSession.needle.style.left = `${cookSession.pos.toFixed(1)}%`;
+    } else if (cookSession.mode === "pour") {
+      if (cookSession.holding) {
+        cookSession.fill = Math.min(100, cookSession.fill + (cookSession.spec.cookSpeed || 0.65) * 100 * dt);
+        cookSession.liquid.style.height = `${cookSession.fill.toFixed(1)}%`;
+        cookSession.pctLabel.textContent = `${Math.round(cookSession.fill)}%`;
+        if (cookSession.fill >= 99) {
+          cookSession.holding = false;
+          finishCookingMinigame("miss", "💧 컵이 넘쳤어요!");
+        }
+      }
+    } else if (cookSession.mode === "sequence") {
+      cookSession.remaining = Math.max(0, cookSession.remaining - dt);
+      const ratio = Math.max(0, Math.min(100, (cookSession.remaining / cookSession.timeLimit) * 100));
+      cookSession.timerFill.style.width = `${ratio.toFixed(1)}%`;
+      if (ratio < 30) cookSession.timerFill.style.background = "#e26f6c";
+      if (cookSession.remaining <= 0) {
+        finishCookingMinigame("miss", "⏰ 시간 초과!");
+      }
+    }
+  }
+
+  window.addEventListener("pointerup", () => {
+    if (cookSession?.mode === "pour" && cookSession.holding && !cookSession.done) {
+      cookSession.releasePour();
+    }
+  });
+  window.addEventListener("pointercancel", () => {
+    if (cookSession?.mode === "pour" && cookSession.holding && !cookSession.done) {
+      cookSession.releasePour();
+    }
+  });
+  window.addEventListener("keydown", (e) => {
+    if (!cookSession || cookSession.done) return;
+    if (e.key === "Escape") { e.preventDefault(); closeCookingMinigame(); return; }
+    if (cookSession.mode === "timing" && (e.code === "Space" || e.key === "Enter")) {
+      e.preventDefault();
+      cookSession.triggerStop();
+    } else if (cookSession.mode === "pour" && e.code === "Space" && !e.repeat) {
+      e.preventDefault();
+      cookSession.startPour();
+    } else if (cookSession.mode === "sequence" && (e.key === "1" || e.key === "2" || e.key === "3")) {
+      e.preventDefault();
+      cookSession.tapSlot(Number(e.key) - 1);
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    if (!cookSession || cookSession.done) return;
+    if (cookSession.mode === "pour" && e.code === "Space" && cookSession.holding) {
+      e.preventDefault();
+      cookSession.releasePour();
+    }
+  });
+  document.getElementById("tv2-cook-close")?.addEventListener("click", closeCookingMinigame);
+
   // Fixed Full-Fit Camera Pointer Events (crisp tap/click hit-testing, no pan/zoom drift)
   let tapStart = null;
 
@@ -675,6 +1010,11 @@ function initTycoonV2() {
 
     const hit = renderer.hitTest(e.clientX, e.clientY);
     if (hit?.kind === "seat-task") {
+      const ss = state.seatStates[hit.seatId];
+      if (ss?.need === "order") {
+        startCookingMinigame(hit.seatId);
+        return;
+      }
       const act = resolveSeatAction(state, hit.seatId, { byStaff: false });
       if (act.ok) {
         renderer.queueBossPose("serve_clean");
@@ -811,9 +1151,14 @@ function initTycoonV2() {
     const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
     if (onb?.hidden !== false && !ledgerOpen) {
-      const { endOfDay } = stepSimulation(state, dt, Date.now());
+      if (cookSession) stepCookingMinigame(dt);
+      const simDt = cookSession ? dt * 0.25 : dt;
+      const { endOfDay } = stepSimulation(state, simDt, Date.now());
       flushEvents();
-      if (endOfDay) showLedgerModal();
+      if (endOfDay) {
+        if (cookSession) closeCookingMinigame();
+        showLedgerModal();
+      }
     }
     renderer.render(state, { buildItemId, hoverTile, now });
     if (now - lastHudSync > 350) {
@@ -834,6 +1179,7 @@ function initTycoonV2() {
     getState: () => state,
     openTab: openSheet,
     openLedger: showLedgerModal,
+    openCook: startCookingMinigame,
     resetAll: () => { localStorage.removeItem(CLEAN_FLAG); localStorage.removeItem(SAVE_KEY); },
     ready: () => isSpeciesSheetReady(),
   };

@@ -42,7 +42,10 @@ body.tycoon-v2-mode :is(
   .tv2-float,
   .tv2-peak,
   .tv2-dlg-head strong,
-  .tv2-ledger-cell strong
+  .tv2-ledger-cell strong,
+  .tv2-cook-title-wrap strong,
+  .tv2-cook-result,
+  .tv2-cook-pad-btn strong
 ) {
   font-family: var(--tv2-font-display);
   font-weight: 400;
@@ -712,6 +715,293 @@ body.tycoon-v2-mode dialog {
   align-items: center;
   justify-content: space-between;
 }
+
+/* Micro Cooking Minigame Overlay */
+.tv2-cook-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 38;
+  background: rgba(62, 46, 44, 0.34);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 14px 12px calc(84px + env(safe-area-inset-bottom));
+}
+.tv2-cook-wrap[hidden] { display: none; }
+
+.tv2-cook-card {
+  width: min(376px, calc(100vw - 24px));
+  padding: 12px 14px 14px;
+  display: grid;
+  gap: 10px;
+  background: #fff9f0;
+  border: 2px solid #5c4742;
+  box-shadow: 0 5px 0 rgba(92, 71, 66, 0.32), inset 0 2px 0 #fef7ec;
+  animation: tv2CookPop 160ms ease-out;
+}
+@keyframes tv2CookPop {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.tv2-cook-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tv2-cook-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tv2-cook-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  background: #fff4d6;
+  border: 2px solid #5c4742;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.tv2-cook-title-wrap strong {
+  display: block;
+  font-size: 16px;
+  color: #463738;
+  line-height: 1.2;
+}
+.tv2-cook-vip {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  font-size: 10px;
+  background: #ffe394;
+  border: 1.5px solid #5c4742;
+  border-radius: 4px;
+  color: #5c4742;
+}
+.tv2-cook-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.tv2-cook-mode-tag {
+  padding: 2px 7px;
+  font-size: 11px;
+  background: #f2e4d5;
+  border: 1.5px solid #5c4742;
+  border-radius: 5px;
+  color: #5c4742;
+}
+.tv2-cook-hint {
+  margin: 0;
+  font-size: 12px;
+  color: #70554c;
+  line-height: 1.4;
+}
+.tv2-cook-stage {
+  display: grid;
+  gap: 10px;
+}
+
+/* Mode 1: Timing Heat Gauge */
+.tv2-cook-track {
+  position: relative;
+  height: 28px;
+  background: #f5dcc8;
+  border: 2px solid #5c4742;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 2px 0 rgba(92, 71, 66, 0.14);
+}
+.tv2-cook-zone-good {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #b9e5ce;
+}
+.tv2-cook-zone-perfect {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #f7d979;
+  border-left: 2px dashed #5c4742;
+  border-right: 2px dashed #5c4742;
+}
+.tv2-cook-needle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 8px;
+  margin-left: -4px;
+  background: #e26f6c;
+  border: 2px solid #5c4742;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #fef7ec;
+}
+.tv2-cook-scale-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #7d5c50;
+  margin-top: -6px;
+}
+
+/* Mode 2: Pour Hold Cup */
+.tv2-cook-pour-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.tv2-cook-cup {
+  position: relative;
+  width: 74px;
+  height: 98px;
+  background: #f7efe6;
+  border: 2.5px solid #5c4742;
+  border-radius: 4px 4px 12px 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: inset 0 -3px 0 rgba(92, 71, 66, 0.12);
+}
+.tv2-cook-cup-good {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(135, 212, 178, 0.35);
+  z-index: 2;
+  pointer-events: none;
+}
+.tv2-cook-cup-perfect {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(242, 213, 110, 0.55);
+  border-top: 2px dashed #5c4742;
+  border-bottom: 2px dashed #5c4742;
+  z-index: 3;
+  pointer-events: none;
+}
+.tv2-cook-liquid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0%;
+  background: linear-gradient(180deg, #f7b697 0%, #e58e76 100%);
+  border-top: 2px solid #5c4742;
+  z-index: 1;
+}
+.tv2-cook-pour-meta {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+}
+.tv2-cook-pour-pct {
+  font-size: 12px;
+  color: #5c4742;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Mode 3: 3-Step Sequence Tap */
+.tv2-cook-timer-bar {
+  height: 8px;
+  background: #efe2d4;
+  border: 2px solid #5c4742;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.tv2-cook-timer-bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: #87d4b2;
+  transition: width 60ms linear;
+}
+.tv2-cook-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.tv2-cook-step-chip {
+  padding: 5px 4px;
+  text-align: center;
+  font-size: 11px;
+  background: #f5ebe0;
+  border: 2px solid #5c4742;
+  border-radius: 6px;
+  color: #7d5c50;
+}
+.tv2-cook-step-chip.is-current {
+  background: #fff4d6;
+  color: #463738;
+  box-shadow: 0 2px 0 #5c4742;
+}
+.tv2-cook-step-chip.is-done {
+  background: #c4ebd7;
+  color: #3f594c;
+}
+.tv2-cook-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.tv2-cook-pad-btn {
+  min-height: 58px;
+  padding: 6px 4px;
+  background: #fef7ec;
+  border: 2px solid #5c4742;
+  border-radius: 8px;
+  box-shadow: 0 3px 0 #5c4742;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  cursor: pointer;
+  color: #463738;
+  font-family: inherit;
+}
+.tv2-cook-pad-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #5c4742;
+}
+.tv2-cook-pad-btn span { font-size: 20px; line-height: 1; }
+.tv2-cook-pad-btn strong { font-size: 12px; }
+.tv2-cook-pad-btn small { font-size: 9px; color: #8c6d62; }
+.tv2-cook-pad-btn.is-wrong {
+  background: #f9cdc8;
+  animation: tv2CookShake 220ms ease-in-out;
+}
+@keyframes tv2CookShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.tv2-cook-action-btn {
+  min-height: 44px;
+  font-size: 15px;
+  touch-action: manipulation;
+}
+.tv2-cook-action-btn.is-holding {
+  background: #ffe394;
+  transform: translateY(2px);
+}
+
+.tv2-cook-result {
+  padding: 8px 10px;
+  text-align: center;
+  font-size: 16px;
+  border: 2px solid #5c4742;
+  border-radius: 8px;
+}
+.tv2-cook-result.is-perfect { background: #ffe99e; color: #5c4742; }
+.tv2-cook-result.is-good { background: #c4ebd7; color: #365647; }
+.tv2-cook-result.is-miss { background: #f9cdc8; color: #783a36; }
 
 /* Mobile 390px Strict Tuning */
 @media (max-width: 768px) {
