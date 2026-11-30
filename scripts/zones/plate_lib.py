@@ -49,20 +49,31 @@ class Plate:
                 if s[yy, xx] >= 0: self.put(x + xx, y + yy, s[yy, xx])
 
     # ---------------------------------------------------------------- floor
-    def floor(self, block=12):
-        """Basketweave parquet: 12 px blocks of three 4 px boards, alternating direction (as in the paintings)."""
+    def floor(self, block=18):
+        """Basketweave parquet: 18 px blocks of three 6 px boards, alternating direction (as in the paintings).
+        Each board gets its own tone (cream / cream-hi) and a few grain flecks so the floor is not flat."""
+        bw = block // 3
         for y in range(self.H):
             for x in range(self.W):
                 bx, by = x // block, y // block
                 horiz = (bx + by) % 2 == 0
                 u, v = (y % block, x % block) if horiz else (x % block, y % block)
-                if u % 4 == 3:
-                    c = WOOD_L                      # seam between boards
-                elif u % 4 == 0:
-                    c = CREAM_HI                    # lit edge of each board
+                board = (bx * 7 + by * 13 + (u // bw) * 5) % 3        # stable per-board tone
+                if u % bw == bw - 1 or v == block - 1:
+                    c = WOOD_L                                       # seams
+                elif u % bw == 0:
+                    c = CREAM_HI                                     # lit board edge
                 else:
-                    c = CREAM
-                if v == block - 1: c = WOOD_L       # block edge
+                    c = CREAM_HI if board == 0 else CREAM
+                    if (v * 3 + u * 7 + bx * 11 + by * 5) % 23 == 0: c = WOOD_L   # grain fleck
+                self.P[y, x] = c
+
+    def checker(self, cell=16, a=PINK, b=LAV, a_hi=CREAM_HI):
+        """Party checkerboard (VIP): soft pink / lavender squares with a lit top-left pixel."""
+        for y in range(self.H):
+            for x in range(self.W):
+                c = a if ((x // cell) + (y // cell)) % 2 == 0 else b
+                if x % cell == 0 and y % cell == 0: c = a_hi
                 self.P[y, x] = c
 
     def shadow_below(self, x0, x1, y):
@@ -200,6 +211,12 @@ def plant(pot, pot_sh, flower=None, centre=GOLD_HI, w=22, h=26):
 STAR = ["   o   ", "  oSo  ", "ooSSSoo", " oSSSo ", " oSoSo ", " o   o "]
 
 
+def sparkle(p, x, y, c=GOLD_HI):
+    """4-point floor sparkle (VIP confetti glints)."""
+    for dx, dy in ((0, -2), (0, -1), (0, 1), (0, 2), (-2, 0), (-1, 0), (1, 0), (2, 0)): p.put(x + dx, y + dy, c)
+    p.put(x, y, CREAM_HI)
+
+
 def star(c):
     return grid(STAR, {"o": INK, "S": c})
 
@@ -261,3 +278,74 @@ def save(plate, zone_id):
     json.dump({"schema": "pcbang.zone-plate.v1", "zone": zone_id, "image": "plate.png", "scale": SCALE,
                "rect": plate.R, "palette": "art/palette/palette.json"}, open(out / "plate.json", "w"), indent=2)
     print(zone_id, "plate", plate.P.shape, (out / "plate.png").stat().st_size, "bytes")
+
+
+# ------------------------------------------------------------------ pieces cut from the Gemini painting (1x)
+FLOORISH = (CREAM, CREAM_HI, WOOD_L)
+
+
+class Painting:
+    """The zone's Gemini painting pixelized to 1 px = 1 world px (scripts/zones/pixelize_plate.py), as palette indices."""
+
+    def __init__(self, zone_id, width):
+        src = ROOT / "art/zones" / zone_id / "src.png"; out = ROOT / "art/zones" / zone_id / "paint1x.png"
+        npy = out.with_suffix(".npy")
+        if not npy.exists() or npy.stat().st_mtime < src.stat().st_mtime:
+            subprocess.check_call(["python3", str(ROOT / "scripts/zones/pixelize_plate.py"), str(src), str(out), "--width", str(width)])
+        self.idx = np.load(npy)
+
+    def sprite(self, box, clear=FLOORISH + (WOOD_M,), parts=1):
+        """Cut a prop: keep the largest connected blob(s) of non-floor pixels (parquet seams and neighbouring
+        props drop out), fill its enclosed holes, re-outline its silhouette in ink."""
+        x0, y0, x1, y1 = box
+        s = self.idx[y0:y1, x0:x1].copy()
+        solid = ~np.isin(s, clear)
+        # long straight 1 px runs are floor seams / frame rails from the painting, not part of a plant or rug
+        lines = ndimage.binary_opening(solid, np.ones((1, 15))) | ndimage.binary_opening(solid, np.ones((15, 1)))
+        thin = lines & ~ndimage.binary_opening(solid, np.ones((3, 3)))
+        solid &= ~(thin & np.isin(s, (INK, WOOD_D, WOOD_M, LAV, LAV_SH, PINK, PINK_SH)))
+        lab, k = ndimage.label(solid, structure=np.ones((3, 3)))
+        if k:
+            sizes = ndimage.sum(solid, lab, range(1, k + 1))
+            keep_ids = 1 + np.argsort(-sizes)[:parts]
+            solid = np.isin(lab, keep_ids)
+        keep = ndimage.binary_fill_holes(solid)
+        s[~keep] = -1
+        edge = keep & ~ndimage.binary_erosion(keep)
+        s[edge & np.isin(s, clear)] = INK
+        return s
+
+    def block(self, box):
+        x0, y0, x1, y1 = box
+        return self.idx[y0:y1, x0:x1].copy()
+
+
+def wall_band(art, height_src, rows):
+    """The painting's back wall (planks, window, fan, bunting) carved to `rows` px; wood grain that snapped to the
+    gold shades is turned back into light wood."""
+    w = carve_rows(art.block((0, 0, art.idx.shape[1], height_src)), rows)
+    w[w == GOLD] = WOOD_M; w[w == GOLD_HI] = WOOD_L
+    return w
+
+
+def carve_rows(img, rows):
+    """Shrink an image vertically by dropping the rows most similar to the row above (keeps frames, rails, sills)."""
+    img = img.copy()
+    while img.shape[0] > rows:
+        diff = [(img[i] != img[i - 1]).sum() for i in range(1, img.shape[0])]
+        img = np.delete(img, int(np.argmin(diff)) + 1, axis=0)
+    return img
+
+
+def carve_cols(img, cols):
+    return carve_rows(img.T, cols).T
+
+
+def nine_slice(s, w, h, b):
+    """Stretch a framed sprite to w x h, keeping a b px border: corners copied, edges/centre repeated."""
+    sh, sw = s.shape
+    def axis(n, size):
+        idx = list(range(b)) + [b + (i % (size - 2 * b)) for i in range(n - 2 * b)] + list(range(size - b, size))
+        return np.array(idx)
+    ys, xs = axis(h, sh), axis(w, sw)
+    return s[np.ix_(ys, xs)]
