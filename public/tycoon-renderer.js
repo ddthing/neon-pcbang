@@ -259,7 +259,7 @@ export function createTycoonRenderer(canvas) {
   const bossSheet = createCharSheet("boss");
   // Drawn staff sheets (public/assets/chars/<name>/); staff without one keep the code-drawn chibi
   // Zone floor plates (Notion 7-C step 3); zones without a plate keep the code-drawn floor
-  const zonePlates = createZonePlates(["solo", "couple", "guild"]);
+  const zonePlates = createZonePlates(["solo", "couple", "guild", "island"]);
   const staffSheets = { bear_cleaner: createCharSheet("bear"), cat_server: createCharSheet("calico"), tech_squirrel: createCharSheet("squirrel"), dog_manager: createCharSheet("dog") };
   let bossPose = null; // { name, pending: true } until the boss stops walking, then { name, until }
   let lastFxNow = null;

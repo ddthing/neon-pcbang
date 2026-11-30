@@ -197,6 +197,13 @@ def plant(pot, pot_sh, flower=None, centre=GOLD_HI, w=22, h=26):
     return s
 
 
+STAR = ["   o   ", "  oSo  ", "ooSSSoo", " oSSSo ", " oSoSo ", " o   o "]
+
+
+def star(c):
+    return grid(STAR, {"o": INK, "S": c})
+
+
 def _rug(inside, c, sh, stitch=True):
     inner = ndimage.binary_erosion(inside, iterations=2)
     s = np.full(inside.shape, -1); s[inside] = sh; s[inner] = c

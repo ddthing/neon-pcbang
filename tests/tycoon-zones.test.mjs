@@ -73,7 +73,7 @@ function decodePng(buf) {
 }
 
 test("zone plates match their rect at an integer scale and use only the house palette", () => {
-  for (const id of ["solo", "couple", "guild"]) {
+  for (const id of ["solo", "couple", "guild", "island"]) {
     const meta = JSON.parse(readFileSync(new URL(`public/assets/zones/${id}/plate.json`, root), "utf8"));
     const zone = ZONES.find((z) => z.id === id);
     assert.deepEqual(meta.rect, zone.rect, "plate built for the engine's rect");
