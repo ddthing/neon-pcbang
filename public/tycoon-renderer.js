@@ -7,6 +7,7 @@ import {
 import { createFxLayer } from "./tycoon-fx.js";
 import { createCharSheet } from "./tycoon-chars.js";
 import { createZonePlates } from "./tycoon-zones.js";
+import { createPropsSheet } from "./tycoon-props.js";
 
 const INK = "#5c4742";
 const CREAM = "#f7efe5";
@@ -109,7 +110,17 @@ function drawGarland(ctx, x, y, w, now, twinkle) {
   }
 }
 
-function drawChairBack(ctx, x, y, dir, tint = "#c8b6e2", shade = "#9987ba") {
+function drawChairBack(ctx, x, y, dir, tint = "#c8b6e2", shade = "#9987ba", propsSheet = null, idx = 0) {
+  if (propsSheet?.ready) {
+    if (dir === "up") {
+      const name = idx % 2 === 0 ? "chair_up_blue" : "chair_up_plum";
+      if (propsSheet.draw(ctx, name, x - 9, y - 20)) return;
+    } else if (dir === "left" || dir === "right") {
+      const names = ["chair_right_blue", "chair_right_pink", "chair_right_lav"];
+      const name = names[idx % names.length];
+      if (propsSheet.draw(ctx, name, x - 8, y - 22, { flipX: dir === "left" })) return;
+    }
+  }
   if (dir === "up") {
     r(ctx, x - 9, y - 6, 18, 13, INK);
     r(ctx, x - 8, y - 5, 16, 11, tint);
@@ -127,7 +138,11 @@ function drawChairBack(ctx, x, y, dir, tint = "#c8b6e2", shade = "#9987ba") {
   }
 }
 
-function drawChairSeatDown(ctx, x, y, tint = "#c8b6e2", shade = "#9987ba") {
+function drawChairSeatDown(ctx, x, y, tint = "#c8b6e2", shade = "#9987ba", propsSheet = null, idx = 0) {
+  if (propsSheet?.ready) {
+    const name = idx % 2 === 0 ? "chair_down_lav" : "chair_down_pink";
+    if (propsSheet.draw(ctx, name, x - 9, y - 21)) return;
+  }
   r(ctx, x - 9, y - 16, 18, 15, INK);
   r(ctx, x - 8, y - 15, 16, 13, shade);
   r(ctx, x - 7, y - 14, 14, 8, tint);
@@ -135,10 +150,50 @@ function drawChairSeatDown(ctx, x, y, tint = "#c8b6e2", shade = "#9987ba") {
   r(ctx, x - 7, y - 3, 14, 3, tint);
 }
 
-function drawMonitorAndDesk(ctx, seat, tier, stateSeat, now) {
+function drawMonitorAndDesk(ctx, seat, tier, stateSeat, now, propsSheet = null, idx = 0) {
   const dx = seat.deskX;
   const dy = seat.deskY;
   const vertical = seat.dir === "left" || seat.dir === "right";
+  const occupied = Boolean(stateSeat?.occupantId);
+  const broken = stateSeat?.need === "repair";
+
+  if (propsSheet?.ready) {
+    if (vertical) {
+      const sprite = tier >= 2 ? "desk_side_tower" : "desk_side_basic";
+      if (propsSheet.draw(ctx, sprite, dx, dy, { flipX: seat.dir === "left" })) {
+        if (broken) {
+          const sx = seat.dir === "left" ? dx + 10 : dx + 7;
+          r(ctx, sx, dy + 8, 3, 9, Math.floor(now / 180) % 2 === 0 ? "#4d78d6" : "#8ab4ff");
+        }
+        if (stateSeat?.dirty && !occupied) {
+          propsSheet.draw(ctx, "trash_tray", dx + 1, dy + 10);
+        }
+        return;
+      }
+    } else {
+      let sprite;
+      if (!occupied && !broken) {
+        sprite = tier >= 2 ? "desk_tower_off" : "desk_basic_off";
+      } else if (tier >= 3) {
+        sprite = idx % 2 === 0 ? "desk_pro_pink" : "desk_pro_blue";
+      } else if (tier === 2) {
+        sprite = idx % 2 === 0 ? "desk_headset_on" : "desk_tower_on";
+      } else {
+        sprite = "desk_basic_on";
+      }
+      const deskYOff = seat.dir === "down" ? dy - 3 : dy - 2;
+      if (propsSheet.draw(ctx, sprite, dx, deskYOff)) {
+        if (broken) {
+          r(ctx, dx + 10, deskYOff + 5, 11, 6, Math.floor(now / 180) % 2 === 0 ? "#4d78d6" : "#8ab4ff");
+        }
+        if (stateSeat?.dirty && !occupied) {
+          propsSheet.draw(ctx, "trash_tray", dx + 7, deskYOff + 10);
+        }
+        return;
+      }
+    }
+  }
+
   const w = vertical ? 20 : 32;
   const h = vertical ? 32 : 24;
   // Soft drop shadow
@@ -185,7 +240,7 @@ function drawMonitorAndDesk(ctx, seat, tier, stateSeat, now) {
   }
 }
 
-function drawFurnitureProp(ctx, item, x, y, now) {
+function drawFurnitureProp(ctx, item, x, y, now, propsSheet = null) {
   switch (item.itemId) {
     case "bear_rug": drawBearRug(ctx, x + 16, y + 16); break;
     case "heart_rug": drawHeartRug(ctx, x + 16, y + 16); break;
@@ -197,6 +252,7 @@ function drawFurnitureProp(ctx, item, x, y, now) {
       r(ctx, x + 11, y + 4, 2, 3, "#a8836e");
       break;
     case "plant_pot":
+      if (propsSheet?.draw(ctx, "plant_tall", x - 2, y)) break;
       r(ctx, x + 3, y + 28, 10, 3, "rgba(92,71,66,0.16)");
       r(ctx, x + 3, y + 18, 10, 11, INK);
       r(ctx, x + 4, y + 19, 8, 9, "#d68d67");
@@ -221,12 +277,14 @@ function drawFurnitureProp(ctx, item, x, y, now) {
       }
       break;
     case "arcade_cab":
+      if (propsSheet?.draw(ctx, "arcade_cab", x - 2, y)) break;
       r(ctx, x + 1, y + 1, 14, 30, INK);
       r(ctx, x + 2, y + 2, 12, 28, "#8c6eb8");
       r(ctx, x + 3, y + 5, 10, 9, Math.floor(now / 320) % 2 === 0 ? "#ffe082" : "#9ed4b1");
       r(ctx, x + 3, y + 16, 10, 3, "#f4c2d7");
       break;
     case "vending":
+      if (propsSheet?.draw(ctx, "vending_pink", x - 1, y)) break;
       r(ctx, x + 1, y + 1, 14, 30, INK);
       r(ctx, x + 2, y + 2, 12, 28, "#8abfe0");
       r(ctx, x + 3, y + 4, 10, 14, CREAM);
@@ -267,6 +325,7 @@ export function createTycoonRenderer(canvas) {
   }
   const fxLayer = createFxLayer();
   const bossSheet = createCharSheet("boss");
+  const propsSheet = createPropsSheet();
   // Drawn staff sheets (public/assets/chars/<name>/); staff without one keep the code-drawn chibi
   // Zone floor plates (Notion 7-C step 3); zones without a plate keep the code-drawn floor
   const zonePlates = createZonePlates(["solo", "couple", "guild", "island", "vip"]);
@@ -385,9 +444,11 @@ export function createTycoonRenderer(canvas) {
     // Entrance threshold mat + wood kiosk
     r(ctx, 376, WORLD_H - 22, 48, 12, "#f4c2d7");
     r(ctx, 376, WORLD_H - 22, 48, 2, INK);
-    r(ctx, KIOSK_POINT.x - 10, KIOSK_POINT.y - 24, 20, 26, INK);
-    r(ctx, KIOSK_POINT.x - 9, KIOSK_POINT.y - 23, 18, 24, "#cbb6eb");
-    r(ctx, KIOSK_POINT.x - 7, KIOSK_POINT.y - 20, 14, 9, "#9ed4b1");
+    if (!propsSheet.draw(ctx, "kiosk_front", KIOSK_POINT.x - 10, KIOSK_POINT.y - 30)) {
+      r(ctx, KIOSK_POINT.x - 10, KIOSK_POINT.y - 24, 20, 26, INK);
+      r(ctx, KIOSK_POINT.x - 9, KIOSK_POINT.y - 23, 18, 24, "#cbb6eb");
+      r(ctx, KIOSK_POINT.x - 7, KIOSK_POINT.y - 20, 14, 9, "#9ed4b1");
+    }
 
     const winSky = phase === "night" ? "#54476e" : phase === "dusk" ? "#f2b8a2" : "#bfe3f7";
     for (let wx = 40; wx <= WORLD_W - 88; wx += 48) {
@@ -424,16 +485,25 @@ export function createTycoonRenderer(canvas) {
     ctx.font = "bold 9px sans-serif";
     ctx.fillText("매점 · SNACK", cb.x + 88, cb.y + 10);
     // Appliances + Bakery showcase + Steaming Ramen pot
-    r(ctx, cb.x + 12, cb.y + 24, 24, 24, INK);
-    r(ctx, cb.x + 14, cb.y + 26, 20, 20, "#9ed4b1"); // fridge
-    r(ctx, cb.x + 44, cb.y + 24, 36, 24, INK);
-    r(ctx, cb.x + 46, cb.y + 26, 32, 20, "#8f99ad"); // ramen stove
-    const boil = Math.floor(now / 180) % 3;
-    r(ctx, cb.x + 56, cb.y + 18 - boil * 2, 4, 4, "rgba(255,248,238,0.8)");
-    r(ctx, cb.x + 92, cb.y + 24, 72, 22, INK);
-    r(ctx, cb.x + 94, cb.y + 26, 68, 18, "#d99d6a"); // front serving counter
-    r(ctx, cb.x + 100, cb.y + 20, 20, 12, "#f4c2d7"); // cake display
-    r(ctx, cb.x + 132, cb.y + 20, 18, 12, "#ffe082");
+    if (propsSheet.ready) {
+      propsSheet.draw(ctx, "fridge_front", cb.x + 8, cb.y + 18);
+      propsSheet.draw(ctx, "ramen_stove_3", cb.x + 42, cb.y + 24);
+      propsSheet.draw(ctx, "counter_pos_front", cb.x + 88, cb.y + 20);
+      propsSheet.draw(ctx, "snack_rack_1", cb.x + 128, cb.y + 18);
+      propsSheet.draw(ctx, "counter_panel_4", cb.x + 42, cb.y + 52);
+      propsSheet.draw(ctx, "recycle_bins", cb.x + cb.w - 46, cb.y + 50);
+    } else {
+      r(ctx, cb.x + 12, cb.y + 24, 24, 24, INK);
+      r(ctx, cb.x + 14, cb.y + 26, 20, 20, "#9ed4b1"); // fridge
+      r(ctx, cb.x + 44, cb.y + 24, 36, 24, INK);
+      r(ctx, cb.x + 46, cb.y + 26, 32, 20, "#8f99ad"); // ramen stove
+      const boil = Math.floor(now / 180) % 3;
+      r(ctx, cb.x + 56, cb.y + 18 - boil * 2, 4, 4, "rgba(255,248,238,0.8)");
+      r(ctx, cb.x + 92, cb.y + 24, 72, 22, INK);
+      r(ctx, cb.x + 94, cb.y + 26, 68, 18, "#d99d6a"); // front serving counter
+      r(ctx, cb.x + 100, cb.y + 20, 20, 12, "#f4c2d7"); // cake display
+      r(ctx, cb.x + 132, cb.y + 20, 18, 12, "#ffe082");
+    }
 
     // 5. Render 6 Zones (Pastel Floor Rugs, Unique Table Silhouettes, or Locked Veils)
     const unlockedSet = new Set(state.unlockedZones || ["starter"]);
@@ -455,7 +525,7 @@ export function createTycoonRenderer(canvas) {
       if (unlocked && zonePlates.draw(ctx, zone, now)) {
         // plate paints floor, walls, booths and rugs; only the PCs/desks are drawn on top
         const tierP = state.zonePcTier[zone.id] || 1;
-        for (const s of zone.seats) drawMonitorAndDesk(ctx, s, tierP, state.seatStates[s.id], now);
+        zone.seats.forEach((s, idx) => drawMonitorAndDesk(ctx, s, tierP, state.seatStates[s.id], now, propsSheet, idx));
         continue;
       }
 
@@ -517,15 +587,15 @@ export function createTycoonRenderer(canvas) {
 
       // Render desks & monitors cleanly for this zone
       const tier = state.zonePcTier[zone.id] || 1;
-      for (const s of zone.seats) {
-        drawMonitorAndDesk(ctx, s, tier, state.seatStates[s.id], now);
-      }
+      zone.seats.forEach((s, idx) => {
+        drawMonitorAndDesk(ctx, s, tier, state.seatStates[s.id], now, propsSheet, idx);
+      });
     }
 
     // 6. Layer-0 Rugs (`category === "rug"`)
     for (const f of state.placedFurniture || []) {
       const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
-      if (def?.category === "rug") drawFurnitureProp(ctx, f, f.tx * TILE, f.ty * TILE, now);
+      if (def?.category === "rug") drawFurnitureProp(ctx, f, f.tx * TILE, f.ty * TILE, now, propsSheet);
     }
 
     // 7. Build Mode Grid & Hover Preview
@@ -542,7 +612,7 @@ export function createTycoonRenderer(canvas) {
         const def = FURNITURE_CATALOG.find((f) => f.id === buildItemId);
         const valid = canPlaceFurniture(state, buildItemId, hoverTile.tx, hoverTile.ty);
         r(ctx, hoverTile.tx * TILE, hoverTile.ty * TILE, (def?.w || 1) * TILE, (def?.h || 1) * TILE, valid ? "rgba(132, 201, 155, 0.48)" : "rgba(235, 118, 128, 0.48)");
-        if (valid) drawFurnitureProp(ctx, { itemId: buildItemId }, hoverTile.tx * TILE, hoverTile.ty * TILE, now);
+        if (valid) drawFurnitureProp(ctx, { itemId: buildItemId }, hoverTile.tx * TILE, hoverTile.ty * TILE, now, propsSheet);
       }
       ctx.restore();
     }
@@ -555,20 +625,20 @@ export function createTycoonRenderer(canvas) {
       const tier = state.zonePcTier[zone.id] || 1;
       const cTint = tier >= 3 ? "#f7d478" : tier === 2 ? "#f7c2d6" : "#c8b6e2";
       const cShade = tier >= 3 ? "#c9963a" : tier === 2 ? "#cf86a1" : "#9987ba";
-      for (const s of zone.seats) {
+      zone.seats.forEach((s, idx) => {
         if (s.dir === "down") {
-          drawables.push({ y: s.y - 8, fn: () => drawChairSeatDown(ctx, s.x, s.y, cTint, cShade) });
+          drawables.push({ y: s.y - 8, fn: () => drawChairSeatDown(ctx, s.x, s.y, cTint, cShade, propsSheet, idx) });
         } else {
-          drawables.push({ y: s.y + 4, fn: () => drawChairBack(ctx, s.x, s.y, s.dir, cTint, cShade) });
+          drawables.push({ y: s.y + 4, fn: () => drawChairBack(ctx, s.x, s.y, s.dir, cTint, cShade, propsSheet, idx) });
         }
-      }
+      });
     }
 
     for (const f of state.placedFurniture || []) {
       const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
       if (def && def.category !== "rug") {
         const px = f.tx * TILE, py = f.ty * TILE;
-        drawables.push({ y: py + def.h * TILE, fn: () => drawFurnitureProp(ctx, f, px, py, now) });
+        drawables.push({ y: py + def.h * TILE, fn: () => drawFurnitureProp(ctx, f, px, py, now, propsSheet) });
       }
     }
 
@@ -671,22 +741,28 @@ export function createTycoonRenderer(canvas) {
       for (const s of zone.seats) {
         const ss = state.seatStates[s.id];
         if (!ss) continue;
-        let label = "", bg = "#fff5d6";
+        let label = "", bg = "#fff5d6", iconBubble = "";
         if (ss.need === "order") {
           const rec = RECIPES.find((rc) => rc.id === ss.recipeId);
           label = ss.vip ? `👑 ${rec?.name?.slice(0, 4) || "VIP"}!` : `🍜 ${rec?.name?.slice(0, 4) || "주문"}`;
           bg = ss.vip ? "#ffe082" : "#fff5d6";
+          iconBubble = ss.vip ? "bubble_coin" : "bubble_food";
         } else if (ss.need === "repair") {
           label = "🔧 수리!";
           bg = "#d6e8ff";
+          iconBubble = "bubble_repair";
         } else if (ss.dirty && !ss.occupantId) {
           label = "🧹 청소!";
           bg = "#ffe0ea";
+          iconBubble = "bubble_clean";
         }
         if (!label) continue;
         const bw = 54, bh = 18;
         const bx = s.x - bw / 2;
         const by = s.y - 54 + bob;
+        if (iconBubble && propsSheet.ready) {
+          propsSheet.draw(ctx, iconBubble, s.x - 10, by - 19);
+        }
         drawRoundedPanel(ctx, bx, by, bw, bh, bg, ss.vip ? "#8f4722" : INK);
         ctx.fillStyle = INK;
         ctx.font = "bold 9px sans-serif";
