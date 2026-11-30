@@ -16,11 +16,12 @@ const WOOD_LIGHT = "#ecd9c0";
 const WOOD_MID = "#e3cca8";
 const WOOD_DARK = "#cfa882";
 const BORDER_BROWN = "#6e4e42";
-const PIXEL_FONT_FAMILY = "'Galmuri9', 'DungGeunMo', 'NeoDunggeunmo', monospace";
+const DISPLAY_FONT_FAMILY = "'TtukttakGamja', 'Mabiyet', 'Galmuri9', sans-serif";
+const PIXEL_FONT_FAMILY = "'Mabiyet', 'Galmuri9', monospace";
 
-function drawPixelTag(ctx, text, x, y, fill = CREAM_HI, outline = INK, size = 8) {
+function drawPixelTag(ctx, text, x, y, fill = CREAM_HI, outline = INK, size = 8, family = PIXEL_FONT_FAMILY) {
   ctx.save();
-  ctx.font = `bold ${size}px ${PIXEL_FONT_FAMILY}`;
+  ctx.font = `${size}px ${family}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const rx = Math.round(x), ry = Math.round(y);
@@ -207,7 +208,7 @@ function buildStaticWorldCanvas(phase, season, shopName) {
   r(c, 469, 17, 2, 2, INK);
   r(c, 329, 29, 2, 2, INK);
   r(c, 469, 29, 2, 2, INK);
-  drawPixelTag(c, shopName || "길모퉁이 PC방", 400, 24, CREAM_HI, INK, 11);
+  drawPixelTag(c, shopName || "길모퉁이 PC방", 400, 24, CREAM_HI, INK, 13, DISPLAY_FONT_FAMILY);
 
   // 4. Entrance Checkered Doormat + Central Woven Runner Rug
   for (let my = 0; my < 14; my += 4) {
@@ -594,6 +595,9 @@ export function createTycoonRenderer(canvas) {
   let bossPose = null; // { name, pending: true } until the boss stops walking, then { name, until }
   let lastFxNow = null;
   let staticWorldCache = { key: "", cvs: null };
+  if (typeof document !== "undefined" && document.fonts?.ready) {
+    document.fonts.ready.then(() => { staticWorldCache.key = ""; }).catch(() => {});
+  }
 
   function updateViewport() {
     const rect = canvas.getBoundingClientRect();
@@ -806,10 +810,11 @@ export function createTycoonRenderer(canvas) {
         r(ctx, bx + 2, by + 2, 124, 30, canAfford ? "#ffe082" : "#fff7ec");
         r(ctx, bx + 2, by + 2, 124, 3, canAfford ? "#fff2bf" : "#fffbf5");
         ctx.fillStyle = INK;
-        ctx.font = `bold 9px ${PIXEL_FONT_FAMILY}`;
+        ctx.font = `11px ${DISPLAY_FONT_FAMILY}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`🔒 ${zone.name}`, x + w / 2, by + 12);
+        ctx.fillText(`🔒 ${zone.name}`, x + w / 2, by + 11);
+        ctx.font = `9px ${PIXEL_FONT_FAMILY}`;
         ctx.fillText(`${zone.cost.toLocaleString("ko-KR")} G 해금`, x + w / 2, by + 24);
 
         const tl = worldToScreen(bx, by);

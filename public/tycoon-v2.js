@@ -578,6 +578,7 @@ function initTycoonV2() {
       credits.className = "tv2-credits";
       credits.innerHTML = [
         `<p>Pixel art effects: <a href="https://github.com/patch-gg/pixelfx" target="_blank" rel="noopener">pixelfx</a> by Patch (MIT)</p>`,
+        `<p>폰트: 뚝딱감자체 (귀댕이) · 이 페이지에는 마비노기가 제공한 마비옛체 서체가 적용되어 있습니다 (㈜넥슨코리아)</p>`,
         `<p><a href="https://github.com/ddthing/neon-pcbang/blob/main/README.md#에셋-라이선스" target="_blank" rel="noopener license">전체 에셋 라이선스 보기</a></p>`,
       ].join("");
       body.append(sfxBtn, restBtn, resetBtn, infoTitle, credits);

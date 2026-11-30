@@ -1,14 +1,61 @@
 /* 길모퉁이 PC방 타이쿤 v2 — Cozy Pastel Mobile-First & Stardew Tycoon UI */
 
+@font-face {
+  font-family: "TtukttakGamja";
+  src: url("https://cdn.jsdelivr.net/gh/Project-Noonnu/2610081905@tuktakpotato/tuktakpotato/tuktakpotato.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mabiyet";
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2207-01@1.0/MabinogiClassicR.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 body.tycoon-v2-mode {
+  --tv2-font-display: "TtukttakGamja", "Mabiyet", "Galmuri9", sans-serif;
+  --tv2-font-body: "Mabiyet", "Galmuri9", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   margin: 0;
   overflow: hidden;
   background: #2b2630;
   color: #463738;
-  font-family: "Galmuri9", "Galmuri11", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-family: var(--tv2-font-body);
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* Display / accent typography: 뚝딱감자체 on titles, HUD counters, tabs, CTA buttons & floating rewards */
+body.tycoon-v2-mode :is(
+  .tv2-shop-row strong,
+  .tv2-lv-badge,
+  .tv2-pill b,
+  .tv2-clock,
+  .tv2-sheet-head h2,
+  .tv2-modal h2,
+  .tv2-section-title,
+  .tv2-tab span,
+  .tv2-btn,
+  .tv2-float,
+  .tv2-peak,
+  .tv2-dlg-head strong,
+  .tv2-ledger-cell strong
+) {
+  font-family: var(--tv2-font-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+body.tycoon-v2-mode .tv2-shop-row strong { font-size: 14px; }
+body.tycoon-v2-mode .tv2-sheet-head h2 { font-size: 16px; }
+body.tycoon-v2-mode .tv2-modal h2 { font-size: 19px; }
+body.tycoon-v2-mode .tv2-tab span { font-size: 12px; }
+body.tycoon-v2-mode .tv2-btn { font-size: 13px; }
+body.tycoon-v2-mode .tv2-float { font-size: 13px; }
+body.tycoon-v2-mode .tv2-dlg-text { font-size: 13px; line-height: 1.5; font-weight: 400; }
 
 body.tycoon-v2-mode > :is(.skip, .topbar, #main, #cafe-boot) {
   display: none !important;
