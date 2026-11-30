@@ -4,6 +4,7 @@ import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, ENTRANCE, KIOSK_POINT,
   ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, canPlaceFurniture, isPeakTime,
 } from "./tycoon-engine.mjs";
+import { createFxLayer } from "./tycoon-fx.js";
 
 const INK = "#5c4742";
 const CREAM = "#f7efe5";
@@ -252,6 +253,8 @@ export function createTycoonRenderer(canvas) {
   };
 
   let hitTargets = []; // clickable boxes in screen coordinates: { x, y, w, h, kind, data }
+  const fxLayer = createFxLayer();
+  let lastFxNow = null;
 
   function updateViewport() {
     const rect = canvas.getBoundingClientRect();
@@ -686,7 +689,17 @@ export function createTycoonRenderer(canvas) {
       }
     }
 
+    // 11. pixelfx effect layer (above characters, bubbles and lighting), world pixels at 30 fps
+    fxLayer.update(lastFxNow === null ? 0 : now - lastFxNow);
+    lastFxNow = now;
+    fxLayer.draw(ctx);
+
     ctx.restore();
+  }
+
+  /** Spawn a pixel effect at a WORLD position (px). The renderer converts to screen while drawing. */
+  function spawnFx(tag, worldX, worldY) {
+    return fxLayer.spawn(tag, worldX, worldY);
   }
 
   function hitTest(clientX, clientY) {
@@ -708,5 +721,7 @@ export function createTycoonRenderer(canvas) {
     worldToScreen,
     render,
     hitTest,
+    spawnFx,
+    preloadFx: fxLayer.preload,
   };
 }

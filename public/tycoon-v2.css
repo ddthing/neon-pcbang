@@ -473,6 +473,43 @@ body.tycoon-v2-mode dialog {
   gap: 10px;
 }
 
+.tv2-credits {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  color: #5c4742;
+}
+
+.tv2-credits p {
+  margin: 0;
+}
+
+.tv2-credits a,
+.tv2-page-credits a {
+  color: #5c4742;
+}
+
+/* Page-bottom credit beside the dock; narrow screens keep it in ⚙️ → 정보 so it never covers the dock */
+.tv2-page-credits {
+  position: fixed;
+  right: 8px;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  z-index: 29;
+  max-width: calc((100vw - 520px) / 2);
+  padding: 2px 6px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #5c4742;
+  background: #f7efe5;
+  border: 2px solid #5c4742;
+}
+
+@media (max-width: 1023px) {
+  .tv2-page-credits {
+    display: none;
+  }
+}
+
 .tv2-section-title {
   margin: 2px 0;
   font-size: 12px;

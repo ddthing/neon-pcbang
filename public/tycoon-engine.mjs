@@ -10,6 +10,8 @@ export const ENTRANCE = { x: 400, y: 530 };
 export const KITCHEN_ANCHOR = { x: 452, y: 492 };
 export const COUNTER_BOX = { x: 464, y: 448, w: 176, h: 80 };
 export const KIOSK_POINT = { x: 352, y: 486 };
+// Top of the ramen stove drawn in tycoon-renderer.js (COUNTER_BOX + 44..80, +24): steam rises from here
+export const STOVE_POINT = { x: COUNTER_BOX.x + 62, y: COUNTER_BOX.y + 26 };
 
 export const SEASONS = [
   { id: "spring", name: "봄", icon: "🌸", bonusDesc: "벚꽃 피크닉 (+매점 팁)" },
@@ -268,7 +270,7 @@ function addEvent(state, ev) {
   state.events.push({ id: "ev-" + (++state.nextUid), ...ev });
 }
 
-function award(state, { gold = 0, hearts = 0, exp = 0, ledgerKey = null, x = null, y = null, text = null, sound = null }) {
+function award(state, { gold = 0, hearts = 0, exp = 0, ledgerKey = null, x = null, y = null, text = null, sound = null, fx = null }) {
   state.gold += gold;
   state.hearts += hearts;
   state.exp += exp;
@@ -280,7 +282,7 @@ function award(state, { gold = 0, hearts = 0, exp = 0, ledgerKey = null, x = nul
     addEvent(state, { kind: "level", x: WORLD_W / 2, y: 180, text: `🎉 카페 Lv.${state.level} 달성!`, sound: "level" });
   }
   if (x !== null && y !== null && text) {
-    addEvent(state, { kind: gold > 0 ? "gold" : "heart", x, y, text, sound });
+    addEvent(state, { kind: gold > 0 ? "gold" : "heart", x, y, text, sound, ...(fx ? { fx } : {}) });
   }
 }
 
@@ -303,6 +305,7 @@ export function unlockZone(state, zoneId) {
     y: zone.rect.y + zone.rect.h / 2,
     text: `✨ ${zone.name} 오픈!`,
     sound: "level",
+    fx: "unlock",
   });
   bumpQuest(state, "decor", 1);
   return { ok: true, zone };
@@ -427,7 +430,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     state.stats.served += 1;
     bumpQuest(state, "serve", 1);
     const label = !byStaff && state.combo >= 2 ? `+${gold}G (🔥${state.combo}콤보!)` : `+${gold}G`;
-    award(state, { gold, hearts, exp: rec.baseExp, ledgerKey: "orders", x: seat.x, y: seat.y - 26, text: label, sound: "coin" });
+    award(state, { gold, hearts, exp: rec.baseExp, ledgerKey: "orders", x: seat.x, y: seat.y - 26, text: label, sound: "coin", fx: "coin" });
     if (!byStaff) {
       state.boss.targetX = seat.x;
       state.boss.targetY = Math.min(WORLD_H - 32, seat.y + 16);
@@ -441,7 +444,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     state.dayLedger.repaired += 1;
     state.stats.repaired += 1;
     bumpQuest(state, "repair", 1);
-    award(state, { gold, hearts: 4, exp: 18, ledgerKey: "repairClean", x: seat.x, y: seat.y - 26, text: `🔧 수리 +${gold}G`, sound: "clean" });
+    award(state, { gold, hearts: 4, exp: 18, ledgerKey: "repairClean", x: seat.x, y: seat.y - 26, text: `🔧 수리 +${gold}G`, sound: "clean", fx: "coin" });
     if (!byStaff) {
       state.boss.targetX = seat.x;
       state.boss.targetY = Math.min(WORLD_H - 32, seat.y + 16);
@@ -455,7 +458,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     state.dayLedger.cleaned += 1;
     state.stats.cleaned += 1;
     bumpQuest(state, "clean", 1);
-    award(state, { gold, hearts: 3, exp: 14, ledgerKey: "repairClean", x: seat.x, y: seat.y - 20, text: `🧹 반짝 +${gold}G`, sound: "clean" });
+    award(state, { gold, hearts: 3, exp: 14, ledgerKey: "repairClean", x: seat.x, y: seat.y - 20, text: `🧹 반짝 +${gold}G`, sound: "clean", fx: "clean" });
     if (!byStaff) {
       state.boss.targetX = seat.x;
       state.boss.targetY = Math.min(WORLD_H - 32, seat.y + 14);
@@ -480,7 +483,7 @@ export function talkToNpc(state, townId) {
     f.talkedDay = state.day;
     f.hearts = Math.min(5, f.hearts + 1);
     bumpQuest(state, "talk", 1);
-    award(state, { hearts: 4, exp: 14, x: state.boss.x, y: state.boss.y - 24, text: "♥ 친밀도 UP!", sound: "heart" });
+    award(state, { hearts: 4, exp: 14, x: state.boss.x, y: state.boss.y - 24, text: "♥ 친밀도 UP!", sound: "heart", fx: "heart" });
     return { ok: true, firstToday: true, hearts: f.hearts };
   }
   return { ok: true, firstToday: false, hearts: f.hearts };
@@ -495,7 +498,7 @@ export function giftNpc(state, townId) {
   f.giftedDay = state.day;
   f.hearts = Math.min(5, f.hearts + 1);
   bumpQuest(state, "talk", 1);
-  award(state, { hearts: 8, exp: 25, x: state.boss.x, y: state.boss.y - 26, text: "🎁 감동! ❤️+8", sound: "level" });
+  award(state, { hearts: 8, exp: 25, x: state.boss.x, y: state.boss.y - 26, text: "🎁 감동! ❤️+8", sound: "level", fx: "heart" });
   return { ok: true, hearts: f.hearts };
 }
 
@@ -594,8 +597,11 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             ss.need = "order";
             ss.recipeId = ownedRecipes[Math.floor(Math.random() * ownedRecipes.length)] || "cup_ramen";
             ss.vip = isPeakTime(state.minutes) ? Math.random() < 0.34 : Math.random() < 0.16;
+            // fx-only event (no text): steam over the snack counter's stove
+            addEvent(state, { kind: "fx", fx: "steam", x: STOVE_POINT.x, y: STOVE_POINT.y });
           } else if (roll < 0.72) {
             ss.need = "repair";
+            addEvent(state, { kind: "fx", fx: "alert", x: seat.x, y: seat.y - 44 });
           }
         }
       }

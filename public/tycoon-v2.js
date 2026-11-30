@@ -77,6 +77,8 @@ function initTycoonV2() {
 
   const renderer = createTycoonRenderer(canvas);
   renderer.resetSmartCamera(false);
+  // pixelfx sheets (~70 KB) load after first paint so they never slow the initial load
+  (window.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => renderer.preloadFx());
 
   let activeTab = null;
   let buildItemId = null;
@@ -136,8 +138,10 @@ function initTycoonV2() {
   function flushEvents() {
     if (!state.events?.length) return;
     for (const ev of state.events.splice(0, state.events.length)) {
-      spawnFloat(ev.x, ev.y, ev.text, ev.kind);
+      if (ev.text) spawnFloat(ev.x, ev.y, ev.text, ev.kind);
       if (ev.sound) playChime(ev.sound);
+      // world coordinates in, the renderer converts while drawing (camera pan/zoom safe)
+      if (ev.fx) renderer.spawnFx(ev.fx, ev.x, ev.y);
     }
   }
 
@@ -553,7 +557,16 @@ function initTycoonV2() {
         await syncCloud("reset");
         location.reload();
       });
-      body.append(sfxBtn, restBtn, resetBtn);
+      const infoTitle = document.createElement("h3");
+      infoTitle.className = "tv2-section-title";
+      infoTitle.textContent = "정보";
+      const credits = document.createElement("footer");
+      credits.className = "tv2-credits";
+      credits.innerHTML = [
+        `<p>Pixel art effects: <a href="https://github.com/patch-gg/pixelfx" target="_blank" rel="noopener">pixelfx</a> by Patch (MIT)</p>`,
+        `<p><a href="https://github.com/ddthing/neon-pcbang/blob/main/README.md#에셋-라이선스" target="_blank" rel="noopener license">전체 에셋 라이선스 보기</a></p>`,
+      ].join("");
+      body.append(sfxBtn, restBtn, resetBtn, infoTitle, credits);
     }
   }
 

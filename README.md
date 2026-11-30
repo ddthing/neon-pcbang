@@ -52,6 +52,7 @@ node scripts/install-notion-art.mjs <DowntownEats_FREE> <Weather_FX> <Food_Icons
 - [Downtown Eats & Nights FREE by dotplays](https://dotplays.itch.io/downtown-eats-and-nights-16x16-top-down-interior-tileset)
 - [Weather & Nature FX by reodesuxz](https://reodesuxz.itch.io/free-pixel-weather-nature-fx-63-assets)
 - 100 Free Pixel Art Foods! by alexkovacsart는 게임 화면에서 색을 보정해 사용합니다. [원본 에셋](https://alexkovacsart.itch.io/free-pixel-art-foods) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Pixel art effects: [pixelfx](https://github.com/patch-gg/pixelfx) by Patch (MIT). 타이쿤 이펙트 시트(`public/assets/fx/pfx/`)는 `node scripts/build-pixelfx-effects.mjs <pixelfx 경로>`로 로컬 렌더하며, 폴더마다 `CREDITS.txt`를 함께 둡니다.
 
 ---
 

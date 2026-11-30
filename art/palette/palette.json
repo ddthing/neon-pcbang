@@ -1,0 +1,23 @@
+{
+  "schema": "generate2dsprite.palette.v1",
+  "colors": [
+    {"hex": "#5C4742", "name": "ink", "reserved": true},
+    {"hex": "#6B5B7B", "name": "outline-b", "reserved": true},
+    {"hex": "#F7EFE5", "name": "cream"},
+    {"hex": "#FFF3E4", "name": "cream-hi"},
+    {"hex": "#ECD9C0", "name": "wood-light"},
+    {"hex": "#E3CCA8", "name": "wood-mid"},
+    {"hex": "#CFA882", "name": "wood-dark"},
+    {"hex": "#F4C2D7", "name": "baby-pink"},
+    {"hex": "#F2A2B8", "name": "pink-shade"},
+    {"hex": "#C8B6E2", "name": "lavender"},
+    {"hex": "#9987BA", "name": "lavender-shade"},
+    {"hex": "#FFD166", "name": "gold"},
+    {"hex": "#FFE082", "name": "gold-hi"},
+    {"hex": "#C9963A", "name": "gold-dark"},
+    {"hex": "#9ED4B1", "name": "mint"},
+    {"hex": "#7AB885", "name": "mint-dark"}
+  ],
+  "transparent_index": null,
+  "locked": true
+}
