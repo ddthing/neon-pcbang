@@ -52,17 +52,22 @@ let joystickX = 0;
 let joystickY = 0;
 const visitors = new Map();
 const AI_REGULARS = [
-  { id: "npc:0", name: "민지", avatar: "010535", preferSeat: "hall:1", lines: ["오늘 게임 잘 풀리네~", "창가 자리 햇살 좋다!"] },
-  { id: "npc:1", name: "현우", avatar: "741a14", preferSeat: "hall:5", lines: ["짜계치 하나 시킬까?", "오목 한 판 하실 분!"] },
-  { id: "npc:2", name: "서연", avatar: "3239a3", preferSeat: "hall:10", lines: ["키보드 타건감 좋다~", "얼박사 국룰이지!"] },
+  { id: "npc:0", name: "민지", avatar: "010535", preferSeat: "hall:1", lines: ["오늘 게임 잘 풀리네~", "여기 인테리어 진짜 예쁘다!"] },
+  { id: "npc:1", name: "현우", avatar: "741a14", preferSeat: "hall:5", lines: ["여기 2인석 아늑하네~😊", "오목 한 판 하실 분!"] },
+  { id: "npc:2", name: "서연", avatar: "3239a3", preferSeat: "hall:10", lines: ["이동하기 편하다", "겨울 한정 이벤트 궁금해!"] },
   { id: "npc:3", name: "도윤", avatar: "8007e0", preferSeat: "hall:14", lines: ["승급전 드디어 2연승!", "비 오는 날엔 PC방이지"] },
-  { id: "npc:4", name: "하은", avatar: "164df7", preferSeat: "hall:20", lines: ["뜨개 실풀기 은근 중독돼", "집중 모드 25분 완주!"] },
+  { id: "npc:4", name: "하은", avatar: "164df7", preferSeat: "hall:20", lines: ["이동하기 편하다", "집중 모드 25분 완주!"] },
   { id: "npc:5", name: "지훈", avatar: "942899", preferSeat: "hall:25", lines: ["여기 PC방 자리 넓어서 편하다", "아샷추 얼음 가득!"] },
   { id: "npc:6", name: "유진", avatar: "a126d2", preferSeat: "hall:31", lines: ["고양이 알바생 너무 귀여워", "붕어빵 슈크림 최고"] },
-  { id: "npc:7", name: "시우", avatar: "635b60", preferSeat: "hall:38", lines: ["벽돌깨기 신기록 도전!", "2층 야외 테라스 뷰 좋네요"] },
+  { id: "npc:7", name: "시우", avatar: "635b60", preferSeat: "hall:38", lines: ["라면 하나 주세요~🍜", "2층 야외 테라스 뷰 좋네요"] },
   { id: "npc:8", name: "수빈", avatar: "42145a", preferSeat: "solo:1", lines: ["1인석 아늑하고 집중 잘 돼요", "스도쿠 어려움 클리어!"] },
   { id: "npc:9", name: "태양", avatar: "553fc3", preferSeat: "duo:0", lines: ["2인룸 완전 편해요", "솔리테어 3장 뽑기 도전!"] },
-  { id: "npc:10", name: "예린", avatar: "234eb8", preferSeat: "team:2", lines: ["5인룸 스크림 대기 중~", "매점 알바냥 대박 바쁘네"] },
+  { id: "npc:10", name: "예린", avatar: "234eb8", preferSeat: "team:2", lines: ["5인 큐 돌리실 분?", "방이 넓어서 좋네!"] },
+  { id: "npc:11", name: "다온", avatar: "212293", preferSeat: "squad:0", lines: ["우리 6명 다 앉았다!", "파티석 분위기 최고~"] },
+  { id: "npc:12", name: "초코", avatar: "72035b", preferSeat: "squad:1", lines: ["포근한 잠옷 입고 밤샘 각!", "따뜻한 코코아 마시고 싶다"] },
+  { id: "npc:13", name: "모모", avatar: "1344fa", preferSeat: "squad:3", lines: ["요정 날개 코스프레 어때요?", "길모퉁이 PC방 최고!"] },
+  { id: "npc:14", name: "보리", avatar: "3016d2", preferSeat: "hall:17", lines: ["튜브 끼고 게임 중~", "동선 대만족!"] },
+  { id: "npc:15", name: "하루", avatar: "6409a3", preferSeat: "duo:2", lines: ["방이 넓어서 좋네!", "여기 사운드 빵빵하다!"] },
 ];
 const npcBubbles = new Map();
 let activeNpcList = [];
@@ -715,6 +720,7 @@ window.cafeWorld = {
   getProfile: () => ({ name: name || "손님", avatar: avatarCode, token }),
   getPeers: () => peers.slice(),
   getNpcPeers: () => activeNpcList.map(({ id, name: npcName, seat }) => ({ id, name: npcName, seat })),
+  getNpcOccupancy: () => activeNpcList.map(({ id, name: npcName, seat, avatar }) => ({ id, name: npcName, seat, avatar })),
   thankNpc(seatKey, note, itemLabel) {
     const npc = activeNpcList.find((n) => n.seat === seatKey);
     if (!npc) return;

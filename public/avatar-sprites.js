@@ -180,13 +180,8 @@ function analyzeSpeciesMetrics(img) {
       }
 
       let headTopY = 12;
-      for (let y = 4; y < ch; y++) {
+      for (let y = 5; y < ch; y++) {
         if (opqSpan[y] && opqSpan[y][1] - opqSpan[y][0] >= 3) { headTopY = y; break; }
-      }
-      let crownY = headTopY;
-      const minCrownW = col === 10 ? 7 : 9;
-      for (let y = headTopY; y < ch - 12; y++) {
-        if (intSpan[y] && intSpan[y][1] - intSpan[y][0] >= minCrownW) { crownY = y; break; }
       }
       let footY = 45;
       for (let y = ch - 1; y >= 24; y--) {
@@ -194,13 +189,28 @@ function analyzeSpeciesMetrics(img) {
       }
 
       let cxSum = 0, cxCount = 0;
-      for (let y = crownY + 2; y <= Math.min(ch - 8, crownY + 8); y++) {
+      for (let y = Math.min(ch - 10, headTopY + 6); y <= Math.min(ch - 6, headTopY + 13); y++) {
         if (intSpan[y]) {
           cxSum += (intSpan[y][0] + intSpan[y][1]) * 0.5;
           cxCount++;
         }
       }
       const centerX = cxCount ? Math.round(cxSum / cxCount) : 16;
+
+      let crownY = headTopY;
+      const minSolidSkullW = col === 10 ? 6 : 8;
+      for (let y = Math.max(6, headTopY); y < ch - 14; y++) {
+        if (
+          opaque[y * cw + centerX] &&
+          opaque[y * cw + Math.max(0, centerX - 1)] &&
+          opaque[y * cw + Math.min(cw - 1, centerX + 1)]
+        ) {
+          let lx = centerX, rx = centerX;
+          while (lx > 0 && opaque[y * cw + lx - 1]) lx--;
+          while (rx < cw - 1 && opaque[y * cw + rx + 1]) rx++;
+          if (rx - lx + 1 >= minSolidSkullW) { crownY = y; break; }
+        }
+      }
 
       for (let y = 0; y < ch; y++) {
         if (!intSpan[y]) continue;
@@ -228,7 +238,7 @@ function analyzeSpeciesMetrics(img) {
       }
       if (col === 10 && row !== 3) neckY = Math.min(neckY, 31);
 
-      const eyeY = Math.min(neckY - 3, crownY + (col === 0 ? 9 : 8));
+      const eyeY = Math.min(neckY - 3, crownY + (col === 0 ? 8 : 7));
       grid[col][row] = {
         opaque, interior, outline, opqSpan, intSpan, torsoSpan,
         headTopY, crownY, neckY, footY, centerX, eyeY,
@@ -531,7 +541,10 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
   const hat = AVATAR_WARDROBE.headsets[cfg.headset];
   const side = dir === "left" || dir === "right";
   const back = dir === "up";
-  const sitting = action === "sit" || action === "eat";
+  const isSit = action === "sit";
+  const isEat = action === "eat";
+  const isSitTrans = action === "sit-transition";
+  const sitting = isSit || isEat;
   const isWalk = action === "walk" || action === "carry";
   const isSmoke = action === "smoke";
   const isCoffee = action === "coffee";
@@ -540,52 +553,8 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
 
   const sheetCol = cfg.skin % AVATAR_WARDROBE.skins.length;
   const sheetRow = back
-    ? (sitting || (action === "sit-transition" && frame >= 1) ? 3 : 2)
+    ? (sitting || (isSitTrans && frame >= 1) ? 3 : 2)
     : side ? 1 : 0;
-
-  const bobY = isWalk
-    ? [0, -2, -3, 0, -2, -3][frame % 6]
-    : (isSmoke || isCoffee || isCandy) && fMod === 1 ? 1
-    : sitting && !back ? 4
-    : action === "sit-transition" && !back ? frame + 1
-    : sitting && back ? [0, -1, 0, 1][frame % 4]
-    : 0;
-  const bobX = isWalk && side
-    ? [0, 1, 2, 0, -1, -2][frame % 6]
-    : isWalk ? [-1, 0, 1, 1, 0, -1][frame % 6] : 0;
-
-  // Draw crisp 32x47 extracted paper-doll base sprite at y = 15..62 in 32x64 frame
-  const baseX = 0;
-  const baseY = 15 + bobY;
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.translate(ox, oy);
-  if (dir === "left") {
-    ctx.translate(CELL_W, 0);
-    ctx.scale(-1, 1);
-  }
-  ctx.translate(bobX, 0);
-  ctx.drawImage(
-    speciesSheet,
-    sheetCol * SHEET_CELL_W,
-    sheetRow * SHEET_CELL_H,
-    SHEET_CELL_W,
-    SHEET_CELL_H - 1,
-    baseX,
-    baseY,
-    SHEET_CELL_W,
-    SHEET_CELL_H - 1,
-  );
-
-  // Clean helpers inside mirrored/shifted local 32x64 coordinate space
-  const rect = (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-  };
-  const px = (x, y, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(baseY + y), 1, 1);
-  };
 
   const m = speciesMetrics?.[sheetCol]?.[sheetRow] || {
     crownY: sheetRow === 3 ? 15 : 13,
@@ -602,11 +571,59 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
     torsoSpan: [],
   };
 
+  const bobY = isWalk
+    ? [0, -2, -3, 0, -2, -3][frame % 6]
+    : (isSmoke || isCoffee || isCandy) && fMod === 1 ? 1
+    : isSitTrans ? [-2, 2, back ? 1 : 3][frame % 3]
+    : sitting && !back ? (isEat ? [3, 2, 3, 4][frame % 4] : [3, 4, 3, 4][frame % 4])
+    : sitting && back ? [0, -1, 0, -1][frame % 4]
+    : 0;
+  const bobX = isWalk && side
+    ? [0, 1, 2, 0, -1, -2][frame % 6]
+    : isWalk ? [-1, 0, 1, 1, 0, -1][frame % 6] : 0;
+
+  // Draw crisp extracted paper-doll base sprite (crop dangling standing legs on front/side sit poses)
+  const baseX = 0;
+  const baseY = 15 + bobY;
+  const drawH = sitting && !back
+    ? Math.min(SHEET_CELL_H - 1, Math.max(30, m.footY - 3))
+    : SHEET_CELL_H - 1;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(ox, oy);
+  if (dir === "left") {
+    ctx.translate(CELL_W, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.translate(bobX, 0);
+  ctx.drawImage(
+    speciesSheet,
+    sheetCol * SHEET_CELL_W,
+    sheetRow * SHEET_CELL_H,
+    SHEET_CELL_W,
+    drawH,
+    baseX,
+    baseY,
+    SHEET_CELL_W,
+    drawH,
+  );
+
+  // Clean helpers inside mirrored/shifted local 32x64 coordinate space
+  const rect = (x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  };
+  const px = (x, y, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(baseY + y), 1, 1);
+  };
+
   const cx = m.centerX;
   const neckY = m.neckY;
-  const maxBodyY = cfg.skin === 10
+  const baseMaxY = cfg.skin === 10
     ? Math.min(44, m.footY - 3, neckY + (sitting ? 7 : 9))
     : Math.min(45, m.footY - (sitting ? 1 : 2));
+  const maxBodyY = sitting && !back ? Math.min(baseMaxY, m.footY - 4) : baseMaxY;
   const torsoH = Math.max(5, maxBodyY - neckY + 1);
   const waistY = neckY + Math.max(3, Math.round(torsoH * 0.56));
   const spanAt = (y) => {
@@ -788,6 +805,51 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
     }
   }
 
+  // 1b. Tucked seated knees/paws + lively 4-frame typing / gaming / eating pose motion
+  if (sitting || (isSitTrans && frame >= 1)) {
+    const tuckY = Math.min(43, m.footY - 5);
+    const shoeCol = pastel(outfit.sub || OUTLINE, .08);
+    if (!back) {
+      if (side) {
+        rect(cx + 2, baseY + tuckY, 4, 2, OUTLINE);
+        rect(cx + 3, baseY + tuckY, 2, 1, shoeCol);
+      } else {
+        rect(cx - 5, baseY + tuckY, 3, 2, OUTLINE);
+        rect(cx + 2, baseY + tuckY, 3, 2, OUTLINE);
+        px(cx - 4, tuckY + 1, shoeCol);
+        px(cx + 3, tuckY + 1, shoeCol);
+      }
+      if (isSit) {
+        const pawCol = skin.species === "human" ? pastel(skin.base, .06) : pastel(skin.hi || skin.base, .08);
+        if (side) {
+          const push = frame % 2 === 0 ? 1 : 0;
+          rect(cx + 3 + push, baseY + waistY - 1, 3, 2, OUTLINE);
+          px(cx + 4 + push, waistY - 1, pawCol);
+        } else {
+          const lTap = frame % 2 === 0 ? -1 : 0;
+          const rTap = frame % 2 === 1 ? -1 : 0;
+          rect(cx - 6, baseY + waistY + lTap, 2, 2, OUTLINE);
+          px(cx - 5, waistY + lTap, pawCol);
+          rect(cx + 4, baseY + waistY + rTap, 2, 2, OUTLINE);
+          px(cx + 4, waistY + rTap, pawCol);
+        }
+      } else if (isEat && frame % 2 === 1) {
+        rect(cx + 3, baseY + m.eyeY + 2, 3, 3, OUTLINE);
+        px(cx + 4, m.eyeY + 3, PINK);
+      }
+    } else if (isSit) {
+      const [nml, nmr] = [cx - 5, cx + 5];
+      if (frame % 2 === 0) {
+        px(nml, neckY + 2, bodyCol);
+        px(nmr, neckY + 3, subCol);
+      } else {
+        px(nml, neckY + 3, subCol);
+        px(nmr, neckY + 2, hiCol);
+        px(nmr + 1, neckY + 2, OUTLINE);
+      }
+    }
+  }
+
   // 2. Human subtle hair color & top style accents (animals keep sheet head/ears untouched!)
   const headTop = m.crownY;
   if (cfg.skin === 0) {
@@ -951,12 +1013,15 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
     px(cx + 9, neckY - 2, PINK);
   }
 
-  // 4. Silhouette-anchored Hats & Headsets (0..15) centered on (cx, crownY)
+  // 4. Silhouette-anchored Hats & Headsets (0..15) centered on skull (cx, crownY)
   if (hat.color) {
     const hCol = pastel(hat.color, .22);
     const hBand = pastel(hat.band || OUTLINE, .15);
-    const hY = Math.max(2, baseY + headTop - 1);
     const k = hat.kind || "beret";
+    const isFittedHat = ["beret", "flower", "sleepcap", "strawhat", "safari", "bucket", "beanie", "witch", "santa", "rainhood"].includes(k);
+    const hY = Math.max(2, baseY + headTop + (isFittedHat ? 1 : 0));
+    const hatCellY = Math.round(hY - baseY);
+    const earY = Math.max(hY + 5, eyeY - 1);
     const hSpan = m.opqSpan[Math.min(46, headTop + 6)] || [cx - 7, cx + 7];
     const hL = hSpan[0];
     const hR = hSpan[1];
@@ -965,13 +1030,13 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
       rect(cx - 8, hY, 16, 2, hBand);
       rect(cx - 7, hY, 14, 1, hCol);
       if (side) {
-        rect(cx - 3, hY + 7, 5, 7, OUTLINE);
-        rect(cx - 2, hY + 8, 3, 5, hCol);
+        rect(cx - 3, earY, 5, 7, OUTLINE);
+        rect(cx - 2, earY + 1, 3, 5, hCol);
       } else {
-        rect(Math.max(1, hL - 2), hY + 7, 3, 7, OUTLINE);
-        rect(Math.max(2, hL - 1), hY + 8, 2, 5, hCol);
-        rect(Math.min(28, hR), hY + 7, 3, 7, OUTLINE);
-        rect(Math.min(28, hR), hY + 8, 2, 5, hCol);
+        rect(Math.max(1, hL - 2), earY, 3, 7, OUTLINE);
+        rect(Math.max(2, hL - 1), earY + 1, 2, 5, hCol);
+        rect(Math.min(28, hR), earY, 3, 7, OUTLINE);
+        rect(Math.min(28, hR), earY + 1, 2, 5, hCol);
       }
       if (k === "catphone") {
         rect(cx - 8, Math.max(0, hY - 4), 5, 4, OUTLINE);
@@ -996,8 +1061,8 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
       rect(cx - 6, hY - 2, 3, 3, hCol);
       rect(cx - 1, hY - 2, 3, 3, CREAM);
       rect(cx + 4, hY - 2, 3, 3, goldCol);
-      px(cx - 5, headTop - 2, goldCol);
-      px(cx, headTop - 2, PINK);
+      px(cx - 5, hatCellY - 1, goldCol);
+      px(cx, hatCellY - 1, PINK);
     } else if (k === "sleepcap") {
       rect(cx - 6, Math.max(0, hY - 4), 11, 5, OUTLINE);
       rect(cx - 5, Math.max(1, hY - 3), 9, 3, hCol);
@@ -1007,8 +1072,8 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
     } else if (k === "chefhat") {
       rect(cx - 6, Math.max(0, hY - 6), 12, 6, OUTLINE);
       rect(cx - 5, Math.max(1, hY - 5), 10, 4, hCol);
-      px(cx - 2, headTop - 5, hBand);
-      px(cx + 2, headTop - 5, hBand);
+      px(cx - 2, hatCellY - 4, hBand);
+      px(cx + 2, hatCellY - 4, hBand);
       rect(cx - 5, hY - 1, 10, 2, hBand);
     } else if (k === "strawhat" || k === "safari" || k === "bucket") {
       rect(cx - 5, Math.max(0, hY - 4), 10, 4, OUTLINE);
@@ -1017,9 +1082,9 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
       rect(cx - 7, hY, 14, 1, hCol);
       rect(cx - 5, hY - 1, 10, 1, hBand);
       if (k === "strawhat") {
-        px(cx, headTop - 6, hBand);
-        px(cx - 1, headTop - 7, hBand);
-        px(cx + 1, headTop - 7, hBand);
+        px(cx, hatCellY - 5, hBand);
+        px(cx - 1, hatCellY - 6, hBand);
+        px(cx + 1, hatCellY - 6, hBand);
       }
     } else if (k === "beanie") {
       rect(cx - 7, Math.max(0, hY - 4), 14, 5, OUTLINE);
@@ -1029,15 +1094,14 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
       rect(cx - 1, Math.max(0, hY - 5), 2, 1, CREAM);
     } else if (k === "earmuffs") {
       rect(cx - 7, hY - 1, 14, 2, hBand);
-      const emY = hY + 6;
       if (side) {
-        rect(cx - 3, emY, 5, 5, OUTLINE);
-        rect(cx - 2, emY + 1, 3, 3, hCol);
+        rect(cx - 3, earY, 5, 5, OUTLINE);
+        rect(cx - 2, earY + 1, 3, 3, hCol);
       } else {
-        rect(Math.max(1, hL - 2), emY, 4, 5, OUTLINE);
-        rect(Math.max(2, hL - 1), emY + 1, 2, 3, hCol);
-        rect(Math.min(27, hR - 1), emY, 4, 5, OUTLINE);
-        rect(Math.min(27, hR), emY + 1, 2, 3, hCol);
+        rect(Math.max(1, hL - 2), earY, 4, 5, OUTLINE);
+        rect(Math.max(2, hL - 1), earY + 1, 2, 3, hCol);
+        rect(Math.min(27, hR - 1), earY, 4, 5, OUTLINE);
+        rect(Math.min(27, hR), earY + 1, 2, 3, hCol);
       }
     } else if (k === "witch") {
       rect(cx - 8, hY, 16, 2, OUTLINE);
@@ -1059,8 +1123,8 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
       rect(cx - 7, Math.max(1, hY - 2), 14, 3, hCol);
       rect(cx - 7, hY, 14, 1, hBand);
       if (!side || back) {
-        rect(Math.max(2, hL - 1), hY + 1, 2, 9, hCol);
-        if (!side) rect(Math.min(28, hR), hY + 1, 2, 9, hCol);
+        rect(Math.max(2, hL - 1), hY + 1, 2, 8, hCol);
+        if (!side) rect(Math.min(28, hR), hY + 1, 2, 8, hCol);
       }
     }
   }

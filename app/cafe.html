@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="./cafe-art.css">
   <link rel="stylesheet" href="./cafe-interface.css">
   <link rel="stylesheet" href="./cafe-lucian.css">
+  <link rel="stylesheet" href="./tycoon.css">
   <link rel="license" href="https://github.com/ddthing/neon-pcbang/blob/main/README.md#에셋-라이선스">
   <link rel="modulepreload" href="./app.js">
   <link rel="modulepreload" href="./walk.js">
@@ -40,6 +41,7 @@
   <script src="./weather.js" type="module"></script>
   <script src="./corner-shop.js" type="module"></script>
   <script src="./cafe-board.js" type="module"></script>
+  <script src="./tycoon.js" type="module"></script>
   <title>길모퉁이PC방 · 우리 동네 픽셀 PC방</title>
 </head>
 <body class="cafe-fullscreen">
@@ -96,28 +98,39 @@
     <div class="layout">
       <section class="room panel" aria-labelledby="room-title">
         <div class="room-head">
-          <div class="room-head-left">
+          <div class="room-head-left tycoon-head-left">
             <div class="ux u408 cafe-profile"><div class="u408-w">
             <button class="hud-player-card u408-av" id="hud-profile-btn" type="button" aria-label="내 캐릭터 메뉴" aria-haspopup="menu" aria-expanded="false" aria-controls="hud-profile-menu">
               <canvas id="hud-avatar-portrait" width="32" height="32" aria-hidden="true"></canvas>
               <span class="hud-player-meta">
-                <strong id="hud-player-name">손님</strong>
-                <small class="mono" data-gpoints>150 G</small>
+                <span class="tycoon-name-row"><strong id="hud-player-name">손님</strong><em class="tycoon-lv mono" id="tycoon-level">Lv.1</em></span>
+                <span class="tycoon-exp-track" aria-label="경험치"><i id="tycoon-exp-fill" style="width:25%"></i></span>
               </span>
             </button>
             <div class="u408-m" id="hud-profile-menu" role="menu" aria-label="내 캐릭터 메뉴" inert>
               <button class="u408-it" type="button" role="menuitem" tabindex="-1" style="--i:0" id="profile-wardrobe">캐릭터 옷장</button>
               <button class="u408-it" type="button" role="menuitem" tabindex="-1" style="--i:1" id="profile-settings">매장 메뉴</button>
             </div></div></div>
-            <div class="window-title"><span class="stage-brand">길모퉁이PC방</span><h2 id="room-title">PC방 입구</h2></div>
+            <div class="tycoon-resources">
+              <span class="tycoon-pill tycoon-gold mono" title="보유 골드"><i>🪙</i> <b data-gpoints>180 G</b></span>
+              <span class="tycoon-pill tycoon-heart mono" title="매장 인기도"><i>❤️</i> <b id="tycoon-hearts">48</b></span>
+            </div>
+            <div class="window-title"><span class="stage-brand">길모퉁이 PC 타이쿤</span><h2 id="room-title">PC방 입구</h2></div>
           </div>
           <div class="room-hud">
             <div class="hud-status-row">
+              <span class="tycoon-day-clock mono" id="tycoon-clock">Day 1 · 09:00</span>
+              <div class="tycoon-speed-group" role="group" aria-label="타이쿤 진행 속도">
+                <button id="tycoon-speed-0" data-tycoon-speed="0" type="button" aria-pressed="false" title="일시정지">⏸</button>
+                <button id="tycoon-speed-1" data-tycoon-speed="1" type="button" aria-pressed="true" title="1배속">▶</button>
+                <button id="tycoon-speed-2" data-tycoon-speed="2" type="button" aria-pressed="false" title="2배속">⏩</button>
+              </div>
               <a class="window-weather mono" id="window-weather" href="https://open-meteo.com/" target="_blank" rel="noopener" aria-label="날씨 출처: Open-Meteo">날씨 확인 중</a>
               <time class="hud-clock mono" id="hud-clock">--:--</time>
               <span class="room-live" id="cafe-connection" role="status">연결 중</span>
             </div>
             <div class="hud-icon-row">
+              <button class="walk-button hud-audio-btn tycoon-quick-btn" id="tycoon-attendance-btn" type="button" data-open="tycoon-stats" title="출석부 및 통계">📅 출석</button>
               <button class="walk-button hud-audio-btn" id="sfx-toggle" type="button" aria-pressed="true" title="효과음 켜기/끄기" aria-label="효과음 켜기/끄기"><svg aria-hidden="true"><use href="./icons.svg#pixel-sound"/></svg></button>
               <button class="walk-button hud-audio-btn" id="hud-rain-toggle" type="button" aria-pressed="false" title="빗소리 켜기/끄기" aria-label="빗소리 켜기/끄기"><svg aria-hidden="true"><use href="./icons.svg#pixel-rain"/></svg></button>
               <button class="walk-button hud-audio-btn" id="camera-overview-toggle" type="button" aria-pressed="false" title="매장 전체보기 전환" aria-label="매장 전체보기 전환">전체보기</button>
@@ -147,7 +160,15 @@
             <div class="world-seat-targets" id="world-seat-targets"></div>
             <button class="world-target snack-counter" type="button" data-open="snacks" aria-label="매점 · 오픈키친" data-tip="매점 · 오픈키친"></button>
             <div id="room-doors" role="group" aria-label="구역 입구"></div>
+            <div class="tycoon-world-layer" id="tycoon-world-layer"></div>
           </div>
+          <aside class="tycoon-quest-board" id="tycoon-quest-board" aria-label="오늘의 미션">
+            <div class="tycoon-quest-head">
+              <span>📌 오늘의 미션</span>
+              <button class="tycoon-quest-toggle" id="tycoon-quest-toggle" type="button" aria-label="미션 창 접기/펼치기">▾</button>
+            </div>
+            <div class="tycoon-quest-list" id="tycoon-quest-list"></div>
+          </aside>
           <button class="proximity-prompt" id="proximity-prompt" type="button" hidden></button>
           <div class="relax-hud" id="relax-hud" hidden></div>
           <div class="seat-journey ux u042" id="seat-journey" aria-hidden="true" hidden>
@@ -166,6 +187,9 @@
           <p class="walk-guide"><strong>매장 둘러보기</strong><span class="walk-key-hint"><kbd>WASD</kbd> <kbd>↑↓←→</kbd> · 바닥 클릭 · <kbd>E</kbd> 상호작용</span><span class="walk-touch-hint">조이스틱 밀기 · 바닥 탭</span></p>
           <div class="game-view-actions">
             <button class="walk-button stage-key" id="game-view-floor" type="button"><svg aria-hidden="true"><use href="./icons.svg#pixel-seat"/></svg>좌석</button>
+            <button class="walk-button tycoon-dock-btn" id="tycoon-build-btn" type="button" data-open="tycoon-build">🏗️ 꾸미기</button>
+            <button class="walk-button tycoon-dock-btn" id="tycoon-hire-btn" type="button" data-open="tycoon-hire">🐾 직원</button>
+            <button class="walk-button tycoon-dock-btn" id="tycoon-stats-btn" type="button" data-open="tycoon-stats">📊 통계</button>
             <button class="walk-button" id="game-view-pc" type="button" hidden><svg aria-hidden="true"><use href="./icons.svg#pixel-pc"/></svg>내 PC</button>
             <button class="walk-button stage-key" id="quick-return-seat" type="button" hidden><svg aria-hidden="true"><use href="./icons.svg#pixel-pc"/></svg>복귀</button>
             <button class="walk-button" id="quick-snacks" type="button" data-open="snacks"><svg aria-hidden="true"><use href="./icons.svg#pixel-bowl"/></svg>매점</button>
@@ -891,6 +915,36 @@
       <p class="panel-copy" id="coupon-time">이용 시간을 불러오고 있어요.</p>
       <div class="shop-links"><button class="primary" id="claim-stamp" type="button" disabled>오늘 도장 받기</button><button class="walk-button" type="button" data-open="snacks">매점 열기</button></div>
       <p class="dialog-note" id="coupon-feedback" role="status"></p>
+    </div>
+  </dialog>
+
+          <!-- Tycoon Build & Upgrade Modal -->
+  <dialog id="tycoon-build" aria-labelledby="tycoon-build-title">
+    <div class="dialog-inner">
+      <div class="dialog-head"><h2 id="tycoon-build-title">🏗️ 카페 꾸미기 · 업그레이드</h2><button class="close" type="button" data-close aria-label="꾸미기 닫기">×</button></div>
+      <p class="panel-copy">파스텔 러그와 가랜드로 PC방을 꾸미고, 좌석과 매점을 업그레이드하세요! <span class="gpoint-badge">보유 · <b data-gpoints>180 G</b></span></p>
+      <h3 class="tycoon-dialog-section">인테리어 데코</h3>
+      <div class="tycoon-card-grid" id="tycoon-decor-list"></div>
+      <h3 class="tycoon-dialog-section">시설 업그레이드</h3>
+      <div class="tycoon-card-grid" id="tycoon-upgrade-list"></div>
+    </div>
+  </dialog>
+
+  <!-- Tycoon Hire Staff Modal -->
+  <dialog id="tycoon-hire" aria-labelledby="tycoon-hire-title">
+    <div class="dialog-inner">
+      <div class="dialog-head"><h2 id="tycoon-hire-title">🐾 아르바이트 직원 관리</h2><button class="close" type="button" data-close aria-label="직원 관리 닫기">×</button></div>
+      <p class="panel-copy">동물 친구들을 고용해 주문 서빙과 테이블 청소를 맡겨보세요! <span class="gpoint-badge">보유 · <b data-gpoints>180 G</b></span></p>
+      <div class="tycoon-card-grid" id="tycoon-hire-list"></div>
+    </div>
+  </dialog>
+
+  <!-- Tycoon Stats & Attendance Modal -->
+  <dialog id="tycoon-stats" aria-labelledby="tycoon-stats-title">
+    <div class="dialog-inner">
+      <div class="dialog-head"><h2 id="tycoon-stats-title">📊 카페 운영 통계 · 출석부</h2><button class="close" type="button" data-close aria-label="통계 닫기">×</button></div>
+      <div class="tycoon-stats-grid" id="tycoon-stats-grid"></div>
+      <button class="primary enter" id="tycoon-claim-attendance" type="button">🎁 오늘 출석 보상 받기</button>
     </div>
   </dialog>
 
