@@ -31,6 +31,10 @@ PALETTES = {
                  "patch": (0x7E, 0x53, 0x49), "orange": (0xEE, 0x8E, 0x5E), "blue": (0xA5, 0xCC, 0xE8),
                  "blue-sh": (0x80, 0x92, 0xB9), "cheek": (0xF8, 0xB5, 0x9A), "wrench": (0xCC, 0xC2, 0xC4),
                  "wrench-sh": (0xB3, 0x9C, 0x99), "wrench-d": (0x80, 0x74, 0x7F)},
+    "dog": {**COMMON, "fur": (0xFE, 0xEA, 0xD3), "tan": (0xF8, 0xD1, 0xAF), "ear": (0xE6, 0xB5, 0x8F),
+            "navy": (0x3E, 0x42, 0x60), "navy-d": (0x2A, 0x2D, 0x49), "board": (0x9E, 0x66, 0x57), "board-l": (0xBC, 0x8C, 0x78),
+            "tie": (0xE9, 0x6E, 0x77), "clip": (0xC2, 0xC3, 0xCD), "vac": (0xC2, 0xE1, 0xFB), "vac-g": (0xA1, 0x9E, 0xA5),
+            "vac-d": (0x7E, 0x7B, 0x92)},
     "bear": {**COMMON, "fur": (0xD4, 0x9A, 0x88), "fur-sh": (0xB0, 0x76, 0x6E), "tan": (0xFD, 0xDD, 0xBC),
              "apron": (0xFE, 0xC2, 0xDA), "apron-sh": (0xF2, 0xA2, 0xB8), "heart": (0xE8, 0x7F, 0x9A)},
 }
@@ -38,13 +42,15 @@ BASE = {
     "cat": ["outline", "fur", "cream", "mint", "mint-sh", "lav", "lav-sh", "sky", "pink", "eye", "gray", "taupe"],
     "bear": ["outline", "fur", "fur-sh", "tan", "apron", "apron-sh", "heart", "pink"],
     "calico": ["outline", "fur", "orange", "patch", "apron", "apron-sh", "cheek"],
+    "dog": ["outline", "fur", "tan", "ear", "navy", "navy-d", "board", "board-l", "tie", "pink"],
     "squirrel": ["outline", "fur", "fur-sh", "cream", "patch", "orange", "blue", "blue-sh", "cheek"],
 }
 KEY = {"outline": "o", "fur": "#", "cream": ".", "mint": "m", "mint-sh": "M", "lav": "L", "lav-sh": "V", "sky": "s",
        "pink": "p", "eye": "y", "mouth": "r", "gray": "g", "taupe": "t", "bread": "b", "bread-sh": "B", "wood": "w",
        "kbd": "k", "fur-sh": "f", "tan": "n", "apron": "a", "apron-sh": "A", "heart": "h", "teal": "T", "steel": "S",
        "steel-sh": "Z", "orange": "O", "patch": "P", "cheek": "c", "mop": "1", "mop-sh": "2", "mop-b": "3",
-       "handle": "4", "mop-c": "5", "blue": "u", "blue-sh": "U", "wrench": "6", "wrench-sh": "7", "wrench-d": "8"}
+       "handle": "4", "mop-c": "5", "blue": "u", "blue-sh": "U", "wrench": "6", "wrench-sh": "7", "wrench-d": "8", "ear": "e", "navy": "v", "navy-d": "V", "board": "b", "board-l": "B", "tie": "r",
+       "clip": "9", "vac": "0", "vac-g": "!", "vac-d": "?"}
 
 S0 = 657 / 40
 GX0, GY0 = 1158 - 2 * S0, 388 - 8 * S0

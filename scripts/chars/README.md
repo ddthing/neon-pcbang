@@ -16,6 +16,7 @@ API 비용 없이 Gemini 앱에서 그린 그림을 게임 시트로 바꾸는 �
 | boss | 턱시도 고양이 사장님 | 사장님 (옷장 미사용 시) |
 | bear | 청소 곰돌이 | 직원 `bear_cleaner` |
 | squirrel | 수리 다람쥐 | 직원 `tech_squirrel` (꼬리가 커서 칸 64×48, `--width 64 --anchor-x <두 발 사이 x>`) |
+| dog | 매니저 강아지 | 직원 `dog_manager` (귀가 넓어 칸 64×48, 클립보드 유지) |
 | calico | 삼색 고양이 알바냥 | 직원 `cat_server` (`--palette calico --patch 25`: 진한 얼룩을 외곽선과 구분) |
 
 `apron_templates.py`: 분홍 앞치마 직원의 뒷모습 몸통(어깨끈·허리 리본)과 옆모습 목끈·허리끈을 한 곳에서 그려, 직원끼리 앞치마가 똑같게 유지합니다.

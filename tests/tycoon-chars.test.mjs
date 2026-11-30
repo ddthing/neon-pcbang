@@ -62,7 +62,7 @@ function decodePng(buf) {
   return { w, h, px: out };
 }
 
-for (const [name, poses] of [["boss", ["sit_play", "serve_clean", "happy_chat"]], ["bear", []], ["calico", []], ["squirrel", []]]) test(`${name} sheet: 32x48 cells, feet on y=47, binary alpha, warm-brown outline, no pure black/white`, () => {
+for (const [name, poses] of [["boss", ["sit_play", "serve_clean", "happy_chat"]], ["bear", []], ["calico", []], ["squirrel", []], ["dog", []]]) test(`${name} sheet: 32x48 cells, feet on y=47, binary alpha, warm-brown outline, no pure black/white`, () => {
   const meta = JSON.parse(readFileSync(new URL(`public/assets/chars/${name}/animation.json`, root), "utf8"));
   const [cw, ch] = meta.cell;
   assert.equal(ch, 48);
