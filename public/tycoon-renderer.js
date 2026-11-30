@@ -9,12 +9,266 @@ import { createCharSheet } from "./tycoon-chars.js";
 import { createZonePlates } from "./tycoon-zones.js";
 import { createPropsSheet } from "./tycoon-props.js";
 
-const INK = "#5c4742";
+const INK = "#463738";
 const CREAM = "#f7efe5";
+const CREAM_HI = "#fff7ec";
 const WOOD_LIGHT = "#ecd9c0";
 const WOOD_MID = "#e3cca8";
 const WOOD_DARK = "#cfa882";
 const BORDER_BROWN = "#6e4e42";
+const PIXEL_FONT_FAMILY = "'Galmuri9', 'DungGeunMo', 'NeoDunggeunmo', monospace";
+
+function drawPixelTag(ctx, text, x, y, fill = CREAM_HI, outline = INK, size = 8) {
+  ctx.save();
+  ctx.font = `bold ${size}px ${PIXEL_FONT_FAMILY}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const rx = Math.round(x), ry = Math.round(y);
+  ctx.fillStyle = outline;
+  for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    ctx.fillText(text, rx + ox, ry + oy);
+  }
+  ctx.fillStyle = fill;
+  ctx.fillText(text, rx, ry);
+  ctx.restore();
+}
+
+function drawWovenRug(ctx, x, y, w, h, main, border, trim = CREAM_HI) {
+  r(ctx, x, y, w, h, INK);
+  r(ctx, x + 1, y + 1, w - 2, h - 2, border);
+  r(ctx, x + 3, y + 3, w - 6, h - 6, trim);
+  r(ctx, x + 4, y + 4, w - 8, h - 8, main);
+  // Subtle pixel weave pattern
+  for (let py = y + 6; py < y + h - 6; py += 4) {
+    for (let px = x + 6 + ((py / 4) % 2) * 2; px < x + w - 6; px += 6) {
+      r(ctx, px, py, 2, 1, "rgba(255, 247, 236, 0.35)");
+    }
+  }
+  // Cute fringe tassels left & right
+  for (let py = y + 3; py < y + h - 3; py += 3) {
+    r(ctx, x - 2, py, 2, 1, trim);
+    r(ctx, x + w, py, 2, 1, trim);
+  }
+}
+
+function drawArchRoomBorder(ctx, x, y, w, h, doorX = null, doorW = 34) {
+  // Architectural 4px white-capped wall border with soft shadow (reference screenshot style)
+  const cap = "#fff5e6";
+  const face = "#d6c3b2";
+  // Top & sides
+  r(ctx, x, y, w, 4, INK);
+  r(ctx, x + 1, y + 1, w - 2, 2, cap);
+  r(ctx, x + 1, y + 4, w - 2, 2, "rgba(70, 55, 56, 0.14)");
+  r(ctx, x, y, 4, h, INK);
+  r(ctx, x + 1, y + 1, 2, h - 2, cap);
+  r(ctx, x + w - 4, y, 4, h, INK);
+  r(ctx, x + w - 3, y + 1, 2, h - 2, cap);
+  // Bottom with optional doorway opening
+  if (doorX === null) {
+    r(ctx, x, y + h - 4, w, 4, INK);
+    r(ctx, x + 1, y + h - 3, w - 2, 2, cap);
+  } else {
+    const leftW = Math.max(4, doorX - x);
+    const rightX = doorX + doorW;
+    const rightW = Math.max(4, x + w - rightX);
+    r(ctx, x, y + h - 4, leftW, 4, INK);
+    r(ctx, x + 1, y + h - 3, leftW - 2, 2, cap);
+    r(ctx, rightX, y + h - 4, rightW, 4, INK);
+    r(ctx, rightX + 1, y + h - 3, rightW - 2, 2, cap);
+    r(ctx, doorX, y + h - 3, doorW, 3, face);
+  }
+}
+
+function buildStaticWorldCanvas(phase, season, shopName) {
+  if (typeof document === "undefined") return null;
+  const cvs = document.createElement("canvas");
+  cvs.width = WORLD_W;
+  cvs.height = WORLD_H;
+  const c = cvs.getContext("2d");
+  c.imageSmoothingEnabled = false;
+
+  // 1. Crisp vertical honey-oak wood plank flooring (reference style: 6px planks, staggered joints)
+  const tones = ["#ebd7bc", "#e4cda9", "#e8d2b2", "#dfc6a0"];
+  r(c, 0, 48, WORLD_W, WORLD_H - 48, "#e6cfa9");
+  for (let px = 14; px < WORLD_W - 14; px += 6) {
+    const colIdx = Math.floor((px - 14) / 6);
+    const offset = (colIdx * 11) % 24;
+    for (let py = 48 - offset; py < WORLD_H - 12; py += 24) {
+      const y0 = Math.max(48, py);
+      const y1 = Math.min(WORLD_H - 12, py + 24);
+      if (y1 <= y0) continue;
+      const tone = tones[(colIdx * 3 + Math.floor((py + 48) / 24) * 5) % tones.length];
+      r(c, px, y0, 5, y1 - y0, tone);
+      r(c, px + 5, y0, 1, y1 - y0, "#cfb28c"); // vertical plank seam
+      if (py >= 48) {
+        r(c, px, y0, 5, 1, "#c7a880"); // horizontal end joint
+        if (y1 - y0 > 2) r(c, px, y0 + 1, 5, 1, "#f4e6d2"); // subtle lit bevel
+      }
+      // Subtle wood grain dot
+      if ((colIdx + Math.floor(y0 / 8)) % 4 === 0 && y1 - y0 > 8) {
+        r(c, px + 2, y0 + 5, 1, 4, "#d7ba93");
+      }
+    }
+  }
+
+  // 2. Warm Pastel Brick Back Wall (y = 0..48, reference style)
+  r(c, 0, 0, WORLD_W, 48, "#efe1ce");
+  for (let row = 0; row < 7; row++) {
+    const by = 6 + row * 6;
+    const shift = (row % 2) * 7;
+    r(c, 0, by + 5, WORLD_W, 1, "#dcc7ae"); // horizontal mortar
+    for (let bx = -shift; bx < WORLD_W; bx += 14) {
+      const bTone = (row * 5 + Math.floor((bx + 14) / 14) * 3) % 3 === 0 ? "#f5eadb" : "#ecdbc5";
+      r(c, bx + 1, by, 12, 5, bTone);
+      r(c, bx, by, 1, 5, "#dcc7ae"); // vertical mortar
+    }
+  }
+  // Baseboard wainscoting & floor ambient occlusion shadow
+  r(c, 0, 44, WORLD_W, 3, "#d5b895");
+  r(c, 0, 47, WORLD_W, 1, INK);
+  r(c, 14, 48, WORLD_W - 28, 4, "rgba(70, 55, 56, 0.14)");
+  r(c, 14, 52, WORLD_W - 28, 2, "rgba(70, 55, 56, 0.06)");
+
+  // Top wall dark architectural cap + perimeter walls (crisp white/cream cap + dark outline)
+  r(c, 0, 0, WORLD_W, 6, INK);
+  r(c, 2, 1, WORLD_W - 4, 3, "#fff5e6");
+  r(c, 0, 0, 14, WORLD_H, INK);
+  r(c, 2, 2, 10, WORLD_H - 4, "#d8c4b0");
+  r(c, 2, 2, 4, WORLD_H - 4, "#fff5e6");
+  r(c, WORLD_W - 14, 0, 14, WORLD_H, INK);
+  r(c, WORLD_W - 12, 2, 10, WORLD_H - 4, "#d8c4b0");
+  r(c, WORLD_W - 6, 2, 4, WORLD_H - 4, "#fff5e6");
+  // Bottom perimeter walls leaving clean entrance at x = 376..424
+  r(c, 0, WORLD_H - 12, 376, 12, INK);
+  r(c, 2, WORLD_H - 10, 372, 8, "#d8c4b0");
+  r(c, 2, WORLD_H - 10, 372, 3, "#fff5e6");
+  r(c, 424, WORLD_H - 12, WORLD_W - 424, 12, INK);
+  r(c, 426, WORLD_H - 10, WORLD_W - 428, 8, "#d8c4b0");
+  r(c, 426, WORLD_H - 10, WORLD_W - 428, 3, "#fff5e6");
+  // Inner side wall floor shadows
+  r(c, 14, 48, 3, WORLD_H - 60, "rgba(70, 55, 56, 0.10)");
+  r(c, WORLD_W - 17, 48, 3, WORLD_H - 60, "rgba(70, 55, 56, 0.10)");
+
+  // 3. Detailed Multi-Pane Lattice Windows with Curtains + Sky/Clouds/Stars (reference style!)
+  const winSky = phase === "night" ? "#3b355c" : phase === "dusk" ? "#f2b296" : "#bce4f7";
+  const winCloud = phase === "night" ? "#ffe99e" : phase === "dusk" ? "#ffe1c4" : "#fff9f0";
+  const winSlots = [44, 124, 214, 514, 604, 686];
+  for (const wx of winSlots) {
+    const ww = 54, wh = 30, wy = 11;
+    r(c, wx, wy, ww, wh, INK);
+    r(c, wx + 1, wy + 1, ww - 2, wh - 2, "#fff5e6");
+    r(c, wx + 3, wy + 3, ww - 6, wh - 6, winSky);
+    // Clouds or stars inside glass
+    if (phase === "night") {
+      for (const [sx, sy] of [[9, 7], [22, 11], [38, 6], [44, 15], [15, 19]]) {
+        r(c, wx + sx, wy + sy, 2, 2, winCloud);
+      }
+    } else {
+      r(c, wx + 7, wy + 15, 16, 5, winCloud);
+      r(c, wx + 11, wy + 12, 9, 4, winCloud);
+      r(c, wx + 30, wy + 17, 15, 4, winCloud);
+      r(c, wx + 34, wy + 14, 8, 4, winCloud);
+    }
+    // Crisp lattice mullions
+    for (const mx of [17, 35]) r(c, wx + mx, wy + 2, 2, wh - 4, INK);
+    r(c, wx + 2, wy + 14, ww - 4, 2, INK);
+    // Soft side curtains
+    r(c, wx + 2, wy + 2, 5, wh - 5, "#f7e3d4");
+    r(c, wx + 6, wy + 2, 1, wh - 5, "#d8bfa9");
+    r(c, wx + ww - 7, wy + 2, 5, wh - 5, "#f7e3d4");
+    r(c, wx + ww - 8, wy + 2, 1, wh - 5, "#d8bfa9");
+    // Wooden windowsill
+    r(c, wx - 2, wy + wh - 1, ww + 4, 3, INK);
+    r(c, wx - 1, wy + wh, ww + 2, 1, "#d9a87a");
+  }
+
+  // Wall decor between windows: cozy corkboard (left) & wall clock + mini frames (right)
+  // Corkboard at x=282..314
+  r(c, 282, 13, 30, 24, INK);
+  r(c, 283, 14, 28, 22, "#c68b59");
+  r(c, 285, 16, 24, 18, "#e3b382");
+  r(c, 287, 18, 7, 9, CREAM_HI);
+  r(c, 296, 17, 8, 7, "#f4c2d7");
+  r(c, 298, 26, 9, 6, "#bce4f7");
+  r(c, 288, 29, 6, 4, "#ffe082");
+  // Mini framed posters + wall clock at x=474..502
+  r(c, 478, 14, 16, 16, INK);
+  r(c, 479, 15, 14, 14, "#b87a4e");
+  r(c, 481, 17, 10, 10, CREAM_HI);
+  r(c, 485, 19, 2, 4, INK);
+  r(c, 486, 22, 3, 1, "#d96b6b");
+
+  // Wooden shop nameplate sign in center (x=324..476)
+  r(c, 322, 10, 156, 28, INK);
+  r(c, 324, 12, 152, 24, "#b87a4e");
+  r(c, 326, 14, 148, 20, "#f9d0df");
+  r(c, 326, 14, 148, 2, "#ffeaf1");
+  r(c, 329, 17, 2, 2, INK);
+  r(c, 469, 17, 2, 2, INK);
+  r(c, 329, 29, 2, 2, INK);
+  r(c, 469, 29, 2, 2, INK);
+  drawPixelTag(c, shopName || "길모퉁이 PC방", 400, 24, CREAM_HI, INK, 11);
+
+  // 4. Entrance Checkered Doormat + Central Woven Runner Rug
+  for (let my = 0; my < 14; my += 4) {
+    for (let mx = 0; mx < 44; mx += 4) {
+      const alt = ((mx / 4 + my / 4) | 0) % 2 === 0;
+      r(c, 378 + mx, WORLD_H - 24 + my, 4, 4, alt ? "#f4c2d7" : CREAM_HI);
+    }
+  }
+  r(c, 377, WORLD_H - 25, 46, 1, INK);
+  r(c, 377, WORLD_H - 11, 46, 1, INK);
+  r(c, 377, WORLD_H - 25, 1, 15, INK);
+  r(c, 422, WORLD_H - 25, 1, 15, INK);
+
+  drawWovenRug(c, 386, 206, 28, 320, "#d8ebd9", "#9cc5a8", CREAM_HI);
+  for (let ry = 220; ry < 512; ry += 22) {
+    r(c, 397, ry, 6, 4, "#f4c2d7");
+    r(c, 398, ry + 1, 4, 2, "#ffe5ee");
+  }
+
+  // 5. Lobby Lounge Woven Rug (bottom-left below guild) & Right Lounge Rug
+  drawWovenRug(c, 222, 392, 110, 48, "#d4eadc", "#98c4a6", CREAM_HI);
+  drawWovenRug(c, 650, 404, 92, 46, "#e5dcf5", "#b8a3d9", CREAM_HI);
+
+  // 6. Open Kitchen & Snack Bar Enclosure (COUNTER_BOX: x=464, y=448, w=176, h=80)
+  const cb = COUNTER_BOX;
+  r(c, cb.x - 2, cb.y - 2, cb.w + 4, cb.h + 4, INK);
+  for (let ky = 0; ky < cb.h; ky += 8) {
+    for (let kx = 0; kx < cb.w; kx += 8) {
+      const alt = ((kx / 8 + ky / 8) | 0) % 2 === 0;
+      r(c, cb.x + kx, cb.y + ky, 8, 8, alt ? "#f5ece0" : "#e8dccb");
+    }
+  }
+  // Crisp white-capped architectural half-wall along left & right edges of kitchen
+  r(c, cb.x - 2, cb.y - 2, 4, cb.h + 4, INK);
+  r(c, cb.x - 1, cb.y - 1, 2, cb.h + 2, "#fff5e6");
+  r(c, cb.x + cb.w - 2, cb.y - 2, 4, cb.h + 4, INK);
+  r(c, cb.x + cb.w - 1, cb.y - 1, 2, cb.h + 2, "#fff5e6");
+  r(c, cb.x, cb.y + cb.h + 2, cb.w, 3, "rgba(70, 55, 56, 0.14)");
+
+  return cvs;
+}
+
+function drawGuildTableBase(ctx, zone) {
+  // Unified warm octagonal/rounded wooden centerpiece table connecting all 5 guild seats
+  const { x, y } = zone.rect;
+  const tx = x + 30, ty = y + 52, tw = 96, th = 64;
+  // Soft shadow on yellow rug
+  r(ctx, tx + 3, ty + 4, tw, th, "rgba(70, 55, 56, 0.18)");
+  // Octagonal chamfered silhouette
+  r(ctx, tx + 6, ty, tw - 12, th, INK);
+  r(ctx, tx, ty + 6, tw, th - 12, INK);
+  r(ctx, tx + 7, ty + 1, tw - 14, th - 2, "#b57647");
+  r(ctx, tx + 1, ty + 7, tw - 2, th - 14, "#b57647");
+  r(ctx, tx + 7, ty + 2, tw - 14, th - 6, "#d99e6c");
+  r(ctx, tx + 2, ty + 7, tw - 4, th - 16, "#d99e6c");
+  r(ctx, tx + 8, ty + 3, tw - 16, 3, "#ecc092"); // top wood highlight
+  // Center LAN hub & snack coaster accent
+  r(ctx, tx + 38, ty + 24, 20, 14, INK);
+  r(ctx, tx + 39, ty + 25, 18, 12, "#c8b6e2");
+  r(ctx, tx + 42, ty + 28, 12, 6, "#ffe082");
+}
 
 const sheetCache = new Map();
 if (typeof document !== "undefined") {
@@ -138,10 +392,13 @@ function drawChairBack(ctx, x, y, dir, tint = "#c8b6e2", shade = "#9987ba", prop
   }
 }
 
-function drawChairSeatDown(ctx, x, y, tint = "#c8b6e2", shade = "#9987ba", propsSheet = null, idx = 0) {
+function drawChairSeatDown(ctx, x, y, tint = "#c8b6e2", shade = "#9987ba", propsSheet = null, idx = 0, zoneId = "") {
   if (propsSheet?.ready) {
     const name = idx % 2 === 0 ? "chair_down_lav" : "chair_down_pink";
-    if (propsSheet.draw(ctx, name, x - 9, y - 21)) return;
+    // Tuck island top-row chairs neatly inside the booth rails without touching the wall
+    const chH = zoneId === "island" ? 22 : 26;
+    const chY = zoneId === "island" ? y - 14 : y - 19;
+    if (propsSheet.draw(ctx, name, x - 9, chY, { w: 18, h: chH })) return;
   }
   r(ctx, x - 9, y - 16, 18, 15, INK);
   r(ctx, x - 8, y - 15, 16, 13, shade);
@@ -150,7 +407,7 @@ function drawChairSeatDown(ctx, x, y, tint = "#c8b6e2", shade = "#9987ba", props
   r(ctx, x - 7, y - 3, 14, 3, tint);
 }
 
-function drawMonitorAndDesk(ctx, seat, tier, stateSeat, now, propsSheet = null, idx = 0) {
+function drawMonitorAndDesk(ctx, seat, tier, stateSeat, now, propsSheet = null, idx = 0, zoneId = "") {
   const dx = seat.deskX;
   const dy = seat.deskY;
   const vertical = seat.dir === "left" || seat.dir === "right";
@@ -160,6 +417,7 @@ function drawMonitorAndDesk(ctx, seat, tier, stateSeat, now, propsSheet = null, 
   if (propsSheet?.ready) {
     if (vertical) {
       const sprite = tier >= 2 ? "desk_side_tower" : "desk_side_basic";
+      r(ctx, dx + 2, dy + 28, 16, 5, "rgba(70, 55, 56, 0.16)");
       if (propsSheet.draw(ctx, sprite, dx, dy, { flipX: seat.dir === "left" })) {
         if (broken) {
           const sx = seat.dir === "left" ? dx + 10 : dx + 7;
@@ -181,7 +439,10 @@ function drawMonitorAndDesk(ctx, seat, tier, stateSeat, now, propsSheet = null, 
       } else {
         sprite = "desk_basic_on";
       }
-      const deskYOff = seat.dir === "down" ? dy - 3 : dy - 2;
+      // Separate facing pairs slightly in island so both rows' monitors read clearly
+      let deskYOff = seat.dir === "down" ? dy - 3 : dy - 2;
+      if (zoneId === "island") deskYOff = seat.dir === "down" ? dy - 6 : dy + 2;
+      r(ctx, dx + 2, deskYOff + 26, 28, 5, "rgba(70, 55, 56, 0.16)");
       if (propsSheet.draw(ctx, sprite, dx, deskYOff)) {
         if (broken) {
           r(ctx, dx + 10, deskYOff + 5, 11, 6, Math.floor(now / 180) % 2 === 0 ? "#4d78d6" : "#8ab4ff");
@@ -332,6 +593,7 @@ export function createTycoonRenderer(canvas) {
   const staffSheets = { bear_cleaner: createCharSheet("bear"), cat_server: createCharSheet("calico"), tech_squirrel: createCharSheet("squirrel"), dog_manager: createCharSheet("dog") };
   let bossPose = null; // { name, pending: true } until the boss stops walking, then { name, until }
   let lastFxNow = null;
+  let staticWorldCache = { key: "", cvs: null };
 
   function updateViewport() {
     const rect = canvas.getBoundingClientRect();
@@ -390,122 +652,98 @@ export function createTycoonRenderer(canvas) {
     const phase = h >= 19 || h < 6 ? "night" : h >= 16 ? "dusk" : "day";
     const season = SEASONS[(state.seasonIndex || 0) % SEASONS.length].id;
 
-    // Outer frame warm cocoa background
-    r(ctx, 0, 0, camera.vw, camera.vh, phase === "night" ? "#3b2c38" : "#e9d7c3");
+    // Cozy dark studio frame around the room (reference-image aesthetic, focuses eyes on pixel interior)
+    const outerBg = phase === "night" ? "#1b1722" : phase === "dusk" ? "#261f2c" : "#2b2630";
+    r(ctx, 0, 0, camera.vw, camera.vh, outerBg);
 
     ctx.save();
     ctx.translate(Math.round(camera.vw / 2), Math.round(camera.vh / 2));
     ctx.scale(camera.zoom, camera.zoom);
     ctx.translate(-camera.x, -camera.y);
 
-    // Exterior Stardew lawn & cobblestone terrace around the PC방
-    const lawn = phase === "night" ? "#3c544b" : season === "autumn" ? "#d9c298" : season === "winter" ? "#e5ecf2" : "#b9dcb3";
-    r(ctx, -360, -240, WORLD_W + 720, WORLD_H + 540, lawn);
-    for (let gy = -120; gy < WORLD_H + 200; gy += 32) {
-      for (let gx = -240; gx < WORLD_W + 240; gx += 32) {
-        if (((gx + gy) / 32 | 0) % 2 === 0) r(ctx, gx + 4, gy + 4, 6, 4, "rgba(255,248,238,0.18)");
-      }
+    // Subtle soft drop shadow behind the entire PC방 floorplan
+    r(ctx, -6, -6, WORLD_W + 12, WORLD_H + 12, "#19151e");
+    r(ctx, -3, -3, WORLD_W + 6, WORLD_H + 6, INK);
+
+    // 1 & 2. Cached High-Detail Static Architecture (Vertical Wood Planks, Pastel Brick Wall, Lattice Windows, Rugs, Kitchen Floor)
+    const shopTitle = state.shopName || "길모퉁이 PC방";
+    const bgKey = `${phase}|${season}|${shopTitle}`;
+    if (staticWorldCache.key !== bgKey || !staticWorldCache.cvs) {
+      staticWorldCache = { key: bgKey, cvs: buildStaticWorldCanvas(phase, season, shopTitle) };
     }
-    // Front garden cobblestone walkway + flowerbeds + cozy lamp posts outside door
-    r(ctx, -16, WORLD_H, WORLD_W + 32, 88, "#d9ccb8");
-    r(ctx, -16, WORLD_H, WORLD_W + 32, 3, INK);
-    r(ctx, 372, WORLD_H, 56, 88, "#f0dfc8");
-    for (let sy = WORLD_H + 10; sy < WORLD_H + 80; sy += 18) {
-      r(ctx, 378, sy, 44, 12, "#e3ceb3");
-      r(ctx, 380, sy + 2, 40, 2, "rgba(255,248,238,0.45)");
-    }
-    for (const fx of [48, 128, 224, 304, 480, 568, 664, 736]) {
-      r(ctx, fx, WORLD_H + 14, 46, 26, INK);
-      r(ctx, fx + 2, WORLD_H + 16, 42, 22, "#7ab885");
-      r(ctx, fx + 8, WORLD_H + 20, 6, 6, season === "autumn" ? "#f09d51" : "#f4c2d7");
-      r(ctx, fx + 22, WORLD_H + 24, 6, 6, "#ffe082");
-      r(ctx, fx + 34, WORLD_H + 19, 6, 6, "#cbb6eb");
+    if (staticWorldCache.cvs) {
+      ctx.drawImage(staticWorldCache.cvs, 0, 0);
     }
 
-    // 1. Exterior Frame + Warm Honey Oak Floorboards
-    r(ctx, -4, -4, WORLD_W + 8, WORLD_H + 8, INK);
-    r(ctx, 0, 0, WORLD_W, WORLD_H, WOOD_LIGHT);
-    for (let ty = 48; ty < WORLD_H - 16; ty += 16) {
-      for (let tx = 16; tx < WORLD_W - 16; tx += 32) {
-        if (((tx / 32 + ty / 16) | 0) % 2 === 0) r(ctx, tx, ty, 32, 15, WOOD_MID);
-        r(ctx, tx, ty + 15, 32, 1, WOOD_DARK);
-      }
-    }
+    // Animated warm fairy-light garlands along the top brick wall
+    drawGarland(ctx, 18, 9, 260, now, phase !== "day");
+    drawGarland(ctx, 514, 9, 264, now, phase !== "day");
 
-    // 2. Perimeter Walls + Panoramic Top Windows + Cafe Sign
-    r(ctx, 0, 0, WORLD_W, 48, "#efe0ce");
-    r(ctx, 0, 0, WORLD_W, 14, "#8c6758");
-    r(ctx, 0, 48, WORLD_W, 5, "rgba(92, 71, 66, 0.14)");
-    r(ctx, 0, 14, 16, WORLD_H - 14, "#c8b6e2");
-    r(ctx, WORLD_W - 16, 14, 16, WORLD_H - 14, "#c8b6e2");
-    r(ctx, 0, WORLD_H - 16, 376, 16, "#8c6758");
-    r(ctx, 424, WORLD_H - 16, WORLD_W - 424, 16, "#8c6758");
+    // Helper for grounded props with soft floor shadow
+    const placeProp = (name, px, py, opts = {}) => {
+      const sp = propsSheet.get(name);
+      const dw = opts.w ?? sp?.drawW ?? 20;
+      const dh = opts.h ?? sp?.drawH ?? 24;
+      r(ctx, px + 2, py + dh - 3, dw - 4, 4, "rgba(70, 55, 56, 0.16)");
+      return propsSheet.draw(ctx, name, px, py, opts);
+    };
 
-    // Entrance threshold mat + wood kiosk
-    r(ctx, 376, WORLD_H - 22, 48, 12, "#f4c2d7");
-    r(ctx, 376, WORLD_H - 22, 48, 2, INK);
-    if (!propsSheet.draw(ctx, "kiosk_front", KIOSK_POINT.x - 10, KIOSK_POINT.y - 30)) {
+    // 3. Entrance Kiosk & Cozy Lobby / Snack Bar Facilities (all Sheet 2 sprites!)
+    if (propsSheet.ready) {
+      // Kiosk at KIOSK_POINT
+      placeProp("kiosk_front", KIOSK_POINT.x - 10, KIOSK_POINT.y - 30);
+
+      // Bottom-left waiting lounge (below guild, left of entrance)
+      placeProp("plant_tall", 216, 386);
+      placeProp("sofa_mint", 242, 396);
+      placeProp("sofa_1", 294, 396);
+      // Bottom-left arcade & convenience row hugging bottom wall
+      placeProp("arcade_cab", 218, 508);
+      placeProp("gacha_machine", 242, 508);
+      placeProp("vending_pink", 262, 508);
+      placeProp("change_machine", 284, 508);
+      placeProp("plant_small", 308, 518);
+
+      // Right-side self-serve snack bar & lounge (below couple, right of kitchen)
+      placeProp("snack_rack_1", 650, 322);
+      placeProp("snack_rack_2", 684, 322);
+      placeProp("microwave_rack", 718, 326);
+      placeProp("water_cooler", 758, 320);
+      placeProp("cup_stand", 756, 368);
+      placeProp("sofa_lav", 662, 412);
+      placeProp("plant_tree", 754, 408);
+      placeProp("recycle_bins", 658, 510);
+      placeProp("plant_tall", 752, 504);
+    } else {
       r(ctx, KIOSK_POINT.x - 10, KIOSK_POINT.y - 24, 20, 26, INK);
       r(ctx, KIOSK_POINT.x - 9, KIOSK_POINT.y - 23, 18, 24, "#cbb6eb");
       r(ctx, KIOSK_POINT.x - 7, KIOSK_POINT.y - 20, 14, 9, "#9ed4b1");
     }
 
-    const winSky = phase === "night" ? "#54476e" : phase === "dusk" ? "#f2b8a2" : "#bfe3f7";
-    for (let wx = 40; wx <= WORLD_W - 88; wx += 48) {
-      if (wx >= 312 && wx <= 456) continue;
-      r(ctx, wx, 14, 38, 28, INK);
-      r(ctx, wx + 2, 16, 34, 24, winSky);
-      r(ctx, wx + 18, 16, 2, 24, INK);
-      r(ctx, wx + 4, 18, 10, 4, "rgba(255, 248, 238, 0.35)");
-    }
-    drawRoundedPanel(ctx, 326, 14, 148, 26, "#f7c5d8", INK);
-    ctx.fillStyle = INK;
-    ctx.font = "bold 11px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(state.shopName || "길모퉁이 PC방", 400, 27);
-
-    // 3. Central Walk Aisle Pastel Runner
-    r(ctx, 388, 206, 24, 324, INK);
-    r(ctx, 390, 208, 20, 320, "#d8ebd9");
-    for (let ry = 218; ry < 520; ry += 18) {
-      r(ctx, 397, ry, 6, 5, "#f4c2d7");
-    }
-
-    // 4. Open Kitchen Snack Counter ("매점 · SNACK")
+    // 4. Open Kitchen Snack Counter ("매점 · SNACK" inside COUNTER_BOX)
     const cb = COUNTER_BOX;
-    r(ctx, cb.x - 2, cb.y - 2, cb.w + 4, cb.h + 4, INK);
-    r(ctx, cb.x, cb.y, cb.w, cb.h, "#f7efe5");
-    r(ctx, cb.x, cb.y, cb.w, 16, "#a67554");
-    for (let ax = cb.x + 8; ax < cb.x + cb.w - 8; ax += 12) {
-      r(ctx, ax, cb.y + 4, 8, 10, (ax / 12 | 0) % 2 === 0 ? "#f4c2d7" : CREAM);
-    }
-    drawRoundedPanel(ctx, cb.x + 42, cb.y + 2, 92, 15, "#ffe7eb", INK);
-    ctx.fillStyle = INK;
-    ctx.font = "bold 9px sans-serif";
-    ctx.fillText("매점 · SNACK", cb.x + 88, cb.y + 10);
-    // Appliances + Bakery showcase + Steaming Ramen pot
     if (propsSheet.ready) {
-      propsSheet.draw(ctx, "fridge_front", cb.x + 8, cb.y + 18);
-      propsSheet.draw(ctx, "ramen_stove_3", cb.x + 42, cb.y + 24);
-      propsSheet.draw(ctx, "counter_pos_front", cb.x + 88, cb.y + 20);
-      propsSheet.draw(ctx, "snack_rack_1", cb.x + 128, cb.y + 18);
-      propsSheet.draw(ctx, "counter_panel_4", cb.x + 42, cb.y + 52);
-      propsSheet.draw(ctx, "recycle_bins", cb.x + cb.w - 46, cb.y + 50);
+      placeProp("fridge_front", cb.x + 4, cb.y + 4);
+      placeProp("kitchen_sink_stove", cb.x + 38, cb.y + 6);
+      placeProp("snack_rack_ramen", cb.x + 110, cb.y + 4);
+      placeProp("plant_small", cb.x + 152, cb.y + 12);
+      // Front serving bar & 3-pot ramen cooker (aligned under STOVE_POINT)
+      placeProp("counter_panel_4", cb.x + 4, cb.y + 54);
+      placeProp("ramen_stove_3", cb.x + 41, cb.y + 34);
+      placeProp("counter_pos_front", cb.x + 88, cb.y + 44);
+      placeProp("food_ramen", cb.x + 132, cb.y + 52, { w: 16, h: 16 });
+      placeProp("food_hotdog", cb.x + 150, cb.y + 56, { w: 16, h: 12 });
+      drawPixelTag(ctx, "매점 · SNACK", cb.x + cb.w / 2, cb.y - 7, "#ffe99e", INK, 8);
     } else {
       r(ctx, cb.x + 12, cb.y + 24, 24, 24, INK);
-      r(ctx, cb.x + 14, cb.y + 26, 20, 20, "#9ed4b1"); // fridge
+      r(ctx, cb.x + 14, cb.y + 26, 20, 20, "#9ed4b1");
       r(ctx, cb.x + 44, cb.y + 24, 36, 24, INK);
-      r(ctx, cb.x + 46, cb.y + 26, 32, 20, "#8f99ad"); // ramen stove
-      const boil = Math.floor(now / 180) % 3;
-      r(ctx, cb.x + 56, cb.y + 18 - boil * 2, 4, 4, "rgba(255,248,238,0.8)");
+      r(ctx, cb.x + 46, cb.y + 26, 32, 20, "#8f99ad");
       r(ctx, cb.x + 92, cb.y + 24, 72, 22, INK);
-      r(ctx, cb.x + 94, cb.y + 26, 68, 18, "#d99d6a"); // front serving counter
-      r(ctx, cb.x + 100, cb.y + 20, 20, 12, "#f4c2d7"); // cake display
-      r(ctx, cb.x + 132, cb.y + 20, 18, 12, "#ffe082");
+      r(ctx, cb.x + 94, cb.y + 26, 68, 18, "#d99d6a");
     }
 
-    // 5. Render 6 Zones (Pastel Floor Rugs, Unique Table Silhouettes, or Locked Veils)
+    // 5. Render 6 Zones (Zone Plates, Cozy Starter Room, Guild Table Base, or Locked Blueprints)
     const unlockedSet = new Set(state.unlockedZones || ["starter"]);
     zonePlates.track(unlockedSet, now);
     const zonePal = {
@@ -523,9 +761,23 @@ export function createTycoonRenderer(canvas) {
       const pal = zonePal[zone.style] || zonePal.starter;
 
       if (unlocked && zonePlates.draw(ctx, zone, now)) {
-        // plate paints floor, walls, booths and rugs; only the PCs/desks are drawn on top
+        // Unified wooden centerpiece table for guild so 5 seats read as one round/octagonal table
+        if (zone.id === "guild") drawGuildTableBase(ctx, zone);
         const tierP = state.zonePcTier[zone.id] || 1;
-        zone.seats.forEach((s, idx) => drawMonitorAndDesk(ctx, s, tierP, state.seatStates[s.id], now, propsSheet, idx));
+        zone.seats.forEach((s, idx) => drawMonitorAndDesk(ctx, s, tierP, state.seatStates[s.id], now, propsSheet, idx, zone.id));
+        continue;
+      }
+
+      if (unlocked && zone.id === "starter") {
+        // Cozy architectural Starter Hall matching the wood floor + woven rug aesthetic
+        drawArchRoomBorder(ctx, x, y, w, zh, x + w / 2 - 20, 40);
+        drawWovenRug(ctx, x + 12, y + 12, w - 24, zh - 24, "#e6f0de", "#b0cfb2", CREAM_HI);
+        if (propsSheet.ready) {
+          placeProp("plant_small", x + 8, y + zh - 26);
+          placeProp("plant_small", x + w - 24, y + zh - 26);
+        }
+        const tierS = state.zonePcTier[zone.id] || 1;
+        zone.seats.forEach((s, idx) => drawMonitorAndDesk(ctx, s, tierS, state.seatStates[s.id], now, propsSheet, idx, zone.id));
         continue;
       }
 
@@ -551,7 +803,9 @@ export function createTycoonRenderer(canvas) {
         const canAfford = state.gold >= zone.cost;
         drawRoundedPanel(ctx, bx, by, 128, 32, canAfford ? "#ffe082" : CREAM, INK);
         ctx.fillStyle = INK;
-        ctx.font = "bold 9px sans-serif";
+        ctx.font = `bold 9px ${PIXEL_FONT_FAMILY}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
         ctx.fillText(`🔒 ${zone.name}`, x + w / 2, by + 11);
         ctx.fillText(`${zone.cost} G 해금`, x + w / 2, by + 23);
 
@@ -561,34 +815,11 @@ export function createTycoonRenderer(canvas) {
         continue;
       }
 
-      // Unique non-rigid architectural table accents for unlocked zones
-      if (zone.id === "island") {
-        // Big 6-seat hollow group table outline & center LAN hub cables!
-        r(ctx, x + 36, y + 44, 288, 40, INK);
-        r(ctx, x + 38, y + 46, 284, 36, WOOD_MID);
-        r(ctx, x + 90, y + 58, 180, 12, "#cbb6eb");
-        drawStarRug(ctx, x + w / 2, y + 24);
-      } else if (zone.id === "guild") {
-        // 5-seat octagonal guild centerpiece table
-        r(ctx, x + 34, y + 44, 92, 62, INK);
-        r(ctx, x + 36, y + 46, 88, 58, WOOD_MID);
-        r(ctx, x + 66, y + 64, 28, 22, "#f4c2d7");
-        r(ctx, x + 72, y + 68, 16, 14, "#ffe082");
-      } else if (zone.id === "solo") {
-        // Private pastel pink dividers + cute heart & bear center rugs
-        r(ctx, x + w / 2 - 2, y + 8, 4, zh - 16, "#d99db2");
-        drawHeartRug(ctx, x + w / 2, y + 62);
-        drawBearRug(ctx, x + w / 2, y + 186);
-      } else if (zone.id === "vip") {
-        drawHeartRug(ctx, x + 92, y + 114);
-        drawStarRug(ctx, x + 144, y + 114);
-        drawBearRug(ctx, x + 42, y + 114);
-      }
-
-      // Render desks & monitors cleanly for this zone
+      // Fallback unlocked zone rendering if plate not ready
+      if (zone.id === "guild") drawGuildTableBase(ctx, zone);
       const tier = state.zonePcTier[zone.id] || 1;
       zone.seats.forEach((s, idx) => {
-        drawMonitorAndDesk(ctx, s, tier, state.seatStates[s.id], now, propsSheet, idx);
+        drawMonitorAndDesk(ctx, s, tier, state.seatStates[s.id], now, propsSheet, idx, zone.id);
       });
     }
 
@@ -627,7 +858,7 @@ export function createTycoonRenderer(canvas) {
       const cShade = tier >= 3 ? "#c9963a" : tier === 2 ? "#cf86a1" : "#9987ba";
       zone.seats.forEach((s, idx) => {
         if (s.dir === "down") {
-          drawables.push({ y: s.y - 8, fn: () => drawChairSeatDown(ctx, s.x, s.y, cTint, cShade, propsSheet, idx) });
+          drawables.push({ y: s.y - 8, fn: () => drawChairSeatDown(ctx, s.x, s.y, cTint, cShade, propsSheet, idx, zone.id) });
         } else {
           drawables.push({ y: s.y + 4, fn: () => drawChairBack(ctx, s.x, s.y, s.dir, cTint, cShade, propsSheet, idx) });
         }
@@ -659,10 +890,7 @@ export function createTycoonRenderer(canvas) {
       ctx.drawImage(sheet, col * 32, row * 64, 32, 64, Math.round(x - 16), Math.round(y - 54), 32, 64);
 
       if (badge) {
-        drawRoundedPanel(ctx, x - 18, y + 3, 36, 12, CREAM, INK);
-        ctx.fillStyle = INK;
-        ctx.font = "bold 7px sans-serif";
-        ctx.fillText(badge, x, y + 9);
+        drawPixelTag(ctx, badge, x, y + 8, highlight ? "#ffe99e" : CREAM_HI, INK, 8);
       }
       if (clickKind) {
         const tl = worldToScreen(x - 14, y - 42);
@@ -688,10 +916,7 @@ export function createTycoonRenderer(canvas) {
         r(ctx, x - 9, y - 3, 18, 6, "rgba(132, 201, 155, 0.55)");
         const anim = bossMoving ? `walk_${state.boss.dir}` : (bossPose && !bossPose.pending ? bossPose.name : `idle_${state.boss.dir}`);
         bossSheet.draw(ctx, anim, x, y, now);
-        drawRoundedPanel(ctx, x - 18, y + 3, 36, 12, CREAM, INK);
-        ctx.fillStyle = INK;
-        ctx.font = "bold 7px sans-serif";
-        ctx.fillText("사장님", x, y + 9);
+        drawPixelTag(ctx, "사장님", x, y + 8, "#ffe99e", INK, 8);
       },
     });
 
@@ -712,12 +937,9 @@ export function createTycoonRenderer(canvas) {
             drawChibiEntity(code, stf.x, stf.y, stf.dir, moving ? "walk" : "idle", animTick + 2, tag);
             return;
           }
-          r(ctx, stf.x - 8, stf.y - 2, 16, 4, "rgba(92, 71, 66, 0.25)");
+          r(ctx, stf.x - 8, stf.y - 2, 16, 4, "rgba(70, 55, 56, 0.25)");
           sheet.draw(ctx, `${moving ? "walk" : "idle"}_${stf.dir || "down"}`, stf.x, stf.y, now);
-          drawRoundedPanel(ctx, stf.x - 18, stf.y + 3, 36, 12, CREAM, INK);
-          ctx.fillStyle = INK;
-          ctx.font = "bold 7px sans-serif";
-          ctx.fillText(tag, stf.x, stf.y + 9);
+          drawPixelTag(ctx, tag, stf.x, stf.y + 8, CREAM_HI, INK, 8);
         },
       });
     }
@@ -734,56 +956,90 @@ export function createTycoonRenderer(canvas) {
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.fn();
 
-    // 9. Interactive Floating Seat Task Bubbles ("🍜 짜계치", "👑 VIP!", "🧹 청소!", "🔧 수리!")
-    const bob = Math.sin(now / 260) * 3;
+    // 9. Clean Single-Layer Pixel Status Bubbles (no clunky double text boxes!)
+    const bob = Math.round(Math.sin(now / 260) * 2.5);
     for (const zone of ZONES) {
       if (!unlockedSet.has(zone.id)) continue;
       for (const s of zone.seats) {
         const ss = state.seatStates[s.id];
         if (!ss) continue;
-        let label = "", bg = "#fff5d6", iconBubble = "";
+        let caption = "", iconBubble = "", capColor = CREAM_HI;
         if (ss.need === "order") {
           const rec = RECIPES.find((rc) => rc.id === ss.recipeId);
-          label = ss.vip ? `👑 ${rec?.name?.slice(0, 4) || "VIP"}!` : `🍜 ${rec?.name?.slice(0, 4) || "주문"}`;
-          bg = ss.vip ? "#ffe082" : "#fff5d6";
+          caption = ss.vip ? "VIP" : (rec?.name?.slice(0, 3) || "주문");
+          capColor = ss.vip ? "#ffe082" : "#fff7ec";
           iconBubble = ss.vip ? "bubble_coin" : "bubble_food";
         } else if (ss.need === "repair") {
-          label = "🔧 수리!";
-          bg = "#d6e8ff";
           iconBubble = "bubble_repair";
         } else if (ss.dirty && !ss.occupantId) {
-          label = "🧹 청소!";
-          bg = "#ffe0ea";
           iconBubble = "bubble_clean";
         }
-        if (!label) continue;
-        const bw = 54, bh = 18;
-        const bx = s.x - bw / 2;
-        const by = s.y - 54 + bob;
-        if (iconBubble && propsSheet.ready) {
-          propsSheet.draw(ctx, iconBubble, s.x - 10, by - 19);
+        if (!iconBubble) continue;
+        const bw = 22, bh = 22;
+        const bx = Math.round(s.x - bw / 2);
+        const by = Math.round(s.y - 54 + bob);
+        if (propsSheet.ready) {
+          propsSheet.draw(ctx, iconBubble, bx, by);
+          if (caption) drawPixelTag(ctx, caption, s.x, by + bh + 5, capColor, INK, 8);
+        } else {
+          drawRoundedPanel(ctx, s.x - 24, by, 48, 16, "#fff5d6", INK);
+          drawPixelTag(ctx, caption || "!", s.x, by + 8, INK, CREAM_HI, 8);
         }
-        drawRoundedPanel(ctx, bx, by, bw, bh, bg, ss.vip ? "#8f4722" : INK);
-        ctx.fillStyle = INK;
-        ctx.font = "bold 9px sans-serif";
-        ctx.fillText(label, s.x, by + 9.5);
 
-        const tl = worldToScreen(bx - 4, by - 4);
-        const br = worldToScreen(bx + bw + 4, by + bh + 4);
+        const tl = worldToScreen(bx - 6, by - 4);
+        const br = worldToScreen(bx + bw + 6, by + bh + 10);
         pushHitTarget(tl, br, { kind: "seat-task", seatId: s.id });
       }
     }
 
-    // 10. Atmospheric Dusk/Night Lighting + 4-Season Stardew Particles
-    if (phase === "dusk") {
-      r(ctx, 0, 0, WORLD_W, WORLD_H, "rgba(244, 178, 140, 0.13)");
+    // 10. Atmospheric Day Sunbeams / Dusk Sunset / Night Twilight + Monitor & Lamp Glows + Seasonal Particles
+    if (phase === "day") {
+      // Soft diagonal sunbeams streaming from top lattice windows
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 248, 224, 0.08)";
+      for (const wx of [44, 124, 214, 514, 604, 686]) {
+        ctx.beginPath();
+        ctx.moveTo(wx + 4, 42);
+        ctx.lineTo(wx + 50, 42);
+        ctx.lineTo(wx + 72, 128);
+        ctx.lineTo(wx + 24, 128);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (phase === "dusk") {
+      r(ctx, 0, 0, WORLD_W, WORLD_H, "rgba(244, 168, 128, 0.14)");
     } else if (phase === "night") {
-      r(ctx, 0, 0, WORLD_W, WORLD_H, "rgba(72, 54, 102, 0.19)");
-      for (const f of state.placedFurniture || []) {
-        if (f.itemId === "floor_lamp") {
-          r(ctx, f.tx * TILE - 18, f.ty * TILE - 8, 52, 42, "rgba(255, 224, 155, 0.22)");
+      r(ctx, 0, 0, WORLD_W, WORLD_H, "rgba(42, 32, 72, 0.24)");
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const glow = (gx, gy, rad, color) => {
+        const g = ctx.createRadialGradient(gx, gy, 2, gx, gy, rad);
+        g.addColorStop(0, color);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(Math.round(gx - rad), Math.round(gy - rad), Math.round(rad * 2), Math.round(rad * 2));
+      };
+      // Warm glow pools on occupied monitors
+      for (const zone of ZONES) {
+        if (!unlockedSet.has(zone.id)) continue;
+        for (const s of zone.seats) {
+          const ss = state.seatStates[s.id];
+          if (ss?.occupantId) {
+            glow(s.deskX + 16, s.deskY + 10, 22, ss.need === "repair" ? "rgba(96, 150, 255, 0.22)" : "rgba(180, 232, 255, 0.16)");
+          }
         }
       }
+      // Warm kitchen, arcade, kiosk & floor lamp glows
+      glow(COUNTER_BOX.x + 62, COUNTER_BOX.y + 44, 42, "rgba(255, 206, 130, 0.20)");
+      glow(228, 520, 28, "rgba(196, 164, 255, 0.18)");
+      glow(KIOSK_POINT.x, KIOSK_POINT.y - 16, 26, "rgba(164, 224, 255, 0.16)");
+      for (const f of state.placedFurniture || []) {
+        if (f.itemId === "floor_lamp") {
+          glow(f.tx * TILE + 8, f.ty * TILE + 10, 44, "rgba(255, 224, 150, 0.26)");
+        }
+      }
+      ctx.restore();
     }
 
     const t = now * 0.001;
@@ -843,6 +1099,18 @@ export function createTycoonRenderer(canvas) {
     return null;
   }
 
+  function drawBossPortrait(targetCanvas) {
+    if (!bossSheet.ready || !targetCanvas) return false;
+    const pctx = targetCanvas.getContext("2d");
+    if (!pctx) return false;
+    pctx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+    pctx.save();
+    pctx.imageSmoothingEnabled = false;
+    bossSheet.draw(pctx, "idle_down", Math.round(targetCanvas.width / 2), 40, 0);
+    pctx.restore();
+    return true;
+  }
+
   return {
     camera,
     resetSmartCamera,
@@ -853,5 +1121,6 @@ export function createTycoonRenderer(canvas) {
     spawnFx,
     preloadFx: fxLayer.preload,
     queueBossPose,
+    drawBossPortrait,
   };
 }
