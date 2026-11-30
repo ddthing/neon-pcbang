@@ -1,0 +1,60 @@
+{
+  "schema": "pcbang.chars.v1",
+  "image": "boss.png",
+  "cell": [
+    32,
+    48
+  ],
+  "foot": [
+    16,
+    47
+  ],
+  "fps": 12,
+  "columns": 6,
+  "animations": {
+    "idle_down": {
+      "row": 0,
+      "frames": 4
+    },
+    "idle_up": {
+      "row": 1,
+      "frames": 4
+    },
+    "idle_right": {
+      "row": 2,
+      "frames": 4
+    },
+    "idle_left": {
+      "row": 3,
+      "frames": 4
+    },
+    "walk_down": {
+      "row": 4,
+      "frames": 6
+    },
+    "walk_up": {
+      "row": 5,
+      "frames": 6
+    },
+    "walk_right": {
+      "row": 6,
+      "frames": 6
+    },
+    "walk_left": {
+      "row": 7,
+      "frames": 6
+    },
+    "sit_play": {
+      "row": 8,
+      "frames": 2
+    },
+    "serve_clean": {
+      "row": 9,
+      "frames": 2
+    },
+    "happy_chat": {
+      "row": 10,
+      "frames": 2
+    }
+  }
+}

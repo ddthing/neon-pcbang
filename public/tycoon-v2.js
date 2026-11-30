@@ -4,7 +4,7 @@ import {
   WORLD_W, WORLD_H, TILE, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS,
   createCleanState, expForLevel, unlockZone, canPlaceFurniture, placeFurniture, removeFurniture,
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest,
-  talkToNpc, giftNpc, stepSimulation, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
+  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
 } from "./tycoon-engine.mjs";
 import { createTycoonRenderer } from "./tycoon-renderer.js";
 
@@ -427,9 +427,18 @@ function initTycoonV2() {
           accessory: Math.floor(Math.random() * AVATAR_WARDROBE.accessories.length),
         };
         state.avatar = encodeAvatarCode(wardrobeCfg);
+        state.bossSkin = "custom";
         persistLocalSave(state); renderHud(); renderSheet();
       });
-      meta.append(rotRow, randBtn);
+      const catBtn = document.createElement("button");
+      catBtn.type = "button";
+      catBtn.className = "tv2-btn" + (bossSkin(state) === "cat" ? " is-mint" : "");
+      catBtn.textContent = bossSkin(state) === "cat" ? "🐱 고양이 사장님 사용 중" : "🐱 고양이 사장님으로 되돌리기";
+      catBtn.addEventListener("click", () => {
+        state.bossSkin = "cat";
+        persistLocalSave(state); renderHud(); renderSheet();
+      });
+      meta.append(rotRow, randBtn, catBtn);
       top.append(cvs, meta);
       body.append(top);
       renderAvatarPreview(cvs, encodeAvatarCode(wardrobeCfg), "idle", 0, wardrobeDir);
@@ -447,6 +456,7 @@ function initTycoonV2() {
         const step = (delta) => {
           wardrobeCfg[key] = (wardrobeCfg[key] + delta + list.length) % list.length;
           state.avatar = encodeAvatarCode(wardrobeCfg);
+          state.bossSkin = "custom";
           persistLocalSave(state); renderHud(); renderSheet();
         };
         const prev = document.createElement("button"); prev.type = "button"; prev.className = "tv2-mini-btn"; prev.textContent = "◀";
@@ -690,7 +700,9 @@ function initTycoonV2() {
 
     const hit = renderer.hitTest(e.clientX, e.clientY);
     if (hit?.kind === "seat-task") {
-      if (resolveSeatAction(state, hit.seatId, { byStaff: false }).ok) {
+      const act = resolveSeatAction(state, hit.seatId, { byStaff: false });
+      if (act.ok) {
+        renderer.queueBossPose("serve_clean");
         flushEvents(); persistLocalSave(state); renderHud(); renderQuests();
       }
       return;
@@ -748,6 +760,7 @@ function initTycoonV2() {
   document.getElementById("tv2-dlg-talk")?.addEventListener("click", () => {
     if (!activeNpc) return;
     const res = talkToNpc(state, activeNpc.townId);
+    renderer.queueBossPose("happy_chat");
     activeNpc._reply = res.firstToday
       ? `${activeNpc.name}와(과) 즐겁게 인사했어요! (♥${res.hearts}/5)`
       : `"오늘 매장 분위기 최고예요 사장님!" (♥${res.hearts}/5)`;
@@ -757,6 +770,7 @@ function initTycoonV2() {
     if (!activeNpc) return;
     const res = giftNpc(state, activeNpc.townId);
     if (res.ok) {
+      renderer.queueBossPose("happy_chat");
       activeNpc._reply = `"헐 간식 선물 감사해요!! 너무 감동이에요 ✨" (♥${res.hearts}/5)`;
       flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); showNpcDialogue(activeNpc);
     }
@@ -803,7 +817,8 @@ function initTycoonV2() {
     document.getElementById("tv2-ob-start")?.addEventListener("click", () => {
       const sName = document.getElementById("tv2-ob-shop")?.value?.trim() || "길모퉁이 PC방";
       const oName = document.getElementById("tv2-ob-owner")?.value?.trim() || "사장님";
-      state = createCleanState({ shopName: sName, ownerName: oName, avatar: encodeAvatarCode(obCfg) });
+      const obCode = encodeAvatarCode(obCfg);
+      state = createCleanState({ shopName: sName, ownerName: oName, avatar: obCode, bossSkin: obCode === DEFAULT_AVATAR ? "cat" : "custom" });
       wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
       onb.hidden = true;
       playChime("level");

@@ -2,9 +2,10 @@
 import { drawAvatarSheet, normalizeAvatarCode, encodeAvatarCode } from "./avatar-sprites.js";
 import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, ENTRANCE, KIOSK_POINT,
-  ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, canPlaceFurniture, isPeakTime,
+  ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, canPlaceFurniture, isPeakTime, bossSkin,
 } from "./tycoon-engine.mjs";
 import { createFxLayer } from "./tycoon-fx.js";
+import { createCharSheet } from "./tycoon-chars.js";
 
 const INK = "#5c4742";
 const CREAM = "#f7efe5";
@@ -254,6 +255,8 @@ export function createTycoonRenderer(canvas) {
 
   let hitTargets = []; // clickable boxes in screen coordinates: { x, y, w, h, kind, data }
   const fxLayer = createFxLayer();
+  const bossSheet = createCharSheet("boss");
+  let bossPose = null; // { name, pending: true } until the boss stops walking, then { name, until }
   let lastFxNow = null;
 
   function updateViewport() {
@@ -584,9 +587,25 @@ export function createTycoonRenderer(canvas) {
     const animTick = Math.floor(now / 150);
     // Boss playable owner character
     const bossMoving = Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2;
+    if (bossPose?.pending && !bossMoving) bossPose = { name: bossPose.name, until: now + 1000 };
+    if (bossPose && !bossPose.pending && now > bossPose.until) bossPose = null;
+    const useCat = bossSkin(state) === "cat" && bossSheet.ready;
     drawables.push({
       y: state.boss.y,
-      fn: () => drawChibiEntity(state.avatar, state.boss.x, state.boss.y, state.boss.dir, bossMoving ? "walk" : "idle", animTick, "사장님", true),
+      fn: () => {
+        if (!useCat) {
+          drawChibiEntity(state.avatar, state.boss.x, state.boss.y, state.boss.dir, bossMoving ? "walk" : "idle", animTick, "사장님", true);
+          return;
+        }
+        const { x, y } = state.boss;
+        r(ctx, x - 9, y - 3, 18, 6, "rgba(132, 201, 155, 0.55)");
+        const anim = bossMoving ? `walk_${state.boss.dir}` : (bossPose && !bossPose.pending ? bossPose.name : `idle_${state.boss.dir}`);
+        bossSheet.draw(ctx, anim, x, y, now);
+        drawRoundedPanel(ctx, x - 18, y + 3, 36, 12, CREAM, INK);
+        ctx.fillStyle = INK;
+        ctx.font = "bold 7px sans-serif";
+        ctx.fillText("사장님", x, y + 9);
+      },
     });
 
     // Physically walking staff
@@ -697,6 +716,11 @@ export function createTycoonRenderer(canvas) {
     ctx.restore();
   }
 
+  /** Play a boss pose (serve_clean, happy_chat) for 1 s once the boss has finished walking. */
+  function queueBossPose(name) {
+    bossPose = { name, pending: true };
+  }
+
   /** Spawn a pixel effect at a WORLD position (px). The renderer converts to screen while drawing. */
   function spawnFx(tag, worldX, worldY) {
     return fxLayer.spawn(tag, worldX, worldY);
@@ -723,5 +747,6 @@ export function createTycoonRenderer(canvas) {
     hitTest,
     spawnFx,
     preloadFx: fxLayer.preload,
+    queueBossPose,
   };
 }

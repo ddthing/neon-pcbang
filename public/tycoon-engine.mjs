@@ -187,12 +187,25 @@ export function getZoneDef(zoneId) {
   return ZONES.find((z) => z.id === zoneId);
 }
 
-export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = "사장님", avatar = "300545" } = {}) {
+export const DEFAULT_AVATAR = "300545";
+
+/**
+ * Boss look: "cat" = the drawn tuxedo-cat sheet (public/assets/chars/boss/), "custom" = the wardrobe avatar.
+ * Saves without the field keep the cat only while the avatar is still the untouched default.
+ */
+export function bossSkin(state) {
+  if (state?.bossSkin === "cat" || state?.bossSkin === "custom") return state.bossSkin;
+  return !state?.avatar || state.avatar === DEFAULT_AVATAR ? "cat" : "custom";
+}
+
+export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = "사장님", avatar = DEFAULT_AVATAR, bossSkin: skin = null } = {}) {
+  const avatarCode = /^[0-9a-f]{6}$/i.test(avatar) ? avatar.toLowerCase() : DEFAULT_AVATAR;
   return {
     version: 2,
     shopName,
     ownerName,
-    avatar: /^[0-9a-f]{6}$/i.test(avatar) ? avatar.toLowerCase() : "300545",
+    avatar: avatarCode,
+    bossSkin: skin === "cat" || skin === "custom" ? skin : (avatarCode === DEFAULT_AVATAR ? "cat" : "custom"),
     gold: 500,
     hearts: 30,
     level: 1,
