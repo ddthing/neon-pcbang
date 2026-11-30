@@ -315,10 +315,10 @@ test("Sprite-based hall, shared layout, 16×32 avatars and wardrobe controls are
   assert.match(knitJs, /function renderDockAndHud\(/);
 });
 
-test("Cute pixel avatars support 7 species within 6-nibble hex bounds", () => {
+test("Cute pixel avatars support 11 species within 6-nibble hex bounds", () => {
   assert.deepEqual(
     AVATAR_WARDROBE.skins.map((s) => s.name),
-    ["사람", "고양이", "곰", "토끼", "쥐", "기린", "호랑이"],
+    ["사람", "고양이", "곰", "토끼", "쥐", "기린", "호랑이", "강아지", "다람쥐", "펭귄", "돌고래"],
   );
   for (const [key, list] of Object.entries(AVATAR_WARDROBE)) {
     assert.ok(list.length <= 16, `${key} exceeds 16 items for hex nibble encoding`);

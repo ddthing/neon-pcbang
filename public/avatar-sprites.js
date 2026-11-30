@@ -1,5 +1,5 @@
 // 16×32 pastel chibi animation sheet. Wardrobe codes retain their stored meaning.
-// Species: 사람, 고양이, 곰, 토끼, 쥐, 기린, 호랑이 with 4-tone palettes & cute pixel fashion
+// Species: 사람, 고양이, 곰, 토끼, 쥐, 기린, 호랑이, 강아지, 다람쥐, 펭귄, 돌고래
 
 export const AVATAR_WARDROBE = {
   skins: [
@@ -10,6 +10,10 @@ export const AVATAR_WARDROBE = {
     { id: 4, name: "쥐", species: "mouse", base: "#e2dde6", hi: "#f7f5fa", shade: "#b3abbf", muzzle: "#fff7fc", iris: "#47374f" },
     { id: 5, name: "기린", species: "giraffe", base: "#f5cc62", hi: "#ffe699", shade: "#c9963a", muzzle: "#fff3d6", iris: "#593b29" },
     { id: 6, name: "호랑이", species: "tiger", base: "#f2914b", hi: "#ffb87a", shade: "#bd5d28", muzzle: "#fff4e6", iris: "#8f4722" },
+    { id: 7, name: "강아지", species: "dog", base: "#e6c391", hi: "#f7e3c3", shade: "#996945", muzzle: "#fff5e4", iris: "#4a3228" },
+    { id: 8, name: "다람쥐", species: "squirrel", base: "#b87a52", hi: "#d9a279", shade: "#7d4b31", muzzle: "#f7e4cd", iris: "#422b23" },
+    { id: 9, name: "펭귄", species: "penguin", base: "#5b6275", hi: "#828aa0", shade: "#3f4454", muzzle: "#f7efe5", iris: "#3d2c28", beak: "#f0a95b" },
+    { id: 10, name: "돌고래", species: "dolphin", base: "#89b7db", hi: "#b8daf2", shade: "#5e8ab0", muzzle: "#edf5fa", iris: "#3d2c28" },
   ],
   hairs: [
     { id: 0, name: "내추럴 숏컷" },
@@ -139,6 +143,8 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
   const headBob = isWalk ? (Math.abs(stride) === 2 ? -1 : stride === 0 ? 0 : 0) : (isSmoke || isCoffee || isCandy) && fMod === 1 ? 1 : 0;
   const top = 3 + drop + headBob;
   const face = pastel(skin.base, .16);
+  const shadeColor = pastel(skin.shade, .16);
+  const muzzleColor = pastel(skin.muzzle || CREAM, .12);
   const hairColor = pastel(hair.base);
   const clothes = pastel(outfit.body, .44);
   const accent = pastel(outfit.accent, .36);
@@ -153,17 +159,18 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
     }
   };
 
-  // Legs & expressive stride shoes
+  // Legs & expressive stride shoes (species-specific feet for penguin & dolphin)
   const hips = 24 + Math.floor(drop / 2);
   const leftLegX = (side ? 5 : 4) + legSpread;
   const rightLegX = (side ? 8 : 9) - legSpread;
+  const shoeTone = skin.species === "penguin" ? skin.beak : skin.species === "dolphin" ? face : CREAM;
   for (const [lx, step] of [[leftLegX, stride], [rightLegX, -stride]]) {
     const lift = isWalk ? Math.max(0, step) : 0;
     const shoeY = sitting ? 28 : 29 - lift;
     block(lx, hips, 3, Math.max(1, shoeY - hips), OUTLINE);
-    block(lx + 1, hips, 1, Math.max(1, shoeY - hips), LAVENDER);
+    block(lx + 1, hips, 1, Math.max(1, shoeY - hips), skin.species === "dolphin" ? face : LAVENDER);
     block(lx, shoeY, 4, 2, OUTLINE);
-    block(lx + 1, shoeY, 2, 1, CREAM);
+    block(lx + 1, shoeY, 2, 1, shoeTone);
   }
   block(side ? 4 : 3, top + 12, side ? 8 : 10, 11 - Math.floor(drop / 2), OUTLINE);
   block(side ? 5 : 4, top + 13, side ? 6 : 8, 9 - Math.floor(drop / 2), clothes);
@@ -229,24 +236,95 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
     if (pixel === ".") return;
     const fringe = back || y < 3 || (cfg.hair % 3 === 1 && y === 3 && x < 9)
       || (cfg.hair % 3 === 2 && y < 7 && (x < 4 || (!side && x > 11)));
-    point(x, top + y, pixel === "o" ? OUTLINE : skin.species === "human" && fringe ? hairColor : face);
+    let fill = skin.species === "human" && fringe ? hairColor : face;
+    if (skin.species === "penguin" && !back) {
+      const inMask = side
+        ? y >= 4 && y <= 11 && x >= 8 && x <= 14
+        : y >= 5 && y <= 11 && x >= 3 && x <= 12 && !(y === 5 && x >= 7 && x <= 8);
+      if (inMask) fill = muzzleColor;
+    } else if (skin.species === "squirrel" && !back && y >= 8 && y <= 11 && x >= 4 && x <= 11) {
+      fill = muzzleColor;
+    }
+    point(x, top + y, pixel === "o" ? OUTLINE : fill);
   }));
 
   if (cfg.skin !== 0) {
-    const earHeight = skin.species === "bunny" ? 4 : 3;
-    for (const x of [2, 11]) {
-      block(x, top - earHeight + 1, 3, earHeight, OUTLINE);
-      block(x + 1, top - earHeight + 2, 1, earHeight - 1, PINK);
+    const sp = skin.species;
+    if (sp === "dog") {
+      // Floppy side ears
+      if (side) {
+        block(3, top + 5, 4, 5, OUTLINE);
+        block(4, top + 6, 2, 3, shadeColor);
+      } else {
+        for (const ex of [0, 13]) {
+          block(ex, top + 4, 3, 6, OUTLINE);
+          block(ex + 1, top + 5, 1, 4, shadeColor);
+        }
+      }
+      if (side) point(2, top + 19, shadeColor);
+      else if (back) block(7, top + 19, 2, 2, shadeColor);
+      else point(2, top + 19, shadeColor);
+    } else if (sp === "penguin") {
+      // Clean slate back view & subtle side flipper/tail (no mammal top ears!)
+      if (side) {
+        block(1, top + 18, 2, 2, OUTLINE);
+        point(2, top + 19, shadeColor);
+      } else if (back) {
+        block(7, top + 20, 2, 1, shadeColor);
+      }
+    } else if (sp === "dolphin") {
+      // Dolphin snout bump on side, dorsal fin on side/back, tail fluke hint (no mammal ears!)
+      if (side) {
+        block(13, top + 8, 3, 3, OUTLINE);
+        block(13, top + 9, 2, 1, face);
+        point(13, top + 10, muzzleColor);
+        block(2, top + 14, 2, 3, OUTLINE);
+        point(3, top + 15, shadeColor);
+      } else if (back) {
+        block(7, top + 14, 2, 5, OUTLINE);
+        block(7, top + 15, 2, 3, shadeColor);
+      }
+    } else if (sp === "squirrel") {
+      // Small rounded ears + big curled fluffy tail
+      for (const x of [2, 11]) {
+        block(x, top - 1, 3, 3, OUTLINE);
+        point(x + 1, top, shadeColor);
+      }
+      if (side) {
+        block(0, top + 11, 4, 9, OUTLINE);
+        block(1, top + 12, 2, 7, face);
+        point(2, top + 14, shadeColor);
+      } else if (back) {
+        block(5, top + 13, 5, 8, OUTLINE);
+        block(6, top + 14, 3, 6, face);
+        block(7, top + 15, 1, 3, shadeColor);
+      } else {
+        block(0, top + 14, 3, 6, OUTLINE);
+        block(1, top + 15, 1, 4, face);
+      }
+    } else {
+      const earHeight = sp === "bunny" ? 4 : 3;
+      const earWidth = sp === "mouse" ? 4 : 3;
+      const earXs = sp === "mouse" ? [1, 11] : [2, 11];
+      for (const x of earXs) {
+        block(x, top - earHeight + 1, earWidth, earHeight, OUTLINE);
+        block(x + 1, top - earHeight + 2, earWidth - 2, earHeight - 1, sp === "bear" ? shadeColor : PINK);
+      }
+      if (sp === "giraffe") {
+        point(6, top - 2, OUTLINE);
+        point(9, top - 2, OUTLINE);
+      }
+      if (sp === "tiger" || sp === "giraffe") {
+        point(6, top + 3, shadeColor);
+        point(9, top + 4, shadeColor);
+        if (back) {
+          point(5, top + 6, shadeColor);
+          point(10, top + 7, shadeColor);
+        }
+      }
+      if (sp === "mouse" || sp === "cat") point(1, top + 18, shadeColor);
+      if (sp === "bunny" && back) block(7, top + 19, 2, 2, CREAM);
     }
-    if (skin.species === "giraffe") {
-      point(6, top - 2, OUTLINE);
-      point(9, top - 2, OUTLINE);
-    }
-    if (skin.species === "tiger" || skin.species === "giraffe") {
-      point(6, top + 3, pastel(skin.shade));
-      point(9, top + 4, pastel(skin.shade));
-    }
-    if (skin.species === "mouse" || skin.species === "cat") point(1, top + 18, pastel(skin.shade));
   } else if (cfg.hair >= 3) {
     const x = cfg.hair % 2 ? 2 : 11;
     block(x, top - 1, 3, 3, OUTLINE);
@@ -270,6 +348,8 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
     }
     if (isSmoke && fMod === 1) {
       block(8, top + 9, 2, 1, OUTLINE); // Exhale O-mouth
+    } else if (skin.species === "penguin") {
+      block(side ? 13 : 7, top + 8, 2, 2, skin.beak);
     } else {
       point(side ? 13 : 8, top + 9, OUTLINE);
     }
