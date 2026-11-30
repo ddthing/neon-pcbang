@@ -23,17 +23,23 @@ COMMON = {
 PALETTES = {
     "cat": {**COMMON, "fur": (0x55, 0x50, 0x51), "cream": (0xFB, 0xEB, 0xD4), "mint": (0xBD, 0xED, 0xBE),
             "mint-sh": (0x9E, 0xD4, 0xB1), "lav": (0xC7, 0xA9, 0xE3), "lav-sh": (0x86, 0x7C, 0xC5)},
+    "calico": {**COMMON, "fur": (0xFE, 0xEC, 0xD1), "orange": (0xF9, 0xA8, 0x65), "patch": (0x7A, 0x55, 0x4C),
+               "apron": (0xFD, 0xBE, 0xD8), "apron-sh": (0xC8, 0x85, 0x9A), "cheek": (0xF7, 0xB5, 0xA9),
+               "mop": (0xD6, 0xD2, 0xD6), "mop-sh": (0xA4, 0x96, 0x94), "mop-b": (0x9A, 0x97, 0xA6), "handle": (0xAD, 0x9B, 0x89),
+               "mop-c": (0xC5, 0xB1, 0xB2)},
     "bear": {**COMMON, "fur": (0xD4, 0x9A, 0x88), "fur-sh": (0xB0, 0x76, 0x6E), "tan": (0xFD, 0xDD, 0xBC),
              "apron": (0xFE, 0xC2, 0xDA), "apron-sh": (0xF2, 0xA2, 0xB8), "heart": (0xE8, 0x7F, 0x9A)},
 }
 BASE = {
     "cat": ["outline", "fur", "cream", "mint", "mint-sh", "lav", "lav-sh", "sky", "pink", "eye", "gray", "taupe"],
     "bear": ["outline", "fur", "fur-sh", "tan", "apron", "apron-sh", "heart", "pink"],
+    "calico": ["outline", "fur", "orange", "patch", "apron", "apron-sh", "cheek"],
 }
 KEY = {"outline": "o", "fur": "#", "cream": ".", "mint": "m", "mint-sh": "M", "lav": "L", "lav-sh": "V", "sky": "s",
        "pink": "p", "eye": "y", "mouth": "r", "gray": "g", "taupe": "t", "bread": "b", "bread-sh": "B", "wood": "w",
        "kbd": "k", "fur-sh": "f", "tan": "n", "apron": "a", "apron-sh": "A", "heart": "h", "teal": "T", "steel": "S",
-       "steel-sh": "Z"}
+       "steel-sh": "Z", "orange": "O", "patch": "P", "cheek": "c", "mop": "1", "mop-sh": "2", "mop-b": "3",
+       "handle": "4", "mop-c": "5"}
 
 S0 = 657 / 40
 GX0, GY0 = 1158 - 2 * S0, 388 - 8 * S0
@@ -45,6 +51,8 @@ ap.add_argument("--fit", default=None)
 ap.add_argument("--allow", default="")
 ap.add_argument("--drop", default="")
 ap.add_argument("--cut-below", type=int, default=None)
+ap.add_argument("--patch", type=int, default=0,
+                help="dark fur patches: dark areas thicker than this many source px become 'patch' instead of outline")
 a = ap.parse_args()
 
 PAL = PALETTES[a.palette]
@@ -61,6 +69,11 @@ idx = ((cols[None] - img.reshape(-1, 3)[:, None]) ** 2).sum(2).argmin(1).reshape
 r, g, b = img[..., 0], img[..., 1], img[..., 2]
 idx[(r > g + 12) & (r < 140) & (g < 90) & (b < 90)] = o   # dark brown line art -> outline
 idx[(mag <= 160) & fg] = o                                 # magenta-blended fringe
+if a.patch:
+    # line art is thin; a dark area that survives an opening wider than the line is a fur patch
+    dark = fg & (idx == o) & (mag > 160)
+    thick = ndimage.binary_opening(dark, structure=np.ones((a.patch, a.patch), bool))
+    idx[thick] = use.index("patch")
 
 if a.fit:
     fx0, fy0, fx1, fy1 = map(int, a.fit.split(","))

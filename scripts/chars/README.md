@@ -15,3 +15,4 @@ API 비용 없이 Gemini 앱에서 그린 그림을 게임 시트로 바꾸는 �
 |---|---|---|
 | boss | 턱시도 고양이 사장님 | 사장님 (옷장 미사용 시) |
 | bear | 청소 곰돌이 | 직원 `bear_cleaner` |
+| calico | 삼색 고양이 알바냥 | 직원 `cat_server` (`--palette calico --patch 25`: 진한 얼룩을 외곽선과 구분) |
