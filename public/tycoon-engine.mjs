@@ -41,7 +41,7 @@ export const ZONES = [
   {
     id: "solo",
     name: "1인 집중 부스",
-    cost: 350,
+    cost: 900,
     mult: 1.35,
     desc: "프라이빗 파스텔 핑크 1인실 (4석 · 수익 1.35×)",
     rect: { x: 24, y: 58, w: 176, h: 248 },
@@ -56,7 +56,7 @@ export const ZONES = [
   {
     id: "couple",
     name: "2인 커플존",
-    cost: 550,
+    cost: 1800,
     mult: 1.45,
     desc: "민트 파스텔 커플 트윈 부스 (4석 · 수익 1.45×)",
     rect: { x: 612, y: 58, w: 164, h: 248 },
@@ -71,7 +71,7 @@ export const ZONES = [
   {
     id: "guild",
     name: "5인 길드 원형 테이블",
-    cost: 900,
+    cost: 3200,
     mult: 1.55,
     desc: "다 같이 모여 게임하는 5인 팔각 테이블 (수익 1.55×)",
     rect: { x: 218, y: 216, w: 160, h: 160 },
@@ -87,7 +87,7 @@ export const ZONES = [
   {
     id: "island",
     name: "6인 그룹 아일랜드",
-    cost: 1350,
+    cost: 5200,
     mult: 1.65,
     desc: "북측 대형 6인 아일랜드석 & LAN 허브 (수익 1.65×)",
     rect: { x: 218, y: 58, w: 368, h: 140 },
@@ -104,7 +104,7 @@ export const ZONES = [
   {
     id: "vip",
     name: "VIP 파티 라운지",
-    cost: 2000,
+    cost: 8500,
     mult: 1.85,
     desc: "하트·별·곰돌이 러그와 최상급 6인 파티룸 (수익 1.85×)",
     rect: { x: 24, y: 322, w: 184, h: 208 },
@@ -134,21 +134,33 @@ export const FURNITURE_CATALOG = [
 ];
 
 export const RECIPES = [
-  { id: "cup_ramen", name: "김치 컵라면", unlockCost: 0, basePrice: 36, baseExp: 12, desc: "PC방 영원한 스테디셀러" },
-  { id: "iced_tea", name: "복숭아 아이스티", unlockCost: 0, basePrice: 32, baseExp: 10, desc: "달콤 시원한 기본 샷추 음료" },
-  { id: "jjagyechi", name: "짜계치 (짜파+계란+치즈)", unlockCost: 140, basePrice: 58, baseExp: 18, desc: "황금 레시피 고단가 시그니처 메뉴" },
-  { id: "bungeoppang", name: "슈크림 붕어빵", unlockCost: 220, basePrice: 64, baseExp: 20, desc: "바삭하고 달콤한 힐링 간식" },
-  { id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 340, basePrice: 82, baseExp: 24, desc: "든든한 한 끼로 높은 수익!" },
-  { id: "eolbaksa", name: "얼박사 (에너지 콤보)", unlockCost: 420, basePrice: 74, baseExp: 22, desc: "밤샘 게이머들이 찾는 필수 드링크" },
-  { id: "ashatchu", name: "아샷추 얼음가득", unlockCost: 500, basePrice: 78, baseExp: 24, desc: "고정 팬층이 두터운 스페셜 음료" },
-  { id: "seasonal_special", name: "계절 한정 스페셜", unlockCost: 650, basePrice: 115, baseExp: 32, desc: "계절마다 바뀌는 스페셜 메뉴 (최고 수익!)" },
+  { id: "cup_ramen", name: "김치 컵라면", unlockCost: 0, basePrice: 24, baseExp: 12, desc: "PC방 영원한 스테디셀러" },
+  { id: "iced_tea", name: "복숭아 아이스티", unlockCost: 0, basePrice: 22, baseExp: 10, desc: "달콤 시원한 기본 샷추 음료" },
+  { id: "jjagyechi", name: "짜계치 (짜파+계란+치즈)", unlockCost: 280, basePrice: 40, baseExp: 18, desc: "황금 레시피 고단가 시그니처 메뉴" },
+  { id: "bungeoppang", name: "슈크림 붕어빵", unlockCost: 440, basePrice: 44, baseExp: 20, desc: "바삭하고 달콤한 힐링 간식" },
+  { id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 680, basePrice: 56, baseExp: 24, desc: "든든한 한 끼로 높은 수익!" },
+  { id: "eolbaksa", name: "얼박사 (에너지 콤보)", unlockCost: 860, basePrice: 52, baseExp: 22, desc: "밤샘 게이머들이 찾는 필수 드링크" },
+  { id: "ashatchu", name: "아샷추 얼음가득", unlockCost: 1050, basePrice: 54, baseExp: 24, desc: "고정 팬층이 두터운 스페셜 음료" },
+  { id: "seasonal_special", name: "계절 한정 스페셜", unlockCost: 1450, basePrice: 80, baseExp: 32, desc: "계절마다 바뀌는 스페셜 메뉴 (최고 수익!)" },
 ];
 
+export function pcUpgradeCost(zone, tier) {
+  return tier === 1 ? Math.round(450 * zone.mult) : Math.round(1100 * zone.mult);
+}
+
+export function recipeUpgradeCost(def, lv) {
+  return lv === 0 ? def.unlockCost : 140 + lv * 110;
+}
+
+export function recipeSellPrice(def, lv) {
+  return def.basePrice + Math.max(0, lv - 1) * 8;
+}
+
 export const STAFF_TYPES = [
-  { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: 160, stepCost: 130, maxLv: 3, wage: 20, speed: 68, desc: "직접 걸어다니며 손님 주문을 서빙해요!" },
-  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: 140, stepCost: 115, maxLv: 3, wage: 15, speed: 62, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
-  { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: 180, stepCost: 140, maxLv: 3, wage: 22, speed: 70, desc: "고장난 블루스크린 PC를 빠르게 수리해요!" },
-  { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: 240, stepCost: 170, maxLv: 3, wage: 25, speed: 54, desc: "손님 팁 +20% 및 추가 단골 손님 유치!" },
+  { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: 480, stepCost: 390, maxLv: 3, wage: 75, speed: 68, desc: "직접 걸어다니며 손님 주문을 서빙해요!" },
+  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: 420, stepCost: 350, maxLv: 3, wage: 65, speed: 62, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
+  { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: 560, stepCost: 450, maxLv: 3, wage: 90, speed: 70, desc: "고장난 블루스크린 PC를 빠르게 수리해요!" },
+  { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: 750, stepCost: 550, maxLv: 3, wage: 120, speed: 54, desc: "손님 팁 +20% 및 추가 단골 손님 유치!" },
 ];
 
 export const TOWN_CHARACTERS = [
@@ -165,11 +177,11 @@ export const TOWN_CHARACTERS = [
 ];
 
 export const QUEST_TEMPLATES = [
-  { id: "serve", title: "손님 간식 주문 서빙", goal: 3, gold: 90, hearts: 8, exp: 35 },
-  { id: "clean", title: "빈 자리 반짝 청소", goal: 2, gold: 70, hearts: 6, exp: 25 },
-  { id: "talk", title: "손님과 수다 떨기", goal: 2, gold: 80, hearts: 10, exp: 30 },
-  { id: "repair", title: "고장난 PC 점검 수리", goal: 1, gold: 95, hearts: 7, exp: 35 },
-  { id: "decor", title: "가구 배치 또는 업그레이드", goal: 1, gold: 110, hearts: 10, exp: 40 },
+  { id: "serve", title: "손님 간식 주문 서빙", goal: 3, gold: 55, hearts: 8, exp: 35 },
+  { id: "clean", title: "빈 자리 반짝 청소", goal: 2, gold: 45, hearts: 6, exp: 25 },
+  { id: "talk", title: "손님과 수다 떨기", goal: 2, gold: 50, hearts: 10, exp: 30 },
+  { id: "repair", title: "고장난 PC 점검 수리", goal: 1, gold: 60, hearts: 7, exp: 35 },
+  { id: "decor", title: "가구 배치 또는 업그레이드", goal: 1, gold: 75, hearts: 10, exp: 40 },
 ];
 
 const SEAT_MAP = new Map();
@@ -206,7 +218,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     ownerName,
     avatar: avatarCode,
     bossSkin: skin === "cat" || skin === "custom" ? skin : (avatarCode === DEFAULT_AVATAR ? "cat" : "custom"),
-    gold: 500,
+    gold: 200,
     hearts: 30,
     level: 1,
     exp: 0,
@@ -371,7 +383,7 @@ export function upgradeZonePcs(state, zoneId) {
   const tier = state.zonePcTier[zoneId] || 1;
   if (tier >= 3) return { ok: false, reason: "max" };
   const zone = getZoneDef(zoneId);
-  const cost = tier === 1 ? Math.round(180 * zone.mult) : Math.round(360 * zone.mult);
+  const cost = pcUpgradeCost(zone, tier);
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
   state.zonePcTier[zoneId] = tier + 1;
@@ -385,7 +397,7 @@ export function unlockOrUpgradeRecipe(state, recipeId) {
   if (!def) return { ok: false };
   const lv = state.recipes[recipeId] || 0;
   if (lv >= 5) return { ok: false, reason: "max" };
-  const cost = lv === 0 ? def.unlockCost : 80 + lv * 55;
+  const cost = recipeUpgradeCost(def, lv);
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
   state.recipes[recipeId] = lv + 1;
@@ -422,19 +434,19 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
   const seat = getSeatDef(seatId);
   if (!ss || !seat) return { ok: false };
 
-  const peakMult = isPeakTime(state.minutes) ? 1.5 : 1.0;
+  const peakMult = isPeakTime(state.minutes) ? 1.3 : 1.0;
   let comboMult = 1.0;
   if (!byStaff) {
     state.combo = now <= (state.comboUntil || 0) ? (state.combo || 0) + 1 : 1;
     state.comboUntil = now + 5500;
-    if (state.combo >= 2) comboMult = Math.min(1.6, 1 + (state.combo - 1) * 0.15);
+    if (state.combo >= 2) comboMult = Math.min(1.4, 1 + (state.combo - 1) * 0.1);
   }
 
   if (ss.need === "order") {
     const rec = RECIPES.find((r) => r.id === ss.recipeId) || RECIPES[0];
     const rLv = state.recipes[rec.id] || 1;
-    const vipMult = ss.vip ? 2.2 : 1.0;
-    const gold = Math.round((rec.basePrice + (rLv - 1) * 14) * vipMult * peakMult * comboMult);
+    const vipMult = ss.vip ? 1.6 : 1.0;
+    const gold = Math.round(recipeSellPrice(rec, rLv) * vipMult * peakMult * comboMult);
     const hearts = ss.vip ? 9 : 4;
     ss.need = null;
     ss.recipeId = null;
@@ -452,7 +464,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
   }
 
   if (ss.need === "repair") {
-    const gold = Math.round(45 * peakMult * comboMult);
+    const gold = Math.round(18 * peakMult * comboMult);
     ss.need = null;
     state.dayLedger.repaired += 1;
     state.stats.repaired += 1;
@@ -466,7 +478,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
   }
 
   if (ss.dirty && !ss.occupantId) {
-    const gold = Math.round(32 * comboMult);
+    const gold = Math.round(12 * comboMult);
     ss.dirty = false;
     state.dayLedger.cleaned += 1;
     state.stats.cleaned += 1;
@@ -622,12 +634,13 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         const tier = state.zonePcTier[seat.zoneId] || 1;
         const pcMult = tier === 1 ? 1.0 : tier === 2 ? 1.4 : 2.0;
         const mgrBoost = 1 + managerLv * 0.18;
-        const peakMult = isPeakTime(state.minutes) ? 1.5 : 1.0;
-        const decorTip = Math.floor(computeDecorScore(state) / 25);
-        const seatFee = Math.round((32 * seat.mult * pcMult * mgrBoost * peakMult) + decorTip);
+        const peakMult = isPeakTime(state.minutes) ? 1.3 : 1.0;
+        const decorTip = Math.floor(computeDecorScore(state) / 35);
+        const baseSeatFee = Math.round((18 * seat.mult * pcMult * mgrBoost * peakMult) + decorTip);
         const ssRef = state.seatStates[c.seatId];
-        const neglected = ssRef?.need;
-        const heartDelta = neglected ? -2 : (tier >= 2 ? 3 : 2);
+        const neglected = Boolean(ssRef?.need);
+        const seatFee = neglected ? Math.round(baseSeatFee * 0.4) : baseSeatFee;
+        const heartDelta = neglected ? -3 : (tier >= 2 ? 3 : 2);
         award(state, {
           gold: seatFee,
           hearts: heartDelta,
@@ -710,10 +723,14 @@ export function computeDaySummary(state) {
     const lv = state.staffHired?.[s.id] || 0;
     if (lv > 0) staffWage += s.wage * lv;
   }
-  const decorBonus = Math.max(25, Math.round(computeDecorScore(state) * 0.8));
+  const unlocked = state.unlockedZones || ["starter"];
+  let pcTierSum = 0;
+  for (const id of unlocked) pcTierSum += state.zonePcTier?.[id] || 1;
+  const upkeep = unlocked.length * 45 + pcTierSum * 20;
+  const decorBonus = Math.max(15, Math.round(computeDecorScore(state) * 0.5));
   const L = state.dayLedger || {};
   const gross = (L.seats || 0) + (L.orders || 0) + (L.repairClean || 0) + (L.bonus || 0) + decorBonus;
-  const net = Math.max(0, gross - staffWage);
+  const net = gross - staffWage - upkeep;
   return {
     day: state.day,
     season: SEASONS[state.seasonIndex % SEASONS.length],
@@ -723,6 +740,7 @@ export function computeDaySummary(state) {
     bonus: (L.bonus || 0) + decorBonus,
     decorBonus,
     staffWage,
+    upkeep,
     net,
     reputation: computeReputation(state),
   };
@@ -730,7 +748,7 @@ export function computeDaySummary(state) {
 
 export function completeDay(state) {
   const summary = computeDaySummary(state);
-  state.gold = Math.max(0, state.gold + summary.decorBonus - summary.staffWage);
+  state.gold = Math.max(0, state.gold + summary.decorBonus - summary.staffWage - summary.upkeep);
   state.totalEarned += summary.decorBonus;
   state.day += 1;
   if ((state.day - 1) % 7 === 0) state.seasonIndex = (state.seasonIndex + 1) % SEASONS.length;

@@ -705,6 +705,13 @@ body.tycoon-v2-mode dialog {
 
 .tv2-ledger-cell small { font-size: 10px; font-weight: 800; color: #7d5c50; }
 .tv2-ledger-cell strong { font-size: 13px; font-weight: 900; }
+.tv2-ledger-cell.is-total {
+  grid-column: 1 / -1;
+  background: #fff4d6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 
 /* Mobile 390px Strict Tuning */
 @media (max-width: 768px) {

@@ -2,6 +2,7 @@
 import { AVATAR_WARDROBE, renderAvatarPreview, renderAvatarPortrait, normalizeAvatarCode, encodeAvatarCode, isSpeciesSheetReady } from "./avatar-sprites.js";
 import {
   WORLD_W, WORLD_H, TILE, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS,
+  pcUpgradeCost, recipeUpgradeCost, recipeSellPrice,
   createCleanState, expForLevel, unlockZone, canPlaceFurniture, placeFurniture, removeFurniture,
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
@@ -295,7 +296,7 @@ function initTycoonV2() {
       for (const z of ZONES) {
         const unlocked = state.unlockedZones.includes(z.id);
         const tier = state.zonePcTier[z.id] || 1;
-        const upgCost = tier === 1 ? Math.round(180 * z.mult) : Math.round(360 * z.mult);
+        const upgCost = pcUpgradeCost(z, tier);
         const card = document.createElement("div");
         card.className = "tv2-item-card";
         card.innerHTML = `<div class="tv2-item-head"><span>${z.name} (${z.seats.length}석)</span><span>${unlocked ? `PC Lv.${tier}` : z.cost + "G"}</span></div><p>${z.desc}</p>`;
@@ -351,10 +352,10 @@ function initTycoonV2() {
       grid.className = "tv2-grid";
       for (const rec of RECIPES) {
         const lv = state.recipes[rec.id] || 0;
-        const cost = lv === 0 ? rec.unlockCost : 80 + lv * 55;
+        const cost = recipeUpgradeCost(rec, lv);
         const card = document.createElement("div");
         card.className = "tv2-item-card";
-        card.innerHTML = `<div class="tv2-item-head"><span>${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p>${rec.desc} (판매가 ${rec.basePrice + Math.max(0, lv - 1) * 14}G)</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p>${rec.desc} (판매가 ${recipeSellPrice(rec, lv)}G)</p>`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (lv > 0 ? " is-pink" : "");
@@ -498,12 +499,12 @@ function initTycoonV2() {
       attBtn.className = "tv2-btn is-mint";
       const claimedAtt = state.stats.attendanceDay >= state.day;
       attBtn.disabled = claimedAtt;
-      attBtn.textContent = claimedAtt ? "출석 보상 수령 완료 ✓" : "🎁 일일 출석 보상 (+150G · ❤️+12)";
+      attBtn.textContent = claimedAtt ? "출석 보상 수령 완료 ✓" : "🎁 일일 출석 보상 (+80G · ❤️+6)";
       attBtn.addEventListener("click", () => {
         state.stats.attendanceDay = state.day;
-        state.gold += 150;
-        state.hearts += 12;
-        state.totalEarned += 150;
+        state.gold += 80;
+        state.hearts += 6;
+        state.totalEarned += 80;
         playChime("level");
         persistLocalSave(state); renderHud(); renderSheet(); syncCloud("save");
       });
@@ -612,16 +613,18 @@ function initTycoonV2() {
     document.getElementById("tv2-ledger-sub").textContent = `${sum.season.icon} ${sum.season.name} ${sum.day}일차 영업을 마감했어요!`;
     const grid = document.getElementById("tv2-ledger-grid");
     grid.replaceChildren();
-    for (const [k, v] of [
+    const netSign = sum.net >= 0 ? "+" : "";
+    for (const [k, v, cls] of [
       ["🖥️ PC 좌석 요금", `+${sum.seats.toLocaleString("ko-KR")} G`],
       ["🍜 매점 주문 매출", `+${sum.orders.toLocaleString("ko-KR")} G`],
       ["🧹 청소 · 수리 보너스", `+${sum.repairClean.toLocaleString("ko-KR")} G`],
       ["🎯 미션 · 인테리어", `+${sum.bonus.toLocaleString("ko-KR")} G`],
       ["🐾 직원 일급 지출", `-${sum.staffWage.toLocaleString("ko-KR")} G`],
-      ["📈 순수익 · 평점", `+${sum.net.toLocaleString("ko-KR")} G (⭐${sum.reputation})`],
+      ["⚡ 전기·임대 유지비", `-${sum.upkeep.toLocaleString("ko-KR")} G`],
+      ["📈 오늘 순수익 · 평점", `${netSign}${sum.net.toLocaleString("ko-KR")} G (⭐${sum.reputation})`, " is-total"],
     ]) {
       const d = document.createElement("div");
-      d.className = "tv2-ledger-cell";
+      d.className = "tv2-ledger-cell" + (cls || "");
       d.innerHTML = `<small>${k}</small><strong>${v}</strong>`;
       grid.append(d);
     }
