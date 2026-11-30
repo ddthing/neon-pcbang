@@ -23,11 +23,11 @@
   <link rel="stylesheet" href="./cafe-art.css">
   <link rel="stylesheet" href="./cafe-interface.css">
   <link rel="stylesheet" href="./cafe-lucian.css">
-  <link rel="stylesheet" href="./tycoon.css">
+  <link rel="stylesheet" href="./tycoon-v2.css">
   <link rel="license" href="https://github.com/ddthing/neon-pcbang/blob/main/README.md#에셋-라이선스">
   <link rel="modulepreload" href="./app.js">
-  <link rel="modulepreload" href="./walk.js">
-  <link rel="modulepreload" href="./corner-shop.js">
+  <link rel="modulepreload" href="./tycoon-engine.mjs">
+  <link rel="modulepreload" href="./tycoon-renderer.js">
   <link rel="modulepreload" href="./cafe-map.mjs">
   <script src="./pixel-tiles.js" defer></script>
   <script src="./boot.js" defer></script>
@@ -35,16 +35,127 @@
   <script src="./lucian-motion.js" defer></script>
   <script src="./app.js" type="module"></script>
   <script src="./wallpaper.js" defer></script>
-  <script src="./chat.js" type="module"></script>
-  <script src="./cafe-delivery.js" type="module"></script>
-  <script src="./walk.js" type="module"></script>
   <script src="./weather.js" type="module"></script>
-  <script src="./corner-shop.js" type="module"></script>
-  <script src="./cafe-board.js" type="module"></script>
-  <script src="./tycoon.js" type="module"></script>
-  <title>길모퉁이PC방 · 우리 동네 픽셀 PC방</title>
+  <script src="./tycoon-v2.js" type="module"></script>
+  <title>길모퉁이 PC방 타이쿤 · 코지 픽셀 경영 게임</title>
 </head>
-<body class="cafe-fullscreen">
+<body class="cafe-fullscreen tycoon-v2-mode">
+  <div id="tycoon-v2-root">
+    <canvas id="tycoon-v2-canvas" aria-label="길모퉁이 PC방 타이쿤 게임 화면"></canvas>
+    <div class="tv2-fx-layer" id="tv2-fx-layer" aria-hidden="true"></div>
+
+    <header class="tv2-topbar">
+      <div class="tv2-card tv2-hud-left">
+        <canvas id="tv2-portrait" width="32" height="32" aria-hidden="true"></canvas>
+        <div class="tv2-shop-meta">
+          <div class="tv2-shop-row">
+            <strong id="tv2-shop-name">길모퉁이 PC방</strong>
+            <span class="tv2-lv-badge mono" id="tv2-level">Lv.1</span>
+          </div>
+          <div class="tv2-exp-bar"><i id="tv2-exp" style="width:0%"></i></div>
+        </div>
+        <div class="tv2-res-row">
+          <span class="tv2-pill tv2-pill-gold mono">🪙 <b id="tv2-gold">500 G</b></span>
+          <span class="tv2-pill tv2-pill-heart mono">❤️ <b id="tv2-hearts">30</b></span>
+          <span class="tv2-pill tv2-pill-rep mono">⭐ <b id="tv2-rep">2.3</b></span>
+        </div>
+      </div>
+
+      <div class="tv2-card tv2-hud-right">
+        <div class="tv2-time-row">
+          <span class="tv2-clock mono" id="tv2-clock">🌸봄 1일 · 09:00</span>
+          <div class="tv2-speeds" role="group" aria-label="진행 속도">
+            <button type="button" data-tv2-speed="0" aria-pressed="false" title="일시정지">⏸</button>
+            <button type="button" data-tv2-speed="1" aria-pressed="true" title="1배속">▶</button>
+            <button type="button" data-tv2-speed="2" aria-pressed="false" title="2배속">⏩</button>
+          </div>
+        </div>
+        <div class="tv2-ctrl-row">
+          <button class="tv2-mini-btn" id="tv2-zoom-btn" type="button" aria-pressed="false">🔍 전체</button>
+          <button class="tv2-mini-btn" id="tv2-settings-btn" type="button" title="설정 및 초기화">⚙️</button>
+        </div>
+      </div>
+    </header>
+
+    <aside class="tv2-card tv2-quests" id="tv2-quests" aria-label="오늘의 미션">
+      <div class="tv2-quest-head" id="tv2-quest-head">
+        <span id="tv2-quest-title">📌 오늘의 미션</span>
+        <span>▾</span>
+      </div>
+      <div class="tv2-quest-list" id="tv2-quest-list"></div>
+    </aside>
+
+    <div class="tv2-peak" id="tv2-peak" hidden>🔥 피크 타임 1.5×!</div>
+
+    <div class="tv2-card tv2-buildbar" id="tv2-buildbar" hidden>
+      <span id="tv2-build-label">🏗️ 배치할 바닥 탭</span>
+      <button class="tv2-btn is-mint" id="tv2-build-done" type="button">배치 완료 ✓</button>
+    </div>
+
+    <aside class="tv2-card tv2-dialogue" id="tv2-dialogue" hidden>
+      <div class="tv2-dlg-left">
+        <canvas id="tv2-dlg-portrait" width="60" height="60" aria-hidden="true"></canvas>
+        <span class="tv2-dlg-hearts mono" id="tv2-dlg-hearts">♥♡♡♡♡</span>
+      </div>
+      <div class="tv2-dlg-body">
+        <div class="tv2-dlg-head">
+          <strong id="tv2-dlg-name">주민</strong>
+          <span class="tv2-dlg-role" id="tv2-dlg-role">단골 손님</span>
+          <button class="tv2-dlg-close" id="tv2-dlg-close" type="button">×</button>
+        </div>
+        <p class="tv2-dlg-text" id="tv2-dlg-text"></p>
+        <div class="tv2-dlg-actions">
+          <button class="tv2-btn" id="tv2-dlg-talk" type="button">💬 수다 떨기 (+♥)</button>
+          <button class="tv2-btn is-mint" id="tv2-dlg-gift" type="button">🎁 간식 선물 (25 G)</button>
+        </div>
+      </div>
+    </aside>
+
+    <nav class="tv2-card tv2-dock" aria-label="타이쿤 핵심 관리 메뉴">
+      <button class="tv2-tab" type="button" data-tab="build" aria-selected="false"><i>🏗️</i><span>배치</span></button>
+      <button class="tv2-tab" type="button" data-tab="menu" aria-selected="false"><i>🍽️</i><span>매점</span></button>
+      <button class="tv2-tab" type="button" data-tab="staff" aria-selected="false"><i>🐾</i><span>직원</span></button>
+      <button class="tv2-tab" type="button" data-tab="wardrobe" aria-selected="false"><i>👕</i><span>옷장</span></button>
+      <button class="tv2-tab" type="button" data-tab="stats" aria-selected="false"><i>📊</i><span>경영</span></button>
+    </nav>
+
+    <section class="tv2-card tv2-sheet" id="tv2-sheet" hidden>
+      <div class="tv2-sheet-head">
+        <h2 id="tv2-sheet-title">관리</h2>
+        <button class="tv2-mini-btn" id="tv2-sheet-close" type="button">×</button>
+      </div>
+      <div class="tv2-sheet-body" id="tv2-sheet-body"></div>
+    </section>
+
+    <div class="tv2-modal-wrap" id="tv2-onboarding" hidden>
+      <div class="tv2-card tv2-modal">
+        <h2>🎉 길모퉁이 PC방 그랜드 오픈!</h2>
+        <p style="margin:0;font-size:12px;color:#70554c;">기존 데이터가 깔끔하게 초기화되었어요. 6석 작은 동네 PC방에서 시작해 최고급 31석 파티라운지로 키워보세요!</p>
+        <div class="tv2-onboard-preview">
+          <canvas id="tv2-onboard-canvas" width="72" height="96"></canvas>
+          <div style="display:grid;gap:6px;flex:1;">
+            <div style="display:flex;gap:6px;">
+              <button class="tv2-mini-btn" id="tv2-ob-prev" type="button">◀ 종족</button>
+              <button class="tv2-mini-btn" id="tv2-ob-next" type="button">종족 ▶</button>
+              <button class="tv2-btn is-pink" id="tv2-ob-rand" type="button">🎲 랜덤</button>
+            </div>
+            <input class="tv2-input" id="tv2-ob-shop" type="text" maxlength="14" value="길모퉁이 PC방" placeholder="PC방 이름">
+            <input class="tv2-input" id="tv2-ob-owner" type="text" maxlength="12" value="사장님" placeholder="사장님 닉네임">
+          </div>
+        </div>
+        <button class="tv2-btn is-mint" id="tv2-ob-start" type="button" style="min-height:42px;font-size:14px;">🚀 500 G로 개업하기!</button>
+      </div>
+    </div>
+
+    <div class="tv2-modal-wrap" id="tv2-ledger" hidden>
+      <div class="tv2-card tv2-modal">
+        <h2>🌙 오늘 영업 정산표</h2>
+        <p id="tv2-ledger-sub" style="margin:0;font-size:12px;color:#70554c;"></p>
+        <div class="tv2-ledger-grid" id="tv2-ledger-grid"></div>
+        <button class="tv2-btn is-mint" id="tv2-ledger-next" type="button" style="min-height:42px;font-size:14px;">☀️ 다음 날 영업 시작하기</button>
+      </div>
+    </div>
+  </div>
   <div class="ux u256" id="cafe-boot" hidden>
     <div class="u256-ld">
       <div class="u256-hf u256-a"></div><div class="u256-hf u256-b"></div>

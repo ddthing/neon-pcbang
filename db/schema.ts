@@ -88,3 +88,21 @@ export const pvpMatches = sqliteTable("cafe_pvp_matches", {
 }, (table) => [
   index("cafe_pvp_matches_active").on(table.status, table.expiresAt, table.updatedAt),
 ]);
+
+export const tycoonSaves = sqliteTable("cafe_tycoon_saves", {
+  memberId: text("member_id").primaryKey().notNull(),
+  shopName: text("shop_name").notNull(),
+  ownerName: text("owner_name").notNull(),
+  avatar: text().notNull().default("000000"),
+  level: integer().notNull().default(1),
+  gold: integer().notNull().default(500),
+  hearts: integer().notNull().default(30),
+  day: integer().notNull().default(1),
+  season: text().notNull().default("spring"),
+  reputation: real().notNull().default(3.0),
+  totalEarned: integer("total_earned").notNull().default(0),
+  stateJson: text("state_json").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+}, (table) => [
+  index("cafe_tycoon_rank").on(table.totalEarned, table.level),
+]);

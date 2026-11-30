@@ -1,0 +1,144 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createCleanState, unlockZone, placeFurniture, removeFurniture, upgradeZonePcs,
+  unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, stepSimulation,
+  completeDay, talkToNpc, giftNpc, computeDecorScore, computeReputation, getUnlockedSeats,
+} from "../public/tycoon-engine.mjs";
+import { tycoonApi, memberHash } from "../lib/cafe-tycoon.mjs";
+
+function makeMemoryDb() {
+  const saves = new Map();
+  return {
+    saves,
+    async batch(stmts) { return Promise.all(stmts.map((s) => s.run())); },
+    prepare(sql) {
+      return {
+        bind(...vals) {
+          return {
+            async run() {
+              if (/INSERT INTO cafe_tycoon_saves/i.test(sql)) {
+                saves.set(vals[0], {
+                  member_id: vals[0], shop_name: vals[1], owner_name: vals[2], avatar: vals[3],
+                  level: vals[4], gold: vals[5], hearts: vals[6], day: vals[7], season: vals[8],
+                  reputation: vals[9], total_earned: vals[10], state_json: vals[11], updated_at: vals[12],
+                });
+              } else if (/DELETE FROM cafe_tycoon_saves/i.test(sql)) {
+                saves.delete(vals[0]);
+              }
+              return { meta: { changes: 1 } };
+            },
+            async first() {
+              return saves.get(vals[0]) || null;
+            },
+            async all() {
+              return { results: [...saves.values()].sort((a, b) => b.total_earned - a.total_earned) };
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+test("tycoon-v2 engine: clean state starts with 6 seats, 500G, unlocks zones, places rugs & upgrades PCs", () => {
+  const s = createCleanState({ shopName: "별빛 PC방", ownerName: "루비" });
+  assert.equal(s.gold, 500);
+  assert.equal(getUnlockedSeats(s).length, 6);
+
+  // Unlock 1인 집중 부스 (350G -> 150G remaining, 10 seats total)
+  const zRes = unlockZone(s, "solo");
+  assert.equal(zRes.ok, true);
+  assert.equal(s.gold, 150);
+  assert.equal(getUnlockedSeats(s).length, 10);
+
+  // Place a Bear Rug on open floor corridor (tx: 24, ty: 20)
+  const pRes = placeFurniture(s, "bear_rug", 24, 20);
+  assert.equal(pRes.ok, true);
+  assert.equal(s.gold, 90);
+  assert.ok(computeDecorScore(s) >= 20);
+  assert.ok(computeReputation(s) >= 2.5);
+
+  // Remove furniture refunds 60%
+  const rem = removeFurniture(s, pRes.entry.uid);
+  assert.equal(rem.ok, true);
+  assert.equal(rem.refund, 36);
+  assert.equal(s.gold, 126);
+
+  // Upgrade starter PCs after funding
+  s.gold = 400;
+  const uRes = upgradeZonePcs(s, "starter");
+  assert.equal(uRes.ok, true);
+  assert.equal(s.zonePcTier.starter, 2);
+});
+
+test("tycoon-v2 engine: customer lifecycle, recipe orders, walking staff & 4-season day rollover", () => {
+  const s = createCleanState();
+  s.gold = 800;
+  assert.equal(unlockOrUpgradeRecipe(s, "jjagyechi").ok, true);
+  assert.equal(hireOrUpgradeStaff(s, "cat_server").ok, true);
+  assert.equal(s.staffEntities.length, 1);
+
+  // Force a sitting customer with an order and dirty desk on starter seats
+  s.seatStates["st-0"] = { occupantId: "cust-1", need: "order", recipeId: "jjagyechi", vip: true, dirty: false, progress: 0.5 };
+  const prevGold = s.gold;
+  const act = resolveSeatAction(s, "st-0", { byStaff: false, now: 1000 });
+  assert.equal(act.ok, true);
+  assert.ok(s.gold > prevGold);
+  assert.equal(s.quests[0].progress, 1);
+
+  // Talk & gift town NPC increases friendship hearts
+  assert.equal(talkToNpc(s, "town:ruby").hearts, 2);
+  assert.equal(giftNpc(s, "town:ruby").hearts, 3);
+
+  // Simulate steps without throwing
+  for (let i = 0; i < 40; i++) stepSimulation(s, 0.2, 2000 + i * 200);
+  assert.ok(s.customers.length > 0);
+
+  // Advance 7 days -> rolls from spring (0) to summer (1)
+  for (let d = 0; d < 7; d++) completeDay(s);
+  assert.equal(s.day, 8);
+  assert.equal(s.seasonIndex, 1);
+});
+
+test("cafe-tycoon API: saves, returns leaderboard rankings, and cleanly resets member save", async () => {
+  const db = makeMemoryDb();
+  const member = "12345678-1234-4234-8234-1234567890ab";
+
+  const saveReq = new Request("https://motoongpc.com/api/tycoon", {
+    method: "POST",
+    body: JSON.stringify({
+      member,
+      action: "save",
+      shopName: "코지 PC방",
+      ownerName: "서연",
+      avatar: "300545",
+      level: 3,
+      gold: 950,
+      hearts: 88,
+      day: 4,
+      season: "summer",
+      reputation: 4.2,
+      totalEarned: 2400,
+      stateJson: JSON.stringify({ gold: 950 }),
+    }),
+  });
+  const saveRes = await tycoonApi(saveReq, db, 1000);
+  const saveBody = await saveRes.json();
+  assert.equal(saveBody.ok, true);
+  assert.equal(saveBody.rankings.length, 1);
+  assert.equal(saveBody.rankings[0].shop_name, "코지 PC방");
+
+  const getReq = new Request(`https://motoongpc.com/api/tycoon?member=${member}`, { method: "GET" });
+  const getBody = await (await tycoonApi(getReq, db, 1001)).json();
+  assert.equal(getBody.save.gold, 950);
+
+  const resetReq = new Request("https://motoongpc.com/api/tycoon", {
+    method: "POST",
+    body: JSON.stringify({ member, action: "reset" }),
+  });
+  const resetBody = await (await tycoonApi(resetReq, db, 1002)).json();
+  assert.equal(resetBody.ok, true);
+  assert.equal(resetBody.reset, true);
+  assert.equal(db.saves.has(await memberHash(member)), false);
+});
