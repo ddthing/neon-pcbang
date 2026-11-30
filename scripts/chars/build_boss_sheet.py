@@ -23,24 +23,39 @@ def breathe(img, down):
     f = blank(); paste(f, img, 0, 0, rows=slice(LEG, CH))
     paste(f, img, 1 if down else 0, 0, rows=slice(0, LEG)); return f
 
+def underlay(frame, base, rows, cols=slice(0, CW)):
+    """Fill transparent holes in `frame` with the standing pose, only inside rows/cols (no new silhouettes)."""
+    hole = frame[..., 3] == 0
+    area = np.zeros(hole.shape, bool); area[rows, cols] = True
+    take = hole & area & (base[..., 3] > 0)
+    frame[take] = base[take]
+    return frame
+
 def walk_frames(img, side):
+    """6-frame walk from one standing pose.
+    front/back: feet lift 1px in turn, body bobs 1px on the passing frames; the hip rows are back-filled
+    from the standing pose so no transparent line opens between body and legs.
+    side: the two feet slide 1px apart/together; the seam between them is back-filled the same way."""
     frames = []
-    # (body_dy, left_foot_lift, right_foot_lift) or for side views (body_dy, front_dx, back_dx)
-    cyc = [(0,0,0),(-1,1,0),(-1,2,0),(0,0,0),(-1,0,1),(-1,0,2)] if not side else \
-          [(0,1,-1),(-1,0,0),(0,-1,1),(0,-1,1),(-1,0,0),(0,1,-1)]
     mid = CW // 2
+    if not side:
+        cyc = [(0, 0, 0), (0, 1, 0), (-1, 1, 0), (0, 0, 0), (0, 0, 1), (-1, 0, 1)]
+    else:
+        cyc = [(0, 1, -1), (-1, 0, 0), (0, -1, 1), (0, -1, 1), (-1, 0, 0), (0, 1, -1)]
+    legs = img[LEG:, :, 3] > 0; xs = np.where(legs.any(0))[0]
+    cut = (xs.min() + xs.max() + 1) // 2 if len(xs) else mid
     for bdy, a, b in cyc:
         f = blank()
         if not side:
             paste(f, img, -a, 0, rows=slice(LEG, CH), cols=slice(0, mid))
             paste(f, img, -b, 0, rows=slice(LEG, CH), cols=slice(mid, CW))
         else:
-            # split the two feet by column on the leg rows (front foot = toward facing side)
-            legs = img[LEG:, :, 3] > 0; xs = np.where(legs.any(0))[0]
-            cut = (xs.min() + xs.max() + 1) // 2 if len(xs) else mid
             paste(f, img, 0, b, rows=slice(LEG, CH), cols=slice(0, cut))
             paste(f, img, 0, a, rows=slice(LEG, CH), cols=slice(cut, CW))
         paste(f, img, bdy, 0, rows=slice(0, LEG))
+        underlay(f, img, slice(LEG - 2, LEG + 1))                 # hip band under a bobbing body
+        if side:
+            underlay(f, img, slice(LEG, CH - 1), slice(cut - 1, cut + 1))  # seam between the feet
         frames.append(f)
     return frames
 
