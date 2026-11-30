@@ -99,7 +99,7 @@
 }
 .cafe-fullscreen :is(.hud-icon-row, .game-view-actions, .hud-chat-pill) svg { color: currentColor; }
 
-.cafe-fullscreen :is(dialog, #floor-kiosk, #avatar-wardrobe, #snacks, #snack-board, #snack-coupon, #snack-gift, #pc-desktop, #cafe-menu, #tycoon-build, #tycoon-hire, #tycoon-stats) {
+.cafe-fullscreen :is(dialog, #floor-kiosk, #avatar-wardrobe, #snacks, #snack-board, #snack-coupon, #snack-gift, #pc-desktop, #cafe-menu, #tycoon-build, #tycoon-hire, #tycoon-stats, #tycoon-day-summary) {
   border: 2px solid var(--interface-border);
   border-radius: 0;
   box-shadow: none;

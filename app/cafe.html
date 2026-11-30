@@ -114,6 +114,7 @@
             <div class="tycoon-resources">
               <span class="tycoon-pill tycoon-gold mono" title="보유 골드"><i>🪙</i> <b data-gpoints>180 G</b></span>
               <span class="tycoon-pill tycoon-heart mono" title="매장 인기도"><i>❤️</i> <b id="tycoon-hearts">48</b></span>
+              <span class="tycoon-pill tycoon-energy mono" id="tycoon-energy-pill" title="사장님 기력 (클릭 시 커피 충전)"><i>⚡</i> <b id="tycoon-energy">100</b></span>
             </div>
             <div class="window-title"><span class="stage-brand">길모퉁이 PC 타이쿤</span><h2 id="room-title">PC방 입구</h2></div>
           </div>
@@ -164,10 +165,31 @@
           </div>
           <aside class="tycoon-quest-board" id="tycoon-quest-board" aria-label="오늘의 미션">
             <div class="tycoon-quest-head">
-              <span>📌 오늘의 미션</span>
+              <span id="tycoon-quest-heading">📌 오늘의 미션</span>
               <button class="tycoon-quest-toggle" id="tycoon-quest-toggle" type="button" aria-label="미션 창 접기/펼치기">▾</button>
             </div>
             <div class="tycoon-quest-list" id="tycoon-quest-list"></div>
+          </aside>
+          <div class="tycoon-event-pill" id="tycoon-event-pill" hidden>🔥 피크 타임 (수익 1.5×)</div>
+          <aside class="tycoon-dialogue" id="tycoon-dialogue" aria-label="주민 대화" hidden>
+            <div class="tycoon-dialogue-box">
+              <div class="tycoon-dialogue-art">
+                <canvas id="tycoon-dialogue-portrait" width="64" height="64" aria-hidden="true"></canvas>
+                <span class="tycoon-dialogue-hearts mono" id="tycoon-dialogue-hearts">♡♡♡♡♡</span>
+              </div>
+              <div class="tycoon-dialogue-main">
+                <div class="tycoon-dialogue-head">
+                  <strong id="tycoon-dialogue-name">주민</strong>
+                  <span class="tycoon-dialogue-role" id="tycoon-dialogue-role">단골 손님</span>
+                  <button class="tycoon-dialogue-close" id="tycoon-dialogue-close" type="button" aria-label="대화 닫기">×</button>
+                </div>
+                <p class="tycoon-dialogue-text" id="tycoon-dialogue-text"></p>
+                <div class="tycoon-dialogue-actions">
+                  <button class="tycoon-card-btn" id="tycoon-dialogue-talk" type="button">💬 수다 떨기</button>
+                  <button class="tycoon-card-btn is-active" id="tycoon-dialogue-gift" type="button">🎁 간식 선물 (25 G)</button>
+                </div>
+              </div>
+            </div>
           </aside>
           <button class="proximity-prompt" id="proximity-prompt" type="button" hidden></button>
           <div class="relax-hud" id="relax-hud" hidden></div>
@@ -942,9 +964,29 @@
   <!-- Tycoon Stats & Attendance Modal -->
   <dialog id="tycoon-stats" aria-labelledby="tycoon-stats-title">
     <div class="dialog-inner">
-      <div class="dialog-head"><h2 id="tycoon-stats-title">📊 카페 운영 통계 · 출석부</h2><button class="close" type="button" data-close aria-label="통계 닫기">×</button></div>
+      <div class="dialog-head"><h2 id="tycoon-stats-title">📊 카페 운영 통계 · 계절 · 출석부</h2><button class="close" type="button" data-close aria-label="통계 닫기">×</button></div>
       <div class="tycoon-stats-grid" id="tycoon-stats-grid"></div>
-      <button class="primary enter" id="tycoon-claim-attendance" type="button">🎁 오늘 출석 보상 받기</button>
+      <h3 class="tycoon-dialog-section">계절 테마 전환</h3>
+      <div class="tycoon-season-row" id="tycoon-season-row" role="group" aria-label="계절 테마 선택">
+        <button class="tycoon-card-btn" type="button" data-season="spring">🌸 봄</button>
+        <button class="tycoon-card-btn" type="button" data-season="summer">🌻 여름</button>
+        <button class="tycoon-card-btn" type="button" data-season="autumn">🍁 가을</button>
+        <button class="tycoon-card-btn" type="button" data-season="winter">❄️ 겨울</button>
+      </div>
+      <div class="tycoon-stats-actions">
+        <button class="primary enter" id="tycoon-claim-attendance" type="button">🎁 오늘 출석 보상 받기</button>
+        <button class="tycoon-card-btn" id="tycoon-open-summary" type="button">🌙 오늘 영업 마감 · 정산하기</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Stardew-style End-of-Day Earnings Ledger -->
+  <dialog id="tycoon-day-summary" aria-labelledby="tycoon-summary-title">
+    <div class="dialog-inner">
+      <div class="dialog-head"><h2 id="tycoon-summary-title">🌙 오늘 영업 결산</h2><button class="close" type="button" id="tycoon-summary-close" aria-label="결산 닫기">×</button></div>
+      <p class="panel-copy" id="tycoon-summary-sub">길모퉁이 PC방의 하루 수입을 정산했어요!</p>
+      <div class="tycoon-stats-grid" id="tycoon-summary-rows"></div>
+      <button class="primary enter" id="tycoon-next-day" type="button">☀️ 다음 날 영업 시작하기</button>
     </div>
   </dialog>
 

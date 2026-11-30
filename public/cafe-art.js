@@ -53,6 +53,7 @@ let away = new Set();
 let activeSeat = null;
 let equippedProps = [];
 let tycoonDecor = new Set(["bear-rugs", "vip-rugs", "garlands", "planters"]);
+let currentSeason = "spring";
 let bootAt = 0;
 let lastPhase;
 let lastWeather;
@@ -580,6 +581,50 @@ function paintEffects(now) {
     }
   }
   if (area === "hall" && night) T.animation(overlay, "neon_open", 368, 32, Math.floor(now / (motion.matches ? 480 : 160)));
+  if (area === "hall") {
+    if (phase === "dusk") {
+      rect(overlay, 0, 0, WIDTH, HEIGHT, "rgba(244, 178, 140, 0.11)");
+    }
+    if (!motion.matches && night && tycoonDecor.has("garlands")) {
+      const tw = Math.floor(now / 360) % 2;
+      for (let gx = 52; gx <= 708; gx += 24) {
+        if (gx > 236 && gx < 528 && gx % 48 !== 0) continue;
+        const glow = ((gx / 24 + tw) % 2 === 0) ? "#ffe899" : "#ffd2e4";
+        rect(overlay, gx, 19, 2, 2, glow);
+        rect(overlay, gx - 2, 17, 6, 6, "rgba(255, 232, 153, 0.14)");
+      }
+    }
+    if (!motion.matches) {
+      const t = now * 0.001;
+      if (currentSeason === "spring") {
+        for (let i = 0; i < 14; i++) {
+          const px = ((i * 59 + t * (9 + (i % 4))) % 736) + 16;
+          const py = ((i * 41 + Math.sin(t + i) * 14 + t * (6 + (i % 3))) % 460) + 28;
+          rect(overlay, px, py, 2, 2, i % 2 === 0 ? "#f7b5ca" : "#fde0ea");
+        }
+      } else if (currentSeason === "summer") {
+        const flyAlpha = night || phase === "dusk" ? 0.85 : 0.45;
+        for (let i = 0; i < 12; i++) {
+          const px = 44 + ((i * 64 + Math.cos(t * 0.9 + i) * 16) % 680);
+          const py = 54 + ((i * 39 + Math.sin(t * 1.1 + i * 2) * 12) % 410);
+          const pulse = Math.floor(t * 3 + i) % 2 === 0;
+          rect(overlay, px, py, 2, 2, `rgba(255, 234, 138, ${pulse ? flyAlpha : flyAlpha * 0.4})`);
+        }
+      } else if (currentSeason === "autumn") {
+        for (let i = 0; i < 14; i++) {
+          const px = ((i * 57 + t * (10 + (i % 3))) % 736) + 16;
+          const py = ((i * 37 + Math.sin(t * 0.8 + i) * 10 + t * (8 + (i % 3))) % 460) + 28;
+          rect(overlay, px, py, 3, 2, i % 2 === 0 ? "#e88d55" : "#d96654");
+        }
+      } else if (currentSeason === "winter") {
+        for (let i = 0; i < 16; i++) {
+          const px = ((i * 53 + Math.sin(t + i) * 8) % 736) + 16;
+          const py = ((i * 33 + t * (9 + (i % 4))) % 460) + 28;
+          rect(overlay, px, py, 2, 2, i % 3 === 0 ? "#e8eef7" : "#f7efe5");
+        }
+      }
+    }
+  }
   if (area === "terrace") {
     T.weatherLoop(overlay, weather, now, motion.matches);
     if (weather !== "clear") T.weatherLoop(overlay, "wind", now, motion.matches);
@@ -644,6 +689,11 @@ window.cafeArt = {
       paintBase();
       paintEffects(performance.now());
     }
+  },
+  setSeason(season) {
+    if (!season || currentSeason === season) return;
+    currentSeason = season;
+    if (ready && area) paintEffects(performance.now());
   },
   openDoor() { doorAt = performance.now(); },
 };

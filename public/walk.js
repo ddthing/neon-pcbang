@@ -69,6 +69,25 @@ const AI_REGULARS = [
   { id: "npc:14", name: "보리", avatar: "3016d2", preferSeat: "hall:17", lines: ["튜브 끼고 게임 중~", "동선 대만족!"] },
   { id: "npc:15", name: "하루", avatar: "6409a3", preferSeat: "duo:2", lines: ["방이 넓어서 좋네!", "여기 사운드 빵빵하다!"] },
 ];
+const ROAMING_NPCS = [
+  { id: "roam:0", name: "루비", role: "산책 주민", avatar: "300545", start: { x: 26, y: 36 }, lines: ["봄이라 벚꽃이 살랑살랑~🌸", "하트 러그 너무 포근해!", "사장님 오늘도 파이팅이에요!"] },
+  { id: "roam:1", name: "코코", role: "단골 손님", avatar: "7009a3", start: { x: 53, y: 72 }, lines: ["라면 냄새 대박이다!🍜", "겨울 패딩 따뜻하죠?", "2인룸 분위기도 최고네요!"] },
+  { id: "roam:2", name: "모찌", role: "야간 주민", avatar: "100350", start: { x: 76, y: 40 }, lines: ["밤샘엔 잠옷이 국룰이죠~🌙", "조용히 게임하기 딱 좋아요!", "고양이 알바생 너무 귀여워!"] },
+  { id: "roam:3", name: "밤비", role: "캠핑 손님", avatar: "800899", start: { x: 53, y: 24 }, lines: ["사장님 인테리어 감각 최고!", "따뜻한 커피 한 잔 할래요?☕", "매장 동선이 넓어서 편해요!"] },
+];
+const ROAM_WAYPOINTS = [
+  { x: 53, y: 20 }, { x: 53, y: 54 }, { x: 53, y: 80 },
+  { x: 26, y: 36 }, { x: 26, y: 66 }, { x: 76, y: 36 }, { x: 76, y: 66 },
+];
+const roamerStates = ROAMING_NPCS.map((r, i) => ({
+  ...r,
+  x: r.start.x,
+  y: r.start.y,
+  dir: i % 2 === 0 ? "right" : "down",
+  path: [],
+  pauseUntil: Date.now() + 900 + i * 700,
+  lineIdx: i % r.lines.length,
+}));
 const npcBubbles = new Map();
 let activeNpcList = [];
 
@@ -197,12 +216,27 @@ function resolveDir(dx, dy, fallback = "down") {
 function paint(key, data, point, walking, awayAtDesk = false) {
   const sprite = visitors.get(key) || makeVisitor(key);
   const { node, spriteEl, label, wave, vapor, pill } = sprite;
+  if (key.startsWith("npc:") || key.startsWith("roam:")) {
+    if (data.npcMeta) sprite.npcMeta = data.npcMeta;
+    if (!node.dataset.npcBound) {
+      node.dataset.npcBound = "1";
+      node.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+      node.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const meta = sprite.npcMeta;
+        if (!meta) return;
+        document.dispatchEvent(new CustomEvent("cafe-npc-interact", {
+          detail: { id: key, name: meta.name, avatar: meta.avatar, role: meta.role, seat: meta.seat, lines: meta.lines },
+        }));
+      });
+    }
+  }
   const prevX = sprite.x;
   const prevY = sprite.y;
   const moved = point.x !== prevX || point.y !== prevY;
 
   if (key !== "mine" && moved && prevX !== undefined && !data.seat) {
-    sprite.dir = resolveDir(point.x - prevX, point.y - prevY, sprite.dir || "down");
+    sprite.dir = data.roamDir || resolveDir(point.x - prevX, point.y - prevY, sprite.dir || "down");
     if (data.walking !== undefined) {
       clearTimeout(sprite.stopWalking);
       node.classList.toggle("walking", data.walking);
@@ -213,6 +247,7 @@ function paint(key, data, point, walking, awayAtDesk = false) {
     }
   }
   if (key === "mine") sprite.dir = dirName;
+  else if (data.roamDir) sprite.dir = data.roamDir;
   else if (!sprite.dir) sprite.dir = data.facing === -1 ? "left" : "down";
 
   if (moved) {
@@ -450,6 +485,7 @@ function draw() {
     if (!pos) continue;
     const sprite = paint(npc.id, {
       name: npc.name, avatar: npc.avatar, seat: npc.seat, facing: 1, waveUntil: 0, zone: "hall",
+      npcMeta: { name: npc.name, avatar: npc.avatar, role: "단골 손님", seat: npc.seat, lines: npc.lines },
     }, pos, false, false);
     sprite.node.classList.add("npc-regular");
     const msg = npcBubbles.get(npc.id);
@@ -457,6 +493,23 @@ function draw() {
       showLocalBubble(sprite.node, msg.text, msg.until - Date.now());
     }
     visible.add(npc.id);
+  }
+
+  if (space === "hall") {
+    for (const r of roamerStates) {
+      const moving = !reducedMotion.matches && r.path.length > 0 && Date.now() >= r.pauseUntil;
+      const sprite = paint(r.id, {
+        name: r.name, avatar: r.avatar, seat: null, zone: "hall",
+        walking: moving, roamDir: r.dir,
+        npcMeta: { name: r.name, avatar: r.avatar, role: r.role, seat: null, lines: r.lines },
+      }, { x: r.x, y: r.y }, moving, false);
+      sprite.node.classList.add("npc-roamer");
+      const msg = npcBubbles.get(r.id);
+      if (msg && msg.until > Date.now()) {
+        showLocalBubble(sprite.node, msg.text, msg.until - Date.now());
+      }
+      visible.add(r.id);
+    }
   }
 
   for (const [id, sprite] of visitors) {
@@ -1322,3 +1375,51 @@ syncHudProfile();
 draw();
 document.dispatchEvent(new Event("cafe-ready"));
 pulse();
+
+setInterval(() => {
+  if (document.hidden || displayedSpace() !== "hall" || reducedMotion.matches) return;
+  const now = Date.now();
+  let movedAny = false;
+  for (const r of roamerStates) {
+    if (now < r.pauseUntil) continue;
+    if (!r.path.length) {
+      const target = ROAM_WAYPOINTS[Math.floor(Math.random() * ROAM_WAYPOINTS.length)];
+      const nextPath = pathTo({ x: r.x, y: r.y }, target, "hall");
+      if (nextPath && nextPath.length) r.path = nextPath;
+      else { r.pauseUntil = now + 1800; continue; }
+    }
+    const wp = r.path[0];
+    const dx = wp.x - r.x;
+    const dy = wp.y - r.y;
+    const dist = Math.hypot(dx, dy);
+    const step = 0.62;
+    if (dist <= step) {
+      r.x = wp.x;
+      r.y = wp.y;
+      r.path.shift();
+      if (!r.path.length) {
+        r.pauseUntil = now + 2600 + Math.random() * 2200;
+        if (Math.random() < 0.55) {
+          r.lineIdx = (r.lineIdx + 1) % r.lines.length;
+          npcBubbles.set(r.id, { text: r.lines[r.lineIdx], until: now + 3200 });
+        }
+      }
+    } else {
+      r.x += (dx / dist) * step;
+      r.y += (dy / dist) * step;
+      r.dir = resolveDir(dx, dy, r.dir);
+    }
+    const sprite = paint(r.id, {
+      name: r.name, avatar: r.avatar, seat: null, zone: "hall",
+      walking: r.path.length > 0 && now >= r.pauseUntil, roamDir: r.dir,
+      npcMeta: { name: r.name, avatar: r.avatar, role: r.role, seat: null, lines: r.lines },
+    }, { x: r.x, y: r.y }, r.path.length > 0, false);
+    sprite.node.classList.add("npc-roamer");
+    const msg = npcBubbles.get(r.id);
+    if (msg && msg.until > now) showLocalBubble(sprite.node, msg.text, msg.until - now);
+    movedAny = true;
+  }
+  if (movedAny) {
+    // keep own/camera sync lightweight; roamer paint updated DOM positions directly
+  }
+}, 90);

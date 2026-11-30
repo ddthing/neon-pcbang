@@ -1,4 +1,4 @@
-/* Cozy Pastel PC방 Tycoon HUD, Quest Scroll, World Feedback & Bubbly Dock */
+/* Cozy Pastel Stardew-Style PC방 Tycoon HUD, Quests, Dialogue, Weather & 100% Mobile Compatibility */
 
 .cafe-fullscreen .tycoon-head-left {
   display: flex;
@@ -68,12 +68,12 @@
   font-size: 12px;
 }
 
-.tycoon-gold {
-  background: #fff1bd;
-}
-
-.tycoon-heart {
-  background: #fde0ea;
+.tycoon-gold { background: #fff1bd; }
+.tycoon-heart { background: #fde0ea; }
+.tycoon-energy { background: #dcf2e2; cursor: pointer; }
+.tycoon-energy.is-low {
+  background: #ffc9c9;
+  animation: tycoon-bob 1s ease-in-out infinite;
 }
 
 .tycoon-day-clock {
@@ -121,13 +121,20 @@
   font-weight: 800;
 }
 
+/* Clickable Chibi NPCs (both seated regulars & walking townspeople) */
+.cafe-visitor.npc-regular,
+.cafe-visitor.npc-roamer {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 /* Left-Side Parchment Quest Board ("오늘의 미션") */
 .tycoon-quest-board {
   position: absolute;
   left: 10px;
   top: 68px;
   z-index: 6;
-  width: min(214px, 34vw);
+  width: min(216px, 42vw);
   border: 2px solid #5c4742;
   border-radius: 10px;
   background: #faf0e2ee;
@@ -142,11 +149,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 6px 9px;
+  padding: 5px 8px;
   background: #f2d5be;
   border-bottom: 2px solid #5c4742;
   font-weight: 900;
   font-size: 12px;
+  cursor: pointer;
+}
+
+.tycoon-quest-board.is-collapsed .tycoon-quest-head {
+  border-bottom: 0;
 }
 
 .tycoon-quest-toggle {
@@ -159,6 +171,10 @@
   font-size: 11px;
   font-weight: 900;
   cursor: pointer;
+}
+
+.tycoon-quest-board.is-collapsed {
+  width: auto;
 }
 
 .tycoon-quest-board.is-collapsed .tycoon-quest-list {
@@ -213,7 +229,124 @@
   color: #4e8c67;
 }
 
-/* World Floating Orders, Cleaning Alerts & Rising Gold/Heart Feedback */
+/* Peak Time Pill */
+.tycoon-event-pill {
+  position: absolute;
+  right: 12px;
+  top: 74px;
+  z-index: 6;
+  padding: 4px 10px;
+  border: 2px solid #5c4742;
+  border-radius: 99px;
+  background: #ffe082;
+  color: #4c383d;
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 0 3px 0 #5c474255;
+}
+
+/* Stardew Valley Chibi Portrait Dialogue Panel */
+.tycoon-dialogue {
+  position: fixed;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(500px, calc(100vw - 16px));
+}
+
+.tycoon-dialogue[hidden] {
+  display: none;
+}
+
+.tycoon-dialogue-box {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px;
+  border: 2.5px solid #5c4742;
+  border-radius: 14px;
+  background: #faf0e2fa;
+  color: #4c383d;
+  box-shadow: 0 5px 0 #5c474288, inset 0 2px 0 #fff9f0;
+}
+
+.tycoon-dialogue-art {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+#tycoon-dialogue-portrait {
+  width: 64px;
+  height: 64px;
+  border: 2px solid #5c4742;
+  border-radius: 10px;
+  background: #e9d8ca;
+  image-rendering: pixelated;
+}
+
+.tycoon-dialogue-hearts {
+  font-size: 11px;
+  color: #d95b7a;
+  letter-spacing: 1px;
+}
+
+.tycoon-dialogue-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.tycoon-dialogue-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tycoon-dialogue-head strong {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.tycoon-dialogue-role {
+  padding: 1px 6px;
+  border: 1.5px solid #5c4742;
+  border-radius: 99px;
+  background: #fde0ea;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.tycoon-dialogue-close {
+  margin-left: auto;
+  min-width: 26px;
+  height: 26px;
+  border: 2px solid #5c4742;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #4c383d;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.tycoon-dialogue-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #4c383d;
+  font-weight: 700;
+}
+
+.tycoon-dialogue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* World Floating Orders, VIP Alerts & Rising Feedback */
 .tycoon-world-layer {
   position: absolute;
   inset: 0;
@@ -246,6 +379,11 @@
   background: #ffe0ea;
 }
 
+.tycoon-task-bubble[data-vip="true"] {
+  background: #ffe082;
+  border-color: #8f4722;
+}
+
 .tycoon-task-bubble:hover {
   background: #c8f0d4;
 }
@@ -265,14 +403,8 @@
   animation: tycoon-rise 1.35s ease-out forwards;
 }
 
-.tycoon-float-fx[data-tone="heart"] {
-  background: #fde0ea;
-}
-
-.tycoon-float-fx[data-tone="level"] {
-  background: #ffe082;
-  font-size: 12px;
-}
+.tycoon-float-fx[data-tone="heart"] { background: #fde0ea; }
+.tycoon-float-fx[data-tone="level"] { background: #ffe082; font-size: 12px; }
 
 @keyframes tycoon-bob {
   0%, 100% { transform: translate(-50%, -125%); }
@@ -314,19 +446,11 @@
   background: #fde3ed !important;
 }
 
-.cafe-fullscreen .game-view-actions .tycoon-dock-btn {
-  background: #e8f5eb !important;
-}
+.cafe-fullscreen .game-view-actions .tycoon-dock-btn { background: #e8f5eb !important; }
+.cafe-fullscreen #tycoon-hire-btn { background: #ede3fa !important; }
+.cafe-fullscreen #tycoon-stats-btn { background: #fff1c2 !important; }
 
-.cafe-fullscreen #tycoon-hire-btn {
-  background: #ede3fa !important;
-}
-
-.cafe-fullscreen #tycoon-stats-btn {
-  background: #fff1c2 !important;
-}
-
-/* Tycoon Modals (#tycoon-build, #tycoon-hire, #tycoon-stats) */
+/* Tycoon Modals (#tycoon-build, #tycoon-hire, #tycoon-stats, #tycoon-day-summary) */
 .tycoon-dialog-section {
   margin: 10px 0 6px;
   font-size: 13px;
@@ -367,10 +491,10 @@
 }
 
 .tycoon-card-btn {
-  min-height: 30px;
-  padding: 4px 8px;
+  min-height: 34px;
+  padding: 4px 10px;
   border: 2px solid #5c4742;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #ffe082;
   color: #4c383d;
   font-size: 11px;
@@ -378,14 +502,8 @@
   cursor: pointer;
 }
 
-.tycoon-card-btn.is-active {
-  background: #bfe3c8;
-}
-
-.tycoon-card-btn:disabled {
-  opacity: .55;
-  cursor: default;
-}
+.tycoon-card-btn.is-active { background: #bfe3c8; }
+.tycoon-card-btn:disabled { opacity: .55; cursor: default; }
 
 .tycoon-stats-grid {
   display: grid;
@@ -415,15 +533,197 @@
   color: #4c383d;
 }
 
-@media (max-width: 680px) {
-  .tycoon-quest-board {
-    width: 175px;
-    top: 62px;
+.tycoon-season-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.tycoon-stats-actions {
+  display: grid;
+  gap: 8px;
+}
+
+/* Mobile-First Responsive Layout (390x844 & Touch Viewports) */
+@media (max-width: 768px), (pointer: coarse) {
+  .cafe-fullscreen .room-head {
+    top: max(6px, env(safe-area-inset-top));
     left: 6px;
+    right: 6px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    align-items: flex-start;
   }
-  .cafe-fullscreen .game-view-actions .walk-button {
-    min-height: 34px;
-    padding: 4px 7px;
+
+  .cafe-fullscreen .tycoon-head-left {
+    padding: 3px 5px;
+    gap: 3px;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    min-height: 0 !important;
+  }
+
+  .cafe-fullscreen .hud-player-card {
+    padding: 2px 4px 2px 2px;
+    gap: 4px;
+  }
+
+  .cafe-fullscreen #hud-avatar-portrait {
+    width: 24px;
+    height: 24px;
+  }
+
+  .tycoon-name-row {
+    gap: 3px;
+    font-size: 10px;
+  }
+
+  .tycoon-lv {
+    padding: 0 3px;
+    font-size: 9px;
+  }
+
+  .tycoon-exp-track {
+    width: 42px;
+    height: 4px;
+    margin-top: 2px;
+  }
+
+  .tycoon-resources {
+    gap: 3px;
+  }
+
+  .tycoon-pill {
+    padding: 2px 5px;
+    font-size: 9px;
+    gap: 2px;
+  }
+
+  .tycoon-pill i {
+    font-size: 10px;
+  }
+
+  .tycoon-resources .tycoon-energy {
+    display: none;
+  }
+
+  .cafe-fullscreen .room-hud {
+    padding: 3px 5px;
+    gap: 3px;
+    flex-shrink: 0;
+    min-height: 0 !important;
+  }
+
+  .cafe-fullscreen .room-hud :is(#window-weather, #hud-clock, #cafe-connection, #sfx-toggle, #hud-rain-toggle) {
+    display: none;
+  }
+
+  .tycoon-day-clock {
+    padding: 1px 4px;
+    font-size: 9px;
+  }
+
+  .tycoon-speed-group {
+    padding: 1px;
+  }
+
+  .tycoon-speed-group button {
+    min-width: 19px;
+    height: 19px;
+    padding: 0 2px;
+    font-size: 9px;
+  }
+
+  .cafe-fullscreen .room-hud .hud-icon-row .walk-button {
+    min-height: 22px;
+    padding: 1px 5px;
+    font-size: 9px !important;
+  }
+
+  .cafe-camera-nav {
+    top: calc(68px + env(safe-area-inset-top)) !important;
+    inset-inline: 6px !important;
+    gap: 4px !important;
+  }
+
+  .cafe-camera-nav button {
+    min-height: 32px !important;
+    border-radius: 8px !important;
     font-size: 11px !important;
+  }
+
+  .tycoon-quest-board {
+    left: 6px;
+    top: calc(106px + env(safe-area-inset-top));
+    max-width: min(210px, calc(100vw - 12px));
+  }
+
+  .tycoon-event-pill {
+    right: 6px;
+    top: calc(106px + env(safe-area-inset-top));
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+
+  /* Single-row horizontal scrollable bubbly dock on mobile */
+  .cafe-fullscreen .walk-controls {
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    width: calc(100vw - 12px) !important;
+    max-width: calc(100vw - 12px) !important;
+    padding: 4px 6px !important;
+    border-radius: 12px !important;
+  }
+
+  .cafe-fullscreen .game-view-actions {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    gap: 5px !important;
+  }
+
+  .cafe-fullscreen .game-view-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cafe-fullscreen .game-view-actions .walk-button {
+    flex: 0 0 auto;
+    min-height: 42px !important;
+    padding: 4px 10px !important;
+    font-size: 11px !important;
+  }
+
+  .cafe-fullscreen #cafe-chat-controls {
+    bottom: calc(64px + env(safe-area-inset-bottom)) !important;
+    left: 6px !important;
+  }
+
+  .cafe-fullscreen .proximity-prompt {
+    bottom: calc(64px + env(safe-area-inset-bottom)) !important;
+    min-height: 40px;
+    font-size: 11px;
+  }
+
+  .tycoon-dialogue {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    width: calc(100vw - 14px);
+  }
+
+  .tycoon-dialogue-box {
+    padding: 8px;
+    gap: 8px;
+  }
+
+  #tycoon-dialogue-portrait {
+    width: 52px;
+    height: 52px;
+  }
+
+  .tycoon-season-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
