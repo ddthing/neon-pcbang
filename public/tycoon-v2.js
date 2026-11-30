@@ -76,7 +76,7 @@ function initTycoonV2() {
   const needsOnboarding = !loadLocalSave() || didResetLegacy;
 
   const renderer = createTycoonRenderer(canvas);
-  renderer.resetSmartCamera(false);
+  renderer.resetSmartCamera();
   // pixelfx sheets (~70 KB) load after first paint so they never slow the initial load
   (window.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => renderer.preloadFx());
 
@@ -623,25 +623,12 @@ function initTycoonV2() {
     document.getElementById("tv2-ledger").hidden = false;
   }
 
-  // Camera & World Pointer Events (1-finger drag pan, 2-finger pinch zoom, crisp tap hit-testing)
-  const pointers = new Map();
-  let dragging = false;
-  let pinchDist = 0;
-  let dragStart = null;
-  let camStart = null;
+  // Fixed Full-Fit Camera Pointer Events (crisp tap/click hit-testing, no pan/zoom drift)
+  let tapStart = null;
 
   canvas.addEventListener("pointerdown", (e) => {
-    canvas.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 2) {
-      const pts = [...pointers.values()];
-      pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      dragging = true;
-    } else if (pointers.size === 1) {
-      dragging = false;
-      dragStart = { x: e.clientX, y: e.clientY };
-      camStart = { x: renderer.camera.x, y: renderer.camera.y };
-    }
+    if (!e.isPrimary) return;
+    tapStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
 
   canvas.addEventListener("pointermove", (e) => {
@@ -649,38 +636,18 @@ function initTycoonV2() {
       const { wx, wy } = renderer.screenToWorld(e.clientX, e.clientY);
       hoverTile = { tx: Math.floor(wx / TILE), ty: Math.floor(wy / TILE) };
     }
-    if (!pointers.has(e.pointerId)) return;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 2) {
-      const pts = [...pointers.values()];
-      const nd = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      if (pinchDist > 0) {
-        renderer.camera.fitAll = false;
-        renderer.camera.zoom *= nd / pinchDist;
-      }
-      pinchDist = nd;
-      dragging = true;
-    } else if (pointers.size === 1 && dragStart && camStart) {
-      const dx = e.clientX - dragStart.x;
-      const dy = e.clientY - dragStart.y;
-      if (Math.hypot(dx, dy) > 8) {
-        dragging = true;
-        canvas.classList.add("is-dragging");
-        renderer.camera.fitAll = false;
-        renderer.camera.x = camStart.x - dx / renderer.camera.zoom;
-        renderer.camera.y = camStart.y - dy / renderer.camera.zoom;
-      }
-    }
+  });
+
+  canvas.addEventListener("pointercancel", (e) => {
+    if (tapStart?.id === e.pointerId) tapStart = null;
   });
 
   canvas.addEventListener("pointerup", (e) => {
-    const wasDrag = dragging;
-    pointers.delete(e.pointerId);
-    if (pointers.size === 0) {
-      dragging = false;
-      canvas.classList.remove("is-dragging");
+    if (tapStart && tapStart.id === e.pointerId) {
+      const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+      tapStart = null;
+      if (moved > 14) return;
     }
-    if (wasDrag || pointers.size > 0) return;
 
     // Clean Tap / Click Hit-Testing!
     const { wx, wy } = renderer.screenToWorld(e.clientX, e.clientY);
@@ -725,24 +692,12 @@ function initTycoonV2() {
     state.boss.targetY = Math.max(56, Math.min(WORLD_H - 24, wy));
   });
 
-  canvas.addEventListener("wheel", (e) => {
-    e.preventDefault();
-    renderer.camera.fitAll = false;
-    renderer.camera.zoom *= e.deltaY < 0 ? 1.12 : 0.89;
-  }, { passive: false });
-
   // Bind UI Buttons
   document.querySelectorAll("[data-tv2-speed]").forEach((b) => {
     b.addEventListener("click", () => {
       state.speed = Number(b.dataset.tv2Speed) || 0;
       renderHud();
     });
-  });
-  document.getElementById("tv2-zoom-btn")?.addEventListener("click", (e) => {
-    const nextFit = !renderer.camera.fitAll;
-    renderer.resetSmartCamera(nextFit);
-    e.currentTarget.setAttribute("aria-pressed", String(nextFit));
-    e.currentTarget.textContent = nextFit ? "🔍 확대" : "🔍 전체";
   });
   document.getElementById("tv2-settings-btn")?.addEventListener("click", () => openSheet("settings"));
   document.getElementById("tv2-quest-head")?.addEventListener("click", () => {

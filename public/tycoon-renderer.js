@@ -245,16 +245,26 @@ function drawFurnitureProp(ctx, item, x, y, now) {
 export function createTycoonRenderer(canvas) {
   const ctx = canvas.getContext("2d");
   const camera = {
-    x: 420,
-    y: 310,
-    zoom: 1.4,
-    fitAll: false,
+    x: WORLD_W / 2,
+    y: WORLD_H / 2,
+    zoom: 1,
+    fitAll: true,
     vw: 1280,
     vh: 800,
     dpr: 1,
   };
 
   let hitTargets = []; // clickable boxes in screen coordinates: { x, y, w, h, kind, data }
+  function pushHitTarget(tl, br, extra) {
+    const rawW = br.sx - tl.sx;
+    const rawH = br.sy - tl.sy;
+    const minHit = 34;
+    const w = Math.max(minHit, rawW);
+    const h = Math.max(minHit, rawH);
+    const x = tl.sx - (w - rawW) / 2;
+    const y = tl.sy - (h - rawH) / 2;
+    hitTargets.push({ x, y, w, h, ...extra });
+  }
   const fxLayer = createFxLayer();
   const bossSheet = createCharSheet("boss");
   // Drawn staff sheets (public/assets/chars/<name>/); staff without one keep the code-drawn chibi
@@ -275,27 +285,21 @@ export function createTycoonRenderer(canvas) {
       canvas.width = targetW;
       canvas.height = targetH;
     }
-    if (camera.fitAll) {
-      camera.zoom = Math.max(0.42, Math.min((camera.vw - 20) / WORLD_W, (camera.vh - 140) / WORLD_H));
-      camera.x = WORLD_W / 2;
-      camera.y = WORLD_H / 2;
-    } else {
-      const minZ = Math.max(0.45, Math.min(camera.vw / WORLD_W, camera.vh / WORLD_H) * 0.9);
-      camera.zoom = Math.max(minZ, Math.min(2.6, camera.zoom));
-      camera.x = Math.max(60, Math.min(WORLD_W - 60, camera.x));
-      camera.y = Math.max(60, Math.min(WORLD_H - 60, camera.y));
-    }
+    const mobile = camera.vw <= 768;
+    const padX = mobile ? 6 : 16;
+    const padTop = mobile ? 64 : 68;
+    const padBottom = mobile ? 66 : 74;
+    const availW = Math.max(180, camera.vw - padX * 2);
+    const availH = Math.max(180, camera.vh - padTop - padBottom);
+    camera.fitAll = true;
+    camera.zoom = Math.max(0.32, Math.min(availW / WORLD_W, availH / WORLD_H));
+    camera.x = WORLD_W / 2;
+    camera.y = WORLD_H / 2 + (padBottom - padTop) / (2 * camera.zoom);
   }
 
-  function resetSmartCamera(fit = false) {
-    camera.fitAll = fit;
+  function resetSmartCamera() {
+    camera.fitAll = true;
     updateViewport();
-    if (!fit) {
-      const mobile = camera.vw <= 768;
-      camera.zoom = mobile ? Math.max(0.85, Math.min(1.35, camera.vw / 380)) : Math.min(1.65, Math.max(1.05, camera.vw / 640));
-      camera.x = mobile ? 450 : 420;
-      camera.y = mobile ? 350 : 310;
-    }
   }
 
   function screenToWorld(clientX, clientY) {
@@ -483,7 +487,7 @@ export function createTycoonRenderer(canvas) {
 
         const tl = worldToScreen(bx, by);
         const br = worldToScreen(bx + 128, by + 32);
-        hitTargets.push({ x: tl.sx, y: tl.sy, w: br.sx - tl.sx, h: br.sy - tl.sy, kind: "unlock-zone", zoneId: zone.id });
+        pushHitTarget(tl, br, { kind: "unlock-zone", zoneId: zone.id });
         continue;
       }
 
@@ -593,7 +597,7 @@ export function createTycoonRenderer(canvas) {
       if (clickKind) {
         const tl = worldToScreen(x - 14, y - 42);
         const br = worldToScreen(x + 14, y + 8);
-        hitTargets.push({ x: tl.sx, y: tl.sy, w: br.sx - tl.sx, h: br.sy - tl.sy, kind: clickKind, data: clickData });
+        pushHitTarget(tl, br, { kind: clickKind, data: clickData });
       }
     };
 
@@ -690,7 +694,7 @@ export function createTycoonRenderer(canvas) {
 
         const tl = worldToScreen(bx - 4, by - 4);
         const br = worldToScreen(bx + bw + 4, by + bh + 4);
-        hitTargets.push({ x: tl.sx, y: tl.sy, w: br.sx - tl.sx, h: br.sy - tl.sy, kind: "seat-task", seatId: s.id });
+        pushHitTarget(tl, br, { kind: "seat-task", seatId: s.id });
       }
     }
 
