@@ -193,7 +193,11 @@ function initTycoonV2() {
     const peak = document.getElementById("tv2-peak");
     if (peak) peak.hidden = !isPeakTime(state.minutes);
     const portrait = document.getElementById("tv2-portrait");
-    if (portrait) renderAvatarPortrait(portrait, state.avatar);
+    if (portrait) {
+      if (bossSkin(state) !== "cat" || !renderer.drawBossPortrait(portrait)) {
+        renderAvatarPortrait(portrait, state.avatar);
+      }
+    }
   }
 
   function renderQuests() {
@@ -786,10 +790,8 @@ function initTycoonV2() {
     onb.hidden = false;
   }
 
-  // Collapse quests by default on phones
-  if (window.innerWidth <= 768) {
-    document.getElementById("tv2-quests")?.classList.add("is-collapsed");
-  }
+  // Keep quest board collapsed into a compact pill by default so all 6 zones stay unobstructed
+  document.getElementById("tv2-quests")?.classList.add("is-collapsed");
 
   renderHud();
   renderQuests();
