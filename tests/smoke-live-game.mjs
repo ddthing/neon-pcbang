@@ -50,6 +50,7 @@ try {
         "tycoon-noise.mjs", "tycoon-pricing.mjs", "tycoon-staffmgmt.mjs", "tycoon-snackbar.mjs", "tycoon-events.mjs",
         "tycoon-ko.mjs", "tycoon-pathfind.mjs", "tycoon-floors.mjs",
         "pixel-icons.mjs", "pixel-tiles-tycoon.mjs", "tycoon-camera.mjs",
+        "sprite-store.mjs", "tycoon-lighting.mjs", "assets/sprites/index.json",
         "assets/props/pcbang-props.png", "assets/props/props.json",
       ].map(async (path) => {
         const expected = await readFile(new URL("../public/" + path, import.meta.url));

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스프라이트 검수 · 길모퉁이 PC방</title>
+<style>
+  :root { --ink: #3b2820; --bg: #221b25; --card: #2e2531; --line: #4a3c4f; --text: #f3e9dc; --muted: #b8a7a9; --ok: #8fd19e; --warn: #f2b84b; --bad: #f28b6b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: #1a141d; border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  h1 { font-size: 16px; margin: 0; }
+  .stat { color: var(--muted); font-size: 13px; }
+  .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  button, select, label.toggle { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { background: #5b4a66; border-color: #8a77a0; }
+  main { padding: 16px; display: grid; gap: 22px; }
+  h2 { font-size: 15px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  .grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 6px; min-width: 150px; }
+  .card.missing { opacity: .65; }
+  .card.selected { outline: 2px solid var(--warn); }
+  .card header { all: unset; display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+  .id { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .meta { font-size: 12px; color: var(--muted); }
+  .scales { display: flex; gap: 8px; align-items: flex-end; }
+  .scales figure { margin: 0; display: grid; gap: 2px; justify-items: center; }
+  .scales figcaption { font-size: 11px; color: var(--muted); }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; border-radius: 3px; }
+  .flags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .flag { font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); }
+  .flag.ok { color: var(--ok); } .flag.warn { color: var(--warn); } .flag.bad { color: var(--bad); }
+  #lineup-wrap { overflow-x: auto; background: #1a141d; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  #cmd { position: sticky; bottom: 0; background: #1a141d; border-top: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #cmd code { background: #0f0b11; padding: 6px 10px; border-radius: 6px; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .empty { color: var(--muted); padding: 30px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>스프라이트 검수</h1>
+  <span class="stat" id="stat">불러오는 중…</span>
+  <div class="controls">
+    <span class="stat">비교 배율</span>
+    <button type="button" data-lineup="1">1×</button>
+    <button type="button" data-lineup="2" aria-pressed="true">2×</button>
+    <button type="button" data-lineup="3">3×</button>
+    <label class="toggle"><input type="checkbox" id="show-key"> 배경 잔여 픽셀 표시</label>
+    <label class="toggle"><input type="checkbox" id="only-issues"> 문제 있는 것만</label>
+    <button type="button" id="reload">새로고침</button>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>비율 비교 (게임 바닥 위, 발바닥 기준 정렬) — 캐릭터 · 의자 · 책상 · 매점 가구</h2>
+    <div id="lineup-wrap"><canvas id="lineup"></canvas></div>
+  </section>
+  <div id="sections"></div>
+</main>
+<div id="cmd">
+  <span class="stat" id="sel-count">선택 0개</span>
+  <code id="cmd-text">npm run gen:assets -- --only=</code>
+  <button type="button" id="copy">명령 복사</button>
+  <button type="button" id="clear">선택 해제</button>
+  <span class="stat">원본 재처리만: <code>npm run gen:assets -- --reprocess --only=…</code> (API 비용 없음)</span>
+</div>
+<script type="module">
+const KEY = [255, 0, 255];
+const CAT_LABEL = { character: "캐릭터", pc: "PC방 가구", furniture: "가구", snackbar: "매점", decor: "장식" };
+const LINEUP_ORDER = ["boss_cat", "staff_calico", "guest_rabbit", "chair_gaming_lav", "desk_pc_lv1", "desk_pc_lv3", "kiosk", "fridge_drinks", "vending_pink", "arcade_cab", "pos_counter", "plant_tall"];
+let manifest = null, index = { sprites: {} };
+const images = new Map();
+const selected = new Set();
+let lineupScale = 2;
+
+/** 게임 바닥과 같은 6px 판자 (1× 논리 픽셀) */
+function drawFloor(ctx, w, h) {
+  const tones = ["#ebd7bc", "#e4cda9", "#e8d2b2", "#dfc6a0"];
+  ctx.fillStyle = "#e6cfa9"; ctx.fillRect(0, 0, w, h);
+  for (let px = 0; px < w; px += 6) {
+    const col = px / 6, off = (col * 11) % 24;
+    for (let py = -off; py < h; py += 24) {
+      const y0 = Math.max(0, py), y1 = Math.min(h, py + 24);
+      ctx.fillStyle = tones[(col * 3 + Math.floor((py + 48) / 24) * 5) % 4]; ctx.fillRect(px, y0, 5, y1 - y0);
+      ctx.fillStyle = "#cfb28c"; ctx.fillRect(px + 5, y0, 1, y1 - y0);
+      if (py >= 0) { ctx.fillStyle = "#c7a880"; ctx.fillRect(px, y0, 5, 1); }
+    }
+  }
+}
+
+/** 1× 장면을 만들고 정수 배율로 확대한 캔버스 */
+function scaled(src, k) {
+  const c = document.createElement("canvas");
+  c.width = src.width * k; c.height = src.height * k;
+  const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+  x.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+function analyze(img) {
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let key = 0, semi = 0, opaque = 0; const colors = new Set(); const keyPx = [];
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3];
+    if (a > 0 && a < 255) semi++;
+    if (a === 0) continue;
+    opaque++;
+    colors.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]);
+    if (Math.hypot(d[i] - KEY[0], d[i + 1] - KEY[1], d[i + 2] - KEY[2]) < 90) { key++; keyPx.push(i / 4); }
+  }
+  return { key, keyPx, semi, opaque, colors: colors.size };
+}
+
+function scene(asset, img, info, showKey) {
+  const pad = 4, w = asset.targetWidth + pad * 2, h = asset.targetHeight + pad * 2;
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+  drawFloor(x, w, h);
+  x.fillStyle = "rgba(59,40,32,.18)"; x.fillRect(pad + 2, h - pad - 2, asset.targetWidth - 4, 2); // 접지 그림자
+  if (img) {
+    x.drawImage(img, pad, pad);
+    if (showKey && info?.keyPx?.length) {
+      x.fillStyle = "#ff2a2a";
+      for (const p of info.keyPx) x.fillRect(pad + (p % img.width), pad + Math.floor(p / img.width), 1, 1);
+    }
+  } else {
+    x.strokeStyle = "rgba(59,40,32,.55)"; x.setLineDash([2, 2]);
+    x.strokeRect(pad + .5, pad + .5, asset.targetWidth - 1, asset.targetHeight - 1);
+  }
+  return c;
+}
+
+function loadImage(id) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = `/assets/sprites/${id}.png?t=${Date.now()}`;
+  });
+}
+
+function updateCmd() {
+  const ids = [...selected];
+  document.getElementById("sel-count").textContent = `선택 ${ids.length}개`;
+  document.getElementById("cmd-text").textContent = `npm run gen:assets -- --only=${ids.join(",")}`;
+  document.querySelectorAll(".card").forEach((c) => c.classList.toggle("selected", selected.has(c.dataset.id)));
+}
+
+function render() {
+  const showKey = document.getElementById("show-key").checked;
+  const onlyIssues = document.getElementById("only-issues").checked;
+  const root = document.getElementById("sections");
+  root.replaceChildren();
+  let made = 0, issues = 0;
+  const byCat = {};
+  for (const a of manifest.assets) (byCat[a.category] ||= []).push(a);
+  for (const [cat, list] of Object.entries(byCat)) {
+    const sec = document.createElement("section");
+    const h = document.createElement("h2"); h.textContent = `${CAT_LABEL[cat] || cat} (${list.length})`;
+    const grid = document.createElement("div"); grid.className = "grid";
+    for (const a of list) {
+      const entry = images.get(a.id);
+      const img = entry?.img || null, info = entry?.info || null;
+      const rep = index.sprites?.[a.id]?.report;
+      const flags = [];
+      if (!img) flags.push(["bad", "미생성"]);
+      else {
+        made++;
+        if (img.width !== a.targetWidth || img.height !== a.targetHeight) flags.push(["bad", `크기 ${img.width}×${img.height}`]);
+        if (info.key) flags.push(["bad", `배경 잔여 ${info.key}px`]);
+        if (info.semi) flags.push(["warn", `반투명 ${info.semi}px`]);
+        if (rep?.undersized) flags.push(["warn", "목표보다 작음"]);
+        if (rep?.method === "fitted") flags.push(["warn", `축소 맞춤 (원래 격자 ${rep.native})`]);
+        flags.push([info.colors > 48 ? "warn" : "ok", `${info.colors}색`]);
+        if (!flags.some(([k]) => k !== "ok")) flags.unshift(["ok", "정상"]);
+      }
+      const hasIssue = flags.some(([k]) => k === "bad" || k === "warn");
+      if (hasIssue) issues++;
+      if (onlyIssues && !hasIssue) continue;
+
+      const card = document.createElement("article");
+      card.className = "card" + (img ? "" : " missing");
+      card.dataset.id = a.id;
+      const head = document.createElement("header");
+      const lab = document.createElement("label");
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = selected.has(a.id);
+      cb.addEventListener("change", () => { cb.checked ? selected.add(a.id) : selected.delete(a.id); updateCmd(); });
+      const idEl = document.createElement("span"); idEl.className = "id"; idEl.textContent = a.id;
+      lab.append(cb, " ", idEl);
+      const size = document.createElement("span"); size.className = "meta"; size.textContent = `${a.targetWidth}×${a.targetHeight}`;
+      head.append(lab, size);
+      const sc = document.createElement("div"); sc.className = "scales";
+      const base = scene(a, img, info, showKey);
+      for (const k of [1, 2, 3]) {
+        const fig = document.createElement("figure");
+        const cap = document.createElement("figcaption"); cap.textContent = `${k}×`;
+        fig.append(scaled(base, k), cap);
+        sc.append(fig);
+      }
+      const fl = document.createElement("div"); fl.className = "flags";
+      for (const [kind, text] of flags) { const s = document.createElement("span"); s.className = `flag ${kind}`; s.textContent = text; fl.append(s); }
+      const meta = document.createElement("div"); meta.className = "meta";
+      meta.textContent = rep ? `원본 ${rep.source} → 격자 ${rep.native} (${rep.grid || "?"}) → ${rep.final}` : (a.replaces?.length ? `대체: ${a.replaces.join(", ")}` : "");
+      card.append(head, sc, fl, meta);
+      grid.append(card);
+    }
+    sec.append(h, grid);
+    root.append(sec);
+  }
+  document.getElementById("stat").textContent = `${manifest.assets.length}개 중 생성 ${made}개 · 확인 필요 ${issues}개 · 모델 ${manifest.model}`;
+  renderLineup();
+  updateCmd();
+}
+
+function renderLineup() {
+  const items = LINEUP_ORDER.map((id) => manifest.assets.find((a) => a.id === id)).filter(Boolean);
+  const gap = 6, pad = 8;
+  const w = items.reduce((s, a) => s + a.targetWidth + gap, pad * 2);
+  const h = Math.max(...items.map((a) => a.targetHeight)) + pad * 2 + 8;
+  const base = document.createElement("canvas"); base.width = w; base.height = h;
+  const x = base.getContext("2d"); x.imageSmoothingEnabled = false;
+  drawFloor(x, w, h);
+  let cx = pad;
+  const ground = h - pad;
+  for (const a of items) {
+    const img = images.get(a.id)?.img;
+    x.fillStyle = "rgba(59,40,32,.2)"; x.fillRect(cx + 2, ground - 1, a.targetWidth - 4, 2);
+    if (img) x.drawImage(img, cx, ground - a.targetHeight);
+    else { x.strokeStyle = "rgba(59,40,32,.5)"; x.setLineDash([2, 2]); x.strokeRect(cx + .5, ground - a.targetHeight + .5, a.targetWidth - 1, a.targetHeight - 1); x.setLineDash([]); }
+    cx += a.targetWidth + gap;
+  }
+  const out = document.getElementById("lineup");
+  const big = scaled(base, lineupScale);
+  out.width = big.width; out.height = big.height;
+  const o = out.getContext("2d"); o.imageSmoothingEnabled = false; o.drawImage(big, 0, 0);
+}
+
+async function load() {
+  manifest = await (await fetch("/dev/assets-manifest.json", { cache: "no-store" })).json();
+  try { const r = await fetch("/assets/sprites/index.json", { cache: "no-store" }); if (r.ok) index = await r.json(); } catch {}
+  images.clear();
+  await Promise.all(manifest.assets.map(async (a) => {
+    if (!index.sprites?.[a.id]) return;
+    const img = await loadImage(a.id);
+    if (img) images.set(a.id, { img, info: analyze(img) });
+  }));
+  render();
+}
+
+document.querySelectorAll("[data-lineup]").forEach((b) => b.addEventListener("click", () => {
+  lineupScale = Number(b.dataset.lineup);
+  document.querySelectorAll("[data-lineup]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  renderLineup();
+}));
+document.getElementById("show-key").addEventListener("change", render);
+document.getElementById("only-issues").addEventListener("change", render);
+document.getElementById("reload").addEventListener("click", load);
+document.getElementById("clear").addEventListener("click", () => { selected.clear(); render(); });
+document.getElementById("copy").addEventListener("click", async () => {
+  const text = document.getElementById("cmd-text").textContent;
+  try { await navigator.clipboard.writeText(text); document.getElementById("copy").textContent = "복사됨"; setTimeout(() => (document.getElementById("copy").textContent = "명령 복사"), 1200); }
+  catch { prompt("복사하세요", text); }
+});
+load().catch((err) => { document.getElementById("stat").textContent = `불러오기 실패: ${err.message}`; });
+</script>
+</body>
+</html>
