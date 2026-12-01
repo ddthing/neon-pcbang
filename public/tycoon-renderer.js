@@ -559,6 +559,54 @@ function drawFurnitureProp(ctx, item, x, y, now, propsSheet = null) {
     case "garland_set":
       drawGarland(ctx, x, y + 4, 32, now, true);
       break;
+    // ── v3 업적 보상 기능성 가구 ──
+    case "induction":
+      r(ctx, x + 1, y + 3, 14, 11, INK);
+      r(ctx, x + 2, y + 4, 12, 9, "#e8eef7");
+      r(ctx, x + 4, y + 6, 8, 5, "#5c4742");
+      r(ctx, x + 5, y + 7, 6, 3, Math.floor(now / 400) % 2 ? "#f28b6b" : "#e86a4f");
+      break;
+    case "golden_ladle":
+      r(ctx, x + 7, y + 1, 2, 9, INK);
+      r(ctx, x + 7, y + 2, 1, 7, "#ffd86b");
+      r(ctx, x + 3, y + 9, 10, 6, INK);
+      r(ctx, x + 4, y + 10, 8, 4, "#ffd86b");
+      r(ctx, x + 5, y + 10, 3, 1, "#fff4c2");
+      break;
+    case "pro_cooler":
+      r(ctx, x + 1, y + 1, 14, 14, INK);
+      r(ctx, x + 2, y + 2, 12, 12, "#b9d8ef");
+      r(ctx, x + 4, y + 4, 8, 8, "#5c4742");
+      r(ctx, x + (Math.floor(now / 120) % 2 ? 5 : 7), y + 5, 4, 2, "#e8eef7");
+      r(ctx, x + 7, y + (Math.floor(now / 120) % 2 ? 7 : 5), 2, 4, "#e8eef7");
+      break;
+    case "self_kiosk":
+      r(ctx, x + 2, y + 1, 12, 30, INK);
+      r(ctx, x + 3, y + 2, 10, 28, "#f4c2d7");
+      r(ctx, x + 4, y + 4, 8, 10, "#2f3a4f");
+      r(ctx, x + 5, y + 5, 6, 2, "#9ed4b1");
+      r(ctx, x + 5, y + 9, 4, 1, "#e8eef7");
+      r(ctx, x + 5, y + 18, 6, 3, CREAM);
+      break;
+    case "red_carpet":
+      r(ctx, x + 1, y + 1, 30, 30, INK);
+      r(ctx, x + 2, y + 2, 28, 28, "#c8474f");
+      r(ctx, x + 4, y + 4, 24, 24, "#e06b6f");
+      r(ctx, x + 2, y + 2, 28, 1, "#ffd86b");
+      r(ctx, x + 2, y + 29, 28, 1, "#ffd86b");
+      break;
+    case "rest_sofa":
+      r(ctx, x + 1, y + 2, 30, 13, INK);
+      r(ctx, x + 2, y + 3, 28, 5, "#9987ba");
+      r(ctx, x + 2, y + 8, 28, 6, "#c8b6e2");
+      r(ctx, x + 2, y + 8, 3, 6, "#9987ba");
+      r(ctx, x + 27, y + 8, 3, 6, "#9987ba");
+      break;
+    case "sound_panel":
+      r(ctx, x + 2, y + 1, 12, 30, INK);
+      r(ctx, x + 3, y + 2, 10, 28, "#a8836e");
+      for (let i = 0; i < 6; i++) r(ctx, x + 4 + (i % 2) * 4, y + 4 + i * 4, 4, 3, "#6e4e42");
+      break;
   }
 }
 

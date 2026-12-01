@@ -1,0 +1,232 @@
+// 타이쿤 v3 업적 도감 + 영구 특성(Perk) 슬롯.
+// 업적·해금 특성·해금 가구·단골은 state.meta 에 두어 폐업(새 매장) 후에도 유지된다.
+import { BALANCE } from "./tycoon-balance.mjs";
+import { STAFF_TYPES, computeDecorScore, TOWN_CHARACTERS } from "./tycoon-engine.mjs";
+
+// ── 특성 ──────────────────────────────────────────────────
+export const PERKS = [
+  { id: "lease", name: "장기 임대 계약", desc: "임대료 −10%" },
+  { id: "bios", name: "절전 BIOS", desc: "전기세 −15%" },
+  { id: "chef", name: "손맛", desc: "매점 원가율 −5%p" },
+  { id: "ledgerbook", name: "단골 장부", desc: "단골 방문 확률 +25%" },
+  { id: "viral", name: "입소문", desc: "매장 평점 +0.2" },
+  { id: "grit", name: "불굴", desc: "마이너스 이자 −50%", hidden: true },
+];
+
+export function freshMeta() {
+  return {
+    achv: { done: {}, prog: {} },
+    perks: { points: 0, unlocked: [], slots: BALANCE.perkSlotsBase },
+    unlocks: { furniture: [], regulars: [], titles: [], buffs: [] },
+    stats: {
+      guests: 0, served: 0, cleaned: 0, repaired: 0, earned: 0, days: 0,
+      catDays: 0, cleanPeakDays: 0, perfectRun: 0, maxPerfectRun: 0, stores: 1,
+    },
+    attendance: { lastDate: "", streak: 0 },
+    coupons: 0,
+    legacy: null,
+    migrationNotice: false,
+    retroPerkPoints: 0,
+  };
+}
+
+/** 구버전·부분 객체를 안전하게 채움 */
+export function ensureMeta(state) {
+  const base = freshMeta();
+  const m = state.meta || {};
+  state.meta = {
+    ...base, ...m,
+    achv: { ...base.achv, ...(m.achv || {}) },
+    perks: { ...base.perks, ...(m.perks || {}) },
+    unlocks: { ...base.unlocks, ...(m.unlocks || {}) },
+    stats: { ...base.stats, ...(m.stats || {}) },
+    attendance: { ...base.attendance, ...(m.attendance || {}) },
+  };
+  if (!Array.isArray(state.perksEquipped)) state.perksEquipped = [];
+  return state.meta;
+}
+
+export function perkSlots(state) {
+  return Math.min(BALANCE.perkSlotsMax, state.meta?.perks?.slots || BALANCE.perkSlotsBase);
+}
+
+export function hasPerk(state, id) {
+  return Boolean(state?.perksEquipped?.includes(id) && state.meta?.perks?.unlocked?.includes(id));
+}
+
+export function unlockPerk(state, id) {
+  const def = PERKS.find((p) => p.id === id);
+  const p = state.meta.perks;
+  if (!def || def.hidden || p.unlocked.includes(id)) return { ok: false, reason: "invalid" };
+  if (p.points < 1) return { ok: false, reason: "points" };
+  p.points -= 1;
+  p.unlocked.push(id);
+  return { ok: true };
+}
+
+export function equipPerk(state, id) {
+  if (!state.meta.perks.unlocked.includes(id)) return { ok: false, reason: "locked" };
+  if (state.perksEquipped.includes(id)) return { ok: false, reason: "already" };
+  if (state.perksEquipped.length >= perkSlots(state)) return { ok: false, reason: "slots" };
+  state.perksEquipped.push(id);
+  return { ok: true };
+}
+
+export function unequipPerk(state, id) {
+  const i = state.perksEquipped.indexOf(id);
+  if (i < 0) return { ok: false };
+  state.perksEquipped.splice(i, 1);
+  return { ok: true };
+}
+
+// ── 업적 정의 ─────────────────────────────────────────────
+// progress(state) → 현재값 (goal 과 비교) | dayCheck(state, summary) → bool (정산 시 판정)
+const zonesOpen = (s) => (s.unlockedZones || []).length;
+const staffKinds = (s) => STAFF_TYPES.filter((t) => (s.staffHired?.[t.id] || 0) > 0).length;
+const maxRecipeLv = (s) => Math.max(0, ...Object.values(s.recipes || {}));
+const maxFriend = (s) => Math.max(0, ...Object.values(s.friendships || {}).map((f) => f.hearts || 0));
+
+export const ACHIEVEMENTS = [
+  // 마일스톤 (누적)
+  { id: "M-01", cat: "milestone", title: "동네 PC방", desc: "누적 손님 100명", goal: 100,
+    progress: (s) => s.meta.stats.guests, reward: { type: "regular", id: "town:minji" }, retro: false },
+  { id: "M-02", cat: "milestone", title: "라면 장인", desc: "누적 서빙 300회", goal: 300,
+    progress: (s) => s.meta.stats.served, reward: { type: "furniture", id: "induction" }, retro: true },
+  { id: "M-03", cat: "milestone", title: "확장의 시작", desc: "구역 3개 운영", goal: 3,
+    progress: zonesOpen, reward: { type: "perk" }, retro: true },
+  { id: "M-04", cat: "milestone", title: "풀 하우스", desc: "6개 구역 모두 운영", goal: 6,
+    progress: zonesOpen, reward: { type: "perk", also: { type: "furniture", id: "red_carpet" } }, retro: true },
+  { id: "M-05", cat: "milestone", title: "첫 만 골드", desc: "누적 매출 10,000G", goal: 10000,
+    progress: (s) => s.meta.stats.earned, reward: { type: "perk" }, retro: true },
+  { id: "M-06", cat: "milestone", title: "길모퉁이 재벌", desc: "누적 매출 100,000G", goal: 100000,
+    progress: (s) => s.meta.stats.earned, reward: { type: "perk", also: { type: "title", id: "길모퉁이 재벌" } }, retro: true },
+  { id: "M-07", cat: "milestone", title: "알바 패밀리", desc: "알바 4종 모두 고용", goal: 4,
+    progress: staffKinds, reward: { type: "furniture", id: "rest_sofa" }, retro: true },
+  { id: "M-08", cat: "milestone", title: "100일 영업", desc: "한 매장에서 100일차 도달", goal: 100,
+    progress: (s) => s.day, reward: { type: "perk", also: { type: "regular", id: "town:coco" } }, retro: true },
+  { id: "M-09", cat: "milestone", title: "레시피 마스터", desc: "레시피 1종 Lv.5", goal: 5,
+    progress: maxRecipeLv, reward: { type: "buff", id: "masterRecipe", label: "Lv.5 레시피 원가율 −8%p" }, retro: true },
+  { id: "M-10", cat: "milestone", title: "인테리어 장인", desc: "인테리어 점수 300점", goal: 300,
+    progress: (s) => computeDecorScore(s), reward: { type: "furniture", id: "sound_panel" }, retro: true },
+
+  // 챌린지 (조건부)
+  { id: "C-01", cat: "challenge", title: "무결점 피크", desc: "블루스크린 방치 0건으로 피크타임 10일 (피크 손님 5명 이상)", goal: 10,
+    progress: (s) => s.meta.stats.cleanPeakDays, reward: { type: "furniture", id: "pro_cooler" } },
+  { id: "C-02", cat: "challenge", title: "별점 맛집", desc: "평균 만족도 90% 이상 + 일매출 3,000G", goal: 1,
+    dayCheck: (s, d) => d.avgSat !== null && d.avgSat >= 90 && d.incTotal >= 3000,
+    reward: { type: "perk", also: { type: "regular", id: "town:taeyang" } } },
+  { id: "C-03", cat: "challenge", title: "흑자 행진", desc: "7일 연속 흑자", goal: 7,
+    progress: (s) => s.econ?.profitStreak || 0, reward: { type: "slot" } },
+  { id: "C-04", cat: "challenge", title: "원맨쇼", desc: "알바 없이 하루 순이익 500G", goal: 1,
+    dayCheck: (s, d) => staffKinds(s) === 0 && d.net >= 500, reward: { type: "furniture", id: "self_kiosk" } },
+  { id: "C-05", cat: "challenge", title: "황금 국자", desc: "직접 조리 PERFECT 10연속", goal: 10,
+    progress: (s) => s.meta.stats.maxPerfectRun, reward: { type: "furniture", id: "golden_ladle" } },
+  { id: "C-06", cat: "challenge", title: "기사회생", desc: "잔고가 마이너스가 된 뒤 3일 안에 0G 이상 회복", goal: 1,
+    dayCheck: (s) => s.econ?.recoveredFast === true, reward: { type: "perk" } },
+
+  // 히든
+  { id: "H-01", cat: "hidden", title: "고양이가 사장", desc: "고양이 사장님 모습으로 30일 영업", hint: "사장님의 모습을 바꾸지 않고 오래 버텨 보세요", goal: 30,
+    progress: (s) => s.meta.stats.catDays, reward: { type: "regular", id: "town:mochi" } },
+  { id: "H-02", cat: "hidden", title: "벼랑 끝", desc: "잔고 −400G 이하에서 폐업 없이 0G 이상 회복", hint: "가장 깊은 적자에서 살아 돌아오기", goal: 1,
+    dayCheck: (s) => (s.econ?.lowestGold ?? 0) <= -400 && s.gold >= 0, reward: { type: "perkUnlock", id: "grit" } },
+  { id: "H-03", cat: "hidden", title: "수다왕", desc: "주민 한 명과 친밀도 5 달성", hint: "매일 손님과 이야기를 나눠 보세요", goal: 5,
+    progress: maxFriend, reward: { type: "bestFriendRegular", also: { type: "title", id: "수다왕" } }, retro: true },
+  { id: "H-04", cat: "hidden", title: "무인 매장", desc: "맵을 한 번도 누르지 않고 흑자 (알바 1명 이상, 서빙 10회 이상)", hint: "직원을 믿고 손을 떼 보세요", goal: 1,
+    dayCheck: (s, d) => d.manual === 0 && staffKinds(s) > 0 && d.served >= 10 && d.net > 0,
+    reward: { type: "perk", also: { type: "title", id: "무인 매장" } } },
+];
+
+export function getAchievement(id) {
+  return ACHIEVEMENTS.find((a) => a.id === id);
+}
+
+export function achievementProgress(state, def) {
+  const done = Boolean(state.meta.achv.done[def.id]);
+  if (done) return { cur: def.goal, goal: def.goal, done };
+  const cur = def.progress ? Math.min(def.goal, Math.max(0, Math.floor(def.progress(state) || 0))) : 0;
+  return { cur, goal: def.goal, done };
+}
+
+export function rewardLabel(reward) {
+  if (!reward) return "";
+  const one = (r) => {
+    switch (r.type) {
+      case "perk": return "특성 포인트 +1";
+      case "slot": return "특성 슬롯 +1 (최대 3)";
+      case "perkUnlock": return `특성 '${PERKS.find((p) => p.id === r.id)?.name || r.id}' 해금`;
+      case "furniture": return `가구 해금: ${FURNITURE_REWARD_NAMES[r.id] || r.id}`;
+      case "regular": return `단골 해금: ${TOWN_CHARACTERS.find((t) => t.id === r.id)?.name || r.id}`;
+      case "bestFriendRegular": return "가장 친한 주민이 단골이 됨";
+      case "buff": return r.label || "영구 버프";
+      case "title": return `칭호 '${r.id}'`;
+      default: return "";
+    }
+  };
+  return [one(reward), reward.also ? one(reward.also) : ""].filter(Boolean).join(" · ");
+}
+
+export const FURNITURE_REWARD_NAMES = {
+  induction: "업소용 인덕션", red_carpet: "VIP 레드카펫", rest_sofa: "휴게실 소파", sound_panel: "흡음 패널",
+  pro_cooler: "고성능 쿨러", self_kiosk: "셀프 키오스크", golden_ladle: "황금 국자",
+};
+
+function applyReward(state, r, ctx) {
+  const m = state.meta;
+  const pushUnique = (arr, v) => { if (v && !arr.includes(v)) arr.push(v); };
+  switch (r.type) {
+    case "perk":
+      if (ctx.retro) {
+        if (m.retroPerkPoints >= 2) break;
+        m.retroPerkPoints += 1;
+      }
+      m.perks.points += 1;
+      break;
+    case "slot": m.perks.slots = Math.min(BALANCE.perkSlotsMax, (m.perks.slots || BALANCE.perkSlotsBase) + 1); break;
+    case "perkUnlock": pushUnique(m.perks.unlocked, r.id); break;
+    case "furniture": pushUnique(m.unlocks.furniture, r.id); break;
+    case "regular": pushUnique(m.unlocks.regulars, r.id); break;
+    case "bestFriendRegular": {
+      const best = Object.entries(state.friendships || {}).sort((a, b) => (b[1].hearts || 0) - (a[1].hearts || 0))[0];
+      if (best) pushUnique(m.unlocks.regulars, best[0]);
+      break;
+    }
+    case "buff": pushUnique(m.unlocks.buffs, r.id); break;
+    case "title": pushUnique(m.unlocks.titles, r.id); break;
+  }
+  if (r.also) applyReward(state, r.also, ctx);
+}
+
+/**
+ * 업적 판정. trigger: "tick" | "dayClose" | "retro"
+ * dayClose 에는 summary 를 넘긴다. 새로 달성한 업적 목록을 반환하고 events 에 토스트를 쌓는다.
+ */
+export function evaluateAchievements(state, { trigger = "tick", summary = null } = {}) {
+  ensureMeta(state);
+  const retro = trigger === "retro";
+  const newly = [];
+  for (const def of ACHIEVEMENTS) {
+    if (state.meta.achv.done[def.id]) continue;
+    if (retro && !def.retro) continue;
+    let ok = false;
+    if (def.progress) ok = (def.progress(state) || 0) >= def.goal;
+    else if (def.dayCheck) ok = trigger === "dayClose" && summary ? def.dayCheck(state, summary) : false;
+    if (!ok) continue;
+    state.meta.achv.done[def.id] = state.day;
+    applyReward(state, def.reward, { retro });
+    newly.push(def);
+    if (!retro) {
+      if (!state.events) state.events = [];
+      state.events.push({
+        id: "ev-achv-" + def.id, kind: "achv", icon: "achv",
+        x: 400, y: 150, text: `업적 달성: ${def.title}`, sound: "level",
+      });
+    }
+  }
+  return newly;
+}
+
+export function achievementSummary(state) {
+  const total = ACHIEVEMENTS.length;
+  const done = ACHIEVEMENTS.filter((a) => state.meta.achv.done[a.id]).length;
+  return { total, done };
+}

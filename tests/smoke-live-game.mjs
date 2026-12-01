@@ -46,6 +46,7 @@ try {
         "knit-unravel.js", "knit-unravel-engine.mjs", "cafe-layout.js", "pixel-tiles.js", "avatar-sprites.js", "pvp-ai.mjs", "pvp.js",
         "omok-rules.mjs", "merge.js", "merge-board.js", "sudoku-board.js", "tycoon.js", "tycoon.css",
         "tycoon-engine.mjs", "tycoon-renderer.js", "tycoon-props.js", "tycoon-v2.js", "tycoon-v2.css",
+        "tycoon-balance.mjs", "tycoon-economy.mjs", "tycoon-achievements.mjs", "tycoon-quests.mjs", "tycoon-save.mjs",
         "assets/props/pcbang-props.png", "assets/props/props.json",
       ].map(async (path) => {
         const expected = await readFile(new URL("../public/" + path, import.meta.url));

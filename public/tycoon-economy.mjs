@@ -1,0 +1,258 @@
+// 타이쿤 v3 경제: 일일 장부(P&L), 고정비, 유예, 마이너스 이자, 긴급 대출, 폐업 판정.
+// 순수 모듈 — DOM 없음. 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
+import { BALANCE } from "./tycoon-balance.mjs";
+import { ZONES, STAFF_TYPES } from "./tycoon-engine.mjs";
+import { hasPerk } from "./tycoon-achievements.mjs";
+
+export const INCOME_KEYS = ["pc", "snack", "tip", "quest", "other"];
+export const EXPENSE_KEYS = ["rent", "power", "maint", "wage", "cogs", "interest", "loan"];
+
+export const INCOME_LABELS = {
+  pc: "PC 요금", snack: "매점 매출", tip: "팁", quest: "미션·출석", other: "기타",
+};
+export const EXPENSE_LABELS = {
+  rent: "임대료", power: "전기세", maint: "PC 유지비", wage: "알바 일급",
+  cogs: "매점 원가", interest: "마이너스 이자", loan: "대출 상환",
+};
+
+export function freshLedger() {
+  return {
+    inc: { pc: 0, snack: 0, tip: 0, quest: 0, other: 0 },
+    exp: { rent: 0, power: 0, maint: 0, wage: 0, cogs: 0, interest: 0, loan: 0 },
+    paidLive: 0, // 영업 중 이미 골드에서 빠진 지출 (매점 원가)
+    guests: 0, served: 0, cleaned: 0, repaired: 0, perfect: 0,
+    lost: 0, lostBy: { dirty: 0, order: 0, repair: 0 },
+    satSum: 0, satN: 0,
+    peakGuests: 0, peakNeglect: 0,
+    manual: 0,
+  };
+}
+
+export function freshEcon(day = 1) {
+  return {
+    openDay: day,          // 새 매장 개업일 (개업 유예 기준). 마이그레이션 세이브는 null
+    migrationCloses: null, // 마이그레이션 후 정산 횟수 (null = 해당 없음)
+    history: [],
+    profitStreak: 0,
+    negSinceDay: null,     // 잔고가 처음 음수가 된 정산일
+    lowestGold: 0,
+    loan: null,            // { remaining, perDay }
+    loanUsed: false,
+  };
+}
+
+/** 원장에 수입 기록 (골드 반영은 호출자가) */
+export function ledgerIncome(state, key, amt) {
+  if (!amt) return;
+  state.ledger.inc[key] = (state.ledger.inc[key] || 0) + amt;
+}
+
+/** 영업 중 즉시 차감되는 지출 (매점 원가) */
+export function payLive(state, key, amt) {
+  if (!amt) return;
+  state.ledger.exp[key] = (state.ledger.exp[key] || 0) + amt;
+  state.ledger.paidLive += amt;
+  state.gold -= amt;
+}
+
+/** 정산 시 차감되는 사용량 지출을 기록만 (전기 사용량) */
+export function accrue(state, key, amt) {
+  if (!amt) return;
+  state.ledger.exp[key] = (state.ledger.exp[key] || 0) + amt;
+}
+
+export function cogsRate(state, recipeId) {
+  let rate = BALANCE.cogsRate;
+  if (hasPerk(state, "chef")) rate -= 0.05;
+  if ((state.recipes?.[recipeId] || 0) >= 5 && state.meta?.unlocks?.buffs?.includes("masterRecipe")) {
+    rate -= BALANCE.masterRecipeCogsCut;
+  }
+  return Math.max(0.1, rate);
+}
+
+export function staffDailyWage(typeId, lv) {
+  if (!lv) return 0;
+  const base = BALANCE.wage[typeId] || 0;
+  return Math.round(base * (1 + BALANCE.wageLvStep * (lv - 1)));
+}
+
+/** 오늘 적용되는 유예 배율 */
+export function graceFactors(state) {
+  let rent = 1;
+  let fixed = 1;
+  const econ = state.econ || {};
+  if (econ.openDay != null) {
+    const idx = state.day - econ.openDay;
+    if (idx >= 0 && idx < BALANCE.newStoreRentFactor.length) rent = BALANCE.newStoreRentFactor[idx];
+  }
+  if (econ.migrationCloses != null && econ.migrationCloses < BALANCE.migrationCostFactor.length) {
+    fixed = BALANCE.migrationCostFactor[econ.migrationCloses];
+  }
+  // 두 유예가 겹치면 작은 쪽
+  return { rent: Math.min(rent, fixed), fixed };
+}
+
+/** 정산 시 부과되는 고정비 (임대료·전기 기본료·유지비·일급) */
+export function computeFixedCosts(state) {
+  const unlocked = new Set(state.unlockedZones || ["starter"]);
+  const g = graceFactors(state);
+  let rent = 0, powerBase = 0, maint = 0;
+  for (const z of ZONES) {
+    if (!unlocked.has(z.id)) continue;
+    const tier = Math.max(1, Math.min(3, state.zonePcTier?.[z.id] || 1));
+    rent += BALANCE.rent[z.id] || 0;
+    powerBase += BALANCE.powerBasePerSeat[tier - 1] * z.seats.length;
+    maint += BALANCE.maintPerSeat[tier - 1] * z.seats.length;
+  }
+  let wage = 0;
+  for (const s of STAFF_TYPES) wage += staffDailyWage(s.id, state.staffHired?.[s.id] || 0);
+
+  if (hasPerk(state, "lease")) rent *= 0.9;
+  const powerMult = hasPerk(state, "bios") ? 0.85 : 1;
+  return {
+    rent: Math.round(rent * g.rent),
+    powerBase: Math.round(powerBase * g.fixed * powerMult),
+    maint: Math.round(maint * g.fixed),
+    wage: Math.round(wage * g.fixed),
+    grace: g,
+  };
+}
+
+export function powerPerSession(state, tier) {
+  const mult = hasPerk(state, "bios") ? 0.85 : 1;
+  return BALANCE.powerPerSession[Math.max(0, Math.min(2, tier - 1))] * mult;
+}
+
+const sum = (o) => Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0);
+
+function diagnose(s) {
+  const out = [];
+  const lb = s.lostBy;
+  const causes = [
+    ["dirty", lb.dirty, `청소가 밀려 손님 ${lb.dirty}명이 자리가 없어 돌아갔어요`],
+    ["repair", lb.repair, `블루스크린 방치로 ${lb.repair}명에게 PC 요금을 환불했어요`],
+    ["order", lb.order, `주문을 못 받은 손님 ${lb.order}명이 불만을 안고 떠났어요`],
+  ].filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]);
+  for (const c of causes.slice(0, 2)) out.push(c[2]);
+  if (s.inc.snack >= 100 && s.cogsRatio > 0.42) out.push(`매점 원가율 ${Math.round(s.cogsRatio * 100)}% — 고단가 레시피 강화를 고려해 보세요`);
+  if (s.incTotal > 0 && s.exp.wage > s.incTotal * 0.35) out.push("인건비가 매출의 35%를 넘었어요 — 처리량보다 알바가 많을 수 있어요");
+  if (s.incTotal > 0 && s.exp.rent > s.incTotal * 0.4) out.push("임대료 대비 매출이 부족해요 — 좌석 회전율을 높여 보세요");
+  if (s.avgSat !== null && s.avgSat < 60) out.push(`평균 만족도 ${s.avgSat}% — 니즈 대응 속도를 올려 보세요`);
+  if (!out.length) out.push(s.net >= 0 ? "병목 없이 안정적인 하루였어요" : "손님 수 자체가 부족해요 — 피크 시간에 좌석을 비워 두세요");
+  return out.slice(0, 3);
+}
+
+/**
+ * 오늘 정산 미리보기 (상태 변경 없음).
+ * closeQuests: [{ id, title, ok, gold }] — 마감 판정형 미션 결과 (엔진이 넘겨줌)
+ */
+export function previewBooks(state, closeQuests = []) {
+  const L = state.ledger;
+  const fixed = computeFixedCosts(state);
+  const inc = { ...L.inc };
+  const questGold = closeQuests.filter((q) => q.ok).reduce((a, q) => a + q.gold, 0);
+  inc.quest += questGold;
+  const exp = { ...L.exp };
+  exp.rent = fixed.rent;
+  exp.power = Math.round((L.exp.power || 0) * fixed.grace.fixed) + fixed.powerBase;
+  exp.maint = fixed.maint;
+  exp.wage = fixed.wage;
+
+  const incTotal = sum(inc);
+  const expBeforeFinance = sum({ ...exp, interest: 0, loan: 0 });
+  const netBeforeFinance = incTotal - expBeforeFinance;
+
+  // 대출 상환: 그날 영업이 흑자일 때만 (적자일엔 유예)
+  const loan = state.econ?.loan;
+  let loanDeferred = false;
+  exp.loan = 0;
+  if (loan && loan.remaining > 0) {
+    if (netBeforeFinance > 0) exp.loan = Math.min(loan.perDay, loan.remaining);
+    else loanDeferred = true;
+  }
+
+  // 정산 후 예상 잔고 → 음수면 이자 (한도 때문에 최대 |debtLimit| × rate)
+  const liveAlready = L.paidLive || 0;
+  let projected = state.gold + questGold - (expBeforeFinance - liveAlready) - exp.loan;
+  exp.interest = 0;
+  if (projected < 0) {
+    const cap = Math.abs(BALANCE.debtLimit) * BALANCE.negInterestRate;
+    let interest = Math.min(cap, Math.round(-projected * BALANCE.negInterestRate));
+    if (hasPerk(state, "grit")) interest = Math.round(interest / 2);
+    exp.interest = interest;
+    projected -= interest;
+  }
+
+  const expTotal = sum(exp);
+  const net = incTotal - expTotal;
+  const avgSat = L.satN ? Math.round(L.satSum / L.satN) : null;
+  const cogsRatio = inc.snack > 0 ? exp.cogs / inc.snack : 0;
+  const s = {
+    day: state.day,
+    inc, exp, incTotal, expTotal, net, netBeforeFinance,
+    guests: L.guests, served: L.served, lost: L.lost, lostBy: { ...L.lostBy },
+    avgSat, cogsRatio, manual: L.manual, perfect: L.perfect,
+    peakGuests: L.peakGuests, peakNeglect: L.peakNeglect,
+    quests: closeQuests,
+    questGold,
+    grace: fixed.grace,
+    loanDeferred,
+    projectedGold: Math.round(projected),
+    closure: projected <= BALANCE.debtLimit,
+    prevNet: state.econ?.history?.length ? state.econ.history[state.econ.history.length - 1].net : null,
+  };
+  s.diagnostics = diagnose(s);
+  return s;
+}
+
+/** 정산 적용: 골드 차감, 히스토리, 연속 기록, 대출 진행. 폐업 여부를 돌려줌 */
+export function applyBooks(state, s) {
+  const econ = state.econ;
+  state.gold += s.questGold;
+  state.totalEarned += s.questGold;
+  if (state.meta?.stats) state.meta.stats.earned += s.questGold;
+  state.gold -= (s.expTotal - (state.ledger.paidLive || 0));
+  state.gold = Math.round(state.gold);
+
+  if (econ.loan) {
+    econ.loan.remaining -= s.exp.loan;
+    if (econ.loan.remaining <= 0) econ.loan = null;
+  }
+
+  econ.profitStreak = s.net > 0 ? econ.profitStreak + 1 : 0;
+  if (state.gold < 0 && econ.negSinceDay == null) econ.negSinceDay = state.day;
+  econ.lowestGold = Math.min(econ.lowestGold ?? 0, state.gold);
+  if (econ.migrationCloses != null) econ.migrationCloses += 1;
+
+  econ.history.push({
+    d: s.day,
+    i: INCOME_KEYS.map((k) => Math.round(s.inc[k] || 0)),
+    e: EXPENSE_KEYS.map((k) => Math.round(s.exp[k] || 0)),
+    net: Math.round(s.net),
+    sat: s.avgSat,
+    g: s.guests,
+    l: s.lost,
+  });
+  while (econ.history.length > BALANCE.historyDays) econ.history.shift();
+
+  return { closure: state.gold <= BALANCE.debtLimit };
+}
+
+export function canTakeLoan(state) {
+  return state.gold < 0 && !state.econ?.loanUsed && !state.closure;
+}
+
+export function takeLoan(state) {
+  if (!canTakeLoan(state)) return { ok: false };
+  const L = BALANCE.loan;
+  state.gold += L.amount;
+  state.econ.loan = { remaining: L.perDay * L.days, perDay: L.perDay };
+  state.econ.loanUsed = true;
+  return { ok: true, amount: L.amount, total: L.perDay * L.days };
+}
+
+export function averageSat(state, days = 7) {
+  const h = (state.econ?.history || []).slice(-days).filter((x) => x.sat != null);
+  if (!h.length) return null;
+  return h.reduce((a, x) => a + x.sat, 0) / h.length;
+}
