@@ -4,21 +4,22 @@ import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES, STAFF_TYPES, FURNITURE_CATALOG } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { wageFactor } from "./tycoon-staffmgmt.mjs";
+import { floor2DailyUpkeep } from "./tycoon-floors.mjs";
 
-export const INCOME_KEYS = ["pc", "snack", "tip", "quest", "other"];
+export const INCOME_KEYS = ["pc", "snack", "floor2", "tip", "quest", "other"];
 export const EXPENSE_KEYS = ["rent", "power", "maint", "wage", "cogs", "event", "interest", "loan"];
 
 export const INCOME_LABELS = {
-  pc: "PC 요금", snack: "매점 매출", tip: "팁", quest: "미션·출석", other: "이벤트·기타",
+  pc: "PC 요금", snack: "매점 매출", floor2: "2층 놀이공간", tip: "팁", quest: "미션·출석", other: "이벤트·기타",
 };
 export const EXPENSE_LABELS = {
-  rent: "임대료", power: "전기세", maint: "유지비 (PC·방음)", wage: "알바 일급",
+  rent: "임대료", power: "전기세", maint: "유지비 (PC·방음·2층)", wage: "알바 일급",
   cogs: "매점 원가", event: "이벤트 비용", interest: "마이너스 이자", loan: "대출 상환",
 };
 
 export function freshLedger() {
   return {
-    inc: { pc: 0, snack: 0, tip: 0, quest: 0, other: 0 },
+    inc: { pc: 0, snack: 0, floor2: 0, tip: 0, quest: 0, other: 0 },
     exp: { rent: 0, power: 0, maint: 0, wage: 0, cogs: 0, event: 0, interest: 0, loan: 0 },
     paidLive: 0, // 영업 중 이미 골드에서 빠진 지출 (매점 원가·재고·이벤트)
     guests: 0, served: 0, cleaned: 0, repaired: 0, perfect: 0,
@@ -109,11 +110,12 @@ export function computeFixedCosts(state) {
     powerBase += BALANCE.powerBasePerSeat[tier - 1] * z.seats.length;
     maint += BALANCE.maintPerSeat[tier - 1] * z.seats.length;
   }
-  // 방음 가구 유지비 · 화이트노이즈 전기
+  // 방음 가구 유지비 · 화이트노이즈 전기 · 2층 시설 유지비
   for (const f of state.placedFurniture || []) {
     maint += BALANCE.furnitureUpkeep[f.itemId] || 0;
     powerBase += BALANCE.furniturePower[f.itemId] || 0;
   }
+  maint += floor2DailyUpkeep(state);
   if (state.event?.id === "heatwave" && state.event.day === state.day) powerBase *= BALANCE.events.heatwave.powerMult;
 
   // 일급: 교대 배율 · 결근 0 · 심야 영업 수당

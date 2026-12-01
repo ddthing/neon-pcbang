@@ -1,10 +1,16 @@
-// 타이쿤 v3 Phase 2 — 돌발 이벤트: 단체 예약, 진상 손님, 회선 장애, 폭염, 위생 점검, 신작 출시.
+// 타이쿤 v3 Phase 2 & C — 돌발/고난도 위기 이벤트:
+// 단체 예약, 진상 손님, 회선 장애, 폭염, 위생 점검, 신작 출시 + 고난도 위기 3종(알바 무단결근, 대규모 패치 러시, 정전 배전반).
 // 하루 최대 1개(신작 출시는 별도). 선택지가 있는 이벤트는 게임 30분 안에 고르지 않으면 기본값으로 처리.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { ZONES, SEASONS, spawnCustomerAt } from "./tycoon-engine.mjs";
+import { ZONES, SEASONS, STAFF_TYPES, spawnCustomerAt } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
+import { staffRecord } from "./tycoon-staffmgmt.mjs";
 
 const E = () => BALANCE.events;
+
+function staffName(id) {
+  return STAFF_TYPES.find((s) => s.id === id)?.name || "알바생";
+}
 
 export const EVENT_DEFS = {
   booking: {
@@ -33,6 +39,25 @@ export const EVENT_DEFS = {
     text: () => `${BALANCE.events.release.days}일 동안 손님이 1.5배로 몰려요. 대신 PC 고장도 1.5배.`,
     choices: [], fallback: null,
   },
+  // ── Phase C 고난도 위기 이벤트 3종 ──────────────────────
+  absent_staff: {
+    title: "위기! 알바 무단결근",
+    text: (ev) => `${staffName(ev.staffId)} 직원이 연락 두절로 출근하지 않았어요! 오늘 직접 땜빵하거나 대타를 불러야 해요.`,
+    choices: [["manual", "사장이 직접 땜빵 (일급 절약)"], ["sub", `급구 대타 호출 (−${BALANCE.events.absent_staff.subCost}G)`]],
+    fallback: "manual",
+  },
+  patch_rush: {
+    title: "위기! 대규모 패치 러시",
+    text: () => "인기 게임 대규모 패치로 손님이 1.8배 몰려요! 대신 PC 발열·블루스크린 확률이 2.2배 급증합니다.",
+    choices: [["push", "과열 감수 풀가동 (수익 극대화)"], ["cool", `임시 쿨링팬 임대 (−${BALANCE.events.patch_rush.coolCost}G · 발열 완화)`]],
+    fallback: "push",
+  },
+  blackout: {
+    title: "위기! 매장 정전 발생",
+    text: () => "갑자기 전기가 나갔어요! 상단 우측 벽면의 배전반(두꺼비집)까지 직접 이동해 복구해야 합니다.",
+    choices: [],
+    fallback: null,
+  },
 };
 
 function zoneName(id) { return ZONES.find((z) => z.id === id)?.name || "매장"; }
@@ -51,9 +76,14 @@ function outageMinutes(state) {
   return m;
 }
 
+function hiredStaffIds(state) {
+  return Object.entries(state.staffHired || {}).filter(([, lv]) => lv > 0).map(([id]) => id);
+}
+
 /** 새 영업일 시작 시 호출 */
 export function rollDailyEvent(state, rand = Math.random) {
   state.event = null;
+  state.blackout = false;
   const meta = state.eventsMeta || (state.eventsMeta = freshEventsMeta());
   // 신작 출시: 각 계절 둘째 날, 계절당 1회
   if ((state.day - 1) % 7 === 1 && meta.releaseSeason !== state.day && state.day >= E().fromDay) {
@@ -65,6 +95,7 @@ export function rollDailyEvent(state, rand = Math.random) {
   const unlocked = state.unlockedZones || ["starter"];
   const bookingZone = unlocked.includes("guild") ? "guild" : unlocked.includes("island") ? "island" : null;
   const summer = SEASONS[state.seasonIndex % SEASONS.length]?.id === "summer";
+  const hired = hiredStaffIds(state);
   const c = E().chance;
   const table = [
     ["inspection", c.inspection, () => ({ at: 9 * 60 })],
@@ -72,6 +103,9 @@ export function rollDailyEvent(state, rand = Math.random) {
     ["outage", c.outage, () => ({ at: randHour(rand, 12, 19), minutes: outageMinutes(state) })],
     ...(bookingZone ? [["booking", c.booking, () => ({ at: 10 * 60, zoneId: bookingZone })]] : []),
     ...(summer ? [["heatwave", c.heatwave, () => ({ at: 9 * 60 })]] : []),
+    ["patch_rush", c.patch_rush, () => ({ at: 10 * 60 })],
+    ["blackout", c.blackout, () => ({ at: randHour(rand, 13, 20) })],
+    ...(hired.length ? [["absent_staff", c.absent_staff, () => ({ at: 9 * 60, staffId: hired[Math.floor(rand() * hired.length)] })]] : []),
   ];
   let r = rand();
   for (const [id, p, mk] of table) {
@@ -84,6 +118,59 @@ export function rollDailyEvent(state, rand = Math.random) {
   return null;
 }
 
+/** 위기 이벤트 즉시 발동 (시뮬레이션/테스트/디버그 공용) */
+export function triggerCrisisEvent(state, id, opts = {}) {
+  if (!EVENT_DEFS[id]) return { ok: false, reason: "invalid" };
+  const def = EVENT_DEFS[id];
+  const at = opts.at ?? state.minutes;
+  const extra = {};
+  if (id === "absent_staff") {
+    const hired = hiredStaffIds(state);
+    extra.staffId = opts.staffId || hired[0] || "cat_server";
+    const rec = staffRecord(state, extra.staffId);
+    rec.offDay = state.day;
+  }
+  if (id === "blackout") {
+    state.blackout = true;
+  }
+  state.event = {
+    id,
+    day: state.day,
+    status: def.choices.length ? "prompt" : "active",
+    at,
+    deadline: def.choices.length ? at + E().decideWindowMin : null,
+    choice: null,
+    seen: false,
+    ...extra,
+  };
+  pushCard(state, state.event);
+  return { ok: true, event: state.event };
+}
+
+/** 배전반(두꺼비집) 물리 복구 -> 정전 해제 */
+export function restoreBlackout(state) {
+  if (!state.blackout) return { ok: false };
+  state.blackout = false;
+  const bonusHearts = E().blackout.rewardHearts || 6;
+  state.hearts += bonusHearts;
+  if (state.event?.id === "blackout" && state.event.day === state.day && state.event.status !== "done") {
+    done(state, state.event, "blackout_fixed");
+    pushCard(state, state.event);
+  }
+  if (!state.events) state.events = [];
+  state.events.push({
+    id: "ev-blackout-fixed-" + (++state.nextUid),
+    kind: "level",
+    icon: "bolt",
+    x: state.boss?.x || 600,
+    y: (state.boss?.y || 62) - 16,
+    text: `전력 복구 완료! 인기도 +${bonusHearts}`,
+    sound: "level",
+    fx: "clean",
+  });
+  return { ok: true, hearts: bonusHearts };
+}
+
 export function isReleaseActive(state) {
   return (state.eventsMeta?.releaseUntil || 0) >= state.day && (state.eventsMeta?.releaseSeason || -1) <= state.day;
 }
@@ -91,16 +178,24 @@ export function isReleaseActive(state) {
 /** 시뮬레이션에 주는 효과 */
 export function eventEffects(state) {
   const ev = state.event && state.event.day === state.day ? state.event : null;
-  const fx = { powerMult: 1, heatwave: false, spawnMult: 1, bluescreenMult: 1, outage: false, outageSatPerHour: 0, reservedZone: null };
+  const fx = { powerMult: 1, heatwave: false, spawnMult: 1, bluescreenMult: 1, outage: false, outageSatPerHour: 0, reservedZone: null, blackout: Boolean(state.blackout) };
   if (isReleaseActive(state)) { fx.spawnMult *= E().release.spawnMult; fx.bluescreenMult *= E().release.bluescreenMult; }
+  if (state.blackout) {
+    fx.outage = true;
+    fx.outageSatPerHour = Math.max(fx.outageSatPerHour, E().blackout.satPerHour);
+  }
   if (!ev) return fx;
   if (ev.id === "heatwave") { fx.powerMult *= E().heatwave.powerMult; fx.heatwave = true; }
   if (ev.id === "outage" && ev.status !== "scheduled" && state.minutes < ev.at + ev.minutes) {
     fx.outage = true;
-    fx.outageSatPerHour = ev.choice === "apology" ? 0 : E().outage.satPerHour;
+    fx.outageSatPerHour = Math.max(fx.outageSatPerHour, ev.choice === "apology" ? 0 : E().outage.satPerHour);
   }
   if (ev.id === "booking" && ev.choice === "accept" && ev.status === "active" && state.minutes >= E().booking.reserveFrom) {
     fx.reservedZone = ev.zoneId;
+  }
+  if (ev.id === "patch_rush" && ev.status !== "scheduled") {
+    fx.spawnMult *= E().patch_rush.spawnMult;
+    fx.bluescreenMult *= ev.choice === "cool" ? E().patch_rush.coolBluescreenMult : E().patch_rush.bluescreenMult;
   }
   return fx;
 }
@@ -158,6 +253,23 @@ export function chooseEvent(state, choiceId, rand = Math.random) {
       state.gold -= a; L.exp.event += a; L.paidLive += a;
     }
     ev.status = "active";
+  } else if (ev.id === "absent_staff") {
+    const rec = staffRecord(state, ev.staffId);
+    if (choiceId === "sub") {
+      const cost = E().absent_staff.subCost;
+      state.gold -= cost; L.exp.event += cost; L.paidLive += cost;
+      rec.offDay = 0; // 대타 투입으로 정상 근무
+      done(state, ev, "sub_hired");
+    } else {
+      rec.offDay = state.day; // 오늘 무단결근 유지 (사장 직접 땜빵)
+      done(state, ev, "manual_cover");
+    }
+  } else if (ev.id === "patch_rush") {
+    if (choiceId === "cool") {
+      const cost = E().patch_rush.coolCost;
+      state.gold -= cost; L.exp.event += cost; L.paidLive += cost;
+    }
+    ev.status = "active";
   }
   return { ok: true, result: ev.result || null };
 }
@@ -174,6 +286,12 @@ export function stepEvents(state, rand = Math.random) {
   const m = state.minutes;
   const def = EVENT_DEFS[ev.id];
   if (ev.status === "scheduled" && m >= ev.at) {
+    if (ev.id === "absent_staff" && ev.staffId) {
+      staffRecord(state, ev.staffId).offDay = state.day;
+    }
+    if (ev.id === "blackout") {
+      state.blackout = true;
+    }
     if (def.choices.length) {
       ev.status = "prompt";
       ev.deadline = ev.at + E().decideWindowMin;
@@ -235,6 +353,9 @@ export const EVENT_RESULT_TEXT = {
   passed: "위생 점검 통과! 인기도가 올랐어요.",
   success: "단체 손님 입장! 예약 보너스를 받았어요.",
   failed: "예약석이 비어 있지 않아 단체 손님이 돌아갔어요. 인기도 하락.",
+  manual_cover: "알바 없이 오늘 하루 직접 뛰기로 했어요! (일급 절약)",
+  sub_hired: "급구 대타 알바가 합류했어요!",
+  blackout_fixed: "배전반을 복구해 매장 전력이 돌아왔어요!",
 };
 
 export function eventResultText(ev) {

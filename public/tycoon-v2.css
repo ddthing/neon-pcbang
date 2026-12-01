@@ -276,13 +276,15 @@ body.tycoon-v2-mode dialog {
 .tv2-clock.is-prep { background: #e8f5eb; }
 .tv2-clock.is-paused { background: #e2d6f5; }
 
-.tv2-open-btn {
+.tv2-open-btn,
+.tv2-floor-btn {
   min-height: 28px;
   padding: 3px 10px;
   font-size: 12px;
   white-space: nowrap;
 }
-.tv2-open-btn[hidden] { display: none !important; }
+.tv2-open-btn[hidden],
+.tv2-floor-btn[hidden] { display: none !important; }
 
 .tv2-ctrl-row {
   display: flex;

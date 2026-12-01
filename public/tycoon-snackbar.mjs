@@ -95,7 +95,7 @@ export function rollTrends(state, rand = Math.random) {
 }
 
 /** 주문 메뉴 가중치 */
-export function recipeWeight(state, recipeId, { heatwave = false } = {}) {
+export function recipeWeight(state, recipeId, { heatwave = false, budgetSnacks = false } = {}) {
   let w = 1;
   const t = state.snack?.trends;
   if (t && t.day === state.day) {
@@ -103,6 +103,7 @@ export function recipeWeight(state, recipeId, { heatwave = false } = {}) {
     if (t.down.includes(recipeId)) w *= K().trendDown;
   }
   if (heatwave && RECIPE_CATEGORY[recipeId] === "drink") w *= K().heatwaveDrink;
+  if (budgetSnacks && (recipeId === "cup_ramen" || recipeId === "iced_tea")) w *= 1.6;
   return w;
 }
 

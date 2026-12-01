@@ -147,9 +147,9 @@ test("pricing: level gate, price/demand elasticity, happy hour and tournament", 
 test("night operations: license gate, day ends at 02:00, power and wage surcharges, night revenue", () => {
   const s = lateGame();
   assert.equal(setNightOps(s, true).reason, "license");
-  s.level = 9;
+  s.level = BALANCE.unlockLevel.night - 1;
   assert.equal(buyNightLicense(s).reason, "level");
-  s.level = 10;
+  s.level = BALANCE.unlockLevel.night;
   assert.ok(buyNightLicense(s).ok);
   assert.ok(setNightOps(s, true, true).ok);
   assert.equal(dayEndMinutes(s), 26 * 60);

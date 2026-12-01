@@ -4,6 +4,7 @@ import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR } from "./tycoon-engi
 import { freshLedger, freshEcon } from "./tycoon-economy.mjs";
 import { ensureMeta, evaluateAchievements } from "./tycoon-achievements.mjs";
 import { rollQuests, questDef } from "./tycoon-quests.mjs";
+import { ensureFloors } from "./tycoon-floors.mjs";
 
 /** 서버 state_json 한도 24,000자보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 22_000;
@@ -37,6 +38,10 @@ export function normalizeV3(raw) {
   if (!Array.isArray(s.snack.sets)) s.snack.sets = [];
   s.eventsMeta = { ...base.eventsMeta, ...(raw.eventsMeta || {}) };
   s.dayPhase = raw.dayPhase === "prep" || raw.dayPhase === "closing" ? raw.dayPhase : "open";
+  s.upgrades = { ...base.upgrades, ...(raw.upgrades || {}) };
+  s.counterQueue = Array.isArray(raw.counterQueue) ? raw.counterQueue : [];
+  s.blackout = Boolean(raw.blackout);
+  ensureFloors(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   ensureMeta(s);
   if (!Array.isArray(s.quests) || s.quests.some((q) => !questDef(q?.id))) s.quests = rollQuests(s.level, s.day);
@@ -125,6 +130,7 @@ export function serializeSave(state) {
     boss: state.boss ? { x: state.boss.x, y: state.boss.y, dir: state.boss.dir, targetX: state.boss.targetX, targetY: state.boss.targetY, task: state.boss.task || null } : state.boss,
     customers: (state.customers || []).map(({ lines, path, ...c }) => c),
     staffEntities: (state.staffEntities || []).map(({ path, ...st }) => st),
+    floors: state.floors ? { 2: { ...state.floors[2], guests: [] } } : state.floors,
     econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
   });
   let out = pack(14);

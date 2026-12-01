@@ -48,7 +48,7 @@ try {
         "tycoon-engine.mjs", "tycoon-renderer.js", "tycoon-props.js", "tycoon-v2.js", "tycoon-v2.css",
         "tycoon-balance.mjs", "tycoon-economy.mjs", "tycoon-achievements.mjs", "tycoon-quests.mjs", "tycoon-save.mjs",
         "tycoon-noise.mjs", "tycoon-pricing.mjs", "tycoon-staffmgmt.mjs", "tycoon-snackbar.mjs", "tycoon-events.mjs",
-        "tycoon-ko.mjs", "tycoon-pathfind.mjs",
+        "tycoon-ko.mjs", "tycoon-pathfind.mjs", "tycoon-floors.mjs",
         "pixel-icons.mjs", "pixel-tiles-tycoon.mjs", "tycoon-camera.mjs",
         "assets/props/pcbang-props.png", "assets/props/props.json",
       ].map(async (path) => {

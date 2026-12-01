@@ -6,6 +6,7 @@
 import {
   createCleanState, stepSimulation, resolveSeatAction, completeDay, claimQuest,
   unlockZone, hireOrUpgradeStaff, placeFurniture, ZONES, STAFF_TYPES,
+  resolveCounterCheckout, restoreBlackout,
 } from "../public/tycoon-engine.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
 import { takeLoan, canTakeLoan } from "../public/tycoon-economy.mjs";
@@ -61,6 +62,10 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
             resolveSeatAction(s, id, { byStaff: false, now, cookQuality: p.quality });
             seen.delete(key);
           }
+        }
+        if (p.handle > 0) {
+          if (s.counterQueue?.length > 0) resolveCounterCheckout(s, { byStaff: false });
+          if (s.blackout) restoreBlackout(s);
         }
         for (const q of listQuests(s)) if (q.ready) claimQuest(s, q.id);
         if (p.hireAll) for (const st of STAFF_TYPES) if (!s.staffHired[st.id] && s.gold >= st.baseCost) hireOrUpgradeStaff(s, st.id);

@@ -70,9 +70,13 @@ export const BALANCE = Object.freeze({
 
   historyDays: 14,
 
-  // ══════════ Phase 2 ══════════
-  /** 기능 해금 레벨 */
-  unlockLevel: { pricing: 4, staffMgmt: 6, snackOps: 8, night: 10 },
+  // ══════════ Phase 2 & C ══════════
+  /** 기능 해금 레벨 (초반 템포 개선: 요금제 Lv.2 · 매점 운영 Lv.3 · 알바 관리 Lv.4 · 2층 확장 Lv.5 · 심야 Lv.6) */
+  unlockLevel: { pricing: 2, snackOps: 3, staffMgmt: 4, floor2: 5, night: 6 },
+
+  /** 수동 정산 → 키오스크 자동화 */
+  autoKioskCost: 450,
+  manualCheckout: { maxWaitSec: 20, warnSec: 7, satDropPerSec: 2.2, lateFeeMult: 0.75 },
 
   // ── 소음 ──────────────────────────────────────────────
   noise: {
@@ -87,7 +91,7 @@ export const BALANCE = Object.freeze({
     whiteNoiseTol: 1,
     quietPerkMult: 0.85,
     staffSlowInPartitionZone: 0.92,
-    complaintFeeMult: 0.75,
+    complaintFeeMult: 0.72,
   },
   /** 소음 관련 가구 일일 유지비 (P&L exp.maint / exp.power) */
   furnitureUpkeep: { partition: 6, partition2: 6, sound_panel: 10 },
@@ -127,16 +131,22 @@ export const BALANCE = Object.freeze({
     setFollowChance: 0.25, setDiscount: 0.9, setSat: 5, maxSets: 2,
   },
 
-  // ── 돌발 이벤트 ───────────────────────────────────────
+  // ── 돌발 이벤트 (Phase C 고난도 위기 3종 포함) ─────────
   events: {
     fromDay: 4, decideWindowMin: 30,
-    chance: { inspection: 0.10, rude: 0.12, outage: 0.08, booking: 0.15, heatwave: 0.20 },
+    chance: {
+      inspection: 0.08, rude: 0.10, outage: 0.07, booking: 0.12, heatwave: 0.16,
+      absent_staff: 0.10, patch_rush: 0.12, blackout: 0.10,
+    },
     booking: { bonus: 350, hearts: 15, failHearts: -20, reserveFrom: 18 * 60, at: 19 * 60, sat: 80 },
     rude: { refund: 20, warnFailSat: -15, ignoreSat: -10 },
     outage: { minutes: 60, squirrelMinutes: 30, backupMinutes: 10, apology: 30, satPerHour: 6, backupLineCost: 2000 },
     inspection: { at: 15 * 60, fine: 150, dirtyLimit: 2, cleanHearts: 15 },
     heatwave: { powerMult: 1.4 },
     release: { days: 3, spawnMult: 1.5, bluescreenMult: 1.5 },
+    absent_staff: { subCost: 90 },
+    patch_rush: { spawnMult: 1.8, bluescreenMult: 2.2, coolCost: 120, coolBluescreenMult: 1.2 },
+    blackout: { satPerHour: 14, rewardHearts: 6 },
   },
 });
 

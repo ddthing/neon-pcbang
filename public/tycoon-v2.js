@@ -8,7 +8,11 @@ import {
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, closeShop, isRecipeAvailable,
   assignBossMove, assignBossTask, startBusinessDay, moveBossByVector, findNearestInteractable,
+  CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
+  hasAutoCheckout, buyAutoKiosk, resolveCounterCheckout,
+  isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue, restoreBlackout,
 } from "./tycoon-engine.mjs";
+import { facilityUpgradeCost, floor2LevelRequired } from "./tycoon-floors.mjs";
 import { josa } from "./tycoon-ko.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
@@ -27,7 +31,7 @@ import { SHIFTS, TRAITS, staffRecord, isAbsent, setShift, trainStaff, trainCost 
 import {
   CATEGORY_LABELS, SET_MENUS, snackOpsUnlocked, setStockMode, buyStock, stockServings, toggleSet,
 } from "./tycoon-snackbar.mjs";
-import { EVENT_DEFS, chooseEvent, dismissEvent, eventResultText, isReleaseActive } from "./tycoon-events.mjs";
+import { EVENT_DEFS, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
 import { createTycoonRenderer } from "./tycoon-renderer.js";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./pixel-icons.mjs";
@@ -211,6 +215,10 @@ function initTycoonV2() {
         renderer.queueBossPose(ev.pose);
         continue;
       }
+      if (ev.kind === "openCook") {
+        startCookingMinigame(ev.seatId);
+        continue;
+      }
       if (ev.kind === "achv") {
         spawnToast(ev.text, "achv");
         renderAchvBadge();
@@ -294,6 +302,12 @@ function initTycoonV2() {
       } else if (clockEl.lastChild?.nodeType === 3) {
         if (clockEl.lastChild.nodeValue !== clockText) clockEl.lastChild.nodeValue = clockText;
       }
+    }
+    const floorBtn = document.getElementById("tv2-floor-btn");
+    if (floorBtn) {
+      const f2Ready = isFloor2Unlocked(state);
+      floorBtn.hidden = !f2Ready;
+      if (f2Ready) floorBtn.textContent = state.activeFloor === 2 ? "1F PC방" : "2F 놀이공간";
     }
     const openBtn = document.getElementById("tv2-open-shop-btn");
     if (openBtn) openBtn.hidden = !isPrep;
@@ -592,7 +606,91 @@ function initTycoonV2() {
         card.append(btn);
         fGrid.append(card);
       }
-      body.append(zHead, zGrid);
+      // 자동화 업그레이드 & 2층 복합 놀이공간 확장 섹션
+      const eHead = document.createElement("h3");
+      eHead.className = "tv2-section-title";
+      eHead.textContent = "자동화 설비 · 2층 복합 놀이공간 확장";
+      const eGrid = document.createElement("div");
+      eGrid.className = "tv2-grid";
+
+      // 1) 무인 결제 키오스크 카드 (초반 수동 정산 → 자동 정산)
+      const kCard = document.createElement("div");
+      kCard.className = "tv2-item-card";
+      const autoOn = hasAutoCheckout(state);
+      const kCost = BALANCE.autoKioskCost || 450;
+      kCard.innerHTML = `<div class="tv2-item-head"><span>무인 결제 키오스크</span><span>${autoOn ? "가동 중" : `${kCost}G`}</span></div><p>손님 이용 종료 시 카운터 수동 정산 없이 자동으로 요금이 정산됩니다. (매니저 고용 시에도 자동 정산)</p>`;
+      const kBtn = document.createElement("button");
+      kBtn.type = "button";
+      kBtn.className = "tv2-btn" + (autoOn ? " is-mint" : "");
+      kBtn.textContent = autoOn ? "자동 정산 가동 중 ✓" : `키오스크 구매 (${kCost} G)`;
+      kBtn.disabled = autoOn || state.gold < kCost;
+      kBtn.addEventListener("click", () => {
+        if (buyAutoKiosk(state).ok) {
+          flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
+        }
+      });
+      kCard.append(kBtn);
+      eGrid.append(kCard);
+
+      // 2) 2층 복합 놀이공간 해금/이동 카드
+      const f2Open = isFloor2Unlocked(state);
+      const f2Card = document.createElement("div");
+      f2Card.className = "tv2-item-card";
+      const reqLv = floor2LevelRequired();
+      f2Card.innerHTML = `<div class="tv2-item-head"><span>2층 복합 놀이공간</span><span>${f2Open ? "오픈 완료" : `Lv.${reqLv} · ${FLOOR2_UNLOCK_COST}G`}</span></div><p>가챠샵 · 인형뽑기 · 레트로 오락실 · 코인노래방이 있는 2층 복합 공간을 확장합니다.</p>`;
+      const f2Btn = document.createElement("button");
+      f2Btn.type = "button";
+      f2Btn.className = "tv2-btn is-lavender";
+      if (f2Open) {
+        f2Btn.textContent = state.activeFloor === 2 ? "1층 PC방으로 이동" : "2층 놀이공간 방문하기";
+        f2Btn.addEventListener("click", () => {
+          const to = state.activeFloor === 2 ? 1 : 2;
+          switchFloor(state, to);
+          renderer.resetSmartCamera();
+          closeSheet();
+          renderHud();
+          spawnToast(to === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+        });
+      } else {
+        const chk = canUnlockFloor2(state);
+        f2Btn.textContent = (state.level || 1) < reqLv
+          ? `매장 Lv.${reqLv} 필요 (지금 Lv.${state.level})`
+          : `2층 확장 공사 (${FLOOR2_UNLOCK_COST} G)`;
+        f2Btn.disabled = !chk.ok;
+        f2Btn.addEventListener("click", () => {
+          if (unlockFloor2(state).ok) {
+            flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
+          }
+        });
+      }
+      f2Card.append(f2Btn);
+      eGrid.append(f2Card);
+
+      // 2층 해금 시 4종 시설 업그레이드 카드 표시
+      if (f2Open) {
+        const f2Data = state.floors?.[2]?.facilities || {};
+        for (const fac of FLOOR2_FACILITIES) {
+          const lv = f2Data[fac.id] || 0;
+          const cost = facilityUpgradeCost(fac, lv);
+          const fc = document.createElement("div");
+          fc.className = "tv2-item-card";
+          fc.innerHTML = `<div class="tv2-item-head"><span>2F ${fac.name}</span><span>${lv ? `Lv.${lv}/${fac.maxLv}` : `${cost}G`}</span></div><p>${fac.desc} (유지비 ${fac.upkeep * Math.max(1, lv)}G/일)</p>`;
+          const fb = document.createElement("button");
+          fb.type = "button";
+          fb.className = "tv2-btn is-pink";
+          fb.textContent = lv >= fac.maxLv ? "최고 등급 ★" : lv === 0 ? `시설 설치 (${cost} G)` : `Lv.${lv + 1} 확장 (${cost} G)`;
+          fb.disabled = lv >= fac.maxLv || state.gold < cost;
+          fb.addEventListener("click", () => {
+            if (upgradeFloor2Facility(state, fac.id).ok) {
+              flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
+            }
+          });
+          fc.append(fb);
+          eGrid.append(fc);
+        }
+      }
+
+      body.append(zHead, zGrid, eHead, eGrid);
       renderNoisePanel(body);
       body.append(fHead, fGrid);
     } else if (activeTab === "menu") {
@@ -1268,7 +1366,8 @@ function initTycoonV2() {
     const cvs = document.getElementById("tv2-dlg-portrait");
     if (cvs) renderAvatarPortrait(cvs, c.avatar);
     document.getElementById("tv2-dlg-name").textContent = c.name;
-    document.getElementById("tv2-dlg-role").textContent = c.role;
+    const pDef = CUSTOMER_PERSONAS[c.persona];
+    document.getElementById("tv2-dlg-role").textContent = pDef ? `${c.role} · ${pDef.label}` : c.role;
     const heartsEl = document.getElementById("tv2-dlg-hearts");
     heartsEl.replaceChildren(...Array.from({ length: 5 }, (_, i) => iconEl(i < f.hearts ? "heart" : "heart_empty", 1)));
     heartsEl.setAttribute("aria-label", `친밀도 ${Math.min(5, f.hearts)}/5 — 눌러서 손님 반응 보기`);
@@ -1411,23 +1510,25 @@ function initTycoonV2() {
       return;
     }
 
-    const act = resolveSeatAction(state, sess.seatId, { byStaff: false, cookQuality: quality });
-    if (act.ok) {
-      renderer.queueBossPose("serve_clean");
-      flushEvents();
-      persistLocalSave(state);
-      renderHud();
-      renderQuests();
-    }
+    // 조리 완료 -> 사장님이 음식을 들고 해당 좌석까지 A* 이동 후 서빙 (이동-조리-서빙 일관 루프)
     if (quality === "miss") playChime("miss");
     const qDef = COOK_QUALITY[quality] || COOK_QUALITY.good;
+    const deliv = assignBossTask(state, { kind: "deliver_order", seatId: sess.seatId, cookQuality: quality });
+    if (deliv.ok) {
+      playChime(qDef.sound || "tap");
+    } else {
+      const act = resolveSeatAction(state, sess.seatId, { byStaff: false, cookQuality: quality });
+      if (act.ok) {
+        renderer.queueBossPose("serve_clean");
+        flushEvents(); persistLocalSave(state); renderHud(); renderQuests();
+      }
+    }
     if (resEl) {
       resEl.hidden = false;
       resEl.className = `tv2-cook-result is-${qDef.id}`;
-      const suffix = act.ok ? ` +${act.gold}G` : "";
-      setIconLabel(resEl, noteIcon || QUALITY_ICON[qDef.id], `${customNote || qDef.label}${suffix}`);
+      setIconLabel(resEl, noteIcon || QUALITY_ICON[qDef.id], `${customNote || qDef.label} · 서빙 이동!`);
     }
-    setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 480);
+    setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 380);
   }
 
   function startCookingMinigame(seatId) {
@@ -1707,13 +1808,61 @@ function initTycoonV2() {
     const tag = el.tagName;
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
   };
+  function triggerOrderFlow(seatId) {
+    const ss = state.seatStates[seatId];
+    if (!ss || ss.need !== "order") return false;
+    // 이미 매점 조리대 바로 앞이면 즉시 조리 미니게임, 멀리 있으면 매점으로 먼저 이동
+    if (Math.hypot(KITCHEN_ANCHOR.x - state.boss.x, KITCHEN_ANCHOR.y - state.boss.y) <= 44) {
+      return startCookingMinigame(seatId);
+    }
+    const res = assignBossTask(state, { kind: "cook_order", seatId });
+    if (res.ok) playChime("tap");
+    return res.ok;
+  }
+
   function interactNearest() {
     const target = findNearestInteractable(state);
     if (!target) return false;
+    if (target.kind === "fusebox") {
+      if (target.dist <= 44) {
+        const res = restoreBlackout(state);
+        if (res.ok) { renderer.queueBossPose("serve_clean"); flushEvents(); persistLocalSave(state); renderHud(); }
+        return res.ok;
+      }
+      return assignBossTask(state, { kind: "fusebox" }).ok;
+    }
+    if (target.kind === "checkout") {
+      if (target.dist <= 44) {
+        const res = resolveCounterCheckout(state, { byStaff: false });
+        if (res.ok) { renderer.queueBossPose("serve_clean"); flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); }
+        return res.ok;
+      }
+      return assignBossTask(state, { kind: "checkout" }).ok;
+    }
+    if (target.kind === "stairs") {
+      if (switchFloor(state, target.toFloor).ok) {
+        renderer.resetSmartCamera();
+        renderHud();
+        playChime("tap");
+        spawnToast(target.toFloor === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+        return true;
+      }
+      return false;
+    }
+    if (target.kind === "floor2-collect") {
+      const res = collectFloor2Revenue(state, { bonus: true });
+      if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); }
+      return res.ok;
+    }
+    if (target.kind === "floor2-upgrade") {
+      const res = upgradeFloor2Facility(state, target.facilityId);
+      if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); }
+      else if (res.reason === "gold") spawnFloat(target.x, target.y, "골드가 부족해요!", "heart");
+      return res.ok;
+    }
     if (target.kind === "seat-task") {
       if (target.taskKind === "order") {
-        startCookingMinigame(target.seatId);
-        return true;
+        return triggerOrderFlow(target.seatId);
       }
       if (target.dist <= 44) {
         const act = resolveSeatAction(state, target.seatId, { byStaff: false, skipMove: true });
@@ -1919,10 +2068,44 @@ function initTycoonV2() {
       renderer.centerOn(hit.wx, hit.wy);
       return;
     }
+    if (hit?.kind === "fusebox") {
+      const act = assignBossTask(state, { kind: "fusebox" });
+      if (act.ok) playChime("tap");
+      return;
+    }
+    if (hit?.kind === "checkout") {
+      const act = assignBossTask(state, { kind: "checkout" });
+      if (act.ok) playChime("tap");
+      return;
+    }
+    if (hit?.kind === "stairs") {
+      if (switchFloor(state, hit.toFloor).ok) {
+        renderer.resetSmartCamera();
+        renderHud();
+        playChime("tap");
+        spawnToast(hit.toFloor === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+      }
+      return;
+    }
+    if (hit?.kind === "floor2-collect") {
+      if (collectFloor2Revenue(state, { bonus: true }).ok) {
+        flushEvents(); persistLocalSave(state); renderHud();
+      }
+      return;
+    }
+    if (hit?.kind === "floor2-upgrade") {
+      const res = upgradeFloor2Facility(state, hit.facilityId);
+      if (res.ok) {
+        flushEvents(); persistLocalSave(state); renderHud();
+      } else if (res.reason === "gold") {
+        spawnFloat(wx, wy, "골드가 부족해요!", "heart");
+      }
+      return;
+    }
     if (hit?.kind === "seat-task") {
       const ss = state.seatStates[hit.seatId];
       if (ss?.need === "order") {
-        startCookingMinigame(hit.seatId);
+        triggerOrderFlow(hit.seatId);
         return;
       }
       const kind = ss?.need === "repair" ? "repair" : (ss?.dirty && !ss?.occupantId ? "clean" : null);
@@ -1949,7 +2132,17 @@ function initTycoonV2() {
     assignBossMove(state, Math.max(24, Math.min(WORLD_W - 24, wx)), Math.max(56, Math.min(WORLD_H - 24, wy)));
   });
 
-  // Bind UI Buttons (수동 일시정지/배속 및 전체/확대 토글 제거 · 3단계 일일 루프 연결)
+  // Bind UI Buttons (수동 일시정지/배속 및 전체/확대 토글 제거 · 3단계 일일 루프 & 층간 이동 연결)
+  document.getElementById("tv2-floor-btn")?.addEventListener("click", () => {
+    const to = state.activeFloor === 2 ? 1 : 2;
+    if (switchFloor(state, to).ok) {
+      renderer.resetSmartCamera();
+      persistLocalSave(state);
+      renderHud();
+      playChime("tap");
+      spawnToast(to === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+    }
+  });
   document.getElementById("tv2-open-shop-btn")?.addEventListener("click", () => {
     if (state.dayPhase !== "prep") return;
     startBusinessDay(state);
@@ -2143,6 +2336,8 @@ function initTycoonV2() {
   window.tycoonV2 = {
     getState: () => state,
     startDay: () => { startBusinessDay(state); persistLocalSave(state); renderHud(); },
+    switchFloor: (f) => { switchFloor(state, f); renderer.resetSmartCamera(); renderHud(); },
+    triggerCrisis: (id, opts) => { const r = triggerCrisisEvent(state, id, opts); renderEventCard(); return r; },
     openTab: openSheet,
     openLedger: showLedgerModal,
     setState: (s) => replaceState(s),

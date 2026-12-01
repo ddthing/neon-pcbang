@@ -111,8 +111,9 @@ test("tycoon engine: customer lifecycle, bluescreen refund, P&L costs, walking s
   assert.equal(neg.hearts - beforeHearts, -3);
   assert.equal(neg.ledger.lostBy.repair, 1);
 
-  // A served guest pays the hourly fee: 10G/h × (20s × 4.6 / 60)h ≈ 15G
+  // A served guest pays the hourly fee: 10G/h × (20s × 4.6 / 60)h ≈ 15G (auto checkout via kiosk)
   const ok = createCleanState();
+  ok.upgrades.autoKiosk = true;
   ok.minutes = 10 * 60;
   ok.seatStates["st-1"] = { occupantId: "cust-ok", need: null, dirty: false, progress: 0.99 };
   ok.customers.push({
