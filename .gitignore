@@ -55,6 +55,9 @@ yarn-error.log*
 !/art/zones/*/
 /art/zones/*/*
 !/art/zones/*/paint1x.png
+# Prop atlas Gemini sheets (~380 KB) are tracked: the pixel-perfect renewal (docs/pixel-perfect-renewal-plan.md,
+# Step 3) rebuilds public/assets/props/ from them with fast-pixelizer, and the next agent works in another checkout.
+!/art/props/src/
 
 # Python bytecode from scripts/chars
 __pycache__/
