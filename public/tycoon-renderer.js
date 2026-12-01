@@ -9,6 +9,8 @@ import { createCharSheet } from "./tycoon-chars.js";
 import { createZonePlates } from "./tycoon-zones.js";
 import { createPropsSheet } from "./tycoon-props.js";
 import { computeNoise } from "./tycoon-noise.mjs";
+import { createSpriteStore, withSpriteOverrides } from "./sprite-store.mjs";
+import { createLightingLayer } from "./tycoon-lighting.mjs";
 import { drawIcon, hasIcon } from "./pixel-icons.mjs";
 import { cameraFit, clampCenter, snapZoom } from "./tycoon-camera.mjs";
 import { eventEffects } from "./tycoon-events.mjs";
@@ -657,7 +659,46 @@ export function createTycoonRenderer(canvas) {
   }
   const fxLayer = createFxLayer();
   const bossSheet = createCharSheet("boss");
-  const propsSheet = createPropsSheet();
+  // 생성 스프라이트(public/assets/sprites)가 있으면 그것을, 없으면 기존 아틀라스를 그린다
+  const spriteStore = createSpriteStore();
+  const propsSheet = withSpriteOverrides(createPropsSheet(), spriteStore);
+  const lighting = createLightingLayer({ width: WORLD_W, height: WORLD_H });
+
+  /** 광원 목록: 사용 중 모니터, 고사양 본체 RGB, 천장 가랜드, 매점 간판·조리대, 자판기·오락기·키오스크, 플로어 램프 */
+  function collectLights(state, unlockedSet, now) {
+    const lights = [];
+    const t = now / 1000;
+    for (const zone of ZONES) {
+      if (!unlockedSet.has(zone.id)) continue;
+      const tier = state.zonePcTier?.[zone.id] || 1;
+      for (const s of zone.seats) {
+        const ss = state.seatStates[s.id];
+        if (ss?.occupantId) {
+          const repair = ss.need === "repair";
+          lights.push({ x: s.deskX + 16, y: s.deskY + 8, radius: 14, color: repair ? [96, 150, 255] : [170, 225, 255], intensity: repair ? 0.75 : 0.5, flicker: repair });
+        }
+        if (tier >= 2) {
+          // 본체 RGB: 색이 천천히 돈다 (분홍 → 라벤더 → 민트)
+          const hue = [[244, 160, 210], [190, 160, 255], [140, 230, 200]][Math.floor(t * 0.6 + s.deskX / 40) % 3];
+          lights.push({ x: s.deskX + 28, y: s.deskY + 16, radius: 5, color: hue, intensity: 0.6 });
+        }
+      }
+    }
+    // 천장 가랜드 전구 (drawGarland 위치와 같은 줄)
+    for (const [x0, w] of [[18, 260], [514, 264]]) {
+      for (let gx = x0 + 6; gx < x0 + w; gx += 18) lights.push({ x: gx, y: 13, radius: 6, color: [255, 214, 150], intensity: 0.5, flicker: true });
+    }
+    lights.push({ x: COUNTER_BOX.x + 88, y: COUNTER_BOX.y - 2, radius: 22, color: [255, 150, 200], intensity: 0.55 }); // 매점 간판
+    lights.push({ x: COUNTER_BOX.x + 62, y: COUNTER_BOX.y + 30, radius: 26, color: [255, 200, 130], intensity: 0.5 }); // 조리대
+    lights.push({ x: 228, y: 514, radius: 14, color: [190, 160, 255], intensity: 0.7, flicker: true }); // 오락기 화면
+    lights.push({ x: 270, y: 514, radius: 12, color: [255, 170, 210], intensity: 0.55 }); // 자판기
+    lights.push({ x: KIOSK_POINT.x, y: KIOSK_POINT.y - 20, radius: 14, color: [160, 225, 255], intensity: 0.55 }); // 키오스크
+    for (const f of state.placedFurniture || []) {
+      if (f.itemId === "floor_lamp") lights.push({ x: f.tx * TILE + 8, y: f.ty * TILE + 8, radius: 30, color: [255, 224, 150], intensity: 0.65 });
+      if (f.itemId === "arcade_cab" || f.itemId === "vending") lights.push({ x: f.tx * TILE + 8, y: f.ty * TILE + 10, radius: 12, color: [200, 170, 255], intensity: 0.5 });
+    }
+    return lights;
+  }
   // Drawn staff sheets (public/assets/chars/<name>/); staff without one keep the code-drawn chibi
   // Zone floor plates (Notion 7-C step 3); zones without a plate keep the code-drawn floor
   const zonePlates = createZonePlates(["solo", "couple", "guild", "island", "vip"]);
@@ -1180,40 +1221,9 @@ export function createTycoonRenderer(canvas) {
         ctx.fill();
       }
       ctx.restore();
-    } else if (phase === "dusk") {
-      r(ctx, 0, 0, WORLD_W, WORLD_H, "rgba(244, 168, 128, 0.14)");
-    } else if (phase === "night") {
-      r(ctx, 0, 0, WORLD_W, WORLD_H, "rgba(42, 32, 72, 0.24)");
-      ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      const glow = (gx, gy, rad, color) => {
-        const g = ctx.createRadialGradient(gx, gy, 2, gx, gy, rad);
-        g.addColorStop(0, color);
-        g.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(Math.round(gx - rad), Math.round(gy - rad), Math.round(rad * 2), Math.round(rad * 2));
-      };
-      // Warm glow pools on occupied monitors
-      for (const zone of ZONES) {
-        if (!unlockedSet.has(zone.id)) continue;
-        for (const s of zone.seats) {
-          const ss = state.seatStates[s.id];
-          if (ss?.occupantId) {
-            glow(s.deskX + 16, s.deskY + 10, 22, ss.need === "repair" ? "rgba(96, 150, 255, 0.22)" : "rgba(180, 232, 255, 0.16)");
-          }
-        }
-      }
-      // Warm kitchen, arcade, kiosk & floor lamp glows
-      glow(COUNTER_BOX.x + 62, COUNTER_BOX.y + 44, 42, "rgba(255, 206, 130, 0.20)");
-      glow(228, 520, 28, "rgba(196, 164, 255, 0.18)");
-      glow(KIOSK_POINT.x, KIOSK_POINT.y - 16, 26, "rgba(164, 224, 255, 0.16)");
-      for (const f of state.placedFurniture || []) {
-        if (f.itemId === "floor_lamp") {
-          glow(f.tx * TILE + 8, f.ty * TILE + 10, 44, "rgba(255, 224, 150, 0.26)");
-        }
-      }
-      ctx.restore();
     }
+    // 시간대 색온도 + 픽셀 글로우 광원 + 먼지/네온 빛방울 (tycoon-lighting.mjs)
+    lighting.render(ctx, { minutes: state.minutes, lights: collectLights(state, unlockedSet, now), now });
 
     const t = now * 0.001;
     if (season === "spring") {
