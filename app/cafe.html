@@ -64,15 +64,10 @@
 
       <div class="tv2-card tv2-hud-right">
         <div class="tv2-time-row">
-          <span class="tv2-clock mono" id="tv2-clock"><i class="px-icon" data-icon="spring" data-px="1"></i> 봄 1일 · 09:00</span>
-          <div class="tv2-speeds" role="group" aria-label="진행 속도">
-            <button type="button" data-tv2-speed="0" aria-pressed="false" title="일시정지" aria-label="일시정지"><i class="px-icon" data-icon="pause" data-px="1"></i></button>
-            <button type="button" data-tv2-speed="1" aria-pressed="true" title="1배속" aria-label="1배속"><i class="px-icon" data-icon="play" data-px="1"></i></button>
-            <button type="button" data-tv2-speed="2" aria-pressed="false" title="2배속" aria-label="2배속"><i class="px-icon" data-icon="ff" data-px="1"></i></button>
-          </div>
+          <span class="tv2-clock mono" id="tv2-clock"><i class="px-icon" data-icon="spring" data-px="1"></i> 봄 1일 · 준비 중</span>
         </div>
         <div class="tv2-ctrl-row">
-          <button class="tv2-mini-btn tv2-cam-btn" id="tv2-cam-btn" type="button" title="화면 맞춤 전환">전체</button>
+          <button class="tv2-btn is-mint tv2-open-btn" id="tv2-open-shop-btn" type="button" hidden><i class="px-icon" data-icon="play" data-px="1"></i> 영업 시작</button>
           <button class="tv2-mini-btn" id="tv2-settings-btn" type="button" title="설정 및 초기화" aria-label="설정"><i class="px-icon" data-icon="gear" data-px="1"></i></button>
         </div>
       </div>
@@ -159,7 +154,7 @@
         <h2>오늘 영업 손익계산서</h2>
         <p id="tv2-ledger-sub" style="margin:0;font-size:12px;color:#70554c;"></p>
         <div class="tv2-pl" id="tv2-ledger-grid"></div>
-        <button class="tv2-btn is-mint" id="tv2-ledger-next" type="button" style="min-height:42px;font-size:14px;">정산 확정 · 다음 날 영업 시작</button>
+        <button class="tv2-btn is-mint" id="tv2-ledger-next" type="button" style="min-height:42px;font-size:14px;">정산 확정 · 다음 날 준비 시작</button>
       </div>
     </div>
 

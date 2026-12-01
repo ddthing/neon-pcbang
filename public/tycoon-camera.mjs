@@ -1,15 +1,14 @@
 // 타이쿤 카메라 수학 (순수 함수, Node 테스트 대상).
-// 모든 렌더링은 고정 800×560 오프스크린 캔버스에 1:1로 그린 뒤,
-// 화면 캔버스에 기기 픽셀 기준 정수 배율 k (1, 2, 3, ...)로 단 한 번 복사한다.
-//   fit  = 매장 전체가 안전 영역에 들어가는 최대 정수 배율 (fitK)
-//   fill = 확대 보기(또는 세로 모바일 기본) 정수 배율 (fillK)
-//   defaultK = 지도 높이가 80% 이상 보이는 가장 큰 정수 배율 (세로 모바일은 fillK)
+// DESIGN_SYSTEM.md 규격:
+// - 모든 월드는 고정 800×560 오프스크린 캔버스에 1:1로 그린 뒤,
+//   기기 픽셀 기준 정수 배율 k (1, 2, 3, ...)로 화면에 단 1회 블릿한다.
+// - 상하좌우 레터박스 여백 0px 풀블리드 뷰포트(fullBleedK)를 기본으로 사용하며,
+//   사장님 캐릭터를 부드럽게 추적(Lerp)하고 맵 4변 경계에 엄격히 클램핑한다.
 
 export const PADS = {
-  desktop: { x: 16, top: 68, bottom: 74 },
-  mobile: { x: 6, top: 64, bottom: 66 },
-  // 세로 모바일: 상단 HUD 2줄 + 미션 줄, 하단 독
-  fill: { x: 0, top: 104, bottom: 84 },
+  desktop: { x: 0, top: 0, bottom: 0 },
+  mobile: { x: 0, top: 0, bottom: 0 },
+  fill: { x: 0, top: 0, bottom: 0 },
 };
 
 export const isPortraitMobile = (vw, vh) => vw <= 768 && vh > vw;
@@ -20,89 +19,76 @@ export function safePads(vw, vh, mode) {
 }
 
 /**
- * 기기 픽셀 기준 정수 배율 계산.
- * - fitK: 안전 영역 안에 월드 전체가 들어가는 최대 정수 k (>= 1)
- * - fillK: 확대 보기 정수 k (세로 모바일은 높이 맞춤 정수 k, 데스크톱은 max(fitK+1, 80% 높이 규칙))
- * - defaultK: 세로 모바일은 fillK, 그 외는 지도 높이가 80% 이상 보이는 가장 큰 정수 k
- *
- * @returns {{
- *   fitK: number, fillK: number, defaultK: number, minK: number, maxK: number,
- *   fitZoom: number, fillZoom: number, defaultZoom: number, maxZoom: number,
- *   defaultMode: "fit"|"fill", dpr: number, deviceW: number, deviceH: number
- * }}
+ * 풀블리드 기기 픽셀 정수 배율 계산.
+ * worldW * fullBleedK >= deviceW && worldH * fullBleedK >= deviceH 를 만족하는 최소 정수 k (>= 1).
+ * 데스크톱·레티나·소수 DPR·모바일 어느 해상도에서도 레터박스 여백 없이 꽉 찬 화면을 만든다.
  */
 export function cameraFit({ vw, vh, dpr = 1, deviceW = null, deviceH = null, worldW = 800, worldH = 560 }) {
   const safeDpr = Math.max(0.5, Number(dpr) || 1);
   const devW = Math.max(1, Math.round(deviceW ?? vw * safeDpr));
   const devH = Math.max(1, Math.round(deviceH ?? vh * safeDpr));
-  const cssW = vw > 0 ? vw : devW / safeDpr;
-  const cssH = vh > 0 ? vh : devH / safeDpr;
-  const portrait = isPortraitMobile(cssW, cssH);
 
-  const fp = safePads(cssW, cssH, "fit");
-  const devFitW = Math.max(1, devW - Math.round(fp.x * 2 * safeDpr));
-  const devFitH = Math.max(1, devH - Math.round((fp.top + fp.bottom) * safeDpr));
-  const fitK = Math.max(1, Math.floor(Math.min(devFitW / worldW, devFitH / worldH) + 1e-6));
-
-  let fillK;
-  let defaultK;
-  if (portrait) {
-    const pf = PADS.fill;
-    const devBandH = Math.max(1, devH - Math.round((pf.top + pf.bottom) * safeDpr));
-    fillK = Math.max(fitK, Math.floor(devBandH / worldH + 1e-6));
-    defaultK = fillK;
-  } else {
-    // 지도 높이가 80% 이상 보이는 가장 큰 정수 배율 (가로도 최소 80% 이상 확보)
-    const maxH80 = Math.floor(devFitH / (worldH * 0.8) + 1e-6);
-    const maxW80 = Math.floor(devFitW / (worldW * 0.8) + 1e-6);
-    const cover80K = Math.max(fitK, Math.min(maxH80, maxW80));
-    defaultK = cover80K;
-    fillK = Math.max(fitK + 1, cover80K);
-  }
-
-  const minK = fitK;
-  const maxK = Math.min(8, Math.max(fillK + 2, Math.max(fitK, fillK) * 2));
-  const defaultMode = defaultK > fitK ? "fill" : "fit";
+  const fullBleedK = Math.max(1, Math.ceil(Math.max(devW / worldW, devH / worldH) - 1e-6));
+  const minK = fullBleedK;
+  const defaultK = fullBleedK;
+  const maxK = Math.min(8, Math.max(fullBleedK + 2, 3));
 
   return {
-    fitK,
-    fillK,
+    fitK: fullBleedK,
+    fillK: fullBleedK,
+    fullBleedK,
     defaultK,
     minK,
     maxK,
-    fitZoom: fitK / safeDpr,
-    fillZoom: fillK / safeDpr,
+    fitZoom: fullBleedK / safeDpr,
+    fillZoom: fullBleedK / safeDpr,
     defaultZoom: defaultK / safeDpr,
     maxZoom: maxK / safeDpr,
-    defaultMode,
+    defaultMode: "fill",
     dpr: safeDpr,
     deviceW: devW,
     deviceH: devH,
   };
 }
 
-/** 한 축의 카메라 중심 범위 (월드 픽셀): 월드 양 끝이 안전 영역 가장자리까지만 오도록 */
-function axisRange(worldLen, devViewLen, devPadA, devPadB, k) {
-  const min = (devViewLen / 2 - devPadA) / k;
-  const max = worldLen - (devViewLen / 2 - devPadB) / k;
-  return min > max ? [(min + max) / 2, (min + max) / 2] : [min, max];
+/** 한 축의 풀블리드 카메라 중심 범위 (월드 픽셀, 부동소수) */
+function axisBounds(worldLen, devViewLen, k) {
+  const halfWorld = devViewLen / (2 * k);
+  if (halfWorld * 2 >= worldLen) return [worldLen / 2, worldLen / 2];
+  return [halfWorld, worldLen - halfWorld];
 }
 
-/** 카메라 중심을 안전 영역 안으로 제한하고 정수 월드 픽셀로 스냅한다. */
-export function clampCenter({ x, y, k = null, zoom = null, vw, vh, dpr = 1, deviceW = null, deviceH = null, worldW = 800, worldH = 560, mode = "fit" }) {
+/** 카메라 중심을 맵 경계 안으로 클램핑 (부동소수 유지, Lerp 추적용) */
+export function clampCenterFloat({ x, y, k = null, zoom = null, vw, vh, dpr = 1, deviceW = null, deviceH = null, worldW = 800, worldH = 560 }) {
   const safeDpr = Math.max(0.5, Number(dpr) || 1);
   const scaleK = Math.max(1, Math.round(k ?? (zoom ? zoom * safeDpr : 1)));
   const devW = Math.max(1, Math.round(deviceW ?? vw * safeDpr));
   const devH = Math.max(1, Math.round(deviceH ?? vh * safeDpr));
-  const cssW = vw > 0 ? vw : devW / safeDpr;
-  const cssH = vh > 0 ? vh : devH / safeDpr;
-  const p = safePads(cssW, cssH, mode);
 
-  const [x0, x1] = axisRange(worldW, devW, Math.round(p.x * safeDpr), Math.round(p.x * safeDpr), scaleK);
-  const [y0, y1] = axisRange(worldH, devH, Math.round(p.top * safeDpr), Math.round(p.bottom * safeDpr), scaleK);
-  const cx = Math.min(x1, Math.max(x0, x));
-  const cy = Math.min(y1, Math.max(y0, y));
-  return { x: Math.round(cx), y: Math.round(cy) };
+  const [x0, x1] = axisBounds(worldW, devW, scaleK);
+  const [y0, y1] = axisBounds(worldH, devH, scaleK);
+  return {
+    x: Math.min(x1, Math.max(x0, x)),
+    y: Math.min(y1, Math.max(y0, y)),
+  };
+}
+
+/** 카메라 중심을 맵 경계 안으로 제한하고 정수 월드 픽셀로 스냅 */
+export function clampCenter(opts) {
+  const c = clampCenterFloat(opts);
+  return { x: Math.round(c.x), y: Math.round(c.y) };
+}
+
+/** 지수 보간 기반 부드러운 캐릭터 추적 카메라 스텝 */
+export function lerpCamera(curX, curY, targetX, targetY, dtSec, stiffness = 8.5) {
+  const dt = Math.max(0, Math.min(0.1, Number(dtSec) || 0));
+  const alpha = 1 - Math.exp(-stiffness * dt);
+  const nx = curX + (targetX - curX) * alpha;
+  const ny = curY + (targetY - curY) * alpha;
+  return {
+    x: Math.abs(targetX - nx) < 0.05 ? targetX : nx,
+    y: Math.abs(targetY - ny) < 0.05 ? targetY : ny,
+  };
 }
 
 /** 정수 k를 delta(+1 / -1)만큼 단계 이동 */
@@ -118,17 +104,30 @@ export function snapScaleK(rawK, { minK = 1, maxK = 6 } = {}) {
 
 /**
  * 800×560 오프스크린 월드 → 기기 픽셀 백버퍼 단일 정수 배율 복사 사각형 계산.
- * 반환되는 모든 좌표·크기는 정수이며, dw === sw * k, dh === sh * k 를 보장한다.
+ * 반환되는 모든 좌표·크기는 엄격 정수이며 dw === sw * k, dh === sh * k 를 보장한다.
+ * worldLen * k >= devLen 일 때 origin을 [devLen - worldLen * k, 0]으로 클램핑해
+ * 화면 4변 여백 0px 풀블리드와 1기기픽셀 단위 부드러운 Lerp 추적 모두를 만족한다.
  */
 export function computeBlit({ worldW = 800, worldH = 560, deviceW, deviceH, cx, cy, k }) {
   const scaleK = Math.max(1, Math.round(k));
   const devW = Math.max(1, Math.round(deviceW));
   const devH = Math.max(1, Math.round(deviceH));
-  const icx = Math.round(cx);
-  const icy = Math.round(cy);
 
-  const originX = Math.floor(devW / 2) - icx * scaleK;
-  const originY = Math.floor(devH / 2) - icy * scaleK;
+  let originX = Math.floor(devW / 2) - Math.round(cx * scaleK);
+  let originY = Math.floor(devH / 2) - Math.round(cy * scaleK);
+
+  const scaledW = worldW * scaleK;
+  const scaledH = worldH * scaleK;
+  if (scaledW >= devW) {
+    originX = Math.max(devW - scaledW, Math.min(0, originX));
+  } else {
+    originX = Math.floor((devW - scaledW) / 2);
+  }
+  if (scaledH >= devH) {
+    originY = Math.max(devH - scaledH, Math.min(0, originY));
+  } else {
+    originY = Math.floor((devH - scaledH) / 2);
+  }
 
   const sx = Math.max(0, Math.floor(-originX / scaleK));
   const sy = Math.max(0, Math.floor(-originY / scaleK));
@@ -163,14 +162,10 @@ export function cssToWorld({ cssX, cssY, blit, cssW, cssH, deviceW, deviceH }) {
 }
 
 /**
- * HUD 픽셀 아이콘(12×12 / 16×16) 배율을 월드 정수 k에 정렬 (최소 2 기기 픽셀, 읽기 좋은 CSS 크기 유지).
- * devK는 항상 월드 k의 배수(또는 최소 2)인 정수 기기 픽셀이다.
+ * HUD 픽셀 아이콘 배율은 카메라 줌(k)과 완전히 분리해 항상 일정한 CSS 크기를 유지한다.
  */
-export function hudIconScale(k, dpr = 1) {
-  const safeK = Math.max(1, Math.round(k));
+export function hudIconScale(_k, dpr = 1) {
   const safeDpr = Math.max(0.5, Number(dpr) || 1);
-  let devK = Math.max(2, safeK);
-  while (devK / safeDpr < 1.5) devK += safeK;
-  while (devK > safeK && devK / safeDpr > 3.0) devK -= safeK;
-  return { devK, cssScale: Number((devK / safeDpr).toFixed(4)) };
+  const devK = Math.max(2, Math.round(2 * safeDpr));
+  return { devK, cssScale: 2 };
 }

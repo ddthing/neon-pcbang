@@ -12,7 +12,7 @@ import { computeNoise } from "./tycoon-noise.mjs";
 import { drawIcon, hasIcon } from "./pixel-icons.mjs";
 import { drawTile16, drawDotShadow, hexToRgb, thresholdAlpha1Bit } from "./pixel-tiles-tycoon.mjs";
 import {
-  cameraFit, clampCenter, stepScaleK, computeBlit, worldToCss, cssToWorld, hudIconScale,
+  cameraFit, clampCenterFloat, lerpCamera, stepScaleK, computeBlit, worldToCss, cssToWorld,
 } from "./tycoon-camera.mjs";
 import { eventEffects } from "./tycoon-events.mjs";
 
@@ -67,7 +67,7 @@ function getBitmapTextCanvas(text, size, family, fill, outline = null) {
   gctx.fillText(str, Math.floor(w / 2), Math.floor(h / 2) + 1);
 
   const img = gctx.getImageData(0, 0, w, h);
-  const bin = thresholdAlpha1Bit(img.data, w, h, hexToRgb(fill), outline ? hexToRgb(outline) : null, 108);
+  const bin = thresholdAlpha1Bit(img.data, w, h, hexToRgb(fill), outline ? hexToRgb(outline) : null, 92);
   img.data.set(bin);
   gctx.putImageData(img, 0, 0);
 
@@ -205,7 +205,7 @@ function drawLockedConstructionZone(ctx, zone, canAfford, worldToScreen, pushHit
   }
 
   // 자물쇠 해금 나무 팻말 (3/4 나무 액자 + 다리 기둥 + 도트 그림자, 클릭 판정 유지)
-  const signW = 128;
+  const signW = 144;
   const signH = 34;
   const bx = Math.round(x + (w - signW) / 2);
   const by = Math.round(y + (zh - signH) / 2) - 2;
@@ -230,7 +230,7 @@ function drawLockedConstructionZone(ctx, zone, canAfford, worldToScreen, pushHit
   const nameW = nameEntry ? nameEntry.tw : zone.name.length * 10;
   const startX = Math.round(x + w / 2 - (nameW + 15) / 2);
   drawIcon(ctx, "lock", startX, by + 6, 1);
-  drawBitmapText(ctx, zone.name, startX + 15 + nameW / 2, by + 12, { fill: INK, size: 11, family: DISPLAY_FONT_FAMILY });
+  drawBitmapText(ctx, zone.name, startX + 15 + nameW / 2, by + 12, { fill: INK, size: 12, family: DISPLAY_FONT_FAMILY });
   drawBitmapText(ctx, `${zone.cost.toLocaleString("ko-KR")} G 해금`, x + w / 2, by + 24, { fill: INK, size: 9, family: PIXEL_FONT_FAMILY });
 
   if (worldToScreen && pushHitTarget) {
@@ -377,16 +377,16 @@ function buildStaticWorldCanvas(phase, season, shopName) {
   r(c, 485, 19, 2, 4, INK);
   r(c, 486, 22, 3, 1, "#d96b6b");
 
-  // Wooden shop nameplate sign in center (x=324..476)
-  r(c, 322, 10, 156, 28, INK);
-  r(c, 324, 12, 152, 24, "#b87a4e");
-  r(c, 326, 14, 148, 20, "#f9d0df");
-  r(c, 326, 14, 148, 2, "#ffeaf1");
-  r(c, 329, 17, 2, 2, INK);
-  r(c, 469, 17, 2, 2, INK);
-  r(c, 329, 29, 2, 2, INK);
-  r(c, 469, 29, 2, 2, INK);
-  drawPixelTag(c, shopName || "길모퉁이 PC방", 400, 24, CREAM_HI, INK, 11, DISPLAY_FONT_FAMILY);
+  // Wooden shop nameplate sign in center (x=314..486) — Galmuri11 네이티브 12px로 '방' ㅏ 획 손실 방지
+  r(c, 314, 10, 172, 28, INK);
+  r(c, 316, 12, 168, 24, "#b87a4e");
+  r(c, 318, 14, 164, 20, "#f9d0df");
+  r(c, 318, 14, 164, 2, "#ffeaf1");
+  r(c, 321, 17, 2, 2, INK);
+  r(c, 477, 17, 2, 2, INK);
+  r(c, 321, 29, 2, 2, INK);
+  r(c, 477, 29, 2, 2, INK);
+  drawPixelTag(c, shopName || "길모퉁이 PC방", 400, 24, CREAM_HI, INK, 12, DISPLAY_FONT_FAMILY);
 
   // 4. Entrance Checkered Doormat + Central Woven Runner Rug
   for (let my = 0; my < 14; my += 4) {
@@ -819,15 +819,20 @@ export function createTycoonRenderer(canvas) {
     y: WORLD_H / 2,
     fx: WORLD_W / 2,
     fy: WORLD_H / 2,
-    k: 1,
-    zoom: 1,
-    fitAll: true,
+    k: 2,
+    zoom: 2,
+    mode: "fill",
+    fitAll: false,
+    followBoss: true,
+    lastBossX: null,
+    lastBossY: null,
+    lastCamNow: null,
     vw: 1280,
     vh: 800,
     dpr: 1,
     deviceW: 1280,
     deviceH: 800,
-    blit: computeBlit({ worldW: WORLD_W, worldH: WORLD_H, deviceW: 1280, deviceH: 800, cx: WORLD_W / 2, cy: WORLD_H / 2, k: 1 }),
+    blit: computeBlit({ worldW: WORLD_W, worldH: WORLD_H, deviceW: 1280, deviceH: 800, cx: WORLD_W / 2, cy: WORLD_H / 2, k: 2 }),
   };
 
   // 정확한 기기 픽셀 백버퍼 측정 (소수 DPR 1.25 / 1.5 포함)
@@ -884,18 +889,17 @@ export function createTycoonRenderer(canvas) {
   }
 
   function syncHudIconScale() {
-    const key = `${camera.k}@${camera.dpr}`;
+    // DESIGN_SYSTEM.md: HUD/모달 UI 크기는 카메라 줌(k)과 완전히 분리해 절대 변하지 않게 유지
+    const key = `fixed@${camera.dpr}`;
     if (key === lastHudScaleKey || typeof document === "undefined") return;
     lastHudScaleKey = key;
     const root = document.getElementById("tycoon-v2-root");
     if (!root) return;
-    const { devK, cssScale } = hudIconScale(camera.k, camera.dpr);
-    root.style.setProperty("--tv2-hud-px", String(cssScale));
+    root.style.setProperty("--tv2-hud-px", "2");
     root.dataset.worldK = String(camera.k);
-    root.dataset.hudDevK = String(devK);
   }
 
-  function updateViewport() {
+  function updateViewport(bossPos = null, now = null) {
     const rect = canvas.getBoundingClientRect();
     camera.vw = Math.max(300, rect.width || window.innerWidth);
     camera.vh = Math.max(300, rect.height || window.innerHeight);
@@ -910,72 +914,85 @@ export function createTycoonRenderer(canvas) {
       canvas.width = targetW;
       canvas.height = targetH;
     }
-    // 뷰포트가 바뀌면 정수 배율 후보를 다시 계산. 사용자가 고른 모드·단계는 범위 안으로 유지
     const sizeKey = `${targetW}x${targetH}@${camera.dpr}`;
     if (sizeKey !== camera.sizeKey) {
-      const prevDefaultMode = camera.fit?.defaultMode;
       camera.sizeKey = sizeKey;
       camera.fit = cameraFit({
         vw: camera.vw, vh: camera.vh, dpr: camera.dpr,
         deviceW: targetW, deviceH: targetH, worldW: WORLD_W, worldH: WORLD_H,
       });
-      if (!camera.mode || (!camera.userMode && prevDefaultMode !== camera.fit.defaultMode)) {
-        camera.mode = camera.fit.defaultMode;
-        camera.userK = null;
-        camera.centered = false;
-      } else if (camera.userK != null) {
+      if (camera.userK != null) {
         camera.userK = Math.max(camera.fit.minK, Math.min(camera.fit.maxK, Math.round(camera.userK)));
       }
     }
     const f = camera.fit;
     const nextK = camera.userK != null
       ? Math.max(f.minK, Math.min(f.maxK, Math.round(camera.userK)))
-      : (camera.mode === "fit" ? f.fitK : f.fillK);
+      : f.defaultK;
     camera.k = nextK;
     camera.zoom = nextK / camera.dpr;
-    camera.mode = nextK <= f.fitK ? "fit" : "fill";
-    camera.fitAll = camera.mode === "fit";
-    if (!camera.centered) {
-      // 채우기 모드는 스타터 홀·매점 쪽에서 시작 (세로 모바일 등 가로가 잘릴 때)
-      const startX = WORLD_W * nextK > targetW ? 508 : WORLD_W / 2;
-      camera.fx = startX;
-      camera.fy = WORLD_H / 2;
+    camera.mode = "fill";
+    camera.fitAll = false;
+
+    if (bossPos) {
+      if (!camera.centered) {
+        camera.fx = bossPos.x;
+        camera.fy = bossPos.y;
+        camera.lastBossX = bossPos.x;
+        camera.lastBossY = bossPos.y;
+        camera.centered = true;
+      } else {
+        const moved = camera.lastBossX !== null && Math.hypot(bossPos.x - camera.lastBossX, bossPos.y - camera.lastBossY) > 0.4;
+        if (moved) camera.followBoss = true;
+        camera.lastBossX = bossPos.x;
+        camera.lastBossY = bossPos.y;
+        if (camera.followBoss) {
+          const dt = now != null && camera.lastCamNow != null ? Math.min(0.1, Math.max(0.001, (now - camera.lastCamNow) / 1000)) : 1 / 60;
+          const next = lerpCamera(camera.fx, camera.fy, bossPos.x, bossPos.y, dt, 8.5);
+          camera.fx = next.x;
+          camera.fy = next.y;
+        }
+      }
+      if (now != null) camera.lastCamNow = now;
+    } else if (!camera.centered) {
+      camera.fx = 420;
+      camera.fy = 440;
       camera.centered = true;
     }
-    const c = clampCenter({
+
+    const c = clampCenterFloat({
       x: camera.fx, y: camera.fy, k: camera.k,
       vw: camera.vw, vh: camera.vh, dpr: camera.dpr,
-      deviceW: targetW, deviceH: targetH, worldW: WORLD_W, worldH: WORLD_H, mode: camera.mode,
+      deviceW: targetW, deviceH: targetH, worldW: WORLD_W, worldH: WORLD_H,
     });
-    // 벽에 닿으면 누적 부동소수 좌표도 함께 정리해 드래그 유격 방지
-    if (Math.abs(camera.fx - c.x) > 1.5) camera.fx = c.x;
-    if (Math.abs(camera.fy - c.y) > 1.5) camera.fy = c.y;
-    camera.x = c.x;
-    camera.y = c.y;
+    camera.fx = c.x;
+    camera.fy = c.y;
+    camera.x = Math.round(c.x);
+    camera.y = Math.round(c.y);
     camera.blit = computeBlit({
       worldW: WORLD_W, worldH: WORLD_H,
       deviceW: targetW, deviceH: targetH,
-      cx: camera.x, cy: camera.y, k: camera.k,
+      cx: camera.fx, cy: camera.fy, k: camera.k,
     });
     syncHudIconScale();
   }
 
   function resetSmartCamera() {
     camera.sizeKey = "";
-    camera.mode = null;
-    camera.userMode = false;
+    camera.mode = "fill";
     camera.userK = null;
     camera.centered = false;
+    camera.followBoss = true;
+    camera.lastCamNow = null;
     pinchAccum = 1;
     updateViewport();
   }
 
-  /** "fit"(전체 보기, fitK) / "fill"(크게 보기, fillK) 전환 */
-  function setCameraMode(mode) {
-    camera.mode = mode === "fill" ? "fill" : "fit";
-    camera.userMode = true;
+  function setCameraMode() {
+    // 풀블리드 추적 카메라로 통일 (하위 호환용 유지)
+    camera.mode = "fill";
     camera.userK = null;
-    camera.centered = false;
+    camera.followBoss = true;
     pinchAccum = 1;
     updateViewport();
     return camera.mode;
@@ -983,7 +1000,7 @@ export function createTycoonRenderer(canvas) {
 
   function getCameraInfo() {
     const b = camera.blit;
-    const canPan = WORLD_W * camera.k > camera.deviceW || WORLD_H * camera.k > camera.deviceH - Math.round(150 * camera.dpr);
+    const canPan = WORLD_W * camera.k > camera.deviceW || WORLD_H * camera.k > camera.deviceH;
     return {
       mode: camera.mode,
       k: camera.k,
@@ -993,16 +1010,20 @@ export function createTycoonRenderer(canvas) {
       deviceH: camera.deviceH,
       x: camera.x,
       y: camera.y,
+      fx: camera.fx,
+      fy: camera.fy,
+      followBoss: camera.followBoss,
       blit: b,
       fit: camera.fit,
       canPan,
     };
   }
 
-  /** 화면 픽셀만큼 시점 이동 (드래그, 중심은 정수 월드 픽셀로 스냅) */
+  /** 화면 픽셀만큼 시점 이동 (수동 드래그 시 추적 일시 해제, 사장님 이동 시 자동 복귀) */
   function panBy(dxScreen, dyScreen) {
     const dxDev = dxScreen * (camera.deviceW / camera.vw);
     const dyDev = dyScreen * (camera.deviceH / camera.vh);
+    camera.followBoss = false;
     camera.fx -= dxDev / camera.k;
     camera.fy -= dyDev / camera.k;
     camera.centered = true;
@@ -1020,9 +1041,8 @@ export function createTycoonRenderer(canvas) {
     });
     const devX = sx * (camera.deviceW / camera.vw);
     const devY = sy * (camera.deviceH / camera.vh);
-    camera.userMode = true;
     camera.userK = nextK;
-    camera.mode = nextK <= f.fitK ? "fit" : "fill";
+    camera.mode = "fill";
     camera.fx = before.wx - (devX - Math.floor(camera.deviceW / 2)) / nextK;
     camera.fy = before.wy - (devY - Math.floor(camera.deviceH / 2)) / nextK;
     camera.centered = true;
@@ -1101,9 +1121,9 @@ export function createTycoonRenderer(canvas) {
     }
   }
 
-  function render(state, { buildItemId = null, hoverTile = null, now = performance.now(), showNoise = false } = {}) {
+  function render(state, { buildItemId = null, hoverTile = null, now = performance.now(), showNoise = false, nearestInteractable = null } = {}) {
     const frameStart = performance.now();
-    updateViewport();
+    updateViewport(state.boss, now);
     hitTargets = [];
 
     const h = Math.floor(state.minutes / 60) % 24;
@@ -1258,7 +1278,7 @@ export function createTycoonRenderer(canvas) {
       const unlocked = unlockedSet.has(zone.id);
       if (!unlocked) {
         const { x, y, w, h: zh } = zone.rect;
-        const signW = 128, signH = 34;
+        const signW = 144, signH = 34;
         const bx = Math.round(x + (w - signW) / 2);
         const by = Math.round(y + (zh - signH) / 2) - 2;
         pushHitTarget(worldToScreen(bx, by), worldToScreen(bx + signW, by + signH + 6), { kind: "unlock-zone", zoneId: zone.id });
@@ -1344,7 +1364,9 @@ export function createTycoonRenderer(canvas) {
 
     const animTick = Math.floor(now / 150);
     // Boss playable owner character
-    const bossMoving = (state.boss.path?.length > 0) || Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2;
+    const bossMoving = Boolean(state.boss.movingUntil && now < state.boss.movingUntil)
+      || (state.boss.path?.length > 0)
+      || Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2;
     if (bossPose?.pending && !bossMoving) bossPose = { name: bossPose.name, until: now + 1000 };
     if (bossPose && !bossPose.pending && now > bossPose.until) bossPose = null;
     const useCat = bossSkin(state) === "cat" && bossSheet.ready;
@@ -1511,8 +1533,41 @@ export function createTycoonRenderer(canvas) {
     lastFxNow = now;
     fxLayer.draw(ctx);
 
-    // 12. 말풍선 (조명 위) → 13. 플로팅 숫자 (모두 800×560 월드 격자 위)
+    // 12. 말풍선 (조명 위) → 12.5 주변 상호작용 1px 하이라이트([E]/Space) → 13. 플로팅 숫자 (모두 800×560 월드 격자 위)
     drawBubbles(bubbles, now);
+    if (nearestInteractable && !buildItemId) {
+      const ix = Math.round(nearestInteractable.x);
+      const iy = Math.round(nearestInteractable.y);
+      const pulse = Math.floor(now / 360) % 2;
+      const bw = 24 + pulse * 2;
+      const bh = 24 + pulse * 2;
+      const bx = ix - Math.floor(bw / 2);
+      const by = iy - Math.floor(bh / 2) - 4;
+      // 4모서리 1px 픽셀 브래킷 (따뜻한 버터 옐로우 + #3B2820 외곽)
+      const corner = (cx, cy, dx, dy) => {
+        r(ctx, cx, cy, dx * 5, 1, INK);
+        r(ctx, cx, cy, 1, dy * 5, INK);
+        r(ctx, cx + (dx > 0 ? 1 : -4), cy + (dy > 0 ? 1 : -1), 4, 1, "#ffe082");
+        r(ctx, cx + (dx > 0 ? 1 : -1), cy + (dy > 0 ? 1 : -4), 1, 4, "#ffe082");
+      };
+      corner(bx, by, 1, 1);
+      corner(bx + bw, by, -1, 1);
+      corner(bx, by + bh, 1, -1);
+      corner(bx + bw, by + bh, -1, -1);
+      // 작은 [E] 키캡 배지 (5×7 도트 글리프 직접 그려 'E' 하단 획 손실 0%)
+      const kx = ix - 7;
+      const ky = by - 14;
+      r(ctx, kx, ky, 15, 13, INK);
+      r(ctx, kx + 1, ky + 1, 13, 11, "#ffe082");
+      r(ctx, kx + 1, ky + 1, 13, 1, CREAM_HI);
+      // 5×7 pixel 'E' centered at (ix - 2, ky + 3)
+      const ex = ix - 2;
+      const ey = ky + 3;
+      r(ctx, ex, ey, 1, 7, INK);
+      r(ctx, ex + 1, ey, 4, 1, INK);
+      r(ctx, ex + 1, ey + 3, 3, 1, INK);
+      r(ctx, ex + 1, ey + 6, 4, 1, INK);
+    }
     drawFloats(now);
 
     // Pass (b): 기기 픽셀 백버퍼에 다크 프레임(레터박스) + 1단 테두리 + 정수 배율 k 단일 복사

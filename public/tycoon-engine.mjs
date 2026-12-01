@@ -17,7 +17,7 @@ import {
 } from "./tycoon-staffmgmt.mjs";
 import { freshSnack, orderCost, pickRecipe, setFollowUp, rollTrends, snackOvernight } from "./tycoon-snackbar.mjs";
 import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects } from "./tycoon-events.mjs";
-import { getNavGrid, findPath } from "./tycoon-pathfind.mjs";
+import { getNavGrid, findPath, isWalkablePixel } from "./tycoon-pathfind.mjs";
 
 export const WORLD_W = 800;
 export const WORLD_H = 560;
@@ -337,8 +337,9 @@ export function bossSkin(state) {
   return !state?.avatar || state.avatar === DEFAULT_AVATAR ? "cat" : "custom";
 }
 
-export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = "사장님", avatar = DEFAULT_AVATAR, bossSkin: skin = null, meta = null, perksEquipped = null } = {}) {
+export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = "사장님", avatar = DEFAULT_AVATAR, bossSkin: skin = null, meta = null, perksEquipped = null, dayPhase = "open" } = {}) {
   const avatarCode = /^[0-9a-f]{6}$/i.test(avatar || "") ? avatar.toLowerCase() : DEFAULT_AVATAR;
+  const phase = dayPhase === "prep" || dayPhase === "closing" ? dayPhase : "open";
   const state = {
     version: SAVE_VERSION,
     shopName,
@@ -352,6 +353,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     day: 1,
     seasonIndex: 0,
     minutes: 9 * 60,
+    dayPhase: phase,
     speed: 1,
     totalEarned: 0, // 이 매장의 v3 누적 매출 (랭킹 점수)
     combo: 0,
@@ -394,7 +396,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
 }
 
 /** 폐업 후 새 매장: 업적·특성·해금·누적 통계·친밀도는 유지 */
-export function startNewStore(prev, { shopName, ownerName } = {}) {
+export function startNewStore(prev, { shopName, ownerName, dayPhase = "open" } = {}) {
   const meta = ensureMeta(prev);
   meta.stats.stores = (meta.stats.stores || 1) + 1;
   meta.migrationNotice = false;
@@ -405,9 +407,19 @@ export function startNewStore(prev, { shopName, ownerName } = {}) {
     bossSkin: prev.bossSkin,
     meta,
     perksEquipped: prev.perksEquipped,
+    dayPhase,
   });
   next.friendships = prev.friendships || {};
   return next;
+}
+
+/** 오픈 준비(prep) → 실시간 영업(open, 고정 1배속) 전환 */
+export function startBusinessDay(state) {
+  if (!state || state.closure) return { ok: false };
+  state.dayPhase = "open";
+  state.speed = 1;
+  state.spawnCooldown = Math.min(state.spawnCooldown || 1.0, 1.0);
+  return { ok: true, day: state.day };
 }
 
 export function expForLevel(lv) {
@@ -886,6 +898,107 @@ export function assignBossTask(state, task) {
   return { ok: true, kind, seatId, path };
 }
 
+/** 키보드(WASD/방향키) 연속 이동 + 내비게이션 그리드 벽면 슬라이딩 */
+export function moveBossByVector(state, vx, vy, dtSec, speed = 152) {
+  if (!state?.boss || (!vx && !vy)) return false;
+  const mag = Math.hypot(vx, vy);
+  if (mag < 1e-4) return false;
+  const nxDir = vx / mag;
+  const nyDir = vy / mag;
+  const dt = Math.min(0.1, Math.max(0, dtSec));
+  const dx = nxDir * speed * dt;
+  const dy = nyDir * speed * dt;
+
+  // 수동 키보드 이동 시 클릭 경로·작업 취소
+  if (state.boss.task?.kind === "repair") releaseRepairLock(state, "boss");
+  state.boss.task = null;
+  state.boss.path = [];
+
+  const grid = getStateNavGrid(state);
+  const clampX = (x) => Math.max(20, Math.min(WORLD_W - 20, x));
+  const clampY = (y) => Math.max(52, Math.min(WORLD_H - 20, y));
+  const canAt = (x, y) => isWalkablePixel(grid, x, y);
+
+  const curX = state.boss.x;
+  const curY = state.boss.y;
+  const candX = clampX(curX + dx);
+  const candY = clampY(curY + dy);
+
+  let moved = false;
+  if (canAt(candX, candY)) {
+    state.boss.x = candX;
+    state.boss.y = candY;
+    moved = true;
+  } else if (Math.abs(dx) > 1e-4 && canAt(candX, curY)) {
+    state.boss.x = candX;
+    moved = true;
+  } else if (Math.abs(dy) > 1e-4 && canAt(curX, candY)) {
+    state.boss.y = candY;
+    moved = true;
+  } else if (!canAt(curX, curY)) {
+    // 혹시 장애물 타일 위에 걸쳐 있을 경우 탈출 허용
+    state.boss.x = candX;
+    state.boss.y = candY;
+    moved = true;
+  }
+
+  state.boss.dir = Math.abs(nyDir) > Math.abs(nxDir) * 1.1 ? (nyDir < 0 ? "up" : "down") : (nxDir < 0 ? "left" : "right");
+  state.boss.targetX = state.boss.x;
+  state.boss.targetY = state.boss.y;
+  return moved;
+}
+
+/** 사장님 주변 최우선 상호작용 대상 탐색 (Space/E 키 + 1px 하이라이트 공용) */
+export function findNearestInteractable(state, maxDist = 68) {
+  if (!state?.boss) return null;
+  const bx = state.boss.x;
+  const by = state.boss.y;
+  const unlocked = new Set(state.unlockedZones || ["starter"]);
+
+  // 1순위: 좌석 작업 (주문 서빙 / 블루스크린 수리 / 청소)
+  let bestTask = null;
+  for (const z of ZONES) {
+    if (!unlocked.has(z.id)) continue;
+    for (const s of z.seats) {
+      const ss = state.seatStates?.[s.id];
+      if (!ss) continue;
+      const taskKind = ss.need === "order" ? "order" : ss.need === "repair" ? "repair" : (ss.dirty && !ss.occupantId ? "clean" : null);
+      if (!taskKind) continue;
+      const d = Math.hypot(s.x - bx, s.y - by);
+      if (d <= maxDist && (!bestTask || d < bestTask.dist)) {
+        bestTask = { kind: "seat-task", taskKind, seatId: s.id, x: s.x, y: s.y, dist: d };
+      }
+    }
+  }
+  if (bestTask) return bestTask;
+
+  // 2순위: 주변 손님 대화
+  let bestNpc = null;
+  for (const c of state.customers || []) {
+    if (c.state === "leaving") continue;
+    const d = Math.hypot(c.x - bx, c.y - by);
+    if (d <= maxDist && (!bestNpc || d < bestNpc.dist)) {
+      bestNpc = { kind: "npc", data: c, x: c.x, y: c.y, dist: d };
+    }
+  }
+  if (bestNpc) return bestNpc;
+
+  // 3순위: 잠긴 구역 해금 팻말 (울타리 밖에서 닿을 수 있게 범위 여유 +48px)
+  let bestZone = null;
+  for (const z of ZONES) {
+    if (unlocked.has(z.id)) continue;
+    const cx = z.rect.x + z.rect.w / 2;
+    const cy = z.rect.y + z.rect.h / 2;
+    const clampedX = Math.max(z.rect.x, Math.min(z.rect.x + z.rect.w, bx));
+    const clampedY = Math.max(z.rect.y, Math.min(z.rect.y + z.rect.h, by));
+    const edgeDist = Math.hypot(clampedX - bx, clampedY - by);
+    if (edgeDist <= 42 && (!bestZone || edgeDist < bestZone.dist)) {
+      bestZone = { kind: "unlock-zone", zoneId: z.id, x: cx, y: cy, dist: edgeDist };
+    }
+  }
+  return bestZone;
+}
+
 function pickTownCharacter(state) {
   const regs = state.meta?.unlocks?.regulars || [];
   const chance = BALANCE.regularPickChance * (hasPerk(state, "ledgerbook") ? 1.25 : 1);
@@ -993,24 +1106,9 @@ function checkoutCustomer(state, c, seat, usedSec = null) {
 }
 
 export function stepSimulation(state, dtSec, now = Date.now()) {
-  if (state.speed === 0 || state.closure) return { endOfDay: false };
-  const effDt = Math.min(0.25, dtSec) * state.speed;
-  const gameMin = effDt * BALANCE.gameMinPerSec;
+  if (state.closure) return { endOfDay: false };
 
-  state.minutes += gameMin;
-  const endAt = dayEndMinutes(state);
-  if (state.minutes >= endAt) {
-    state.minutes = endAt;
-    state.speed = 0;
-    return { endOfDay: true };
-  }
-  if (state.minutes >= 24 * 60) state.ledger.nightRan = true;
-
-  stepEvents(state);
-  const fx = eventEffects(state);
-  const navGrid = getStateNavGrid(state);
-
-  // Boss walking smoothly along A* path (fallback to direct move if targetX/Y set directly)
+  // 오픈 준비(prep) 단계에서도 사장님은 매장 안을 자유롭게 이동 가능
   const bossDt = Math.min(0.25, dtSec);
   let bossReached = false;
   if (Array.isArray(state.boss.path) && state.boss.path.length > 0) {
@@ -1024,6 +1122,27 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
   } else {
     bossReached = true;
   }
+
+  if (state.dayPhase === "prep" || state.dayPhase === "closing" || state.speed === 0) {
+    return { endOfDay: false };
+  }
+
+  const effDt = Math.min(0.25, dtSec) * state.speed;
+  const gameMin = effDt * BALANCE.gameMinPerSec;
+
+  state.minutes += gameMin;
+  const endAt = dayEndMinutes(state);
+  if (state.minutes >= endAt) {
+    state.minutes = endAt;
+    state.dayPhase = "closing";
+    state.speed = 0;
+    return { endOfDay: true };
+  }
+  if (state.minutes >= 24 * 60) state.ledger.nightRan = true;
+
+  stepEvents(state);
+  const fx = eventEffects(state);
+  const navGrid = getStateNavGrid(state);
 
   // Boss assigned seat task (clean / repair) auto-resolves on arrival
   if (state.boss.task) {
@@ -1347,7 +1466,7 @@ export function computeDaySummary(state) {
  * 정산 확정 → 다음 날. 반환: { summary, closure, achievements }
  * closure 가 true 면 state.closure 가 채워지고 UI 는 폐업 화면을 띄운다 (day 는 넘기지 않음).
  */
-export function completeDay(state) {
+export function completeDay(state, { nextPhase = "open" } = {}) {
   ensureMeta(state);
   closeShop(state);
   const summary = computeDaySummary(state);
@@ -1388,6 +1507,7 @@ export function completeDay(state) {
   state.day += 1;
   if ((state.day - 1) % 7 === 0) state.seasonIndex = (state.seasonIndex + 1) % SEASONS.length;
   state.minutes = 9 * 60;
+  state.dayPhase = nextPhase === "prep" ? "prep" : "open";
   state.speed = 1;
   state.ledger = freshLedger();
   state.quests = rollQuests(state.level, state.day);
@@ -1397,6 +1517,6 @@ export function completeDay(state) {
 }
 
 /** 자발적 폐업 (설정 탭) → 새 매장 상태를 돌려줌 */
-export function closeStoreVoluntarily(state) {
-  return startNewStore(state);
+export function closeStoreVoluntarily(state, opts = {}) {
+  return startNewStore(state, opts);
 }

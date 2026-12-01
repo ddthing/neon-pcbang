@@ -36,6 +36,7 @@ export function normalizeV3(raw) {
   s.snack = { ...base.snack, ...(raw.snack || {}), stock: { ...base.snack.stock, ...(raw.snack?.stock || {}) } };
   if (!Array.isArray(s.snack.sets)) s.snack.sets = [];
   s.eventsMeta = { ...base.eventsMeta, ...(raw.eventsMeta || {}) };
+  s.dayPhase = raw.dayPhase === "prep" || raw.dayPhase === "closing" ? raw.dayPhase : "open";
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   ensureMeta(s);
   if (!Array.isArray(s.quests) || s.quests.some((q) => !questDef(q?.id))) s.quests = rollQuests(s.level, s.day);

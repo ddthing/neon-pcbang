@@ -1,12 +1,4 @@
-/* 길모퉁이 PC방 타이쿤 v2 — Cozy Pastel Mobile-First & Stardew Tycoon UI */
-
-@font-face {
-  font-family: "TtukttakGamja";
-  src: url("https://cdn.jsdelivr.net/gh/Project-Noonnu/2610081905@tuktakpotato/tuktakpotato/tuktakpotato.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
+/* 길모퉁이 PC방 타이쿤 v2 — Cozy Pastel Pixel Tycoon UI (DESIGN_SYSTEM.md 준수) */
 
 @font-face {
   font-family: "Mabiyet";
@@ -33,13 +25,14 @@
 }
 
 body.tycoon-v2-mode {
-  /* Phase 3 폰트 규칙
-     - 타이틀·강조 수치·HUD·탭·버튼·13px 미만 라벨 = 마비옛체 (--tv2-font-display / --tv2-font-ui)
-     - 본문·설명·툴팁·로그(13px 이상 문단) = 뚝딱감자체 (--tv2-font-prose) */
-  --tv2-font-display: "Mabiyet", "Galmuri9", sans-serif;
-  --tv2-font-ui: "Mabiyet", "Galmuri9", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  --tv2-font-prose: "TtukttakGamja", "Mabiyet", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  --tv2-font-body: var(--tv2-font-ui);
+  /* DESIGN_SYSTEM.md 엄격 2종 폰트 원칙:
+     - Display / 제목 / 수치 / HUD / 탭 / 버튼 = 마비옛체 (Mabiyet)
+     - Body / 본문 / 설명 / 툴팁 / 대화 / 크레딧 / 캔버스 = 갈무리 (Galmuri11 · Galmuri9) */
+  --tv2-font-display: "Mabiyet", "Galmuri11", monospace;
+  --tv2-font-ui: "Mabiyet", "Galmuri11", monospace;
+  --tv2-font-body: "Galmuri11", "Galmuri9", monospace;
+  --tv2-font-prose: "Galmuri11", "Galmuri9", monospace;
+  --tv2-hud-px: 2;
   margin: 0;
   overflow: hidden;
   background: #2b2630;
@@ -49,7 +42,7 @@ body.tycoon-v2-mode {
   -webkit-user-select: none;
 }
 
-/* Display / accent typography: 뚝딱감자체 on titles, HUD counters, tabs, CTA buttons & floating rewards */
+/* Display / accent typography: 마비옛체 on titles, HUD counters, tabs, CTA buttons & floating rewards */
 body.tycoon-v2-mode :is(
   .tv2-shop-row strong,
   .tv2-lv-badge,
@@ -198,9 +191,9 @@ body.tycoon-v2-mode dialog {
 }
 
 .tv2-shop-row strong {
-  font-size: 12px;
-  font-weight: 900;
-  max-width: 112px;
+  font-size: 14px;
+  font-weight: 400;
+  max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -269,41 +262,27 @@ body.tycoon-v2-mode dialog {
 }
 
 .tv2-clock {
-  padding: 2px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px;
   border: 2px solid #3b2820;
   border-radius: 3px;
   background: #ffe7a8;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 400;
   white-space: nowrap;
 }
+.tv2-clock.is-prep { background: #e8f5eb; }
+.tv2-clock.is-paused { background: #e2d6f5; }
 
-.tv2-speeds {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 2px solid #3b2820;
-  border-radius: 3px;
-  background: #efe2d5;
+.tv2-open-btn {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 12px;
+  white-space: nowrap;
 }
-
-.tv2-speeds button {
-  min-width: 24px;
-  height: 22px;
-  padding: 0 4px;
-  border: 1px solid transparent;
-  border-radius: 2px;
-  background: transparent;
-  color: #3b2820;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.tv2-speeds button[aria-pressed="true"] {
-  border-color: #3b2820;
-  background: #f4c2d7;
-}
+.tv2-open-btn[hidden] { display: none !important; }
 
 .tv2-ctrl-row {
   display: flex;
@@ -580,6 +559,7 @@ body.tycoon-v2-mode dialog {
 .tv2-credits {
   display: grid;
   gap: 4px;
+  font-family: var(--tv2-font-body);
   font-size: 11px;
   color: #3b2820;
 }
@@ -599,8 +579,9 @@ body.tycoon-v2-mode dialog {
   right: 8px;
   bottom: max(6px, env(safe-area-inset-bottom));
   z-index: 29;
-  max-width: calc((100vw - 520px) / 2);
+  max-width: calc((100vw - 560px) / 2);
   padding: 2px 6px;
+  font-family: "Galmuri9", "Galmuri11", monospace;
   font-size: 10px;
   line-height: 1.4;
   color: #3b2820;
@@ -1056,15 +1037,15 @@ body.tycoon-v2-mode dialog {
 
 /* Mobile 390px Strict Tuning */
 @media (max-width: 768px) {
-  .tv2-hud-left { gap: 5px; padding: 3px 6px; flex-wrap: wrap; max-width: 210px; }
+  .tv2-hud-left { gap: 5px; padding: 3px 6px; flex-wrap: wrap; max-width: 230px; }
   #tv2-portrait { width: 28px; height: 28px; }
-  .tv2-shop-row strong { font-size: 11px; max-width: 76px; }
-  .tv2-exp-bar { width: 58px; height: 5px; }
+  .tv2-shop-row strong { font-size: 12px; max-width: 128px; }
+  .tv2-exp-bar { width: 64px; height: 5px; }
   .tv2-pill { padding: 1px 5px; font-size: 10px; }
   .tv2-pill-rep { display: none; }
-  .tv2-hud-right { padding: 3px 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 158px; }
-  .tv2-clock { font-size: 10px; padding: 1px 5px; }
-  .tv2-speeds button { min-width: 20px; height: 20px; font-size: 10px; }
+  .tv2-hud-right { padding: 3px 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 168px; }
+  .tv2-clock { font-size: 10px; padding: 2px 5px; }
+  .tv2-open-btn { min-height: 24px; padding: 2px 7px; font-size: 11px; }
   .tv2-quests { top: calc(102px + env(safe-area-inset-top)); }
   .tv2-peak { top: calc(102px + env(safe-area-inset-top)); font-size: 10px; }
   .tv2-grid { grid-template-columns: 1fr; }
@@ -1075,8 +1056,8 @@ body.tycoon-v2-mode dialog {
 .tv2-tab-glyph svg { display: block; image-rendering: pixelated; }
 .tv2-tab-badge {
   position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px;
-  border: 2px solid #3b2820; border-radius: 9px; background: #f28b8b; color: #fff;
-  font: 900 10px/14px var(--tv2-font-body); text-align: center;
+  border: 2px solid #3b2820; border-radius: 9px; background: #f28b8b; color: #fff7ec;
+  font: 400 10px/14px var(--tv2-font-display); text-align: center;
 }
 .tv2-tab-badge[hidden] { display: none; }
 
@@ -1121,7 +1102,7 @@ body.tycoon-v2-mode dialog {
 .tv2-achv-card.is-done { background: #eef8ef; }
 .tv2-achv-card.is-hidden { background: #f0ebf5; }
 .tv2-achv-card .tv2-reward { font-size: 10px; color: #7d5c50; font-weight: 800; }
-.tv2-achv-card .tv2-tag { font-size: 10px; padding: 0 6px; border-radius: 8px; background: #fff; border: 1px solid #c8ad9b; }
+.tv2-achv-card .tv2-tag { font-size: 10px; padding: 0 6px; border-radius: 8px; background: #fff7ec; border: 1px solid #c8ad9b; }
 
 .tv2-slots { display: flex; gap: 6px; flex-wrap: wrap; }
 .tv2-slot { flex: 1 1 120px; min-height: 44px; padding: 5px 8px; border: 2px dashed #a48a7e; border-radius: 8px; background: #fffaf3; font-size: 11px; color: #7d5c50; display: grid; align-content: center; }
@@ -1179,14 +1160,14 @@ body.tycoon-v2-mode dialog {
 .tv2-cook-icon .px-icon svg { width: 24px; height: 24px; }
 .tv2-cook-pad-btn span .px-icon { vertical-align: middle; }
 
-/* 본문 = 뚝딱감자체, 최소 13px (모바일 판독성) */
+/* 본문 = 갈무리(Galmuri11), 최소 13px (엄격 2종 폰트 원칙 + 모바일 판독성) */
 body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-event p, .tv2-notice-body p, .tv2-cook-hint, .tv2-diag li, .tv2-modal > p) {
   font-family: var(--tv2-font-prose);
   font-size: max(13px, 1em);
   line-height: 1.45;
   font-weight: 400;
 }
-/* 수치는 고정폭 숫자 */
+/* 수치는 고정폭 숫자 (마비옛체) */
 body.tycoon-v2-mode :is(.tv2-pill b, .tv2-clock, .tv2-pl-row b, .tv2-pl-sum, .tv2-pl-net strong, .tv2-ticker, .tv2-lv-badge) {
   font-family: var(--tv2-font-display);
   font-variant-numeric: tabular-nums;
@@ -1207,6 +1188,5 @@ body.tycoon-v2-mode :is(.tv2-pill b, .tv2-clock, .tv2-pl-row b, .tv2-pl-sum, .tv
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
-.tv2-cam-btn { min-width: 38px; font-size: 11px; }
 /* 토글 그룹에서 선택 안 된 쪽은 중립색 (선택 = 민트 + ✓) */
 .tv2-btn.is-off { background: #fff7ec; color: #7d5c50; }

@@ -101,73 +101,71 @@ test("no system emoji in the tycoon UI, engine, renderer, styles or the tycoon m
   assert.deepEqual(bad.map(([n, l]) => `cafe.html:${n}: ${l.trim().slice(0, 60)}`), []);
 });
 
-test("font roles: UI titles in Mabiyet, UI prose in TtukttakGamja >=13px, canvas text in Galmuri bitmap", () => {
+test("font roles: strict 2-font system (Mabiyet display + Galmuri11/9 body & canvas, no TtukttakGamja/sans-serif)", () => {
   const css = read("public/tycoon-v2.css");
   assert.match(css, /--tv2-font-display:\s*"Mabiyet"/);
-  assert.match(css, /--tv2-font-prose:\s*"TtukttakGamja"/);
+  assert.match(css, /--tv2-font-prose:\s*"Galmuri11"/);
   assert.match(css, /font-family:\s*"Galmuri11"/);
   assert.match(css, /font-family:\s*"Galmuri9"/);
+  assert.ok(!css.includes("TtukttakGamja"), "TtukttakGamja must not be used after 2-font unification");
+  assert.ok(!css.includes("sans-serif"), "sans-serif fallback must not be mixed into tycoon UI");
   assert.match(css, /font-family: var\(--tv2-font-prose\);\s*font-size: max\(13px/);
   assert.match(read("public/tycoon-renderer.js"), /DISPLAY_FONT_FAMILY = "'Galmuri11'/);
   assert.match(read("README.md"), /Galmuri11.*SIL OFL 1\.1/);
   assert.match(read("public/tycoon-v2.js"), /Galmuri11.*SIL OFL 1\.1/);
 });
 
-// ── 카메라 (Step 1: 엄격 기기 픽셀 정수 배율 + 오프스크린 800×560 블릿) ──
-test("camera: §4 integer device-pixel scale table across desktop, retina, fractional DPR, and mobile", () => {
+// ── 카메라 (Phase B: 레터박스 0px 풀블리드 기기 픽셀 정수 배율 + 오프스크린 800×560 블릿) ──
+test("camera: full-bleed integer device-pixel scale across desktop, retina, fractional DPR, and mobile", () => {
   const cases = [
-    // [name, vw, vh, dpr, fitK, fillK, defaultK, defaultMode]
-    ["1366x768 DPR1", 1366, 768, 1, 1, 2, 1, "fit"],
-    ["1920x1080 DPR1", 1920, 1080, 1, 1, 2, 2, "fill"],
-    ["2560x1440 DPR1", 2560, 1440, 1, 2, 3, 2, "fit"],
-    ["1470x956 DPR2", 1470, 956, 2, 2, 3, 3, "fill"],
-    ["390x844 DPR3", 390, 844, 3, 1, 3, 3, "fill"],
-    ["1536x864 DPR1.25", 1536, 864, 1.25, 1, 2, 2, "fill"],
+    // [name, vw, vh, dpr, fullBleedK]
+    ["1280x800 DPR1", 1280, 800, 1, 2],
+    ["1366x768 DPR1", 1366, 768, 1, 2],
+    ["1920x1080 DPR1", 1920, 1080, 1, 3],
+    ["2560x1440 DPR1", 2560, 1440, 1, 4],
+    ["1470x956 DPR2", 1470, 956, 2, 4],
+    ["390x844 DPR3", 390, 844, 3, 5],
+    ["1536x864 DPR1.25", 1536, 864, 1.25, 3],
   ];
-  for (const [label, vw, vh, dpr, fitK, fillK, defaultK, defaultMode] of cases) {
+  for (const [label, vw, vh, dpr, expectedK] of cases) {
     const f = cameraFit({ vw, vh, dpr, worldW: 800, worldH: 560 });
-    assert.equal(f.fitK, fitK, `${label} fitK`);
-    assert.equal(f.fillK, fillK, `${label} fillK`);
-    assert.equal(f.defaultK, defaultK, `${label} defaultK`);
-    assert.equal(f.defaultMode, defaultMode, `${label} defaultMode`);
-    assert.ok(Number.isInteger(f.fitK) && Number.isInteger(f.fillK) && Number.isInteger(f.defaultK), `${label} integer k`);
+    assert.equal(f.defaultK, expectedK, `${label} defaultK`);
+    assert.equal(f.minK, expectedK, `${label} minK`);
+    assert.equal(f.defaultMode, "fill", `${label} defaultMode`);
+    assert.ok(800 * f.defaultK >= f.deviceW && 560 * f.defaultK >= f.deviceH, `${label} covers entire viewport with zero margins`);
     const hud = hudIconScale(f.defaultK, dpr);
-    assert.ok(Number.isInteger(hud.devK) && hud.devK >= 2, `${label} hud devK integer >= 2`);
+    assert.equal(hud.cssScale, 2, `${label} HUD scale stays independent of camera zoom`);
   }
 
   const phone = cameraFit({ vw: 375, vh: 812, dpr: 2, worldW: 800, worldH: 560 });
   assert.equal(phone.defaultMode, "fill");
-  assert.equal(phone.fillK, 2, "2 device pixels per art pixel");
-  assert.ok(560 * phone.fillZoom <= 812 - PADS.fill.top - PADS.fill.bottom, "shop height fits between HUD and dock");
+  assert.equal(phone.defaultK, 3);
   assert.equal(isPortraitMobile(1280, 800), false);
 });
 
-test("camera: integer blit offsets, integer world-snapped panning, stepped k, and exact coordinate round-trip", () => {
-  const view = { vw: 390, vh: 844, dpr: 3, worldW: 800, worldH: 560, mode: "fill" };
-  const left = clampCenter({ ...view, x: -999, y: 280, k: 3 });
-  const right = clampCenter({ ...view, x: 9999, y: 280, k: 3 });
+test("camera: integer blit offsets, full-bleed edge clamping, stepped k, and exact coordinate round-trip", () => {
+  const view = { vw: 390, vh: 844, dpr: 3, worldW: 800, worldH: 560 };
+  const left = clampCenter({ ...view, x: -999, y: 280, k: 5 });
+  const right = clampCenter({ ...view, x: 9999, y: 280, k: 5 });
   assert.ok(Number.isInteger(left.x) && Number.isInteger(left.y));
   assert.ok(Number.isInteger(right.x) && Number.isInteger(right.y));
-  assert.equal(left.x, Math.round(390 / 2));
-  assert.equal(right.x, Math.round(800 - 390 / 2));
-
-  // 세로로 다 들어가면 안전 영역 가운데로 고정
-  const mid = clampCenter({ ...view, x: 400, y: -500, k: 3 });
-  assert.equal(mid.y, clampCenter({ ...view, x: 400, y: 9999, k: 3 }).y);
+  assert.equal(left.x, Math.round(1170 / (2 * 5)));
+  assert.equal(right.x, Math.round(800 - 1170 / (2 * 5)));
 
   // 정수 배율 단계 이동
-  assert.equal(stepScaleK(1, 1, { minK: 1, maxK: 4 }), 2);
-  assert.equal(stepScaleK(1, -1, { minK: 1, maxK: 4 }), 1);
-  assert.equal(snapScaleK(2.6, { minK: 1, maxK: 4 }), 3);
+  assert.equal(stepScaleK(2, 1, { minK: 2, maxK: 5 }), 3);
+  assert.equal(stepScaleK(2, -1, { minK: 2, maxK: 5 }), 2);
+  assert.equal(snapScaleK(2.6, { minK: 2, maxK: 5 }), 3);
 
-  // 모든 해상도·DPR에서 블릿 좌표·크기 엄격 정수 및 좌표 왕복 일치 검증
+  // 모든 해상도·DPR에서 블릿 좌표·크기 엄격 정수, 0px 여백, 좌표 왕복 일치 검증
   for (const [vw, vh, dpr, cx, cy, k] of [
-    [1366, 768, 1, 400, 280, 1],
-    [1920, 1080, 1, 400, 260, 2],
-    [2560, 1440, 1, 400, 280, 2],
-    [1470, 956, 2, 400, 280, 3],
-    [390, 844, 3, 508, 280, 3],
-    [1536, 864, 1.25, 400, 280, 2],
+    [1280, 800, 1, 0, 0, 2],
+    [1366, 768, 1, 400, 280, 2],
+    [1920, 1080, 1, 800, 560, 3],
+    [2560, 1440, 1, 400, 280, 4],
+    [1470, 956, 2, 400, 280, 4],
+    [390, 844, 3, 508, 280, 5],
+    [1536, 864, 1.25, 400, 280, 3],
   ]) {
     const deviceW = Math.round(vw * dpr);
     const deviceH = Math.round(vh * dpr);
@@ -177,6 +175,8 @@ test("camera: integer blit offsets, integer world-snapped panning, stepped k, an
     }
     assert.equal(blit.dw, blit.sw * blit.k);
     assert.equal(blit.dh, blit.sh * blit.k);
+    assert.ok(blit.dx <= 0 && blit.dx + blit.dw >= deviceW, `${vw}x${vh}@${dpr} zero horizontal letterbox`);
+    assert.ok(blit.dy <= 0 && blit.dy + blit.dh >= deviceH, `${vw}x${vh}@${dpr} zero vertical letterbox`);
 
     for (const [wx, wy] of [[0, 0], [400, 280], [508, 492], [799, 559]]) {
       const s = worldToCss({ wx, wy, blit, cssW: vw, cssH: vh, deviceW, deviceH });
