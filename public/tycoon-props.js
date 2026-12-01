@@ -2,7 +2,7 @@
 // Draws desks, gaming chairs, snacks, trash trays, status bubbles, counter/kiosk & decor at integer world pixels.
 
 const BASE = "./assets/props/";
-const ATLAS_REV = "2";
+const ATLAS_REV = "3";
 
 function defaultLoadSheet(base) {
   if (typeof fetch !== "function" || typeof Image === "undefined") return Promise.reject(new Error("no browser"));
@@ -39,15 +39,15 @@ export function createPropsSheet({ base = BASE, loadSheet = defaultLoadSheet } =
     return sheet.meta?.sprites?.[name] || null;
   }
 
-  /** Draw sprite `name` at world pixel (x, y) with smoothing off. */
-  function draw(ctx, name, x, y, { flipX = false, w, h } = {}) {
+  /** Draw sprite `name` at exact 1:1 world pixel (x, y) with smoothing off (no non-1 resampling). */
+  function draw(ctx, name, x, y, { flipX = false } = {}) {
     if (!sheet.ready) return false;
     const sp = sheet.meta?.sprites?.[name];
     if (!sp) return false;
     const dx = Math.round(x);
     const dy = Math.round(y);
-    const dw = Math.round(w ?? sp.drawW ?? sp.w);
-    const dh = Math.round(h ?? sp.drawH ?? sp.h);
+    const dw = sp.w;
+    const dh = sp.h;
     const prev = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     if (flipX) {

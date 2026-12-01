@@ -123,7 +123,7 @@ const CELL_W = 32;
 const CELL_H = 64;
 const SHEET_CELL_W = 32;
 const SHEET_CELL_H = 48;
-const OUTLINE = "#5c4742";
+const OUTLINE = "#3b2820";
 const CREAM = "#f7efe5";
 const PINK = "#f4c2d7";
 const LAVENDER = "#c8b6e2";
@@ -528,9 +528,8 @@ function drawChibiFrame(ctx, ox, oy, cfg, dir, action, frame) {
   if (!speciesSheet) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.translate(ox, oy);
-    ctx.scale(2, 2);
-    drawProceduralChibi(ctx, 0, 0, cfg, dir, action, frame);
+    // 시트 로드 전 대체 드로잉도 2x 확대(2px 믹셀) 없이 1:1 도트 크기로 중앙 정렬
+    drawProceduralChibi(ctx, Math.round(ox + 8), Math.round(oy + 24), cfg, dir, action, frame);
     ctx.restore();
     return;
   }

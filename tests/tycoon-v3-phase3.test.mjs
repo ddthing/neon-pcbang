@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import {
   ICONS_12, ICONS_16, ICON_PALETTE, iconSize, iconSVG, intScale, drawIcon, hasIcon, iconRuns,
 } from "../public/pixel-icons.mjs";
-import { TILE_PALETTE, TILES_16, tileRuns, drawTile16, drawDotShadow } from "../public/pixel-tiles-tycoon.mjs";
+import {
+  TILE_PALETTE, TILES_16, tileRuns, drawTile16, drawDotShadow, hexToRgb, thresholdAlpha1Bit,
+} from "../public/pixel-tiles-tycoon.mjs";
 import {
   cameraFit, clampCenter, stepScaleK, snapScaleK, computeBlit, worldToCss, cssToWorld, hudIconScale, isPortraitMobile, PADS,
 } from "../public/tycoon-camera.mjs";
@@ -98,12 +100,16 @@ test("no system emoji in the tycoon UI, engine, renderer, styles or the tycoon m
   assert.deepEqual(bad.map(([n, l]) => `cafe.html:${n}: ${l.trim().slice(0, 60)}`), []);
 });
 
-test("font roles: titles and numbers in Mabiyet, prose in TtukttakGamja at 13px or more", () => {
+test("font roles: UI titles in Mabiyet, UI prose in TtukttakGamja >=13px, canvas text in Galmuri bitmap", () => {
   const css = read("public/tycoon-v2.css");
   assert.match(css, /--tv2-font-display:\s*"Mabiyet"/);
   assert.match(css, /--tv2-font-prose:\s*"TtukttakGamja"/);
+  assert.match(css, /font-family:\s*"Galmuri11"/);
+  assert.match(css, /font-family:\s*"Galmuri9"/);
   assert.match(css, /font-family: var\(--tv2-font-prose\);\s*font-size: max\(13px/);
-  assert.match(read("public/tycoon-renderer.js"), /DISPLAY_FONT_FAMILY = "'Mabiyet'/);
+  assert.match(read("public/tycoon-renderer.js"), /DISPLAY_FONT_FAMILY = "'Galmuri11'/);
+  assert.match(read("README.md"), /Galmuri11.*SIL OFL 1\.1/);
+  assert.match(read("public/tycoon-v2.js"), /Galmuri11.*SIL OFL 1\.1/);
 });
 
 // ── 카메라 (Step 1: 엄격 기기 픽셀 정수 배율 + 오프스크린 800×560 블릿) ──
@@ -222,6 +228,36 @@ test("Step 2: #3B2820 ink unified, 16x16 construction tiles strictly on palette,
   assert.ok(!lockedFn.includes("setLineDash"), "locked zones must not use dashed lines");
   assert.ok(!lockedFn.includes("rgba(180, 152, 134"), "locked zones must not draw translucent desk silhouettes");
   assert.ok(rendererSrc.includes("staticWorldCache"), "static world layer remains cached");
+});
+
+test("Step 3: 1-bit bitmap text alpha, 1x pixelfx poof/steam, 1x avatar fallback, and semi-static layer cache", () => {
+  // 1-bit alpha threshold produces strictly 0 or 255 alpha with 1px outline
+  const src = new Uint8ClampedArray(5 * 5 * 4);
+  src[(2 * 5 + 2) * 4 + 3] = 200; // center glyph pixel
+  src[(2 * 5 + 1) * 4 + 3] = 40;  // faint AA pixel -> must drop to outline/0
+  const bin = thresholdAlpha1Bit(src, 5, 5, hexToRgb("#fff3e4"), hexToRgb("#3b2820"));
+  for (let i = 0; i < 25; i++) {
+    const a = bin[i * 4 + 3];
+    assert.ok(a === 0 || a === 255, `1-bit alpha only, got ${a}`);
+  }
+  assert.deepEqual([...bin.subarray((2 * 5 + 2) * 4, (2 * 5 + 2) * 4 + 4)], [255, 243, 228, 255]);
+  assert.deepEqual([...bin.subarray((2 * 5 + 1) * 4, (2 * 5 + 1) * 4 + 4)], [59, 40, 32, 255]);
+  assert.equal(bin[0 * 4 + 3], 0);
+
+  // poof & steam-puff downscaled from 3px dot (87x87) to true 1px dot (29x29)
+  for (const fx of ["poof", "steam-puff"]) {
+    const meta = JSON.parse(read(`public/assets/fx/pfx/${fx}/fx.json`));
+    assert.deepEqual(meta.frameSize, [29, 29], `${fx} frameSize is 1x`);
+  }
+
+  // avatar-sprites fallback has no 2x chunky dot scaling
+  const avSrc = read("public/avatar-sprites.js");
+  assert.ok(!avSrc.includes("ctx.scale(2, 2)"), "avatar fallback must not draw 2px mixel dots");
+
+  // renderer implements semi-static layer caching and 1-bit bitmap text
+  const rendererSrc = read("public/tycoon-renderer.js");
+  assert.ok(rendererSrc.includes("semiStaticCache"), "semi-static layer cache present");
+  assert.ok(rendererSrc.includes("thresholdAlpha1Bit"), "canvas text binarized to 1-bit alpha");
 });
 
 // ── 맵 피드백 분리 ──────────────────────────────────────

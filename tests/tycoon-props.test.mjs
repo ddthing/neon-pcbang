@@ -65,11 +65,21 @@ test("props sheet draws at integer coordinates with smoothing off and supports f
   assert.equal(ctx.imageSmoothingEnabled, true);
 });
 
-test("pcbang-props atlas has valid bounds, binary alpha, no pure black/white, and compact size", () => {
+test("pcbang-props atlas has valid bounds, 1:1 scale, house palette colors, binary alpha, and compact size", () => {
+  const palette = new Set(
+    JSON.parse(readFileSync(new URL("art/palette/palette.json", root), "utf8")).colors.map((c) => c.hex.slice(1).toLowerCase()),
+  );
   const meta = JSON.parse(readFileSync(new URL("public/assets/props/props.json", root), "utf8"));
   const pngUrl = new URL(`public/assets/props/${meta.image}`, root);
   assert.ok(statSync(pngUrl).size < 150_000, "props atlas stays compact (<150 KB)");
   const { w, h, px } = decodePng(readFileSync(pngUrl));
+
+  assert.equal(Object.keys(meta.sprites).length, 58, "all 58 prop sprites present");
+  for (const [key, sp] of Object.entries(meta.sprites)) {
+    assert.equal(sp.drawW, undefined, `${key} has no non-1 drawW`);
+    assert.equal(sp.drawH, undefined, `${key} has no non-1 drawH`);
+    assert.ok(sp.x >= 0 && sp.y >= 0 && sp.x + sp.w <= w && sp.y + sp.h <= h, `${key} fits inside atlas`);
+  }
 
   for (const key of [
     "desk_basic_on", "desk_basic_off", "desk_tower_on", "desk_headset_on", "desk_pro_pink",
@@ -78,11 +88,10 @@ test("pcbang-props atlas has valid bounds, binary alpha, no pure black/white, an
     "kiosk_front", "fridge_front", "ramen_stove_3", "counter_pos_front", "snack_rack_1",
     "sofa_mint", "arcade_cab", "vending_pink", "plant_tall",
   ]) {
-    const sp = meta.sprites[key];
-    assert.ok(sp, `missing sprite ${key}`);
-    assert.ok(sp.x >= 0 && sp.y >= 0 && sp.x + sp.w <= w && sp.y + sp.h <= h, `${key} fits inside atlas`);
+    assert.ok(meta.sprites[key], `missing sprite ${key}`);
   }
 
+  const usedColors = new Set();
   for (let i = 0; i < px.length; i += 4) {
     const a = px[i + 3];
     assert.ok(a === 0 || a === 255, "binary alpha only");
@@ -90,6 +99,9 @@ test("pcbang-props atlas has valid bounds, binary alpha, no pure black/white, an
       const hex = ((px[i] << 16) | (px[i + 1] << 8) | px[i + 2]).toString(16).padStart(6, "0");
       assert.notEqual(hex, "000000", "no pure black");
       assert.notEqual(hex, "ffffff", "no pure white");
+      assert.ok(palette.has(hex), `prop color #${hex} must be in art/palette/palette.json`);
+      usedColors.add(hex);
     }
   }
+  assert.ok(usedColors.size <= palette.size, `props atlas uses ${usedColors.size} <= ${palette.size} colors`);
 });

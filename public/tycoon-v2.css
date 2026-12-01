@@ -16,6 +16,22 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Galmuri11";
+  src: url("https://cdn.jsdelivr.net/npm/galmuri/dist/Galmuri11.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Galmuri9";
+  src: url("https://cdn.jsdelivr.net/npm/galmuri/dist/Galmuri9.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 body.tycoon-v2-mode {
   /* Phase 3 폰트 규칙
      - 타이틀·강조 수치·HUD·탭·버튼·13px 미만 라벨 = 마비옛체 (--tv2-font-display / --tv2-font-ui)

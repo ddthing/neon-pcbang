@@ -193,3 +193,56 @@ export function drawDotShadow(ctx, cx, cy, rx = 8, ry = 2, color = "rgba(59, 40,
     ctx.fillRect(ix - Math.floor(w / 2), iy + dy, w, 1);
   }
 }
+
+/** #RRGGBB 문자열을 [r, g, b] 배열로 변환 */
+export function hexToRgb(hex) {
+  const clean = String(hex || "#3b2820").replace("#", "");
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16),
+      parseInt(clean[1] + clean[1], 16),
+      parseInt(clean[2] + clean[2], 16),
+    ];
+  }
+  return [
+    parseInt(clean.slice(0, 2), 16) || 0,
+    parseInt(clean.slice(2, 4), 16) || 0,
+    parseInt(clean.slice(4, 6), 16) || 0,
+  ];
+}
+
+/**
+ * 캔버스 텍스트 안티앨리어싱 번짐 제거 (1비트 알파 임계 처리: 0 또는 255만 허용).
+ * alpha >= threshold 인 픽셀을 1비트 마스크로 만든 뒤, 내부는 fillRgb, 8방향 외곽은 outlineRgb로 채운다.
+ */
+export function thresholdAlpha1Bit(rgba, w, h, fillRgb, outlineRgb = null, threshold = 112) {
+  const mask = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    if (rgba[i * 4 + 3] >= threshold) mask[i] = 1;
+  }
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      const o = idx * 4;
+      if (mask[idx]) {
+        out[o] = fillRgb[0]; out[o + 1] = fillRgb[1]; out[o + 2] = fillRgb[2]; out[o + 3] = 255;
+      } else if (outlineRgb) {
+        let hit = 0;
+        for (let dy = -1; dy <= 1 && !hit; dy++) {
+          const ny = y + dy;
+          if (ny < 0 || ny >= h) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            if (nx < 0 || nx >= w) continue;
+            if (mask[ny * w + nx]) { hit = 1; break; }
+          }
+        }
+        if (hit) {
+          out[o] = outlineRgb[0]; out[o + 1] = outlineRgb[1]; out[o + 2] = outlineRgb[2]; out[o + 3] = 255;
+        }
+      }
+    }
+  }
+  return out;
+}
