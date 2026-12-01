@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, mkdirSync, copyFileSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync, existsSync, rmSync } from "node:fs";
+import zlib from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +11,7 @@ import {
   validateManifest, buildPrompt, estimatePeriod, edgeProfile,
 } from "../scripts/lib/sprite-pipeline.mjs";
 import { run, withRetry } from "../scripts/gen-assets.mjs";
+import { run as normRun } from "../scripts/norm-sprites.mjs";
 import { createSpriteStore, withSpriteOverrides } from "../public/sprite-store.mjs";
 import { ambientAt, glowBands } from "../public/tycoon-lighting.mjs";
 
@@ -127,8 +129,19 @@ test("manifest: valid ids/sizes/anchors, replaces only real atlas sprites, cover
   assert.match(manifest.masterStyle.join(" "), /#3B2820/);
   assert.equal(manifest.background.color, "#FF00FF");
   const p = buildPrompt(manifest, manifest.assets[0]);
-  assert.match(p, /32x40 logical pixels/);
+  assert.match(p, /16x24 logical pixels/);
   assert.match(p, /Subject:/);
+  // Targets must equal what the game draws today: replacements = their atlas slot, characters = the 16x24 frame
+  const atlas = JSON.parse(readFileSync(join(repo, "public/assets/props/props.json"), "utf8")).sprites;
+  for (const a of manifest.assets) {
+    if (a.category === "character") assert.deepEqual([a.targetWidth, a.targetHeight], [16, 24], a.id);
+    for (const n of a.replaces || []) {
+      assert.ok(atlas[n].w <= a.targetWidth && atlas[n].h <= a.targetHeight, `${a.id} vs ${n}`);
+    }
+    if (a.replaces?.length) {
+      assert.ok(a.replaces.some((n) => atlas[n].w === a.targetWidth && atlas[n].h === a.targetHeight), `${a.id} matches an atlas slot`);
+    }
+  }
   for (const a of manifest.assets) assert.ok(ALLOWED_ASPECTS.includes(nearestAspect(a.targetWidth, a.targetHeight)), a.id);
   assert.equal(nearestAspect(32, 40), "4:5");
   assert.equal(nearestAspect(32, 32), "1:1");
@@ -189,12 +202,12 @@ test("gen-assets: generates only the requested ids, retries 429, writes 1x sprit
     assert.equal(calls.length, 2, "one retry after 429");
     const body = calls[1].body;
     assert.deepEqual(body.generationConfig.responseModalities, ["TEXT", "IMAGE"]);
-    assert.equal(body.generationConfig.imageConfig.aspectRatio, "4:5");
+    assert.equal(body.generationConfig.imageConfig.aspectRatio, "2:3");
     assert.match(calls[1].url, /gemini-nano-banana-2\.1:generateContent$/);
     assert.equal(calls[1].headers["x-goog-api-key"], key);
     const sprite = decodePng(readFileSync(join(root, "public/assets/sprites/boss_cat.png")));
-    assert.equal(sprite.width, 32);
-    assert.equal(sprite.height, 40);
+    assert.equal(sprite.width, 16);
+    assert.equal(sprite.height, 24);
     const index = JSON.parse(readFileSync(join(root, "public/assets/sprites/index.json"), "utf8"));
     assert.equal(index.sprites.boss_cat.report.native, "20x26");
     assert.ok(existsSync(join(root, "art/sprites/raw/boss_cat.png")), "raw kept for --reprocess");
@@ -263,6 +276,97 @@ test("lighting: day → dusk → night gets darker and more glow-driven; glow is
   for (let d = 0; d < 20; d += 0.25) levels.add(glowBands(d, 20));
   assert.deepEqual([...levels].sort(), [0.12, 0.3, 0.55]);
   assert.equal(glowBands(20, 20), 0);
+});
+
+// ── 수동 원본 정규화 (norm-sprites) ──────────────────────
+/** Same fake art, but everything outside the drawing becomes a gray/white checkerboard or real transparency. */
+function restyleBackground(img, mode, pad = 30) {
+  const out = { width: img.width, height: img.height, data: new Uint8ClampedArray(img.data) };
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    const inside = x >= pad && y >= pad && x < img.width - pad && y < img.height - pad;
+    if (inside) continue;
+    const o = (y * img.width + x) * 4;
+    if (mode === "checker") { const v = ((x >> 4) + (y >> 4)) % 2 ? 204 : 255; out.data[o] = out.data[o + 1] = out.data[o + 2] = v; }
+    else out.data[o + 3] = 0;
+  }
+  return out;
+}
+
+function encodePng16(img) {
+  const { width: w, height: h, data } = img;
+  const raw = Buffer.alloc((w * 8 + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) {
+    const v = data[(y * w + x) * 4 + c];
+    raw.writeUInt16BE(v * 257, y * (w * 8 + 1) + 1 + x * 8 + c * 2);
+  }
+  const chunk = (type, body) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(body.length);
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(Buffer.concat([Buffer.from(type), body])) >>> 0);
+    return Buffer.concat([len, Buffer.from(type), body, crc]);
+  };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 16; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+test("manual inputs: checkerboard and already-transparent backgrounds key cleanly; corner watermark islands are dropped", () => {
+  const asset = { targetWidth: 32, targetHeight: 40, anchor: "bottom-center" };
+  const base = fakeAiImage(logicalArt(20, 26), 12.4);
+  const checker = processSprite(restyleBackground(base, "checker"), asset);
+  assert.equal(checker.report.background, "checkerboard");
+  assert.equal(checker.report.native, "20x26");
+
+  const clear = restyleBackground(base, "clear");
+  for (let y = clear.height - 14; y < clear.height - 4; y++) for (let x = clear.width - 14; x < clear.width - 4; x++) {
+    const o = (y * clear.width + x) * 4; clear.data.set([250, 250, 250, 255], o);   // sparkle watermark
+  }
+  const t = processSprite(clear, asset);
+  assert.equal(t.report.background, "transparent");
+  assert.ok(t.report.droppedIslandPx >= 100);
+  assert.equal(t.report.native, "20x26");
+  assert.equal(t.report.keyColor, null);
+});
+
+test("png decoder reads 16-bit RGBA (high byte)", () => {
+  const img = fakeAiImage(logicalArt(6, 5), 3, 2);
+  const back = decodePng(encodePng16(img));
+  assert.deepEqual([...back.data], [...img.data]);
+});
+
+test("norm-sprites: no API; reads raw/, rescues sources dropped into public/assets/sprites, reports bad names/formats", async () => {
+  const root = tempProject();
+  try {
+    mkdirSync(join(root, "art/sprites/raw"), { recursive: true });
+    mkdirSync(join(root, "public/assets/sprites"), { recursive: true });
+    const base = fakeAiImage(logicalArt(20, 26), 12.4);
+    writeFileSync(join(root, "art/sprites/raw/kiosk.png"), encodePng(restyleBackground(base, "checker")));
+    writeFileSync(join(root, "public/assets/sprites/guest_rabbit.png"), encodePng(base));   // big source in the wrong place
+    writeFileSync(join(root, "art/sprites/raw/plant_tall.jpg"), Buffer.from([0xff, 0xd8, 0xff]));
+    writeFileSync(join(root, "art/sprites/raw/kiosk_v2_final.png"), encodePng(base));
+    const lines = [];
+    const r = await normRun([], { root, log: (s) => lines.push(String(s)) });
+    const out = lines.join("\n");
+    assert.equal(r.ok, false, "a non-PNG input marks the run as not clean");
+    assert.deepEqual(r.results.map((x) => [x.id, x.status]).sort(), [["guest_rabbit", "ok"], ["kiosk", "ok"]]);
+    assert.ok(existsSync(join(root, "art/sprites/raw/guest_rabbit.png")), "source moved to raw/");
+    const kiosk = decodePng(readFileSync(join(root, "public/assets/sprites/kiosk.png")));
+    assert.deepEqual([kiosk.width, kiosk.height], [16, 32]);
+    const index = JSON.parse(readFileSync(join(root, "public/assets/sprites/index.json"), "utf8"));
+    assert.equal(index.sprites.kiosk.model, "manual");
+    assert.match(out, /plant_tall\.jpg\s+PNG가 아닙니다/);
+    assert.match(out, /kiosk_v2_final\.png.*kiosk\.png 로 바꾸면/);
+
+    const again = await normRun(["--only=kiosk"], { root, log: () => {} });   // idempotent re-run, sprite stays put
+    assert.equal(again.results[0].status, "ok");
+    assert.ok(existsSync(join(root, "public/assets/sprites/kiosk.png")));
+    await assert.rejects(normRun(["--only=nope"], { root, log: () => {} }), /nope/);
+
+    await normRun(["--prompts-out=docs/req.md"], { root, log: () => {} });
+    const sheet = readFileSync(join(root, "docs/req.md"), "utf8");
+    for (const a of manifest.assets) assert.ok(sheet.includes(`\`${a.id}.png\``), a.id);
+    assert.match(sheet, /#FF00FF/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("new pipeline and runtime files contain no system emoji", () => {

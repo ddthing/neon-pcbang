@@ -41,13 +41,45 @@ export function detectBackground(img) {
   return [med(rs), med(gs), med(bs)];
 }
 
-const dist = (data, o, c) => Math.hypot(data[o] - c[0], data[o + 1] - c[1], data[o + 2] - c[2]);
+const dist1 = (data, o, c) => Math.hypot(data[o] - c[0], data[o + 1] - c[1], data[o + 2] - c[2]);
 
 /**
- * Flood-fill from every border pixel through pixels within `tolerance` of `bg` and make them transparent.
- * A second, looser pass (`haloTolerance`) eats the anti-aliased fringe touching removed pixels.
+ * What surrounds the drawing, judged from the outermost pixel ring:
+ *  - transparent: already-cut-out PNG (most of the border has alpha < 128) → no color keying
+ *  - colors: one solid key color, or two light neutral colors = fake "transparency" checkerboard
+ *    that chat image tools often paint instead of real alpha
+ */
+export function analyzeBorder(img) {
+  const { width: w, height: h, data } = img;
+  let total = 0, clear = 0;
+  const buckets = new Map();
+  const take = (x, y) => {
+    const o = (y * w + x) * 4;
+    total++;
+    if (data[o + 3] < 128) { clear++; return; }
+    const key = ((data[o] >> 4) << 8) | ((data[o + 1] >> 4) << 4) | (data[o + 2] >> 4);
+    const b = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+    b.n++; b.r += data[o]; b.g += data[o + 1]; b.b += data[o + 2];
+    buckets.set(key, b);
+  };
+  for (let x = 0; x < w; x++) { take(x, 0); take(x, h - 1); }
+  for (let y = 1; y < h - 1; y++) { take(0, y); take(w - 1, y); }
+  if (clear / total > 0.6) return { transparent: true, colors: [] };
+  const top = [...buckets.values()].sort((a, b) => b.n - a.n).map((b) => ({ share: b.n / (total - clear), c: [b.r / b.n, b.g / b.n, b.b / b.n].map(Math.round) }));
+  const neutralLight = (c) => Math.max(...c) - Math.min(...c) < 24 && (c[0] + c[1] + c[2]) / 3 > 150;
+  if (top[1] && top[1].share > 0.15 && neutralLight(top[0].c) && neutralLight(top[1].c)) {
+    return { transparent: false, colors: [top[0].c, top[1].c], checkerboard: true };
+  }
+  return { transparent: false, colors: [detectBackground(img)] };
+}
+
+/**
+ * Flood-fill from every border pixel through pixels within `tolerance` of `bg` (one color or a list)
+ * and make them transparent. A second, looser pass (`haloTolerance`) eats the anti-aliased fringe.
  */
 export function keyBackground(img, bg, { tolerance = 70, haloTolerance = 120 } = {}) {
+  const keys = Array.isArray(bg[0]) ? bg : [bg];
+  const dist = (data, o) => Math.min(...keys.map((c) => dist1(data, o, c)));
   const out = clone(img);
   const { width: w, height: h, data } = out;
   const removed = new Uint8Array(w * h);
@@ -57,7 +89,7 @@ export function keyBackground(img, bg, { tolerance = 70, haloTolerance = 120 } =
     const i = y * w + x;
     if (removed[i]) return;
     const o = i * 4;
-    if (data[o + 3] === 0 || dist(data, o, bg) <= tol) { removed[i] = 1; stack.push(i); }
+    if (data[o + 3] === 0 || dist(data, o) <= tol) { removed[i] = 1; stack.push(i); }
   };
   for (let x = 0; x < w; x++) { tryPush(x, 0, tolerance); tryPush(x, h - 1, tolerance); }
   for (let y = 0; y < h; y++) { tryPush(0, y, tolerance); tryPush(w - 1, y, tolerance); }
@@ -72,7 +104,7 @@ export function keyBackground(img, bg, { tolerance = 70, haloTolerance = 120 } =
     const i = y * w + x;
     if (removed[i]) continue;
     const touches = (x > 0 && removed[i - 1]) || (x < w - 1 && removed[i + 1]) || (y > 0 && removed[i - w]) || (y < h - 1 && removed[i + w]);
-    if (touches && dist(data, i * 4, bg) <= haloTolerance) halo.push(i);
+    if (touches && dist(data, i * 4) <= haloTolerance) halo.push(i);
   }
   for (const i of halo) removed[i] = 1;
   let count = 0;
@@ -256,6 +288,10 @@ export function detectGrid(trimmed, { colorVariety = 48, targetW = 32, targetH =
   } catch { /* snap failed: rely on edges */ }
   const eg = edgeGrid(trimmed, targetW, targetH);
   if (eg && !candidates.some((c) => c.cols === eg.cols && c.rows === eg.rows)) candidates.push(eg);
+  // Hand-made input may already be 1× pixel art (one source pixel = one game pixel)
+  if (trimmed.width <= targetW * 2.5 && trimmed.height <= targetH * 2.5) {
+    candidates.push({ cols: trimmed.width, rows: trimmed.height, via: "1x" });
+  }
   if (!candidates.length) return { cols: trimmed.width, rows: trimmed.height, via: "none" };
   if (candidates.length === 1) return candidates[0];
   for (const c of candidates) c.error = reconstructionError(trimmed, c.cols, c.rows);
@@ -306,22 +342,65 @@ export function placeOnCanvas(img, targetW, targetH, anchor = "bottom-center") {
   return { image: out, offset: { x: ox, y: oy } };
 }
 
-/** Whole post-process for one generated image. */
+/**
+ * Drop opaque islands much smaller than the main drawing (corner watermarks such as the Gemini app's
+ * sparkle, stray specks). 8-connected; islands under `minShare` of the largest one are cleared.
+ */
+export function removeSmallIslands(img, minShare = 0.02) {
+  const out = clone(img);
+  const { width: w, height: h, data } = out;
+  const label = new Int32Array(w * h).fill(-1);
+  const sizes = [];
+  const stack = [];
+  for (let s = 0; s < w * h; s++) {
+    if (label[s] !== -1 || data[s * 4 + 3] < 128) continue;
+    const id = sizes.length;
+    let n = 0;
+    label[s] = id; stack.push(s);
+    while (stack.length) {
+      const i = stack.pop(); n++;
+      const x = i % w, y = (i / w) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = ny * w + nx;
+        if (label[j] === -1 && data[j * 4 + 3] >= 128) { label[j] = id; stack.push(j); }
+      }
+    }
+    sizes.push(n);
+  }
+  if (sizes.length < 2) return { image: out, dropped: 0 };
+  const keepMin = Math.max(...sizes) * minShare;
+  let dropped = 0;
+  for (let i = 0; i < w * h; i++) {
+    if (label[i] >= 0 && sizes[label[i]] < keepMin) { data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = data[i * 4 + 3] = 0; dropped++; }
+  }
+  return { image: out, dropped };
+}
+
+/** Whole post-process for one generated or hand-made image. */
 export function processSprite(raw, asset, { background = "#FF00FF" } = {}) {
-  const bg = detectBackground(raw);
+  const border = analyzeBorder(raw);
   const declared = hexToRgb(background);
-  // Prefer the declared key color when the border agrees with it; otherwise trust the border median
-  const keyColor = Math.hypot(bg[0] - declared[0], bg[1] - declared[1], bg[2] - declared[2]) < 90 ? declared : bg;
-  const { image: keyed, removed } = keyBackground(raw, keyColor);
-  const bounds = trimBounds(keyed, 128);
+  let keyed = raw, removed = 0, keyColor = null;
+  if (!border.transparent) {
+    // Prefer the declared key color when the border agrees with it; otherwise trust what the border shows
+    const bg = border.colors[0];
+    keyColor = border.checkerboard ? border.colors
+      : Math.hypot(bg[0] - declared[0], bg[1] - declared[1], bg[2] - declared[2]) < 90 ? declared : bg;
+    ({ image: keyed, removed } = keyBackground(raw, keyColor));
+  }
+  const cleaned = removeSmallIslands(binarizeAlpha(keyed));
+  const bounds = trimBounds(cleaned.image, 128);
   if (!bounds) throw new Error("background removal left nothing (is the background color right?)");
-  const trimmed = crop(binarizeAlpha(keyed), bounds);
+  const trimmed = crop(cleaned.image, bounds);
   const norm = normalizeToGrid(trimmed, asset.targetWidth, asset.targetHeight);
   const placed = placeOnCanvas(norm.image, asset.targetWidth, asset.targetHeight, asset.anchor || "bottom-center");
   return {
     image: placed.image,
     report: {
-      keyColor, removedPx: removed, source: `${raw.width}x${raw.height}`, trimmed: `${bounds.w}x${bounds.h}`,
+      background: border.transparent ? "transparent" : border.checkerboard ? "checkerboard" : "solid",
+      keyColor, removedPx: removed, droppedIslandPx: cleaned.dropped, source: `${raw.width}x${raw.height}`, trimmed: `${bounds.w}x${bounds.h}`,
       native: `${norm.native.w}x${norm.native.h}`, grid: norm.via, method: norm.method, final: `${norm.image.width}x${norm.image.height}`,
       offset: placed.offset, colors: countColors(placed.image), undersized: norm.undersized,
     },

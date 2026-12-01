@@ -24,27 +24,31 @@ export function decodePng(buf) {
     else if (type === "IEND") break;
     pos += 12 + len;
   }
-  if (bitDepth !== 8) throw new Error(`PNG bit depth ${bitDepth} not supported (8 only)`);
-  if (interlace) throw new Error("interlaced PNG not supported");
+  if (bitDepth !== 8 && !(bitDepth === 16 && colorType !== 3)) throw new Error(`PNG bit depth ${bitDepth} not supported (8 or 16 only) — 8비트 PNG로 다시 저장해 주세요`);
+  if (interlace) throw new Error("interlaced PNG not supported — 인터레이스 끄고 다시 저장해 주세요");
   const chans = { 6: 4, 2: 3, 3: 1, 0: 1, 4: 2 }[colorType];
   if (!chans) throw new Error(`PNG color type ${colorType} not supported`);
   const raw = inflateSync(Buffer.concat(idat));
-  const stride = w * chans;
+  const bps = bitDepth / 8;            // bytes per sample
+  const bpp = chans * bps;             // bytes per pixel (filter unit)
+  const stride = w * bpp;
   const out = new Uint8ClampedArray(w * h * 4);
   let prev = new Uint8Array(stride);
   for (let y = 0; y < h; y++) {
     const f = raw[y * (stride + 1)];
-    const line = Uint8Array.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
+    const full = Uint8Array.from(raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)));
     for (let i = 0; i < stride; i++) {
-      const a = i >= chans ? line[i - chans] : 0, b = prev[i], c = i >= chans ? prev[i - chans] : 0;
-      if (f === 1) line[i] = (line[i] + a) & 255;
-      else if (f === 2) line[i] = (line[i] + b) & 255;
-      else if (f === 3) line[i] = (line[i] + ((a + b) >> 1)) & 255;
+      const a = i >= bpp ? full[i - bpp] : 0, b = prev[i], c = i >= bpp ? prev[i - bpp] : 0;
+      if (f === 1) full[i] = (full[i] + a) & 255;
+      else if (f === 2) full[i] = (full[i] + b) & 255;
+      else if (f === 3) full[i] = (full[i] + ((a + b) >> 1)) & 255;
       else if (f === 4) {
         const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-        line[i] = (line[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+        full[i] = (full[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
       }
     }
+    // 16-bit: keep the high byte of each sample
+    const line = bps === 1 ? full : full.filter((_, i) => i % 2 === 0);
     for (let x = 0; x < w; x++) {
       const o = (y * w + x) * 4;
       if (colorType === 6) { out[o] = line[x * 4]; out[o + 1] = line[x * 4 + 1]; out[o + 2] = line[x * 4 + 2]; out[o + 3] = line[x * 4 + 3]; }
@@ -56,7 +60,7 @@ export function decodePng(buf) {
       } else if (colorType === 0) { out[o] = out[o + 1] = out[o + 2] = line[x]; out[o + 3] = 255; }
       else { out[o] = out[o + 1] = out[o + 2] = line[x * 2]; out[o + 3] = line[x * 2 + 1]; }
     }
-    prev = line;
+    prev = full;
   }
   return { width: w, height: h, data: out };
 }

@@ -206,7 +206,12 @@ export async function run(argv, {
     } catch (err) {
       results.push({ id: asset.id, status: "failed", error: String(err.message).slice(0, 200) });
       log(`  ✗ ${asset.id}  ${err.status ? `HTTP ${err.status} ` : ""}${String(err.message).slice(0, 200)}`);
-      if (err.status === 401 || err.status === 403) throw new Error(`인증 실패 (HTTP ${err.status}). GEMINI_API_KEY 를 확인하세요.`);
+      if (err.status === 401 || err.status === 403) {
+        const billing = /billing|free tier|paid tier/i.test(String(err.message));
+        throw new Error(billing
+          ? `결제 필요 (HTTP ${err.status}). 키는 정상이지만 이 Google 프로젝트가 이미지 생성 유료 등급이 아닙니다 — https://aistudio.google.com/billing 에서 결제를 연결하세요.`
+          : `인증 실패 (HTTP ${err.status}). GEMINI_API_KEY 를 확인하세요.`);
+      }
     }
   };
 
