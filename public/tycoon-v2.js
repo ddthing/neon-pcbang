@@ -7,7 +7,9 @@ import {
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimAttendance,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, closeShop, isRecipeAvailable,
+  assignBossMove, assignBossTask,
 } from "./tycoon-engine.mjs";
+import { josa } from "./tycoon-ko.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
   INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts,
@@ -206,6 +208,10 @@ function initTycoonV2() {
   function flushEvents() {
     if (!state.events?.length) return;
     for (const ev of state.events.splice(0, state.events.length)) {
+      if (ev.kind === "bossPose") {
+        renderer.queueBossPose(ev.pose);
+        continue;
+      }
       if (ev.kind === "achv") {
         spawnToast(ev.text, "achv");
         renderAchvBadge();
@@ -439,17 +445,31 @@ function initTycoonV2() {
     ]);
   }
 
+  function syncBackdrop() {
+    const bd = document.getElementById("tv2-backdrop");
+    if (bd) bd.hidden = !(activeTab || activeNpc);
+  }
+
+  function closeDialogue() {
+    activeNpc = null;
+    const panel = document.getElementById("tv2-dialogue");
+    if (panel) panel.hidden = true;
+    syncBackdrop();
+  }
+
   function openSheet(tabId) {
     if (activeTab === tabId) {
       closeSheet();
       return;
     }
+    if (activeNpc) closeDialogue();
     activeTab = tabId;
     document.querySelectorAll("[data-tab]").forEach((t) => {
       t.setAttribute("aria-selected", String(t.dataset.tab === tabId));
     });
     const sheet = document.getElementById("tv2-sheet");
     if (sheet) sheet.hidden = false;
+    syncBackdrop();
     renderSheet();
   }
 
@@ -458,6 +478,7 @@ function initTycoonV2() {
     document.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-selected", "false"));
     const sheet = document.getElementById("tv2-sheet");
     if (sheet) sheet.hidden = true;
+    syncBackdrop();
   }
 
   function enterBuildMode(itemId) {
@@ -903,7 +924,7 @@ function initTycoonV2() {
     return b;
   };
   const after = (ok) => { if (ok) { flushEvents(); persistLocalSave(state); renderHud(); renderSheet(); } };
-  const lockedNote = (key, what) => mk("p", "tv2-pl-note", `${what}은(는) 매장 Lv.${BALANCE.unlockLevel[key]}에 열려요 (지금 Lv.${state.level}).`);
+  const lockedNote = (key, what) => mk("p", "tv2-pl-note", `${josa(what, "은/는")} 매장 Lv.${BALANCE.unlockLevel[key]}에 열려요 (지금 Lv.${state.level}).`);
 
   /** 배치 탭: 소음 현황 + 히트맵 토글 */
   function renderNoisePanel(body) {
@@ -1212,7 +1233,16 @@ function initTycoonV2() {
     body.append(pHead, swapNote, slots, pGrid, aHead, chips, aGrid);
   }
 
+  const HEART_REACTIONS = [
+    "\"아직 조금 낯설지만 여기 PC방 포근하네요!\"",
+    "\"요즘 자주 오게 되는 것 같아요, 반가워요!\"",
+    "\"사장님 얼굴 보니까 기분이 좋아졌어요!\"",
+    "\"여긴 내 최애 아지트예요! 매일 오고 싶어요!\"",
+    "\"사장님 최고! 평생 길모퉁이 PC방 단골할게요!\"",
+  ];
+
   function showNpcDialogue(c) {
+    if (activeTab) closeSheet();
     activeNpc = c;
     const panel = document.getElementById("tv2-dialogue");
     if (!panel || !c) return;
@@ -1224,12 +1254,19 @@ function initTycoonV2() {
     document.getElementById("tv2-dlg-role").textContent = c.role;
     const heartsEl = document.getElementById("tv2-dlg-hearts");
     heartsEl.replaceChildren(...Array.from({ length: 5 }, (_, i) => iconEl(i < f.hearts ? "heart" : "heart_empty", 1)));
-    heartsEl.setAttribute("aria-label", `친밀도 ${Math.min(5, f.hearts)}/5`);
+    heartsEl.setAttribute("aria-label", `친밀도 ${Math.min(5, f.hearts)}/5 — 눌러서 손님 반응 보기`);
     document.getElementById("tv2-dlg-text").textContent = c._reply || `${c.lines?.[0] || "안녕하세요!"} (${season.name})`;
+    const talkBtn = document.getElementById("tv2-dlg-talk");
+    if (talkBtn) {
+      const talkedToday = f.talkedDay >= state.day;
+      talkBtn.disabled = talkedToday;
+      setIconLabel(talkBtn, "chat", talkedToday ? "오늘 대화 완료" : "수다 떨기 (친밀도 +1)");
+    }
     const giftBtn = document.getElementById("tv2-dlg-gift");
     giftBtn.disabled = f.giftedDay >= state.day || state.gold < 25;
     setIconLabel(giftBtn, "gift", f.giftedDay >= state.day ? "선물 완료 ✓" : "간식 선물 (25 G)");
     panel.hidden = false;
+    syncBackdrop();
   }
 
   function showLedgerModal() {
@@ -1401,9 +1438,8 @@ function initTycoonV2() {
     if (vipEl) vipEl.hidden = !ss.vip;
     if (resEl) { resEl.hidden = true; resEl.textContent = ""; }
 
-    // Walk boss to open kitchen stove while cooking
-    state.boss.targetX = KITCHEN_ANCHOR.x;
-    state.boss.targetY = KITCHEN_ANCHOR.y;
+    // Walk boss to open kitchen stove while cooking (A* pathfinding)
+    assignBossMove(state, KITCHEN_ANCHOR.x, KITCHEN_ANCHOR.y);
     playChime("tap");
 
     stage.replaceChildren();
@@ -1640,8 +1676,15 @@ function initTycoonV2() {
     }
   });
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (cookSession && !cookSession.done) { e.preventDefault(); closeCookingMinigame(); return; }
+      if (noticeOpen && !state.closure) { e.preventDefault(); hideNotice(); return; }
+      if (activeNpc) { e.preventDefault(); closeDialogue(); return; }
+      if (activeTab) { e.preventDefault(); closeSheet(); return; }
+      if (buildItemId) { e.preventDefault(); exitBuildMode(); return; }
+      return;
+    }
     if (!cookSession || cookSession.done) return;
-    if (e.key === "Escape") { e.preventDefault(); closeCookingMinigame(); return; }
     if (cookSession.mode === "timing" && (e.code === "Space" || e.key === "Enter")) {
       e.preventDefault();
       cookSession.triggerStop();
@@ -1661,6 +1704,19 @@ function initTycoonV2() {
     }
   });
   document.getElementById("tv2-cook-close")?.addEventListener("click", closeCookingMinigame);
+  document.getElementById("tv2-cook")?.addEventListener("click", (e) => {
+    if (e.target === e.currentTarget && cookSession && !cookSession.done) closeCookingMinigame();
+  });
+  document.getElementById("tv2-notice")?.addEventListener("click", (e) => {
+    if (e.target === e.currentTarget && noticeOpen && !state.closure) hideNotice();
+  });
+  const backdropEl = document.getElementById("tv2-backdrop");
+  backdropEl?.addEventListener("pointerdown", (e) => { e.stopPropagation(); });
+  backdropEl?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (activeNpc) closeDialogue();
+    if (activeTab) closeSheet();
+  });
 
   // 카메라 제스처: 한 손가락 드래그 = 이동, 두 손가락 = 핀치 줌, 휠 = 줌. 짧은 탭만 클릭으로 처리
   let tapStart = null;
@@ -1672,7 +1728,10 @@ function initTycoonV2() {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
+  const isOverlayOpen = () => Boolean(activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen);
+
   canvas.addEventListener("pointerdown", (e) => {
+    if (isOverlayOpen()) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -1739,6 +1798,11 @@ function initTycoonV2() {
   }, { passive: false });
 
   canvas.addEventListener("pointerup", (e) => {
+    if (isOverlayOpen()) {
+      pointers.delete(e.pointerId);
+      tapStart = null;
+      return;
+    }
     if (endPointer(e)) return;
     if (tapStart && tapStart.id === e.pointerId) {
       const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
@@ -1773,10 +1837,10 @@ function initTycoonV2() {
         startCookingMinigame(hit.seatId);
         return;
       }
-      const act = resolveSeatAction(state, hit.seatId, { byStaff: false });
-      if (act.ok) {
-        renderer.queueBossPose("serve_clean");
-        flushEvents(); persistLocalSave(state); renderHud(); renderQuests();
+      const kind = ss?.need === "repair" ? "repair" : (ss?.dirty && !ss?.occupantId ? "clean" : null);
+      if (kind) {
+        const act = assignBossTask(state, { kind, seatId: hit.seatId });
+        if (act.ok) playChime("tap");
       }
       return;
     }
@@ -1793,9 +1857,8 @@ function initTycoonV2() {
       showNpcDialogue(hit.data);
       return;
     }
-    // Tap walkable floor -> walk playable Boss character there!
-    state.boss.targetX = Math.max(24, Math.min(WORLD_W - 24, wx));
-    state.boss.targetY = Math.max(56, Math.min(WORLD_H - 24, wy));
+    // Tap walkable floor -> walk playable Boss character there via A* pathfinding!
+    assignBossMove(state, Math.max(24, Math.min(WORLD_W - 24, wx)), Math.max(56, Math.min(WORLD_H - 24, wy)));
   });
 
   // Bind UI Buttons
@@ -1829,17 +1892,32 @@ function initTycoonV2() {
   document.getElementById("tv2-sheet-close")?.addEventListener("click", closeSheet);
   document.getElementById("tv2-build-done")?.addEventListener("click", exitBuildMode);
 
-  document.getElementById("tv2-dlg-close")?.addEventListener("click", () => {
-    activeNpc = null;
-    document.getElementById("tv2-dialogue").hidden = true;
+  document.getElementById("tv2-dlg-close")?.addEventListener("click", closeDialogue);
+  document.getElementById("tv2-dlg-hearts")?.addEventListener("click", () => {
+    if (!activeNpc) return;
+    const f = state.friendships[activeNpc.townId] || { hearts: 1, talkedDay: 0, giftedDay: 0 };
+    const idx = Math.max(0, Math.min(HEART_REACTIONS.length - 1, (f.hearts || 1) - 1));
+    activeNpc._reply = `${HEART_REACTIONS[idx]} (친밀도 ${Math.min(5, f.hearts)}/5)`;
+    document.getElementById("tv2-dlg-text").textContent = activeNpc._reply;
+    const heartsEl = document.getElementById("tv2-dlg-hearts");
+    if (heartsEl) {
+      heartsEl.classList.remove("is-pop");
+      void heartsEl.offsetWidth;
+      heartsEl.classList.add("is-pop");
+    }
+    playChime("heart");
+    renderer.spawnFx("heart", activeNpc.x, activeNpc.y - 24);
+    spawnFloat(activeNpc.x, activeNpc.y - 30, `친밀도 ${Math.min(5, f.hearts)}/5`, "heart", "heart");
   });
   document.getElementById("tv2-dlg-talk")?.addEventListener("click", () => {
     if (!activeNpc) return;
     const res = talkToNpc(state, activeNpc.townId);
+    if (!res.firstToday) {
+      showNpcDialogue(activeNpc);
+      return;
+    }
     renderer.queueBossPose("happy_chat");
-    activeNpc._reply = res.firstToday
-      ? `${activeNpc.name}와(과) 즐겁게 인사했어요! (친밀도 ${res.hearts}/5)`
-      : `"오늘 매장 분위기 최고예요 사장님!" (친밀도 ${res.hearts}/5)`;
+    activeNpc._reply = `${josa(activeNpc.name, "와/과")} 즐겁게 인사했어요! (친밀도 ${res.hearts}/5)`;
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); showNpcDialogue(activeNpc);
   });
   document.getElementById("tv2-dlg-gift")?.addEventListener("click", () => {

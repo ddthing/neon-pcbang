@@ -36,6 +36,7 @@ export function normalizeV3(raw) {
   s.snack = { ...base.snack, ...(raw.snack || {}), stock: { ...base.snack.stock, ...(raw.snack?.stock || {}) } };
   if (!Array.isArray(s.snack.sets)) s.snack.sets = [];
   s.eventsMeta = { ...base.eventsMeta, ...(raw.eventsMeta || {}) };
+  s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   ensureMeta(s);
   if (!Array.isArray(s.quests) || s.quests.some((q) => !questDef(q?.id))) s.quests = rollQuests(s.level, s.day);
   hydrateCustomers(s);
@@ -120,7 +121,9 @@ export function serializeSave(state) {
   const pack = (histLen) => JSON.stringify({
     ...state,
     events: [],
-    customers: (state.customers || []).map(({ lines, ...c }) => c),
+    boss: state.boss ? { x: state.boss.x, y: state.boss.y, dir: state.boss.dir, targetX: state.boss.targetX, targetY: state.boss.targetY, task: state.boss.task || null } : state.boss,
+    customers: (state.customers || []).map(({ lines, path, ...c }) => c),
+    staffEntities: (state.staffEntities || []).map(({ path, ...st }) => st),
     econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
   });
   let out = pack(14);

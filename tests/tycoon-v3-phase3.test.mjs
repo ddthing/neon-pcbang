@@ -85,7 +85,8 @@ test("no system emoji in the tycoon UI, engine, renderer, styles or the tycoon m
     "public/tycoon-v2.js", "public/tycoon-engine.mjs", "public/tycoon-renderer.js", "public/tycoon-v2.css",
     "public/tycoon-balance.mjs", "public/tycoon-economy.mjs", "public/tycoon-achievements.mjs", "public/tycoon-quests.mjs",
     "public/tycoon-save.mjs", "public/tycoon-noise.mjs", "public/tycoon-pricing.mjs", "public/tycoon-staffmgmt.mjs",
-    "public/tycoon-snackbar.mjs", "public/tycoon-events.mjs", "public/pixel-icons.mjs", "public/pixel-tiles-tycoon.mjs", "public/tycoon-camera.mjs",
+    "public/tycoon-snackbar.mjs", "public/tycoon-events.mjs", "public/tycoon-ko.mjs", "public/tycoon-pathfind.mjs",
+    "public/pixel-icons.mjs", "public/pixel-tiles-tycoon.mjs", "public/tycoon-camera.mjs",
   ];
   for (const f of files) {
     const lines = read(f).split("\n");

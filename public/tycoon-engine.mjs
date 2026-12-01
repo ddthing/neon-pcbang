@@ -17,6 +17,7 @@ import {
 } from "./tycoon-staffmgmt.mjs";
 import { freshSnack, orderCost, pickRecipe, setFollowUp, rollTrends, snackOvernight } from "./tycoon-snackbar.mjs";
 import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects } from "./tycoon-events.mjs";
+import { getNavGrid, findPath } from "./tycoon-pathfind.mjs";
 
 export const WORLD_W = 800;
 export const WORLD_H = 560;
@@ -366,7 +367,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     staffEntities: [],
     seatStates: {}, // seatId -> { occupantId, need: "order"|"repair"|null, recipeId, vip, dirty: bool, progress: 0..1 }
     customers: [],
-    boss: { x: 420, y: 486, dir: "down", targetX: 420, targetY: 486 },
+    boss: { x: 420, y: 486, dir: "down", targetX: 420, targetY: 486, path: [], task: null },
     friendships: {},
     quests: rollQuests(1, 1),
     ledger: freshLedger(),
@@ -620,7 +621,7 @@ function customerAt(state, seatId) {
 
 const clampSat = (v) => Math.max(0, Math.min(100, v));
 
-export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.now(), cookQuality = "good" } = {}) {
+export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.now(), cookQuality = "good", skipMove = false } = {}) {
   const ss = state.seatStates[seatId];
   const seat = getSeatDef(seatId);
   if (!ss || !seat) return { ok: false };
@@ -633,7 +634,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     if (state.combo >= 2) comboMult = Math.min(1.4, 1 + (state.combo - 1) * 0.1);
   }
   const moveBoss = (dy) => {
-    if (byStaff) return;
+    if (byStaff || skipMove) return;
     state.boss.targetX = seat.x;
     state.boss.targetY = Math.min(WORLD_H - 32, seat.y + dy);
   };
@@ -694,6 +695,9 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
 
   if (ss.need === "repair") {
     ss.need = null;
+    ss.repairLockedBy = null;
+    const cust = customerAt(state, seatId);
+    if (cust) cust.needChecked = true;
     state.ledger.repaired += 1;
     state.stats.repaired += 1;
     state.meta.stats.repaired += 1;
@@ -766,6 +770,18 @@ export function giftNpc(state, townId) {
   return { ok: true, hearts: f.hearts };
 }
 
+const NAV_LAYOUT = {
+  zones: ZONES,
+  counterBox: COUNTER_BOX,
+  entrance: ENTRANCE,
+  kitchenAnchor: KITCHEN_ANCHOR,
+  furnitureCatalog: FURNITURE_CATALOG,
+};
+
+export function getStateNavGrid(state) {
+  return getNavGrid(state, NAV_LAYOUT);
+}
+
 function movePoint(entity, tx, ty, speed, dt) {
   const dx = tx - entity.x;
   const dy = ty - entity.y;
@@ -780,6 +796,94 @@ function movePoint(entity, tx, ty, speed, dt) {
   entity.y += (dy / dist) * step;
   entity.dir = Math.abs(dy) > Math.abs(dx) * 1.1 ? (dy < 0 ? "up" : "down") : (dx < 0 ? "left" : "right");
   return false;
+}
+
+/** A* 웨이포인트 배열을 따라 이동 (코너에서 남은 이동 거리를 다음 구간으로 자연스럽게 이어줌) */
+function stepAlongPath(entity, speed, dt) {
+  const path = entity.path;
+  if (!Array.isArray(path) || path.length === 0) return true;
+  let budget = speed * dt;
+  while (path.length > 0 && budget > 0) {
+    const wp = path[0];
+    const dx = wp.x - entity.x;
+    const dy = wp.y - entity.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= 1.5) {
+      entity.x = wp.x;
+      entity.y = wp.y;
+      path.shift();
+      continue;
+    }
+    entity.dir = Math.abs(dy) > Math.abs(dx) * 1.1 ? (dy < 0 ? "up" : "down") : (dx < 0 ? "left" : "right");
+    if (budget >= dist) {
+      entity.x = wp.x;
+      entity.y = wp.y;
+      budget -= dist;
+      path.shift();
+    } else {
+      entity.x += (dx / dist) * budget;
+      entity.y += (dy / dist) * budget;
+      budget = 0;
+    }
+  }
+  return path.length === 0;
+}
+
+function releaseRepairLock(state, owner) {
+  for (const ss of Object.values(state.seatStates || {})) {
+    if (ss && ss.repairLockedBy === owner) ss.repairLockedBy = null;
+  }
+}
+
+export function isRepairActivelyAssigned(state, seatId) {
+  const ss = state.seatStates?.[seatId];
+  if (!ss || ss.need !== "repair") return false;
+  if (state.boss?.task?.kind === "repair" && state.boss.task.seatId === seatId) return true;
+  for (const stf of state.staffEntities || []) {
+    if (stf.type === "tech_squirrel" && stf.targetSeatId === seatId && !isAbsent(state, "tech_squirrel") && onShift(state, "tech_squirrel")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 사장님 이동 지시 (A* 우회 경로 생성 + 기존 작업 취소) */
+export function assignBossMove(state, tx, ty) {
+  if (state.boss.task?.kind === "repair") releaseRepairLock(state, "boss");
+  state.boss.task = null;
+  const grid = getStateNavGrid(state);
+  const path = findPath(grid, state.boss.x, state.boss.y, tx, ty);
+  const last = path[path.length - 1] || { x: state.boss.x, y: state.boss.y };
+  state.boss.path = path;
+  state.boss.targetX = last.x;
+  state.boss.targetY = last.y;
+  return { ok: true, path, target: last };
+}
+
+/** 사장님 좌석 작업(청소/수리) 지시: A* 이동 후 도착 시 자동 처리, 수리 지정 즉시 타이머 일시정지 */
+export function assignBossTask(state, task) {
+  const kind = task?.kind;
+  const seatId = task?.seatId;
+  const seat = getSeatDef(seatId);
+  const ss = state.seatStates?.[seatId];
+  if (!seat || !ss) return { ok: false, reason: "invalid" };
+  if (kind === "repair" && ss.need !== "repair") return { ok: false, reason: "state" };
+  if (kind === "clean" && (!ss.dirty || ss.occupantId)) return { ok: false, reason: "state" };
+  if (kind !== "repair" && kind !== "clean") return { ok: false, reason: "kind" };
+
+  releaseRepairLock(state, "boss");
+  if (kind === "repair") ss.repairLockedBy = "boss";
+
+  const goalX = seat.x;
+  const goalY = Math.min(WORLD_H - 24, seat.y + 12);
+  const grid = getStateNavGrid(state);
+  const path = findPath(grid, state.boss.x, state.boss.y, goalX, goalY);
+  const last = path[path.length - 1] || { x: goalX, y: goalY };
+  state.boss.task = { kind, seatId };
+  state.boss.path = path;
+  state.boss.targetX = last.x;
+  state.boss.targetY = last.y;
+  return { ok: true, kind, seatId, path };
 }
 
 function pickTownCharacter(state) {
@@ -819,11 +923,13 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false } = {})
     x: ENTRANCE.x + (Math.random() * 24 - 12),
     y: ENTRANCE.y,
     dir: "up",
+    path: [],
     stayDuration: stay,
     elapsed: 0,
     needChecked: false,
     sat: clampSat(sat ?? (BALANCE.sat.start + decorSat + (regular ? BALANCE.sat.regularBonus : 0))),
   };
+  c.path = findPath(getStateNavGrid(state), c.x, c.y, seat.x, seat.y);
   state.customers.push(c);
   state.ledger.guests += 1;
   state.meta.stats.guests += 1;
@@ -839,7 +945,8 @@ function checkoutCustomer(state, c, seat, usedSec = null) {
   const billedSec = Math.max(0, (usedSec ?? c.stayDuration) - (c.outageSec || 0));
   const hours = (billedSec * BALANCE.gameMinPerSec) / 60;
   const rate = BALANCE.zoneHourlyRate[seat.zoneId] || 10;
-  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c));
+  const noiseMult = c.noiseHit ? (BALANCE.noise.complaintFeeMult ?? 1) : 1;
+  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c) * noiseMult);
   const pendingNeed = ss?.need || null;
   const peak = isPeakTime(state.minutes);
   let fee = fullFee;
@@ -877,6 +984,7 @@ function checkoutCustomer(state, c, seat, usedSec = null) {
   if (ss) {
     ss.occupantId = null;
     ss.need = null;
+    ss.repairLockedBy = null;
     ss.recipeId = null;
     ss.vip = false;
     ss.progress = 0;
@@ -900,10 +1008,46 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
 
   stepEvents(state);
   const fx = eventEffects(state);
+  const navGrid = getStateNavGrid(state);
 
-  // Boss walking smoothly toward clicked target
-  if (Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2) {
-    movePoint(state.boss, state.boss.targetX, state.boss.targetY, 130, Math.min(0.25, dtSec));
+  // Boss walking smoothly along A* path (fallback to direct move if targetX/Y set directly)
+  const bossDt = Math.min(0.25, dtSec);
+  let bossReached = false;
+  if (Array.isArray(state.boss.path) && state.boss.path.length > 0) {
+    bossReached = stepAlongPath(state.boss, 138, bossDt);
+    if (bossReached) {
+      state.boss.targetX = state.boss.x;
+      state.boss.targetY = state.boss.y;
+    }
+  } else if (Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2) {
+    bossReached = movePoint(state.boss, state.boss.targetX, state.boss.targetY, 138, bossDt);
+  } else {
+    bossReached = true;
+  }
+
+  // Boss assigned seat task (clean / repair) auto-resolves on arrival
+  if (state.boss.task) {
+    const { kind, seatId } = state.boss.task;
+    const seat = getSeatDef(seatId);
+    const ss = state.seatStates[seatId];
+    const valid = seat && ss && (
+      (kind === "repair" && ss.need === "repair") ||
+      (kind === "clean" && ss.dirty && !ss.occupantId)
+    );
+    if (!valid) {
+      if (ss?.repairLockedBy === "boss") ss.repairLockedBy = null;
+      state.boss.task = null;
+    } else {
+      const nearSeat = Math.hypot(seat.x - state.boss.x, Math.min(WORLD_H - 24, seat.y + 12) - state.boss.y) <= 24;
+      if (bossReached || nearSeat) {
+        const act = resolveSeatAction(state, seatId, { byStaff: false, now, skipMove: true });
+        state.boss.task = null;
+        state.boss.path = [];
+        state.boss.targetX = state.boss.x;
+        state.boss.targetY = state.boss.y;
+        if (act.ok) addEvent(state, { kind: "bossPose", pose: "serve_clean" });
+      }
+    }
   }
 
   const unlockedSeats = getUnlockedSeats(state);
@@ -953,8 +1097,14 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     if (!seat) { state.customers.splice(i, 1); continue; }
 
     if (c.state === "entering") {
-      const reached = movePoint(c, seat.x, seat.y, 72, effDt);
+      if (!Array.isArray(c.path) || c.path.length === 0) {
+        c.path = findPath(navGrid, c.x, c.y, seat.x, seat.y);
+      }
+      const reached = stepAlongPath(c, 72, effDt);
       if (reached) {
+        c.x = seat.x;
+        c.y = seat.y;
+        c.path = [];
         c.state = "sitting";
         c.dir = seat.dir;
         const tier = Math.max(1, Math.min(3, state.zonePcTier[seat.zoneId] || 1));
@@ -962,16 +1112,20 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         accrue(state, "power", powerPerSession(state, tier) * nightMult * fx.powerMult);
       }
     } else if (c.state === "sitting") {
-      c.elapsed += effDt;
+      const ss = state.seatStates[c.seatId];
+      const repairPaused = ss?.need === "repair" && isRepairActivelyAssigned(state, c.seatId);
+      if (!repairPaused) {
+        const elapsedScale = ss?.need === "repair" ? (BALANCE.stay.repairTimeScale ?? 0.38) : 1;
+        c.elapsed += effDt * elapsedScale;
+      }
       if (fx.outage) {
         c.outageSec = (c.outageSec || 0) + effDt;
         if (fx.outageSatPerHour) c.sat = clampSat(c.sat - fx.outageSatPerHour * (gameMin / 60));
       }
-      const ss = state.seatStates[c.seatId];
       if (ss) {
         ss.progress = Math.min(1, c.elapsed / c.stayDuration);
         if (ss.need === "order") c.sat = clampSat(c.sat - BALANCE.sat.neglectPer5Min.order * kioskCut * (gameMin / 5));
-        else if (ss.need === "repair") c.sat = clampSat(c.sat - BALANCE.sat.neglectPer5Min.repair * (gameMin / 5));
+        else if (ss.need === "repair" && !repairPaused) c.sat = clampSat(c.sat - BALANCE.sat.neglectPer5Min.repair * (gameMin / 5));
         // 세트 메뉴 후속 주문
         if (c.followUp && !ss.need && c.elapsed >= c.followUp.at && c.elapsed < c.stayDuration * 0.9) {
           ss.need = "order";
@@ -981,7 +1135,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
           c.followUp = null;
           addEvent(state, { kind: "fx", fx: "steam", x: STOVE_POINT.x, y: STOVE_POINT.y });
         }
-        if (!c.needChecked && c.elapsed > c.stayDuration * 0.36) {
+        if (!c.needChecked && !ss.need && c.elapsed > c.stayDuration * 0.36) {
           c.needChecked = true;
           const roll = Math.random();
           const pRepair = bluescreenChance(state, seat.zoneId) * fx.bluescreenMult;
@@ -993,51 +1147,89 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             addEvent(state, { kind: "fx", fx: "steam", x: STOVE_POINT.x, y: STOVE_POINT.y });
           } else if (roll < BALANCE.orderChance + pRepair) {
             ss.need = "repair";
+            ss.repairLockedBy = null;
             addEvent(state, { kind: "fx", fx: "alert", x: seat.x, y: seat.y - 44 });
           }
         }
       }
-      const walkout = c.sat <= BALANCE.sat.walkoutAt && c.elapsed >= c.stayDuration * BALANCE.sat.walkoutMinProgress;
+      const walkout = !repairPaused && c.sat <= BALANCE.sat.walkoutAt && c.elapsed >= c.stayDuration * BALANCE.sat.walkoutMinProgress;
       if (walkout && c.elapsed < c.stayDuration) {
         state.ledger.lost += 1;
         state.ledger.lostBy.walkout = (state.ledger.lostBy.walkout || 0) + 1;
         checkoutCustomer(state, c, seat, c.elapsed);
         c.state = "leaving";
-      } else if (c.elapsed >= c.stayDuration) {
+        c.path = findPath(navGrid, c.x, c.y, ENTRANCE.x, ENTRANCE.y + 8);
+      } else if (!repairPaused && c.elapsed >= c.stayDuration) {
         checkoutCustomer(state, c, seat);
         c.state = "leaving";
+        c.path = findPath(navGrid, c.x, c.y, ENTRANCE.x, ENTRANCE.y + 8);
       }
     } else if (c.state === "leaving") {
-      const done = movePoint(c, ENTRANCE.x, ENTRANCE.y + 8, 82, effDt);
+      if (!Array.isArray(c.path) || c.path.length === 0) {
+        c.path = findPath(navGrid, c.x, c.y, ENTRANCE.x, ENTRANCE.y + 8);
+      }
+      const done = stepAlongPath(c, 82, effDt);
       if (done) state.customers.splice(i, 1);
     }
   }
 
-  // Step physically walking Staff Entities (피로·교대·결근·파티션 동선 반영)
+  // Step physically walking Staff Entities (피로·교대·결근·파티션 동선·A* 우회 반영)
   const slowZones = zonesWithPartitions(state);
   for (const stf of state.staffEntities || []) {
     const def = STAFF_TYPES.find((s) => s.id === stf.type);
     const lv = state.staffHired[stf.type] || 1;
-    if (isAbsent(state, stf.type)) { stf.targetSeatId = null; continue; }
+    if (isAbsent(state, stf.type)) {
+      if (stf.type === "tech_squirrel" && stf.targetSeatId && state.seatStates[stf.targetSeatId]?.repairLockedBy === "tech_squirrel") {
+        state.seatStates[stf.targetSeatId].repairLockedBy = null;
+      }
+      stf.targetSeatId = null;
+      stf.path = [];
+      continue;
+    }
     const working = onShift(state, stf.type);
     const here = zoneContaining(stf.x, stf.y);
     const detour = here && slowZones.has(here) ? BALANCE.noise.staffSlowInPartitionZone : 1;
     const spd = (def?.speed || 62) * (1 + (lv - 1) * 0.25) * staffSpeedMult(state, stf.type) * detour;
 
     if (!working) {
+      if (stf.type === "tech_squirrel" && stf.targetSeatId && state.seatStates[stf.targetSeatId]?.repairLockedBy === "tech_squirrel") {
+        state.seatStates[stf.targetSeatId].repairLockedBy = null;
+      }
       stf.targetSeatId = null;
-      movePoint(stf, KITCHEN_ANCHOR.x - 40 + STAFF_TYPES.indexOf(def) * 14, KITCHEN_ANCHOR.y + 18, spd * 0.6, effDt);
+      const restX = KITCHEN_ANCHOR.x - 40 + STAFF_TYPES.indexOf(def) * 14;
+      const restY = KITCHEN_ANCHOR.y + 18;
+      if (Math.hypot(restX - stf.x, restY - stf.y) > 4) {
+        if (!Array.isArray(stf.path) || stf.path.length === 0) stf.path = findPath(navGrid, stf.x, stf.y, restX, restY);
+        stepAlongPath(stf, spd * 0.6, effDt);
+      }
       staffRest(state, stf.type, gameMin, { offShift: true });
       continue;
     }
 
     if (stf.type === "dog_manager") {
-      if (!stf.patrolTarget) stf.patrolTarget = { x: 400 + (Math.random() * 140 - 70), y: 240 + (Math.random() * 140 - 70) };
-      if (movePoint(stf, stf.patrolTarget.x, stf.patrolTarget.y, spd, effDt)) {
+      const PATROL_POINTS = [
+        { x: 400, y: 456 },
+        { x: 400, y: 312 },
+        { x: 400, y: 208 },
+        { x: 208, y: 208 },
+        { x: 208, y: 392 },
+        { x: 400, y: 392 },
+      ];
+      if (!stf.patrolTarget) {
+        stf.patrolIdx = 0;
+        stf.patrolTarget = PATROL_POINTS[0];
+        stf.path = findPath(navGrid, stf.x, stf.y, stf.patrolTarget.x, stf.patrolTarget.y);
+      }
+      if (!Array.isArray(stf.path) || stf.path.length === 0) {
+        stf.path = findPath(navGrid, stf.x, stf.y, stf.patrolTarget.x, stf.patrolTarget.y);
+      }
+      if (stepAlongPath(stf, spd, effDt)) {
         stf.workTimer += effDt;
         if (stf.workTimer >= 2.2) {
           stf.workTimer = 0;
-          stf.patrolTarget = { x: 260 + Math.random() * 280, y: 120 + Math.random() * 320 };
+          stf.patrolIdx = ((stf.patrolIdx || 0) + 1) % PATROL_POINTS.length;
+          stf.patrolTarget = PATROL_POINTS[stf.patrolIdx];
+          stf.path = findPath(navGrid, stf.x, stf.y, stf.patrolTarget.x, stf.patrolTarget.y);
         }
       }
       continue;
@@ -1051,9 +1243,27 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         return wantKind === "clean" ? (ss.dirty && !ss.occupantId) : (ss.need === wantKind);
       });
       if (candidates.length > 0) {
-        stf.targetSeatId = candidates[0].id;
+        // 가장 가까운 좌석 우선 (이미 사장님이 수리하러 가는 중인 좌석은 후순위)
+        candidates.sort((a, b) => {
+          const aBoss = wantKind === "repair" && state.seatStates[a.id]?.repairLockedBy === "boss" ? 1 : 0;
+          const bBoss = wantKind === "repair" && state.seatStates[b.id]?.repairLockedBy === "boss" ? 1 : 0;
+          if (aBoss !== bBoss) return aBoss - bBoss;
+          return Math.hypot(a.x - stf.x, a.y - stf.y) - Math.hypot(b.x - stf.x, b.y - stf.y);
+        });
+        const pick = candidates[0];
+        stf.targetSeatId = pick.id;
+        stf.path = findPath(navGrid, stf.x, stf.y, pick.x, Math.min(WORLD_H - 24, pick.y + 12));
+        if (stf.type === "tech_squirrel") {
+          const ssPick = state.seatStates[pick.id];
+          if (ssPick && !ssPick.repairLockedBy) ssPick.repairLockedBy = "tech_squirrel";
+        }
       } else {
-        movePoint(stf, KITCHEN_ANCHOR.x + (stf.type === "cat_server" ? 0 : -26), KITCHEN_ANCHOR.y, spd * 0.7, effDt);
+        const homeX = KITCHEN_ANCHOR.x + (stf.type === "cat_server" ? 0 : -26);
+        const homeY = KITCHEN_ANCHOR.y;
+        if (Math.hypot(homeX - stf.x, homeY - stf.y) > 4) {
+          if (!Array.isArray(stf.path) || stf.path.length === 0) stf.path = findPath(navGrid, stf.x, stf.y, homeX, homeY);
+          stepAlongPath(stf, spd * 0.7, effDt);
+        }
         staffRest(state, stf.type, gameMin);
       }
     } else {
@@ -1065,18 +1275,29 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         (stf.type === "bear_cleaner" && ss.dirty && !ss.occupantId)
       );
       if (!stillValid) {
+        if (stf.type === "tech_squirrel" && ss?.repairLockedBy === "tech_squirrel") ss.repairLockedBy = null;
         stf.targetSeatId = null;
-      } else if (movePoint(stf, targetSeat.x, targetSeat.y + 12, spd, effDt)) {
-        const { mistake } = staffWorked(state, stf.type);
-        if (!mistake) {
-          resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now });
-        } else if (stf.type === "cat_server") {
-          resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now, cookQuality: "miss" });
-          addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 실수!" });
-        } else {
-          addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 헛걸음..." });
+        stf.path = [];
+      } else {
+        const goalY = Math.min(WORLD_H - 24, targetSeat.y + 12);
+        if (!Array.isArray(stf.path) || stf.path.length === 0) {
+          stf.path = findPath(navGrid, stf.x, stf.y, targetSeat.x, goalY);
         }
-        stf.targetSeatId = null;
+        const arrived = stepAlongPath(stf, spd, effDt) || Math.hypot(targetSeat.x - stf.x, goalY - stf.y) <= 18;
+        if (arrived) {
+          const { mistake } = staffWorked(state, stf.type);
+          if (!mistake) {
+            resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now });
+          } else if (stf.type === "cat_server") {
+            resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now, cookQuality: "miss" });
+            addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 실수!" });
+          } else {
+            if (stf.type === "tech_squirrel" && ss.repairLockedBy === "tech_squirrel") ss.repairLockedBy = null;
+            addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 헛걸음..." });
+          }
+          stf.targetSeatId = null;
+          stf.path = [];
+        }
       }
     }
   }
@@ -1099,7 +1320,17 @@ export function closeShop(state) {
     }
   }
   state.customers = [];
-  for (const stf of state.staffEntities || []) stf.targetSeatId = null;
+  if (state.boss) {
+    state.boss.task = null;
+    state.boss.path = [];
+  }
+  for (const stf of state.staffEntities || []) {
+    stf.targetSeatId = null;
+    stf.path = [];
+  }
+  for (const ss of Object.values(state.seatStates || {})) {
+    if (ss) ss.repairLockedBy = null;
+  }
 }
 
 /** 정산 미리보기 (상태 변경 없음): 손익계산서 + 마감 판정 미션 + 진단 */

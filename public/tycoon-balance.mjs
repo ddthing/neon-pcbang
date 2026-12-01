@@ -19,7 +19,7 @@ export const BALANCE = Object.freeze({
 
   // ── 손님 흐름 ─────────────────────────────────────────
   spawn: { offPeak: 5.5, peak: 3.1, min: 2.2, managerCutPerLv: 0.35 },
-  stay: { min: 15, spread: 11 }, // 실초
+  stay: { min: 15, spread: 11, repairTimeScale: 0.38 }, // 실초 (블루스크린 중 경과속도 0.38× -> 수리 제한시간 ~2.6× 여유)
   gameMinPerSec: 4.6,
   regularPickChance: 0.25,
 
@@ -27,8 +27,8 @@ export const BALANCE = Object.freeze({
   sat: {
     start: 70,
     cook: { perfect: 10, good: 5, miss: -10 },
-    /** 니즈 방치 시 게임 5분당 감소 */
-    neglectPer5Min: { order: 2, repair: 4 },
+    /** 니즈 방치 시 게임 5분당 감소 (블루스크린은 이동 시간을 감안해 완화 + 작업 지정 시 일시정지) */
+    neglectPer5Min: { order: 2, repair: 1.5 },
     decorDiv: 15, decorMax: 10,
     regularBonus: 5,
     lostBelow: 40,
@@ -87,6 +87,7 @@ export const BALANCE = Object.freeze({
     whiteNoiseTol: 1,
     quietPerkMult: 0.85,
     staffSlowInPartitionZone: 0.92,
+    complaintFeeMult: 0.75,
   },
   /** 소음 관련 가구 일일 유지비 (P&L exp.maint / exp.power) */
   furnitureUpkeep: { partition: 6, partition2: 6, sound_panel: 10 },

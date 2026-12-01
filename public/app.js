@@ -3,6 +3,7 @@ import "./cafe-layout.js";
 import "./cafe-art.js";
 import { mountLucianCafe } from "./cafe-lucian.js";
 import { LANDMARKS, ROOMS, SEATS, SEAT_TIERS, center, seatCode, seatFor, toPercent } from "./cafe-map.mjs";
+import { josa } from "./tycoon-ko.mjs";
 "use strict";
 
 const $ = (selector) => document.querySelector(selector);
@@ -1227,7 +1228,7 @@ function renderDeskShop() {
       }
       saveState(deskPropsKey, deskPropsState);
       window.cafeArt?.setDeskProps?.(deskPropsState.equipped);
-      if (status) status.textContent = equipped ? "책상에서 치웠어요." : `${item.name}을(를) 책상에 올렸어요!`;
+      if (status) status.textContent = equipped ? "책상에서 치웠어요." : `${josa(item.name, "을/를")} 책상에 올렸어요!`;
       renderDeskShop();
     });
     card.append(title, desc, btn);

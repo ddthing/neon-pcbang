@@ -1344,7 +1344,7 @@ export function createTycoonRenderer(canvas) {
 
     const animTick = Math.floor(now / 150);
     // Boss playable owner character
-    const bossMoving = Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2;
+    const bossMoving = (state.boss.path?.length > 0) || Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2;
     if (bossPose?.pending && !bossMoving) bossPose = { name: bossPose.name, until: now + 1000 };
     if (bossPose && !bossPose.pending && now > bossPose.until) bossPose = null;
     const useCat = bossSkin(state) === "cat" && bossSheet.ready;

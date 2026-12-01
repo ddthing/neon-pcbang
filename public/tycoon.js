@@ -1,6 +1,7 @@
 // Stardew-Level Cozy Pastel PC방 Tycoon Gameplay, Seasons, Chibi Portraits, Ledger & Audio
 import { SEATS } from "./cafe-map.mjs";
 import { renderAvatarPortrait } from "./avatar-sprites.js";
+import { josa } from "./tycoon-ko.mjs";
 
 const STORE_KEY = "neon-cafe-tycoon-v1";
 
@@ -649,7 +650,7 @@ function initTycoon() {
       playChime("heart");
       addRewards({ hearts: 4, exp: 12 });
       bumpQuest("talk", 1);
-      activeNpc._overrideLine = `${activeNpc.name}와(과) 즐겁게 수다를 떨었어요! (친밀도 ♥${f.hearts}/5)`;
+      activeNpc._overrideLine = `${josa(activeNpc.name, "와/과")} 즐겁게 수다를 떨었어요! (친밀도 ♥${f.hearts}/5)`;
       spawnFloat(50, 72, `💬 ${activeNpc.name} ♥+1`, "heart");
     } else {
       playChime("talk");
