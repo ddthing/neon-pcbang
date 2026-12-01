@@ -1,4 +1,1049 @@
 {
   "version": 1,
-  "sprites": {}
+  "sprites": {
+    "arcade_cab": {
+      "w": 16,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "snackbar",
+      "replaces": [
+        "arcade_cab"
+      ],
+      "model": "manual",
+      "source": "arcade_cab.png",
+      "generatedAt": "2026-12-01T08:17:18.284Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 313493,
+        "droppedIslandPx": 0,
+        "source": "768x1376",
+        "trimmed": "638x1250",
+        "native": "36x70",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "16x31",
+        "offset": {
+          "x": 0,
+          "y": 1
+        },
+        "colors": 26,
+        "undersized": false
+      }
+    },
+    "boss_cat": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "boss_cat.png",
+      "generatedAt": "2026-12-01T08:17:19.872Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 450724,
+        "droppedIslandPx": 668,
+        "source": "848x1264",
+        "trimmed": "664x1167",
+        "native": "25x44",
+        "grid": "snap",
+        "method": "fitted",
+        "final": "14x24",
+        "offset": {
+          "x": 1,
+          "y": 0
+        },
+        "colors": 10,
+        "undersized": false
+      }
+    },
+    "chair_gaming_blue": {
+      "w": 18,
+      "h": 22,
+      "anchor": "bottom-center",
+      "category": "pc",
+      "replaces": [
+        "chair_up_blue"
+      ],
+      "model": "manual",
+      "source": "chair_gaming_blue.png",
+      "generatedAt": "2026-12-01T08:17:21.372Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 630586,
+        "droppedIslandPx": 668,
+        "source": "928x1152",
+        "trimmed": "658x1045",
+        "native": "34x54",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "14x22",
+        "offset": {
+          "x": 2,
+          "y": 0
+        },
+        "colors": 11,
+        "undersized": false
+      }
+    },
+    "chair_gaming_lav": {
+      "w": 18,
+      "h": 22,
+      "anchor": "bottom-center",
+      "category": "pc",
+      "replaces": [
+        "chair_down_lav",
+        "chair_up_plum"
+      ],
+      "model": "manual",
+      "source": "chair_gaming_lav.png",
+      "generatedAt": "2026-12-01T08:17:23.033Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 550681,
+        "droppedIslandPx": 668,
+        "source": "928x1152",
+        "trimmed": "700x1109",
+        "native": "27x45",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "13x22",
+        "offset": {
+          "x": 2,
+          "y": 0
+        },
+        "colors": 25,
+        "undersized": false
+      }
+    },
+    "chair_gaming_pink": {
+      "w": 18,
+      "h": 22,
+      "anchor": "bottom-center",
+      "category": "pc",
+      "replaces": [
+        "chair_down_pink"
+      ],
+      "model": "manual",
+      "source": "chair_gaming_pink.png",
+      "generatedAt": "2026-12-01T08:17:24.697Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 549934,
+        "droppedIslandPx": 657,
+        "source": "928x1152",
+        "trimmed": "702x1109",
+        "native": "27x45",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "13x22",
+        "offset": {
+          "x": 2,
+          "y": 0
+        },
+        "colors": 21,
+        "undersized": false
+      }
+    },
+    "desk_pc_lv1": {
+      "w": 32,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "pc",
+      "replaces": [
+        "desk_basic_on",
+        "desk_basic_off"
+      ],
+      "model": "manual",
+      "source": "desk_pc_lv1.png",
+      "generatedAt": "2026-12-01T08:17:26.837Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 612099,
+        "droppedIslandPx": 692,
+        "source": "1024x1024",
+        "trimmed": "800x759",
+        "native": "56x54",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "32x31",
+        "offset": {
+          "x": 0,
+          "y": 1
+        },
+        "colors": 42,
+        "undersized": false
+      }
+    },
+    "desk_pc_lv2": {
+      "w": 32,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "pc",
+      "replaces": [
+        "desk_tower_on",
+        "desk_tower_off",
+        "desk_headset_on"
+      ],
+      "model": "manual",
+      "source": "desk_pc_lv2.png",
+      "generatedAt": "2026-12-01T08:17:28.288Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 611943,
+        "droppedIslandPx": 689,
+        "source": "1024x1024",
+        "trimmed": "800x759",
+        "native": "78x74",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "32x30",
+        "offset": {
+          "x": 0,
+          "y": 2
+        },
+        "colors": 55,
+        "undersized": false
+      }
+    },
+    "desk_pc_lv3": {
+      "w": 32,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "pc",
+      "replaces": [
+        "desk_dual_blue",
+        "desk_dual_dark",
+        "desk_pro_pink",
+        "desk_pro_blue"
+      ],
+      "model": "manual",
+      "source": "desk_pc_lv3.png",
+      "generatedAt": "2026-12-01T08:17:29.314Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 606533,
+        "droppedIslandPx": 668,
+        "source": "1024x1024",
+        "trimmed": "800x708",
+        "native": "78x69",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "32x28",
+        "offset": {
+          "x": 0,
+          "y": 4
+        },
+        "colors": 68,
+        "undersized": false
+      }
+    },
+    "fridge_drinks": {
+      "w": 32,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "snackbar",
+      "replaces": [
+        "fridge_front",
+        "fridge_iso"
+      ],
+      "model": "manual",
+      "source": "fridge_drinks.png",
+      "generatedAt": "2026-12-01T08:17:30.430Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 415631,
+        "droppedIslandPx": 668,
+        "source": "1024x1024",
+        "trimmed": "718x882",
+        "native": "54x65",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "27x32",
+        "offset": {
+          "x": 2,
+          "y": 0
+        },
+        "colors": 107,
+        "undersized": false
+      }
+    },
+    "gacha_machine": {
+      "w": 16,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "snackbar",
+      "replaces": [
+        "gacha_machine"
+      ],
+      "model": "manual",
+      "source": "gacha_machine.png",
+      "generatedAt": "2026-12-01T08:17:31.869Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 396234,
+        "droppedIslandPx": 0,
+        "source": "768x1376",
+        "trimmed": "596x1262",
+        "native": "26x55",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "15x32",
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "colors": 45,
+        "undersized": false
+      }
+    },
+    "guest_dolphin": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "guest_dolphin.png",
+      "generatedAt": "2026-12-01T08:17:33.572Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 480201,
+        "droppedIslandPx": 693,
+        "source": "848x1264",
+        "trimmed": "770x1220",
+        "native": "29x46",
+        "grid": "snap",
+        "method": "fitted",
+        "final": "15x24",
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "colors": 18,
+        "undersized": false
+      }
+    },
+    "guest_frog": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "guest_frog.png",
+      "generatedAt": "2026-12-01T08:17:35.056Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 429524,
+        "droppedIslandPx": 668,
+        "source": "848x1264",
+        "trimmed": "713x1087",
+        "native": "21x32",
+        "grid": "snap",
+        "method": "fitted",
+        "final": "16x24",
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "colors": 11,
+        "undersized": false
+      }
+    },
+    "guest_giraffe": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "guest_giraffe.png",
+      "generatedAt": "2026-12-01T08:17:36.488Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 613305,
+        "droppedIslandPx": 692,
+        "source": "848x1264",
+        "trimmed": "584x1127",
+        "native": "22x42",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "13x24",
+        "offset": {
+          "x": 1,
+          "y": 0
+        },
+        "colors": 24,
+        "undersized": false
+      }
+    },
+    "guest_penguin": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "guest_penguin.png",
+      "generatedAt": "2026-12-01T08:17:37.981Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 554146,
+        "droppedIslandPx": 0,
+        "source": "848x1264",
+        "trimmed": "743x955",
+        "native": "28x36",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "16x21",
+        "offset": {
+          "x": 0,
+          "y": 3
+        },
+        "colors": 23,
+        "undersized": false
+      }
+    },
+    "guest_rabbit": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "guest_rabbit.png",
+      "generatedAt": "2026-12-01T08:17:39.700Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 465248,
+        "droppedIslandPx": 668,
+        "source": "848x1264",
+        "trimmed": "717x1193",
+        "native": "27x45",
+        "grid": "snap",
+        "method": "fitted",
+        "final": "14x24",
+        "offset": {
+          "x": 1,
+          "y": 0
+        },
+        "colors": 13,
+        "undersized": false
+      }
+    },
+    "guest_tiger": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "guest_tiger.png",
+      "generatedAt": "2026-12-01T08:17:40.963Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 653530,
+        "droppedIslandPx": 668,
+        "source": "848x1264",
+        "trimmed": "557x1021",
+        "native": "21x38",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "13x24",
+        "offset": {
+          "x": 1,
+          "y": 0
+        },
+        "colors": 12,
+        "undersized": false
+      }
+    },
+    "kiosk": {
+      "w": 16,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "furniture",
+      "replaces": [
+        "kiosk_front",
+        "kiosk_iso"
+      ],
+      "model": "manual",
+      "source": "kiosk.png",
+      "generatedAt": "2026-12-01T08:17:42.192Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 520856,
+        "droppedIslandPx": 668,
+        "source": "768x1376",
+        "trimmed": "458x1240",
+        "native": "20x54",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "12x32",
+        "offset": {
+          "x": 2,
+          "y": 0
+        },
+        "colors": 18,
+        "undersized": false
+      }
+    },
+    "partition": {
+      "w": 16,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "furniture",
+      "replaces": [],
+      "model": "manual",
+      "source": "partition.png",
+      "generatedAt": "2026-12-01T08:17:43.817Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 196411,
+        "droppedIslandPx": 0,
+        "source": "768x1376",
+        "trimmed": "688x1298",
+        "native": "24x43",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "16x29",
+        "offset": {
+          "x": 0,
+          "y": 3
+        },
+        "colors": 20,
+        "undersized": false
+      }
+    },
+    "plant_small": {
+      "w": 16,
+      "h": 20,
+      "anchor": "bottom-center",
+      "category": "decor",
+      "replaces": [
+        "plant_small"
+      ],
+      "model": "manual",
+      "source": "plant_small.png",
+      "generatedAt": "2026-12-01T08:17:45.698Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 306131,
+        "droppedIslandPx": 0,
+        "source": "928x1152",
+        "trimmed": "836x1110",
+        "native": "36x48",
+        "grid": "snap",
+        "method": "fitted",
+        "final": "15x20",
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "colors": 23,
+        "undersized": false
+      }
+    },
+    "plant_tall": {
+      "w": 16,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "decor",
+      "replaces": [
+        "plant_tall",
+        "plant_tree"
+      ],
+      "model": "manual",
+      "source": "plant_tall.png",
+      "generatedAt": "2026-12-01T08:17:47.197Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 477719,
+        "droppedIslandPx": 694,
+        "source": "768x1376",
+        "trimmed": "710x1345",
+        "native": "22x43",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "16x31",
+        "offset": {
+          "x": 0,
+          "y": 1
+        },
+        "colors": 24,
+        "undersized": false
+      }
+    },
+    "pos_counter": {
+      "w": 32,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "snackbar",
+      "replaces": [
+        "counter_pos_front",
+        "counter_pos_iso"
+      ],
+      "model": "manual",
+      "source": "pos_counter.png",
+      "generatedAt": "2026-12-01T08:17:48.639Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 525277,
+        "droppedIslandPx": 0,
+        "source": "1024x1024",
+        "trimmed": "823x797",
+        "native": "58x62",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "30x32",
+        "offset": {
+          "x": 1,
+          "y": 0
+        },
+        "colors": 27,
+        "undersized": false
+      }
+    },
+    "ramen_stove": {
+      "w": 48,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "snackbar",
+      "replaces": [
+        "ramen_stove_3"
+      ],
+      "model": "manual",
+      "source": "ramen_stove.png",
+      "generatedAt": "2026-12-01T08:17:49.781Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 526954,
+        "droppedIslandPx": 5597,
+        "source": "1376x768",
+        "trimmed": "1205x677",
+        "native": "105x59",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "43x21",
+        "offset": {
+          "x": 2,
+          "y": 3
+        },
+        "colors": 73,
+        "undersized": false
+      }
+    },
+    "recycle_bins": {
+      "w": 48,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "snackbar",
+      "replaces": [
+        "recycle_bins"
+      ],
+      "model": "manual",
+      "source": "recycle_bins.png",
+      "generatedAt": "2026-12-01T08:17:51.462Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 298594,
+        "droppedIslandPx": 0,
+        "source": "1376x768",
+        "trimmed": "1163x689",
+        "native": "101x60",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "39x24",
+        "offset": {
+          "x": 4,
+          "y": 0
+        },
+        "colors": 30,
+        "undersized": false
+      }
+    },
+    "snack_rack": {
+      "w": 32,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "snackbar",
+      "replaces": [
+        "snack_rack_1",
+        "snack_rack_2",
+        "snack_rack_ramen"
+      ],
+      "model": "manual",
+      "source": "snack_rack.png",
+      "generatedAt": "2026-12-01T08:17:53.230Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 182650,
+        "droppedIslandPx": 0,
+        "source": "1024x1024",
+        "trimmed": "922x946",
+        "native": "69x74",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "30x32",
+        "offset": {
+          "x": 1,
+          "y": 0
+        },
+        "colors": 150,
+        "undersized": false
+      }
+    },
+    "sofa_mint": {
+      "w": 48,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "decor",
+      "replaces": [
+        "sofa_mint"
+      ],
+      "model": "manual",
+      "source": "sofa_mint.png",
+      "generatedAt": "2026-12-01T08:17:54.619Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 538739,
+        "droppedIslandPx": 668,
+        "source": "1376x768",
+        "trimmed": "1072x552",
+        "native": "81x36",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "48x21",
+        "offset": {
+          "x": 0,
+          "y": 3
+        },
+        "colors": 28,
+        "undersized": false
+      }
+    },
+    "staff_bear": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "staff_bear.png",
+      "generatedAt": "2026-12-01T08:17:56.232Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 420866,
+        "droppedIslandPx": 668,
+        "source": "848x1264",
+        "trimmed": "769x1127",
+        "native": "29x42",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "16x23",
+        "offset": {
+          "x": 0,
+          "y": 1
+        },
+        "colors": 17,
+        "undersized": false
+      }
+    },
+    "staff_calico": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "staff_calico.png",
+      "generatedAt": "2026-12-01T08:17:57.752Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 426467,
+        "droppedIslandPx": 668,
+        "source": "848x1264",
+        "trimmed": "744x1140",
+        "native": "28x43",
+        "grid": "snap",
+        "method": "fitted",
+        "final": "16x24",
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "colors": 18,
+        "undersized": false
+      }
+    },
+    "staff_dog": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "staff_dog.png",
+      "generatedAt": "2026-12-01T08:17:59.483Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 345465,
+        "droppedIslandPx": 691,
+        "source": "848x1264",
+        "trimmed": "796x1220",
+        "native": "30x46",
+        "grid": "snap",
+        "method": "fitted",
+        "final": "16x24",
+        "offset": {
+          "x": 0,
+          "y": 0
+        },
+        "colors": 13,
+        "undersized": false
+      }
+    },
+    "staff_squirrel": {
+      "w": 16,
+      "h": 24,
+      "anchor": "bottom-center",
+      "category": "character",
+      "replaces": [],
+      "model": "manual",
+      "source": "staff_squirrel.png",
+      "generatedAt": "2026-12-01T08:18:00.622Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 693720,
+        "droppedIslandPx": 668,
+        "source": "848x1264",
+        "trimmed": "666x798",
+        "native": "31x34",
+        "grid": "snap",
+        "method": "fitted",
+        "final": "16x18",
+        "offset": {
+          "x": 0,
+          "y": 6
+        },
+        "colors": 20,
+        "undersized": false
+      }
+    },
+    "vending_pink": {
+      "w": 16,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "snackbar",
+      "replaces": [
+        "vending_pink"
+      ],
+      "model": "manual",
+      "source": "vending_pink.png",
+      "generatedAt": "2026-12-01T08:18:02.200Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 146932,
+        "droppedIslandPx": 2,
+        "source": "768x1376",
+        "trimmed": "717x1290",
+        "native": "25x45",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "16x29",
+        "offset": {
+          "x": 0,
+          "y": 3
+        },
+        "colors": 33,
+        "undersized": false
+      }
+    },
+    "water_cooler": {
+      "w": 16,
+      "h": 32,
+      "anchor": "bottom-center",
+      "category": "snackbar",
+      "replaces": [
+        "water_cooler"
+      ],
+      "model": "manual",
+      "source": "water_cooler.png",
+      "generatedAt": "2026-12-01T08:18:03.473Z",
+      "report": {
+        "background": "solid",
+        "keyColor": [
+          255,
+          0,
+          255
+        ],
+        "removedPx": 517850,
+        "droppedIslandPx": 675,
+        "source": "768x1376",
+        "trimmed": "464x1261",
+        "native": "27x73",
+        "grid": "edges",
+        "method": "fitted",
+        "final": "12x32",
+        "offset": {
+          "x": 2,
+          "y": 0
+        },
+        "colors": 20,
+        "undersized": false
+      }
+    }
+  },
+  "updatedAt": "2026-12-01T08:18:03.473Z"
 }

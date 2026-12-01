@@ -59,10 +59,10 @@
 </main>
 <div id="cmd">
   <span class="stat" id="sel-count">선택 0개</span>
-  <code id="cmd-text">npm run gen:assets -- --only=</code>
+  <code id="cmd-text">npm run norm:sprites -- --only=</code>
   <button type="button" id="copy">명령 복사</button>
   <button type="button" id="clear">선택 해제</button>
-  <span class="stat">원본 재처리만: <code>npm run gen:assets -- --reprocess --only=…</code> (API 비용 없음)</span>
+  <span class="stat">원본을 새로 뽑았으면 <code>art/sprites/raw/{id}.png</code> 를 바꾸고 위 명령 실행 (API 호출 없음)</span>
 </div>
 <script type="module">
 const KEY = [255, 0, 255];
@@ -144,7 +144,7 @@ function loadImage(id) {
 function updateCmd() {
   const ids = [...selected];
   document.getElementById("sel-count").textContent = `선택 ${ids.length}개`;
-  document.getElementById("cmd-text").textContent = `npm run gen:assets -- --only=${ids.join(",")}`;
+  document.getElementById("cmd-text").textContent = `npm run norm:sprites -- --only=${ids.join(",")}`;
   document.querySelectorAll(".card").forEach((c) => c.classList.toggle("selected", selected.has(c.dataset.id)));
 }
 
