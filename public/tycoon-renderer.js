@@ -8,6 +8,8 @@ import { createFxLayer } from "./tycoon-fx.js";
 import { createCharSheet } from "./tycoon-chars.js";
 import { createZonePlates } from "./tycoon-zones.js";
 import { createPropsSheet } from "./tycoon-props.js";
+import { computeNoise, segmentHitsRect } from "./tycoon-noise.mjs";
+import { eventEffects } from "./tycoon-events.mjs";
 
 const INK = "#463738";
 const CREAM = "#f7efe5";
@@ -607,6 +609,23 @@ function drawFurnitureProp(ctx, item, x, y, now, propsSheet = null) {
       r(ctx, x + 3, y + 2, 10, 28, "#a8836e");
       for (let i = 0; i < 6; i++) r(ctx, x + 4 + (i % 2) * 4, y + 4 + i * 4, 4, 3, "#6e4e42");
       break;
+    // ── Phase 2 방음 가구 ──
+    case "partition":
+    case "partition2": {
+      const face = item.itemId === "partition2" ? "#9987ba" : "#c8b6e2";
+      const trim = item.itemId === "partition2" ? "#cbb6eb" : "#e8ddf5";
+      r(ctx, x + 3, y + 1, 10, 30, INK);
+      r(ctx, x + 4, y + 2, 8, 27, face);
+      for (let i = 0; i < 4; i++) r(ctx, x + 5, y + 4 + i * 7, 6, 2, trim);
+      r(ctx, x + 2, y + 29, 12, 2, INK);
+      break;
+    }
+    case "white_noise":
+      r(ctx, x + 2, y + 4, 12, 10, INK);
+      r(ctx, x + 3, y + 5, 10, 8, "#e8eef7");
+      r(ctx, x + 5, y + 7, 6, 4, "#9ec3e0");
+      if (Math.floor(now / 500) % 2) r(ctx, x + 13, y + 2, 2, 2, "#9ec3e0");
+      break;
   }
 }
 
@@ -694,7 +713,34 @@ export function createTycoonRenderer(canvas) {
     };
   }
 
-  function render(state, { buildItemId = null, hoverTile = null, now = performance.now() } = {}) {
+  /** 소음 히트맵: 구역별 초과분을 붉게, 소음원→피해 구역 화살표 */
+  function drawNoiseOverlay(state) {
+    const noise = computeNoise(state);
+    for (const z of ZONES) {
+      const n = noise[z.id];
+      if (!n) continue;
+      const { x, y, w, h } = z.rect;
+      const ratio = Math.min(1, n.excess / 4);
+      ctx.fillStyle = n.excess > 0 ? `rgba(226, 87, 76, ${0.12 + ratio * 0.3})` : "rgba(124, 198, 143, 0.14)";
+      ctx.fillRect(x, y, w, h);
+      const label = n.excess > 0 ? `소음 ${n.felt.toFixed(1)} / 허용 ${n.tol}` : `조용함 ${n.felt.toFixed(1)} / ${n.tol}`;
+      drawPixelTag(ctx, label, x + w / 2, y + h - 10, n.excess > 0 ? "#ffd2cc" : "#dff3e5", INK, 8);
+      for (const src of n.sources) {
+        if (src.amount < 1) continue;
+        const o = ZONES.find((zz) => zz.id === src.from);
+        const a = { x: o.rect.x + o.rect.w / 2, y: o.rect.y + o.rect.h / 2 };
+        const b = { x: x + w / 2, y: y + h / 2 };
+        ctx.save();
+        ctx.strokeStyle = "rgba(226, 87, 76, 0.55)";
+        ctx.lineWidth = Math.min(4, 1 + src.amount / 2);
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  function render(state, { buildItemId = null, hoverTile = null, now = performance.now(), showNoise = false } = {}) {
     updateViewport();
     hitTargets = [];
     ctx.setTransform(camera.dpr, 0, 0, camera.dpr, 0, 0);
@@ -979,6 +1025,9 @@ export function createTycoonRenderer(canvas) {
 
     // Physically walking staff
     for (const stf of state.staffEntities || []) {
+      const mgmt = state.staffMgmt?.[stf.type];
+      if (mgmt?.offDay === state.day) continue; // 결근·교육 중
+      const fatigue = mgmt?.fatigue || 0;
       const moving = Boolean(stf.targetSeatId || stf.patrolTarget);
       const code = stf.type === "cat_server" ? "100b60"
         : stf.type === "bear_cleaner" ? "200c70"
@@ -997,6 +1046,12 @@ export function createTycoonRenderer(canvas) {
           r(ctx, stf.x - 8, stf.y - 2, 16, 4, "rgba(70, 55, 56, 0.25)");
           sheet.draw(ctx, `${moving ? "walk" : "idle"}_${stf.dir || "down"}`, stf.x, stf.y, now);
           drawPixelTag(ctx, tag, stf.x, stf.y + 8, CREAM_HI, INK, 8);
+          // 피로 게이지 (40 이상일 때만): 초록 → 노랑 → 빨강
+          if (fatigue >= 40) {
+            const w = 14, fill = Math.round((fatigue / 100) * (w - 2));
+            r(ctx, stf.x - w / 2, stf.y + 14, w, 4, INK);
+            r(ctx, stf.x - w / 2 + 1, stf.y + 15, fill, 2, fatigue >= 90 ? "#e2574c" : fatigue >= 70 ? "#f2b84b" : "#7cc68f");
+          }
         },
       });
     }
@@ -1012,6 +1067,22 @@ export function createTycoonRenderer(canvas) {
 
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.fn();
+
+    // 단체 예약석 표시 / 소음 히트맵 (배치 모드이거나 토글 시)
+    const evFx = eventEffects(state);
+    if (evFx.reservedZone) {
+      const z = ZONES.find((zz) => zz.id === evFx.reservedZone);
+      if (z) {
+        ctx.save();
+        ctx.strokeStyle = "#f2b84b";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(z.rect.x + 2, z.rect.y + 2, z.rect.w - 4, z.rect.h - 4);
+        ctx.restore();
+        drawPixelTag(ctx, "단체 예약석 (19시)", z.rect.x + z.rect.w / 2, z.rect.y + 12, "#fff1c2", INK, 8);
+      }
+    }
+    if (showNoise || buildItemId) drawNoiseOverlay(state);
 
     // 9. Clean Single-Layer Pixel Status Bubbles (no clunky double text boxes!)
     const bob = Math.round(Math.sin(now / 260) * 2.5);

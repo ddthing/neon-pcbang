@@ -20,6 +20,8 @@ export const QUEST_POOL = [
     check: (d) => d.avgSat !== null && d.avgSat >= 80 },
   { id: "s_lost2", tier: 1, kind: "close", title: "이탈 손님 2명 이하 (손님 25명+)", gold: 130, hearts: 8, exp: 55,
     check: (d) => d.guests >= 25 && d.lost <= 2 },
+  { id: "s_noise0", tier: 1, kind: "close", title: "소음 불만 0건으로 마감 (손님 25명+)", gold: 130, hearts: 8, exp: 55,
+    check: (d) => d.guests >= 25 && (d.noiseComplaints || 0) === 0 },
   // 골드 (Lv10+)
   { id: "g_net1200", tier: 2, kind: "close", title: "하루 순이익 1,200G", gold: 250, hearts: 12, exp: 90,
     check: (d) => d.netBeforeFinance >= 1200 },
@@ -28,6 +30,7 @@ export const QUEST_POOL = [
   { id: "g_rev4000", tier: 2, kind: "count", title: "하루 매출 4,000G", goal: 4000, gold: 260, hearts: 12, exp: 90,
     read: (L) => Object.values(L.inc).reduce((a, b) => a + b, 0) },
   { id: "g_perfect15", tier: 2, kind: "count", title: "PERFECT 조리 15회", goal: 15, gold: 220, hearts: 10, exp: 80, read: (L) => L.perfect },
+  { id: "g_night500", tier: 2, kind: "count", title: "심야 매출 500G (심야 영업)", goal: 500, gold: 240, hearts: 10, exp: 80, read: (L) => L.nightInc || 0 },
 ];
 
 export function questDef(id) {

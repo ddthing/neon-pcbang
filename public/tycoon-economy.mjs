@@ -1,30 +1,35 @@
 // 타이쿤 v3 경제: 일일 장부(P&L), 고정비, 유예, 마이너스 이자, 긴급 대출, 폐업 판정.
 // 순수 모듈 — DOM 없음. 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { ZONES, STAFF_TYPES } from "./tycoon-engine.mjs";
+import { ZONES, STAFF_TYPES, FURNITURE_CATALOG } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
+import { wageFactor } from "./tycoon-staffmgmt.mjs";
 
 export const INCOME_KEYS = ["pc", "snack", "tip", "quest", "other"];
-export const EXPENSE_KEYS = ["rent", "power", "maint", "wage", "cogs", "interest", "loan"];
+export const EXPENSE_KEYS = ["rent", "power", "maint", "wage", "cogs", "event", "interest", "loan"];
 
 export const INCOME_LABELS = {
-  pc: "PC 요금", snack: "매점 매출", tip: "팁", quest: "미션·출석", other: "기타",
+  pc: "PC 요금", snack: "매점 매출", tip: "팁", quest: "미션·출석", other: "이벤트·기타",
 };
 export const EXPENSE_LABELS = {
-  rent: "임대료", power: "전기세", maint: "PC 유지비", wage: "알바 일급",
-  cogs: "매점 원가", interest: "마이너스 이자", loan: "대출 상환",
+  rent: "임대료", power: "전기세", maint: "유지비 (PC·방음)", wage: "알바 일급",
+  cogs: "매점 원가", event: "이벤트 비용", interest: "마이너스 이자", loan: "대출 상환",
 };
 
 export function freshLedger() {
   return {
     inc: { pc: 0, snack: 0, tip: 0, quest: 0, other: 0 },
-    exp: { rent: 0, power: 0, maint: 0, wage: 0, cogs: 0, interest: 0, loan: 0 },
-    paidLive: 0, // 영업 중 이미 골드에서 빠진 지출 (매점 원가)
+    exp: { rent: 0, power: 0, maint: 0, wage: 0, cogs: 0, event: 0, interest: 0, loan: 0 },
+    paidLive: 0, // 영업 중 이미 골드에서 빠진 지출 (매점 원가·재고·이벤트)
     guests: 0, served: 0, cleaned: 0, repaired: 0, perfect: 0,
-    lost: 0, lostBy: { dirty: 0, order: 0, repair: 0 },
+    lost: 0, lostBy: { dirty: 0, order: 0, repair: 0, walkout: 0 },
     satSum: 0, satN: 0,
     peakGuests: 0, peakNeglect: 0,
     manual: 0,
+    // Phase 2
+    noiseComplaints: 0, noiseByZone: {},
+    nightInc: 0, nightRan: false,
+    stockouts: 0,
   };
 }
 
@@ -104,8 +109,17 @@ export function computeFixedCosts(state) {
     powerBase += BALANCE.powerBasePerSeat[tier - 1] * z.seats.length;
     maint += BALANCE.maintPerSeat[tier - 1] * z.seats.length;
   }
+  // 방음 가구 유지비 · 화이트노이즈 전기
+  for (const f of state.placedFurniture || []) {
+    maint += BALANCE.furnitureUpkeep[f.itemId] || 0;
+    powerBase += BALANCE.furniturePower[f.itemId] || 0;
+  }
+  if (state.event?.id === "heatwave" && state.event.day === state.day) powerBase *= BALANCE.events.heatwave.powerMult;
+
+  // 일급: 교대 배율 · 결근 0 · 심야 영업 수당
   let wage = 0;
-  for (const s of STAFF_TYPES) wage += staffDailyWage(s.id, state.staffHired?.[s.id] || 0);
+  for (const s of STAFF_TYPES) wage += staffDailyWage(s.id, state.staffHired?.[s.id] || 0) * wageFactor(state, s.id);
+  if (state.ledger?.nightRan) wage *= 1 + BALANCE.night.wageAllowance;
 
   if (hasPerk(state, "lease")) rent *= 0.9;
   const powerMult = hasPerk(state, "bios") ? 0.85 : 1;
@@ -116,6 +130,17 @@ export function computeFixedCosts(state) {
     wage: Math.round(wage * g.fixed),
     grace: g,
   };
+}
+
+/** 놓인 방음 가구 일일 유지비 합 (UI 표시용) */
+export function furnitureUpkeepTotal(state) {
+  let t = 0;
+  for (const f of state.placedFurniture || []) t += (BALANCE.furnitureUpkeep[f.itemId] || 0) + (BALANCE.furniturePower[f.itemId] || 0);
+  return t;
+}
+
+export function furnitureDef(id) {
+  return FURNITURE_CATALOG.find((f) => f.id === id);
 }
 
 export function powerPerSession(state, tier) {
@@ -132,8 +157,15 @@ function diagnose(s) {
     ["dirty", lb.dirty, `청소가 밀려 손님 ${lb.dirty}명이 자리가 없어 돌아갔어요`],
     ["repair", lb.repair, `블루스크린 방치로 ${lb.repair}명에게 PC 요금을 환불했어요`],
     ["order", lb.order, `주문을 못 받은 손님 ${lb.order}명이 불만을 안고 떠났어요`],
+    ["walkout", lb.walkout || 0, `만족도가 바닥난 손님 ${lb.walkout || 0}명이 중간에 자리를 떴어요`],
   ].filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]);
   for (const c of causes.slice(0, 2)) out.push(c[2]);
+  if (s.noiseComplaints > 0) {
+    const worst = Object.entries(s.noiseByZone || {}).sort((a, b) => b[1] - a[1])[0];
+    const zn = ZONES.find((z) => z.id === worst?.[0])?.name || "일부 구역";
+    out.push(`${zn}에서 소음 불만 ${s.noiseComplaints}건 — 구역 사이에 방음 파티션을 고려해 보세요`);
+  }
+  if (s.stockouts > 0) out.push(`재고가 떨어져 긴급 보충 ${s.stockouts}회 (원가 55%) — 아침 선구매량을 늘려 보세요`);
   if (s.inc.snack >= 100 && s.cogsRatio > 0.42) out.push(`매점 원가율 ${Math.round(s.cogsRatio * 100)}% — 고단가 레시피 강화를 고려해 보세요`);
   if (s.incTotal > 0 && s.exp.wage > s.incTotal * 0.35) out.push("인건비가 매출의 35%를 넘었어요 — 처리량보다 알바가 많을 수 있어요");
   if (s.incTotal > 0 && s.exp.rent > s.incTotal * 0.4) out.push("임대료 대비 매출이 부족해요 — 좌석 회전율을 높여 보세요");
@@ -193,6 +225,8 @@ export function previewBooks(state, closeQuests = []) {
     guests: L.guests, served: L.served, lost: L.lost, lostBy: { ...L.lostBy },
     avgSat, cogsRatio, manual: L.manual, perfect: L.perfect,
     peakGuests: L.peakGuests, peakNeglect: L.peakNeglect,
+    noiseComplaints: L.noiseComplaints || 0, noiseByZone: { ...(L.noiseByZone || {}) },
+    nightInc: L.nightInc || 0, nightRan: Boolean(L.nightRan), stockouts: L.stockouts || 0,
     quests: closeQuests,
     questGold,
     grace: fixed.grace,

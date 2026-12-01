@@ -1085,3 +1085,28 @@ body.tycoon-v2-mode dialog {
   .tv2-pl-cols { grid-template-columns: 1fr; }
   .tv2-tab span { font-size: 11px; }
 }
+
+/* ───────── v3 Phase 2: 이벤트 카드 · 운영 패널 ───────── */
+.tv2-event {
+  position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  z-index: 26; width: min(380px, calc(100vw - 16px)); padding: 9px 11px; display: grid; gap: 5px;
+  background: #fff6e0; box-shadow: 0 0 0 2px #f2b84b inset;
+}
+.tv2-event[hidden] { display: none !important; }
+.tv2-event strong { font-family: var(--tv2-font-display); font-weight: 400; font-size: 14px; }
+.tv2-event p { margin: 0; font-size: 12px; line-height: 1.45; color: #5c4742; }
+.tv2-event small { font-size: 10px; color: #8a6a5d; }
+.tv2-ops-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tv2-ops-row .tv2-btn { flex: 1 1 150px; }
+.tv2-ops-list { display: grid; gap: 4px; }
+.tv2-ops-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 5px 8px; border: 2px solid #5c4742; border-radius: 8px; background: #fff9f0; font-size: 11px; color: #5c4742; }
+.tv2-ops-line.is-warn { background: #ffe1dc; }
+.tv2-ops-line b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.tv2-ops-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tv2-ops-btns .tv2-btn { min-height: 28px; padding: 2px 8px; font-size: 12px; }
+.tv2-ops-status { display: block; font-size: 10px; font-weight: 800; color: #7d5c50; }
+.tv2-fatigue { height: 5px; }
+.tv2-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 520px) {
+  .tv2-event { top: calc(96px + env(safe-area-inset-top)); }
+}

@@ -32,6 +32,8 @@ export const BALANCE = Object.freeze({
     decorDiv: 15, decorMax: 10,
     regularBonus: 5,
     lostBelow: 40,
+    /** 이 이하로 떨어지면 남은 시간을 포기하고 나감 (이용 시간만 결제, 이탈 집계) */
+    walkoutAt: 30, walkoutMinProgress: 0.2,
   },
 
   // ── 지출 (일일) ───────────────────────────────────────
@@ -67,6 +69,74 @@ export const BALANCE = Object.freeze({
   attendance: { gold: 20, couponEvery: 7 },
 
   historyDays: 14,
+
+  // ══════════ Phase 2 ══════════
+  /** 기능 해금 레벨 */
+  unlockLevel: { pricing: 4, staffMgmt: 6, snackOps: 8, night: 10 },
+
+  // ── 소음 ──────────────────────────────────────────────
+  noise: {
+    emit: { starter: 2, solo: 0, couple: 1, guild: 5, island: 4, vip: 3 },
+    tol: { starter: 6, solo: 1, couple: 3, guild: 6, island: 6, vip: 3 },
+    falloffPx: 240,
+    crowdMin: 3, crowdMult: 1.5, // 길드 3명 이상 = 보이스챗
+    satPerHourPerExcess: 4,
+    complaintExcess: 1,          // 초과 1 이상을 겪은 손님 = 소음 불만 1건
+    absorbCap: 0.8,
+    panelRadiusPx: 48, panelEmitCut: 1,
+    whiteNoiseTol: 1,
+    quietPerkMult: 0.85,
+    staffSlowInPartitionZone: 0.92,
+  },
+  /** 소음 관련 가구 일일 유지비 (P&L exp.maint / exp.power) */
+  furnitureUpkeep: { partition: 6, partition2: 6, sound_panel: 10 },
+  furniturePower: { white_noise: 6 },
+
+  // ── 요금제 ────────────────────────────────────────────
+  pricing: {
+    multMin: 0.5, multMax: 1.5, multStep: 0.1,
+    elasticity: { starter: 1.2, solo: 0.9, couple: 1.0, guild: 0.8, island: 0.8, vip: 0.5 },
+    happy: { feeMult: 0.7, spawnMult: 1.8, hearts: 8 },
+    tournament: { feeMult: 1.2, noiseMult: 1.5, zones: ["guild", "island"] },
+  },
+  night: {
+    license: 1200, endMinutes: 26 * 60,
+    powerMult: 1.3, wageAllowance: 0.2, spawnMult: 1.0,
+    passSpawnMult: 1.4, passStayMult: 1.5, passFeeMult: 0.8,
+    nightowlMult: 1.2,
+  },
+
+  // ── 알바 관리 ─────────────────────────────────────────
+  staff: {
+    fatiguePerTask: 3, fatigueLv3Mult: 0.67, kindPerkMult: 0.8, staminaTraitMult: 0.7,
+    recoverPer10Min: 1, sofaRecoverMult: 2, offShiftRecoverMult: 2, overnightRecover: 50,
+    slowAt: 70, slowMult: 0.7, mistakeAt: 90, mistakeChance: 0.1, absentAt: 100,
+    fastTraitMult: 1.2, charmTipMult: 1.15,
+    shiftWage: { full: 1.0, am: 0.5, pm: 0.6 },
+    trainCostBase: 150, trainCostPerLv: 100,
+  },
+
+  // ── 매점 운영 ─────────────────────────────────────────
+  snack: {
+    /** 대량 선구매: 자동 발주 원가 1G어치 재료를 0.7G에 산다 → 실효 원가율 40% × 0.7 = 28% */
+    bulkPriceRate: 0.7,
+    packs: [50, 100],
+    emergencyRate: 0.55,
+    trendUp: 1.5, trendDown: 0.6, heatwaveDrink: 2,
+    setFollowChance: 0.25, setDiscount: 0.9, setSat: 5, maxSets: 2,
+  },
+
+  // ── 돌발 이벤트 ───────────────────────────────────────
+  events: {
+    fromDay: 4, decideWindowMin: 30,
+    chance: { inspection: 0.10, rude: 0.12, outage: 0.08, booking: 0.15, heatwave: 0.20 },
+    booking: { bonus: 350, hearts: 15, failHearts: -20, reserveFrom: 18 * 60, at: 19 * 60, sat: 80 },
+    rude: { refund: 20, warnFailSat: -15, ignoreSat: -10 },
+    outage: { minutes: 60, squirrelMinutes: 30, backupMinutes: 10, apology: 30, satPerHour: 6, backupLineCost: 2000 },
+    inspection: { at: 15 * 60, fine: 150, dirtyLimit: 2, cleanHearts: 15 },
+    heatwave: { powerMult: 1.4 },
+    release: { days: 3, spawnMult: 1.5, bluescreenMult: 1.5 },
+  },
 });
 
 export const SAVE_VERSION = 3;

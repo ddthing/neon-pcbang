@@ -1,0 +1,134 @@
+// 타이쿤 v3 Phase 2 — 구역 소음 전파와 만족도 패널티.
+//   느끼는 소음(z) = Σ(o≠z) 방출(o) × 점유율(o) × 감쇠(d) × (1 − 흡수(o→z))
+//   감쇠(d) = max(0, 1 − d / falloffPx), d = 두 구역 사각형 사이 최단거리
+//   흡수(o→z) = min(cap, 두 구역 중심을 잇는 선분과 겹치는 파티션들의 흡수 합)
+import { BALANCE } from "./tycoon-balance.mjs";
+import { ZONES, TILE, FURNITURE_CATALOG } from "./tycoon-engine.mjs";
+import { hasPerk } from "./tycoon-achievements.mjs";
+
+const N = () => BALANCE.noise;
+
+export function rectDistance(a, b) {
+  const dx = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w));
+  const dy = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
+  return Math.hypot(dx, dy);
+}
+
+const center = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
+/** 선분 p0→p1 이 사각형과 만나는지 (Liang–Barsky) */
+export function segmentHitsRect(p0, p1, r) {
+  let t0 = 0, t1 = 1;
+  const dx = p1.x - p0.x, dy = p1.y - p0.y;
+  const clip = (p, q) => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+    else { if (t < t0) return false; if (t < t1) t1 = t; }
+    return true;
+  };
+  return clip(-dx, p0.x - r.x) && clip(dx, r.x + r.w - p0.x) && clip(-dy, p0.y - r.y) && clip(dy, r.y + r.h - p0.y) && t0 <= t1;
+}
+
+function furnitureRect(f) {
+  const def = FURNITURE_CATALOG.find((x) => x.id === f.itemId);
+  return { x: f.tx * TILE, y: f.ty * TILE, w: (def?.w || 1) * TILE, h: (def?.h || 1) * TILE, def };
+}
+
+export function zoneContaining(px, py) {
+  return ZONES.find((z) => px >= z.rect.x && px < z.rect.x + z.rect.w && py >= z.rect.y && py < z.rect.y + z.rect.h)?.id || null;
+}
+
+/** 파티션이 놓인 구역 (알바 동선 우회 판정용) */
+export function zonesWithPartitions(state) {
+  const set = new Set();
+  for (const f of state.placedFurniture || []) {
+    const r = furnitureRect(f);
+    if (!r.def?.absorb) continue;
+    for (const z of ZONES) {
+      if (rectDistance(r, z.rect) === 0) set.add(z.id);
+    }
+  }
+  return set;
+}
+
+/** 구역별 착석 인원 */
+function seatedByZone(state) {
+  const out = {};
+  for (const c of state.customers || []) {
+    if (c.state !== "sitting") continue;
+    const z = ZONES.find((zz) => zz.seats.some((s) => s.id === c.seatId));
+    if (z) out[z.id] = (out[z.id] || 0) + 1;
+  }
+  return out;
+}
+
+/**
+ * 구역별 소음 상태. { [zoneId]: { emit, felt, tol, excess, sources: [{from, amount}] } }
+ * 해금된 구역만 계산한다.
+ */
+export function computeNoise(state) {
+  const cfg = N();
+  const unlocked = ZONES.filter((z) => (state.unlockedZones || ["starter"]).includes(z.id));
+  const seated = seatedByZone(state);
+  const furniture = (state.placedFurniture || []).map(furnitureRect);
+  const partitions = furniture.filter((f) => f.def?.absorb);
+  const panels = furniture.filter((f) => f.def?.id === "sound_panel");
+  const whiteNoise = furniture.filter((f) => f.def?.id === "white_noise");
+  const quiet = hasPerk(state, "quiet") ? cfg.quietPerkMult : 1;
+  const tournament = state.pricing?.promo?.kind === "tournament" && state.pricing.promo.day === state.day;
+
+  const emit = {};
+  for (const z of unlocked) {
+    let base = cfg.emit[z.id] || 0;
+    for (const p of panels) {
+      if (rectDistance(p, z.rect) <= cfg.panelRadiusPx) { base = Math.max(0, base - cfg.panelEmitCut); break; }
+    }
+    const n = seated[z.id] || 0;
+    let e = base * (n / z.seats.length);
+    if (z.id === "guild" && n >= cfg.crowdMin) e *= cfg.crowdMult;
+    if (tournament && BALANCE.pricing.tournament.zones.includes(z.id)) e *= BALANCE.pricing.tournament.noiseMult;
+    emit[z.id] = e * quiet;
+  }
+
+  const out = {};
+  for (const z of unlocked) {
+    let tol = cfg.tol[z.id] || 3;
+    if (whiteNoise.some((w) => rectDistance(w, z.rect) === 0)) tol += cfg.whiteNoiseTol;
+    let felt = 0;
+    const sources = [];
+    for (const o of unlocked) {
+      if (o.id === z.id || !emit[o.id]) continue;
+      const d = rectDistance(o.rect, z.rect);
+      const fall = Math.max(0, 1 - d / cfg.falloffPx);
+      if (!fall) continue;
+      const a = center(o.rect), b = center(z.rect);
+      let absorb = 0;
+      for (const p of partitions) if (segmentHitsRect(a, b, p)) absorb += p.def.absorb;
+      const amount = emit[o.id] * fall * (1 - Math.min(cfg.absorbCap, absorb));
+      if (amount > 0.01) sources.push({ from: o.id, amount: Math.round(amount * 100) / 100 });
+      felt += amount;
+    }
+    out[z.id] = { emit: emit[z.id], felt, tol, excess: Math.max(0, felt - tol), sources };
+  }
+  return out;
+}
+
+/** stepSimulation 에서 호출: 소음 초과 구역 손님 만족도 감소 + 불만 집계 */
+export function applyNoise(state, gameMin, clampSat) {
+  const noise = computeNoise(state);
+  const cfg = N();
+  for (const c of state.customers || []) {
+    if (c.state !== "sitting") continue;
+    const z = ZONES.find((zz) => zz.seats.some((s) => s.id === c.seatId));
+    const n = z && noise[z.id];
+    if (!n || n.excess <= 0) continue;
+    c.sat = clampSat(c.sat - n.excess * cfg.satPerHourPerExcess * (gameMin / 60));
+    if (!c.noiseHit && n.excess >= cfg.complaintExcess) {
+      c.noiseHit = true;
+      state.ledger.noiseComplaints += 1;
+      state.ledger.noiseByZone[z.id] = (state.ledger.noiseByZone[z.id] || 0) + 1;
+    }
+  }
+  return noise;
+}

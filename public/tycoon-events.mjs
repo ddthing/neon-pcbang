@@ -1,0 +1,244 @@
+// 타이쿤 v3 Phase 2 — 돌발 이벤트: 단체 예약, 진상 손님, 회선 장애, 폭염, 위생 점검, 신작 출시.
+// 하루 최대 1개(신작 출시는 별도). 선택지가 있는 이벤트는 게임 30분 안에 고르지 않으면 기본값으로 처리.
+import { BALANCE } from "./tycoon-balance.mjs";
+import { ZONES, SEASONS, spawnCustomerAt } from "./tycoon-engine.mjs";
+import { hasPerk } from "./tycoon-achievements.mjs";
+
+const E = () => BALANCE.events;
+
+export const EVENT_DEFS = {
+  booking: {
+    title: "단체 예약 문의",
+    text: (ev) => `${zoneName(ev.zoneId)} ${zoneSeats(ev.zoneId)}석을 19시에 통째로 쓰고 싶대요. 18시부터 자리를 비워 두면 보너스 ${E().booking.bonus}G.`,
+    choices: [["accept", "예약 받기"], ["decline", "정중히 거절"]], fallback: "decline",
+  },
+  rude: {
+    title: "진상 손님 등장",
+    text: (ev) => `${zoneName(ev.zoneId)}에서 손님이 큰소리로 항의 중이에요.`,
+    choices: [["refund", `환불해 주기 (−${BALANCE.events.rude.refund}G)`], ["warn", "경고하기 (50% 소란)"], ["ignore", "무시하기"]], fallback: "ignore",
+  },
+  outage: {
+    title: "인터넷 회선 장애",
+    text: (ev) => `${ev.minutes}분 동안 PC 요금을 받을 수 없어요. 손님 만족도가 떨어지는 중!`,
+    choices: [["apology", `사과 쿠폰 돌리기 (−${BALANCE.events.outage.apology}G)`], ["none", "그냥 기다리기"]], fallback: "none",
+  },
+  heatwave: { title: "폭염 경보", text: () => "오늘은 전기세가 1.4배, 시원한 음료 주문이 2배로 늘어요.", choices: [], fallback: null },
+  inspection: {
+    title: "위생 점검 예고",
+    text: () => `15시에 구청 위생 점검이 와요. 치우지 않은 빈자리가 ${BALANCE.events.inspection.dirtyLimit}석 이상이면 벌금 ${BALANCE.events.inspection.fine}G.`,
+    choices: [], fallback: null,
+  },
+  release: {
+    title: "신작 게임 출시!",
+    text: () => `${BALANCE.events.release.days}일 동안 손님이 1.5배로 몰려요. 대신 PC 고장도 1.5배.`,
+    choices: [], fallback: null,
+  },
+};
+
+function zoneName(id) { return ZONES.find((z) => z.id === id)?.name || "매장"; }
+function zoneSeats(id) { return ZONES.find((z) => z.id === id)?.seats.length || 0; }
+
+export function freshEventsMeta() {
+  return { releaseSeason: -1, releaseUntil: 0, resolved: 0 };
+}
+
+const randHour = (rand, a, b) => (a + Math.floor(rand() * (b - a + 1))) * 60;
+
+function outageMinutes(state) {
+  const o = E().outage;
+  let m = state.licenses?.backupLine ? o.backupMinutes : (state.staffHired?.tech_squirrel || 0) >= 2 ? o.squirrelMinutes : o.minutes;
+  if (hasPerk(state, "redundant")) m = Math.round(m / 2);
+  return m;
+}
+
+/** 새 영업일 시작 시 호출 */
+export function rollDailyEvent(state, rand = Math.random) {
+  state.event = null;
+  const meta = state.eventsMeta || (state.eventsMeta = freshEventsMeta());
+  // 신작 출시: 각 계절 둘째 날, 계절당 1회
+  if ((state.day - 1) % 7 === 1 && meta.releaseSeason !== state.day && state.day >= E().fromDay) {
+    meta.releaseSeason = state.day;
+    meta.releaseUntil = state.day + E().release.days - 1;
+  }
+  if (state.day < E().fromDay) return null;
+
+  const unlocked = state.unlockedZones || ["starter"];
+  const bookingZone = unlocked.includes("guild") ? "guild" : unlocked.includes("island") ? "island" : null;
+  const summer = SEASONS[state.seasonIndex % SEASONS.length]?.id === "summer";
+  const c = E().chance;
+  const table = [
+    ["inspection", c.inspection, () => ({ at: 9 * 60 })],
+    ["rude", c.rude, () => ({ at: randHour(rand, 11, 20) })],
+    ["outage", c.outage, () => ({ at: randHour(rand, 12, 19), minutes: outageMinutes(state) })],
+    ...(bookingZone ? [["booking", c.booking, () => ({ at: 10 * 60, zoneId: bookingZone })]] : []),
+    ...(summer ? [["heatwave", c.heatwave, () => ({ at: 9 * 60 })]] : []),
+  ];
+  let r = rand();
+  for (const [id, p, mk] of table) {
+    if (r < p) {
+      state.event = { id, day: state.day, status: "scheduled", choice: null, seen: false, ...mk() };
+      return state.event;
+    }
+    r -= p;
+  }
+  return null;
+}
+
+export function isReleaseActive(state) {
+  return (state.eventsMeta?.releaseUntil || 0) >= state.day && (state.eventsMeta?.releaseSeason || -1) <= state.day;
+}
+
+/** 시뮬레이션에 주는 효과 */
+export function eventEffects(state) {
+  const ev = state.event && state.event.day === state.day ? state.event : null;
+  const fx = { powerMult: 1, heatwave: false, spawnMult: 1, bluescreenMult: 1, outage: false, outageSatPerHour: 0, reservedZone: null };
+  if (isReleaseActive(state)) { fx.spawnMult *= E().release.spawnMult; fx.bluescreenMult *= E().release.bluescreenMult; }
+  if (!ev) return fx;
+  if (ev.id === "heatwave") { fx.powerMult *= E().heatwave.powerMult; fx.heatwave = true; }
+  if (ev.id === "outage" && ev.status !== "scheduled" && state.minutes < ev.at + ev.minutes) {
+    fx.outage = true;
+    fx.outageSatPerHour = ev.choice === "apology" ? 0 : E().outage.satPerHour;
+  }
+  if (ev.id === "booking" && ev.choice === "accept" && ev.status === "active" && state.minutes >= E().booking.reserveFrom) {
+    fx.reservedZone = ev.zoneId;
+  }
+  return fx;
+}
+
+function zoneCustomers(state, zoneId) {
+  const z = ZONES.find((x) => x.id === zoneId);
+  if (!z) return [];
+  const ids = new Set(z.seats.map((s) => s.id));
+  return (state.customers || []).filter((c) => c.state === "sitting" && ids.has(c.seatId));
+}
+
+function bumpSat(state, zoneId, delta) {
+  for (const c of zoneCustomers(state, zoneId)) c.sat = Math.max(0, Math.min(100, (c.sat ?? 70) + delta));
+}
+
+function pushCard(state, ev) {
+  if (!state.events) state.events = [];
+  state.events.push({ id: "ev-event-" + ev.id + "-" + state.day + "-" + ev.status, kind: "eventCard", eventId: ev.id, sound: "tap" });
+}
+
+function done(state, ev, result) {
+  ev.status = "done";
+  ev.result = result;
+  ev.seen = false; // 결과 카드를 한 번 보여줌
+  state.eventsMeta.resolved += 1;
+}
+
+/** 플레이어 선택 */
+export function chooseEvent(state, choiceId, rand = Math.random) {
+  const ev = state.event;
+  if (!ev || ev.status !== "prompt") return { ok: false };
+  const def = EVENT_DEFS[ev.id];
+  if (!def.choices.some(([id]) => id === choiceId)) return { ok: false };
+  ev.choice = choiceId;
+  const L = state.ledger;
+  if (ev.id === "booking") {
+    if (choiceId === "accept") ev.status = "active";
+    else done(state, ev, "declined");
+  } else if (ev.id === "rude") {
+    const R = E().rude;
+    if (choiceId === "refund") {
+      state.gold -= R.refund; L.exp.event += R.refund; L.paidLive += R.refund;
+      done(state, ev, "refunded");
+    } else if (choiceId === "warn") {
+      const calm = rand() < 0.5;
+      if (!calm) bumpSat(state, ev.zoneId, R.warnFailSat);
+      done(state, ev, calm ? "calmed" : "riot");
+    } else {
+      bumpSat(state, ev.zoneId, R.ignoreSat);
+      done(state, ev, "ignored");
+    }
+  } else if (ev.id === "outage") {
+    if (choiceId === "apology") {
+      const a = E().outage.apology;
+      state.gold -= a; L.exp.event += a; L.paidLive += a;
+    }
+    ev.status = "active";
+  }
+  return { ok: true, result: ev.result || null };
+}
+
+/** 정보 카드 닫기 */
+export function dismissEvent(state) {
+  if (state.event) state.event.seen = true;
+}
+
+/** stepSimulation 에서 매 틱 호출 */
+export function stepEvents(state, rand = Math.random) {
+  const ev = state.event;
+  if (!ev || ev.day !== state.day || ev.status === "done") return;
+  const m = state.minutes;
+  const def = EVENT_DEFS[ev.id];
+  if (ev.status === "scheduled" && m >= ev.at) {
+    if (def.choices.length) {
+      ev.status = "prompt";
+      ev.deadline = ev.at + E().decideWindowMin;
+      if (ev.id === "rude") {
+        const busy = ZONES.filter((z) => (state.unlockedZones || []).includes(z.id) && zoneCustomers(state, z.id).length);
+        ev.zoneId = (busy[Math.floor(rand() * busy.length)] || ZONES[0]).id;
+      }
+    } else {
+      ev.status = "active";
+    }
+    pushCard(state, ev);
+    return;
+  }
+  if (ev.status === "prompt" && m >= ev.deadline) {
+    chooseEvent(state, def.fallback, rand);
+    return;
+  }
+  if (ev.status !== "active") return;
+
+  if (ev.id === "outage" && m >= ev.at + ev.minutes) done(state, ev, "restored");
+  if (ev.id === "inspection" && m >= E().inspection.at) {
+    const I = E().inspection;
+    const dirty = (state.unlockedZones || []).flatMap((id) => ZONES.find((z) => z.id === id)?.seats || [])
+      .filter((s) => state.seatStates[s.id]?.dirty && !state.seatStates[s.id]?.occupantId).length;
+    if (dirty >= I.dirtyLimit) {
+      state.gold -= I.fine; state.ledger.exp.event += I.fine; state.ledger.paidLive += I.fine;
+      done(state, ev, `fined:${dirty}`);
+    } else {
+      state.hearts += I.cleanHearts;
+      done(state, ev, "passed");
+    }
+    pushCard(state, ev);
+  }
+  if (ev.id === "booking" && m >= E().booking.at) {
+    const B = E().booking;
+    const zone = ZONES.find((z) => z.id === ev.zoneId);
+    const free = zone && zone.seats.every((s) => !state.seatStates[s.id]?.occupantId && !state.seatStates[s.id]?.dirty);
+    if (free) {
+      for (const s of zone.seats) spawnCustomerAt(state, { ...s, zoneId: zone.id }, { sat: B.sat, group: true });
+      state.gold += B.bonus; state.totalEarned += B.bonus; state.meta.stats.earned += B.bonus;
+      state.ledger.inc.other += B.bonus;
+      state.hearts += B.hearts;
+      done(state, ev, "success");
+    } else {
+      state.hearts += B.failHearts;
+      done(state, ev, "failed");
+    }
+    pushCard(state, ev);
+  }
+}
+
+export const EVENT_RESULT_TEXT = {
+  declined: "예약을 거절했어요.",
+  refunded: "환불해 드리고 조용히 마무리됐어요.",
+  calmed: "경고가 먹혔어요. 매장이 다시 조용해졌어요.",
+  riot: "경고했더니 더 소란스러워져 주변 손님 만족도가 크게 떨어졌어요.",
+  ignored: "무시했더니 주변 손님들이 불편해했어요.",
+  restored: "회선이 복구됐어요.",
+  passed: "위생 점검 통과! 인기도가 올랐어요.",
+  success: "단체 손님 입장! 예약 보너스를 받았어요.",
+  failed: "예약석이 비어 있지 않아 단체 손님이 돌아갔어요. 인기도 하락.",
+};
+
+export function eventResultText(ev) {
+  if (!ev?.result) return "";
+  if (ev.result.startsWith("fined:")) return `치우지 않은 자리 ${ev.result.split(":")[1]}석 — 벌금 ${E().inspection.fine}G.`;
+  return EVENT_RESULT_TEXT[ev.result] || "";
+}

@@ -5,7 +5,7 @@
 // 출력: 일별 손익. tests/tycoon-balance.test.mjs 가 같은 runPolicy 로 합격선을 검사한다.
 import {
   createCleanState, stepSimulation, resolveSeatAction, completeDay, claimQuest,
-  unlockZone, hireOrUpgradeStaff, ZONES, STAFF_TYPES,
+  unlockZone, hireOrUpgradeStaff, placeFurniture, ZONES, STAFF_TYPES,
 } from "../public/tycoon-engine.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
 import { takeLoan, canTakeLoan } from "../public/tycoon-economy.mjs";
@@ -88,9 +88,66 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
   }
 }
 
-const isMain = Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
+/** 파티션 배치 위치: 1인 부스↔길드, 1인 부스↔아일랜드 사이 통로 (구역 중심선 위) */
+export const PARTITION_SPOTS = [[13, 14], [12, 14], [13, 9]];
+
+/**
+ * 소음 시나리오: 스타터+1인 부스+길드+아일랜드를 연 상태에서 완벽 플레이 N일.
+ * withPartitions 면 방음 파티션 3개를 깔고 시작 (유지비·동선 페널티 포함).
+ */
+export function runNoiseScenario({ withPartitions, days = 5, seed = 7, dt = 0.1 } = {}) {
+  const origRandom = Math.random;
+  Math.random = mulberry32(seed);
+  try {
+    const s = createCleanState();
+    s.level = 20;
+    s.day = 10;
+    s.econ.openDay = null;
+    s.unlockedZones = ["starter", "solo", "guild", "island"];
+    s.gold = 50_000;
+    for (let i = 0; i < 3; i++) hireOrUpgradeStaff(s, "dog_manager"); // 바쁜 후반 매장 (동시 손님 +3)
+    if (withPartitions) {
+      for (const [tx, ty] of PARTITION_SPOTS) {
+        const r = placeFurniture(s, "partition", tx, ty);
+        if (!r.ok) throw new Error(`partition blocked at ${tx},${ty}: ${r.reason}`);
+      }
+    }
+    let now = 0, net = 0, complaints = 0, satSolo = [], guests = 0;
+    for (let d = 0; d < days; d++) {
+      let res;
+      do {
+        now += dt * 1000;
+        res = stepSimulation(s, dt, now);
+        for (const [id, ss] of Object.entries(s.seatStates)) {
+          if (ss.need || (ss.dirty && !ss.occupantId)) resolveSeatAction(s, id, { byStaff: false, now, cookQuality: "good" });
+        }
+        for (const c of s.customers) if (c.seatId.startsWith("so-") && c.state === "sitting" && c.elapsed > c.stayDuration * 0.95) satSolo.push(c.sat);
+        s.events.length = 0;
+      } while (!res.endOfDay);
+      if (s.event) s.event = null; // 이벤트 변수를 빼고 소음만 비교
+      const out = completeDay(s);
+      net += out.summary.net;
+      complaints += out.summary.noiseComplaints;
+      guests += out.summary.guests;
+      s.gold = 50_000;
+    }
+    const avgSolo = satSolo.length ? Math.round(satSolo.reduce((a, b) => a + b, 0) / satSolo.length) : null;
+    return { net: Math.round(net), complaints, guests, avgSoloSat: avgSolo };
+  } finally {
+    Math.random = origRandom;
+  }
+}
+
+const isMain =Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
 if (isMain) {
   const [policy = "all", days = "7", seed = "7"] = process.argv.slice(2);
+  if (policy === "noise") {
+    console.table([
+      { case: "파티션 없음", ...runNoiseScenario({ withPartitions: false, days: Number(days), seed: Number(seed) }) },
+      { case: "파티션 3개", ...runNoiseScenario({ withPartitions: true, days: Number(days), seed: Number(seed) }) },
+    ]);
+    process.exit(0);
+  }
   const names = policy === "all" ? Object.keys(POLICIES) : [policy];
   for (const n of names) {
     console.log(`\n■ ${n}`);

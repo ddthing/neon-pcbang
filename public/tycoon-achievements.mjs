@@ -10,6 +10,10 @@ export const PERKS = [
   { id: "chef", name: "손맛", desc: "매점 원가율 −5%p" },
   { id: "ledgerbook", name: "단골 장부", desc: "단골 방문 확률 +25%" },
   { id: "viral", name: "입소문", desc: "매장 평점 +0.2" },
+  { id: "kind", name: "친절 교육", desc: "알바 피로 누적 −20%" },
+  { id: "quiet", name: "소음 관리사", desc: "전 구역 소음 방출 −15%" },
+  { id: "redundant", name: "회선 이중화", desc: "회선 장애 시간 −50%" },
+  { id: "nightowl", name: "야행성", desc: "심야 손님 +20%" },
   { id: "grit", name: "불굴", desc: "마이너스 이자 −50%", hidden: true },
 ];
 
@@ -17,10 +21,11 @@ export function freshMeta() {
   return {
     achv: { done: {}, prog: {} },
     perks: { points: 0, unlocked: [], slots: BALANCE.perkSlotsBase },
-    unlocks: { furniture: [], regulars: [], titles: [], buffs: [] },
+    unlocks: { furniture: [], regulars: [], titles: [], buffs: [], recipes: [] },
     stats: {
       guests: 0, served: 0, cleaned: 0, repaired: 0, earned: 0, days: 0,
       catDays: 0, cleanPeakDays: 0, perfectRun: 0, maxPerfectRun: 0, stores: 1,
+      quietDays: 0, midnightRamen: 0,
     },
     attendance: { lastDate: "", streak: 0 },
     coupons: 0,
@@ -123,6 +128,10 @@ export const ACHIEVEMENTS = [
     progress: (s) => s.meta.stats.maxPerfectRun, reward: { type: "furniture", id: "golden_ladle" } },
   { id: "C-06", cat: "challenge", title: "기사회생", desc: "잔고가 마이너스가 된 뒤 3일 안에 0G 이상 회복", goal: 1,
     dayCheck: (s) => s.econ?.recoveredFast === true, reward: { type: "perk" } },
+  { id: "C-07", cat: "challenge", title: "정숙 엄수", desc: "1인 부스와 길드 테이블을 함께 운영하며 소음 불만 0건인 날 5일 (손님 15명+)", goal: 5,
+    progress: (s) => s.meta.stats.quietDays, reward: { type: "furniture", id: "partition2" } },
+  { id: "C-08", cat: "challenge", title: "심야의 제왕", desc: "심야 영업(24시 이후) 매출 하루 1,000G", goal: 1,
+    dayCheck: (s, d) => (d.nightInc || 0) >= 1000, reward: { type: "perk", also: { type: "title", id: "심야의 제왕" } } },
 
   // 히든
   { id: "H-01", cat: "hidden", title: "고양이가 사장", desc: "고양이 사장님 모습으로 30일 영업", hint: "사장님의 모습을 바꾸지 않고 오래 버텨 보세요", goal: 30,
@@ -134,6 +143,8 @@ export const ACHIEVEMENTS = [
   { id: "H-04", cat: "hidden", title: "무인 매장", desc: "맵을 한 번도 누르지 않고 흑자 (알바 1명 이상, 서빙 10회 이상)", hint: "직원을 믿고 손을 떼 보세요", goal: 1,
     dayCheck: (s, d) => d.manual === 0 && staffKinds(s) > 0 && d.served >= 10 && d.net > 0,
     reward: { type: "perk", also: { type: "title", id: "무인 매장" } } },
+  { id: "H-05", cat: "hidden", title: "새벽의 라면", desc: "자정이 넘은 심야에 김치 컵라면을 직접 PERFECT 조리", hint: "모두가 잠든 시간, 라면 한 그릇", goal: 1,
+    progress: (s) => s.meta.stats.midnightRamen, reward: { type: "recipe", id: "night_ramen" } },
 ];
 
 export function getAchievement(id) {
@@ -158,6 +169,7 @@ export function rewardLabel(reward) {
       case "regular": return `단골 해금: ${TOWN_CHARACTERS.find((t) => t.id === r.id)?.name || r.id}`;
       case "bestFriendRegular": return "가장 친한 주민이 단골이 됨";
       case "buff": return r.label || "영구 버프";
+      case "recipe": return "비밀 레시피 해금";
       case "title": return `칭호 '${r.id}'`;
       default: return "";
     }
@@ -167,7 +179,7 @@ export function rewardLabel(reward) {
 
 export const FURNITURE_REWARD_NAMES = {
   induction: "업소용 인덕션", red_carpet: "VIP 레드카펫", rest_sofa: "휴게실 소파", sound_panel: "흡음 패널",
-  pro_cooler: "고성능 쿨러", self_kiosk: "셀프 키오스크", golden_ladle: "황금 국자",
+  pro_cooler: "고성능 쿨러", self_kiosk: "셀프 키오스크", golden_ladle: "황금 국자", partition2: "방음 파티션 II",
 };
 
 function applyReward(state, r, ctx) {
@@ -191,6 +203,10 @@ function applyReward(state, r, ctx) {
       break;
     }
     case "buff": pushUnique(m.unlocks.buffs, r.id); break;
+    case "recipe":
+      pushUnique(m.unlocks.recipes, r.id);
+      if (state.recipes && !state.recipes[r.id]) state.recipes[r.id] = 1;
+      break;
     case "title": pushUnique(m.unlocks.titles, r.id); break;
   }
   if (r.also) applyReward(state, r.also, ctx);

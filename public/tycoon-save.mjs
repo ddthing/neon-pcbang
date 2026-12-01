@@ -29,6 +29,13 @@ export function normalizeV3(raw) {
   s.econ = { ...freshEcon(), ...(raw.econ || {}) };
   if (!Array.isArray(s.econ.history)) s.econ.history = [];
   s.stats = { ...base.stats, ...(raw.stats || {}) };
+  // Phase 2 필드 (Phase 1 세이브에는 없음)
+  s.pricing = { ...base.pricing, ...(raw.pricing || {}), mult: { ...base.pricing.mult, ...(raw.pricing?.mult || {}) } };
+  s.licenses = { ...base.licenses, ...(raw.licenses || {}) };
+  s.staffMgmt = { ...base.staffMgmt, ...(raw.staffMgmt || {}) };
+  s.snack = { ...base.snack, ...(raw.snack || {}), stock: { ...base.snack.stock, ...(raw.snack?.stock || {}) } };
+  if (!Array.isArray(s.snack.sets)) s.snack.sets = [];
+  s.eventsMeta = { ...base.eventsMeta, ...(raw.eventsMeta || {}) };
   ensureMeta(s);
   if (!Array.isArray(s.quests) || s.quests.some((q) => !questDef(q?.id))) s.quests = rollQuests(s.level, s.day);
   hydrateCustomers(s);

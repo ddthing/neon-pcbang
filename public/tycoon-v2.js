@@ -6,7 +6,7 @@ import {
   createCleanState, expForLevel, unlockZone, canPlaceFurniture, placeFurniture, removeFurniture,
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimAttendance,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
-  isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, closeShop,
+  isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, closeShop, isRecipeAvailable,
 } from "./tycoon-engine.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
@@ -16,6 +16,16 @@ import {
   ACHIEVEMENTS, PERKS, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
+import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
+import { computeNoise } from "./tycoon-noise.mjs";
+import {
+  featureUnlocked, setZonePrice, setPromo, buyNightLicense, setNightOps, zoneDemand,
+} from "./tycoon-pricing.mjs";
+import { SHIFTS, TRAITS, staffRecord, isAbsent, setShift, trainStaff, trainCost } from "./tycoon-staffmgmt.mjs";
+import {
+  CATEGORY_LABELS, SET_MENUS, snackOpsUnlocked, setStockMode, buyStock, stockServings, toggleSet,
+} from "./tycoon-snackbar.mjs";
+import { EVENT_DEFS, chooseEvent, dismissEvent, eventResultText, isReleaseActive } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
 import { createTycoonRenderer } from "./tycoon-renderer.js";
 
@@ -98,6 +108,7 @@ function initTycoonV2() {
   const needsOnboarding = !loaded;
   if (loaded) persistLocalSave(state); // 마이그레이션 결과를 즉시 저장
   let achvFilter = "all";
+  let showNoise = false;
   let closeConfirmArmed = false;
 
   const renderer = createTycoonRenderer(canvas);
@@ -506,13 +517,17 @@ function initTycoonV2() {
         card.append(btn);
         fGrid.append(card);
       }
-      body.append(zHead, zGrid, fHead, fGrid);
+      body.append(zHead, zGrid);
+      renderNoisePanel(body);
+      body.append(fHead, fGrid);
     } else if (activeTab === "menu") {
       title.textContent = "🍽️ 매점 오픈키친 레시피";
       const grid = document.createElement("div");
       grid.className = "tv2-grid";
       const modeLabels = { timing: "🔥 불조절", pour: "🧊 붓기", sequence: "🥞 3콤보" };
+      renderSnackOps(body);
       for (const rec of RECIPES) {
+        if (!isRecipeAvailable(state, rec)) continue;
         const lv = state.recipes[rec.id] || 0;
         const cost = recipeUpgradeCost(rec, lv);
         const card = document.createElement("div");
@@ -550,7 +565,7 @@ function initTycoonV2() {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn is-lavender";
-        btn.textContent = lv >= st.maxLv ? "최고 숙련도 ★" : lv === 0 ? `고용하기 (${cost} G)` : `숙련도 교육 (${cost} G)`;
+        btn.textContent = lv >= st.maxLv ? "최고 숙련도 ★" : lv === 0 ? `고용하기 (${cost} G)` : `숙련도 승급 (${cost} G)`;
         btn.disabled = lv >= st.maxLv || state.gold < cost;
         btn.addEventListener("click", () => {
           if (hireOrUpgradeStaff(state, st.id).ok) {
@@ -558,6 +573,7 @@ function initTycoonV2() {
           }
         });
         card.append(btn);
+        if (lv > 0) renderStaffOps(card, st);
         grid.append(card);
       }
       body.append(grid);
@@ -767,7 +783,9 @@ function initTycoonV2() {
         rBox.textContent = "영업 정산 시 자동으로 서버 랭킹에 등록됩니다! (v3 개편 이후 매출 기준)";
       }
 
-      body.append(grid, histTitle, histBox, actionRow, loanInfo, ...(legacyBox ? [legacyBox] : []), sTitle, sRow, rTitle, rBox);
+      body.append(grid, histTitle, histBox, actionRow, loanInfo);
+      renderPricingOps(body);
+      body.append(...(legacyBox ? [legacyBox] : []), sTitle, sRow, rTitle, rBox);
     } else if (activeTab === "achv") {
       renderAchievementsTab(title, body);
     } else if (activeTab === "settings") {
@@ -829,6 +847,220 @@ function initTycoonV2() {
       ].join("");
       body.append(sfxBtn, restBtn, closeBtn, resetBtn, infoTitle, credits);
     }
+  }
+
+  // ══════════ Phase 2 운영 패널 ══════════
+  const mk = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const mkBtn = (label, cls, onClick, disabled = false) => {
+    const b = mk("button", `tv2-btn ${cls || ""}`, label);
+    b.type = "button";
+    b.disabled = disabled;
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const after = (ok) => { if (ok) { flushEvents(); persistLocalSave(state); renderHud(); renderSheet(); } };
+  const lockedNote = (key, what) => mk("p", "tv2-pl-note", `${what}은(는) 매장 Lv.${BALANCE.unlockLevel[key]}에 열려요 (지금 Lv.${state.level}).`);
+
+  /** 배치 탭: 소음 현황 + 히트맵 토글 */
+  function renderNoisePanel(body) {
+    body.append(mk("h3", "tv2-section-title", `구역 소음 (방음 가구 유지비 ${furnitureUpkeepTotal(state)}G/일)`));
+    const row = mk("div", "tv2-ops-row");
+    row.append(mkBtn(showNoise ? "소음 히트맵 끄기" : "소음 히트맵 보기", showNoise ? "is-pink" : "is-mint", () => { showNoise = !showNoise; renderSheet(); }));
+    body.append(row);
+    const noise = computeNoise(state);
+    const list = mk("div", "tv2-ops-list");
+    for (const z of ZONES) {
+      const n = noise[z.id];
+      if (!n) continue;
+      const top = [...n.sources].sort((a, b) => b.amount - a.amount)[0];
+      const src = top ? ` · 주 소음원 ${ZONES.find((x) => x.id === top.from)?.name} (${top.amount.toFixed(1)})` : "";
+      const line = mk("div", "tv2-ops-line" + (n.excess > 0 ? " is-warn" : ""));
+      line.append(mk("span", null, z.name), mk("b", null, `${n.felt.toFixed(1)} / 허용 ${n.tol}${src}`));
+      list.append(line);
+    }
+    body.append(list, mk("p", "tv2-pl-note", "지금 앉아 있는 손님 기준이에요. 시끄러운 구역(길드·아일랜드)과 예민한 구역(1인 부스) 사이 통로에 방음 파티션을 두면 소음이 줄어요. 대신 하나당 유지비 6G/일, 그 구역 알바 이동 −8%."));
+  }
+
+  /** 매점 탭: 재고 모드 · 대량 구매 · 트렌드 · 세트 */
+  function renderSnackOps(body) {
+    const sn = state.snack;
+    body.append(mk("h3", "tv2-section-title", "매점 운영"));
+    if (!snackOpsUnlocked(state)) { body.append(lockedNote("snackOps", "재고 선구매·트렌드·세트 메뉴")); return; }
+    const modeRow = mk("div", "tv2-ops-row");
+    modeRow.append(
+      mkBtn(`자동 발주 (원가율 ${Math.round(BALANCE.cogsRate * 100)}%)`, sn.mode === "auto" ? "is-mint" : "", () => after(setStockMode(state, "auto").ok)),
+      mkBtn("수동 대량 선구매 (원가 할인 · 재고 리스크)", sn.mode === "bulk" ? "is-mint" : "", () => after(setStockMode(state, "bulk").ok)),
+    );
+    body.append(modeRow);
+    if (sn.mode === "bulk") {
+      const list = mk("div", "tv2-ops-list");
+      for (const cat of ["noodle", "drink", "dessert"]) {
+        const line = mk("div", "tv2-ops-line");
+        line.append(mk("span", null, `${CATEGORY_LABELS[cat]} · 재고 약 ${stockServings(state, cat)}인분`));
+        const btns = mk("div", "tv2-ops-btns");
+        for (const g of BALANCE.snack.packs) btns.append(mkBtn(`${g}G어치 구매`, "is-pink", () => after(buyStock(state, cat, g).ok), state.gold < g));
+        line.append(btns);
+        list.append(line);
+      }
+      body.append(list, mk("p", "tv2-pl-note", `선구매 재료는 자동 발주보다 ${Math.round((1 - BALANCE.snack.bulkPriceRate) * 100)}% 싸요 (실효 원가율 ${Math.round(BALANCE.cogsRate * BALANCE.snack.bulkPriceRate * 100)}%). 재고가 떨어지면 긴급 보충 원가 ${Math.round(BALANCE.snack.emergencyRate * 100)}%, 디저트는 마감 때 남은 만큼 폐기돼요.${sn.waste ? ` 어제 폐기 ${sn.waste}G.` : ""}`));
+    }
+    const t = sn.trends;
+    if (t && t.day === state.day) {
+      const name = (id) => RECIPES.find((r) => r.id === id)?.name || id;
+      body.append(mk("p", "tv2-pl-note", `오늘의 트렌드: 인기 ${t.up.map(name).join(", ") || "-"} (주문 ×${BALANCE.snack.trendUp}) · 시들 ${t.down.map(name).join(", ") || "-"} (×${BALANCE.snack.trendDown})`));
+    }
+    const sets = mk("div", "tv2-ops-row");
+    for (const s of SET_MENUS) {
+      const on = sn.sets.includes(s.id);
+      const can = state.recipes[s.a] > 0 && state.recipes[s.b] > 0;
+      sets.append(mkBtn(`${on ? "✓ " : ""}세트: ${s.name}`, on ? "is-mint" : "", () => after(toggleSet(state, s.id).ok), !on && (!can || sn.sets.length >= BALANCE.snack.maxSets)));
+    }
+    body.append(mk("p", "tv2-pl-note", `세트 메뉴 (최대 ${BALANCE.snack.maxSets}개): 첫 메뉴를 먹은 손님 ${Math.round(BALANCE.snack.setFollowChance * 100)}%가 짝 메뉴를 ${Math.round((1 - BALANCE.snack.setDiscount) * 100)}% 할인가로 추가 주문, 만족도 +${BALANCE.snack.setSat}.`), sets);
+  }
+
+  /** 직원 탭 카드: 피로도 · 교대 · 교육 */
+  function renderStaffOps(card, st) {
+    const rec = staffRecord(state, st.id);
+    const absent = isAbsent(state, st.id);
+    const fat = Math.round(rec.fatigue);
+    const bar = mk("div", "tv2-progress tv2-fatigue");
+    const fill = mk("i");
+    fill.style.width = `${fat}%`;
+    fill.style.background = fat >= 90 ? "#e2574c" : fat >= 70 ? "#f2b84b" : "#9ed4b1";
+    bar.append(fill);
+    const status = absent ? (rec.trait && rec.offDay === state.day ? "오늘 결근 (교육·과로)" : "오늘 결근")
+      : rec.offDay === state.day + 1 ? "내일 결근 예정" : `피로 ${fat}${fat >= 90 ? " · 실수 위험" : fat >= 70 ? " · 느려짐" : ""}`;
+    card.append(mk("small", "tv2-ops-status", `${status}${rec.trait ? ` · 특성: ${TRAITS[rec.trait].label}` : ""}`), bar);
+    if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) {
+      card.append(mk("small", "tv2-ops-status", `교대·교육은 Lv.${BALANCE.unlockLevel.staffMgmt}부터`));
+      return;
+    }
+    const shifts = mk("div", "tv2-ops-btns");
+    for (const [id, def] of Object.entries(SHIFTS)) {
+      const b = mk("button", "tv2-chip", `${def.label} ×${BALANCE.staff.shiftWage[id]}`);
+      b.type = "button";
+      b.title = def.desc;
+      b.setAttribute("aria-pressed", String(rec.shift === id));
+      b.addEventListener("click", () => after(setShift(state, st.id, id).ok));
+      shifts.append(b);
+    }
+    const cost = trainCost(state, st.id);
+    const train = mk("div", "tv2-ops-btns");
+    for (const [id, def] of Object.entries(TRAITS)) {
+      const b = mk("button", "tv2-chip", `${def.label}`);
+      b.type = "button";
+      b.title = `${def.desc} · ${cost}G · 내일 하루 결근`;
+      b.setAttribute("aria-pressed", String(rec.trait === id));
+      b.disabled = state.gold < cost || rec.offDay === state.day + 1;
+      b.addEventListener("click", () => after(trainStaff(state, st.id, id).ok));
+      train.append(b);
+    }
+    card.append(mk("small", "tv2-ops-status", "근무 교대 (일급 배율)"), shifts, mk("small", "tv2-ops-status", `교육 ${cost}G · 내일 결근`), train);
+  }
+
+  /** 경영 탭: 요금제 · 프로모션 · 심야 영업 · 백업 회선 */
+  function renderPricingOps(body) {
+    body.append(mk("h3", "tv2-section-title", "요금제 · 프로모션 · 심야 영업"));
+    if (!featureUnlocked(state, "pricing")) { body.append(lockedNote("pricing", "요금제")); return; }
+    const list = mk("div", "tv2-ops-list");
+    for (const z of ZONES) {
+      if (!state.unlockedZones.includes(z.id)) continue;
+      const m = state.pricing.mult[z.id] || 1;
+      const line = mk("div", "tv2-ops-line");
+      const rate = Math.round(BALANCE.zoneHourlyRate[z.id] * m * 10) / 10;
+      line.append(mk("span", null, `${z.name} · 시간당 ${rate}G · 손님 유입 ×${zoneDemand(state, z.id).toFixed(2)}`));
+      const btns = mk("div", "tv2-ops-btns");
+      btns.append(
+        mkBtn("−", "", () => after(setZonePrice(state, z.id, m - BALANCE.pricing.multStep).ok), m <= BALANCE.pricing.multMin),
+        mk("b", null, `×${m.toFixed(1)}`),
+        mkBtn("+", "", () => after(setZonePrice(state, z.id, m + BALANCE.pricing.multStep).ok), m >= BALANCE.pricing.multMax),
+      );
+      line.append(btns);
+      list.append(line);
+    }
+    body.append(list, mk("p", "tv2-pl-note", "요금을 올리면 손님당 매출은 늘지만 유입이 줄어요. VIP는 가격에 둔감하고, 스타터 홀은 민감해요."));
+
+    const promo = state.pricing.promo;
+    const promoRow = mk("div", "tv2-ops-row");
+    if (promo?.day === state.day) {
+      promoRow.append(mk("p", "tv2-pl-note", promo.kind === "happy"
+        ? `오늘 ${promo.hour}시 해피아워 예약됨 (요금 −30%, 유입 ×1.8)` : "오늘 대회 응원전 (길드·아일랜드 요금 +20%, 소음 ×1.5)"));
+    } else {
+      const nextHour = Math.max(10, Math.floor(state.minutes / 60) + 1);
+      if (nextHour <= 22) promoRow.append(mkBtn(`${nextHour}시 해피아워 예약`, "is-pink", () => after(setPromo(state, "happy", nextHour).ok)));
+      if (state.unlockedZones.some((z) => BALANCE.pricing.tournament.zones.includes(z))) {
+        promoRow.append(mkBtn("대회 응원전 (오늘)", "is-lavender", () => after(setPromo(state, "tournament").ok)));
+      }
+    }
+    body.append(promoRow);
+
+    const nightRow = mk("div", "tv2-ops-row");
+    if (!featureUnlocked(state, "night")) {
+      body.append(lockedNote("night", "심야 영업"));
+    } else if (!state.licenses.night) {
+      nightRow.append(mkBtn(`심야 영업 허가 (${BALANCE.night.license}G)`, "is-lavender", () => after(buyNightLicense(state).ok), state.gold < BALANCE.night.license));
+    } else {
+      nightRow.append(
+        mkBtn(state.pricing.night ? "오늘 심야 영업 ON (02시까지)" : "심야 영업 OFF", state.pricing.night ? "is-mint" : "", () => after(setNightOps(state, !state.pricing.night).ok), state.minutes >= 24 * 60),
+        mkBtn(state.pricing.nightPass ? "심야 정액권 판매 중" : "심야 정액권 OFF", state.pricing.nightPass ? "is-mint" : "", () => after(setNightOps(state, state.pricing.night, !state.pricing.nightPass).ok), !state.pricing.night || state.minutes >= 24 * 60),
+      );
+    }
+    if (!state.licenses.backupLine) {
+      const c = BALANCE.events.outage.backupLineCost;
+      nightRow.append(mkBtn(`백업 회선 설치 (${c}G · 장애 10분으로)`, "", () => { if (state.gold >= c) { state.gold -= c; state.licenses.backupLine = true; after(true); } }, state.gold < c));
+    }
+    body.append(nightRow);
+    if (state.licenses.night) {
+      body.append(mk("p", "tv2-pl-note", `심야(24–02시): 전기 ×${BALANCE.night.powerMult}, 알바 일급 +${Math.round(BALANCE.night.wageAllowance * 100)}%. 정액권은 오래 머무는 대신 시간당 요금 ×${BALANCE.night.passFeeMult}, 유입 ×${BALANCE.night.passSpawnMult}.`));
+    }
+  }
+
+  /** 돌발 이벤트 카드 (화면 상단) */
+  let lastCardKey = "";
+  function renderEventCard() {
+    const box = document.getElementById("tv2-event");
+    if (!box) return;
+    const ev = state.event && state.event.day === state.day ? state.event : null;
+    const release = isReleaseActive(state) && state.eventsMeta.releaseSeen !== state.eventsMeta.releaseSeason;
+    let show = null;
+    if (ev && (ev.status === "prompt" || (ev.status === "active" && !ev.seen) || (ev.status === "done" && !ev.seen))) show = { kind: "event", ev };
+    else if (release) show = { kind: "release" };
+    const key = show ? `${show.kind}:${ev?.id}:${ev?.status}:${ev?.choice}:${ev?.result}` : "none";
+    if (key === lastCardKey) return;
+    lastCardKey = key;
+    if (!show) { box.hidden = true; return; }
+    box.replaceChildren();
+    const def = show.kind === "release" ? EVENT_DEFS.release : EVENT_DEFS[ev.id];
+    box.append(mk("strong", null, def.title));
+    const text = show.kind === "event" && ev.status === "done" ? eventResultText(ev) : def.text(ev || {});
+    box.append(mk("p", null, text));
+    const actions = mk("div", "tv2-ops-btns");
+    if (show.kind === "event" && ev.status === "prompt") {
+      const left = Math.max(0, Math.ceil(ev.deadline - state.minutes));
+      box.append(mk("small", null, `${left}분 안에 고르지 않으면 기본 처리`));
+      for (const [id, label] of def.choices) {
+        actions.append(mkBtn(label, id === def.fallback ? "" : "is-mint", () => {
+          chooseEvent(state, id);
+          lastCardKey = "";
+          persistLocalSave(state); renderHud(); renderEventCard();
+        }));
+      }
+    } else {
+      actions.append(mkBtn("확인", "is-mint", () => {
+        if (show.kind === "release") state.eventsMeta.releaseSeen = state.eventsMeta.releaseSeason;
+        else dismissEvent(state);
+        lastCardKey = "";
+        persistLocalSave(state); renderEventCard();
+      }));
+    }
+    box.append(actions);
+    box.hidden = false;
+    playChime("tap");
   }
 
   // ── 업적 도감 + 특성 슬롯 ──
@@ -985,7 +1217,7 @@ function initTycoonV2() {
       col.append(el("h3", null, titleText));
       for (const k of keys) {
         const v = Math.round(values[k] || 0);
-        if (!v && (k === "interest" || k === "loan" || k === "other")) continue;
+        if (!v && (k === "interest" || k === "loan" || k === "other" || k === "event")) continue;
         const row = el("div", "tv2-pl-row" + (v ? "" : " is-zero"));
         row.append(el("span", null, labels[k]), el("b", null, fmtG(v)));
         const bar = el("i");
@@ -1508,6 +1740,11 @@ function initTycoonV2() {
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderAchvBadge(); syncCloud("save");
     if (res.closure) showClosure();
     else if (state.gold < 0) showDebtWarning();
+    if (!res.closure) {
+      const names = (res.absentNext || []).map((id) => STAFF_TYPES.find((s) => s.id === id)?.name).filter(Boolean);
+      if (names.length) spawnFloat(400, 220, `과로로 오늘 결근: ${names.join(", ")}`, "heart");
+      if (res.wastedUnits) spawnFloat(400, 250, `디저트 재고 ${res.wastedUnits}개 폐기`, "heart");
+    }
   });
 
   // Grand Opening Onboarding Card
@@ -1576,6 +1813,7 @@ function initTycoonV2() {
   // Smooth 60fps Game & Canvas Loop
   let lastT = performance.now();
   let lastHudSync = 0;
+  let lastEventSync = 0;
   let lastSave = 0;
   function tick(now) {
     const dt = Math.min(0.1, (now - lastT) / 1000);
@@ -1590,7 +1828,11 @@ function initTycoonV2() {
         showLedgerModal();
       }
     }
-    renderer.render(state, { buildItemId, hoverTile, now });
+    renderer.render(state, { buildItemId, hoverTile, now, showNoise });
+    if (now - lastEventSync > 250) {
+      lastEventSync = now;
+      renderEventCard();
+    }
     if (now - lastHudSync > 350) {
       lastHudSync = now;
       renderHud();
