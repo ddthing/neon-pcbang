@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import {
   ICONS_12, ICONS_16, ICON_PALETTE, iconSize, iconSVG, intScale, drawIcon, hasIcon, iconRuns,
 } from "../public/pixel-icons.mjs";
-import { cameraFit, clampCenter, snapZoom, integerize, isPortraitMobile, PADS } from "../public/tycoon-camera.mjs";
+import {
+  cameraFit, clampCenter, stepScaleK, snapScaleK, computeBlit, worldToCss, cssToWorld, hudIconScale, isPortraitMobile, PADS,
+} from "../public/tycoon-camera.mjs";
 import { SEASONS, RECIPES, createCleanState, resolveSeatAction, stepSimulation, spawnCustomerAt, getSeatDef } from "../public/tycoon-engine.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -103,38 +105,84 @@ test("font roles: titles and numbers in Mabiyet, prose in TtukttakGamja at 13px 
   assert.match(read("public/tycoon-renderer.js"), /DISPLAY_FONT_FAMILY = "'Mabiyet'/);
 });
 
-// ── 카메라 ──────────────────────────────────────────────
-test("camera: portrait phones fill the screen at an integer device-pixel scale; desktops fit the whole shop", () => {
+// ── 카메라 (Step 1: 엄격 기기 픽셀 정수 배율 + 오프스크린 800×560 블릿) ──
+test("camera: §4 integer device-pixel scale table across desktop, retina, fractional DPR, and mobile", () => {
+  const cases = [
+    // [name, vw, vh, dpr, fitK, fillK, defaultK, defaultMode]
+    ["1366x768 DPR1", 1366, 768, 1, 1, 2, 1, "fit"],
+    ["1920x1080 DPR1", 1920, 1080, 1, 1, 2, 2, "fill"],
+    ["2560x1440 DPR1", 2560, 1440, 1, 2, 3, 2, "fit"],
+    ["1470x956 DPR2", 1470, 956, 2, 2, 3, 3, "fill"],
+    ["390x844 DPR3", 390, 844, 3, 1, 3, 3, "fill"],
+    ["1536x864 DPR1.25", 1536, 864, 1.25, 1, 2, 2, "fill"],
+  ];
+  for (const [label, vw, vh, dpr, fitK, fillK, defaultK, defaultMode] of cases) {
+    const f = cameraFit({ vw, vh, dpr, worldW: 800, worldH: 560 });
+    assert.equal(f.fitK, fitK, `${label} fitK`);
+    assert.equal(f.fillK, fillK, `${label} fillK`);
+    assert.equal(f.defaultK, defaultK, `${label} defaultK`);
+    assert.equal(f.defaultMode, defaultMode, `${label} defaultMode`);
+    assert.ok(Number.isInteger(f.fitK) && Number.isInteger(f.fillK) && Number.isInteger(f.defaultK), `${label} integer k`);
+    const hud = hudIconScale(f.defaultK, dpr);
+    assert.ok(Number.isInteger(hud.devK) && hud.devK >= 2, `${label} hud devK integer >= 2`);
+  }
+
   const phone = cameraFit({ vw: 375, vh: 812, dpr: 2, worldW: 800, worldH: 560 });
   assert.equal(phone.defaultMode, "fill");
-  assert.ok(phone.fitZoom < 0.5, "old full-fit is tiny on phones");
-  assert.equal(phone.fillZoom * 2, 2, "2 device pixels per art pixel");
+  assert.equal(phone.fillK, 2, "2 device pixels per art pixel");
   assert.ok(560 * phone.fillZoom <= 812 - PADS.fill.top - PADS.fill.bottom, "shop height fits between HUD and dock");
-
-  const tall = cameraFit({ vw: 430, vh: 932, dpr: 3, worldW: 800, worldH: 560 });
-  assert.ok(Number.isInteger(tall.fillZoom * 3));
-
-  const desk = cameraFit({ vw: 1280, vh: 800, dpr: 1, worldW: 800, worldH: 560 });
-  assert.equal(desk.defaultMode, "fit");
   assert.equal(isPortraitMobile(1280, 800), false);
-  assert.equal(integerize(1.67, 1), 1.67, "below 2 device px stays fractional");
-  assert.equal(integerize(2.4, 1), 2);
-  assert.equal(integerize(1.3, 2), 1);
 });
 
-test("camera: panning stops at the shop edges and pinch snaps to integer device pixels", () => {
-  const view = { vw: 375, vh: 812, worldW: 800, worldH: 560, mode: "fill" };
-  const left = clampCenter({ ...view, x: -999, y: 280, zoom: 1 });
-  const right = clampCenter({ ...view, x: 9999, y: 280, zoom: 1 });
-  assert.equal(left.x, 375 / 2);
-  assert.equal(right.x, 800 - 375 / 2);
-  // 세로로 다 들어가면 안전 영역 가운데
-  const mid = clampCenter({ ...view, x: 400, y: -500, zoom: 1 });
-  assert.equal(mid.y, clampCenter({ ...view, x: 400, y: 9999, zoom: 1 }).y);
+test("camera: integer blit offsets, integer world-snapped panning, stepped k, and exact coordinate round-trip", () => {
+  const view = { vw: 390, vh: 844, dpr: 3, worldW: 800, worldH: 560, mode: "fill" };
+  const left = clampCenter({ ...view, x: -999, y: 280, k: 3 });
+  const right = clampCenter({ ...view, x: 9999, y: 280, k: 3 });
+  assert.ok(Number.isInteger(left.x) && Number.isInteger(left.y));
+  assert.ok(Number.isInteger(right.x) && Number.isInteger(right.y));
+  assert.equal(left.x, Math.round(390 / 2));
+  assert.equal(right.x, Math.round(800 - 390 / 2));
 
-  assert.equal(snapZoom(1.3, { fitZoom: 0.45, maxZoom: 2.5, dpr: 2 }), 1.5);
-  assert.equal(snapZoom(0.6, { fitZoom: 0.45, maxZoom: 2.5, dpr: 2 }), 0.5);
-  assert.equal(snapZoom(0.46, { fitZoom: 0.45, maxZoom: 2.5, dpr: 2 }), 0.45);
+  // 세로로 다 들어가면 안전 영역 가운데로 고정
+  const mid = clampCenter({ ...view, x: 400, y: -500, k: 3 });
+  assert.equal(mid.y, clampCenter({ ...view, x: 400, y: 9999, k: 3 }).y);
+
+  // 정수 배율 단계 이동
+  assert.equal(stepScaleK(1, 1, { minK: 1, maxK: 4 }), 2);
+  assert.equal(stepScaleK(1, -1, { minK: 1, maxK: 4 }), 1);
+  assert.equal(snapScaleK(2.6, { minK: 1, maxK: 4 }), 3);
+
+  // 모든 해상도·DPR에서 블릿 좌표·크기 엄격 정수 및 좌표 왕복 일치 검증
+  for (const [vw, vh, dpr, cx, cy, k] of [
+    [1366, 768, 1, 400, 280, 1],
+    [1920, 1080, 1, 400, 260, 2],
+    [2560, 1440, 1, 400, 280, 2],
+    [1470, 956, 2, 400, 280, 3],
+    [390, 844, 3, 508, 280, 3],
+    [1536, 864, 1.25, 400, 280, 2],
+  ]) {
+    const deviceW = Math.round(vw * dpr);
+    const deviceH = Math.round(vh * dpr);
+    const blit = computeBlit({ worldW: 800, worldH: 560, deviceW, deviceH, cx, cy, k });
+    for (const key of ["originX", "originY", "sx", "sy", "sw", "sh", "dx", "dy", "dw", "dh", "k"]) {
+      assert.ok(Number.isInteger(blit[key]), `${vw}x${vh}@${dpr} blit.${key} must be integer`);
+    }
+    assert.equal(blit.dw, blit.sw * blit.k);
+    assert.equal(blit.dh, blit.sh * blit.k);
+
+    for (const [wx, wy] of [[0, 0], [400, 280], [508, 492], [799, 559]]) {
+      const s = worldToCss({ wx, wy, blit, cssW: vw, cssH: vh, deviceW, deviceH });
+      const back = cssToWorld({ cssX: s.sx, cssY: s.sy, blit, cssW: vw, cssH: vh, deviceW, deviceH });
+      assert.ok(Math.abs(back.wx - wx) < 1e-6 && Math.abs(back.wy - wy) < 1e-6, `round-trip (${wx},${wy}) on ${vw}x${vh}@${dpr}`);
+    }
+  }
+
+  // 렌더러·CSS 픽셀 퍼펙트 계약 확인
+  const css = read("public/tycoon-v2.css");
+  assert.match(css, /#tycoon-v2-canvas[\s\S]*image-rendering:\s*pixelated;[\s\S]*image-rendering:\s*crisp-edges;/);
+  const rendererSrc = read("public/tycoon-renderer.js");
+  assert.ok(!rendererSrc.includes("ctx.scale(camera.zoom"), "world must render 1:1 offscreen without fractional ctx.scale");
+  assert.ok(rendererSrc.includes("sctx.drawImage(worldCanvas, b.sx, b.sy, b.sw, b.sh, b.dx, b.dy, b.dw, b.dh)"));
 });
 
 // ── 맵 피드백 분리 ──────────────────────────────────────

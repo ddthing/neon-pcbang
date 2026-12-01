@@ -1117,9 +1117,14 @@ body.tycoon-v2-mode dialog {
 }
 
 /* ───────── v3 Phase 3: 픽셀 아이콘 · 폰트 역할 · HUD 티커 · 카메라 제스처 ───────── */
-/* 아이콘은 SVG 자체 크기(그리드 × 정수 배율)를 그대로 사용. 늘리거나 줄이지 않는다 */
+/* 아이콘은 SVG 자체 크기(그리드 × 정수 배율)를 기본으로, HUD 배율 변수(--tv2-hud-px)와 동기화 */
 .px-icon { display: inline-flex; flex: none; vertical-align: -0.2em; line-height: 0; font-style: normal; }
-.px-icon svg { display: block; image-rendering: pixelated; shape-rendering: crispEdges; }
+.px-icon svg { display: block; image-rendering: pixelated; image-rendering: crisp-edges; shape-rendering: crispEdges; }
+.tv2-topbar .px-icon[data-px="2"] svg,
+.tv2-dock .px-icon[data-px="2"] svg {
+  width: calc(var(--px-grid, 12px) * var(--tv2-hud-px, 2));
+  height: calc(var(--px-grid, 12px) * var(--tv2-hud-px, 2));
+}
 .tv2-tab .px-icon { margin-bottom: 1px; }
 .tv2-tab { min-height: 50px; }
 .tv2-btn .px-icon, .tv2-mini-btn .px-icon { margin-right: 2px; }
@@ -1150,8 +1155,12 @@ body.tycoon-v2-mode :is(.tv2-pill b, .tv2-clock, .tv2-pl-row b, .tv2-pl-sum, .tv
 /* 토스트 플로팅은 화면 중앙 고정 */
 .tv2-float[data-kind="level"] { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 
-/* 캔버스는 브라우저 스크롤·확대 대신 게임 제스처 */
-#tycoon-v2-canvas { touch-action: none; image-rendering: pixelated; }
+/* 캔버스는 브라우저 스크롤·확대 대신 게임 제스처 + 픽셀 퍼펙트 정수 배율 렌더링 */
+#tycoon-v2-canvas {
+  touch-action: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
 .tv2-cam-btn { min-width: 38px; font-size: 11px; }
 /* 토글 그룹에서 선택 안 된 쪽은 중립색 (선택 = 민트 + ✓) */
 .tv2-btn.is-off { background: #fff7ec; color: #7d5c50; }

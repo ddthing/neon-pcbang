@@ -1731,13 +1731,10 @@ function initTycoonV2() {
     if (tapStart?.id === e.pointerId) tapStart = null;
   });
 
-  let wheelTimer = null;
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
     const p = canvasPoint(e);
-    renderer.zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, p.x, p.y);
-    clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => { renderer.endZoomGesture(); syncCamButton(); }, 220);
+    renderer.stepZoom(e.deltaY < 0 ? 1 : -1, p.x, p.y);
     syncCamButton();
   }, { passive: false });
 
@@ -1813,9 +1810,10 @@ function initTycoonV2() {
   function syncCamButton() {
     const btn = document.getElementById("tv2-cam-btn");
     if (!btn) return;
-    const mode = renderer.getCameraInfo().mode;
+    const info = renderer.getCameraInfo();
+    const mode = info.mode;
     btn.textContent = mode === "fill" ? "전체" : "확대";
-    btn.title = mode === "fill" ? "매장 전체 보기" : "크게 보기 (드래그로 이동)";
+    btn.title = mode === "fill" ? `현재 ${info.k}× · 매장 전체 보기` : `현재 ${info.k}× · 크게 보기 (드래그로 이동)`;
     btn.setAttribute("aria-label", btn.title);
   }
   document.getElementById("tv2-cam-btn")?.addEventListener("click", () => {

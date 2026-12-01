@@ -10,7 +10,9 @@ import { createZonePlates } from "./tycoon-zones.js";
 import { createPropsSheet } from "./tycoon-props.js";
 import { computeNoise } from "./tycoon-noise.mjs";
 import { drawIcon, hasIcon } from "./pixel-icons.mjs";
-import { cameraFit, clampCenter, snapZoom } from "./tycoon-camera.mjs";
+import {
+  cameraFit, clampCenter, stepScaleK, computeBlit, worldToCss, cssToWorld, hudIconScale,
+} from "./tycoon-camera.mjs";
 import { eventEffects } from "./tycoon-events.mjs";
 
 const INK = "#463738";
@@ -633,16 +635,50 @@ function drawFurnitureProp(ctx, item, x, y, now, propsSheet = null) {
 }
 
 export function createTycoonRenderer(canvas) {
-  const ctx = canvas.getContext("2d");
+  const sctx = canvas.getContext("2d");
+  // 고정 논리 해상도 800×560 오프스크린 월드 캔버스 (1:1 픽셀 드로잉 전용)
+  const worldCanvas = document.createElement("canvas");
+  worldCanvas.width = WORLD_W;
+  worldCanvas.height = WORLD_H;
+  const ctx = worldCanvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+
   const camera = {
     x: WORLD_W / 2,
     y: WORLD_H / 2,
+    fx: WORLD_W / 2,
+    fy: WORLD_H / 2,
+    k: 1,
     zoom: 1,
     fitAll: true,
     vw: 1280,
     vh: 800,
     dpr: 1,
+    deviceW: 1280,
+    deviceH: 800,
+    blit: computeBlit({ worldW: WORLD_W, worldH: WORLD_H, deviceW: 1280, deviceH: 800, cx: WORLD_W / 2, cy: WORLD_H / 2, k: 1 }),
   };
+
+  // 정확한 기기 픽셀 백버퍼 측정 (소수 DPR 1.25 / 1.5 포함)
+  let observedDevW = 0;
+  let observedDevH = 0;
+  let pinchAccum = 1;
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const dp = entry.devicePixelContentBoxSize?.[0];
+        if (dp && dp.inlineSize > 0 && dp.blockSize > 0) {
+          observedDevW = Math.round(dp.inlineSize);
+          observedDevH = Math.round(dp.blockSize);
+        } else {
+          observedDevW = 0;
+          observedDevH = 0;
+        }
+      }
+    });
+    try { ro.observe(canvas, { box: "device-pixel-content-box" }); }
+    catch { try { ro.observe(canvas); } catch {} }
+  }
 
   let hitTargets = []; // clickable boxes in screen coordinates: { x, y, w, h, kind, data }
   function pushHitTarget(tl, br, extra) {
@@ -665,105 +701,180 @@ export function createTycoonRenderer(canvas) {
   let bossPose = null; // { name, pending: true } until the boss stops walking, then { name, until }
   let lastFxNow = null;
   let staticWorldCache = { key: "", cvs: null };
+  let lastHudScaleKey = "";
   if (typeof document !== "undefined" && document.fonts?.ready) {
     document.fonts.ready.then(() => { staticWorldCache.key = ""; }).catch(() => {});
+  }
+
+  function syncHudIconScale() {
+    const key = `${camera.k}@${camera.dpr}`;
+    if (key === lastHudScaleKey || typeof document === "undefined") return;
+    lastHudScaleKey = key;
+    const root = document.getElementById("tycoon-v2-root");
+    if (!root) return;
+    const { devK, cssScale } = hudIconScale(camera.k, camera.dpr);
+    root.style.setProperty("--tv2-hud-px", String(cssScale));
+    root.dataset.worldK = String(camera.k);
+    root.dataset.hudDevK = String(devK);
   }
 
   function updateViewport() {
     const rect = canvas.getBoundingClientRect();
     camera.vw = Math.max(300, rect.width || window.innerWidth);
     camera.vh = Math.max(300, rect.height || window.innerHeight);
-    camera.dpr = Math.min(2, window.devicePixelRatio || 1);
-    const targetW = Math.round(camera.vw * camera.dpr);
-    const targetH = Math.round(camera.vh * camera.dpr);
+    camera.dpr = Math.max(0.5, window.devicePixelRatio || 1);
+    const approxW = Math.round(camera.vw * camera.dpr);
+    const approxH = Math.round(camera.vh * camera.dpr);
+    const targetW = observedDevW > 0 && Math.abs(observedDevW - approxW) <= 2 ? observedDevW : approxW;
+    const targetH = observedDevH > 0 && Math.abs(observedDevH - approxH) <= 2 ? observedDevH : approxH;
+    camera.deviceW = targetW;
+    camera.deviceH = targetH;
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
       canvas.height = targetH;
     }
-    // 뷰포트가 바뀌면 배율 후보를 다시 계산. 사용자가 옮긴 시점(x, y, 핀치 배율)은 유지
-    const sizeKey = `${camera.vw}x${camera.vh}@${camera.dpr}`;
+    // 뷰포트가 바뀌면 정수 배율 후보를 다시 계산. 사용자가 고른 모드·단계는 범위 안으로 유지
+    const sizeKey = `${targetW}x${targetH}@${camera.dpr}`;
     if (sizeKey !== camera.sizeKey) {
-      const prevDefault = camera.fit?.defaultMode;
+      const prevDefaultMode = camera.fit?.defaultMode;
       camera.sizeKey = sizeKey;
-      camera.fit = cameraFit({ vw: camera.vw, vh: camera.vh, dpr: camera.dpr, worldW: WORLD_W, worldH: WORLD_H });
-      if (!camera.mode || (!camera.userMode && prevDefault !== camera.fit.defaultMode)) {
+      camera.fit = cameraFit({
+        vw: camera.vw, vh: camera.vh, dpr: camera.dpr,
+        deviceW: targetW, deviceH: targetH, worldW: WORLD_W, worldH: WORLD_H,
+      });
+      if (!camera.mode || (!camera.userMode && prevDefaultMode !== camera.fit.defaultMode)) {
         camera.mode = camera.fit.defaultMode;
-        camera.userZoom = null;
+        camera.userK = null;
         camera.centered = false;
+      } else if (camera.userK != null) {
+        camera.userK = Math.max(camera.fit.minK, Math.min(camera.fit.maxK, Math.round(camera.userK)));
       }
     }
     const f = camera.fit;
-    camera.zoom = camera.mode === "fit" ? f.fitZoom : (camera.userZoom ?? f.fillZoom);
+    const nextK = camera.userK != null
+      ? Math.max(f.minK, Math.min(f.maxK, Math.round(camera.userK)))
+      : (camera.mode === "fit" ? f.fitK : f.fillK);
+    camera.k = nextK;
+    camera.zoom = nextK / camera.dpr;
+    camera.mode = nextK <= f.fitK ? "fit" : "fill";
     camera.fitAll = camera.mode === "fit";
     if (!camera.centered) {
-      // 채우기 모드는 스타터 홀·매점 쪽에서 시작
-      camera.x = camera.mode === "fit" ? WORLD_W / 2 : 508;
-      camera.y = WORLD_H / 2;
+      // 채우기 모드는 스타터 홀·매점 쪽에서 시작 (세로 모바일 등 가로가 잘릴 때)
+      const startX = WORLD_W * nextK > targetW ? 508 : WORLD_W / 2;
+      camera.fx = startX;
+      camera.fy = WORLD_H / 2;
       camera.centered = true;
     }
-    const c = clampCenter({ x: camera.x, y: camera.y, zoom: camera.zoom, vw: camera.vw, vh: camera.vh, worldW: WORLD_W, worldH: WORLD_H, mode: camera.mode });
+    const c = clampCenter({
+      x: camera.fx, y: camera.fy, k: camera.k,
+      vw: camera.vw, vh: camera.vh, dpr: camera.dpr,
+      deviceW: targetW, deviceH: targetH, worldW: WORLD_W, worldH: WORLD_H, mode: camera.mode,
+    });
+    // 벽에 닿으면 누적 부동소수 좌표도 함께 정리해 드래그 유격 방지
+    if (Math.abs(camera.fx - c.x) > 1.5) camera.fx = c.x;
+    if (Math.abs(camera.fy - c.y) > 1.5) camera.fy = c.y;
     camera.x = c.x;
     camera.y = c.y;
+    camera.blit = computeBlit({
+      worldW: WORLD_W, worldH: WORLD_H,
+      deviceW: targetW, deviceH: targetH,
+      cx: camera.x, cy: camera.y, k: camera.k,
+    });
+    syncHudIconScale();
   }
 
   function resetSmartCamera() {
     camera.sizeKey = "";
     camera.mode = null;
     camera.userMode = false;
+    camera.userK = null;
+    camera.centered = false;
+    pinchAccum = 1;
     updateViewport();
   }
 
-  /** "fit"(전체 보기) / "fill"(크게 보기) 전환 */
+  /** "fit"(전체 보기, fitK) / "fill"(크게 보기, fillK) 전환 */
   function setCameraMode(mode) {
     camera.mode = mode === "fill" ? "fill" : "fit";
     camera.userMode = true;
-    camera.userZoom = null;
+    camera.userK = null;
     camera.centered = false;
+    pinchAccum = 1;
     updateViewport();
     return camera.mode;
   }
 
   function getCameraInfo() {
-    return { mode: camera.mode, zoom: camera.zoom, x: camera.x, y: camera.y, fit: camera.fit, canPan: camera.zoom * WORLD_W > camera.vw + 1 || camera.zoom * WORLD_H > camera.vh - 150 };
+    const b = camera.blit;
+    const canPan = WORLD_W * camera.k > camera.deviceW || WORLD_H * camera.k > camera.deviceH - Math.round(150 * camera.dpr);
+    return {
+      mode: camera.mode,
+      k: camera.k,
+      zoom: camera.zoom,
+      dpr: camera.dpr,
+      deviceW: camera.deviceW,
+      deviceH: camera.deviceH,
+      x: camera.x,
+      y: camera.y,
+      blit: b,
+      fit: camera.fit,
+      canPan,
+    };
   }
 
-  /** 화면 픽셀만큼 시점 이동 (드래그) */
+  /** 화면 픽셀만큼 시점 이동 (드래그, 중심은 정수 월드 픽셀로 스냅) */
   function panBy(dxScreen, dyScreen) {
-    camera.x -= dxScreen / camera.zoom;
-    camera.y -= dyScreen / camera.zoom;
+    const dxDev = dxScreen * (camera.deviceW / camera.vw);
+    const dyDev = dyScreen * (camera.deviceH / camera.vh);
+    camera.fx -= dxDev / camera.k;
+    camera.fy -= dyDev / camera.k;
     camera.centered = true;
     updateViewport();
   }
 
-  /** 화면 좌표 (sx, sy) 를 고정점으로 배율 변경 (핀치·휠). 전체 보기 배율보다 작아지면 fit 으로 */
-  function zoomAt(factor, sx, sy) {
+  /** 정수 배율 k를 delta(+1 / -1)만큼 단계 변경 (화면 좌표 sx, sy 기준점 고정) */
+  function stepZoom(delta, sx = camera.vw / 2, sy = camera.vh / 2) {
     const f = camera.fit;
-    const before = camera.zoom;
-    const next = Math.max(f.fitZoom, Math.min(f.maxZoom, before * factor));
-    const wx = camera.x + (sx - camera.vw / 2) / before;
-    const wy = camera.y + (sy - camera.vh / 2) / before;
-    camera.mode = next <= f.fitZoom + 1e-6 ? "fit" : "fill";
+    const nextK = stepScaleK(camera.k, delta, { minK: f.minK, maxK: f.maxK });
+    if (nextK === camera.k) return false;
+    const before = cssToWorld({
+      cssX: sx, cssY: sy, blit: camera.blit,
+      cssW: camera.vw, cssH: camera.vh, deviceW: camera.deviceW, deviceH: camera.deviceH,
+    });
+    const devX = sx * (camera.deviceW / camera.vw);
+    const devY = sy * (camera.deviceH / camera.vh);
     camera.userMode = true;
-    camera.userZoom = camera.mode === "fill" ? next : null;
-    camera.x = wx - (sx - camera.vw / 2) / next;
-    camera.y = wy - (sy - camera.vh / 2) / next;
+    camera.userK = nextK;
+    camera.mode = nextK <= f.fitK ? "fit" : "fill";
+    camera.fx = before.wx - (devX - Math.floor(camera.deviceW / 2)) / nextK;
+    camera.fy = before.wy - (devY - Math.floor(camera.deviceH / 2)) / nextK;
     camera.centered = true;
     updateViewport();
+    return true;
   }
 
-  /** 핀치 종료: 정수 기기 픽셀 배율로 맞춤 */
+  /** 핀치 제스처: 연속 소수 배율 없이 임계치를 넘을 때마다 정수 k를 한 단계씩 변경 */
+  function zoomAt(factor, sx, sy) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    pinchAccum *= factor;
+    if (pinchAccum >= 1.25) {
+      stepZoom(1, sx, sy);
+      pinchAccum = 1;
+    } else if (pinchAccum <= 0.8) {
+      stepZoom(-1, sx, sy);
+      pinchAccum = 1;
+    }
+  }
+
+  /** 핀치 종료: 누적치 초기화 (배율은 이미 항상 정수 k) */
   function endZoomGesture() {
-    if (camera.mode !== "fill") return;
-    const snapped = snapZoom(camera.zoom, { fitZoom: camera.fit.fitZoom, maxZoom: camera.fit.maxZoom, dpr: camera.dpr });
-    if (snapped <= camera.fit.fitZoom + 1e-6) { camera.mode = "fit"; camera.userZoom = null; }
-    else camera.userZoom = snapped;
-    updateViewport();
+    pinchAccum = 1;
   }
 
-  /** 월드 좌표가 화면 가운데 오도록 */
+  /** 월드 좌표가 화면 가운데 오도록 (정수 스냅) */
   function centerOn(wx, wy) {
-    camera.x = wx;
-    camera.y = wy;
+    camera.fx = Math.round(wx);
+    camera.fy = Math.round(wy);
     camera.centered = true;
     updateViewport();
   }
@@ -772,19 +883,18 @@ export function createTycoonRenderer(canvas) {
     const rect = canvas.getBoundingClientRect();
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
-    return {
-      wx: camera.x + (sx - camera.vw / 2) / camera.zoom,
-      wy: camera.y + (sy - camera.vh / 2) / camera.zoom,
-      sx,
-      sy,
-    };
+    const { wx, wy } = cssToWorld({
+      cssX: sx, cssY: sy, blit: camera.blit,
+      cssW: camera.vw, cssH: camera.vh, deviceW: camera.deviceW, deviceH: camera.deviceH,
+    });
+    return { wx, wy, sx, sy };
   }
 
   function worldToScreen(wx, wy) {
-    return {
-      sx: (wx - camera.x) * camera.zoom + camera.vw / 2,
-      sy: (wy - camera.y) * camera.zoom + camera.vh / 2,
-    };
+    return worldToCss({
+      wx, wy, blit: camera.blit,
+      cssW: camera.vw, cssH: camera.vh, deviceW: camera.deviceW, deviceH: camera.deviceH,
+    });
   }
 
   /** 소음 히트맵: 구역별 초과분을 붉게, 소음원→피해 구역 화살표 */
@@ -817,25 +927,15 @@ export function createTycoonRenderer(canvas) {
   function render(state, { buildItemId = null, hoverTile = null, now = performance.now(), showNoise = false } = {}) {
     updateViewport();
     hitTargets = [];
-    ctx.setTransform(camera.dpr, 0, 0, camera.dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
 
     const h = Math.floor(state.minutes / 60) % 24;
     const phase = h >= 19 || h < 6 ? "night" : h >= 16 ? "dusk" : "day";
     const season = SEASONS[(state.seasonIndex || 0) % SEASONS.length].id;
 
-    // Cozy dark studio frame around the room (reference-image aesthetic, focuses eyes on pixel interior)
-    const outerBg = phase === "night" ? "#1b1722" : phase === "dusk" ? "#261f2c" : "#2b2630";
-    r(ctx, 0, 0, camera.vw, camera.vh, outerBg);
-
-    ctx.save();
-    ctx.translate(Math.round(camera.vw / 2), Math.round(camera.vh / 2));
-    ctx.scale(camera.zoom, camera.zoom);
-    ctx.translate(-camera.x, -camera.y);
-
-    // Subtle soft drop shadow behind the entire PC방 floorplan
-    r(ctx, -6, -6, WORLD_W + 12, WORLD_H + 12, "#19151e");
-    r(ctx, -3, -3, WORLD_W + 6, WORLD_H + 6, INK);
+    // Pass (a): 고정 800×560 오프스크린 월드 캔버스에 1:1 픽셀로 전부 그리기 (변환·소수 배율 없음)
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
 
     // 1 & 2. Cached High-Detail Static Architecture (Vertical Wood Planks, Pastel Brick Wall, Lattice Windows, Rugs, Kitchen Floor)
     const shopTitle = state.shopName || "길모퉁이 PC방";
@@ -1247,13 +1347,29 @@ export function createTycoonRenderer(canvas) {
     lastFxNow = now;
     fxLayer.draw(ctx);
 
-    // 12. 말풍선 (조명 위) → 13. 플로팅 숫자
+    // 12. 말풍선 (조명 위) → 13. 플로팅 숫자 (모두 800×560 월드 격자 위)
     drawBubbles(bubbles, now);
     drawFloats(now);
 
-    ctx.restore();
+    // Pass (b): 기기 픽셀 백버퍼에 다크 프레임(레터박스) + 1단 테두리 + 정수 배율 k 단일 복사
+    const outerBg = phase === "night" ? "#1b1722" : phase === "dusk" ? "#261f2c" : "#2b2630";
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.imageSmoothingEnabled = false;
+    sctx.fillStyle = outerBg;
+    sctx.fillRect(0, 0, camera.deviceW, camera.deviceH);
 
-    // 14. 화면 밖 업무 표시 (크게 보기에서 가로로 잘린 좌석)
+    const b = camera.blit;
+    // 월드 외곽 1단 다크 프레임 + 1월드픽셀 잉크 테두리 (전부 정수 k 배수)
+    sctx.fillStyle = "#19151e";
+    sctx.fillRect(b.originX - 2 * b.k, b.originY - 2 * b.k, (WORLD_W + 4) * b.k, (WORLD_H + 4) * b.k);
+    sctx.fillStyle = INK;
+    sctx.fillRect(b.originX - b.k, b.originY - b.k, (WORLD_W + 2) * b.k, (WORLD_H + 2) * b.k);
+
+    if (b.sw > 0 && b.sh > 0) {
+      sctx.drawImage(worldCanvas, b.sx, b.sy, b.sw, b.sh, b.dx, b.dy, b.dw, b.dh);
+    }
+
+    // 14. 화면 밖 업무 표시 (크게 보기에서 잘린 좌석, 기기 픽셀 정수 정렬)
     drawOffscreenMarkers(bubbles);
   }
 
@@ -1367,9 +1483,12 @@ export function createTycoonRenderer(canvas) {
 
   // ── 화면 밖 업무 마커 ──────────────────────────────────
   function drawOffscreenMarkers(list) {
-    if (camera.mode !== "fill") return;
+    if (camera.blit.sw >= WORLD_W && camera.blit.sh >= WORLD_H) return;
     const top = 112, bottom = camera.vh - 92;
     const used = { L: [], R: [] };
+    const mScale = Math.max(1, Math.min(4, Math.round(camera.dpr)));
+    const scaleX = camera.deviceW / camera.vw;
+    const scaleY = camera.deviceH / camera.vh;
     for (const b of list) {
       const p = worldToScreen(b.x + 11, b.y + 11);
       const offL = p.sx < 4, offR = p.sx > camera.vw - 4;
@@ -1381,10 +1500,16 @@ export function createTycoonRenderer(canvas) {
       while (used[side].some((u) => Math.abs(u - sy) < 32) && sy <= bottom) sy += 32;
       if (sy > bottom) continue;
       used[side].push(sy);
-      r(ctx, sx, sy, 28, 28, INK);
-      r(ctx, sx + 1, sy + 1, 26, 26, b.kind === "repair" ? "#ffd2cc" : b.kind === "vip" ? "#fff1c2" : CREAM_HI);
-      drawIcon(ctx, offL ? "arrow_l" : "arrow_r", offL ? sx + 1 : sx + 15, sy + 8, 1);
-      drawIcon(ctx, BUBBLE_ICON[b.kind], offL ? sx + 13 : sx + 3, sy + 8, 1);
+      const dx = Math.round(sx * scaleX);
+      const dy = Math.round(sy * scaleY);
+      const boxW = 28 * mScale;
+      const boxH = 28 * mScale;
+      sctx.fillStyle = INK;
+      sctx.fillRect(dx, dy, boxW, boxH);
+      sctx.fillStyle = b.kind === "repair" ? "#ffd2cc" : b.kind === "vip" ? "#fff1c2" : CREAM_HI;
+      sctx.fillRect(dx + mScale, dy + mScale, 26 * mScale, 26 * mScale);
+      drawIcon(sctx, offL ? "arrow_l" : "arrow_r", dx + (offL ? 1 : 15) * mScale, dy + 8 * mScale, mScale);
+      drawIcon(sctx, BUBBLE_ICON[b.kind], dx + (offL ? 13 : 3) * mScale, dy + 8 * mScale, mScale);
       hitTargets.push({ x: sx - 6, y: sy - 8, w: 40, h: 44, kind: "pan-to", wx: b.wx, wy: b.y + 40 });
     }
   }
@@ -1429,6 +1554,7 @@ export function createTycoonRenderer(canvas) {
     setCameraMode,
     getCameraInfo,
     panBy,
+    stepZoom,
     zoomAt,
     endZoomGesture,
     centerOn,

@@ -894,11 +894,14 @@ export function iconSVG(id, scale = 2) {
 
 /** DOM 아이콘 요소 */
 export function iconEl(id, scale = 2, extraClass = "") {
+  const s = intScale(scale);
   const el = document.createElement("i");
   el.className = `px-icon ${extraClass}`.trim();
   el.dataset.icon = id;
+  el.dataset.px = String(s);
+  el.style.setProperty("--px-grid", `${iconSize(id)}px`);
   el.setAttribute("aria-hidden", "true");
-  el.innerHTML = hasIcon(id) ? iconSVG(id, scale) : "";
+  el.innerHTML = hasIcon(id) ? iconSVG(id, s) : "";
   return el;
 }
 
@@ -914,7 +917,10 @@ export function setIconLabel(el, id, text, scale = 2) {
 export function hydrateIcons(root = document) {
   for (const el of root.querySelectorAll("i.px-icon[data-icon]")) {
     if (el.firstChild) continue;
-    el.innerHTML = iconSVG(el.dataset.icon, el.dataset.px || 2);
+    const s = intScale(el.dataset.px || 2);
+    el.dataset.px = String(s);
+    el.style.setProperty("--px-grid", `${iconSize(el.dataset.icon)}px`);
+    el.innerHTML = iconSVG(el.dataset.icon, s);
     el.setAttribute("aria-hidden", "true");
   }
 }
