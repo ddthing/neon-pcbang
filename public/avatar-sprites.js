@@ -1187,6 +1187,237 @@ export function drawAvatarSheet(canvas, avatarCode) {
   for (let frame = 0; frame < 3; frame++) draw(frame + 4, 11, "down", "sit-transition", frame);
 }
 
+/**
+ * Native 1:1 16x24 Stardew-scale pixel chibi frame (body width 12-14px, feet on y=23, crisp 1px #3B2820 outline).
+ * Zero drawImage scaling / zero mixels — used directly by tycoon-renderer.js!
+ */
+export const TYCOON_CHAR_W = 16;
+export const TYCOON_CHAR_H = 24;
+
+function drawChibi16x24(ctx, ox, oy, cfg, dir, action, frame) {
+  const skin = AVATAR_WARDROBE.skins[cfg.skin];
+  const hair = AVATAR_WARDROBE.hairColors[cfg.hairColor];
+  const outfit = AVATAR_WARDROBE.outfits[cfg.outfit];
+  const hat = AVATAR_WARDROBE.headsets[cfg.headset];
+  const side = dir === "left" || dir === "right";
+  const back = dir === "up";
+  const sitting = action === "sit" || action === "eat";
+  const isWalk = action === "walk";
+  const stride = isWalk ? [0, 1, 1, 0, -1, -1][frame % 6] : 0;
+  const bobY = isWalk ? (frame % 3 === 1 ? -1 : 0) : sitting ? 2 : 0;
+
+  const face = skin.base;
+  const faceHi = skin.hi;
+  const faceSh = skin.shade;
+  const muzzle = skin.muzzle || CREAM;
+  const clothes = outfit.body;
+  const clothesHi = outfit.hi;
+  const clothesSh = outfit.sub;
+  const accent = outfit.accent;
+  const hairCol = hair.base;
+  const hairHi = hair.hi;
+
+  const p = (x, y, col) => {
+    const rx = dir === "left" ? (TYCOON_CHAR_W - 1 - x) : x;
+    if (rx < 0 || rx >= TYCOON_CHAR_W || y < 0 || y >= TYCOON_CHAR_H) return;
+    ctx.fillStyle = col;
+    ctx.fillRect(ox + rx, oy + y, 1, 1);
+  };
+  const rect = (x, y, w, h, col) => {
+    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) p(x + dx, y + dy, col);
+  };
+  const box = (x, y, w, h, fill, border = OUTLINE) => {
+    rect(x, y, w, h, border);
+    if (w > 2 && h > 2) rect(x + 1, y + 1, w - 2, h - 2, fill);
+  };
+
+  // 1. Legs & Shoes (feet anchored solidly on y = 23 when standing!)
+  if (!sitting) {
+    const leftLift = stride > 0 ? 1 : 0;
+    const rightLift = stride < 0 ? 1 : 0;
+    const lx = side ? 5 : 4;
+    const rx = side ? 8 : 9;
+    const ly = 20 - leftLift;
+    const ry = 20 - rightLift;
+    box(lx, ly, 3, 24 - ly, clothesSh);
+    p(lx + 1, 22 - leftLift, CREAM);
+    box(rx, ry, 3, 24 - ry, clothesSh);
+    p(rx + 1, 22 - rightLift, CREAM);
+  } else {
+    // Seated feet tucked slightly higher
+    box(4, 21, 3, 3, clothesSh);
+    box(9, 21, 3, 3, clothesSh);
+  }
+
+  // 2. Torso / Outfit (width 10-12px including outline, centered x=2..13)
+  const bodyY = 14 + bobY;
+  const bw = side ? 8 : 10;
+  const bx = side ? 4 : 3;
+  box(bx, bodyY, bw, 7, clothes);
+  rect(bx + 1, bodyY + 1, bw - 2, 1, clothesHi);
+  rect(bx + 1, bodyY + 5, bw - 2, 1, clothesSh);
+  if (!back) {
+    rect(side ? 6 : 6, bodyY + 2, side ? 3 : 4, 2, accent);
+    p(7, bodyY + 1, outfit.tie || GOLD_ACCENT);
+  }
+  // Arms (1px swing when walking)
+  const armL = bodyY + 1 + (stride > 0 ? 1 : 0);
+  const armR = bodyY + 1 + (stride < 0 ? 1 : 0);
+  if (!side) {
+    box(2, armL, 2, 5, clothesSh);
+    p(2, armL + 3, face);
+    box(12, armR, 2, 5, clothesSh);
+    p(13, armR + 3, face);
+  } else {
+    box(6, bodyY + 2, 3, 4, clothesHi);
+    p(7, bodyY + 4, face);
+  }
+
+  // 3. Species Ears / Crown Silhouette (behind or atop head)
+  const hy = 4 + bobY;
+  const sp = skin.species;
+  if (sp === "bunny") {
+    box(4, hy - 3, 3, 5, face);
+    p(5, hy - 2, PINK);
+    box(9, hy - 3, 3, 5, face);
+    p(10, hy - 2, PINK);
+  } else if (sp === "cat" || sp === "tiger" || sp === "squirrel") {
+    box(3, hy - 2, 3, 4, face);
+    p(4, hy - 1, PINK);
+    box(10, hy - 2, 3, 4, face);
+    p(11, hy - 1, PINK);
+  } else if (sp === "bear" || sp === "mouse") {
+    box(2, hy - 1, 4, 4, face);
+    p(3, hy, faceSh);
+    box(10, hy - 1, 4, 4, face);
+    p(12, hy, faceSh);
+  } else if (sp === "dog") {
+    box(2, hy + 2, 3, 6, faceSh);
+    box(11, hy + 2, 3, 6, faceSh);
+  } else if (sp === "giraffe") {
+    rect(5, hy - 2, 1, 3, OUTLINE);
+    p(5, hy - 2, faceSh);
+    rect(10, hy - 2, 1, 3, OUTLINE);
+    p(10, hy - 2, faceSh);
+  }
+
+  // 4. Head (width 12px x=2..13, height 10px y=hy..hy+9, rounded 1px corners)
+  rect(3, hy, 10, 1, OUTLINE);
+  rect(2, hy + 1, 12, 8, OUTLINE);
+  rect(3, hy + 9, 10, 1, OUTLINE);
+  rect(3, hy + 1, 10, 8, face);
+  rect(4, hy + 2, 8, 2, faceHi);
+  rect(3, hy + 8, 10, 1, faceSh);
+
+  // 5. Hair / Species Markings
+  if (sp === "human" || cfg.hair > 0) {
+    if (back) {
+      rect(3, hy + 1, 10, 7, hairCol);
+      rect(4, hy + 2, 8, 2, hairHi);
+    } else if (sp === "human") {
+      rect(3, hy + 1, 10, 3, hairCol);
+      rect(4, hy + 1, 6, 1, hairHi);
+      p(3, hy + 4, hairCol);
+      p(12, hy + 4, hairCol);
+      if (cfg.hair === 2 || cfg.hair === 6) {
+        rect(2, hy + 4, 2, 5, hairCol);
+        rect(12, hy + 4, 2, 5, hairCol);
+      } else if (cfg.hair === 3) {
+        box(1, hy - 1, 3, 3, hairCol);
+        box(12, hy - 1, 3, 3, hairCol);
+      }
+    } else if (sp === "tiger") {
+      p(6, hy + 2, OUTLINE);
+      p(8, hy + 2, OUTLINE);
+      p(9, hy + 2, OUTLINE);
+    } else if (sp === "penguin") {
+      rect(4, hy + 4, 8, 5, CREAM);
+    } else if (sp === "dolphin") {
+      rect(4, hy + 6, 8, 3, CREAM);
+    }
+  }
+
+  // 6. Crisp 1px Eyes, Cheeks & Snout/Beak (front & side)
+  if (!back) {
+    const ey = hy + 5;
+    if (!side) {
+      p(5, ey, OUTLINE);
+      p(10, ey, OUTLINE);
+      p(4, ey + 1, PINK);
+      p(11, ey + 1, PINK);
+      if (sp === "penguin") {
+        rect(7, ey + 1, 2, 2, skin.beak || "#f0a95b");
+      } else if (sp !== "human") {
+        rect(6, ey + 1, 4, 2, muzzle);
+        p(7, ey + 1, OUTLINE);
+      }
+    } else {
+      p(9, ey, OUTLINE);
+      p(8, ey + 1, PINK);
+      if (sp === "penguin") rect(10, ey + 1, 2, 1, skin.beak || "#f0a95b");
+    }
+  }
+
+  // 7. Hat / Headset (crisp 1px accent)
+  if (hat && hat.color) {
+    if (hat.kind === "headset" || hat.kind === "catphone") {
+      rect(4, hy - 1, 8, 1, hat.band || OUTLINE);
+      rect(2, hy + 4, 2, 3, hat.color);
+      rect(12, hy + 4, 2, 3, hat.color);
+    } else if (hat.crown) {
+      rect(5, hy - 2, 6, 2, hat.color);
+      p(5, hy - 3, hat.color);
+      p(8, hy - 3, hat.color);
+      p(10, hy - 3, hat.color);
+    } else {
+      box(3, hy - 2, 10, 4, hat.color);
+      rect(4, hy - 1, 8, 1, hat.band || CREAM);
+    }
+  }
+
+  // 8. Accessory (glasses / scarf)
+  if (!back && cfg.accessory === 1) {
+    p(4, hy + 5, OUTLINE);
+    p(6, hy + 5, OUTLINE);
+    p(9, hy + 5, OUTLINE);
+    p(11, hy + 5, OUTLINE);
+    rect(7, hy + 5, 2, 1, OUTLINE);
+  } else if (cfg.accessory === 3) {
+    rect(4, bodyY, 8, 2, PINK);
+  }
+}
+
+const GOLD_ACCENT = "#ffd166";
+
+export function drawAvatarSheet16x24(canvas, avatarCode) {
+  const cfg = normalizeAvatarCode(avatarCode);
+  canvas.width = TYCOON_CHAR_W * 7;
+  canvas.height = TYCOON_CHAR_H * 13;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  const draw = (col, row, dir, action, frame) => drawChibi16x24(ctx, col * TYCOON_CHAR_W, row * TYCOON_CHAR_H, cfg, dir, action, frame);
+
+  ["down", "up", "right", "left"].forEach((dir, row) => {
+    draw(0, row, dir, "idle", 0);
+    for (let frame = 0; frame < 6; frame++) draw(frame + 1, row, dir, "walk", frame);
+  });
+  ["up", "right", "left"].forEach((dir, index) => {
+    for (let frame = 0; frame < 4; frame++) {
+      draw(frame, index + 4, dir, "sit", frame);
+      draw(frame, index + 8, dir, "eat", frame);
+    }
+    for (let frame = 0; frame < 3; frame++) draw(frame + 4, index + 4, dir, "sit-transition", frame);
+  });
+  ["coffee", "candy", "smoke"].forEach((action, index) => {
+    for (let frame = 0; frame < 2; frame++) draw(2 * index + frame, 7, "down", action, frame);
+  });
+  for (let frame = 0; frame < 4; frame++) {
+    draw(frame, 11, "down", "sit", frame);
+    draw(frame, 12, "down", "eat", frame);
+  }
+  for (let frame = 0; frame < 3; frame++) draw(frame + 4, 11, "down", "sit-transition", frame);
+}
+
 export function getAvatarSheetUrl(avatarCode, fallbackColor = 0) {
   const key = encodeAvatarCode(normalizeAvatarCode(avatarCode, fallbackColor));
   if (!spriteCache.has(key)) {

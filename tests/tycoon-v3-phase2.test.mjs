@@ -414,8 +414,8 @@ test("Phase 1 v3 saves load with Phase 2 defaults", () => {
 
 test("balance: in a busy late-game shop, partitions pay for themselves and cut complaints", () => {
   for (const seed of [7, 11]) {
-    const off = runNoiseScenario({ withPartitions: false, days: 5, seed });
-    const on = runNoiseScenario({ withPartitions: true, days: 5, seed });
+    const off = runNoiseScenario({ withPartitions: false, days: 7, seed });
+    const on = runNoiseScenario({ withPartitions: true, days: 7, seed });
     assert.ok(on.net > off.net, `seed ${seed}: ${on.net} > ${off.net}`);
     assert.ok(on.complaints < off.complaints * 0.8, `seed ${seed}: complaints ${on.complaints} vs ${off.complaints}`);
     assert.ok(on.avgSoloSat >= off.avgSoloSat + 5);

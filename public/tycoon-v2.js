@@ -219,6 +219,10 @@ function initTycoonV2() {
         startCookingMinigame(ev.seatId);
         continue;
       }
+      if (ev.kind === "kioskCoin") {
+        renderer.spawnKioskCoin?.(ev.fromX, ev.fromY, ev.toX, ev.toY, ev.gold);
+        continue;
+      }
       if (ev.kind === "achv") {
         spawnToast(ev.text, "achv");
         renderAchvBadge();
@@ -1430,7 +1434,7 @@ function initTycoonV2() {
       column("지출", EXPENSE_KEYS, EXPENSE_LABELS, sum.exp, sum.expTotal, "is-exp"),
     );
 
-    // 순이익 + 전일 대비 + 7일 스파크라인
+    // 순이익 + 전일 대비 + 2일 이상일 때만 7일 추이 스파크라인 (1일차 1~2px 잔여선 아티팩트 방지)
     const net = el("div", "tv2-pl-net" + (sum.net < 0 ? " is-loss" : ""));
     const netLeft = el("div");
     netLeft.append(el("small", null, "오늘 순이익"), document.createElement("br"), el("strong", null, signedG(sum.net)));
@@ -1439,28 +1443,35 @@ function initTycoonV2() {
       netLeft.append(document.createElement("br"), el("small", null, `전일 대비 ${signedG(diff)}`));
     }
     const hist = [...(state.econ?.history || []).slice(-6).map((h) => h.net), sum.net];
-    const spark = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    spark.setAttribute("class", "tv2-spark");
-    spark.setAttribute("width", "112");
-    spark.setAttribute("height", "40");
-    spark.setAttribute("viewBox", "0 0 56 20");
-    spark.setAttribute("shape-rendering", "crispEdges");
-    const amax = Math.max(1, ...hist.map((v) => Math.abs(v)));
-    hist.forEach((v, i) => {
-      const h = Math.max(1, Math.round((Math.abs(v) / amax) * 9));
-      const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-      r.setAttribute("x", String(i * 8 + 1));
-      r.setAttribute("width", "6");
-      r.setAttribute("y", String(v >= 0 ? 10 - h : 10));
-      r.setAttribute("height", String(h));
-      r.setAttribute("fill", v >= 0 ? (i === hist.length - 1 ? "#5fae7a" : "#9ed4b1") : (i === hist.length - 1 ? "#d8574d" : "#f2a5a0"));
-      spark.append(r);
-    });
-    const axis = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    axis.setAttribute("x", "0"); axis.setAttribute("y", "10"); axis.setAttribute("width", "56"); axis.setAttribute("height", "1");
-    axis.setAttribute("fill", "#5c4742");
-    spark.append(axis);
-    net.append(netLeft, spark);
+    if (hist.length >= 2) {
+      const sparkWrap = el("div", "tv2-spark-wrap");
+      const spark = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      spark.setAttribute("class", "tv2-spark");
+      spark.setAttribute("width", "112");
+      spark.setAttribute("height", "36");
+      spark.setAttribute("viewBox", "0 0 56 18");
+      spark.setAttribute("shape-rendering", "crispEdges");
+      const amax = Math.max(1, ...hist.map((v) => Math.abs(v)));
+      hist.forEach((v, i) => {
+        if (v === 0) return;
+        const h = Math.max(2, Math.round((Math.abs(v) / amax) * 8));
+        const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        r.setAttribute("x", String(i * 8 + 1));
+        r.setAttribute("width", "6");
+        r.setAttribute("y", String(v > 0 ? 9 - h : 10));
+        r.setAttribute("height", String(h));
+        r.setAttribute("fill", v > 0 ? (i === hist.length - 1 ? "#5fae7a" : "#9ed4b1") : (i === hist.length - 1 ? "#d8574d" : "#f2a5a0"));
+        spark.append(r);
+      });
+      const axis = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      axis.setAttribute("x", "0"); axis.setAttribute("y", "9"); axis.setAttribute("width", "56"); axis.setAttribute("height", "1");
+      axis.setAttribute("fill", "#3b2820");
+      spark.append(axis);
+      sparkWrap.append(spark, el("small", "tv2-spark-cap", `최근 ${hist.length}일 추이`));
+      net.append(netLeft, sparkWrap);
+    } else {
+      net.append(netLeft, el("span", "tv2-pl-badge", sum.net >= 0 ? "개업 첫날 흑자" : "개업 첫날 정산"));
+    }
 
     const notes = [];
     if (sum.grace.rent < 1) notes.push(["", `개업 유예: 임대료 ${Math.round(sum.grace.rent * 100)}%만 부과`]);

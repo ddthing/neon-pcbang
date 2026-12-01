@@ -2,12 +2,12 @@
   "schema": "pcbang.chars.v1",
   "image": "boss.png",
   "cell": [
-    32,
-    48
+    16,
+    24
   ],
   "foot": [
-    16,
-    47
+    8,
+    23
   ],
   "fps": 12,
   "columns": 6,

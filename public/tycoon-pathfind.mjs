@@ -89,9 +89,33 @@ export function buildNavGrid(state, layout) {
     }
   }
 
-  // 3. 카운터·오픈키친 내부 (좌측 KITCHEN_ANCHOR 와 상·하 통로는 열어둠)
+  // 3. 카운터·오픈키친 (북쪽 출입구 x=496..528만 개방 → 스타터 홀에서 직결, 손님이 주방 안으로 가로지르는 현상 방지!)
   if (counterBox) {
     blockRectInterior(cells, counterBox, 0);
+    // 북쪽 출입구 (tx=31..32, ty=28..30) & 조리대 앞 내부 작업 포켓 (tx=31..35, ty=30) 개방
+    const doorMinTx = clamp(Math.floor((counterBox.x + 32) / TILE), 1, COLS - 2);
+    const doorMaxTx = clamp(Math.floor((counterBox.x + 63) / TILE), 1, COLS - 2);
+    const topTy = clamp(Math.floor(counterBox.y / TILE), 3, ROWS - 2);
+    const laneTy = clamp(Math.floor((counterBox.y + 32) / TILE), 3, ROWS - 2);
+    for (let ty = topTy; ty <= laneTy; ty++) {
+      for (let tx = doorMinTx; tx <= doorMaxTx; tx++) {
+        cells[tileIdx(tx, ty)] = 0;
+      }
+    }
+    const laneMaxTx = clamp(Math.floor((counterBox.x + 112) / TILE), 1, COLS - 2);
+    for (let tx = doorMinTx; tx <= laneMaxTx; tx++) {
+      cells[tileIdx(tx, laneTy)] = 0;
+    }
+  }
+
+  // 3.5 셀프바·하단 고정 가구 충돌 (화분·오락기·진열대 통과 방지, 앞 통로는 100% 개방 유지)
+  const staticObstacles = [
+    { x: 216, y: 524, w: 96, h: 20 }, // 하단 외벽 밀착 오락기·자판기 열 (앞쪽 통로 y=512 유지)
+    { x: 644, y: 448, w: 120, h: 32 }, // 셀프바 진열대·전자레인지·정수기
+    { x: 652, y: 504, w: 48, h: 20 }, // 분리수거함
+  ];
+  for (const ob of staticObstacles) {
+    blockRectInterior(cells, ob, 0);
   }
 
   // 4. 배치된 입체 가구 (rug 와 통로용 방음 파티션은 통과 가능, 일반 prop 만 차단)

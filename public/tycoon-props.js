@@ -2,7 +2,7 @@
 // Draws desks, gaming chairs, snacks, trash trays, status bubbles, counter/kiosk & decor at integer world pixels.
 
 const BASE = "./assets/props/";
-const ATLAS_REV = "3";
+const ATLAS_REV = "4";
 
 function defaultLoadSheet(base) {
   if (typeof fetch !== "function" || typeof Image === "undefined") return Promise.reject(new Error("no browser"));

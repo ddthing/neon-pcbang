@@ -125,10 +125,10 @@ test("Phase C: customer personas cover all 3 archetypes and snack bar props are 
     assert.ok(CUSTOMER_PERSONAS[t.persona], `${t.name} must have a valid persona`);
   }
   const renderer = read("public/tycoon-renderer.js");
-  // 매점 소품(snack_rack, microwave, water_cooler, recycle_bins)이 y=440..510 매점 구역에 통합 배치됨
-  assert.match(renderer, /placeProp\("snack_rack_1", 644, 444\)/);
-  assert.match(renderer, /placeProp\("microwave_rack", 710, 446\)/);
-  assert.match(renderer, /placeProp\("water_cooler", 746, 440\)/);
+  // 매점 소품(snack_rack, microwave, water_cooler, recycle_bins)이 y=448..510 매점 구역에 16px 격자로 통합 배치됨
+  assert.match(renderer, /placeProp\("snack_rack_1", 644, 448\)/);
+  assert.match(renderer, /placeProp\("microwave_rack", 708, 448\)/);
+  assert.match(renderer, /placeProp\("water_cooler", 748, 448\)/);
 });
 
 test("Phase C: 3 crisis events (absent_staff, patch_rush, blackout + fusebox physical recovery)", () => {

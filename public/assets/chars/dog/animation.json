@@ -2,12 +2,12 @@
   "schema": "pcbang.chars.v1",
   "image": "dog.png",
   "cell": [
-    64,
-    48
+    32,
+    24
   ],
   "foot": [
-    32,
-    47
+    16,
+    23
   ],
   "fps": 12,
   "columns": 6,

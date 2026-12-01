@@ -51,22 +51,24 @@ export function cameraFit({ vw, vh, dpr = 1, deviceW = null, deviceH = null, wor
   };
 }
 
+export const TOP_HUD_PAD_WORLD = 40; // 2.5 tiles top HUD clearance so boss at north wall never hides behind top bar / peak badge
+
 /** 한 축의 풀블리드 카메라 중심 범위 (월드 픽셀, 부동소수) */
-function axisBounds(worldLen, devViewLen, k) {
+function axisBounds(worldLen, devViewLen, k, minPadWorld = 0) {
   const halfWorld = devViewLen / (2 * k);
-  if (halfWorld * 2 >= worldLen) return [worldLen / 2, worldLen / 2];
-  return [halfWorld, worldLen - halfWorld];
+  if (halfWorld * 2 >= worldLen + minPadWorld) return [worldLen / 2 - minPadWorld / 2, worldLen / 2 - minPadWorld / 2];
+  return [halfWorld - minPadWorld, worldLen - halfWorld];
 }
 
 /** 카메라 중심을 맵 경계 안으로 클램핑 (부동소수 유지, Lerp 추적용) */
-export function clampCenterFloat({ x, y, k = null, zoom = null, vw, vh, dpr = 1, deviceW = null, deviceH = null, worldW = 800, worldH = 560 }) {
+export function clampCenterFloat({ x, y, k = null, zoom = null, vw, vh, dpr = 1, deviceW = null, deviceH = null, worldW = 800, worldH = 560, topPadWorld = 0 }) {
   const safeDpr = Math.max(0.5, Number(dpr) || 1);
   const scaleK = Math.max(1, Math.round(k ?? (zoom ? zoom * safeDpr : 1)));
   const devW = Math.max(1, Math.round(deviceW ?? vw * safeDpr));
   const devH = Math.max(1, Math.round(deviceH ?? vh * safeDpr));
 
-  const [x0, x1] = axisBounds(worldW, devW, scaleK);
-  const [y0, y1] = axisBounds(worldH, devH, scaleK);
+  const [x0, x1] = axisBounds(worldW, devW, scaleK, 0);
+  const [y0, y1] = axisBounds(worldH, devH, scaleK, Math.max(0, Number(topPadWorld) || 0));
   return {
     x: Math.min(x1, Math.max(x0, x)),
     y: Math.min(y1, Math.max(y0, y)),
@@ -108,10 +110,11 @@ export function snapScaleK(rawK, { minK = 1, maxK = 6 } = {}) {
  * worldLen * k >= devLen 일 때 origin을 [devLen - worldLen * k, 0]으로 클램핑해
  * 화면 4변 여백 0px 풀블리드와 1기기픽셀 단위 부드러운 Lerp 추적 모두를 만족한다.
  */
-export function computeBlit({ worldW = 800, worldH = 560, deviceW, deviceH, cx, cy, k }) {
+export function computeBlit({ worldW = 800, worldH = 560, deviceW, deviceH, cx, cy, k, topPadWorld = 0 }) {
   const scaleK = Math.max(1, Math.round(k));
   const devW = Math.max(1, Math.round(deviceW));
   const devH = Math.max(1, Math.round(deviceH));
+  const topPadDev = Math.max(0, Math.round((Number(topPadWorld) || 0) * scaleK));
 
   let originX = Math.floor(devW / 2) - Math.round(cx * scaleK);
   let originY = Math.floor(devH / 2) - Math.round(cy * scaleK);
@@ -123,8 +126,8 @@ export function computeBlit({ worldW = 800, worldH = 560, deviceW, deviceH, cx, 
   } else {
     originX = Math.floor((devW - scaledW) / 2);
   }
-  if (scaledH >= devH) {
-    originY = Math.max(devH - scaledH, Math.min(0, originY));
+  if (scaledH + topPadDev >= devH) {
+    originY = Math.max(devH - scaledH, Math.min(topPadDev, originY));
   } else {
     originY = Math.floor((devH - scaledH) / 2);
   }

@@ -33,6 +33,13 @@ body.tycoon-v2-mode {
   --tv2-font-body: "Galmuri11", "Galmuri9", monospace;
   --tv2-font-prose: "Galmuri11", "Galmuri9", monospace;
   --tv2-hud-px: 2;
+  /* Z-index Layer Hierarchy (독바 가림 0%, 백드롭·모달·토스트 단방향 스택) */
+  --z-canvas: 0;
+  --z-hud: 10;
+  --z-dock: 20;
+  --z-modal-backdrop: 40;
+  --z-modal: 50;
+  --z-toast: 60;
   margin: 0;
   overflow: hidden;
   background: #2b2630;
@@ -90,11 +97,13 @@ body.tycoon-v2-mode dialog {
 #tycoon-v2-root {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 1;
   overflow: hidden;
 }
 
 #tycoon-v2-canvas {
+  position: relative;
+  z-index: var(--z-canvas);
   display: block;
   width: 100%;
   height: 100%;
@@ -109,7 +118,7 @@ body.tycoon-v2-mode dialog {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 15;
+  z-index: var(--z-toast);
   overflow: hidden;
 }
 
@@ -143,7 +152,7 @@ body.tycoon-v2-mode dialog {
   top: max(8px, env(safe-area-inset-top));
   left: 8px;
   right: 8px;
-  z-index: 20;
+  z-index: var(--z-hud);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -311,7 +320,7 @@ body.tycoon-v2-mode dialog {
   position: fixed;
   top: calc(74px + env(safe-area-inset-top));
   left: 8px;
-  z-index: 18;
+  z-index: var(--z-hud);
   width: min(214px, 46vw);
   overflow: hidden;
 }
@@ -383,13 +392,14 @@ body.tycoon-v2-mode dialog {
   position: fixed;
   top: calc(74px + env(safe-area-inset-top));
   right: 8px;
-  z-index: 18;
+  z-index: var(--z-hud);
   padding: 4px 10px;
   border: 2px solid #3b2820;
   border-radius: 99px;
   background: #ffe082;
   font-size: 11px;
   font-weight: 900;
+  white-space: nowrap;
   box-shadow: 0 2px 0 #3b282055;
 }
 
@@ -397,12 +407,12 @@ body.tycoon-v2-mode dialog {
   display: none !important;
 }
 
-/* Modal & Panel Backdrop (blocks canvas click-through completely) */
+/* Modal & Panel Backdrop (blocks canvas click-through & sits strictly above dock, below modal) */
 .tv2-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 26;
-  background: rgba(59, 40, 32, 0.24);
+  z-index: var(--z-modal-backdrop);
+  background: rgba(59, 40, 32, 0.28);
   cursor: pointer;
 }
 
@@ -412,7 +422,7 @@ body.tycoon-v2-mode dialog {
   left: 50%;
   bottom: calc(72px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  z-index: 22;
+  z-index: var(--z-hud);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -426,9 +436,9 @@ body.tycoon-v2-mode dialog {
 .tv2-dialogue {
   position: fixed;
   left: 50%;
-  bottom: calc(72px + env(safe-area-inset-bottom));
+  bottom: calc(84px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  z-index: 32;
+  z-index: var(--z-modal);
   width: min(460px, calc(100vw - 16px));
   padding: 10px;
   display: flex;
@@ -481,13 +491,13 @@ body.tycoon-v2-mode dialog {
 .tv2-dlg-text { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.4; }
 .tv2-dlg-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* Fixed 5-Tab Bubbly Management Dock (NO scroll on Desktop OR Mobile 390px!) */
+/* Fixed 6-Tab Bubbly Management Dock (strictly Z_DOCK = 20, below backdrop 40 & modals 50) */
 .tv2-dock {
   position: fixed;
   left: 50%;
   bottom: max(8px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  z-index: 33;
+  z-index: var(--z-dock);
   width: min(560px, calc(100vw - 12px));
   padding: 5px;
   display: grid;
@@ -526,15 +536,15 @@ body.tycoon-v2-mode dialog {
 .tv2-tab[data-tab="stats"] { background: #fff1c2; }
 .tv2-tab[aria-selected="true"] { background: #ffe082; }
 
-/* Slide-Up Bottom Sheet (Mobile-First) / Centered Sheet (Desktop) */
+/* Slide-Up Bottom Sheet (strictly Z_MODAL = 50, cleanly above dock & backdrop) */
 .tv2-sheet {
   position: fixed;
   left: 50%;
-  bottom: calc(70px + env(safe-area-inset-bottom));
+  bottom: calc(84px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  z-index: 31;
+  z-index: var(--z-modal);
   width: min(620px, calc(100vw - 14px));
-  max-height: min(56dvh, 460px);
+  max-height: min(62dvh, 500px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -544,7 +554,7 @@ body.tycoon-v2-mode dialog {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 12px;
+  padding: 8px 12px;
   background: #f2d5be;
   border-bottom: 2px solid #3b2820;
 }
@@ -552,10 +562,10 @@ body.tycoon-v2-mode dialog {
 .tv2-sheet-head h2 { margin: 0; font-size: 14px; font-weight: 900; }
 
 .tv2-sheet-body {
-  padding: 10px 12px;
+  padding: 9px 11px;
   overflow-y: auto;
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .tv2-credits {
@@ -580,7 +590,7 @@ body.tycoon-v2-mode dialog {
   position: fixed;
   right: 8px;
   bottom: max(6px, env(safe-area-inset-bottom));
-  z-index: 29;
+  z-index: var(--z-hud);
   max-width: calc((100vw - 560px) / 2);
   padding: 2px 6px;
   font-family: "Galmuri9", "Galmuri11", monospace;
@@ -675,16 +685,16 @@ body.tycoon-v2-mode dialog {
 .tv2-modal-wrap {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: var(--z-modal);
   background: rgba(59, 40, 32, 0.45);
   display: grid;
   place-items: center;
-  padding: 12px;
+  padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
 }
 
 .tv2-modal {
   width: min(440px, 100%);
-  max-height: 88dvh;
+  max-height: min(82dvh, calc(100dvh - 104px));
   overflow-y: auto;
   padding: 14px;
   display: grid;
@@ -754,7 +764,7 @@ body.tycoon-v2-mode dialog {
 .tv2-cook-wrap {
   position: fixed;
   inset: 0;
-  z-index: 38;
+  z-index: var(--z-modal);
   background: rgba(62, 46, 44, 0.34);
   display: flex;
   align-items: flex-end;
@@ -1083,7 +1093,15 @@ body.tycoon-v2-mode dialog {
 .tv2-pl-net.is-loss { background: #ffe1dc; }
 .tv2-pl-net.is-loss strong { color: #b33a32; }
 .tv2-pl-net small { font-size: 11px; color: #70554c; }
-.tv2-spark { display: block; image-rendering: pixelated; }
+.tv2-spark {
+  display: block;
+  width: 112px;
+  height: 36px;
+  min-width: 112px;
+  min-height: 36px;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+}
 .tv2-pl-note { margin: 0; padding: 6px 9px; border-radius: 8px; background: #f3ecff; font-size: 11px; color: #3b2820; }
 .tv2-pl-note.is-warn { background: #ffe1dc; color: #8a2f28; }
 .tv2-diag { margin: 0; padding: 0 0 0 16px; display: grid; gap: 2px; font-size: 11px; color: #3b2820; }
@@ -1123,7 +1141,7 @@ body.tycoon-v2-mode dialog {
 /* ───────── v3 Phase 2: 이벤트 카드 · 운영 패널 ───────── */
 .tv2-event {
   position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-  z-index: 26; width: min(380px, calc(100vw - 16px)); padding: 9px 11px; display: grid; gap: 5px;
+  z-index: var(--z-toast); width: min(380px, calc(100vw - 16px)); padding: 9px 11px; display: grid; gap: 5px;
   background: #fff6e0; box-shadow: 0 0 0 2px #f2b84b inset;
 }
 .tv2-event[hidden] { display: none !important; }
@@ -1192,3 +1210,106 @@ body.tycoon-v2-mode :is(.tv2-pill b, .tv2-clock, .tv2-pl-row b, .tv2-pl-sum, .tv
 }
 /* 토글 그룹에서 선택 안 된 쪽은 중립색 (선택 = 민트 + ✓) */
 .tv2-btn.is-off { background: #fff7ec; color: #7d5c50; }
+
+/* ───────── 스팀 인디 마감: 픽셀 커스텀 스크롤바 · 한글 keep-all · 배지 nowrap ───────── */
+#tycoon-v2-root,
+#tycoon-v2-root * {
+  scrollbar-width: thin;
+  scrollbar-color: #8c6239 #ede0c8;
+}
+#tycoon-v2-root *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+#tycoon-v2-root *::-webkit-scrollbar-track {
+  background: #ede0c8;
+  border-left: 2px solid #3b2820;
+  border-radius: 0;
+}
+#tycoon-v2-root *::-webkit-scrollbar-thumb {
+  background: #8c6239;
+  border: 2px solid #3b2820;
+  border-radius: 0;
+}
+#tycoon-v2-root *::-webkit-scrollbar-thumb:hover {
+  background: #a47345;
+}
+#tycoon-v2-root *::-webkit-scrollbar-corner {
+  background: #ede0c8;
+}
+
+/* 한글 단어 찢어짐 방지 (자동 청/소 · 미고/용 · 놀이공/간 0%) */
+#tycoon-v2-root :is(
+  .tv2-sheet,
+  .tv2-modal,
+  .tv2-dialogue,
+  .tv2-event,
+  .tv2-item-card,
+  .tv2-item-card p,
+  .tv2-btn,
+  .tv2-pill,
+  .tv2-chip,
+  .tv2-tag,
+  .tv2-pl-note,
+  .tv2-diag,
+  .tv2-diag li,
+  .tv2-notice-body,
+  .tv2-cook-card,
+  .tv2-quests
+) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* 상태 배지·가격·레벨 칩 줄바꿈 금지 */
+#tycoon-v2-root :is(
+  .tv2-item-head > span:last-child,
+  .tv2-tag,
+  .tv2-dlg-role,
+  .tv2-lv-badge,
+  .tv2-pill,
+  .tv2-chip,
+  .tv2-ops-status,
+  .tv2-tab span,
+  .tv2-peak,
+  .tv2-pl-badge
+) {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tv2-item-card {
+  padding: 7px 8px;
+  gap: 4px;
+}
+.tv2-item-head {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.tv2-item-head > strong,
+.tv2-item-head > span:first-child {
+  min-width: 0;
+  word-break: keep-all;
+}
+
+/* 손익계산서 순이익 우측 추이 / 1일차 배지 */
+.tv2-spark-wrap {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.tv2-spark-cap {
+  font-size: 10px;
+  color: #7d5c50;
+  white-space: nowrap;
+}
+.tv2-pl-badge {
+  padding: 3px 8px;
+  border: 2px solid #3b2820;
+  border-radius: 3px;
+  background: #fff9f0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #3b2820;
+}

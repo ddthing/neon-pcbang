@@ -1,8 +1,8 @@
 // Cozy Pastel PC방 Tycoon v2 60fps Canvas Renderer, Sprite Sheet Cache & Owner Free-Pan Camera
-import { drawAvatarSheet, normalizeAvatarCode, encodeAvatarCode } from "./avatar-sprites.js";
+import { drawAvatarSheet16x24, TYCOON_CHAR_W, TYCOON_CHAR_H, normalizeAvatarCode, encodeAvatarCode } from "./avatar-sprites.js";
 import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, COUNTER_CHECKOUT_POINT, ENTRANCE, KIOSK_POINT,
-  ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, canPlaceFurniture, isPeakTime, bossSkin,
+  ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, canPlaceFurniture, isPeakTime, bossSkin, hasAutoCheckout,
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, isFloor2Unlocked,
 } from "./tycoon-engine.mjs";
 import { facilityUpgradeCost } from "./tycoon-floors.mjs";
@@ -14,7 +14,7 @@ import { computeNoise } from "./tycoon-noise.mjs";
 import { drawIcon, hasIcon } from "./pixel-icons.mjs";
 import { drawTile16, drawDotShadow, hexToRgb, thresholdAlpha1Bit } from "./pixel-tiles-tycoon.mjs";
 import {
-  cameraFit, clampCenterFloat, lerpCamera, stepScaleK, computeBlit, worldToCss, cssToWorld,
+  cameraFit, clampCenterFloat, lerpCamera, stepScaleK, computeBlit, worldToCss, cssToWorld, TOP_HUD_PAD_WORLD,
 } from "./tycoon-camera.mjs";
 import { eventEffects } from "./tycoon-events.mjs";
 
@@ -430,6 +430,11 @@ function buildStaticWorldCanvas(phase, season, shopName) {
       r(c, cb.x + kx, cb.y + ky, 8, 8, alt ? "#f5ece0" : "#e8dccb");
     }
   }
+  // North doorway opening (x=496..528, directly below Starter Hall exit) with cozy threshold mat
+  r(c, cb.x + 32, cb.y - 2, 32, 4, "#f5ece0");
+  r(c, cb.x + 34, cb.y - 2, 28, 3, "#ffe082");
+  r(c, cb.x + 32, cb.y - 2, 2, 4, INK);
+  r(c, cb.x + 62, cb.y - 2, 2, 4, INK);
   // Connected Snack Self-Bar tile floor directly adjoining COUNTER_BOX (x=640..768, y=446..528)
   r(c, 640, 444, 130, 86, INK);
   for (let ky = 0; ky < 82; ky += 8) {
@@ -443,7 +448,7 @@ function buildStaticWorldCanvas(phase, season, shopName) {
   r(c, cb.x - 1, cb.y - 1, 2, cb.h + 2, "#fff5e6");
   r(c, cb.x + cb.w - 2, cb.y - 2, 4, cb.h + 4, INK);
   r(c, cb.x + cb.w - 1, cb.y - 1, 2, cb.h + 2, "#fff5e6");
-  r(c, cb.x, cb.y + cb.h + 2, cb.w + 130, 3, "rgba(70, 55, 56, 0.14)");
+  r(c, cb.x, cb.y + cb.h + 2, cb.w + 130, 3, "rgba(59, 40, 32, 0.16)");
 
   return cvs;
 }
@@ -477,7 +482,7 @@ function getSpriteSheet(code) {
   const norm = encodeAvatarCode(normalizeAvatarCode(code, 0));
   if (!sheetCache.has(norm)) {
     const cvs = document.createElement("canvas");
-    drawAvatarSheet(cvs, norm);
+    drawAvatarSheet16x24(cvs, norm);
     sheetCache.set(norm, cvs);
   }
   return sheetCache.get(norm);
@@ -566,11 +571,13 @@ function drawChairBack(ctx, x, y, dir, tint = "#c8b6e2", shade = "#9987ba", prop
   if (propsSheet?.ready) {
     if (dir === "up") {
       const name = idx % 2 === 0 ? "chair_up_blue" : "chair_up_plum";
-      if (propsSheet.draw(ctx, name, x - 9, y - 20)) return;
+      drawDotShadow(ctx, x, y + 3, 7, 1, "rgba(59, 40, 32, 0.18)");
+      if (propsSheet.draw(ctx, name, x - 9, y - 18)) return;
     } else if (dir === "left" || dir === "right") {
       const names = ["chair_right_blue", "chair_right_pink", "chair_right_lav"];
       const name = names[idx % names.length];
-      if (propsSheet.draw(ctx, name, x - 8, y - 22, { flipX: dir === "left" })) return;
+      drawDotShadow(ctx, x, y + 3, 7, 1, "rgba(59, 40, 32, 0.18)");
+      if (propsSheet.draw(ctx, name, x - 9, y - 18, { flipX: dir === "left" })) return;
     }
   }
   if (dir === "up") {
@@ -593,10 +600,9 @@ function drawChairBack(ctx, x, y, dir, tint = "#c8b6e2", shade = "#9987ba", prop
 function drawChairSeatDown(ctx, x, y, tint = "#c8b6e2", shade = "#9987ba", propsSheet = null, idx = 0, zoneId = "") {
   if (propsSheet?.ready) {
     const name = idx % 2 === 0 ? "chair_down_lav" : "chair_down_pink";
-    // Tuck island top-row chairs neatly inside the booth rails without touching the wall
-    const chH = zoneId === "island" ? 22 : 26;
-    const chY = zoneId === "island" ? y - 14 : y - 19;
-    if (propsSheet.draw(ctx, name, x - 9, chY, { w: 18, h: chH })) return;
+    const chY = zoneId === "island" ? y - 15 : y - 17;
+    drawDotShadow(ctx, x, chY + 21, 7, 1, "rgba(59, 40, 32, 0.18)");
+    if (propsSheet.draw(ctx, name, x - 9, chY)) return;
   }
   r(ctx, x - 9, y - 16, 18, 15, INK);
   r(ctx, x - 8, y - 15, 16, 13, shade);
@@ -615,11 +621,11 @@ function drawMonitorAndDesk(ctx, seat, tier, stateSeat, now, propsSheet = null, 
   if (propsSheet?.ready) {
     if (vertical) {
       const sprite = tier >= 2 ? "desk_side_tower" : "desk_side_basic";
-      r(ctx, dx + 2, dy + 28, 16, 5, "rgba(70, 55, 56, 0.16)");
+      r(ctx, dx + 2, dy + 30, 16, 3, "rgba(59, 40, 32, 0.18)");
       if (propsSheet.draw(ctx, sprite, dx, dy, { flipX: seat.dir === "left" })) {
         if (broken) {
-          const sx = seat.dir === "left" ? dx + 10 : dx + 7;
-          r(ctx, sx, dy + 8, 3, 9, Math.floor(now / 180) % 2 === 0 ? "#4d78d6" : "#8ab4ff");
+          const sx = seat.dir === "left" ? dx + 4 : dx + 12;
+          r(ctx, sx, dy + 6, 4, 14, Math.floor(now / 180) % 2 === 0 ? "#4d78d6" : "#8ab4ff");
         }
         if (stateSeat?.dirty && !occupied) {
           propsSheet.draw(ctx, "trash_tray", dx + 1, dy + 10);
@@ -639,14 +645,16 @@ function drawMonitorAndDesk(ctx, seat, tier, stateSeat, now, propsSheet = null, 
       }
       // Separate facing pairs slightly in island so both rows' monitors read clearly
       let deskYOff = seat.dir === "down" ? dy - 3 : dy - 2;
-      if (zoneId === "island") deskYOff = seat.dir === "down" ? dy - 6 : dy + 2;
-      r(ctx, dx + 2, deskYOff + 26, 28, 5, "rgba(70, 55, 56, 0.16)");
+      if (zoneId === "island") deskYOff = seat.dir === "down" ? dy - 5 : dy + 1;
+      r(ctx, dx + 2, deskYOff + 30, 28, 3, "rgba(59, 40, 32, 0.18)");
       if (propsSheet.draw(ctx, sprite, dx, deskYOff)) {
         if (broken) {
-          r(ctx, dx + 10, deskYOff + 5, 11, 6, Math.floor(now / 180) % 2 === 0 ? "#4d78d6" : "#8ab4ff");
+          const bx = (tier >= 2) ? dx + 6 : dx + 9;
+          const bw = (tier >= 3) ? 14 : 12;
+          r(ctx, bx, deskYOff + 4, bw, 7, Math.floor(now / 180) % 2 === 0 ? "#4d78d6" : "#8ab4ff");
         }
         if (stateSeat?.dirty && !occupied) {
-          propsSheet.draw(ctx, "trash_tray", dx + 7, deskYOff + 10);
+          propsSheet.draw(ctx, "trash_tray", dx + 7, deskYOff + 13);
         }
         return;
       }
@@ -979,10 +987,12 @@ export function createTycoonRenderer(canvas) {
       camera.centered = true;
     }
 
+    const topPadWorld = TOP_HUD_PAD_WORLD;
     const c = clampCenterFloat({
       x: camera.fx, y: camera.fy, k: camera.k,
       vw: camera.vw, vh: camera.vh, dpr: camera.dpr,
       deviceW: targetW, deviceH: targetH, worldW: WORLD_W, worldH: WORLD_H,
+      topPadWorld,
     });
     camera.fx = c.x;
     camera.fy = c.y;
@@ -992,6 +1002,7 @@ export function createTycoonRenderer(canvas) {
       worldW: WORLD_W, worldH: WORLD_H,
       deviceW: targetW, deviceH: targetH,
       cx: camera.fx, cy: camera.fy, k: camera.k,
+      topPadWorld,
     });
     syncHudIconScale();
   }
@@ -1211,48 +1222,51 @@ export function createTycoonRenderer(canvas) {
         return propsSheet.draw(targetCtx, name, px, py, opts);
       };
 
-      // 로비·매점 고정 시설
+      // 로비·매점 고정 시설 (16px 배수 정렬 + 접지 그림자)
       if (propsSheet.ready) {
-        placeProp("kiosk_front", KIOSK_POINT.x - 10, KIOSK_POINT.y - 30);
+        placeProp("kiosk_front", KIOSK_POINT.x - 8, KIOSK_POINT.y - 30);
         placeProp("plant_tall", 216, 386);
-        placeProp("sofa_mint", 242, 396);
-        placeProp("sofa_1", 294, 396);
-        placeProp("arcade_cab", 218, 508);
-        placeProp("gacha_machine", 242, 508);
-        placeProp("vending_pink", 262, 508);
-        placeProp("change_machine", 284, 508);
-        placeProp("plant_small", 308, 518);
+        placeProp("sofa_mint", 240, 396);
+        placeProp("sofa_1", 296, 396);
+        placeProp("arcade_cab", 216, 508);
+        placeProp("gacha_machine", 236, 508);
+        placeProp("vending_pink", 256, 508);
+        placeProp("change_machine", 276, 508);
+        placeProp("plant_small", 298, 518);
 
         // 우측 상단 대기 라운지 (소파 + 화분)
-        placeProp("sofa_lav", 662, 340);
+        placeProp("sofa_lav", 660, 340);
         placeProp("plant_tree", 752, 332);
 
-        // 매점·SNACK 통합 셀프바 구역 (COUNTER_BOX 우측 직결: x=644..762, y=442..524)
-        placeProp("snack_rack_1", 644, 444);
-        placeProp("snack_rack_2", 676, 444);
-        placeProp("microwave_rack", 710, 446);
-        placeProp("water_cooler", 746, 440);
-        placeProp("cup_stand", 746, 486);
-        placeProp("recycle_bins", 650, 502);
-        placeProp("plant_tall", 752, 506);
+        // 매점·SNACK 통합 셀프바 구역 (COUNTER_BOX 우측 직결: x=644..768, y=448..528)
+        placeProp("snack_rack_1", 644, 448);
+        placeProp("snack_rack_2", 676, 448);
+        placeProp("microwave_rack", 708, 448);
+        placeProp("water_cooler", 748, 448);
+        placeProp("cup_stand", 748, 488);
+        placeProp("recycle_bins", 652, 502);
+        placeProp("plant_tall", 718, 496);
       } else {
-        r(targetCtx, KIOSK_POINT.x - 10, KIOSK_POINT.y - 24, 20, 26, INK);
-        r(targetCtx, KIOSK_POINT.x - 9, KIOSK_POINT.y - 23, 18, 24, "#cbb6eb");
-        r(targetCtx, KIOSK_POINT.x - 7, KIOSK_POINT.y - 20, 14, 9, "#9ed4b1");
+        r(targetCtx, KIOSK_POINT.x - 8, KIOSK_POINT.y - 24, 16, 26, INK);
+        r(targetCtx, KIOSK_POINT.x - 7, KIOSK_POINT.y - 23, 14, 24, "#cbb6eb");
+        r(targetCtx, KIOSK_POINT.x - 5, KIOSK_POINT.y - 20, 10, 9, "#9ed4b1");
       }
 
       const cb = COUNTER_BOX;
       if (propsSheet.ready) {
-        placeProp("fridge_front", cb.x + 4, cb.y + 4);
-        placeProp("kitchen_sink_stove", cb.x + 38, cb.y + 6);
-        placeProp("snack_rack_ramen", cb.x + 110, cb.y + 4);
-        placeProp("plant_small", cb.x + 152, cb.y + 12);
-        placeProp("counter_panel_4", cb.x + 4, cb.y + 54);
-        placeProp("ramen_stove_3", cb.x + 41, cb.y + 34);
-        placeProp("counter_pos_front", cb.x + 88, cb.y + 44);
-        placeProp("food_ramen", cb.x + 132, cb.y + 50);
-        placeProp("food_hotdog", cb.x + 152, cb.y + 54);
-        drawPixelTag(targetCtx, "매점 · SNACK", cb.x + cb.w / 2, cb.y - 7, "#ffe082", INK, 9);
+        // 상단 행: 좌측 냉장고 | 중앙 북쪽 출입구 개방 (x=496..528) | 싱크·조리대 | 라면 진열대
+        placeProp("fridge_front", cb.x, cb.y);
+        placeProp("kitchen_sink_stove", cb.x + 64, cb.y);
+        placeProp("snack_rack_ramen", cb.x + 128, cb.y);
+        placeProp("plant_small", cb.x + 160, cb.y + 8);
+        // 하단 서비스 카운터 행 (내부 통로 y=480..496 확보)
+        placeProp("ramen_stove_3", cb.x + 16, cb.y + 52);
+        placeProp("counter_pos_front", cb.x + 72, cb.y + 46);
+        placeProp("counter_panel_4", cb.x + 108, cb.y + 52);
+        placeProp("food_ramen", cb.x + 120, cb.y + 44);
+        placeProp("food_hotdog", cb.x + 146, cb.y + 48);
+        // 매점 간판은 북쪽 출입구 우측 상단에 배치해 캐릭터·출입구와 겹침 방지
+        drawPixelTag(targetCtx, "매점 · SNACK", cb.x + 124, cb.y - 9, "#ffe082", INK, 9);
       } else {
         r(targetCtx, cb.x + 12, cb.y + 24, 24, 24, INK);
         r(targetCtx, cb.x + 14, cb.y + 26, 20, 20, "#9ed4b1");
@@ -1384,18 +1398,28 @@ export function createTycoonRenderer(canvas) {
         : action === "walk" ? (1 + (frame % 6)) : 0;
 
       if (highlight) {
-        drawDotShadow(ctx, x, y, 9, 2, "rgba(122, 184, 133, 0.50)");
+        drawDotShadow(ctx, x, y, 7, 2, "rgba(122, 184, 133, 0.50)");
       } else {
-        drawDotShadow(ctx, x, y, 8, 1, "rgba(59, 40, 32, 0.24)");
+        drawDotShadow(ctx, x, y, 6, 1, "rgba(59, 40, 32, 0.24)");
       }
-      ctx.drawImage(sheet, col * 32, row * 64, 32, 64, Math.round(x - 16), Math.round(y - 54), 32, 64);
+      ctx.drawImage(
+        sheet,
+        col * TYCOON_CHAR_W,
+        row * TYCOON_CHAR_H,
+        TYCOON_CHAR_W,
+        TYCOON_CHAR_H,
+        Math.round(x - TYCOON_CHAR_W / 2),
+        Math.round(y - (TYCOON_CHAR_H - 1)),
+        TYCOON_CHAR_W,
+        TYCOON_CHAR_H,
+      );
 
       if (badge) {
-        drawPixelTag(ctx, badge, x, y + 8, highlight ? "#ffe99e" : CREAM_HI, INK, 8);
+        drawPixelTag(ctx, badge, x, y + 7, highlight ? "#ffe99e" : CREAM_HI, INK, 8);
       }
       if (clickKind) {
-        const tl = worldToScreen(x - 14, y - 42);
-        const br = worldToScreen(x + 14, y + 8);
+        const tl = worldToScreen(x - 10, y - 25);
+        const br = worldToScreen(x + 10, y + 6);
         pushHitTarget(tl, br, { kind: clickKind, data: clickData });
       }
     };
@@ -1412,7 +1436,7 @@ export function createTycoonRenderer(canvas) {
     const drawBossDish = (bx, by) => {
       if (!state.boss.carryingRecipeId) return;
       const rec = RECIPES.find((item) => item.id === state.boss.carryingRecipeId) || RECIPES[0];
-      const dy = Math.round(by - 58 + Math.sin(now / 180) * 1.5);
+      const dy = Math.round(by - 38 + Math.sin(now / 180) * 1.5);
       r(ctx, bx - 9, dy - 2, 18, 16, INK);
       r(ctx, bx - 8, dy - 1, 16, 14, "#fff6dc");
       drawIcon(ctx, rec.cookIcon || "bowl", bx - 6, dy, 1);
@@ -1441,10 +1465,10 @@ export function createTycoonRenderer(canvas) {
           return;
         }
         const { x, y } = state.boss;
-        drawDotShadow(ctx, x, y, 9, 2, "rgba(122, 184, 133, 0.50)");
+        drawDotShadow(ctx, x, y, 7, 2, "rgba(122, 184, 133, 0.50)");
         const anim = bossMoving ? `walk_${state.boss.dir}` : (bossPose && !bossPose.pending ? bossPose.name : `idle_${state.boss.dir}`);
         bossSheet.draw(ctx, anim, x, y, now);
-        drawPixelTag(ctx, ownerLabel, x, y + 8, "#ffe99e", INK, 8);
+        drawPixelTag(ctx, ownerLabel, x, y + 7, "#ffe99e", INK, 8);
         drawBossDish(x, y);
       },
     });
@@ -1469,14 +1493,14 @@ export function createTycoonRenderer(canvas) {
             drawChibiEntity(code, stf.x, stf.y, stf.dir, moving ? "walk" : "idle", animTick + 2, tag);
             return;
           }
-          drawDotShadow(ctx, stf.x, stf.y, 8, 1, "rgba(59, 40, 32, 0.24)");
+          drawDotShadow(ctx, stf.x, stf.y, 6, 1, "rgba(59, 40, 32, 0.24)");
           sheet.draw(ctx, `${moving ? "walk" : "idle"}_${stf.dir || "down"}`, stf.x, stf.y, now);
-          drawPixelTag(ctx, tag, stf.x, stf.y + 8, CREAM_HI, INK, 8);
+          drawPixelTag(ctx, tag, stf.x, stf.y + 7, CREAM_HI, INK, 8);
           // 피로 게이지 (40 이상일 때만): 초록 → 노랑 → 빨강
           if (fatigue >= 40) {
             const w = 14, fill = Math.round((fatigue / 100) * (w - 2));
-            r(ctx, stf.x - w / 2, stf.y + 14, w, 4, INK);
-            r(ctx, stf.x - w / 2 + 1, stf.y + 15, fill, 2, fatigue >= 90 ? "#e2574c" : fatigue >= 70 ? "#f2b84b" : "#7cc68f");
+            r(ctx, stf.x - w / 2, stf.y + 13, w, 4, INK);
+            r(ctx, stf.x - w / 2 + 1, stf.y + 14, fill, 2, fatigue >= 90 ? "#e2574c" : fatigue >= 70 ? "#f2b84b" : "#7cc68f");
           }
         },
       });
@@ -1496,11 +1520,11 @@ export function createTycoonRenderer(canvas) {
             if (!ss?.need) {
               const sat = c.sat ?? 70;
               if (sat >= 80 && (Math.floor(now / 1200) + idx) % 3 === 0) {
-                drawIcon(ctx, "sparkle", Math.round(c.x + 8), Math.round(c.y - 48 - sitBob), 1);
+                drawIcon(ctx, "sparkle", Math.round(c.x + 7), Math.round(c.y - 25 - sitBob), 1);
               } else if (sat < 48) {
-                const sy = Math.round(c.y - 46 + (Math.floor(now / 320 + idx) % 2));
-                r(ctx, c.x + 9, sy, 4, 5, INK);
-                r(ctx, c.x + 10, sy + 1, 2, 3, "#9ec3e0");
+                const sy = Math.round(c.y - 24 + (Math.floor(now / 320 + idx) % 2));
+                r(ctx, c.x + 7, sy, 4, 5, INK);
+                r(ctx, c.x + 8, sy + 1, 2, 3, "#9ec3e0");
               }
             }
           }
@@ -1531,11 +1555,11 @@ export function createTycoonRenderer(canvas) {
     const bob = Math.round(Math.sin(now / 260) * 2.5);
     const bubbles = collectBubbles(state, unlockedSet, bob);
 
-    // 수동 카운터 정산 대기 말풍선 (초반 Lv.1~2 키오스크/매니저 미보유 시)
-    if (state.counterQueue?.length > 0) {
+    // 수동 카운터 정산 대기 말풍선 (초반 Lv.1~2 키오스크/매니저 미보유 시에만 표시)
+    if (state.counterQueue?.length > 0 && !hasAutoCheckout(state)) {
       const qCount = state.counterQueue.length;
       const cx = COUNTER_CHECKOUT_POINT.x;
-      const cy = COUNTER_CHECKOUT_POINT.y - 54 + bob;
+      const cy = COUNTER_CHECKOUT_POINT.y - 40 + bob;
       bubbles.push({
         seatId: null,
         kind: "checkout",
@@ -1665,8 +1689,39 @@ export function createTycoonRenderer(canvas) {
     lastFxNow = now;
     fxLayer.draw(ctx);
 
-    // 12. 말풍선 (조명 위) → 12.5 주변 상호작용 1px 하이라이트([E]/Space) → 13. 플로팅 숫자 (모두 800×560 월드 격자 위)
+    // 12. 말풍선 (조명 위) → 12.2 매점 조리대 활성 하이라이트 → 12.4 키오스크 코인 비행 연출 → 12.5 주변 상호작용 [E] → 13. 플로팅 숫자
+    const hasPendingOrder = bubbles.some((b) => b.kind === "order" || b.kind === "vip");
+    if (hasPendingOrder && !buildItemId) {
+      const cb = COUNTER_BOX;
+      const sx = cb.x + 14;
+      const sy = cb.y + 50;
+      const sw = 52;
+      const sh = 28;
+      const blink = Math.floor(now / 260) % 2 === 0;
+      const borderCol = blink ? "#ffe082" : "#ffd166";
+      // 2px 외곽 점멸 픽셀 테두리
+      r(ctx, sx - 1, sy - 1, sw + 2, 1, INK);
+      r(ctx, sx - 1, sy + sh, sw + 2, 1, INK);
+      r(ctx, sx - 1, sy, 1, sh, INK);
+      r(ctx, sx + sw, sy, 1, sh, INK);
+      r(ctx, sx, sy, sw, 1, borderCol);
+      r(ctx, sx, sy + sh - 1, sw, 1, borderCol);
+      r(ctx, sx, sy, 1, sh, borderCol);
+      r(ctx, sx + sw - 1, sy, 1, sh, borderCol);
+      // 조리대 상단 바운스 픽셀 화살표 + '조리' 안내 태그
+      const arrowY = sy - 14 + Math.round(Math.sin(now / 190) * 2);
+      const ax = cb.x + 40;
+      r(ctx, ax - 4, arrowY, 9, 2, INK);
+      r(ctx, ax - 3, arrowY + 2, 7, 2, INK);
+      r(ctx, ax - 2, arrowY + 4, 5, 2, INK);
+      r(ctx, ax - 1, arrowY + 6, 3, 2, INK);
+      r(ctx, ax - 3, arrowY + 1, 7, 1, borderCol);
+      r(ctx, ax - 2, arrowY + 2, 5, 2, borderCol);
+      r(ctx, ax - 1, arrowY + 4, 3, 2, borderCol);
+      drawPixelTag(ctx, "조리", ax, arrowY - 7, borderCol, INK, 8);
+    }
     drawBubbles(bubbles, now);
+    drawFlyingCoins(now);
     if (nearestInteractable && !buildItemId) {
       const ix = Math.round(nearestInteractable.x);
       const iy = Math.round(nearestInteractable.y);
@@ -1686,9 +1741,9 @@ export function createTycoonRenderer(canvas) {
       corner(bx + bw, by, -1, 1);
       corner(bx, by + bh, 1, -1);
       corner(bx + bw, by + bh, -1, -1);
-      // 작은 [E] 키캡 배지 (5×7 도트 글리프 직접 그려 'E' 하단 획 손실 0%)
+      // 작은 [E] 키캡 배지 (캐릭터 이름표·간판과 Y-오프셋 완전 분리: 대상 머리 위 ky = by - 16)
       const kx = ix - 7;
-      const ky = by - 14;
+      const ky = Math.max(48, by - 16);
       r(ctx, kx, ky, 15, 13, INK);
       r(ctx, kx + 1, ky + 1, 13, 11, "#ffe082");
       r(ctx, kx + 1, ky + 1, 13, 1, CREAM_HI);
@@ -1861,8 +1916,8 @@ export function createTycoonRenderer(canvas) {
           const sheet = getSpriteSheet(g.avatar || "300545");
           const row = ({ down: 0, up: 1, right: 2, left: 3 }[g.dir] ?? 0);
           const col = g.wait > 0 ? 0 : (1 + (animTick % 6));
-          drawDotShadow(ctx, g.x, g.y, 8, 1, "rgba(59, 40, 32, 0.24)");
-          ctx.drawImage(sheet, col * 32, row * 64, 32, 64, Math.round(g.x - 16), Math.round(g.y - 54), 32, 64);
+          drawDotShadow(ctx, g.x, g.y, 6, 1, "rgba(59, 40, 32, 0.24)");
+          ctx.drawImage(sheet, col * TYCOON_CHAR_W, row * TYCOON_CHAR_H, TYCOON_CHAR_W, TYCOON_CHAR_H, Math.round(g.x - TYCOON_CHAR_W / 2), Math.round(g.y - (TYCOON_CHAR_H - 1)), TYCOON_CHAR_W, TYCOON_CHAR_H);
         },
       });
     }
@@ -1878,13 +1933,13 @@ export function createTycoonRenderer(canvas) {
           const sheet = getSpriteSheet(state.avatar);
           const row = ({ down: 0, up: 1, right: 2, left: 3 }[state.boss.dir] ?? 0);
           const col = bossMoving2 ? (1 + (animTick % 6)) : 0;
-          drawDotShadow(ctx, state.boss.x, state.boss.y, 9, 2, "rgba(122, 184, 133, 0.50)");
-          ctx.drawImage(sheet, col * 32, row * 64, 32, 64, Math.round(state.boss.x - 16), Math.round(state.boss.y - 54), 32, 64);
-          drawPixelTag(ctx, ownerLabel2, state.boss.x, state.boss.y + 8, "#ffe99e", INK, 8);
+          drawDotShadow(ctx, state.boss.x, state.boss.y, 7, 2, "rgba(122, 184, 133, 0.50)");
+          ctx.drawImage(sheet, col * TYCOON_CHAR_W, row * TYCOON_CHAR_H, TYCOON_CHAR_W, TYCOON_CHAR_H, Math.round(state.boss.x - TYCOON_CHAR_W / 2), Math.round(state.boss.y - (TYCOON_CHAR_H - 1)), TYCOON_CHAR_W, TYCOON_CHAR_H);
+          drawPixelTag(ctx, ownerLabel2, state.boss.x, state.boss.y + 7, "#ffe99e", INK, 8);
         } else {
-          drawDotShadow(ctx, state.boss.x, state.boss.y, 9, 2, "rgba(122, 184, 133, 0.50)");
+          drawDotShadow(ctx, state.boss.x, state.boss.y, 7, 2, "rgba(122, 184, 133, 0.50)");
           bossSheet.draw(ctx, bossMoving2 ? `walk_${state.boss.dir}` : `idle_${state.boss.dir}`, state.boss.x, state.boss.y, now);
-          drawPixelTag(ctx, ownerLabel2, state.boss.x, state.boss.y + 8, "#ffe99e", INK, 8);
+          drawPixelTag(ctx, ownerLabel2, state.boss.x, state.boss.y + 7, "#ffe99e", INK, 8);
         }
       },
     });
@@ -1950,7 +2005,7 @@ export function createTycoonRenderer(canvas) {
         } else if (ss.dirty && !ss.occupantId) kind = "clean";
         if (!kind) continue;
         const cust = ss.occupantId ? state.customers?.find((c) => c.id === ss.occupantId) : null;
-        list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, x: Math.round(s.x - 11), y: Math.round(s.y - 54 + bob) });
+        list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, x: Math.round(s.x - 11), y: Math.round(s.y - 44 + bob) });
       }
     }
     // 겹치는 말풍선은 위로 엇갈려 배치 (우선순위 높은 쪽이 제자리)
@@ -1998,6 +2053,51 @@ export function createTycoonRenderer(canvas) {
       else if (b.kind === "fusebox") pushHitTarget(tl, br, { kind: "fusebox" });
       else pushHitTarget(tl, br, { kind: "seat-task", seatId: b.seatId });
     }
+  }
+
+  // ── 무인 키오스크 자동 결제 코인 비행 연출 ─────────────────────────────────
+  let flyingCoins = [];
+  const COIN_FLIGHT_MS = 540;
+  function spawnKioskCoin(fromX, fromY, toX, toY, gold) {
+    flyingCoins.push({
+      fromX: Math.round(fromX),
+      fromY: Math.round(fromY),
+      toX: Math.round(toX),
+      toY: Math.round(toY),
+      gold: Math.round(gold || 0),
+      born: performance.now(),
+    });
+    if (flyingCoins.length > 24) flyingCoins = flyingCoins.slice(-24);
+  }
+
+  function drawFlyingCoins(now) {
+    if (!flyingCoins.length) return;
+    const t = performance.now();
+    const remain = [];
+    for (const fc of flyingCoins) {
+      const p = (t - fc.born) / COIN_FLIGHT_MS;
+      if (p >= 1) {
+        if (fc.gold > 0) {
+          spawnFloat(`+${fc.gold}G`, fc.toX, fc.toY - 6, { icon: "gold", kind: "gold" });
+        }
+        fxLayer.spawn("coin", fc.toX, fc.toY);
+        continue;
+      }
+      remain.push(fc);
+      const ease = 1 - (1 - p) * (1 - p);
+      const cx = Math.round(fc.fromX + (fc.toX - fc.fromX) * ease);
+      const arc = Math.round(Math.sin(p * Math.PI) * 28);
+      const cy = Math.round(fc.fromY + (fc.toY - fc.fromY) * ease - arc);
+      const spinPhase = Math.floor((now - fc.born) / 70) % 4;
+      const cw = spinPhase === 1 || spinPhase === 3 ? 4 : spinPhase === 2 ? 2 : 6;
+      const ox = cx - Math.floor(cw / 2);
+      // Crisp 1px-outlined spinning pixel gold coin
+      r(ctx, ox - 1, cy - 4, cw + 2, 8, INK);
+      r(ctx, ox, cy - 3, cw, 6, "#ffd166");
+      r(ctx, ox, cy - 3, Math.max(1, cw - 1), 2, "#ffe082");
+      if (cw >= 4) r(ctx, ox + Math.floor(cw / 2), cy - 1, 1, 3, "#c9963a");
+    }
+    flyingCoins = remain;
   }
 
   // ── 플로팅 숫자 (캔버스, 좌석별 레인 · 0.4초 안의 수입 합산) ─────────────
@@ -2099,7 +2199,8 @@ export function createTycoonRenderer(canvas) {
     pctx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
     pctx.save();
     pctx.imageSmoothingEnabled = false;
-    bossSheet.draw(pctx, "idle_down", Math.round(targetCanvas.width / 2), 40, 0);
+    pctx.scale(2, 2);
+    bossSheet.draw(pctx, "idle_down", Math.round(targetCanvas.width / 4), 21, 0);
     pctx.restore();
     return true;
   }
@@ -2115,6 +2216,7 @@ export function createTycoonRenderer(canvas) {
     endZoomGesture,
     centerOn,
     spawnFloat,
+    spawnKioskCoin,
     screenToWorld,
     worldToScreen,
     render,

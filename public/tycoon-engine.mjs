@@ -36,12 +36,14 @@ export const GRID_COLS = WORLD_W / TILE; // 50
 export const GRID_ROWS = WORLD_H / TILE; // 35
 
 export const ENTRANCE = { x: 400, y: 530 };
-export const KITCHEN_ANCHOR = { x: 452, y: 492 };
-export const COUNTER_CHECKOUT_POINT = { x: 452, y: 466 };
 export const COUNTER_BOX = { x: 464, y: 448, w: 176, h: 80 };
+export const KITCHEN_ANCHOR = { x: 512, y: 486 }; // 매점 북쪽 출입구 직결 내부 조리 작업 위치
+export const COUNTER_CHECKOUT_POINT = { x: 452, y: 466 };
 export const KIOSK_POINT = { x: 352, y: 486 };
-// Top of the ramen stove drawn in tycoon-renderer.js (COUNTER_BOX + 44..80, +24): steam rises from here
-export const STOVE_POINT = { x: COUNTER_BOX.x + 62, y: COUNTER_BOX.y + 26 };
+// Top of the ramen stove drawn in tycoon-renderer.js (COUNTER_BOX + 16..64, +52): steam rises from here
+export const STOVE_POINT = { x: COUNTER_BOX.x + 40, y: COUNTER_BOX.y + 52 };
+export const BOSS_WALK_SPEED = 186; // 1배속 기준 기본 대비 1.35× (138 -> 186 px/s)
+export const BOSS_KEY_SPEED = 205;  // 키보드 연속 이동 1.35× (152 -> 205 px/s)
 
 export const SEASONS = [
   { id: "spring", name: "봄", icon: "spring", bonusDesc: "벚꽃 피크닉 (+매점 팁)" },
@@ -1086,8 +1088,8 @@ export function assignBossTask(state, task) {
   return { ok: true, kind, seatId, path };
 }
 
-/** 키보드(WASD/방향키) 연속 이동 + 내비게이션 그리드 벽면 슬라이딩 */
-export function moveBossByVector(state, vx, vy, dtSec, speed = 152) {
+/** 키보드(WASD/방향키) 연속 이동 + 내비게이션 그리드 벽면 슬라이딩 (코너 커팅 금지) */
+export function moveBossByVector(state, vx, vy, dtSec, speed = BOSS_KEY_SPEED) {
   if (!state?.boss || (!vx && !vy)) return false;
   const mag = Math.hypot(vx, vy);
   if (mag < 1e-4) return false;
@@ -1112,9 +1114,11 @@ export function moveBossByVector(state, vx, vy, dtSec, speed = 152) {
   const curY = state.boss.y;
   const candX = clampX(curX + dx);
   const candY = clampY(curY + dy);
+  const isDiag = Math.abs(dx) > 1e-4 && Math.abs(dy) > 1e-4;
+  const canDiag = canAt(candX, candY) && (!isDiag || (canAt(candX, curY) && canAt(curX, candY)));
 
   let moved = false;
-  if (canAt(candX, candY)) {
+  if (canDiag) {
     state.boss.x = candX;
     state.boss.y = candY;
     moved = true;
@@ -1182,34 +1186,61 @@ export function findNearestInteractable(state, maxDist = 68) {
     }
   }
 
-  // 1층 1순위: 카운터 수동 정산 대기 손님
-  if (state.counterQueue?.length > 0) {
+  const unlocked = new Set(state.unlockedZones || ["starter"]);
+  const findBestSeatTask = (wantKind) => {
+    let best = null;
+    for (const z of ZONES) {
+      if (!unlocked.has(z.id)) continue;
+      for (const s of z.seats) {
+        const ss = state.seatStates?.[s.id];
+        if (!ss) continue;
+        const ok = wantKind === "repair"
+          ? ss.need === "repair"
+          : wantKind === "order"
+            ? ss.need === "order"
+            : (ss.dirty && !ss.occupantId);
+        if (!ok) continue;
+        const d = Math.hypot(s.x - bx, s.y - by);
+        if (d <= maxDist && (!best || d < best.dist)) {
+          best = { kind: "seat-task", taskKind: wantKind, seatId: s.id, x: s.x, y: s.y, dist: d };
+        }
+      }
+    }
+    return best;
+  };
+
+  // 엄격 5단계 우선순위: 1. 블루스크린 수리 > 2. 간식 주문 서빙 > 3. 카운터 정산 > 4. 빈 자리 청소 > 5. 손님 대화
+  const bestRepair = findBestSeatTask("repair");
+  if (bestRepair) return bestRepair;
+
+  const bestOrder = findBestSeatTask("order");
+  if (bestOrder) return bestOrder;
+
+  // 매점 조리대 앞에 서 있을 때 대기 중인 주문이 있으면 [E]로 바로 조리 시작
+  if (Math.hypot(KITCHEN_ANCHOR.x - bx, KITCHEN_ANCHOR.y - by) <= 46) {
+    for (const z of ZONES) {
+      if (!unlocked.has(z.id)) continue;
+      for (const s of z.seats) {
+        if (state.seatStates?.[s.id]?.need === "order") {
+          return { kind: "seat-task", taskKind: "order", seatId: s.id, x: STOVE_POINT.x, y: STOVE_POINT.y, dist: Math.hypot(KITCHEN_ANCHOR.x - bx, KITCHEN_ANCHOR.y - by) };
+        }
+      }
+    }
+  }
+
+  // 3순위: 카운터 수동 정산 (키오스크·매니저 미보유 시에만!)
+  if (state.counterQueue?.length > 0 && !hasAutoCheckout(state)) {
     const cd = Math.hypot(COUNTER_CHECKOUT_POINT.x - bx, COUNTER_CHECKOUT_POINT.y - by);
     if (cd <= maxDist) {
       return { kind: "checkout", x: COUNTER_CHECKOUT_POINT.x, y: COUNTER_CHECKOUT_POINT.y - 12, dist: cd };
     }
   }
 
-  const unlocked = new Set(state.unlockedZones || ["starter"]);
+  // 4순위: 빈 자리 청소
+  const bestClean = findBestSeatTask("clean");
+  if (bestClean) return bestClean;
 
-  // 1순위: 좌석 작업 (주문 서빙 / 블루스크린 수리 / 청소)
-  let bestTask = null;
-  for (const z of ZONES) {
-    if (!unlocked.has(z.id)) continue;
-    for (const s of z.seats) {
-      const ss = state.seatStates?.[s.id];
-      if (!ss) continue;
-      const taskKind = ss.need === "order" ? "order" : ss.need === "repair" ? "repair" : (ss.dirty && !ss.occupantId ? "clean" : null);
-      if (!taskKind) continue;
-      const d = Math.hypot(s.x - bx, s.y - by);
-      if (d <= maxDist && (!bestTask || d < bestTask.dist)) {
-        bestTask = { kind: "seat-task", taskKind, seatId: s.id, x: s.x, y: s.y, dist: d };
-      }
-    }
-  }
-  if (bestTask) return bestTask;
-
-  // 2순위: 주변 손님 대화
+  // 5순위: 주변 손님 대화
   let bestNpc = null;
   for (const c of state.customers || []) {
     if (c.state === "leaving") continue;
@@ -1355,6 +1386,17 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false } 
   if (fee > 0) {
     if (c.night || isNight(state)) L.nightInc += fee;
     award(state, { gold: fee, hearts: heartDelta, exp: 10, inc: "pc", x: seat.x, y: seat.y - 24, text: `+${fee}G`, icon: "gold", sound: "coin", auto: true });
+    if (hasAutoCheckout(state)) {
+      addEvent(state, {
+        kind: "kioskCoin",
+        fromX: seat.x,
+        fromY: seat.y - 16,
+        toX: KIOSK_POINT.x,
+        toY: KIOSK_POINT.y - 22,
+        gold: fee,
+        auto: true,
+      });
+    }
   } else {
     award(state, { hearts: heartDelta, exp: 4, x: seat.x, y: seat.y - 24, text: `블루스크린${note}`, icon: "warn", sound: "miss", auto: true });
   }
@@ -1377,13 +1419,13 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
   const bossDt = Math.min(0.25, dtSec);
   let bossReached = false;
   if (Array.isArray(state.boss.path) && state.boss.path.length > 0) {
-    bossReached = stepAlongPath(state.boss, 138, bossDt);
+    bossReached = stepAlongPath(state.boss, BOSS_WALK_SPEED, bossDt);
     if (bossReached) {
       state.boss.targetX = state.boss.x;
       state.boss.targetY = state.boss.y;
     }
   } else if (Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2) {
-    bossReached = movePoint(state.boss, state.boss.targetX, state.boss.targetY, 138, bossDt);
+    bossReached = movePoint(state.boss, state.boss.targetX, state.boss.targetY, BOSS_WALK_SPEED, bossDt);
   } else {
     bossReached = true;
   }
@@ -1679,8 +1721,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         state.seatStates[stf.targetSeatId].repairLockedBy = null;
       }
       stf.targetSeatId = null;
-      const restX = KITCHEN_ANCHOR.x - 40 + STAFF_TYPES.indexOf(def) * 14;
-      const restY = KITCHEN_ANCHOR.y + 18;
+      const restX = def.id === "cat_server" ? KITCHEN_ANCHOR.x : (412 + STAFF_TYPES.indexOf(def) * 14);
+      const restY = def.id === "cat_server" ? KITCHEN_ANCHOR.y : 510;
       if (Math.hypot(restX - stf.x, restY - stf.y) > 4) {
         if (!Array.isArray(stf.path) || stf.path.length === 0) stf.path = findPath(navGrid, stf.x, stf.y, restX, restY);
         stepAlongPath(stf, spd * 0.6, effDt);
@@ -1744,8 +1786,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
           if (ssPick && !ssPick.repairLockedBy) ssPick.repairLockedBy = "tech_squirrel";
         }
       } else {
-        const homeX = KITCHEN_ANCHOR.x + (stf.type === "cat_server" ? 0 : -26);
-        const homeY = KITCHEN_ANCHOR.y;
+        const homeX = stf.type === "cat_server" ? KITCHEN_ANCHOR.x : 444;
+        const homeY = stf.type === "cat_server" ? KITCHEN_ANCHOR.y : 492;
         if (Math.hypot(homeX - stf.x, homeY - stf.y) > 4) {
           if (!Array.isArray(stf.path) || stf.path.length === 0) stf.path = findPath(navGrid, stf.x, stf.y, homeX, homeY);
           stepAlongPath(stf, spd * 0.7, effDt);
