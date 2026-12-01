@@ -1,7 +1,7 @@
 {
   "schema": "generate2dsprite.palette.v1",
   "colors": [
-    {"hex": "#5C4742", "name": "ink", "reserved": true},
+    {"hex": "#3B2820", "name": "ink", "reserved": true},
     {"hex": "#6B5B7B", "name": "outline-b", "reserved": true},
     {"hex": "#F7EFE5", "name": "cream"},
     {"hex": "#FFF3E4", "name": "cream-hi"},

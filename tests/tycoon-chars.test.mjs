@@ -81,7 +81,7 @@ for (const [name, poses] of [["boss", ["sit_play", "serve_clean", "happy_chat"]]
     assert.ok(a === 0 || a === 255, "alpha is 0 or 255");
     if (a) colors.add(px.readUIntBE(i * 4, 3).toString(16).padStart(6, "0"));
   }
-  assert.ok(colors.has("5c4742"), "warm-brown outline");
+  assert.ok(colors.has("3b2820"), "warm-brown outline");
   assert.ok(!colors.has("000000") && !colors.has("ffffff"));
   // standing rows touch the cell floor (feet on y=47) and stay within 31..42px tall
   for (const a of ["idle_down", "idle_up", "idle_right", "walk_down"]) {

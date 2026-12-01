@@ -27,7 +27,7 @@ body.tycoon-v2-mode {
   margin: 0;
   overflow: hidden;
   background: #2b2630;
-  color: #463738;
+  color: #3b2820;
   font-family: var(--tv2-font-body);
   user-select: none;
   -webkit-user-select: none;
@@ -72,10 +72,10 @@ body.tycoon-v2-mode > :is(.skip, .topbar, #main, #cafe-boot) {
 /* Keep PC Rest Arcade dialog playable above Tycoon v2 when launched from Settings */
 body.tycoon-v2-mode dialog {
   z-index: 90;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 4px;
   background: #faf0e2;
-  color: #463738;
+  color: #3b2820;
 }
 
 #tycoon-v2-root {
@@ -108,10 +108,10 @@ body.tycoon-v2-mode dialog {
   position: absolute;
   transform: translate(-50%, -100%);
   padding: 2px 7px;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 3px;
   background: #fff6dc;
-  color: #463738;
+  color: #3b2820;
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
@@ -144,11 +144,11 @@ body.tycoon-v2-mode dialog {
 
 .tv2-card {
   pointer-events: auto;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 4px;
   background: #f9efe1f5;
   box-shadow: 0 3px 0 #19151e, inset 0 2px 0 #fff7ec, inset 0 -2px 0 #dec8b2;
-  color: #463738;
+  color: #3b2820;
 }
 
 .tv2-hud-left {
@@ -162,7 +162,7 @@ body.tycoon-v2-mode dialog {
 #tv2-portrait {
   width: 36px;
   height: 36px;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 3px;
   background: #e9d7c3;
   image-rendering: pixelated;
@@ -192,7 +192,7 @@ body.tycoon-v2-mode dialog {
 
 .tv2-lv-badge {
   padding: 0 5px;
-  border: 1.5px solid #5c4742;
+  border: 1.5px solid #3b2820;
   border-radius: 6px;
   background: #ffe082;
   font-size: 10px;
@@ -202,7 +202,7 @@ body.tycoon-v2-mode dialog {
 .tv2-exp-bar {
   width: 84px;
   height: 6px;
-  border: 1.5px solid #5c4742;
+  border: 1.5px solid #3b2820;
   border-radius: 99px;
   background: #e6d5c5;
   overflow: hidden;
@@ -226,7 +226,7 @@ body.tycoon-v2-mode dialog {
   align-items: center;
   gap: 3px;
   padding: 2px 6px;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 3px;
   font-size: 11px;
   font-weight: 700;
@@ -254,7 +254,7 @@ body.tycoon-v2-mode dialog {
 
 .tv2-clock {
   padding: 2px 7px;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 3px;
   background: #ffe7a8;
   font-size: 11px;
@@ -266,7 +266,7 @@ body.tycoon-v2-mode dialog {
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 3px;
   background: #efe2d5;
 }
@@ -278,14 +278,14 @@ body.tycoon-v2-mode dialog {
   border: 1px solid transparent;
   border-radius: 2px;
   background: transparent;
-  color: #463738;
+  color: #3b2820;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
 
 .tv2-speeds button[aria-pressed="true"] {
-  border-color: #463738;
+  border-color: #3b2820;
   background: #f4c2d7;
 }
 
@@ -298,10 +298,10 @@ body.tycoon-v2-mode dialog {
 .tv2-mini-btn {
   min-height: 26px;
   padding: 2px 7px;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 3px;
   background: #fff7ec;
-  color: #463738;
+  color: #3b2820;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
@@ -328,7 +328,7 @@ body.tycoon-v2-mode dialog {
   gap: 6px;
   padding: 5px 8px;
   background: #f2d5be;
-  border-bottom: 2px solid #5c4742;
+  border-bottom: 2px solid #3b2820;
   font-size: 11px;
   font-weight: 900;
   cursor: pointer;
@@ -366,14 +366,14 @@ body.tycoon-v2-mode dialog {
 .tv2-btn {
   min-height: 32px;
   padding: 4px 10px;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 3px;
   background: #ffe082;
-  color: #463738;
+  color: #3b2820;
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
-  box-shadow: 0 2px 0 #46373844, inset 0 1px 0 #fff7ec;
+  box-shadow: 0 2px 0 #3b282044, inset 0 1px 0 #fff7ec;
   cursor: pointer;
 }
 
@@ -388,12 +388,12 @@ body.tycoon-v2-mode dialog {
   right: 8px;
   z-index: 18;
   padding: 4px 10px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 99px;
   background: #ffe082;
   font-size: 11px;
   font-weight: 900;
-  box-shadow: 0 2px 0 #5c474255;
+  box-shadow: 0 2px 0 #3b282055;
 }
 
 .tv2-peak[hidden], .tv2-buildbar[hidden], .tv2-dialogue[hidden], .tv2-sheet[hidden], .tv2-modal-wrap[hidden] {
@@ -439,7 +439,7 @@ body.tycoon-v2-mode dialog {
 #tv2-dlg-portrait {
   width: 60px;
   height: 60px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 10px;
   background: #e9d7c3;
   image-rendering: pixelated;
@@ -449,8 +449,8 @@ body.tycoon-v2-mode dialog {
 .tv2-dlg-body { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .tv2-dlg-head { display: flex; align-items: center; gap: 6px; }
 .tv2-dlg-head strong { font-size: 13px; font-weight: 900; }
-.tv2-dlg-role { padding: 1px 6px; border: 1.5px solid #5c4742; border-radius: 99px; background: #fde0ea; font-size: 10px; font-weight: 800; }
-.tv2-dlg-close { margin-left: auto; min-width: 26px; height: 26px; border: 2px solid #5c4742; border-radius: 8px; background: #fff7ee; font-weight: 900; cursor: pointer; }
+.tv2-dlg-role { padding: 1px 6px; border: 1.5px solid #3b2820; border-radius: 99px; background: #fde0ea; font-size: 10px; font-weight: 800; }
+.tv2-dlg-close { margin-left: auto; min-width: 26px; height: 26px; border: 2px solid #3b2820; border-radius: 8px; background: #fff7ee; font-weight: 900; cursor: pointer; }
 .tv2-dlg-text { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.4; }
 .tv2-dlg-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -476,14 +476,14 @@ body.tycoon-v2-mode dialog {
   gap: 2px;
   min-height: 46px;
   padding: 4px 2px;
-  border: 2px solid #463738;
+  border: 2px solid #3b2820;
   border-radius: 3px;
   background: #fff7ec;
-  color: #463738;
+  color: #3b2820;
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
-  box-shadow: 0 2px 0 #463738, inset 0 1px 0 #fff7ec;
+  box-shadow: 0 2px 0 #3b2820, inset 0 1px 0 #fff7ec;
   cursor: pointer;
 }
 
@@ -519,7 +519,7 @@ body.tycoon-v2-mode dialog {
   justify-content: space-between;
   padding: 9px 12px;
   background: #f2d5be;
-  border-bottom: 2px solid #5c4742;
+  border-bottom: 2px solid #3b2820;
 }
 
 .tv2-sheet-head h2 { margin: 0; font-size: 14px; font-weight: 900; }
@@ -535,7 +535,7 @@ body.tycoon-v2-mode dialog {
   display: grid;
   gap: 4px;
   font-size: 11px;
-  color: #5c4742;
+  color: #3b2820;
 }
 
 .tv2-credits p {
@@ -544,7 +544,7 @@ body.tycoon-v2-mode dialog {
 
 .tv2-credits a,
 .tv2-page-credits a {
-  color: #5c4742;
+  color: #3b2820;
 }
 
 /* Page-bottom credit beside the dock; narrow screens keep it in 설정 → 정보 so it never covers the dock */
@@ -557,9 +557,9 @@ body.tycoon-v2-mode dialog {
   padding: 2px 6px;
   font-size: 10px;
   line-height: 1.4;
-  color: #5c4742;
+  color: #3b2820;
   background: #f7efe5;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
 }
 
 @media (max-width: 1023px) {
@@ -585,7 +585,7 @@ body.tycoon-v2-mode dialog {
   display: grid;
   gap: 4px;
   padding: 8px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 10px;
   background: #fff9f0;
 }
@@ -612,7 +612,7 @@ body.tycoon-v2-mode dialog {
   align-items: center;
   gap: 12px;
   padding: 8px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 10px;
   background: #f2e4d6;
 }
@@ -620,7 +620,7 @@ body.tycoon-v2-mode dialog {
 #tv2-wardrobe-preview {
   width: 72px;
   height: 96px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 10px;
   background: #fff8ef;
   image-rendering: pixelated;
@@ -633,7 +633,7 @@ body.tycoon-v2-mode dialog {
   align-items: center;
   gap: 6px;
   padding: 4px 6px;
-  border: 1.5px solid #5c4742;
+  border: 1.5px solid #3b2820;
   border-radius: 8px;
   background: #fff9f0;
   font-size: 11px;
@@ -647,7 +647,7 @@ body.tycoon-v2-mode dialog {
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: rgba(92, 71, 66, 0.45);
+  background: rgba(59, 40, 32, 0.45);
   display: grid;
   place-items: center;
   padding: 12px;
@@ -669,7 +669,7 @@ body.tycoon-v2-mode dialog {
   box-sizing: border-box;
   min-height: 36px;
   padding: 6px 10px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 8px;
   background: #fffaf2;
   color: #4c383d;
@@ -682,7 +682,7 @@ body.tycoon-v2-mode dialog {
   align-items: center;
   gap: 12px;
   padding: 10px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 10px;
   background: #f2e4d6;
 }
@@ -690,7 +690,7 @@ body.tycoon-v2-mode dialog {
 #tv2-onboard-canvas {
   width: 72px;
   height: 96px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 8px;
   background: #fff9f0;
   image-rendering: pixelated;
@@ -704,7 +704,7 @@ body.tycoon-v2-mode dialog {
 
 .tv2-ledger-cell {
   padding: 7px 9px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 8px;
   background: #fff9f0;
   display: grid;
@@ -740,8 +740,8 @@ body.tycoon-v2-mode dialog {
   display: grid;
   gap: 10px;
   background: #fff9f0;
-  border: 2px solid #5c4742;
-  box-shadow: 0 5px 0 rgba(92, 71, 66, 0.32), inset 0 2px 0 #fef7ec;
+  border: 2px solid #3b2820;
+  box-shadow: 0 5px 0 rgba(59, 40, 32, 0.32), inset 0 2px 0 #fef7ec;
   animation: tv2CookPop 160ms ease-out;
 }
 @keyframes tv2CookPop {
@@ -768,14 +768,14 @@ body.tycoon-v2-mode dialog {
   place-items: center;
   font-size: 20px;
   background: #fff4d6;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 6px;
   flex-shrink: 0;
 }
 .tv2-cook-title-wrap strong {
   display: block;
   font-size: 16px;
-  color: #463738;
+  color: #3b2820;
   line-height: 1.2;
 }
 .tv2-cook-vip {
@@ -784,9 +784,9 @@ body.tycoon-v2-mode dialog {
   padding: 1px 6px;
   font-size: 10px;
   background: #ffe394;
-  border: 1.5px solid #5c4742;
+  border: 1.5px solid #3b2820;
   border-radius: 4px;
-  color: #5c4742;
+  color: #3b2820;
 }
 .tv2-cook-head-right {
   display: flex;
@@ -798,9 +798,9 @@ body.tycoon-v2-mode dialog {
   padding: 2px 7px;
   font-size: 11px;
   background: #f2e4d5;
-  border: 1.5px solid #5c4742;
+  border: 1.5px solid #3b2820;
   border-radius: 5px;
-  color: #5c4742;
+  color: #3b2820;
 }
 .tv2-cook-hint {
   margin: 0;
@@ -818,10 +818,10 @@ body.tycoon-v2-mode dialog {
   position: relative;
   height: 28px;
   background: #f5dcc8;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 6px;
   overflow: hidden;
-  box-shadow: inset 0 2px 0 rgba(92, 71, 66, 0.14);
+  box-shadow: inset 0 2px 0 rgba(59, 40, 32, 0.14);
 }
 .tv2-cook-zone-good {
   position: absolute;
@@ -834,8 +834,8 @@ body.tycoon-v2-mode dialog {
   top: 0;
   bottom: 0;
   background: #f7d979;
-  border-left: 2px dashed #5c4742;
-  border-right: 2px dashed #5c4742;
+  border-left: 2px dashed #3b2820;
+  border-right: 2px dashed #3b2820;
 }
 .tv2-cook-needle {
   position: absolute;
@@ -844,7 +844,7 @@ body.tycoon-v2-mode dialog {
   width: 8px;
   margin-left: -4px;
   background: #e26f6c;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 3px;
   box-shadow: 0 0 0 1px #fef7ec;
 }
@@ -867,11 +867,11 @@ body.tycoon-v2-mode dialog {
   width: 74px;
   height: 98px;
   background: #f7efe6;
-  border: 2.5px solid #5c4742;
+  border: 2.5px solid #3b2820;
   border-radius: 4px 4px 12px 12px;
   overflow: hidden;
   flex-shrink: 0;
-  box-shadow: inset 0 -3px 0 rgba(92, 71, 66, 0.12);
+  box-shadow: inset 0 -3px 0 rgba(59, 40, 32, 0.12);
 }
 .tv2-cook-cup-good {
   position: absolute;
@@ -886,8 +886,8 @@ body.tycoon-v2-mode dialog {
   left: 0;
   right: 0;
   background: rgba(242, 213, 110, 0.55);
-  border-top: 2px dashed #5c4742;
-  border-bottom: 2px dashed #5c4742;
+  border-top: 2px dashed #3b2820;
+  border-bottom: 2px dashed #3b2820;
   z-index: 3;
   pointer-events: none;
 }
@@ -898,7 +898,7 @@ body.tycoon-v2-mode dialog {
   bottom: 0;
   height: 0%;
   background: linear-gradient(180deg, #f7b697 0%, #e58e76 100%);
-  border-top: 2px solid #5c4742;
+  border-top: 2px solid #3b2820;
   z-index: 1;
 }
 .tv2-cook-pour-meta {
@@ -908,7 +908,7 @@ body.tycoon-v2-mode dialog {
 }
 .tv2-cook-pour-pct {
   font-size: 12px;
-  color: #5c4742;
+  color: #3b2820;
   display: flex;
   justify-content: space-between;
 }
@@ -917,7 +917,7 @@ body.tycoon-v2-mode dialog {
 .tv2-cook-timer-bar {
   height: 8px;
   background: #efe2d4;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 4px;
   overflow: hidden;
 }
@@ -938,14 +938,14 @@ body.tycoon-v2-mode dialog {
   text-align: center;
   font-size: 11px;
   background: #f5ebe0;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 6px;
   color: #7d5c50;
 }
 .tv2-cook-step-chip.is-current {
   background: #fff4d6;
-  color: #463738;
-  box-shadow: 0 2px 0 #5c4742;
+  color: #3b2820;
+  box-shadow: 0 2px 0 #3b2820;
 }
 .tv2-cook-step-chip.is-done {
   background: #c4ebd7;
@@ -960,19 +960,19 @@ body.tycoon-v2-mode dialog {
   min-height: 58px;
   padding: 6px 4px;
   background: #fef7ec;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 8px;
-  box-shadow: 0 3px 0 #5c4742;
+  box-shadow: 0 3px 0 #3b2820;
   display: grid;
   place-items: center;
   gap: 2px;
   cursor: pointer;
-  color: #463738;
+  color: #3b2820;
   font-family: inherit;
 }
 .tv2-cook-pad-btn:active {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 #5c4742;
+  box-shadow: 0 1px 0 #3b2820;
 }
 .tv2-cook-pad-btn span { font-size: 20px; line-height: 1; }
 .tv2-cook-pad-btn strong { font-size: 12px; }
@@ -1001,10 +1001,10 @@ body.tycoon-v2-mode dialog {
   padding: 8px 10px;
   text-align: center;
   font-size: 16px;
-  border: 2px solid #5c4742;
+  border: 2px solid #3b2820;
   border-radius: 8px;
 }
-.tv2-cook-result.is-perfect { background: #ffe99e; color: #5c4742; }
+.tv2-cook-result.is-perfect { background: #ffe99e; color: #3b2820; }
 .tv2-cook-result.is-good { background: #c4ebd7; color: #365647; }
 .tv2-cook-result.is-miss { background: #f9cdc8; color: #783a36; }
 
@@ -1029,7 +1029,7 @@ body.tycoon-v2-mode dialog {
 .tv2-tab-glyph svg { display: block; image-rendering: pixelated; }
 .tv2-tab-badge {
   position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px;
-  border: 2px solid #463738; border-radius: 9px; background: #f28b8b; color: #fff;
+  border: 2px solid #3b2820; border-radius: 9px; background: #f28b8b; color: #fff;
   font: 900 10px/14px var(--tv2-font-body); text-align: center;
 }
 .tv2-tab-badge[hidden] { display: none; }
@@ -1040,37 +1040,37 @@ body.tycoon-v2-mode dialog {
 .tv2-modal-wide { width: min(560px, 100%); }
 .tv2-pl { display: grid; gap: 8px; }
 .tv2-pl-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.tv2-pl-col { border: 2px solid #5c4742; border-radius: 8px; background: #fff9f0; padding: 7px 9px; display: grid; gap: 4px; align-content: start; }
-.tv2-pl-col h3 { margin: 0 0 2px; font-size: 12px; color: #5c4742; }
+.tv2-pl-col { border: 2px solid #3b2820; border-radius: 8px; background: #fff9f0; padding: 7px 9px; display: grid; gap: 4px; align-content: start; }
+.tv2-pl-col h3 { margin: 0 0 2px; font-size: 12px; color: #3b2820; }
 .tv2-pl-col.is-exp { background: #fdf1ee; }
-.tv2-pl-row { display: grid; grid-template-columns: 1fr auto; gap: 1px 6px; font-size: 11px; color: #5c4742; align-items: center; }
+.tv2-pl-row { display: grid; grid-template-columns: 1fr auto; gap: 1px 6px; font-size: 11px; color: #3b2820; align-items: center; }
 .tv2-pl-row b { font-family: var(--tv2-font-display); font-weight: 400; font-size: 12px; font-variant-numeric: tabular-nums; }
 .tv2-pl-row i { grid-column: 1 / -1; display: block; height: 4px; border-radius: 2px; background: #9ed4b1; }
 .tv2-pl-col.is-exp .tv2-pl-row i { background: #f2a5a0; }
 .tv2-pl-row.is-zero { opacity: 0.45; }
 .tv2-pl-sum { border-top: 1px dashed #c8ad9b; padding-top: 4px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; }
-.tv2-pl-net { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 2px solid #5c4742; border-radius: 8px; background: #fff4d6; }
+.tv2-pl-net { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 2px solid #3b2820; border-radius: 8px; background: #fff4d6; }
 .tv2-pl-net strong { font-family: var(--tv2-font-display); font-weight: 400; font-size: 18px; }
 .tv2-pl-net.is-loss { background: #ffe1dc; }
 .tv2-pl-net.is-loss strong { color: #b33a32; }
 .tv2-pl-net small { font-size: 11px; color: #70554c; }
 .tv2-spark { display: block; image-rendering: pixelated; }
-.tv2-pl-note { margin: 0; padding: 6px 9px; border-radius: 8px; background: #f3ecff; font-size: 11px; color: #5c4742; }
+.tv2-pl-note { margin: 0; padding: 6px 9px; border-radius: 8px; background: #f3ecff; font-size: 11px; color: #3b2820; }
 .tv2-pl-note.is-warn { background: #ffe1dc; color: #8a2f28; }
-.tv2-diag { margin: 0; padding: 0 0 0 16px; display: grid; gap: 2px; font-size: 11px; color: #5c4742; }
+.tv2-diag { margin: 0; padding: 0 0 0 16px; display: grid; gap: 2px; font-size: 11px; color: #3b2820; }
 .tv2-pl-quests { display: grid; gap: 2px; font-size: 11px; }
 .tv2-pl-quests .is-ok { color: #2f7a4a; }
 .tv2-pl-quests .is-fail { color: #9a6d63; text-decoration: line-through; }
 
-.tv2-notice-body { display: grid; gap: 6px; font-size: 12px; color: #5c4742; line-height: 1.5; }
+.tv2-notice-body { display: grid; gap: 6px; font-size: 12px; color: #3b2820; line-height: 1.5; }
 .tv2-notice-body p { margin: 0; }
 .tv2-notice-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .tv2-notice-actions .tv2-btn { flex: 1 1 160px; min-height: 40px; }
 
 .tv2-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.tv2-chip { min-height: 28px; padding: 2px 10px; border: 2px solid #5c4742; border-radius: 14px; background: #fff9f0; color: #5c4742; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+.tv2-chip { min-height: 28px; padding: 2px 10px; border: 2px solid #3b2820; border-radius: 14px; background: #fff9f0; color: #3b2820; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
 .tv2-chip[aria-pressed="true"] { background: #ffe082; }
-.tv2-progress { height: 6px; border: 1px solid #5c4742; border-radius: 3px; background: #f1e6da; overflow: hidden; }
+.tv2-progress { height: 6px; border: 1px solid #3b2820; border-radius: 3px; background: #f1e6da; overflow: hidden; }
 .tv2-progress i { display: block; height: 100%; background: #9ed4b1; }
 .tv2-achv-card.is-done { background: #eef8ef; }
 .tv2-achv-card.is-hidden { background: #f0ebf5; }
@@ -1079,10 +1079,10 @@ body.tycoon-v2-mode dialog {
 
 .tv2-slots { display: flex; gap: 6px; flex-wrap: wrap; }
 .tv2-slot { flex: 1 1 120px; min-height: 44px; padding: 5px 8px; border: 2px dashed #a48a7e; border-radius: 8px; background: #fffaf3; font-size: 11px; color: #7d5c50; display: grid; align-content: center; }
-.tv2-slot.is-filled { border-style: solid; border-color: #5c4742; background: #fff1c2; color: #463738; }
+.tv2-slot.is-filled { border-style: solid; border-color: #3b2820; background: #fff1c2; color: #3b2820; }
 .tv2-slot.is-locked { opacity: 0.45; }
 .tv2-legacy { background: #f3ecff; }
-.tv2-history { display: flex; align-items: flex-end; gap: 3px; height: 54px; padding: 4px; border: 2px solid #5c4742; border-radius: 8px; background: #fff9f0; }
+.tv2-history { display: flex; align-items: flex-end; gap: 3px; height: 54px; padding: 4px; border: 2px solid #3b2820; border-radius: 8px; background: #fff9f0; }
 .tv2-history span { flex: 0 1 22px; min-width: 6px; background: #9ed4b1; border-radius: 2px 2px 0 0; position: relative; }
 .tv2-history span.is-loss { background: #f2a5a0; }
 
@@ -1099,12 +1099,12 @@ body.tycoon-v2-mode dialog {
 }
 .tv2-event[hidden] { display: none !important; }
 .tv2-event strong { font-family: var(--tv2-font-display); font-weight: 400; font-size: 14px; }
-.tv2-event p { margin: 0; font-size: 12px; line-height: 1.45; color: #5c4742; }
+.tv2-event p { margin: 0; font-size: 12px; line-height: 1.45; color: #3b2820; }
 .tv2-event small { font-size: 10px; color: #8a6a5d; }
 .tv2-ops-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .tv2-ops-row .tv2-btn { flex: 1 1 150px; }
 .tv2-ops-list { display: grid; gap: 4px; }
-.tv2-ops-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 5px 8px; border: 2px solid #5c4742; border-radius: 8px; background: #fff9f0; font-size: 11px; color: #5c4742; }
+.tv2-ops-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 5px 8px; border: 2px solid #3b2820; border-radius: 8px; background: #fff9f0; font-size: 11px; color: #3b2820; }
 .tv2-ops-line.is-warn { background: #ffe1dc; }
 .tv2-ops-line b { font-weight: 800; font-variant-numeric: tabular-nums; }
 .tv2-ops-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

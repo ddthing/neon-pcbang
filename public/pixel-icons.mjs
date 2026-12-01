@@ -4,7 +4,7 @@
 // 색: art/palette/palette.json 16색 + 렌더러 강조색 4개(r R b B).
 
 export const ICON_PALETTE = {
-  k: "#5C4742", o: "#6B5B7B", c: "#F7EFE5", w: "#FFF3E4",
+  k: "#3B2820", o: "#6B5B7B", c: "#F7EFE5", w: "#FFF3E4",
   l: "#ECD9C0", m: "#E3CCA8", d: "#CFA882",
   p: "#F4C2D7", P: "#F2A2B8", v: "#C8B6E2", V: "#9987BA",
   y: "#FFD166", Y: "#FFE082", g: "#C9963A", n: "#9ED4B1", N: "#7AB885",

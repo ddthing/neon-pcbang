@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   ICONS_12, ICONS_16, ICON_PALETTE, iconSize, iconSVG, intScale, drawIcon, hasIcon, iconRuns,
 } from "../public/pixel-icons.mjs";
+import { TILE_PALETTE, TILES_16, tileRuns, drawTile16, drawDotShadow } from "../public/pixel-tiles-tycoon.mjs";
 import {
   cameraFit, clampCenter, stepScaleK, snapScaleK, computeBlit, worldToCss, cssToWorld, hudIconScale, isPortraitMobile, PADS,
 } from "../public/tycoon-camera.mjs";
@@ -82,7 +83,7 @@ test("no system emoji in the tycoon UI, engine, renderer, styles or the tycoon m
     "public/tycoon-v2.js", "public/tycoon-engine.mjs", "public/tycoon-renderer.js", "public/tycoon-v2.css",
     "public/tycoon-balance.mjs", "public/tycoon-economy.mjs", "public/tycoon-achievements.mjs", "public/tycoon-quests.mjs",
     "public/tycoon-save.mjs", "public/tycoon-noise.mjs", "public/tycoon-pricing.mjs", "public/tycoon-staffmgmt.mjs",
-    "public/tycoon-snackbar.mjs", "public/tycoon-events.mjs", "public/pixel-icons.mjs", "public/tycoon-camera.mjs",
+    "public/tycoon-snackbar.mjs", "public/tycoon-events.mjs", "public/pixel-icons.mjs", "public/pixel-tiles-tycoon.mjs", "public/tycoon-camera.mjs",
   ];
   for (const f of files) {
     const lines = read(f).split("\n");
@@ -183,6 +184,44 @@ test("camera: integer blit offsets, integer world-snapped panning, stepped k, an
   const rendererSrc = read("public/tycoon-renderer.js");
   assert.ok(!rendererSrc.includes("ctx.scale(camera.zoom"), "world must render 1:1 offscreen without fractional ctx.scale");
   assert.ok(rendererSrc.includes("sctx.drawImage(worldCanvas, b.sx, b.sy, b.sw, b.sh, b.dx, b.dy, b.dw, b.dh)"));
+});
+
+test("Step 2: #3B2820 ink unified, 16x16 construction tiles strictly on palette, no dashed locked blueprints", () => {
+  const palette = JSON.parse(read("art/palette/palette.json")).colors.map((c) => c.hex.toUpperCase());
+  assert.equal(palette[0], "#3B2820", "house palette ink unified to #3B2820");
+  assert.equal(ICON_PALETTE.k, "#3B2820");
+  assert.equal(TILE_PALETTE.k, "#3B2820");
+
+  for (const hex of Object.values(TILE_PALETTE)) {
+    assert.ok(palette.includes(hex.toUpperCase()), `tile palette ${hex} must be in art/palette/palette.json`);
+  }
+  for (const [id, grid] of Object.entries(TILES_16)) {
+    assert.equal(grid.length, 16, `${id} height 16`);
+    for (const row of grid) {
+      assert.equal(row.length, 16, `${id} width 16`);
+      for (const ch of row) assert.ok(ch === "." || TILE_PALETTE[ch], `${id} valid color ${ch}`);
+    }
+    assert.ok(tileRuns(id).length > 0);
+  }
+
+  // drawTile16 & drawDotShadow draw only integer 1px coordinates
+  const rects = [];
+  const ctx = { set fillStyle(v) {}, fillRect: (x, y, w, h) => rects.push([x, y, w, h]) };
+  drawTile16(ctx, "fence_h", 12.4, 24.6);
+  drawDotShadow(ctx, 40.3, 50.7, 8, 2);
+  assert.ok(rects.length > 0);
+  for (const [x, y, w, h] of rects) {
+    assert.ok(Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(w) && Number.isInteger(h));
+  }
+
+  // 미해금 구역에 점선(setLineDash) / 반투명 양피지·책상 실루엣 없음, 정적 레이어 캐시 유지
+  const rendererSrc = read("public/tycoon-renderer.js");
+  assert.match(rendererSrc, /const INK = "#3b2820"/i);
+  const lockedFn = rendererSrc.slice(rendererSrc.indexOf("function drawLockedConstructionZone"), rendererSrc.indexOf("function buildStaticWorldCanvas"));
+  assert.ok(lockedFn.includes("fence_h") && lockedFn.includes("crate_stack"), "locked zones use construction fences and crates");
+  assert.ok(!lockedFn.includes("setLineDash"), "locked zones must not use dashed lines");
+  assert.ok(!lockedFn.includes("rgba(180, 152, 134"), "locked zones must not draw translucent desk silhouettes");
+  assert.ok(rendererSrc.includes("staticWorldCache"), "static world layer remains cached");
 });
 
 // ── 맵 피드백 분리 ──────────────────────────────────────

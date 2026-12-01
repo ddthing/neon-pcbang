@@ -10,18 +10,19 @@ import { createZonePlates } from "./tycoon-zones.js";
 import { createPropsSheet } from "./tycoon-props.js";
 import { computeNoise } from "./tycoon-noise.mjs";
 import { drawIcon, hasIcon } from "./pixel-icons.mjs";
+import { drawTile16, drawDotShadow } from "./pixel-tiles-tycoon.mjs";
 import {
   cameraFit, clampCenter, stepScaleK, computeBlit, worldToCss, cssToWorld, hudIconScale,
 } from "./tycoon-camera.mjs";
 import { eventEffects } from "./tycoon-events.mjs";
 
-const INK = "#463738";
+const INK = "#3b2820";
 const CREAM = "#f7efe5";
-const CREAM_HI = "#fff7ec";
+const CREAM_HI = "#fff3e4";
 const WOOD_LIGHT = "#ecd9c0";
 const WOOD_MID = "#e3cca8";
 const WOOD_DARK = "#cfa882";
-const BORDER_BROWN = "#6e4e42";
+const BORDER_BROWN = "#5c3d30";
 // Phase 3 폰트 규칙: 캔버스(월드 태그·리본·수치)는 전부 마비옛체 (픽셀 그리드에 맞는 비트맵 계열)
 const DISPLAY_FONT_FAMILY = "'Mabiyet', 'Galmuri9', sans-serif";
 const PIXEL_FONT_FAMILY = "'Mabiyet', 'Galmuri9', monospace";
@@ -60,31 +61,137 @@ function drawWovenRug(ctx, x, y, w, h, main, border, trim = CREAM_HI) {
 }
 
 function drawArchRoomBorder(ctx, x, y, w, h, doorX = null, doorW = 34) {
-  // Architectural 4px white-capped wall border with soft shadow (reference screenshot style)
-  const cap = "#fff5e6";
+  // 3/4 탑다운 건축 벽: 윗면(크림 캡) + 정면 두께(우드·스톤 페이스) + 진갈색 #3B2820 외곽선 + 1px 접지 그림자
+  const cap = CREAM_HI;
   const face = "#d6c3b2";
-  // Top & sides
-  r(ctx, x, y, w, 4, INK);
+  const faceShade = "#c2ab96";
+  // 상단 벽 (윗면 3px + 정면 두께 3px)
+  r(ctx, x, y, w, 7, INK);
   r(ctx, x + 1, y + 1, w - 2, 2, cap);
-  r(ctx, x + 1, y + 4, w - 2, 2, "rgba(70, 55, 56, 0.14)");
-  r(ctx, x, y, 4, h, INK);
+  r(ctx, x + 1, y + 3, w - 2, 1, INK);
+  r(ctx, x + 1, y + 4, w - 2, 2, face);
+  r(ctx, x + 1, y + 7, w - 2, 2, "rgba(59, 40, 32, 0.16)");
+  // 좌·우측 벽 (윗면 캡 + 안쪽 측면 명암)
+  r(ctx, x, y, 5, h, INK);
   r(ctx, x + 1, y + 1, 2, h - 2, cap);
-  r(ctx, x + w - 4, y, 4, h, INK);
-  r(ctx, x + w - 3, y + 1, 2, h - 2, cap);
-  // Bottom with optional doorway opening
+  r(ctx, x + 3, y + 1, 1, h - 2, faceShade);
+  r(ctx, x + w - 5, y, 5, h, INK);
+  r(ctx, x + w - 4, y + 1, 2, h - 2, cap);
+  r(ctx, x + w - 2, y + 1, 1, h - 2, faceShade);
+  // 하단 벽 (윗면 2px + 정면 두께 3px + 출입구 문지방)
+  const drawBottomSeg = (sx, sw) => {
+    if (sw < 4) return;
+    r(ctx, sx, y + h - 7, sw, 7, INK);
+    r(ctx, sx + 1, y + h - 6, sw - 2, 2, cap);
+    r(ctx, sx + 1, y + h - 4, sw - 2, 1, INK);
+    r(ctx, sx + 1, y + h - 3, sw - 2, 2, face);
+    r(ctx, sx + 1, y + h, sw - 2, 2, "rgba(59, 40, 32, 0.16)");
+  };
   if (doorX === null) {
-    r(ctx, x, y + h - 4, w, 4, INK);
-    r(ctx, x + 1, y + h - 3, w - 2, 2, cap);
+    drawBottomSeg(x, w);
   } else {
-    const leftW = Math.max(4, doorX - x);
+    const leftW = Math.max(5, doorX - x);
     const rightX = doorX + doorW;
-    const rightW = Math.max(4, x + w - rightX);
-    r(ctx, x, y + h - 4, leftW, 4, INK);
-    r(ctx, x + 1, y + h - 3, leftW - 2, 2, cap);
-    r(ctx, rightX, y + h - 4, rightW, 4, INK);
-    r(ctx, rightX + 1, y + h - 3, rightW - 2, 2, cap);
-    r(ctx, doorX, y + h - 3, doorW, 3, face);
+    const rightW = Math.max(5, x + w - rightX);
+    drawBottomSeg(x, leftW);
+    drawBottomSeg(rightX, rightW);
+    r(ctx, doorX, y + h - 4, doorW, 4, INK);
+    r(ctx, doorX, y + h - 3, doorW, 2, WOOD_MID);
   }
+}
+
+function drawLockedConstructionZone(ctx, zone, canAfford, worldToScreen, pushHitTarget) {
+  const { x, y, w, h: zh } = zone.rect;
+  // 가벼운 공사 구역 바닥 음영 (반투명 양피지·점선·책상 실루엣 완전 제거)
+  r(ctx, x + 6, y + 6, w - 12, zh - 12, "rgba(59, 40, 32, 0.05)");
+
+  // 입구 방향(중앙 통로 쪽)에 32px 여백을 두고 16×16 나무 바리케이드 펜스 배치
+  const gapW = 32;
+  const bottomGap = zone.id === "island" || zone.id === "guild";
+  const rightGap = zone.id === "solo" || zone.id === "vip";
+  const leftGap = zone.id === "couple";
+  const hGapStart = Math.round(x + (w - gapW) / 2);
+  const vGapStart = Math.round(y + (zh - gapW) / 2);
+
+  // 상단·하단 가로 펜스 (모서리 말뚝까지 빈틈없이 연결)
+  const hPositions = [];
+  for (let fx = x + 16; fx <= x + w - 32; fx += 16) hPositions.push(fx);
+  if (hPositions.length && hPositions[hPositions.length - 1] < x + w - 32) hPositions.push(x + w - 32);
+  for (const fx of hPositions) {
+    drawTile16(ctx, "fence_h", fx, y);
+    if (!(bottomGap && fx + 8 >= hGapStart && fx < hGapStart + gapW)) {
+      drawDotShadow(ctx, fx + 8, y + zh - 1, 7, 1);
+      drawTile16(ctx, "fence_h", fx, y + zh - 16);
+    }
+  }
+  // 좌측·우측 세로 펜스 (모서리 말뚝까지 빈틈없이 연결)
+  const vPositions = [];
+  for (let fy = y + 16; fy <= y + zh - 32; fy += 16) vPositions.push(fy);
+  if (vPositions.length && vPositions[vPositions.length - 1] < y + zh - 32) vPositions.push(y + zh - 32);
+  for (const fy of vPositions) {
+    if (!(leftGap && fy + 8 >= vGapStart && fy < vGapStart + gapW)) {
+      drawTile16(ctx, "fence_v", x, fy);
+    }
+    if (!(rightGap && fy + 8 >= vGapStart && fy < vGapStart + gapW)) {
+      drawTile16(ctx, "fence_v", x + w - 16, fy);
+    }
+  }
+  // 네 모서리 튼튼한 나무 말뚝 + 접지 도트 그림자
+  for (const [px, py] of [[x, y], [x + w - 16, y], [x, y + zh - 16], [x + w - 16, y + zh - 16]]) {
+    drawDotShadow(ctx, px + 8, py + 15, 5, 1);
+    drawTile16(ctx, "fence_post", px, py);
+  }
+
+  // 모서리 포장 박스 더미 + 미니 안전콘 (3/4 입체 소품 + 도트 그림자)
+  const crateSpots = [
+    [x + 18, y + 18, "crate_stack"],
+    [x + 34, y + 20, "crate_small"],
+    [x + w - 36, y + zh - 36, "crate_stack"],
+    [x + w - 52, y + zh - 34, "cone_small"],
+  ];
+  for (const [cx, cy, tileId] of crateSpots) {
+    if (cx + 16 < x + w - 12 && cy + 16 < y + zh - 12) {
+      drawDotShadow(ctx, cx + 8, cy + 15, 6, 1);
+      drawTile16(ctx, tileId, cx, cy);
+    }
+  }
+
+  // 자물쇠 해금 나무 팻말 (3/4 나무 액자 + 다리 기둥 + 도트 그림자, 클릭 판정 유지)
+  const signW = 128;
+  const signH = 34;
+  const bx = Math.round(x + (w - signW) / 2);
+  const by = Math.round(y + (zh - signH) / 2) - 2;
+  // 나무 팻말 다리 + 도트 접지 그림자
+  drawDotShadow(ctx, bx + 24, by + signH + 6, 6, 1);
+  drawDotShadow(ctx, bx + signW - 24, by + signH + 6, 6, 1);
+  r(ctx, bx + 21, by + signH - 1, 6, 7, INK);
+  r(ctx, bx + 22, by + signH - 1, 4, 6, WOOD_DARK);
+  r(ctx, bx + 22, by + signH - 1, 2, 6, WOOD_MID);
+  r(ctx, bx + signW - 27, by + signH - 1, 6, 7, INK);
+  r(ctx, bx + signW - 26, by + signH - 1, 4, 6, WOOD_DARK);
+  r(ctx, bx + signW - 26, by + signH - 1, 2, 6, WOOD_MID);
+  // 팻말 본체 (진갈색 외곽선 + 3/4 나무 프레임 + 크림/골드 안내판)
+  r(ctx, bx, by, signW, signH, INK);
+  r(ctx, bx + 1, by + 1, signW - 2, signH - 2, WOOD_DARK);
+  r(ctx, bx + 1, by + 1, signW - 2, 2, WOOD_LIGHT);
+  r(ctx, bx + 3, by + 3, signW - 6, signH - 6, INK);
+  r(ctx, bx + 4, by + 4, signW - 8, signH - 8, canAfford ? "#ffe082" : CREAM_HI);
+  r(ctx, bx + 4, by + 4, signW - 8, 2, canAfford ? "#fff3e4" : "#fffbf5");
+
+  ctx.fillStyle = INK;
+  ctx.font = `11px ${DISPLAY_FONT_FAMILY}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const nameW = ctx.measureText(zone.name).width;
+  const startX = Math.round(x + w / 2 - (nameW + 15) / 2);
+  drawIcon(ctx, "lock", startX, by + 6, 1);
+  ctx.fillText(zone.name, Math.round(startX + 15 + nameW / 2), by + 12);
+  ctx.font = `9px ${PIXEL_FONT_FAMILY}`;
+  ctx.fillText(`${zone.cost.toLocaleString("ko-KR")} G 해금`, Math.round(x + w / 2), by + 24);
+
+  const tl = worldToScreen(bx, by);
+  const br = worldToScreen(bx + signW, by + signH + 6);
+  pushHitTarget(tl, br, { kind: "unlock-zone", zoneId: zone.id });
 }
 
 function buildStaticWorldCanvas(phase, season, shopName) {
@@ -95,77 +202,93 @@ function buildStaticWorldCanvas(phase, season, shopName) {
   const c = cvs.getContext("2d");
   c.imageSmoothingEnabled = false;
 
-  // 1. Crisp vertical honey-oak wood plank flooring (reference style: 6px planks, staggered joints)
-  const tones = ["#ebd7bc", "#e4cda9", "#e8d2b2", "#dfc6a0"];
-  r(c, 0, 48, WORLD_W, WORLD_H - 48, "#e6cfa9");
+  // 1. 저채도 3톤 세로 원목 판자 바닥 (가구·캐릭터 대비 확보, 이음매 부드럽게)
+  const tones = ["#e2d5c4", "#dcd0be", "#d8cab8"];
+  r(c, 0, 48, WORLD_W, WORLD_H - 48, "#ded1bf");
   for (let px = 14; px < WORLD_W - 14; px += 6) {
     const colIdx = Math.floor((px - 14) / 6);
     const offset = (colIdx * 11) % 24;
-    for (let py = 48 - offset; py < WORLD_H - 12; py += 24) {
+    for (let py = 48 - offset; py < WORLD_H - 14; py += 24) {
       const y0 = Math.max(48, py);
-      const y1 = Math.min(WORLD_H - 12, py + 24);
+      const y1 = Math.min(WORLD_H - 14, py + 24);
       if (y1 <= y0) continue;
       const tone = tones[(colIdx * 3 + Math.floor((py + 48) / 24) * 5) % tones.length];
       r(c, px, y0, 5, y1 - y0, tone);
-      r(c, px + 5, y0, 1, y1 - y0, "#cfb28c"); // vertical plank seam
+      r(c, px + 5, y0, 1, y1 - y0, "#cfc2af"); // 은은한 세로 판자 이음매
       if (py >= 48) {
-        r(c, px, y0, 5, 1, "#c7a880"); // horizontal end joint
-        if (y1 - y0 > 2) r(c, px, y0 + 1, 5, 1, "#f4e6d2"); // subtle lit bevel
+        r(c, px, y0, 5, 1, "#cabca9"); // 은은한 가로 이음매
+        if (y1 - y0 > 2) r(c, px, y0 + 1, 5, 1, "#e9dfd0"); // 약한 상단 하이라이트
       }
-      // Subtle wood grain dot
-      if ((colIdx + Math.floor(y0 / 8)) % 4 === 0 && y1 - y0 > 8) {
-        r(c, px + 2, y0 + 5, 1, 4, "#d7ba93");
+      if ((colIdx + Math.floor(y0 / 8)) % 5 === 0 && y1 - y0 > 10) {
+        r(c, px + 2, y0 + 6, 1, 3, "#d3c5b2");
       }
     }
   }
 
-  // 2. Warm Pastel Brick Back Wall (y = 0..48, reference style)
-  r(c, 0, 0, WORLD_W, 48, "#efe1ce");
-  for (let row = 0; row < 7; row++) {
+  // 2. 차분한 파스텔 벽돌 뒷벽 (y = 0..48) + 3/4 걸레받이 두께
+  r(c, 0, 0, WORLD_W, 48, "#ebe0d2");
+  for (let row = 0; row < 6; row++) {
     const by = 6 + row * 6;
     const shift = (row % 2) * 7;
-    r(c, 0, by + 5, WORLD_W, 1, "#dcc7ae"); // horizontal mortar
+    r(c, 0, by + 5, WORLD_W, 1, "#d8cab8"); // 가로 줄눈
     for (let bx = -shift; bx < WORLD_W; bx += 14) {
-      const bTone = (row * 5 + Math.floor((bx + 14) / 14) * 3) % 3 === 0 ? "#f5eadb" : "#ecdbc5";
+      const bTone = (row * 5 + Math.floor((bx + 14) / 14) * 3) % 3 === 0 ? "#f0e7da" : "#e7dac9";
       r(c, bx + 1, by, 12, 5, bTone);
-      r(c, bx, by, 1, 5, "#dcc7ae"); // vertical mortar
+      r(c, bx, by, 1, 5, "#d8cab8"); // 세로 줄눈
     }
   }
-  // Baseboard wainscoting & floor ambient occlusion shadow
-  r(c, 0, 44, WORLD_W, 3, "#d5b895");
+  // 3/4 걸레받이 (윗면 1px 하이라이트 + 정면 두께 3px + #3B2820 하단선 + 2단 접지 그림자)
+  r(c, 0, 42, WORLD_W, 1, INK);
+  r(c, 0, 43, WORLD_W, 1, WOOD_LIGHT);
+  r(c, 0, 44, WORLD_W, 3, WOOD_DARK);
   r(c, 0, 47, WORLD_W, 1, INK);
-  r(c, 14, 48, WORLD_W - 28, 4, "rgba(70, 55, 56, 0.14)");
-  r(c, 14, 52, WORLD_W - 28, 2, "rgba(70, 55, 56, 0.06)");
+  r(c, 14, 48, WORLD_W - 28, 3, "rgba(59, 40, 32, 0.14)");
+  r(c, 14, 51, WORLD_W - 28, 1, "rgba(59, 40, 32, 0.06)");
 
-  // Top wall dark architectural cap + perimeter walls (crisp white/cream cap + dark outline)
+  // 3/4 외벽: 윗면(크림 캡) + 정면/측면 두께(우드·스톤 3단 명암) + 진갈색 #3B2820 외곽선
   r(c, 0, 0, WORLD_W, 6, INK);
-  r(c, 2, 1, WORLD_W - 4, 3, "#fff5e6");
-  r(c, 0, 0, 14, WORLD_H, INK);
-  r(c, 2, 2, 10, WORLD_H - 4, "#d8c4b0");
-  r(c, 2, 2, 4, WORLD_H - 4, "#fff5e6");
-  r(c, WORLD_W - 14, 0, 14, WORLD_H, INK);
-  r(c, WORLD_W - 12, 2, 10, WORLD_H - 4, "#d8c4b0");
-  r(c, WORLD_W - 6, 2, 4, WORLD_H - 4, "#fff5e6");
-  // Bottom perimeter walls leaving clean entrance at x = 376..424
-  r(c, 0, WORLD_H - 12, 376, 12, INK);
-  r(c, 2, WORLD_H - 10, 372, 8, "#d8c4b0");
-  r(c, 2, WORLD_H - 10, 372, 3, "#fff5e6");
-  r(c, 424, WORLD_H - 12, WORLD_W - 424, 12, INK);
-  r(c, 426, WORLD_H - 10, WORLD_W - 428, 8, "#d8c4b0");
-  r(c, 426, WORLD_H - 10, WORLD_W - 428, 3, "#fff5e6");
-  // Inner side wall floor shadows
-  r(c, 14, 48, 3, WORLD_H - 60, "rgba(70, 55, 56, 0.10)");
-  r(c, WORLD_W - 17, 48, 3, WORLD_H - 60, "rgba(70, 55, 56, 0.10)");
+  r(c, 2, 1, WORLD_W - 4, 3, CREAM_HI);
+  r(c, 2, 4, WORLD_W - 4, 1, "#e2d4c2");
 
-  // 3. Detailed Multi-Pane Lattice Windows with Curtains + Sky/Clouds/Stars (reference style!)
+  // 좌측 외벽 (외곽선 + 윗면 캡 + 안쪽 정면 두께)
+  r(c, 0, 0, 14, WORLD_H, INK);
+  r(c, 2, 2, 6, WORLD_H - 4, CREAM_HI);
+  r(c, 8, 2, 1, WORLD_H - 4, INK);
+  r(c, 9, 2, 3, WORLD_H - 4, "#d3bfb0");
+  r(c, 11, 2, 1, WORLD_H - 4, "#bfa897");
+
+  // 우측 외벽 (안쪽 정면 두께 + 윗면 캡 + 외곽선)
+  r(c, WORLD_W - 14, 0, 14, WORLD_H, INK);
+  r(c, WORLD_W - 12, 2, 3, WORLD_H - 4, "#d3bfb0");
+  r(c, WORLD_W - 12, 2, 1, WORLD_H - 4, "#bfa897");
+  r(c, WORLD_W - 9, 2, 1, WORLD_H - 4, INK);
+  r(c, WORLD_W - 8, 2, 6, WORLD_H - 4, CREAM_HI);
+
+  // 하단 외벽 (3/4 윗면 캡 + 정면 벽체 두께 + 출입구 x = 376..424)
+  const drawBottomOuterWall = (sx, sw) => {
+    r(c, sx, WORLD_H - 14, sw, 14, INK);
+    r(c, sx + 2, WORLD_H - 12, sw - 4, 4, CREAM_HI);
+    r(c, sx + 2, WORLD_H - 8, sw - 4, 1, INK);
+    r(c, sx + 2, WORLD_H - 7, sw - 4, 5, "#d3bfb0");
+    r(c, sx + 2, WORLD_H - 3, sw - 4, 1, "#bfa897");
+  };
+  drawBottomOuterWall(0, 376);
+  drawBottomOuterWall(424, WORLD_W - 424);
+  // 좌·우 외벽 바닥 접지 그림자
+  r(c, 14, 48, 3, WORLD_H - 62, "rgba(59, 40, 32, 0.10)");
+  r(c, WORLD_W - 17, 48, 3, WORLD_H - 62, "rgba(59, 40, 32, 0.10)");
+
+  // 3. Detailed Multi-Pane Lattice Windows with Curtains + 3/4 Recessed Frame & Windowsill
   const winSky = phase === "night" ? "#3b355c" : phase === "dusk" ? "#f2b296" : "#bce4f7";
   const winCloud = phase === "night" ? "#ffe99e" : phase === "dusk" ? "#ffe1c4" : "#fff9f0";
   const winSlots = [44, 124, 214, 514, 604, 686];
   for (const wx of winSlots) {
-    const ww = 54, wh = 30, wy = 11;
+    const ww = 54, wh = 29, wy = 10;
     r(c, wx, wy, ww, wh, INK);
-    r(c, wx + 1, wy + 1, ww - 2, wh - 2, "#fff5e6");
+    r(c, wx + 1, wy + 1, ww - 2, wh - 2, CREAM_HI);
     r(c, wx + 3, wy + 3, ww - 6, wh - 6, winSky);
+    // 3/4 상단 창틀 그림자 (깊이감)
+    r(c, wx + 3, wy + 3, ww - 6, 2, "rgba(59, 40, 32, 0.16)");
     // Clouds or stars inside glass
     if (phase === "night") {
       for (const [sx, sy] of [[9, 7], [22, 11], [38, 6], [44, 15], [15, 19]]) {
@@ -185,9 +308,11 @@ function buildStaticWorldCanvas(phase, season, shopName) {
     r(c, wx + 6, wy + 2, 1, wh - 5, "#d8bfa9");
     r(c, wx + ww - 7, wy + 2, 5, wh - 5, "#f7e3d4");
     r(c, wx + ww - 8, wy + 2, 1, wh - 5, "#d8bfa9");
-    // Wooden windowsill
-    r(c, wx - 2, wy + wh - 1, ww + 4, 3, INK);
-    r(c, wx - 1, wy + wh, ww + 2, 1, "#d9a87a");
+    // 3/4 나무 창틀 선반 (윗면 하이라이트 + 정면 두께 + 바닥 그림자)
+    r(c, wx - 2, wy + wh - 1, ww + 4, 5, INK);
+    r(c, wx - 1, wy + wh, ww + 2, 1, WOOD_LIGHT);
+    r(c, wx - 1, wy + wh + 1, ww + 2, 2, WOOD_DARK);
+    r(c, wx - 1, wy + wh + 4, ww + 2, 1, "rgba(59, 40, 32, 0.18)");
   }
 
   // Wall decor between windows: cozy corkboard (left) & wall clock + mini frames (right)
@@ -951,12 +1076,12 @@ export function createTycoonRenderer(canvas) {
     drawGarland(ctx, 18, 9, 260, now, phase !== "day");
     drawGarland(ctx, 514, 9, 264, now, phase !== "day");
 
-    // Helper for grounded props with soft floor shadow
+    // Helper for grounded props with 1px-stepped pixel dot shadow
     const placeProp = (name, px, py, opts = {}) => {
       const sp = propsSheet.get(name);
-      const dw = opts.w ?? sp?.drawW ?? 20;
-      const dh = opts.h ?? sp?.drawH ?? 24;
-      r(ctx, px + 2, py + dh - 3, dw - 4, 4, "rgba(70, 55, 56, 0.16)");
+      const dw = opts.w ?? sp?.drawW ?? sp?.w ?? 20;
+      const dh = opts.h ?? sp?.drawH ?? sp?.h ?? 24;
+      drawDotShadow(ctx, px + dw / 2, py + dh - 1, Math.max(4, dw / 2 - 2), 1, "rgba(59, 40, 32, 0.18)");
       return propsSheet.draw(ctx, name, px, py, opts);
     };
 
@@ -1054,43 +1179,7 @@ export function createTycoonRenderer(canvas) {
       }
 
       if (!unlocked) {
-        // Cozy warm parchment blueprint over wood planks (keeps Day 1 floor inviting, never dull gray)
-        r(ctx, x, y, w, zh, "rgba(250, 240, 226, 0.56)");
-        r(ctx, x, y, w, 3, pal[1]);
-        r(ctx, x, y + zh - 3, w, 3, pal[1]);
-        r(ctx, x, y, 3, zh, pal[1]);
-        r(ctx, x + w - 3, y, 3, zh, pal[1]);
-        ctx.save();
-        ctx.strokeStyle = pal[1];
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([5, 4]);
-        ctx.strokeRect(x + 7, y + 7, w - 14, zh - 14);
-        ctx.restore();
-        for (const s of zone.seats) {
-          const vert = s.dir === "left" || s.dir === "right";
-          r(ctx, s.deskX + 2, s.deskY + 2, vert ? 16 : 26, vert ? 26 : 18, "rgba(180, 152, 134, 0.22)");
-        }
-        const bx = x + w / 2 - 64;
-        const by = y + zh / 2 - 17;
-        const canAfford = state.gold >= zone.cost;
-        r(ctx, bx + 2, by + 3, 128, 34, "rgba(70, 55, 56, 0.20)");
-        r(ctx, bx, by, 128, 34, INK);
-        r(ctx, bx + 2, by + 2, 124, 30, canAfford ? "#ffe082" : "#fff7ec");
-        r(ctx, bx + 2, by + 2, 124, 3, canAfford ? "#fff2bf" : "#fffbf5");
-        ctx.fillStyle = INK;
-        ctx.font = `11px ${DISPLAY_FONT_FAMILY}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        const nameW = ctx.measureText(zone.name).width;
-        const startX = Math.round(x + w / 2 - (nameW + 15) / 2);
-        drawIcon(ctx, "lock", startX, by + 5, 1);
-        ctx.fillText(zone.name, startX + 15 + nameW / 2, by + 11);
-        ctx.font = `9px ${PIXEL_FONT_FAMILY}`;
-        ctx.fillText(`${zone.cost.toLocaleString("ko-KR")} G 해금`, x + w / 2, by + 24);
-
-        const tl = worldToScreen(bx, by);
-        const br = worldToScreen(bx + 128, by + 34);
-        pushHitTarget(tl, br, { kind: "unlock-zone", zoneId: zone.id });
+        drawLockedConstructionZone(ctx, zone, state.gold >= zone.cost, worldToScreen, pushHitTarget);
         continue;
       }
 
@@ -1162,9 +1251,9 @@ export function createTycoonRenderer(canvas) {
         : action === "walk" ? (1 + (frame % 6)) : 0;
 
       if (highlight) {
-        r(ctx, x - 9, y - 3, 18, 6, "rgba(132, 201, 155, 0.55)");
+        drawDotShadow(ctx, x, y, 9, 2, "rgba(122, 184, 133, 0.50)");
       } else {
-        r(ctx, x - 8, y - 2, 16, 4, "rgba(92, 71, 66, 0.25)");
+        drawDotShadow(ctx, x, y, 8, 1, "rgba(59, 40, 32, 0.24)");
       }
       ctx.drawImage(sheet, col * 32, row * 64, 32, 64, Math.round(x - 16), Math.round(y - 54), 32, 64);
 
@@ -1193,7 +1282,7 @@ export function createTycoonRenderer(canvas) {
           return;
         }
         const { x, y } = state.boss;
-        r(ctx, x - 9, y - 3, 18, 6, "rgba(132, 201, 155, 0.55)");
+        drawDotShadow(ctx, x, y, 9, 2, "rgba(122, 184, 133, 0.50)");
         const anim = bossMoving ? `walk_${state.boss.dir}` : (bossPose && !bossPose.pending ? bossPose.name : `idle_${state.boss.dir}`);
         bossSheet.draw(ctx, anim, x, y, now);
         drawPixelTag(ctx, ownerLabel, x, y + 8, "#ffe99e", INK, 8);
@@ -1220,7 +1309,7 @@ export function createTycoonRenderer(canvas) {
             drawChibiEntity(code, stf.x, stf.y, stf.dir, moving ? "walk" : "idle", animTick + 2, tag);
             return;
           }
-          r(ctx, stf.x - 8, stf.y - 2, 16, 4, "rgba(70, 55, 56, 0.25)");
+          drawDotShadow(ctx, stf.x, stf.y, 8, 1, "rgba(59, 40, 32, 0.24)");
           sheet.draw(ctx, `${moving ? "walk" : "idle"}_${stf.dir || "down"}`, stf.x, stf.y, now);
           drawPixelTag(ctx, tag, stf.x, stf.y + 8, CREAM_HI, INK, 8);
           // 피로 게이지 (40 이상일 때만): 초록 → 노랑 → 빨강
