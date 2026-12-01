@@ -378,9 +378,57 @@ export function removeSmallIslands(img, minShare = 0.02) {
   return { image: out, dropped };
 }
 
+/**
+ * Exact integer upscale of the target canvas (e.g. 256x384 for 16x24 → k = 16): every k×k block is one
+ * game pixel. Returns the block-mode image when blocks are really uniform (≥ 90% of block pixels match
+ * their block's mode on average), else null. Placement is the artist's, so nothing is trimmed or moved.
+ */
+export function blockDownscale(raw, targetW, targetH, { minUniformity = 0.9 } = {}) {
+  const k = raw.width / targetW;
+  if (!Number.isInteger(k) || k < 2 || raw.height !== targetH * k) return null;
+  const out = { width: targetW, height: targetH, data: new Uint8ClampedArray(targetW * targetH * 4) };
+  let agree = 0;
+  for (let by = 0; by < targetH; by++) for (let bx = 0; bx < targetW; bx++) {
+    const counts = new Map();
+    for (let y = by * k; y < (by + 1) * k; y++) for (let x = bx * k; x < (bx + 1) * k; x++) {
+      const o = (y * raw.width + x) * 4;
+      const a = raw.data[o + 3] >= 128;
+      const key = a ? ((raw.data[o] >> 3) << 10) | ((raw.data[o + 1] >> 3) << 5) | (raw.data[o + 2] >> 3) : -1;
+      const c = counts.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+      c.n++; c.r += raw.data[o]; c.g += raw.data[o + 1]; c.b += raw.data[o + 2];
+      counts.set(key, c);
+    }
+    let bestKey = -1, best = null;
+    for (const [key, c] of counts) if (!best || c.n > best.n) { best = c; bestKey = key; }
+    agree += best.n;
+    if (bestKey === -1) continue;
+    const d = (by * targetW + bx) * 4;
+    out.data[d] = Math.round(best.r / best.n); out.data[d + 1] = Math.round(best.g / best.n); out.data[d + 2] = Math.round(best.b / best.n); out.data[d + 3] = 255;
+  }
+  const uniformity = agree / (raw.width * raw.height);
+  return uniformity >= minUniformity ? { image: out, k, uniformity } : null;
+}
+
 /** Whole post-process for one generated or hand-made image. */
 export function processSprite(raw, asset, { background = "#FF00FF" } = {}) {
-  const border = analyzeBorder(raw);
+  // Fast path: exact k× upscale of the target canvas, already cut out → 1 block = 1 pixel, no guessing
+  const pre = analyzeBorder(raw);
+  if (pre.transparent) {
+    const block = blockDownscale(raw, asset.targetWidth, asset.targetHeight);
+    if (block) {
+      const cleaned = removeSmallIslands(block.image, 0.005);
+      return {
+        image: cleaned.image,
+        report: {
+          background: "transparent", keyColor: null, removedPx: 0, droppedIslandPx: cleaned.dropped,
+          source: `${raw.width}x${raw.height}`, trimmed: "-", native: `${asset.targetWidth}x${asset.targetHeight}`,
+          grid: `block${block.k}`, method: "native", final: `${asset.targetWidth}x${asset.targetHeight}`,
+          offset: { x: 0, y: 0 }, colors: countColors(cleaned.image), undersized: false, uniformity: Math.round(block.uniformity * 1000) / 1000,
+        },
+      };
+    }
+  }
+  const border = pre;
   const declared = hexToRgb(background);
   let keyed = raw, removed = 0, keyColor = null;
   if (!border.transparent) {

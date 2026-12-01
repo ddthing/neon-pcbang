@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { decodePng, encodePng } from "../scripts/lib/png.mjs";
 import {
   keyBackground, trimBounds, processSprite, placeOnCanvas, nearestAspect, ALLOWED_ASPECTS, parseArgs, selectAssets,
-  validateManifest, buildPrompt, estimatePeriod, edgeProfile,
+  validateManifest, buildPrompt, estimatePeriod, edgeProfile, blockDownscale,
 } from "../scripts/lib/sprite-pipeline.mjs";
 import { run, withRetry } from "../scripts/gen-assets.mjs";
 import { run as normRun } from "../scripts/norm-sprites.mjs";
@@ -324,6 +324,24 @@ test("manual inputs: checkerboard and already-transparent backgrounds key cleanl
   assert.ok(t.report.droppedIslandPx >= 100);
   assert.equal(t.report.native, "20x26");
   assert.equal(t.report.keyColor, null);
+});
+
+test("exact k-times upscale of the target canvas maps 1 block to 1 pixel; smooth art is not mistaken for it", () => {
+  const art = logicalArt(16, 24);
+  const k = 16, w = 16 * k, h = 24 * k;
+  const big = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const key = art[Math.floor(y / k)][Math.floor(x / k)];
+    if (x < k || y < k || x >= w - k || y >= h - k || key === "m") continue;   // 1-block transparent margin
+    big.data.set([...COLORS[key], 255], (y * w + x) * 4);
+  }
+  const r = processSprite(big, { targetWidth: 16, targetHeight: 24, anchor: "bottom-center" });
+  assert.equal(r.report.grid, "block16");
+  assert.equal(r.image.data[3], 0, "transparent margin kept, nothing shifted");
+  assert.deepEqual([...r.image.data.slice((2 * 16 + 2) * 4, (2 * 16 + 2) * 4 + 4)], [...COLORS[art[2][2]], 255]);
+  // Same size but a 1.7x-denser drawing → blocks are not uniform → generic path
+  const dense = restyleBackground(fakeAiImage(logicalArt(27, 41), 9.36, 0), "clear", 0);
+  assert.equal(blockDownscale({ ...dense, width: dense.width, height: dense.height }, 16, 24), null);
 });
 
 test("png decoder reads 16-bit RGBA (high byte)", () => {
