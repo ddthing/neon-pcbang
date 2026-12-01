@@ -17,8 +17,13 @@
 }
 
 body.tycoon-v2-mode {
-  --tv2-font-display: "TtukttakGamja", "Mabiyet", "Galmuri9", sans-serif;
-  --tv2-font-body: "Mabiyet", "Galmuri9", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  /* Phase 3 폰트 규칙
+     - 타이틀·강조 수치·HUD·탭·버튼·13px 미만 라벨 = 마비옛체 (--tv2-font-display / --tv2-font-ui)
+     - 본문·설명·툴팁·로그(13px 이상 문단) = 뚝딱감자체 (--tv2-font-prose) */
+  --tv2-font-display: "Mabiyet", "Galmuri9", sans-serif;
+  --tv2-font-ui: "Mabiyet", "Galmuri9", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --tv2-font-prose: "TtukttakGamja", "Mabiyet", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --tv2-font-body: var(--tv2-font-ui);
   margin: 0;
   overflow: hidden;
   background: #2b2630;
@@ -542,7 +547,7 @@ body.tycoon-v2-mode dialog {
   color: #5c4742;
 }
 
-/* Page-bottom credit beside the dock; narrow screens keep it in ⚙️ → 정보 so it never covers the dock */
+/* Page-bottom credit beside the dock; narrow screens keep it in 설정 → 정보 so it never covers the dock */
 .tv2-page-credits {
   position: fixed;
   right: 8px;
@@ -1110,3 +1115,43 @@ body.tycoon-v2-mode dialog {
 @media (max-width: 520px) {
   .tv2-event { top: calc(96px + env(safe-area-inset-top)); }
 }
+
+/* ───────── v3 Phase 3: 픽셀 아이콘 · 폰트 역할 · HUD 티커 · 카메라 제스처 ───────── */
+/* 아이콘은 SVG 자체 크기(그리드 × 정수 배율)를 그대로 사용. 늘리거나 줄이지 않는다 */
+.px-icon { display: inline-flex; flex: none; vertical-align: -0.2em; line-height: 0; font-style: normal; }
+.px-icon svg { display: block; image-rendering: pixelated; shape-rendering: crispEdges; }
+.tv2-tab .px-icon { margin-bottom: 1px; }
+.tv2-tab { min-height: 50px; }
+.tv2-btn .px-icon, .tv2-mini-btn .px-icon { margin-right: 2px; }
+.tv2-pill .px-icon { margin-right: 1px; }
+.tv2-dlg-hearts { display: inline-flex; gap: 1px; }
+.tv2-cook-icon .px-icon svg { width: 24px; height: 24px; }
+.tv2-cook-pad-btn span .px-icon { vertical-align: middle; }
+
+/* 본문 = 뚝딱감자체, 최소 13px (모바일 판독성) */
+body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-event p, .tv2-notice-body p, .tv2-cook-hint, .tv2-diag li, .tv2-modal > p) {
+  font-family: var(--tv2-font-prose);
+  font-size: max(13px, 1em);
+  line-height: 1.45;
+  font-weight: 400;
+}
+/* 수치는 고정폭 숫자 */
+body.tycoon-v2-mode :is(.tv2-pill b, .tv2-clock, .tv2-pl-row b, .tv2-pl-sum, .tv2-pl-net strong, .tv2-ticker, .tv2-lv-badge) {
+  font-family: var(--tv2-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 자동 수입 티커 (알바·손님 퇴장 결제) */
+.tv2-ticker { margin-left: 3px; color: #2f7a4a; font-size: 10px; }
+.tv2-ticker[hidden] { display: none; }
+.tv2-ticker.is-pop { animation: tv2-tick .5s ease-out; }
+@keyframes tv2-tick { 0% { transform: translateY(3px); opacity: .3; } 100% { transform: none; opacity: 1; } }
+
+/* 토스트 플로팅은 화면 중앙 고정 */
+.tv2-float[data-kind="level"] { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+
+/* 캔버스는 브라우저 스크롤·확대 대신 게임 제스처 */
+#tycoon-v2-canvas { touch-action: none; image-rendering: pixelated; }
+.tv2-cam-btn { min-width: 38px; font-size: 11px; }
+/* 토글 그룹에서 선택 안 된 쪽은 중립색 (선택 = 민트 + ✓) */
+.tv2-btn.is-off { background: #fff7ec; color: #7d5c50; }

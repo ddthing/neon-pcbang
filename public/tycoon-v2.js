@@ -28,6 +28,9 @@ import {
 import { EVENT_DEFS, chooseEvent, dismissEvent, eventResultText, isReleaseActive } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
 import { createTycoonRenderer } from "./tycoon-renderer.js";
+import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./pixel-icons.mjs";
+
+const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
 
 const CLEAN_FLAG = "gilmotungi-tycoon-v2-clean";
 const SAVE_KEY = "gilmotungi-tycoon-v2-save";
@@ -111,8 +114,10 @@ function initTycoonV2() {
   let showNoise = false;
   let closeConfirmArmed = false;
 
+  hydrateIcons(document.getElementById("tycoon-v2-root") || document);
   const renderer = createTycoonRenderer(canvas);
   renderer.resetSmartCamera();
+  requestAnimationFrame(() => syncCamButton());
   // pixelfx sheets (~70 KB) load after first paint so they never slow the initial load
   (window.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => renderer.preloadFx());
 
@@ -161,28 +166,55 @@ function initTycoonV2() {
     } catch {}
   }
 
-  function spawnFloat(wx, wy, text, kind = "gold") {
+  /** 월드 위치의 플로팅 텍스트 (캔버스 레이어: 좌석별 레인, 0.4초 안의 수입 합산). "level" 은 화면 토스트 */
+  function spawnFloat(wx, wy, text, kind = "gold", icon = null) {
+    if (kind === "level") { spawnToast(text, icon || "sparkle"); return; }
+    renderer.spawnFloat(text, wx, wy, { kind, icon: icon || (kind === "heart" ? "heart" : null) });
+  }
+
+  /** 화면 상단 중앙 토스트 (레벨업·업적·안내) */
+  function spawnToast(text, icon = "sparkle") {
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
-    const sp = renderer.worldToScreen(wx, wy);
+    const busy = layer.querySelectorAll(".tv2-float").length;
     const el = document.createElement("span");
     el.className = "tv2-float";
-    el.dataset.kind = kind;
-    el.style.left = Math.max(40, Math.min(window.innerWidth - 40, sp.sx)) + "px";
-    el.style.top = Math.max(40, Math.min(window.innerHeight - 80, sp.sy)) + "px";
-    el.textContent = text;
+    el.dataset.kind = "level";
+    el.style.left = "50%";
+    el.style.top = `${Math.round(window.innerHeight * 0.32) + busy * 30}px`;
+    setIconLabel(el, icon, text, 1);
     layer.append(el);
-    setTimeout(() => el.remove(), 1380);
+    setTimeout(() => el.remove(), 1600);
+  }
+
+  /** 알바·손님 퇴장처럼 플레이어가 직접 하지 않은 수입은 맵 대신 골드 옆 티커로 모음 */
+  let tickerSum = 0;
+  let tickerTimer = null;
+  function tickerAdd(gold) {
+    const el = document.getElementById("tv2-ticker");
+    if (!el || !gold) return;
+    tickerSum += gold;
+    el.textContent = `+${tickerSum}`;
+    el.hidden = false;
+    el.classList.remove("is-pop");
+    void el.offsetWidth;
+    el.classList.add("is-pop");
+    clearTimeout(tickerTimer);
+    tickerTimer = setTimeout(() => { tickerSum = 0; el.hidden = true; }, 1600);
   }
 
   function flushEvents() {
     if (!state.events?.length) return;
     for (const ev of state.events.splice(0, state.events.length)) {
       if (ev.kind === "achv") {
-        spawnFloat(WORLD_W / 2, 140, ev.text, "level");
+        spawnToast(ev.text, "achv");
         renderAchvBadge();
         if (activeTab === "achv") renderSheet();
-      } else if (ev.text) spawnFloat(ev.x, ev.y, ev.text, ev.kind);
+      } else if (ev.auto) {
+        const m = /\+(\d+)G/.exec(ev.text || "");
+        if (m) tickerAdd(Number(m[1]));
+        else if (ev.icon === "warn" && ev.text) spawnFloat(ev.x, ev.y, ev.text, "heart", "warn");
+      } else if (ev.text) spawnFloat(ev.x, ev.y, ev.text, ev.kind, ev.icon);
       if (ev.sound) playChime(ev.sound);
       // world coordinates in, the renderer converts while drawing (camera pan/zoom safe)
       if (ev.fx) renderer.spawnFx(ev.fx, ev.x, ev.y);
@@ -237,7 +269,14 @@ function initTycoonV2() {
     }
     document.getElementById("tv2-hearts").textContent = String(state.hearts);
     document.getElementById("tv2-rep").textContent = computeReputation(state).toFixed(1);
-    document.getElementById("tv2-clock").textContent = `${season.icon}${season.name} ${state.day}일 · ${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    const clockEl = document.getElementById("tv2-clock");
+    const clockText = ` ${season.name} ${state.day}일 · ${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    if (clockEl.dataset.season !== season.icon) {
+      clockEl.dataset.season = season.icon;
+      clockEl.replaceChildren(iconEl(season.icon, 1), document.createTextNode(clockText));
+    } else if (clockEl.lastChild?.nodeType === 3) {
+      if (clockEl.lastChild.nodeValue !== clockText) clockEl.lastChild.nodeValue = clockText;
+    }
     document.querySelectorAll("[data-tv2-speed]").forEach((b) => {
       b.setAttribute("aria-pressed", String(Number(b.dataset.tv2Speed) === state.speed));
     });
@@ -429,7 +468,7 @@ function initTycoonV2() {
     const def = FURNITURE_CATALOG.find((f) => f.id === itemId);
     if (bar && def) {
       bar.hidden = false;
-      document.getElementById("tv2-build-label").textContent = `🏗️ ${def.name} (${def.cost}G) · 배치할 바닥 탭`;
+      setIconLabel(document.getElementById("tv2-build-label"), "hammer", `${def.name} (${def.cost}G) · 배치할 바닥 탭`);
     }
   }
 
@@ -521,10 +560,10 @@ function initTycoonV2() {
       renderNoisePanel(body);
       body.append(fHead, fGrid);
     } else if (activeTab === "menu") {
-      title.textContent = "🍽️ 매점 오픈키친 레시피";
+      setIconLabel(title, "menu", "매점 오픈키친 레시피", 1);
       const grid = document.createElement("div");
       grid.className = "tv2-grid";
-      const modeLabels = { timing: "🔥 불조절", pour: "🧊 붓기", sequence: "🥞 3콤보" };
+      const modeLabels = { timing: "불조절", pour: "붓기", sequence: "3콤보" };
       renderSnackOps(body);
       for (const rec of RECIPES) {
         if (!isRecipeAvailable(state, rec)) continue;
@@ -534,7 +573,7 @@ function initTycoonV2() {
         card.className = "tv2-item-card";
         const price = recipeSellPrice(rec, Math.max(1, lv));
         const ingr = Math.round(price * cogsRate(state, rec.id));
-        card.innerHTML = `<div class="tv2-item-head"><span>${rec.cookIcon || "🍽️"} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p>${rec.desc} (${modeLabels[rec.cookMode] || "조리"} · 판매가 ${price}G · 원가 ${ingr}G · 마진 ${price - ingr}G)</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p>${rec.desc} (${modeLabels[rec.cookMode] || "조리"} · 판매가 ${price}G · 원가 ${ingr}G · 마진 ${price - ingr}G)</p>`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (lv > 0 ? " is-pink" : "");
@@ -550,7 +589,7 @@ function initTycoonV2() {
       }
       body.append(grid);
     } else if (activeTab === "staff") {
-      title.textContent = "🐾 동물 아르바이트 채용";
+      setIconLabel(title, "staff", "동물 아르바이트 채용", 1);
       const grid = document.createElement("div");
       grid.className = "tv2-grid";
       for (const st of STAFF_TYPES) {
@@ -578,7 +617,7 @@ function initTycoonV2() {
       }
       body.append(grid);
     } else if (activeTab === "wardrobe") {
-      title.textContent = "👕 사장님 캐릭터 옷장 (11종족 × 16의상)";
+      setIconLabel(title, "wardrobe", "사장님 캐릭터 옷장 (11종족 × 16의상)", 1);
       const top = document.createElement("div");
       top.className = "tv2-wardrobe-top";
       const cvs = document.createElement("canvas");
@@ -604,7 +643,7 @@ function initTycoonV2() {
       const randBtn = document.createElement("button");
       randBtn.type = "button";
       randBtn.className = "tv2-btn is-pink";
-      randBtn.textContent = "🎲 랜덤 스타일 적용";
+      setIconLabel(randBtn, "dice", "랜덤 스타일 적용");
       randBtn.addEventListener("click", () => {
         wardrobeCfg = {
           skin: Math.floor(Math.random() * AVATAR_WARDROBE.skins.length),
@@ -621,7 +660,7 @@ function initTycoonV2() {
       const catBtn = document.createElement("button");
       catBtn.type = "button";
       catBtn.className = "tv2-btn" + (bossSkin(state) === "cat" ? " is-mint" : "");
-      catBtn.textContent = bossSkin(state) === "cat" ? "🐱 고양이 사장님 사용 중" : "🐱 고양이 사장님으로 되돌리기";
+      setIconLabel(catBtn, "cat", bossSkin(state) === "cat" ? "고양이 사장님 사용 중" : "고양이 사장님으로 되돌리기");
       catBtn.addEventListener("click", () => {
         state.bossSkin = "cat";
         persistLocalSave(state); renderHud(); renderSheet();
@@ -647,8 +686,8 @@ function initTycoonV2() {
           state.bossSkin = "custom";
           persistLocalSave(state); renderHud(); renderSheet();
         };
-        const prev = document.createElement("button"); prev.type = "button"; prev.className = "tv2-mini-btn"; prev.textContent = "◀";
-        const next = document.createElement("button"); next.type = "button"; next.className = "tv2-mini-btn"; next.textContent = "▶";
+        const prev = document.createElement("button"); prev.type = "button"; prev.className = "tv2-mini-btn"; prev.append(iconEl("arrow_l", 1)); prev.setAttribute("aria-label", "이전");
+        const next = document.createElement("button"); next.type = "button"; next.className = "tv2-mini-btn"; next.append(iconEl("arrow_r", 1)); next.setAttribute("aria-label", "다음");
         prev.addEventListener("click", () => step(-1));
         next.addEventListener("click", () => step(1));
         row.innerHTML = `<strong>${label}</strong>`;
@@ -760,7 +799,7 @@ function initTycoonV2() {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "tv2-btn" + (state.seasonIndex === i ? " is-pink" : "");
-        b.textContent = `${s.icon} ${s.name}`;
+        setIconLabel(b, s.icon, s.name);
         b.addEventListener("click", () => {
           state.seasonIndex = i;
           persistLocalSave(state); renderHud(); renderSheet();
@@ -789,11 +828,11 @@ function initTycoonV2() {
     } else if (activeTab === "achv") {
       renderAchievementsTab(title, body);
     } else if (activeTab === "settings") {
-      title.textContent = "⚙️ 게임 설정 · 데이터 초기화";
+      setIconLabel(title, "gear", "게임 설정 · 데이터 초기화", 1);
       const sfxBtn = document.createElement("button");
       sfxBtn.type = "button";
       sfxBtn.className = "tv2-btn" + (sfxOn ? " is-mint" : "");
-      sfxBtn.textContent = sfxOn ? "🔊 효과음 켜짐 (클릭해 끄기)" : "🔇 효과음 꺼짐 (클릭해 켜기)";
+      setIconLabel(sfxBtn, sfxOn ? "sound" : "mute", sfxOn ? "효과음 켜짐 (클릭해 끄기)" : "효과음 꺼짐 (클릭해 켜기)");
       sfxBtn.addEventListener("click", () => {
         sfxOn = !sfxOn;
         try { localStorage.setItem(SFX_KEY, sfxOn ? "1" : "0"); } catch {}
@@ -802,7 +841,7 @@ function initTycoonV2() {
       const restBtn = document.createElement("button");
       restBtn.type = "button";
       restBtn.className = "tv2-btn is-lavender";
-      restBtn.textContent = "🕹️ 사장님 휴식 오락기 (미니게임 열기)";
+      setIconLabel(restBtn, "joystick", "사장님 휴식 오락기 (미니게임 열기)");
       restBtn.addEventListener("click", () => {
         closeSheet();
         document.getElementById("pc-desktop")?.showModal?.();
@@ -828,7 +867,7 @@ function initTycoonV2() {
       const resetBtn = document.createElement("button");
       resetBtn.type = "button";
       resetBtn.className = "tv2-btn is-pink";
-      resetBtn.textContent = "🗑️ 저장 데이터 완전 초기화 (업적까지 삭제)";
+      setIconLabel(resetBtn, "trash", "저장 데이터 완전 초기화 (업적까지 삭제)");
       resetBtn.addEventListener("click", async () => {
         localStorage.removeItem(SAVE_KEY);
         localStorage.removeItem(CLEAN_FLAG);
@@ -893,8 +932,8 @@ function initTycoonV2() {
     if (!snackOpsUnlocked(state)) { body.append(lockedNote("snackOps", "재고 선구매·트렌드·세트 메뉴")); return; }
     const modeRow = mk("div", "tv2-ops-row");
     modeRow.append(
-      mkBtn(`자동 발주 (원가율 ${Math.round(BALANCE.cogsRate * 100)}%)`, sn.mode === "auto" ? "is-mint" : "", () => after(setStockMode(state, "auto").ok)),
-      mkBtn("수동 대량 선구매 (원가 할인 · 재고 리스크)", sn.mode === "bulk" ? "is-mint" : "", () => after(setStockMode(state, "bulk").ok)),
+      mkBtn(`${sn.mode === "auto" ? "✓ " : ""}자동 발주 (원가율 ${Math.round(BALANCE.cogsRate * 100)}%)`, sn.mode === "auto" ? "is-mint" : "is-off", () => after(setStockMode(state, "auto").ok)),
+      mkBtn(`${sn.mode === "bulk" ? "✓ " : ""}수동 대량 선구매 (원가 할인 · 재고 리스크)`, sn.mode === "bulk" ? "is-mint" : "is-off", () => after(setStockMode(state, "bulk").ok)),
     );
     body.append(modeRow);
     if (sn.mode === "bulk") {
@@ -918,7 +957,7 @@ function initTycoonV2() {
     for (const s of SET_MENUS) {
       const on = sn.sets.includes(s.id);
       const can = state.recipes[s.a] > 0 && state.recipes[s.b] > 0;
-      sets.append(mkBtn(`${on ? "✓ " : ""}세트: ${s.name}`, on ? "is-mint" : "", () => after(toggleSet(state, s.id).ok), !on && (!can || sn.sets.length >= BALANCE.snack.maxSets)));
+      sets.append(mkBtn(`${on ? "✓ " : ""}세트: ${s.name}`, on ? "is-mint" : "is-off", () => after(toggleSet(state, s.id).ok), !on && (!can || sn.sets.length >= BALANCE.snack.maxSets)));
     }
     body.append(mk("p", "tv2-pl-note", `세트 메뉴 (최대 ${BALANCE.snack.maxSets}개): 첫 메뉴를 먹은 손님 ${Math.round(BALANCE.snack.setFollowChance * 100)}%가 짝 메뉴를 ${Math.round((1 - BALANCE.snack.setDiscount) * 100)}% 할인가로 추가 주문, 만족도 +${BALANCE.snack.setSat}.`), sets);
   }
@@ -1006,8 +1045,8 @@ function initTycoonV2() {
       nightRow.append(mkBtn(`심야 영업 허가 (${BALANCE.night.license}G)`, "is-lavender", () => after(buyNightLicense(state).ok), state.gold < BALANCE.night.license));
     } else {
       nightRow.append(
-        mkBtn(state.pricing.night ? "오늘 심야 영업 ON (02시까지)" : "심야 영업 OFF", state.pricing.night ? "is-mint" : "", () => after(setNightOps(state, !state.pricing.night).ok), state.minutes >= 24 * 60),
-        mkBtn(state.pricing.nightPass ? "심야 정액권 판매 중" : "심야 정액권 OFF", state.pricing.nightPass ? "is-mint" : "", () => after(setNightOps(state, state.pricing.night, !state.pricing.nightPass).ok), !state.pricing.night || state.minutes >= 24 * 60),
+        mkBtn(state.pricing.night ? "오늘 심야 영업 ON (02시까지)" : "심야 영업 OFF", state.pricing.night ? "is-mint" : "is-off", () => after(setNightOps(state, !state.pricing.night).ok), state.minutes >= 24 * 60),
+        mkBtn(state.pricing.nightPass ? "심야 정액권 판매 중" : "심야 정액권 OFF", state.pricing.nightPass ? "is-mint" : "is-off", () => after(setNightOps(state, state.pricing.night, !state.pricing.nightPass).ok), !state.pricing.night || state.minutes >= 24 * 60),
       );
     }
     if (!state.licenses.backupLine) {
@@ -1183,11 +1222,13 @@ function initTycoonV2() {
     if (cvs) renderAvatarPortrait(cvs, c.avatar);
     document.getElementById("tv2-dlg-name").textContent = c.name;
     document.getElementById("tv2-dlg-role").textContent = c.role;
-    document.getElementById("tv2-dlg-hearts").textContent = "♥".repeat(Math.min(5, f.hearts)) + "♡".repeat(Math.max(0, 5 - f.hearts));
-    document.getElementById("tv2-dlg-text").textContent = c._reply || `${c.lines?.[0] || "안녕하세요!"} (${season.icon} ${season.name})`;
+    const heartsEl = document.getElementById("tv2-dlg-hearts");
+    heartsEl.replaceChildren(...Array.from({ length: 5 }, (_, i) => iconEl(i < f.hearts ? "heart" : "heart_empty", 1)));
+    heartsEl.setAttribute("aria-label", `친밀도 ${Math.min(5, f.hearts)}/5`);
+    document.getElementById("tv2-dlg-text").textContent = c._reply || `${c.lines?.[0] || "안녕하세요!"} (${season.name})`;
     const giftBtn = document.getElementById("tv2-dlg-gift");
     giftBtn.disabled = f.giftedDay >= state.day || state.gold < 25;
-    giftBtn.textContent = f.giftedDay >= state.day ? "🎁 선물 완료 ✓" : "🎁 간식 선물 (25 G)";
+    setIconLabel(giftBtn, "gift", f.giftedDay >= state.day ? "선물 완료 ✓" : "간식 선물 (25 G)");
     panel.hidden = false;
   }
 
@@ -1297,7 +1338,7 @@ function initTycoonV2() {
     if (wrap) wrap.hidden = true;
   }
 
-  function finishCookingMinigame(quality, customNote = null) {
+  function finishCookingMinigame(quality, customNote = null, noteIcon = null) {
     if (!cookSession || cookSession.done) return;
     const sess = cookSession;
     sess.done = true;
@@ -1309,7 +1350,7 @@ function initTycoonV2() {
       if (resEl) {
         resEl.hidden = false;
         resEl.className = "tv2-cook-result is-good";
-        resEl.textContent = "🐾 알바냥이 먼저 서빙했어요!";
+        setIconLabel(resEl, "paw", "알바냥이 먼저 서빙했어요!");
       }
       setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 420);
       return;
@@ -1329,7 +1370,7 @@ function initTycoonV2() {
       resEl.hidden = false;
       resEl.className = `tv2-cook-result is-${qDef.id}`;
       const suffix = act.ok ? ` +${act.gold}G` : "";
-      resEl.textContent = `${customNote || qDef.label}${suffix}`;
+      setIconLabel(resEl, noteIcon || QUALITY_ICON[qDef.id], `${customNote || qDef.label}${suffix}`);
     }
     setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 480);
   }
@@ -1351,10 +1392,10 @@ function initTycoonV2() {
 
     closeSheet();
     const spec = getCookingSpecFor(state, ss.recipeId);
-    const modeTagMap = { timing: "🔥 불조절", pour: "🧊 붓기", sequence: "🥞 3콤보" };
-    document.getElementById("tv2-cook-icon").textContent = spec.cookIcon || "🍜";
+    const modeTagMap = { timing: ["fire", "불조절"], pour: ["ice", "붓기"], sequence: ["mix", "3콤보"] };
+    document.getElementById("tv2-cook-icon").replaceChildren(iconEl(spec.cookIcon || "bowl", 2));
     document.getElementById("tv2-cook-name").textContent = spec.name;
-    document.getElementById("tv2-cook-mode").textContent = modeTagMap[spec.cookMode] || "🍳 조리";
+    setIconLabel(document.getElementById("tv2-cook-mode"), ...(modeTagMap[spec.cookMode] || ["pan", "조리"]), 1);
     document.getElementById("tv2-cook-hint").textContent = spec.cookHint;
     const vipEl = document.getElementById("tv2-cook-vip");
     if (vipEl) vipEl.hidden = !ss.vip;
@@ -1393,7 +1434,7 @@ function initTycoonV2() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "tv2-btn is-mint tv2-cook-action-btn";
-      btn.textContent = "🔥 지금 멈추기! (Space)";
+      setIconLabel(btn, "fire", "지금 멈추기! (Space)");
       const triggerStop = (e) => {
         e?.preventDefault?.();
         if (!cookSession || cookSession.id !== id || cookSession.done) return;
@@ -1441,7 +1482,7 @@ function initTycoonV2() {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "tv2-btn is-pink tv2-cook-action-btn";
-      btn.textContent = "🧊 꾹 눌러서 붓기 (Space)";
+      setIconLabel(btn, "ice", "꾹 눌러서 붓기 (Space)");
 
       const startPour = (e) => {
         e?.preventDefault?.();
@@ -1449,7 +1490,7 @@ function initTycoonV2() {
         cookSession.holding = true;
         cookSession.started = true;
         btn.classList.add("is-holding");
-        btn.textContent = "🫧 붓는 중... 눈금에 떼기!";
+        setIconLabel(btn, "drop", "붓는 중... 눈금에 떼기!");
       };
       const releasePour = () => {
         if (!cookSession || cookSession.id !== id || cookSession.done || !cookSession.holding) return;
@@ -1468,7 +1509,7 @@ function initTycoonV2() {
         fill: 0, holding: false, started: false, liquid, pctLabel, startPour, releasePour,
       };
     } else {
-      const steps = spec.cookSteps || [["🥣", "반죽"], ["🍮", "속재료"], ["🔥", "완성"]];
+      const steps = spec.cookSteps || [["mix", "반죽"], ["pudding", "속재료"], ["fire", "완성"]];
       const timeLimit = spec.cookTimeLimit || 3.4;
 
       const timerWrap = document.createElement("div");
@@ -1481,7 +1522,7 @@ function initTycoonV2() {
       const stepChips = steps.map(([ico, lbl], idx) => {
         const chip = document.createElement("div");
         chip.className = "tv2-cook-step-chip" + (idx === 0 ? " is-current" : "");
-        chip.textContent = `${idx + 1}. ${ico} ${lbl}`;
+        chip.innerHTML = `${idx + 1}. ${iconSVG(ico, 1)} ${lbl}`;
         stepRow.append(chip);
         return chip;
       });
@@ -1505,7 +1546,7 @@ function initTycoonV2() {
           playChime("tap");
           stepChips[cookSession.stepIndex].classList.remove("is-current");
           stepChips[cookSession.stepIndex].classList.add("is-done");
-          stepChips[cookSession.stepIndex].textContent = `✓ ${steps[cookSession.stepIndex][0]} ${steps[cookSession.stepIndex][1]}`;
+          stepChips[cookSession.stepIndex].innerHTML = `✓ ${iconSVG(steps[cookSession.stepIndex][0], 1)} ${steps[cookSession.stepIndex][1]}`;
           cookSession.stepIndex += 1;
           if (cookSession.stepIndex >= steps.length) {
             const q = evaluateCookingSequence({
@@ -1528,7 +1569,7 @@ function initTycoonV2() {
             b.classList.add("is-wrong");
           }
           if (cookSession.mistakes >= 2) {
-            finishCookingMinigame("miss", "💨 재료 순서 실수!");
+            finishCookingMinigame("miss", "재료 순서 실수!", "poof");
           }
         }
       };
@@ -1538,7 +1579,7 @@ function initTycoonV2() {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "tv2-cook-pad-btn";
-        b.innerHTML = `<span>${ico}</span><strong>${lbl}</strong><small>키 ${slotIdx + 1}</small>`;
+        b.innerHTML = `<span>${iconSVG(ico, 2)}</span><strong>${lbl}</strong><small>키 ${slotIdx + 1}</small>`;
         b.addEventListener("pointerdown", (e) => { e.preventDefault(); tapSlot(slotIdx); });
         padBtns.push(b);
         pad.append(b);
@@ -1574,7 +1615,7 @@ function initTycoonV2() {
         cookSession.pctLabel.textContent = `${Math.round(cookSession.fill)}%`;
         if (cookSession.fill >= 99) {
           cookSession.holding = false;
-          finishCookingMinigame("miss", "💧 컵이 넘쳤어요!");
+          finishCookingMinigame("miss", "컵이 넘쳤어요!", "drop");
         }
       }
     } else if (cookSession.mode === "sequence") {
@@ -1583,7 +1624,7 @@ function initTycoonV2() {
       cookSession.timerFill.style.width = `${ratio.toFixed(1)}%`;
       if (ratio < 30) cookSession.timerFill.style.background = "#e26f6c";
       if (cookSession.remaining <= 0) {
-        finishCookingMinigame("miss", "⏰ 시간 초과!");
+        finishCookingMinigame("miss", "시간 초과!", "alarm");
       }
     }
   }
@@ -1621,26 +1662,87 @@ function initTycoonV2() {
   });
   document.getElementById("tv2-cook-close")?.addEventListener("click", closeCookingMinigame);
 
-  // Fixed Full-Fit Camera Pointer Events (crisp tap/click hit-testing, no pan/zoom drift)
+  // 카메라 제스처: 한 손가락 드래그 = 이동, 두 손가락 = 핀치 줌, 휠 = 줌. 짧은 탭만 클릭으로 처리
   let tapStart = null;
+  const pointers = new Map();
+  let gesture = null; // { kind: "drag" | "pinch", lastDist }
+
+  const canvasPoint = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
 
   canvas.addEventListener("pointerdown", (e) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      gesture = { kind: "pinch", lastDist: Math.hypot(a.x - b.x, a.y - b.y) };
+      tapStart = null;
+      return;
+    }
     if (!e.isPrimary) return;
     tapStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
   });
 
   canvas.addEventListener("pointermove", (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (prev) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture?.kind === "pinch" && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const rect = canvas.getBoundingClientRect();
+      if (gesture.lastDist > 0) renderer.zoomAt(dist / gesture.lastDist, (a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top);
+      gesture.lastDist = dist;
+      syncCamButton();
+      return;
+    }
+    if (prev && tapStart && renderer.getCameraInfo().canPan) {
+      const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+      if (gesture?.kind === "drag" || moved > 8) {
+        gesture = { kind: "drag" };
+        renderer.panBy(e.clientX - prev.x, e.clientY - prev.y);
+      }
+    }
     if (buildItemId) {
       const { wx, wy } = renderer.screenToWorld(e.clientX, e.clientY);
       hoverTile = { tx: Math.floor(wx / TILE), ty: Math.floor(wy / TILE) };
     }
   });
 
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
+    if (gesture?.kind === "pinch" && pointers.size < 2) {
+      renderer.endZoomGesture();
+      syncCamButton();
+      gesture = pointers.size ? { kind: "drag" } : null; // 남은 손가락은 드래그로만
+      return true;
+    }
+    if (gesture?.kind === "drag") {
+      if (!pointers.size) gesture = null;
+      tapStart = null;
+      return true;
+    }
+    return false;
+  };
+
   canvas.addEventListener("pointercancel", (e) => {
+    endPointer(e);
     if (tapStart?.id === e.pointerId) tapStart = null;
   });
 
+  let wheelTimer = null;
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const p = canvasPoint(e);
+    renderer.zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, p.x, p.y);
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => { renderer.endZoomGesture(); syncCamButton(); }, 220);
+    syncCamButton();
+  }, { passive: false });
+
   canvas.addEventListener("pointerup", (e) => {
+    if (endPointer(e)) return;
     if (tapStart && tapStart.id === e.pointerId) {
       const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
       tapStart = null;
@@ -1664,6 +1766,10 @@ function initTycoonV2() {
     }
 
     const hit = renderer.hitTest(e.clientX, e.clientY);
+    if (hit?.kind === "pan-to") {
+      renderer.centerOn(hit.wx, hit.wy);
+      return;
+    }
     if (hit?.kind === "seat-task") {
       const ss = state.seatStates[hit.seatId];
       if (ss?.need === "order") {
@@ -1703,6 +1809,20 @@ function initTycoonV2() {
     });
   });
   document.getElementById("tv2-settings-btn")?.addEventListener("click", () => openSheet("settings"));
+  // 화면 맞춤: 전체 보기(fit) / 크게 보기(fill, 정수 배율 + 드래그 이동)
+  function syncCamButton() {
+    const btn = document.getElementById("tv2-cam-btn");
+    if (!btn) return;
+    const mode = renderer.getCameraInfo().mode;
+    btn.textContent = mode === "fill" ? "전체" : "확대";
+    btn.title = mode === "fill" ? "매장 전체 보기" : "크게 보기 (드래그로 이동)";
+    btn.setAttribute("aria-label", btn.title);
+  }
+  document.getElementById("tv2-cam-btn")?.addEventListener("click", () => {
+    renderer.setCameraMode(renderer.getCameraInfo().mode === "fill" ? "fit" : "fill");
+    syncCamButton();
+  });
+  window.addEventListener("resize", () => requestAnimationFrame(syncCamButton));
   document.getElementById("tv2-quest-head")?.addEventListener("click", () => {
     document.getElementById("tv2-quests")?.classList.toggle("is-collapsed");
     renderQuests();
@@ -1720,8 +1840,8 @@ function initTycoonV2() {
     const res = talkToNpc(state, activeNpc.townId);
     renderer.queueBossPose("happy_chat");
     activeNpc._reply = res.firstToday
-      ? `${activeNpc.name}와(과) 즐겁게 인사했어요! (♥${res.hearts}/5)`
-      : `"오늘 매장 분위기 최고예요 사장님!" (♥${res.hearts}/5)`;
+      ? `${activeNpc.name}와(과) 즐겁게 인사했어요! (친밀도 ${res.hearts}/5)`
+      : `"오늘 매장 분위기 최고예요 사장님!" (친밀도 ${res.hearts}/5)`;
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); showNpcDialogue(activeNpc);
   });
   document.getElementById("tv2-dlg-gift")?.addEventListener("click", () => {
@@ -1729,7 +1849,7 @@ function initTycoonV2() {
     const res = giftNpc(state, activeNpc.townId);
     if (res.ok) {
       renderer.queueBossPose("happy_chat");
-      activeNpc._reply = `"헐 간식 선물 감사해요!! 너무 감동이에요 ✨" (♥${res.hearts}/5)`;
+      activeNpc._reply = `"헐 간식 선물 감사해요!! 너무 감동이에요" (친밀도 ${res.hearts}/5)`;
       flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); showNpcDialogue(activeNpc);
     }
   });
@@ -1791,7 +1911,7 @@ function initTycoonV2() {
       renderHud();
       renderQuests();
       syncCloud("save");
-      spawnFloat(400, 320, `🎉 ${state.shopName} 그랜드 오픈!`, "level");
+      spawnToast(`${state.shopName} 그랜드 오픈!`, "party");
     });
     onb.hidden = false;
   }
@@ -1852,6 +1972,7 @@ function initTycoonV2() {
     openTab: openSheet,
     openLedger: showLedgerModal,
     setState: (s) => replaceState(s),
+    camera: () => renderer.getCameraInfo(),
     openCook: startCookingMinigame,
     resetAll: () => { localStorage.removeItem(CLEAN_FLAG); localStorage.removeItem(SAVE_KEY); },
     ready: () => isSpeciesSheetReady(),

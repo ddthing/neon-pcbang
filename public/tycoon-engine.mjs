@@ -32,10 +32,10 @@ export const KIOSK_POINT = { x: 352, y: 486 };
 export const STOVE_POINT = { x: COUNTER_BOX.x + 62, y: COUNTER_BOX.y + 26 };
 
 export const SEASONS = [
-  { id: "spring", name: "봄", icon: "🌸", bonusDesc: "벚꽃 피크닉 (+매점 팁)" },
-  { id: "summer", name: "여름", icon: "🌻", bonusDesc: "시원한 바캉스 (+아이스 음료)" },
-  { id: "autumn", name: "가을", icon: "🍁", bonusDesc: "단풍 캠핑 (+좌석 집중 보너스)" },
-  { id: "winter", name: "겨울", icon: "❄️", bonusDesc: "포근한 겨울 (+장시간 이용)" },
+  { id: "spring", name: "봄", icon: "spring", bonusDesc: "벚꽃 피크닉 (+매점 팁)" },
+  { id: "summer", name: "여름", icon: "summer", bonusDesc: "시원한 바캉스 (+아이스 음료)" },
+  { id: "autumn", name: "가을", icon: "autumn", bonusDesc: "단풍 캠핑 (+좌석 집중 보너스)" },
+  { id: "winter", name: "겨울", icon: "winter", bonusDesc: "포근한 겨울 (+장시간 이용)" },
 ];
 
 const R = BALANCE.zoneHourlyRate;
@@ -180,55 +180,55 @@ export const RECIPES = [
   {
     id: "cup_ramen", name: "김치 컵라면", unlockCost: 0, basePrice: 24, baseExp: 12,
     desc: "PC방 영원한 스테디셀러",
-    cookMode: "timing", cookIcon: "🍜", cookHint: "황금 불조절 구간에 딱 맞춰 멈추세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "황금 불조절 구간에 딱 맞춰 멈추세요!",
     cookSpeed: 1.05, perfectRange: [42, 58], goodRange: [28, 72],
   },
   {
     id: "iced_tea", name: "복숭아 아이스티", unlockCost: 0, basePrice: 22, baseExp: 10,
     desc: "달콤 시원한 기본 샷추 음료",
-    cookMode: "pour", cookIcon: "🧋", cookHint: "꾹 눌러서 황금 눈금선에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "tea", cookHint: "꾹 눌러서 황금 눈금선에 맞춰 떼세요!",
     cookSpeed: 0.62, perfectRange: [70, 84], goodRange: [54, 92],
   },
   {
     id: "jjagyechi", name: "짜계치 (짜파+계란+치즈)", unlockCost: 280, basePrice: 40, baseExp: 18,
     desc: "황금 레시피 고단가 시그니처 메뉴",
-    cookMode: "timing", cookIcon: "🍳", cookHint: "반숙 계란 황금 타이밍에 멈추세요!",
+    cookMode: "timing", cookIcon: "pan", cookHint: "반숙 계란 황금 타이밍에 멈추세요!",
     cookSpeed: 1.25, perfectRange: [44, 56], goodRange: [30, 70],
   },
   {
     id: "bungeoppang", name: "슈크림 붕어빵", unlockCost: 440, basePrice: 44, baseExp: 20,
     desc: "바삭하고 달콤한 힐링 간식",
-    cookMode: "sequence", cookIcon: "🐟", cookHint: "표시된 3단계를 순서대로 톡톡 탭하세요!",
-    cookSteps: [["🥣", "반죽"], ["🍮", "슈크림"], ["🔥", "뒤집기"]], cookTimeLimit: 3.6,
+    cookMode: "sequence", cookIcon: "fish", cookHint: "표시된 3단계를 순서대로 톡톡 탭하세요!",
+    cookSteps: [["mix", "반죽"], ["pudding", "슈크림"], ["fire", "뒤집기"]], cookTimeLimit: 3.6,
   },
   {
     id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 680, basePrice: 56, baseExp: 24,
     desc: "든든한 한 끼로 높은 수익!",
-    cookMode: "timing", cookIcon: "🍗", cookHint: "바삭한 치킨 황금 불조절에 멈추세요!",
+    cookMode: "timing", cookIcon: "drumstick", cookHint: "바삭한 치킨 황금 불조절에 멈추세요!",
     cookSpeed: 1.35, perfectRange: [44, 56], goodRange: [31, 69],
   },
   {
     id: "eolbaksa", name: "얼박사 (에너지 콤보)", unlockCost: 860, basePrice: 52, baseExp: 22,
     desc: "밤샘 게이머들이 찾는 필수 드링크",
-    cookMode: "pour", cookIcon: "⚡", cookHint: "얼음+박카스+사이다 황금 비율에 떼세요!",
+    cookMode: "pour", cookIcon: "bolt", cookHint: "얼음+박카스+사이다 황금 비율에 떼세요!",
     cookSpeed: 0.72, perfectRange: [72, 84], goodRange: [56, 92],
   },
   {
     id: "ashatchu", name: "아샷추 얼음가득", unlockCost: 1050, basePrice: 54, baseExp: 24,
     desc: "고정 팬층이 두터운 스페셜 음료",
-    cookMode: "pour", cookIcon: "☕", cookHint: "에스프레소 샷 황금 라인에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "coffee", cookHint: "에스프레소 샷 황금 라인에 맞춰 떼세요!",
     cookSpeed: 0.76, perfectRange: [73, 85], goodRange: [58, 92],
   },
   {
     id: "seasonal_special", name: "계절 한정 스페셜", unlockCost: 1450, basePrice: 80, baseExp: 32,
     desc: "계절마다 바뀌는 스페셜 메뉴 (최고 수익!)",
-    cookMode: "sequence", cookIcon: "✨", cookHint: "스페셜 토핑 3단계를 순서대로 완성하세요!",
-    cookSteps: [["🍽️", "접시"], ["🍓", "제철토핑"], ["✨", "마무리"]], cookTimeLimit: 3.3,
+    cookMode: "sequence", cookIcon: "sparkle", cookHint: "스페셜 토핑 3단계를 순서대로 완성하세요!",
+    cookSteps: [["plate", "접시"], ["berry", "제철토핑"], ["sparkle", "마무리"]], cookTimeLimit: 3.3,
   },
   {
     id: "night_ramen", name: "야식 라면 (비밀 레시피)", unlockCost: 0, basePrice: 46, baseExp: 20, secret: true,
     desc: "히든 업적으로만 얻는 심야 한정 비밀 레시피",
-    cookMode: "timing", cookIcon: "🍜", cookHint: "새벽 감성 황금 불조절에 멈추세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "새벽 감성 황금 불조절에 멈추세요!",
     cookSpeed: 1.15, perfectRange: [44, 57], goodRange: [30, 71],
   },
 ];
@@ -474,7 +474,7 @@ function addEvent(state, ev) {
 }
 
 /** 보상 지급. inc 가 있으면 장부 수입·누적 매출에 기록 */
-function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y = null, text = null, icon = null, sound = null, fx = null }) {
+function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y = null, text = null, icon = null, sound = null, fx = null, auto = false }) {
   state.gold += gold;
   state.hearts += hearts;
   state.exp += exp;
@@ -486,10 +486,10 @@ function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y =
   while (state.exp >= expForLevel(state.level)) {
     state.exp -= expForLevel(state.level);
     state.level += 1;
-    addEvent(state, { kind: "level", icon: "level", x: WORLD_W / 2, y: 180, text: `카페 Lv.${state.level} 달성!`, sound: "level" });
+    addEvent(state, { kind: "level", icon: "party", x: WORLD_W / 2, y: 180, text: `카페 Lv.${state.level} 달성!`, sound: "level" });
   }
   if (x !== null && y !== null && text) {
-    addEvent(state, { kind: gold > 0 ? "gold" : "heart", icon, x, y, text, sound, ...(fx ? { fx } : {}) });
+    addEvent(state, { kind: gold > 0 ? "gold" : "heart", icon, x, y, text, sound, ...(auto ? { auto: true } : {}), ...(fx ? { fx } : {}) });
   }
 }
 
@@ -505,7 +505,7 @@ export function unlockZone(state, zoneId) {
     x: zone.rect.x + zone.rect.w / 2,
     y: zone.rect.y + zone.rect.h / 2,
     text: `${zone.name} 오픈!`,
-    icon: "unlock",
+    icon: "party",
     sound: "level",
     fx: "unlock",
   });
@@ -544,7 +544,7 @@ export function placeFurniture(state, itemId, tx, ty) {
   else state.gold -= item.cost;
   const entry = { uid: "f-" + (++state.nextUid), itemId, tx, ty };
   state.placedFurniture.push(entry);
-  award(state, { hearts: 3, exp: 15, x: tx * TILE + 8, y: ty * TILE, text: useCoupon ? `${item.name} (쿠폰)` : `+${item.name}`, icon: "build", sound: "coin" });
+  award(state, { hearts: 3, exp: 15, x: tx * TILE + 8, y: ty * TILE, text: useCoupon ? `${item.name} (쿠폰)` : `+${item.name}`, icon: "hammer", sound: "coin" });
   evaluateAchievements(state);
   return { ok: true, entry, coupon: useCoupon };
 }
@@ -568,7 +568,7 @@ export function upgradeZonePcs(state, zoneId) {
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
   state.zonePcTier[zoneId] = tier + 1;
-  award(state, { hearts: 8, exp: 35, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `${zone.name} PC Lv.${tier + 1}!`, icon: "pc", sound: "level" });
+  award(state, { hearts: 8, exp: 35, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `${zone.name} PC Lv.${tier + 1}!`, icon: "star", sound: "level" });
   return { ok: true, tier: tier + 1 };
 }
 
@@ -582,7 +582,7 @@ export function unlockOrUpgradeRecipe(state, recipeId) {
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
   state.recipes[recipeId] = lv + 1;
-  award(state, { hearts: 4, exp: 20, x: COUNTER_BOX.x + 80, y: COUNTER_BOX.y, text: `${def.name} Lv.${lv + 1}`, icon: "food", sound: "level" });
+  award(state, { hearts: 4, exp: 20, x: COUNTER_BOX.x + 80, y: COUNTER_BOX.y, text: `${def.name} Lv.${lv + 1}`, icon: "bowl", sound: "level" });
   evaluateAchievements(state);
   return { ok: true, level: lv + 1 };
 }
@@ -607,7 +607,7 @@ export function hireOrUpgradeStaff(state, typeId) {
       workTimer: 0,
     });
   }
-  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${def.name} ${lv === 0 ? "채용!" : "Lv." + (lv + 1)}`, icon: "staff", sound: "level" });
+  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${def.name} ${lv === 0 ? "채용!" : "Lv." + (lv + 1)}`, icon: "paw", sound: "level" });
   evaluateAchievements(state);
   return { ok: true, level: lv + 1 };
 }
@@ -680,7 +680,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     }
     const comboSuffix = !byStaff && state.combo >= 2 ? ` (${state.combo}콤보)` : "";
     const qualityPrefix = qDef.id === "perfect" ? "PERFECT " : qDef.id === "miss" ? "살짝 탐 " : "";
-    award(state, { gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: `${qualityPrefix}+${gold}G${comboSuffix}`, icon: qDef.id, sound: qDef.sound, fx: "coin" });
+    award(state, { gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: byStaff ? `+${gold}G` : `${qualityPrefix}+${gold}G${comboSuffix}`, icon: byStaff ? "bowl" : ({ perfect: "sparkle", good: "check", miss: "poof" })[qDef.id], sound: qDef.sound, fx: "coin", auto: byStaff });
     payLive(state, "cogs", cogs);
     let tip = 0;
     if (!byStaff && qDef.id === "perfect") {
@@ -697,7 +697,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     state.ledger.repaired += 1;
     state.stats.repaired += 1;
     state.meta.stats.repaired += 1;
-    award(state, { hearts: 4, exp: 18, x: seat.x, y: seat.y - 26, text: "수리 완료", icon: "repair", sound: "clean", fx: "clean" });
+    award(state, { hearts: 4, exp: 18, x: seat.x, y: seat.y - 26, text: "수리 완료", icon: "wrench", sound: "clean", fx: "clean", auto: byStaff });
     moveBoss(16);
     return { ok: true, kind: "repair", gold: 0 };
   }
@@ -707,7 +707,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     state.ledger.cleaned += 1;
     state.stats.cleaned += 1;
     state.meta.stats.cleaned += 1;
-    award(state, { hearts: 3, exp: 14, x: seat.x, y: seat.y - 20, text: "반짝!", icon: "clean", sound: "clean", fx: "clean" });
+    award(state, { hearts: 3, exp: 14, x: seat.x, y: seat.y - 20, text: "반짝!", icon: "broom", sound: "clean", fx: "clean", auto: byStaff });
     moveBoss(14);
     return { ok: true, kind: "clean", gold: 0 };
   }
@@ -863,9 +863,9 @@ function checkoutCustomer(state, c, seat, usedSec = null) {
 
   if (fee > 0) {
     if (c.night || isNight(state)) L.nightInc += fee;
-    award(state, { gold: fee, hearts: heartDelta, exp: 10, inc: "pc", x: seat.x, y: seat.y - 24, text: `+${fee}G`, icon: "gold", sound: "coin" });
+    award(state, { gold: fee, hearts: heartDelta, exp: 10, inc: "pc", x: seat.x, y: seat.y - 24, text: `+${fee}G`, icon: "gold", sound: "coin", auto: true });
   } else {
-    award(state, { hearts: heartDelta, exp: 4, x: seat.x, y: seat.y - 24, text: `블루스크린${note}`, icon: "warn", sound: "miss" });
+    award(state, { hearts: heartDelta, exp: 4, x: seat.x, y: seat.y - 24, text: `블루스크린${note}`, icon: "warn", sound: "miss", auto: true });
   }
 
   if (sat >= BALANCE.tip.satThreshold && Math.random() < BALANCE.tip.chance) {
@@ -1072,9 +1072,9 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
           resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now });
         } else if (stf.type === "cat_server") {
           resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now, cookQuality: "miss" });
-          addEvent(state, { kind: "heart", icon: "warn", x: stf.x, y: stf.y - 24, text: "피곤해서 실수!" });
+          addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 실수!" });
         } else {
-          addEvent(state, { kind: "heart", icon: "warn", x: stf.x, y: stf.y - 24, text: "피곤해서 헛걸음..." });
+          addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 헛걸음..." });
         }
         stf.targetSeatId = null;
       }

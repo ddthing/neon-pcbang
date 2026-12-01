@@ -8,7 +8,9 @@ import { createFxLayer } from "./tycoon-fx.js";
 import { createCharSheet } from "./tycoon-chars.js";
 import { createZonePlates } from "./tycoon-zones.js";
 import { createPropsSheet } from "./tycoon-props.js";
-import { computeNoise, segmentHitsRect } from "./tycoon-noise.mjs";
+import { computeNoise } from "./tycoon-noise.mjs";
+import { drawIcon, hasIcon } from "./pixel-icons.mjs";
+import { cameraFit, clampCenter, snapZoom } from "./tycoon-camera.mjs";
 import { eventEffects } from "./tycoon-events.mjs";
 
 const INK = "#463738";
@@ -18,7 +20,8 @@ const WOOD_LIGHT = "#ecd9c0";
 const WOOD_MID = "#e3cca8";
 const WOOD_DARK = "#cfa882";
 const BORDER_BROWN = "#6e4e42";
-const DISPLAY_FONT_FAMILY = "'TtukttakGamja', 'Mabiyet', 'Galmuri9', sans-serif";
+// Phase 3 폰트 규칙: 캔버스(월드 태그·리본·수치)는 전부 마비옛체 (픽셀 그리드에 맞는 비트맵 계열)
+const DISPLAY_FONT_FAMILY = "'Mabiyet', 'Galmuri9', sans-serif";
 const PIXEL_FONT_FAMILY = "'Mabiyet', 'Galmuri9', monospace";
 
 function drawPixelTag(ctx, text, x, y, fill = CREAM_HI, outline = INK, size = 8, family = PIXEL_FONT_FAMILY) {
@@ -645,7 +648,7 @@ export function createTycoonRenderer(canvas) {
   function pushHitTarget(tl, br, extra) {
     const rawW = br.sx - tl.sx;
     const rawH = br.sy - tl.sy;
-    const minHit = 34;
+    const minHit = camera.vw <= 768 ? 44 : 34; // 모바일 터치 최소 44px
     const w = Math.max(minHit, rawW);
     const h = Math.max(minHit, rawH);
     const x = tl.sx - (w - rawW) / 2;
@@ -677,20 +680,91 @@ export function createTycoonRenderer(canvas) {
       canvas.width = targetW;
       canvas.height = targetH;
     }
-    const mobile = camera.vw <= 768;
-    const padX = mobile ? 6 : 16;
-    const padTop = mobile ? 64 : 68;
-    const padBottom = mobile ? 66 : 74;
-    const availW = Math.max(180, camera.vw - padX * 2);
-    const availH = Math.max(180, camera.vh - padTop - padBottom);
-    camera.fitAll = true;
-    camera.zoom = Math.max(0.32, Math.min(availW / WORLD_W, availH / WORLD_H));
-    camera.x = WORLD_W / 2;
-    camera.y = WORLD_H / 2 + (padBottom - padTop) / (2 * camera.zoom);
+    // 뷰포트가 바뀌면 배율 후보를 다시 계산. 사용자가 옮긴 시점(x, y, 핀치 배율)은 유지
+    const sizeKey = `${camera.vw}x${camera.vh}@${camera.dpr}`;
+    if (sizeKey !== camera.sizeKey) {
+      const prevDefault = camera.fit?.defaultMode;
+      camera.sizeKey = sizeKey;
+      camera.fit = cameraFit({ vw: camera.vw, vh: camera.vh, dpr: camera.dpr, worldW: WORLD_W, worldH: WORLD_H });
+      if (!camera.mode || (!camera.userMode && prevDefault !== camera.fit.defaultMode)) {
+        camera.mode = camera.fit.defaultMode;
+        camera.userZoom = null;
+        camera.centered = false;
+      }
+    }
+    const f = camera.fit;
+    camera.zoom = camera.mode === "fit" ? f.fitZoom : (camera.userZoom ?? f.fillZoom);
+    camera.fitAll = camera.mode === "fit";
+    if (!camera.centered) {
+      // 채우기 모드는 스타터 홀·매점 쪽에서 시작
+      camera.x = camera.mode === "fit" ? WORLD_W / 2 : 508;
+      camera.y = WORLD_H / 2;
+      camera.centered = true;
+    }
+    const c = clampCenter({ x: camera.x, y: camera.y, zoom: camera.zoom, vw: camera.vw, vh: camera.vh, worldW: WORLD_W, worldH: WORLD_H, mode: camera.mode });
+    camera.x = c.x;
+    camera.y = c.y;
   }
 
   function resetSmartCamera() {
-    camera.fitAll = true;
+    camera.sizeKey = "";
+    camera.mode = null;
+    camera.userMode = false;
+    updateViewport();
+  }
+
+  /** "fit"(전체 보기) / "fill"(크게 보기) 전환 */
+  function setCameraMode(mode) {
+    camera.mode = mode === "fill" ? "fill" : "fit";
+    camera.userMode = true;
+    camera.userZoom = null;
+    camera.centered = false;
+    updateViewport();
+    return camera.mode;
+  }
+
+  function getCameraInfo() {
+    return { mode: camera.mode, zoom: camera.zoom, x: camera.x, y: camera.y, fit: camera.fit, canPan: camera.zoom * WORLD_W > camera.vw + 1 || camera.zoom * WORLD_H > camera.vh - 150 };
+  }
+
+  /** 화면 픽셀만큼 시점 이동 (드래그) */
+  function panBy(dxScreen, dyScreen) {
+    camera.x -= dxScreen / camera.zoom;
+    camera.y -= dyScreen / camera.zoom;
+    camera.centered = true;
+    updateViewport();
+  }
+
+  /** 화면 좌표 (sx, sy) 를 고정점으로 배율 변경 (핀치·휠). 전체 보기 배율보다 작아지면 fit 으로 */
+  function zoomAt(factor, sx, sy) {
+    const f = camera.fit;
+    const before = camera.zoom;
+    const next = Math.max(f.fitZoom, Math.min(f.maxZoom, before * factor));
+    const wx = camera.x + (sx - camera.vw / 2) / before;
+    const wy = camera.y + (sy - camera.vh / 2) / before;
+    camera.mode = next <= f.fitZoom + 1e-6 ? "fit" : "fill";
+    camera.userMode = true;
+    camera.userZoom = camera.mode === "fill" ? next : null;
+    camera.x = wx - (sx - camera.vw / 2) / next;
+    camera.y = wy - (sy - camera.vh / 2) / next;
+    camera.centered = true;
+    updateViewport();
+  }
+
+  /** 핀치 종료: 정수 기기 픽셀 배율로 맞춤 */
+  function endZoomGesture() {
+    if (camera.mode !== "fill") return;
+    const snapped = snapZoom(camera.zoom, { fitZoom: camera.fit.fitZoom, maxZoom: camera.fit.maxZoom, dpr: camera.dpr });
+    if (snapped <= camera.fit.fitZoom + 1e-6) { camera.mode = "fit"; camera.userZoom = null; }
+    else camera.userZoom = snapped;
+    updateViewport();
+  }
+
+  /** 월드 좌표가 화면 가운데 오도록 */
+  function centerOn(wx, wy) {
+    camera.x = wx;
+    camera.y = wy;
+    camera.centered = true;
     updateViewport();
   }
 
@@ -907,7 +981,10 @@ export function createTycoonRenderer(canvas) {
         ctx.font = `11px ${DISPLAY_FONT_FAMILY}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(`🔒 ${zone.name}`, x + w / 2, by + 11);
+        const nameW = ctx.measureText(zone.name).width;
+        const startX = Math.round(x + w / 2 - (nameW + 15) / 2);
+        drawIcon(ctx, "lock", startX, by + 5, 1);
+        ctx.fillText(zone.name, startX + 15 + nameW / 2, by + 11);
         ctx.font = `9px ${PIXEL_FONT_FAMILY}`;
         ctx.fillText(`${zone.cost.toLocaleString("ko-KR")} G 해금`, x + w / 2, by + 24);
 
@@ -1084,41 +1161,9 @@ export function createTycoonRenderer(canvas) {
     }
     if (showNoise || buildItemId) drawNoiseOverlay(state);
 
-    // 9. Clean Single-Layer Pixel Status Bubbles (no clunky double text boxes!)
+    // 9. 상호작용 말풍선 수집 (그리기는 조명·이펙트 다음 = 밤에도 어두워지지 않고 이펙트에 가리지 않음)
     const bob = Math.round(Math.sin(now / 260) * 2.5);
-    for (const zone of ZONES) {
-      if (!unlockedSet.has(zone.id)) continue;
-      for (const s of zone.seats) {
-        const ss = state.seatStates[s.id];
-        if (!ss) continue;
-        let caption = "", iconBubble = "", capColor = CREAM_HI;
-        if (ss.need === "order") {
-          const rec = RECIPES.find((rc) => rc.id === ss.recipeId);
-          caption = ss.vip ? "VIP" : (rec?.name?.slice(0, 3) || "주문");
-          capColor = ss.vip ? "#ffe082" : "#fff7ec";
-          iconBubble = ss.vip ? "bubble_coin" : "bubble_food";
-        } else if (ss.need === "repair") {
-          iconBubble = "bubble_repair";
-        } else if (ss.dirty && !ss.occupantId) {
-          iconBubble = "bubble_clean";
-        }
-        if (!iconBubble) continue;
-        const bw = 22, bh = 22;
-        const bx = Math.round(s.x - bw / 2);
-        const by = Math.round(s.y - 54 + bob);
-        if (propsSheet.ready) {
-          propsSheet.draw(ctx, iconBubble, bx, by);
-          if (caption) drawPixelTag(ctx, caption, s.x, by + bh + 5, capColor, INK, 8);
-        } else {
-          drawRoundedPanel(ctx, s.x - 24, by, 48, 16, "#fff5d6", INK);
-          drawPixelTag(ctx, caption || "!", s.x, by + 8, INK, CREAM_HI, 8);
-        }
-
-        const tl = worldToScreen(bx - 6, by - 4);
-        const br = worldToScreen(bx + bw + 6, by + bh + 10);
-        pushHitTarget(tl, br, { kind: "seat-task", seatId: s.id });
-      }
-    }
+    const bubbles = collectBubbles(state, unlockedSet, bob);
 
     // 10. Atmospheric Day Sunbeams / Dusk Sunset / Night Twilight + Monitor & Lamp Glows + Seasonal Particles
     if (phase === "day") {
@@ -1202,7 +1247,146 @@ export function createTycoonRenderer(canvas) {
     lastFxNow = now;
     fxLayer.draw(ctx);
 
+    // 12. 말풍선 (조명 위) → 13. 플로팅 숫자
+    drawBubbles(bubbles, now);
+    drawFloats(now);
+
     ctx.restore();
+
+    // 14. 화면 밖 업무 표시 (크게 보기에서 가로로 잘린 좌석)
+    drawOffscreenMarkers(bubbles);
+  }
+
+  // ── 말풍선 ─────────────────────────────────────────────
+  const BUBBLE_SPRITE = { repair: "bubble_repair", vip: "bubble_coin", order: "bubble_food", clean: "bubble_clean" };
+  const BUBBLE_ICON = { repair: "wrench", vip: "crown", order: "bowl", clean: "broom" };
+  const BUBBLE_PRIORITY = { repair: 0, vip: 1, order: 2, clean: 3 };
+
+  function collectBubbles(state, unlockedSet, bob) {
+    const list = [];
+    for (const zone of ZONES) {
+      if (!unlockedSet.has(zone.id)) continue;
+      for (const s of zone.seats) {
+        const ss = state.seatStates[s.id];
+        if (!ss) continue;
+        let kind = null, caption = "";
+        if (ss.need === "repair") kind = "repair";
+        else if (ss.need === "order") {
+          kind = ss.vip ? "vip" : "order";
+          const rec = RECIPES.find((rc) => rc.id === ss.recipeId);
+          caption = ss.vip ? "VIP" : (rec?.name?.split(" ")[0].slice(0, 4) || "주문");
+        } else if (ss.dirty && !ss.occupantId) kind = "clean";
+        if (!kind) continue;
+        const cust = ss.occupantId ? state.customers?.find((c) => c.id === ss.occupantId) : null;
+        list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, x: Math.round(s.x - 11), y: Math.round(s.y - 54 + bob) });
+      }
+    }
+    // 겹치는 말풍선은 위로 엇갈려 배치 (우선순위 높은 쪽이 제자리)
+    list.sort((a, b) => BUBBLE_PRIORITY[a.kind] - BUBBLE_PRIORITY[b.kind]);
+    const placed = [];
+    for (const b of list) {
+      for (let tries = 0; tries < 3; tries++) {
+        const hit = placed.some((p) => Math.abs(p.x - b.x) < 26 && Math.abs(p.y - b.y) < 24);
+        if (!hit) break;
+        b.y -= 22;
+      }
+      placed.push(b);
+    }
+    return list;
+  }
+
+  function drawBubbles(list, now) {
+    const blink = Math.floor(now / 320) % 2 === 0;
+    // 낮은 우선순위부터 그려서 높은 우선순위가 위에 오게
+    for (const b of [...list].reverse()) {
+      const bw = 22, bh = 22;
+      if (b.kind === "repair") r(ctx, b.x - 2, b.y - 2, bw + 4, bh + 4, blink ? "#e2574c" : "#f28b6b");
+      else if (b.kind === "vip") r(ctx, b.x - 2, b.y - 2, bw + 4, bh + 4, "#c9963a");
+      if (!(propsSheet.ready && propsSheet.draw(ctx, BUBBLE_SPRITE[b.kind], b.x, b.y))) {
+        r(ctx, b.x, b.y, bw, bh, INK);
+        r(ctx, b.x + 1, b.y + 1, bw - 2, bh - 2, CREAM_HI);
+        drawIcon(ctx, BUBBLE_ICON[b.kind], b.x + 5, b.y + 5, 1);
+      }
+      // 인내심 게이지: 손님 만족도 (대기할수록 줄어듦)
+      if (b.sat !== null && (b.kind === "order" || b.kind === "vip" || b.kind === "repair")) {
+        const w = 20, fill = Math.max(1, Math.round((b.sat / 100) * (w - 2)));
+        r(ctx, b.x + 1, b.y + bh + 1, w, 4, INK);
+        r(ctx, b.x + 2, b.y + bh + 2, fill, 2, b.sat < 40 ? "#e2574c" : b.sat < 60 ? "#f2b84b" : "#7cc68f");
+      }
+      // 캡션은 말풍선 오른쪽 (손님 머리 위 겹침 방지)
+      if (b.caption) {
+        ctx.font = `8px ${PIXEL_FONT_FAMILY}`;
+        const tw = ctx.measureText(b.caption).width;
+        drawPixelTag(ctx, b.caption, b.x + bw + 3 + tw / 2, b.y + 8, b.kind === "vip" ? "#ffe082" : CREAM_HI, INK, 8);
+      }
+      const tl = worldToScreen(b.x - 4, b.y - 4);
+      const br = worldToScreen(b.x + bw + 4, b.y + bh + 6);
+      pushHitTarget(tl, br, { kind: "seat-task", seatId: b.seatId });
+    }
+  }
+
+  // ── 플로팅 숫자 (캔버스, 좌석별 레인 · 0.4초 안의 수입 합산) ─────────────
+  let floats = [];
+  const FLOAT_MS = 1200;
+  function spawnFloat(text, wx, wy, { icon = null, kind = "gold" } = {}) {
+    const t = performance.now();
+    const key = `${Math.round(wx / 8)}:${Math.round(wy / 8)}`;
+    const m = /^\+(\d+)G$/.exec(text);
+    if (m) {
+      const prev = floats.find((f) => f.key === key && f.sum != null && t - f.born < 400);
+      if (prev) { prev.sum += Number(m[1]); prev.text = `+${prev.sum}G`; prev.born = t; return; }
+    }
+    const lane = floats.filter((f) => f.key === key && t - f.born < FLOAT_MS).length;
+    floats.push({ key, text, icon: icon && hasIcon(icon) ? icon : null, kind, x: wx, y: wy - Math.min(2, lane) * 13, born: t, sum: m ? Number(m[1]) : null });
+    if (floats.length > 40) floats = floats.slice(-40);
+  }
+
+  function drawFloats(now) {
+    const t = performance.now();
+    floats = floats.filter((f) => t - f.born < FLOAT_MS);
+    ctx.font = `9px ${PIXEL_FONT_FAMILY}`;
+    for (const f of floats) {
+      const p = (t - f.born) / FLOAT_MS;
+      const rise = Math.round(28 * Math.min(1, p * 1.4));
+      ctx.globalAlpha = p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1;
+      const tw = Math.ceil(ctx.measureText(f.text).width);
+      const iw = f.icon ? 14 : 0;
+      const w = tw + iw + 8, h = 15;
+      const x = Math.round(f.x - w / 2), y = Math.round(f.y - rise - h);
+      const bg = f.kind === "heart" ? "#fde0ea" : f.kind === "level" ? "#ffe082" : "#fff6dc";
+      r(ctx, x, y, w, h, INK);
+      r(ctx, x + 1, y + 1, w - 2, h - 2, bg);
+      if (f.icon) drawIcon(ctx, f.icon, x + 3, y + 2, 1);
+      ctx.fillStyle = INK;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(f.text, x + 4 + iw, y + h / 2 + 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ── 화면 밖 업무 마커 ──────────────────────────────────
+  function drawOffscreenMarkers(list) {
+    if (camera.mode !== "fill") return;
+    const top = 112, bottom = camera.vh - 92;
+    const used = { L: [], R: [] };
+    for (const b of list) {
+      const p = worldToScreen(b.x + 11, b.y + 11);
+      const offL = p.sx < 4, offR = p.sx > camera.vw - 4;
+      if (!offL && !offR) continue;
+      const side = offL ? "L" : "R";
+      const sx = offL ? 6 : camera.vw - 34;
+      let sy = Math.max(top, Math.min(bottom, p.sy - 14));
+      // 같은 쪽 마커끼리 겹치지 않게 아래로 밀기 (자리가 없으면 생략 — 우선순위 높은 것이 먼저 배치됨)
+      while (used[side].some((u) => Math.abs(u - sy) < 32) && sy <= bottom) sy += 32;
+      if (sy > bottom) continue;
+      used[side].push(sy);
+      r(ctx, sx, sy, 28, 28, INK);
+      r(ctx, sx + 1, sy + 1, 26, 26, b.kind === "repair" ? "#ffd2cc" : b.kind === "vip" ? "#fff1c2" : CREAM_HI);
+      drawIcon(ctx, offL ? "arrow_l" : "arrow_r", offL ? sx + 1 : sx + 15, sy + 8, 1);
+      drawIcon(ctx, BUBBLE_ICON[b.kind], offL ? sx + 13 : sx + 3, sy + 8, 1);
+      hitTargets.push({ x: sx - 6, y: sy - 8, w: 40, h: 44, kind: "pan-to", wx: b.wx, wy: b.y + 40 });
+    }
   }
 
   /** Play a boss pose (serve_clean, happy_chat) for 1 s once the boss has finished walking. */
@@ -1242,6 +1426,13 @@ export function createTycoonRenderer(canvas) {
   return {
     camera,
     resetSmartCamera,
+    setCameraMode,
+    getCameraInfo,
+    panBy,
+    zoomAt,
+    endZoomGesture,
+    centerOn,
+    spawnFloat,
     screenToWorld,
     worldToScreen,
     render,
