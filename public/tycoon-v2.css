@@ -17,8 +17,13 @@
 }
 
 body.tycoon-v2-mode {
-  --tv2-font-display: "TtukttakGamja", "Mabiyet", "Galmuri9", sans-serif;
-  --tv2-font-body: "Mabiyet", "Galmuri9", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  /* Phase 3 폰트 규칙
+     - 타이틀·강조 수치·HUD·탭·버튼·13px 미만 라벨 = 마비옛체 (--tv2-font-display / --tv2-font-ui)
+     - 본문·설명·툴팁·로그(13px 이상 문단) = 뚝딱감자체 (--tv2-font-prose) */
+  --tv2-font-display: "Mabiyet", "Galmuri9", sans-serif;
+  --tv2-font-ui: "Mabiyet", "Galmuri9", -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --tv2-font-prose: "TtukttakGamja", "Mabiyet", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --tv2-font-body: var(--tv2-font-ui);
   margin: 0;
   overflow: hidden;
   background: #2b2630;
@@ -456,10 +461,10 @@ body.tycoon-v2-mode dialog {
   bottom: max(8px, env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 30;
-  width: min(500px, calc(100vw - 12px));
+  width: min(560px, calc(100vw - 12px));
   padding: 5px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 5px;
 }
 
@@ -542,7 +547,7 @@ body.tycoon-v2-mode dialog {
   color: #5c4742;
 }
 
-/* Page-bottom credit beside the dock; narrow screens keep it in ⚙️ → 정보 so it never covers the dock */
+/* Page-bottom credit beside the dock; narrow screens keep it in 설정 → 정보 so it never covers the dock */
 .tv2-page-credits {
   position: fixed;
   right: 8px;
@@ -1018,3 +1023,135 @@ body.tycoon-v2-mode dialog {
   .tv2-peak { top: calc(102px + env(safe-area-inset-top)); font-size: 10px; }
   .tv2-grid { grid-template-columns: 1fr; }
 }
+
+/* ───────── v3 Phase 1: 손익계산서 · 업적 도감 · 특성 슬롯 · 알림 모달 ───────── */
+.tv2-tab[data-tab="achv"] { background: #fde9d4; }
+.tv2-tab-glyph svg { display: block; image-rendering: pixelated; }
+.tv2-tab-badge {
+  position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px;
+  border: 2px solid #463738; border-radius: 9px; background: #f28b8b; color: #fff;
+  font: 900 10px/14px var(--tv2-font-body); text-align: center;
+}
+.tv2-tab-badge[hidden] { display: none; }
+
+.tv2-pill-gold.is-debt { background: #ffd2cc; box-shadow: inset 0 0 0 2px #d8574d; }
+.tv2-pill-gold.is-debt b { color: #b33a32; }
+
+.tv2-modal-wide { width: min(560px, 100%); }
+.tv2-pl { display: grid; gap: 8px; }
+.tv2-pl-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tv2-pl-col { border: 2px solid #5c4742; border-radius: 8px; background: #fff9f0; padding: 7px 9px; display: grid; gap: 4px; align-content: start; }
+.tv2-pl-col h3 { margin: 0 0 2px; font-size: 12px; color: #5c4742; }
+.tv2-pl-col.is-exp { background: #fdf1ee; }
+.tv2-pl-row { display: grid; grid-template-columns: 1fr auto; gap: 1px 6px; font-size: 11px; color: #5c4742; align-items: center; }
+.tv2-pl-row b { font-family: var(--tv2-font-display); font-weight: 400; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tv2-pl-row i { grid-column: 1 / -1; display: block; height: 4px; border-radius: 2px; background: #9ed4b1; }
+.tv2-pl-col.is-exp .tv2-pl-row i { background: #f2a5a0; }
+.tv2-pl-row.is-zero { opacity: 0.45; }
+.tv2-pl-sum { border-top: 1px dashed #c8ad9b; padding-top: 4px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; }
+.tv2-pl-net { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 2px solid #5c4742; border-radius: 8px; background: #fff4d6; }
+.tv2-pl-net strong { font-family: var(--tv2-font-display); font-weight: 400; font-size: 18px; }
+.tv2-pl-net.is-loss { background: #ffe1dc; }
+.tv2-pl-net.is-loss strong { color: #b33a32; }
+.tv2-pl-net small { font-size: 11px; color: #70554c; }
+.tv2-spark { display: block; image-rendering: pixelated; }
+.tv2-pl-note { margin: 0; padding: 6px 9px; border-radius: 8px; background: #f3ecff; font-size: 11px; color: #5c4742; }
+.tv2-pl-note.is-warn { background: #ffe1dc; color: #8a2f28; }
+.tv2-diag { margin: 0; padding: 0 0 0 16px; display: grid; gap: 2px; font-size: 11px; color: #5c4742; }
+.tv2-pl-quests { display: grid; gap: 2px; font-size: 11px; }
+.tv2-pl-quests .is-ok { color: #2f7a4a; }
+.tv2-pl-quests .is-fail { color: #9a6d63; text-decoration: line-through; }
+
+.tv2-notice-body { display: grid; gap: 6px; font-size: 12px; color: #5c4742; line-height: 1.5; }
+.tv2-notice-body p { margin: 0; }
+.tv2-notice-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tv2-notice-actions .tv2-btn { flex: 1 1 160px; min-height: 40px; }
+
+.tv2-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.tv2-chip { min-height: 28px; padding: 2px 10px; border: 2px solid #5c4742; border-radius: 14px; background: #fff9f0; color: #5c4742; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
+.tv2-chip[aria-pressed="true"] { background: #ffe082; }
+.tv2-progress { height: 6px; border: 1px solid #5c4742; border-radius: 3px; background: #f1e6da; overflow: hidden; }
+.tv2-progress i { display: block; height: 100%; background: #9ed4b1; }
+.tv2-achv-card.is-done { background: #eef8ef; }
+.tv2-achv-card.is-hidden { background: #f0ebf5; }
+.tv2-achv-card .tv2-reward { font-size: 10px; color: #7d5c50; font-weight: 800; }
+.tv2-achv-card .tv2-tag { font-size: 10px; padding: 0 6px; border-radius: 8px; background: #fff; border: 1px solid #c8ad9b; }
+
+.tv2-slots { display: flex; gap: 6px; flex-wrap: wrap; }
+.tv2-slot { flex: 1 1 120px; min-height: 44px; padding: 5px 8px; border: 2px dashed #a48a7e; border-radius: 8px; background: #fffaf3; font-size: 11px; color: #7d5c50; display: grid; align-content: center; }
+.tv2-slot.is-filled { border-style: solid; border-color: #5c4742; background: #fff1c2; color: #463738; }
+.tv2-slot.is-locked { opacity: 0.45; }
+.tv2-legacy { background: #f3ecff; }
+.tv2-history { display: flex; align-items: flex-end; gap: 3px; height: 54px; padding: 4px; border: 2px solid #5c4742; border-radius: 8px; background: #fff9f0; }
+.tv2-history span { flex: 0 1 22px; min-width: 6px; background: #9ed4b1; border-radius: 2px 2px 0 0; position: relative; }
+.tv2-history span.is-loss { background: #f2a5a0; }
+
+@media (max-width: 520px) {
+  .tv2-pl-cols { grid-template-columns: 1fr; }
+  .tv2-tab span { font-size: 11px; }
+}
+
+/* ───────── v3 Phase 2: 이벤트 카드 · 운영 패널 ───────── */
+.tv2-event {
+  position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  z-index: 26; width: min(380px, calc(100vw - 16px)); padding: 9px 11px; display: grid; gap: 5px;
+  background: #fff6e0; box-shadow: 0 0 0 2px #f2b84b inset;
+}
+.tv2-event[hidden] { display: none !important; }
+.tv2-event strong { font-family: var(--tv2-font-display); font-weight: 400; font-size: 14px; }
+.tv2-event p { margin: 0; font-size: 12px; line-height: 1.45; color: #5c4742; }
+.tv2-event small { font-size: 10px; color: #8a6a5d; }
+.tv2-ops-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.tv2-ops-row .tv2-btn { flex: 1 1 150px; }
+.tv2-ops-list { display: grid; gap: 4px; }
+.tv2-ops-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 5px 8px; border: 2px solid #5c4742; border-radius: 8px; background: #fff9f0; font-size: 11px; color: #5c4742; }
+.tv2-ops-line.is-warn { background: #ffe1dc; }
+.tv2-ops-line b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.tv2-ops-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tv2-ops-btns .tv2-btn { min-height: 28px; padding: 2px 8px; font-size: 12px; }
+.tv2-ops-status { display: block; font-size: 10px; font-weight: 800; color: #7d5c50; }
+.tv2-fatigue { height: 5px; }
+.tv2-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 520px) {
+  .tv2-event { top: calc(96px + env(safe-area-inset-top)); }
+}
+
+/* ───────── v3 Phase 3: 픽셀 아이콘 · 폰트 역할 · HUD 티커 · 카메라 제스처 ───────── */
+/* 아이콘은 SVG 자체 크기(그리드 × 정수 배율)를 그대로 사용. 늘리거나 줄이지 않는다 */
+.px-icon { display: inline-flex; flex: none; vertical-align: -0.2em; line-height: 0; font-style: normal; }
+.px-icon svg { display: block; image-rendering: pixelated; shape-rendering: crispEdges; }
+.tv2-tab .px-icon { margin-bottom: 1px; }
+.tv2-tab { min-height: 50px; }
+.tv2-btn .px-icon, .tv2-mini-btn .px-icon { margin-right: 2px; }
+.tv2-pill .px-icon { margin-right: 1px; }
+.tv2-dlg-hearts { display: inline-flex; gap: 1px; }
+.tv2-cook-icon .px-icon svg { width: 24px; height: 24px; }
+.tv2-cook-pad-btn span .px-icon { vertical-align: middle; }
+
+/* 본문 = 뚝딱감자체, 최소 13px (모바일 판독성) */
+body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-event p, .tv2-notice-body p, .tv2-cook-hint, .tv2-diag li, .tv2-modal > p) {
+  font-family: var(--tv2-font-prose);
+  font-size: max(13px, 1em);
+  line-height: 1.45;
+  font-weight: 400;
+}
+/* 수치는 고정폭 숫자 */
+body.tycoon-v2-mode :is(.tv2-pill b, .tv2-clock, .tv2-pl-row b, .tv2-pl-sum, .tv2-pl-net strong, .tv2-ticker, .tv2-lv-badge) {
+  font-family: var(--tv2-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 자동 수입 티커 (알바·손님 퇴장 결제) */
+.tv2-ticker { margin-left: 3px; color: #2f7a4a; font-size: 10px; }
+.tv2-ticker[hidden] { display: none; }
+.tv2-ticker.is-pop { animation: tv2-tick .5s ease-out; }
+@keyframes tv2-tick { 0% { transform: translateY(3px); opacity: .3; } 100% { transform: none; opacity: 1; } }
+
+/* 토스트 플로팅은 화면 중앙 고정 */
+.tv2-float[data-kind="level"] { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+
+/* 캔버스는 브라우저 스크롤·확대 대신 게임 제스처 */
+#tycoon-v2-canvas { touch-action: none; image-rendering: pixelated; }
+.tv2-cam-btn { min-width: 38px; font-size: 11px; }
+/* 토글 그룹에서 선택 안 된 쪽은 중립색 (선택 = 민트 + ✓) */
+.tv2-btn.is-off { background: #fff7ec; color: #7d5c50; }

@@ -42,12 +42,13 @@ function makeMemoryDb() {
   };
 }
 
-test("tycoon-v2 engine: clean state starts with 6 seats, 200G, unlocks zones, places rugs & upgrades PCs", () => {
+test("tycoon engine: clean state starts with 6 seats, 300G, unlocks zones, places rugs & upgrades PCs", () => {
   const s = createCleanState({ shopName: "별빛 PC방", ownerName: "루비" });
-  assert.equal(s.gold, 200);
+  assert.equal(s.gold, 300);
+  assert.equal(s.version, 3);
   assert.equal(getUnlockedSeats(s).length, 6);
 
-  // Cannot immediately unlock solo (900G) with starting 200G
+  // Cannot immediately unlock solo (900G) with starting 300G
   assert.equal(unlockZone(s, "solo").ok, false);
 
   // Unlock 1인 집중 부스 after earning funds (1050G - 900G -> 150G remaining, 10 seats total)
@@ -70,51 +71,67 @@ test("tycoon-v2 engine: clean state starts with 6 seats, 200G, unlocks zones, pl
   assert.equal(rem.refund, 36);
   assert.equal(s.gold, 126);
 
-  // Upgrade starter PCs after funding (450G)
+  // Upgrade starter PCs after funding (v3: 400G)
   s.gold = 500;
   const uRes = upgradeZonePcs(s, "starter");
   assert.equal(uRes.ok, true);
   assert.equal(s.zonePcTier.starter, 2);
-  assert.equal(s.gold, 50);
+  assert.equal(s.gold, 100);
 });
 
-test("tycoon-v2 engine: customer lifecycle, neglect penalty, daily upkeep, walking staff & 4-season day rollover", () => {
+test("tycoon engine: customer lifecycle, bluescreen refund, P&L costs, walking staff & 4-season day rollover", () => {
   const s = createCleanState();
   s.gold = 1200;
   assert.equal(unlockOrUpgradeRecipe(s, "jjagyechi").ok, true);
   assert.equal(hireOrUpgradeStaff(s, "cat_server").ok, true);
   assert.equal(s.staffEntities.length, 1);
 
-  // Force a sitting customer with an order and verify action income
+  // Order income goes to the ledger as snack revenue, ingredient cost is charged live
   s.seatStates["st-0"] = { occupantId: "cust-1", need: "order", recipeId: "jjagyechi", vip: true, dirty: false, progress: 0.5 };
   const prevGold = s.gold;
   const act = resolveSeatAction(s, "st-0", { byStaff: false, now: 1000 });
   assert.equal(act.ok, true);
-  assert.ok(s.gold > prevGold);
-  assert.equal(s.quests[0].progress, 1);
+  assert.equal(s.ledger.inc.snack, act.gold);
+  assert.equal(s.ledger.exp.cogs, act.cogs);
+  assert.equal(s.gold - prevGold, act.gold - act.cogs + act.tip);
+  assert.equal(s.ledger.served, 1);
 
-  // Neglected customer checkout pays 40% seat fee and lowers hearts by 3
+  // Unrepaired bluescreen at checkout refunds the PC fee and counts as a lost guest
   const neg = createCleanState();
   neg.minutes = 10 * 60;
-  neg.seatStates["st-0"] = { occupantId: "cust-neg", need: "order", recipeId: "cup_ramen", vip: false, dirty: false, progress: 0.99 };
+  neg.seatStates["st-0"] = { occupantId: "cust-neg", need: "repair", recipeId: null, vip: false, dirty: false, progress: 0.99 };
   neg.customers.push({
-    id: "cust-neg", townId: "town:minji", name: "민지", role: "학생", avatar: "010545", lines: [],
+    id: "cust-neg", townId: "town:minji", name: "민지", role: "학생", avatar: "010545", lines: [], sat: 30,
     seatId: "st-0", state: "sitting", x: 464, y: 234, dir: "down", stayDuration: 10, elapsed: 9.95, needChecked: true,
   });
   const beforeGold = neg.gold;
   const beforeHearts = neg.hearts;
   stepSimulation(neg, 0.1, 3000);
-  // Base starter seat fee = 18 * 1.0 = 18 -> 40% neglected = 7G
-  assert.equal(neg.gold - beforeGold, 7);
+  assert.equal(neg.gold - beforeGold, 0);
   assert.equal(neg.hearts - beforeHearts, -3);
+  assert.equal(neg.ledger.lostBy.repair, 1);
 
-  // Daily summary includes operating upkeep (starter lv1: 45 + 20 = 65G) & deducts staffWage + upkeep on completeDay
+  // A served guest pays the hourly fee: 10G/h × (20s × 4.6 / 60)h ≈ 15G
+  const ok = createCleanState();
+  ok.minutes = 10 * 60;
+  ok.seatStates["st-1"] = { occupantId: "cust-ok", need: null, dirty: false, progress: 0.99 };
+  ok.customers.push({
+    id: "cust-ok", townId: "town:ruby", name: "루비", role: "", avatar: "300545", lines: [], sat: 70,
+    seatId: "st-1", state: "sitting", x: 536, y: 234, dir: "down", stayDuration: 20, elapsed: 19.99, needChecked: true,
+  });
+  stepSimulation(ok, 0.1, 3000);
+  assert.equal(ok.ledger.inc.pc, 15);
+
+  // Day 1: rent waived (grace), wages & PC upkeep charged at close
   const sumCheck = computeDaySummary(s);
-  assert.equal(sumCheck.upkeep, 65);
-  assert.equal(sumCheck.staffWage, 75);
+  assert.equal(sumCheck.exp.rent, 0);
+  assert.equal(sumCheck.exp.wage, 90);
+  assert.equal(sumCheck.exp.maint, 18);
   const goldBeforeDay = s.gold;
-  completeDay(s);
-  assert.equal(s.gold, Math.max(0, goldBeforeDay + sumCheck.decorBonus - sumCheck.staffWage - sumCheck.upkeep));
+  const closed = completeDay(s);
+  assert.equal(closed.closure, false);
+  assert.equal(s.gold, goldBeforeDay + sumCheck.questGold - (sumCheck.expTotal - sumCheck.exp.cogs));
+  assert.equal(s.econ.history.length, 1);
 
   // Talk & gift town NPC increases friendship hearts
   assert.equal(talkToNpc(s, "town:ruby").hearts, 2);
@@ -125,6 +142,7 @@ test("tycoon-v2 engine: customer lifecycle, neglect penalty, daily upkeep, walki
   assert.ok(s.customers.length > 0);
 
   // Advance 6 more days (total 7 days) -> rolls from spring (0) to summer (1)
+  s.gold = 100_000; // keep clear of the v3 debt limit while only checking the calendar
   for (let d = 0; d < 6; d++) completeDay(s);
   assert.equal(s.day, 8);
   assert.equal(s.seasonIndex, 1);

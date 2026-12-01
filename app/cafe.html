@@ -56,46 +56,48 @@
           <div class="tv2-exp-bar"><i id="tv2-exp" style="width:0%"></i></div>
         </div>
         <div class="tv2-res-row">
-          <span class="tv2-pill tv2-pill-gold mono">🪙 <b id="tv2-gold">200 G</b></span>
-          <span class="tv2-pill tv2-pill-heart mono">❤️ <b id="tv2-hearts">30</b></span>
-          <span class="tv2-pill tv2-pill-rep mono">⭐ <b id="tv2-rep">2.3</b></span>
+          <span class="tv2-pill tv2-pill-gold mono" id="tv2-gold-pill"><i class="px-icon" data-icon="gold" data-px="2"></i><b id="tv2-gold">300 G</b><b class="tv2-ticker" id="tv2-ticker" aria-live="off" hidden></b></span>
+          <span class="tv2-pill tv2-pill-heart mono" title="매장 인기도"><i class="px-icon" data-icon="heart" data-px="2"></i><b id="tv2-hearts">30</b></span>
+          <span class="tv2-pill tv2-pill-rep mono" title="매장 평점"><i class="px-icon" data-icon="star" data-px="2"></i><b id="tv2-rep">2.3</b></span>
         </div>
       </div>
 
       <div class="tv2-card tv2-hud-right">
         <div class="tv2-time-row">
-          <span class="tv2-clock mono" id="tv2-clock">🌸봄 1일 · 09:00</span>
+          <span class="tv2-clock mono" id="tv2-clock"><i class="px-icon" data-icon="spring" data-px="1"></i> 봄 1일 · 09:00</span>
           <div class="tv2-speeds" role="group" aria-label="진행 속도">
-            <button type="button" data-tv2-speed="0" aria-pressed="false" title="일시정지">⏸</button>
-            <button type="button" data-tv2-speed="1" aria-pressed="true" title="1배속">▶</button>
-            <button type="button" data-tv2-speed="2" aria-pressed="false" title="2배속">⏩</button>
+            <button type="button" data-tv2-speed="0" aria-pressed="false" title="일시정지" aria-label="일시정지"><i class="px-icon" data-icon="pause" data-px="1"></i></button>
+            <button type="button" data-tv2-speed="1" aria-pressed="true" title="1배속" aria-label="1배속"><i class="px-icon" data-icon="play" data-px="1"></i></button>
+            <button type="button" data-tv2-speed="2" aria-pressed="false" title="2배속" aria-label="2배속"><i class="px-icon" data-icon="ff" data-px="1"></i></button>
           </div>
         </div>
         <div class="tv2-ctrl-row">
-          <button class="tv2-mini-btn" id="tv2-settings-btn" type="button" title="설정 및 초기화">⚙️</button>
+          <button class="tv2-mini-btn tv2-cam-btn" id="tv2-cam-btn" type="button" title="화면 맞춤 전환">전체</button>
+          <button class="tv2-mini-btn" id="tv2-settings-btn" type="button" title="설정 및 초기화" aria-label="설정"><i class="px-icon" data-icon="gear" data-px="1"></i></button>
         </div>
       </div>
     </header>
 
     <aside class="tv2-card tv2-quests" id="tv2-quests" aria-label="오늘의 미션">
       <div class="tv2-quest-head" id="tv2-quest-head">
-        <span id="tv2-quest-title">📌 오늘의 미션</span>
+        <i class="px-icon" data-icon="quest" data-px="1"></i><span id="tv2-quest-title">오늘의 미션</span>
         <span>▾</span>
       </div>
       <div class="tv2-quest-list" id="tv2-quest-list"></div>
     </aside>
 
-    <div class="tv2-peak" id="tv2-peak" hidden>🔥 피크 타임 1.3×!</div>
+    <div class="tv2-peak" id="tv2-peak" hidden><i class="px-icon" data-icon="fire" data-px="1"></i> 피크 타임 · 손님 ×1.8</div>
+    <aside class="tv2-card tv2-event" id="tv2-event" role="status" aria-live="polite" hidden></aside>
 
     <div class="tv2-card tv2-buildbar" id="tv2-buildbar" hidden>
-      <span id="tv2-build-label">🏗️ 배치할 바닥 탭</span>
+      <span id="tv2-build-label">배치할 바닥 탭</span>
       <button class="tv2-btn is-mint" id="tv2-build-done" type="button">배치 완료 ✓</button>
     </div>
 
     <aside class="tv2-card tv2-dialogue" id="tv2-dialogue" hidden>
       <div class="tv2-dlg-left">
         <canvas id="tv2-dlg-portrait" width="60" height="60" aria-hidden="true"></canvas>
-        <span class="tv2-dlg-hearts mono" id="tv2-dlg-hearts">♥♡♡♡♡</span>
+        <span class="tv2-dlg-hearts mono" id="tv2-dlg-hearts" aria-label="친밀도"></span>
       </div>
       <div class="tv2-dlg-body">
         <div class="tv2-dlg-head">
@@ -105,8 +107,8 @@
         </div>
         <p class="tv2-dlg-text" id="tv2-dlg-text"></p>
         <div class="tv2-dlg-actions">
-          <button class="tv2-btn" id="tv2-dlg-talk" type="button">💬 수다 떨기 (+♥)</button>
-          <button class="tv2-btn is-mint" id="tv2-dlg-gift" type="button">🎁 간식 선물 (25 G)</button>
+          <button class="tv2-btn" id="tv2-dlg-talk" type="button"><i class="px-icon" data-icon="chat" data-px="1"></i> 수다 떨기 (친밀도 +1)</button>
+          <button class="tv2-btn is-mint" id="tv2-dlg-gift" type="button"><i class="px-icon" data-icon="gift" data-px="1"></i> 간식 선물 (25 G)</button>
         </div>
       </div>
     </aside>
@@ -114,11 +116,12 @@
     <footer class="tv2-page-credits">Pixel art effects: <a href="https://github.com/patch-gg/pixelfx" target="_blank" rel="noopener">pixelfx</a> by Patch (MIT)</footer>
 
     <nav class="tv2-card tv2-dock" aria-label="타이쿤 핵심 관리 메뉴">
-      <button class="tv2-tab" type="button" data-tab="build" aria-selected="false"><i>🏗️</i><span>배치</span></button>
-      <button class="tv2-tab" type="button" data-tab="menu" aria-selected="false"><i>🍽️</i><span>매점</span></button>
-      <button class="tv2-tab" type="button" data-tab="staff" aria-selected="false"><i>🐾</i><span>직원</span></button>
-      <button class="tv2-tab" type="button" data-tab="wardrobe" aria-selected="false"><i>👕</i><span>옷장</span></button>
-      <button class="tv2-tab" type="button" data-tab="stats" aria-selected="false"><i>📊</i><span>경영</span></button>
+      <button class="tv2-tab" type="button" data-tab="build" aria-selected="false"><i class="px-icon" data-icon="build" data-px="2"></i><span>배치</span></button>
+      <button class="tv2-tab" type="button" data-tab="menu" aria-selected="false"><i class="px-icon" data-icon="menu" data-px="2"></i><span>매점</span></button>
+      <button class="tv2-tab" type="button" data-tab="staff" aria-selected="false"><i class="px-icon" data-icon="staff" data-px="2"></i><span>직원</span></button>
+      <button class="tv2-tab" type="button" data-tab="wardrobe" aria-selected="false"><i class="px-icon" data-icon="wardrobe" data-px="2"></i><span>옷장</span></button>
+      <button class="tv2-tab" type="button" data-tab="stats" aria-selected="false"><i class="px-icon" data-icon="stats" data-px="2"></i><span>경영</span></button>
+      <button class="tv2-tab" type="button" data-tab="achv" aria-selected="false"><i class="tv2-tab-glyph" aria-hidden="true"><svg viewBox="0 0 12 12" width="18" height="18" shape-rendering="crispEdges"><path fill="#5c4742" d="M2 1h8v1h2v3h-1v1h-1v1H8v1H7v2h2v2H3V9h2V7H4V6H2V5H1V4H0V2h2z"/><path fill="#ffd86b" d="M3 2h6v3H8v1H7v1H5V6H4V5H3z"/><path fill="#fff4c2" d="M4 2h1v2H4z"/></svg></i><span>업적</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
     </nav>
 
     <section class="tv2-card tv2-sheet" id="tv2-sheet" hidden>
@@ -131,30 +134,38 @@
 
     <div class="tv2-modal-wrap" id="tv2-onboarding" hidden>
       <div class="tv2-card tv2-modal">
-        <h2>🎉 길모퉁이 PC방 그랜드 오픈!</h2>
-        <p style="margin:0;font-size:12px;color:#70554c;">기존 데이터가 깔끔하게 초기화되었어요. 6석 작은 동네 PC방에서 시작해 최고급 31석 파티라운지로 키워보세요!</p>
+        <h2><i class="px-icon" data-icon="party" data-px="2"></i> 길모퉁이 PC방 그랜드 오픈!</h2>
+        <p style="margin:0;font-size:12px;color:#70554c;">6석 작은 동네 PC방에서 시작해 31석 파티라운지로 키워보세요. 매일 임대료·전기세·일급이 나가니 손익을 꼼꼼히! (개업 1–2일차 임대료 면제)</p>
         <div class="tv2-onboard-preview">
           <canvas id="tv2-onboard-canvas" width="72" height="96"></canvas>
           <div style="display:grid;gap:6px;flex:1;">
             <div style="display:flex;gap:6px;">
-              <button class="tv2-mini-btn" id="tv2-ob-prev" type="button">◀ 종족</button>
-              <button class="tv2-mini-btn" id="tv2-ob-next" type="button">종족 ▶</button>
-              <button class="tv2-btn is-pink" id="tv2-ob-rand" type="button">🎲 랜덤</button>
+              <button class="tv2-mini-btn" id="tv2-ob-prev" type="button"><i class="px-icon" data-icon="arrow_l" data-px="1"></i> 종족</button>
+              <button class="tv2-mini-btn" id="tv2-ob-next" type="button">종족 <i class="px-icon" data-icon="arrow_r" data-px="1"></i></button>
+              <button class="tv2-btn is-pink" id="tv2-ob-rand" type="button"><i class="px-icon" data-icon="dice" data-px="1"></i> 랜덤</button>
             </div>
             <input class="tv2-input" id="tv2-ob-shop" type="text" maxlength="14" value="길모퉁이 PC방" placeholder="PC방 이름">
             <input class="tv2-input" id="tv2-ob-owner" type="text" maxlength="12" value="사장님" placeholder="사장님 닉네임">
           </div>
         </div>
-        <button class="tv2-btn is-mint" id="tv2-ob-start" type="button" style="min-height:42px;font-size:14px;">🚀 200 G로 개업하기!</button>
+        <button class="tv2-btn is-mint" id="tv2-ob-start" type="button" style="min-height:42px;font-size:14px;">300 G로 개업하기!</button>
       </div>
     </div>
 
     <div class="tv2-modal-wrap" id="tv2-ledger" hidden>
-      <div class="tv2-card tv2-modal">
-        <h2>🌙 오늘 영업 정산표</h2>
+      <div class="tv2-card tv2-modal tv2-modal-wide">
+        <h2>오늘 영업 손익계산서</h2>
         <p id="tv2-ledger-sub" style="margin:0;font-size:12px;color:#70554c;"></p>
-        <div class="tv2-ledger-grid" id="tv2-ledger-grid"></div>
-        <button class="tv2-btn is-mint" id="tv2-ledger-next" type="button" style="min-height:42px;font-size:14px;">☀️ 다음 날 영업 시작하기</button>
+        <div class="tv2-pl" id="tv2-ledger-grid"></div>
+        <button class="tv2-btn is-mint" id="tv2-ledger-next" type="button" style="min-height:42px;font-size:14px;">정산 확정 · 다음 날 영업 시작</button>
+      </div>
+    </div>
+
+    <div class="tv2-modal-wrap" id="tv2-notice" hidden>
+      <div class="tv2-card tv2-modal" role="alertdialog" aria-labelledby="tv2-notice-title">
+        <h2 id="tv2-notice-title">알림</h2>
+        <div class="tv2-notice-body" id="tv2-notice-body"></div>
+        <div class="tv2-notice-actions" id="tv2-notice-actions"></div>
       </div>
     </div>
 
@@ -162,14 +173,14 @@
       <div class="tv2-card tv2-cook-card" role="dialog" aria-label="매점 조리 미니게임">
         <div class="tv2-cook-head">
           <div class="tv2-cook-title-wrap">
-            <span class="tv2-cook-icon" id="tv2-cook-icon">🍜</span>
+            <span class="tv2-cook-icon" id="tv2-cook-icon"><i class="px-icon" data-icon="bowl" data-px="2"></i></span>
             <div>
               <strong id="tv2-cook-name">김치 컵라면</strong>
-              <span class="tv2-cook-vip" id="tv2-cook-vip" hidden>👑 VIP 1.6×</span>
+              <span class="tv2-cook-vip" id="tv2-cook-vip" hidden><i class="px-icon" data-icon="crown" data-px="1"></i> VIP 1.6×</span>
             </div>
           </div>
           <div class="tv2-cook-head-right">
-            <span class="tv2-cook-mode-tag" id="tv2-cook-mode">🔥 불조절</span>
+            <span class="tv2-cook-mode-tag" id="tv2-cook-mode"><i class="px-icon" data-icon="fire" data-px="1"></i> 불조절</span>
             <button class="tv2-mini-btn" id="tv2-cook-close" type="button" title="취소">×</button>
           </div>
         </div>
@@ -256,9 +267,9 @@
             <div class="hud-status-row">
               <span class="tycoon-day-clock mono" id="tycoon-clock">Day 1 · 09:00</span>
               <div class="tycoon-speed-group" role="group" aria-label="타이쿤 진행 속도">
-                <button id="tycoon-speed-0" data-tycoon-speed="0" type="button" aria-pressed="false" title="일시정지">⏸</button>
-                <button id="tycoon-speed-1" data-tycoon-speed="1" type="button" aria-pressed="true" title="1배속">▶</button>
-                <button id="tycoon-speed-2" data-tycoon-speed="2" type="button" aria-pressed="false" title="2배속">⏩</button>
+                <button id="tycoon-speed-0" data-tycoon-speed="0" type="button" aria-pressed="false" title="일시정지" aria-label="일시정지"><i class="px-icon" data-icon="pause" data-px="1"></i></button>
+                <button id="tycoon-speed-1" data-tycoon-speed="1" type="button" aria-pressed="true" title="1배속" aria-label="1배속"><i class="px-icon" data-icon="play" data-px="1"></i></button>
+                <button id="tycoon-speed-2" data-tycoon-speed="2" type="button" aria-pressed="false" title="2배속" aria-label="2배속"><i class="px-icon" data-icon="ff" data-px="1"></i></button>
               </div>
               <a class="window-weather mono" id="window-weather" href="https://open-meteo.com/" target="_blank" rel="noopener" aria-label="날씨 출처: Open-Meteo">날씨 확인 중</a>
               <time class="hud-clock mono" id="hud-clock">--:--</time>
@@ -320,7 +331,7 @@
                 <p class="tycoon-dialogue-text" id="tycoon-dialogue-text"></p>
                 <div class="tycoon-dialogue-actions">
                   <button class="tycoon-card-btn" id="tycoon-dialogue-talk" type="button">💬 수다 떨기</button>
-                  <button class="tycoon-card-btn is-active" id="tycoon-dialogue-gift" type="button">🎁 간식 선물 (25 G)</button>
+                  <button class="tycoon-card-btn is-active" id="tycoon-dialogue-gift" type="button"><i class="px-icon" data-icon="gift" data-px="1"></i> 간식 선물 (25 G)</button>
                 </div>
               </div>
             </div>

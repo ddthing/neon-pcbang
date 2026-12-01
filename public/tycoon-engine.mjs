@@ -1,4 +1,22 @@
-// Pure Tycoon v2 Simulation Engine (shared by Browser Runtime & Node Unit Tests)
+// Pure Tycoon Simulation Engine v3 (shared by Browser Runtime & Node Unit Tests)
+// 경제 규칙: tycoon-economy.mjs · 업적/특성: tycoon-achievements.mjs · 미션: tycoon-quests.mjs · 수치: tycoon-balance.mjs
+import { BALANCE, SAVE_VERSION } from "./tycoon-balance.mjs";
+import {
+  freshLedger, freshEcon, ledgerIncome, payLive, accrue, cogsRate, staffDailyWage, powerPerSession,
+  previewBooks, applyBooks, averageSat,
+} from "./tycoon-economy.mjs";
+export { cogsRate };
+import { freshMeta, ensureMeta, hasPerk, evaluateAchievements } from "./tycoon-achievements.mjs";
+import { rollQuests, questDef, judgeCloseQuests } from "./tycoon-quests.mjs";
+import { applyNoise, zonesWithPartitions, zoneContaining } from "./tycoon-noise.mjs";
+import {
+  freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight,
+} from "./tycoon-pricing.mjs";
+import {
+  freshStaffMgmt, isAbsent, onShift, staffSpeedMult, staffWorked, staffRest, staffOvernight, tipMult,
+} from "./tycoon-staffmgmt.mjs";
+import { freshSnack, orderCost, pickRecipe, setFollowUp, rollTrends, snackOvernight } from "./tycoon-snackbar.mjs";
+import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects } from "./tycoon-events.mjs";
 
 export const WORLD_W = 800;
 export const WORLD_H = 560;
@@ -14,19 +32,20 @@ export const KIOSK_POINT = { x: 352, y: 486 };
 export const STOVE_POINT = { x: COUNTER_BOX.x + 62, y: COUNTER_BOX.y + 26 };
 
 export const SEASONS = [
-  { id: "spring", name: "봄", icon: "🌸", bonusDesc: "벚꽃 피크닉 (+매점 팁)" },
-  { id: "summer", name: "여름", icon: "🌻", bonusDesc: "시원한 바캉스 (+아이스 음료)" },
-  { id: "autumn", name: "가을", icon: "🍁", bonusDesc: "단풍 캠핑 (+좌석 집중 보너스)" },
-  { id: "winter", name: "겨울", icon: "❄️", bonusDesc: "포근한 겨울 (+장시간 이용)" },
+  { id: "spring", name: "봄", icon: "spring", bonusDesc: "벚꽃 피크닉 (+매점 팁)" },
+  { id: "summer", name: "여름", icon: "summer", bonusDesc: "시원한 바캉스 (+아이스 음료)" },
+  { id: "autumn", name: "가을", icon: "autumn", bonusDesc: "단풍 캠핑 (+좌석 집중 보너스)" },
+  { id: "winter", name: "겨울", icon: "winter", bonusDesc: "포근한 겨울 (+장시간 이용)" },
 ];
 
+const R = BALANCE.zoneHourlyRate;
 export const ZONES = [
   {
     id: "starter",
     name: "스타터 홀",
-    cost: 0,
+    cost: BALANCE.zoneCost.starter,
     mult: 1.0,
-    desc: "포근한 6석 기본 PC존 & 오픈키친",
+    desc: `포근한 6석 기본 PC존 & 오픈키친 (시간당 ${R.starter}G · 임대료 ${BALANCE.rent.starter}G/일)`,
     rect: { x: 424, y: 216, w: 168, h: 204 },
     style: "starter",
     seats: [
@@ -41,9 +60,9 @@ export const ZONES = [
   {
     id: "solo",
     name: "1인 집중 부스",
-    cost: 900,
+    cost: BALANCE.zoneCost.solo,
     mult: 1.35,
-    desc: "프라이빗 파스텔 핑크 1인실 (4석 · 수익 1.35×)",
+    desc: `프라이빗 파스텔 핑크 1인실 (4석 · 시간당 ${R.solo}G · 임대료 +${BALANCE.rent.solo}G/일)`,
     rect: { x: 24, y: 58, w: 176, h: 248 },
     style: "solo",
     seats: [
@@ -56,9 +75,9 @@ export const ZONES = [
   {
     id: "couple",
     name: "2인 커플존",
-    cost: 1800,
+    cost: BALANCE.zoneCost.couple,
     mult: 1.45,
-    desc: "민트 파스텔 커플 트윈 부스 (4석 · 수익 1.45×)",
+    desc: `민트 파스텔 커플 트윈 부스 (4석 · 시간당 ${R.couple}G · 임대료 +${BALANCE.rent.couple}G/일)`,
     rect: { x: 612, y: 58, w: 164, h: 248 },
     style: "couple",
     seats: [
@@ -71,9 +90,9 @@ export const ZONES = [
   {
     id: "guild",
     name: "5인 길드 원형 테이블",
-    cost: 3200,
+    cost: BALANCE.zoneCost.guild,
     mult: 1.55,
-    desc: "다 같이 모여 게임하는 5인 팔각 테이블 (수익 1.55×)",
+    desc: `다 같이 모여 게임하는 5인 팔각 테이블 (시간당 ${R.guild}G · 임대료 +${BALANCE.rent.guild}G/일)`,
     rect: { x: 218, y: 216, w: 160, h: 160 },
     style: "guild",
     seats: [
@@ -87,9 +106,9 @@ export const ZONES = [
   {
     id: "island",
     name: "6인 그룹 아일랜드",
-    cost: 5200,
+    cost: BALANCE.zoneCost.island,
     mult: 1.65,
-    desc: "북측 대형 6인 아일랜드석 & LAN 허브 (수익 1.65×)",
+    desc: `북측 대형 6인 아일랜드석 & LAN 허브 (시간당 ${R.island}G · 임대료 +${BALANCE.rent.island}G/일)`,
     rect: { x: 218, y: 58, w: 368, h: 140 },
     style: "island",
     seats: [
@@ -104,9 +123,9 @@ export const ZONES = [
   {
     id: "vip",
     name: "VIP 파티 라운지",
-    cost: 8500,
+    cost: BALANCE.zoneCost.vip,
     mult: 1.85,
-    desc: "하트·별·곰돌이 러그와 최상급 6인 파티룸 (수익 1.85×)",
+    desc: `하트·별·곰돌이 러그와 최상급 6인 파티룸 (시간당 ${R.vip}G · 임대료 +${BALANCE.rent.vip}G/일)`,
     rect: { x: 24, y: 322, w: 184, h: 208 },
     style: "vip",
     seats: [
@@ -124,74 +143,123 @@ export const FURNITURE_CATALOG = [
   { id: "bear_rug", name: "곰돌이 러그", category: "rug", cost: 60, decor: 8, w: 2, h: 2, desc: "바닥 아무 곳에나 놓을 수 있는 포근한 곰돌이 러그" },
   { id: "heart_rug", name: "하트 러그", category: "rug", cost: 75, decor: 10, w: 2, h: 2, desc: "사랑스러운 베이비 핑크 하트 러그" },
   { id: "star_rug", name: "별빛 러그", category: "rug", cost: 85, decor: 12, w: 2, h: 2, desc: "버터 옐로우 반짝 별 러그" },
-  { id: "paw_trail", name: "고양이 발바닥 데코", category: "rug", cost: 40, decor: 5, w: 1, h: 1, desc: "복도에 놓으면 귀여운 🐾 발자국 타일" },
+  { id: "paw_trail", name: "고양이 발바닥 데코", category: "rug", cost: 40, decor: 5, w: 1, h: 1, desc: "복도에 놓으면 귀여운 발자국 타일" },
   { id: "plant_pot", name: "몬스테라 화분", category: "prop", cost: 55, decor: 7, w: 1, h: 2, desc: "매장 공기를 상쾌하게 해주는 화분" },
   { id: "floor_lamp", name: "달빛 플로어 램프", category: "prop", cost: 90, decor: 11, w: 1, h: 2, desc: "밤·노을 시간대에 따스한 불빛을 밝혀요" },
   { id: "bookshelf", name: "원목 만화 책장", category: "prop", cost: 130, decor: 15, w: 2, h: 2, desc: "만화책과 공략집이 꽂힌 우드 책장" },
   { id: "arcade_cab", name: "레트로 오락기", category: "prop", cost: 180, decor: 20, w: 1, h: 2, desc: "손님 대기 지루함을 줄이고 팁 확률 상승!" },
   { id: "vending", name: "파스텔 자판기", category: "prop", cost: 160, decor: 18, w: 1, h: 2, desc: "음료 자판기 배치 시 매점 인기도 보너스" },
   { id: "garland_set", name: "파스텔 가랜드 전구", category: "rug", cost: 110, decor: 14, w: 2, h: 1, desc: "매장 상단에 알록달록 가랜드와 야간 꼬마전구 장식" },
+  // ── 업적 보상 기능성 가구 (meta.unlocks.furniture 에 있어야 배치 가능) ──
+  { id: "induction", name: "업소용 인덕션", category: "prop", cost: 220, decor: 4, w: 1, h: 1, reward: true, desc: "불조절·붓기 조리의 GOOD 구간이 넓어져요 (+6)" },
+  { id: "golden_ladle", name: "황금 국자", category: "prop", cost: 150, decor: 6, w: 1, h: 1, reward: true, desc: "PERFECT 구간 +4, 3콤보 제한시간 +0.4초" },
+  { id: "pro_cooler", name: "고성능 쿨러", category: "prop", cost: 260, decor: 3, w: 1, h: 1, reward: true, desc: "놓인 구역의 블루스크린 확률 −40%" },
+  { id: "self_kiosk", name: "셀프 키오스크", category: "prop", cost: 320, decor: 6, w: 1, h: 2, reward: true, desc: "주문 대기로 깎이는 만족도 −20%" },
+  { id: "red_carpet", name: "VIP 레드카펫", category: "rug", cost: 300, decor: 30, w: 2, h: 2, reward: true, desc: "고급스러운 레드카펫 (인테리어 +30)" },
+  { id: "rest_sofa", name: "휴게실 소파", category: "prop", cost: 240, decor: 12, w: 2, h: 1, reward: true, desc: "배치하면 알바 피로 회복 속도 ×2" },
+  { id: "sound_panel", name: "흡음 패널", category: "prop", cost: 200, decor: 6, w: 1, h: 2, reward: true, desc: "3타일 안 구역의 소음 방출 −1 · 유지비 10G/일" },
+  // ── Phase 2 소음 대응 가구 ──
+  { id: "partition", name: "방음 파티션", category: "prop", cost: 140, decor: 2, w: 1, h: 2, absorb: 0.35, desc: "두 구역 사이에 두면 소음 35% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
+  { id: "partition2", name: "방음 파티션 II", category: "prop", cost: 260, decor: 4, w: 1, h: 2, absorb: 0.55, reward: true, desc: "소음 55% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
+  { id: "white_noise", name: "화이트노이즈 기계", category: "prop", cost: 120, decor: 2, w: 1, h: 1, desc: "놓인 구역의 소음 허용치 +1 · 전기 +6G/일" },
 ];
 
+export function isFurnitureUnlocked(state, itemOrId) {
+  const def = typeof itemOrId === "string" ? FURNITURE_CATALOG.find((f) => f.id === itemOrId) : itemOrId;
+  if (!def) return false;
+  return !def.reward || Boolean(state.meta?.unlocks?.furniture?.includes(def.id));
+}
+
 export const COOK_QUALITY = {
-  perfect: { id: "perfect", mult: 1.4, bonusHearts: 3, label: "✨ PERFECT!", sound: "level" },
-  good: { id: "good", mult: 1.0, bonusHearts: 0, label: "👍 GOOD!", sound: "coin" },
-  miss: { id: "miss", mult: 0.6, bonusHearts: -1, label: "💨 살짝 탐", sound: "clean" },
+  perfect: { id: "perfect", mult: 1.4, bonusHearts: 3, label: "PERFECT!", sound: "level" },
+  good: { id: "good", mult: 1.0, bonusHearts: 0, label: "GOOD!", sound: "coin" },
+  miss: { id: "miss", mult: 0.6, bonusHearts: -1, label: "살짝 탐", sound: "clean" },
 };
 
 export const RECIPES = [
   {
     id: "cup_ramen", name: "김치 컵라면", unlockCost: 0, basePrice: 24, baseExp: 12,
     desc: "PC방 영원한 스테디셀러",
-    cookMode: "timing", cookIcon: "🍜", cookHint: "황금 불조절 구간에 딱 맞춰 멈추세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "황금 불조절 구간에 딱 맞춰 멈추세요!",
     cookSpeed: 1.05, perfectRange: [42, 58], goodRange: [28, 72],
   },
   {
     id: "iced_tea", name: "복숭아 아이스티", unlockCost: 0, basePrice: 22, baseExp: 10,
     desc: "달콤 시원한 기본 샷추 음료",
-    cookMode: "pour", cookIcon: "🧋", cookHint: "꾹 눌러서 황금 눈금선에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "tea", cookHint: "꾹 눌러서 황금 눈금선에 맞춰 떼세요!",
     cookSpeed: 0.62, perfectRange: [70, 84], goodRange: [54, 92],
   },
   {
     id: "jjagyechi", name: "짜계치 (짜파+계란+치즈)", unlockCost: 280, basePrice: 40, baseExp: 18,
     desc: "황금 레시피 고단가 시그니처 메뉴",
-    cookMode: "timing", cookIcon: "🍳", cookHint: "반숙 계란 황금 타이밍에 멈추세요!",
+    cookMode: "timing", cookIcon: "pan", cookHint: "반숙 계란 황금 타이밍에 멈추세요!",
     cookSpeed: 1.25, perfectRange: [44, 56], goodRange: [30, 70],
   },
   {
     id: "bungeoppang", name: "슈크림 붕어빵", unlockCost: 440, basePrice: 44, baseExp: 20,
     desc: "바삭하고 달콤한 힐링 간식",
-    cookMode: "sequence", cookIcon: "🐟", cookHint: "표시된 3단계를 순서대로 톡톡 탭하세요!",
-    cookSteps: [["🥣", "반죽"], ["🍮", "슈크림"], ["🔥", "뒤집기"]], cookTimeLimit: 3.6,
+    cookMode: "sequence", cookIcon: "fish", cookHint: "표시된 3단계를 순서대로 톡톡 탭하세요!",
+    cookSteps: [["mix", "반죽"], ["pudding", "슈크림"], ["fire", "뒤집기"]], cookTimeLimit: 3.6,
   },
   {
     id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 680, basePrice: 56, baseExp: 24,
     desc: "든든한 한 끼로 높은 수익!",
-    cookMode: "timing", cookIcon: "🍗", cookHint: "바삭한 치킨 황금 불조절에 멈추세요!",
+    cookMode: "timing", cookIcon: "drumstick", cookHint: "바삭한 치킨 황금 불조절에 멈추세요!",
     cookSpeed: 1.35, perfectRange: [44, 56], goodRange: [31, 69],
   },
   {
     id: "eolbaksa", name: "얼박사 (에너지 콤보)", unlockCost: 860, basePrice: 52, baseExp: 22,
     desc: "밤샘 게이머들이 찾는 필수 드링크",
-    cookMode: "pour", cookIcon: "⚡", cookHint: "얼음+박카스+사이다 황금 비율에 떼세요!",
+    cookMode: "pour", cookIcon: "bolt", cookHint: "얼음+박카스+사이다 황금 비율에 떼세요!",
     cookSpeed: 0.72, perfectRange: [72, 84], goodRange: [56, 92],
   },
   {
     id: "ashatchu", name: "아샷추 얼음가득", unlockCost: 1050, basePrice: 54, baseExp: 24,
     desc: "고정 팬층이 두터운 스페셜 음료",
-    cookMode: "pour", cookIcon: "☕", cookHint: "에스프레소 샷 황금 라인에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "coffee", cookHint: "에스프레소 샷 황금 라인에 맞춰 떼세요!",
     cookSpeed: 0.76, perfectRange: [73, 85], goodRange: [58, 92],
   },
   {
     id: "seasonal_special", name: "계절 한정 스페셜", unlockCost: 1450, basePrice: 80, baseExp: 32,
     desc: "계절마다 바뀌는 스페셜 메뉴 (최고 수익!)",
-    cookMode: "sequence", cookIcon: "✨", cookHint: "스페셜 토핑 3단계를 순서대로 완성하세요!",
-    cookSteps: [["🍽️", "접시"], ["🍓", "제철토핑"], ["✨", "마무리"]], cookTimeLimit: 3.3,
+    cookMode: "sequence", cookIcon: "sparkle", cookHint: "스페셜 토핑 3단계를 순서대로 완성하세요!",
+    cookSteps: [["plate", "접시"], ["berry", "제철토핑"], ["sparkle", "마무리"]], cookTimeLimit: 3.3,
+  },
+  {
+    id: "night_ramen", name: "야식 라면 (비밀 레시피)", unlockCost: 0, basePrice: 46, baseExp: 20, secret: true,
+    desc: "히든 업적으로만 얻는 심야 한정 비밀 레시피",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "새벽 감성 황금 불조절에 멈추세요!",
+    cookSpeed: 1.15, perfectRange: [44, 57], goodRange: [30, 71],
   },
 ];
 
+export function isRecipeAvailable(state, def) {
+  return !def.secret || Boolean(state.meta?.unlocks?.recipes?.includes(def.id));
+}
+
 export function getCookingSpec(recipeId) {
   return RECIPES.find((r) => r.id === recipeId) || RECIPES[0];
+}
+
+function hasPlaced(state, itemId) {
+  return (state.placedFurniture || []).some((f) => f.itemId === itemId);
+}
+
+/** 배치된 기능성 가구(인덕션·황금 국자)를 반영한 조리 판정 범위 */
+export function getCookingSpecFor(state, recipeId) {
+  const base = getCookingSpec(recipeId);
+  const induction = hasPlaced(state, "induction");
+  const ladle = hasPlaced(state, "golden_ladle");
+  if (!induction && !ladle) return base;
+  const spec = { ...base };
+  if (spec.goodRange && spec.perfectRange) {
+    const gPad = induction ? 3 : 0;
+    const pPad = ladle ? 2 : 0;
+    spec.goodRange = [Math.max(0, base.goodRange[0] - gPad), Math.min(100, base.goodRange[1] + gPad)];
+    spec.perfectRange = [Math.max(0, base.perfectRange[0] - pPad), Math.min(100, base.perfectRange[1] + pPad)];
+  }
+  if (spec.cookMode === "sequence" && ladle) spec.cookTimeLimit = (base.cookTimeLimit || 3.4) + 0.4;
+  return spec;
 }
 
 export function evaluateCookingGauge(value, spec) {
@@ -209,7 +277,7 @@ export function evaluateCookingSequence({ completed = false, mistakes = 0, remai
 }
 
 export function pcUpgradeCost(zone, tier) {
-  return tier === 1 ? Math.round(450 * zone.mult) : Math.round(1100 * zone.mult);
+  return Math.round(BALANCE.pcUpgradeBase[tier === 1 ? 0 : 1] * zone.mult);
 }
 
 export function recipeUpgradeCost(def, lv) {
@@ -221,31 +289,25 @@ export function recipeSellPrice(def, lv) {
 }
 
 export const STAFF_TYPES = [
-  { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: 480, stepCost: 390, maxLv: 3, wage: 75, speed: 68, desc: "직접 걸어다니며 손님 주문을 서빙해요!" },
-  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: 420, stepCost: 350, maxLv: 3, wage: 65, speed: 62, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
-  { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: 560, stepCost: 450, maxLv: 3, wage: 90, speed: 70, desc: "고장난 블루스크린 PC를 빠르게 수리해요!" },
-  { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: 750, stepCost: 550, maxLv: 3, wage: 120, speed: 54, desc: "손님 팁 +20% 및 추가 단골 손님 유치!" },
+  { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: BALANCE.hireCost.cat_server, stepCost: BALANCE.hireStepCost.cat_server, maxLv: 3, wage: BALANCE.wage.cat_server, speed: 68, desc: "직접 걸어다니며 손님 주문을 서빙해요!" },
+  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: BALANCE.hireCost.bear_cleaner, stepCost: BALANCE.hireStepCost.bear_cleaner, maxLv: 3, wage: BALANCE.wage.bear_cleaner, speed: 62, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
+  { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: BALANCE.hireCost.tech_squirrel, stepCost: BALANCE.hireStepCost.tech_squirrel, maxLv: 3, wage: BALANCE.wage.tech_squirrel, speed: 70, desc: "고장난 블루스크린 PC를 빠르게 수리해요!" },
+  { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: BALANCE.hireCost.dog_manager, stepCost: BALANCE.hireStepCost.dog_manager, maxLv: 3, wage: BALANCE.wage.dog_manager, speed: 54, desc: "동시 손님 +1/Lv · 손님 유입 가속 · 팁 +20%/Lv" },
 ];
+
+export { staffDailyWage };
 
 export const TOWN_CHARACTERS = [
   { id: "town:minji", name: "민지", role: "봄소풍 학생", avatar: "010545", lines: ["오늘 여기 PC 너무 부드러운데요?", "인테리어 진짜 포근해요!"] },
-  { id: "town:ruby", name: "루비", role: "토끼 단골", avatar: "300545", lines: ["1인 집중 부스 완전 내 취향~🌸", "하트 러그 위가 제일 포근해!"] },
+  { id: "town:ruby", name: "루비", role: "토끼 단골", avatar: "300545", lines: ["1인 집중 부스 완전 내 취향~", "하트 러그 위가 제일 포근해!"] },
   { id: "town:coco", name: "코코", role: "밤샘 게이머", avatar: "7009a3", lines: ["짜계치 냄새 때문에 또 왔어요!", "여기 의자가 진짜 푹신하네"] },
   { id: "town:mochi", name: "모찌", role: "잠옷 아가씨", avatar: "100350", lines: ["잠옷 입고 와도 편한 동네 PC방~", "고양이 알바생 너무 귀여워요!"] },
-  { id: "town:bambi", name: "밤비", role: "캠핑 마니아", avatar: "800899", lines: ["따뜻한 커피 한 잔 부탁해요☕", "5인 길드전 여기서 해야겠어요!"] },
+  { id: "town:bambi", name: "밤비", role: "캠핑 마니아", avatar: "800899", lines: ["따뜻한 커피 한 잔 부탁해요", "5인 길드전 여기서 해야겠어요!"] },
   { id: "town:jihoon", name: "지훈", role: "펭귄 프로그래머", avatar: "942899", lines: ["코딩하다 막혀서 게임하러 왔어요", "모니터 색감이 너무 좋네요!"] },
   { id: "town:yujin", name: "유진", role: "돌고래 서퍼", avatar: "a126d2", lines: ["여름 바캉스 튜브 어때요?", "얼박사 한 잔이면 승급전 각!"] },
   { id: "town:siwoo", name: "시우", role: "호랑이 셰프", avatar: "635b60", lines: ["오픈키친 라면 퀄리티 실화냐!", "6인 아일랜드에서 팟 구해요~"] },
-  { id: "town:taeyang", name: "태양", role: "기린 산타", avatar: "553fc3", lines: ["사장님 센스가 날마다 좋아지네요!", "VIP 라운지 분위기 최고예요✨"] },
+  { id: "town:taeyang", name: "태양", role: "기린 산타", avatar: "553fc3", lines: ["사장님 센스가 날마다 좋아지네요!", "VIP 라운지 분위기 최고예요"] },
   { id: "town:yerin", name: "예린", role: "할로윈 곰돌이", avatar: "234eb8", lines: ["우리 길드 다 여기로 모이기로 했어요!", "단풍잎/벚꽃 뷰가 너무 예쁘다~"] },
-];
-
-export const QUEST_TEMPLATES = [
-  { id: "serve", title: "손님 간식 주문 서빙", goal: 3, gold: 55, hearts: 8, exp: 35 },
-  { id: "clean", title: "빈 자리 반짝 청소", goal: 2, gold: 45, hearts: 6, exp: 25 },
-  { id: "talk", title: "손님과 수다 떨기", goal: 2, gold: 50, hearts: 10, exp: 30 },
-  { id: "repair", title: "고장난 PC 점검 수리", goal: 1, gold: 60, hearts: 7, exp: 35 },
-  { id: "decor", title: "가구 배치 또는 업그레이드", goal: 1, gold: 75, hearts: 10, exp: 40 },
 ];
 
 const SEAT_MAP = new Map();
@@ -274,15 +336,15 @@ export function bossSkin(state) {
   return !state?.avatar || state.avatar === DEFAULT_AVATAR ? "cat" : "custom";
 }
 
-export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = "사장님", avatar = DEFAULT_AVATAR, bossSkin: skin = null } = {}) {
-  const avatarCode = /^[0-9a-f]{6}$/i.test(avatar) ? avatar.toLowerCase() : DEFAULT_AVATAR;
-  return {
-    version: 2,
+export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = "사장님", avatar = DEFAULT_AVATAR, bossSkin: skin = null, meta = null, perksEquipped = null } = {}) {
+  const avatarCode = /^[0-9a-f]{6}$/i.test(avatar || "") ? avatar.toLowerCase() : DEFAULT_AVATAR;
+  const state = {
+    version: SAVE_VERSION,
     shopName,
     ownerName,
     avatar: avatarCode,
     bossSkin: skin === "cat" || skin === "custom" ? skin : (avatarCode === DEFAULT_AVATAR ? "cat" : "custom"),
-    gold: 200,
+    gold: BALANCE.startGold,
     hearts: 30,
     level: 1,
     exp: 0,
@@ -290,7 +352,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     seasonIndex: 0,
     minutes: 9 * 60,
     speed: 1,
-    totalEarned: 0,
+    totalEarned: 0, // 이 매장의 v3 누적 매출 (랭킹 점수)
     combo: 0,
     comboUntil: 0,
     unlockedZones: ["starter"],
@@ -306,17 +368,45 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     customers: [],
     boss: { x: 420, y: 486, dir: "down", targetX: 420, targetY: 486 },
     friendships: {},
-    quests: [
-      { ...QUEST_TEMPLATES[0], progress: 0, claimed: false },
-      { ...QUEST_TEMPLATES[1], progress: 0, claimed: false },
-      { ...QUEST_TEMPLATES[2], progress: 0, claimed: false },
-    ],
-    dayLedger: { seats: 0, orders: 0, repairClean: 0, bonus: 0, staffWage: 0, served: 0, cleaned: 0, repaired: 0 },
-    stats: { served: 0, cleaned: 0, repaired: 0, attendanceDay: 0 },
+    quests: rollQuests(1, 1),
+    ledger: freshLedger(),
+    econ: freshEcon(1),
+    stats: { served: 0, cleaned: 0, repaired: 0 },
+    meta: meta || freshMeta(),
+    perksEquipped: Array.isArray(perksEquipped) ? [...perksEquipped] : [],
+    closure: null,
+    // Phase 2
+    pricing: freshPricing(),
+    licenses: freshLicenses(),
+    staffMgmt: freshStaffMgmt(),
+    snack: freshSnack(),
+    event: null,
+    eventsMeta: freshEventsMeta(),
+    noiseAcc: 0,
     events: [], // ephemeral popups pushed on state step for UI/renderer consumption
     spawnCooldown: 1.0,
     nextUid: 10,
   };
+  ensureMeta(state);
+  for (const id of state.meta.unlocks.recipes || []) if (!state.recipes[id]) state.recipes[id] = 1;
+  return state;
+}
+
+/** 폐업 후 새 매장: 업적·특성·해금·누적 통계·친밀도는 유지 */
+export function startNewStore(prev, { shopName, ownerName } = {}) {
+  const meta = ensureMeta(prev);
+  meta.stats.stores = (meta.stats.stores || 1) + 1;
+  meta.migrationNotice = false;
+  const next = createCleanState({
+    shopName: shopName || prev.shopName,
+    ownerName: ownerName || prev.ownerName,
+    avatar: prev.avatar,
+    bossSkin: prev.bossSkin,
+    meta,
+    perksEquipped: prev.perksEquipped,
+  });
+  next.friendships = prev.friendships || {};
+  return next;
 }
 
 export function expForLevel(lv) {
@@ -336,7 +426,10 @@ export function computeReputation(state) {
   const zonesScore = (state.unlockedZones?.length || 1) * 0.25;
   const decorBonus = Math.min(1.5, computeDecorScore(state) / 140);
   const heartBonus = Math.min(1.2, (state.hearts || 0) / 250);
-  const raw = Math.max(1.0, Math.min(5.0, 2.0 + zonesScore + decorBonus + heartBonus));
+  const sat = averageSat(state);
+  const satBonus = sat === null ? 0 : Math.max(-0.5, Math.min(0.5, (sat - 70) / 40));
+  const perk = hasPerk(state, "viral") ? 0.2 : 0;
+  const raw = Math.max(1.0, Math.min(5.0, 2.0 + zonesScore + decorBonus + heartBonus + satBonus + perk));
   return Math.round(raw * 10) / 10;
 }
 
@@ -354,31 +447,50 @@ export function getUnlockedSeats(state) {
   return list;
 }
 
+/** 손님 동시 수용 상한 */
+export function maxGuests(state) {
+  const seats = getUnlockedSeats(state).length;
+  const managerLv = state.staffHired?.dog_manager || 0;
+  const rep = computeReputation(state);
+  return Math.min(seats, 2 + Math.floor(state.level / 3) + managerLv + Math.max(0, Math.floor(rep - 2)));
+}
+
+function zoneAtTile(tx, ty) {
+  const cx = tx * TILE + 8, cy = ty * TILE + 8;
+  return ZONES.find((z) => cx >= z.rect.x && cx < z.rect.x + z.rect.w && cy >= z.rect.y && cy < z.rect.y + z.rect.h)?.id || null;
+}
+
+function bluescreenChance(state, zoneId) {
+  const tier = Math.max(1, Math.min(3, state.zonePcTier?.[zoneId] || 1));
+  let p = BALANCE.bluescreenChance[tier - 1];
+  const cooled = (state.placedFurniture || []).some((f) => f.itemId === "pro_cooler" && zoneAtTile(f.tx, f.ty) === zoneId);
+  if (cooled) p *= 0.6;
+  return p;
+}
+
 function addEvent(state, ev) {
   if (!state.events) state.events = [];
   state.events.push({ id: "ev-" + (++state.nextUid), ...ev });
 }
 
-function award(state, { gold = 0, hearts = 0, exp = 0, ledgerKey = null, x = null, y = null, text = null, sound = null, fx = null }) {
+/** 보상 지급. inc 가 있으면 장부 수입·누적 매출에 기록 */
+function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y = null, text = null, icon = null, sound = null, fx = null, auto = false }) {
   state.gold += gold;
   state.hearts += hearts;
   state.exp += exp;
-  if (gold > 0) state.totalEarned += gold;
-  if (ledgerKey && gold > 0) state.dayLedger[ledgerKey] = (state.dayLedger[ledgerKey] || 0) + gold;
+  if (gold > 0 && inc) {
+    ledgerIncome(state, inc, gold);
+    state.totalEarned += gold;
+    state.meta.stats.earned += gold;
+  }
   while (state.exp >= expForLevel(state.level)) {
     state.exp -= expForLevel(state.level);
     state.level += 1;
-    addEvent(state, { kind: "level", x: WORLD_W / 2, y: 180, text: `🎉 카페 Lv.${state.level} 달성!`, sound: "level" });
+    addEvent(state, { kind: "level", icon: "party", x: WORLD_W / 2, y: 180, text: `카페 Lv.${state.level} 달성!`, sound: "level" });
   }
   if (x !== null && y !== null && text) {
-    addEvent(state, { kind: gold > 0 ? "gold" : "heart", x, y, text, sound, ...(fx ? { fx } : {}) });
+    addEvent(state, { kind: gold > 0 ? "gold" : "heart", icon, x, y, text, sound, ...(auto ? { auto: true } : {}), ...(fx ? { fx } : {}) });
   }
-}
-
-function bumpQuest(state, id, n = 1) {
-  const q = state.quests?.find((item) => item.id === id);
-  if (!q || q.claimed) return;
-  q.progress = Math.min(q.goal, q.progress + n);
 }
 
 export function unlockZone(state, zoneId) {
@@ -392,11 +504,12 @@ export function unlockZone(state, zoneId) {
     exp: 60,
     x: zone.rect.x + zone.rect.w / 2,
     y: zone.rect.y + zone.rect.h / 2,
-    text: `✨ ${zone.name} 오픈!`,
+    text: `${zone.name} 오픈!`,
+    icon: "party",
     sound: "level",
     fx: "unlock",
   });
-  bumpQuest(state, "decor", 1);
+  evaluateAchievements(state);
   return { ok: true, zone };
 }
 
@@ -419,17 +532,21 @@ export function canPlaceFurniture(state, itemId, tx, ty) {
   return true;
 }
 
+/** 쿠폰이 있으면 다음 가구 1개 무료 */
 export function placeFurniture(state, itemId, tx, ty) {
   const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
   if (!item) return { ok: false, reason: "invalid" };
-  if (state.gold < item.cost) return { ok: false, reason: "gold" };
+  if (!isFurnitureUnlocked(state, item)) return { ok: false, reason: "locked" };
+  const useCoupon = (state.meta?.coupons || 0) > 0;
+  if (!useCoupon && state.gold < item.cost) return { ok: false, reason: "gold" };
   if (!canPlaceFurniture(state, itemId, tx, ty)) return { ok: false, reason: "blocked" };
-  state.gold -= item.cost;
+  if (useCoupon) state.meta.coupons -= 1;
+  else state.gold -= item.cost;
   const entry = { uid: "f-" + (++state.nextUid), itemId, tx, ty };
   state.placedFurniture.push(entry);
-  award(state, { hearts: 3, exp: 15, x: tx * TILE + 8, y: ty * TILE, text: `+${item.name} ✨`, sound: "coin" });
-  bumpQuest(state, "decor", 1);
-  return { ok: true, entry };
+  award(state, { hearts: 3, exp: 15, x: tx * TILE + 8, y: ty * TILE, text: useCoupon ? `${item.name} (쿠폰)` : `+${item.name}`, icon: "hammer", sound: "coin" });
+  evaluateAchievements(state);
+  return { ok: true, entry, coupon: useCoupon };
 }
 
 export function removeFurniture(state, uid) {
@@ -451,25 +568,26 @@ export function upgradeZonePcs(state, zoneId) {
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
   state.zonePcTier[zoneId] = tier + 1;
-  award(state, { hearts: 8, exp: 35, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `🖥️ ${zone.name} Lv.${tier + 1}!`, sound: "level" });
-  bumpQuest(state, "decor", 1);
+  award(state, { hearts: 8, exp: 35, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `${zone.name} PC Lv.${tier + 1}!`, icon: "star", sound: "level" });
   return { ok: true, tier: tier + 1 };
 }
 
 export function unlockOrUpgradeRecipe(state, recipeId) {
   const def = RECIPES.find((r) => r.id === recipeId);
   if (!def) return { ok: false };
+  if (!isRecipeAvailable(state, def)) return { ok: false, reason: "locked" };
   const lv = state.recipes[recipeId] || 0;
   if (lv >= 5) return { ok: false, reason: "max" };
   const cost = recipeUpgradeCost(def, lv);
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
   state.recipes[recipeId] = lv + 1;
-  award(state, { hearts: 4, exp: 20, x: COUNTER_BOX.x + 80, y: COUNTER_BOX.y, text: `🍜 ${def.name} Lv.${lv + 1}`, sound: "level" });
+  award(state, { hearts: 4, exp: 20, x: COUNTER_BOX.x + 80, y: COUNTER_BOX.y, text: `${def.name} Lv.${lv + 1}`, icon: "bowl", sound: "level" });
+  evaluateAchievements(state);
   return { ok: true, level: lv + 1 };
 }
 
-export function hireOrUpgradeStaff(state, typeId, now = Date.now()) {
+export function hireOrUpgradeStaff(state, typeId) {
   const def = STAFF_TYPES.find((s) => s.id === typeId);
   if (!def) return { ok: false };
   const lv = state.staffHired[typeId] || 0;
@@ -489,83 +607,137 @@ export function hireOrUpgradeStaff(state, typeId, now = Date.now()) {
       workTimer: 0,
     });
   }
-  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `🐾 ${def.name} ${lv === 0 ? "채용!" : "Lv." + (lv + 1)}`, sound: "level" });
+  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${def.name} ${lv === 0 ? "채용!" : "Lv." + (lv + 1)}`, icon: "paw", sound: "level" });
+  evaluateAchievements(state);
   return { ok: true, level: lv + 1 };
 }
+
+function customerAt(state, seatId) {
+  const ss = state.seatStates[seatId];
+  if (!ss?.occupantId) return null;
+  return state.customers.find((c) => c.id === ss.occupantId) || null;
+}
+
+const clampSat = (v) => Math.max(0, Math.min(100, v));
 
 export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.now(), cookQuality = "good" } = {}) {
   const ss = state.seatStates[seatId];
   const seat = getSeatDef(seatId);
   if (!ss || !seat) return { ok: false };
 
-  const peakMult = isPeakTime(state.minutes) ? 1.3 : 1.0;
   let comboMult = 1.0;
   if (!byStaff) {
+    state.ledger.manual += 1;
     state.combo = now <= (state.comboUntil || 0) ? (state.combo || 0) + 1 : 1;
     state.comboUntil = now + 5500;
     if (state.combo >= 2) comboMult = Math.min(1.4, 1 + (state.combo - 1) * 0.1);
   }
+  const moveBoss = (dy) => {
+    if (byStaff) return;
+    state.boss.targetX = seat.x;
+    state.boss.targetY = Math.min(WORLD_H - 32, seat.y + dy);
+  };
 
   if (ss.need === "order") {
     const rec = RECIPES.find((r) => r.id === ss.recipeId) || RECIPES[0];
     const rLv = state.recipes[rec.id] || 1;
-    const vipMult = ss.vip ? 1.6 : 1.0;
-    const qDef = byStaff ? COOK_QUALITY.good : (COOK_QUALITY[cookQuality] || COOK_QUALITY.good);
-    const gold = Math.max(1, Math.round(recipeSellPrice(rec, rLv) * vipMult * peakMult * comboMult * qDef.mult));
+    const cust = customerAt(state, seatId);
+    const vipMult = ss.vip ? BALANCE.vipOrderMult : 1.0;
+    const regMult = cust?.regular ? BALANCE.regularOrderMult : 1.0;
+    // 알바는 항상 GOOD, 피로 실수(cookQuality "miss")만 예외
+    const qDef = byStaff ? (cookQuality === "miss" ? COOK_QUALITY.miss : COOK_QUALITY.good) : (COOK_QUALITY[cookQuality] || COOK_QUALITY.good);
+    const price = recipeSellPrice(rec, rLv);
+    const setMult = ss.set ? BALANCE.snack.setDiscount : 1;
+    const gold = Math.max(1, Math.round(price * setMult * vipMult * regMult * comboMult * qDef.mult));
+    const { cost: cogs } = orderCost(state, rec.id, price);
     const hearts = Math.max(0, (ss.vip ? 9 : 4) + qDef.bonusHearts);
+    const wasSet = Boolean(ss.set);
     ss.need = null;
     ss.recipeId = null;
     ss.vip = false;
-    state.dayLedger.served += 1;
+    ss.set = false;
+    state.ledger.served += 1;
     state.stats.served += 1;
-    bumpQuest(state, "serve", 1);
-    const comboSuffix = !byStaff && state.combo >= 2 ? ` (🔥${state.combo}콤보!)` : "";
-    const qualityPrefix = qDef.id === "perfect" ? "✨PERFECT! " : qDef.id === "miss" ? "💨살짝 탐 " : "";
-    const label = `${qualityPrefix}+${gold}G${comboSuffix}`;
-    award(state, { gold, hearts, exp: rec.baseExp, ledgerKey: "orders", x: seat.x, y: seat.y - 26, text: label, sound: qDef.sound, fx: "coin" });
-    if (!byStaff) {
-      state.boss.targetX = seat.x;
-      state.boss.targetY = Math.min(WORLD_H - 32, seat.y + 16);
+    state.meta.stats.served += 1;
+    if (isNight(state)) state.ledger.nightInc += gold;
+    if (cust) {
+      cust.sat = clampSat(cust.sat + BALANCE.sat.cook[qDef.id] + (wasSet ? BALANCE.snack.setSat : 0));
+      if (!wasSet) {
+        const follow = setFollowUp(state, rec.id);
+        if (follow) cust.followUp = { recipeId: follow, at: cust.elapsed + 2 };
+      }
     }
-    return { ok: true, kind: "order", gold, quality: qDef.id };
+    if (!byStaff && qDef.id === "perfect" && rec.id === "cup_ramen" && isNight(state)) state.meta.stats.midnightRamen = 1;
+    if (!byStaff) {
+      const m = state.meta.stats;
+      if (qDef.id === "perfect") {
+        state.ledger.perfect += 1;
+        m.perfectRun += 1;
+        m.maxPerfectRun = Math.max(m.maxPerfectRun, m.perfectRun);
+      } else {
+        m.perfectRun = 0;
+      }
+    }
+    const comboSuffix = !byStaff && state.combo >= 2 ? ` (${state.combo}콤보)` : "";
+    const qualityPrefix = qDef.id === "perfect" ? "PERFECT " : qDef.id === "miss" ? "살짝 탐 " : "";
+    award(state, { gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: byStaff ? `+${gold}G` : `${qualityPrefix}+${gold}G${comboSuffix}`, icon: byStaff ? "bowl" : ({ perfect: "sparkle", good: "check", miss: "poof" })[qDef.id], sound: qDef.sound, fx: "coin", auto: byStaff });
+    payLive(state, "cogs", cogs);
+    let tip = 0;
+    if (!byStaff && qDef.id === "perfect") {
+      tip = BALANCE.tip.perfect;
+      award(state, { gold: tip, inc: "tip" });
+    }
+    moveBoss(16);
+    evaluateAchievements(state);
+    return { ok: true, kind: "order", gold, cogs, tip, quality: qDef.id };
   }
 
   if (ss.need === "repair") {
-    const gold = Math.round(18 * peakMult * comboMult);
     ss.need = null;
-    state.dayLedger.repaired += 1;
+    state.ledger.repaired += 1;
     state.stats.repaired += 1;
-    bumpQuest(state, "repair", 1);
-    award(state, { gold, hearts: 4, exp: 18, ledgerKey: "repairClean", x: seat.x, y: seat.y - 26, text: `🔧 수리 +${gold}G`, sound: "clean", fx: "coin" });
-    if (!byStaff) {
-      state.boss.targetX = seat.x;
-      state.boss.targetY = Math.min(WORLD_H - 32, seat.y + 16);
-    }
-    return { ok: true, kind: "repair", gold };
+    state.meta.stats.repaired += 1;
+    award(state, { hearts: 4, exp: 18, x: seat.x, y: seat.y - 26, text: "수리 완료", icon: "wrench", sound: "clean", fx: "clean", auto: byStaff });
+    moveBoss(16);
+    return { ok: true, kind: "repair", gold: 0 };
   }
 
   if (ss.dirty && !ss.occupantId) {
-    const gold = Math.round(12 * comboMult);
     ss.dirty = false;
-    state.dayLedger.cleaned += 1;
+    state.ledger.cleaned += 1;
     state.stats.cleaned += 1;
-    bumpQuest(state, "clean", 1);
-    award(state, { gold, hearts: 3, exp: 14, ledgerKey: "repairClean", x: seat.x, y: seat.y - 20, text: `🧹 반짝 +${gold}G`, sound: "clean", fx: "clean" });
-    if (!byStaff) {
-      state.boss.targetX = seat.x;
-      state.boss.targetY = Math.min(WORLD_H - 32, seat.y + 14);
-    }
-    return { ok: true, kind: "clean", gold };
+    state.meta.stats.cleaned += 1;
+    award(state, { hearts: 3, exp: 14, x: seat.x, y: seat.y - 20, text: "반짝!", icon: "broom", sound: "clean", fx: "clean", auto: byStaff });
+    moveBoss(14);
+    return { ok: true, kind: "clean", gold: 0 };
   }
   return { ok: false };
 }
 
+/** 영업 중 달성형(count) 미션 보상 수령 */
 export function claimQuest(state, questId) {
   const q = state.quests.find((item) => item.id === questId);
-  if (!q || q.claimed || q.progress < q.goal) return { ok: false };
+  const def = questDef(questId);
+  if (!q || !def || q.claimed || def.kind !== "count") return { ok: false };
+  if ((def.read(state.ledger) || 0) < def.goal) return { ok: false };
   q.claimed = true;
-  award(state, { gold: q.gold, hearts: q.hearts, exp: q.exp, ledgerKey: "bonus", x: 160, y: 120, text: `🎯 미션 완료! +${q.gold}G`, sound: "level" });
+  award(state, { gold: def.gold, hearts: def.hearts, exp: def.exp, inc: "quest", x: 160, y: 120, text: `미션 완료! +${def.gold}G`, icon: "quest", sound: "level" });
   return { ok: true };
+}
+
+/** 실제 날짜 기준 출석 (게임 일차와 무관). dateStr: "YYYY-MM-DD" */
+export function claimAttendance(state, dateStr) {
+  const a = state.meta.attendance;
+  if (!dateStr || a.lastDate === dateStr) return { ok: false, reason: "today" };
+  const prev = new Date(dateStr + "T00:00:00Z");
+  prev.setUTCDate(prev.getUTCDate() - 1);
+  const yesterday = prev.toISOString().slice(0, 10);
+  a.streak = a.lastDate === yesterday ? a.streak + 1 : 1;
+  a.lastDate = dateStr;
+  const coupon = a.streak % BALANCE.attendance.couponEvery === 0;
+  if (coupon) state.meta.coupons += 1;
+  award(state, { gold: BALANCE.attendance.gold, hearts: 2, inc: "quest", x: 400, y: 160, text: `출석 ${a.streak}일째 +${BALANCE.attendance.gold}G`, icon: "gift", sound: "level" });
+  return { ok: true, streak: a.streak, coupon };
 }
 
 export function talkToNpc(state, townId) {
@@ -574,8 +746,8 @@ export function talkToNpc(state, townId) {
   if (f.talkedDay < state.day) {
     f.talkedDay = state.day;
     f.hearts = Math.min(5, f.hearts + 1);
-    bumpQuest(state, "talk", 1);
-    award(state, { hearts: 4, exp: 14, x: state.boss.x, y: state.boss.y - 24, text: "♥ 친밀도 UP!", sound: "heart", fx: "heart" });
+    award(state, { hearts: 4, exp: 14, x: state.boss.x, y: state.boss.y - 24, text: "친밀도 UP!", icon: "heart", sound: "heart", fx: "heart" });
+    evaluateAchievements(state);
     return { ok: true, firstToday: true, hearts: f.hearts };
   }
   return { ok: true, firstToday: false, hearts: f.hearts };
@@ -589,8 +761,8 @@ export function giftNpc(state, townId) {
   state.gold -= 25;
   f.giftedDay = state.day;
   f.hearts = Math.min(5, f.hearts + 1);
-  bumpQuest(state, "talk", 1);
-  award(state, { hearts: 8, exp: 25, x: state.boss.x, y: state.boss.y - 26, text: "🎁 감동! ❤️+8", sound: "level", fx: "heart" });
+  award(state, { hearts: 8, exp: 25, x: state.boss.x, y: state.boss.y - 26, text: "감동! 인기도 +8", icon: "gift", sound: "level", fx: "heart" });
+  evaluateAchievements(state);
   return { ok: true, hearts: f.hearts };
 }
 
@@ -610,17 +782,124 @@ function movePoint(entity, tx, ty, speed, dt) {
   return false;
 }
 
-export function stepSimulation(state, dtSec, now = Date.now()) {
-  if (state.speed === 0) return { endOfDay: false };
-  const effDt = Math.min(0.25, dtSec) * state.speed;
+function pickTownCharacter(state) {
+  const regs = state.meta?.unlocks?.regulars || [];
+  const chance = BALANCE.regularPickChance * (hasPerk(state, "ledgerbook") ? 1.25 : 1);
+  if (regs.length && Math.random() < chance) {
+    const present = new Set(state.customers.map((c) => c.townId));
+    const avail = regs.filter((id) => !present.has(id));
+    if (avail.length) {
+      const t = TOWN_CHARACTERS.find((x) => x.id === avail[Math.floor(Math.random() * avail.length)]);
+      if (t) return { town: t, regular: true };
+    }
+  }
+  return { town: TOWN_CHARACTERS[Math.floor(Math.random() * TOWN_CHARACTERS.length)], regular: false };
+}
 
-  // Advance clock (~2.2 sec real = 10 in-game mins at 1x -> 1 day 09:00..24:00 takes ~3.3 min)
-  state.minutes += effDt * 4.6;
-  if (state.minutes >= 24 * 60) {
-    state.minutes = 24 * 60;
+/** 좌석 하나에 손님 입장 (일반 스폰·단체 예약 공용) */
+export function spawnCustomerAt(state, seat, { sat = null, group = false } = {}) {
+  const { town, regular } = pickTownCharacter(state);
+  const uid = "cust-" + (++state.nextUid);
+  state.seatStates[seat.id] = { occupantId: uid, need: null, recipeId: null, vip: false, dirty: false, progress: 0 };
+  const decorSat = Math.min(BALANCE.sat.decorMax, computeDecorScore(state) / BALANCE.sat.decorDiv);
+  const terms = arrivalTerms(state);
+  const stay = (BALANCE.stay.min + Math.random() * BALANCE.stay.spread) * (terms.pass ? BALANCE.night.passStayMult : 1);
+  const c = {
+    id: uid,
+    townId: town.id,
+    name: town.name,
+    role: town.role,
+    avatar: town.avatar,
+    lines: town.lines,
+    regular,
+    group,
+    ...terms,
+    seatId: seat.id,
+    state: "entering",
+    x: ENTRANCE.x + (Math.random() * 24 - 12),
+    y: ENTRANCE.y,
+    dir: "up",
+    stayDuration: stay,
+    elapsed: 0,
+    needChecked: false,
+    sat: clampSat(sat ?? (BALANCE.sat.start + decorSat + (regular ? BALANCE.sat.regularBonus : 0))),
+  };
+  state.customers.push(c);
+  state.ledger.guests += 1;
+  state.meta.stats.guests += 1;
+  return c;
+}
+
+/** 손님 퇴장 정산: 시간 요금, 환불, 팁, 만족도 기록. usedSec 를 주면 그만큼만 과금 (마감 정산) */
+function checkoutCustomer(state, c, seat, usedSec = null) {
+  const ss = state.seatStates[c.seatId];
+  const L = state.ledger;
+  const tier = Math.max(1, Math.min(3, state.zonePcTier[seat.zoneId] || 1));
+  // 회선 장애 중이던 시간은 과금하지 않음
+  const billedSec = Math.max(0, (usedSec ?? c.stayDuration) - (c.outageSec || 0));
+  const hours = (billedSec * BALANCE.gameMinPerSec) / 60;
+  const rate = BALANCE.zoneHourlyRate[seat.zoneId] || 10;
+  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c));
+  const pendingNeed = ss?.need || null;
+  const peak = isPeakTime(state.minutes);
+  let fee = fullFee;
+  let note = "";
+
+  if (pendingNeed === "repair") {
+    fee = 0;
+    L.lost += 1;
+    L.lostBy.repair += 1;
+    if (peak) L.peakNeglect += 1;
+    note = " 환불";
+  } else if (pendingNeed === "order") {
+    L.lost += 1;
+    L.lostBy.order += 1;
+  }
+
+  const sat = clampSat(c.sat ?? BALANCE.sat.start);
+  L.satSum += sat;
+  L.satN += 1;
+  const heartDelta = sat < BALANCE.sat.lostBelow ? -3 : sat >= 70 ? (tier >= 2 ? 3 : 2) : 1;
+
+  if (fee > 0) {
+    if (c.night || isNight(state)) L.nightInc += fee;
+    award(state, { gold: fee, hearts: heartDelta, exp: 10, inc: "pc", x: seat.x, y: seat.y - 24, text: `+${fee}G`, icon: "gold", sound: "coin", auto: true });
+  } else {
+    award(state, { hearts: heartDelta, exp: 4, x: seat.x, y: seat.y - 24, text: `블루스크린${note}`, icon: "warn", sound: "miss", auto: true });
+  }
+
+  if (sat >= BALANCE.tip.satThreshold && Math.random() < BALANCE.tip.chance) {
+    const managerLv = state.staffHired?.dog_manager || 0;
+    const raw = BALANCE.tip.min + Math.floor(Math.random() * (BALANCE.tip.max - BALANCE.tip.min + 1));
+    award(state, { gold: Math.round(raw * (1 + managerLv * BALANCE.tip.managerBoostPerLv) * tipMult(state)), inc: "tip" });
+  }
+
+  if (ss) {
+    ss.occupantId = null;
+    ss.need = null;
+    ss.recipeId = null;
+    ss.vip = false;
+    ss.progress = 0;
+    ss.dirty = Math.random() < 0.65;
+  }
+}
+
+export function stepSimulation(state, dtSec, now = Date.now()) {
+  if (state.speed === 0 || state.closure) return { endOfDay: false };
+  const effDt = Math.min(0.25, dtSec) * state.speed;
+  const gameMin = effDt * BALANCE.gameMinPerSec;
+
+  state.minutes += gameMin;
+  const endAt = dayEndMinutes(state);
+  if (state.minutes >= endAt) {
+    state.minutes = endAt;
     state.speed = 0;
     return { endOfDay: true };
   }
+  if (state.minutes >= 24 * 60) state.ledger.nightRan = true;
+
+  stepEvents(state);
+  const fx = eventEffects(state);
 
   // Boss walking smoothly toward clicked target
   if (Math.hypot(state.boss.targetX - state.boss.x, state.boss.targetY - state.boss.y) > 2) {
@@ -629,103 +908,103 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
 
   const unlockedSeats = getUnlockedSeats(state);
   const managerLv = state.staffHired?.dog_manager || 0;
-  const maxGuests = Math.min(unlockedSeats.length, 3 + state.level + managerLv * 2 + Math.floor(computeDecorScore(state) / 40));
+  const cap = maxGuests(state);
+  const peak = isPeakTime(state.minutes);
 
-  // Spawn customers at entrance cleanly
+  // Spawn customers at entrance (요금 탄력성으로 좌석 선택 가중, 단체 예약석은 제외)
   state.spawnCooldown -= effDt;
-  if (state.spawnCooldown <= 0 && state.customers.length < maxGuests) {
+  if (state.spawnCooldown <= 0 && state.customers.length < cap) {
     const freeSeats = unlockedSeats.filter((s) => {
+      if (fx.reservedZone && s.zoneId === fx.reservedZone) return false;
       const ss = state.seatStates[s.id];
       return !ss || (!ss.occupantId && !ss.dirty);
     });
     if (freeSeats.length > 0) {
-      const pick = freeSeats[Math.floor(Math.random() * freeSeats.length)];
-      const town = TOWN_CHARACTERS[Math.floor(Math.random() * TOWN_CHARACTERS.length)];
-      const uid = "cust-" + (++state.nextUid);
-      state.seatStates[pick.id] = { occupantId: uid, need: null, recipeId: null, vip: false, dirty: false, progress: 0 };
-      state.customers.push({
-        id: uid,
-        townId: town.id,
-        name: town.name,
-        role: town.role,
-        avatar: town.avatar,
-        lines: town.lines,
-        seatId: pick.id,
-        state: "entering",
-        x: ENTRANCE.x + (Math.random() * 24 - 12),
-        y: ENTRANCE.y,
-        dir: "up",
-        stayDuration: 15 + Math.random() * 11,
-        elapsed: 0,
-        needChecked: false,
-      });
+      const weights = freeSeats.map((s) => zoneDemand(state, s.zoneId));
+      let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+      let pick = freeSeats[freeSeats.length - 1];
+      for (let k = 0; k < freeSeats.length; k++) { r -= weights[k]; if (r <= 0) { pick = freeSeats[k]; break; } }
+      spawnCustomerAt(state, pick);
+      if (peak) state.ledger.peakGuests += 1;
+    } else if (unlockedSeats.some((s) => state.seatStates[s.id]?.dirty && !state.seatStates[s.id]?.occupantId)) {
+      // 자리는 있는데 치우지 않아 못 앉음 → 돌아간 손님
+      state.ledger.lost += 1;
+      state.ledger.lostBy.dirty += 1;
     }
-    state.spawnCooldown = Math.max(1.8, (isPeakTime(state.minutes) ? 2.4 : 4.2) - managerLv * 0.45);
+    const base = peak ? BALANCE.spawn.peak : BALANCE.spawn.offPeak;
+    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult);
+    state.spawnCooldown = Math.max(BALANCE.spawn.min, base - managerLv * BALANCE.spawn.managerCutPerLv) / Math.max(0.2, rate);
   }
 
-  // Step every customer AI cleanly
+  // 소음: 게임 1분마다 반영
+  state.noiseAcc = (state.noiseAcc || 0) + gameMin;
+  if (state.noiseAcc >= 1) {
+    applyNoise(state, state.noiseAcc, clampSat);
+    state.noiseAcc = 0;
+  }
+
+  const kioskCut = (state.placedFurniture || []).some((f) => f.itemId === "self_kiosk") ? 0.8 : 1;
+  const ownedRecipes = Object.keys(state.recipes).filter((k) => state.recipes[k] > 0);
+
+  // Step every customer AI
   for (let i = state.customers.length - 1; i >= 0; i--) {
     const c = state.customers[i];
     const seat = getSeatDef(c.seatId);
     if (!seat) { state.customers.splice(i, 1); continue; }
 
     if (c.state === "entering") {
-      // Walk up central aisle first if crossing halves, then smoothly to chair cushion
       const reached = movePoint(c, seat.x, seat.y, 72, effDt);
       if (reached) {
         c.state = "sitting";
         c.dir = seat.dir;
+        const tier = Math.max(1, Math.min(3, state.zonePcTier[seat.zoneId] || 1));
+        const nightMult = isNight(state) ? BALANCE.night.powerMult : 1;
+        accrue(state, "power", powerPerSession(state, tier) * nightMult * fx.powerMult);
       }
     } else if (c.state === "sitting") {
       c.elapsed += effDt;
+      if (fx.outage) {
+        c.outageSec = (c.outageSec || 0) + effDt;
+        if (fx.outageSatPerHour) c.sat = clampSat(c.sat - fx.outageSatPerHour * (gameMin / 60));
+      }
       const ss = state.seatStates[c.seatId];
       if (ss) {
         ss.progress = Math.min(1, c.elapsed / c.stayDuration);
+        if (ss.need === "order") c.sat = clampSat(c.sat - BALANCE.sat.neglectPer5Min.order * kioskCut * (gameMin / 5));
+        else if (ss.need === "repair") c.sat = clampSat(c.sat - BALANCE.sat.neglectPer5Min.repair * (gameMin / 5));
+        // 세트 메뉴 후속 주문
+        if (c.followUp && !ss.need && c.elapsed >= c.followUp.at && c.elapsed < c.stayDuration * 0.9) {
+          ss.need = "order";
+          ss.recipeId = c.followUp.recipeId;
+          ss.vip = false;
+          ss.set = true;
+          c.followUp = null;
+          addEvent(state, { kind: "fx", fx: "steam", x: STOVE_POINT.x, y: STOVE_POINT.y });
+        }
         if (!c.needChecked && c.elapsed > c.stayDuration * 0.36) {
           c.needChecked = true;
           const roll = Math.random();
-          if (roll < 0.56) {
-            const ownedRecipes = Object.keys(state.recipes).filter((k) => state.recipes[k] > 0);
+          const pRepair = bluescreenChance(state, seat.zoneId) * fx.bluescreenMult;
+          if (roll < BALANCE.orderChance) {
             ss.need = "order";
-            ss.recipeId = ownedRecipes[Math.floor(Math.random() * ownedRecipes.length)] || "cup_ramen";
-            ss.vip = isPeakTime(state.minutes) ? Math.random() < 0.34 : Math.random() < 0.16;
+            ss.recipeId = pickRecipe(state, ownedRecipes, { heatwave: fx.heatwave });
+            ss.vip = peak ? Math.random() < 0.34 : Math.random() < 0.16;
             // fx-only event (no text): steam over the snack counter's stove
             addEvent(state, { kind: "fx", fx: "steam", x: STOVE_POINT.x, y: STOVE_POINT.y });
-          } else if (roll < 0.72) {
+          } else if (roll < BALANCE.orderChance + pRepair) {
             ss.need = "repair";
             addEvent(state, { kind: "fx", fx: "alert", x: seat.x, y: seat.y - 44 });
           }
         }
       }
-      if (c.elapsed >= c.stayDuration) {
-        const tier = state.zonePcTier[seat.zoneId] || 1;
-        const pcMult = tier === 1 ? 1.0 : tier === 2 ? 1.4 : 2.0;
-        const mgrBoost = 1 + managerLv * 0.18;
-        const peakMult = isPeakTime(state.minutes) ? 1.3 : 1.0;
-        const decorTip = Math.floor(computeDecorScore(state) / 35);
-        const baseSeatFee = Math.round((18 * seat.mult * pcMult * mgrBoost * peakMult) + decorTip);
-        const ssRef = state.seatStates[c.seatId];
-        const neglected = Boolean(ssRef?.need);
-        const seatFee = neglected ? Math.round(baseSeatFee * 0.4) : baseSeatFee;
-        const heartDelta = neglected ? -3 : (tier >= 2 ? 3 : 2);
-        award(state, {
-          gold: seatFee,
-          hearts: heartDelta,
-          exp: 10,
-          ledgerKey: "seats",
-          x: seat.x,
-          y: seat.y - 24,
-          text: neglected ? `+${seatFee}G (아쉬움💔)` : `+${seatFee}G`,
-          sound: "coin",
-        });
-        if (ssRef) {
-          ssRef.occupantId = null;
-          ssRef.need = null;
-          ssRef.recipeId = null;
-          ssRef.vip = false;
-          ssRef.progress = 0;
-          ssRef.dirty = Math.random() < 0.65;
-        }
+      const walkout = c.sat <= BALANCE.sat.walkoutAt && c.elapsed >= c.stayDuration * BALANCE.sat.walkoutMinProgress;
+      if (walkout && c.elapsed < c.stayDuration) {
+        state.ledger.lost += 1;
+        state.ledger.lostBy.walkout = (state.ledger.lostBy.walkout || 0) + 1;
+        checkoutCustomer(state, c, seat, c.elapsed);
+        c.state = "leaving";
+      } else if (c.elapsed >= c.stayDuration) {
+        checkoutCustomer(state, c, seat);
         c.state = "leaving";
       }
     } else if (c.state === "leaving") {
@@ -734,11 +1013,23 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     }
   }
 
-  // Step physically walking Staff Entities
+  // Step physically walking Staff Entities (피로·교대·결근·파티션 동선 반영)
+  const slowZones = zonesWithPartitions(state);
   for (const stf of state.staffEntities || []) {
     const def = STAFF_TYPES.find((s) => s.id === stf.type);
     const lv = state.staffHired[stf.type] || 1;
-    const spd = (def?.speed || 62) * (1 + (lv - 1) * 0.25);
+    if (isAbsent(state, stf.type)) { stf.targetSeatId = null; continue; }
+    const working = onShift(state, stf.type);
+    const here = zoneContaining(stf.x, stf.y);
+    const detour = here && slowZones.has(here) ? BALANCE.noise.staffSlowInPartitionZone : 1;
+    const spd = (def?.speed || 62) * (1 + (lv - 1) * 0.25) * staffSpeedMult(state, stf.type) * detour;
+
+    if (!working) {
+      stf.targetSeatId = null;
+      movePoint(stf, KITCHEN_ANCHOR.x - 40 + STAFF_TYPES.indexOf(def) * 14, KITCHEN_ANCHOR.y + 18, spd * 0.6, effDt);
+      staffRest(state, stf.type, gameMin, { offShift: true });
+      continue;
+    }
 
     if (stf.type === "dog_manager") {
       if (!stf.patrolTarget) stf.patrolTarget = { x: 400 + (Math.random() * 140 - 70), y: 240 + (Math.random() * 140 - 70) };
@@ -763,6 +1054,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         stf.targetSeatId = candidates[0].id;
       } else {
         movePoint(stf, KITCHEN_ANCHOR.x + (stf.type === "cat_server" ? 0 : -26), KITCHEN_ANCHOR.y, spd * 0.7, effDt);
+        staffRest(state, stf.type, gameMin);
       }
     } else {
       const targetSeat = getSeatDef(stf.targetSeatId);
@@ -775,7 +1067,15 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       if (!stillValid) {
         stf.targetSeatId = null;
       } else if (movePoint(stf, targetSeat.x, targetSeat.y + 12, spd, effDt)) {
-        resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now });
+        const { mistake } = staffWorked(state, stf.type);
+        if (!mistake) {
+          resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now });
+        } else if (stf.type === "cat_server") {
+          resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now, cookQuality: "miss" });
+          addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 실수!" });
+        } else {
+          addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 헛걸음..." });
+        }
         stf.targetSeatId = null;
       }
     }
@@ -784,50 +1084,88 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
   return { endOfDay: false };
 }
 
-export function computeDaySummary(state) {
-  let staffWage = 0;
-  for (const s of STAFF_TYPES) {
-    const lv = state.staffHired?.[s.id] || 0;
-    if (lv > 0) staffWage += s.wage * lv;
+/**
+ * 영업 마감: 아직 앉아 있는 손님은 이용한 시간만큼 결제하고 퇴장, 오는 중이던 손님은 돌려보냄.
+ * 정산 화면을 띄우기 전에 호출 (completeDay 도 호출하므로 중복 호출해도 안전).
+ */
+export function closeShop(state) {
+  for (const c of state.customers || []) {
+    const seat = getSeatDef(c.seatId);
+    if (!seat) continue;
+    if (c.state === "sitting") checkoutCustomer(state, c, seat, Math.max(0, c.elapsed || 0));
+    else if (c.state === "entering" && state.seatStates[c.seatId]) {
+      state.seatStates[c.seatId].occupantId = null;
+      state.seatStates[c.seatId].need = null;
+    }
   }
-  const unlocked = state.unlockedZones || ["starter"];
-  let pcTierSum = 0;
-  for (const id of unlocked) pcTierSum += state.zonePcTier?.[id] || 1;
-  const upkeep = unlocked.length * 45 + pcTierSum * 20;
-  const decorBonus = Math.max(15, Math.round(computeDecorScore(state) * 0.5));
-  const L = state.dayLedger || {};
-  const gross = (L.seats || 0) + (L.orders || 0) + (L.repairClean || 0) + (L.bonus || 0) + decorBonus;
-  const net = gross - staffWage - upkeep;
-  return {
-    day: state.day,
-    season: SEASONS[state.seasonIndex % SEASONS.length],
-    seats: L.seats || 0,
-    orders: L.orders || 0,
-    repairClean: L.repairClean || 0,
-    bonus: (L.bonus || 0) + decorBonus,
-    decorBonus,
-    staffWage,
-    upkeep,
-    net,
-    reputation: computeReputation(state),
-  };
+  state.customers = [];
+  for (const stf of state.staffEntities || []) stf.targetSeatId = null;
 }
 
+/** 정산 미리보기 (상태 변경 없음): 손익계산서 + 마감 판정 미션 + 진단 */
+export function computeDaySummary(state) {
+  const pre = previewBooks(state, []);
+  const closeQuests = judgeCloseQuests(state, pre);
+  const s = previewBooks(state, closeQuests);
+  s.season = SEASONS[state.seasonIndex % SEASONS.length];
+  s.reputation = computeReputation(state);
+  return s;
+}
+
+/**
+ * 정산 확정 → 다음 날. 반환: { summary, closure, achievements }
+ * closure 가 true 면 state.closure 가 채워지고 UI 는 폐업 화면을 띄운다 (day 는 넘기지 않음).
+ */
 export function completeDay(state) {
+  ensureMeta(state);
+  closeShop(state);
   const summary = computeDaySummary(state);
-  state.gold = Math.max(0, state.gold + summary.decorBonus - summary.staffWage - summary.upkeep);
-  state.totalEarned += summary.decorBonus;
+  for (const q of summary.quests) {
+    const sq = state.quests.find((x) => x.id === q.id);
+    if (sq && q.ok) {
+      sq.claimed = true;
+      state.hearts += q.hearts;
+      state.exp += q.exp;
+    }
+  }
+  const { closure } = applyBooks(state, summary);
+
+  // 누적 통계 / 업적 판정용 기록
+  const m = state.meta.stats;
+  m.days += 1;
+  if (bossSkin(state) === "cat") m.catDays += 1;
+  if (summary.peakGuests >= 5 && summary.peakNeglect === 0) m.cleanPeakDays += 1;
+  const quietZones = ["solo", "guild"].every((z) => state.unlockedZones.includes(z));
+  if (quietZones && summary.guests >= 15 && summary.noiseComplaints === 0) m.quietDays += 1;
+  const econ = state.econ;
+  econ.recoveredFast = false;
+  if (econ.negSinceDay != null && state.gold >= 0) {
+    econ.recoveredFast = state.day - econ.negSinceDay <= 3;
+    econ.negSinceDay = null;
+  }
+  const achievements = evaluateAchievements(state, { trigger: "dayClose", summary });
+
+  if (closure) {
+    state.closure = { reason: "debt", day: state.day, gold: state.gold };
+    state.speed = 0;
+    return { summary, closure: true, achievements };
+  }
+
+  const absentNext = staffOvernight(state);
+  const snackNight = snackOvernight(state);
+
   state.day += 1;
   if ((state.day - 1) % 7 === 0) state.seasonIndex = (state.seasonIndex + 1) % SEASONS.length;
   state.minutes = 9 * 60;
   state.speed = 1;
-  state.dayLedger = { seats: 0, orders: 0, repairClean: 0, bonus: 0, staffWage: 0, served: 0, cleaned: 0, repaired: 0 };
-  // Rotate 3 daily missions cleanly
-  const offset = state.day % QUEST_TEMPLATES.length;
-  state.quests = [0, 1, 2].map((i) => ({
-    ...QUEST_TEMPLATES[(offset + i) % QUEST_TEMPLATES.length],
-    progress: 0,
-    claimed: false,
-  }));
-  return summary;
+  state.ledger = freshLedger();
+  state.quests = rollQuests(state.level, state.day);
+  rollTrends(state);
+  rollDailyEvent(state);
+  return { summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits };
+}
+
+/** 자발적 폐업 (설정 탭) → 새 매장 상태를 돌려줌 */
+export function closeStoreVoluntarily(state) {
+  return startNewStore(state);
 }

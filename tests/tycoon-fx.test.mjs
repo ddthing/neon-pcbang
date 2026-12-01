@@ -33,7 +33,8 @@ test("each game event raises exactly one effect trigger at a world position", ()
   s.seatStates[seat.id] = { occupantId: "c1", need: "repair" };
   s.events = [];
   resolveSeatAction(s, seat.id);
-  assert.deepEqual(fxEvents(s).map((e) => e.fx), ["coin"]);
+  // v3: 수리는 수입이 아니므로 코인 대신 정리(반짝) 이펙트
+  assert.deepEqual(fxEvents(s).map((e) => e.fx), ["clean"]);
 
   s = createCleanState();
   s.gold = 5000;

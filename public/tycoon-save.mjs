@@ -1,0 +1,130 @@
+// 타이쿤 세이브 버전 관리: v2 → v3 마이그레이션, v3 기본값 보정, 저장 크기 가드.
+import { SAVE_VERSION } from "./tycoon-balance.mjs";
+import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR } from "./tycoon-engine.mjs";
+import { freshLedger, freshEcon } from "./tycoon-economy.mjs";
+import { ensureMeta, evaluateAchievements } from "./tycoon-achievements.mjs";
+import { rollQuests, questDef } from "./tycoon-quests.mjs";
+
+/** 서버 state_json 한도 24,000자보다 여유를 둔다 */
+export const SAVE_SOFT_LIMIT = 22_000;
+
+const STORE_FIELDS = [
+  "shopName", "ownerName", "avatar", "bossSkin", "gold", "hearts", "level", "exp", "day", "seasonIndex",
+  "minutes", "unlockedZones", "zonePcTier", "recipes", "placedFurniture", "staffHired", "staffEntities",
+  "seatStates", "customers", "boss", "friendships", "nextUid", "combo", "comboUntil", "spawnCooldown",
+];
+
+const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+
+/** v3 세이브의 누락 필드를 기본값으로 채움 (향후 필드 추가에도 사용) */
+export function normalizeV3(raw) {
+  const base = createCleanState({
+    shopName: raw.shopName, ownerName: raw.ownerName, avatar: raw.avatar || DEFAULT_AVATAR, bossSkin: raw.bossSkin,
+  });
+  const s = { ...base, ...raw, version: SAVE_VERSION, events: [] };
+  s.ledger = { ...freshLedger(), ...(raw.ledger || {}) };
+  s.ledger.inc = { ...freshLedger().inc, ...(raw.ledger?.inc || {}) };
+  s.ledger.exp = { ...freshLedger().exp, ...(raw.ledger?.exp || {}) };
+  s.ledger.lostBy = { ...freshLedger().lostBy, ...(raw.ledger?.lostBy || {}) };
+  s.econ = { ...freshEcon(), ...(raw.econ || {}) };
+  if (!Array.isArray(s.econ.history)) s.econ.history = [];
+  s.stats = { ...base.stats, ...(raw.stats || {}) };
+  // Phase 2 필드 (Phase 1 세이브에는 없음)
+  s.pricing = { ...base.pricing, ...(raw.pricing || {}), mult: { ...base.pricing.mult, ...(raw.pricing?.mult || {}) } };
+  s.licenses = { ...base.licenses, ...(raw.licenses || {}) };
+  s.staffMgmt = { ...base.staffMgmt, ...(raw.staffMgmt || {}) };
+  s.snack = { ...base.snack, ...(raw.snack || {}), stock: { ...base.snack.stock, ...(raw.snack?.stock || {}) } };
+  if (!Array.isArray(s.snack.sets)) s.snack.sets = [];
+  s.eventsMeta = { ...base.eventsMeta, ...(raw.eventsMeta || {}) };
+  ensureMeta(s);
+  if (!Array.isArray(s.quests) || s.quests.some((q) => !questDef(q?.id))) s.quests = rollQuests(s.level, s.day);
+  hydrateCustomers(s);
+  return s;
+}
+
+/** 저장 시 잘라낸 손님 대사를 주민 정의에서 복원 */
+export function hydrateCustomers(s) {
+  for (const c of s.customers || []) {
+    if (!Array.isArray(c.lines)) c.lines = TOWN_CHARACTERS.find((t) => t.id === c.townId)?.lines || [];
+    if (typeof c.sat !== "number") c.sat = 70;
+  }
+}
+
+/**
+ * v2 → v3. 진행(구역·직원·레시피·가구·골드)은 그대로 두고,
+ * 누적 매출은 레거시 기록으로 옮겨 v3 랭킹을 0부터 시작한다.
+ */
+export function migrateV2(raw) {
+  const s = createCleanState({
+    shopName: raw.shopName, ownerName: raw.ownerName, avatar: raw.avatar || DEFAULT_AVATAR, bossSkin: raw.bossSkin,
+  });
+  for (const k of STORE_FIELDS) if (raw[k] !== undefined) s[k] = raw[k];
+  s.gold = Math.max(0, Math.round(Number(raw.gold) || 0));
+  s.stats = { ...s.stats, ...(isObj(raw.stats) ? raw.stats : {}) };
+
+  // 진행 중이던 하루의 수입을 새 장부로 이관
+  const L = isObj(raw.dayLedger) ? raw.dayLedger : {};
+  s.ledger = freshLedger();
+  s.ledger.inc.pc = L.seats || 0;
+  s.ledger.inc.snack = L.orders || 0;
+  s.ledger.inc.other = L.repairClean || 0;
+  s.ledger.inc.quest = L.bonus || 0;
+  s.ledger.served = L.served || 0;
+  s.ledger.cleaned = L.cleaned || 0;
+  s.ledger.repaired = L.repaired || 0;
+
+  // 고정비 점진 적용 (50% → 75% → 100%), 개업 유예는 해당 없음
+  s.econ = freshEcon(null);
+  s.econ.openDay = null;
+  s.econ.migrationCloses = 0;
+
+  // 레거시 기록 + v3 랭킹 점수 초기화
+  const m = ensureMeta(s);
+  m.legacy = {
+    totalEarned: Math.max(0, Math.round(Number(raw.totalEarned) || 0)),
+    day: raw.day || 1, level: raw.level || 1, migratedAt: Date.now(),
+  };
+  s.totalEarned = 0;
+  m.stats.earned = m.legacy.totalEarned;
+  m.stats.served = s.stats.served || 0;
+  m.stats.cleaned = s.stats.cleaned || 0;
+  m.stats.repaired = s.stats.repaired || 0;
+  m.migrationNotice = true;
+
+  s.quests = rollQuests(s.level, s.day);
+  hydrateCustomers(s);
+  for (const id of Object.keys(s.seatStates || {})) {
+    const ss = s.seatStates[id];
+    if (ss && typeof ss.dirty !== "boolean") ss.dirty = false;
+  }
+
+  // 판정 가능한 마일스톤만 소급 (특성 포인트는 최대 2)
+  evaluateAchievements(s, { trigger: "retro" });
+  s.events = [];
+  return s;
+}
+
+/**
+ * 어떤 버전이든 받아 v3 상태로. 알 수 없는 형식이면 null.
+ * @returns {{ state, migratedFrom: number|null } | null}
+ */
+export function migrateSave(raw) {
+  if (!isObj(raw)) return null;
+  if (raw.version === SAVE_VERSION) return { state: normalizeV3(raw), migratedFrom: null };
+  if (raw.version === 2) return { state: migrateV2(raw), migratedFrom: 2 };
+  return null;
+}
+
+/** 저장용 직렬화: 이벤트·손님 대사 제거, 한도 초과 시 히스토리 축소 */
+export function serializeSave(state) {
+  const pack = (histLen) => JSON.stringify({
+    ...state,
+    events: [],
+    customers: (state.customers || []).map(({ lines, ...c }) => c),
+    econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
+  });
+  let out = pack(14);
+  if (out.length > SAVE_SOFT_LIMIT) out = pack(7);
+  if (out.length > SAVE_SOFT_LIMIT) out = pack(0);
+  return out;
+}

@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// 타이쿤 v3 헤드리스 밸런스 시뮬레이터.
+//   node scripts/sim-balance.mjs [policy=all] [days=7] [seed=7]
+// policy: perfect | average | idle | overhire | all
+// 출력: 일별 손익. tests/tycoon-balance.test.mjs 가 같은 runPolicy 로 합격선을 검사한다.
+import {
+  createCleanState, stepSimulation, resolveSeatAction, completeDay, claimQuest,
+  unlockZone, hireOrUpgradeStaff, placeFurniture, ZONES, STAFF_TYPES,
+} from "../public/tycoon-engine.mjs";
+import { listQuests } from "../public/tycoon-quests.mjs";
+import { takeLoan, canTakeLoan } from "../public/tycoon-economy.mjs";
+import { pathToFileURL } from "node:url";
+
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// handle: 주문·수리를 처리할 확률 (못 본 건 손님이 떠나면 사라짐) · delay: 반응 시간(실초)
+// cleanDelay: 빈 자리를 치우기까지 걸리는 시간 (null = 안 치움)
+const POLICIES = {
+  // 모든 니즈를 2초 안에 직접 처리, PERFECT 조리, 여유 자금으로 다음 구역 확장
+  perfect: { handle: 1, delay: 2, cleanDelay: 2, quality: "perfect", expand: true },
+  // 주문·수리는 절반만 6초 뒤에, 청소는 10초 뒤에. GOOD 조리, 확장은 보수적
+  average: { handle: 0.5, delay: 6, cleanDelay: 10, quality: "good", expand: true, buffer: 600 },
+  // 아무것도 하지 않음
+  idle: { handle: 0, delay: 0, cleanDelay: null, quality: "good", expand: false },
+  // 완벽 플레이 + 돈이 생기는 대로 알바 4종 고용
+  overhire: { handle: 1, delay: 2, cleanDelay: 2, quality: "perfect", expand: false, hireAll: true },
+};
+
+export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } = {}) {
+  const p = POLICIES[name];
+  const origRandom = Math.random;
+  Math.random = mulberry32(seed);
+  try {
+    const s = createCleanState();
+    const rows = [];
+    let now = 0;
+    const seen = new Map(); // seatId:need -> { t, act }
+    for (let d = 0; d < days; d++) {
+      let res;
+      do {
+        now += dt * 1000;
+        res = stepSimulation(s, dt, now);
+        const t = now / 1000;
+        for (const [id, ss] of Object.entries(s.seatStates)) {
+          const kind = ss.need || (ss.dirty && !ss.occupantId ? "clean" : null);
+          if (!kind) continue;
+          const key = `${id}:${kind}:${ss.occupantId || "-"}`;
+          const isClean = kind === "clean";
+          if (!seen.has(key)) seen.set(key, { t, act: isClean ? p.cleanDelay != null : Math.random() < p.handle });
+          const e = seen.get(key);
+          if (e.act && t - e.t >= (isClean ? p.cleanDelay : p.delay)) {
+            resolveSeatAction(s, id, { byStaff: false, now, cookQuality: p.quality });
+            seen.delete(key);
+          }
+        }
+        for (const q of listQuests(s)) if (q.ready) claimQuest(s, q.id);
+        if (p.hireAll) for (const st of STAFF_TYPES) if (!s.staffHired[st.id] && s.gold >= st.baseCost) hireOrUpgradeStaff(s, st.id);
+        s.events.length = 0;
+      } while (!res.endOfDay);
+
+      if (p.expand) {
+        const next = ZONES.find((z) => !s.unlockedZones.includes(z.id));
+        if (next && s.gold >= next.cost + (p.buffer || 300)) unlockZone(s, next.id);
+      }
+      const out = completeDay(s);
+      const sm = out.summary;
+      rows.push({
+        day: sm.day, guests: sm.guests, lost: sm.lost, sat: sm.avgSat,
+        inc: Math.round(sm.incTotal), exp: Math.round(sm.expTotal), rent: sm.exp.rent, net: Math.round(sm.net),
+        gold: s.gold, zones: s.unlockedZones.length, lv: s.level,
+      });
+      if (loan && canTakeLoan(s)) takeLoan(s);
+      s.events.length = 0;
+      if (out.closure) { rows.push({ day: "폐업", gold: s.gold }); break; }
+    }
+    return { rows, state: s };
+  } finally {
+    Math.random = origRandom;
+  }
+}
+
+/** 파티션 배치 위치: 1인 부스↔길드, 1인 부스↔아일랜드 사이 통로 (구역 중심선 위) */
+export const PARTITION_SPOTS = [[13, 14], [12, 14], [13, 9]];
+
+/**
+ * 소음 시나리오: 스타터+1인 부스+길드+아일랜드를 연 상태에서 완벽 플레이 N일.
+ * withPartitions 면 방음 파티션 3개를 깔고 시작 (유지비·동선 페널티 포함).
+ */
+export function runNoiseScenario({ withPartitions, days = 5, seed = 7, dt = 0.1 } = {}) {
+  const origRandom = Math.random;
+  Math.random = mulberry32(seed);
+  try {
+    const s = createCleanState();
+    s.level = 20;
+    s.day = 10;
+    s.econ.openDay = null;
+    s.unlockedZones = ["starter", "solo", "guild", "island"];
+    s.gold = 50_000;
+    for (let i = 0; i < 3; i++) hireOrUpgradeStaff(s, "dog_manager"); // 바쁜 후반 매장 (동시 손님 +3)
+    if (withPartitions) {
+      for (const [tx, ty] of PARTITION_SPOTS) {
+        const r = placeFurniture(s, "partition", tx, ty);
+        if (!r.ok) throw new Error(`partition blocked at ${tx},${ty}: ${r.reason}`);
+      }
+    }
+    let now = 0, net = 0, complaints = 0, satSolo = [], guests = 0;
+    for (let d = 0; d < days; d++) {
+      let res;
+      do {
+        now += dt * 1000;
+        res = stepSimulation(s, dt, now);
+        for (const [id, ss] of Object.entries(s.seatStates)) {
+          if (ss.need || (ss.dirty && !ss.occupantId)) resolveSeatAction(s, id, { byStaff: false, now, cookQuality: "good" });
+        }
+        for (const c of s.customers) if (c.seatId.startsWith("so-") && c.state === "sitting" && c.elapsed > c.stayDuration * 0.95) satSolo.push(c.sat);
+        s.events.length = 0;
+      } while (!res.endOfDay);
+      if (s.event) s.event = null; // 이벤트 변수를 빼고 소음만 비교
+      const out = completeDay(s);
+      net += out.summary.net;
+      complaints += out.summary.noiseComplaints;
+      guests += out.summary.guests;
+      s.gold = 50_000;
+    }
+    const avgSolo = satSolo.length ? Math.round(satSolo.reduce((a, b) => a + b, 0) / satSolo.length) : null;
+    return { net: Math.round(net), complaints, guests, avgSoloSat: avgSolo };
+  } finally {
+    Math.random = origRandom;
+  }
+}
+
+const isMain =Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
+if (isMain) {
+  const [policy = "all", days = "7", seed = "7"] = process.argv.slice(2);
+  if (policy === "noise") {
+    console.table([
+      { case: "파티션 없음", ...runNoiseScenario({ withPartitions: false, days: Number(days), seed: Number(seed) }) },
+      { case: "파티션 3개", ...runNoiseScenario({ withPartitions: true, days: Number(days), seed: Number(seed) }) },
+    ]);
+    process.exit(0);
+  }
+  const names = policy === "all" ? Object.keys(POLICIES) : [policy];
+  for (const n of names) {
+    console.log(`\n■ ${n}`);
+    console.table(runPolicy(n, { days: Number(days), seed: Number(seed) }).rows);
+  }
+}
