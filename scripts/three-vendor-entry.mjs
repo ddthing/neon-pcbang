@@ -6,5 +6,5 @@ export {
   MeshBasicMaterial, ShaderMaterial, CanvasTexture,
   BoxGeometry, CylinderGeometry, SphereGeometry, ConeGeometry,
   PlaneGeometry, TorusGeometry, CircleGeometry, CapsuleGeometry,
-  SRGBColorSpace, NeutralToneMapping, DoubleSide, DynamicDrawUsage, LinearFilter, ClampToEdgeWrapping, MathUtils, REVISION,
+  SRGBColorSpace, NeutralToneMapping, DoubleSide, DynamicDrawUsage, LinearFilter, ClampToEdgeWrapping, RepeatWrapping, MathUtils, REVISION,
 } from "three";

@@ -38,7 +38,7 @@ import {
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList,
 } from "./tycoon-market.mjs";
 import { RIVAL, rivalInfo, startCampaign } from "./tycoon-rival.mjs";
-import { createTycoonRenderer, createChibiPreview, lookForStaff, GAME_SCREEN } from "./tycoon-renderer.js";
+import { createTycoonRenderer, createChibiPreview, lookForStaff, GAME_SCREEN, drawBodyPattern } from "./tycoon-renderer.js";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
@@ -132,6 +132,47 @@ function persistLocalSave(state) {
 }
 
 const NAME_VALID_RE = /^[\p{L}\p{N} _·\-!]*$/u;
+
+/**
+ * 캐릭터 옵션 줄 가운데 칸: 옵션 이름 글자 대신 보이는 견본(색 / 실제 몸 무늬) + 「n / N」.
+ * 미리보기가 곧 결과라 이름은 화면에 안 쓰고 스크린리더용 aria-label 과 title(마우스 오버)로만 남긴다.
+ * visual: { kind: "color", color } | { kind: "pattern", pat, color } | null
+ */
+function optionVisual(titleText, labelText, index, total, visual = null) {
+  const box = document.createElement("span");
+  box.className = "tv2-ob-visual";
+  box.setAttribute("role", "status");
+  box.setAttribute("aria-label", `${titleText}: ${labelText}`);
+  box.title = labelText;
+  if (visual?.kind === "color") {
+    const sw = document.createElement("i");
+    sw.className = "tv2-ob-swatch";
+    sw.style.background = visual.color;
+    box.append(sw);
+  } else if (visual?.kind === "pattern") {
+    const c = document.createElement("canvas");
+    c.className = "tv2-ob-swatch is-pattern";
+    c.width = 64; c.height = 40;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = visual.color;
+      ctx.fillRect(0, 0, 64, 40);
+      // 몸 정면 부분(텍스처 가운데)을 견본 크기로 보여 준다 — 3D 몸통에 감기는 바로 그 무늬
+      ctx.save();
+      ctx.translate(-32, -32);
+      ctx.scale(0.5, 0.5);
+      drawBodyPattern(ctx, 256, 256, visual.pat, { base: false });
+      ctx.restore();
+      if (!visual.pat) { ctx.strokeStyle = "rgba(35,33,31,0.35)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(8, 32); ctx.lineTo(56, 8); ctx.stroke(); }
+    }
+    box.append(c);
+  }
+  const count = document.createElement("small");
+  count.className = "tv2-ob-count";
+  count.textContent = `${index + 1} / ${total}`;
+  box.append(count);
+  return box;
+}
 
 const HEAD_PRESETS = [
   { label: "토끼 귀", skin: 3, hair: 0 },
@@ -340,7 +381,6 @@ function initTycoonV2() {
   let activeNpc = null;
   let wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
   let wardrobeDir = "down";
-  let wardrobeLastPattern = 1;
   let audioCtx = null;
   let ledgerOpen = false;
   let cookSession = null;
@@ -1158,7 +1198,8 @@ function initTycoonV2() {
         persistLocalSave(state); renderHud(); renderSheet();
         body.scrollTop = keepScroll;
       };
-      const addStepper = (label, text, onStep, extra = null) => {
+      // 온보딩과 같은 줄 구성: [부위] [이전] [견본 + n/N] [다음] — 옵션 이름 글자 대신 보이는 견본
+      const addStepper = (label, text, index, total, onStep, visual = null) => {
         const row = document.createElement("div");
         row.className = "tv2-stepper";
         const strong = document.createElement("strong");
@@ -1167,48 +1208,30 @@ function initTycoonV2() {
         const next = document.createElement("button"); next.type = "button"; next.className = "tv2-mini-btn"; next.append(iconEl("arrow_r", 1)); next.setAttribute("aria-label", `${label} 다음`);
         prev.addEventListener("click", () => { onStep(-1); commitWardrobe(); });
         next.addEventListener("click", () => { onStep(1); commitWardrobe(); });
-        const nameSpan = document.createElement("span");
-        nameSpan.textContent = text;
-        row.append(strong, prev, nameSpan, next);
-        if (extra) { row.classList.add("has-toggle"); row.append(extra); }
+        row.append(strong, prev, optionVisual(label, text, index, total, visual), next);
         body.append(row);
       };
-      const addListStepper = (label, key, list) => {
+      const addListStepper = (label, key, list, visualOf = null) => {
         const idx = (wardrobeCfg[key] || 0) % list.length;
-        addStepper(label, `${list[idx].name} (${idx + 1}/${list.length})`, (delta) => {
+        addStepper(label, list[idx].name, idx, list.length, (delta) => {
           wardrobeCfg[key] = ((wardrobeCfg[key] || 0) + delta + list.length) % list.length;
-        });
+        }, visualOf ? visualOf(list[idx]) : null);
       };
 
       // 머리: 종족 귀 + 사람 헤어를 한 줄로 (온보딩 HEAD_PRESETS 공유)
       const headIdx = Math.max(0, HEAD_PRESETS.findIndex((p) => p.skin === wardrobeCfg.skin && (p.skin !== 0 || p.hair === wardrobeCfg.hair)));
-      addStepper("머리", `${HEAD_PRESETS[headIdx].label} (${headIdx + 1}/${HEAD_PRESETS.length})`, (delta) => {
+      const headSkin = AVATAR_WARDROBE.skins[HEAD_PRESETS[headIdx].skin % AVATAR_WARDROBE.skins.length];
+      addStepper("머리", HEAD_PRESETS[headIdx].label, headIdx, HEAD_PRESETS.length, (delta) => {
         const nextHead = HEAD_PRESETS[(headIdx + delta + HEAD_PRESETS.length) % HEAD_PRESETS.length];
         wardrobeCfg.skin = nextHead.skin;
         wardrobeCfg.hair = nextHead.hair;
-      });
-      if (wardrobeCfg.skin === 0) addListStepper("머리색", "hairColor", AVATAR_WARDROBE.hairColors);
-      addListStepper("몸통", "outfit", AVATAR_WARDROBE.outfits);
+      }, { kind: "color", color: headSkin?.base || "#eee" });
+      if (wardrobeCfg.skin === 0) addListStepper("머리색", "hairColor", AVATAR_WARDROBE.hairColors, (h) => ({ kind: "color", color: h.base }));
+      addListStepper("몸통", "outfit", AVATAR_WARDROBE.outfits, (o) => ({ kind: "color", color: o.hi || o.body }));
 
-      // 몸 무늬: ON·OFF 토글 + 무늬 종류
-      const patterns = AVATAR_WARDROBE.patterns;
-      const patOn = (wardrobeCfg.pattern || 0) > 0;
-      const patToggle = document.createElement("button");
-      patToggle.type = "button";
-      patToggle.className = "tv2-mini-btn";
-      patToggle.textContent = patOn ? "ON" : "OFF";
-      patToggle.setAttribute("aria-pressed", String(patOn));
-      patToggle.setAttribute("aria-label", "몸 무늬 켜기·끄기");
-      patToggle.addEventListener("click", () => {
-        if (patOn) { wardrobeLastPattern = wardrobeCfg.pattern; wardrobeCfg.pattern = 0; }
-        else wardrobeCfg.pattern = Math.min(wardrobeLastPattern || 1, patterns.length - 1);
-        commitWardrobe();
-      });
-      addStepper("몸 무늬", patOn ? `${patterns[wardrobeCfg.pattern % patterns.length].name} (${wardrobeCfg.pattern}/${patterns.length - 1})` : "무늬 없음", (delta) => {
-        const count = patterns.length - 1;
-        const cur = patOn ? wardrobeCfg.pattern : (delta > 0 ? 0 : 1);
-        wardrobeCfg.pattern = ((cur - 1 + delta + count) % count) + 1;
-      }, patToggle);
+      // 몸 무늬: 「없음」도 선택지 중 하나 (ON/OFF 토글 없음) · 견본 = 실제 몸에 감기는 무늬
+      const curOutfit = AVATAR_WARDROBE.outfits[(wardrobeCfg.outfit || 0) % AVATAR_WARDROBE.outfits.length];
+      addListStepper("몸 무늬", "pattern", AVATAR_WARDROBE.patterns, (p) => ({ kind: "pattern", pat: p.id, color: curOutfit.hi || curOutfit.body }));
 
       addListStepper("표정", "expression", AVATAR_WARDROBE.expressions);
       addListStepper("모자", "headset", AVATAR_WARDROBE.headsets);
@@ -3001,7 +3024,6 @@ function initTycoonV2() {
     let obCfg = normalizeAvatarCode(state.avatar, 0);
     let headIdx = Math.max(0, HEAD_PRESETS.findIndex((p) => p.skin === obCfg.skin && (p.skin !== 0 || p.hair === obCfg.hair)));
     let accIdx = Math.max(0, ACC_PRESETS.findIndex((p) => p.headset === obCfg.headset && p.accessory === obCfg.accessory));
-    let lastPattern = obCfg.pattern > 0 ? obCfg.pattern : 1;
     let obAnim = null;
 
     const shopInput = document.getElementById("tv2-ob-shop");
@@ -3052,143 +3074,65 @@ function initTycoonV2() {
     const renderObParts = () => {
       if (!partsBox) return;
       partsBox.replaceChildren();
-      const nonZeroPatterns = AVATAR_WARDROBE.patterns.slice(1);
-      const makeRow = (partId, titleText, labelText, onPrev, onNext, toggleOpts = null) => {
+      const makeRow = (partId, titleText, labelText, index, total, onPrev, onNext, visual = null) => {
         const row = document.createElement("div");
-        row.className = "tv2-ob-part-row" + (toggleOpts ? " has-toggle" : "");
+        row.className = "tv2-ob-part-row";
         row.dataset.obPart = partId;
         const strong = document.createElement("strong");
         strong.textContent = titleText;
-        row.append(strong);
-        if (toggleOpts) {
-          const tBtn = document.createElement("button");
-          tBtn.type = "button";
-          tBtn.id = "tv2-ob-pattern-toggle";
-          tBtn.className = "tv2-mini-btn tv2-ob-toggle";
-          tBtn.setAttribute("aria-pressed", String(toggleOpts.on));
-          tBtn.textContent = toggleOpts.on ? "ON" : "OFF";
-          tBtn.addEventListener("click", toggleOpts.onClick);
-          row.append(tBtn);
-        }
         const prev = document.createElement("button");
         prev.type = "button";
         prev.className = "tv2-mini-btn";
         prev.append(iconEl("arrow_l", 1));
         prev.setAttribute("aria-label", `${titleText} 이전`);
         prev.addEventListener("click", onPrev);
-        const span = document.createElement("span");
-        span.textContent = labelText;
+        const mid = optionVisual(titleText, labelText, index, total, visual);
         const next = document.createElement("button");
         next.type = "button";
         next.className = "tv2-mini-btn";
         next.append(iconEl("arrow_r", 1));
         next.setAttribute("aria-label", `${titleText} 다음`);
         next.addEventListener("click", onNext);
-        row.append(prev, span, next);
+        row.append(strong, prev, mid, next);
         partsBox.append(row);
       };
+      const step = (fn) => () => { fn(); playChime("tap"); renderObParts(); drawOb(); };
 
-      const curHead = HEAD_PRESETS[headIdx % HEAD_PRESETS.length];
-      makeRow(
-        "head",
-        "머리",
-        curHead.label,
-        () => {
-          headIdx = (headIdx - 1 + HEAD_PRESETS.length) % HEAD_PRESETS.length;
-          obCfg.skin = HEAD_PRESETS[headIdx].skin;
-          obCfg.hair = HEAD_PRESETS[headIdx].hair;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-        () => {
-          headIdx = (headIdx + 1) % HEAD_PRESETS.length;
-          obCfg.skin = HEAD_PRESETS[headIdx].skin;
-          obCfg.hair = HEAD_PRESETS[headIdx].hair;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-      );
+      const nHead = HEAD_PRESETS.length;
+      const curHead = HEAD_PRESETS[headIdx % nHead];
+      const headSkin = AVATAR_WARDROBE.skins[curHead.skin % AVATAR_WARDROBE.skins.length];
+      makeRow("head", "머리", curHead.label, headIdx % nHead, nHead,
+        step(() => { headIdx = (headIdx - 1 + nHead) % nHead; obCfg.skin = HEAD_PRESETS[headIdx].skin; obCfg.hair = HEAD_PRESETS[headIdx].hair; }),
+        step(() => { headIdx = (headIdx + 1) % nHead; obCfg.skin = HEAD_PRESETS[headIdx].skin; obCfg.hair = HEAD_PRESETS[headIdx].hair; }),
+        { kind: "color", color: headSkin?.base || "#eee" });
 
-      const curOutfit = AVATAR_WARDROBE.outfits[obCfg.outfit % AVATAR_WARDROBE.outfits.length];
-      makeRow(
-        "outfit",
-        "몸통",
-        curOutfit.name,
-        () => {
-          obCfg.outfit = (obCfg.outfit - 1 + AVATAR_WARDROBE.outfits.length) % AVATAR_WARDROBE.outfits.length;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-        () => {
-          obCfg.outfit = (obCfg.outfit + 1) % AVATAR_WARDROBE.outfits.length;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-      );
+      const nOut = AVATAR_WARDROBE.outfits.length;
+      const outIdx = obCfg.outfit % nOut;
+      const curOutfit = AVATAR_WARDROBE.outfits[outIdx];
+      makeRow("outfit", "몸통", curOutfit.name, outIdx, nOut,
+        step(() => { obCfg.outfit = (obCfg.outfit - 1 + nOut) % nOut; }),
+        step(() => { obCfg.outfit = (obCfg.outfit + 1) % nOut; }),
+        { kind: "color", color: curOutfit.hi || curOutfit.body });
 
-      const patOn = (obCfg.pattern || 0) > 0;
-      const curPat = AVATAR_WARDROBE.patterns[obCfg.pattern % AVATAR_WARDROBE.patterns.length];
-      makeRow(
-        "pattern",
-        "몸 무늬",
-        patOn ? curPat.name : "무늬 없음",
-        () => {
-          const curIdx = patOn ? Math.max(0, nonZeroPatterns.findIndex((p) => p.id === obCfg.pattern)) : 0;
-          const nextPat = nonZeroPatterns[(curIdx - 1 + nonZeroPatterns.length) % nonZeroPatterns.length];
-          obCfg.pattern = nextPat.id;
-          lastPattern = nextPat.id;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-        () => {
-          const curIdx = patOn ? Math.max(0, nonZeroPatterns.findIndex((p) => p.id === obCfg.pattern)) : -1;
-          const nextPat = nonZeroPatterns[(curIdx + 1) % nonZeroPatterns.length];
-          obCfg.pattern = nextPat.id;
-          lastPattern = nextPat.id;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-        {
-          on: patOn,
-          onClick: () => {
-            if (patOn) {
-              lastPattern = obCfg.pattern || 1;
-              obCfg.pattern = 0;
-            } else {
-              obCfg.pattern = lastPattern || 1;
-            }
-            playChime("tap"); renderObParts(); drawOb();
-          },
-        },
-      );
+      // 몸 무늬: 「없음」도 순환 선택지 중 하나 (ON/OFF 토글 없이 화살표만)
+      const nPat = AVATAR_WARDROBE.patterns.length;
+      const patIdx = (obCfg.pattern || 0) % nPat;
+      makeRow("pattern", "몸 무늬", AVATAR_WARDROBE.patterns[patIdx].name, patIdx, nPat,
+        step(() => { obCfg.pattern = (patIdx - 1 + nPat) % nPat; }),
+        step(() => { obCfg.pattern = (patIdx + 1) % nPat; }),
+        { kind: "pattern", pat: patIdx, color: curOutfit.hi || curOutfit.body });
 
-      const curExpr = AVATAR_WARDROBE.expressions[(obCfg.expression || 0) % AVATAR_WARDROBE.expressions.length];
-      makeRow(
-        "expression",
-        "표정",
-        curExpr.name,
-        () => {
-          obCfg.expression = ((obCfg.expression || 0) - 1 + AVATAR_WARDROBE.expressions.length) % AVATAR_WARDROBE.expressions.length;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-        () => {
-          obCfg.expression = ((obCfg.expression || 0) + 1) % AVATAR_WARDROBE.expressions.length;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-      );
+      const nExpr = AVATAR_WARDROBE.expressions.length;
+      const exprIdx = (obCfg.expression || 0) % nExpr;
+      makeRow("expression", "표정", AVATAR_WARDROBE.expressions[exprIdx].name, exprIdx, nExpr,
+        step(() => { obCfg.expression = (exprIdx - 1 + nExpr) % nExpr; }),
+        step(() => { obCfg.expression = (exprIdx + 1) % nExpr; }));
 
-      const curAcc = ACC_PRESETS[accIdx % ACC_PRESETS.length];
-      makeRow(
-        "accessory",
-        "악세사리",
-        curAcc.label,
-        () => {
-          accIdx = (accIdx - 1 + ACC_PRESETS.length) % ACC_PRESETS.length;
-          obCfg.headset = ACC_PRESETS[accIdx].headset;
-          obCfg.accessory = ACC_PRESETS[accIdx].accessory;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-        () => {
-          accIdx = (accIdx + 1) % ACC_PRESETS.length;
-          obCfg.headset = ACC_PRESETS[accIdx].headset;
-          obCfg.accessory = ACC_PRESETS[accIdx].accessory;
-          playChime("tap"); renderObParts(); drawOb();
-        },
-      );
+      const nAcc = ACC_PRESETS.length;
+      const curAcc = ACC_PRESETS[accIdx % nAcc];
+      makeRow("accessory", "악세사리", curAcc.label, accIdx % nAcc, nAcc,
+        step(() => { accIdx = (accIdx - 1 + nAcc) % nAcc; obCfg.headset = ACC_PRESETS[accIdx].headset; obCfg.accessory = ACC_PRESETS[accIdx].accessory; }),
+        step(() => { accIdx = (accIdx + 1) % nAcc; obCfg.headset = ACC_PRESETS[accIdx].headset; obCfg.accessory = ACC_PRESETS[accIdx].accessory; }));
     };
 
     renderObParts();
@@ -3205,7 +3149,6 @@ function initTycoonV2() {
       accIdx = Math.floor(Math.random() * ACC_PRESETS.length);
       const patOn = Math.random() < 0.6;
       const pickedPattern = patOn ? (1 + Math.floor(Math.random() * (AVATAR_WARDROBE.patterns.length - 1))) : 0;
-      if (pickedPattern > 0) lastPattern = pickedPattern;
       obCfg = {
         skin: HEAD_PRESETS[headIdx].skin,
         hair: HEAD_PRESETS[headIdx].hair,

@@ -133,7 +133,14 @@ test("3D renderer: floating text is HTML badges pinned to 3D positions, not canv
 });
 
 test("3D renderer: supports body patterns, enlarged facial expressions, and 2D chibi fallback", () => {
-  assert.match(src, /function bodyPatternParts\(/);
+  // 몸 무늬는 몸통 표면 텍스처(UV 에 감김) — 몸 앞에 따로 떠 있는 패치 도형이 아니다
+  assert.match(src, /export function drawBodyPattern\(ctx, w, h, pat/);
+  for (let p = 0; p < 6; p++) assert.ok(src.includes(`body${p}: createBodyPatternTexture(${p})`), `pattern ${p} texture`);
+  assert.match(src, /b\.add\("body", `body_p\$\{pat\}`/);
+  assert.ok(!src.includes("function bodyPatternParts("), "no floating pattern patches");
+  // 손발: 평평한 바닥 발 · 벙어리장갑 손 + 박음선 텍스처 (그냥 구 X)
+  assert.match(src, /b\.add\("foot", "paw"/);
+  assert.match(src, /b\.add\("hand", "paw"/);
   assert.match(src, /function drawFallbackChibi2d\(/);
   assert.match(src, /webglcontextlost/);
   assert.match(src, /webglcontextrestored/);

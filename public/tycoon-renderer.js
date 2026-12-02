@@ -391,6 +391,145 @@ export function createCuteFaceTexture({
   return texture;
 }
 
+/**
+ * 몸통 표면 무늬 (256×256 CanvasTexture, 몸통 지오메트리 UV 에 감긴다 → 곡면을 따라가고 몸과 함께 움직인다).
+ * 가로 = 몸 둘레 360°(가운데 = 정면), 세로 = 위→아래. 바탕색은 인스턴스 색(옷 색) 그대로, 여기선 반투명 덧칠만 한다.
+ * 모든 무늬 공통: 은은한 배털 그라데이션 + 옆 솔기 박음선 (민자 몸 방지).
+ * pat: 0 없음 · 1 턱시도 · 2 호랑이 줄무늬 · 3 젖소 점박이 · 4 하트 · 5 별
+ */
+export function drawBodyPattern(ctx, w, h, pat = 0, { base = true } = {}) {
+  const sx = w / 256, sy = h / 256;
+  ctx.save();
+  ctx.scale(sx, sy);
+  const oval = (x, y, rx, ry, rot = 0) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); };
+  if (base) {
+    // 배털: 정면 아래쪽 밝은 타원 (부드러운 가장자리)
+    const g = ctx.createRadialGradient(128, 150, 6, 128, 150, 62);
+    g.addColorStop(0, "rgba(255, 253, 248, 0.62)");
+    g.addColorStop(0.7, "rgba(255, 253, 248, 0.42)");
+    g.addColorStop(1, "rgba(255, 253, 248, 0)");
+    ctx.fillStyle = g;
+    oval(128, 150, 62, 70);
+    ctx.fill();
+    // 옆 솔기 박음선 (좌우 측면 세로 점선) + 목 둘레 박음선
+    ctx.strokeStyle = "rgba(74, 58, 72, 0.32)";
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([7, 6]);
+    for (const x of [64, 192]) { ctx.beginPath(); ctx.moveTo(x, 70); ctx.lineTo(x, 214); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(0, 62); ctx.lineTo(256, 62); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (pat === 1) {
+    // 턱시도: 정면 흰 셔츠 앞판 (V 깃)
+    ctx.fillStyle = "rgba(255, 253, 248, 0.94)";
+    ctx.beginPath();
+    ctx.moveTo(100, 60); ctx.lineTo(128, 96); ctx.lineTo(156, 60);
+    ctx.quadraticCurveTo(176, 140, 160, 222); ctx.lineTo(96, 222); ctx.quadraticCurveTo(80, 140, 100, 60);
+    ctx.fill();
+    ctx.fillStyle = "rgba(74, 58, 72, 0.55)";
+    for (const y of [130, 160, 190]) { oval(128, y, 4.5, 4.5); ctx.fill(); }
+  } else if (pat === 2) {
+    // 호랑이 줄무늬: 옆·뒤를 감싸는 물결 띠 (정면 배는 비움)
+    ctx.fillStyle = "rgba(112, 78, 58, 0.72)";
+    const stripe = (x, y0, len, lean) => {
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y0);
+      ctx.quadraticCurveTo(x + lean, y0 + len * 0.5, x - 2, y0 + len);
+      ctx.quadraticCurveTo(x + lean + 9, y0 + len * 0.5, x + 7, y0);
+      ctx.closePath();
+      ctx.fill();
+    };
+    for (const [x, y, len, lean] of [[16, 78, 62, 10], [44, 96, 70, -8], [72, 82, 46, 8], [184, 82, 46, -8], [212, 96, 70, 8], [240, 78, 62, -10], [16, 160, 44, -6], [240, 160, 44, 6], [44, 178, 34, 6], [212, 178, 34, -6]]) stripe(x, y, len, lean);
+    // 정면에서도 보이게: 가슴 양옆 짧은 줄무늬 (배 가운데는 비움)
+    for (const [x, y, len, lean] of [[94, 74, 30, 6], [162, 74, 30, -6], [88, 112, 26, -5], [168, 112, 26, 5]]) stripe(x, y, len, lean);
+  } else if (pat === 3) {
+    // 젖소 점박이: 몸 전체에 흩어진 불규칙 반점 (둘레를 넘어가는 반점은 반대편에도 그려 이음새 없앰)
+    ctx.fillStyle = "rgba(78, 66, 82, 0.82)";
+    const blob = (x, y, r) => {
+      for (const ox of [0, -256, 256]) {
+        ctx.beginPath();
+        for (let i = 0; i <= 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          const rr = r * (0.78 + 0.22 * Math.sin(a * 3 + x));
+          const px = x + ox + Math.cos(a) * rr * 1.15, py = y + Math.sin(a) * rr;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.fill();
+      }
+    };
+    for (const [x, y, r] of [[96, 100, 17], [158, 170, 21], [22, 130, 22], [222, 92, 18], [198, 190, 14], [62, 196, 15], [250, 150, 12]]) blob(x, y, r);
+  } else if (pat === 4) {
+    // 하트 패치: 가슴 중앙 봉제 하트 + 테두리 박음선
+    ctx.fillStyle = "rgba(244, 153, 178, 0.95)";
+    ctx.beginPath();
+    ctx.moveTo(128, 150);
+    ctx.bezierCurveTo(92, 124, 104, 92, 128, 108);
+    ctx.bezierCurveTo(152, 92, 164, 124, 128, 150);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 253, 248, 0.85)"; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+    ctx.stroke(); ctx.setLineDash([]);
+  } else if (pat === 5) {
+    // 별 패치: 가슴 중앙 버터 별 + 박음선
+    ctx.fillStyle = "rgba(247, 212, 120, 0.96)";
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 ? 11 : 26;
+      const px = 128 + Math.cos(a) * r, py = 124 + Math.sin(a) * r * 1.1;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(255, 253, 248, 0.85)"; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+export const BODY_PATTERN_COUNT = 6;
+
+function createBodyPatternTexture(pat) {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  drawBodyPattern(ctx, 256, 256, pat);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** 손·발 앞쪽 박음선 (손가락·발가락 구분) — 봉제인형 손발 */
+function createPawStitchTexture() {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.strokeStyle = "rgba(74, 58, 72, 0.5)";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  for (const x of [56, 72]) { ctx.beginPath(); ctx.moveTo(x, 46); ctx.lineTo(x, 66); ctx.stroke(); }
+  // 발등 위 밝은 하이라이트 (털 결)
+  const g = ctx.createRadialGradient(64, 40, 2, 64, 40, 30);
+  g.addColorStop(0, "rgba(255, 253, 248, 0.28)");
+  g.addColorStop(1, "rgba(255, 253, 248, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 /** 캐릭터·가구 발밑 부드러운 원형 그라데이션 그림자 텍스처 (하드 섀도우 대체) */
 function createShadowDiscTexture() {
   if (typeof document === "undefined") return null;
@@ -564,6 +703,8 @@ export function createSquircleHeadGeometry(seg = 10) {
 
 export function createPlushBodyGeometry(seg = 10) {
   const geo = new THREE.SphereGeometry(0.48, seg, Math.max(6, Math.round(seg * 0.8)));
+  // 무늬 텍스처의 가로 가운데(u = 0.5)가 정면(+Z)을 보도록 머리와 같은 방식으로 돌린다
+  geo.rotateY(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -608,6 +749,32 @@ function createPlushBushGeometry(seg = 10) {
   return geo;
 }
 
+/** 봉제인형 발: 바닥은 평평, 앞코는 둥글게 앞으로 (UV 가운데 = 앞코) */
+function createPlushFootGeometry(seg = 10) {
+  const geo = new THREE.SphereGeometry(0.5, seg, 8);
+  geo.rotateY(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    pos.setXYZ(i, x * 0.92, y < 0 ? y * 0.42 : y * 0.9, z > 0 ? z * 1.18 : z * 0.86);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** 봉제인형 손: 살짝 납작한 벙어리장갑 (UV 가운데 = 손등 앞) */
+function createPlushHandGeometry(seg = 8) {
+  const geo = new THREE.SphereGeometry(0.5, seg, 7);
+  geo.rotateY(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    pos.setXYZ(i, x * 0.82, y * (y < 0 ? 1.08 : 0.96), z * 0.9);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // ── 모듈 레벨 공유 리소스 (재사용 · dispose 시 해제 후 다음 생성 때 재구성) ──
 let SHARED = null;
 function shared() {
@@ -623,7 +790,9 @@ function shared() {
     ball: new THREE.SphereGeometry(0.5, 10, 8),
     pill: new THREE.CapsuleGeometry(0.32, 0.44, 4, 8),
     head: createSquircleHeadGeometry(10),
-    body: createPlushBodyGeometry(10),
+    body: createPlushBodyGeometry(12),
+    foot: createPlushFootGeometry(10),
+    hand: createPlushHandGeometry(8),
     earCat: createPlushEarGeometry(8),
     bush: createPlushBushGeometry(10),
     disc: new THREE.CylinderGeometry(0.5, 0.5, 1, 16),
@@ -635,6 +804,13 @@ function shared() {
 
   const tex = {
     shadow: createShadowDiscTexture(),
+    paw: createPawStitchTexture(),
+    body0: createBodyPatternTexture(0),
+    body1: createBodyPatternTexture(1),
+    body2: createBodyPatternTexture(2),
+    body3: createBodyPatternTexture(3),
+    body4: createBodyPatternTexture(4),
+    body5: createBodyPatternTexture(5),
     faceCute: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "cute" }),
     faceBoss: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.58, style: "boss" }),
     faceMuzzle: createCuteFaceTexture({ lineColor: "#46372c", noseColor: "#5c4335", blushRgba: "238, 152, 156", style: "muzzle" }),
@@ -653,6 +829,14 @@ function shared() {
   const mat = {
     std: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045 }),
     plush: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08 }),
+    // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다) · 손발 박음선
+    body_p0: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body0 }),
+    body_p1: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body1 }),
+    body_p2: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body2 }),
+    body_p3: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body3 }),
+    body_p4: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body4 }),
+    body_p5: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body5 }),
+    paw: nds({ shadowStrength: 0.44, aoMinY: -0.6, aoMaxY: 0.6, rimStrength: 0.08, faceMap: tex.paw }),
     face_cute: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCute, rimStrength: 0.075 }),
     face_boss: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBoss, rimStrength: 0.085 }),
     face_muzzle: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceMuzzle, rimStrength: 0.075 }),
@@ -1175,38 +1359,6 @@ function hairAndHatParts(b, look) {
   }
 }
 
-function bodyPatternParts(b, look, bodyY) {
-  const pat = look.pattern || 0;
-  if (!pat) return;
-  const mark = look.tie || PALETTE.cream;
-  if (pat === 1) {
-    // 턱시도 배: 넓고 도톰한 크림색 배 패치 + 가슴 리본 포인트
-    b.add("ball", "plush", PALETTE.white, 0, bodyY - 0.03, 0.21, 0.42, 0.42, 0.24);
-    b.add("ball", "plush", PALETTE.plum, 0, bodyY + 0.16, 0.27, 0.16, 0.12, 0.1);
-  } else if (pat === 2) {
-    // 호랑이 줄무늬: 앞뒤 양옆 파스텔 스트라이프
-    for (const s of [-1, 1]) {
-      b.add("pill", "plush", "#8D6A54", s * 0.24, bodyY + 0.07, 0.12, 0.1, 0.16, 0.09, 0, 0, 1.35 * s);
-      b.add("pill", "plush", "#8D6A54", s * 0.25, bodyY - 0.08, 0.08, 0.1, 0.16, 0.09, 0, 0, 1.45 * s);
-    }
-    b.add("pill", "plush", "#8D6A54", 0, bodyY + 0.02, -0.25, 0.24, 0.08, 0.08, 0, 0, Math.PI / 2);
-  } else if (pat === 3) {
-    // 젖소 점박이: 비대칭 코코아·차콜 반점
-    b.add("ball", "plush", "#5A4D5C", -0.16, bodyY + 0.06, 0.23, 0.17, 0.15, 0.12);
-    b.add("ball", "plush", "#5A4D5C", 0.17, bodyY - 0.08, 0.22, 0.19, 0.14, 0.12);
-    b.add("ball", "plush", "#5A4D5C", -0.1, bodyY + 0.02, -0.24, 0.22, 0.19, 0.12);
-  } else if (pat === 4) {
-    // 하트 패치: 가슴 중앙 2엽 봉제 하트
-    b.add("ball", "plush", "#F499B2", -0.05, bodyY + 0.04, 0.28, 0.13, 0.13, 0.09);
-    b.add("ball", "plush", "#F499B2", 0.05, bodyY + 0.04, 0.28, 0.13, 0.13, 0.09);
-    b.add("ball", "plush", "#F499B2", 0, bodyY - 0.02, 0.28, 0.12, 0.12, 0.08);
-  } else if (pat === 5) {
-    // 별빛 패치: 가슴 중앙 파스텔 골드 별 장식
-    b.add("box", "plush", mark, 0, bodyY + 0.02, 0.28, 0.14, 0.14, 0.06, 0, 0, Math.PI / 4);
-    b.add("box", "plush", PALETTE.butter, 0, bodyY + 0.02, 0.29, 0.16, 0.08, 0.06, 0, 0, 0);
-    b.add("box", "plush", PALETTE.butter, 0, bodyY + 0.02, 0.29, 0.08, 0.16, 0.06, 0, 0, 0);
-  }
-}
 
 /**
  * 1.5~2등신 봉제인형 캐릭터 한 명을 배치 b 에 추가. pose: walk | idle | sit, tool: broom | tray | null
@@ -1237,9 +1389,9 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
 
   // 1) 배형 봉제 몸통 (createPlushBodyGeometry · scale 0.62) + 배 패치 + 몸 무늬 + 칼라/리본
   const bodyY = sitting ? 0.44 : 0.42;
-  b.add("body", "plush", look.outfit, 0, bodyY, 0, 0.62, 0.62, 0.62, 0, 0, 0, pick);
-  b.add("ball", "plush", look.accent || PALETTE.cream, 0, bodyY - 0.03, 0.17, 0.34, 0.34, 0.24);
-  bodyPatternParts(b, look, bodyY);
+  // 몸 무늬(배털·솔기 기본 + 턱시도/줄무늬/점박이/하트/별)는 몸통 표면 텍스처 — 따로 떠 있는 패치 없음
+  const pat = Math.max(0, Math.min(BODY_PATTERN_COUNT - 1, look.pattern || 0));
+  b.add("body", `body_p${pat}`, look.outfit, 0, bodyY, 0, 0.62, 0.62, 0.62, 0, 0, 0, pick);
   if (look.apron) {
     // 사장님·서빙 고양이 앞치마
     b.add("box", "plush", look.apron, 0, bodyY - 0.04, 0.26, 0.4, 0.4, 0.06, 0, -0.14);
@@ -1263,20 +1415,31 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     b.add("ball", "plush", "#E8F4FA", 0.32, bodyY + 0.14, -0.28, 0.3, 0.22, 0.08, -0.35, 0, -0.3);
   }
 
-  // 2) 짧은 콩알 발 & 콩알 팔 (보폭 교차 스윙 · 관절/손가락/목 없음)
+  // 2) 봉제 발 (평평한 바닥 + 둥근 앞코 + 발가락 박음선) & 팔 (옷소매 + 털색 벙어리장갑 손)
   const stepZ = walking ? Math.sin(walkPhase) * 0.17 : 0;
   const stepYL = walking ? Math.max(0, Math.sin(walkPhase)) * 0.07 : 0;
   const stepYR = walking ? Math.max(0, -Math.sin(walkPhase)) * 0.07 : 0;
+  const toeTilt = walking ? Math.sin(walkPhase) * 0.22 : 0;
   if (sitting) {
-    b.add("ball", "plush", shoe, -0.15, 0.24, 0.28, 0.22, 0.17, 0.26);
-    b.add("ball", "plush", shoe, 0.15, 0.24, 0.28, 0.22, 0.17, 0.26);
+    b.add("foot", "paw", shoe, -0.15, 0.24, 0.3, 0.24, 0.24, 0.28, 0, -0.35);
+    b.add("foot", "paw", shoe, 0.15, 0.24, 0.3, 0.24, 0.24, 0.28, 0, -0.35);
   } else {
-    b.add("ball", "plush", shoe, -0.15, 0.1 + stepYL, stepZ + 0.02, 0.22, 0.18, 0.26);
-    b.add("ball", "plush", shoe, 0.15, 0.1 + stepYR, -stepZ + 0.02, 0.22, 0.18, 0.26);
+    b.add("foot", "paw", shoe, -0.15, 0.06 + stepYL, stepZ + 0.05, 0.24, 0.24, 0.28, 0, -toeTilt);
+    b.add("foot", "paw", shoe, 0.15, 0.06 + stepYR, -stepZ + 0.05, 0.24, 0.24, 0.28, 0, toeTilt);
   }
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
-  b.add("ball", "plush", look.outfit, -0.32, bodyY + 0.04, walking ? -stepZ * 0.45 : 0.04, 0.19, 0.26, 0.19, 0, armSwing, 0.42);
-  b.add("ball", "plush", look.outfit, 0.32, bodyY + 0.04, walking ? stepZ * 0.45 : 0.04, 0.19, 0.26, 0.19, 0, -armSwing, -0.42);
+  for (const side of [-1, 1]) {
+    const sw = side < 0 ? armSwing : -armSwing;
+    const az = walking ? -side * stepZ * 0.45 : 0.04;
+    // 소매 (옷 색, 어깨에서 비스듬히 내려옴) — 손은 소매 끝에 정확히 겹쳐 붙인다
+    const tilt = side * 0.42;
+    const sx = side * 0.3, sy = bodyY + 0.08, half = 0.15;
+    b.add("pill", "plush", look.outfit, sx, sy, az, 0.19, 0.27, 0.19, 0, sw, tilt);
+    // 소매 끝 = 중심에서 (0, −half) 를 z 축 tilt 만큼 돌린 뒤 x 축 sw 스윙 반영
+    const ex = sx + Math.sin(tilt) * half, ey = sy - Math.cos(tilt) * half * Math.cos(sw), ez = az + Math.sin(sw) * half;
+    const sitLift = sitting ? 0.06 : 0;
+    b.add("hand", "paw", f, ex, ey - 0.04 + sitLift, ez + 0.02 + (sitting ? 0.1 : 0), 0.19, 0.19, 0.19, 0, sw * 0.6, tilt * 0.5);
+  }
 
   // 3) 보들보들한 꼬리 (걷기/대기 미세 흔들림)
   const tailWag = walking ? Math.sin(walkPhase) * 0.14 : Math.sin(t * 2.8) * 0.06;
