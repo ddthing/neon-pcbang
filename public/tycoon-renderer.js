@@ -1569,6 +1569,21 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
     camera.extX = maxX * 1.04; // 팬 한계 (화면 단위) — clampTarget 에서 사용
     camera.extY = maxY * 1.04;
+    // 운영 중인 영역(연 구역 + 로비·카운터)이 화면에 꽉 차는 줌 = focusZoom. 기본 줌은 이걸 따른다
+    // (매장 전체 맞춤이면 초반엔 6석 스타터 홀이 화면의 1/10 크기로 작게 보였다)
+    const fr = camera.focusRect;
+    if (fr) {
+      let fx = 0, fy = 0;
+      const fcx = SX(fr.x + fr.w / 2), fcz = SZ(fr.y + fr.h / 2);
+      const ccx = fcx * ca - fcz * sa, ccy = -(fcx * sa + fcz * ca) * se;
+      for (const x of [SX(fr.x), SX(fr.x + fr.w)]) for (const z of [SZ(fr.y), SZ(fr.y + fr.h)]) for (const y of [0, 2]) {
+        const rx = x * ca - z * sa;
+        const ry = y * ce - (x * sa + z * ca) * se;
+        fx = Math.max(fx, Math.abs(rx - ccx));
+        fy = Math.max(fy, Math.abs(ry - ccy));
+      }
+      camera.focusZoom = VIEW_HALF / Math.max(fy * 1.12, (fx * 1.12) / aspect);
+    } else camera.focusZoom = camera.fitZoom;
     camera.minZoom = camera.fitZoom * 0.85;
     camera.maxZoom = camera.fitZoom * 5;
     if (!camera.userZoom) camera.zoomGoal = defaultZoom();
@@ -1584,7 +1599,18 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
   function defaultZoom() {
     const portrait = camera.vh > camera.vw;
-    return camera.fitZoom * (portrait ? 2.4 : camera.vw < 900 ? 1.5 : 1.0);
+    const base = camera.fitZoom * (portrait ? 2.4 : camera.vw < 900 ? 1.5 : 1.0);
+    // 운영 영역 맞춤과 기존 기본값 중 더 가까운 쪽 (단 매장 전체 맞춤의 3배는 넘지 않게)
+    return Math.min(camera.fitZoom * 3, Math.max(base, camera.focusZoom || 0));
+  }
+
+  /** 운영 중인 영역(월드 px 사각형)이 바뀌면 기본 줌을 다시 잡는다 (사용자가 직접 줌을 바꿨으면 그대로 둔다) */
+  function setFocusRect(rect) {
+    const key = `${rect.x},${rect.y},${rect.w},${rect.h}`;
+    if (camera.focusKey === key) return;
+    camera.focusKey = key;
+    camera.focusRect = rect;
+    computeFit();
   }
 
   function applyCamera() {
@@ -2557,6 +2583,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const rivalKey = rv && !rv.disabled ? `${rv.status}${rv.level}${rv.tier}${rivalPromo}` : "";
     // 길 건너 경쟁점이 생기면 그쪽까지 팬할 수 있게 카메라 범위를 넓힌다 (기본 화면 맞춤은 매장 기준 유지)
     setFrontZ(floor === 1 && rv && !rv.disabled && rv.status !== "none" ? RIVAL_Z + 4 : 18);
+    if (floor === 1) {
+      // 로비 중심부(키오스크·카운터·입구) + 연 구역들
+      let x0 = 340, y0 = 205, x1 = 660, y1 = 548;
+      for (const z of ZONES) {
+        if (!unlockedSet.has(z.id)) continue;
+        x0 = Math.min(x0, z.rect.x); y0 = Math.min(y0, z.rect.y);
+        x1 = Math.max(x1, z.rect.x + z.rect.w); y1 = Math.max(y1, z.rect.y + z.rect.h);
+      }
+      setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
     const key = `${floor}|${phase}|${[...unlockedSet].sort().join(",")}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${rivalKey}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet); }
 
@@ -2580,7 +2616,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const boss = state.boss;
     const bossMoving = Boolean(boss.movingUntil && now < boss.movingUntil) || (boss.path?.length > 0) || Math.hypot(boss.targetX - boss.x, boss.targetY - boss.y) > 2;
     if (!camera.centered) {
-      camera.target.x = SX(boss.x); camera.target.z = SZ(boss.y); camera.centered = true;
+      // 처음엔 운영 영역 한가운데서 시작 (사장님이 움직이면 그때부터 따라간다)
+      const fr = camera.focusRect;
+      camera.target.x = fr ? SX(fr.x + fr.w / 2) : SX(boss.x);
+      camera.target.z = fr ? SZ(fr.y + fr.h / 2) : SZ(boss.y);
+      camera.centered = true;
+      camera.followBoss = false;
     } else if (camera.followBoss || bossMoving) {
       if (bossMoving) camera.followBoss = true;
       const k = 1 - Math.exp(-8.5 * dt);
