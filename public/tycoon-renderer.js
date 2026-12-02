@@ -26,6 +26,8 @@ import { facilityUpgradeCost } from "./tycoon-floors.mjs";
 import { computeNoise } from "./tycoon-noise.mjs";
 import { iconSVG, hasIcon } from "./pixel-icons.mjs";
 import { eventEffects } from "./tycoon-events.mjs";
+import { topGripe, SAT_GRIPES } from "./tycoon-market.mjs";
+import { rivalInfo } from "./tycoon-rival.mjs";
 
 export const MAX_PIXEL_RATIO = 1.5;
 
@@ -2269,6 +2271,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
   };
   let lastBossDust = 0;
   let lastNpcDust = 0;
+  let rivalAt = -1e9;
+  let rivalHtml = "";
   function spawnFx(tag, worldX, worldY) {
     const p = FX_PRESETS[tag] || FX_PRESETS.sparkle;
     const x = SX(worldX), z = SZ(worldY);
@@ -2562,7 +2566,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
           if (!ss?.need) {
             const sat = c.sat ?? 70;
             if (sat >= 80 && (Math.floor(now / 1200) + idx) % 3 === 0) badge(`mood:${c.id}`, "tv3-mood", ico("sparkle"), L.chair.x, 2.1, L.chair.z);
-            else if (sat < 48) badge(`mood:${c.id}`, "tv3-mood is-sweat", `<i class="tv3-drop"></i>`, L.chair.x, 2.1, L.chair.z, { dy: Math.floor(now / 320 + idx) % 2 });
+            else if (sat < 56) {
+              // 불만이 쌓인 손님은 가장 큰 이유를 한마디로 말한다 (렉 걸려… / 시끄러워!)
+              const gripe = SAT_GRIPES[topGripe(c)];
+              if (gripe && (Math.floor(now / 1700) + idx) % 2 === 0) badge(`mood:${c.id}`, "tv3-mood is-gripe", `<i class="tv3-drop"></i><span>${gripe}</span>`, L.chair.x, 2.15, L.chair.z);
+              else if (sat < 48) badge(`mood:${c.id}`, "tv3-mood is-sweat", `<i class="tv3-drop"></i>`, L.chair.x, 2.1, L.chair.z, { dy: Math.floor(now / 320 + idx) % 2 });
+            }
           }
         } else {
           const moving = c.state !== "checkout_wait";
@@ -2658,6 +2667,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
     if (floor === 1) {
       badge("sign", "tv3-sign", `<span>${esc(state.shopName || "길모퉁이 PC방")}</span>`, 0, 3.0, zb + 0.2);
       badge("snack", "tv3-label is-gold", "<span>매점 · SNACK</span>", SX(COUNTER_BOX.x + 124), 2.6, SZ(COUNTER_BOX.y));
+      // 길 건너 경쟁점 (입구 왼쪽 길가). 1초에 한 번만 다시 계산한다
+      if (now - rivalAt > 1000) {
+        rivalAt = now;
+        const ri = rivalInfo(state);
+        rivalHtml = !ri || ri.status === "none" || ri.status === "closed" ? ""
+          : ri.status === "announced" ? `<span>길 건너 · ${esc(ri.name)}</span><em>공사 중 D-${ri.daysToOpen}</em>`
+          : `<span>길 건너 · ${esc(ri.name)}</span><em>내 점유율 ${Math.round(ri.share * 100)}%</em>`;
+      }
+      if (rivalHtml) badge("rival", "tv3-label is-rival", rivalHtml, SX(330), 0.4, SZ(WORLD_H + 185), { click: { kind: "rival" } });
       for (const zone of ZONES) {
         if (unlockedSet.has(zone.id)) continue;
         const r = zone.rect;

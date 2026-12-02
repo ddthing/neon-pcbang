@@ -10,5 +10,6 @@
   - 렌더러가 새 THREE 클래스를 쓰면 `scripts/three-vendor-entry.mjs`에 추가하고 `node scripts/build-three-vendor.mjs`로 `public/vendor/three/three.min.js`를 다시 만든다.
   - 로컬 화면 확인: `node scripts/dev/static-preview.mjs "$(pwd)" 8791` (초대 게이트·D1 없이 타이쿤 화면 실행, `/world.js`·`/api/*`는 404). 디버그 핸들 `window.tycoonV2`(`getState`, `camera`, `layerStats`, `hitTest`, `project`).
 - 타이쿤 v3 시스템(경제·손익·업적·소음·거시 경영·픽셀 아이콘)의 설계와 실측 수치는 `docs/tycoon-v3-design.md`.
+- 타이쿤 v4 시스템(손님별 게임·손님층·시간대·상권·주간 유행·전용석·경쟁 PC방·운영 방식 특성·느긋 모드·만족도 원인)의 설계와 수치는 `docs/tycoon-v4-market.md`. 만족도를 바꿀 때는 `c.sat`을 직접 고치지 말고 `bumpSat(state, c, key, delta)`를 쓴다(원인이 화면에 표시된다).
 - 공동개발 일반 규칙(좌석·인테리어 단일 원본, 미니게임 규칙 등)은 README 「공동개발자 필독 지침」을 따른다.
 - 커밋 전: `node --test tests/*.test.mjs`.

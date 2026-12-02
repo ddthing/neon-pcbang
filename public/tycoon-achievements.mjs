@@ -148,6 +148,11 @@ export const ACHIEVEMENTS = [
     reward: { type: "perk", also: { type: "title", id: "24시 무정전" } } },
   { id: "C-12", cat: "challenge", title: "골목 단골손님", desc: "다른 유저 PC방 10곳 방문 및 방명록 작성", goal: 10,
     progress: (s) => s.meta.stats.alleyVisits || 0, reward: { type: "perk", also: { type: "title", id: "골목 단골손님" } } },
+  // v4: 경쟁 PC방 (첫 승리의 특성 포인트는 폐업 소식과 함께 바로 지급된다)
+  { id: "C-13", cat: "challenge", title: "골목의 승자", desc: "길 건너 경쟁 PC방을 폐업시키기", goal: 1,
+    progress: (s) => s.meta.stats.rivalsBeaten || 0, reward: { type: "title", id: "골목의 승자" } },
+  { id: "C-14", cat: "challenge", title: "체인점 킬러", desc: "경쟁 PC방 3곳을 연달아 폐업시키기", goal: 3,
+    progress: (s) => s.meta.stats.rivalsBeaten || 0, reward: { type: "perk", also: { type: "title", id: "체인점 킬러" } } },
 
   // 히든
   { id: "H-01", cat: "hidden", title: "토끼가 사장", desc: "기본 토끼 사장님 모습으로 30일 영업", hint: "사장님의 모습을 바꾸지 않고 오래 버텨 보세요", goal: 30,

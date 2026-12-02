@@ -46,7 +46,7 @@ try {
         "tycoon-engine.mjs", "tycoon-renderer.js", "vendor/three/three.min.js", "tycoon-v2.js", "tycoon-v2.css",
         "tycoon-balance.mjs", "tycoon-economy.mjs", "tycoon-achievements.mjs", "tycoon-quests.mjs", "tycoon-save.mjs",
         "tycoon-noise.mjs", "tycoon-pricing.mjs", "tycoon-staffmgmt.mjs", "tycoon-snackbar.mjs", "tycoon-events.mjs",
-        "tycoon-ko.mjs", "tycoon-pathfind.mjs", "tycoon-floors.mjs",
+        "tycoon-ko.mjs", "tycoon-pathfind.mjs", "tycoon-floors.mjs", "tycoon-market.mjs", "tycoon-rival.mjs",
         "ui-icons.mjs", "pixel-icons.mjs",
       ].map(async (path) => {
         const expected = await readFile(new URL("../public/" + path, import.meta.url));
