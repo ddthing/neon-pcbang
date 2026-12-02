@@ -67,8 +67,10 @@ export const DISTRICTS = [
     crowd: { student: 2.4 }, part: { school: 1.4, late: 0.45, morning: 0.7, night: 0.5 } },
   { id: "campus", name: "대학가", desc: "오전·심야에도 손님이 오고 스터디 손님이 많음 · 점심·하교는 약함", rent: 1, tip: 0.95,
     crowd: { univ: 2.4, owl: 1.4 }, part: { morning: 1.5, afternoon: 1.3, late: 1.4, lunch: 0.85, school: 0.75, night: 1.3 } },
-  { id: "office", name: "오피스가", desc: "점심·퇴근 피크가 강하고 팁이 후함 · 오후는 한산 · 임대료 +25%", rent: 1.25, tip: 1.3,
-    crowd: { worker: 2.4 }, part: { lunch: 1.35, evening: 1.25, afternoon: 0.6, school: 0.65, morning: 0.8 } },
+  // 오피스가: 50일 장기 시뮬(완벽 플레이, 3시드) 평균 잔고가 주택가보다 30% 낮아(39k vs 56k) 고를 이유가 없던 상권.
+  // 정체성(점심·퇴근 피크, 한산한 오후)은 그대로 두고 피크를 키우고 임대료를 낮춰 53k 로 맞췄다.
+  { id: "office", name: "오피스가", desc: "점심·퇴근 피크가 강하고 팁이 후함 · 오후는 한산 · 임대료 +10%", rent: 1.1, tip: 1.3,
+    crowd: { worker: 2.4 }, part: { lunch: 1.55, evening: 1.45, afternoon: 0.6, school: 0.65, morning: 0.8 } },
 ];
 export const districtDef = (id) => DISTRICTS.find((d) => d.id === id) || DISTRICTS[0];
 export const districtOf = (state) => districtDef(state?.market?.district);
