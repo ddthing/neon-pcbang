@@ -1,0 +1,131 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { createCleanState, bossSkin, DEFAULT_AVATAR, ZONES, WORLD_W, WORLD_H } from "../public/tycoon-engine.mjs";
+import {
+  MAX_PIXEL_RATIO, PALETTE, worldToScene, sceneToWorld, seatLayout, lookForAvatar,
+} from "../public/tycoon-renderer.js";
+
+const root = new URL("../", import.meta.url);
+const read = (p) => readFileSync(new URL(p, root), "utf8");
+const src = read("public/tycoon-renderer.js");
+
+test("3D renderer: Three.js is vendored as a tree-shaken MIT build and imported by relative path", () => {
+  assert.ok(existsSync(new URL("public/vendor/three/three.min.js", root)));
+  assert.match(read("public/vendor/three/LICENSE"), /MIT License/);
+  assert.match(src, /import \* as THREE from "\.\/vendor\/three\/three\.min\.js"/);
+  assert.match(read("app/cafe.html"), /modulepreload" href="\.\/vendor\/three\/three\.min\.js"/);
+  const entry = read("scripts/three-vendor-entry.mjs");
+  for (const name of new Set([...src.matchAll(/THREE\.([A-Z][A-Za-z0-9]+)/g)].map((m) => m[1]))) {
+    assert.ok(entry.includes(name), `THREE.${name} must be exported by scripts/three-vendor-entry.mjs`);
+  }
+});
+
+test("3D renderer: world px <-> scene units round-trip (1 tile = 1 unit, origin at the world centre)", () => {
+  assert.deepEqual(worldToScene(WORLD_W / 2, WORLD_H / 2), { x: 0, z: 0 });
+  assert.deepEqual(worldToScene(0, 0), { x: -25, z: -17.5 });
+  for (const [x, y] of [[0, 0], [400, 280], [508, 492], [799, 559]]) {
+    const s = worldToScene(x, y);
+    const w = sceneToWorld(s.x, s.z);
+    assert.ok(Math.abs(w.x - x) < 1e-9 && Math.abs(w.y - y) < 1e-9);
+  }
+});
+
+test("3D renderer: every seat gets a desk, monitor facing the chair and a chair facing the desk", () => {
+  for (const zone of ZONES) {
+    for (const seat of zone.seats) {
+      const L = seatLayout(seat);
+      assert.ok(Number.isFinite(L.faceSeat) && Number.isFinite(L.faceDesk), seat.id);
+      assert.ok(Math.abs(Math.hypot(L.dirX, L.dirZ) - 1) < 1e-9, `${seat.id} unit direction`);
+      // 의자는 책상 중심에서 좌석 방향에 있다
+      const toChair = (L.chair.x - L.desk.x) * L.dirX + (L.chair.z - L.desk.z) * L.dirZ;
+      assert.ok(toChair > 0, `${seat.id} chair sits on the seat side of the desk`);
+      // 모니터는 책상 안쪽 (좌석 반대편으로 살짝)
+      const toMonitor = (L.monitor.x - L.desk.x) * L.dirX + (L.monitor.z - L.desk.z) * L.dirZ;
+      assert.ok(toMonitor < 0 && toMonitor > -L.depth / 2, `${seat.id} monitor stays on the desk`);
+    }
+  }
+});
+
+test("3D renderer: rabbit owner by default, animal customers (bear/cat/squirrel) for human wardrobe codes", () => {
+  // 엔진 규칙 (변경 없음): 기본은 사장님 스킨, 옷장을 바꾸면 커스텀 아바타
+  assert.equal(bossSkin(createCleanState()), "cat");
+  assert.equal(bossSkin(createCleanState({ avatar: "112000" })), "custom");
+  assert.equal(bossSkin({ avatar: DEFAULT_AVATAR }), "cat");
+  assert.equal(bossSkin({ avatar: "445310", bossSkin: "cat" }), "cat");
+
+  assert.equal(lookForAvatar(DEFAULT_AVATAR, "boss", true).species, "bunny");
+  assert.equal(lookForAvatar("212000", "boss", false).species, "bear"); // 옷장 종 그대로
+  for (const code of ["000000", "011100", "023450", "0a0b0c"]) {
+    assert.ok(["bear", "cat", "squirrel"].includes(lookForAvatar(code, "customer").species), code);
+  }
+  assert.equal(lookForAvatar("100000", "customer").species, "cat");
+});
+
+test("3D renderer: mobile performance rules (pixel ratio cap, shared resources, instancing, no allocs per frame, dispose)", () => {
+  assert.equal(MAX_PIXEL_RATIO, 1.5);
+  assert.match(src, /setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1, MAX_PIXEL_RATIO\)\)/);
+  assert.match(src, /new THREE\.InstancedMesh\(/);
+  // 지오메트리는 모듈 레벨 shared() 한 곳에서만 만든다
+  const sharedFn = src.slice(src.indexOf("function shared()"), src.indexOf("function disposeShared()"));
+  const allGeo = [...src.matchAll(/new THREE\.\w+Geometry\(/g)].length;
+  const sharedGeo = [...sharedFn.matchAll(/new THREE\.\w+Geometry\(/g)].length;
+  assert.equal(allGeo, sharedGeo, "every geometry is created in shared()");
+  // 프레임 루프(render)와 그 안에서 부르는 함수에서 THREE 객체를 만들지 않는다
+  const frameSrc = src.slice(src.indexOf("  function render(state"), src.indexOf("  function queueBossPose"));
+  assert.ok(frameSrc.length > 1000);
+  assert.ok(!/new THREE\./.test(frameSrc), "no new THREE.* inside the frame loop");
+  for (const fn of ["function addCharacter", "function stepParticles", "function stepCoins"]) {
+    const start = src.indexOf(fn);
+    assert.ok(start > 0, fn);
+    const body = src.slice(start, src.indexOf("function ", start + fn.length));
+    assert.ok(!/new THREE\./.test(body), `${fn} must not allocate THREE objects`);
+  }
+  // 언마운트 해제
+  const disposeFn = src.slice(src.indexOf("  function dispose()"), src.indexOf("  resize();\n  applyCamera();"));
+  for (const call of ["staticBatch.dispose()", "dynBatch.dispose()", "disposeShared()", "gl.dispose()"]) assert.ok(disposeFn.includes(call), call);
+  assert.match(src, /for \(const g of Object\.values\(SHARED\.geo\)\) g\.dispose\(\)/);
+  assert.match(src, /for \(const m of Object\.values\(SHARED\.mat\)\) m\.dispose\(\)/);
+  assert.match(read("public/tycoon-v2.js"), /pagehide[\s\S]{0,80}renderer\.dispose/);
+});
+
+test("3D renderer: cozy pastel art direction (matte flat-shaded standard material, soft sun + hemisphere, no pure black)", () => {
+  assert.match(src, /roughness: 0\.78, metalness: 0\.05, flatShading: true/);
+  assert.match(src, /new THREE\.DirectionalLight\(0xfff3e0, 1\.35\)/);
+  assert.match(src, /new THREE\.HemisphereLight\(0xfffdf8, 0xd7c4e2, 0\.95\)/);
+  // r18x: PCFSoftShadowMap 은 제거됐고 PCFShadowMap 이 소프트 필터링 (+ shadow.radius)
+  assert.match(src, /shadowMap\.type = THREE\.PCFShadowMap/);
+  assert.match(src, /shadow\.radius = \d/);
+  assert.match(src, /shadow\.mapSize\.set\(1024, 1024\)/);
+  assert.match(src, /shadow\.bias = -0\.\d+/);
+  for (const hex of ["#F7EFE5", "#E6CCB2", "#C89F7B", "#C8B6E2", "#F4C2D7", "#B8E0D2", "#FFF8F0"]) {
+    assert.ok(Object.values(PALETTE).includes(hex), `palette has ${hex}`);
+  }
+  assert.ok(!/#000000\b|#000\b|0x000000/i.test(src), "no pure black");
+});
+
+test("3D renderer: Raycaster picking carries seat / zone / customer data and keeps the 2D click contract", () => {
+  assert.match(src, /new THREE\.Raycaster\(\)/);
+  assert.match(src, /raycaster\.intersectObjects\(pickList, false\)/);
+  assert.match(src, /Object\.freeze\(\{ kind: "seat", seatId: s\.id \}\)/);
+  assert.match(src, /\{ kind: "unlock-zone", zoneId: zone\.id \}/);
+  assert.match(src, /\{ kind: "npc", data: c \}/);
+  // tycoon-v2.js 가 처리하는 hit.kind 를 렌더러가 그대로 돌려준다
+  const ui = read("public/tycoon-v2.js");
+  for (const kind of ["pan-to", "fusebox", "checkout", "stairs", "floor2-collect", "floor2-upgrade", "seat-task", "unlock-zone", "npc"]) {
+    assert.ok(ui.includes(`hit?.kind === "${kind}"`), `UI handles ${kind}`);
+    assert.ok(src.includes(`kind: "${kind}"`), `renderer emits ${kind}`);
+  }
+  // 렌더러 API 는 2D 렌더러와 동일 (+ rotateBy · dispose)
+  for (const api of ["resetSmartCamera", "getCameraInfo", "panBy", "rotateBy", "stepZoom", "zoomAt", "endZoomGesture", "centerOn", "spawnFloat", "spawnKioskCoin", "screenToWorld", "worldToScreen", "hitTest", "spawnFx", "preloadFx", "queueBossPose", "drawBossPortrait", "dispose", "getLayerStats"]) {
+    assert.match(src, new RegExp(`\\n    ${api}[,:]`), api);
+  }
+});
+
+test("3D renderer: floating text is HTML badges pinned to 3D positions, not canvas dot text", () => {
+  assert.ok(!src.includes("fillText"), "no canvas text");
+  assert.match(src, /overlay\.className = "tv3-overlay"/);
+  const css = read("public/tycoon-v2.css");
+  for (const cls of ["tv3-unlock", "tv3-bubble", "tv3-name", "tv3-float", "tv3-sign"]) assert.match(css, new RegExp(`\\.${cls}\\b`), cls);
+  assert.match(css, /#tycoon-v2-canvas\s*\{[^}]*image-rendering:\s*auto/);
+});

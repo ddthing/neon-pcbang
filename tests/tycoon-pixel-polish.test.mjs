@@ -8,33 +8,14 @@ import {
   FURNITURE_CATALOG, BOSS_WALK_SPEED, BOSS_KEY_SPEED,
 } from "../public/tycoon-engine.mjs";
 import { buildNavGrid, findPath, isWalkableTile, worldToTile } from "../public/tycoon-pathfind.mjs";
-import { TOP_HUD_PAD_WORLD, computeBlit, clampCenterFloat } from "../public/tycoon-camera.mjs";
 import { TYCOON_CHAR_W, TYCOON_CHAR_H } from "../public/avatar-sprites.js";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
 
-test("1. Pixel grid 1:1 parity: 16x24 characters, >=16x20 chairs, 32x32 desks, 16-multiple snack props, zero drawImage downscaling", () => {
+test("1. HUD/wardrobe avatar sheets stay 16x24 (the 3D game view draws chibis procedurally)", () => {
   assert.equal(TYCOON_CHAR_W, 16);
   assert.equal(TYCOON_CHAR_H, 24);
-
-  const props = JSON.parse(read("public/assets/props/props.json")).sprites;
-  for (const chair of ["chair_up_blue", "chair_up_plum", "chair_down_lav", "chair_down_pink", "chair_right_blue", "chair_right_pink", "chair_right_lav"]) {
-    assert.ok(props[chair].w >= 16 && props[chair].h >= 20, `${chair} must be >= 16x20 (got ${props[chair].w}x${props[chair].h})`);
-  }
-  for (const desk of ["desk_basic_on", "desk_basic_off", "desk_tower_on", "desk_pro_pink", "desk_pro_blue"]) {
-    assert.equal(props[desk].w, 32, `${desk} width 32`);
-    assert.ok(props[desk].h >= 28 && props[desk].h <= 32, `${desk} height 28..32`);
-  }
-  for (const snack of ["fridge_front", "kitchen_sink_stove", "ramen_stove_3", "counter_pos_front", "snack_rack_1", "snack_rack_2", "snack_rack_ramen", "microwave_rack", "water_cooler", "cup_stand", "recycle_bins", "kiosk_front"]) {
-    assert.equal(props[snack].w % 16, 0, `${snack} width ${props[snack].w} is multiple of 16`);
-    assert.equal(props[snack].h % 8, 0, `${snack} height ${props[snack].h} is clean 8/16 grid`);
-  }
-
-  const rendererSrc = read("public/tycoon-renderer.js");
-  assert.ok(rendererSrc.includes("drawAvatarSheet16x24"), "renderer uses 16x24 1:1 avatar sheets");
-  assert.ok(!rendererSrc.includes("{ w: 18, h: chH }"), "no dead downscaling options on chair draw");
-  assert.ok(!rendererSrc.includes("col * 32, row * 64"), "no 2x mixel 32x64 customer draws remain");
 });
 
 test("2. CSS Z-index hierarchy, pixel custom scrollbar, Korean keep-all, P&L sparkline guard, and camera top padding", () => {
@@ -67,11 +48,8 @@ test("2. CSS Z-index hierarchy, pixel custom scrollbar, Korean keep-all, P&L spa
   const uiSrc = read("public/tycoon-v2.js");
   assert.match(uiSrc, /if\s*\(hist\.length\s*>=\s*2\)/, "sparkline only renders with >= 2 days");
 
-  // Camera top HUD padding (2~3 tiles = 32..48 world px)
-  assert.ok(TOP_HUD_PAD_WORLD >= 32 && TOP_HUD_PAD_WORLD <= 48, `TOP_HUD_PAD_WORLD=${TOP_HUD_PAD_WORLD}`);
-  const cTop = clampCenterFloat({ x: 400, y: 56, k: 2, vw: 1280, vh: 800, dpr: 1, deviceW: 1280, deviceH: 800, worldW: 800, worldH: 560, topPadWorld: TOP_HUD_PAD_WORLD });
-  const bTop = computeBlit({ worldW: 800, worldH: 560, deviceW: 1280, deviceH: 800, cx: cTop.x, cy: cTop.y, k: 2, topPadWorld: TOP_HUD_PAD_WORLD });
-  assert.equal(bTop.originY, TOP_HUD_PAD_WORLD * 2, "top HUD clearance shifts world cleanly below top bar");
+  // 3D 배지 오버레이는 캔버스 위 · HUD 아래 (HUD·독바를 가리지 않음)
+  assert.match(css, /\.tv3-overlay\s*\{[\s\S]*?z-index:\s*1;[\s\S]*?pointer-events:\s*none;/);
 });
 
 test("3A. A* opens north doorway into Snack Bar (no corridor detour) and forbids diagonal corner cutting", () => {
@@ -193,7 +171,6 @@ test("4. Zero system emojis across all tycoon modules", () => {
     "public/tycoon-renderer.js",
     "public/tycoon-engine.mjs",
     "public/tycoon-pathfind.mjs",
-    "public/tycoon-camera.mjs",
     "public/avatar-sprites.js",
   ]) {
     const src = read(rel);

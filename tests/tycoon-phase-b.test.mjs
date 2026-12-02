@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { lerpCamera, cameraFit, computeBlit } from "../public/tycoon-camera.mjs";
 import {
   createCleanState, startBusinessDay, stepSimulation, completeDay,
   moveBossByVector, findNearestInteractable, assignBossMove,
@@ -35,28 +34,10 @@ test("Phase B: HUD removes speed controls & fit/fill camera toggle, adds 영업 
   assert.match(css, /\.tv2-page-credits[\s\S]*Galmuri9/);
   assert.match(css, /\.tv2-shop-row strong[\s\S]*max-width:\s*220px/);
 
-  // 간판 네이티브 12px Galmuri11 ('방' ㅏ 획 손실 방지)
+  // 3D 간판: 매장 이름은 캔버스 도트 글자가 아니라 HTML 간판 배지 (디스플레이 폰트)
   const renderer = read("public/tycoon-renderer.js");
-  assert.match(renderer, /drawPixelTag\(c, shopName \|\| "길모퉁이 PC방", 400, 24, CREAM_HI, INK, 12, DISPLAY_FONT_FAMILY\)/);
-});
-
-test("Phase B: Lerp follow camera smoothly converges to boss position with zero letterbox margins", () => {
-  let cx = 200, cy = 200;
-  for (let i = 0; i < 45; i++) {
-    const next = lerpCamera(cx, cy, 520, 440, 1 / 60, 8.5);
-    assert.ok(next.x > cx && next.y > cy, "camera steps monotonically toward boss");
-    cx = next.x;
-    cy = next.y;
-  }
-  assert.ok(Math.abs(cx - 520) < 1 && Math.abs(cy - 440) < 1, "camera converges within ~0.75s");
-
-  // 경계 극단 좌표에서도 레터박스 0px 보장
-  const fit = cameraFit({ vw: 1280, vh: 800, dpr: 1, worldW: 800, worldH: 560 });
-  const blitCorner = computeBlit({ worldW: 800, worldH: 560, deviceW: 1280, deviceH: 800, cx: 0, cy: 0, k: fit.defaultK });
-  assert.equal(blitCorner.originX, 0);
-  assert.equal(blitCorner.originY, 0);
-  assert.ok(blitCorner.dx <= 0 && blitCorner.dx + blitCorner.dw >= 1280);
-  assert.ok(blitCorner.dy <= 0 && blitCorner.dy + blitCorner.dh >= 800);
+  assert.match(renderer, /badge\("sign", "tv3-sign", `<span>\$\{esc\(state\.shopName \|\| "길모퉁이 PC방"\)\}<\/span>`/);
+  assert.match(css, /\.tv3-sign\s*\{[\s\S]*?font-family:\s*var\(--tv2-font-display\)/);
 });
 
 test("Phase B: 3-stage daily loop (prep -> open -> closing -> next day prep)", () => {

@@ -1202,11 +1202,118 @@ body.tycoon-v2-mode :is(.tv2-pill b, .tv2-clock, .tv2-pl-row b, .tv2-pl-sum, .tv
 /* 토스트 플로팅은 화면 중앙 고정 */
 .tv2-float[data-kind="level"] { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
 
-/* 캔버스는 브라우저 스크롤·확대 대신 게임 제스처 + 픽셀 퍼펙트 정수 배율 렌더링 */
+/* 캔버스는 브라우저 스크롤·확대 대신 게임 제스처. 3D(WebGL)는 pixelRatio ≤ 1.5 로 그려 부드럽게 업스케일 */
 #tycoon-v2-canvas {
   touch-action: none;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
+  image-rendering: auto;
+}
+
+/* ───────── 3D 디오라마 플로팅 배지 (3D 좌표에 붙는 HTML 오버레이 · 캔버스 위 / HUD 아래) ───────── */
+.tv3-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: layout style;
+}
+.tv3-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 2px solid #3b2820;
+  border-radius: 10px;
+  background: #fff8f0;
+  color: #3b2820;
+  font-family: var(--tv2-font-body);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  word-break: keep-all;
+  box-shadow: 0 2px 0 rgba(59, 40, 32, 0.18);
+  will-change: transform;
+}
+.tv3-badge .tv3-ico { display: inline-flex; line-height: 0; }
+.tv3-badge .tv3-ico svg { display: block; }
+.tv3-name { padding: 1px 7px; font-size: 11px; border-width: 1.5px; border-radius: 8px; background: #fff3e4; }
+.tv3-name.is-boss { background: #ffe99e; }
+.tv3-sign {
+  padding: 4px 14px;
+  border-radius: 6px;
+  background: #e2d6f5;
+  font-family: var(--tv2-font-display);
+  font-size: 15px;
+  box-shadow: none;
+}
+.tv3-label { padding: 2px 8px; font-size: 11px; border-width: 1.5px; }
+.tv3-label.is-gold { background: #ffe082; }
+.tv3-label.is-mint { background: #bfe3c8; }
+.tv3-label.is-warn { background: #ffd2cc; }
+.tv3-label.is-calm { background: #dff3e5; }
+.tv3-unlock {
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #fff3e4;
+  text-align: center;
+}
+.tv3-unlock b { font-family: var(--tv2-font-display); font-weight: 400; font-size: 13px; }
+.tv3-unlock em { font-style: normal; font-size: 11px; color: #7d5c50; }
+.tv3-unlock.is-afford { background: #ffe082; }
+.tv3-unlock.is-afford em { color: #3b2820; }
+.tv3-bubble {
+  position: absolute;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 120px;
+  padding: 4px 7px;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+.tv3-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  border-right: 2px solid #3b2820;
+  border-bottom: 2px solid #3b2820;
+  transform: translateX(-50%) rotate(45deg);
+}
+.tv3-bubble.is-repair, .tv3-bubble.is-fusebox { background: #ffd2cc; animation: tv3-blink 0.64s steps(2) infinite; }
+.tv3-bubble.is-vip, .tv3-bubble.is-checkout { background: #ffe99e; }
+.tv3-bubble.is-clean { background: #e3f4ea; }
+@keyframes tv3-blink { 50% { border-color: #e2574c; } }
+.tv3-patience, .tv3-fatigue {
+  display: block;
+  flex-basis: 100%;
+  height: 4px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #7cc68f var(--p), rgba(59, 40, 32, 0.15) var(--p));
+}
+.tv3-fatigue { flex-basis: 24px; width: 24px; margin: 0 0 0 2px; }
+:is(.tv3-patience, .tv3-fatigue)[data-low="1"] { background: linear-gradient(90deg, #f2b84b var(--p), rgba(59, 40, 32, 0.15) var(--p)); }
+:is(.tv3-patience, .tv3-fatigue)[data-low="2"] { background: linear-gradient(90deg, #e2574c var(--p), rgba(59, 40, 32, 0.15) var(--p)); }
+.tv3-mood { padding: 2px; border: 0; background: transparent; box-shadow: none; }
+.tv3-drop { display: block; width: 7px; height: 9px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #9ec3e0; border: 1.5px solid #3b2820; }
+.tv3-key { padding: 1px 6px; border-radius: 5px; background: #ffe082; font-family: var(--tv2-font-display); font-size: 12px; }
+.tv3-float { padding: 2px 8px; font-family: var(--tv2-font-display); font-size: 13px; background: #fff6dc; }
+.tv3-float.is-heart { background: #fde0ea; }
+.tv3-float.is-level { background: #ffe082; }
+.tv3-edge { padding: 4px 6px; border-radius: 10px; background: #fff3e4; }
+.tv3-edge.is-repair { background: #ffd2cc; }
+.tv3-edge.is-vip { background: #fff1c2; }
+@media (max-width: 768px) {
+  .tv3-badge { font-size: 11px; }
+  .tv3-sign { font-size: 13px; }
 }
 /* 토글 그룹에서 선택 안 된 쪽은 중립색 (선택 = 민트 + ✓) */
 .tv2-btn.is-off { background: #fff7ec; color: #7d5c50; }

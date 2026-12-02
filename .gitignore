@@ -44,20 +44,11 @@ yarn-error.log*
 # OS metadata
 .DS_Store
 
-# Art working files: Gemini originals, takes and intermediates stay local. Tracked: the shared palette, each
-# character's cleaned poses (art/<name>/final/, input of build_char_sheet.py) and each zone painting pixelized to
-# 1x (art/zones/<id>/paint1x.png, input of build_<id>_plate.py) so the sheets and plates can be rebuilt.
+# Art working files stay local. Only the shared palette is tracked (the tycoon is now procedural low-poly 3D).
 /art/*
 !/art/palette/
-!/art/*/
-/art/*/*
-!/art/*/final/
-!/art/zones/*/
-/art/zones/*/*
-!/art/zones/*/paint1x.png
-# Prop atlas Gemini sheets (~380 KB) are tracked: the pixel-perfect renewal (docs/pixel-perfect-renewal-plan.md,
-# Step 3) rebuilds public/assets/props/ from them with fast-pixelizer, and the next agent works in another checkout.
-!/art/props/src/
 
-# Python bytecode from scripts/chars
+# Local launch config for the desktop app preview
+/.claude/
+
 __pycache__/

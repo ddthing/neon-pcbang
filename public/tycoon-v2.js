@@ -123,8 +123,8 @@ function initTycoonV2() {
   hydrateIcons(document.getElementById("tycoon-v2-root") || document);
   const renderer = createTycoonRenderer(canvas);
   renderer.resetSmartCamera();
-  // pixelfx sheets (~70 KB) load after first paint so they never slow the initial load
-  (window.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => renderer.preloadFx());
+  // 페이지를 완전히 떠날 때 WebGL 리소스 해제 (bfcache 로 보관되는 경우는 유지)
+  window.addEventListener("pagehide", (e) => { if (!e.persisted) renderer.dispose?.(); });
 
   let activeTab = null;
   let buildItemId = null;
@@ -1020,7 +1020,7 @@ function initTycoonV2() {
       const credits = document.createElement("footer");
       credits.className = "tv2-credits";
       credits.innerHTML = [
-        `<p>Pixel art effects: <a href="https://github.com/patch-gg/pixelfx" target="_blank" rel="noopener">pixelfx</a> by Patch (MIT)</p>`,
+        `<p>3D 렌더링: <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a> (MIT)</p>`,
         `<p>폰트: 마비옛체 (㈜넥슨코리아 / 마비노기) · 갈무리 Galmuri11·Galmuri9 (quiple, SIL OFL 1.1)</p>`,
         `<p><a href="https://github.com/ddthing/neon-pcbang/blob/main/README.md#에셋-라이선스" target="_blank" rel="noopener license">전체 에셋 라이선스 보기</a></p>`,
       ].join("");
@@ -1981,12 +1981,21 @@ function initTycoonV2() {
 
   const isOverlayOpen = () => Boolean(activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen);
 
+  // 3D 카메라: 우클릭 드래그 = 소폭 회전 (브라우저 메뉴 대신)
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
   canvas.addEventListener("pointerdown", (e) => {
     if (isOverlayOpen()) return;
+    if (e.pointerType === "mouse" && e.button === 2) {
+      gesture = { kind: "rotate", x: e.clientX, y: e.clientY };
+      tapStart = null;
+      try { canvas.setPointerCapture(e.pointerId); } catch {}
+      return;
+    }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
-      gesture = { kind: "pinch", lastDist: Math.hypot(a.x - b.x, a.y - b.y) };
+      gesture = { kind: "pinch", lastDist: Math.hypot(a.x - b.x, a.y - b.y), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2 };
       tapStart = null;
       return;
     }
@@ -1996,14 +2005,25 @@ function initTycoonV2() {
   });
 
   canvas.addEventListener("pointermove", (e) => {
+    if (gesture?.kind === "rotate") {
+      renderer.rotateBy?.(e.clientX - gesture.x, e.clientY - gesture.y);
+      gesture.x = e.clientX;
+      gesture.y = e.clientY;
+      return;
+    }
     const prev = pointers.get(e.pointerId);
     if (prev) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (gesture?.kind === "pinch" && pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       const rect = canvas.getBoundingClientRect();
-      if (gesture.lastDist > 0) renderer.zoomAt(dist / gesture.lastDist, (a.x + b.x) / 2 - rect.left, (a.y + b.y) / 2 - rect.top);
+      const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+      if (gesture.lastDist > 0) renderer.zoomAt(dist / gesture.lastDist, midX - rect.left, midY - rect.top);
+      // 두 손가락을 함께 좌우·상하로 밀면 소폭 회전
+      if (gesture.midX != null) renderer.rotateBy?.((midX - gesture.midX) * 0.6, (midY - gesture.midY) * 0.6);
       gesture.lastDist = dist;
+      gesture.midX = midX;
+      gesture.midY = midY;
       return;
     }
     if (prev && tapStart && renderer.getCameraInfo().canPan) {
@@ -2020,6 +2040,10 @@ function initTycoonV2() {
   });
 
   const endPointer = (e) => {
+    if (gesture?.kind === "rotate") {
+      gesture = null;
+      return true;
+    }
     pointers.delete(e.pointerId);
     if (gesture?.kind === "pinch" && pointers.size < 2) {
       renderer.endZoomGesture();
@@ -2354,6 +2378,8 @@ function initTycoonV2() {
     setState: (s) => replaceState(s),
     camera: () => renderer.getCameraInfo(),
     layerStats: () => renderer.getLayerStats(),
+    hitTest: (clientX, clientY) => renderer.hitTest(clientX, clientY),
+    project: (wx, wy, h = 0) => renderer.worldToScreen(wx, wy, h),
     openCook: startCookingMinigame,
     resetAll: () => { localStorage.removeItem(CLEAN_FLAG); localStorage.removeItem(SAVE_KEY); },
     ready: () => isSpeciesSheetReady(),

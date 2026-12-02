@@ -46,9 +46,11 @@
 node scripts/install-notion-art.mjs <DowntownEats_FREE> <Weather_FX> <Food_Icons>
 ```
 
-### 타이쿤 아트 업그레이드 진행 상황
+### 타이쿤 3D 렌더러 (코지 파스텔 로우폴리)
 
-pixelfx 이펙트·캐릭터 시트·존 바닥 플레이트 작업의 현재 상태, 남은 일, 작업 규칙은 [docs/tycoon-art-upgrade-handoff.md](docs/tycoon-art-upgrade-handoff.md)에 있습니다. 이어서 작업하는 사람(에이전트 포함)은 먼저 읽어 주세요.
+타이쿤 게임 화면은 `public/tycoon-renderer.js`가 Three.js로 그리는 아이소메트릭 3D 디오라마입니다. 모델·텍스처 파일 없이 전부 코드로 만든 로우폴리 지오메트리이고, 반복 오브젝트는 부품별 `InstancedMesh`로 묶습니다. 글자(간판·해금 안내·말풍선·이름표·플로팅 숫자)는 3D 좌표에 붙인 HTML 배지(`.tv3-*`, `public/tycoon-v2.css`)입니다. 게임 로직(`tycoon-engine.mjs` 등)은 렌더러와 분리돼 있으며 렌더러는 `state`를 읽기만 합니다.
+
+Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 트리셰이킹한 사본(`public/vendor/three/three.min.js`)을 둡니다. `three` 버전을 올리거나 렌더러가 새 클래스를 쓰면 `scripts/three-vendor-entry.mjs`에 추가하고 `node scripts/build-three-vendor.mjs`로 다시 만드세요. 이전 2D 픽셀 렌더러 시절 문서(`docs/tycoon-art-upgrade-handoff.md`, `docs/pixel-perfect-renewal-plan.md`)는 기록용으로만 남겨 둡니다.
 
 ### 에셋 라이선스
 
@@ -57,7 +59,7 @@ pixelfx 이펙트·캐릭터 시트·존 바닥 플레이트 작업의 현재 �
 - [Weather & Nature FX by reodesuxz](https://reodesuxz.itch.io/free-pixel-weather-nature-fx-63-assets)
 - 100 Free Pixel Art Foods! by alexkovacsart는 게임 화면에서 색을 보정해 사용합니다. [원본 에셋](https://alexkovacsart.itch.io/free-pixel-art-foods) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 폰트: 뚝딱감자체(귀댕이, 상업적 무료) · 마비옛체(㈜넥슨코리아 / 마비노기 제공, 상업적 무료) · 갈무리 [Galmuri11 / Galmuri9](https://github.com/quiple/galmuri) by quiple (SIL OFL 1.1)
-- Pixel art effects: [pixelfx](https://github.com/patch-gg/pixelfx) by Patch (MIT). 타이쿤 이펙트 시트(`public/assets/fx/pfx/`)는 `node scripts/build-pixelfx-effects.mjs <pixelfx 경로>`로 로컬 렌더하며, 폴더마다 `CREDITS.txt`를 함께 둡니다.
+- 3D 렌더링: [three.js](https://threejs.org/) (MIT). 라이선스 사본은 `public/vendor/three/LICENSE`.
 
 ---
 
