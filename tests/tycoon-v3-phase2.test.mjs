@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   createCleanState, stepSimulation, resolveSeatAction, completeDay, placeFurniture, startNewStore,
-  unlockOrUpgradeRecipe, hireOrUpgradeStaff, spawnCustomerAt, getSeatDef, ZONES, RECIPES, closeShop,
+  unlockOrUpgradeRecipe, hireOrUpgradeStaff, spawnCustomerAt, getSeatDef, ZONES, RECIPES, closeShop, FURNITURE_CATALOG,
 } from "../public/tycoon-engine.mjs";
 import { BALANCE } from "../public/tycoon-balance.mjs";
 import { computeFixedCosts, previewBooks } from "../public/tycoon-economy.mjs";
@@ -59,7 +59,11 @@ test("noise: a full guild table floods the adjacent solo booth; partitions on th
   for (const [tx, ty] of PARTITION_SPOTS.slice(0, 2)) assert.ok(placeFurniture(s, "partition", tx, ty).ok);
   const after = computeNoise(s);
   const fromGuild = (n) => n.solo.sources.find((x) => x.from === "guild").amount;
-  assert.ok(Math.abs(fromGuild(after) - fromGuild(before) * 0.3) < 0.05, "two partitions absorb 70%");
+  // 두 장이 흡수하는 양 = min(흡수 상한, 2 × 파티션 흡수율) — 수치 조정(0.35 → 0.45)에도 의미가 유지되게 카탈로그에서 읽는다
+  const absorb = FURNITURE_CATALOG.find((f) => f.id === "partition").absorb;
+  const kept = 1 - Math.min(BALANCE.noise.absorbCap, absorb * 2);
+  assert.ok(Math.abs(fromGuild(after) - fromGuild(before) * kept) < 0.05, `two partitions keep ${kept} of the guild noise`);
+  assert.ok(kept <= 0.3, "two partitions absorb at least 70%");
   assert.ok(zonesWithPartitions(s).size > 0);
 });
 
@@ -425,7 +429,8 @@ test("balance: in a busy late-game shop, partitions pay for themselves and cut c
     sum.offC += off.complaints; sum.onC += on.complaints;
     sum.offSat += off.avgSoloSat; sum.onSat += on.avgSoloSat;
   }
-  assert.ok(sum.onNet > sum.offNet, `net ${sum.onNet} > ${sum.offNet}`);
+  // 설계 목표: 바쁜 매장에서 파티션이 순이익 +6~10% (complaintFeeMult 0.6 · absorb 0.45 기준 실측 +6.6%)
+  assert.ok(sum.onNet >= sum.offNet * 1.05, `net ${sum.onNet} >= ${sum.offNet} × 1.05`);
   assert.ok(sum.onC < sum.offC * 0.8, `complaints ${sum.onC} vs ${sum.offC}`);
   assert.ok(sum.onSat / seeds.length >= sum.offSat / seeds.length + 5, `solo sat ${sum.onSat} vs ${sum.offSat}`);
 });

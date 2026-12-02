@@ -178,8 +178,8 @@ export const FURNITURE_CATALOG = [
   { id: "rest_sofa", name: "휴게실 소파", category: "prop", cost: 240, decor: 12, w: 2, h: 1, reward: true, desc: "배치하면 알바 피로 회복 속도 ×2" },
   { id: "sound_panel", name: "흡음 패널", category: "prop", cost: 200, decor: 6, w: 1, h: 2, reward: true, desc: "3타일 안 구역의 소음 방출 −1 · 유지비 10G/일" },
   // ── Phase 2 소음 대응 가구 ──
-  { id: "partition", name: "방음 파티션", category: "prop", cost: 140, decor: 2, w: 1, h: 2, absorb: 0.35, desc: "두 구역 사이에 두면 소음 35% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
-  { id: "partition2", name: "방음 파티션 II", category: "prop", cost: 260, decor: 4, w: 1, h: 2, absorb: 0.55, reward: true, desc: "소음 55% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
+  { id: "partition", name: "방음 파티션", category: "prop", cost: 140, decor: 2, w: 1, h: 2, absorb: 0.45, desc: "두 구역 사이에 두면 소음 45% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
+  { id: "partition2", name: "방음 파티션 II", category: "prop", cost: 260, decor: 4, w: 1, h: 2, absorb: 0.65, reward: true, desc: "소음 65% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
   { id: "white_noise", name: "화이트노이즈 기계", category: "prop", cost: 120, decor: 2, w: 1, h: 1, desc: "놓인 구역의 소음 허용치 +1 · 전기 +6G/일" },
 ];
 

@@ -18,7 +18,8 @@ export const BALANCE = Object.freeze({
   tip: { perfect: 4, satThreshold: 85, chance: 0.3, min: 3, max: 8, managerBoostPerLv: 0.2 },
 
   // ── 손님 흐름 ─────────────────────────────────────────
-  spawn: { offPeak: 5.5, peak: 3.1, min: 2.2, managerCutPerLv: 0.35 },
+  // 기본 스폰 간격(실초). v4부터 시간대 배율(tycoon-market.mjs DAY_PARTS.rate)로 나눈다 → 별도 피크 값 없음
+  spawn: { offPeak: 5.5, min: 2.2, managerCutPerLv: 0.35 },
   stay: { min: 15, spread: 11, repairTimeScale: 0.38 }, // 실초 (블루스크린 중 경과속도 0.38× -> 수리 제한시간 ~2.6× 여유)
   gameMinPerSec: 4.6,
   regularPickChance: 0.25,
@@ -91,7 +92,9 @@ export const BALANCE = Object.freeze({
     whiteNoiseTol: 1,
     quietPerkMult: 0.85,
     staffSlowInPartitionZone: 0.92,
-    complaintFeeMult: 0.72,
+    // 소음 불만 손님 요금 배율. 0.72 → 0.6 (+ 파티션 흡수 35→45%): 바쁜 후반 매장에서 파티션 3개 = 순이익 +6.6%·불만 −71%
+    // (scripts/sim-balance.mjs noise, 8시드 × 7일 합계. 0.72 일 땐 +2.4%로 설계 목표 +6~10%에 못 미쳤다)
+    complaintFeeMult: 0.6,
   },
   /** 소음 관련 가구 일일 유지비 (P&L exp.maint / exp.power) */
   furnitureUpkeep: { partition: 6, partition2: 6, sound_panel: 10 },

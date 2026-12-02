@@ -38,7 +38,7 @@ import {
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList,
 } from "./tycoon-market.mjs";
 import { RIVAL, rivalInfo } from "./tycoon-rival.mjs";
-import { createTycoonRenderer, createChibiPreview, lookForStaff } from "./tycoon-renderer.js";
+import { createTycoonRenderer, createChibiPreview, lookForStaff, GAME_SCREEN } from "./tycoon-renderer.js";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
@@ -400,6 +400,82 @@ function initTycoonV2() {
     layer.append(el);
     setTimeout(() => el.remove(), 1600);
   }
+
+  /**
+   * v4 새 시스템 첫 안내(코치 카드). 처음 겪는 순간에 한 번만, 독 위에 짧게 띄운다.
+   * 본 안내는 state.meta.hints 에 기록 → 저장과 함께 남고, 새 매장을 열어도 다시 안 뜬다.
+   */
+  const COACH_HINTS = [
+    {
+      id: "spec", icon: "bolt", tab: "build",
+      when: (s) => (s.customers || []).some((c) => c.state === "sitting" && (c.why?.spec || 0) <= -5),
+      title: "「렉 걸려…」 손님이 있어요",
+      text: () => "손님마다 하러 온 게임이 있고, 게임마다 필요한 PC 사양이 달라요. 사양이 모자란 자리에 앉으면 만족도가 깎여요. 배치 탭에서 PC를 올리면 그 손님층을 제대로 받을 수 있어요.",
+    },
+    {
+      id: "missed", icon: "warn", tab: "stats",
+      when: (s) => missedSummary(s).total >= 3,
+      title: "간판만 보고 돌아간 손님",
+      text: (s) => { const m = missedSummary(s); return `오늘 ${m.total}명이 PC 사양 때문에 들어오지 않았어요${m.top ? ` (가장 많이: ${m.top.game.name}, Lv.${m.top.game.minTier} 필요)` : ""}. 경영 탭 브리핑에서 무엇을 놓쳤는지 볼 수 있어요.`; },
+    },
+    {
+      id: "trend", icon: "fire", tab: "stats",
+      when: (s) => (s.market?.trend?.week || 0) >= 1,
+      title: "이번 주 유행이 바뀌었어요",
+      text: (s) => { const t = s.market.trend; return `이번 주 유행: ${gameDef(t.hot)?.name || "-"} · 다음 주 유력: ${gameDef(t.rising)?.name || "-"}. 상승세 게임이 다음 주 유행이 되니, 필요한 PC 사양을 미리 준비해 두세요.`; },
+    },
+    {
+      id: "noise", icon: "sound", tab: "build",
+      when: (s) => (s.customers || []).some((c) => (c.why?.noise || 0) <= -5),
+      title: "「시끄러워!」 소음 불만",
+      text: () => "시끄러운 게임(협곡 결투·총성 작전) 손님 옆에선 조용한 게임 손님이 괴로워해요. 구역 사이에 방음 파티션을 두거나 구역 전용석으로 손님을 나눠 보세요.",
+    },
+    {
+      id: "theme", icon: "pin", tab: "build",
+      when: (s) => themeUnlocked(s),
+      title: "구역 전용석이 열렸어요",
+      text: () => "배치 탭의 구역 카드에서 그 구역을 특정 게임 전용으로 지정할 수 있어요. 맞는 손님은 몰려오고 요금을 더 내지만, 다른 게임 손님은 꺼려요.",
+    },
+    {
+      id: "rival", icon: "crown", tab: "stats",
+      when: (s) => s.rival?.status === "open",
+      title: "길 건너 경쟁 PC방",
+      text: () => `평점·요금·PC 사양으로 손님을 나눠 가져요. 점유율 ${Math.round(RIVAL.winShare * 100)}% 이상이면 하루에 우위 +1, 근소한 우세는 조금씩 쌓여요. 경영 탭에서 매일 확인하세요.`,
+    },
+  ];
+  let coachEl = null;
+  let coachTimer = null;
+  function checkCoachHints() {
+    if (coachEl || state.dayPhase !== "open" || isAutoPausedSafe()) return;
+    const meta = state.meta;
+    if (!meta) return;
+    meta.hints = meta.hints || {};
+    const hint = COACH_HINTS.find((h) => !meta.hints[h.id] && h.when(state));
+    if (!hint) return;
+    meta.hints[hint.id] = state.day;
+    persistLocalSave(state);
+    const root = document.getElementById("tycoon-v2-root");
+    if (!root) return;
+    coachEl = document.createElement("aside");
+    coachEl.className = "tv2-card tv2-coach";
+    coachEl.setAttribute("role", "status");
+    const head = document.createElement("div");
+    head.className = "tv2-coach-head";
+    head.append(iconEl(hint.icon, 1), Object.assign(document.createElement("strong"), { textContent: hint.title }));
+    const body = Object.assign(document.createElement("p"), { textContent: hint.text(state) });
+    const actions = document.createElement("div");
+    actions.className = "tv2-coach-actions";
+    const open = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn tv2-cta", textContent: hint.tab === "build" ? "배치 탭 열기" : "경영 탭 열기" });
+    const ok = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn", textContent: "알겠어요" });
+    const close = () => { clearTimeout(coachTimer); coachEl?.remove(); coachEl = null; };
+    open.addEventListener("click", () => { close(); openSheet(hint.tab); });
+    ok.addEventListener("click", close);
+    actions.append(open, ok);
+    coachEl.append(head, body, actions);
+    root.append(coachEl);
+    coachTimer = setTimeout(close, 14000);
+  }
+  const isAutoPausedSafe = () => { try { return isAutoPaused(); } catch { return false; } };
 
   /** 알바·손님 퇴장처럼 플레이어가 직접 하지 않은 수입은 맵 대신 골드 옆 티커로 모음 */
   let tickerSum = 0;
@@ -1472,6 +1548,7 @@ function initTycoonV2() {
   const whyChip = (text, cls) => mk("span", `tv2-why ${cls || ""}`, text);
   const signed = (n) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
   const PART_SHORT = { morning: "오전", lunch: "점심", afternoon: "오후", school: "하교", evening: "퇴근", late: "심야 전", night: "심야" };
+  const CROWD_SHORT = { student: "학생", univ: "대학생", worker: "직장인", owl: "밤샘" };
 
   /** 경영 탭 맨 위: 유행 차트 · 시간대별 손님 흐름 · 오늘 놓친 손님 · 만족도 원인 */
   function renderBriefing(body) {
@@ -1488,9 +1565,21 @@ function initTycoonV2() {
     if (rising) chart.append(whyChip(`상승세 ${rising.name} · PC Lv.${rising.minTier} → 다음 주 유행`, "is-up"));
     if (cold) chart.append(whyChip(`한물감 ${cold.name}`, ""));
     const weekLeft = TREND.weekDays - ((state.day - 1) % TREND.weekDays);
+    // 모니터 색 범례: 매장 화면의 모니터가 손님이 하는 게임 색으로 켜진다 (렌더러 GAME_SCREEN 과 같은 값)
+    const legend = mk("div", "tv2-game-legend");
+    for (const g of GAMES) {
+      const item = mk("span", null);
+      const sw = mk("i");
+      sw.style.background = GAME_SCREEN[g.id]?.screen || "#ddd";
+      sw.style.boxShadow = `inset 0 -3px 0 ${GAME_SCREEN[g.id]?.ui || "#bbb"}`;
+      item.append(sw, document.createTextNode(`${g.name} · Lv.${g.minTier}`));
+      legend.append(item);
+    }
     card.append(
       mk("p", "tv2-brief-note", `이번 주 게임 차트 (${weekLeft}일 뒤 교체) — 유행 게임 손님이 2배 넘게 와요. 권장 사양보다 낮은 PC에 앉으면 렉으로 불만이 쌓이고, 아예 못 돌리면 그냥 돌아가요.`),
       chart,
+      mk("p", "tv2-brief-note", "매장 모니터는 손님이 하는 게임 색으로 켜져요. 화면이 끊기면 사양이 모자란 자리예요."),
+      legend,
     );
 
     const parts = DAY_PARTS.filter((p) => p.to <= 24);
@@ -1506,7 +1595,8 @@ function initTycoonV2() {
       col.title = `${p.from}–${p.to}시 ${p.name} · 손님 ×${rates[i].toFixed(2)}`;
       const well = mk("span", "tv2-flow-well");
       well.append(bar);
-      col.append(well, mk("small", null, `${p.from}시 ${PART_SHORT[p.id]}`), mk("small", "is-crowd", CROWDS[top[0]].label));
+      // 6칸 막대라 모바일(390px)에선 한 줄에 다 안 들어간다 → 시각 / 구간 / 주 손님층(짧은 이름) 세 줄로
+      col.append(well, mk("small", null, `${p.from}시`), mk("small", null, PART_SHORT[p.id]), mk("small", "is-crowd", CROWD_SHORT[top[0]] || CROWDS[top[0]].label));
       flow.append(col);
     });
     card.append(mk("p", "tv2-brief-note", `시간대별 손님 흐름 — ${dist.desc}. 밤 10시엔 학생 손님이 귀가해요.`), flow);
@@ -1557,7 +1647,8 @@ function initTycoonV2() {
       const lost = Math.round((1 - ri.spawnMult) * 100);
       const lines = [
         lost > 0 ? `손님을 ${lost}% 뺏기는 중 — 점유율 ${Math.round(RIVAL.parShare * 100)}% 이상이면 뺏기지 않아요.` : "지금은 손님을 뺏기지 않고 있어요.",
-        `우위 ${ri.pressure}/${ri.winDays}일 — 점유율 ${Math.round(RIVAL.winShare * 100)}% 이상으로 하루를 넘길 때마다 쌓이고, ${ri.winDays}일이 차면 경쟁점이 폐업해요. (${Math.round(RIVAL.loseShare * 100)}% 밑이면 하루씩 깎임)`,
+        `우위 ${Number(ri.pressure).toFixed(1)}/${ri.winDays} — 하루를 넘길 때마다 점유율만큼 쌓여요 (${Math.round(RIVAL.winShare * 100)}% 이상 +1, ${Math.round(((RIVAL.winShare + RIVAL.loseShare) / 2) * 100)}% +0.5, ${Math.round(RIVAL.loseShare * 100)}% 밑이면 깎임). ${ri.winDays}이 차면 경쟁점이 폐업해요.`,
+        `오늘 이 점유율이면 우위 ${ri.dailyPressure >= 0 ? "+" : ""}${ri.dailyPressure.toFixed(1)}${ri.share >= RIVAL.counterShare ? " · 크게 밀린 경쟁점이 곧 반격해 와요" : ""}`,
       ];
       if (ri.promo) lines.push(`경쟁점 움직임: ${ri.promo}`);
       if (ri.match) lines.push(ri.match === "price" ? "내 대응: 맞불 할인 중" : "내 대응: 서비스 쿠폰 배포 중");
@@ -1568,6 +1659,7 @@ function initTycoonV2() {
   }
 
   /** 배치 탭 구역 카드: 전용석 지정 */
+  const themeRowOpen = new Set(); // 펼쳐 둔 구역 (시트를 다시 그려도 유지)
   function renderThemeRow(z) {
     const row = mk("div", "tv2-theme-row");
     const liked = GAMES.filter((g) => g.zones.includes(z.id));
@@ -1577,14 +1669,26 @@ function initTycoonV2() {
     }
     const cur = state.market?.zoneTheme?.[z.id] || null;
     const tier = state.zonePcTier[z.id] || 1;
-    row.append(mk("small", null, `전용석 — 그 게임 손님이 몰리고 요금 +${Math.round((FIT.themeFee - 1) * 100)}%, 다른 게임 손님은 꺼려요. ★ = 이 구역을 좋아하는 게임`));
+    // 접힘(기본): 현재 전용석 한 줄 + 「바꾸기」. 구역마다 칩 8개가 늘 펼쳐져 배치 탭이 길어지던 문제
+    const open = themeRowOpen.has(z.id);
+    const curG = gameDef(cur);
+    const summary = mk("div", "tv2-theme-summary");
+    summary.append(mk("small", null, curG ? `전용석: ${curG.name}${curG.minTier > tier ? ` · PC Lv.${curG.minTier} 필요(지금 렉)` : ""}` : "전용석: 지정 안 함"));
+    const toggle = mk("button", "tv2-chip", open ? "접기" : "바꾸기");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.addEventListener("click", () => { if (open) themeRowOpen.delete(z.id); else themeRowOpen.add(z.id); after(true); });
+    summary.append(toggle);
+    row.append(summary);
+    if (!open) return row;
+    row.append(mk("small", null, `그 게임 손님이 몰리고 요금 +${Math.round((FIT.themeFee - 1) * 100)}%, 다른 게임 손님은 꺼려요. ★ = 이 구역을 좋아하는 게임`));
     const ordered = [...liked, ...GAMES.filter((g) => !liked.includes(g))];
     for (const g of [null, ...ordered]) {
       const b = mk("button", "tv2-chip", g ? `${liked.includes(g) ? "★ " : ""}${g.name}` : "지정 안 함");
       b.type = "button";
       b.setAttribute("aria-pressed", String((g?.id || null) === cur));
       if (g) b.title = `${g.genre} · 권장 PC Lv.${g.minTier}${g.minTier > tier ? " (이 구역 PC로는 렉)" : ""}`;
-      b.addEventListener("click", () => after(setZoneTheme(state, z.id, g?.id || null).ok));
+      b.addEventListener("click", () => { themeRowOpen.delete(z.id); after(setZoneTheme(state, z.id, g?.id || null).ok); });
       row.append(b);
     }
     return row;
@@ -3210,6 +3314,7 @@ function initTycoonV2() {
       lastHudSync = now;
       renderHud();
       renderQuests();
+      checkCoachHints();
     }
     if (now - lastSave > 8000) {
       lastSave = now;

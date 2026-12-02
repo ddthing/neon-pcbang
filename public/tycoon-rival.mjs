@@ -11,7 +11,11 @@ export const RIVAL = {
   priceElasticity: 0.9,
   parShare: 0.6,          // 점유율이 이 이상이면 손님을 뺏기지 않는다
   shareFloor: 0.55, shareFloorRelaxed: 0.8,
-  winShare: 0.58, loseShare: 0.5, winDays: 6,
+  // 우위는 점유율에 비례해 쌓인다: (점유율 − loseShare) ÷ (winShare − loseShare) 를 [−1, 1] 로 자른 값이 하루치.
+  // 60% 이상 = 하루 +1, 56% = +0.5, 52% = 0, 48% = −0.5. 근소한 우세도 천천히 승리로 이어진다.
+  // (scripts/sim-balance.mjs long: 완벽 플레이는 1호점 ~7일, 절반 플레이는 ~15일 · 2호점부터는 투자 없이 못 이긴다)
+  winShare: 0.6, loseShare: 0.52, winDays: 6,
+  counterShare: 0.62,     // 이 점유율 이상으로 밀리면 경쟁점이 다음 수를 앞당긴다 (일방적 압승 방지)
   monopolyMult: 1.1,      // 경쟁점이 없을 때(폐업시킨 뒤) 유입 보너스
   nextRivalAfterDays: 10,
   // 맞불 할인: 내 요금 −15% 로 상대 인하를 상쇄 · 쿠폰: 1회 비용으로 일부 방어 + 만족도 · 버티기: 손님을 내주고 단가 유지
@@ -41,6 +45,12 @@ export function ensureRival(state) {
 }
 
 const active = (x, day) => Boolean(x && x.until >= day);
+
+/** 하루치 우위 증감 (−1..+1). 점유율에 비례 */
+export function dailyPressure(share) {
+  const v = (share - RIVAL.loseShare) / (RIVAL.winShare - RIVAL.loseShare);
+  return Math.max(-1, Math.min(1, v));
+}
 
 export const rivalMatch = (state, kind) => {
   const m = state.rival?.match;
@@ -116,6 +126,7 @@ export function rivalInfo(state) {
   return {
     status: r.status, name: r.name, level: r.level, tier: r.tier, price: r.price,
     share, spawnMult: rivalSpawnMult(state), promo: promoText(r, state.day),
+    dailyPressure: r.status === "open" ? dailyPressure(share) : 0,
     pressure: r.pressure, winDays: RIVAL.winDays, defeated: r.defeated,
     daysToOpen: r.status === "announced" ? Math.max(0, r.openDay - state.day) : null,
     match: active(r.match, state.day) ? r.match.kind : null,
@@ -160,8 +171,9 @@ export function rivalOvernight(state, rand = Math.random) {
   // open: 어제 점유율로 우위 판정
   const share = marketShare(state);
   r.lastShare = share;
-  if (share >= RIVAL.winShare) r.pressure += 1;
-  else if (share < RIVAL.loseShare) r.pressure = Math.max(0, r.pressure - 1);
+  r.pressure = Math.max(0, Math.round((r.pressure + dailyPressure(share)) * 100) / 100);
+  // 크게 밀리는 경쟁점은 가만히 있지 않는다: 다음 수(가격 전쟁·PC 교체·이벤트)를 내일로 당긴다
+  if (share >= RIVAL.counterShare && r.nextMoveDay > day + 1) r.nextMoveDay = day + 1;
   if (!active(r.promo, day)) r.promo = null;
   if (!active(r.match, day)) r.match = null;
   r.rep = Math.min(3.2 + 0.3 * r.level, r.rep + 0.02);
@@ -225,7 +237,7 @@ export function rivalNewsText(ev) {
   const n = ev.rivalName || "경쟁 PC방";
   switch (ev.kind) {
     case "announce": return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤 오픈! 평점·요금·PC 사양으로 손님을 나눠 갖게 됩니다. (경영 탭에서 점유율 확인)`;
-    case "open": return `'${n}' 오픈! ${RIVAL.openingPromo.days}일간 개업 할인(요금 ×${RIVAL.openingPromo.price})으로 손님을 끌어가요. 점유율 ${Math.round(RIVAL.winShare * 100)}% 이상을 ${RIVAL.winDays}일 지키면 이길 수 있어요.`;
+    case "open": return `'${n}' 오픈! ${RIVAL.openingPromo.days}일간 개업 할인(요금 ×${RIVAL.openingPromo.price})으로 손님을 끌어가요. 점유율 ${Math.round(RIVAL.winShare * 100)}% 이상이면 하루에 우위가 1씩 쌓이고(근소한 우세는 조금씩), ${RIVAL.winDays}이 차면 이길 수 있어요.`;
     case "upgrade": return `'${n}'이(가) PC를 Lv.${ev.tier}로 교체했어요. 우리 사양이 밀리면 손님이 넘어갑니다.`;
     case "event": return `'${n}'이(가) ${RIVAL.eventPromo.days}일간 경품 이벤트를 열어요. 그동안 손님이 조금 쏠립니다.`;
     case "closed": return `'${n}'이(가) 버티지 못하고 폐업했어요! 골목 독점으로 손님이 늘고, 인기도 +${RIVAL.reward.hearts} · +${RIVAL.reward.gold}G${ev.firstWin ? " · 특성 포인트 +1" : ""}. 다만 ${RIVAL.nextRivalAfterDays}일쯤 뒤 더 큰 체인점이 들어온다는 소문이…`;

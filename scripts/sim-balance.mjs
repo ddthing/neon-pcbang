@@ -6,8 +6,10 @@
 import {
   createCleanState, stepSimulation, resolveSeatAction, completeDay, claimQuest,
   unlockZone, hireOrUpgradeStaff, placeFurniture, ZONES, STAFF_TYPES,
-  resolveCounterCheckout, restoreBlackout,
+  resolveCounterCheckout, restoreBlackout, upgradeZonePcs, pcUpgradeCost,
 } from "../public/tycoon-engine.mjs";
+import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
+import { rivalInfo } from "../public/tycoon-rival.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
 import { takeLoan, canTakeLoan } from "../public/tycoon-economy.mjs";
 import { pathToFileURL } from "node:url";
@@ -93,6 +95,89 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
   }
 }
 
+/**
+ * 장기 시뮬레이션 (v4 경쟁점·유행·PC 업그레이드 곡선 확인용).
+ * play: "full" = 완벽 처리 + 확장 + PC 업그레이드 + 가격 전쟁 맞불 / "half" = 절반만 처리 + 보수적 투자 + 버티기
+ * 반환 rows: 날짜별 잔고·구역·평균 PC 등급·경쟁점 상태·점유율·우위 일수
+ */
+export function runLong({ days = 40, seed = 7, play = "full", district = "home", dt = 0.1 } = {}) {
+  const full = play === "full";
+  const origRandom = Math.random;
+  Math.random = mulberry32(seed);
+  try {
+    const s = createCleanState({ district });
+    const rows = [];
+    let now = 0;
+    const seen = new Map();
+    for (let d = 0; d < days; d++) {
+      let res;
+      do {
+        now += dt * 1000;
+        res = stepSimulation(s, dt, now);
+        const t = now / 1000;
+        for (const [id, ss] of Object.entries(s.seatStates)) {
+          const kind = ss.need || (ss.dirty && !ss.occupantId ? "clean" : null);
+          if (!kind) continue;
+          const key = `${id}:${kind}:${ss.occupantId || "-"}`;
+          if (!seen.has(key)) seen.set(key, { t, act: kind === "clean" || full || Math.random() < 0.5 });
+          const e = seen.get(key);
+          if (e.act && t - e.t >= (full ? 2 : 6)) { resolveSeatAction(s, id, { byStaff: false, now, cookQuality: full ? "perfect" : "good" }); seen.delete(key); }
+        }
+        if (s.counterQueue?.length > 0) resolveCounterCheckout(s, { byStaff: false });
+        if (s.blackout) restoreBlackout(s);
+        if (s.event?.status === "prompt") {
+          const def = EVENT_DEFS[s.event.id];
+          const pick = s.event.id === "rival_pricewar" ? (full ? "match" : "hold") : def?.fallback;
+          if (pick) chooseEvent(s, pick);
+        }
+        for (const q of listQuests(s)) if (q.ready) claimQuest(s, q.id);
+        s.events.length = 0;
+      } while (!res.endOfDay);
+
+      const out = completeDay(s);
+      // 정산 뒤(다음 날 오픈 준비 시간) 투자: 다음 구역 확장 → 좌석이 많은 구역부터 PC 업그레이드
+      const buffer = full ? 400 : 900;
+      const next = ZONES.find((z) => !s.unlockedZones.includes(z.id));
+      if (next && s.gold >= next.cost + buffer) unlockZone(s, next.id);
+      const open = ZONES.filter((z) => s.unlockedZones.includes(z.id)).sort((a, b) => b.seats.length - a.seats.length);
+      for (const z of open) {
+        const tier = s.zonePcTier[z.id] || 1;
+        if (tier < 3 && s.gold >= pcUpgradeCost(z, tier) + buffer) upgradeZonePcs(s, z.id);
+      }
+      const info = rivalInfo(s);
+      const seats = open.reduce((a, z) => a + z.seats.length, 0) || 1;
+      rows.push({
+        day: out.summary.day, net: Math.round(out.summary.net), gold: s.gold, zones: s.unlockedZones.length,
+        tier: Number((open.reduce((a, z) => a + (s.zonePcTier[z.id] || 1) * z.seats.length, 0) / seats).toFixed(2)),
+        rival: info ? `${info.status}${info.level ? "#" + info.level : ""}` : "-",
+        share: info?.status === "open" ? Math.round(info.share * 100) : null,
+        pressure: info?.status === "open" ? info.pressure : null, beaten: info?.defeated || 0,
+      });
+      s.events.length = 0;
+      if (out.closure) { rows.push({ day: "폐업", gold: s.gold }); break; }
+    }
+    return { rows, state: s };
+  } finally {
+    Math.random = origRandom;
+  }
+}
+
+/** 장기 결과 요약: 경쟁점 n호점 오픈일·폐업일, 최종 잔고 */
+export function summarizeLong(rows) {
+  const out = { finalGold: rows.at(-1)?.gold, beaten: rows.at(-1)?.beaten || 0, closedStore: rows.some((r) => r.day === "폐업"), rivals: [] };
+  let prev = "";
+  for (const r of rows) {
+    if (typeof r.rival !== "string") continue;
+    const [status, lv] = r.rival.split("#");
+    if (status === "open" && !prev.startsWith("open")) out.rivals.push({ level: Number(lv), openDay: r.day, closeDay: null, minShare: r.share });
+    const cur = out.rivals.at(-1);
+    if (cur && status === "open") cur.minShare = Math.min(cur.minShare ?? 100, r.share ?? 100);
+    if (cur && status === "closed" && prev.startsWith("open")) cur.closeDay = r.day;
+    prev = r.rival;
+  }
+  return out;
+}
+
 /** 파티션 배치 위치: 1인 부스↔길드, 1인 부스↔아일랜드 사이 통로 (구역 중심선 위) */
 export const PARTITION_SPOTS = [[13, 14], [12, 14], [13, 9]];
 
@@ -148,6 +233,14 @@ export function runNoiseScenario({ withPartitions, days = 5, seed = 7, dt = 0.1 
 const isMain =Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
 if (isMain) {
   const [policy = "all", days = "7", seed = "7"] = process.argv.slice(2);
+  if (policy === "long" || policy === "long-half") {
+    // node scripts/sim-balance.mjs long 40 7 [district]
+    const district = process.argv[5] || "home";
+    const { rows } = runLong({ days: Number(days), seed: Number(seed), play: policy === "long" ? "full" : "half", district });
+    console.table(rows);
+    console.log(summarizeLong(rows));
+    process.exit(0);
+  }
   if (policy === "noise") {
     console.table([
       { case: "파티션 없음", ...runNoiseScenario({ withPartitions: false, days: Number(days), seed: Number(seed) }) },

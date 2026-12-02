@@ -3,6 +3,7 @@
 // 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
 import { ZONES } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
+import { BALANCE } from "./tycoon-balance.mjs";
 
 /**
  * 게임 장르. minTier = 쾌적하게 돌리는 데 필요한 PC 등급.
@@ -147,7 +148,7 @@ export function trendWeight(state, gameId) {
   if (!t) return 1;
   const released = activeRelease(state)?.game === gameId;
   let w = 1;
-  if (t.hot === gameId) w *= TREND.hot * (hasPerk(state, "esports") ? 1.5 : 1);
+  if (t.hot === gameId) w *= TREND.hot * (hasPerk(state, "esports") ? BALANCE.builds.esports.hotWeight : 1);
   else if (t.rising === gameId) w *= TREND.rising;
   else if (t.cold === gameId && !released) w *= TREND.cold; // 신작이 나오면 한물간 장르도 다시 뜬다
   if (released) w *= TREND.release;
@@ -237,9 +238,9 @@ export function seatFit(state, zoneId, gameId) {
   }
   if (isHotGame(state, gameId)) {
     out.sat.push(["trend", FIT.hotSat]);
-    if (hasPerk(state, "esports")) out.fee *= 1.3;
+    if (hasPerk(state, "esports")) out.fee *= BALANCE.builds.esports.hotFee;
   } else if (hasPerk(state, "esports")) {
-    out.fee *= 0.9;
+    out.fee *= BALANCE.builds.esports.otherFee;
   }
   const theme = state.market?.zoneTheme?.[zoneId];
   if (theme) {
