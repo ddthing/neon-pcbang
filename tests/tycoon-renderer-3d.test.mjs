@@ -66,11 +66,11 @@ test("3D renderer: mobile performance rules (pixel ratio cap, shared resources, 
   assert.equal(MAX_PIXEL_RATIO, 1.5);
   assert.match(src, /setPixelRatio\(Math\.min\(window\.devicePixelRatio \|\| 1, MAX_PIXEL_RATIO\)\)/);
   assert.match(src, /new THREE\.InstancedMesh\(/);
-  // 지오메트리는 모듈 레벨 shared() 한 곳에서만 만든다
-  const sharedFn = src.slice(src.indexOf("function shared()"), src.indexOf("function disposeShared()"));
+  // 지오메트리는 모듈 레벨 빌더 + shared() 영역에서만 만든다
+  const geoZone = src.slice(src.indexOf("export function createSquircleHeadGeometry"), src.indexOf("function disposeShared()"));
   const allGeo = [...src.matchAll(/new THREE\.\w+Geometry\(/g)].length;
-  const sharedGeo = [...sharedFn.matchAll(/new THREE\.\w+Geometry\(/g)].length;
-  assert.equal(allGeo, sharedGeo, "every geometry is created in shared()");
+  const sharedGeo = [...geoZone.matchAll(/new THREE\.\w+Geometry\(/g)].length;
+  assert.equal(allGeo, sharedGeo, "every geometry is created in shared() or its builders");
   // 프레임 루프(render)와 그 안에서 부르는 함수에서 THREE 객체를 만들지 않는다
   const frameSrc = src.slice(src.indexOf("  function render(state"), src.indexOf("  function queueBossPose"));
   assert.ok(frameSrc.length > 1000);
@@ -86,18 +86,20 @@ test("3D renderer: mobile performance rules (pixel ratio cap, shared resources, 
   for (const call of ["staticBatch.dispose()", "dynBatch.dispose()", "disposeShared()", "gl.dispose()"]) assert.ok(disposeFn.includes(call), call);
   assert.match(src, /for \(const g of Object\.values\(SHARED\.geo\)\) g\.dispose\(\)/);
   assert.match(src, /for \(const m of Object\.values\(SHARED\.mat\)\) m\.dispose\(\)/);
+  assert.match(src, /for \(const t of Object\.values\(SHARED\.tex\)\) t\?\.dispose\(\)/);
   assert.match(read("public/tycoon-v2.js"), /pagehide[\s\S]{0,80}renderer\.dispose/);
 });
 
-test("3D renderer: cozy pastel art direction (matte flat-shaded standard material, soft sun + hemisphere, no pure black)", () => {
-  assert.match(src, /roughness: 0\.78, metalness: 0\.05, flatShading: true/);
-  assert.match(src, /new THREE\.DirectionalLight\(0xfff3e0, 1\.35\)/);
-  assert.match(src, /new THREE\.HemisphereLight\(0xfffdf8, 0xd7c4e2, 0\.95\)/);
-  // r18x: PCFSoftShadowMap 은 제거됐고 PCFShadowMap 이 소프트 필터링 (+ shadow.radius)
-  assert.match(src, /shadowMap\.type = THREE\.PCFShadowMap/);
-  assert.match(src, /shadow\.radius = \d/);
-  assert.match(src, /shadow\.mapSize\.set\(1024, 1024\)/);
-  assert.match(src, /shadow\.bias = -0\.\d+/);
+test("3D renderer: NDS Soft Low-Poly Plushie art direction (custom matte shader, 2D face CanvasTexture, no PBR/flatShading/pure black)", () => {
+  assert.match(src, /export function createNdsMatteMaterial\(/);
+  assert.match(src, /export function createSquircleHeadGeometry\(/);
+  assert.match(src, /export function createPlushBodyGeometry\(/);
+  assert.match(src, /export function createCuteFaceTexture\(/);
+  assert.match(src, /new THREE\.ShaderMaterial\(/);
+  assert.match(src, /new THREE\.CanvasTexture\(/);
+  assert.match(src, /gl\.shadowMap\.enabled = false/);
+  assert.ok(!/MeshStandardMaterial|MeshPhongMaterial/.test(src), "no plastic PBR MeshStandardMaterial/MeshPhongMaterial");
+  assert.ok(!/flatShading:\s*true/.test(src), "no flatShading: true");
   for (const hex of ["#F7EFE5", "#E6CCB2", "#C89F7B", "#C8B6E2", "#F4C2D7", "#B8E0D2", "#FFF8F0"]) {
     assert.ok(Object.values(PALETTE).includes(hex), `palette has ${hex}`);
   }

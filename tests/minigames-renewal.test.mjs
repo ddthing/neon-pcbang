@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { arcadeLeaderboard } from "../lib/cafe-arcade.mjs";
 import { simulateAlkkagiShot } from "../lib/cafe-pvp.mjs";
-import { AVATAR_WARDROBE } from "../public/avatar-sprites.js";
+import { AVATAR_WARDROBE } from "../public/tycoon-wardrobe.mjs";
 import { setFoodPixel } from "../public/food-pixels.js";
 import { chooseAlkkagiAiShot, chooseOmokAiMove, hasFiveInARow } from "../public/pvp-ai.mjs";
 import {
@@ -272,7 +272,7 @@ test("PC rest arcade shell (opened from the tycoon Settings sheet) wires the lau
   const shellCss = readFileSync(new URL("../public/game-shell.css", import.meta.url), "utf8");
   const appJs = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
   const tycoonJs = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  const avatarJs = readFileSync(new URL("../public/avatar-sprites.js", import.meta.url), "utf8");
+  const wardrobeJs = readFileSync(new URL("../public/tycoon-wardrobe.mjs", import.meta.url), "utf8");
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 
   assert.match(html, /<script src="\.\/app\.js" type="module"><\/script>/);
@@ -285,8 +285,7 @@ test("PC rest arcade shell (opened from the tycoon Settings sheet) wires the lau
   assert.match(html, /id="knit-loom"/);
   assert.match(html, /id="knit-boost-slot"/);
   assert.ok(!/pixel-tiles|cafe-art|walk\.js|id="main"|floor-kiosk|avatar-wardrobe/.test(html), "hidden legacy cafe UI must not ship");
-  assert.ok(!avatarJs.includes("pellipse"), "avatar-sprites.js must use pixel matrices instead of math ellipses");
-  assert.match(avatarJs, /const WIDTH = 16;\s*const HEIGHT = 32;/);
+  assert.match(wardrobeJs, /export const AVATAR_WARDROBE = \{/);
   assert.match(pcCss, /\.sudoku-cell\[data-given\]/);
   assert.match(html, /<dialog class="pc-launcher" id="pc-launcher" aria-labelledby="pc-launcher-title">/);
   assert.match(appJs, /openCafeWindow\(launcher, launcherOrigin, source\)/);
@@ -439,7 +438,7 @@ test("Concept 3 pastel palette & warm-brown outlines forbid pure #000/#fff token
     "../public/corner-shop.css",
     "../public/game-shell.css",
     "../public/pc.css",
-    "../public/avatar-sprites.js",
+    "../public/tycoon-wardrobe.mjs",
     "../public/knit-unravel.js",
   ];
   const pureHexPattern = /(#000000|#000\b|#ffffff|#fff\b)/i;

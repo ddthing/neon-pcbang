@@ -293,7 +293,7 @@ test("all cozy pixel sprite sheets, zone scenes, 흡연구역 labels, and cafe.h
     "../public/sprites/launcher-icons.png",
     "../public/pcbang-cozy-hall.png",
     "../public/pc-wallpaper-cozy.png",
-    "../public/avatar-sprites.js",
+    "../public/tycoon-wardrobe.mjs",
   ];
   for (const rel of requiredFiles) {
     const full = new URL(rel, import.meta.url);

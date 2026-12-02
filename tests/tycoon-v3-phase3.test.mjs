@@ -1,52 +1,38 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import {
-  ICONS_12, ICONS_16, ICON_PALETTE, iconSize, iconSVG, intScale, drawIcon, hasIcon, iconRuns,
-} from "../public/pixel-icons.mjs";
+  ICONS, ICON_PALETTE, LARGE_ICONS, iconSize, iconSVG, iconScale, hasIcon, iconFacets,
+} from "../public/ui-icons.mjs";
+import * as shimIcons from "../public/pixel-icons.mjs";
+import { PALETTE } from "../public/tycoon-renderer.js";
 import { SEASONS, RECIPES, createCleanState, resolveSeatAction, stepSimulation, spawnCustomerAt, getSeatDef } from "../public/tycoon-engine.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
 
-// ── 아이콘 정의 ─────────────────────────────────────────
-test("pixel icons: 12×12 HUD badges and 16×16 button icons use only palette colors", () => {
-  assert.ok(Object.keys(ICONS_12).length >= 40);
-  assert.ok(Object.keys(ICONS_16).length >= 7);
-  for (const [set, size] of [[ICONS_12, 12], [ICONS_16, 16]]) {
-    for (const [id, grid] of Object.entries(set)) {
-      assert.equal(grid.length, size, `${id} rows`);
-      for (const row of grid) {
-        assert.equal(row.length, size, `${id} row width`);
-        for (const ch of row) assert.ok(ch === "." || ICON_PALETTE[ch], `${id} color ${ch}`);
-      }
-      assert.ok(iconRuns(id).length > 0, `${id} is not empty`);
-      assert.equal(iconSize(id), size);
-    }
+// ── 아이콘 정의 (로우폴리 파스텔 벡터 세트) ──────────────────────
+test("low-poly UI icons: full icon set renders valid facets with soft plum ink and no pure black", () => {
+  assert.ok(Object.keys(ICONS).length >= 50);
+  assert.ok(LARGE_ICONS.size >= 7);
+  for (const id of Object.keys(ICONS)) {
+    const facets = iconFacets(id);
+    assert.ok(facets.length > 0, `${id} has facets`);
+    assert.equal(iconSize(id), LARGE_ICONS.has(id) ? 18 : 14);
+    assert.equal(shimIcons.hasIcon(id), true, `pixel-icons.mjs shim exposes ${id}`);
   }
-  // 강조색 4개 외에는 art/palette/palette.json 색만
-  const palette = JSON.parse(read("art/palette/palette.json")).colors.map((c) => c.hex.toUpperCase());
-  const accents = ["#E2574C", "#F28B6B", "#9EC3E0", "#6E9CC8"];
-  for (const hex of Object.values(ICON_PALETTE)) assert.ok(palette.includes(hex) || accents.includes(hex), hex);
+  for (const hex of Object.values(ICON_PALETTE)) {
+    assert.ok(!/^#000(?:000)?$/i.test(hex), `no pure black in ICON_PALETTE (${hex})`);
+  }
 });
 
-test("pixel icons: only integer scales (×1–×4), SVG and canvas sizes are exact multiples", () => {
-  assert.equal(intScale(1.5), 2);
-  assert.equal(intScale(0.3), 1);
-  assert.equal(intScale(9), 4);
-  assert.match(iconSVG("gold", 2), /width="24" height="24" viewBox="0 0 12 12"/);
-  assert.match(iconSVG("build", 2), /width="32" height="32" viewBox="0 0 16 16"/);
-  assert.match(iconSVG("gold", 2), /shape-rendering="crispEdges"/);
-
-  const rects = [];
-  const ctx = { set fillStyle(v) {}, fillRect: (x, y, w, h) => rects.push([x, y, w, h]) };
-  drawIcon(ctx, "heart", 10.4, 20.6, 2.7);
-  assert.ok(rects.length > 0);
-  for (const [x, y, w, h] of rects) {
-    assert.ok(Number.isInteger(x) && Number.isInteger(y), "snapped to whole pixels");
-    assert.equal(h, 3, "scale rounded to 3");
-    assert.equal(w % 3, 0);
-  }
+test("low-poly UI icons: scales clamp cleanly and produce crisp 24×24 SVG markup", () => {
+  assert.equal(iconScale(1.5), 1.5);
+  assert.equal(iconScale(0.2), 0.5);
+  assert.equal(iconScale(9), 4);
+  assert.match(iconSVG("gold", 2), /width="28" height="28" viewBox="-1 -1 26 26"/);
+  assert.match(iconSVG("build", 2), /width="36" height="36" viewBox="-1 -1 26 26"/);
+  assert.ok(!iconSVG("gold", 2).includes("crispEdges"), "low-poly icons are smooth vector SVGs");
 });
 
 test("every icon key referenced by data, markup and code exists", () => {
@@ -61,7 +47,6 @@ test("every icon key referenced by data, markup and code exists", () => {
     /data-icon="([a-z_0-9]+)"/g,
     /iconEl\(\s*"([a-z_0-9]+)"/g,
     /iconSVG\(\s*"([a-z_0-9]+)"/g,
-    /drawIcon\(ctx,\s*"([a-z_0-9]+)"/g,
     /\bico\(\s*"([a-z_0-9]+)"/g,
     /setIconLabel\([^,]+,\s*"([a-z_0-9]+)"/g,
     /spawnToast\([^,]+,\s*"([a-z_0-9]+)"\)/g,
@@ -81,7 +66,7 @@ test("no system emoji in the tycoon UI, engine, renderer, styles or the tycoon m
     "public/tycoon-balance.mjs", "public/tycoon-economy.mjs", "public/tycoon-achievements.mjs", "public/tycoon-quests.mjs",
     "public/tycoon-save.mjs", "public/tycoon-noise.mjs", "public/tycoon-pricing.mjs", "public/tycoon-staffmgmt.mjs",
     "public/tycoon-snackbar.mjs", "public/tycoon-events.mjs", "public/tycoon-ko.mjs", "public/tycoon-pathfind.mjs", "public/tycoon-floors.mjs",
-    "public/pixel-icons.mjs",
+    "public/tycoon-wardrobe.mjs", "public/ui-icons.mjs", "public/pixel-icons.mjs",
   ];
   for (const f of files) {
     const lines = read(f).split("\n");
@@ -96,31 +81,32 @@ test("no system emoji in the tycoon UI, engine, renderer, styles or the tycoon m
   assert.deepEqual(bad.map(([n, l]) => `cafe.html:${n}: ${l.trim().slice(0, 60)}`), []);
 });
 
-test("font roles: strict 2-font system (Mabiyet display + Galmuri11/9 body & canvas, no TtukttakGamja/sans-serif)", () => {
+test("STYLE_GUIDE.md §6 modern minimal floating HUD typography & tokens (no legacy pixel fonts)", () => {
   const css = read("public/tycoon-v2.css");
-  assert.match(css, /--tv2-font-display:\s*"Mabiyet"/);
-  assert.match(css, /--tv2-font-prose:\s*"Galmuri11"/);
-  assert.match(css, /font-family:\s*"Galmuri11"/);
-  assert.match(css, /font-family:\s*"Galmuri9"/);
-  assert.ok(!css.includes("TtukttakGamja"), "TtukttakGamja must not be used after 2-font unification");
-  assert.ok(!css.includes("sans-serif"), "sans-serif fallback must not be mixed into tycoon UI");
-  assert.match(css, /font-family: var\(--tv2-font-prose\);\s*font-size: max\(13px/);
-  // 3D 화면 배지: 본문 = 갈무리, 간판·해금 제목·플로팅 숫자 = 마비옛체 (2종 폰트 유지)
+  assert.match(css, /--bg-canvas:\s*#f5f3ef/);
+  assert.match(css, /--ink-primary:\s*#23211f/);
+  assert.match(css, /--ink-muted:\s*#57534e/);
+  assert.match(css, /backdrop-filter:\s*blur\(18px\)/);
+  assert.ok(!css.includes("TtukttakGamja"), "TtukttakGamja must not be used");
+  assert.ok(!css.includes("Galmuri"), "legacy pixel font Galmuri must not be used");
   assert.match(css, /\.tv3-badge\s*\{[\s\S]*?font-family:\s*var\(--tv2-font-body\)/);
-  assert.match(css, /\.tv3-float\s*\{[^}]*font-family:\s*var\(--tv2-font-display\)/);
-  assert.match(read("README.md"), /Galmuri11.*SIL OFL 1\.1/);
-  assert.match(read("public/tycoon-v2.js"), /Galmuri11.*SIL OFL 1\.1/);
+  assert.match(css, /\.tv3-float\s*\{[\s\S]*?font-family:\s*var\(--tv2-font-display\)/);
+  assert.match(read("README.md"), /Noto Sans KR.*SIL OFL 1\.1/);
+  assert.match(read("public/tycoon-v2.js"), /Noto Sans KR.*SIL OFL 1\.1/);
 });
 
-test("Step 2: #3B2820 ink unified in the house palette and the pixel icon palette", () => {
-  const palette = JSON.parse(read("art/palette/palette.json")).colors.map((c) => c.hex.toUpperCase());
-  assert.equal(palette[0], "#3B2820", "house palette ink unified to #3B2820");
-  assert.equal(ICON_PALETTE.k, "#3B2820");
+test("ink tokens stay non-black across 3D palette, UI icons, and STYLE_GUIDE.md §6 HUD", () => {
+  assert.equal(PALETTE.ink, "#4A3A48");
+  assert.equal(ICON_PALETTE.ink, "#4A3A48");
+  assert.match(read("public/tycoon-v2.css"), /--ink-primary:\s*#23211f/);
 });
 
-test("Step 3: avatar fallback keeps 1x dots (HUD portrait / wardrobe preview)", () => {
-  const avSrc = read("public/avatar-sprites.js");
-  assert.ok(!avSrc.includes("ctx.scale(2, 2)"), "avatar fallback must not draw 2px mixel dots");
+test("legacy pixel avatar module removed and portraits use 3D createChibiPreview", () => {
+  assert.equal(existsSync(new URL("public/avatar-sprites.js", root)), false);
+  assert.equal(existsSync(new URL("public/tycoon-wardrobe.mjs", root)), true);
+  const ui = read("public/tycoon-v2.js");
+  assert.match(ui, /createChibiPreview/);
+  assert.match(ui, /lookForStaff/);
 });
 
 // ── 맵 피드백 분리 ──────────────────────────────────────

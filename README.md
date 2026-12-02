@@ -33,15 +33,15 @@ Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 �
 
 - Office Interior Pack by Maru, Bedroom Stuff by Kakapo Pixels, Pixel Top-down Cozy House Tileset by reodesuxz, Character Creator by 5yvalia
 - 100 Free Pixel Art Foods! by alexkovacsart는 미니게임(붕어빵 포차·매점 러시) 아이콘에 사용합니다. [원본 에셋](https://alexkovacsart.itch.io/free-pixel-art-foods) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- 폰트: 뚝딱감자체(귀댕이, 상업적 무료) · 마비옛체(㈜넥슨코리아 / 마비노기 제공, 상업적 무료) · 갈무리 [Galmuri11 / Galmuri9](https://github.com/quiple/galmuri) by quiple (SIL OFL 1.1)
+- 폰트: Noto Sans KR — Google Fonts, SIL OFL 1.1 (`STYLE_GUIDE.md` 모던 미니멀 플로팅 HUD) · 기존 미니게임 참고 폰트(마비옛체·갈무리 SIL OFL 1.1)
 - 3D 렌더링: [three.js](https://threejs.org/) (MIT). 라이선스 사본은 `public/vendor/three/LICENSE`.
 
 ---
 
-### ③ 캐릭터 스프라이트 & 화살표 옷장 UI 지침
-- **순수 도트 매트릭스 ([public/avatar-sprites.js](public/avatar-sprites.js)):**
-  - 둥근 2등신 치비를 16×32 프레임(7열×13행 시트)에 그립니다. 점 눈과 작은 입, 웜 브라운 `#5C4742` 외곽선, 파스텔 의상을 사용합니다.
-  - **7종 종족(`skins`):** `0: 사람`, `1: 고양이`, `2: 곰`, `3: 토끼`, `4: 쥐`, `5: 기린`, `6: 호랑이` (각 종족별 4톤 팔레트 + 귀·뿔·코·볼터치·줄무늬/점박이 픽셀 파츠).
+### ③ 캐릭터 옷장 데이터 & 3D 봉제인형 치비 지침
+- **옷장 데이터 단일 원본 ([public/tycoon-wardrobe.mjs](public/tycoon-wardrobe.mjs)):**
+  - `public/tycoon-renderer.js`가 NDS Soft Low-Poly Plushie 스타일(1.5~2등신 SD 만두형 머리 + 배형 몸통 + 256×256 2D 얼굴 텍스처 + 전용 매트 셰이더)로 3D 캐릭터와 초상화(`createChibiPreview`)를 그립니다.
+  - **11종 종족(`skins`):** `0: 사람` ~ `10: 돌고래` (종별 귀·꼬리·얼굴 텍스처·파스텔 팔레트).
   - **6자리 16진 코드(`AVATAR_WARDROBE`, `encodeAvatarCode`/`normalizeAvatarCode`):** 각 카테고리(`skins`, `hairs`, `hairColors`, `outfits`, `headsets`, `accessories`)는 6-니블(nibble) 규격 상 **최대 16개(0~15)** 이내로 유지해 D1 저장·테스트 호환성을 지킵니다.
 - 옷장 UI는 타이쿤 `옷장` 탭([public/tycoon-v2.js](public/tycoon-v2.js))에 있습니다.
 

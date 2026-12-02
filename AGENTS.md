@@ -1,5 +1,6 @@
 # Agent notes
 
+- **3D 그래픽 및 UI 작업 시 반드시 루트의 `STYLE_GUIDE.md`를 읽고 따를 것.** (3D: NDS Soft Low-Poly Plushie 매트 셰이더·1.5~2등신 SD 비율·256×256 2D 얼굴 텍스처·부드러운 원형 바닥 그림자 / UI: 모던 미니멀 플로팅 HUD·뉴트럴 95% + 차콜 `#23211f` 단일 강조·반투명 플로팅 필 독·11~13px 정돈된 타이포).
 - **지금 진행 중인 작업 (인계): 3D 로우폴리 패스의 UI 마무리.** 먼저 `artifacts/game-progress.md`를 처음부터 읽고 「남은 일」 순서대로 이어서 한다. 브랜치 `wip/lowpoly-ui-pass`에서 작업하고, 테스트가 전부 통과하기 전에는 main에 push하지 않는다(main push = 운영 배포).
 
 - **타이쿤 게임 화면은 Three.js 코지 파스텔 로우폴리 3D 아이소메트릭 디오라마다** (`public/tycoon-renderer.js`). 2D 픽셀 렌더러와 그 에셋, 숨겨져 있던 옛 카페 UI(걷기 월드·좌석 맵·매점·배달·채팅·날씨)와 픽셀 파이프라인 문서·스크립트는 제거됐다. 남은 옛 카페 코드는 설정 → 「사장님 휴식 오락기」(`#pc-desktop`)에서 여는 미니게임 셸(`public/app.js`, `cafe-lucian.js`, `lucian-motion.js`, `wallpaper.js`, 각 미니게임 모듈)뿐이다. `/renewal-slice` 프로토타입 페이지는 `worker/index.ts`가 서빙하므로 남아 있다.

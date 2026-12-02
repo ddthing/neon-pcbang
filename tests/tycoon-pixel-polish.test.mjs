@@ -8,17 +8,17 @@ import {
   FURNITURE_CATALOG, BOSS_WALK_SPEED, BOSS_KEY_SPEED,
 } from "../public/tycoon-engine.mjs";
 import { buildNavGrid, findPath, isWalkableTile, worldToTile } from "../public/tycoon-pathfind.mjs";
-import { TYCOON_CHAR_W, TYCOON_CHAR_H } from "../public/avatar-sprites.js";
+import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode } from "../public/tycoon-wardrobe.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
 
-test("1. HUD/wardrobe avatar sheets stay 16x24 (the 3D game view draws chibis procedurally)", () => {
-  assert.equal(TYCOON_CHAR_W, 16);
-  assert.equal(TYCOON_CHAR_H, 24);
+test("1. Wardrobe data preserves 11 species and 6-nibble hex codes (3D plushie chibis render procedurally)", () => {
+  assert.equal(AVATAR_WARDROBE.skins.length, 11);
+  assert.equal(encodeAvatarCode(normalizeAvatarCode("302410")), "302410");
 });
 
-test("2. CSS Z-index hierarchy, pixel custom scrollbar, Korean keep-all, P&L sparkline guard, and camera top padding", () => {
+test("2. CSS Z-index hierarchy, low-poly custom scrollbar, Korean keep-all, P&L sparkline guard, and 3D badge layer", () => {
   const css = read("public/tycoon-v2.css");
   assert.match(css, /--z-canvas:\s*0;/);
   assert.match(css, /--z-hud:\s*10;/);
@@ -33,10 +33,9 @@ test("2. CSS Z-index hierarchy, pixel custom scrollbar, Korean keep-all, P&L spa
   assert.match(css, /\.tv2-modal-wrap\s*\{[\s\S]*?z-index:\s*var\(--z-modal\)/);
   assert.match(css, /\.tv2-fx-layer\s*\{[\s\S]*?z-index:\s*var\(--z-toast\)/);
 
-  // Pixel custom scrollbar tokens
-  assert.match(css, /::-webkit-scrollbar-track[\s\S]*?background:\s*#ede0c8/i);
-  assert.match(css, /::-webkit-scrollbar-thumb[\s\S]*?background:\s*#8c6239/i);
-  assert.match(css, /::-webkit-scrollbar-thumb[\s\S]*?border-radius:\s*0/);
+  // Minimal neutral custom scrollbar tokens (STYLE_GUIDE.md §6)
+  assert.match(css, /::-webkit-scrollbar-track[\s\S]*?background:\s*transparent/i);
+  assert.match(css, /::-webkit-scrollbar-thumb[\s\S]*?background:\s*rgba\(35, 33, 31, 0\.18\)/i);
 
   // Korean typography keep-all & badge nowrap
   assert.match(css, /word-break:\s*keep-all/);
@@ -152,6 +151,7 @@ test("3C. Boss speed 1.35x boost and Kiosk auto-checkout coin flight FX (zero ma
   c.state = "sitting";
   c.x = seat.x;
   c.y = seat.y;
+  c.needChecked = true;
   c.elapsed = c.stayDuration + 1;
   s.events = [];
   stepSimulation(s, 0.2);
@@ -171,7 +171,8 @@ test("4. Zero system emojis across all tycoon modules", () => {
     "public/tycoon-renderer.js",
     "public/tycoon-engine.mjs",
     "public/tycoon-pathfind.mjs",
-    "public/avatar-sprites.js",
+    "public/tycoon-wardrobe.mjs",
+    "public/ui-icons.mjs",
   ]) {
     const src = read(rel);
     const m = EMOJI.exec(src);

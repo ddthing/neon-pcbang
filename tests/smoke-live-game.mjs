@@ -36,19 +36,18 @@ try {
         "cafe-interface.css", "game-shell.css", "audio-engine.js", "lucian-motion.js", "wallpaper.js",
         "cafe-lucian.js", "cafe-lucian.css", "cafe-game-result.js", "arcade-leaderboard.js",
         "cafe-map.mjs", "cafe-clock.mjs", "omok-rules.mjs",
-        "assets/chars/clerk.png", "assets/chars/species-base-11x4.png",
         "assets/foods/soda_coke.png", "assets/foods/pastry_brioche.png", "sprites/launcher-icons.png",
         "food-pixels.js", "assets/original/food/jjagyechi.png",
         "renewal-layout.mjs", "renewal-effects.mjs", "renewal-slice-art.mjs",
         "renewal-seat-picker.mjs", "renewal-slice.html", "renewal-slice.js",
         "app.js", "pc.css", "sudoku.js", "solitaire.js", "solitaire-engine.mjs",
-        "knit-unravel.js", "knit-unravel-engine.mjs", "avatar-sprites.js", "pvp-ai.mjs", "pvp.js",
+        "knit-unravel.js", "knit-unravel-engine.mjs", "tycoon-wardrobe.mjs", "pvp-ai.mjs", "pvp.js",
         "omok-rules.mjs", "merge.js", "merge-board.js", "sudoku-board.js", "tetris.js", "tycoons.js", "acidrain.js", "game.js",
         "tycoon-engine.mjs", "tycoon-renderer.js", "vendor/three/three.min.js", "tycoon-v2.js", "tycoon-v2.css",
         "tycoon-balance.mjs", "tycoon-economy.mjs", "tycoon-achievements.mjs", "tycoon-quests.mjs", "tycoon-save.mjs",
         "tycoon-noise.mjs", "tycoon-pricing.mjs", "tycoon-staffmgmt.mjs", "tycoon-snackbar.mjs", "tycoon-events.mjs",
         "tycoon-ko.mjs", "tycoon-pathfind.mjs", "tycoon-floors.mjs",
-        "pixel-icons.mjs",
+        "ui-icons.mjs", "pixel-icons.mjs",
       ].map(async (path) => {
         const expected = await readFile(new URL("../public/" + path, import.meta.url));
         const response = await request("/" + path, { headers });

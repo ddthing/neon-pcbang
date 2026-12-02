@@ -11,18 +11,18 @@ import { serializeSave, migrateSave } from "../public/tycoon-save.mjs";
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
 
-test("Phase B: DESIGN_SYSTEM.md exists and codifies 2-font rule, full-bleed camera, and 3-stage loop", () => {
+test("Phase B: DESIGN_SYSTEM.md exists and codifies STYLE_GUIDE minimal HUD, full-bleed camera, and 3-stage loop", () => {
   assert.equal(existsSync(new URL("DESIGN_SYSTEM.md", root)), true);
+  assert.equal(existsSync(new URL("STYLE_GUIDE.md", root)), true);
   const doc = read("DESIGN_SYSTEM.md");
-  assert.match(doc, /Mabiyet/);
-  assert.match(doc, /Galmuri11/);
-  assert.match(doc, /#3B2820/);
+  assert.match(doc, /STYLE_GUIDE\.md/);
+  assert.match(doc, /#23211f/);
   assert.match(doc, /오픈 준비/);
   assert.match(doc, /Auto-Pause/);
   assert.match(doc, /WASD/);
 });
 
-test("Phase B: HUD removes speed controls & fit/fill camera toggle, adds 영업 시작 CTA, and widens shop name", () => {
+test("Phase B: HUD removes speed controls & fit/fill camera toggle, adds 영업 시작 CTA, and follows STYLE_GUIDE.md §6", () => {
   const html = read("app/cafe.html");
   assert.ok(!html.includes("data-tv2-speed"), "manual pause/speed buttons must be removed");
   assert.ok(!html.includes('id="tv2-cam-btn"'), "manual 전체/확대 toggle must be removed");
@@ -30,11 +30,14 @@ test("Phase B: HUD removes speed controls & fit/fill camera toggle, adds 영업 
 
   const css = read("public/tycoon-v2.css");
   assert.ok(!css.includes("TtukttakGamja"), "no 3rd font TtukttakGamja");
-  assert.ok(!css.includes("sans-serif"), "no sans-serif mixing");
-  assert.match(css, /\.tv2-page-credits[\s\S]*Galmuri9/);
+  assert.ok(!css.includes("Galmuri"), "no legacy pixel font Galmuri");
+  assert.match(css, /--bg-canvas:\s*#f5f3ef/);
+  assert.match(css, /--ink-primary:\s*#23211f/);
+  assert.match(css, /--hud-surface:\s*rgba\(255, 253, 249, 0\.78\)/);
+  assert.match(css, /\.tv2-page-credits[\s\S]*font-family:\s*var\(--tv2-font-body\)/);
   assert.match(css, /\.tv2-shop-row strong[\s\S]*max-width:\s*220px/);
 
-  // 3D 간판: 매장 이름은 캔버스 도트 글자가 아니라 HTML 간판 배지 (디스플레이 폰트)
+  // 3D 간판: 매장 이름은 캔버스 글자가 아니라 HTML 간판 배지
   const renderer = read("public/tycoon-renderer.js");
   assert.match(renderer, /badge\("sign", "tv3-sign", `<span>\$\{esc\(state\.shopName \|\| "길모퉁이 PC방"\)\}<\/span>`/);
   assert.match(css, /\.tv3-sign\s*\{[\s\S]*?font-family:\s*var\(--tv2-font-display\)/);

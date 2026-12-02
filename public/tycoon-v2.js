@@ -1,5 +1,5 @@
 // 길모퉁이 PC방 타이쿤 v2 — Interactive Controller, Free-Pan Camera, Bottom Sheets, Cloud Save & Reset
-import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode, isSpeciesSheetReady } from "./avatar-sprites.js";
+import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode } from "./tycoon-wardrobe.mjs";
 import {
   WORLD_W, WORLD_H, TILE, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
@@ -38,6 +38,9 @@ import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
 
+// 테스트 서버 모드: 접속 시 모든 플레이 기록 초기화 및 저장 비활성화 (정식 배포 시 false 로 전환)
+const TEST_SERVER_NO_SAVE = true;
+
 const CLEAN_FLAG = "gilmotungi-tycoon-v2-clean";
 const SAVE_KEY = "gilmotungi-tycoon-v2-save";
 const BACKUP_KEY = "gilmotungi-tycoon-v2-save.bak";
@@ -52,7 +55,24 @@ function localDateStr(d = new Date()) {
 /** 특성 교체는 오픈 준비 중 또는 개점 준비 시간(09:00–10:00)에만 */
 const canSwapPerks = (s) => s.dayPhase === "prep" || s.minutes < 10 * 60;
 
+function clearAllPlayRecords() {
+  try {
+    const keys = [
+      SAVE_KEY, BACKUP_KEY, CLEAN_FLAG, MEMBER_KEY,
+      "neon-cafe-tycoon-v1", "neon-cafe-avatar-v2", "neon-cafe-nickname",
+      "neon-cafe-onboarded-v2", "corner-cafe-member", "neon-cafe-mute",
+      "neon-cafe-mute-all", "neon-cafe-focus", "corner-cafe-best",
+    ];
+    for (const k of keys) localStorage.removeItem(k);
+    sessionStorage.clear();
+  } catch {}
+}
+
 function resetLegacyClientStorage() {
+  if (TEST_SERVER_NO_SAVE) {
+    clearAllPlayRecords();
+    return true;
+  }
   try {
     if (localStorage.getItem(CLEAN_FLAG) === "1") return false;
     const legacyKeys = [
@@ -70,6 +90,7 @@ function resetLegacyClientStorage() {
 }
 
 function ensureMemberId() {
+  if (TEST_SERVER_NO_SAVE) return crypto.randomUUID();
   try {
     let id = localStorage.getItem(MEMBER_KEY);
     if (!id) {
@@ -82,8 +103,9 @@ function ensureMemberId() {
   }
 }
 
-/** v2 세이브는 v3로 마이그레이션 (원본은 .bak 에 1회 백업) */
+/** v2 세이브는 v3로 마이그레이션 (원본은 .bak 에 1회 백업). 테스트 서버 모드에선 항상 초기화 */
 function loadLocalSave() {
+  if (TEST_SERVER_NO_SAVE) return null;
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
@@ -97,6 +119,7 @@ function loadLocalSave() {
 }
 
 function persistLocalSave(state) {
+  if (TEST_SERVER_NO_SAVE) return;
   try {
     localStorage.setItem(SAVE_KEY, serializeSave(state));
   } catch {}
@@ -145,16 +168,19 @@ function initTycoonV2() {
   }
   let hudChibi = null;
   let hudChibiKey = "";
+  let hudPortraitSize = 0;
   function renderHudPortrait() {
     const cvs = document.getElementById("tv2-portrait");
     if (!cvs) return;
     const catBoss = bossSkin(state) === "cat";
-    const key = `${state.avatar}|${catBoss}|${cvs.getBoundingClientRect().width}`;
+    const key = `${state.avatar}|${catBoss}|${hudPortraitSize}`;
     if (key === hudChibiKey) return;
     hudChibiKey = key;
     try {
       hudChibi = hudChibi || createChibiPreview(cvs);
       fitPreviewCanvas(cvs, 52, 52);
+      hudPortraitSize = cvs.width;
+      hudChibiKey = `${state.avatar}|${catBoss}|${hudPortraitSize}`;
       hudChibi.render(state.avatar, { role: "boss", catBoss, dir: "down", pose: "idle", framing: "bust" });
     } catch {}
   }
@@ -182,8 +208,16 @@ function initTycoonV2() {
     idleChibi = handle;
     return handle;
   }
-  window.addEventListener("resize", () => { hudChibiKey = ""; });
-  window.addEventListener("pagehide", (e) => { if (!e.persisted) { idleChibi?.stop(); hudChibi?.dispose(); hudChibi = null; } });
+  let rafId = 0;
+  window.addEventListener("resize", () => { hudPortraitSize = 0; hudChibiKey = ""; });
+  window.addEventListener("pagehide", (e) => {
+    if (!e.persisted) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      idleChibi?.stop();
+      hudChibi?.dispose();
+      hudChibi = null;
+    }
+  });
   // 페이지를 완전히 떠날 때 WebGL 리소스 해제 (bfcache 로 보관되는 경우는 유지)
   window.addEventListener("pagehide", (e) => { if (!e.persisted) renderer.dispose?.(); });
 
@@ -300,6 +334,7 @@ function initTycoonV2() {
   }
 
   async function syncCloud(action = "save") {
+    if (TEST_SERVER_NO_SAVE && action !== "reset") return;
     try {
       const payload = action === "reset"
         ? { member: memberId, action: "reset" }
@@ -560,6 +595,7 @@ function initTycoonV2() {
   }
 
   function closeSheet() {
+    idleChibi?.stop();
     activeTab = null;
     document.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-selected", "false"));
     const sheet = document.getElementById("tv2-sheet");
@@ -592,6 +628,7 @@ function initTycoonV2() {
     const title = document.getElementById("tv2-sheet-title");
     const body = document.getElementById("tv2-sheet-body");
     if (!title || !body || !activeTab) return;
+    if (activeTab !== "wardrobe") idleChibi?.stop();
     body.replaceChildren();
 
     if (activeTab === "build") {
@@ -855,7 +892,7 @@ function initTycoonV2() {
       const catBtn = document.createElement("button");
       catBtn.type = "button";
       catBtn.className = "tv2-btn" + (bossSkin(state) === "cat" ? " is-mint" : "");
-      setIconLabel(catBtn, "cat", bossSkin(state) === "cat" ? "고양이 사장님 사용 중" : "고양이 사장님으로 되돌리기");
+      setIconLabel(catBtn, "cat", bossSkin(state) === "cat" ? "기본 토끼 사장님 사용 중" : "기본 토끼 사장님으로 되돌리기");
       catBtn.addEventListener("click", () => {
         state.bossSkin = "cat";
         persistLocalSave(state); renderHud(); renderSheet();
@@ -1065,8 +1102,7 @@ function initTycoonV2() {
       resetBtn.className = "tv2-btn is-pink";
       setIconLabel(resetBtn, "trash", "저장 데이터 완전 초기화 (업적까지 삭제)");
       resetBtn.addEventListener("click", async () => {
-        localStorage.removeItem(SAVE_KEY);
-        localStorage.removeItem(CLEAN_FLAG);
+        clearAllPlayRecords();
         await syncCloud("reset");
         location.reload();
       });
@@ -1077,7 +1113,7 @@ function initTycoonV2() {
       credits.className = "tv2-credits";
       credits.innerHTML = [
         `<p>3D 렌더링: <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a> (MIT)</p>`,
-        `<p>폰트: Jua (Woowa Brothers) · Gowun Dodum (Yanghee Ryu) — Google Fonts, SIL OFL 1.1</p>`,
+        `<p>폰트: Noto Sans KR — Google Fonts, SIL OFL 1.1</p>`,
         `<p><a href="https://github.com/ddthing/neon-pcbang/blob/main/README.md#에셋-라이선스" target="_blank" rel="noopener license">전체 에셋 라이선스 보기</a></p>`,
       ].join("");
       body.append(sfxBtn, restBtn, closeBtn, resetBtn, infoTitle, credits);
@@ -2365,9 +2401,11 @@ function initTycoonV2() {
     if (state.closure) showClosure();
     else if (state.meta?.migrationNotice) showMigrationNotice();
   }
-  fetch(`./api/tycoon?member=${encodeURIComponent(memberId)}`).then((r) => r.ok ? r.json() : null).then((data) => {
-    if (Array.isArray(data?.rankings)) cloudRankings = data.rankings;
-  }).catch(() => {});
+  if (!TEST_SERVER_NO_SAVE) {
+    fetch(`./api/tycoon?member=${encodeURIComponent(memberId)}`).then((r) => r.ok ? r.json() : null).then((data) => {
+      if (Array.isArray(data?.rankings)) cloudRankings = data.rankings;
+    }).catch(() => {});
+  }
 
   // Smooth 60fps Game & Canvas Loop
   let lastT = performance.now();
@@ -2421,9 +2459,9 @@ function initTycoonV2() {
       lastSave = now;
       persistLocalSave(state);
     }
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+  rafId = requestAnimationFrame(tick);
 
   // Expose debug/inspection handle
   window.tycoonV2 = {
@@ -2440,7 +2478,7 @@ function initTycoonV2() {
     project: (wx, wy, h = 0) => renderer.worldToScreen(wx, wy, h),
     openCook: startCookingMinigame,
     resetAll: () => { localStorage.removeItem(CLEAN_FLAG); localStorage.removeItem(SAVE_KEY); },
-    ready: () => isSpeciesSheetReady(),
+    ready: () => true,
   };
 }
 

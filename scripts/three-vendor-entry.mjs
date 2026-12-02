@@ -3,9 +3,8 @@
 export {
   WebGLRenderer, Scene, Color, Fog, OrthographicCamera,
   Vector2, Vector3, Matrix4, Quaternion, Euler, Plane, Raycaster, Object3D, Group, Mesh, InstancedMesh, InstancedBufferAttribute,
-  DirectionalLight, HemisphereLight, PointLight,
-  MeshStandardMaterial, MeshBasicMaterial,
-  BoxGeometry, CylinderGeometry, SphereGeometry, ConeGeometry, IcosahedronGeometry, DodecahedronGeometry,
+  MeshBasicMaterial, ShaderMaterial, CanvasTexture,
+  BoxGeometry, CylinderGeometry, SphereGeometry, ConeGeometry,
   PlaneGeometry, TorusGeometry, CircleGeometry, CapsuleGeometry,
-  PCFShadowMap, SRGBColorSpace, NeutralToneMapping, DoubleSide, DynamicDrawUsage, MathUtils, REVISION,
+  SRGBColorSpace, NeutralToneMapping, DoubleSide, DynamicDrawUsage, LinearFilter, ClampToEdgeWrapping, MathUtils, REVISION,
 } from "three";
