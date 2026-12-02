@@ -5,6 +5,8 @@ import { freshLedger, freshEcon } from "./tycoon-economy.mjs";
 import { ensureMeta, evaluateAchievements } from "./tycoon-achievements.mjs";
 import { rollQuests, questDef } from "./tycoon-quests.mjs";
 import { ensureFloors } from "./tycoon-floors.mjs";
+import { ensureMarket } from "./tycoon-market.mjs";
+import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 
 /** 서버 state_json 한도 24,000자보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 22_000;
@@ -41,6 +43,13 @@ export function normalizeV3(raw) {
   s.upgrades = { ...base.upgrades, ...(raw.upgrades || {}) };
   s.counterQueue = Array.isArray(raw.counterQueue) ? raw.counterQueue : [];
   s.blackout = Boolean(raw.blackout);
+  // v4 필드 (이전 세이브에는 없음): 상권·유행·전용석, 경쟁점, 느긋 모드
+  s.market = isObj(raw.market) ? raw.market : base.market;
+  ensureMarket(s);
+  s.rival = isObj(raw.rival) ? raw.rival : freshRival(s.day || 1);
+  ensureRival(s);
+  s.relaxed = Boolean(raw.relaxed);
+  if (!isObj(s.ledger.satWhy)) s.ledger.satWhy = {};
   ensureFloors(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   ensureMeta(s);
@@ -122,13 +131,21 @@ export function migrateSave(raw) {
   return null;
 }
 
+/** 소수점이 긴 원인 합계를 정수로 줄여 저장 크기를 아낀다 */
+function roundMap(m) {
+  const out = {};
+  for (const [k, v] of Object.entries(m || {})) { const r = Math.round(v); if (r) out[k] = r; }
+  return out;
+}
+
 /** 저장용 직렬화: 이벤트·손님 대사 제거, 한도 초과 시 히스토리 축소 */
 export function serializeSave(state) {
   const pack = (histLen) => JSON.stringify({
     ...state,
     events: [],
     boss: state.boss ? { x: state.boss.x, y: state.boss.y, dir: state.boss.dir, targetX: state.boss.targetX, targetY: state.boss.targetY, task: state.boss.task || null } : state.boss,
-    customers: (state.customers || []).map(({ lines, path, ...c }) => c),
+    customers: (state.customers || []).map(({ lines, path, why, ...c }) => ({ ...c, why: roundMap(why) })),
+    ledger: state.ledger ? { ...state.ledger, satWhy: roundMap(state.ledger.satWhy) } : state.ledger,
     staffEntities: (state.staffEntities || []).map(({ path, ...st }) => st),
     floors: state.floors ? { 2: { ...state.floors[2], guests: [] } } : state.floors,
     econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,

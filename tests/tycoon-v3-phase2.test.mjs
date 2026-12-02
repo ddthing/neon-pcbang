@@ -33,6 +33,7 @@ function fillZone(s, zoneId, sat = 70) {
     const c = spawnCustomerAt(s, { ...seat, zoneId }, { sat });
     c.state = "sitting";
     c.x = seat.x; c.y = seat.y;
+    c.game = null; // v4 게임별 소음 보정을 빼고 구역 기본 소음만 본다
   }
 }
 
@@ -413,13 +414,20 @@ test("Phase 1 v3 saves load with Phase 2 defaults", () => {
 });
 
 test("balance: in a busy late-game shop, partitions pay for themselves and cut complaints", () => {
-  for (const seed of [7, 11]) {
+  // v4 부터 손님마다 하는 게임(체류·소음·민감도)이 달라 시드 하나의 순이익은 ±수백 G 흔들린다.
+  // 그래서 시드 8개를 합쳐서 본다: 파티션 쪽이 순이익 합계가 높고, 불만은 20% 넘게 줄고, 1인 부스 만족도는 +5 이상.
+  const sum = { offNet: 0, onNet: 0, offC: 0, onC: 0, offSat: 0, onSat: 0 };
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  for (const seed of seeds) {
     const off = runNoiseScenario({ withPartitions: false, days: 7, seed });
     const on = runNoiseScenario({ withPartitions: true, days: 7, seed });
-    assert.ok(on.net > off.net, `seed ${seed}: ${on.net} > ${off.net}`);
-    assert.ok(on.complaints < off.complaints * 0.8, `seed ${seed}: complaints ${on.complaints} vs ${off.complaints}`);
-    assert.ok(on.avgSoloSat >= off.avgSoloSat + 5);
+    sum.offNet += off.net; sum.onNet += on.net;
+    sum.offC += off.complaints; sum.onC += on.complaints;
+    sum.offSat += off.avgSoloSat; sum.onSat += on.avgSoloSat;
   }
+  assert.ok(sum.onNet > sum.offNet, `net ${sum.onNet} > ${sum.offNet}`);
+  assert.ok(sum.onC < sum.offC * 0.8, `complaints ${sum.onC} vs ${sum.offC}`);
+  assert.ok(sum.onSat / seeds.length >= sum.offSat / seeds.length + 5, `solo sat ${sum.onSat} vs ${sum.offSat}`);
 });
 
 test("Phase 2 modules contain no system emoji", () => {

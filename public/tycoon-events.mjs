@@ -5,6 +5,8 @@ import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES, SEASONS, STAFF_TYPES, spawnCustomerAt, evictZoneCustomers } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { staffRecord } from "./tycoon-staffmgmt.mjs";
+import { startRelease, activeRelease, gameDef, bumpSat as bumpSatWhy } from "./tycoon-market.mjs";
+import { RIVAL, respondPriceWar, rivalNewsText } from "./tycoon-rival.mjs";
 
 const E = () => BALANCE.events;
 
@@ -42,8 +44,28 @@ export const EVENT_DEFS = {
   },
   release: {
     title: "신작 게임 출시!",
-    text: () => `${BALANCE.events.release.days}일 동안 손님이 1.5배로 몰려요. 대신 PC 고장도 1.5배.`,
+    text: (ev, state) => {
+      const g = gameDef(activeRelease(state)?.game);
+      const what = g ? `기대작 '${g.name}'(${g.genre}) 출시! 권장 사양은 PC Lv.${g.minTier}. ` : "";
+      return `${what}${BALANCE.events.release.days}일 동안 손님이 1.5배로 몰려요. 사양이 모자란 자리는 렉으로 불만이 쌓이고, PC 고장도 1.5배.`;
+    },
     choices: [], fallback: null,
+  },
+  // ── v4 경쟁 PC방 ────────────────────────────────────────
+  rival_news: {
+    title: "길 건너 소식",
+    text: (ev) => rivalNewsText(ev),
+    choices: [], fallback: null,
+  },
+  rival_pricewar: {
+    title: "경쟁점의 가격 전쟁!",
+    text: (ev) => `'${ev.rivalName || "경쟁 PC방"}'이(가) ${RIVAL.priceWar.days}일간 요금을 30% 내렸어요. 어떻게 대응할까요?`,
+    choices: [
+      ["match", `맞불 할인 (내 요금 −${Math.round((1 - RIVAL.priceWar.matchFee) * 100)}%)`],
+      ["coupon", `서비스 쿠폰 돌리기 (−${RIVAL.priceWar.couponCost}G)`],
+      ["hold", "버티기 (품질로 승부)"],
+    ],
+    fallback: "hold",
   },
   // ── Phase C 고난도 위기 이벤트 3종 ──────────────────────
   absent_staff: {
@@ -95,6 +117,7 @@ export function rollDailyEvent(state, rand = Math.random) {
   if ((state.day - 1) % 7 === 1 && meta.releaseSeason !== state.day && state.day >= E().fromDay) {
     meta.releaseSeason = state.day;
     meta.releaseUntil = state.day + E().release.days - 1;
+    startRelease(state, meta.releaseUntil, rand); // 유행 차트에 신작을 올린다
   }
   if (state.day < E().fromDay) return null;
 
@@ -214,7 +237,7 @@ function zoneCustomers(state, zoneId) {
 }
 
 function bumpSat(state, zoneId, delta) {
-  for (const c of zoneCustomers(state, zoneId)) c.sat = Math.max(0, Math.min(100, (c.sat ?? 70) + delta));
+  for (const c of zoneCustomers(state, zoneId)) bumpSatWhy(state, c, "event", delta);
 }
 
 function pushCard(state, ev) {
@@ -279,6 +302,8 @@ export function chooseEvent(state, choiceId, rand = Math.random) {
       state.gold -= cost; L.exp.event += cost; L.paidLive += cost;
     }
     ev.status = "active";
+  } else if (ev.id === "rival_pricewar") {
+    done(state, ev, respondPriceWar(state, choiceId));
   }
   return { ok: true, result: ev.result || null };
 }
@@ -366,6 +391,9 @@ export const EVENT_RESULT_TEXT = {
   manual_cover: "알바 없이 오늘 하루 직접 뛰기로 했어요! (일급 절약)",
   sub_hired: "급구 대타 알바가 합류했어요!",
   blackout_fixed: "배전반을 복구해 매장 전력이 돌아왔어요!",
+  rival_match: "맞불 할인 시작! 가격 전쟁이 끝날 때까지 PC 요금을 덜 받는 대신 손님과 점유율을 지켜요.",
+  rival_coupon: "서비스 쿠폰을 돌렸어요. 가격 전쟁 동안 손님이 덜 빠지고 만족도가 조금 올라요.",
+  rival_hold: "가격은 그대로! 평점과 PC 사양으로 버팁니다. 손님이 조금 줄 수 있어요.",
 };
 
 export function eventResultText(ev) {

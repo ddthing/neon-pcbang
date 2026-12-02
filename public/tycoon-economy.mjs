@@ -5,6 +5,7 @@ import { ZONES, STAFF_TYPES, FURNITURE_CATALOG } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { wageFactor } from "./tycoon-staffmgmt.mjs";
 import { floor2DailyUpkeep } from "./tycoon-floors.mjs";
+import { districtOf, missedSummary, satLossSummary, gameDef } from "./tycoon-market.mjs";
 
 export const INCOME_KEYS = ["pc", "snack", "floor2", "tip", "quest", "other"];
 export const EXPENSE_KEYS = ["rent", "power", "maint", "wage", "cogs", "event", "interest", "loan"];
@@ -32,6 +33,7 @@ export function freshLedger() {
     nightInc: 0, nightRan: false,
     stockouts: 0,
     minGold: null,
+    satWhy: {}, // v4: 만족도 원인별 하루 합계
   };
 }
 
@@ -124,6 +126,7 @@ export function computeFixedCosts(state) {
   for (const s of STAFF_TYPES) wage += staffDailyWage(s.id, state.staffHired?.[s.id] || 0) * wageFactor(state, s.id);
   if (state.ledger?.nightRan) wage *= 1 + BALANCE.night.wageAllowance;
 
+  rent *= districtOf(state).rent || 1; // 상권 임대료
   if (hasPerk(state, "lease")) rent *= 0.9;
   const powerMult = hasPerk(state, "bios") ? 0.85 : 1;
   return {
@@ -168,13 +171,22 @@ function diagnose(s) {
     const zn = ZONES.find((z) => z.id === worst?.[0])?.name || "일부 구역";
     out.push(`${zn}에서 소음 불만 ${s.noiseComplaints}건 — 구역 사이에 방음 파티션을 고려해 보세요`);
   }
+  // v4: 놓친 수요(사양 부족으로 돌아간 손님)와 만족도를 가장 깎은 원인
+  if (s.missed?.top?.count >= 3) {
+    const g = s.missed.top.game;
+    out.push(`'${g.name}' 하러 온 손님 ${s.missed.top.count}명이 사양을 보고 돌아갔어요 — PC Lv.${g.minTier} 구역이 필요해요`);
+  }
+  const worstWhy = (s.satLoss || []).find((r) => ["spec", "theme", "checkout", "outage"].includes(r.key));
+  if (worstWhy?.key === "spec") out.push(`PC 사양 부족으로 만족도 ${worstWhy.delta} — 유행 게임 권장 사양에 맞춰 PC를 올려 보세요`);
+  else if (worstWhy?.key === "theme") out.push(`전용석과 다른 게임 손님이 앉아 만족도 ${worstWhy.delta} — 전용석 지정을 다시 보세요`);
+  else if (worstWhy?.key === "checkout") out.push(`계산 대기로 만족도 ${worstWhy.delta} — 카운터를 자주 비우거나 키오스크를 들이세요`);
   if (s.stockouts > 0) out.push(`재고가 떨어져 긴급 보충 ${s.stockouts}회 (원가 55%) — 아침 선구매량을 늘려 보세요`);
   if (s.inc.snack >= 100 && s.cogsRatio > 0.42) out.push(`매점 원가율 ${Math.round(s.cogsRatio * 100)}% — 고단가 레시피 강화를 고려해 보세요`);
   if (s.incTotal > 0 && s.exp.wage > s.incTotal * 0.35) out.push("인건비가 매출의 35%를 넘었어요 — 처리량보다 알바가 많을 수 있어요");
   if (s.incTotal > 0 && s.exp.rent > s.incTotal * 0.4) out.push("임대료 대비 매출이 부족해요 — 좌석 회전율을 높여 보세요");
   if (s.avgSat !== null && s.avgSat < 60) out.push(`평균 만족도 ${s.avgSat}% — 니즈 대응 속도를 올려 보세요`);
   if (!out.length) out.push(s.net >= 0 ? "병목 없이 안정적인 하루였어요" : "손님 수 자체가 부족해요 — 피크 시간에 좌석을 비워 두세요");
-  return out.slice(0, 3);
+  return out.slice(0, 4);
 }
 
 /**
@@ -230,12 +242,14 @@ export function previewBooks(state, closeQuests = []) {
     peakGuests: L.peakGuests, peakNeglect: L.peakNeglect,
     noiseComplaints: L.noiseComplaints || 0, noiseByZone: { ...(L.noiseByZone || {}) },
     nightInc: L.nightInc || 0, nightRan: Boolean(L.nightRan), stockouts: L.stockouts || 0,
+    missed: missedSummary(state), satLoss: satLossSummary(L),
     quests: closeQuests,
     questGold,
     grace: fixed.grace,
     loanDeferred,
     projectedGold: Math.round(projected),
-    closure: projected <= BALANCE.debtLimit,
+    closure: !state.relaxed && projected <= BALANCE.debtLimit,
+    relaxed: Boolean(state.relaxed),
     prevNet: state.econ?.history?.length ? state.econ.history[state.econ.history.length - 1].net : null,
   };
   s.diagnostics = diagnose(s);
@@ -272,6 +286,11 @@ export function applyBooks(state, s) {
   });
   while (econ.history.length > BALANCE.historyDays) econ.history.shift();
 
+  // 느긋 모드: 폐업이 없다. 빚은 한도 직전에서 멈춘다
+  if (state.relaxed) {
+    state.gold = Math.max(state.gold, BALANCE.debtLimit + 1);
+    return { closure: false };
+  }
   return { closure: state.gold <= BALANCE.debtLimit };
 }
 

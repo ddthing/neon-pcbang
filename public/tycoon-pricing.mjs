@@ -2,6 +2,7 @@
 import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
+import { rivalSpawnMult, rivalMatch, RIVAL } from "./tycoon-rival.mjs";
 
 const P = () => BALANCE.pricing;
 
@@ -95,6 +96,10 @@ export function spawnRateMult(state, unlockedZoneIds, extra = 1) {
     const n = BALANCE.night;
     mult *= n.spawnMult * (state.pricing.nightPass ? n.passSpawnMult : 1) * (hasPerk(state, "nightowl") ? n.nightowlMult : 1);
   }
+  // v4: 경쟁점 점유율, 플레이 방식 특성
+  mult *= rivalSpawnMult(state);
+  if (hasPerk(state, "premium")) mult *= BALANCE.builds.premium.spawn;
+  if (hasPerk(state, "turnover")) mult *= BALANCE.builds.turnover.spawn;
   return mult * extra;
 }
 
@@ -114,5 +119,8 @@ export function feeMult(state, zoneId, c = {}) {
   const p = state.pricing?.promo;
   if (p?.kind === "tournament" && p.day === state.day && P().tournament.zones.includes(zoneId)) m *= P().tournament.feeMult;
   if (c.pass) m *= BALANCE.night.passFeeMult;
+  if (hasPerk(state, "ramenhouse")) m *= BALANCE.builds.ramenhouse.fee;
+  if (hasPerk(state, "premium")) m *= BALANCE.builds.premium.fee;
+  if (rivalMatch(state, "price")) m *= RIVAL.priceWar.matchFee; // 맞불 할인 중
   return m;
 }

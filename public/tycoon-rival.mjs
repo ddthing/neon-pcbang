@@ -1,0 +1,234 @@
+// 타이쿤 v4 — 맞은편 경쟁 PC방. 개업 며칠 뒤 길 건너에 들어와 손님을 나눠 가진다.
+// 점유율 = 내 매력 / (내 매력 + 경쟁점 매력). 매력 = 평점 × 가격 × PC 사양.
+// 며칠 연속 우위를 지키면 경쟁점이 폐업하고, 얼마 뒤 더 센 체인점이 들어온다.
+import { ZONES, computeReputation } from "./tycoon-engine.mjs";
+import { ensureMeta } from "./tycoon-achievements.mjs";
+
+export const RIVAL = {
+  announceAfterDays: 7,   // 개업 n일 뒤 입점 예고
+  buildDays: 2,           // 예고 후 오픈까지
+  moveEvery: [4, 6],      // 다음 수까지 일수 (최소, 최대)
+  priceElasticity: 0.9,
+  parShare: 0.6,          // 점유율이 이 이상이면 손님을 뺏기지 않는다
+  shareFloor: 0.55, shareFloorRelaxed: 0.8,
+  winShare: 0.58, loseShare: 0.5, winDays: 6,
+  monopolyMult: 1.1,      // 경쟁점이 없을 때(폐업시킨 뒤) 유입 보너스
+  nextRivalAfterDays: 10,
+  // 맞불 할인: 내 요금 −15% 로 상대 인하를 상쇄 · 쿠폰: 1회 비용으로 일부 방어 + 만족도 · 버티기: 손님을 내주고 단가 유지
+  priceWar: { price: 0.7, days: 3, matchFee: 0.85, matchPrice: 0.7, couponCost: 150, couponBoost: 1.15, couponSat: 4 },
+  openingPromo: { price: 0.75, days: 3 },
+  eventPromo: { boost: 1.25, days: 2 },
+  reward: { hearts: 40, gold: 300 },
+};
+
+const NAMES = ["번개 PC존", "제로핑 PC방", "풀옵 게임라운지", "스타 24시 PC"];
+
+export function freshRival(day = 1) {
+  return {
+    status: "none",     // none | announced | open | closed
+    name: "", level: 0, tier: 1, price: 1, rep: 2.8,
+    announceDay: day + RIVAL.announceAfterDays, openDay: 0,
+    promo: null,        // { kind: "opening" | "pricewar" | "event", until }
+    match: null,        // 내 대응: { kind: "price" | "coupon", until }
+    nextMoveDay: 0, pressure: 0, defeated: 0, lastShare: null,
+    disabled: false,
+  };
+}
+
+export function ensureRival(state) {
+  state.rival = { ...freshRival(state.day || 1), ...(state.rival || {}) };
+  return state.rival;
+}
+
+const active = (x, day) => Boolean(x && x.until >= day);
+
+export const rivalMatch = (state, kind) => {
+  const m = state.rival?.match;
+  return active(m, state.day) && m.kind === kind;
+};
+
+/** 내 매장의 매력 (평점 × 평균 요금 × 평균 PC 등급 × 대응 보너스) */
+export function myAttraction(state) {
+  const unlocked = ZONES.filter((z) => (state.unlockedZones || ["starter"]).includes(z.id));
+  let seats = 0, priceSum = 0, tierSum = 0;
+  for (const z of unlocked) {
+    const n = z.seats.length;
+    seats += n;
+    priceSum += (state.pricing?.mult?.[z.id] || 1) * n;
+    tierSum += (state.zonePcTier?.[z.id] || 1) * n;
+  }
+  let price = seats ? priceSum / seats : 1;
+  if (rivalMatch(state, "price")) price *= RIVAL.priceWar.matchPrice;
+  const tier = seats ? tierSum / seats : 1;
+  let a = (computeReputation(state) / 3) * Math.pow(1 / price, RIVAL.priceElasticity) * (0.85 + 0.15 * tier);
+  if (rivalMatch(state, "coupon")) a *= RIVAL.priceWar.couponBoost;
+  return a;
+}
+
+export function rivalAttraction(state) {
+  const r = state.rival;
+  if (!r || r.status !== "open") return 0;
+  let price = r.price;
+  let boost = 1;
+  if (active(r.promo, state.day)) {
+    if (r.promo.kind === "pricewar") price = RIVAL.priceWar.price;
+    else if (r.promo.kind === "opening") price = RIVAL.openingPromo.price;
+    else if (r.promo.kind === "event") boost = RIVAL.eventPromo.boost;
+  }
+  return (r.rep / 3) * Math.pow(1 / price, RIVAL.priceElasticity) * (0.85 + 0.15 * r.tier) * boost;
+}
+
+/** 골목 점유율 0..1 (경쟁점이 없으면 1) */
+export function marketShare(state) {
+  const rv = rivalAttraction(state);
+  if (!rv) return 1;
+  const me = myAttraction(state);
+  return me / (me + rv);
+}
+
+/** 손님 유입 배율. 경쟁점은 손님을 뺏기만 한다: 점유율 parShare 이상 = 1.0, 그 아래로 비례 감소. 폐업시키면 독점 보너스 */
+export function rivalSpawnMult(state) {
+  const r = state.rival;
+  if (!r || r.disabled) return 1;
+  if (r.status !== "open") return r.defeated > 0 && r.status === "closed" ? RIVAL.monopolyMult : 1;
+  const floor = state.relaxed ? RIVAL.shareFloorRelaxed : RIVAL.shareFloor;
+  return Math.max(floor, Math.min(1, marketShare(state) / RIVAL.parShare));
+}
+
+function news(state, id, extra = {}) {
+  state.event = { id, day: state.day, status: "scheduled", at: 9 * 60, choice: null, seen: false, rivalName: state.rival.name, ...extra };
+  return state.event;
+}
+
+const promoText = (r, day) => {
+  if (!active(r.promo, day)) return "";
+  const left = r.promo.until - day + 1;
+  if (r.promo.kind === "pricewar") return `가격 인하 전쟁 중 (요금 ×${RIVAL.priceWar.price}, ${left}일 남음)`;
+  if (r.promo.kind === "opening") return `개업 할인 중 (요금 ×${RIVAL.openingPromo.price}, ${left}일 남음)`;
+  return `이벤트 진행 중 (${left}일 남음)`;
+};
+
+/** UI 표시용 요약 */
+export function rivalInfo(state) {
+  const r = state.rival;
+  if (!r || r.disabled) return null;
+  const share = r.status === "open" ? marketShare(state) : 1;
+  return {
+    status: r.status, name: r.name, level: r.level, tier: r.tier, price: r.price,
+    share, spawnMult: rivalSpawnMult(state), promo: promoText(r, state.day),
+    pressure: r.pressure, winDays: RIVAL.winDays, defeated: r.defeated,
+    daysToOpen: r.status === "announced" ? Math.max(0, r.openDay - state.day) : null,
+    match: active(r.match, state.day) ? r.match.kind : null,
+  };
+}
+
+/**
+ * 하루가 넘어간 직후(state.day 가 새 날) 호출. 경쟁점의 상태 변화와 수를 처리하고,
+ * 알릴 일이 있으면 state.event 를 경쟁점 소식으로 바꾼다.
+ */
+export function rivalOvernight(state, rand = Math.random) {
+  const r = ensureRival(state);
+  if (r.disabled) return null;
+  const day = state.day;
+
+  if (r.status === "none" || r.status === "closed") {
+    if (day >= r.announceDay) {
+      r.status = "announced";
+      r.level = r.defeated + 1;
+      r.name = NAMES[(r.level - 1) % NAMES.length];
+      r.tier = Math.min(3, r.level);
+      r.rep = 2.6 + 0.35 * r.level;
+      r.price = Math.max(0.8, 1 - 0.05 * r.level);
+      r.openDay = day + RIVAL.buildDays;
+      r.pressure = 0;
+      r.promo = null;
+      return news(state, "rival_news", { kind: "announce" });
+    }
+    return null;
+  }
+
+  if (r.status === "announced") {
+    if (day >= r.openDay) {
+      r.status = "open";
+      r.promo = { kind: "opening", until: day + RIVAL.openingPromo.days - 1 };
+      r.nextMoveDay = day + RIVAL.openingPromo.days + 1 + Math.floor(rand() * 2);
+      return news(state, "rival_news", { kind: "open" });
+    }
+    return null;
+  }
+
+  // open: 어제 점유율로 우위 판정
+  const share = marketShare(state);
+  r.lastShare = share;
+  if (share >= RIVAL.winShare) r.pressure += 1;
+  else if (share < RIVAL.loseShare) r.pressure = Math.max(0, r.pressure - 1);
+  if (!active(r.promo, day)) r.promo = null;
+  if (!active(r.match, day)) r.match = null;
+  r.rep = Math.min(3.2 + 0.3 * r.level, r.rep + 0.02);
+
+  if (r.pressure >= RIVAL.winDays) {
+    r.status = "closed";
+    r.defeated += 1;
+    r.promo = null;
+    r.match = null;
+    r.announceDay = day + RIVAL.nextRivalAfterDays;
+    const meta = ensureMeta(state);
+    meta.stats.rivalsBeaten = (meta.stats.rivalsBeaten || 0) + 1;
+    state.hearts += RIVAL.reward.hearts;
+    state.gold += RIVAL.reward.gold;
+    state.totalEarned += RIVAL.reward.gold;
+    meta.stats.earned += RIVAL.reward.gold;
+    if (state.ledger) state.ledger.inc.other += RIVAL.reward.gold;
+    if (r.defeated === 1) meta.perks.points += 1;
+    return news(state, "rival_news", { kind: "closed", firstWin: r.defeated === 1 });
+  }
+
+  if (day >= r.nextMoveDay) {
+    const [a, b] = RIVAL.moveEvery;
+    r.nextMoveDay = day + a + Math.floor(rand() * (b - a + 1));
+    const roll = rand();
+    if (roll < 0.45) {
+      r.promo = { kind: "pricewar", until: day + RIVAL.priceWar.days - 1 };
+      return news(state, "rival_pricewar", {});
+    }
+    if (roll < 0.75 && r.tier < 3) {
+      r.tier += 1;
+      r.rep += 0.15;
+      return news(state, "rival_news", { kind: "upgrade", tier: r.tier });
+    }
+    r.promo = { kind: "event", until: day + RIVAL.eventPromo.days - 1 };
+    return news(state, "rival_news", { kind: "event" });
+  }
+  return null;
+}
+
+/** 가격 전쟁 대응. 반환 result 는 이벤트 결과 키 */
+export function respondPriceWar(state, choice) {
+  const r = ensureRival(state);
+  const until = active(r.promo, state.day) ? r.promo.until : state.day + RIVAL.priceWar.days - 1;
+  if (choice === "match") {
+    r.match = { kind: "price", until };
+    return "rival_match";
+  }
+  if (choice === "coupon") {
+    const cost = RIVAL.priceWar.couponCost;
+    state.gold -= cost;
+    state.ledger.exp.event += cost;
+    state.ledger.paidLive += cost;
+    r.match = { kind: "coupon", until };
+    return "rival_coupon";
+  }
+  return "rival_hold";
+}
+
+export function rivalNewsText(ev) {
+  const n = ev.rivalName || "경쟁 PC방";
+  switch (ev.kind) {
+    case "announce": return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤 오픈! 평점·요금·PC 사양으로 손님을 나눠 갖게 됩니다. (경영 탭에서 점유율 확인)`;
+    case "open": return `'${n}' 오픈! ${RIVAL.openingPromo.days}일간 개업 할인(요금 ×${RIVAL.openingPromo.price})으로 손님을 끌어가요. 점유율 ${Math.round(RIVAL.winShare * 100)}% 이상을 ${RIVAL.winDays}일 지키면 이길 수 있어요.`;
+    case "upgrade": return `'${n}'이(가) PC를 Lv.${ev.tier}로 교체했어요. 우리 사양이 밀리면 손님이 넘어갑니다.`;
+    case "event": return `'${n}'이(가) ${RIVAL.eventPromo.days}일간 경품 이벤트를 열어요. 그동안 손님이 조금 쏠립니다.`;
+    case "closed": return `'${n}'이(가) 버티지 못하고 폐업했어요! 골목 독점으로 손님이 늘고, 인기도 +${RIVAL.reward.hearts} · +${RIVAL.reward.gold}G${ev.firstWin ? " · 특성 포인트 +1" : ""}. 다만 ${RIVAL.nextRivalAfterDays}일쯤 뒤 더 큰 체인점이 들어온다는 소문이…`;
+    default: return `'${n}' 소식이 있어요.`;
+  }
+}

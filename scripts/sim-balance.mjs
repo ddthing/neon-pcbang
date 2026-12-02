@@ -110,6 +110,7 @@ export function runNoiseScenario({ withPartitions, days = 5, seed = 7, dt = 0.1 
     s.econ.openDay = null;
     s.unlockedZones = ["starter", "solo", "guild", "island"];
     s.gold = 50_000;
+    s.rival.disabled = true; // 경쟁점 변수를 빼고 소음만 비교
     for (let i = 0; i < 3; i++) hireOrUpgradeStaff(s, "dog_manager"); // 바쁜 후반 매장 (동시 손님 +3)
     if (withPartitions) {
       for (const [tx, ty] of PARTITION_SPOTS) {
@@ -131,6 +132,7 @@ export function runNoiseScenario({ withPartitions, days = 5, seed = 7, dt = 0.1 
       } while (!res.endOfDay);
       if (s.event) s.event = null; // 이벤트 변수를 빼고 소음만 비교
       const out = completeDay(s);
+      s.event = null; // 밤사이 뽑힌 내일의 돌발 이벤트도 뺀다 (두 경우의 난수 흐름이 달라 한쪽에만 생긴다)
       net += out.summary.net;
       complaints += out.summary.noiseComplaints;
       guests += out.summary.guests;

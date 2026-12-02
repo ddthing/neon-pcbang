@@ -1593,7 +1593,7 @@ function initTycoonV2() {
     box.replaceChildren();
     const def = show.kind === "release" ? EVENT_DEFS.release : EVENT_DEFS[ev.id];
     box.append(mk("strong", null, def.title));
-    const text = show.kind === "event" && ev.status === "done" ? eventResultText(ev) : def.text(ev || {});
+    const text = show.kind === "event" && ev.status === "done" ? eventResultText(ev) : def.text(ev || {}, state);
     box.append(mk("p", null, text));
     const actions = mk("div", "tv2-ops-btns");
     if (show.kind === "event" && ev.status === "prompt") {

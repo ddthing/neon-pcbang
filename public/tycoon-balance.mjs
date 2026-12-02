@@ -148,6 +148,17 @@ export const BALANCE = Object.freeze({
     patch_rush: { spawnMult: 1.8, bluescreenMult: 2.2, coolCost: 120, coolBluescreenMult: 1.2 },
     blackout: { satPerHour: 14, rewardHearts: 6 },
   },
+
+  // ══════════ v4: 게임·손님층·상권·경쟁점 ══════════
+  /** 손님층·게임 배율을 얹어도 기본 상권(주택가) 평균이 v3 와 같도록 맞추는 보정값 */
+  market: { stayNorm: 1.0, orderNorm: 1.0 },
+  /** 플레이 방식을 바꾸는 특성 (얻는 것과 잃는 것이 함께 있다) */
+  builds: {
+    ramenhouse: { snack: 1.5, fee: 0.8 },                  // 라면 맛집: 매점 +50%, PC 요금 −20%
+    premium: { fee: 1.3, spawn: 0.8, noiseSens: 1.4 },     // 프리미엄 라운지: 요금 +30%, 손님 −20%, 소음에 예민
+    turnover: { stay: 0.7, spawn: 1.35 },                  // 박리다매: 체류 −30%·유입 +35%, 팁 없음
+    esports: { hotWeight: 1.5, hotFee: 1.3, otherFee: 0.9 }, // e스포츠 성지: 유행 게임 손님 쏠림·요금 +30%, 그 외 −10%
+  },
 });
 
 export const SAVE_VERSION = 3;

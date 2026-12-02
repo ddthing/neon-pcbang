@@ -5,6 +5,7 @@
 import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES, TILE, FURNITURE_CATALOG } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
+import { noiseSensitivity, zoneEmitMult, bumpSat } from "./tycoon-market.mjs";
 
 const N = () => BALANCE.noise;
 
@@ -52,13 +53,13 @@ export function zonesWithPartitions(state) {
   return set;
 }
 
-/** 구역별 착석 인원 */
+/** 구역별 착석 손님 목록 */
 function seatedByZone(state) {
   const out = {};
   for (const c of state.customers || []) {
     if (c.state !== "sitting") continue;
     const z = ZONES.find((zz) => zz.seats.some((s) => s.id === c.seatId));
-    if (z) out[z.id] = (out[z.id] || 0) + 1;
+    if (z) (out[z.id] || (out[z.id] = [])).push(c);
   }
   return out;
 }
@@ -84,8 +85,10 @@ export function computeNoise(state) {
     for (const p of panels) {
       if (rectDistance(p, z.rect) <= cfg.panelRadiusPx) { base = Math.max(0, base - cfg.panelEmitCut); break; }
     }
-    const n = seated[z.id] || 0;
-    let e = base * (n / z.seats.length);
+    const here = seated[z.id] || [];
+    const n = here.length;
+    // 보이스챗 게임(AOS·FPS) 손님이 많으면 더 시끄럽고, 스터디·싱글 게임 손님이 많으면 조용하다
+    let e = base * (n / z.seats.length) * zoneEmitMult(here);
     if (z.id === "guild" && n >= cfg.crowdMin) e *= cfg.crowdMult;
     if (tournament && BALANCE.pricing.tournament.zones.includes(z.id)) e *= BALANCE.pricing.tournament.noiseMult;
     emit[z.id] = e * quiet;
@@ -118,12 +121,14 @@ export function computeNoise(state) {
 export function applyNoise(state, gameMin, clampSat) {
   const noise = computeNoise(state);
   const cfg = N();
+  const premium = hasPerk(state, "premium") ? BALANCE.builds.premium.noiseSens : 1;
   for (const c of state.customers || []) {
     if (c.state !== "sitting") continue;
     const z = ZONES.find((zz) => zz.seats.some((s) => s.id === c.seatId));
     const n = z && noise[z.id];
     if (!n || n.excess <= 0) continue;
-    c.sat = clampSat(c.sat - n.excess * cfg.satPerHourPerExcess * (gameMin / 60));
+    const sens = noiseSensitivity(c) * premium;
+    bumpSat(state, c, "noise", -n.excess * cfg.satPerHourPerExcess * sens * (gameMin / 60));
     if (!c.noiseHit && n.excess >= cfg.complaintExcess) {
       c.noiseHit = true;
       state.ledger.noiseComplaints += 1;
