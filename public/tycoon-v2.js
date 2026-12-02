@@ -456,6 +456,8 @@ function initTycoonV2() {
     if (coachEl || (state.dayPhase !== "open" && state.dayPhase !== "prep")) return;
     if (state.dayPhase === "open" && isAutoPausedSafe()) return;
     if (document.getElementById("tv2-onboarding")?.hidden === false) return; // 온보딩 중엔 띄우지 않는다
+    // 시트·요리·대화·정산이 열려 있으면 그 뒤에 가려진 채 사라지므로 닫힐 때까지 미룬다
+    if (activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen) return;
     const meta = state.meta;
     if (!meta) return;
     meta.hints = meta.hints || {};
