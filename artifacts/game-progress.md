@@ -1,4 +1,45 @@
-# 길모퉁이 PC방 타이쿤 · 전면 개편 (`motoongpc_overhaul_spec.md`) — 진행 기록
+# 길모퉁이 PC방 타이쿤 — 진행 기록
+
+## ▶ 다음 작업자 인계 (최신 · 2026-12-02, Claude → Gemini)
+
+**먼저 읽을 것**: 이 절 → `STYLE_GUIDE.md`(3D·UI 규칙) → `docs/tycoon-v4-market.md`(v4 설계·수치·함정 11가지, 8장 남은 일).
+
+### 브랜치 상태
+- 작업 브랜치: **`feat/v4-followups`** (`origin`에 push 됨). `main`보다 **10커밋 앞섬, 아직 main 미병합 = 운영 미배포**.
+- `main`(운영 배포됨, Actions 46835420474 성공)에는 v4 후속 1차(`fd3b8b7`: 경쟁점 우위 비례·반격, 파티션 이득, 코치 카드 6종, 3D 경쟁점 건물, 모니터 게임 색, 모바일 레이아웃)까지 들어 있다.
+- 병합 방법: 테스트·빌드 통과와 브라우저 확인 후 `git switch main && git merge --ff-only feat/v4-followups && git push origin main` (= 운영 배포. **사용자 확인을 받고** 할 것).
+
+### main 미병합 10커밋 (모두 측정 → 수정, 테스트 175/175 · `npm run build` 통과)
+| 커밋 | 내용 | 측정 근거 |
+|---|---|---|
+| a34ed8c | 공정한 개업: 두 등급 이상 모자란 게임 손님은 항상 돌아감, 개업 2일간 한 등급 모자라도 90% 돌아감 (`FIT.openingTurnAway`, `openingDays`) | 1일차 「렉」 손님 13~41% → 0~13%, 만족도 70~73 → 74~75 |
+| 89c9ba1 | 카메라가 운영 중인 영역(연 구역 + 로비·카운터)에 맞춤, 구역 해금마다 줌아웃 (`setFocusRect`, `focusZoom`) | 새 매장 데스크톱 기본 줌 1.0× → 1.83× |
+| 2254dd4 | 1일차 「첫 영업」 코치 카드(바로 시작 버튼) + 「영업 시작」 펄스 | |
+| 6f72c12 | 모바일 정산서 「정산 확정」 버튼 하단 고정 | 390×844 에서 버튼이 화면 밖(top 839) |
+| eaede68 | 시트·대화·요리·정산이 열려 있으면 코치 카드 대기 | |
+| e965ebc | 오피스가 상권 조정 (임대료 ×1.1, 점심 ×1.55, 퇴근 ×1.45) | 50일 잔고 39k → 53k (주택 56k·학원 61k·대학 63k) |
+| 02d3d8b | 운영 방식 특성 균형 (라면 매점 ×1.4, 박리다매 유입 ×1.2·체류 ×0.8) | 30일 누적 순이익: 라면 +29% → +13%, 박리다매 +24% → +16% |
+| 4904721 | **홍보 캠페인** (경영 탭 경쟁점 카드 버튼, `startCampaign`, 600+600×레벨 G, 3일 매력 ×1.22, 2일 재정비) | 캠페인 없으면 만렙 매장도 3호점 33일간 못 이김 → 12~18일 |
+| 61fb9a1 | 캐릭터: 몸 무늬를 몸통 표면 텍스처로(`drawBodyPattern`, 재질 `body_p0..5`), 기본 몸 배털·솔기, 봉제 발(평평한 바닥·발가락 박음선)·벙어리장갑 손 / 생성창·옷장: 옵션 이름 대신 견본+n/N, 무늬 ON/OFF 토글 제거, 모바일 미리보기 상단 고정 | 사용자 피드백(손발이 동그라미, 무늬가 따로 놂, 모바일 실시간 미리보기 불가) |
+| fe76892 | 진행 기록 | |
+
+### 사용자 요청/피드백 중 남은 것 (우선순위 순)
+1. **캐릭터 몸 퀄리티 추가 개선 여지**: 이번엔 텍스처 무늬·손발 형태까지. 다음 후보 — 종별 몸 실루엣 차이(곰은 통통, 고양이는 날씬), 꼬리 형태 개선, 옷 종류별 디테일(후드 끈·멜빵 단추), 발바닥 젤리 패드(앉은 자세에서 보임). `STYLE_GUIDE.md` §1(Smooth shading, 매트 셰이더, flatShading 금지) 준수.
+2. **표정·악세사리 옵션 줄에도 견본** (지금은 「n / N」만): 표정은 얼굴 텍스처 축소본, 악세사리는 아이콘.
+3. **장기 목표/프레스티지** (설계 결정 필요 · 사용자와 상의): 「자발적 폐업」을 「2호점 진출/프랜차이즈」로 재구성 + 성과 기반 영구 보너스. 살 수 있는 모든 것 합계 ≈ 66,000G 라 잘하는 플레이는 40~50일이면 다 산다.
+4. 상권별 고유 이벤트(학원가 시험 기간·오피스가 회식), 시간대 요금제.
+5. **사람이 직접 하루를 끝까지 플레이한 체감 확인은 아직 아무도 안 했다** — 수치는 전부 시뮬레이션.
+
+### 검증·도구
+- 테스트 `node --test tests/*.test.mjs` (175건, 장기 시뮬 포함 ~30초), 빌드 `npm run build`.
+- 로컬 화면 `node scripts/dev/static-preview.mjs "$(pwd)" 8791` (초대 게이트 없이 타이쿤만, `/api/*` 404 는 정상).
+- 밸런스: `node scripts/sim-balance.mjs long 50 7 [district]`, `long-half`, `noise 7 7`, 그리고 `runLong({ days, seed, play: "full"|"half", district, perk })` / `summarizeLong(rows)`.
+- 렌더 계측: 브라우저 콘솔 `window.__THREE_GAME_DIAGNOSTICS__.sampleCanvas()` (색 엔트로피·엣지 밀도·대비·draw calls). 캐릭터 확대 확인: `(await import('/tycoon-renderer.js')).createChibiPreview(canvas).render(code, { look, dir, pose, framing: "full" })`.
+- 탭이 가려지면 게임 루프가 느려진다 → 시간 빨리 감기는 `E = await import('/tycoon-engine.mjs'); E.stepSimulation(state, 0.1, now)` 반복.
+- `public/`에 모듈을 추가하면 `tests/smoke-live-game.mjs`와 `tests/tycoon-v3-phase3.test.mjs` 이모지 목록에 넣는다 (`tests/module-registry.test.mjs`가 빠뜨리면 실패시킴). 시스템 이모지·특수 화살표(◀▶ 등)는 소스에 쓰지 말 것(테스트가 잡음).
+
+---
+## 이전 기록: 전면 개편 (`motoongpc_overhaul_spec.md`)
 
 > 브랜치: `feat/motoongpc-overhaul` (main 에 push 하면 `.github/workflows/deploy.yml` 이 운영 배포하므로, 검증 후 사용자 확인을 받아 main 병합).
 
