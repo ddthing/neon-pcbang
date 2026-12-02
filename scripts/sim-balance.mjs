@@ -10,6 +10,7 @@ import {
 } from "../public/tycoon-engine.mjs";
 import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
 import { rivalInfo } from "../public/tycoon-rival.mjs";
+import { unlockPerk, equipPerk, hasPerk } from "../public/tycoon-achievements.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
 import { takeLoan, canTakeLoan } from "../public/tycoon-economy.mjs";
 import { pathToFileURL } from "node:url";
@@ -100,12 +101,13 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
  * play: "full" = 완벽 처리 + 확장 + PC 업그레이드 + 가격 전쟁 맞불 / "half" = 절반만 처리 + 보수적 투자 + 버티기
  * 반환 rows: 날짜별 잔고·구역·평균 PC 등급·경쟁점 상태·점유율·우위 일수
  */
-export function runLong({ days = 40, seed = 7, play = "full", district = "home", dt = 0.1 } = {}) {
+export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1 } = {}) {
   const full = play === "full";
   const origRandom = Math.random;
   Math.random = mulberry32(seed);
   try {
     const s = createCleanState({ district });
+    if (perk) { s.meta.perks.points += 1; unlockPerk(s, perk); equipPerk(s, perk); } // 운영 방식 특성 비교용
     const rows = [];
     let now = 0;
     const seen = new Map();

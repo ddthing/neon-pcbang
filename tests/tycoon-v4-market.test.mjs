@@ -292,7 +292,9 @@ test("builds: play-style perks trade one thing for another", () => {
     const p = { crowd: "univ", game: "block" };
     const a = spawnCustomerAt(base, starterSeat(), { profile: p });
     const b = spawnCustomerAt(turn, starterSeat(), { profile: p });
-    assert.ok(b.stayDuration < a.stayDuration * 0.75);
+    // 박리다매 체류 배율은 BALANCE 에서 읽는다 (0.7 → 0.8 로 조정됨, 2026-12-02 특성 밸런스)
+    assert.ok(Math.abs(b.stayDuration - a.stayDuration * BALANCE.builds.turnover.stay) < 1e-6);
+    assert.ok(BALANCE.builds.turnover.stay < 1);
   } finally { Math.random = origRandom; }
   const es = createCleanState(); equip(es, "esports");
   assert.ok(trendWeight(es, es.market.trend.hot) > trendWeight(base, base.market.trend.hot));

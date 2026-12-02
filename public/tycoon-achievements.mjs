@@ -16,9 +16,9 @@ export const PERKS = [
   { id: "nightowl", name: "야행성", desc: "심야 손님 +20%" },
   { id: "grit", name: "불굴", desc: "마이너스 이자 −50%", hidden: true },
   // v4: 플레이 방식을 바꾸는 특성 (장단이 함께 있다)
-  { id: "ramenhouse", name: "라면 맛집", desc: "매점 매출 +50% · PC 요금 −20%", build: true },
+  { id: "ramenhouse", name: "라면 맛집", desc: "매점 매출 +40% · PC 요금 −20%", build: true },
   { id: "premium", name: "프리미엄 라운지", desc: "PC 요금 +30% · 손님 −20% · 손님이 소음에 더 예민", build: true },
-  { id: "turnover", name: "박리다매", desc: "손님 +35% · 체류 −30% · 팁 없음", build: true },
+  { id: "turnover", name: "박리다매", desc: "손님 +20% · 체류 −20% · 팁 없음", build: true },
   { id: "esports", name: "e스포츠 성지", desc: "유행 게임 손님 쏠림·요금 +30% · 그 외 게임 요금 −10%", build: true },
 ];
 
