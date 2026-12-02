@@ -407,6 +407,13 @@ function initTycoonV2() {
    */
   const COACH_HINTS = [
     {
+      id: "open", icon: "play", phase: "prep",
+      when: (s) => s.day <= 1 && !(s.meta?.stats?.days > 0),
+      title: "첫 영업을 시작해 볼까요?",
+      text: () => "오픈 준비 중엔 시계가 멈춰 있어요. 「영업 시작」을 누르면 첫 손님이 와요. 손님 머리 위 말풍선(주문·청소·수리)을 누르면 사장님이 처리하러 가요.",
+      action: { label: "영업 시작", run: () => document.getElementById("tv2-open-shop-btn")?.click() },
+    },
+    {
       id: "spec", icon: "bolt", tab: "build",
       when: (s) => (s.customers || []).some((c) => c.state === "sitting" && (c.why?.spec || 0) <= -5),
       title: "「렉 걸려…」 손님이 있어요",
@@ -446,11 +453,13 @@ function initTycoonV2() {
   let coachEl = null;
   let coachTimer = null;
   function checkCoachHints() {
-    if (coachEl || state.dayPhase !== "open" || isAutoPausedSafe()) return;
+    if (coachEl || (state.dayPhase !== "open" && state.dayPhase !== "prep")) return;
+    if (state.dayPhase === "open" && isAutoPausedSafe()) return;
+    if (document.getElementById("tv2-onboarding")?.hidden === false) return; // 온보딩 중엔 띄우지 않는다
     const meta = state.meta;
     if (!meta) return;
     meta.hints = meta.hints || {};
-    const hint = COACH_HINTS.find((h) => !meta.hints[h.id] && h.when(state));
+    const hint = COACH_HINTS.find((h) => !meta.hints[h.id] && (h.phase || "open") === state.dayPhase && h.when(state));
     if (!hint) return;
     meta.hints[hint.id] = state.day;
     persistLocalSave(state);
@@ -465,10 +474,11 @@ function initTycoonV2() {
     const body = Object.assign(document.createElement("p"), { textContent: hint.text(state) });
     const actions = document.createElement("div");
     actions.className = "tv2-coach-actions";
-    const open = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn tv2-cta", textContent: hint.tab === "build" ? "배치 탭 열기" : "경영 탭 열기" });
+    const label = hint.action?.label || (hint.tab === "build" ? "배치 탭 열기" : "경영 탭 열기");
+    const open = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn tv2-cta", textContent: label });
     const ok = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn", textContent: "알겠어요" });
     const close = () => { clearTimeout(coachTimer); coachEl?.remove(); coachEl = null; };
-    open.addEventListener("click", () => { close(); openSheet(hint.tab); });
+    open.addEventListener("click", () => { close(); if (hint.action) hint.action.run(); else openSheet(hint.tab); });
     ok.addEventListener("click", close);
     actions.append(open, ok);
     coachEl.append(head, body, actions);
@@ -600,7 +610,11 @@ function initTycoonV2() {
       if (f2Ready) floorBtn.textContent = state.activeFloor === 2 ? "1F PC방" : "2F 놀이공간";
     }
     const openBtn = document.getElementById("tv2-open-shop-btn");
-    if (openBtn) openBtn.hidden = !isPrep;
+    if (openBtn) {
+      openBtn.hidden = !isPrep;
+      // 첫 영업 전까지 「영업 시작」을 은은하게 강조 (처음 할 일이 우측 상단 작은 버튼이라 놓치기 쉬웠다)
+      openBtn.classList.toggle("is-nudge", isPrep && !(state.meta?.stats?.days > 0) && state.day <= 1);
+    }
     renderDayPartPill(isPrep);
     if (activeNpc) renderDlgWhy(activeNpc);
     renderHudPortrait();

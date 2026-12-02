@@ -99,7 +99,9 @@ test("fair opening: a game two tiers above the shop always turns away; in the op
 
 test("first-time hints: each new v4 system explains itself once, saved in meta.hints", () => {
   const ui = read("public/tycoon-v2.js");
-  for (const id of ["spec", "missed", "trend", "noise", "theme", "rival"]) assert.ok(ui.includes(`id: "${id}"`), id);
+  for (const id of ["open", "spec", "missed", "trend", "noise", "theme", "rival"]) assert.ok(ui.includes(`id: "${id}"`), id);
+  assert.match(ui, /id: "open", icon: "play", phase: "prep"/, "day-1 prep card points at 영업 시작");
+  assert.match(ui, /classList\.toggle\("is-nudge"/, "영업 시작 pulses until the first day");
   assert.match(ui, /meta\.hints\[hint\.id\] = state\.day/);
   assert.match(ui, /checkCoachHints\(\);/);
   assert.match(read("public/tycoon-v2.css"), /\.tv2-coach\s*\{/);
