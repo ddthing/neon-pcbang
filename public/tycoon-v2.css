@@ -969,6 +969,13 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-modal h2 .lp-icon svg { width: 20px; height: 20px; }
 .tv2-modal > p { margin: 0; color: var(--ink-muted); }
 .tv2-modal-wide { width: min(620px, 100%); }
+/* 매일 보는 정산서: 내용이 길어도 「정산 확정」이 화면 아래에 붙어 있게 (모바일에서 매일 끝까지 스크롤해야 했다) */
+#tv2-ledger-next {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 -10px 18px 6px var(--hud-surface-solid);
+}
 .tv2-ob-modal { width: min(680px, 100%); }
 .tv2-cta { min-height: 44px; font-size: 14px; }
 .tv2-input {
