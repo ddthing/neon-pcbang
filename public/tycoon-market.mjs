@@ -145,11 +145,12 @@ export function activeRelease(state) {
 export function trendWeight(state, gameId) {
   const t = state.market?.trend;
   if (!t) return 1;
+  const released = activeRelease(state)?.game === gameId;
   let w = 1;
   if (t.hot === gameId) w *= TREND.hot * (hasPerk(state, "esports") ? 1.5 : 1);
   else if (t.rising === gameId) w *= TREND.rising;
-  else if (t.cold === gameId) w *= TREND.cold;
-  if (activeRelease(state)?.game === gameId) w *= TREND.release;
+  else if (t.cold === gameId && !released) w *= TREND.cold; // 신작이 나오면 한물간 장르도 다시 뜬다
+  if (released) w *= TREND.release;
   return w;
 }
 
