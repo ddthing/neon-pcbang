@@ -38,7 +38,7 @@ import {
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList,
 } from "./tycoon-market.mjs";
 import { RIVAL, rivalInfo, startCampaign } from "./tycoon-rival.mjs";
-import { createTycoonRenderer, createChibiPreview, lookForStaff, GAME_SCREEN, drawBodyPattern } from "./tycoon-renderer.js";
+import { createTycoonRenderer, createChibiPreview, lookForStaff, GAME_SCREEN, drawBodyPattern, drawCuteFace } from "./tycoon-renderer.js";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
@@ -133,10 +133,25 @@ function persistLocalSave(state) {
 
 const NAME_VALID_RE = /^[\p{L}\p{N} _·\-!]*$/u;
 
+const ACCESSORY_ICONS = [
+  "none_slot", "acc_glasses", "acc_shades", "acc_scarf", "acc_bow", "acc_bag",
+  "acc_pack", "acc_mic", "acc_cape", "coffee", "acc_wings", "sparkle",
+];
+const HEADSET_ICONS = {
+  headset: "hat_headset", catphone: "hat_catphone", beret: "hat_beret", flower: "spring",
+  sleepcap: "moon", chefhat: "hat_chef", strawhat: "hat_straw", safari: "hat_straw",
+  beanie: "hat_beanie", earmuffs: "hat_headset", witch: "hat_witch", santa: "hat_santa",
+  bucket: "hat_straw", rainhood: "hat_beanie", crown: "crown",
+};
+function accPresetIcon(preset) {
+  if (preset.headset > 0) return HEADSET_ICONS[AVATAR_WARDROBE.headsets[preset.headset]?.kind] || "hat_beret";
+  return ACCESSORY_ICONS[preset.accessory] || "none_slot";
+}
+
 /**
- * 캐릭터 옵션 줄 가운데 칸: 옵션 이름 글자 대신 보이는 견본(색 / 실제 몸 무늬) + 「n / N」.
+ * 캐릭터 옵션 줄 가운데 칸: 옵션 이름 글자 대신 보이는 견본(색 / 실제 몸 무늬 / 표정 / 아이콘) + 「n / N」.
  * 미리보기가 곧 결과라 이름은 화면에 안 쓰고 스크린리더용 aria-label 과 title(마우스 오버)로만 남긴다.
- * visual: { kind: "color", color } | { kind: "pattern", pat, color } | null
+ * visual: { kind: "color", color } | { kind: "pattern", pat, color } | { kind: "expression", expr, color } | { kind: "icon", icon, empty? } | null
  */
 function optionVisual(titleText, labelText, index, total, visual = null) {
   const box = document.createElement("span");
@@ -166,6 +181,34 @@ function optionVisual(titleText, labelText, index, total, visual = null) {
       if (!visual.pat) { ctx.strokeStyle = "rgba(35,33,31,0.35)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(8, 32); ctx.lineTo(56, 8); ctx.stroke(); }
     }
     box.append(c);
+  } else if (visual?.kind === "expression") {
+    const c = document.createElement("canvas");
+    c.className = "tv2-ob-swatch is-face";
+    c.width = 64; c.height = 44;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = visual.color || "#f7ecee";
+      ctx.fillRect(0, 0, 64, 44);
+      ctx.save();
+      ctx.translate(32, 22);
+      ctx.scale(0.82, 0.62);
+      ctx.translate(-128, -124);
+      drawCuteFace(ctx, 256, 256, {
+        lineColor: "#4a3a48",
+        noseColor: "#ee9bb5",
+        blushRgba: "242, 166, 179",
+        blushAlpha: 0.62,
+        style: visual.expr === "sparkle" ? "boss" : "cute",
+        expression: visual.expr || "cute",
+      });
+      ctx.restore();
+    }
+    box.append(c);
+  } else if (visual?.kind === "icon") {
+    const sw = document.createElement("span");
+    sw.className = `tv2-ob-swatch is-icon${visual.empty ? " is-empty" : ""}`;
+    sw.append(iconEl(visual.icon, 1.15));
+    box.append(sw);
   }
   const count = document.createElement("small");
   count.className = "tv2-ob-count";
@@ -1233,9 +1276,9 @@ function initTycoonV2() {
       const curOutfit = AVATAR_WARDROBE.outfits[(wardrobeCfg.outfit || 0) % AVATAR_WARDROBE.outfits.length];
       addListStepper("몸 무늬", "pattern", AVATAR_WARDROBE.patterns, (p) => ({ kind: "pattern", pat: p.id, color: curOutfit.hi || curOutfit.body }));
 
-      addListStepper("표정", "expression", AVATAR_WARDROBE.expressions);
-      addListStepper("모자", "headset", AVATAR_WARDROBE.headsets);
-      addListStepper("악세사리", "accessory", AVATAR_WARDROBE.accessories);
+      addListStepper("표정", "expression", AVATAR_WARDROBE.expressions, (e) => ({ kind: "expression", expr: e.style, color: headSkin?.base || "#f7ecee" }));
+      addListStepper("모자", "headset", AVATAR_WARDROBE.headsets, (h) => ({ kind: "icon", icon: h.kind ? (HEADSET_ICONS[h.kind] || "hat_beret") : "none_slot", empty: !h.kind }));
+      addListStepper("악세사리", "accessory", AVATAR_WARDROBE.accessories, (a) => ({ kind: "icon", icon: ACCESSORY_ICONS[a.id] || "none_slot", empty: a.id === 0 }));
     } else if (activeTab === "stats") {
       title.textContent = "경영 통계 · 손익 · 랭킹";
       const grid = document.createElement("div");
@@ -3126,13 +3169,15 @@ function initTycoonV2() {
       const exprIdx = (obCfg.expression || 0) % nExpr;
       makeRow("expression", "표정", AVATAR_WARDROBE.expressions[exprIdx].name, exprIdx, nExpr,
         step(() => { obCfg.expression = (exprIdx - 1 + nExpr) % nExpr; }),
-        step(() => { obCfg.expression = (exprIdx + 1) % nExpr; }));
+        step(() => { obCfg.expression = (exprIdx + 1) % nExpr; }),
+        { kind: "expression", expr: AVATAR_WARDROBE.expressions[exprIdx].style, color: headSkin?.base || "#f7ecee" });
 
       const nAcc = ACC_PRESETS.length;
       const curAcc = ACC_PRESETS[accIdx % nAcc];
       makeRow("accessory", "악세사리", curAcc.label, accIdx % nAcc, nAcc,
         step(() => { accIdx = (accIdx - 1 + nAcc) % nAcc; obCfg.headset = ACC_PRESETS[accIdx].headset; obCfg.accessory = ACC_PRESETS[accIdx].accessory; }),
-        step(() => { accIdx = (accIdx + 1) % nAcc; obCfg.headset = ACC_PRESETS[accIdx].headset; obCfg.accessory = ACC_PRESETS[accIdx].accessory; }));
+        step(() => { accIdx = (accIdx + 1) % nAcc; obCfg.headset = ACC_PRESETS[accIdx].headset; obCfg.accessory = ACC_PRESETS[accIdx].accessory; }),
+        { kind: "icon", icon: accPresetIcon(curAcc), empty: !curAcc.headset && !curAcc.accessory });
     };
 
     renderObParts();

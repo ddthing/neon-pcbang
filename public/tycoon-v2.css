@@ -907,6 +907,18 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-ob-visual { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 .tv2-ob-swatch { display: block; flex: 0 0 auto; width: 30px; height: 20px; border-radius: 7px; border: 1px solid var(--hud-border-strong); box-shadow: inset 0 -3px 0 rgba(35, 33, 31, 0.08); }
 .tv2-ob-swatch.is-pattern { width: 36px; height: 22px; }
+.tv2-ob-swatch.is-face { width: 36px; height: 24px; border-radius: 8px; }
+.tv2-ob-swatch.is-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 24px;
+  border-radius: 8px;
+  background: rgba(255, 253, 249, 0.92);
+}
+.tv2-ob-swatch.is-icon.is-empty { opacity: 0.62; }
+.tv2-ob-swatch.is-icon .lp-icon svg { width: 16px; height: 16px; display: block; }
 .tv2-ob-count { font-size: 11px; font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 
 /* 직원 카드 초상화 */

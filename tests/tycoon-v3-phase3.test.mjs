@@ -163,6 +163,11 @@ test("P0 WebGL crash isolation, pregame HUD guard, and P1 5-part onboarding cust
   assert.ok(!ui.includes("tv2-ob-pattern-toggle"), "no separate pattern ON/OFF toggle");
   assert.match(ui, /makeRow\("pattern", "몸 무늬"/);
   assert.match(ui, /function optionVisual\(titleText, labelText, index, total, visual/);
+  assert.match(ui, /visual\?\.kind === "expression"/);
+  assert.match(ui, /visual\?\.kind === "icon"/);
+  for (const k of ["none_slot", "acc_glasses", "acc_bow", "hat_headset", "hat_santa"]) {
+    assert.equal(hasIcon(k), true, `swatch icon ${k} exists`);
+  }
   assert.match(ui, /Digit1: "build"/);
   assert.match(ui, /e\.code === "KeyB"/);
 });

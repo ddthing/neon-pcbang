@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { createCleanState, bossSkin, DEFAULT_AVATAR, ZONES, WORLD_W, WORLD_H } from "../public/tycoon-engine.mjs";
+import { AVATAR_WARDROBE } from "../public/tycoon-wardrobe.mjs";
 import {
-  MAX_PIXEL_RATIO, PALETTE, worldToScene, sceneToWorld, seatLayout, lookForAvatar,
+  MAX_PIXEL_RATIO, PALETTE, SPECIES_BODY, worldToScene, sceneToWorld, seatLayout, lookForAvatar, drawCuteFace,
 } from "../public/tycoon-renderer.js";
 
 const root = new URL("../", import.meta.url);
@@ -148,4 +149,16 @@ test("3D renderer: supports body patterns, enlarged facial expressions, and 2D c
   assert.equal(look.species, "bunny");
   assert.equal(look.pattern, 3);
   assert.equal(look.expression, 2);
+});
+
+test("3D renderer: species body silhouettes, curved/detailed tails, outfit details, and sitting paw pads", () => {
+  for (const s of AVATAR_WARDROBE.skins) {
+    assert.ok(SPECIES_BODY[s.species], `SPECIES_BODY covers ${s.species}`);
+  }
+  assert.ok(SPECIES_BODY.bear.sx > SPECIES_BODY.cat.sx, "bear body is rounder than slender cat");
+  assert.equal(typeof drawCuteFace, "function");
+  for (const token of ["tailCurve", "sole", "pawPad", "paw_pad", "function outfitDetailParts(", "function tailParts("]) {
+    assert.ok(src.includes(token), `renderer contains ${token}`);
+  }
+  assert.equal(lookForAvatar("200200", "boss", false).outfitStyle, "hoodie");
 });

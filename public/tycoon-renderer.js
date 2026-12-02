@@ -210,8 +210,8 @@ export function applyNdsMatteToGltf(root, { shadowTint = 0.78, shadowStrength = 
   });
 }
 
-/** 256×256 저해상도 2D 봉제인형 얼굴 CanvasTexture (3D 눈/입 모델링 대신 사용) */
-export function createCuteFaceTexture({
+/** 256×256 저해상도 2D 봉제인형 얼굴 그리기 (3D 텍스처 및 표정 견본 공용) */
+export function drawCuteFace(ctx, w, h, {
   lineColor = "#3e4452",
   noseColor = null,
   blushRgba = "242, 166, 179",
@@ -219,12 +219,9 @@ export function createCuteFaceTexture({
   style = "cute",
   expression = null,
 } = {}) {
-  if (typeof document === "undefined") return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
+  const sx = w / 256, sy = h / 256;
+  ctx.save();
+  ctx.scale(sx, sy);
   const cx = 128;
   const cy = 122; // 42° 아이소메트릭 시점과 정면 초상화 모두에서 눈·볼·입이 또렷하게 배치
   const nose = noseColor || lineColor;
@@ -380,7 +377,18 @@ export function createCuteFaceTexture({
     ctx.lineTo(cx + 4.8, cy - 2.2);
     ctx.stroke();
   }
+  ctx.restore();
+}
 
+/** 256×256 저해상도 2D 봉제인형 얼굴 CanvasTexture (3D 눈/입 모델링 대신 사용) */
+export function createCuteFaceTexture(opts = {}) {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  drawCuteFace(ctx, 256, 256, opts);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
@@ -530,7 +538,43 @@ function createPawStitchTexture() {
   return texture;
 }
 
-/** 캐릭터·가구 발밑 부드러운 원형 그라데이션 그림자 텍스처 (하드 섀도우 대체) */
+/** 발바닥 젤리 패드 텍스처 (앉은 자세에서 앞쪽으로 보이는 핑크 발바닥 콩 3개 + 큰 패드) */
+function createPawPadTexture() {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const drawBean = (x, y, rx, ry, rot = 0) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.fillStyle = "#F3A2B6";
+    ctx.strokeStyle = "#D98299";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 248, 244, 0.52)";
+    ctx.beginPath();
+    ctx.ellipse(-rx * 0.25, -ry * 0.28, rx * 0.3, ry * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  // 큰 발바닥 메인 패드 + 발가락 젤리 3개 (CircleGeometry +Y = 위쪽 발가락 방향)
+  drawBean(64, 78, 26, 21, 0);
+  drawBean(35, 44, 11, 14, -0.32);
+  drawBean(64, 34, 11, 14, 0);
+  drawBean(93, 44, 11, 14, 0.32);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
 function createShadowDiscTexture() {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
@@ -636,6 +680,21 @@ const EAR_INNER = {
   tiger: "#F5DFC8", giraffe: "#F5E4BA",
 };
 
+/** 종별 봉제인형 몸 실루엣 비율 (단일 body 지오메트리를 공유하고 스케일·어깨·발 간격만 차별화) */
+export const SPECIES_BODY = {
+  human:    { sx: 0.98, sy: 1.02, sz: 0.96, armX: 0.29,  footX: 0.145, tailZ: -0.30 },
+  cat:      { sx: 0.90, sy: 1.05, sz: 0.90, armX: 0.275, footX: 0.135, tailZ: -0.28 },
+  bear:     { sx: 1.15, sy: 1.00, sz: 1.12, armX: 0.34,  footX: 0.17,  tailZ: -0.35 },
+  bunny:    { sx: 0.97, sy: 1.02, sz: 0.99, armX: 0.295, footX: 0.15,  tailZ: -0.31 },
+  mouse:    { sx: 0.92, sy: 0.94, sz: 0.94, armX: 0.28,  footX: 0.135, tailZ: -0.29 },
+  giraffe:  { sx: 0.91, sy: 1.09, sz: 0.92, armX: 0.28,  footX: 0.14,  tailZ: -0.29 },
+  tiger:    { sx: 1.09, sy: 1.02, sz: 1.06, armX: 0.325, footX: 0.16,  tailZ: -0.33 },
+  dog:      { sx: 1.04, sy: 1.00, sz: 1.04, armX: 0.31,  footX: 0.155, tailZ: -0.32 },
+  squirrel: { sx: 0.93, sy: 0.97, sz: 0.95, armX: 0.28,  footX: 0.14,  tailZ: -0.29 },
+  penguin:  { sx: 1.14, sy: 0.98, sz: 1.12, armX: 0.34,  footX: 0.165, tailZ: -0.34 },
+  dolphin:  { sx: 1.02, sy: 1.00, sz: 1.06, armX: 0.305, footX: 0.15,  tailZ: -0.32 },
+};
+
 function hashStr(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
@@ -646,7 +705,7 @@ function hashStr(str) {
 export function lookForAvatar(code, role = "customer", catBoss = false) {
   if (role === "boss" && catBoss) {
     return {
-      species: "bunny", fur: FUR.bunny, outfit: "#C6B6E2", accent: PALETTE.cream,
+      species: "bunny", fur: FUR.bunny, outfit: "#C6B6E2", outfitStyle: "apron", outfitSub: "#9B86BD", accent: PALETTE.cream,
       apron: "#F4C4D7", shoe: "#A592BE", hat: null, hair: null, hairStyle: 0, accessory: 0, pattern: 0, expression: 0, isBoss: true,
     };
   }
@@ -660,6 +719,8 @@ export function lookForAvatar(code, role = "customer", catBoss = false) {
     species,
     fur: species === skin.species ? skin.base : FUR[species],
     outfit: outfit.hi || outfit.body,
+    outfitStyle: outfit.style || "overalls",
+    outfitSub: outfit.sub || PALETTE.plum,
     accent: outfit.accent,
     tie: outfit.tie || PALETTE.butter,
     hat: head.kind ? { kind: head.kind, color: head.color, band: head.band } : null,
@@ -676,7 +737,7 @@ export function lookForAvatar(code, role = "customer", catBoss = false) {
 export function lookForStaff(type) {
   const meta = STAFF_SPECIES[type] || STAFF_SPECIES.dog_manager;
   return {
-    species: meta.species, fur: FUR[meta.species], outfit: meta.outfit, accent: PALETTE.cream,
+    species: meta.species, fur: FUR[meta.species], outfit: meta.outfit, outfitStyle: "staff", outfitSub: PALETTE.plum, accent: PALETTE.cream,
     apron: type === "cat_server" ? PALETTE.white : null,
     hat: type === "tech_squirrel" ? { kind: "headset", color: PALETTE.mint, band: PALETTE.plum } : null,
     hair: null, hairStyle: 0, accessory: type === "dog_manager" ? 4 : 0, pattern: 0, expression: 0, isBoss: false,
@@ -775,6 +836,24 @@ function createPlushHandGeometry(seg = 8) {
   return geo;
 }
 
+/** 부드럽게 S자로 말려 올라가는 봉제인형 꼬리 (고양이·호랑이·강아지·생쥐·기린 공용 곡선 베이스) */
+function createPlushTailCurveGeometry(seg = 8) {
+  const geo = new THREE.SphereGeometry(0.5, seg, 10);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const u = Math.max(0, Math.min(1, y + 0.5));
+    const rRing = Math.hypot(x, z);
+    const targetR = 0.12 * (0.78 + 0.28 * Math.sin(u * Math.PI)) * Math.pow(Math.sin(u * Math.PI), 0.42);
+    const scaleXZ = rRing > 1e-4 ? targetR / rRing : 0;
+    const spineY = 0.44 * u * u + 0.04 * u;
+    const spineZ = -0.48 * Math.sin(u * Math.PI * 0.62) - 0.04 * u;
+    pos.setXYZ(i, x * scaleXZ, spineY, spineZ + z * scaleXZ);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // ── 모듈 레벨 공유 리소스 (재사용 · dispose 시 해제 후 다음 생성 때 재구성) ──
 let SHARED = null;
 function shared() {
@@ -793,6 +872,8 @@ function shared() {
     body: createPlushBodyGeometry(12),
     foot: createPlushFootGeometry(10),
     hand: createPlushHandGeometry(8),
+    tailCurve: createPlushTailCurveGeometry(8),
+    sole: new THREE.CircleGeometry(0.5, 12),
     earCat: createPlushEarGeometry(8),
     bush: createPlushBushGeometry(10),
     disc: new THREE.CylinderGeometry(0.5, 0.5, 1, 16),
@@ -805,6 +886,7 @@ function shared() {
   const tex = {
     shadow: createShadowDiscTexture(),
     paw: createPawStitchTexture(),
+    pawPad: createPawPadTexture(),
     body0: createBodyPatternTexture(0),
     body1: createBodyPatternTexture(1),
     body2: createBodyPatternTexture(2),
@@ -829,7 +911,7 @@ function shared() {
   const mat = {
     std: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045 }),
     plush: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08 }),
-    // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다) · 손발 박음선
+    // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다) · 손발 박음선 · 발바닥 젤리 패드
     body_p0: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body0 }),
     body_p1: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body1 }),
     body_p2: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body2 }),
@@ -837,6 +919,7 @@ function shared() {
     body_p4: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body4 }),
     body_p5: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body5 }),
     paw: nds({ shadowStrength: 0.44, aoMinY: -0.6, aoMaxY: 0.6, rimStrength: 0.08, faceMap: tex.paw }),
+    paw_pad: nds({ shadowStrength: 0.36, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.06, faceMap: tex.pawPad }),
     face_cute: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCute, rimStrength: 0.075 }),
     face_boss: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBoss, rimStrength: 0.085 }),
     face_muzzle: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceMuzzle, rimStrength: 0.075 }),
@@ -1360,6 +1443,146 @@ function hairAndHatParts(b, look) {
 }
 
 
+/** 의상 종류별 3D 봉제 디테일 (멜빵 끈/단추 · 후드·끈 · 세일러 V칼라 · 겨울 퍼 · 요정 꽃잎 등) */
+function outfitDetailParts(b, look, bodyY, sb, pat) {
+  if (look.apron || look.outfitStyle === "staff") return;
+  const fz = 0.26 * sb.sz;
+  const sub = look.outfitSub || PALETTE.plum;
+  const acc = look.accent || PALETTE.cream;
+  const tie = look.tie || PALETTE.butter;
+  const hasNeckAcc = look.accessory === 3 || look.accessory === 4 || look.isBoss;
+  const hasCenterPat = pat === 1 || pat === 4 || pat === 5;
+
+  switch (look.outfitStyle) {
+    case "overalls":
+    case "overalls_daily":
+    case "gardener":
+      for (const s of [-1, 1]) {
+        b.add("pill", "plush", sub, s * 0.13 * sb.sx, bodyY + 0.10 * sb.sy, fz - 0.02, 0.075 * sb.sx, 0.22 * sb.sy, 0.07 * sb.sz, 0, -0.18, s * 0.08);
+        b.add("ball", "plush", tie, s * 0.13 * sb.sx, bodyY + 0.01 * sb.sy, fz + 0.015, 0.068, 0.068, 0.05);
+      }
+      if (!hasCenterPat) b.add("box", "plush", sub, 0, bodyY - 0.10 * sb.sy, fz + 0.005, 0.18 * sb.sx, 0.10 * sb.sy, 0.05);
+      break;
+    case "hoodie":
+      b.add("ring", "plush", sub, 0, bodyY + 0.22 * sb.sy, -0.04 * sb.sz, 0.48 * sb.sx, 0.48 * sb.sz, 0.48, 0, Math.PI / 2);
+      b.add("ball", "plush", sub, 0, bodyY + 0.18 * sb.sy, -0.25 * sb.sz, 0.28 * sb.sx, 0.16 * sb.sy, 0.14 * sb.sz, 0, 0.3);
+      for (const s of [-1, 1]) {
+        b.add("pill", "plush", acc, s * 0.075 * sb.sx, bodyY + 0.10 * sb.sy, fz + 0.008, 0.038, 0.15 * sb.sy, 0.038, 0, -0.15);
+        b.add("ball", "plush", tie, s * 0.075 * sb.sx, bodyY + 0.015 * sb.sy, fz + 0.022, 0.048, 0.048, 0.048);
+      }
+      if (!hasCenterPat) b.add("ball", "plush", sub, 0, bodyY - 0.11 * sb.sy, fz + 0.006, 0.26 * sb.sx, 0.12 * sb.sy, 0.07);
+      break;
+    case "raincoat":
+      b.add("ring", "plush", acc, 0, bodyY + 0.22 * sb.sy, 0, 0.46 * sb.sx, 0.46 * sb.sz, 0.46, 0, Math.PI / 2);
+      for (const s of [-1, 1]) b.add("box", "plush", sub, s * 0.17 * sb.sx, bodyY - 0.11 * sb.sy, fz - 0.025, 0.11 * sb.sx, 0.08 * sb.sy, 0.05);
+      if (!hasCenterPat) {
+        for (const dy of [0.10, 0.0, -0.10]) b.add("ball", "plush", acc, 0, bodyY + dy * sb.sy, fz + 0.014, 0.056, 0.056, 0.04);
+      }
+      break;
+    case "school":
+    case "idol":
+      for (const s of [-1, 1]) {
+        b.add("pill", "plush", acc, s * 0.105 * sb.sx, bodyY + 0.17 * sb.sy, fz - 0.015, 0.085 * sb.sx, 0.18 * sb.sy, 0.06, 0, -0.2, s * 0.48);
+      }
+      if (!hasNeckAcc && !hasCenterPat) {
+        b.add("ball", "plush", tie, 0, bodyY + 0.14 * sb.sy, fz + 0.01, 0.075, 0.07, 0.06);
+        b.add("earCat", "plush", tie, 0, bodyY + 0.04 * sb.sy, fz + 0.015, 0.11, 0.16, 0.05, 0, -0.12, Math.PI);
+      }
+      if (look.outfitStyle === "idol") {
+        for (const s of [-1, 1]) b.add("ball", "plush", acc, s * 0.12 * sb.sx, bodyY - 0.06 * sb.sy, fz + 0.008, 0.058, 0.058, 0.045);
+      }
+      break;
+    case "pajama":
+    case "chef":
+      for (const s of [-1, 1]) b.add("ball", "plush", acc, s * 0.10 * sb.sx, bodyY + 0.19 * sb.sy, fz - 0.012, 0.14 * sb.sx, 0.08 * sb.sy, 0.09);
+      if (!hasCenterPat && look.outfitStyle === "chef") {
+        for (const s of [-1, 1]) for (const dy of [0.07, -0.05]) b.add("ball", "plush", tie, s * 0.068 * sb.sx, bodyY + dy * sb.sy, fz + 0.014, 0.052, 0.052, 0.04);
+      } else if (!hasCenterPat && look.outfitStyle === "pajama") {
+        for (const dy of [0.09, -0.01, -0.11]) b.add("ball", "plush", acc, 0, bodyY + dy * sb.sy, fz + 0.014, 0.054, 0.054, 0.04);
+        b.add("box", "plush", acc, 0.15 * sb.sx, bodyY + 0.02 * sb.sy, fz - 0.01, 0.09 * sb.sx, 0.09 * sb.sy, 0.04);
+      }
+      break;
+    case "winter":
+    case "christmas": {
+      const trim = look.outfitStyle === "christmas" ? tie : acc;
+      b.add("ring", "plush", trim, 0, bodyY + 0.22 * sb.sy, 0, 0.48 * sb.sx, 0.48 * sb.sz, 0.56, 0, Math.PI / 2);
+      b.add("ring", "plush", trim, 0, bodyY - 0.16 * sb.sy, 0, 0.57 * sb.sx, 0.57 * sb.sz, 0.54, 0, Math.PI / 2);
+      if (!hasCenterPat) {
+        for (const dy of [0.06, -0.05]) b.add("pill", "plush", look.outfitStyle === "christmas" ? trim : tie, 0, bodyY + dy * sb.sy, fz + 0.012, 0.044, 0.11 * sb.sx, 0.044, 0, 0, Math.PI / 2);
+      }
+      break;
+    }
+    case "fairy":
+      for (const s of [-1.3, -0.45, 0.45, 1.3]) {
+        b.add("ball", "plush", acc, s * 0.12 * sb.sx, bodyY - 0.11 * sb.sy, fz - Math.abs(s) * 0.025, 0.14 * sb.sx, 0.10 * sb.sy, 0.08, 0, 0, -s * 0.18);
+      }
+      if (!hasCenterPat) b.add("ball", "plush", tie, 0, bodyY + 0.08 * sb.sy, fz + 0.012, 0.075, 0.075, 0.05);
+      break;
+    case "picnic":
+      b.add("ring", "plush", tie, 0, bodyY - 0.04 * sb.sy, 0, 0.55 * sb.sx, 0.55 * sb.sz, 0.44, 0, Math.PI / 2);
+      for (const s of [-1, 1]) b.add("ball", "plush", acc, s * 0.095 * sb.sx, bodyY + 0.19 * sb.sy, fz - 0.012, 0.13 * sb.sx, 0.075 * sb.sy, 0.08);
+      break;
+    case "vacation":
+      for (const s of [-1, 1]) b.add("pill", "plush", acc, s * 0.10 * sb.sx, bodyY + 0.16 * sb.sy, fz - 0.015, 0.08 * sb.sx, 0.16 * sb.sy, 0.055, 0, -0.2, s * 0.45);
+      if (!hasCenterPat) for (const dy of [0.05, -0.07]) b.add("ball", "plush", tie, 0, bodyY + dy * sb.sy, fz + 0.014, 0.054, 0.054, 0.04);
+      break;
+    case "camping":
+      for (const s of [-1, 1]) b.add("box", "plush", acc, s * 0.15 * sb.sx, bodyY - 0.06 * sb.sy, fz - 0.01, 0.10 * sb.sx, 0.10 * sb.sy, 0.05);
+      if (!hasNeckAcc) b.add("earCat", "plush", tie, 0, bodyY + 0.13 * sb.sy, fz + 0.008, 0.18 * sb.sx, 0.13 * sb.sy, 0.06, 0, -0.15, Math.PI);
+      break;
+    case "halloween":
+      b.add("ring", "plush", acc, 0, bodyY + 0.21 * sb.sy, 0, 0.48 * sb.sx, 0.48 * sb.sz, 0.5, 0, Math.PI / 2);
+      if (!hasNeckAcc) b.add("ball", "plush", tie, 0, bodyY + 0.15 * sb.sy, fz + 0.01, 0.075, 0.075, 0.05);
+      break;
+    default:
+      break;
+  }
+}
+
+/** 종별 봉제인형 꼬리 (곡선 꼬리 · 호랑이 줄무늬 · 다람쥐 복슬 꼬리 · 돌고래 꼬리지느러미) */
+function tailParts(b, look, bodyY, sb, tailWag) {
+  const f = look.fur;
+  const tz = sb.tailZ;
+  switch (look.species) {
+    case "cat":
+      b.add("tailCurve", "plush", f, 0, bodyY - 0.10, tz, 0.95, 0.95, 0.95, tailWag * 1.4, -0.05, tailWag * 0.7);
+      break;
+    case "tiger":
+      b.add("tailCurve", "plush", f, 0, bodyY - 0.10, tz, 1.05, 0.98, 1.05, tailWag * 1.3, -0.05, tailWag * 0.6);
+      b.add("ball", "plush", "#6E4B3A", 0, bodyY + 0.01, tz - 0.40, 0.15, 0.09, 0.15, tailWag * 1.1);
+      b.add("ball", "plush", "#6E4B3A", 0, bodyY + 0.21, tz - 0.52, 0.15, 0.09, 0.15, tailWag * 1.1);
+      break;
+    case "dog":
+      b.add("tailCurve", "plush", f, 0, bodyY - 0.06, tz, 1.10, 0.62, 0.85, tailWag * 2.1, -0.1, tailWag * 1.1);
+      break;
+    case "bunny":
+    case "bear":
+      b.add("ball", "plush", look.species === "bunny" ? PALETTE.white : f, 0, bodyY - 0.09, tz - 0.02, 0.24, 0.23, 0.24, tailWag);
+      break;
+    case "squirrel":
+      b.add("ball", "plush", f, 0, bodyY + 0.14, tz - 0.11, 0.40, 0.58, 0.36, tailWag, -0.3);
+      b.add("ball", "plush", "#EDD0B2", 0, bodyY + 0.48, tz - 0.18, 0.33, 0.36, 0.30, tailWag);
+      break;
+    case "mouse":
+      b.add("tailCurve", "plush", "#EBBAC6", 0, bodyY - 0.12, tz, 0.55, 0.85, 0.88, tailWag * 1.6, -0.32, tailWag * 0.6);
+      break;
+    case "giraffe":
+      b.add("tailCurve", "plush", f, 0, bodyY - 0.06, tz, 0.58, 0.72, 0.72, tailWag * 1.2, -1.05);
+      b.add("ball", "plush", "#7C5A3C", 0, bodyY - 0.24, tz - 0.38, 0.14, 0.16, 0.14, tailWag);
+      break;
+    case "penguin":
+      b.add("earCat", "plush", f, 0, bodyY - 0.12, tz - 0.02, 0.26, 0.28, 0.20, tailWag, -1.15);
+      break;
+    case "dolphin":
+      b.add("pill", "plush", f, 0, bodyY - 0.08, tz - 0.08, 0.18, 0.34, 0.18, tailWag, -0.95);
+      b.add("earCat", "plush", f, -0.12, bodyY - 0.04, tz - 0.28, 0.22, 0.24, 0.12, tailWag + 0.45, -1.35);
+      b.add("earCat", "plush", f, 0.12, bodyY - 0.04, tz - 0.28, 0.22, 0.24, 0.12, tailWag - 0.45, -1.35);
+      break;
+    default:
+      break;
+  }
+}
+
 /**
  * 1.5~2등신 봉제인형 캐릭터 한 명을 배치 b 에 추가. pose: walk | idle | sit, tool: broom | tray | null
  */
@@ -1386,46 +1609,54 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const pick = opts.pick || null;
   const f = look.fur;
   const shoe = look.shoe || "#A592BE";
+  const sb = SPECIES_BODY[look.species] || SPECIES_BODY.bunny;
 
-  // 1) 배형 봉제 몸통 (createPlushBodyGeometry · scale 0.62) + 배 패치 + 몸 무늬 + 칼라/리본
+  // 1) 종별 체형 실루엣 + 배형 봉제 몸통(무늬 UV) + 의상별 3D 디테일 + 목 소품
   const bodyY = sitting ? 0.44 : 0.42;
   // 몸 무늬(배털·솔기 기본 + 턱시도/줄무늬/점박이/하트/별)는 몸통 표면 텍스처 — 따로 떠 있는 패치 없음
   const pat = Math.max(0, Math.min(BODY_PATTERN_COUNT - 1, look.pattern || 0));
-  b.add("body", `body_p${pat}`, look.outfit, 0, bodyY, 0, 0.62, 0.62, 0.62, 0, 0, 0, pick);
+  b.add("body", `body_p${pat}`, look.outfit, 0, bodyY, 0, 0.62 * sb.sx, 0.62 * sb.sy, 0.62 * sb.sz, 0, 0, 0, pick);
+  outfitDetailParts(b, look, bodyY, sb, pat);
   if (look.apron) {
     // 사장님·서빙 고양이 앞치마
-    b.add("box", "plush", look.apron, 0, bodyY - 0.04, 0.26, 0.4, 0.4, 0.06, 0, -0.14);
-    b.add("box", "plush", PALETTE.white, 0.07, bodyY - 0.11, 0.3, 0.15, 0.11, 0.03, 0, -0.14);
-    b.add("ball", "plush", PALETTE.butter, -0.11, bodyY + 0.08, 0.29, 0.09, 0.09, 0.05);
+    b.add("box", "plush", look.apron, 0, bodyY - 0.04, 0.26 * sb.sz, 0.4 * sb.sx, 0.4 * sb.sy, 0.06, 0, -0.14);
+    b.add("box", "plush", PALETTE.white, 0.07 * sb.sx, bodyY - 0.11, 0.3 * sb.sz, 0.15, 0.11, 0.03, 0, -0.14);
+    b.add("ball", "plush", PALETTE.butter, -0.11 * sb.sx, bodyY + 0.08, 0.29 * sb.sz, 0.09, 0.09, 0.05);
   }
   // 목도리 · 나비넥타이 · 배낭 · 요정 날개 소품
   if (look.accessory === 3) {
-    b.add("ring", "plush", PALETTE.pink, 0, bodyY + 0.25, 0, 0.56, 0.56, 0.56, 0, Math.PI / 2);
-    b.add("pill", "plush", PALETTE.pink, 0.18, bodyY + 0.08, 0.24, 0.16, 0.28, 0.12, 0, -0.15, 0.15);
+    b.add("ring", "plush", PALETTE.pink, 0, bodyY + 0.25 * sb.sy, 0, 0.56 * sb.sx, 0.56 * sb.sz, 0.56, 0, Math.PI / 2);
+    b.add("pill", "plush", PALETTE.pink, 0.18 * sb.sx, bodyY + 0.08 * sb.sy, 0.24 * sb.sz, 0.16, 0.28, 0.12, 0, -0.15, 0.15);
   } else if (look.accessory === 4 || look.isBoss) {
     const bow = look.isBoss ? PALETTE.pink : (look.tie || PALETTE.butter);
-    b.add("ball", "plush", bow, -0.09, bodyY + 0.21, 0.27, 0.14, 0.1, 0.08, 0, 0, 0.2);
-    b.add("ball", "plush", bow, 0.09, bodyY + 0.21, 0.27, 0.14, 0.1, 0.08, 0, 0, -0.2);
-    b.add("ball", "plush", PALETTE.cream, 0, bodyY + 0.21, 0.29, 0.08, 0.08, 0.07);
+    b.add("ball", "plush", bow, -0.09, bodyY + 0.21 * sb.sy, 0.27 * sb.sz, 0.14, 0.1, 0.08, 0, 0, 0.2);
+    b.add("ball", "plush", bow, 0.09, bodyY + 0.21 * sb.sy, 0.27 * sb.sz, 0.14, 0.1, 0.08, 0, 0, -0.2);
+    b.add("ball", "plush", PALETTE.cream, 0, bodyY + 0.21 * sb.sy, 0.29 * sb.sz, 0.08, 0.08, 0.07);
   }
   if (look.accessory === 5 || look.accessory === 6) {
-    b.add("ball", "plush", "#D8A888", 0, bodyY + 0.02, -0.32, 0.36, 0.38, 0.22);
+    b.add("ball", "plush", "#D8A888", 0, bodyY + 0.02, -0.32 * sb.sz, 0.36, 0.38, 0.22);
   } else if (look.accessory === 10) {
-    b.add("ball", "plush", "#E8F4FA", -0.32, bodyY + 0.14, -0.28, 0.3, 0.22, 0.08, 0.35, 0, 0.3);
-    b.add("ball", "plush", "#E8F4FA", 0.32, bodyY + 0.14, -0.28, 0.3, 0.22, 0.08, -0.35, 0, -0.3);
+    b.add("ball", "plush", "#E8F4FA", -0.32 * sb.sx, bodyY + 0.14, -0.28 * sb.sz, 0.3, 0.22, 0.08, 0.35, 0, 0.3);
+    b.add("ball", "plush", "#E8F4FA", 0.32 * sb.sx, bodyY + 0.14, -0.28 * sb.sz, 0.3, 0.22, 0.08, -0.35, 0, -0.3);
   }
 
-  // 2) 봉제 발 (평평한 바닥 + 둥근 앞코 + 발가락 박음선) & 팔 (옷소매 + 털색 벙어리장갑 손)
+  // 2) 봉제 발 (앉은 자세 젤리 발바닥 패드 포함) & 팔 (옷소매 + 털색 벙어리장갑 손)
   const stepZ = walking ? Math.sin(walkPhase) * 0.17 : 0;
   const stepYL = walking ? Math.max(0, Math.sin(walkPhase)) * 0.07 : 0;
   const stepYR = walking ? Math.max(0, -Math.sin(walkPhase)) * 0.07 : 0;
   const toeTilt = walking ? Math.sin(walkPhase) * 0.22 : 0;
+  const pawCol = look.species === "human" ? shoe : look.species === "penguin" ? "#F0B26A" : f;
   if (sitting) {
-    b.add("foot", "paw", shoe, -0.15, 0.24, 0.3, 0.24, 0.24, 0.28, 0, -0.35);
-    b.add("foot", "paw", shoe, 0.15, 0.24, 0.3, 0.24, 0.24, 0.28, 0, -0.35);
+    const sitRx = -1.32;
+    const fz = 0.30 * sb.sz;
+    const hasPawPad = look.species !== "human" && look.species !== "penguin" && look.species !== "dolphin";
+    for (const side of [-1, 1]) {
+      b.add("foot", "paw", pawCol, side * sb.footX, 0.24, fz, 0.24, 0.24, 0.28, 0, sitRx);
+      if (hasPawPad) b.add("sole", "paw_pad", pawCol, side * sb.footX, 0.24 - 0.0145, fz + 0.0566, 0.195, 0.23, 1, 0, Math.PI / 2 + sitRx);
+    }
   } else {
-    b.add("foot", "paw", shoe, -0.15, 0.06 + stepYL, stepZ + 0.05, 0.24, 0.24, 0.28, 0, -toeTilt);
-    b.add("foot", "paw", shoe, 0.15, 0.06 + stepYR, -stepZ + 0.05, 0.24, 0.24, 0.28, 0, toeTilt);
+    b.add("foot", "paw", pawCol, -sb.footX, 0.06 + stepYL, stepZ + 0.05, 0.24, 0.24, 0.28, 0, -toeTilt);
+    b.add("foot", "paw", pawCol, sb.footX, 0.06 + stepYR, -stepZ + 0.05, 0.24, 0.24, 0.28, 0, toeTilt);
   }
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
   for (const side of [-1, 1]) {
@@ -1433,7 +1664,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     const az = walking ? -side * stepZ * 0.45 : 0.04;
     // 소매 (옷 색, 어깨에서 비스듬히 내려옴) — 손은 소매 끝에 정확히 겹쳐 붙인다
     const tilt = side * 0.42;
-    const sx = side * 0.3, sy = bodyY + 0.08, half = 0.15;
+    const sx = side * sb.armX, sy = bodyY + 0.08 * sb.sy, half = 0.15;
     b.add("pill", "plush", look.outfit, sx, sy, az, 0.19, 0.27, 0.19, 0, sw, tilt);
     // 소매 끝 = 중심에서 (0, −half) 를 z 축 tilt 만큼 돌린 뒤 x 축 sw 스윙 반영
     const ex = sx + Math.sin(tilt) * half, ey = sy - Math.cos(tilt) * half * Math.cos(sw), ez = az + Math.sin(sw) * half;
@@ -1441,16 +1672,9 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     b.add("hand", "paw", f, ex, ey - 0.04 + sitLift, ez + 0.02 + (sitting ? 0.1 : 0), 0.19, 0.19, 0.19, 0, sw * 0.6, tilt * 0.5);
   }
 
-  // 3) 보들보들한 꼬리 (걷기/대기 미세 흔들림)
+  // 3) 보들보들한 종별 꼬리 (걷기/대기 미세 흔들림)
   const tailWag = walking ? Math.sin(walkPhase) * 0.14 : Math.sin(t * 2.8) * 0.06;
-  if (look.species === "squirrel") {
-    b.add("ball", "plush", f, 0, 0.54, -0.4, 0.38, 0.58, 0.34, tailWag, -0.32);
-    b.add("ball", "plush", "#EDD0B2", 0, 0.9, -0.48, 0.3, 0.32, 0.28, tailWag);
-  } else if (look.species === "bunny" || look.species === "bear") {
-    b.add("ball", "plush", look.species === "bunny" ? PALETTE.white : f, 0, 0.32, -0.31, 0.22, 0.22, 0.22, tailWag);
-  } else if (look.species === "cat" || look.species === "tiger" || look.species === "dog") {
-    b.add("pill", "plush", f, 0, 0.46, -0.36, 0.14, 0.42, 0.14, tailWag, -0.68);
-  }
+  tailParts(b, look, bodyY, sb, tailWag);
 
   // 4) 1.5~2등신 큰 만두형 머리 + 2차 지연 모션 + 눈 깜빡임 + 대기 두리번거림
   const lagT = t - 0.085;
@@ -1461,7 +1685,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const blinkPeriod = 2.6 + (lookSeed % 2.1); // 2.6~4.7초 간격 자연스러운 깜빡임
   const blinkPhase = ((t + lookSeed) % blinkPeriod + blinkPeriod) % blinkPeriod;
   const blinking = blinkPhase < 0.14 && look.expression !== 3;
-  const headY = sitting ? 1.04 : 1.06;
+  const headY = (sitting ? 1.04 : 1.06) + (sb.sy - 1) * 0.22;
 
   compose(_root, x, bounce + headLagY * scale, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw + lookAround, 0, headRoll);
   b.add("head", faceMatFor(look, blinking), f, 0, headY, 0, 0.62, 0.62, 0.62, 0, 0, 0, pick);
