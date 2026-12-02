@@ -1,7 +1,7 @@
 // 타이쿤 v3 업적 도감 + 영구 특성(Perk) 슬롯.
 // 업적·해금 특성·해금 가구·단골은 state.meta 에 두어 폐업(새 매장) 후에도 유지된다.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { STAFF_TYPES, computeDecorScore, TOWN_CHARACTERS } from "./tycoon-engine.mjs";
+import { STAFF_TYPES, computeDecorScore, TOWN_CHARACTERS, ZONES } from "./tycoon-engine.mjs";
 
 // ── 특성 ──────────────────────────────────────────────────
 export const PERKS = [
@@ -26,6 +26,7 @@ export function freshMeta() {
       guests: 0, served: 0, cleaned: 0, repaired: 0, earned: 0, days: 0,
       catDays: 0, cleanPeakDays: 0, perfectRun: 0, maxPerfectRun: 0, stores: 1,
       quietDays: 0, midnightRamen: 0,
+      ramenMaster: 0, strictEvicts: 0, alleyVisits: 0,
     },
     attendance: { lastDate: "", streak: 0 },
     coupons: 0,
@@ -126,12 +127,21 @@ export const ACHIEVEMENTS = [
     dayCheck: (s, d) => staffKinds(s) === 0 && d.net >= 500, reward: { type: "furniture", id: "self_kiosk" } },
   { id: "C-05", cat: "challenge", title: "황금 국자", desc: "직접 조리 PERFECT 10연속", goal: 10,
     progress: (s) => s.meta.stats.maxPerfectRun, reward: { type: "furniture", id: "golden_ladle" } },
-  { id: "C-06", cat: "challenge", title: "기사회생", desc: "잔고가 마이너스가 된 뒤 3일 안에 0G 이상 회복", goal: 1,
-    dayCheck: (s) => s.econ?.recoveredFast === true, reward: { type: "perk" } },
+  { id: "C-06", cat: "challenge", title: "기사회생", desc: "잔고 10G 이하 위기나 적자에서 흑자 전환·회복", goal: 1,
+    dayCheck: (s, d) => s.econ?.recoveredFast === true || ((s.ledger?.minGold ?? s.gold) <= 10 && d.net > 0), reward: { type: "perk" } },
   { id: "C-07", cat: "challenge", title: "정숙 엄수", desc: "1인 부스와 길드 테이블을 함께 운영하며 소음 불만 0건인 날 5일 (손님 15명+)", goal: 5,
     progress: (s) => s.meta.stats.quietDays, reward: { type: "furniture", id: "partition2" } },
   { id: "C-08", cat: "challenge", title: "심야의 제왕", desc: "심야 영업(24시 이후) 매출 하루 1,000G", goal: 1,
     dayCheck: (s, d) => (d.nightInc || 0) >= 1000, reward: { type: "perk", also: { type: "title", id: "심야의 제왕" } } },
+  { id: "C-09", cat: "challenge", title: "라면 마스터", desc: "피크타임에 라면 주문 5건을 30초 안에 연속 서빙", goal: 1,
+    progress: (s) => s.meta.stats.ramenMaster || 0, reward: { type: "perk", also: { type: "title", id: "라면 마스터" } } },
+  { id: "C-10", cat: "challenge", title: "단호한 사장님", desc: "진상 손님 원격 강제종료 후 퇴장 처리", goal: 1,
+    progress: (s) => s.meta.stats.strictEvicts || 0, reward: { type: "perk", also: { type: "title", id: "단호한 사장님" } } },
+  { id: "C-11", cat: "challenge", title: "24시 무정전", desc: "전 구역 최고사양(PC Lv.3) 풀세팅으로 고장·컴플레인 없이 하루 완주", goal: 1,
+    dayCheck: (s, d) => ZONES.every((z) => s.unlockedZones.includes(z.id) && (s.zonePcTier?.[z.id] || 1) >= 3) && d.lostBy.repair === 0 && (d.noiseComplaints || 0) === 0,
+    reward: { type: "perk", also: { type: "title", id: "24시 무정전" } } },
+  { id: "C-12", cat: "challenge", title: "골목 단골손님", desc: "다른 유저 PC방 10곳 방문 및 방명록 작성", goal: 10,
+    progress: (s) => s.meta.stats.alleyVisits || 0, reward: { type: "perk", also: { type: "title", id: "골목 단골손님" } } },
 
   // 히든
   { id: "H-01", cat: "hidden", title: "고양이가 사장", desc: "고양이 사장님 모습으로 30일 영업", hint: "사장님의 모습을 바꾸지 않고 오래 버텨 보세요", goal: 30,

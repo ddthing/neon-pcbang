@@ -1,7 +1,10 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
+
 @font-face {
-  font-family: "TtukttakGamja";
-  src: url("https://cdn.jsdelivr.net/gh/Project-Noonnu/2610081905@tuktakpotato/tuktakpotato/tuktakpotato.woff2") format("woff2");
+  font-family: "MabinogiClassic";
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2207-01@1.0/MabinogiClassicR.woff2") format("woff2");
   font-weight: 400;
+  font-style: normal;
   font-display: swap;
 }
 
@@ -12,9 +15,11 @@
   --sage: #cad6c2;
   --green: #486154;
   --line: #82705b;
-  --display: "TtukttakGamja", "Malgun Gothic", system-ui, sans-serif;
+  --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-accent: "MabinogiClassic", "Noto Sans KR", sans-serif;
+  --display: var(--font-accent);
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font-family: var(--font-body);
 }
 
 * { box-sizing: border-box; }

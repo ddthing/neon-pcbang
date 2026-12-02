@@ -131,3 +131,14 @@ test("3D renderer: floating text is HTML badges pinned to 3D positions, not canv
   for (const cls of ["tv3-unlock", "tv3-bubble", "tv3-name", "tv3-float", "tv3-sign"]) assert.match(css, new RegExp(`\\.${cls}\\b`), cls);
   assert.match(css, /#tycoon-v2-canvas\s*\{[^}]*image-rendering:\s*auto/);
 });
+
+test("3D renderer: supports body patterns, enlarged facial expressions, and 2D chibi fallback", () => {
+  assert.match(src, /function bodyPatternParts\(/);
+  assert.match(src, /function drawFallbackChibi2d\(/);
+  assert.match(src, /webglcontextlost/);
+  assert.match(src, /webglcontextrestored/);
+  const look = lookForAvatar("30241032", "boss", false);
+  assert.equal(look.species, "bunny");
+  assert.equal(look.pattern, 3);
+  assert.equal(look.expression, 2);
+});

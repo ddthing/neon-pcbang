@@ -261,17 +261,28 @@ export function applyNdsMatteToGltf(root, { shadowTint = 0.78, shadowStrength = 
 
 * **풀스크린 3D 뷰포트**: 3D 캔버스가 화면의 100%를 차지하도록 배치하고, 컨트롤은 필요한 항목만 화면 하단 중앙의 **반투명 플로팅 필(Floating Pill Dock)** 위에 올린다.
 * **뉴트럴 95% + 단일 강조**: 배경(`#f5f3ef`), 기본 텍스트(`#23211f`), 보조 텍스트(`#57534e`), 얇은 구분선(`rgba(35, 33, 31, 0.08)`)을 기본으로 쓰고, 활성 버튼만 짙은 차콜(`#23211f`) 단일 컬러로 강조한다.
-* **작고 정돈된 타이포그래피**: 본문·버튼 라벨은 `11px~13px`, `font-weight: 500~600`으로 간결하게 유지하고, 여백을 넉넉히 준다.
+* **고정 타이포그래피 시스템**:
+  * **본문·일반 UI·수치·설명 텍스트**: `--font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;` (`11px~13px`, `font-weight: 500~600`, 수치 `tabular-nums`).
+  * **포인트 폰트**: `--font-accent: "MabinogiClassic", "Noto Sans KR", sans-serif;` (**마비옛체 영구 고정**, `font-display: swap;`). 적용 대상은 게임 타이틀, 매장 간판, 상단 HUD 매장명, 레벨/상태 배지, 팝업 모달 헤더, 주요 CTA 버튼 라벨, 업적 달성 배너로 한정한다.
 
 ### 절대 금지할 것 (DON'T)
 
 * 사이드바가 화면을 반 가르는 기본 어드민 대시보드 레이아웃 금지.
-* 이모지, 알록달록한 파스텔 버튼 도배, 그라데이션 배지, 진하고 뚱뚱한 카드 그림자 금지.
+* 시스템 이모지, 알록달록한 파스텔 버튼 도배, 그라데이션 배지, 진하고 뚱뚱한 카드 그림자 금지.
+* `MabinogiClassic`과 `Noto Sans KR` 외의 임의 포인트/픽셀 폰트(`Galmuri`, `TtukttakGamja`) 혼용 금지.
 * 불필요한 설명 문구, 튜토리얼 배너, 장식용 아이콘 남발 금지.
 
 ### 표준 CSS 토큰 (복붙용)
 
 ```css
+@font-face {
+  font-family: "MabinogiClassic";
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2207-01@1.0/MabinogiClassicR.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg-canvas: #f5f3ef;
   --ink-primary: #23211f;
@@ -279,6 +290,8 @@ export function applyNdsMatteToGltf(root, { shadowTint = 0.78, shadowStrength = 
   --hud-surface: rgba(255, 253, 249, 0.78);
   --hud-border: rgba(35, 33, 31, 0.08);
   --hud-shadow: 0 10px 30px rgba(35, 33, 31, 0.05);
+  --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-accent: "MabinogiClassic", "Noto Sans KR", sans-serif;
 }
 
 .hud-glass {

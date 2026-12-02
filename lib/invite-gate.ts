@@ -54,7 +54,7 @@ function htmlResponse(document: string, status: number, assets = "") {
 }
 
 function page(title: string, body: string, status = 200, adminTools = false) {
-  return htmlResponse(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · 길모퉁이PC방</title><style>
+  return htmlResponse(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · 길모퉁이 PC방</title><style>
   :root{font-family:system-ui,-apple-system,sans-serif;color:#4b4150;background:#f4efed;color-scheme:light}
   *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
   main{width:min(100%,600px);padding:36px;background:#fffaf6;border:2px solid #e5d9d7;border-radius:22px;box-shadow:0 20px 60px #44372b1a}
@@ -127,30 +127,30 @@ function entryDocument(title: string, body: string, status: number) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#302b25">
-  <title>${esc(title)} · 길모퉁이PC방</title>
+  <title>${esc(title)} · 길모퉁이 PC방</title>
   <link rel="stylesheet" href="${entryStylesheet}">
 </head>
 <body>
   <img class="entry-art" src="${entryBackdrop}" width="1536" height="1024" fetchpriority="high" alt="">
   <header class="entry-bar">
-    <span class="entry-brand">길모퉁이PC방 <span class="entry-location">PC방 입구</span></span>
+    <span class="entry-brand">길모퉁이 PC방 <span class="entry-location">PC방 입구</span></span>
     <span class="entry-open"><i aria-hidden="true"></i> 24H OPEN</span>
   </header>
   <main class="entry-layout">${body}</main>
   <footer class="entry-footer"><span>GILMOTUNGI PC BANG</span><span>2F · BETA</span></footer>
 </body>
-</html>`, status, "style-src 'self'; img-src 'self'; font-src https://cdn.jsdelivr.net");
+</html>`, status, "style-src 'self' https://fonts.googleapis.com; img-src 'self'; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com");
 }
 
 async function invitePage(db: DB, message = "", status = 200) {
   return pageWithForm(db, "초대코드 입장", `
     <section class="entry-sign" aria-labelledby="entry-title">
       <p class="entry-eyebrow">02F <span aria-hidden="true">/</span> BETA ENTRANCE</p>
-      <h1 id="entry-title">길모퉁이PC방</h1>
+      <h1 id="entry-title">길모퉁이 PC방</h1>
       <p class="entry-welcome">초대받은 손님을 기다리고 있어요.</p>
     </section>
     <section class="entry-kiosk" aria-labelledby="entry-kiosk-title">
-      <div class="entry-bezel"><span>길모퉁이PC방</span><span>▦ 키오스크</span></div>
+      <div class="entry-bezel"><span>길모퉁이 PC방</span><span>▦ 키오스크</span></div>
       <div class="entry-screen">
         <p class="entry-eyebrow">01 / ADMISSION</p>
         <h2 id="entry-kiosk-title">초대코드 입장</h2>
@@ -297,7 +297,7 @@ async function adminPanel(db: DB, url: URL, secret?: string) {
   }).join("");
   const accessStatus = mode === "public" ? "정식 공개" : "베타 초대제";
   return pageWithForm(db, "초대코드 관리", `
-  <header class="admin-header"><div><p class="hint">길모퉁이PC방 · 관리자</p><h1>초대코드 관리</h1>
+  <header class="admin-header"><div><p class="hint">길모퉁이 PC방 · 관리자</p><h1>초대코드 관리</h1>
   <p>입장 방식 <strong>${accessStatus}</strong></p></div>
   <form method="post" action="/auth/admin-logout"><button class="quiet">로그아웃</button></form></header>
   <nav class="admin-nav" aria-label="관리 메뉴"><a href="#invite-new">코드 발급</a><a href="#invite-list">발급 목록</a>

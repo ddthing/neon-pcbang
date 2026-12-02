@@ -31,10 +31,13 @@ test("Phase B: HUD removes speed controls & fit/fill camera toggle, adds 영업 
   const css = read("public/tycoon-v2.css");
   assert.ok(!css.includes("TtukttakGamja"), "no 3rd font TtukttakGamja");
   assert.ok(!css.includes("Galmuri"), "no legacy pixel font Galmuri");
+  assert.ok(!html.includes("tv2-page-credits"), "gameplay page footer credits moved into Settings");
+  assert.match(html, /id="tycoon-v2-root" class="is-pregame"/);
+  assert.match(html, /id="tv2-webgl-fallback"/);
   assert.match(css, /--bg-canvas:\s*#f5f3ef/);
   assert.match(css, /--ink-primary:\s*#23211f/);
   assert.match(css, /--hud-surface:\s*rgba\(255, 253, 249, 0\.78\)/);
-  assert.match(css, /\.tv2-page-credits[\s\S]*font-family:\s*var\(--tv2-font-body\)/);
+  assert.match(css, /\.tv2-credits[\s\S]*font-family:\s*var\(--font-body\)/);
   assert.match(css, /\.tv2-shop-row strong[\s\S]*max-width:\s*220px/);
 
   // 3D 간판: 매장 이름은 캔버스 글자가 아니라 HTML 간판 배지

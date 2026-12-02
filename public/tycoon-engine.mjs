@@ -378,7 +378,7 @@ export function bossSkin(state) {
 }
 
 export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = "사장님", avatar = DEFAULT_AVATAR, bossSkin: skin = null, meta = null, perksEquipped = null, dayPhase = "open" } = {}) {
-  const avatarCode = /^[0-9a-f]{6}$/i.test(avatar || "") ? avatar.toLowerCase() : DEFAULT_AVATAR;
+  const avatarCode = /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(avatar || "") ? avatar.toLowerCase() : DEFAULT_AVATAR;
   const phase = dayPhase === "prep" || dayPhase === "closing" ? dayPhase : "open";
   const state = {
     version: SAVE_VERSION,
@@ -727,6 +727,12 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
       }
     }
     if (!byStaff && qDef.id === "perfect" && rec.id === "cup_ramen" && isNight(state)) state.meta.stats.midnightRamen = 1;
+    if ((rec.id === "cup_ramen" || rec.id === "night_ramen") && isPeakTime(state.minutes)) {
+      const list = Array.isArray(state.ledger.peakRamenTimes) ? state.ledger.peakRamenTimes : (state.ledger.peakRamenTimes = []);
+      list.push(now);
+      while (list.length > 0 && now - list[0] > 30_000) list.shift();
+      if (list.length >= 5) state.meta.stats.ramenMaster = 1;
+    }
     if (!byStaff) {
       const m = state.meta.stats;
       if (qDef.id === "perfect") {
@@ -1412,8 +1418,40 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false } 
   return "settled";
 }
 
+/** 진상 손님 대응: 해당 구역 PC 원격 강제종료 후 손님 전원 퇴장 처리 */
+export function evictZoneCustomers(state, zoneId) {
+  ensureMeta(state);
+  const z = ZONES.find((x) => x.id === zoneId);
+  const seatIds = new Set((z?.seats || []).map((s) => s.id));
+  let evicted = 0;
+  for (const c of state.customers || []) {
+    if (!seatIds.has(c.seatId) || c.state === "leaving") continue;
+    const ss = state.seatStates?.[c.seatId];
+    if (ss) {
+      ss.occupantId = null;
+      ss.need = null;
+      ss.repairLockedBy = null;
+      ss.recipeId = null;
+      ss.vip = false;
+      ss.progress = 0;
+      ss.dirty = false;
+    }
+    c.state = "leaving";
+    c.pendingCheckout = null;
+    c.path = findPath(getStateNavGrid(state), c.x, c.y, ENTRANCE.x, ENTRANCE.y);
+    evicted += 1;
+  }
+  state.meta.stats.strictEvicts = (state.meta.stats.strictEvicts || 0) + Math.max(1, evicted);
+  addEvent(state, { kind: "heart", icon: "bolt", x: z ? z.rect.x + z.rect.w / 2 : 400, y: z ? z.rect.y + 40 : 280, text: "원격 강제종료 · 전원 퇴장!", sound: "tap", fx: "alert" });
+  evaluateAchievements(state);
+  return { ok: true, evicted };
+}
+
 export function stepSimulation(state, dtSec, now = Date.now()) {
   if (state.closure) return { endOfDay: false };
+  if (state.ledger && (state.ledger.minGold == null || state.gold < state.ledger.minGold)) {
+    state.ledger.minGold = state.gold;
+  }
 
   // 오픈 준비(prep) 단계에서도 사장님은 매장 안을 자유롭게 이동 가능
   const bossDt = Math.min(0.25, dtSec);

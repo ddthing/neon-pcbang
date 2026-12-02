@@ -40,24 +40,25 @@
 
 ---
 
-## 4. 모던 미니멀 타이포그래피 & 아이콘 (`STYLE_GUIDE.md` §6)
+## 4. 고정 타이포그래피 & 아이콘 (`STYLE_GUIDE.md` §6)
 
-- **작고 정돈된 타이포그래피**: `"Pretendard", "Noto Sans KR"` 계열로 본문·버튼 라벨은 `11px~13px`, `font-weight: 500~600`으로 간결하게 유지한다. (수치 `tabular-nums`, 한글 `word-break: keep-all; overflow-wrap: break-word;`, 배지 `white-space: nowrap`)
-- **금지 사항**: 사이드바 대시보드 레이아웃, 시스템 이모지(`\p{Extended_Pictographic}`), 알록달록한 파스텔 버튼 도배, 그라데이션 배지, 진하고 뚱뚱한 카드 그림자, 장식용 아이콘 남발 금지.
+- **본문·일반 UI·수치·설명 텍스트 (`--font-body`)**: `"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif` (`11px~13px`, `font-weight: 500~600`, 수치 `tabular-nums`, 한글 `word-break: keep-all; overflow-wrap: break-word;`).
+- **포인트 폰트 (`--font-accent`)**: **`"MabinogiClassic"` (마비옛체 영구 고정)**, `font-display: swap`. 게임 타이틀, 매장 간판(`.tv3-sign` · `.tv2-ob-signboard`), 상단 HUD 매장명(`#tv2-shop-name`), 레벨/상태 배지(`.tv2-lv-badge` · `.tv2-peak` · `.tv2-tab-badge` · `.tv3-unlock`), 팝업 모달 헤더, 주요 CTA 버튼 라벨, 업적 달성 배너에 적용한다.
+- **금지 사항**: 사이드바 대시보드 레이아웃, 시스템 이모지(`\p{Extended_Pictographic}`), 임의 폰트(`Galmuri`, `TtukttakGamja`) 혼용, 알록달록한 파스텔 버튼 도배, 그라데이션 배지, 진하고 뚱뚱한 카드 그림자 금지.
 - **3D 화면 텍스트**: 캔버스 `fillText`를 금지하고 3D 좌표에 붙인 반투명 미니멀 HTML 필(`.tv3-overlay` / `.tv3-badge`)로 렌더링한다.
 
 ---
 
 ## 5. UI 표면 언어 & Z-Index 레이어
 
-- **초상화 미리보기**: HUD·직원 카드·대화창·옷장·온보딩 초상화는 `createChibiPreview(canvas)`로 3D 봉제인형 치비를 그린다.
+- **초상화 미리보기**: HUD·직원 카드·대화창·옷장·온보딩 초상화는 `createChibiPreview(canvas)`로 3D 봉제인형 치비를 그린다(WebGL 불가 시 2D 폴백 치비 자동 렌더).
 - **최소 터치 영역**: 모바일 주요 버튼·독 탭·닫기·설정 버튼은 `>= 44px` 터치 영역과 `env(safe-area-inset-*)` 안전 여백을 지킨다.
 
 | CSS 변수 | Z-Index | 레이어 | 동작 규칙 |
 |---|---|---|---|
 | `--z-canvas` | `0` | `#tycoon-v2-canvas` | 풀스크린 3D WebGL 캔버스 |
 | — | `1` | `.tv3-overlay` | 3D 좌표 고정 미니멀 HTML 배지 (`pointer-events: none`) |
-| `--z-hud` | `10` | `.tv2-topbar`, `.tv2-quests`, `.tv2-peak`, `.tv2-buildbar`, `.tv2-page-credits` | 상시 플로팅 HUD |
+| `--z-hud` | `10` | `.tv2-topbar`, `.tv2-quests`, `.tv2-peak`, `.tv2-buildbar` | 상시 플로팅 HUD (`is-pregame` 시 숨김) |
 | `--z-dock` | `20` | `.tv2-dock` | 하단 중앙 반투명 플로팅 필 독 |
 | `--z-modal-backdrop` | `40` | `.tv2-backdrop` | 반투명 백드롭 · 뒤쪽 캔버스 클릭 차단 |
 | `--z-modal` | `50` | `.tv2-sheet`, `.tv2-dialogue`, `.tv2-modal-wrap`, `.tv2-cook-wrap` | 시트·대화창·모달·조리 오버레이 (`ESC` 닫기) |

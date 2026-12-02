@@ -2,7 +2,7 @@
 // 단체 예약, 진상 손님, 회선 장애, 폭염, 위생 점검, 신작 출시 + 고난도 위기 3종(알바 무단결근, 대규모 패치 러시, 정전 배전반).
 // 하루 최대 1개(신작 출시는 별도). 선택지가 있는 이벤트는 게임 30분 안에 고르지 않으면 기본값으로 처리.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { ZONES, SEASONS, STAFF_TYPES, spawnCustomerAt } from "./tycoon-engine.mjs";
+import { ZONES, SEASONS, STAFF_TYPES, spawnCustomerAt, evictZoneCustomers } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { staffRecord } from "./tycoon-staffmgmt.mjs";
 
@@ -21,7 +21,13 @@ export const EVENT_DEFS = {
   rude: {
     title: "진상 손님 등장",
     text: (ev) => `${zoneName(ev.zoneId)}에서 손님이 큰소리로 항의 중이에요.`,
-    choices: [["refund", `환불해 주기 (−${BALANCE.events.rude.refund}G)`], ["warn", "경고하기 (50% 소란)"], ["ignore", "무시하기"]], fallback: "ignore",
+    choices: [
+      ["refund", `환불해 주기 (−${BALANCE.events.rude.refund}G)`],
+      ["evict", "원격 강제종료·퇴장 처리"],
+      ["warn", "경고하기 (50% 소란)"],
+      ["ignore", "무시하기"],
+    ],
+    fallback: "ignore",
   },
   outage: {
     title: "인터넷 회선 장애",
@@ -239,6 +245,9 @@ export function chooseEvent(state, choiceId, rand = Math.random) {
     if (choiceId === "refund") {
       state.gold -= R.refund; L.exp.event += R.refund; L.paidLive += R.refund;
       done(state, ev, "refunded");
+    } else if (choiceId === "evict") {
+      evictZoneCustomers(state, ev.zoneId);
+      done(state, ev, "evicted");
     } else if (choiceId === "warn") {
       const calm = rand() < 0.5;
       if (!calm) bumpSat(state, ev.zoneId, R.warnFailSat);
@@ -346,6 +355,7 @@ export function stepEvents(state, rand = Math.random) {
 export const EVENT_RESULT_TEXT = {
   declined: "예약을 거절했어요.",
   refunded: "환불해 드리고 조용히 마무리됐어요.",
+  evicted: "원격 강제종료로 소란 구역을 단호하게 정리했어요!",
   calmed: "경고가 먹혔어요. 매장이 다시 조용해졌어요.",
   riot: "경고했더니 더 소란스러워져 주변 손님 만족도가 크게 떨어졌어요.",
   ignored: "무시했더니 주변 손님들이 불편해했어요.",

@@ -83,10 +83,25 @@ export const AVATAR_WARDROBE = {
     { id: 10, name: "꿈나라 요정 날개" },
     { id: 11, name: "사탕 홍조 스파클" },
   ],
+  patterns: [
+    { id: 0, name: "무늬 없음", kind: "none" },
+    { id: 1, name: "턱시도 배", kind: "belly" },
+    { id: 2, name: "호랑이 줄무늬", kind: "stripes" },
+    { id: 3, name: "젖소 점박이", kind: "spots" },
+    { id: 4, name: "하트 패치", kind: "heart" },
+    { id: 5, name: "별빛 패치", kind: "star" },
+  ],
+  expressions: [
+    { id: 0, name: "반짝 기본", style: "cute" },
+    { id: 1, name: "싱글벙글", style: "happy" },
+    { id: 2, name: "새침 도도", style: "cool" },
+    { id: 3, name: "졸린 멍때림", style: "sleepy" },
+    { id: 4, name: "초롱초롱", style: "sparkle" },
+  ],
 };
 
 export function normalizeAvatarCode(code, fallbackColor = 0) {
-  if (typeof code === "string" && /^[0-9a-f]{6}$/i.test(code)) {
+  if (typeof code === "string" && /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(code)) {
     return {
       skin: parseInt(code[0], 16) % AVATAR_WARDROBE.skins.length,
       hair: parseInt(code[1], 16) % AVATAR_WARDROBE.hairs.length,
@@ -94,6 +109,8 @@ export function normalizeAvatarCode(code, fallbackColor = 0) {
       outfit: parseInt(code[3], 16) % AVATAR_WARDROBE.outfits.length,
       headset: parseInt(code[4], 16) % AVATAR_WARDROBE.headsets.length,
       accessory: parseInt(code[5], 16) % AVATAR_WARDROBE.accessories.length,
+      pattern: code.length >= 7 ? parseInt(code[6], 16) % AVATAR_WARDROBE.patterns.length : 0,
+      expression: code.length >= 8 ? parseInt(code[7], 16) % AVATAR_WARDROBE.expressions.length : 0,
     };
   }
   const seed = Number.isInteger(fallbackColor) ? Math.abs(fallbackColor) : 0;
@@ -104,18 +121,24 @@ export function normalizeAvatarCode(code, fallbackColor = 0) {
     outfit: seed % AVATAR_WARDROBE.outfits.length,
     headset: seed % 5 === 1 ? 1 : 0,
     accessory: 0,
+    pattern: 0,
+    expression: 0,
   };
 }
 
 export function encodeAvatarCode(cfg) {
-  return [
+  const nibbles = [
     (cfg.skin ?? 0) % AVATAR_WARDROBE.skins.length,
     (cfg.hair ?? 0) % AVATAR_WARDROBE.hairs.length,
     (cfg.hairColor ?? 0) % AVATAR_WARDROBE.hairColors.length,
     (cfg.outfit ?? 0) % AVATAR_WARDROBE.outfits.length,
     (cfg.headset ?? 0) % AVATAR_WARDROBE.headsets.length,
     (cfg.accessory ?? 0) % AVATAR_WARDROBE.accessories.length,
-  ].map((n) => n.toString(16)).join("");
+  ];
+  const pattern = (cfg.pattern ?? 0) % AVATAR_WARDROBE.patterns.length;
+  const expression = (cfg.expression ?? 0) % AVATAR_WARDROBE.expressions.length;
+  if (pattern > 0 || expression > 0) nibbles.push(pattern, expression);
+  return nibbles.map((n) => n.toString(16)).join("");
 }
 
 export const BUILTIN_AVATAR_CODES = new Set(Array.from({ length: 16 }, (_, seed) =>

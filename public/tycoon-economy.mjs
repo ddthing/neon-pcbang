@@ -31,6 +31,7 @@ export function freshLedger() {
     noiseComplaints: 0, noiseByZone: {},
     nightInc: 0, nightRan: false,
     stockouts: 0,
+    minGold: null,
   };
 }
 

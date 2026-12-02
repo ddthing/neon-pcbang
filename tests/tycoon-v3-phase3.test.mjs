@@ -5,8 +5,13 @@ import {
   ICONS, ICON_PALETTE, LARGE_ICONS, iconSize, iconSVG, iconScale, hasIcon, iconFacets,
 } from "../public/ui-icons.mjs";
 import * as shimIcons from "../public/pixel-icons.mjs";
+import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode } from "../public/tycoon-wardrobe.mjs";
 import { PALETTE } from "../public/tycoon-renderer.js";
-import { SEASONS, RECIPES, createCleanState, resolveSeatAction, stepSimulation, spawnCustomerAt, getSeatDef } from "../public/tycoon-engine.mjs";
+import {
+  SEASONS, RECIPES, ZONES, createCleanState, resolveSeatAction, stepSimulation, spawnCustomerAt, getSeatDef, completeDay,
+} from "../public/tycoon-engine.mjs";
+import { chooseEvent, triggerCrisisEvent } from "../public/tycoon-events.mjs";
+import { evaluateAchievements } from "../public/tycoon-achievements.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -81,18 +86,26 @@ test("no system emoji in the tycoon UI, engine, renderer, styles or the tycoon m
   assert.deepEqual(bad.map(([n, l]) => `cafe.html:${n}: ${l.trim().slice(0, 60)}`), []);
 });
 
-test("STYLE_GUIDE.md §6 modern minimal floating HUD typography & tokens (no legacy pixel fonts)", () => {
+test("STYLE_GUIDE.md §6 modern minimal floating HUD + MabinogiClassic accent & Noto Sans KR body typography", () => {
   const css = read("public/tycoon-v2.css");
+  const entryCss = read("public/invite-entry.css");
   assert.match(css, /--bg-canvas:\s*#f5f3ef/);
   assert.match(css, /--ink-primary:\s*#23211f/);
   assert.match(css, /--ink-muted:\s*#57534e/);
+  assert.match(css, /--font-body:[^;]*Noto Sans KR/);
+  assert.match(css, /--font-accent:[^;]*MabinogiClassic/);
+  assert.match(css, /font-family:\s*"MabinogiClassic"[\s\S]*font-display:\s*swap/);
+  assert.match(entryCss, /font-family:\s*"MabinogiClassic"[\s\S]*font-display:\s*swap/);
   assert.match(css, /backdrop-filter:\s*blur\(18px\)/);
-  assert.ok(!css.includes("TtukttakGamja"), "TtukttakGamja must not be used");
+  assert.ok(!css.includes("TtukttakGamja") && !entryCss.includes("TtukttakGamja"), "TtukttakGamja must not be used");
   assert.ok(!css.includes("Galmuri"), "legacy pixel font Galmuri must not be used");
   assert.match(css, /\.tv3-badge\s*\{[\s\S]*?font-family:\s*var\(--tv2-font-body\)/);
   assert.match(css, /\.tv3-float\s*\{[\s\S]*?font-family:\s*var\(--tv2-font-display\)/);
   assert.match(read("README.md"), /Noto Sans KR.*SIL OFL 1\.1/);
   assert.match(read("public/tycoon-v2.js"), /Noto Sans KR.*SIL OFL 1\.1/);
+  assert.match(read("public/tycoon-v2.js"), /MabinogiClassic/);
+  assert.ok(!read("app/cafe.html").includes("길모퉁이PC방"), "unified spacing: 길모퉁이 PC방 in cafe.html");
+  assert.ok(!read("lib/invite-gate.ts").includes("길모퉁이PC방"), "unified spacing: 길모퉁이 PC방 in invite-gate.ts");
 });
 
 test("ink tokens stay non-black across 3D palette, UI icons, and STYLE_GUIDE.md §6 HUD", () => {
@@ -132,4 +145,74 @@ test("staff work and guest checkouts are flagged auto (HUD ticker); the player's
   t.events = [];
   stepSimulation(t, 0.05, 1);
   assert.ok(t.events.some((e) => e.auto && /\+\d+G/.test(e.text)));
+});
+
+test("P0 WebGL crash isolation, pregame HUD guard, and P1 5-part onboarding customizer wiring", () => {
+  const html = read("app/cafe.html");
+  const ui = read("public/tycoon-v2.js");
+  assert.match(html, /id="tycoon-v2-root" class="is-pregame"/);
+  assert.match(html, /id="tv2-webgl-fallback"/);
+  assert.match(html, /id="tv2-ob-signboard"/);
+  assert.match(html, /id="tv2-ob-nametag"/);
+  assert.match(html, /id="tv2-ob-parts"/);
+  assert.match(html, /id="tv2-ob-rand"/);
+  assert.match(ui, /function createFallbackRenderer\(/);
+  assert.match(ui, /force_webgl_fail=1/);
+  assert.match(ui, /setPregame\(needsOnboarding\)/);
+  assert.match(ui, /tv2-ob-pattern-toggle/);
+  assert.match(ui, /Digit1: "build"/);
+  assert.match(ui, /e\.code === "KeyB"/);
+});
+
+test("wardrobe supports 6-hex legacy compatibility and 8-hex pattern + expression codes", () => {
+  assert.equal(AVATAR_WARDROBE.patterns.length, 6);
+  assert.equal(AVATAR_WARDROBE.expressions.length, 5);
+  assert.equal(encodeAvatarCode(normalizeAvatarCode("302410")), "302410");
+  assert.equal(encodeAvatarCode(normalizeAvatarCode("30241024")), "30241024");
+  const s = createCleanState({ avatar: "30241024", dayPhase: "prep" });
+  assert.equal(s.avatar, "30241024");
+  assert.equal(s.bossSkin, "custom");
+});
+
+test("situational achievements C-06, C-09, C-10, C-11, C-12 trigger under expected gameplay conditions", () => {
+  // C-09: 라면 마스터 (피크타임 13:00, 30초 내 라면 5건)
+  const rState = createCleanState();
+  rState.minutes = 13 * 60;
+  for (let i = 0; i < 5; i++) {
+    const sid = `st-${i}`;
+    rState.seatStates[sid] = { occupantId: `c${i}`, need: "order", recipeId: "cup_ramen", dirty: false };
+    resolveSeatAction(rState, sid, { byStaff: false, now: 1000 + i * 2000 });
+  }
+  assert.equal(Boolean(rState.meta.achv.done["C-09"]), true);
+
+  // C-10: 단호한 사장님 (진상 손님 강제종료·퇴장 처리)
+  const eState = createCleanState();
+  const seat = getSeatDef("st-0");
+  const guest = spawnCustomerAt(eState, seat);
+  guest.state = "sitting";
+  triggerCrisisEvent(eState, "rude", { at: eState.minutes });
+  eState.event.zoneId = "starter";
+  const evictRes = chooseEvent(eState, "evict");
+  assert.equal(evictRes.result, "evicted");
+  assert.equal(guest.state, "leaving");
+  assert.equal(eState.seatStates["st-0"].occupantId, null);
+  assert.equal(Boolean(eState.meta.achv.done["C-10"]), true);
+
+  // C-06 + C-11: 잔고 10G 이하 위기 후 흑자 전환 + 전 좌석 Lv.3 무고장·무컴플레인
+  const dState = createCleanState();
+  dState.gold = 5;
+  stepSimulation(dState, 0.05, 10);
+  assert.equal(dState.ledger.minGold, 5);
+  dState.gold = 1000;
+  dState.ledger.inc.pc = 1200;
+  dState.unlockedZones = ZONES.map((z) => z.id);
+  for (const z of ZONES) dState.zonePcTier[z.id] = 3;
+  completeDay(dState, { nextPhase: "prep" });
+  assert.equal(Boolean(dState.meta.achv.done["C-06"]), true);
+  assert.equal(Boolean(dState.meta.achv.done["C-11"]), true);
+
+  // C-12: 골목 단골손님 (동네 PC방 10곳 방문 및 방명록 작성)
+  dState.meta.stats.alleyVisits = 10;
+  evaluateAchievements(dState);
+  assert.equal(Boolean(dState.meta.achv.done["C-12"]), true);
 });

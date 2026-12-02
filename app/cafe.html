@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F7EFE5">
   <meta name="description" content="포근한 파스텔 로우폴리 3D 동네 PC방 타이쿤. 매장을 확장하고 매점·알바·미니게임을 함께 즐겨보세요.">
-  <meta property="og:title" content="길모퉁이PC방 · 코지 로우폴리 3D 타이쿤">
+  <meta property="og:title" content="길모퉁이 PC방 · 코지 로우폴리 3D 타이쿤">
   <meta property="og:description" content="포근한 파스텔 감성 동네 PC방을 운영하고 라면과 미니게임 한 판 하고 가요.">
   <link rel="icon" href="./icons.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
@@ -32,9 +32,19 @@
   <title>길모퉁이 PC방 타이쿤 · 코지 로우폴리 3D 경영 게임</title>
 </head>
 <body class="cafe-fullscreen tycoon-v2-mode">
-  <div id="tycoon-v2-root">
+  <div id="tycoon-v2-root" class="is-pregame">
     <canvas id="tycoon-v2-canvas" aria-label="길모퉁이 PC방 타이쿤 게임 화면"></canvas>
     <div class="tv2-fx-layer" id="tv2-fx-layer" aria-hidden="true"></div>
+    <div class="tv2-card tv2-webgl-fallback" id="tv2-webgl-fallback" role="alert" hidden>
+      <div class="tv2-webgl-fallback-body">
+        <i class="lp-icon" data-icon="warn" data-s="1"></i>
+        <span>3D 화면을 불러오지 못했습니다. 브라우저 설정에서 하드웨어 가속을 활성화해 주세요.</span>
+      </div>
+      <div class="tv2-webgl-fallback-actions">
+        <button class="tv2-btn is-mint" id="tv2-webgl-retry" type="button">다시 시도</button>
+        <button class="tv2-btn" id="tv2-webgl-settings" type="button">설정 열기</button>
+      </div>
+    </div>
 
     <header class="tv2-topbar">
       <div class="tv2-card tv2-hud-left">
@@ -102,8 +112,6 @@
       </div>
     </aside>
 
-    <footer class="tv2-page-credits">3D: <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a> (MIT)</footer>
-
     <nav class="tv2-card tv2-dock" aria-label="타이쿤 핵심 관리 메뉴">
       <button class="tv2-tab" type="button" data-tab="build" aria-selected="false"><i class="lp-icon" data-icon="build" data-s="1"></i><span>배치</span></button>
       <button class="tv2-tab" type="button" data-tab="menu" aria-selected="false"><i class="lp-icon" data-icon="menu" data-s="1"></i><span>매점</span></button>
@@ -122,19 +130,38 @@
     </section>
 
     <div class="tv2-modal-wrap" id="tv2-onboarding" hidden>
-      <div class="tv2-card tv2-modal">
+      <div class="tv2-card tv2-modal tv2-modal-wide tv2-ob-modal">
         <h2><i class="lp-icon" data-icon="party" data-s="1"></i> 길모퉁이 PC방 그랜드 오픈!</h2>
         <p>6석 작은 동네 PC방에서 시작해 31석 파티라운지로 키워보세요. 매일 임대료·전기세·일급이 나가니 손익을 꼼꼼히! (개업 1–2일차 임대료 면제)</p>
         <div class="tv2-onboard-preview">
-          <span class="tv2-onboard-stage"><canvas id="tv2-onboard-canvas" width="162" height="216" aria-hidden="true"></canvas></span>
-          <div class="tv2-onboard-form">
-            <div class="tv2-onboard-row">
-              <button class="tv2-mini-btn" id="tv2-ob-prev" type="button" aria-label="이전 종족"><i class="lp-icon" data-icon="arrow_l" data-s="1"></i> 종족</button>
-              <button class="tv2-mini-btn" id="tv2-ob-next" type="button" aria-label="다음 종족">종족 <i class="lp-icon" data-icon="arrow_r" data-s="1"></i></button>
-              <button class="tv2-btn is-pink" id="tv2-ob-rand" type="button"><i class="lp-icon" data-icon="dice" data-s="1"></i> 랜덤</button>
+          <div class="tv2-onboard-stage-wrap">
+            <div class="tv2-ob-signboard" id="tv2-ob-signboard">길모퉁이 PC방</div>
+            <div class="tv2-ob-stage-box">
+              <div class="tv2-ob-nametag" id="tv2-ob-nametag">사장님</div>
+              <span class="tv2-onboard-stage"><canvas id="tv2-onboard-canvas" width="162" height="216" aria-hidden="true"></canvas></span>
             </div>
-            <input class="tv2-input" id="tv2-ob-shop" type="text" maxlength="14" value="길모퉁이 PC방" placeholder="PC방 이름" aria-label="PC방 이름">
-            <input class="tv2-input" id="tv2-ob-owner" type="text" maxlength="12" value="사장님" placeholder="사장님 닉네임" aria-label="사장님 닉네임">
+            <button class="tv2-btn tv2-ob-rand-btn" id="tv2-ob-rand" type="button"><i class="lp-icon" data-icon="dice" data-s="1"></i><span>전체 랜덤</span></button>
+          </div>
+          <div class="tv2-onboard-form">
+            <div class="tv2-ob-parts" id="tv2-ob-parts"></div>
+            <div class="tv2-ob-fields">
+              <div class="tv2-field">
+                <div class="tv2-field-head">
+                  <label class="tv2-field-label" for="tv2-ob-shop"><i class="lp-icon" data-icon="store" data-s="1"></i><span>PC방 이름</span></label>
+                  <span class="tv2-char-count" id="tv2-ob-shop-count">0 / 14자</span>
+                </div>
+                <input class="tv2-input" id="tv2-ob-shop" type="text" maxlength="14" value="" placeholder="예: 모퉁이 24시 PC방" aria-label="PC방 이름" autocomplete="off">
+                <small class="tv2-field-msg" id="tv2-ob-shop-msg">한글·영문·숫자·공백·-만 입력 가능 (비우면 기본 이름)</small>
+              </div>
+              <div class="tv2-field">
+                <div class="tv2-field-head">
+                  <label class="tv2-field-label" for="tv2-ob-owner"><i class="lp-icon" data-icon="owner" data-s="1"></i><span>사장님(캐릭터) 이름</span></label>
+                  <span class="tv2-char-count" id="tv2-ob-owner-count">0 / 12자</span>
+                </div>
+                <input class="tv2-input" id="tv2-ob-owner" type="text" maxlength="12" value="" placeholder="예: 김사장" aria-label="사장님(캐릭터) 이름" autocomplete="off">
+                <small class="tv2-field-msg" id="tv2-ob-owner-msg">한글·영문·숫자·공백·-만 입력 가능 (비우면 기본 이름)</small>
+              </div>
+            </div>
           </div>
         </div>
         <button class="tv2-btn is-mint tv2-cta" id="tv2-ob-start" type="button">300 G로 개업하기!</button>
@@ -213,7 +240,7 @@
           <path d="M174 834h4v4h-4z M372 757h5v5h-5z M951 819h4v4h-4z M1341 749h5v5h-5z"/>
         </g>
       </svg>
-      <h2 class="pc-sr-only" id="pc-title" tabindex="-1">길모퉁이PC방 바탕화면</h2>
+      <h2 class="pc-sr-only" id="pc-title" tabindex="-1">길모퉁이 PC방 바탕화면</h2>
       <div class="pc-shortcuts" aria-label="바탕화면 바로가기">
         <button class="pc-shortcut" type="button" data-launcher><span class="pc-app-icon sage"><svg aria-hidden="true"><use href="./icons.svg#game"/></svg></span>게임 런처</button>
         <button class="pc-shortcut" type="button" data-open="snacks"><span class="pc-app-icon cream"><svg aria-hidden="true"><use href="./icons.svg#bowl"/></svg></span>매점 2.0</button>
@@ -705,7 +732,7 @@
       <p class="panel-copy" id="coupon-guide">하루 착석 시간 30분을 채운 뒤 도장을 받으면 오늘 도장 1개와 50 G를 얻어요. 도장 10개로 매점에서 단골 복숭아 에이드를 교환할 수 있어요.</p>
       <div class="ux u353" id="coupon-card">
         <div class="u353-cd"><div class="u353-in">
-          <div class="u353-fr"><div class="u353-tt"><b>길모퉁이PC방</b><span>도장을 모아 단골 메뉴를 주문하세요.</span></div><div class="u353-gd" aria-hidden="true"></div></div>
+          <div class="u353-fr"><div class="u353-tt"><b>길모퉁이 PC방</b><span>도장을 모아 단골 메뉴를 주문하세요.</span></div><div class="u353-gd" aria-hidden="true"></div></div>
           <div class="u353-bk" aria-hidden="true"><svg aria-hidden="true"><use href="./icons.svg#bowl"/></svg><b>교환 쿠폰 완성!</b><span>매점 주문에서 쿠폰을 적용해 주세요.</span></div>
         </div></div>
         <span class="u353-stp" aria-hidden="true">◆</span>
