@@ -43,3 +43,15 @@
 - `/renewal-slice` 픽셀 프로토타입 페이지는 `worker/index.ts:12` 가 서빙 → 삭제 여부는 사용자 결정 필요
 - `public/pc-wallpaper-cozy.png`(2.8MB) 등 미니게임 셸이 쓰는 픽셀 이미지는 남아 있음(셸 리디자인 시 함께 교체)
 - 로컬에선 초대 게이트(D1·관리자 비밀번호) 때문에 실서버 대신 정적 미리보기로만 검증함
+
+## 코드 감사 후속 정리 (2026-12-02, 사용자 확인 후 `main` 직접 반영)
+외부 감사 리포트(`neon_pcbang_code_audit.md`)를 코드와 대조한 뒤 확인된 항목만 반영.
+- **모달 스크롤**: `openSheet()` 에서 탭을 바꿔 열 때 `#tv2-sheet-body` 스크롤을 맨 위로 초기화. 옷장 파츠 변경 재렌더 시에는 스크롤 위치 유지.
+- **마비옛체 자체 호스팅**: `public/fonts/MabinogiClassicR.woff2` 추가, `tycoon-v2.css` `@font-face` 1순위 로컬 + CDN 폴백, `cafe.html` 에 `preload`. (초대 화면 `invite-entry.css` 는 CSP `font-src` 때문에 CDN 유지)
+- **옷장 = 온보딩 5파츠 구조**: `머리`(`HEAD_PRESETS` 공유) / `몸통` / `몸 무늬`(ON·OFF) / `표정` / `모자`·`악세사리`. 사람일 때만 `머리색` 추가. 제목의 "11종족 × 16의상" 제거. 기존 조합은 전부 그대로 선택 가능.
+- **기본 사장님 = 토끼로 문구 통일**: 히든 업적 `H-01` → "토끼가 사장". 저장 키 `bossSkin: "cat"` 과 `catDays` 는 세이브 호환을 위해 유지.
+- **띄어쓰기**: "파티라운지" → "파티 라운지" (`cafe.html`, `NEIGHBOR_SHOPS`).
+- **앱 아이콘**: `favicon.ico`, `favicon-16x16/32x32.png`, `apple-touch-icon.png`, `icon-192/512.png`, `site.webmanifest` 추가 및 `cafe.html` `<head>` 연결, `theme-color` `#b7dcfa`.
+- **반영하지 않은 감사 항목**: "미사용 36개 파일 삭제"(실제로는 `/renewal-slice`·초대 게이트·매점 API·테스트가 참조, 지울 파일 없음), `H-04` 깨진 문자(코드에는 없음), `badge()` 리플로우(이미 캐시됨). 3D 에셋 교체·실제 유저 매장 방문은 보류.
+- **수리 말풍선이 화면을 날아다니던 버그**: `.tv3-bubble.is-repair`/`.is-fusebox` 의 `tv3-alert` 키프레임이 `transform` 을 써서 배지 위치(인라인 `translate3d`)를 덮어썼음 → 위치와 무관한 `box-shadow` 링 깜빡임으로 교체 (`tycoon-v2.css`).
+- **강아지 귀가 거꾸로 달린 버그**: `earParts()` 의 강아지 귀 기울기 부호가 반대여서 윗끝이 바깥으로 벌어졌음 → 윗끝이 머리 쪽, 아랫끝이 바깥으로 처지도록 수정 (`tycoon-renderer.js`).

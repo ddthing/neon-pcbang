@@ -144,7 +144,7 @@ export const ACHIEVEMENTS = [
     progress: (s) => s.meta.stats.alleyVisits || 0, reward: { type: "perk", also: { type: "title", id: "골목 단골손님" } } },
 
   // 히든
-  { id: "H-01", cat: "hidden", title: "고양이가 사장", desc: "고양이 사장님 모습으로 30일 영업", hint: "사장님의 모습을 바꾸지 않고 오래 버텨 보세요", goal: 30,
+  { id: "H-01", cat: "hidden", title: "토끼가 사장", desc: "기본 토끼 사장님 모습으로 30일 영업", hint: "사장님의 모습을 바꾸지 않고 오래 버텨 보세요", goal: 30,
     progress: (s) => s.meta.stats.catDays, reward: { type: "regular", id: "town:mochi" } },
   { id: "H-02", cat: "hidden", title: "벼랑 끝", desc: "잔고 −400G 이하에서 폐업 없이 0G 이상 회복", hint: "가장 깊은 적자에서 살아 돌아오기", goal: 1,
     dayCheck: (s) => (s.econ?.lowestGold ?? 0) <= -400 && s.gold >= 0, reward: { type: "perkUnlock", id: "grit" } },

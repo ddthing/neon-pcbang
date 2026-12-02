@@ -167,7 +167,7 @@ const ACC_PRESETS = [
 
 const NEIGHBOR_SHOPS = [
   { id: "nb-star", shop_name: "별빛골목 PC방", owner_name: "루나", level: 4, rep: 4.8, spec: "16석 커플·길드석 운영 중", snack: "김치 컵라면" },
-  { id: "nb-mint", shop_name: "민트초코 e스포츠", owner_name: "민트", level: 6, rep: 4.9, spec: "25석 풀옵션 파티라운지", snack: "아샷추 라지" },
+  { id: "nb-mint", shop_name: "민트초코 e스포츠", owner_name: "민트", level: 6, rep: 4.9, spec: "25석 풀옵션 파티 라운지", snack: "아샷추 라지" },
   { id: "nb-cozy", shop_name: "모퉁이 24시 본점", owner_name: "코코", level: 3, rep: 4.5, spec: "1인 집중 부스 방음 특화", snack: "치즈볶이" },
   { id: "nb-honey", shop_name: "꿀밤 라면카페", owner_name: "달곰", level: 5, rep: 4.7, spec: "매점 전 레시피 Lv.5 달성", snack: "바삭 붕어빵" },
 ];
@@ -334,6 +334,7 @@ function initTycoonV2() {
   let activeNpc = null;
   let wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
   let wardrobeDir = "down";
+  let wardrobeLastPattern = 1;
   let audioCtx = null;
   let ledgerOpen = false;
   let cookSession = null;
@@ -704,6 +705,9 @@ function initTycoonV2() {
     syncBackdrop();
     renderHud();
     renderSheet();
+    // 탭을 바꿔 열 때는 항상 맨 위에서 시작
+    const sheetBody = document.getElementById("tv2-sheet-body");
+    if (sheetBody) sheetBody.scrollTop = 0;
   }
 
   function closeSheet() {
@@ -966,7 +970,7 @@ function initTycoonV2() {
       body.append(grid);
       for (const [cvs, typeId] of faces) paintChibi(cvs, state.avatar, { look: lookForStaff(typeId), dir: "down", pose: "idle", framing: "bust" }, 56, 56);
     } else if (activeTab === "wardrobe") {
-      setIconLabel(title, "wardrobe", "사장님 캐릭터 옷장 (11종족 × 16의상)", 1);
+      setIconLabel(title, "wardrobe", "사장님 캐릭터 옷장", 1);
       const top = document.createElement("div");
       top.className = "tv2-wardrobe-top";
       const stage = document.createElement("span");
@@ -1011,7 +1015,8 @@ function initTycoonV2() {
       const catBtn = document.createElement("button");
       catBtn.type = "button";
       catBtn.className = "tv2-btn" + (bossSkin(state) === "cat" ? " is-mint" : "");
-      setIconLabel(catBtn, "cat", bossSkin(state) === "cat" ? "기본 토끼 사장님 사용 중" : "기본 토끼 사장님으로 되돌리기");
+      // 저장 키는 호환을 위해 "cat"을 유지하지만, 기본 사장님의 실제 모습은 토끼다.
+      setIconLabel(catBtn, "owner", bossSkin(state) === "cat" ? "기본 토끼 사장님 사용 중" : "기본 토끼 사장님으로 되돌리기");
       catBtn.addEventListener("click", () => {
         state.bossSkin = "cat";
         persistLocalSave(state); renderHud(); renderSheet();
@@ -1023,35 +1028,70 @@ function initTycoonV2() {
       const previewDir = wardrobeDir;
       startIdleChibi(cvs, () => [previewCode, { role: "boss", catBoss: false, dir: previewDir, pose: "idle", framing: "full" }], 108, 144);
 
-      const parts = [
-        ["종족", "skin", AVATAR_WARDROBE.skins],
-        ...(wardrobeCfg.skin === 0 ? [["헤어", "hair", AVATAR_WARDROBE.hairs], ["머리색", "hairColor", AVATAR_WARDROBE.hairColors]] : []),
-        ["몸통", "outfit", AVATAR_WARDROBE.outfits],
-        ["몸 무늬", "pattern", AVATAR_WARDROBE.patterns],
-        ["표정", "expression", AVATAR_WARDROBE.expressions],
-        ["모자", "headset", AVATAR_WARDROBE.headsets],
-        ["소품", "accessory", AVATAR_WARDROBE.accessories],
-      ];
-      for (const [label, key, list] of parts) {
+      // 온보딩 캐릭터 생성창과 같은 5파츠 구조: 머리 / 몸통 / 몸 무늬 / 표정 / 악세사리
+      const commitWardrobe = () => {
+        state.avatar = encodeAvatarCode(wardrobeCfg);
+        state.bossSkin = "custom";
+        // 재렌더로 목록이 다시 만들어져도 누르던 파츠 줄이 화면에서 달아나지 않게 스크롤 유지
+        const keepScroll = body.scrollTop;
+        persistLocalSave(state); renderHud(); renderSheet();
+        body.scrollTop = keepScroll;
+      };
+      const addStepper = (label, text, onStep, extra = null) => {
         const row = document.createElement("div");
         row.className = "tv2-stepper";
-        const idx = (wardrobeCfg[key] || 0) % list.length;
-        const step = (delta) => {
-          wardrobeCfg[key] = ((wardrobeCfg[key] || 0) + delta + list.length) % list.length;
-          state.avatar = encodeAvatarCode(wardrobeCfg);
-          state.bossSkin = "custom";
-          persistLocalSave(state); renderHud(); renderSheet();
-        };
-        const prev = document.createElement("button"); prev.type = "button"; prev.className = "tv2-mini-btn"; prev.append(iconEl("arrow_l", 1)); prev.setAttribute("aria-label", "이전");
-        const next = document.createElement("button"); next.type = "button"; next.className = "tv2-mini-btn"; next.append(iconEl("arrow_r", 1)); next.setAttribute("aria-label", "다음");
-        prev.addEventListener("click", () => step(-1));
-        next.addEventListener("click", () => step(1));
-        row.innerHTML = `<strong>${label}</strong>`;
+        const strong = document.createElement("strong");
+        strong.textContent = label;
+        const prev = document.createElement("button"); prev.type = "button"; prev.className = "tv2-mini-btn"; prev.append(iconEl("arrow_l", 1)); prev.setAttribute("aria-label", `${label} 이전`);
+        const next = document.createElement("button"); next.type = "button"; next.className = "tv2-mini-btn"; next.append(iconEl("arrow_r", 1)); next.setAttribute("aria-label", `${label} 다음`);
+        prev.addEventListener("click", () => { onStep(-1); commitWardrobe(); });
+        next.addEventListener("click", () => { onStep(1); commitWardrobe(); });
         const nameSpan = document.createElement("span");
-        nameSpan.textContent = `${list[idx].name} (${idx + 1}/${list.length})`;
-        row.append(prev, nameSpan, next);
+        nameSpan.textContent = text;
+        row.append(strong, prev, nameSpan, next);
+        if (extra) { row.classList.add("has-toggle"); row.append(extra); }
         body.append(row);
-      }
+      };
+      const addListStepper = (label, key, list) => {
+        const idx = (wardrobeCfg[key] || 0) % list.length;
+        addStepper(label, `${list[idx].name} (${idx + 1}/${list.length})`, (delta) => {
+          wardrobeCfg[key] = ((wardrobeCfg[key] || 0) + delta + list.length) % list.length;
+        });
+      };
+
+      // 머리: 종족 귀 + 사람 헤어를 한 줄로 (온보딩 HEAD_PRESETS 공유)
+      const headIdx = Math.max(0, HEAD_PRESETS.findIndex((p) => p.skin === wardrobeCfg.skin && (p.skin !== 0 || p.hair === wardrobeCfg.hair)));
+      addStepper("머리", `${HEAD_PRESETS[headIdx].label} (${headIdx + 1}/${HEAD_PRESETS.length})`, (delta) => {
+        const nextHead = HEAD_PRESETS[(headIdx + delta + HEAD_PRESETS.length) % HEAD_PRESETS.length];
+        wardrobeCfg.skin = nextHead.skin;
+        wardrobeCfg.hair = nextHead.hair;
+      });
+      if (wardrobeCfg.skin === 0) addListStepper("머리색", "hairColor", AVATAR_WARDROBE.hairColors);
+      addListStepper("몸통", "outfit", AVATAR_WARDROBE.outfits);
+
+      // 몸 무늬: ON·OFF 토글 + 무늬 종류
+      const patterns = AVATAR_WARDROBE.patterns;
+      const patOn = (wardrobeCfg.pattern || 0) > 0;
+      const patToggle = document.createElement("button");
+      patToggle.type = "button";
+      patToggle.className = "tv2-mini-btn";
+      patToggle.textContent = patOn ? "ON" : "OFF";
+      patToggle.setAttribute("aria-pressed", String(patOn));
+      patToggle.setAttribute("aria-label", "몸 무늬 켜기·끄기");
+      patToggle.addEventListener("click", () => {
+        if (patOn) { wardrobeLastPattern = wardrobeCfg.pattern; wardrobeCfg.pattern = 0; }
+        else wardrobeCfg.pattern = Math.min(wardrobeLastPattern || 1, patterns.length - 1);
+        commitWardrobe();
+      });
+      addStepper("몸 무늬", patOn ? `${patterns[wardrobeCfg.pattern % patterns.length].name} (${wardrobeCfg.pattern}/${patterns.length - 1})` : "무늬 없음", (delta) => {
+        const count = patterns.length - 1;
+        const cur = patOn ? wardrobeCfg.pattern : (delta > 0 ? 0 : 1);
+        wardrobeCfg.pattern = ((cur - 1 + delta + count) % count) + 1;
+      }, patToggle);
+
+      addListStepper("표정", "expression", AVATAR_WARDROBE.expressions);
+      addListStepper("모자", "headset", AVATAR_WARDROBE.headsets);
+      addListStepper("악세사리", "accessory", AVATAR_WARDROBE.accessories);
     } else if (activeTab === "stats") {
       title.textContent = "경영 통계 · 손익 · 랭킹";
       const grid = document.createElement("div");
