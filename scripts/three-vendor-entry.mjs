@@ -7,5 +7,5 @@ export {
   MeshStandardMaterial, MeshBasicMaterial,
   BoxGeometry, CylinderGeometry, SphereGeometry, ConeGeometry, IcosahedronGeometry, DodecahedronGeometry,
   PlaneGeometry, TorusGeometry, CircleGeometry, CapsuleGeometry,
-  PCFShadowMap, SRGBColorSpace, DoubleSide, DynamicDrawUsage, MathUtils, REVISION,
+  PCFShadowMap, SRGBColorSpace, NeutralToneMapping, DoubleSide, DynamicDrawUsage, MathUtils, REVISION,
 } from "three";

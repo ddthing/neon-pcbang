@@ -1,0 +1,287 @@
+// 길모퉁이 PC방 — 코지 파스텔 로우폴리 UI 아이콘 (3D 디오라마와 같은 면 분할 · 왼쪽 위 햇빛).
+// 24×24 벡터 정의 한 벌. 다각형은 중심에서 삼각형 부채꼴로 쪼개고, 각 면이 바라보는 방향과
+// 햇빛(왼쪽 위)의 내적으로 밝기를 정해 flat-shaded 로우폴리처럼 보이게 한다.
+// 외곽선은 순흑 대신 소프트 플럼 잉크(#4A3A48). 시스템 이모지 대신 이 아이콘만 쓴다.
+
+export const ICON_PALETTE = {
+  ink: "#4A3A48",
+  inkSoft: "#7A6878",
+  ivory: "#FFF8F0",
+  cream: "#F7EFE5",
+  wood: "#E6CCB2",
+  woodDeep: "#C89F7B",
+  cocoa: "#9A7058",
+  lavender: "#C8B6E2",
+  lavenderDeep: "#A895CF",
+  pink: "#F4C2D7",
+  rose: "#EE9BB5",
+  mint: "#B8E0D2",
+  mintDeep: "#86C7AE",
+  butter: "#F7D478",
+  honey: "#E9B949",
+  peach: "#F6C9A8",
+  apricot: "#F2A477",
+  coral: "#EC8E8E",
+  sky: "#CFE6F5",
+  skyDeep: "#9EC5E4",
+  slate: "#A99BC0",
+};
+const K = ICON_PALETTE;
+
+/** 햇빛 방향 (화면 좌표, 왼쪽 위) — tycoon-renderer.js 의 주광 sun.position(-14, 26, 16) 과 같은 쪽 */
+const LIGHT = [-0.7071, -0.7071];
+
+// ── 작은 도형 도우미 ──────────────────────────────────────────────
+const pts = (...n) => { const out = []; for (let i = 0; i < n.length; i += 2) out.push([n[i], n[i + 1]]); return out; };
+function ngon(cx, cy, r, n, rot = -Math.PI / 2, ry = r) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = rot + (i / n) * Math.PI * 2;
+    out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * ry]);
+  }
+  return out;
+}
+function starPts(cx, cy, ro, ri, n, rot = -Math.PI / 2) {
+  const out = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = rot + (i / (n * 2)) * Math.PI * 2;
+    const r = i % 2 ? ri : ro;
+    out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+  }
+  return out;
+}
+function gearPts(cx, cy, ro, ri, teeth) {
+  const out = [];
+  const step = (Math.PI * 2) / teeth;
+  for (let i = 0; i < teeth; i++) {
+    const a = -Math.PI / 2 + i * step;
+    out.push(
+      [cx + Math.cos(a - step * 0.36) * ri, cy + Math.sin(a - step * 0.36) * ri],
+      [cx + Math.cos(a - step * 0.2) * ro, cy + Math.sin(a - step * 0.2) * ro],
+      [cx + Math.cos(a + step * 0.2) * ro, cy + Math.sin(a + step * 0.2) * ro],
+      [cx + Math.cos(a + step * 0.36) * ri, cy + Math.sin(a + step * 0.36) * ri],
+    );
+  }
+  return out;
+}
+/** 원호 위의 점 n개 (도 단위, a0 → a1) */
+function arc(cx, cy, r, a0, a1, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = ((a0 + ((a1 - a0) * i) / (n - 1)) * Math.PI) / 180;
+    out.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+  }
+  return out;
+}
+const rect = (x, y, w, h) => pts(x, y, x + w, y, x + w, y + h, x, y + h);
+
+/** 면 분할 다각형 (별 모양 = 중심에서 모든 꼭짓점이 보이는 다각형) */
+const P = (c, p, o = {}) => ({ t: "poly", c, p, ...o });
+/** 단색 면 (등각 큐브 면처럼 이미 면이 나뉜 도형) */
+const F = (c, p, o = {}) => ({ t: "flat", c, p, ...o });
+/** 선 (김·손잡이·파도) */
+const L = (c, p, w = 1.6) => ({ t: "line", c, p, w });
+/** 외곽선 없는 작은 점 (눈·씨앗) */
+const D = (c, cx, cy, r, n = 6) => ({ t: "flat", c, p: ngon(cx, cy, r, n), o: false });
+
+/** 등각 큐브: 윗면 밝게 · 왼쪽면 기본 · 오른쪽면 그늘 */
+function isoCube(cx, top, w, h, base, lightC, darkC) {
+  const hw = w / 2, q = w / 4;
+  return [
+    F(lightC, pts(cx, top, cx + hw, top + q, cx, top + 2 * q, cx - hw, top + q)),
+    F(base, pts(cx - hw, top + q, cx, top + 2 * q, cx, top + 2 * q + h, cx - hw, top + q + h)),
+    F(darkC, pts(cx, top + 2 * q, cx + hw, top + q, cx + hw, top + q + h, cx, top + 2 * q + h)),
+  ];
+}
+
+const heartShape = pts(12, 21, 3.2, 12.6, 2.3, 8, 4.2, 4.3, 8, 3.2, 12, 6.4, 16, 3.2, 19.8, 4.3, 21.7, 8, 20.8, 12.6);
+const speaker = P(K.lavender, pts(3, 9, 7.5, 9, 12.5, 4, 12.5, 20, 7.5, 15, 3, 15), { cx: 8, cy: 12 });
+const bowlBody = (c) => P(c, pts(3, 11, 21, 11, 19.5, 16, 15.5, 20.5, 8.5, 20.5, 4.5, 16), { cx: 12, cy: 12.5 });
+
+// prettier-ignore
+export const ICONS = {
+  gold: [P(K.butter, ngon(12, 12, 10, 8, -Math.PI / 8)), P(K.honey, ngon(12, 12, 5.2, 4)), D(K.ivory, 10.4, 10.2, 1.1, 4)],
+  heart: [P(K.rose, heartShape, { cx: 12, cy: 10.5 }), D(K.ivory, 7.4, 7.6, 1.3, 5)],
+  heart_empty: [P(K.cream, heartShape, { cx: 12, cy: 10.5 })],
+  star: [P(K.butter, starPts(12, 12.8, 10.6, 4.7, 5))],
+  spring: [P(K.pink, starPts(12, 12, 10, 6.2, 5)), P(K.butter, ngon(12, 12, 3.2, 6))],
+  summer: [P(K.apricot, starPts(12, 12, 10.8, 7.4, 8)), P(K.butter, ngon(12, 12, 5.4, 8))],
+  autumn: [P(K.apricot, pts(12, 2, 16.5, 7, 21, 8, 18, 13, 19, 18, 12, 16.5, 5, 18, 6, 13, 3, 8, 7.5, 7), { cx: 12, cy: 10.5 }), L(K.cocoa, pts(12, 16.5, 12, 22), 1.8)],
+  winter: [P(K.skyDeep, starPts(12, 12, 10.6, 4.2, 6)), D(K.ivory, 12, 12, 2, 6)],
+  pause: [P(K.lavender, rect(5.5, 4.5, 4.5, 15)), P(K.lavender, rect(14, 4.5, 4.5, 15))],
+  play: [P(K.mintDeep, pts(7, 3.8, 19.5, 12, 7, 20.2))],
+  ff: [P(K.mintDeep, pts(3, 5, 12, 12, 3, 19)), P(K.mintDeep, pts(11.5, 5, 20.5, 12, 11.5, 19))],
+  pin: [P(K.coral, pts(12, 22, 6.4, 13.6, 5, 9, 6.5, 4.8, 10, 2.5, 14, 2.5, 17.5, 4.8, 19, 9, 17.6, 13.6), { cx: 12, cy: 9 }), F(K.ivory, ngon(12, 9, 2.6, 6))],
+  fire: [P(K.apricot, pts(12, 2, 16, 7, 19, 11, 18.5, 16, 15.5, 20.5, 12, 21.6, 8.5, 20.5, 5.5, 16, 5, 11.5, 8, 8.8, 9.6, 5.4), { cx: 12, cy: 13.5 }), P(K.butter, pts(12, 10.5, 15, 14.3, 14.5, 18, 12, 20, 9.5, 18, 9, 14.6), { o: false })],
+  hammer: [P(K.wood, pts(10, 10, 13, 10, 13, 21.5, 10, 21.5)), P(K.slate, pts(4.5, 4, 15, 4, 17.5, 6.5, 17.5, 8.5, 15, 11, 4.5, 11, 3, 9.5, 3, 5.5))],
+  chat: [P(K.mint, pts(3, 5, 5, 3, 19, 3, 21, 5, 21, 14, 19, 16, 11, 16, 6, 20.5, 7, 16, 5, 16, 3, 14), { cx: 12, cy: 9.5 }), D(K.ink, 8, 9.6, 1.3), D(K.ink, 12, 9.6, 1.3), D(K.ink, 16, 9.6, 1.3)],
+  gift: [P(K.pink, rect(4.5, 10.5, 15, 10.5)), P(K.rose, rect(3, 7, 18, 4)), F(K.butter, rect(10.5, 7, 3, 14)), P(K.butter, pts(12, 7, 6.5, 2.6, 7.5, 7)), P(K.butter, pts(12, 7, 17.5, 2.6, 16.5, 7))],
+  dice: [...isoCube(12, 2.5, 17, 9, "#F1E6F6", K.ivory, "#DCCDEA"), D(K.ink, 12, 6.8, 1.3), D(K.ink, 7, 12.6, 1.1), D(K.ink, 9, 16.6, 1.1), D(K.ink, 15, 16.6, 1.1), D(K.ink, 17, 12.6, 1.1)],
+  cat: [P(K.peach, pts(4, 9, 5, 2.8, 9.5, 6.8, 14.5, 6.8, 19, 2.8, 20, 9, 20.6, 14, 17, 19, 12, 20.6, 7, 19, 3.4, 14), { cx: 12, cy: 12.5 }), D(K.ink, 8.8, 12.4, 1.2), D(K.ink, 15.2, 12.4, 1.2), F(K.rose, pts(10.8, 15, 13.2, 15, 12, 16.4), { o: false })],
+  sound: [speaker, L(K.ink, pts(15.5, 8.5, 17.2, 10.5, 17.2, 13.5, 15.5, 15.5)), L(K.ink, pts(18.3, 5.5, 21, 9, 21, 15, 18.3, 18.5))],
+  mute: [speaker, L(K.coral, pts(15.5, 8.5, 21.5, 15.5), 2.2), L(K.coral, pts(21.5, 8.5, 15.5, 15.5), 2.2)],
+  joystick: [P(K.lavender, pts(3.5, 16, 20.5, 16, 21.5, 19, 19.5, 21.5, 4.5, 21.5, 2.5, 19)), F(K.slate, rect(11, 8, 2.2, 8.5)), P(K.coral, ngon(12.1, 6.5, 3.8, 7)), D(K.butter, 17.5, 18.6, 1.3)],
+  trash: [P(K.lavender, pts(5.8, 8.5, 18.2, 8.5, 17, 21.5, 7, 21.5)), P(K.lavenderDeep, rect(3.5, 5.2, 17, 3.3)), F(K.lavenderDeep, rect(9.5, 2.8, 5, 2.4)), L(K.inkSoft, pts(10, 11.5, 10.3, 18.5), 1.3), L(K.inkSoft, pts(14, 11.5, 13.7, 18.5), 1.3)],
+  bowl: [L(K.woodDeep, pts(13.5, 9.5, 20.5, 2.2), 1.6), L(K.woodDeep, pts(16, 9.5, 22, 3.6), 1.6), P(K.butter, pts(4.2, 11, 7, 8.6, 17, 8.6, 19.8, 11), { o: false }), bowlBody(K.coral)],
+  tea: [P(K.mint, pts(4.5, 9, 16.5, 9, 15.5, 20.5, 5.5, 20.5)), L(K.ink, pts(16.4, 11, 19.5, 11.6, 19.5, 15, 16, 16.8), 1.6), L(K.inkSoft, pts(8.5, 7, 9.5, 5, 8.5, 3), 1.3), L(K.inkSoft, pts(12.5, 7, 13.5, 5, 12.5, 3), 1.3)],
+  pan: [P(K.woodDeep, pts(15.5, 11.5, 22, 9.4, 22.8, 11.6, 16.5, 14.6)), P(K.slate, ngon(9.5, 13, 7, 8)), P(K.ivory, ngon(9.5, 13, 3.8, 7), { o: false }), D(K.butter, 9.5, 13, 1.8, 6)],
+  fish: [P(K.skyDeep, pts(17.5, 12, 22, 7, 22, 17)), P(K.sky, pts(2.5, 12, 7, 7.2, 13.5, 6.4, 18, 9.5, 18, 14.5, 13.5, 17.6, 7, 16.8), { cx: 10.5, cy: 12 }), D(K.ink, 7, 11, 1.2)],
+  drumstick: [F(K.ivory, pts(12.5, 13.6, 14.6, 11.4, 19.6, 16.4, 17.6, 18.4)), P(K.ivory, ngon(19.6, 18.6, 2.4, 6)), P(K.apricot, pts(5, 6, 9, 2.8, 14, 3.8, 16.3, 8, 15.2, 12.2, 11, 15.2, 6.8, 14, 3.8, 10), { cx: 9.8, cy: 8.8 })],
+  bolt: [P(K.butter, pts(13.5, 1.8, 4.5, 13.2, 11, 13.2, 9, 22.2, 19.5, 10, 13, 10, 15.5, 1.8), { cx: 12, cy: 11.5 })],
+  coffee: [L(K.woodDeep, pts(16, 10.5, 19.4, 11.2, 19.4, 15.2, 15.6, 17.2), 1.8), P(K.woodDeep, pts(4, 8, 16.5, 8, 15.4, 20.5, 5.1, 20.5)), F(K.cocoa, pts(4.6, 8.2, 15.9, 8.2, 15.6, 10.2, 4.9, 10.2), { o: false }), L(K.inkSoft, pts(8.5, 6, 9.5, 4, 8.5, 2), 1.3), L(K.inkSoft, pts(12.5, 6, 13.5, 4, 12.5, 2), 1.3)],
+  sparkle: [P(K.butter, starPts(11, 13, 10, 3, 4)), P(K.butter, starPts(19, 5, 4, 1.3, 4))],
+  berry: [P(K.coral, pts(4, 8.5, 20, 8.5, 18.5, 15, 12, 22, 5.5, 15), { cx: 12, cy: 12.5 }), D(K.butter, 9, 12, 0.9), D(K.butter, 15, 12, 0.9), D(K.butter, 12, 15.5, 0.9), P(K.mintDeep, pts(6.5, 8.6, 8.5, 4, 12, 6.2, 15.5, 4, 17.5, 8.6), { cx: 12, cy: 7.6 })],
+  plate: [P(K.ivory, ngon(12, 14, 10.5, 12, 0, 5.8)), P(K.cream, ngon(12, 14, 6, 10, 0, 3.2), { o: false })],
+  mix: [L(K.woodDeep, pts(13.5, 11, 19.5, 2.2), 1.8), P(K.butter, pts(4, 11, 7, 9, 17, 9, 20, 11), { o: false }), P(K.lavender, pts(3, 11, 21, 11, 18.5, 18, 15, 20.8, 9, 20.8, 5.5, 18), { cx: 12, cy: 13 })],
+  pudding: [P(K.butter, pts(6.2, 9, 17.8, 9, 20.5, 20, 3.5, 20)), P("#C98B5E", pts(7.2, 5, 16.8, 5, 17.8, 9.2, 6.2, 9.2)), P(K.coral, ngon(12, 3.4, 2.1, 6)), L(K.inkSoft, pts(2, 21.4, 22, 21.4), 1.4)],
+  drop: [P(K.skyDeep, pts(12, 2, 16.8, 9.8, 18.2, 14, 16.4, 18.8, 12, 21.4, 7.6, 18.8, 5.8, 14, 7.2, 9.8), { cx: 12, cy: 13.5 }), D(K.ivory, 9.6, 13.4, 1.3, 5)],
+  poof: [P("#E5DDF2", pts(3.6, 15, 3.2, 11.4, 6.4, 8.6, 9, 9, 10.6, 5.4, 14.6, 5, 16.6, 8, 19.6, 8.6, 21.2, 12, 19.6, 16, 14, 17.2, 8, 17.2), { cx: 12, cy: 12 }), P("#E5DDF2", ngon(5, 19.6, 1.8, 6)), P("#E5DDF2", ngon(19.4, 19.8, 1.4, 6))],
+  alarm: [P(K.coral, pts(3, 6.6, 6.6, 3, 8, 5.2, 5.2, 8)), P(K.coral, pts(21, 6.6, 17.4, 3, 16, 5.2, 18.8, 8)), P(K.coral, ngon(12, 13, 8.4, 8, -Math.PI / 8)), P(K.ivory, ngon(12, 13, 5.8, 8, -Math.PI / 8), { o: false }), L(K.ink, pts(12, 9.6, 12, 13, 14.6, 14.6), 1.5)],
+  crown: [P(K.butter, pts(3, 7.6, 7.6, 12, 12, 3.6, 16.4, 12, 21, 7.6, 19, 19.5, 5, 19.5), { cx: 12, cy: 13 }), F(K.honey, rect(5.2, 16, 13.6, 3.5)), D(K.rose, 12, 17.7, 1.2), D(K.mintDeep, 8, 17.7, 1), D(K.mintDeep, 16, 17.7, 1)],
+  lock: [L(K.slate, pts(7.6, 11, 7.6, 7.2, 9.6, 4, 14.4, 4, 16.4, 7.2, 16.4, 11), 2.4), P(K.butter, rect(4.8, 10, 14.4, 11.5)), D(K.ink, 12, 14.4, 1.6), F(K.ink, rect(11.3, 14.6, 1.4, 3.6), { o: false })],
+  check: [P(K.mintDeep, pts(2.8, 12.6, 6, 9.4, 10, 13.4, 18, 4.4, 21.2, 7.4, 10, 19.8), { cx: 10, cy: 14 })],
+  warn: [P(K.butter, pts(12, 2.4, 22.2, 20.6, 1.8, 20.6), { cx: 12, cy: 14 }), F(K.ink, pts(10.9, 8.4, 13.1, 8.4, 12.7, 14.6, 11.3, 14.6), { o: false }), D(K.ink, 12, 17.4, 1.3)],
+  arrow_l: [P(K.lavenderDeep, pts(16, 3.5, 16, 20.5, 5, 12))],
+  arrow_r: [P(K.lavenderDeep, pts(8, 3.5, 19, 12, 8, 20.5))],
+  ice: [...isoCube(12, 3, 16, 9, "#DCEEF8", K.ivory, K.skyDeep), L(K.ivory, pts(6.5, 11, 6.5, 15), 1.2)],
+  wrench: [P(K.slate, pts(14, 7.6, 16.6, 10.2, 6.6, 20.2, 4, 17.6)), P(K.slate, pts(15, 3, 19, 2, 22, 5, 21, 9, 17, 10.6, 13.4, 7.2), { cx: 17.6, cy: 6.2 }), F(K.cream, ngon(19, 5, 1.8, 6), { o: false }), P(K.slate, ngon(4.6, 19, 2.3, 6))],
+  broom: [L(K.woodDeep, pts(19, 2, 10.5, 12.5), 2.2), P(K.butter, pts(6, 12.5, 13.5, 12.5, 16.5, 21.5, 3, 21.5)), F(K.woodDeep, pts(6, 12.5, 13.5, 12.5, 14, 14.4, 5.5, 14.4))],
+  moon: [F(K.butter, [...arc(12, 12, 9.5, 50, 310, 10), ...arc(16, 12, 7.6, 286, 74, 7)]), F(K.ivory, pts(5, 10, 7.8, 5.6, 6.8, 12.4), { o: false })],
+  paw: [P(K.rose, ngon(12, 15.6, 5.6, 7, -Math.PI / 2, 4.6)), P(K.rose, ngon(5.6, 10, 2.3, 6)), P(K.rose, ngon(9.4, 6, 2.4, 6)), P(K.rose, ngon(14.6, 6, 2.4, 6)), P(K.rose, ngon(18.4, 10, 2.3, 6))],
+  quest: [P(K.wood, rect(4.5, 4, 15, 17.5)), F(K.ivory, rect(6.8, 6.4, 10.4, 12.8)), L(K.inkSoft, pts(8.6, 10, 15.4, 10), 1.3), L(K.inkSoft, pts(8.6, 13, 15.4, 13), 1.3), L(K.inkSoft, pts(8.6, 16, 13, 16), 1.3), F(K.lavender, rect(9.3, 2.4, 5.4, 3.2))],
+  party: [P(K.pink, pts(3.5, 21, 9.5, 5, 19, 14.5), { cx: 10.5, cy: 13.5 }), L(K.butter, pts(6.6, 13, 12.6, 18.2), 1.6), D(K.butter, 14, 4, 1.4), D(K.mintDeep, 19, 7.5, 1.4), D(K.lavenderDeep, 17.5, 2.6, 1.1), D(K.coral, 21, 12, 1.1)],
+  // ── 독바 · 시트 제목용 (크게 쓰는 아이콘) ──
+  build: [...isoCube(10, 7, 14, 7, K.mint, "#E4F4EC", K.mintDeep), F(K.wood, pts(15.2, 7.6, 17.2, 6.6, 22, 16.6, 20, 17.6)), P(K.lavenderDeep, pts(12.4, 4.6, 18.6, 1.6, 20.4, 5.2, 14.2, 8.2))],
+  menu: [L(K.inkSoft, pts(8.5, 6.8, 9.5, 4.6, 8.5, 2.4), 1.3), L(K.inkSoft, pts(12.5, 6.8, 13.5, 4.6, 12.5, 2.4), 1.3), L(K.inkSoft, pts(16.5, 6.8, 17.5, 4.6, 16.5, 2.4), 1.3), P(K.butter, pts(4.2, 11, 7, 8.6, 17, 8.6, 19.8, 11), { o: false }), bowlBody(K.pink)],
+  staff: [P(K.lavender, pts(4.5, 21.5, 5.6, 15.4, 9, 12.6, 15, 12.6, 18.4, 15.4, 19.5, 21.5), { cx: 12, cy: 17 }), P(K.peach, ngon(7.8, 3.8, 2.2, 6)), P(K.peach, ngon(16.2, 3.8, 2.2, 6)), P(K.peach, ngon(12, 7.6, 4.8, 8, -Math.PI / 8)), D(K.ink, 10.3, 7.8, 0.9), D(K.ink, 13.7, 7.8, 0.9)],
+  wardrobe: [P(K.sky, pts(7, 4, 3, 7, 5, 11.8, 7, 10.8)), P(K.sky, pts(17, 4, 21, 7, 19, 11.8, 17, 10.8)), P(K.sky, rect(7, 4, 10, 17.5)), F(K.ivory, pts(10, 4, 14, 4, 12, 7.4)), D(K.lavenderDeep, 12, 11.5, 1), D(K.lavenderDeep, 12, 15, 1)],
+  stats: [P(K.pink, rect(3, 13, 5, 8)), P(K.butter, rect(9.5, 8.5, 5, 12.5)), P(K.mintDeep, rect(16, 3.5, 5, 17.5)), L(K.ink, pts(1.5, 21.6, 22.5, 21.6), 1.4)],
+  achv: [L(K.honey, pts(6, 5.5, 2.8, 5.5, 3.4, 9.5, 6.8, 11), 1.6), L(K.honey, pts(18, 5.5, 21.2, 5.5, 20.6, 9.5, 17.2, 11), 1.6), P(K.butter, pts(5, 3, 19, 3, 18, 9, 15, 13, 9, 13, 6, 9), { cx: 12, cy: 7.5 }), F(K.honey, rect(10.4, 13, 3.2, 4)), P(K.woodDeep, pts(7, 17, 17, 17, 18, 21.2, 6, 21.2))],
+  gear: [P(K.lavender, gearPts(12, 12, 10.6, 7.8, 8)), F(K.ivory, ngon(12, 12, 3.2, 6))],
+};
+
+/** 큰 아이콘(독바·시트 제목) — 기본 크기 차이만 있고 그리는 방식은 같다 */
+export const LARGE_ICONS = new Set(["build", "menu", "staff", "wardrobe", "stats", "achv", "gear"]);
+export const ICON_IDS = Object.freeze(Object.keys(ICONS));
+
+export function hasIcon(id) {
+  return Object.prototype.hasOwnProperty.call(ICONS, id);
+}
+
+/** 기본 표시 크기(px). 실제 크기는 배율 × 기본 크기, 문맥별 CSS 가 덮어쓸 수 있다 */
+export function iconSize(id) {
+  return LARGE_ICONS.has(id) ? 18 : 14;
+}
+
+/** 배율: 벡터라 정수일 필요는 없다 (0.5–4) */
+export function iconScale(scale) {
+  const s = Number(scale);
+  return Math.max(0.5, Math.min(4, Number.isFinite(s) && s > 0 ? s : 1));
+}
+
+// ── 색 계산 ─────────────────────────────────────────────────────
+const hex2rgb = (h) => {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const rgb2hex = (r, g, b) => `#${[r, g, b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+function mix(a, b, t) {
+  const A = hex2rgb(a), B = hex2rgb(b);
+  return rgb2hex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t);
+}
+/** 면 밝기: k ∈ [-1, 1] (1 = 햇빛을 정면으로) → 밝은 면은 아이보리 쪽, 그늘 면은 플럼 쪽 */
+export function facetShade(base, k) {
+  return k >= 0 ? mix(base, K.ivory, 0.42 * k) : mix(base, K.ink, 0.2 * -k);
+}
+
+const f = (n) => String(Math.round(n * 100) / 100);
+const d = (p) => `M${p.map(([x, y]) => `${f(x)} ${f(y)}`).join("L")}Z`;
+
+function centroid(p) {
+  let x = 0, y = 0;
+  for (const q of p) { x += q[0]; y += q[1]; }
+  return [x / p.length, y / p.length];
+}
+
+/** 한 아이콘의 면 목록: [{ d, fill, stroke? }] — 테스트·SVG 공용 */
+export function iconFacets(id) {
+  const parts = ICONS[id];
+  if (!parts) return [];
+  const out = [];
+  for (const part of parts) {
+    if (part.t === "line") {
+      out.push({ kind: "line", d: `M${part.p.map(([x, y]) => `${f(x)} ${f(y)}`).join("L")}`, stroke: part.c, w: part.w });
+      continue;
+    }
+    const outline = part.o !== false;
+    if (outline) out.push({ kind: "outline", d: d(part.p), fill: part.c });
+    if (part.t === "flat") {
+      if (!outline) out.push({ kind: "facet", d: d(part.p), fill: part.c });
+      continue;
+    }
+    const [cx, cy] = part.cx != null ? [part.cx, part.cy] : centroid(part.p);
+    const n = part.p.length;
+    for (let i = 0; i < n; i++) {
+      const a = part.p[i], b = part.p[(i + 1) % n];
+      const mx = (a[0] + b[0]) / 2 - cx, my = (a[1] + b[1]) / 2 - cy;
+      const len = Math.hypot(mx, my) || 1;
+      const k = (mx / len) * LIGHT[0] + (my / len) * LIGHT[1];
+      out.push({ kind: "facet", d: d([[cx, cy], a, b]), fill: facetShade(part.c, k) });
+    }
+  }
+  return out;
+}
+
+const svgCache = new Map();
+/** SVG 마크업 (24×24 뷰박스, 크기 = 기본 크기 × 배율) */
+export function iconSVG(id, scale = 1) {
+  const s = iconScale(scale);
+  const key = `${id}@${s}`;
+  if (svgCache.has(key)) return svgCache.get(key);
+  const px = Math.round(iconSize(id) * s);
+  const body = iconFacets(id).map((x) => {
+    if (x.kind === "line") return `<path d="${x.d}" fill="none" stroke="${x.stroke}" stroke-width="${x.w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (x.kind === "outline") return `<path d="${x.d}" fill="${x.fill}" stroke="${K.ink}" stroke-width="2.1" stroke-linejoin="round"/>`;
+    return `<path d="${x.d}" fill="${x.fill}" stroke="${x.fill}" stroke-width=".35" stroke-linejoin="round"/>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="-1 -1 26 26" aria-hidden="true" focusable="false">${body}</svg>`;
+  svgCache.set(key, svg);
+  return svg;
+}
+
+/** DOM 아이콘 요소 */
+export function iconEl(id, scale = 1, extraClass = "") {
+  const s = iconScale(scale);
+  const el = document.createElement("i");
+  el.className = `lp-icon ${extraClass}`.trim();
+  el.dataset.icon = id;
+  el.dataset.s = String(s);
+  if (LARGE_ICONS.has(id)) el.classList.add("is-large");
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = hasIcon(id) ? iconSVG(id, s) : "";
+  return el;
+}
+
+/** 버튼·라벨 내용 = 아이콘 + 텍스트 */
+export function setIconLabel(el, id, text, scale = 1) {
+  if (!el) return el;
+  if (id && hasIcon(id)) {
+    const label = document.createElement("span");
+    label.className = "lp-label";
+    label.textContent = text || "";
+    el.replaceChildren(iconEl(id, scale), ...(text ? [label] : []));
+  } else el.textContent = text;
+  return el;
+}
+
+/** HTML 안의 <i class="lp-icon" data-icon="..." data-s="1"> 를 채운다 */
+export function hydrateIcons(root = document) {
+  for (const el of root.querySelectorAll("i.lp-icon[data-icon]")) {
+    if (el.firstChild) continue;
+    const s = iconScale(el.dataset.s || 1);
+    el.dataset.s = String(s);
+    if (LARGE_ICONS.has(el.dataset.icon)) el.classList.add("is-large");
+    el.innerHTML = iconSVG(el.dataset.icon, s);
+    el.setAttribute("aria-hidden", "true");
+  }
+}

@@ -266,44 +266,31 @@ test("Arcade Leaderboard supports solitaire and knit games", async () => {
   }
 });
 
-test("Sprite-based hall, shared layout, 16×32 avatars and wardrobe controls are wired in", () => {
+test("PC rest arcade shell (opened from the tycoon Settings sheet) wires the launcher and all minigame dialogs", () => {
   const html = readFileSync(new URL("../app/cafe.html", import.meta.url), "utf8");
   const pcCss = readFileSync(new URL("../public/pc.css", import.meta.url), "utf8");
   const shellCss = readFileSync(new URL("../public/game-shell.css", import.meta.url), "utf8");
-  const walkCss = readFileSync(new URL("../public/walk.css", import.meta.url), "utf8");
-  const walkJs = readFileSync(new URL("../public/walk.js", import.meta.url), "utf8");
   const appJs = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
-  const cafeArt = readFileSync(new URL("../public/cafe-art.js", import.meta.url), "utf8");
-  const cafeLayout = readFileSync(new URL("../public/cafe-layout.js", import.meta.url), "utf8");
-  const pixelTiles = readFileSync(new URL("../public/pixel-tiles.js", import.meta.url), "utf8");
+  const tycoonJs = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   const avatarJs = readFileSync(new URL("../public/avatar-sprites.js", import.meta.url), "utf8");
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 
   assert.match(html, /<script src="\.\/app\.js" type="module"><\/script>/);
-  assert.match(appJs, /import "\.\/cafe-layout\.js"/);
-  assert.match(html, /<script src="\.\/pixel-tiles\.js" defer><\/script>/);
-  assert.match(html, /data-landmark="entrance"/);
-  assert.match(html, /id="wardrobe-rot-left"/);
-  assert.match(html, /id="wardrobe-rot-right"/);
+  assert.match(tycoonJs, /getElementById\("pc-desktop"\)\?\.showModal/);
+  for (const id of ["pvp", "tetris", "bungeoppang", "snack-tycoon", "acidrain", "mines", "arcade", "merge", "sudoku", "solitaire", "knit"]) {
+    assert.match(html, new RegExp(`<dialog id="${id}"`), `minigame dialog #${id}`);
+    assert.match(html, new RegExp(`class="pc-app" type="button" data-open="${id}"`), `launcher tile for #${id}`);
+    assert.ok(appJs.includes(id.includes("-") ? `"${id}": () => import(` : `${id}: () => import(`), `lazy loader for #${id}`);
+  }
   assert.match(html, /id="knit-loom"/);
   assert.match(html, /id="knit-boost-slot"/);
-  assert.match(appJs, /syncFloorLandmarks/);
-  assert.match(appJs, /window\.cafeLayout/);
-  assert.match(cafeLayout, /window\.cafeLayout =/);
-  assert.match(walkJs, /className = "wardrobe-stepper"/);
-  assert.match(walkCss, /\.wardrobe-stepper/);
-  assert.match(cafeLayout, /from "\.\/cafe-map\.mjs"/);
-  assert.match(cafeArt, /T\.desk\(base, seat\)/);
-  assert.match(cafeArt, /T\.chairFront\(/);
-  assert.match(pixelTiles, /downtown\/sprites\/objects\.png/);
-  assert.match(pixelTiles, /ctx\.imageSmoothingEnabled = false/);
-  assert.match(pixelTiles, /window\.cafePixelTiles =/);
+  assert.ok(!/pixel-tiles|cafe-art|walk\.js|id="main"|floor-kiosk|avatar-wardrobe/.test(html), "hidden legacy cafe UI must not ship");
   assert.ok(!avatarJs.includes("pellipse"), "avatar-sprites.js must use pixel matrices instead of math ellipses");
   assert.match(avatarJs, /const WIDTH = 16;\s*const HEIGHT = 32;/);
   assert.match(pcCss, /\.sudoku-cell\[data-given\]/);
   assert.match(html, /<dialog class="pc-launcher" id="pc-launcher" aria-labelledby="pc-launcher-title">/);
   assert.match(appJs, /openCafeWindow\(launcher, launcherOrigin, source\)/);
-  assert.match(shellCss, /\.cafe-joystick\[hidden\]/);
+  assert.match(shellCss, /\.walk-button \{/);
   assert.match(readme, /공동개발자 필독 지침/);
   assert.match(readme, /Single Source of Truth/);
   assert.match(html, /id="pvp-ai-level"/);
@@ -325,33 +312,28 @@ test("Cute pixel avatars support 11 species within 6-nibble hex bounds", () => {
   }
 });
 
-test("Each current menu item uses a pack sprite or a tracked 16px dish sprite", () => {
+test("Every food icon the 붕어빵·매점 러시 minigames request resolves to a tracked PNG sprite", () => {
   const publicRoot = new URL("../public/", import.meta.url);
   const catalog = JSON.parse(readFileSync(new URL("snack-menu.json", publicRoot)));
   const dishes = [...catalog.categories.flatMap(({ items }) => items), catalog.reward];
-  const measure = (path) => {
-    const png = readFileSync(new URL(path, publicRoot));
-    assert.equal(png.subarray(1, 4).toString(), "PNG");
-    return [png.readUInt32BE(16), png.readUInt32BE(20)];
-  };
-  assert.deepEqual(measure("assets/original/workstations.png"), [128, 32]);
   assert.equal(catalog.categories.flatMap(({ items }) => items).length, 24);
   assert.ok(dishes.every(({ price }) => Number.isInteger(price) && price >= 0));
-  for (const { id } of dishes) {
+  const isPng = (path) => readFileSync(new URL(path, publicRoot)).subarray(1, 4).toString() === "PNG";
+  const tycoons = readFileSync(new URL("tycoons.js", publicRoot), "utf8");
+  const requested = new Set([
+    ...[...tycoons.matchAll(/foodIcon\("([a-z]+)"\)/g)].map((m) => m[1]),
+    ...[.../\{ skewer: "skewer"[^}]*\}/.exec(tycoons)[0].matchAll(/: "([a-z]+)"/g)].map((m) => m[1]),
+    ...[...tycoons.matchAll(/\{ id: "([a-z]+)", name:/g)].map((m) => m[1]).filter((id) => id !== "cheeseskewer"),
+  ]);
+  assert.ok(requested.size >= 9, "minigame food icon ids were extracted");
+  for (const id of requested) {
     const styles = new Map();
-    const node = {
-      style: { setProperty: (key, value) => styles.set(key, value) },
-      setAttribute() {},
-      toggleAttribute() {},
-    };
-    setFoodPixel(node, id);
-    const path = styles.get("--food-pixel").slice(7, -2);
-    if (id === "cola") assert.equal(path, "assets/foods/soda_coke.png");
-    else {
-      assert.equal(path, "assets/original/food/" + id + ".png");
-      assert.deepEqual(measure(path), [16, 16]);
-    }
+    setFoodPixel({ style: { setProperty: (key, value) => styles.set(key, value) }, setAttribute() {}, toggleAttribute() {} }, id);
+    const path = styles.get("--food-pixel")?.slice(7, -2);
+    assert.ok(path && isPng(path), `food icon for ${id} must be a tracked PNG (${path})`);
   }
+  const launcherCss = readFileSync(new URL("cafe-lucian.css", publicRoot), "utf8");
+  for (const [, path] of launcherCss.matchAll(/url\("\.\/(assets\/[^"]+)"\)/g)) assert.ok(isPng(path), path);
 });
 
 test("Knit Unravel keeps blocked neighbors locked and reports pair_needs_two when only 1 dock slot remains", () => {
@@ -455,9 +437,8 @@ test("Concept 3 pastel palette & warm-brown outlines forbid pure #000/#fff token
   const checkedPaths = [
     "../public/cafe-interface.css",
     "../public/corner-shop.css",
-    "../public/walk.css",
+    "../public/game-shell.css",
     "../public/pc.css",
-    "../public/pixel-tiles.js",
     "../public/avatar-sprites.js",
     "../public/knit-unravel.js",
   ];
@@ -477,7 +458,6 @@ test("Concept 3 pastel palette & warm-brown outlines forbid pure #000/#fff token
   for (const credit of [
     "Office Interior Pack by Maru",
     "Bedroom Stuff by Kakapo Pixels",
-    "Downtown Eats & Nights FREE by dotplays",
     "reodesuxz",
     "5yvalia",
     "alexkovacsart",
@@ -490,8 +470,5 @@ test("Concept 3 pastel palette & warm-brown outlines forbid pure #000/#fff token
   const deployYml = readFileSync(new URL("../.github/workflows/deploy.yml", import.meta.url), "utf8");
   assert.match(deployYml, /"drizzle\/\*\*"/);
 
-  // Indoor scenes clip weatherLoop strictly to window glass rects & snack-counter stays transparent
-  const cafeArt = readFileSync(new URL("../public/cafe-art.js", import.meta.url), "utf8");
-  assert.match(cafeArt, /overlay\.clip\(\)/);
   assert.equal(/\.kiosk-pin span,\s*\.snack-counter/.test(interfaceCss), false, "snack-counter must not use opaque box fill");
 });

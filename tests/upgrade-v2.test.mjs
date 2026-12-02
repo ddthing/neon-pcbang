@@ -290,13 +290,8 @@ test("PvP Arena enforces turns, detects 5-in-a-row Omok win, and simulates Alkka
 
 test("all cozy pixel sprite sheets, zone scenes, 흡연구역 labels, and cafe.html dialog targets exist cleanly", () => {
   const requiredFiles = [
-    "../public/sprites/snacks-atlas.png",
-    "../public/sprites/cat-clerk-sheet.png",
     "../public/sprites/launcher-icons.png",
     "../public/pcbang-cozy-hall.png",
-    "../public/pcbang-smoking-booth.png",
-    "../public/pcbang-night-terrace.png",
-    "../public/pcbang-rooms-pixel.png",
     "../public/pc-wallpaper-cozy.png",
     "../public/avatar-sprites.js",
   ];
@@ -324,6 +319,16 @@ test("all cozy pixel sprite sheets, zone scenes, 흡연구역 labels, and cafe.h
     "../public/sprites/hall-smoking-booth.png",
     "../public/sprites/hall-terrace-door.png",
     "../public/sprites/counter-open-kitchen.png",
+    // Removed with the hidden 2D walking cafe (the 3D tycoon screen never shows them).
+    "../public/sprites/snacks-atlas.png",
+    "../public/sprites/cat-clerk-sheet.png",
+    "../public/pcbang-smoking-booth.png",
+    "../public/pcbang-night-terrace.png",
+    "../public/pcbang-rooms-pixel.png",
+    "../public/pixel-tiles.js",
+    "../public/cafe-art.js",
+    "../public/walk.js",
+    "../public/assets/downtown/catalog.json",
   ];
   for (const rel of unusedLegacyFiles) {
     assert.ok(!existsSync(new URL(rel, import.meta.url)), `Unused legacy file still exists: ${rel}`);

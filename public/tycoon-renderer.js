@@ -51,7 +51,7 @@ const ZONE_FLOOR = {
   vip: ["#FCF1D6", "#F7E8C4"],
 };
 const ZONE_ACCENT = { starter: PALETTE.mint, solo: PALETTE.pink, couple: PALETTE.mint, guild: PALETTE.lavender, island: PALETTE.lavender, vip: PALETTE.butter };
-const LOCKED_FLOOR = ["#E3D8CB", "#DCD0C2"];
+const LOCKED_FLOOR = ["#EADCCB", "#E4D4C1"];
 const TIER_TINT = { 1: PALETTE.lavender, 2: PALETTE.pink, 3: PALETTE.butter };
 
 const WALL_H = 3.2;
@@ -131,7 +131,7 @@ function hashStr(str) {
 /** 아바타 코드 → 3D 치비 외형. role: "boss" | "customer" */
 export function lookForAvatar(code, role = "customer", catBoss = false) {
   if (role === "boss" && catBoss) {
-    return { species: "bunny", fur: FUR.bunny, outfit: PALETTE.lavender, accent: PALETTE.cream, hat: null, hair: null };
+    return { species: "bunny", fur: FUR.bunny, outfit: "#B7A2D6", accent: PALETTE.cream, apron: PALETTE.pink, shoe: "#8E7AA6", hat: null, hair: null };
   }
   const cfg = normalizeAvatarCode(code, 0);
   const skin = AVATAR_WARDROBE.skins[cfg.skin] || AVATAR_WARDROBE.skins[0];
@@ -146,6 +146,15 @@ export function lookForAvatar(code, role = "customer", catBoss = false) {
     accent: outfit.accent,
     hat: head.kind ? { kind: head.kind, color: head.color, band: head.band } : null,
     hair: species === "human" ? (AVATAR_WARDROBE.hairColors[cfg.hairColor] || AVATAR_WARDROBE.hairColors[0]).hi : null,
+  };
+}
+
+/** 알바 종류 → 3D 치비 외형 (직원 카드 초상화에도 사용) */
+export function lookForStaff(type) {
+  const meta = STAFF_SPECIES[type] || STAFF_SPECIES.dog_manager;
+  return {
+    species: meta.species, fur: FUR[meta.species], outfit: meta.outfit, accent: PALETTE.cream, apron: type === "cat_server" ? PALETTE.white : null,
+    hat: type === "tech_squirrel" ? { kind: "headset", color: PALETTE.mint, band: PALETTE.plum } : null, hair: null,
   };
 }
 
@@ -174,6 +183,8 @@ function shared() {
     glow: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
     glass: std({ transparent: true, opacity: 0.32, roughness: 0.15, metalness: 0.1, depthWrite: false }),
     ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }),
+    // groundContact: 캐릭터·가구 밑 부드러운 접지 그림자 (실시간 그림자 보조, 비용 거의 0)
+    shade: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false }),
   };
   SHARED = { geo, mat };
   return SHARED;
@@ -629,27 +640,47 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const walking = pose === "walk";
   const sitting = pose === "sit";
   const bounce = walking ? Math.abs(Math.sin(t * 11)) * 0.14 : sitting ? 0.32 : Math.sin(t * 2.4) * 0.02;
+  // 접지 그림자 (걸을 때 튀어 오르면 살짝 작아짐)
+  if (!opts.noShadow) {
+    b.parent = null;
+    const s = (0.95 - bounce * 0.8) * scale;
+    b.add("disc", "shade", PALETTE.ink, x, 0.015, z, s, 0.01, s * 0.9);
+  }
   compose(_root, x, bounce, z, scale, scale, scale, yaw);
   b.parent = _root;
   const pick = opts.pick || null;
   const f = look.fur;
+  const shoe = look.shoe || "#A08CB0";
 
-  // 몸통 · 옷 · 발
+  // 몸통 · 옷(배 패치 · 칼라) · 신발
   const bodyY = sitting ? 0.42 : 0.5;
   b.add("ball", "std", look.outfit, 0, bodyY, 0, 0.66, 0.66, 0.58, 0, 0, 0, pick);
   b.add("ball", "std", look.accent || PALETTE.cream, 0, bodyY - 0.04, 0.2, 0.36, 0.36, 0.22);
+  b.add("ring", "std", look.accent || PALETTE.cream, 0, bodyY + 0.27, 0, 0.5, 0.5, 0.42, 0, Math.PI / 2);
+  if (look.apron) {
+    // 사장님 앞치마 (가슴판 + 주머니 + 끈)
+    b.add("box", "std", look.apron, 0, bodyY - 0.02, 0.27, 0.42, 0.46, 0.06, 0, -0.18);
+    b.add("box", "std", PALETTE.white, 0.08, bodyY - 0.1, 0.31, 0.16, 0.12, 0.03, 0, -0.18);
+    b.add("box", "std", look.apron, 0, bodyY + 0.12, 0.02, 0.62, 0.05, 0.56);
+    b.add("box", "std", PALETTE.butter, -0.12, bodyY + 0.12, 0.3, 0.1, 0.07, 0.03);
+  }
   const step = walking ? Math.sin(t * 11) * 0.16 : 0;
   if (sitting) {
-    b.add("ball", "std", f, -0.15, 0.2, 0.32, 0.2, 0.16, 0.3);
-    b.add("ball", "std", f, 0.15, 0.2, 0.32, 0.2, 0.16, 0.3);
+    b.add("ball", "std", look.outfit, -0.15, 0.22, 0.26, 0.22, 0.18, 0.3);
+    b.add("ball", "std", look.outfit, 0.15, 0.22, 0.26, 0.22, 0.18, 0.3);
+    b.add("ball", "std", shoe, -0.15, 0.2, 0.46, 0.18, 0.14, 0.16);
+    b.add("ball", "std", shoe, 0.15, 0.2, 0.46, 0.18, 0.14, 0.16);
   } else {
-    b.add("ball", "std", f, -0.15, 0.08, step, 0.2, 0.16, 0.26);
-    b.add("ball", "std", f, 0.15, 0.08, -step, 0.2, 0.16, 0.26);
+    b.add("ball", "std", shoe, -0.15, 0.08, step + 0.03, 0.2, 0.15, 0.28);
+    b.add("ball", "std", shoe, 0.15, 0.08, -step + 0.03, 0.2, 0.15, 0.28);
   }
-  // 팔 (걷기 스윙, 착석 시 키보드 쪽)
+  // 팔 + 손 (걷기 스윙, 착석 시 키보드 쪽)
   const armSwing = walking ? Math.sin(t * 11) * 0.5 : sitting ? -0.9 : 0;
   b.add("ball", "std", look.outfit, -0.34, bodyY + 0.04, 0.02, 0.16, 0.3, 0.16, 0, armSwing, 0.25);
   b.add("ball", "std", look.outfit, 0.34, bodyY + 0.04, 0.02, 0.16, 0.3, 0.16, 0, -armSwing, -0.25);
+  const hy = bodyY - 0.12, hz = Math.sin(armSwing) * 0.14;
+  b.add("ball", "std", f, -0.4, hy + (sitting ? 0.1 : 0), sitting ? 0.2 : hz, 0.13, 0.13, 0.13);
+  b.add("ball", "std", f, 0.4, hy + (sitting ? 0.1 : 0), sitting ? 0.2 : -hz, 0.13, 0.13, 0.13);
 
   // 꼬리
   if (look.species === "squirrel") {
@@ -673,6 +704,8 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   b.add("ball", "glow", "#FFFFFF", 0.2, headY + 0.08, 0.42, 0.05, 0.05, 0.03);
   b.add("ball", "std", PALETTE.cheek, -0.29, headY - 0.1, 0.32, 0.13, 0.08, 0.05);
   b.add("ball", "std", PALETTE.cheek, 0.29, headY - 0.1, 0.32, 0.13, 0.08, 0.05);
+  // 입: 작은 미소 호 (half torus 를 뒤집음)
+  b.add("band", "std", PALETTE.ink, 0, headY - 0.13, 0.42, 0.13, 0.11, 0.1, 0, -0.25, Math.PI);
   if (look.species === "penguin") b.add("cone", "std", "#F0A95B", 0, headY - 0.08, 0.48, 0.14, 0.14, 0.14, 0, Math.PI / 2);
   // 귀·모자 (서 있을 때 머리 높이 1.08 기준으로 만든 부품을 착석 높이에 맞춰 올리고 내린다)
   compose(_root, x, bounce + (headY - 1.08) * scale, z, scale, scale, scale, yaw);
@@ -696,6 +729,73 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   b.parent = null;
 }
 
+// ── HUD·옷장·온보딩용 3D 치비 미리보기 ─────────────────────────────────
+// WebGL 컨텍스트를 늘리지 않도록 모듈 공용 오프스크린 렌더러 1개로 그린 뒤 대상 2D 캔버스에 복사한다.
+let PREVIEW = null;
+let previewUsers = 0;
+function previewKit() {
+  if (PREVIEW) return PREVIEW;
+  shared();
+  const glCanvas = document.createElement("canvas");
+  const gl = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+  gl.outputColorSpace = THREE.SRGBColorSpace;
+  gl.toneMapping = THREE.NeutralToneMapping;
+  gl.setClearColor(0xffffff, 0);
+  const scene = new THREE.Scene();
+  const key = new THREE.DirectionalLight(0xfff3e0, 1.5);
+  key.position.set(-2, 4, 3);
+  scene.add(key, new THREE.HemisphereLight(0xfffdf8, 0xd7c4e2, 1.05));
+  const cam = new THREE.OrthographicCamera(-1.25, 1.25, 1.25, -1.25, 0.1, 50);
+  cam.position.set(1.6, 2.6, 6);
+  cam.lookAt(0, 1.0, 0);
+  const batch = new Batch(scene, { dynamic: true, shadows: false });
+  PREVIEW = { gl, glCanvas, scene, cam, batch };
+  return PREVIEW;
+}
+
+/**
+ * 작은 2D 캔버스에 3D 로우폴리 치비를 그린다. render(아바타코드, { role, catBoss, dir, pose, t, framing })
+ * framing: "full"(전신, 기본) | "bust"(얼굴 위주 · HUD 초상화)
+ */
+export function createChibiPreview(canvas) {
+  previewUsers += 1;
+  let alive = true;
+  const ctx = canvas.getContext("2d");
+  return {
+    render(code, { role = "customer", catBoss = false, dir = "down", pose = "idle", t = 0, framing = "full", look = null } = {}) {
+      if (!alive || !ctx) return false;
+      const kit = previewKit();
+      const w = Math.max(16, canvas.width), h = Math.max(16, canvas.height);
+      if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
+      const aspect = w / h;
+      const half = framing === "bust" ? 0.78 : 1.25;
+      kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+      kit.cam.position.set(1.6, framing === "bust" ? 2.4 : 2.6, 6);
+      kit.cam.lookAt(0, framing === "bust" ? 1.25 : 1.0, 0);
+      kit.cam.updateProjectionMatrix();
+      const b = kit.batch;
+      b.begin();
+      addCharacter(b, look || lookForAvatar(code, role, catBoss), 0, 0, (DIR_YAW[dir] ?? 0) + 0.35, pose, t);
+      b.end();
+      kit.gl.render(kit.scene, kit.cam);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(kit.glCanvas, 0, 0, canvas.width, canvas.height);
+      return true;
+    },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      previewUsers -= 1;
+      if (previewUsers <= 0 && PREVIEW) {
+        PREVIEW.batch.dispose();
+        PREVIEW.gl.dispose();
+        PREVIEW = null;
+        previewUsers = 0;
+      }
+    },
+  };
+}
+
 // ── 배지 HTML (깔끔한 3D 고정 오버레이) ─────────────────────────────────
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ico = (id, s = 1) => (id && hasIcon(id) ? `<span class="tv3-ico">${iconSVG(id, s)}</span>` : "");
@@ -708,6 +808,9 @@ export function createTycoonRenderer(canvas) {
   const gl = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
   gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
   gl.outputColorSpace = THREE.SRGBColorSpace;
+  // 파스텔 색이 탁해지지 않는 뉴트럴 톤매핑 (ACES 는 파스텔을 회색으로 누른다)
+  gl.toneMapping = THREE.NeutralToneMapping;
+  gl.toneMappingExposure = 1.05;
   gl.shadowMap.enabled = true;
   // r18x 에서 PCFSoftShadowMap 은 제거되고 PCFShadowMap 이 소프트 필터링을 맡는다 (shadow.radius 로 가장자리 부드럽게)
   gl.shadowMap.type = THREE.PCFShadowMap;
@@ -730,6 +833,10 @@ export function createTycoonRenderer(canvas) {
   scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight(0xfffdf8, 0xd7c4e2, 0.95);
   scene.add(hemi);
+  // 필 라이트: 카메라 쪽에서 약하게 (그림자 없음) — 캐릭터 얼굴·흰 털이 회색으로 죽지 않게
+  const fill = new THREE.DirectionalLight(0xf6ecff, 0.42);
+  fill.position.set(18, 12, 14);
+  scene.add(fill);
   const pendant = new THREE.PointLight(0xffe2b0, 0, 9, 1.6);
   pendant.position.set(SX(COUNTER_BOX.x + 88), 2.4, SZ(COUNTER_BOX.y + 40));
   scene.add(pendant);
@@ -773,6 +880,7 @@ export function createTycoonRenderer(canvas) {
   const raycaster = new THREE.Raycaster();
   const layerStats = { staticBuilds: 0, frames: 0, lastFrameMs: 0, avgFrameMs: 0, drawCalls: 0, triangles: 0 };
   let staticKey = "";
+  const staffLooks = {};
   let bossPose = null;
   let disposed = false;
   let lastNow = null;
@@ -1050,6 +1158,96 @@ export function createTycoonRenderer(canvas) {
     }
   }
 
+  /** 매장 밖 "길모퉁이": 앞·오른쪽 보도 + 차도 + 횡단보도 + 가로수·가로등 + 이웃 건물 (허공 대신 장소감) */
+  function exterior(b, phase, y0 = 0) {
+    const night = phase === "night";
+    // 지면 (세이지 잔디) · 보도 · 차도
+    b.add("box", "std", "#D5E6CF", 6, y0 - 0.45, 4, 110, 0.5, 90);
+    b.add("box", "std", "#EFE6DC", 2, y0 - 0.12, 20.4, 60, 0.24, 5.2);
+    b.add("box", "std", "#EFE6DC", 28.6, y0 - 0.12, 0, 5.2, 0.24, 46);
+    b.add("box", "std", "#BDB4C8", 2, y0 - 0.17, 26.6, 74, 0.1, 7.2);
+    b.add("box", "std", "#BDB4C8", 34.8, y0 - 0.17, -2, 7.2, 0.1, 64);
+    for (let i = -28; i <= 36; i += 3.2) b.add("box", "std", PALETTE.butter, i, y0 - 0.11, 26.6, 1.6, 0.02, 0.18);
+    for (let i = -28; i <= 22; i += 3.2) b.add("box", "std", PALETTE.butter, 34.8, y0 - 0.11, i, 0.18, 0.02, 1.6);
+    // 보도 블록 줄눈 + 연석
+    for (let x = -27; x <= 30; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.005, 20.4, 0.06, 0.02, 5.1);
+    for (let z = -20; z <= 22; z += 2) b.add("box", "std", "#E2D6CA", 28.6, y0 + 0.005, z, 5.1, 0.02, 0.06);
+    b.add("box", "std", PALETTE.cream, 2, y0 - 0.06, 23.05, 60, 0.12, 0.2);
+    b.add("box", "std", PALETTE.cream, 31.25, y0 - 0.06, 0, 0.2, 0.12, 46);
+    // 횡단보도 (모퉁이)
+    for (let i = 0; i < 6; i++) b.add("box", "std", PALETTE.white, 28.6, y0 - 0.1, 24 + i * 0.8 + 0.4, 4.4, 0.02, 0.45);
+    // 가로수 · 가로등 · 벤치 · 우체통
+    for (const [x, z] of [[-20, 20.8], [-11, 20.8], [9, 20.8], [18, 20.8], [28.8, 10], [28.8, -2], [28.8, -12]]) {
+      b.add("cyl6", "std", "#B58A68", x, y0 + 0.9, z, 0.22, 1.8, 0.22);
+      b.add("bush", "std", PALETTE.leafDeep, x, y0 + 2.2, z, 1.9, 1.6, 1.9, x);
+      b.add("bush", "std", PALETTE.leaf, x + 0.35, y0 + 2.75, z - 0.2, 1.2, 1.0, 1.2, z);
+      b.add("disc", "std", "#C8B49A", x, y0 + 0.01, z, 1.2, 0.02, 1.2);
+    }
+    for (const [x, z] of [[-15.5, 22.4], [4.5, 22.4], [24, 22.4], [30.6, 4], [30.6, -8]]) {
+      b.add("cyl6", "std", PALETTE.plum, x, y0 + 1.6, z, 0.12, 3.2, 0.12);
+      b.add("box", "std", PALETTE.plum, x, y0 + 3.2, z, 0.5, 0.1, 0.5);
+      b.add("ball", night ? "glow" : "std", night ? "#FFE7B0" : "#FFF6E4", x, y0 + 3.05, z, 0.38, 0.32, 0.38);
+    }
+    if (y0 === 0) sofa(b, -6.5, 21.6, 2, PALETTE.woodWarm, Math.PI);
+    b.add("box", "std", "#F28B9B", 12.4, y0 + 0.55, 22.2, 0.5, 1.1, 0.5);
+    b.add("box", "std", "#E57C8C", 12.4, y0 + 1.12, 22.2, 0.6, 0.12, 0.6);
+    // 이웃 건물 (왼쪽·뒤쪽, 낮은 파스텔 블록 + 창문 줄)
+    // 매장보다 낮게(주인공은 매장) · 따뜻한 파스텔 (회색 금지)
+    const blocks = [
+      [-33, 2, 12, 3.4, 14, "#EBD7F2"], [-33, -12, 12, 4.2, 12, "#FBDCCB"], [-31, 14, 8, 2.8, 8, "#D2EEDF"],
+      [-14, -24, 18, 3.8, 12, "#F9D7E4"], [8, -24, 16, 4.6, 12, "#DCE3F7"], [27, -24, 14, 3.2, 12, "#FBEBC4"],
+    ];
+    for (const [x, z, w, h, d, hex] of blocks) {
+      b.add("box", "std", hex, x, y0 + h / 2, z, w, h, d);
+      b.add("box", "std", PALETTE.cream, x, y0 + h + 0.08, z, w + 0.3, 0.16, d + 0.3);
+      const rows = Math.max(1, Math.floor((h - 1) / 1.6));
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < Math.floor(w / 2.2); c++) {
+          const wx = x - w / 2 + 1.3 + c * 2.2;
+          const lit = night && ((c * 7 + r * 3 + Math.round(x)) % 3 !== 0);
+          b.add("box", lit ? "glow" : "std", lit ? "#FFE3A8" : "#B9CFE6", wx, y0 + 1.2 + r * 1.6, z + d / 2 + 0.02, 0.9, 0.9, 0.05);
+          b.add("box", lit ? "glow" : "std", lit ? "#FFE3A8" : "#B9CFE6", x + w / 2 + 0.02, y0 + 1.2 + r * 1.6, z - d / 2 + 1.3 + c * 2.2 * (d / w), 0.05, 0.9, 0.9);
+        }
+      }
+    }
+  }
+
+  /** 미해금 구역: 빈 회색 바닥 대신 "공사 중" 디오라마 (천 덮인 책상 · 사다리 · 페인트 · 포장된 PC 박스 · 바닥 테이프) */
+  function constructionZone(b, zone, pick) {
+    const { x, y, w, h } = zone.rect;
+    const x0 = SX(x), x1 = SX(x + w), z0 = SZ(y), z1 = SZ(y + h);
+    // 보호 비닐 바닥 + 대각 테이프
+    b.add("box", "std", "#F3E6D6", (x0 + x1) / 2, 0.012, (z0 + z1) / 2, x1 - x0 - 0.8, 0.02, z1 - z0 - 0.8);
+    for (let i = 0; i < 5; i++) {
+      const t = (i + 0.5) / 5;
+      b.add("box", "std", i % 2 ? PALETTE.butter : "#E8C66A", x0 + 0.6 + (x1 - x0 - 1.2) * t, 0.026, z0 + 0.7, 0.9, 0.02, 0.16, 0.6);
+    }
+    // 앞으로 놓일 좌석 자리: 천을 덮은 책상
+    for (const s of zone.seats) {
+      const L = SEAT_LAYOUT.get(s.id);
+      const d = L.desk;
+      b.add("box", "std", PALETTE.woodWarm, d.x, 0.36, d.z, d.w * 0.9, 0.72, d.d * 0.84);
+      b.add("box", "std", "#F3EEE6", d.x, 0.78, d.z, d.w * 0.98, 0.12, d.d * 0.92);
+      b.add("box", "std", "#ECE5DA", d.x, 0.5, d.z + d.d * 0.46, d.w * 0.98, 0.46, 0.04);
+    }
+    // 사다리 · 톱질 받침대 · 페인트 통 · 포장된 PC 박스
+    const lx = x1 - 2.2, lz = z0 + 2.2;
+    for (const side of [-0.32, 0.32]) b.add("box", "std", PALETTE.butter, lx + side, 1.1, lz, 0.08, 2.2, 0.08, 0, -0.18);
+    for (let r = 0; r < 5; r++) b.add("box", "std", PALETTE.butter, lx, 0.3 + r * 0.42, lz + 0.06 - r * 0.08, 0.64, 0.06, 0.08, 0, -0.18);
+    const sx = x0 + 2.4, sz = z1 - 2.0;
+    b.add("box", "std", PALETTE.woodWarm, sx, 0.75, sz, 1.8, 0.1, 0.3);
+    for (const dx of [-0.7, 0.7]) for (const dz of [-0.18, 0.18]) b.add("box", "std", PALETTE.woodDeep, sx + dx, 0.36, sz + dz * 2, 0.08, 0.76, 0.08, 0, dz * 1.2);
+    for (const [px, pz, hex] of [[x0 + 1.4, z0 + 2.4, PALETTE.pink], [x0 + 1.9, z0 + 2.9, PALETTE.mint], [x1 - 1.4, z1 - 1.4, PALETTE.lavender]]) {
+      b.add("cyl", "std", PALETTE.white, px, 0.25, pz, 0.46, 0.5, 0.46);
+      b.add("cyl", "std", hex, px, 0.51, pz, 0.42, 0.03, 0.42);
+    }
+    for (let i = 0; i < 3; i++) {
+      const bx = x1 - 1.6 - (i % 2) * 0.8, bz = z1 - 3.2 + Math.floor(i / 2) * 0.1, by = i === 2 ? 0.95 : 0.35;
+      b.add("box", "std", "#E8D3B6", bx, by, bz, 0.8, 0.6, 0.6, 0.1 * i, 0, 0, pick);
+      b.add("box", "std", PALETTE.butter, bx, by, bz, 0.82, 0.1, 0.62, 0.1 * i);
+    }
+  }
+
   function shellWalls(b, phase, signTitle) {
     const zb = SZ(BACK_WALL_Y);
     // 뒷벽 · 왼쪽 벽 (높게) / 앞·오른쪽 벽 (낮게 잘라 내부가 보이는 디오라마)
@@ -1059,6 +1257,33 @@ export function createTycoonRenderer(canvas) {
     b.add("box", "std", PALETTE.wall, -25.3, WALL_H / 2, (zb + 17.5) / 2, 0.5, WALL_H, 17.5 - zb + 0.5);
     b.add("box", "std", PALETTE.lavender, -25.3, WALL_H + 0.06, (zb + 17.5) / 2, 0.62, 0.14, 17.5 - zb + 0.6);
     b.add("box", "std", PALETTE.woodWarm, -25.03, 0.18, (zb + 17.5) / 2, 0.06, 0.36, 17.5 - zb);
+    // 웨인스코팅(하부 패널) + 체어레일 + 세로 패널 줄눈 — 벽 재질 트림
+    b.add("box", "std", "#F1E6F0", 0, 0.62, zb + 0.03, 50.4, 0.9, 0.04);
+    b.add("box", "std", PALETTE.cream, 0, 1.09, zb + 0.06, 50.4, 0.07, 0.08);
+    b.add("box", "std", "#F1E6F0", -25.02, 0.62, (zb + 17.5) / 2, 0.04, 0.9, 17.5 - zb);
+    b.add("box", "std", PALETTE.cream, -24.99, 1.09, (zb + 17.5) / 2, 0.08, 0.07, 17.5 - zb);
+    for (let x = -24; x <= 24; x += 2) b.add("box", "std", "#E6D6E8", x, 0.62, zb + 0.055, 0.05, 0.8, 0.02);
+    for (let z = Math.ceil(zb) + 1; z <= 17; z += 2) b.add("box", "std", "#E6D6E8", -25.0, 0.62, z, 0.02, 0.8, 0.05);
+    b.add("box", "std", PALETTE.cream, 0, WALL_H - 0.12, zb + 0.06, 50.4, 0.1, 0.1);
+    // 벽 장식: 액자 포스터 · 벽시계 · 선반 (창문 사이)
+    // 창문(x≈-20.6/-15.6/-10/8.75/14.4/19.5, 폭 3.4)·간판(±4.2)·배전반(12.5) 사이 빈 벽에만 배치
+    const frames = [[-18.1, PALETTE.pink, PALETTE.mint], [-12.8, PALETTE.butter, PALETTE.lavender], [5.6, PALETTE.mint, PALETTE.pink], [16.95, PALETTE.lavender, PALETTE.butter], [23, PALETTE.pink, PALETTE.butter]];
+    for (const [fx, a, c] of frames) {
+      b.add("box", "std", PALETTE.woodDeep, fx, 1.95, zb + 0.06, 1.2, 1.5, 0.06);
+      b.add("box", "std", a, fx, 1.95, zb + 0.1, 1.0, 1.3, 0.03);
+      b.add("ball", "std", c, fx, 2.1, zb + 0.12, 0.46, 0.46, 0.06);
+      b.add("box", "std", PALETTE.white, fx, 1.58, zb + 0.12, 0.64, 0.12, 0.02);
+    }
+    b.add("cyl", "std", PALETTE.white, -6.2, 2.1, zb + 0.08, 0.8, 0.08, 0.8, 0, Math.PI / 2);
+    b.add("ring", "std", PALETTE.lavender, -6.2, 2.1, zb + 0.12, 0.84, 0.84, 0.84);
+    b.add("box", "std", PALETTE.plum, -6.2, 2.2, zb + 0.14, 0.05, 0.26, 0.02);
+    b.add("box", "std", PALETTE.plum, -6.12, 2.1, zb + 0.14, 0.2, 0.04, 0.02);
+    for (const sx of [-24.85]) {
+      for (const sz of [-6, 6]) {
+        b.add("box", "std", PALETTE.woodWarm, sx + 0.2, 1.9, sz, 0.4, 0.06, 2.4);
+        for (let i = 0; i < 5; i++) b.add("box", "std", [PALETTE.pink, PALETTE.mint, PALETTE.butter, PALETTE.lavender, "#9CC4E2"][i], sx + 0.2, 2.12, sz - 0.9 + i * 0.42, 0.26, 0.36 - (i % 2) * 0.08, 0.22);
+      }
+    }
     b.add("box", "std", PALETTE.wall, 25.3, 0.35, (zb + 17.5) / 2, 0.5, 0.7, 17.5 - zb + 0.5);
     b.add("box", "std", PALETTE.lavender, 25.3, 0.74, (zb + 17.5) / 2, 0.6, 0.1, 17.5 - zb + 0.6);
     // 앞벽 + 아치형 입구 (라벤더 프레임). 2층은 출입구 없이 막힌 앞벽
@@ -1117,10 +1342,9 @@ export function createTycoonRenderer(canvas) {
         fenceRun(b, x1 - 0.3, z0 + 0.3, x1 - 0.3, z1 - 0.3, null);
         fenceRun(b, x1 - 0.3, z1 - 0.3, x0 + 0.3, z1 - 0.3, null);
         fenceRun(b, x0 + 0.3, z1 - 0.3, x0 + 0.3, z0 + 0.3, null);
+        constructionZone(b, zone, null);
         crate(b, x0 + 1.3, z0 + 1.4, 1);
         crate(b, x0 + 2.1, z0 + 1.2, 0.8);
-        crate(b, x0 + 1.5, z0 + 1.3, 0.7);
-        crate(b, x1 - 1.6, z1 - 1.5, 1.1);
         trafficCone(b, x1 - 1.3, z0 + 1.3);
         trafficCone(b, x0 + 1.3, z1 - 1.3);
         // 해금 안내 입간판 (클릭 = 해금 시도)
@@ -1348,9 +1572,14 @@ export function createTycoonRenderer(canvas) {
     staticBatch.begin();
     const b = staticBatch;
     if (state.activeFloor === 2) {
+      exterior(b, phase, -WALL_H);
+      // 2층 아래 1층 외벽 (지면에서 2층 바닥까지)
+      b.add("box", "std", "#F3E7EE", 0, -WALL_H / 2 - 0.2, (SZ(BACK_WALL_Y) + 17.5) / 2, 51, WALL_H - 0.3, 17.5 - SZ(BACK_WALL_Y) + 1);
+      b.add("box", "std", PALETTE.lavender, 0, -0.32, 18.05, 51.2, 0.2, 0.3);
       floor2Static(b, state);
       shellWalls(b, phase, null);
     } else {
+      exterior(b, phase, 0);
       const zoneAt = (px, py) => {
         for (const z of ZONES) {
           const r = z.rect;
@@ -1572,6 +1801,7 @@ export function createTycoonRenderer(canvas) {
       sun.color.set(0xfff3e0); sun.intensity = 1.35;
       hemi.color.set(0xfffdf8); hemi.groundColor.set(0xd7c4e2); hemi.intensity = 0.95;
     }
+    fill.intensity = blackout ? 0.05 : phase === "night" ? 0.22 : 0.42;
     pendant.intensity = floor === 1 ? (blackout ? 0 : phase === "night" ? 2.4 : phase === "dusk" ? 1.2 : 0.5) : 0;
 
     // 3) 카메라: 사장님 추적 Lerp + 부드러운 줌
@@ -1606,8 +1836,19 @@ export function createTycoonRenderer(canvas) {
           b.add("box", "glow", screen, L.screen.x, 1.16, L.screen.z, 0.86, 0.5, 0.02, L.faceSeat, 0, 0, L.pick);
           b.add("box", "glow", ss?.occupantId && !blackout ? PALETTE.mint : "#E9E1F2", L.led.x, 0.48, L.led.z, 0.08, 0.08, 0.02, L.faceSeat);
           if (ss?.dirty && !ss.occupantId) {
-            b.add("disc", "std", "#D8C6A8", L.chair.x + 0.3, 0.02, L.chair.z + 0.2, 0.5, 0.02, 0.36);
-            b.add("box", "std", "#F28B9B", L.desk.x + 0.25, 0.82, L.desk.z, 0.16, 0.12, 0.1, 0.4);
+            // 월드 안 신호: 쏟은 얼룩 · 컵 · 과자 봉지 · 부스러기
+            b.add("disc", "std", "#D8C6A8", L.chair.x + 0.3, 0.02, L.chair.z + 0.2, 0.62, 0.02, 0.44);
+            b.add("cyl", "std", PALETTE.white, L.desk.x + L.rx * 0.45, 0.9, L.desk.z + L.rz * 0.45, 0.14, 0.2, 0.14);
+            b.add("box", "std", "#F28B9B", L.desk.x - L.rx * 0.3, 0.82, L.desk.z - L.rz * 0.3, 0.22, 0.05, 0.16, 0.4, 0.2);
+            for (let k = 0; k < 4; k++) b.add("box", "std", "#E8B4A0", L.chair.x - 0.2 + k * 0.17, 0.02, L.chair.z + 0.35 - (k % 2) * 0.2, 0.06, 0.03, 0.06, k);
+          }
+          if (ss?.need === "repair" && !blackout) {
+            // 고장 PC: 본체 위로 연기 + 깜빡이는 스파크
+            for (let k = 0; k < 3; k++) {
+              const ph = (t * 0.7 + k / 3) % 1;
+              b.add("ball", "std", "#D9D2E0", L.tower.x, 0.7 + ph * 1.2, L.tower.z, 0.22 + ph * 0.3, 0.2 + ph * 0.25, 0.22 + ph * 0.3, ph * 3);
+            }
+            if (Math.floor(now / 140) % 3 === 0) b.add("cone", "glow", "#FFD166", L.tower.x + 0.1, 0.72, L.tower.z, 0.14, 0.22, 0.14, t * 9, 0.6);
           }
         }
       }
@@ -1626,7 +1867,7 @@ export function createTycoonRenderer(canvas) {
     const carrying = boss.carryingRecipeId ? RECIPES.find((r) => r.id === boss.carryingRecipeId) : null;
     b.add("ring", "ghost", "#9ED4B1", SX(boss.x), 0.04, SZ(boss.y), 1.2, 1.2, 1.2, 0, Math.PI / 2);
     addCharacter(b, bossLook, SX(boss.x), SZ(boss.y), bossYaw, bossMoving ? "walk" : "idle", t, {
-      tool: carrying ? "tray" : bossTool, swing: Boolean(bossTool), trayHex: "#F6C9A8",
+      tool: carrying ? "tray" : bossTool, swing: Boolean(bossTool), trayHex: "#F6C9A8", scale: 1.15,
     });
     const ownerLabel = (state.ownerName || "").trim() || "사장님";
     badge("name:boss", "tv3-name is-boss", `${carrying ? ico(carrying.cookIcon || "bowl") : ""}<span>${esc(ownerLabel)}</span>`, SX(boss.x), 0, SZ(boss.y), { dy: 22 });
@@ -1638,7 +1879,7 @@ export function createTycoonRenderer(canvas) {
         if (mgmt?.offDay === state.day) continue;
         const meta = STAFF_SPECIES[stf.type] || STAFF_SPECIES.dog_manager;
         const moving = Boolean(stf.targetSeatId || stf.patrolTarget);
-        const look = { species: meta.species, fur: FUR[meta.species], outfit: meta.outfit, accent: PALETTE.cream, hat: stf.type === "tech_squirrel" ? { kind: "headset", color: PALETTE.mint, band: PALETTE.plum } : null };
+        const look = staffLooks[stf.type] || (staffLooks[stf.type] = lookForStaff(stf.type));
         const tool = stf.type === "bear_cleaner" ? "broom" : stf.type === "cat_server" && moving ? "tray" : null;
         addCharacter(b, look, SX(stf.x), SZ(stf.y), DIR_YAW[stf.dir] ?? 0, moving ? "walk" : "idle", t + stf.x * 0.01, { tool, swing: stf.type === "bear_cleaner" && !moving, scale: 0.92 });
         const fatigue = mgmt?.fatigue || 0;
@@ -1849,6 +2090,52 @@ export function createTycoonRenderer(canvas) {
   function drawBossPortrait() {
     return false; // HUD 초상화는 avatar-sprites 의 렌더러가 그린다
   }
+
+  /**
+   * QA 계측 (threejs-qa-release 인스펙터와 같은 지표). 호출할 때만 한 프레임을 다시 그려 픽셀을 읽는다.
+   * colorEntropyBits · dominantColorShare · edgeDensity · luminance{p5,p95,contrast} + renderBudget
+   */
+  function sampleCanvas() {
+    gl.render(scene, cam);
+    const ctx = gl.getContext();
+    const w = ctx.drawingBufferWidth, h = ctx.drawingBufferHeight;
+    const px = new Uint8Array(w * h * 4);
+    ctx.readPixels(0, 0, w, h, ctx.RGBA, ctx.UNSIGNED_BYTE, px);
+    const hist = new Map();
+    const lum = new Float32Array(w * h);
+    for (let i = 0, j = 0; i < px.length; i += 4, j++) {
+      const key = ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4);
+      hist.set(key, (hist.get(key) || 0) + 1);
+      lum[j] = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    }
+    const n = w * h;
+    let entropy = 0, dominant = 0;
+    for (const c of hist.values()) { const p = c / n; entropy -= p * Math.log2(p); dominant = Math.max(dominant, p); }
+    let edges = 0, samples = 0;
+    for (let y = 1; y < h - 1; y += 2) {
+      for (let x = 1; x < w - 1; x += 2) {
+        const i = y * w + x;
+        const g = Math.abs(lum[i + 1] - lum[i - 1]) + Math.abs(lum[i + w] - lum[i - w]);
+        if (g > 48) edges++;
+        samples++;
+      }
+    }
+    const sorted = Array.from(lum).sort((a, b) => a - b);
+    const p5 = sorted[Math.floor(n * 0.05)], p95 = sorted[Math.floor(n * 0.95)];
+    return {
+      size: [w, h],
+      colorEntropyBits: Number(entropy.toFixed(2)),
+      dominantColorShare: Number(dominant.toFixed(3)),
+      edgeDensity: Number((edges / samples).toFixed(4)),
+      luminance: { p5: Math.round(p5), p95: Math.round(p95), contrast: Math.round(p95 - p5) },
+      renderBudget: {
+        calls: gl.info.render.calls, triangles: gl.info.render.triangles,
+        geometries: gl.info.memory.geometries, textures: gl.info.memory.textures,
+        shadowCasters: 1, shadowMap: sun.shadow.mapSize.x, dprCap: MAX_PIXEL_RATIO, postPasses: 0,
+      },
+    };
+  }
+  if (typeof window !== "undefined") window.__THREE_GAME_DIAGNOSTICS__ = { sampleCanvas, stats: () => ({ ...layerStats }) };
 
   function onContextLost(e) { e.preventDefault(); staticKey = ""; }
   function onContextRestored() { staticKey = ""; }

@@ -10,18 +10,13 @@
   <link rel="icon" href="./icons.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
   <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./floor.css">
   <link rel="stylesheet" href="./lucian-motion.css">
   <link rel="stylesheet" href="./motion.css">
   <link rel="stylesheet" href="./pc.css">
   <link rel="stylesheet" href="./merge.css">
-  <link rel="stylesheet" href="./walk.css">
   <link rel="stylesheet" href="./game-shell.css">
   <link rel="stylesheet" href="./lucian-corner.css">
   <link rel="stylesheet" href="./corner-shop.css">
-  <link rel="stylesheet" href="./chat.css">
-  <link rel="stylesheet" href="./cafe-delivery.css">
-  <link rel="stylesheet" href="./cafe-art.css">
   <link rel="stylesheet" href="./cafe-interface.css">
   <link rel="stylesheet" href="./cafe-lucian.css">
   <link rel="stylesheet" href="./tycoon-v2.css">
@@ -30,14 +25,10 @@
   <link rel="modulepreload" href="./tycoon-engine.mjs">
   <link rel="modulepreload" href="./tycoon-renderer.js">
   <link rel="modulepreload" href="./vendor/three/three.min.js">
-  <link rel="modulepreload" href="./cafe-map.mjs">
-  <script src="./pixel-tiles.js" defer></script>
-  <script src="./boot.js" defer></script>
   <script src="./audio-engine.js" defer></script>
   <script src="./lucian-motion.js" defer></script>
   <script src="./app.js" type="module"></script>
   <script src="./wallpaper.js" defer></script>
-  <script src="./weather.js" type="module"></script>
   <script src="./tycoon-v2.js" type="module"></script>
   <title>길모퉁이 PC방 타이쿤 · 코지 픽셀 경영 게임</title>
 </head>
@@ -48,7 +39,7 @@
 
     <header class="tv2-topbar">
       <div class="tv2-card tv2-hud-left">
-        <canvas id="tv2-portrait" width="32" height="32" aria-hidden="true"></canvas>
+        <span class="tv2-portrait-frame"><canvas id="tv2-portrait" width="78" height="78" aria-hidden="true"></canvas></span>
         <div class="tv2-shop-meta">
           <div class="tv2-shop-row">
             <strong id="tv2-shop-name">길모퉁이 PC방</strong>
@@ -57,57 +48,57 @@
           <div class="tv2-exp-bar"><i id="tv2-exp" style="width:0%"></i></div>
         </div>
         <div class="tv2-res-row">
-          <span class="tv2-pill tv2-pill-gold mono" id="tv2-gold-pill"><i class="px-icon" data-icon="gold" data-px="2"></i><b id="tv2-gold">300 G</b><b class="tv2-ticker" id="tv2-ticker" aria-live="off" hidden></b></span>
-          <span class="tv2-pill tv2-pill-heart mono" title="매장 인기도"><i class="px-icon" data-icon="heart" data-px="2"></i><b id="tv2-hearts">30</b></span>
-          <span class="tv2-pill tv2-pill-rep mono" title="매장 평점"><i class="px-icon" data-icon="star" data-px="2"></i><b id="tv2-rep">2.3</b></span>
+          <span class="tv2-pill tv2-pill-gold mono" id="tv2-gold-pill"><i class="lp-icon" data-icon="gold" data-s="1"></i><b id="tv2-gold">300 G</b><b class="tv2-ticker" id="tv2-ticker" aria-live="off" hidden></b></span>
+          <span class="tv2-pill tv2-pill-heart mono" title="매장 인기도"><i class="lp-icon" data-icon="heart" data-s="1"></i><b id="tv2-hearts">30</b></span>
+          <span class="tv2-pill tv2-pill-rep mono" title="매장 평점"><i class="lp-icon" data-icon="star" data-s="1"></i><b id="tv2-rep">2.3</b></span>
         </div>
       </div>
 
       <div class="tv2-card tv2-hud-right">
         <div class="tv2-time-row">
-          <span class="tv2-clock mono" id="tv2-clock"><i class="px-icon" data-icon="spring" data-px="1"></i> 봄 1일 · 준비 중</span>
+          <span class="tv2-clock mono" id="tv2-clock"><i class="lp-icon" data-icon="spring" data-s="1"></i> 봄 1일 · 준비 중</span>
         </div>
         <div class="tv2-ctrl-row">
           <button class="tv2-btn is-lavender tv2-floor-btn" id="tv2-floor-btn" type="button" hidden>2F 이동</button>
-          <button class="tv2-btn is-mint tv2-open-btn" id="tv2-open-shop-btn" type="button" hidden><i class="px-icon" data-icon="play" data-px="1"></i> 영업 시작</button>
-          <button class="tv2-mini-btn" id="tv2-settings-btn" type="button" title="설정 및 초기화" aria-label="설정"><i class="px-icon" data-icon="gear" data-px="1"></i></button>
+          <button class="tv2-btn is-mint tv2-open-btn" id="tv2-open-shop-btn" type="button" hidden><i class="lp-icon" data-icon="play" data-s="1"></i> 영업 시작</button>
+          <button class="tv2-mini-btn" id="tv2-settings-btn" type="button" title="설정 및 초기화" aria-label="설정"><i class="lp-icon" data-icon="gear" data-s="1"></i></button>
         </div>
       </div>
     </header>
 
     <aside class="tv2-card tv2-quests" id="tv2-quests" aria-label="오늘의 미션">
       <div class="tv2-quest-head" id="tv2-quest-head">
-        <i class="px-icon" data-icon="quest" data-px="1"></i><span id="tv2-quest-title">오늘의 미션</span>
-        <span>▾</span>
+        <i class="lp-icon" data-icon="quest" data-s="1"></i><span id="tv2-quest-title">오늘의 미션</span>
+        <span class="tv2-quest-caret" aria-hidden="true"></span>
       </div>
       <div class="tv2-quest-list" id="tv2-quest-list"></div>
     </aside>
 
-    <div class="tv2-peak" id="tv2-peak" hidden><i class="px-icon" data-icon="fire" data-px="1"></i> 피크 타임 · 손님 ×1.8</div>
+    <div class="tv2-peak" id="tv2-peak" hidden><i class="lp-icon" data-icon="fire" data-s="1"></i> 피크 타임 · 손님 ×1.8</div>
     <aside class="tv2-card tv2-event" id="tv2-event" role="status" aria-live="polite" hidden></aside>
 
     <div class="tv2-card tv2-buildbar" id="tv2-buildbar" hidden>
       <span id="tv2-build-label">배치할 바닥 탭</span>
-      <button class="tv2-btn is-mint" id="tv2-build-done" type="button">배치 완료 ✓</button>
+      <button class="tv2-btn is-mint" id="tv2-build-done" type="button"><i class="lp-icon" data-icon="check" data-s="1"></i> 배치 완료</button>
     </div>
 
     <div class="tv2-backdrop" id="tv2-backdrop" hidden></div>
 
     <aside class="tv2-card tv2-dialogue" id="tv2-dialogue" hidden>
       <div class="tv2-dlg-left">
-        <canvas id="tv2-dlg-portrait" width="60" height="60" aria-hidden="true"></canvas>
+        <span class="tv2-portrait-frame"><canvas id="tv2-dlg-portrait" width="126" height="126" aria-hidden="true"></canvas></span>
         <button class="tv2-dlg-hearts mono" id="tv2-dlg-hearts" type="button" aria-label="친밀도 반응 보기" title="눌러서 손님 반응 보기"></button>
       </div>
       <div class="tv2-dlg-body">
         <div class="tv2-dlg-head">
           <strong id="tv2-dlg-name">주민</strong>
           <span class="tv2-dlg-role" id="tv2-dlg-role">단골 손님</span>
-          <button class="tv2-dlg-close" id="tv2-dlg-close" type="button">×</button>
+          <button class="tv2-dlg-close" id="tv2-dlg-close" type="button" aria-label="닫기">×</button>
         </div>
         <p class="tv2-dlg-text" id="tv2-dlg-text"></p>
         <div class="tv2-dlg-actions">
-          <button class="tv2-btn" id="tv2-dlg-talk" type="button"><i class="px-icon" data-icon="chat" data-px="1"></i> 수다 떨기 (친밀도 +1)</button>
-          <button class="tv2-btn is-mint" id="tv2-dlg-gift" type="button"><i class="px-icon" data-icon="gift" data-px="1"></i> 간식 선물 (25 G)</button>
+          <button class="tv2-btn" id="tv2-dlg-talk" type="button"><i class="lp-icon" data-icon="chat" data-s="1"></i> 수다 떨기 (친밀도 +1)</button>
+          <button class="tv2-btn is-mint" id="tv2-dlg-gift" type="button"><i class="lp-icon" data-icon="gift" data-s="1"></i> 간식 선물 (25 G)</button>
         </div>
       </div>
     </aside>
@@ -115,48 +106,48 @@
     <footer class="tv2-page-credits">3D: <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a> (MIT)</footer>
 
     <nav class="tv2-card tv2-dock" aria-label="타이쿤 핵심 관리 메뉴">
-      <button class="tv2-tab" type="button" data-tab="build" aria-selected="false"><i class="px-icon" data-icon="build" data-px="2"></i><span>배치</span></button>
-      <button class="tv2-tab" type="button" data-tab="menu" aria-selected="false"><i class="px-icon" data-icon="menu" data-px="2"></i><span>매점</span></button>
-      <button class="tv2-tab" type="button" data-tab="staff" aria-selected="false"><i class="px-icon" data-icon="staff" data-px="2"></i><span>직원</span></button>
-      <button class="tv2-tab" type="button" data-tab="wardrobe" aria-selected="false"><i class="px-icon" data-icon="wardrobe" data-px="2"></i><span>옷장</span></button>
-      <button class="tv2-tab" type="button" data-tab="stats" aria-selected="false"><i class="px-icon" data-icon="stats" data-px="2"></i><span>경영</span></button>
-      <button class="tv2-tab" type="button" data-tab="achv" aria-selected="false"><i class="tv2-tab-glyph" aria-hidden="true"><svg viewBox="0 0 12 12" width="18" height="18" shape-rendering="crispEdges"><path fill="#5c4742" d="M2 1h8v1h2v3h-1v1h-1v1H8v1H7v2h2v2H3V9h2V7H4V6H2V5H1V4H0V2h2z"/><path fill="#ffd86b" d="M3 2h6v3H8v1H7v1H5V6H4V5H3z"/><path fill="#fff4c2" d="M4 2h1v2H4z"/></svg></i><span>업적</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
+      <button class="tv2-tab" type="button" data-tab="build" aria-selected="false"><i class="lp-icon" data-icon="build" data-s="1"></i><span>배치</span></button>
+      <button class="tv2-tab" type="button" data-tab="menu" aria-selected="false"><i class="lp-icon" data-icon="menu" data-s="1"></i><span>매점</span></button>
+      <button class="tv2-tab" type="button" data-tab="staff" aria-selected="false"><i class="lp-icon" data-icon="staff" data-s="1"></i><span>직원</span></button>
+      <button class="tv2-tab" type="button" data-tab="wardrobe" aria-selected="false"><i class="lp-icon" data-icon="wardrobe" data-s="1"></i><span>옷장</span></button>
+      <button class="tv2-tab" type="button" data-tab="stats" aria-selected="false"><i class="lp-icon" data-icon="stats" data-s="1"></i><span>경영</span></button>
+      <button class="tv2-tab" type="button" data-tab="achv" aria-selected="false"><i class="lp-icon" data-icon="achv" data-s="1"></i><span>업적</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
     </nav>
 
     <section class="tv2-card tv2-sheet" id="tv2-sheet" hidden>
       <div class="tv2-sheet-head">
         <h2 id="tv2-sheet-title">관리</h2>
-        <button class="tv2-mini-btn" id="tv2-sheet-close" type="button">×</button>
+        <button class="tv2-mini-btn" id="tv2-sheet-close" type="button" aria-label="닫기">×</button>
       </div>
       <div class="tv2-sheet-body" id="tv2-sheet-body"></div>
     </section>
 
     <div class="tv2-modal-wrap" id="tv2-onboarding" hidden>
       <div class="tv2-card tv2-modal">
-        <h2><i class="px-icon" data-icon="party" data-px="2"></i> 길모퉁이 PC방 그랜드 오픈!</h2>
-        <p style="margin:0;font-size:12px;color:#70554c;">6석 작은 동네 PC방에서 시작해 31석 파티라운지로 키워보세요. 매일 임대료·전기세·일급이 나가니 손익을 꼼꼼히! (개업 1–2일차 임대료 면제)</p>
+        <h2><i class="lp-icon" data-icon="party" data-s="1"></i> 길모퉁이 PC방 그랜드 오픈!</h2>
+        <p>6석 작은 동네 PC방에서 시작해 31석 파티라운지로 키워보세요. 매일 임대료·전기세·일급이 나가니 손익을 꼼꼼히! (개업 1–2일차 임대료 면제)</p>
         <div class="tv2-onboard-preview">
-          <canvas id="tv2-onboard-canvas" width="72" height="96"></canvas>
-          <div style="display:grid;gap:6px;flex:1;">
-            <div style="display:flex;gap:6px;">
-              <button class="tv2-mini-btn" id="tv2-ob-prev" type="button"><i class="px-icon" data-icon="arrow_l" data-px="1"></i> 종족</button>
-              <button class="tv2-mini-btn" id="tv2-ob-next" type="button">종족 <i class="px-icon" data-icon="arrow_r" data-px="1"></i></button>
-              <button class="tv2-btn is-pink" id="tv2-ob-rand" type="button"><i class="px-icon" data-icon="dice" data-px="1"></i> 랜덤</button>
+          <span class="tv2-onboard-stage"><canvas id="tv2-onboard-canvas" width="162" height="216" aria-hidden="true"></canvas></span>
+          <div class="tv2-onboard-form">
+            <div class="tv2-onboard-row">
+              <button class="tv2-mini-btn" id="tv2-ob-prev" type="button" aria-label="이전 종족"><i class="lp-icon" data-icon="arrow_l" data-s="1"></i> 종족</button>
+              <button class="tv2-mini-btn" id="tv2-ob-next" type="button" aria-label="다음 종족">종족 <i class="lp-icon" data-icon="arrow_r" data-s="1"></i></button>
+              <button class="tv2-btn is-pink" id="tv2-ob-rand" type="button"><i class="lp-icon" data-icon="dice" data-s="1"></i> 랜덤</button>
             </div>
-            <input class="tv2-input" id="tv2-ob-shop" type="text" maxlength="14" value="길모퉁이 PC방" placeholder="PC방 이름">
-            <input class="tv2-input" id="tv2-ob-owner" type="text" maxlength="12" value="사장님" placeholder="사장님 닉네임">
+            <input class="tv2-input" id="tv2-ob-shop" type="text" maxlength="14" value="길모퉁이 PC방" placeholder="PC방 이름" aria-label="PC방 이름">
+            <input class="tv2-input" id="tv2-ob-owner" type="text" maxlength="12" value="사장님" placeholder="사장님 닉네임" aria-label="사장님 닉네임">
           </div>
         </div>
-        <button class="tv2-btn is-mint" id="tv2-ob-start" type="button" style="min-height:42px;font-size:14px;">300 G로 개업하기!</button>
+        <button class="tv2-btn is-mint tv2-cta" id="tv2-ob-start" type="button">300 G로 개업하기!</button>
       </div>
     </div>
 
     <div class="tv2-modal-wrap" id="tv2-ledger" hidden>
       <div class="tv2-card tv2-modal tv2-modal-wide">
-        <h2>오늘 영업 손익계산서</h2>
-        <p id="tv2-ledger-sub" style="margin:0;font-size:12px;color:#70554c;"></p>
+        <h2><i class="lp-icon" data-icon="stats" data-s="1"></i> 오늘 영업 손익계산서</h2>
+        <p id="tv2-ledger-sub"></p>
         <div class="tv2-pl" id="tv2-ledger-grid"></div>
-        <button class="tv2-btn is-mint" id="tv2-ledger-next" type="button" style="min-height:42px;font-size:14px;">정산 확정 · 다음 날 준비 시작</button>
+        <button class="tv2-btn is-mint tv2-cta" id="tv2-ledger-next" type="button">정산 확정 · 다음 날 준비 시작</button>
       </div>
     </div>
 
@@ -172,15 +163,15 @@
       <div class="tv2-card tv2-cook-card" role="dialog" aria-label="매점 조리 미니게임">
         <div class="tv2-cook-head">
           <div class="tv2-cook-title-wrap">
-            <span class="tv2-cook-icon" id="tv2-cook-icon"><i class="px-icon" data-icon="bowl" data-px="2"></i></span>
+            <span class="tv2-cook-icon" id="tv2-cook-icon"><i class="lp-icon" data-icon="bowl" data-s="1"></i></span>
             <div>
               <strong id="tv2-cook-name">김치 컵라면</strong>
-              <span class="tv2-cook-vip" id="tv2-cook-vip" hidden><i class="px-icon" data-icon="crown" data-px="1"></i> VIP 1.6×</span>
+              <span class="tv2-cook-vip" id="tv2-cook-vip" hidden><i class="lp-icon" data-icon="crown" data-s="1"></i> VIP 1.6×</span>
             </div>
           </div>
           <div class="tv2-cook-head-right">
-            <span class="tv2-cook-mode-tag" id="tv2-cook-mode"><i class="px-icon" data-icon="fire" data-px="1"></i> 불조절</span>
-            <button class="tv2-mini-btn" id="tv2-cook-close" type="button" title="취소">×</button>
+            <span class="tv2-cook-mode-tag" id="tv2-cook-mode"><i class="lp-icon" data-icon="fire" data-s="1"></i> 불조절</span>
+            <button class="tv2-mini-btn" id="tv2-cook-close" type="button" title="취소" aria-label="조리 취소">×</button>
           </div>
         </div>
         <p class="tv2-cook-hint" id="tv2-cook-hint">황금 불조절 구간에 딱 맞춰 멈추세요!</p>
@@ -189,340 +180,6 @@
       </div>
     </div>
   </div>
-  <div class="ux u256" id="cafe-boot" hidden>
-    <div class="u256-ld">
-      <div class="u256-hf u256-a"></div><div class="u256-hf u256-b"></div>
-      <div class="u256-bn">길모퉁이PC방 </div>
-      <div class="u256-ct" role="progressbar" aria-label="PC방 입장 준비" aria-valuenow="0">
-        <small id="boot-label">입장 준비 중</small>
-        <div class="u256-n"><span>0</span><i>%</i></div>
-        <div class="u256-br"><i></i></div>
-      </div>
-    </div>
-  </div>
-  <a class="skip" href="#main">본문으로 건너뛰기</a>
-  <header class="topbar">
-    <div class="shell topbar-inner">
-      <a class="brand" href="./" aria-label="길모퉁이PC방 홈">
-        <span class="brand-icon"><svg aria-hidden="true"><use href="./icons.svg#monitor"/></svg></span>
-        <span>길모퉁이PC방<small>GILMOTUNGI PC BANG</small></span>
-      </a>
-      <div class="top-actions">
-        <span class="open-status mono"><i></i> 24H OPEN</span>
-        <div class="ux u013">
-          <div class="u013-txt">
-            <b class="u013-lab" id="rain-label">빗소리</b>
-            <span class="u013-sub" aria-hidden="true"><span>꺼짐</span><span>켜짐</span></span>
-          </div>
-          <div class="rain-switch-slot">
-            <button class="u013-sw" type="button" role="switch" aria-checked="false" aria-labelledby="rain-label">
-              <span class="u013-knob" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path class="u013-x" d="M7.5 7.5l9 9M16.5 7.5l-9 9"/><path class="u013-v" d="M5.5 12.5l4.5 4.5 8.5-9"/></svg>
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <main class="shell" id="main">
-    <section class="intro" aria-labelledby="title">
-      <div>
-        <p class="overline mono"><span></span> 우리 동네 2층 <i aria-hidden="true"></i> 24시간 영업</p>
-        <h1 id="title">길모퉁이<em>PC방</em><span aria-hidden="true">✦</span></h1>
-        <p class="intro-text">창밖은 지금 내 위치의 날씨와 시간. 내 자리에 앉아 한 판 하고 가요.</p>
-      </div>
-      <div class="clock">
-        <svg aria-hidden="true"><use href="./icons.svg#clock"/></svg>
-        <div><small class="mono">LOCAL TIME</small><time class="mono" id="clock">--:--</time></div>
-      </div>
-    </section>
-
-    <div class="layout">
-      <section class="room panel" aria-labelledby="room-title">
-        <div class="room-head">
-          <div class="room-head-left tycoon-head-left">
-            <div class="ux u408 cafe-profile"><div class="u408-w">
-            <button class="hud-player-card u408-av" id="hud-profile-btn" type="button" aria-label="내 캐릭터 메뉴" aria-haspopup="menu" aria-expanded="false" aria-controls="hud-profile-menu">
-              <canvas id="hud-avatar-portrait" width="32" height="32" aria-hidden="true"></canvas>
-              <span class="hud-player-meta">
-                <span class="tycoon-name-row"><strong id="hud-player-name">손님</strong><em class="tycoon-lv mono" id="tycoon-level">Lv.1</em></span>
-                <span class="tycoon-exp-track" aria-label="경험치"><i id="tycoon-exp-fill" style="width:25%"></i></span>
-              </span>
-            </button>
-            <div class="u408-m" id="hud-profile-menu" role="menu" aria-label="내 캐릭터 메뉴" inert>
-              <button class="u408-it" type="button" role="menuitem" tabindex="-1" style="--i:0" id="profile-wardrobe">캐릭터 옷장</button>
-              <button class="u408-it" type="button" role="menuitem" tabindex="-1" style="--i:1" id="profile-settings">매장 메뉴</button>
-            </div></div></div>
-            <div class="tycoon-resources">
-              <span class="tycoon-pill tycoon-gold mono" title="보유 골드"><i>🪙</i> <b data-gpoints>180 G</b></span>
-              <span class="tycoon-pill tycoon-heart mono" title="매장 인기도"><i>❤️</i> <b id="tycoon-hearts">48</b></span>
-              <span class="tycoon-pill tycoon-energy mono" id="tycoon-energy-pill" title="사장님 기력 (클릭 시 커피 충전)"><i>⚡</i> <b id="tycoon-energy">100</b></span>
-            </div>
-            <div class="window-title"><span class="stage-brand">길모퉁이 PC 타이쿤</span><h2 id="room-title">PC방 입구</h2></div>
-          </div>
-          <div class="room-hud">
-            <div class="hud-status-row">
-              <span class="tycoon-day-clock mono" id="tycoon-clock">Day 1 · 09:00</span>
-              <div class="tycoon-speed-group" role="group" aria-label="타이쿤 진행 속도">
-                <button id="tycoon-speed-0" data-tycoon-speed="0" type="button" aria-pressed="false" title="일시정지" aria-label="일시정지"><i class="px-icon" data-icon="pause" data-px="1"></i></button>
-                <button id="tycoon-speed-1" data-tycoon-speed="1" type="button" aria-pressed="true" title="1배속" aria-label="1배속"><i class="px-icon" data-icon="play" data-px="1"></i></button>
-                <button id="tycoon-speed-2" data-tycoon-speed="2" type="button" aria-pressed="false" title="2배속" aria-label="2배속"><i class="px-icon" data-icon="ff" data-px="1"></i></button>
-              </div>
-              <a class="window-weather mono" id="window-weather" href="https://open-meteo.com/" target="_blank" rel="noopener" aria-label="날씨 출처: Open-Meteo">날씨 확인 중</a>
-              <time class="hud-clock mono" id="hud-clock">--:--</time>
-              <span class="room-live" id="cafe-connection" role="status">연결 중</span>
-            </div>
-            <div class="hud-icon-row">
-              <button class="walk-button hud-audio-btn tycoon-quick-btn" id="tycoon-attendance-btn" type="button" data-open="tycoon-stats" title="출석부 및 통계">📅 출석</button>
-              <button class="walk-button hud-audio-btn" id="sfx-toggle" type="button" aria-pressed="true" title="효과음 켜기/끄기" aria-label="효과음 켜기/끄기"><svg aria-hidden="true"><use href="./icons.svg#pixel-sound"/></svg></button>
-              <button class="walk-button hud-audio-btn" id="hud-rain-toggle" type="button" aria-pressed="false" title="빗소리 켜기/끄기" aria-label="빗소리 켜기/끄기"><svg aria-hidden="true"><use href="./icons.svg#pixel-rain"/></svg></button>
-              <button class="walk-button hud-audio-btn" id="camera-overview-toggle" type="button" aria-pressed="false" title="매장 전체보기 전환" aria-label="매장 전체보기 전환">전체보기</button>
-              <button class="walk-button view-button" id="cafe-fullscreen" type="button" aria-pressed="false" title="전체화면 전환" aria-label="전체화면 전환">
-                <svg aria-hidden="true"><use href="./icons.svg#pixel-fullscreen"/></svg>
-                <span>전체화면</span>
-              </button>
-            </div>
-          </div>
-        </div>
-        <nav class="cafe-camera-nav" aria-label="매장 화면 빠르게 이동">
-          <button type="button" data-camera-to="hall">메인홀</button>
-          <button type="button" data-camera-to="counter">매점</button>
-          <button type="button" data-camera-to="rooms">룸</button>
-          <button type="button" data-camera-to="booth">흡연구역</button>
-        </nav>
-        <div class="scene-viewport">
-          <div class="scene" data-space="lobby" role="region" tabindex="0" aria-label="매장 이동 화면. 방향키 또는 W A S D로 움직이세요.">
-            <div class="cafe-avatars" id="cafe-avatars" aria-hidden="true"></div>
-            <div id="cafe-delivery-clerk" class="cafe-delivery-clerk" aria-hidden="true" hidden>
-              <div class="cafe-clerk-body"></div>
-            </div>
-            <div id="cafe-delivery-trays" class="cafe-delivery-trays"></div>
-            <button id="seat-marker" class="seat-marker mono" type="button" hidden></button>
-            <button id="kiosk-pin" class="world-target" type="button" aria-label="입구 키오스크에서 자리 고르기" data-tip="자리 선택기"></button>
-            <button id="cafe-board-pin" class="world-target" type="button" data-open="cafe-board" aria-label="게시판 열기" data-tip="게시판"></button>
-            <div class="world-seat-targets" id="world-seat-targets"></div>
-            <button class="world-target snack-counter" type="button" data-open="snacks" aria-label="매점 · 오픈키친" data-tip="매점 · 오픈키친"></button>
-            <div id="room-doors" role="group" aria-label="구역 입구"></div>
-            <div class="tycoon-world-layer" id="tycoon-world-layer"></div>
-          </div>
-          <aside class="tycoon-quest-board" id="tycoon-quest-board" aria-label="오늘의 미션">
-            <div class="tycoon-quest-head">
-              <span id="tycoon-quest-heading">📌 오늘의 미션</span>
-              <button class="tycoon-quest-toggle" id="tycoon-quest-toggle" type="button" aria-label="미션 창 접기/펼치기">▾</button>
-            </div>
-            <div class="tycoon-quest-list" id="tycoon-quest-list"></div>
-          </aside>
-          <div class="tycoon-event-pill" id="tycoon-event-pill" hidden>🔥 피크 타임 (수익 1.5×)</div>
-          <aside class="tycoon-dialogue" id="tycoon-dialogue" aria-label="주민 대화" hidden>
-            <div class="tycoon-dialogue-box">
-              <div class="tycoon-dialogue-art">
-                <canvas id="tycoon-dialogue-portrait" width="64" height="64" aria-hidden="true"></canvas>
-                <span class="tycoon-dialogue-hearts mono" id="tycoon-dialogue-hearts">♡♡♡♡♡</span>
-              </div>
-              <div class="tycoon-dialogue-main">
-                <div class="tycoon-dialogue-head">
-                  <strong id="tycoon-dialogue-name">주민</strong>
-                  <span class="tycoon-dialogue-role" id="tycoon-dialogue-role">단골 손님</span>
-                  <button class="tycoon-dialogue-close" id="tycoon-dialogue-close" type="button" aria-label="대화 닫기">×</button>
-                </div>
-                <p class="tycoon-dialogue-text" id="tycoon-dialogue-text"></p>
-                <div class="tycoon-dialogue-actions">
-                  <button class="tycoon-card-btn" id="tycoon-dialogue-talk" type="button">💬 수다 떨기</button>
-                  <button class="tycoon-card-btn is-active" id="tycoon-dialogue-gift" type="button"><i class="px-icon" data-icon="gift" data-px="1"></i> 간식 선물 (25 G)</button>
-                </div>
-              </div>
-            </div>
-          </aside>
-          <button class="proximity-prompt" id="proximity-prompt" type="button" hidden></button>
-          <div class="relax-hud" id="relax-hud" hidden></div>
-          <div class="seat-journey ux u042" id="seat-journey" aria-hidden="true" hidden>
-            <ol class="u042-steps">
-              <li class="u042-line"><i></i></li>
-              <li class="u042-st" data-phase="walking"><span class="u042-dot"><span>1</span><svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg></span><small>이동</small></li>
-              <li class="u042-st" data-phase="sitting"><span class="u042-dot"><span>2</span><svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg></span><small>착석</small></li>
-              <li class="u042-st" data-phase="booting"><span class="u042-dot"><span>3</span><svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg></span><small>PC 켜기</small></li>
-            </ol>
-            <p class="mono" id="seat-journey-label"></p>
-          </div>
-          <p class="pc-sr-only" id="seat-journey-status" role="status"></p>
-          <div class="cafe-joystick" id="cafe-joystick" aria-hidden="true"><span></span></div>
-        </div>
-        <div class="walk-controls">
-          <p class="walk-guide"><strong>매장 둘러보기</strong><span class="walk-key-hint"><kbd>WASD</kbd> <kbd>↑↓←→</kbd> · 바닥 클릭 · <kbd>E</kbd> 상호작용</span><span class="walk-touch-hint">조이스틱 밀기 · 바닥 탭</span></p>
-          <div class="game-view-actions">
-            <button class="walk-button stage-key" id="game-view-floor" type="button"><svg aria-hidden="true"><use href="./icons.svg#pixel-seat"/></svg>좌석</button>
-            <button class="walk-button tycoon-dock-btn" id="tycoon-build-btn" type="button" data-open="tycoon-build">🏗️ 꾸미기</button>
-            <button class="walk-button tycoon-dock-btn" id="tycoon-hire-btn" type="button" data-open="tycoon-hire">🐾 직원</button>
-            <button class="walk-button tycoon-dock-btn" id="tycoon-stats-btn" type="button" data-open="tycoon-stats">📊 통계</button>
-            <button class="walk-button" id="game-view-pc" type="button" hidden><svg aria-hidden="true"><use href="./icons.svg#pixel-pc"/></svg>내 PC</button>
-            <button class="walk-button stage-key" id="quick-return-seat" type="button" hidden><svg aria-hidden="true"><use href="./icons.svg#pixel-pc"/></svg>복귀</button>
-            <button class="walk-button" id="quick-snacks" type="button" data-open="snacks"><svg aria-hidden="true"><use href="./icons.svg#pixel-bowl"/></svg>매점</button>
-            <button class="walk-button" id="quick-booth" type="button"><svg aria-hidden="true"><use href="./icons.svg#pixel-door"/></svg>실내</button>
-            <button class="walk-button" id="quick-terrace" type="button"><svg aria-hidden="true"><use href="./icons.svg#pixel-leaf"/></svg>야외</button>
-            <button class="walk-button" id="open-wardrobe" type="button">👕 캐릭터</button>
-            <button class="walk-button" id="cafe-wave" type="button"><svg aria-hidden="true"><use href="./icons.svg#pixel-wave"/></svg>인사</button>
-            <button class="walk-button" id="cafe-menu-open" type="button"><svg aria-hidden="true"><use href="./icons.svg#pixel-menu"/></svg>메뉴</button>
-            <button class="walk-button" id="quick-board" type="button" data-open="cafe-board">게시판</button>
-          </div>
-        </div>
-        <div class="cafe-chat-controls" id="cafe-chat-controls">
-          <button class="walk-button hud-chat-pill" id="chat-toggle" type="button" aria-expanded="false"><svg aria-hidden="true"><use href="./icons.svg#pixel-chat"/></svg>채팅</button>
-          <div class="cafe-chat-drawer" id="cafe-chat-drawer" hidden>
-            <form class="cafe-chat-form" id="cafe-chat-form">
-              <label class="pc-sr-only" for="cafe-chat-input">채팅</label>
-              <input id="cafe-chat-input" type="text" maxlength="80" autocomplete="off" placeholder="같은 구역 손님에게 말하기 (Enter)" required>
-              <button class="walk-button stage-key" type="submit">전송</button>
-              <p class="pc-sr-only" id="cafe-chat-status" role="status"></p>
-            </form>
-            <details class="cafe-chat-options" id="cafe-chat-options">
-              <summary class="walk-button" title="채팅 설정">⚙️</summary>
-              <div class="cafe-chat-options-panel">
-                <label><input type="checkbox" id="cafe-chat-mute"> 다른 손님 말풍선 숨기기</label>
-                <div id="cafe-chat-list"></div>
-              </div>
-            </details>
-          </div>
-        </div>
-        <p class="walk-guests" id="cafe-guests" hidden></p>
-        <div class="room-foot">
-          <p><svg aria-hidden="true"><use href="./icons.svg#cursor"/></svg><span id="room-hint">입구 왼쪽의 우드 키오스크를 눌러보세요.</span></p>
-          <span class="mono" id="room-count">67석</span>
-        </div>
-      </section>
-      <button class="pc-restore-pill walk-button stage-key" id="pc-restore-pill" type="button" hidden>🖥️ 내 PC 다시 열기</button>
-
-      <dialog class="controls hub-menu" id="cafe-menu" aria-labelledby="cafe-menu-title">
-        <div class="hub-heading"><h2 id="cafe-menu-title">길모퉁이 메뉴</h2><button class="close" type="button" data-close aria-label="메뉴 닫기">×</button></div>
-        <div class="hub-ambience"></div>
-        <section class="kiosk" id="kiosk" aria-labelledby="kiosk-title">
-          <div class="kiosk-top"><span><svg aria-hidden="true"><use href="./icons.svg#monitor"/></svg> 길모퉁이PC방</span><span class="kiosk-led"><i></i> 키오스크</span></div>
-          <div class="kiosk-screen">
-            <p class="kiosk-label mono">길모퉁이PC방 · 2F</p>
-            <h2 id="kiosk-title" tabindex="-1">어디에 앉을까요?</h2>
-            <p class="kiosk-copy" id="kiosk-copy">전체 좌석도에서 앉고 싶은 자리를 골라요.</p>
-            <div class="kiosk-counts" id="kiosk-counts"><span><strong>48</strong> 일반석</span><span><strong>19</strong> 룸 좌석</span></div>
-            <div id="stage-seated" hidden>
-              <div class="ticket"><span class="mono">MY SEAT</span><strong id="ticket-seat"></strong><small>이용 시간 <time class="mono" id="session-time">00:00</time> · <b data-gpoints>150 G</b></small></div>
-              <button class="primary enter" id="open-monitor" type="button"><svg aria-hidden="true"><use href="./icons.svg#monitor"/></svg> 내 PC 열기</button>
-            </div>
-            <button class="primary enter" id="open-floor" type="button"><span>전체 좌석도 열기</span><svg aria-hidden="true"><use href="./icons.svg#arrow"/></svg></button>
-            <button class="kiosk-text-button" id="leave" type="button" hidden>자리 비우고 입구로</button>
-          </div>
-          <div class="kiosk-bottom" aria-hidden="true"><span></span><i></i><span></span></div>
-        </section>
-
-        <button class="walk-button" type="button" data-open="snack-coupon">단골 쿠폰 <span id="loyalty-summary" class="mono"></span></button>
-      </dialog>
-    </div>
-
-  </main>
-
-  <!-- Avatar Customization Wardrobe Modal -->
-  <dialog id="avatar-wardrobe" aria-labelledby="wardrobe-title">
-    <div class="dialog-inner">
-      <div class="dialog-head"><h2 id="wardrobe-title">내 캐릭터 옷장</h2><button class="close" type="button" data-close aria-label="옷장 닫기">×</button></div>
-      <div class="wardrobe-stage">
-        <div class="wardrobe-preview-box">
-          <div class="u020-stage">
-            <span class="u020-glow" aria-hidden="true"></span><span class="u020-shadow" aria-hidden="true"></span>
-            <div class="u020-cup"><span class="u020-body" aria-hidden="true"><span class="u020-new"></span></span><canvas id="wardrobe-preview" width="96" height="96" role="img" aria-label="캐릭터 미리보기"></canvas></div>
-          </div>
-          <div class="wardrobe-rotator" role="group" aria-label="캐릭터 방향 회전">
-            <button class="walk-button wardrobe-arrow" type="button" id="wardrobe-rot-left" aria-label="왼쪽으로 회전">◀</button>
-            <span class="mono" id="wardrobe-dir-label">정면</span>
-            <button class="walk-button wardrobe-arrow" type="button" id="wardrobe-rot-right" aria-label="오른쪽으로 회전">▶</button>
-          </div>
-        </div>
-        <div>
-          <strong>포즈 미리보기</strong>
-          <div class="wardrobe-poses">
-            <button class="walk-button" type="button" data-pose-preview="idle">기본</button>
-            <button class="walk-button" type="button" data-pose-preview="walk">걷기</button>
-            <button class="walk-button" type="button" data-pose-preview="sit">착석</button>
-            <button class="walk-button" type="button" data-pose-preview="smoke">흡연</button>
-            <button class="walk-button" type="button" data-pose-preview="coffee">밀크커피</button>
-            <button class="walk-button" type="button" id="wardrobe-random">🎲 랜덤 코디</button>
-          </div>
-        </div>
-      </div>
-      <form class="ux u467 walk-name wardrobe-name-row" id="cafe-name-form">
-        <label for="cafe-name">닉네임</label>
-        <input id="cafe-name" type="text" maxlength="12" pattern="[\p{L}\p{N} _·\-]{1,12}" autocomplete="off" placeholder="매장 닉네임 (최대 12자)">
-        <span class="u467-rg" aria-hidden="true"><svg viewBox="0 0 30 30"><circle class="bg" cx="15" cy="15" r="12"/><circle class="fg" cx="15" cy="15" r="12"/></svg><b></b></span>
-        <span class="u467-live" role="status"></span>
-        <button class="walk-button stage-key" type="submit">닉네임 저장</button>
-      </form>
-      <div class="wardrobe-controls" id="wardrobe-controls"></div>
-      <button class="primary enter" id="wardrobe-save" type="button">이 스타일로 갈아입기</button>
-    </div>
-  </dialog>
-
-  <dialog class="floor-kiosk" id="floor-kiosk" aria-labelledby="floor-title">
-    <div class="floor-top">
-      <div><p class="mono">길모퉁이PC방 · 2F</p><h2 id="floor-title" tabindex="-1">좌석 선택</h2></div>
-      <button class="close" type="button" data-close aria-label="좌석도 닫기">×</button>
-    </div>
-    <div class="floor-layout">
-      <div class="floor-map">
-        <div id="floor-overview">
-          <div class="floor-toolbar">
-            <p><strong>전체 67석</strong><span>일반석 48 · 룸 좌석 19</span></p>
-            <button class="floor-control" id="floor-zoom" type="button" aria-pressed="false">＋ 확대</button>
-          </div>
-          <div class="floor-scroll" id="floor-scroll" role="region" aria-label="전체 좌석도" tabindex="0">
-            <div class="floor-plan">
-              <div class="hall-seat-map" role="group" aria-label="홀 실제 배치">
-                <div id="floor-banks" class="floor-banks" role="group" aria-label="일반석"></div>
-                <svg class="kiosk-footprints" viewBox="0 0 1536 1024" role="group" aria-label="룸 선택">
-                  <use href="./room-bays.svg#floor-footprints"/>
-                  <a href="#floor-room-view" class="floor-room-target" data-room="solo" role="button" aria-label="1인석 좌석 보기">
-                    <use href="./room-bays.svg#room-solo"/><text x="131" y="256">1인석</text>
-                  </a>
-                  <a href="#floor-room-view" class="floor-room-target" data-room="duo" role="button" aria-label="2인석 좌석 보기">
-                    <use href="./room-bays.svg#room-duo"/><text x="128" y="474">2인석</text>
-                  </a>
-                  <a href="#floor-room-view" class="floor-room-target" data-room="team" role="button" aria-label="5인룸 좌석 보기">
-                    <use href="./room-bays.svg#room-team"/><text x="1411" y="279">5인룸</text>
-                  </a>
-                  <a href="#floor-room-view" class="floor-room-target" data-room="squad" role="button" aria-label="6인룸 좌석 보기">
-                    <use href="./room-bays.svg#room-squad"/><text x="1401" y="657">6인룸</text>
-                  </a>
-                </svg>
-                <span class="floor-map-marker" data-landmark="booth" style="--x:11%;--y:25%">실내 흡연구역</span>
-                <span class="floor-map-marker" data-landmark="terrace" style="--x:90%;--y:23%">야외 흡연구역</span>
-                <span class="floor-map-marker" data-landmark="lounge" style="--x:19.8%;--y:40%">대기 라운지</span>
-                <span class="floor-map-marker" data-landmark="counter" style="--x:12.6%;--y:71%">오픈키친</span>
-                <span class="floor-map-marker" data-landmark="kiosk" style="--x:26%;--y:80%">키오스크</span>
-                <span class="floor-map-marker" data-landmark="entrance" style="--x:33.7%;--y:91%">입구</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <section id="floor-room-view" aria-labelledby="floor-room-title" hidden>
-          <div class="floor-toolbar">
-            <p><strong id="floor-room-title" tabindex="-1"></strong><span id="floor-room-count"></span></p>
-            <button class="floor-control" id="floor-back" type="button">← 전체 좌석도</button>
-          </div>
-          <div id="floor-rooms"></div>
-        </section>
-        <ul class="floor-legend">
-          <li><i class="available"></i>선택 가능</li><li><i class="chosen"></i>선택한 자리</li><li><i class="my-seat"></i>내 자리</li><li><i class="taken"></i>이용 중</li>
-        </ul>
-      </div>
-      <div class="floor-actions">
-        <p class="floor-instruction" id="floor-instruction">일반석을 고르거나 룸 영역을 눌러 내부 좌석을 보세요.</p>
-        <label for="floor-select">좌석 번호로 고르기</label>
-        <select id="floor-select"><option value="">좌석을 선택하세요</option></select>
-        <div class="floor-ticket" role="status"><span>선택한 좌석</span><strong id="floor-selection">선택 대기</strong><small id="floor-detail">좌석도에서 자리를 눌러주세요.</small></div>
-        <button class="primary enter" id="enter" type="button" disabled><span>이 자리로 입장</span><svg aria-hidden="true"><use href="./icons.svg#arrow"/></svg></button>
-        <p id="floor-feedback" class="walk-feedback" role="status"></p>
-        <p class="floor-note">같은 매장의 좌석 상태가 표시돼요.</p>
-      </div>
-    </div>
-  </dialog>
-
   <!-- GILMOTUNGI OS 2.0 DESKTOP -->
   <dialog class="pc-desktop" id="pc-desktop" aria-labelledby="pc-title">
     <div class="pc-statusbar">
@@ -971,29 +628,6 @@
   </dialog>
 
   <!-- SNACK BAR 2.0 -->
-  <dialog id="cafe-board" aria-labelledby="cafe-board-title">
-    <div class="dialog-inner">
-      <div class="dialog-head"><h2 id="cafe-board-title">길모퉁이 게시판</h2><button class="close" type="button" data-close aria-label="게시판 닫기">×</button></div>
-      <label>상태로 보기
-        <select id="cafe-board-filter">
-          <option value="">전체</option><option value="pending">접수</option><option value="accepted">반영</option>
-          <option value="closed">종료</option><option value="held">보류</option>
-        </select>
-      </label>
-      <section id="cafe-board-posts" aria-label="게시글" aria-live="polite"></section>
-      <details>
-        <summary>건의·오류 제보 쓰기</summary>
-        <form id="cafe-board-form">
-          <label>구분 <select name="kind"><option value="suggestion">건의</option><option value="bug">오류 제보</option></select></label>
-          <label>제목 <input name="title" minlength="2" maxlength="60" required></label>
-          <label>내용 <textarea name="detail" minlength="2" maxlength="600" rows="4" required></textarea></label>
-          <button type="submit">게시판에 등록</button>
-        </form>
-      </details>
-      <p id="cafe-board-message" role="status"></p>
-    </div>
-  </dialog>
-
   <dialog id="snacks" aria-labelledby="snacks-title">
     <div class="dialog-inner">
       <div class="dialog-head"><h2 id="snacks-title">길모퉁이 매점 2.0</h2><button class="close" type="button" data-close aria-label="매점 닫기">×</button></div>
@@ -1081,56 +715,6 @@
       <p class="panel-copy" id="coupon-time">이용 시간을 불러오고 있어요.</p>
       <div class="shop-links"><button class="primary" id="claim-stamp" type="button" disabled>오늘 도장 받기</button><button class="walk-button" type="button" data-open="snacks">매점 열기</button></div>
       <p class="dialog-note" id="coupon-feedback" role="status"></p>
-    </div>
-  </dialog>
-
-          <!-- Tycoon Build & Upgrade Modal -->
-  <dialog id="tycoon-build" aria-labelledby="tycoon-build-title">
-    <div class="dialog-inner">
-      <div class="dialog-head"><h2 id="tycoon-build-title">🏗️ 카페 꾸미기 · 업그레이드</h2><button class="close" type="button" data-close aria-label="꾸미기 닫기">×</button></div>
-      <p class="panel-copy">파스텔 러그와 가랜드로 PC방을 꾸미고, 좌석과 매점을 업그레이드하세요! <span class="gpoint-badge">보유 · <b data-gpoints>180 G</b></span></p>
-      <h3 class="tycoon-dialog-section">인테리어 데코</h3>
-      <div class="tycoon-card-grid" id="tycoon-decor-list"></div>
-      <h3 class="tycoon-dialog-section">시설 업그레이드</h3>
-      <div class="tycoon-card-grid" id="tycoon-upgrade-list"></div>
-    </div>
-  </dialog>
-
-  <!-- Tycoon Hire Staff Modal -->
-  <dialog id="tycoon-hire" aria-labelledby="tycoon-hire-title">
-    <div class="dialog-inner">
-      <div class="dialog-head"><h2 id="tycoon-hire-title">🐾 아르바이트 직원 관리</h2><button class="close" type="button" data-close aria-label="직원 관리 닫기">×</button></div>
-      <p class="panel-copy">동물 친구들을 고용해 주문 서빙과 테이블 청소를 맡겨보세요! <span class="gpoint-badge">보유 · <b data-gpoints>180 G</b></span></p>
-      <div class="tycoon-card-grid" id="tycoon-hire-list"></div>
-    </div>
-  </dialog>
-
-  <!-- Tycoon Stats & Attendance Modal -->
-  <dialog id="tycoon-stats" aria-labelledby="tycoon-stats-title">
-    <div class="dialog-inner">
-      <div class="dialog-head"><h2 id="tycoon-stats-title">📊 카페 운영 통계 · 계절 · 출석부</h2><button class="close" type="button" data-close aria-label="통계 닫기">×</button></div>
-      <div class="tycoon-stats-grid" id="tycoon-stats-grid"></div>
-      <h3 class="tycoon-dialog-section">계절 테마 전환</h3>
-      <div class="tycoon-season-row" id="tycoon-season-row" role="group" aria-label="계절 테마 선택">
-        <button class="tycoon-card-btn" type="button" data-season="spring">🌸 봄</button>
-        <button class="tycoon-card-btn" type="button" data-season="summer">🌻 여름</button>
-        <button class="tycoon-card-btn" type="button" data-season="autumn">🍁 가을</button>
-        <button class="tycoon-card-btn" type="button" data-season="winter">❄️ 겨울</button>
-      </div>
-      <div class="tycoon-stats-actions">
-        <button class="primary enter" id="tycoon-claim-attendance" type="button">🎁 오늘 출석 보상 받기</button>
-        <button class="tycoon-card-btn" id="tycoon-open-summary" type="button">🌙 오늘 영업 마감 · 정산하기</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Stardew-style End-of-Day Earnings Ledger -->
-  <dialog id="tycoon-day-summary" aria-labelledby="tycoon-summary-title">
-    <div class="dialog-inner">
-      <div class="dialog-head"><h2 id="tycoon-summary-title">🌙 오늘 영업 결산</h2><button class="close" type="button" id="tycoon-summary-close" aria-label="결산 닫기">×</button></div>
-      <p class="panel-copy" id="tycoon-summary-sub">길모퉁이 PC방의 하루 수입을 정산했어요!</p>
-      <div class="tycoon-stats-grid" id="tycoon-summary-rows"></div>
-      <button class="primary enter" id="tycoon-next-day" type="button">☀️ 다음 날 영업 시작하기</button>
     </div>
   </dialog>
 

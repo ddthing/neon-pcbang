@@ -42,7 +42,7 @@ test("Phase A: Korean josa utility handles batchim, non-batchim, rieul, digits, 
 
 test("Phase A: zero hardcoded 은(는)/와(과)/을(를)/이(가) strings left in tycoon runtime", () => {
   const re = /\(는\)|\(가\)|\(를\)|\(과\)|\(로\)/;
-  for (const file of ["public/tycoon-v2.js", "public/tycoon-engine.mjs", "public/tycoon.js", "public/app.js", "app/cafe.html"]) {
+  for (const file of ["public/tycoon-v2.js", "public/tycoon-engine.mjs", "public/app.js", "app/cafe.html"]) {
     assert.equal(re.test(read(file)), false, `${file} must not contain raw (는)/(과)/(를) templates`);
   }
 });

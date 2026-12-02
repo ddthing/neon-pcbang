@@ -302,56 +302,6 @@
   background: #c8b6e2;
 }
 
-.world-seat-targets {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 3;
-}
-.cafe-fullscreen .world-target {
-  position: absolute;
-  z-index: 3;
-  width: calc(16 * var(--world-pixel, 1px));
-  height: calc(16 * var(--world-pixel, 1px));
-  padding: 0;
-  transform: translate(-50%, -50%);
-  background: transparent;
-  border: 0;
-  pointer-events: auto;
-}
-.cafe-fullscreen :is(#cafe-board-pin, #kiosk-pin, .snack-counter).world-target {
-  width: calc(32 * var(--world-pixel, 1px));
-  height: calc(32 * var(--world-pixel, 1px));
-}
-.world-target::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 3px 6px;
-  border: 2px solid #5c4742;
-  border-image: url("./assets/original/cream-frame.png") 2 fill stretch;
-  background: #f7efe5;
-  color: #5c4742;
-  font-size: 11px;
-  font-weight: 750;
-  white-space: nowrap;
-  pointer-events: none;
-  visibility: hidden;
-}
-.world-target:is(:hover, :focus, :focus-visible)::after {
-  animation: cafe-tip 2.5s steps(1, end) forwards;
-}
-@keyframes cafe-tip {
-  from { visibility: visible; }
-  to { visibility: hidden; }
-}
-.cafe-fullscreen .seat-marker:not(:is(:hover, :focus-visible)) {
-  border-color: transparent;
-  background: transparent;
-  color: transparent;
-}
 .cafe-camera-nav { display: none; }
 .cafe-fullscreen .relax-hud:not([hidden]) {
   display: grid;

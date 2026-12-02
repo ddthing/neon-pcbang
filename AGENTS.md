@@ -1,6 +1,8 @@
 # Agent notes
 
-- **타이쿤 게임 화면은 Three.js 코지 파스텔 로우폴리 3D 아이소메트릭 디오라마다** (`public/tycoon-renderer.js`). 2D 픽셀 렌더러와 그 에셋(pixelfx 이펙트·캐릭터 시트·존 플레이트·소품 아틀라스)은 제거됐다. `docs/pixel-perfect-renewal-plan.md`, `docs/tycoon-art-upgrade-handoff.md`는 이전 2D 방향의 기록일 뿐 더 이상 진행 중인 작업이 아니다.
+- **지금 진행 중인 작업 (인계): 3D 로우폴리 패스의 UI 마무리.** 먼저 `artifacts/game-progress.md`를 처음부터 읽고 「남은 일」 순서대로 이어서 한다. 브랜치 `wip/lowpoly-ui-pass`에서 작업하고, 테스트가 전부 통과하기 전에는 main에 push하지 않는다(main push = 운영 배포).
+
+- **타이쿤 게임 화면은 Three.js 코지 파스텔 로우폴리 3D 아이소메트릭 디오라마다** (`public/tycoon-renderer.js`). 2D 픽셀 렌더러와 그 에셋, 숨겨져 있던 옛 카페 UI(걷기 월드·좌석 맵·매점·배달·채팅·날씨)와 픽셀 파이프라인 문서·스크립트는 제거됐다. 남은 옛 카페 코드는 설정 → 「사장님 휴식 오락기」(`#pc-desktop`)에서 여는 미니게임 셸(`public/app.js`, `cafe-lucian.js`, `lucian-motion.js`, `wallpaper.js`, 각 미니게임 모듈)뿐이다. `/renewal-slice` 프로토타입 페이지는 `worker/index.ts`가 서빙하므로 남아 있다.
   - 렌더러는 `state`를 읽기만 한다. 경제·매점·직원·옷장·미션·업적·존 해금 로직(`tycoon-engine.mjs` 등)과 저장 스키마는 렌더러 작업에서 건드리지 않는다.
   - 성능 규칙: 픽셀 비율 ≤ 1.5, 지오메트리·머티리얼은 `shared()` 한 곳에서 생성·재사용, 반복 오브젝트는 부품별 `InstancedMesh`(`Batch`), 프레임 루프 안 `new THREE.*` 금지, `dispose()`로 해제. `tests/tycoon-renderer-3d.test.mjs`가 이 규칙을 지킨다.
   - 글자(간판·해금 안내·말풍선·이름표·플로팅 숫자)는 캔버스가 아니라 `.tv3-*` HTML 배지(`public/tycoon-v2.css`).

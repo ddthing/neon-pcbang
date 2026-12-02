@@ -103,7 +103,7 @@ test("seat switching stays inside the current room", () => {
   }
 });
 
-test("Korean PC방 aisle clearances (>=48px center aisle, 6 continuous banks), walkability of all stand points/doors, and 4 weather modes + cloud/fog non-rain + reduced motion", () => {
+test("Korean PC방 aisle clearances (>=48px center aisle, 6 continuous banks), walkability of all stand points/doors", () => {
   // Check central vertical aisle between left bank (cols [16..24]) and right bank (cols [27..35]) is >= 48px (3 tiles)
   assert.equal(HALL_BANKS.length, 6);
   assert.equal(HALL_TABLES.length, 48);
@@ -126,15 +126,4 @@ test("Korean PC방 aisle clearances (>=48px center aisle, 6 continuous banks), w
     const doorCenter = toPercent({ x: room.door.x + TILE / 2, y: room.door.y + TILE / 2 });
     assert.equal(canWalk(doorCenter.x, doorCenter.y), true, `Room door must be walkable: ${room.id}`);
   }
-
-  // All 4 FX weather overlay modes + prefers-reduced-motion handling
-  const pixelTiles = readFileSync(new URL("../public/pixel-tiles.js", import.meta.url), "utf8");
-  const cafeArt = readFileSync(new URL("../public/cafe-art.js", import.meta.url), "utf8");
-  const cameraJs = readFileSync(new URL("../public/camera.js", import.meta.url), "utf8");
-  for (const mode of ["rain:", "storm:", "snow:", "leaves:"]) {
-    assert.ok(pixelTiles.includes(mode), `Missing weather strip ${mode} in pixel-tiles.js`);
-  }
-  assert.match(cafeArt, /prefers-reduced-motion:\s*reduce/);
-  assert.match(cafeArt, /T\.weatherLoop\(overlay,\s*weather,\s*now,\s*motion\.matches\)/);
-  assert.match(cameraJs, /prefers-reduced-motion:\s*reduce/);
 });

@@ -1,32 +1,20 @@
+// PC rest arcade shell: the tycoon Settings sheet opens #pc-desktop (public/tycoon-v2.js),
+// and this module wires its launcher, minigame dialogs, focus timer, missions and desk shop.
 import { formatCafeTime } from "./cafe-clock.mjs";
-import "./cafe-layout.js";
-import "./cafe-art.js";
 import { mountLucianCafe } from "./cafe-lucian.js";
-import { LANDMARKS, ROOMS, SEATS, SEAT_TIERS, center, seatCode, seatFor, toPercent } from "./cafe-map.mjs";
 import { josa } from "./tycoon-ko.mjs";
 "use strict";
 
 const $ = (selector) => document.querySelector(selector);
-const seatId = (index) => String(index + 1).padStart(2, "0");
 const formatTime = (seconds) => [Math.floor(seconds / 60), seconds % 60]
   .map((value) => String(value).padStart(2, "0")).join(":");
-const roomKey = "neon-pcbang-room";
 const focusKey = "neon-pcbang-focus";
 const defaultFocusMinutes = 25;
 const maximumFocusMinutes = 120;
 
 function readState(key, defaults) {
   try {
-    const storage = key === roomKey ? sessionStorage : localStorage;
-    let saved = storage.getItem(key);
-    if (key === roomKey && saved === null) {
-      saved = localStorage.getItem(key);
-      if (saved !== null) {
-        storage.setItem(key, saved);
-        localStorage.removeItem(key);
-      }
-    }
-    return { ...defaults, ...JSON.parse(saved) };
+    return { ...defaults, ...JSON.parse(localStorage.getItem(key)) };
   } catch {
     return { ...defaults };
   }
@@ -34,25 +22,10 @@ function readState(key, defaults) {
 
 function saveState(key, value) {
   try {
-    const storage = key === roomKey ? sessionStorage : localStorage;
-    storage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {}
 }
 
-const { spaces } = window.cafeLayout;
-
-const room = readState(roomKey, { space: null, seat: null, since: null, snack: "", order: null });
-if (room.seat !== null && !room.space) {
-  const legacySpace = room.seat === 0 ? "solo" : room.seat < 3 ? "duo" : "team";
-  const firstSeat = { solo: 0, duo: 1, team: 3 };
-  room.space = legacySpace;
-  room.seat -= firstSeat[legacySpace];
-  saveState(roomKey, room);
-}
-if (room.space && !seatFor(room.space + ":" + room.seat)) {
-  Object.assign(room, { space: null, seat: null, since: null, snack: "", order: null });
-  saveState(roomKey, room);
-}
 let storedFocus = null;
 try { storedFocus = JSON.parse(localStorage.getItem(focusKey)); } catch {}
 const hasStoredFocus = Boolean(storedFocus && typeof storedFocus === "object");
@@ -95,51 +68,8 @@ if (expiredWhilePageClosed) {
   saveState(focusKey, focus);
 }
 
-const floor = $("#floor-kiosk");
-const hub = $("#cafe-menu");
-const floorSelect = $("#floor-select");
-const floorSeats = new Map();
-const floorOptions = [];
 const desktop = $("#pc-desktop");
-const restorePill = $("#pc-restore-pill");
-const relaxHud = $("#relax-hud");
-const journeyProgress = $("#seat-journey");
-const journeyLabel = $("#seat-journey-label");
-const journeyStatus = $("#seat-journey-status");
-const journeySteps = [...journeyProgress.querySelectorAll("[data-phase]")];
-
-let selectedSeat = null;
-let desktopReturnFocus;
-let occupiedSeats = new Set();
-let awaySeats = new Set();
-let activeBreakZone = null; // null | "booth" | "terrace"
-let bookingSeat = false;
-let seatJourney = null;
 let lastNotice = { text: "", time: 0 };
-const reduceSeatMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
-function isSeated() {
-  return Boolean(room.space) && (!seatJourney || seatJourney.phase === "booting");
-}
-
-function renderMonitorPower() {
-  const key = isSeated() && !activeBreakZone ? room.space + ":" + room.seat : null;
-  window.cafeArt.updateScreens(key, occupiedSeats, awaySeats);
-}
-
-function openDesktop(fromSeat = false) {
-  if (seatJourney || desktop.open) return;
-  if (activeBreakZone) {
-    window.cafeWorld?.exitRelaxZone?.();
-  }
-  if (!isSeated()) return;
-  desktopReturnFocus = fromSeat ? $("#seat-marker") : document.activeElement;
-  window.prepareCafeWallpaper?.();
-  desktop.classList.add("is-nonmodal");
-  desktop.show();
-  if (restorePill) restorePill.hidden = true;
-  $("#pc-title").focus({ preventScroll: true });
-}
 
 function notify(message, kind = "info") {
   const now = Date.now();
@@ -148,394 +78,9 @@ function notify(message, kind = "info") {
   $(".u070").dispatchEvent(new CustomEvent("pcbang-notice", { detail: { message, kind } }));
 }
 
-function updateSessionTime() {
-  if (!room.since) return;
-  const elapsed = formatTime(Math.max(0, Math.floor((Date.now() - room.since) / 1000)));
-  $("#session-time").textContent = elapsed;
-  $("#pc-session-time").textContent = elapsed;
-}
+$("#pc-minimize")?.addEventListener("click", () => { if (desktop.open) desktop.close(); });
+$("#pc-end")?.addEventListener("click", () => { if (desktop.open) desktop.close(); });
 
-function renderSeatJourney() {
-  const phase = seatJourney?.phase ?? "";
-  if (journeyProgress.dataset.phase === phase) return;
-  journeyProgress.dataset.phase = phase;
-  const active = journeySteps.findIndex((step) => step.dataset.phase === phase);
-  journeyProgress.hidden = active < 0;
-  journeyProgress.style.setProperty("--p", Math.max(0, active) / (journeySteps.length - 1));
-  journeySteps.forEach((step, index) => {
-    step.classList.toggle("cur", index === active);
-    step.classList.toggle("done", index < active);
-  });
-  const label = active === 0 ? seatJourney.seat.code + " 자리로 이동 중"
-    : active === 1 ? "자리에 앉는 중" : active === 2 ? "PC 켜는 중" : "";
-  journeyLabel.textContent = label;
-  journeyStatus.textContent = label;
-}
-
-function renderRelaxHud() {
-  if (!activeBreakZone) {
-    relaxHud.hidden = true;
-    return;
-  }
-  relaxHud.hidden = false;
-  const seated = isSeated();
-  const options = activeBreakZone === "booth"
-    ? [
-      { act: "smoke", label: "🚬 담배 한 모금" },
-      { act: "candy", label: "🍭 멘솔 사탕 (비흡연)" },
-      { switchZone: "terrace", label: "🌿 야외 흡연구역으로 이동" },
-    ]
-    : [
-      { act: "coffee", label: "☕ 자판기 밀크커피 (무료)" },
-      { act: "smoke", label: "🚬 바람 쐬며 한 모금" },
-      { act: "candy", label: "🍭 막대사탕" },
-      { switchZone: "booth", label: "🚬 실내 흡연구역으로" },
-    ];
-
-  relaxHud.replaceChildren(...options.map((opt) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "relax-chip";
-    btn.textContent = opt.label;
-    btn.addEventListener("click", () => {
-      window.cafeAudioPlay?.("tick");
-      if (opt.switchZone) {
-        window.cafeWorld?.enterRelaxZone?.(opt.switchZone);
-      } else {
-        window.cafeWorld?.setActivity?.(opt.act);
-        for (const sibling of relaxHud.querySelectorAll("[data-act]")) {
-          sibling.setAttribute("aria-pressed", String(sibling === btn));
-        }
-      }
-    });
-    if (opt.act) btn.dataset.act = opt.act;
-    return btn;
-  }));
-
-  const countChip = document.createElement("span");
-  countChip.className = "relax-chip mono";
-  countChip.id = "relax-zone-count";
-  const zCount = window.cafeZoneCounts?.[activeBreakZone] || 1;
-  countChip.textContent = `👥 이 구역 ${zCount}명`;
-  relaxHud.prepend(countChip);
-
-  const exitBtn = document.createElement("button");
-  exitBtn.type = "button";
-  exitBtn.className = "relax-chip relax-exit";
-  exitBtn.textContent = seated ? "💻 내 PC 자리로 복귀" : "🚪 매장 홀로 나가기";
-  exitBtn.addEventListener("click", () => window.cafeWorld?.exitRelaxZone?.());
-  relaxHud.append(exitBtn);
-}
-
-document.addEventListener("cafe-zone-counts", ({ detail }) => {
-  window.cafeZoneCounts = detail.counts || {};
-  const chip = $("#relax-zone-count");
-  if (chip && activeBreakZone) {
-    const n = window.cafeZoneCounts[activeBreakZone] || 1;
-    chip.textContent = `👥 이 구역 ${n}명`;
-  }
-});
-
-function renderRoom() {
-  const view = activeBreakZone ?? seatJourney?.space ?? room.space ?? "lobby";
-  const space = spaces[seatJourney?.seat.space ?? view];
-  const seated = isSeated();
-  const inBooth = view === "booth";
-  const inTerrace = view === "terrace";
-  const inSpecial = inBooth || inTerrace;
-
-  const scene = $(".scene");
-  const area = inBooth || inTerrace ? view : "hall";
-  const oldArea = scene.dataset.space;
-  scene.dataset.space = area;
-  window.cafeArt.show(area, area === "hall" ? SEATS : []);
-  if (oldArea !== area) window.cafeArt.openDoor();
-
-  $("#cafe-joystick").hidden = Boolean((room.space && !activeBreakZone) || seatJourney);
-  $("#kiosk-pin").hidden = inSpecial;
-  $("#cafe-board-pin").hidden = inSpecial;
-  $("#room-doors").hidden = inSpecial || Boolean(seatJourney);
-  $("#world-seat-targets").hidden = inSpecial || Boolean(seatJourney);
-  $("#quick-return-seat").hidden = !(activeBreakZone && seated);
-  $("#game-view-pc").hidden = !seated || Boolean(activeBreakZone);
-
-  $("#room-title").textContent = inBooth ? "실내 흡연구역"
-    : inTerrace ? "야외 흡연구역 (2F 테라스)"
-    : (space?.label ?? "PC방 입구");
-  $("#room-count").textContent = inBooth ? "환기 가동 중"
-    : inTerrace ? "우리 동네 · 밀크커피 자판기"
-    : "67석";
-  $("#kiosk-title").textContent = seated ? "자리를 잡았어요!" : "어디에 앉을까요?";
-  $("#kiosk-copy").textContent = seated
-    ? (activeBreakZone ? "자리는 안전하게 맡아뒀어요. 편히 쉬다 오세요!" : "빗소리 들으며 편히 쉬어가세요.")
-    : "전체 좌석도에서 앉고 싶은 자리를 골라요.";
-  $("#kiosk-counts").hidden = seated;
-  $("#stage-seated").hidden = !seated;
-  $("#leave").hidden = !seated;
-  $("#open-floor span").textContent = seated ? "좌석도에서 자리 바꾸기" : "전체 좌석도 열기";
-  for (const button of document.querySelectorAll("#open-floor, #kiosk-pin, #game-view-floor, #open-monitor, #leave")) {
-    button.disabled = Boolean(seatJourney);
-  }
-  renderSeatJourney();
-  renderRelaxHud();
-  renderMonitorPower();
-
-  const marker = $("#seat-marker");
-  marker.hidden = !seated || Boolean(seatJourney) || Boolean(activeBreakZone);
-  if (seated) {
-    const seat = floorSeats.get(room.space + ":" + room.seat);
-    const homeRoom = spaces[room.space];
-    const panel = window.cafeArt?.screen(seat.key);
-    const [x, y] = panel ? [panel.x + panel.w / 2, panel.y - 2] : homeRoom.positions[room.seat];
-    marker.toggleAttribute("data-pixel-seat", Boolean(panel));
-    marker.style.setProperty("--x", x + "%");
-    marker.style.setProperty("--y", y + "%");
-    marker.textContent = seat.code;
-    marker.setAttribute("aria-label", seat.code + " 내 PC 열기");
-    const tierInfo = SEAT_TIERS[seat.tier || room.space];
-    const label = !tierInfo || tierInfo.label === homeRoom.label
-      ? `${seat.code} · ${homeRoom.label}`
-      : `${seat.code} · ${homeRoom.label} (${tierInfo.label})`;
-    $("#ticket-seat").textContent = label;
-    $("#pc-seat").textContent = label;
-    $("#room-hint").textContent = activeBreakZone
-      ? `${seat.code} 자리를 비워두고 ${inBooth ? "실내 흡연구역" : "야외 흡연구역"}에서 쉬는 중이에요.`
-      : `${seat.code} 자리에 앉았어요.`;
-  } else {
-    $("#room-hint").textContent = inBooth ? "환풍기가 돌아가는 실내 흡연구역이에요. 바닥을 눌러 이동해 보세요."
-      : inTerrace ? "지금 내 위치의 하늘과 바람이 흐르는 야외 흡연구역이에요."
-      : "입구 키오스크에서 자리를 고르거나 실내·야외 흡연구역을 둘러보세요.";
-  }
-  updateSessionTime();
-  scheduleClock();
-  document.dispatchEvent(new Event("cafe-seat-phase"));
-}
-
-window.cafeShowZone = (zoneId) => {
-  activeBreakZone = zoneId || null;
-  renderRoom();
-};
-
-function isMySeat(seat) {
-  return seat.space === room.space && seat.index === room.seat;
-}
-
-function renderFloorSelection() {
-  for (const seat of floorSeats.values()) {
-    const mine = isMySeat(seat);
-    const occupied = !mine && occupiedSeats.has(seat.key);
-    for (const button of seat.buttons) {
-      button.classList.toggle("my-seat", mine);
-      button.classList.toggle("taken", occupied);
-      button.disabled = occupied;
-      button.setAttribute("aria-pressed", seat === selectedSeat);
-      button.setAttribute("aria-label", seat.label + " " + seat.code + (mine ? ", 내 자리" : occupied ? ", 이용 중" : ""));
-    }
-    if (seat.worldButton) {
-      seat.worldButton.disabled = occupied;
-      seat.worldButton.setAttribute("aria-pressed", mine);
-    }
-    seat.option.disabled = occupied;
-  }
-  const mine = selectedSeat && isMySeat(selectedSeat);
-  const taken = selectedSeat && occupiedSeats.has(selectedSeat.key);
-  const tierInfo = selectedSeat ? SEAT_TIERS[selectedSeat.tier || selectedSeat.space] : null;
-  $("#floor-selection").textContent = selectedSeat?.code ?? "선택 대기";
-  $("#floor-detail").textContent = selectedSeat
-    ? `${tierInfo?.label || selectedSeat.label} (${tierInfo?.perk || ""})` + (mine ? " · 내 자리" : taken ? " · 이용 중" : " · 이용 가능")
-    : floor.dataset.room ? "이 룸에서 자리를 눌러주세요." : "일반석 또는 룸 영역을 눌러주세요.";
-  $("#enter span").textContent = mine ? "현재 이용 중" : room.space ? "이 자리로 이동" : "이 자리로 입장";
-  $("#enter").disabled = bookingSeat || !selectedSeat || mine || taken;
-  floor.querySelector("[data-close]").disabled = bookingSeat;
-  if (floorSelect.value !== (selectedSeat?.key ?? "")) floorSelect.value = selectedSeat?.key ?? "";
-}
-
-const overview = $("#floor-banks");
-const map = overview.parentElement;
-map.querySelectorAll("svg").forEach((node) => node.remove());
-const details = $("#floor-rooms");
-for (const [spaceId, { label }] of Object.entries(spaces)) {
-  const options = document.createElement("optgroup");
-  options.label = label;
-  floorOptions.push({ spaceId, options });
-  const panel = document.createElement("div");
-  panel.className = "floor-room";
-  panel.dataset.space = spaceId;
-  for (const entry of SEATS.filter((seat) => seat.space === spaceId)) {
-    const { key, index, room } = entry;
-    const code = seatCode(entry);
-    const option = document.createElement("option");
-    option.value = key;
-    option.textContent = [code, ROOMS.find(({ id }) => id === room)?.label ?? label].join(" · ");
-    options.append(option);
-    const buttons = [];
-    const seat = { space: spaceId, index, key, code, label, room, tier: entry.tier || spaceId, button: null, buttons, option };
-    for (const container of spaceId === "hall" ? [overview] : [overview, panel]) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "floor-seat mono";
-      button.textContent = code;
-      if (container === overview) {
-        const { x, y } = toPercent(entry.foot);
-        button.style.setProperty("--x", x + "%");
-        button.style.setProperty("--y", y + "%");
-        button.dataset.mapSeat = "";
-      }
-      button.addEventListener("click", () => {
-        selectedSeat = seat;
-        $("#floor-feedback").textContent = "";
-        renderFloorSelection();
-      });
-      container.append(button);
-      buttons.push(button);
-    }
-    seat.button = buttons[0];
-    floorSeats.set(key, seat);
-  }
-  if (spaceId !== "hall") details.append(panel);
-}
-for (const suite of ROOMS) {
-  const button = document.createElement("button");
-  const { x, y } = toPercent({ x: suite.rect.x + suite.rect.w / 2, y: suite.rect.y + 8 });
-  button.type = "button";
-  button.className = "floor-map-room";
-  button.textContent = suite.label;
-  button.style.setProperty("--x", x + "%");
-  button.style.setProperty("--y", y + "%");
-  button.addEventListener("click", () => showFloorView(suite.space, suite.id));
-  const outline = document.createElement("span");
-  outline.className = "floor-room-footprint";
-  const anchors = toPercent(suite.rect);
-  const sizes = toPercent({ x: suite.rect.w, y: suite.rect.h });
-  Object.assign(outline.style, { left: anchors.x + "%", top: anchors.y + "%", width: sizes.x + "%", height: sizes.y + "%" });
-  map.prepend(outline);
-  map.append(button);
-}
-function syncFloorLandmarks() {
-  for (const [id, geometry] of Object.entries(LANDMARKS)) {
-    const el = map.querySelector(`[data-landmark="${id}"]`);
-    if (!el) continue;
-    const { x, y } = toPercent(center(geometry));
-    el.style.setProperty("--x", x + "%");
-    el.style.setProperty("--y", y + "%");
-    el.textContent = geometry.label;
-  }
-}
-syncFloorLandmarks();
-
-function addWorldTarget(container, label, point, activate) {
-  const target = document.createElement("button");
-  target.type = "button";
-  target.className = "world-target";
-  target.style.left = point.x + "%";
-  target.style.top = point.y + "%";
-  target.setAttribute("aria-label", label);
-  target.dataset.tip = label;
-  container.append(target);
-  target.addEventListener("click", () => activate(target));
-  return target;
-}
-
-for (const entry of SEATS) {
-  const seat = floorSeats.get(entry.key);
-  seat.worldButton = addWorldTarget($("#world-seat-targets"), seat.code + " · " + seat.label, toPercent(entry.foot), () => {
-    if (seatJourney || bookingSeat) return;
-    if (isMySeat(seat)) {
-      leaveSeat();
-      return;
-    }
-    selectedSeat = seat;
-    renderFloorSelection();
-    $("#enter").click();
-  });
-}
-
-function showFloorView(roomId, suiteId) {
-  const inside = Boolean(roomId);
-  floor.dataset.room = roomId ?? "";
-  $("#floor-overview").hidden = inside;
-  $("#floor-room-view").hidden = !inside;
-  for (const panel of $("#floor-rooms").children) panel.hidden = panel.dataset.space !== roomId;
-  if (inside) {
-    const suite = ROOMS.find(({ id }) => id === suiteId);
-    $("#floor-room-title").textContent = suite?.label ?? spaces[roomId].label;
-    $("#floor-room-count").textContent = "좌석 " + (suite ? SEATS.filter(({ room }) => room === suite.id).length : spaces[roomId].positions.length) + "개";
-  }
-  for (const seat of floorSeats.values()) {
-    if (seat.buttons[1]) seat.buttons[1].hidden = Boolean(suiteId && suiteId !== seat.room);
-    seat.option.hidden = Boolean(suiteId && suiteId !== seat.room);
-  }
-  $("#floor-instruction").textContent = inside
-    ? "이 룸에서 이용할 자리를 골라주세요."
-    : "일반석을 고르거나 룸 영역을 눌러 내부 좌석을 보세요.";
-  floorSelect.replaceChildren(floorSelect.options[0],
-    ...floorOptions.filter(({ spaceId }) => !roomId || spaceId === roomId).map(({ options }) => options));
-  selectedSeat = null;
-  $("#floor-feedback").textContent = "";
-  renderFloorSelection();
-  if (floor.open) revealCafeView($(inside ? "#floor-room-view" : "#floor-overview"), inside ? 1 : -1);
-}
-
-function openFloor(roomId, origin, suiteId) {
-  if (seatJourney || floor.open) return;
-  const source = cafeWindowOrigin(origin);
-  if (hub.open) hub.close();
-  showFloorView(roomId, suiteId);
-  openCafeWindow(floor, origin, source);
-  $(roomId ? "#floor-room-title" : "#floor-title").focus({ preventScroll: true });
-}
-for (const region of document.querySelectorAll(".floor-room-target")) {
-  const openRoom = () => {
-    if (bookingSeat) return;
-    showFloorView(region.dataset.room);
-    $("#floor-room-title").focus({ preventScroll: true });
-  };
-  region.addEventListener("click", (event) => {
-    event.preventDefault();
-    openRoom();
-  });
-  region.addEventListener("keydown", (event) => {
-    if (event.key !== " ") return;
-    event.preventDefault();
-    openRoom();
-  });
-}
-$("#floor-back").addEventListener("click", () => {
-  if (bookingSeat) return;
-  const previousRoom = floor.dataset.room;
-  showFloorView(null);
-  $('.floor-room-target[data-room="' + previousRoom + '"]')?.focus();
-});
-floor.addEventListener("cancel", (event) => {
-  if (bookingSeat) event.preventDefault();
-});
-for (const button of document.querySelectorAll("#kiosk-pin, #open-floor, #game-view-floor")) {
-  button.addEventListener("click", () => openFloor(null, button));
-}
-$("#cafe-menu-open").addEventListener("click", (event) => { if (!hub.open) openCafeWindow(hub, event.currentTarget); });
-$("#open-monitor").addEventListener("click", () => openDesktop());
-$("#seat-marker").addEventListener("click", () => openDesktop());
-$("#game-view-pc")?.addEventListener("click", () => openDesktop(true));
-$("#quick-booth")?.addEventListener("click", () => window.cafeWorld?.enterRelaxZone?.("booth"));
-$("#quick-terrace")?.addEventListener("click", () => window.cafeWorld?.enterRelaxZone?.("terrace"));
-$("#quick-return-seat")?.addEventListener("click", () => {
-  window.cafeWorld?.exitRelaxZone?.();
-  setTimeout(() => openDesktop(true), 120);
-});
-document.querySelectorAll("[data-pc-break]").forEach((btn) => {
-  btn.addEventListener("click", () => window.cafeWorld?.enterRelaxZone?.(btn.dataset.pcBreak));
-});
-
-desktop.addEventListener("close", () => {
-  if (desktop.open) return;
-  desktop.classList.remove("is-nonmodal");
-  desktopReturnFocus?.focus({ preventScroll: true });
-});
-$("#pc-minimize")?.addEventListener("click", () => {
-  if (desktop.open) desktop.close();
-  if (isSeated() && restorePill) restorePill.hidden = false;
-});
-restorePill?.addEventListener("click", () => openDesktop(true));
 const startMenu = $("#pc-start");
 const launcher = $("#pc-launcher");
 const launcherTriggers = document.querySelectorAll("[data-launcher]");
@@ -575,110 +120,6 @@ launcher.addEventListener("close", () => {
   if (desktop.open) launcherOrigin?.focus({ preventScroll: true });
   launcherOrigin = null;
 });
-floorSelect.addEventListener("change", () => {
-  selectedSeat = floorSeats.get(floorSelect.value) ?? null;
-  $("#floor-feedback").textContent = "";
-  renderFloorSelection();
-});
-$("#floor-zoom").addEventListener("click", (event) => {
-  const button = event.currentTarget;
-  const zoomed = button.getAttribute("aria-pressed") === "false";
-  button.setAttribute("aria-pressed", zoomed);
-  button.textContent = zoomed ? "− 축소" : "＋ 확대";
-  $("#floor-scroll").classList.toggle("zoomed", zoomed);
-});
-$("#enter").addEventListener("click", async () => {
-  if (bookingSeat || !selectedSeat || isMySeat(selectedSeat)) return;
-  const seat = selectedSeat;
-  const previous = window.cafeSeating.current();
-  let journey;
-  bookingSeat = true;
-  activeBreakZone = null;
-  $("#floor-feedback").textContent = "좌석을 확인하고 있어요.";
-  renderFloorSelection();
-  try {
-    if (!window.cafeWorld) throw new Error("Connecting");
-    if (!await window.cafeWorld.reserve(seat.key)) {
-      $("#floor-feedback").textContent = "다른 손님이 먼저 앉았어요. 다른 자리를 골라주세요.";
-      return;
-    }
-    journey = { seat, space: room.space ?? "lobby", phase: "walking" };
-    seatJourney = journey;
-    room.space = seat.space;
-    room.seat = seat.index;
-    room.since ??= Date.now();
-    saveState(roomKey, room);
-    window.prepareCafeWallpaper?.();
-    floor.close();
-    renderRoom();
-    const scene = $(".scene");
-    if (!document.body.classList.contains("cafe-fullscreen")) {
-      scene.parentElement.scrollIntoView({ block: "center", behavior: "instant" });
-    }
-    scene.focus({ preventScroll: true });
-    await window.cafeWorld.walkToSeat(seat.key, previous, (space) => {
-      journey.space = space;
-      renderRoom();
-    });
-    if (seatJourney !== journey) return;
-    journey.space = seat.space;
-    if (!reduceSeatMotion.matches) {
-      journey.phase = "sitting";
-      renderRoom();
-      await new Promise((resolve) => setTimeout(resolve, 310));
-      if (seatJourney !== journey) return;
-      journey.phase = "booting";
-      window.cafeAudioPlay?.("pop");
-      renderRoom();
-      await new Promise((resolve) => setTimeout(resolve, window.cafeArt ? 800 : 290));
-      if (seatJourney !== journey) return;
-    }
-    seatJourney = null;
-    renderRoom();
-    openDesktop(true);
-    if (!desktop.open) $("#kiosk-title").focus();
-  } catch {
-    if (!journey) {
-      $("#floor-feedback").textContent = "매장에 연결되지 않았어요. 잠시 뒤 다시 눌러주세요.";
-    } else if (seatJourney === journey) {
-      seatJourney = null;
-      window.cafeWorld.cancelWalk();
-      renderRoom();
-      $("#seat-marker").focus({ preventScroll: true });
-      notify("자리 예약은 완료됐어요. 내 PC를 눌러 열어주세요.");
-    }
-  } finally {
-    bookingSeat = false;
-    renderFloorSelection();
-  }
-});
-
-function clearSeat() {
-  seatJourney = null;
-  activeBreakZone = null;
-  window.cafeWorld?.cancelWalk();
-  desktopReturnFocus = null;
-  if (desktop.open) desktop.close();
-  if (restorePill) restorePill.hidden = true;
-  Object.assign(room, { space: null, seat: null, since: null, snack: "", order: null });
-  saveState(roomKey, room);
-  renderRoom();
-  $("#open-floor").focus();
-}
-let leavingSeat = false;
-async function leaveSeat() {
-  if (leavingSeat || !room.space) return;
-  leavingSeat = true;
-  if (desktop.open) desktop.close();
-  await window.cafeWorld?.standFromSeat?.();
-  leavingSeat = false;
-  if (!room.space) return;
-  window.cafeWorld?.release();
-  clearSeat();
-  notify("자리를 비웠어요. 언제든 다시 들러요.");
-}
-$("#leave").addEventListener("click", leaveSeat);
-$("#pc-end").addEventListener("click", leaveSeat);
 
 // All 11 Mini-Games Lazy Loaders!
 const gameLoaders = {
@@ -702,17 +143,13 @@ window.closeCafeWindow = closeCafeWindow;
 document.querySelectorAll("[data-open]").forEach((button) => {
   button.addEventListener("click", () => {
     const source = cafeWindowOrigin(button);
-    if (hub.contains(button) && hub.open) hub.close();
     const next = document.getElementById(button.dataset.open);
     if (!next) return;
     const origin = button.closest("dialog");
     if (origin?.matches("#snacks, #snack-board, #snack-coupon, #snack-gift")) origin.close();
     if (!next.open) {
       openCafeWindow(next, button, source);
-      if (next.id === "focus") {
-        window.cafeWorld?.setActivity?.("focus");
-        renderTimer();
-      }
+      if (next.id === "focus") renderTimer();
     }
     const load = gameLoaders[next.id];
     if (!load || requestedGames.has(next.id)) return;
@@ -739,9 +176,6 @@ document.querySelectorAll("[data-close]").forEach((button) => {
 });
 
 const focusDialog = $("#focus");
-focusDialog.addEventListener("close", () => {
-  if (!focus.end) window.cafeWorld?.setActivity?.("");
-});
 const focusMinutesInput = $("#focus-minutes");
 const focusDurationError = $("#focus-duration-error");
 const focusSoundToggle = $("#focus-sound");
@@ -863,7 +297,6 @@ function completeFocus() {
     completionAnnounced: !completionPending,
   });
   saveState(focusKey, focus);
-  window.cafeWorld?.setActivity?.("");
   if (completionPending) {
     if (focus.soundEnabled && !focus.completionSoundPlayed && playFocusCompletionSound()) {
       focus.completionSoundPlayed = true;
@@ -979,7 +412,6 @@ $("#timer-toggle").addEventListener("click", () => {
     skipFocusCompletionEffects = false;
     hideFocusCompletion();
     focus.end = Date.now() + focus.remaining;
-    window.cafeWorld?.setActivity?.("focus");
     if (focus.soundEnabled) unlockFocusAudio();
   }
   saveState(focusKey, focus);
@@ -1013,118 +445,19 @@ function scheduleClock() {
     if (focus.end) clockTimeout = setTimeout(tick, Math.max(0, focus.end - Date.now()));
     return;
   }
-  const interval = room.since || focus.end ? 1000 : 60_000;
+  const interval = focus.end ? 1000 : 60_000;
   clockTimeout = setTimeout(tick, interval - Date.now() % interval);
 }
 
 function tick() {
   const time = formatCafeTime(new Date());
   if (time !== lastClock) {
-    $("#clock").textContent = time;
     $("#pc-clock").textContent = time;
-    const hudClock = $("#hud-clock");
-    if (hudClock) hudClock.textContent = time;
     lastClock = time;
   }
-  updateSessionTime();
   if (focus.end) renderTimer();
   scheduleClock();
 }
-
-let rainContext;
-let rainGain;
-
-function makeRain(AudioEngine) {
-  rainContext = new AudioEngine();
-  const buffer = rainContext.createBuffer(1, rainContext.sampleRate * 4, rainContext.sampleRate);
-  const samples = buffer.getChannelData(0);
-  let low = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const white = Math.random() * 2 - 1;
-    low = low * .94 + white * .06;
-    samples[i] = .18 * white + .83 * low;
-  }
-  const rain = rainContext.createBufferSource();
-  rain.buffer = buffer;
-  rain.loop = true;
-  const filter = rainContext.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 1950;
-  rainGain = rainContext.createGain();
-  rainGain.gain.value = 0;
-  rain.connect(filter).connect(rainGain).connect(rainContext.destination);
-  rain.start();
-}
-
-$(".hub-ambience").append($(".top-actions"));
-const hudRainBtn = $("#hud-rain-toggle");
-const rainSwitchBtn = document.querySelector(".top-actions .u013-sw");
-function syncHudRainButton(enabled) {
-  if (!hudRainBtn) return;
-  hudRainBtn.setAttribute("aria-pressed", String(enabled));
-  hudRainBtn.title = enabled ? "빗소리 켜짐 (누르면 끄기)" : "빗소리 꺼짐 (누르면 켜기)";
-}
-hudRainBtn?.addEventListener("click", () => rainSwitchBtn?.click());
-connectCafeSwitch(document.querySelector(".top-actions .u013"), async (enabled) => {
-  const AudioEngine = window.AudioContext || window.webkitAudioContext;
-  if (!AudioEngine) {
-    notify("이 브라우저에서는 빗소리를 재생할 수 없어요.", "err");
-    syncHudRainButton(false);
-    return false;
-  }
-  try {
-    if (!rainContext) makeRain(AudioEngine);
-    await rainContext.resume();
-    rainGain.gain.setTargetAtTime(enabled ? .42 : 0, rainContext.currentTime, .13);
-    syncHudRainButton(enabled);
-    return true;
-  } catch {
-    notify("빗소리를 켜지 못했어요. 잠시 후 다시 눌러주세요.", "err");
-    syncHudRainButton(false);
-    return false;
-  }
-});
-
-window.cafeSeating = {
-  placeRoomDoors(_portals, relaxPortals = {}) {
-    const container = $("#room-doors");
-    container.replaceChildren();
-    for (const room of ROOMS) {
-      const { x, y } = toPercent({ x: room.door.x + 8, y: room.door.y + 8 });
-      addWorldTarget(container, room.label + " 입구", { x, y }, (button) => openFloor(room.space, button, room.id));
-    }
-    for (const [zoneId, point] of Object.entries(relaxPortals)) {
-      addWorldTarget(container, point.label + " 입장", point, () => window.cafeWorld?.enterRelaxZone?.(zoneId));
-    }
-  },
-  current: () => room.space ? room.space + ":" + room.seat : null,
-  phase: () => seatJourney?.phase ?? null,
-  label(key) { return floorSeats.get(key)?.code ?? null; },
-  chair(key) {
-    const seat = seatFor(key);
-    return seat && { ...toPercent(seat.foot), direction: window.cafeArt.chairDirection(seat), stand: toPercent(seat.stand) };
-  },
-  trayPosition(key) { return window.cafeArt.tray(key); },
-  position(key) {
-    const seat = seatFor(key);
-    return seat && toPercent(seat.foot);
-  },
-  refresh(keys, peerList = []) {
-    occupiedSeats = new Set(keys);
-    awaySeats = new Set(peerList.filter((p) => p.seat && (p.zone === "booth" || p.zone === "terrace")).map((p) => p.seat));
-    renderMonitorPower();
-    if (floor.open) renderFloorSelection();
-  },
-  lose(key) {
-    if (this.current() !== key) return;
-    clearSeat();
-    notify("연결이 끊긴 사이 다른 손님이 그 자리에 앉았어요.", "info");
-  },
-};
-document.addEventListener("cafe-art-ready", () => {
-  renderRoom();
-  window.cafeArt?.setDeskProps?.(deskPropsState.equipped);
-}, { once: true });
 
 // Daily 3 Missions + Cozy Desk Prop Shop (B4 G-Point Economy)
 const missionsKey = "neon-pcbang-daily-missions";
@@ -1150,7 +483,7 @@ function loadMissions() {
   return saved;
 }
 let missionsState = loadMissions();
-let deskPropsState = readState(deskPropsKey, { owned: [], equipped: [] });
+const deskPropsState = readState(deskPropsKey, { owned: [], equipped: [] });
 
 function renderMissions() {
   const list = $("#pc-missions-list");
@@ -1212,7 +545,6 @@ function renderDeskShop() {
         deskPropsState.owned.push(item.id);
         if (deskPropsState.equipped.length < 3) deskPropsState.equipped.push(item.id);
         saveState(deskPropsKey, deskPropsState);
-        window.cafeArt?.setDeskProps?.(deskPropsState.equipped);
         if (status) status.textContent = `${item.name} 구매 완료! 내 자리에 예쁘게 올려뒀어요.`;
         renderDeskShop();
         return;
@@ -1227,7 +559,6 @@ function renderDeskShop() {
         deskPropsState.equipped.push(item.id);
       }
       saveState(deskPropsKey, deskPropsState);
-      window.cafeArt?.setDeskProps?.(deskPropsState.equipped);
       if (status) status.textContent = equipped ? "책상에서 치웠어요." : `${josa(item.name, "을/를")} 책상에 올렸어요!`;
       renderDeskShop();
     });
@@ -1249,19 +580,8 @@ new MutationObserver(() => {
   if ($("#desk-shop")?.open) renderDeskShop();
 }).observe($("#desk-shop"), { attributes: true, attributeFilter: ["open"] });
 
-// Keyboard 1/2/3 shortcuts for quick actions when no input or modal dialog blocks
-document.addEventListener("keydown", (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
-  if (event.target.closest("input, textarea, select, [contenteditable]")) return;
-  if (document.querySelector("dialog[open]:not(#pc-desktop)")) return;
-  if (event.key === "1") $("#game-view-floor")?.click();
-  else if (event.key === "2") $("#quick-snacks")?.click();
-  else if (event.key === "3") $("#cafe-wave")?.click();
-});
-
 mountLucianCafe();
 renderMissions();
-renderRoom();
 renderTimer();
 tick();
 document.addEventListener("visibilitychange", () => {

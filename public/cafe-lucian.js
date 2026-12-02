@@ -2,9 +2,6 @@
 /* Lucian UX/UI Prompt #416 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#416 */
 /* Lucian UX/UI Prompt #433 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#433 */
 /* Lucian UX/UI Prompt #437 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#437 */
-/* Lucian UX/UI Prompt #020 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#020 */
-/* Lucian UX/UI Prompt #467 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#467 */
-/* Lucian UX/UI Prompt #408 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#408 */
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -280,141 +277,8 @@ function mountTooltips(root, entries) {
   root.closest("dialog").addEventListener("close", hide);
 }
 
-function mountProfile(root) {
-  const toggle = root.querySelector(".u408-av");
-  const menu = root.querySelector(".u408-m");
-  const items = [...menu.querySelectorAll("[role=menuitem]")];
-  function setOpen(open, focusIndex) {
-    root.classList.toggle("is-open", open);
-    toggle.setAttribute("aria-expanded", String(open));
-    menu.inert = !open;
-    if (open && focusIndex !== undefined) items[focusIndex].focus({ preventScroll: true });
-  }
-  toggle.addEventListener("click", () => setOpen(menu.inert, menu.inert ? 0 : undefined));
-  toggle.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    setOpen(true, event.key === "ArrowUp" ? items.length - 1 : 0);
-  });
-  menu.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" || event.key === "Tab") {
-      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); }
-      setOpen(false);
-      toggle.focus({ preventScroll: true });
-      return;
-    }
-    const next = navigationIndex(event, items.indexOf(document.activeElement), items.length, ["ArrowUp", "ArrowDown"]);
-    if (next === null) return;
-    event.preventDefault();
-    items[next].focus({ preventScroll: true });
-  });
-  document.addEventListener("pointerdown", (event) => { if (!root.contains(event.target)) setOpen(false); });
-  for (const item of items) {
-    item.addEventListener("click", () => {
-      setOpen(false);
-      toggle.focus({ preventScroll: true });
-    });
-  }
-  document.getElementById("profile-settings").addEventListener("click", () => document.getElementById("cafe-menu-open").click());
-}
-
-export function mountNicknameCounter(input) {
-  const root = input.form;
-  const circle = root.querySelector(".u467-rg .fg");
-  const number = root.querySelector(".u467-rg b");
-  const live = root.querySelector(".u467-live");
-  const circumference = 2 * Math.PI * 12;
-  function sync(typed = false) {
-    const left = Math.max(0, input.maxLength - input.value.length);
-    root.classList.toggle("is-warn", left <= 3);
-    circle.style.strokeDasharray = `${circumference * (1 - left / input.maxLength)} ${circumference}`;
-    number.textContent = String(left);
-    if (!typed || left > 3) live.textContent = "";
-    else live.textContent = `${left}자 남았어요`;
-  }
-  input.addEventListener("input", () => sync(true));
-  sync();
-  return sync;
-}
-
-export function mountAvatarPalette(stage, list, onSelect) {
-  stage.classList.add("u020");
-  const sample = stage.querySelector(".u020-new");
-  const glow = stage.querySelector(".u020-glow");
-  const root = document.createElement("div");
-  root.className = "ux u020 cafe-avatar-palette";
-  root.innerHTML = '<p class="u020-name" aria-live="polite"></p><div class="u020-row" role="radiogroup" aria-label="헤어 색상"><span class="u020-ring" aria-hidden="true"></span></div>';
-  const row = root.querySelector(".u020-row");
-  const ring = row.firstElementChild;
-  const name = root.querySelector(".u020-name");
-  let active = -1;
-  let finishColor = 0;
-  const choices = list.map((item, index) => {
-    const el = button("u020-sw", "");
-    el.style.setProperty("--s", item.base);
-    el.setAttribute("role", "radio");
-    el.setAttribute("aria-label", item.name);
-    el.addEventListener("click", () => onSelect(index));
-    row.append(el);
-    return el;
-  });
-  function updateRing() {
-    const el = choices[active];
-    if (el) ring.style.transform = `translate(${el.offsetLeft - 6}px,${el.offsetTop - 6}px)`;
-  }
-  function sync(index) {
-    if (index === active) return;
-    const previous = active;
-    active = index;
-    const { name: label, base } = list[index];
-    choices.forEach((el, i) => {
-      el.tabIndex = i === index ? 0 : -1;
-      el.setAttribute("aria-checked", String(i === index));
-    });
-    updateRing();
-    clearTimeout(finishColor);
-    const animate = previous !== -1 && !reducedMotion.matches;
-    stage.style.setProperty("--n", base);
-    glow.style.backgroundColor = base;
-    sample.classList.remove("go");
-    if (animate) {
-      void sample.offsetWidth;
-      sample.classList.add("go");
-      finishColor = setTimeout(() => {
-        stage.style.setProperty("--c", base);
-        sample.classList.remove("go");
-      }, 700);
-    } else stage.style.setProperty("--c", base);
-    const old = name.lastElementChild;
-    const text = document.createElement("span");
-    text.textContent = label;
-    if (old && animate) {
-      old.setAttribute("aria-hidden", "true");
-      old.style.transform = "translateY(-24px)";
-      old.style.opacity = "0";
-      text.style.transform = "translateY(24px)";
-      text.style.opacity = "0";
-      name.replaceChildren(old, text);
-      void text.offsetWidth;
-      text.style.transform = "none";
-      text.style.opacity = "1";
-      setTimeout(() => old.remove(), 500);
-    } else name.replaceChildren(text);
-  }
-  row.addEventListener("keydown", (event) => {
-    const next = navigationIndex(event, active, choices.length, ["ArrowLeft", "ArrowRight"]);
-    if (next === null) return;
-    event.preventDefault();
-    onSelect(next);
-    choices[next].focus({ preventScroll: true });
-  });
-  new ResizeObserver(updateRing).observe(row);
-  return { root, sync };
-}
-
 export function mountLucianCafe() {
   mountLauncher(document.querySelector(".cafe-launcher-gallery"));
-  mountProfile(document.querySelector(".cafe-profile"));
   mountGameOptions();
   mountSelectDifficulty(document.getElementById("sudoku-level"));
   const tiers = document.querySelector(".mine-tiers");

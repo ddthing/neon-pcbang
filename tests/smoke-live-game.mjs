@@ -33,18 +33,17 @@ try {
       assert.equal(page.status, 200, "Authenticated URL must serve the game page");
       assert.match(await page.text(), /src="\.\/app\.js" type="module"/, "Game page must load the cafe entry point");
       await Promise.all([
-        "cafe-art.js", "cafe-art.css", "cafe-interface.css", "camera.js",
-        "cafe-lucian.js", "cafe-lucian.css", "cafe-game-result.js",
-        "cafe-map.mjs", "cafe-clock.mjs", "cafe-board.js", "omok-rules.mjs", "boot.js",
-        "assets/chars/clerk.png", "assets/chars/species-base-11x4.png", "assets/original/cream-frame.png",
-        "assets/downtown/catalog.json", "assets/downtown/sprites/objects.png",
-        "assets/fx/overlays/rain_light_strip.png", "assets/foods/soda_coke.png",
-        "cafe-delivery.js", "food-pixels.js", "assets/original/workstations.png",
+        "cafe-interface.css", "game-shell.css", "audio-engine.js", "lucian-motion.js", "wallpaper.js",
+        "cafe-lucian.js", "cafe-lucian.css", "cafe-game-result.js", "arcade-leaderboard.js",
+        "cafe-map.mjs", "cafe-clock.mjs", "omok-rules.mjs",
+        "assets/chars/clerk.png", "assets/chars/species-base-11x4.png",
+        "assets/foods/soda_coke.png", "assets/foods/pastry_brioche.png", "sprites/launcher-icons.png",
+        "food-pixels.js", "assets/original/food/jjagyechi.png",
         "renewal-layout.mjs", "renewal-effects.mjs", "renewal-slice-art.mjs",
-        "renewal-seat-picker.mjs", "renewal-slice.html", "renewal-slice.js", "walk.js",
+        "renewal-seat-picker.mjs", "renewal-slice.html", "renewal-slice.js",
         "app.js", "pc.css", "sudoku.js", "solitaire.js", "solitaire-engine.mjs",
-        "knit-unravel.js", "knit-unravel-engine.mjs", "cafe-layout.js", "pixel-tiles.js", "avatar-sprites.js", "pvp-ai.mjs", "pvp.js",
-        "omok-rules.mjs", "merge.js", "merge-board.js", "sudoku-board.js", "tycoon.js", "tycoon.css",
+        "knit-unravel.js", "knit-unravel-engine.mjs", "avatar-sprites.js", "pvp-ai.mjs", "pvp.js",
+        "omok-rules.mjs", "merge.js", "merge-board.js", "sudoku-board.js", "tetris.js", "tycoons.js", "acidrain.js", "game.js",
         "tycoon-engine.mjs", "tycoon-renderer.js", "vendor/three/three.min.js", "tycoon-v2.js", "tycoon-v2.css",
         "tycoon-balance.mjs", "tycoon-economy.mjs", "tycoon-achievements.mjs", "tycoon-quests.mjs", "tycoon-save.mjs",
         "tycoon-noise.mjs", "tycoon-pricing.mjs", "tycoon-staffmgmt.mjs", "tycoon-snackbar.mjs", "tycoon-events.mjs",
@@ -62,7 +61,7 @@ try {
       await delay(3000);
     }
   }
-  console.log("Production game page, renderer, delivery code and pixel sprite checksums verified.");
+  console.log("Production game page, 3D renderer and minigame checksums verified.");
 } finally {
   const admin = await request("/admin", { headers });
   assert.equal(admin.status, 200, "Admin menu must load for session cleanup");

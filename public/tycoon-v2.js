@@ -1,5 +1,5 @@
 // 길모퉁이 PC방 타이쿤 v2 — Interactive Controller, Free-Pan Camera, Bottom Sheets, Cloud Save & Reset
-import { AVATAR_WARDROBE, renderAvatarPreview, renderAvatarPortrait, normalizeAvatarCode, encodeAvatarCode, isSpeciesSheetReady } from "./avatar-sprites.js";
+import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode, isSpeciesSheetReady } from "./avatar-sprites.js";
 import {
   WORLD_W, WORLD_H, TILE, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
@@ -33,8 +33,8 @@ import {
 } from "./tycoon-snackbar.mjs";
 import { EVENT_DEFS, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
-import { createTycoonRenderer } from "./tycoon-renderer.js";
-import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./pixel-icons.mjs";
+import { createTycoonRenderer, createChibiPreview, lookForStaff } from "./tycoon-renderer.js";
+import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
 
@@ -123,6 +123,67 @@ function initTycoonV2() {
   hydrateIcons(document.getElementById("tycoon-v2-root") || document);
   const renderer = createTycoonRenderer(canvas);
   renderer.resetSmartCamera();
+
+  // ── 3D 로우폴리 치비 초상화 (HUD · 옷장 · 온보딩 · 대화창 · 직원 카드) ──
+  // HUD 초상화 프리뷰를 상시 유지해 공유 오프스크린 WebGL 렌더러가 살아 있게 하고, 나머지는 그릴 때만 잠깐 만든다.
+  const previewDpr = () => Math.min(window.devicePixelRatio || 1, 1.5);
+  function fitPreviewCanvas(cvs, fallbackW, fallbackH) {
+    const r = cvs.getBoundingClientRect();
+    const w = Math.max(16, Math.round((r.width || fallbackW) * previewDpr()));
+    const h = Math.max(16, Math.round((r.height || fallbackH) * previewDpr()));
+    if (cvs.width !== w) cvs.width = w;
+    if (cvs.height !== h) cvs.height = h;
+  }
+  function paintChibi(cvs, code, opts, fallbackW = 64, fallbackH = 64) {
+    if (!cvs) return;
+    try {
+      fitPreviewCanvas(cvs, fallbackW, fallbackH);
+      const p = createChibiPreview(cvs);
+      p.render(code, opts);
+      p.dispose();
+    } catch {}
+  }
+  let hudChibi = null;
+  let hudChibiKey = "";
+  function renderHudPortrait() {
+    const cvs = document.getElementById("tv2-portrait");
+    if (!cvs) return;
+    const catBoss = bossSkin(state) === "cat";
+    const key = `${state.avatar}|${catBoss}|${cvs.getBoundingClientRect().width}`;
+    if (key === hudChibiKey) return;
+    hudChibiKey = key;
+    try {
+      hudChibi = hudChibi || createChibiPreview(cvs);
+      fitPreviewCanvas(cvs, 52, 52);
+      hudChibi.render(state.avatar, { role: "boss", catBoss, dir: "down", pose: "idle", framing: "bust" });
+    } catch {}
+  }
+  /** 옷장·온보딩 미리보기: 느린 숨쉬기(약 12fps). 캔버스가 문서에서 빠지면 스스로 멈춘다 */
+  let idleChibi = null;
+  function startIdleChibi(cvs, getArgs, w, h) {
+    idleChibi?.stop();
+    if (!cvs) return;
+    let preview = null;
+    try { fitPreviewCanvas(cvs, w, h); preview = createChibiPreview(cvs); } catch { return; }
+    const t0 = performance.now();
+    const draw = () => {
+      const [code, opts] = getArgs();
+      try { preview.render(code, { ...opts, t: (performance.now() - t0) / 1000 }); } catch {}
+    };
+    const handle = {
+      draw,
+      stop() { clearInterval(timer); preview?.dispose(); preview = null; if (idleChibi === handle) idleChibi = null; },
+    };
+    const timer = setInterval(() => {
+      if (!cvs.isConnected || cvs.closest("[hidden]")) { handle.stop(); return; }
+      if (!document.hidden) draw();
+    }, 1000 / 12);
+    draw();
+    idleChibi = handle;
+    return handle;
+  }
+  window.addEventListener("resize", () => { hudChibiKey = ""; });
+  window.addEventListener("pagehide", (e) => { if (!e.persisted) { idleChibi?.stop(); hudChibi?.dispose(); hudChibi = null; } });
   // 페이지를 완전히 떠날 때 WebGL 리소스 해제 (bfcache 로 보관되는 경우는 유지)
   window.addEventListener("pagehide", (e) => { if (!e.persisted) renderer.dispose?.(); });
 
@@ -317,12 +378,7 @@ function initTycoonV2() {
     if (openBtn) openBtn.hidden = !isPrep;
     const peak = document.getElementById("tv2-peak");
     if (peak) peak.hidden = isPrep || !isPeakTime(state.minutes);
-    const portrait = document.getElementById("tv2-portrait");
-    if (portrait) {
-      if (bossSkin(state) !== "cat" || !renderer.drawBossPortrait(portrait)) {
-        renderAvatarPortrait(portrait, state.avatar);
-      }
-    }
+    renderHudPortrait();
   }
 
   function renderQuests() {
@@ -352,8 +408,6 @@ function initTycoonV2() {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn is-mint";
-        btn.style.minHeight = "22px";
-        btn.style.padding = "1px 6px";
         btn.textContent = "보상";
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -730,6 +784,7 @@ function initTycoonV2() {
       setIconLabel(title, "staff", "동물 아르바이트 채용", 1);
       const grid = document.createElement("div");
       grid.className = "tv2-grid";
+      const faces = [];
       for (const st of STAFF_TYPES) {
         const lv = state.staffHired[st.id] || 0;
         const cost = st.baseCost + lv * st.stepCost;
@@ -738,7 +793,8 @@ function initTycoonV2() {
         const wageNow = staffDailyWage(st.id, lv);
         const wageNext = lv < st.maxLv ? staffDailyWage(st.id, lv + 1) : wageNow;
         const wageText = lv === 0 ? `고용 시 일급 ${wageNext}G` : lv < st.maxLv ? `일급 ${wageNow}G → 교육 후 ${wageNext}G` : `일급 ${wageNow}G`;
-        card.innerHTML = `<div class="tv2-item-head"><span>${st.name} (${st.role})</span><span>${lv ? `Lv.${lv}/${st.maxLv}` : "미고용"}</span></div><p>${st.desc} (${wageText} · 매일 정산 때 지출)</p>`;
+        card.innerHTML = `<div class="tv2-staff-row"><span class="tv2-staff-face"><canvas aria-hidden="true"></canvas></span><div class="tv2-item-head"><span>${st.name} (${st.role})</span><span>${lv ? `Lv.${lv}/${st.maxLv}` : "미고용"}</span></div></div><p>${st.desc} (${wageText} · 매일 정산 때 지출)</p>`;
+        faces.push([card.querySelector("canvas"), st.id]);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn is-lavender";
@@ -754,20 +810,21 @@ function initTycoonV2() {
         grid.append(card);
       }
       body.append(grid);
+      for (const [cvs, typeId] of faces) paintChibi(cvs, state.avatar, { look: lookForStaff(typeId), dir: "down", pose: "idle", framing: "bust" }, 56, 56);
     } else if (activeTab === "wardrobe") {
       setIconLabel(title, "wardrobe", "사장님 캐릭터 옷장 (11종족 × 16의상)", 1);
       const top = document.createElement("div");
       top.className = "tv2-wardrobe-top";
+      const stage = document.createElement("span");
+      stage.className = "tv2-wardrobe-stage";
       const cvs = document.createElement("canvas");
       cvs.id = "tv2-wardrobe-preview";
-      cvs.width = 72;
-      cvs.height = 96;
+      cvs.setAttribute("aria-hidden", "true");
+      stage.append(cvs);
       const meta = document.createElement("div");
-      meta.style.display = "grid";
-      meta.style.gap = "6px";
+      meta.className = "tv2-wardrobe-meta";
       const rotRow = document.createElement("div");
-      rotRow.style.display = "flex";
-      rotRow.style.gap = "6px";
+      rotRow.className = "tv2-dir-row";
       const dirLabels = { down: "정면", right: "옆모습", up: "뒷모습", left: "좌측" };
       for (const d of ["down", "right", "up", "left"]) {
         const b = document.createElement("button");
@@ -804,9 +861,11 @@ function initTycoonV2() {
         persistLocalSave(state); renderHud(); renderSheet();
       });
       meta.append(rotRow, randBtn, catBtn);
-      top.append(cvs, meta);
+      top.append(stage, meta);
       body.append(top);
-      renderAvatarPreview(cvs, encodeAvatarCode(wardrobeCfg), "idle", 0, wardrobeDir);
+      const previewCode = encodeAvatarCode(wardrobeCfg);
+      const previewDir = wardrobeDir;
+      startIdleChibi(cvs, () => [previewCode, { role: "boss", catBoss: false, dir: previewDir, pose: "idle", framing: "full" }], 108, 144);
 
       const parts = [
         ["종족", "skin", AVATAR_WARDROBE.skins],
@@ -877,9 +936,7 @@ function initTycoonV2() {
       }
 
       const actionRow = document.createElement("div");
-      actionRow.style.display = "flex";
-      actionRow.style.flexWrap = "wrap";
-      actionRow.style.gap = "6px";
+      actionRow.className = "tv2-row";
       const today = localDateStr();
       const att = state.meta.attendance;
       const attBtn = document.createElement("button");
@@ -933,8 +990,7 @@ function initTycoonV2() {
       sTitle.className = "tv2-section-title";
       sTitle.textContent = "계절 테마 변경";
       const sRow = document.createElement("div");
-      sRow.style.display = "flex";
-      sRow.style.gap = "6px";
+      sRow.className = "tv2-row";
       SEASONS.forEach((s, i) => {
         const b = document.createElement("button");
         b.type = "button";
@@ -1021,7 +1077,7 @@ function initTycoonV2() {
       credits.className = "tv2-credits";
       credits.innerHTML = [
         `<p>3D 렌더링: <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a> (MIT)</p>`,
-        `<p>폰트: 마비옛체 (㈜넥슨코리아 / 마비노기) · 갈무리 Galmuri11·Galmuri9 (quiple, SIL OFL 1.1)</p>`,
+        `<p>폰트: Jua (Woowa Brothers) · Gowun Dodum (Yanghee Ryu) — Google Fonts, SIL OFL 1.1</p>`,
         `<p><a href="https://github.com/ddthing/neon-pcbang/blob/main/README.md#에셋-라이선스" target="_blank" rel="noopener license">전체 에셋 라이선스 보기</a></p>`,
       ].join("");
       body.append(sfxBtn, restBtn, closeBtn, resetBtn, infoTitle, credits);
@@ -1110,7 +1166,7 @@ function initTycoonV2() {
     const bar = mk("div", "tv2-progress tv2-fatigue");
     const fill = mk("i");
     fill.style.width = `${fat}%`;
-    fill.style.background = fat >= 90 ? "#e2574c" : fat >= 70 ? "#f2b84b" : "#9ed4b1";
+    fill.style.background = fat >= 90 ? "#EC8E8E" : fat >= 70 ? "#E9B949" : "#86C7AE";
     bar.append(fill);
     const status = absent ? (rec.trait && rec.offDay === state.day ? "오늘 결근 (교육·과로)" : "오늘 결근")
       : rec.offDay === state.day + 1 ? "내일 결근 예정" : `피로 ${fat}${fat >= 90 ? " · 실수 위험" : fat >= 70 ? " · 느려짐" : ""}`;
@@ -1367,8 +1423,7 @@ function initTycoonV2() {
     if (!panel || !c) return;
     const f = state.friendships[c.townId] || { hearts: 1, talkedDay: 0, giftedDay: 0 };
     const season = SEASONS[state.seasonIndex % SEASONS.length];
-    const cvs = document.getElementById("tv2-dlg-portrait");
-    if (cvs) renderAvatarPortrait(cvs, c.avatar);
+    const dlgPortrait = () => paintChibi(document.getElementById("tv2-dlg-portrait"), c.avatar, { role: "customer", dir: "down", pose: "idle", framing: "bust" }, 84, 84);
     document.getElementById("tv2-dlg-name").textContent = c.name;
     const pDef = CUSTOMER_PERSONAS[c.persona];
     document.getElementById("tv2-dlg-role").textContent = pDef ? `${c.role} · ${pDef.label}` : c.role;
@@ -1386,6 +1441,7 @@ function initTycoonV2() {
     giftBtn.disabled = f.giftedDay >= state.day || state.gold < 25;
     setIconLabel(giftBtn, "gift", f.giftedDay >= state.day ? "선물 완료 ✓" : "간식 선물 (25 G)");
     panel.hidden = false;
+    dlgPortrait(); // 패널이 보인 뒤 실제 CSS 크기로 그린다
     syncBackdrop();
   }
 
@@ -1450,7 +1506,6 @@ function initTycoonV2() {
       spark.setAttribute("width", "112");
       spark.setAttribute("height", "36");
       spark.setAttribute("viewBox", "0 0 56 18");
-      spark.setAttribute("shape-rendering", "crispEdges");
       const amax = Math.max(1, ...hist.map((v) => Math.abs(v)));
       hist.forEach((v, i) => {
         if (v === 0) return;
@@ -1460,12 +1515,12 @@ function initTycoonV2() {
         r.setAttribute("width", "6");
         r.setAttribute("y", String(v > 0 ? 9 - h : 10));
         r.setAttribute("height", String(h));
-        r.setAttribute("fill", v > 0 ? (i === hist.length - 1 ? "#5fae7a" : "#9ed4b1") : (i === hist.length - 1 ? "#d8574d" : "#f2a5a0"));
+        r.setAttribute("fill", v > 0 ? (i === hist.length - 1 ? "#3F7D66" : "#86C7AE") : (i === hist.length - 1 ? "#B5545C" : "#EE9BB5"));
         spark.append(r);
       });
       const axis = document.createElementNS("http://www.w3.org/2000/svg", "rect");
       axis.setAttribute("x", "0"); axis.setAttribute("y", "9"); axis.setAttribute("width", "56"); axis.setAttribute("height", "1");
-      axis.setAttribute("fill", "#3b2820");
+      axis.setAttribute("fill", "#7A6878");
       spark.append(axis);
       sparkWrap.append(spark, el("small", "tv2-spark-cap", `최근 ${hist.length}일 추이`));
       net.append(netLeft, sparkWrap);
@@ -1788,7 +1843,7 @@ function initTycoonV2() {
       cookSession.remaining = Math.max(0, cookSession.remaining - dt);
       const ratio = Math.max(0, Math.min(100, (cookSession.remaining / cookSession.timeLimit) * 100));
       cookSession.timerFill.style.width = `${ratio.toFixed(1)}%`;
-      if (ratio < 30) cookSession.timerFill.style.background = "#e26f6c";
+      if (ratio < 30) cookSession.timerFill.style.background = "#EC8E8E";
       if (cookSession.remaining <= 0) {
         finishCookingMinigame("miss", "시간 초과!", "alarm");
       }
@@ -2251,9 +2306,12 @@ function initTycoonV2() {
   const onb = document.getElementById("tv2-onboarding");
   if (needsOnboarding && onb) {
     let obCfg = normalizeAvatarCode(state.avatar, 0);
+    let obAnim = null;
     const drawOb = () => {
       const c = document.getElementById("tv2-onboard-canvas");
-      if (c) renderAvatarPreview(c, encodeAvatarCode(obCfg), "idle", 0, "down");
+      if (!c) return;
+      if (obAnim && idleChibi === obAnim) obAnim.draw();
+      else obAnim = startIdleChibi(c, () => [encodeAvatarCode(obCfg), { role: "boss", catBoss: false, dir: "down", pose: "idle", framing: "full" }], 108, 144);
     };
     drawOb();
     document.addEventListener("cafe-avatar-sheet-ready", () => {

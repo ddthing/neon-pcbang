@@ -1,12 +1,9 @@
 # 길모퉁이PC방
 
-내 위치의 날씨와 시간이 창밖으로 흐르는 파스텔 픽셀아트 온라인 PC방입니다. 같은 매장에 입장한 손님들이 실시간으로 걸어다니며 좌석을 고르고, 음식 배달을 시키고, 11종의 미니게임과 대전을 함께 즐길 수 있습니다.
+동네 PC방을 키워 가는 코지 경영 게임입니다. 게임 화면은 Three.js 로우폴리 3D 디오라마이고, 설정 시트의 휴식 오락기에서 11종의 미니게임과 대전을 즐길 수 있습니다.
 
-- **3/4 탑다운 월드 (`768×512`, 41석)**는 16×16 PNG 타일과 가구를 렌더링 단계에서 파스텔로 보정합니다. [스프라이트 렌더러](public/pixel-tiles.js) · [매장 렌더러](public/cafe-art.js)
-- **캐릭터와 옷장**은 16×32 치비 스프라이트의 4방향 걷기·착석·휴식·간식 동작과 회전 미리보기를 지원합니다. [캐릭터](public/avatar-sprites.js) · [옷장](public/walk.js)
-- **휴식·흡연구역 2종 (좌석 유지 외출):** 입구 옆의 **실내 흡연구역(`booth`)**과 하단에서 연결되는 **야외 흡연구역(`terrace`)**을 PC 자리를 반납하지 않고 오갈 수 있으며, 구역별 독립 채팅을 지원합니다.
-- **길모퉁이 매점 2.0 & 오픈키친:** 24종 메뉴([snack-menu.json](public/snack-menu.json)) 주문, 알바냥 서빙 배달([cafe-delivery.js](public/cafe-delivery.js)), 옆 자리 간식 선물을 지원합니다.
-- **길모퉁이 OS 2.0 & 미니게임 11종:** 런처 아이콘(`게임 런처` / 작업표시줄 `게임`)을 누를 때 열리며, 실시간 오목·알까기(`모퉁이 대국장`), 테트리스(`모퉁이 블록 드롭`), **코지 솔리테어**, **뜨개 실풀기(Knit Unravel)**, 붕어빵 포차, 매점 러시, 산성비, 지뢰찾기, 벽돌깨기 DX, 2048, 스도쿠(고정/입력 구분·Undo 지원)와 실시간 TOP 5 랭킹([lib/cafe-arcade.mjs](lib/cafe-arcade.mjs))을 제공합니다.
+- **타이쿤 3D 화면:** [public/tycoon-renderer.js](public/tycoon-renderer.js)가 그리고, 경제·매점·직원·미션 로직은 [public/tycoon-engine.mjs](public/tycoon-engine.mjs) 등 `tycoon-*.mjs` 모듈이 맡습니다. 화면 진입점은 [public/tycoon-v2.js](public/tycoon-v2.js)입니다.
+- **사장님 휴식 오락기 (길모퉁이 OS 2.0 & 미니게임 11종):** 타이쿤 설정 시트의 버튼이 `#pc-desktop`을 열고, [public/app.js](public/app.js)가 런처·미니게임 다이얼로그·집중 모드를 연결합니다. 런처 아이콘(`게임 런처` / 작업표시줄 `게임`)을 누를 때 열리며, 실시간 오목·알까기(`모퉁이 대국장`), 테트리스(`모퉁이 블록 드롭`), **코지 솔리테어**, **뜨개 실풀기(Knit Unravel)**, 붕어빵 포차, 매점 러시, 산성비, 지뢰찾기, 벽돌깨기 DX, 2048, 스도쿠(고정/입력 구분·Undo 지원)와 실시간 TOP 5 랭킹([lib/cafe-arcade.mjs](lib/cafe-arcade.mjs))을 제공합니다.
 
 ---
 
@@ -15,49 +12,27 @@
 새로운 가구를 추가하거나 인테리어·미니게임·UI를 수정할 때는 **반드시 아래 항목별 지침**을 지켜 주세요.
 
 ### ① 단일 배치 원본(Single Source of Truth) 및 좌석도 동기화 규칙
-> **원칙:** 인테리어·가구·좌석 위치가 바뀌면 **홀 렌더링**, **좌석 선택기(`#floor-kiosk`)**, **충돌·길찾기**, **알바냥 배달**이 함께 바뀌어야 합니다. 좌표값을 HTML이나 여러 JS 파일에 중복 하드코딩하지 마세요.
+> **원칙:** 타이쿤 매장의 존·좌석·가구 배치 원본은 [public/tycoon-engine.mjs](public/tycoon-engine.mjs)(`ZONES`, `FURNITURE_CATALOG` 등)입니다. 렌더러는 `state`를 읽기만 하며, 좌표값을 HTML이나 여러 JS 파일에 중복 하드코딩하지 마세요.
 
 | 대상 | 원본 파일 | 연동 소비처 (수정 시 반드시 함께 확인) |
 | --- | --- | --- |
-| 홀 좌석 열·행, 룸 좌석, 구역 랜드마크(입구·키오스크·매점·라운지·흡연구역·화분) | [public/cafe-map.mjs](public/cafe-map.mjs) (`SEATS`, `ROOMS`, `LANDMARKS`) | [public/cafe-art.js](public/cafe-art.js) (홀 렌더링), [public/app.js](public/app.js) (`#floor-kiosk` 좌석 버튼 및 `syncFloorLandmarks()`) |
-| 충돌 박스·출입문 통행·경로탐색·착석 기준점 | [lib/cafe-world.mjs](lib/cafe-world.mjs) (운영 시 `/world.js`로 서빙) | [public/walk.js](public/walk.js) (캐릭터 이동·클릭 길찾기), [public/cafe-delivery.js](public/cafe-delivery.js) (배달 동선) |
-| 상세 2차 리뉴얼 시안 규격·검수 기록 | [docs/pixel-art-renewal.md](docs/pixel-art-renewal.md), [public/renewal-layout.mjs](public/renewal-layout.mjs) | [public/renewal-seat-picker.mjs](public/renewal-seat-picker.mjs) |
+| 타이쿤 존·좌석·가구·길찾기 | [public/tycoon-engine.mjs](public/tycoon-engine.mjs), [public/tycoon-pathfind.mjs](public/tycoon-pathfind.mjs) | [public/tycoon-renderer.js](public/tycoon-renderer.js) (3D 렌더링), [public/tycoon-v2.js](public/tycoon-v2.js) (HUD·시트) |
+| 서버 좌석 예약·월드 충돌 (API 전용) | [public/cafe-map.mjs](public/cafe-map.mjs)·[lib/cafe-world.mjs](lib/cafe-world.mjs) (운영 시 `/world.js`로 서빙) | `lib/cafe-*.mjs` 서버 API |
 
-- **좌석·인테리어 수정 절차:**
-  1. [public/cafe-map.mjs](public/cafe-map.mjs)의 `HALL_TABLES`와 룸에 속한 좌석, `LANDMARKS`를 먼저 수정합니다.
-  2. [app/cafe.html](app/cafe.html)의 `.floor-map-marker`에는 반드시 `data-landmark="<key>"` 속성을 유지해 [public/app.js](public/app.js)의 `syncFloorLandmarks()`가 좌석도 위치를 자동 갱신하도록 합니다.
-  3. 사용 중인 좌석 키(`hall:0..21`, `solo:0..3`, `duo:0..3`, `team:0..4`, `squad:0..5`)는 D1 예약과 주문에 연결됩니다.
+- 사용 중인 서버 좌석 키(`hall:0..21`, `solo:0..3`, `duo:0..3`, `team:0..4`, `squad:0..5`)는 D1 예약과 주문에 연결됩니다.
 
 ---
 
-### ② 16×16 파스텔 픽셀아트 제작 지침
-
-현재 매장 구현과 검수는 [Notion 브랜치 인수인계](docs/notion-implementation-handoff.md)를 따릅니다. [16×16 무료 픽셀 에셋 & 제미나이 가이드](https://app.notion.com/p/16-16-4241906cddf181b791a1deedbce972d0)
-
-- 가구·소품은 3/4 탑다운 PNG 스프라이트에서 가져옵니다. Downtown Eats & Nights를 인테리어 주 팩으로 쓰고, 100 Free Pixel Art Foods는 진열, 메뉴, 서비스 쟁반에 적용합니다. 창밖과 테라스의 날씨에는 Weather & Nature FX를 사용합니다.
-- 팩에 없는 PC 세트·키오스크·자판기와 매점 완제품은 같은 팔레트로 제작한 원본 PNG를 사용합니다. 원본 도안을 수정한 뒤 `node scripts/build-notion-sprites.mjs`로 PNG를 다시 만듭니다.
-- 16px 타일과 정수배 확대를 사용합니다. 캔버스 스무딩을 끄고, PNG 원본은 보존하며 색 보정은 렌더 단계에서 적용합니다.
-- 바탕은 크림 베이지 `#F7EFE5`와 라이트 우드, 포인트는 라벤더 `#C8B6E2`·베이비핑크 `#F4C2D7`·피치·민트를 씁니다. HUD·퀵버튼·툴팁은 2px 웜 브라운 `#5C4742` 테두리로 맞춥니다.
-- 착석 위치는 스프라이트의 방향별 앵커와 맞추고 의자 앞면은 별도로 그립니다. 자리의 화면과 쟁반 위치는 가구 렌더러에서 함께 계산합니다.
-
-게임을 빌드하거나 실행하기 전에 아래 세 팩을 공식 배포처에서 받아 압축을 풀고, 루트에서 경로를 순서대로 전달합니다. 스크립트가 PNG와 JSON을 `public/assets/`에 원본 이름으로 복사합니다.
-
-```sh
-node scripts/install-notion-art.mjs <DowntownEats_FREE> <Weather_FX> <Food_Icons>
-```
-
-### 타이쿤 3D 렌더러 (코지 파스텔 로우폴리)
+### ② 타이쿤 3D 렌더러 (코지 파스텔 로우폴리)
 
 타이쿤 게임 화면은 `public/tycoon-renderer.js`가 Three.js로 그리는 아이소메트릭 3D 디오라마입니다. 모델·텍스처 파일 없이 전부 코드로 만든 로우폴리 지오메트리이고, 반복 오브젝트는 부품별 `InstancedMesh`로 묶습니다. 글자(간판·해금 안내·말풍선·이름표·플로팅 숫자)는 3D 좌표에 붙인 HTML 배지(`.tv3-*`, `public/tycoon-v2.css`)입니다. 게임 로직(`tycoon-engine.mjs` 등)은 렌더러와 분리돼 있으며 렌더러는 `state`를 읽기만 합니다.
 
-Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 트리셰이킹한 사본(`public/vendor/three/three.min.js`)을 둡니다. `three` 버전을 올리거나 렌더러가 새 클래스를 쓰면 `scripts/three-vendor-entry.mjs`에 추가하고 `node scripts/build-three-vendor.mjs`로 다시 만드세요. 이전 2D 픽셀 렌더러 시절 문서(`docs/tycoon-art-upgrade-handoff.md`, `docs/pixel-perfect-renewal-plan.md`)는 기록용으로만 남겨 둡니다.
+Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 트리셰이킹한 사본(`public/vendor/three/three.min.js`)을 둡니다. `three` 버전을 올리거나 렌더러가 새 클래스를 쓰면 `scripts/three-vendor-entry.mjs`에 추가하고 `node scripts/build-three-vendor.mjs`로 다시 만드세요. 이전 2D 픽셀 렌더러·걷는 매장 시절의 문서와 스프라이트 빌드 스크립트는 삭제했으며 git 기록에만 남아 있습니다.
 
 ### 에셋 라이선스
 
 - Office Interior Pack by Maru, Bedroom Stuff by Kakapo Pixels, Pixel Top-down Cozy House Tileset by reodesuxz, Character Creator by 5yvalia
-- [Downtown Eats & Nights FREE by dotplays](https://dotplays.itch.io/downtown-eats-and-nights-16x16-top-down-interior-tileset)
-- [Weather & Nature FX by reodesuxz](https://reodesuxz.itch.io/free-pixel-weather-nature-fx-63-assets)
-- 100 Free Pixel Art Foods! by alexkovacsart는 게임 화면에서 색을 보정해 사용합니다. [원본 에셋](https://alexkovacsart.itch.io/free-pixel-art-foods) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- 100 Free Pixel Art Foods! by alexkovacsart는 미니게임(붕어빵 포차·매점 러시) 아이콘에 사용합니다. [원본 에셋](https://alexkovacsart.itch.io/free-pixel-art-foods) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 폰트: 뚝딱감자체(귀댕이, 상업적 무료) · 마비옛체(㈜넥슨코리아 / 마비노기 제공, 상업적 무료) · 갈무리 [Galmuri11 / Galmuri9](https://github.com/quiple/galmuri) by quiple (SIL OFL 1.1)
 - 3D 렌더링: [three.js](https://threejs.org/) (MIT). 라이선스 사본은 `public/vendor/three/LICENSE`.
 
@@ -68,8 +43,7 @@ Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 �
   - 둥근 2등신 치비를 16×32 프레임(7열×13행 시트)에 그립니다. 점 눈과 작은 입, 웜 브라운 `#5C4742` 외곽선, 파스텔 의상을 사용합니다.
   - **7종 종족(`skins`):** `0: 사람`, `1: 고양이`, `2: 곰`, `3: 토끼`, `4: 쥐`, `5: 기린`, `6: 호랑이` (각 종족별 4톤 팔레트 + 귀·뿔·코·볼터치·줄무늬/점박이 픽셀 파츠).
   - **6자리 16진 코드(`AVATAR_WARDROBE`, `encodeAvatarCode`/`normalizeAvatarCode`):** 각 카테고리(`skins`, `hairs`, `hairColors`, `outfits`, `headsets`, `accessories`)는 6-니블(nibble) 규격 상 **최대 16개(0~15)** 이내로 유지해 D1 저장·테스트 호환성을 지킵니다.
-- **옷장 UI ([app/cafe.html](app/cafe.html), [public/walk.js](public/walk.js), [public/walk.css](public/walk.css)):**
-  - 부위별 선택은 작은 칩 버튼 나열 대신 **`.wardrobe-stepper` (`[◀]` · 현재 스타일/색상/인덱스 · `[▶]`)** 형태를 유지하고, `#wardrobe-rot-left`/`#wardrobe-rot-right`로 4방향(정면·오른쪽·뒷모습·왼쪽)을 즉시 회전 미리보기할 수 있어야 합니다.
+- 옷장 UI는 타이쿤 `옷장` 탭([public/tycoon-v2.js](public/tycoon-v2.js))에 있습니다.
 
 ---
 
@@ -94,11 +68,9 @@ Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 �
 
 ---
 
-### ⑤ 모바일·카메라·터치 UX 지침
-- **카메라 ([public/camera.js](public/camera.js))** 데스크톱은 768×512 논리 매장 전체에 정수배 fit을 적용하고 여백을 타일로 채웁니다. 모바일은 3배로 시작하고, 2·3·4배 핀치와 드래그, 네 개의 퀵버튼을 사용합니다.
-- **터치 영역 및 비겹침 ([public/walk.css](public/walk.css), [public/game-shell.css](public/game-shell.css), [public/chat.css](public/chat.css), [public/pc.css](public/pc.css)):**
+### ⑤ 모바일·터치 UX 지침
+- **터치 영역 및 비겹침 ([public/game-shell.css](public/game-shell.css), [public/pc.css](public/pc.css)):**
   - 모바일 터치 버튼은 최소 `44px` 이상 확보하고, `touch-action: manipulation` / `none`을 적용해 더블탭 확대를 막습니다.
-  - 모바일 휴식 버튼을 2행으로 배치하며 채팅은 휴식 버튼 위로 이동합니다.
   - 모든 미니게임 `dialog`는 모바일 가로 폭(`390px`)에서 가로 스크롤(`scrollWidth > innerWidth`)이 발생하지 않아야 합니다.
 
 ---
@@ -110,7 +82,7 @@ Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 �
    node --test tests/*.test.mjs
    ```
 2. **라이브 스모크 대상 등록:** `public/`에 새 JS/CSS/MJS 파일을 추가했다면 [tests/smoke-live-game.mjs](tests/smoke-live-game.mjs) 검증 목록에 파일명을 추가합니다.
-3. **브라우저 실화면 검수:** 데스크톱 FHD(`1920×1080`)와 모바일(`390×844`)에서 콘솔/런타임 에러 `0`건, 가구 확대 캡처(의자/모니터/소파 삐져나옴 없음), 좌석도 마커 일치, 미니게임 플레이 정상 여부를 스크린샷으로 직접 확인합니다.
+3. **브라우저 실화면 검수:** 데스크톱 FHD(`1920×1080`)와 모바일(`390×844`)에서 콘솔/런타임 에러 `0`건, 타이쿤 3D 화면, 미니게임 플레이 정상 여부를 스크린샷으로 직접 확인합니다.
 4. **배포 확인:** `main` 브랜치 푸시 후 `.github/workflows/deploy.yml` (`Deploy Gilmotungi PC Bang`) 성공과 `https://motoongpc.com` 응답(`HTTP 200` 및 해시 일치)을 확인합니다.
 
 ---
