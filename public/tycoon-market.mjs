@@ -82,6 +82,9 @@ export const FIT = {
   themeSat: 5, themeMissSat: -3, themeFee: 1.1, themeWeight: 3, themeMissWeight: 0.35,
   likedZoneWeight: 1.8, specOkWeight: 1.4, specLowWeight: 0.6,
   turnAwayChance: 0.6,
+  // 개업 직후(임대료 유예 기간)엔 한 등급 모자란 게임 손님도 대부분 다른 데로 간다 — 1일차엔 PC를 올릴 돈이 없어
+  // "렉 걸려…"가 손님의 40%까지 쌓이던 문제 (scripts 실측). 두 등급 이상 모자라면 언제나 돌아간다.
+  openingTurnAway: 0.9, openingDays: 2,
   emitBase: 0.95, loudEmit: 0.25, quietEmit: -0.35, loudSens: 0.6, quietSens: 1.6,
   themeUnlockLevel: 2,
 };
@@ -198,7 +201,10 @@ export function rollArrival(state, rand = Math.random) {
   const entries = GAMES.map((g) => [g.id, (crowd.games[g.id] || 0.2) * trendWeight(state, g.id)]);
   let gameId = weightedPick(entries, rand);
   const top = bestTier(state);
-  if (gameDef(gameId).minTier > top && rand() < FIT.turnAwayChance) {
+  const gap = gameDef(gameId).minTier - top;
+  const opening = state.econ?.openDay != null && (state.day || 1) - state.econ.openDay < FIT.openingDays;
+  const chance = gap >= 2 ? 1 : opening ? FIT.openingTurnAway : FIT.turnAwayChance;
+  if (gap > 0 && rand() < chance) {
     m.missed[gameId] = (m.missed[gameId] || 0) + 1;
     const ok = entries.filter(([id]) => gameDef(id).minTier <= top);
     gameId = weightedPick(ok.length ? ok : entries, rand);

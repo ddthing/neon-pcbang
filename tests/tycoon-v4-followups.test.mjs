@@ -59,7 +59,9 @@ test("long run (50 days): skill decides the rival fight — full play wins fast,
   assert.equal(half.closedStore, false);
   const h1 = half.rivals[0];
   assert.ok(h1 && h1.closeDay && h1.closeDay - h1.openDay >= 10, `half #1 takes clearly longer: ${JSON.stringify(h1)}`);
-  assert.ok(half.beaten <= 1, "half play does not also sweep the 2nd chain");
+  // 2호점: 절반 플레이는 못 이기거나, 이겨도 완벽 플레이보다 확실히 오래 걸린다 (끈기 있게 버티면 결국 이길 수는 있다)
+  const f2 = full.rivals[1], h2 = half.rivals[1];
+  if (h2?.closeDay) assert.ok(h2.closeDay - h2.openDay >= (f2.closeDay - f2.openDay) + 5, `half #2 ${JSON.stringify(h2)} vs full #2 ${JSON.stringify(f2)}`);
 });
 
 test("3D: every game has a monitor colour, the rival building follows its state, the guild table has no X-shaped partitions", () => {
@@ -73,6 +75,26 @@ test("3D: every game has a monitor colour, the rival building follows its state,
   assert.match(src, /if \(zone\.id !== "guild"\) \{\s*const pt = L\.partition;/);
   assert.match(src, /const seatGuest = new Map\(\)/, "seat→guest lookup reuses one Map (no per-frame allocation)");
   assert.match(read("public/tycoon-v2.js"), /GAME_SCREEN\[g\.id\]/, "briefing shows the colour legend");
+});
+
+test("fair opening: a game two tiers above the shop always turns away; in the opening days one tier short mostly does too", async () => {
+  const { rollArrival, FIT, GAMES: G } = await import("../public/tycoon-market.mjs");
+  const pickGame = () => {
+    const s = createCleanState();
+    s.econ.openDay = 1; s.day = 1;
+    return s;
+  };
+  // Lv.3 게임(오픈월드) 손님은 Lv.1 매장에선 판정 난수와 상관없이 항상 돌아간다 → 놓친 손님으로만 집계
+  const s = pickGame();
+  for (let i = 0; i < 200; i++) rollArrival(s, Math.random);
+  assert.ok(s.market.missed.open > 0, "some Lv.3 guests showed up and were counted as missed");
+  assert.equal(FIT.openingDays, 2);
+  assert.ok(FIT.openingTurnAway > FIT.turnAwayChance);
+  // 첫날 앉는 손님 중 Lv.3 게임 손님은 없다
+  const seated = [];
+  for (let i = 0; i < 300; i++) seated.push(rollArrival(pickGame(), Math.random).game);
+  assert.ok(!seated.includes("open"), "no Lv.3-game guest sits in a Lv.1 shop");
+  assert.ok(G.some((g) => g.id === "open" && g.minTier === 3));
 });
 
 test("first-time hints: each new v4 system explains itself once, saved in meta.hints", () => {

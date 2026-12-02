@@ -429,7 +429,7 @@ test("balance: in a busy late-game shop, partitions pay for themselves and cut c
     sum.offC += off.complaints; sum.onC += on.complaints;
     sum.offSat += off.avgSoloSat; sum.onSat += on.avgSoloSat;
   }
-  // 설계 목표: 바쁜 매장에서 파티션이 순이익 +6~10% (complaintFeeMult 0.6 · absorb 0.45 기준 실측 +6.6%)
+  // 설계 목표: 바쁜 매장에서 파티션이 순이익 +6~10% (complaintFeeMult 0.6 · absorb 0.45 · 후반 PC Lv.2~3 기준 실측 +9.4%)
   assert.ok(sum.onNet >= sum.offNet * 1.05, `net ${sum.onNet} >= ${sum.offNet} × 1.05`);
   assert.ok(sum.onC < sum.offC * 0.8, `complaints ${sum.onC} vs ${sum.offC}`);
   assert.ok(sum.onSat / seeds.length >= sum.offSat / seeds.length + 5, `solo sat ${sum.onSat} vs ${sum.offSat}`);
