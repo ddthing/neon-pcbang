@@ -9,7 +9,7 @@ import {
   resolveCounterCheckout, restoreBlackout, upgradeZonePcs, pcUpgradeCost,
 } from "../public/tycoon-engine.mjs";
 import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
-import { rivalInfo } from "../public/tycoon-rival.mjs";
+import { rivalInfo, canStartCampaign, startCampaign, campaignCost } from "../public/tycoon-rival.mjs";
 import { unlockPerk, equipPerk, hasPerk } from "../public/tycoon-achievements.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
 import { takeLoan, canTakeLoan } from "../public/tycoon-economy.mjs";
@@ -146,6 +146,8 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         const tier = s.zonePcTier[z.id] || 1;
         if (tier < 3 && s.gold >= pcUpgradeCost(z, tier) + buffer) upgradeZonePcs(s, z.id);
       }
+      // 남는 골드로 경쟁점 상대 홍보 캠페인 (완벽: 여유 1,500G 이상 / 절반: 4,000G 이상일 때만)
+      if (canStartCampaign(s).ok && s.gold >= campaignCost(s) + (full ? 1500 : 4000)) startCampaign(s);
       const info = rivalInfo(s);
       const seats = open.reduce((a, z) => a + z.seats.length, 0) || 1;
       rows.push({

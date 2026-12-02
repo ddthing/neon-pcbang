@@ -37,7 +37,7 @@ import {
   GAMES, CROWDS, DISTRICTS, DAY_PARTS, FIT, TREND, SAT_REASONS, gameDef, dayPartAt, districtOf, partRate, crowdWeights,
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList,
 } from "./tycoon-market.mjs";
-import { RIVAL, rivalInfo } from "./tycoon-rival.mjs";
+import { RIVAL, rivalInfo, startCampaign } from "./tycoon-rival.mjs";
 import { createTycoonRenderer, createChibiPreview, lookForStaff, GAME_SCREEN } from "./tycoon-renderer.js";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
@@ -1668,8 +1668,24 @@ function initTycoonV2() {
       ];
       if (ri.promo) lines.push(`경쟁점 움직임: ${ri.promo}`);
       if (ri.match) lines.push(ri.match === "price" ? "내 대응: 맞불 할인 중" : "내 대응: 서비스 쿠폰 배포 중");
-      card.append(head, bar, ...lines.map((x) => mk("p", null, x)),
-        mk("p", "tv2-brief-note", "점유율은 평점 × 요금 × PC 사양으로 정해져요. 평점을 올리고, PC를 업그레이드하고, 요금을 조절해 보세요."));
+      // 홍보 캠페인: 남는 골드를 점유율로 바꾸는 직접 수단
+      const C = RIVAL.campaign;
+      const can = ri.canCampaign;
+      const label = ri.campaign
+        ? `홍보 캠페인 진행 중 · ${ri.campaign.until - state.day + 1}일 남음`
+        : can.reason === "cooldown" ? `홍보 캠페인 재정비 중 · ${can.readyDay - state.day}일 뒤 가능`
+        : `홍보 캠페인 (−${fmtG(ri.campaignCost)} · ${C.days}일간 매력 +${Math.round((C.boost - 1) * 100)}%)`;
+      const camp = mk("button", "tv2-btn tv2-cta", label);
+      camp.type = "button";
+      camp.disabled = !can.ok;
+      if (can.reason === "gold") camp.title = "골드가 부족해요";
+      camp.addEventListener("click", () => {
+        const res = startCampaign(state);
+        if (res.ok) { playChime("coin"); spawnToast(`홍보 캠페인 시작! ${C.days}일간 우리 가게 매력 +${Math.round((C.boost - 1) * 100)}%`, "party"); }
+        after(res.ok);
+      });
+      card.append(head, bar, ...lines.map((x) => mk("p", null, x)), camp,
+        mk("p", "tv2-brief-note", `점유율은 평점 × 요금 × PC 사양으로 정해져요. 평점·PC·요금으로 안 밀리면 홍보 캠페인으로 며칠 몰아붙이세요 (경쟁점 레벨이 높을수록 비싸요).`));
     }
     body.append(card);
   }

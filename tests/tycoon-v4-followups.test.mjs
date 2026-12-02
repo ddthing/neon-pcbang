@@ -77,6 +77,37 @@ test("3D: every game has a monitor colour, the rival building follows its state,
   assert.match(read("public/tycoon-v2.js"), /GAME_SCREEN\[g\.id\]/, "briefing shows the colour legend");
 });
 
+test("rival campaign: spend gold for a few days of appeal, priced by rival level, with a cooldown", async () => {
+  const { startCampaign, canStartCampaign, campaignCost, marketShare } = await import("../public/tycoon-rival.mjs");
+  const s = createCleanState();
+  assert.equal(canStartCampaign(s).reason, "none", "no rival yet");
+  s.day = 8; rivalOvernight(s, seq(0));
+  s.day = 10; rivalOvernight(s, seq(0));
+  s.gold = 0;
+  assert.equal(canStartCampaign(s).reason, "gold");
+  s.gold = 10_000;
+  const before = marketShare(s);
+  const cost = campaignCost(s);
+  assert.equal(cost, RIVAL.campaign.baseCost + RIVAL.campaign.perLevel * s.rival.level);
+  const res = startCampaign(s);
+  assert.ok(res.ok);
+  assert.equal(s.gold, 10_000 - cost);
+  assert.ok(marketShare(s) > before, "campaign raises my share");
+  assert.equal(canStartCampaign(s).reason, "active");
+  s.day = res.until + 1;
+  assert.equal(canStartCampaign(s).reason, "cooldown");
+  s.day = res.until + RIVAL.campaign.cooldown + 1;
+  assert.ok(canStartCampaign(s).ok);
+  assert.match(read("public/tycoon-v2.js"), /startCampaign\(state\)/, "the rival card has a campaign button");
+});
+
+test("long run (80 days): a maxed shop can beat the 3rd chain with campaigns (no impossible wall)", () => {
+  const s = summarizeLong(runLong({ days: 80, seed: 7, play: "full" }).rows);
+  const r3 = s.rivals.find((r) => r.level === 3);
+  assert.ok(r3?.closeDay, `3rd chain beaten: ${JSON.stringify(s.rivals)}`);
+  assert.ok(r3.closeDay - r3.openDay >= 8, "but it is a real fight");
+});
+
 test("fair opening: a game two tiers above the shop always turns away; in the opening days one tier short mostly does too", async () => {
   const { rollArrival, FIT, GAMES: G } = await import("../public/tycoon-market.mjs");
   const pickGame = () => {

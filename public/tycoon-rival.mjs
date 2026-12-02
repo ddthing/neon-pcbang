@@ -23,7 +23,36 @@ export const RIVAL = {
   openingPromo: { price: 0.75, days: 3 },
   eventPromo: { boost: 1.25, days: 2 },
   reward: { hearts: 40, gold: 300 },
+  // 홍보 캠페인: 골드로 내 매력을 며칠 올린다. 후반에 쌓이는 골드의 쓸 곳 + 3호점 이후 벽 해소
+  // (80일 장기 시뮬: 캠페인 없이는 PC 전부 Lv.3·잔고 9만 G 매장도 3호점을 33일간 못 이겼다)
+  campaign: { baseCost: 600, perLevel: 600, boost: 1.22, days: 3, cooldown: 2 },
 };
+
+/** 이번 경쟁점 상대로 홍보 캠페인 비용 (경쟁점 레벨이 높을수록 비싸다) */
+export const campaignCost = (state) => RIVAL.campaign.baseCost + RIVAL.campaign.perLevel * Math.max(1, state.rival?.level || 1);
+
+/** 캠페인을 지금 걸 수 있는지: 영업 중인 경쟁점이 있고, 진행 중·재정비 중이 아니고, 골드가 있어야 한다 */
+export function canStartCampaign(state) {
+  const r = state.rival;
+  if (!r || r.disabled || r.status !== "open") return { ok: false, reason: "none" };
+  const c = r.campaign;
+  if (c && c.until >= state.day) return { ok: false, reason: "active" };
+  if (c && c.until + RIVAL.campaign.cooldown >= state.day) return { ok: false, reason: "cooldown", readyDay: c.until + RIVAL.campaign.cooldown + 1 };
+  if (state.gold < campaignCost(state)) return { ok: false, reason: "gold" };
+  return { ok: true };
+}
+
+export function startCampaign(state) {
+  const can = canStartCampaign(state);
+  if (!can.ok) return can;
+  const cost = campaignCost(state);
+  state.gold -= cost;
+  if (state.ledger) { state.ledger.exp.event = (state.ledger.exp.event || 0) + cost; state.ledger.paidLive = (state.ledger.paidLive || 0) + cost; }
+  state.rival.campaign = { until: state.day + RIVAL.campaign.days - 1, cost };
+  return { ok: true, cost, until: state.rival.campaign.until };
+}
+
+const campaignActive = (state) => Boolean(state.rival?.campaign && state.rival.campaign.until >= state.day);
 
 const NAMES = ["번개 PC존", "제로핑 PC방", "풀옵 게임라운지", "스타 24시 PC"];
 
@@ -72,6 +101,7 @@ export function myAttraction(state) {
   const tier = seats ? tierSum / seats : 1;
   let a = (computeReputation(state) / 3) * Math.pow(1 / price, RIVAL.priceElasticity) * (0.85 + 0.15 * tier);
   if (rivalMatch(state, "coupon")) a *= RIVAL.priceWar.couponBoost;
+  if (campaignActive(state)) a *= RIVAL.campaign.boost;
   return a;
 }
 
@@ -130,6 +160,9 @@ export function rivalInfo(state) {
     pressure: r.pressure, winDays: RIVAL.winDays, defeated: r.defeated,
     daysToOpen: r.status === "announced" ? Math.max(0, r.openDay - state.day) : null,
     match: active(r.match, state.day) ? r.match.kind : null,
+    campaign: campaignActive(state) ? { until: r.campaign.until } : null,
+    campaignCost: campaignCost(state),
+    canCampaign: canStartCampaign(state),
   };
 }
 
