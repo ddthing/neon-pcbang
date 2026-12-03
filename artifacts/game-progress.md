@@ -5,6 +5,12 @@
 **먼저 읽을 것**: 이 절 → `STYLE_GUIDE.md`(3D·UI 규칙) → `docs/tycoon-v4-market.md`(v4 설계·수치·함정 11가지, 8장 남은 일).
 
 ### 브랜치 상태
+- **`feat/floor-wallpaper-shop`**: 바닥·벽지 상점. 테스트 190/190 · 빌드 · 캔버스 캡처 6종·실제 구매 클릭 확인. **main 미병합 — 사용자 확인 대기.**
+  1. **규칙 (`public/tycoon-interior.mjs`, 순수 모듈)**: 새 매장은 전부 「기본 흰 타일」·「기본 흰 벽」. 바닥은 로비·복도(647칸) + 구역마다 따로, 벽지는 매장 전체. 바닥 7종(흰 타일 0 · 파스텔 200 · 원목 450 · 카펫 900 · 헤링본 1,400 · 테라조 2,500 · 대리석 4,000 / 데코 0~40), 시공비 = 기준가 × max(0.6, 칸/150). 벽지 6종(흰 벽 0 · 라벤더 300 · 스트라이프 700 · 물방울 1,200 · 원목 패널 2,000 · 별빛 3,200 / 데코 0~28). 흰 타일·흰 벽으로 되돌리기는 무료.
+  2. **효과**: 인테리어 점수 += 연 구역+로비 바닥 데코의 칸 수 가중 평균 + 벽지 데코 (`computeDecorScore`). 카펫 구역은 소음 방출 ×0.85 (`floorEmitMult`, `tycoon-noise.mjs`).
+  3. **세이브**: `state.interior = { floors: {areaId: style}, wall }`. 필드가 없는 예전 세이브는 `legacyInterior()` = 지금까지 보던 모습(로비 따뜻한 체크 · 구역 파스텔 · 라벤더 벽) 그대로. 모르는 값은 버림.
+  4. **화면 (`public/tycoon-renderer.js`)**: `paintCell`(카펫·엇갈린 원목·헤링본 ±45°·테라조 조각·대리석 2×2 판+결·체크), `lobbyFloor`/`zoneFloor`, `shellWalls(…, wallStyle)` = `WALL_LOOK`(웨인스코팅 색·높이, 원목 패널은 허리 위까지, 스트라이프·물방울·별 무늬). 정적 재빌드 키에 interior 포함. 헤링본 전체 기준 draw calls 48 · 삼각형 14.6만.
+  5. **UI (`public/tycoon-v2.js` `renderInteriorShop`)**: 건설 시트 소음 패널 아래 「바닥·벽지 시공」 — 구역 칩(현재 바닥 표시) → 바닥 카드 7장(CSS 견본·칸 수 반영 가격·데코), 벽지 카드 6장. 테스트 `tests/tycoon-interior.test.mjs`.
 - **`feat/seat-rows-expansion`**: 좌석 열 배치 + 좌석 증설 구매. 테스트 183/183 · 빌드 · 캔버스 캡처·구매 클릭 확인. **2026-12-03 사용자 승인으로 `main` 병합(fast-forward) = 운영 배포.** 새 작업은 `main`에서 새 브랜치로.
   1. **열 배치 (`public/tycoon-engine.mjs` `ZONES`, `seatAt`/`seatList`)**: 구역 넓이 대비 좌석이 좌석당 20~43칸으로 3~5배 성겨 「책상이 덜렁 있다」는 지적. 기본 31석(id 그대로)을 실제 PC방처럼 나란히·등을 맞댄 열로 다시 놓음. 스타터 4열×등맞댐 2블록, 1인 부스 양쪽 벽 세로 책상 5칸씩, 커플 2인 쌍 2개×3줄, 아일랜드 2×2 팟 3개, VIP 4열×2줄, 길드는 원형 테이블 그대로.
   2. **증설 자리 (`extraSeats`)**: 구역마다 남는 열 = 앞으로 살 자리. 2석씩 구매, 최대 63석(길드 제외). `seatExpansionInfo/expandZoneSeats/activeZoneSeats/zoneSeatSlots/totalSeatExpansions`. 저장 필드 `seatExpansions {zoneId: 횟수}` (`normalizeV3`가 정리, 예전 세이브 = 0).

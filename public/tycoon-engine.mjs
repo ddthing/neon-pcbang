@@ -23,6 +23,7 @@ import {
   rollArrival, seatAffinity, seatFit, partRate, marketOvernight, bumpSat,
 } from "./tycoon-market.mjs";
 import { freshRival, rivalOvernight, rivalMatch, RIVAL } from "./tycoon-rival.mjs";
+import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   freshFloors, ensureFloors, isFloor2Unlocked, canUnlockFloor2, unlockFloor2,
@@ -487,6 +488,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     unlockedZones: ["starter"],
     zonePcTier: { starter: 1, solo: 1, couple: 1, guild: 1, island: 1, vip: 1 },
     seatExpansions: {}, // zoneId -> 산 증설 횟수 (1회 = 2석)
+    interior: freshInterior(), // 바닥재(구역별)·벽지 — 새 매장은 기본 흰 타일·흰 벽
     recipes: { cup_ramen: 1, iced_tea: 1 },
     placedFurniture: [
       { uid: "init-1", itemId: "bear_rug", tx: 24, ty: 26 },
@@ -574,7 +576,8 @@ export function computeDecorScore(state) {
     const def = FURNITURE_CATALOG.find((f) => f.id === p.itemId);
     if (def) score += def.decor;
   }
-  return score;
+  // 바닥재·벽지 (tycoon-interior.mjs)
+  return score + interiorDecor(state);
 }
 
 export function computeReputation(state) {

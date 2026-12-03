@@ -6,6 +6,7 @@ import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES, TILE, FURNITURE_CATALOG, getSeatDef, activeZoneSeats } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { noiseSensitivity, zoneEmitMult, bumpSat } from "./tycoon-market.mjs";
+import { floorEmitMult } from "./tycoon-interior.mjs";
 
 const N = () => BALANCE.noise;
 
@@ -88,7 +89,7 @@ export function computeNoise(state) {
     const here = seated[z.id] || [];
     const n = here.length;
     // 보이스챗 게임(AOS·FPS) 손님이 많으면 더 시끄럽고, 스터디·싱글 게임 손님이 많으면 조용하다
-    let e = base * (n / activeZoneSeats(state, z).length) * zoneEmitMult(here);
+    let e = base * (n / activeZoneSeats(state, z).length) * zoneEmitMult(here) * floorEmitMult(state, z.id);
     if (z.id === "guild" && n >= cfg.crowdMin) e *= cfg.crowdMult;
     if (tournament && BALANCE.pricing.tournament.zones.includes(z.id)) e *= BALANCE.pricing.tournament.noiseMult;
     emit[z.id] = e * quiet;

@@ -23,6 +23,7 @@ import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, isFloor2Unlocked, STOVE_POINT,
   activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel,
 } from "./tycoon-engine.mjs";
+import { floorOf, wallOf } from "./tycoon-interior.mjs";
 import { facilityUpgradeCost } from "./tycoon-floors.mjs";
 import { computeNoise } from "./tycoon-noise.mjs";
 import { iconSVG, hasIcon } from "./pixel-icons.mjs";
@@ -613,6 +614,85 @@ const LOCKED_FLOOR = ["#ECE0D1", "#E5D7C6"];
 const ZONE_GROUT = { starter: "#D3DFC9", solo: "#EBCBD8", couple: "#C4E0D3", guild: "#D8CDEA", island: "#E8D9C6", vip: "#EDD9AE" };
 // 매점 주방 바닥: 흰·연분홍 체크 타일 (홀 나무 바닥과 구분)
 const KITCHEN_FLOOR = ["#FFFFFF", "#F4E3EE"];
+
+// ── 바닥재·벽지 모양 (tycoon-interior.mjs 의 FLOOR_STYLES / WALL_STYLES 와 같은 id) ──────────
+// 구역마다 다른 색은 pastel(구역 체크)·carpet(구역 카펫)만. 나머지 재질은 어디에 깔아도 같은 색.
+const LOBBY_PASTEL = { a: PALETTE.woodWarm, b: "#EBD5BE", grout: PALETTE.woodDeep };
+const ZONE_CARPET = { lobby: "#E7D3C8", starter: "#C4E0C9", solo: "#F3CBD9", couple: "#BFE3D3", guild: "#D6C9EE", island: "#E2D3F1", vip: "#F4DCA6" };
+const FLOOR_LOOK = {
+  plain: { a: "#F4F2EF", b: "#EDEAE6", grout: "#D9D4CE" },
+  wood: { planks: ["#E9C9A4", "#E2BD95", "#EDD2B0", "#DDB58C"], grout: "#BC9470" },
+  herringbone: { slats: ["#D9AE84", "#E4BE96", "#CFA176"], grout: "#B48B66" },
+  terrazzo: { a: "#F4F0EA", b: "#F1ECE5", grout: "#DCD3C9", chips: ["#E8A7B5", "#9CC4E2", "#B9DDC6", "#F2D48A", "#C9B8E8"] },
+  marble: { slabs: ["#FBFAF8", "#F4F1EE", "#F8F3F2"], grout: "#D8D2D6", vein: "#D6CEDB" },
+};
+/** 구역(또는 로비)의 바닥 팔레트 */
+function floorPalette(style, areaId) {
+  if (style === "pastel") return areaId === "lobby" ? LOBBY_PASTEL : { a: ZONE_FLOOR[areaId][0], b: ZONE_FLOOR[areaId][1], grout: ZONE_GROUT[areaId] };
+  if (style === "carpet") { const c = ZONE_CARPET[areaId] || ZONE_CARPET.lobby; return { a: c, b: c, grout: c }; }
+  return FLOOR_LOOK[style] || FLOOR_LOOK.plain;
+}
+const fhash = (a, b, c = 0) => (((a * 73856093) ^ (b * 19349663) ^ (c * 83492791)) >>> 0);
+
+/** 바닥 한 칸(최대 1×1, 구역 가장자리는 잘린 칸) 그리기 — 칸 좌표 (i, j) 로 무늬를 이어 붙인다 */
+function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
+  const cx = x0 + w / 2, cz = z0 + h / 2;
+  switch (style) {
+    case "carpet":
+      b.add("plane", "std", P.a, cx, y, cz, w + 0.002, 1, h + 0.002);
+      return;
+    case "wood": {
+      // 반 칸 폭 널빤지 두 줄 · 줄마다 이음매를 한 칸씩 엇갈린다
+      for (let k = 0; k < 2; k++) {
+        const r = j * 2 + k;
+        const seamL = (i + r) % 2 === 0, seamR = (i + 1 + r) % 2 === 0;
+        const xa = x0 + (seamL ? 0.012 : 0), xb = x0 + w - (seamR ? 0.012 : 0);
+        const plank = Math.floor((i + (r % 2)) / 2);
+        b.add("plane", "std", P.planks[fhash(plank, r) % 4], (xa + xb) / 2, y, z0 + h * (k + 0.5) / 2, xb - xa, 1, h / 2 - 0.022);
+      }
+      return;
+    }
+    case "herringbone":
+      for (let a = 0; a < 2; a++) {
+        for (let c = 0; c < 2; c++) {
+          const ry = ((a + c + i + j) % 2 ? 1 : -1) * Math.PI / 4;
+          b.add("plane", "std", P.slats[fhash(i, j, a * 2 + c) % 3], x0 + w * (a + 0.5) / 2, y, z0 + h * (c + 0.5) / 2, 0.6 * Math.min(1, w * 1.2), 1, 0.19, ry);
+        }
+      }
+      return;
+    case "terrazzo": {
+      b.add("plane", "std", (i + j) % 2 ? P.b : P.a, cx, y, cz, w - 0.03, 1, h - 0.03);
+      for (let k = 0; k < 3; k++) {
+        const hsh = fhash(i, j, k + 3);
+        const px = x0 + w * (0.18 + ((hsh % 64) / 64) * 0.64), pz = z0 + h * (0.18 + (((hsh >> 6) % 64) / 64) * 0.64);
+        const s = 0.08 + ((hsh >> 12) % 5) * 0.02;
+        b.add("plane", "std", P.chips[(hsh >> 15) % P.chips.length], px, y + 0.001, pz, s, 1, s * 0.8, ((hsh >> 18) % 8) * 0.4);
+      }
+      return;
+    }
+    case "marble": {
+      // 2×2 칸 크기 판 (이음매는 짝수 칸 경계에만) + 몇 칸에 흐르는 결
+      const gx0 = i % 2 === 0 ? 0.012 : 0, gx1 = i % 2 === 1 ? 0.012 : 0;
+      const gz0 = j % 2 === 0 ? 0.012 : 0, gz1 = j % 2 === 1 ? 0.012 : 0;
+      b.add("plane", "std", P.slabs[fhash(i >> 1, j >> 1) % 3], x0 + gx0 + (w - gx0 - gx1) / 2, y, z0 + gz0 + (h - gz0 - gz1) / 2, w - gx0 - gx1, 1, h - gz0 - gz1);
+      const v = fhash(i, j, 7);
+      if (v % 3 === 0) b.add("plane", "std", P.vein, cx, y + 0.001, cz, 0.035, 1, 0.85 * Math.min(w, h), (v % 6) * Math.PI / 6);
+      return;
+    }
+    default: // plain · pastel: 줄눈 있는 체크
+      b.add("plane", "std", (i + j) % 2 ? P.b : P.a, cx, y, cz, w - 0.03, 1, h - 0.03);
+  }
+}
+
+/** 벽지: 윗벽 색 · 웨인스코팅(하부 패널) · 줄눈 · 무늬 */
+const WALL_LOOK = {
+  plain: { wall: "#F5F3F0", wain: "#EDEAE6", seam: "#E0DBD5" },
+  pastel: { wall: PALETTE.wall, wain: "#F1E6F0", seam: "#E6D6E8" },
+  stripe: { wall: "#F4FAF6", wain: "#F1E6F0", seam: "#E6D6E8", stripe: "#CDEAD8" },
+  dots: { wall: "#FBF6EC", wain: "#EEE3F2", seam: "#E2D2E6", dot: "#F4D98E" },
+  panel: { wall: "#FAF4EC", wain: "#DDB892", seam: "#C49C74", tall: true },
+  stars: { wall: "#CEC5EE", wain: "#B8ADE0", seam: "#A99DD6", star: "#FFE8A6" },
+};
 const TIER_TINT = { 1: PALETTE.lavender, 2: PALETTE.pink, 3: PALETTE.butter };
 
 const WALL_H = 3.2;
@@ -2459,6 +2539,29 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
     }
   }
+  /** 로비 바닥: 구역·매점 판 아래로 통째로 들어가는 칸은 건너뛰고 산 바닥재로 칠한다 */
+  function lobbyFloor(b, style, plates) {
+    const P = floorPalette(style, "lobby");
+    b.add("box", "std", P.grout, 0, -0.18, (SZ(BACK_WALL_Y) + 17.5) / 2, 50.4, 0.34, 17.5 - SZ(BACK_WALL_Y) + 0.4);
+    for (let ty = BACK_WALL_Y / TILE; ty < GRID_ROWS; ty++) {
+      for (let tx = 0; tx < GRID_COLS; tx++) {
+        const px = tx * TILE + 8, py = ty * TILE + 8;
+        if (plates.some((r) => tileInside(px, py, r))) continue;
+        paintCell(b, style, P, SX(px) - 0.5, SZ(py) - 0.5, 1, 1, tx, ty, 0);
+      }
+    }
+  }
+  /** 구역 바닥: 칸막이에 딱 맞는 판 (줄눈 판 위에 칸마다 무늬) */
+  function zoneFloor(b, r, style, areaId) {
+    const P = floorPalette(style, areaId);
+    const x0 = SX(r.x), z0 = SZ(r.y), w = r.w / TILE, h = r.h / TILE;
+    b.add("plane", "std", P.grout, x0 + w / 2, 0.003, z0 + h / 2, w, 1, h);
+    for (let v = 0, j = 0; v < h - 0.01; v += 1, j++) {
+      for (let u = 0, i = 0; u < w - 0.01; u += 1, i++) {
+        paintCell(b, style, P, x0 + u, z0 + v, Math.min(1, w - u), Math.min(1, h - v), i, j, 0.006);
+      }
+    }
+  }
   /** 타일(16px 칸)이 사각형 안에 통째로 들어가면 아래 나무 타일을 생략 */
   const tileInside = (px, py, r) => px - 8 >= r.x && px + 8 <= r.x + r.w && py - 8 >= r.y && py + 8 <= r.y + r.h;
 
@@ -2697,22 +2800,50 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
-  function shellWalls(b, phase, signTitle) {
+  function shellWalls(b, phase, signTitle, wallStyle = "pastel") {
+    const WL = WALL_LOOK[wallStyle] || WALL_LOOK.plain;
     const zb = SZ(BACK_WALL_Y);
     // 뒷벽 · 왼쪽 벽 (높게) / 앞·오른쪽 벽 (낮게 잘라 내부가 보이는 디오라마)
-    b.add("box", "std", PALETTE.wall, 0, WALL_H / 2, zb - 0.25, 50.6, WALL_H, 0.5);
+    b.add("box", "std", WL.wall, 0, WALL_H / 2, zb - 0.25, 50.6, WALL_H, 0.5);
     b.add("box", "std", PALETTE.woodWarm, 0, 0.18, zb + 0.02, 50.4, 0.36, 0.06);
     b.add("box", "std", PALETTE.lavender, 0, WALL_H + 0.06, zb - 0.25, 50.8, 0.14, 0.62);
-    b.add("box", "std", PALETTE.wall, -25.3, WALL_H / 2, (zb + 17.5) / 2, 0.5, WALL_H, 17.5 - zb + 0.5);
+    b.add("box", "std", WL.wall, -25.3, WALL_H / 2, (zb + 17.5) / 2, 0.5, WALL_H, 17.5 - zb + 0.5);
     b.add("box", "std", PALETTE.lavender, -25.3, WALL_H + 0.06, (zb + 17.5) / 2, 0.62, 0.14, 17.5 - zb + 0.6);
     b.add("box", "std", PALETTE.woodWarm, -25.03, 0.18, (zb + 17.5) / 2, 0.06, 0.36, 17.5 - zb);
-    // 웨인스코팅(하부 패널) + 체어레일 + 세로 패널 줄눈 — 벽 재질 트림
-    b.add("box", "std", "#F1E6F0", 0, 0.62, zb + 0.03, 50.4, 0.9, 0.04);
-    b.add("box", "std", PALETTE.cream, 0, 1.09, zb + 0.06, 50.4, 0.07, 0.08);
-    b.add("box", "std", "#F1E6F0", -25.02, 0.62, (zb + 17.5) / 2, 0.04, 0.9, 17.5 - zb);
-    b.add("box", "std", PALETTE.cream, -24.99, 1.09, (zb + 17.5) / 2, 0.08, 0.07, 17.5 - zb);
-    for (let x = -24; x <= 24; x += 2) b.add("box", "std", "#E6D6E8", x, 0.62, zb + 0.055, 0.05, 0.8, 0.02);
-    for (let z = Math.ceil(zb) + 1; z <= 17; z += 2) b.add("box", "std", "#E6D6E8", -25.0, 0.62, z, 0.02, 0.8, 0.05);
+    // 웨인스코팅(하부 패널) + 체어레일 + 세로 패널 줄눈 — 벽지마다 색·높이가 다르다 (원목 패널은 허리 위까지)
+    const wainH = WL.tall ? 1.5 : 0.9, wainY = 0.17 + wainH / 2, railY = 0.19 + wainH;
+    const seamStep = WL.tall ? 0.8 : 2;
+    b.add("box", "std", WL.wain, 0, wainY, zb + 0.03, 50.4, wainH, 0.04);
+    b.add("box", "std", PALETTE.cream, 0, railY, zb + 0.06, 50.4, 0.07, 0.08);
+    b.add("box", "std", WL.wain, -25.02, wainY, (zb + 17.5) / 2, 0.04, wainH, 17.5 - zb);
+    b.add("box", "std", PALETTE.cream, -24.99, railY, (zb + 17.5) / 2, 0.08, 0.07, 17.5 - zb);
+    for (let x = -24; x <= 24; x += seamStep) b.add("box", "std", WL.seam, x, wainY, zb + 0.055, 0.05, wainH - 0.1, 0.02);
+    for (let z = Math.ceil(zb) + 1; z <= 17; z += seamStep) b.add("box", "std", WL.seam, -25.0, wainY, z, 0.02, wainH - 0.1, 0.05);
+    // 윗벽 무늬 (창문·액자가 앞에 놓인다)
+    const top = railY + 0.06, upH = WALL_H - 0.17 - top, upY = top + upH / 2;
+    const zLeft0 = zb + 0.5, zLeft1 = 17.2;
+    if (WL.stripe) {
+      for (let x = -24.75; x <= 24.8; x += 1) b.add("box", "std", WL.stripe, x, upY, zb + 0.008, 0.42, upH, 0.012);
+      for (let z = zLeft0; z <= zLeft1; z += 1) b.add("box", "std", WL.stripe, -25.044, upY, z, 0.012, upH, 0.42);
+    }
+    if (WL.dot) {
+      for (let row = 0; row < 3; row++) {
+        const y = top + 0.32 + row * (upH - 0.5) / 2;
+        const off = row % 2 ? 0.4 : 0;
+        for (let x = -24.6 + off; x <= 24.8; x += 0.8) b.add("cyl", "std", WL.dot, x, y, zb + 0.01, 0.22, 0.012, 0.22, 0, Math.PI / 2);
+        for (let z = zLeft0 + off; z <= zLeft1; z += 0.8) b.add("cyl", "std", WL.dot, -25.04, y, z, 0.22, 0.012, 0.22, 0, 0, Math.PI / 2);
+      }
+    }
+    if (WL.star) {
+      for (let k = 0; k < 90; k++) {
+        const hsh = fhash(k, 11, 5);
+        const y = top + 0.15 + ((hsh % 97) / 97) * (upH - 0.3);
+        const s = 0.14 + ((hsh >> 8) % 4) * 0.05;
+        const rot = ((hsh >> 11) % 6) * 0.4;
+        if (k < 58) b.add("cyl5", "std", WL.star, -24.6 + (k / 57) * 49.2 + (((hsh >> 4) % 7) - 3) * 0.08, y, zb + 0.01, s, 0.012, s, 0, Math.PI / 2, rot);
+        else b.add("cyl5", "std", WL.star, -25.04, y, zLeft0 + ((k - 58) / 31) * (zLeft1 - zLeft0), s, 0.012, s, rot, 0, Math.PI / 2);
+      }
+    }
     b.add("box", "std", PALETTE.cream, 0, WALL_H - 0.12, zb + 0.06, 50.4, 0.1, 0.1);
     // 벽 장식: 액자 포스터 · 벽시계 · 선반 (창문 사이)
     // 창문(x≈-20.6/-15.6/-10/8.75/14.4/19.5, 폭 3.4)·간판(±4.2)·배전반(12.5) 사이 빈 벽에만 배치
@@ -3153,19 +3284,19 @@ export function createTycoonRenderer(canvas, opts = {}) {
       b.add("box", "std", "#F3E7EE", 0, -WALL_H / 2 - 0.2, (SZ(BACK_WALL_Y) + 17.5) / 2, 51, WALL_H - 0.3, 17.5 - SZ(BACK_WALL_Y) + 1);
       b.add("box", "std", PALETTE.lavender, 0, -0.32, 18.05, 51.2, 0.2, 0.3);
       floor2Static(b, state);
-      shellWalls(b, phase, null);
+      shellWalls(b, phase, null, wallOf(state));
     } else {
       exterior(b, phase, 0);
       rivalBuilding(b, state.rival, phase === "night", state.day || 1);
       const cb = COUNTER_BOX;
       const plates = [...ZONES.map((z) => z.rect), cb];
-      floorTiles(b, (px, py) => (plates.some((r) => tileInside(px, py, r)) ? null : [PALETTE.woodWarm, "#EBD5BE"]));
+      lobbyFloor(b, floorOf(state, "lobby"), plates);
       for (const z of ZONES) {
-        const open = unlockedSet.has(z.id);
-        zonePlate(b, z.rect, open ? ZONE_FLOOR[z.id] : LOCKED_FLOOR, open ? ZONE_GROUT[z.id] : "#D9CAB8");
+        if (unlockedSet.has(z.id)) zoneFloor(b, z.rect, floorOf(state, z.id), z.id);
+        else zonePlate(b, z.rect, LOCKED_FLOOR, "#D9CAB8");
       }
       zonePlate(b, cb, KITCHEN_FLOOR, "#D8CCD6");
-      shellWalls(b, phase, state.shopName || "");
+      shellWalls(b, phase, state.shopName || "", wallOf(state));
       seatsAndZones(b, state, unlockedSet, phase === "night");
       lobbyProps(b, state);
       placedFurniture(b, state);
@@ -3376,7 +3507,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${[...unlockedSet].sort().join(",")}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${rivalKey}`;
+    const key = `${floor}|${phase}|${[...unlockedSet].sort().join(",")}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${JSON.stringify(state.interior?.floors || {})}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet); }
 
     // 2) NDS 소프트 매트 조명 · 배경 톤 (낮 / 노을 / 밤 / 정전 — 순흑 금지)

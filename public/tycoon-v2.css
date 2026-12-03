@@ -832,6 +832,12 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   border-radius: var(--radius-card);
   background: rgba(255, 253, 249, 0.72);
 }
+/* 바닥·벽지 상점 */
+.tv2-interior-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.tv2-interior-chips .tv2-btn { width: auto; padding: 6px 10px; font-size: 12px; }
+.tv2-interior-note { margin: 8px 0 4px; font-size: 12px; color: var(--hud-muted, #6f6a64); }
+.tv2-swatch { height: 38px; border-radius: 10px; border: 1px solid var(--hud-border); }
+.tv2-interior-card.is-current { border-color: #23211f; }
 .tv2-item-head {
   display: flex;
   align-items: center;

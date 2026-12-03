@@ -7,6 +7,7 @@ import { rollQuests, questDef } from "./tycoon-quests.mjs";
 import { ensureFloors } from "./tycoon-floors.mjs";
 import { ensureMarket } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
+import { normalizeInterior } from "./tycoon-interior.mjs";
 
 /** 서버 state_json 한도 24,000자보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 22_000;
@@ -49,6 +50,8 @@ export function normalizeV3(raw) {
   s.rival = isObj(raw.rival) ? raw.rival : freshRival(s.day || 1);
   ensureRival(s);
   s.relaxed = Boolean(raw.relaxed);
+  // 바닥·벽지 (이전 세이브에는 없음 → 지금까지 보던 원목·파스텔·라벤더 벽 그대로)
+  s.interior = normalizeInterior(raw.interior);
   // 좌석 증설 (이전 세이브에는 없음): 구역별 0 이상의 정수만
   s.seatExpansions = {};
   if (isObj(raw.seatExpansions)) {
@@ -121,6 +124,8 @@ export function migrateV2(raw) {
     const ss = s.seatStates[id];
     if (ss && typeof ss.dirty !== "boolean") ss.dirty = false;
   }
+
+  s.interior = normalizeInterior(raw.interior); // v2 매장 = 예전 모습 그대로
 
   // 판정 가능한 마일스톤만 소급 (특성 포인트는 최대 2)
   evaluateAchievements(s, { trigger: "retro" });

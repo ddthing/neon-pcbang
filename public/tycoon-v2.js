@@ -39,6 +39,9 @@ import {
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList,
 } from "./tycoon-market.mjs";
 import { RIVAL, rivalInfo, startCampaign } from "./tycoon-rival.mjs";
+import {
+  FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
+} from "./tycoon-interior.mjs";
 import { createTycoonRenderer, createChibiPreview, lookForStaff, GAME_SCREEN, drawBodyPattern, drawCuteFace } from "./tycoon-renderer.js";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
@@ -962,6 +965,80 @@ function initTycoonV2() {
     return false;
   }
 
+  /** 바닥·벽지 상점: 구역을 골라 바닥재를, 매장 전체에 벽지를 산다 */
+  const SWATCH = {
+    plain: "#F4F2EE", pastel: "repeating-conic-gradient(#F7E3D0 0 25%, #EBD5BE 0 50%) 0 0/14px 14px",
+    wood: "repeating-linear-gradient(0deg, #D9AE84 0 9px, #C99A6E 9px 10px)",
+    carpet: "radial-gradient(#C9B6DD 1px, #D8C8E8 1.5px) 0 0/5px 5px",
+    herringbone: "repeating-linear-gradient(45deg, #D5A77B 0 6px, #C2915F 6px 7px, #E0B88F 7px 13px, #C2915F 13px 14px)",
+    terrazzo: "radial-gradient(circle at 20% 30%, #E7A2A2 2px, transparent 3px), radial-gradient(circle at 70% 60%, #8FC9B5 2px, transparent 3px), radial-gradient(circle at 45% 80%, #F2C879 1.5px, transparent 2.5px), #EEE9E2",
+    marble: "linear-gradient(120deg, #F6F4F1 0 45%, #D9D3DB 47%, #F6F4F1 50% 100%)",
+  };
+  const WALL_SWATCH = {
+    plain: "#F7F5F1", pastel: "linear-gradient(#E9DDF0 0 60%, #F1E6F0 60%)",
+    stripe: "repeating-linear-gradient(90deg, #CFEBDF 0 6px, #FBF4E4 6px 14px)",
+    dots: "radial-gradient(#F4D58A 2.5px, #FBF6EA 3px) 0 0/12px 12px",
+    panel: "linear-gradient(#F3EBDD 0 35%, #C89D72 35%)",
+    stars: "radial-gradient(#FFE9A8 1.5px, transparent 2px) 0 0/11px 11px, #5E5689",
+  };
+  let interiorArea = "lobby";
+  function renderInteriorShop(body) {
+    const head = document.createElement("h3");
+    head.className = "tv2-section-title";
+    head.textContent = `바닥·벽지 시공 (인테리어 점수 +${interiorDecor(state)}점 포함)`;
+    const areas = interiorAreas().filter((a) => a.id === "lobby" || state.unlockedZones.includes(a.id));
+    if (!areas.some((a) => a.id === interiorArea)) interiorArea = "lobby";
+    const chips = document.createElement("div");
+    chips.className = "tv2-interior-chips";
+    for (const a of areas) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "tv2-btn" + (a.id === interiorArea ? " is-mint" : "");
+      chip.textContent = `${a.name} · ${FLOOR_STYLES.find((f) => f.id === floorOf(state, a.id))?.name}`;
+      chip.addEventListener("click", () => { interiorArea = a.id; renderSheet(); });
+      chips.append(chip);
+    }
+    const after = (res) => {
+      if (res.ok) {
+        flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderSheet(); syncCloud("save");
+        spawnToast(`${res.area ? res.area.name + " 바닥을 " : "벽지를 "}${josa(res.style.name, "으로/로")} 바꿨어요`, "hammer");
+      } else if (res.reason === "gold") spawnToast("골드가 부족해요!", "warn");
+    };
+    const card = (name, price, decor, desc, swatch, current, onBuy) => {
+      const c = document.createElement("div");
+      c.className = "tv2-item-card tv2-interior-card" + (current ? " is-current" : "");
+      c.innerHTML = `<div class="tv2-swatch" style="background:${swatch}"></div><div class="tv2-item-head"><span>${name}</span><span>${price ? price.toLocaleString("ko-KR") + "G" : "무료"}</span></div><p>${desc}${decor ? ` (+데코 ${decor})` : ""}</p>`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tv2-btn is-pink";
+      btn.textContent = current ? "지금 쓰는 중" : price ? "시공하기" : "되돌리기";
+      btn.disabled = current || state.gold < price;
+      btn.addEventListener("click", onBuy);
+      c.append(btn);
+      return c;
+    };
+    const area = areas.find((a) => a.id === interiorArea);
+    const fNote = document.createElement("p");
+    fNote.className = "tv2-interior-note";
+    fNote.textContent = `${area.name} 바닥 (${area.tiles}칸 · 넓을수록 시공비가 커요)`;
+    const fGrid = document.createElement("div");
+    fGrid.className = "tv2-grid";
+    for (const f of FLOOR_STYLES) {
+      fGrid.append(card(f.name, floorPrice(f.id, interiorArea), f.decor, f.desc, SWATCH[f.id], floorOf(state, interiorArea) === f.id,
+        () => after(buyFloor(state, interiorArea, f.id))));
+    }
+    const wNote = document.createElement("p");
+    wNote.className = "tv2-interior-note";
+    wNote.textContent = "벽지 (매장 전체)";
+    const wGrid = document.createElement("div");
+    wGrid.className = "tv2-grid";
+    for (const w of WALL_STYLES) {
+      wGrid.append(card(w.name, wallPrice(w.id), w.decor, w.desc, WALL_SWATCH[w.id], wallOf(state) === w.id,
+        () => after(buyWallpaper(state, w.id))));
+    }
+    body.append(head, chips, fNote, fGrid, wNote, wGrid);
+  }
+
   function renderSheet() {
     const title = document.getElementById("tv2-sheet-title");
     const body = document.getElementById("tv2-sheet-body");
@@ -1143,6 +1220,7 @@ function initTycoonV2() {
 
       body.append(zHead, zGrid, eHead, eGrid);
       renderNoisePanel(body);
+      renderInteriorShop(body);
       body.append(fHead, fGrid);
     } else if (activeTab === "menu") {
       setIconLabel(title, "menu", "매점 오픈키친 레시피", 1);
