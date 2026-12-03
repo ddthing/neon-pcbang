@@ -194,7 +194,8 @@ function mountTooltips(root, entries) {
   root.closest("dialog").addEventListener("close", hide);
 }
 
-export function mountLucianCafe() {  mountGameOptions();
+export function mountLucianCafe() {
+  mountGameOptions();
   mountSelectDifficulty(document.getElementById("sudoku-level"));
   const tiers = document.querySelector(".mine-tiers");
   const modes = [...tiers.querySelectorAll("[data-mine-tier]")];
