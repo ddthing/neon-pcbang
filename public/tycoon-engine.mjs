@@ -42,7 +42,7 @@ export const GRID_ROWS = WORLD_H / TILE; // 35
 
 export const ENTRANCE = { x: 400, y: 530 };
 export const COUNTER_BOX = { x: 464, y: 448, w: 176, h: 80 };
-export const KITCHEN_ANCHOR = { x: 512, y: 486 }; // 매점 북쪽 출입구 직결 내부 조리 작업 위치
+export const KITCHEN_ANCHOR = { x: 488, y: 472 }; // 매점 서쪽 입구 안 조리 위치 (계산대에서 두 걸음)
 export const COUNTER_CHECKOUT_POINT = { x: 452, y: 466 };
 export const KIOSK_POINT = { x: 352, y: 486 };
 // Top of the ramen stove drawn in tycoon-renderer.js (COUNTER_BOX + 16..64, +52): steam rises from here

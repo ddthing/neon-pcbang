@@ -89,25 +89,18 @@ export function buildNavGrid(state, layout) {
     }
   }
 
-  // 3. 카운터·오픈키친 (북쪽 출입구 x=496..528만 개방 → 스타터 홀에서 직결, 손님이 주방 안으로 가로지르는 현상 방지!)
+  // 3. 매점(카운터·주방): 통째로 막고 서쪽 입구 한 줄만 연다. 계산대(COUNTER_CHECKOUT_POINT, 상자 바로 서쪽)
+  //    → 입구 → 조리 위치(KITCHEN_ANCHOR)가 한 줄로 이어져 정산·조리 사이를 몇 걸음에 오간다.
+  //    북쪽은 손님 픽업 카운터(막힘)라 손님이 주방을 가로지르지 않는다.
   if (counterBox) {
     blockRectInterior(cells, counterBox, 0);
-    // 북쪽 출입구 (tx=31..32, ty=28..30) & 조리대 앞 내부 작업 포켓 (tx=31..35, ty=30) 개방
-    const doorMinTx = clamp(Math.floor((counterBox.x + 32) / TILE), 1, COLS - 2);
-    const doorMaxTx = clamp(Math.floor((counterBox.x + 63) / TILE), 1, COLS - 2);
-    const topTy = clamp(Math.floor(counterBox.y / TILE), 3, ROWS - 2);
-    const laneTy = clamp(Math.floor((counterBox.y + 32) / TILE), 3, ROWS - 2);
-    for (let ty = topTy; ty <= laneTy; ty++) {
-      for (let tx = doorMinTx; tx <= doorMaxTx; tx++) {
-        cells[tileIdx(tx, ty)] = 0;
-      }
-    }
-    const laneMaxTx = clamp(Math.floor((counterBox.x + 112) / TILE), 1, COLS - 2);
-    for (let tx = doorMinTx; tx <= laneMaxTx; tx++) {
+    const laneTy = clamp(Math.floor((counterBox.y + 24) / TILE), 3, ROWS - 2);
+    const laneMinTx = clamp(Math.floor(counterBox.x / TILE), 1, COLS - 2);
+    const laneMaxTx = clamp(Math.floor((counterBox.x + 47) / TILE), 1, COLS - 2);
+    for (let tx = laneMinTx; tx <= laneMaxTx; tx++) {
       cells[tileIdx(tx, laneTy)] = 0;
     }
   }
-
   // 3.5 셀프바·하단 고정 가구 충돌 (화분·오락기·진열대 통과 방지, 앞 통로는 100% 개방 유지)
   const staticObstacles = [
     { x: 216, y: 524, w: 96, h: 20 }, // 하단 외벽 밀착 오락기·자판기 열 (앞쪽 통로 y=512 유지)

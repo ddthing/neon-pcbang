@@ -51,7 +51,7 @@ test("2. CSS Z-index hierarchy, low-poly custom scrollbar, Korean keep-all, P&L 
   assert.match(css, /\.tv3-overlay\s*\{[\s\S]*?z-index:\s*1;[\s\S]*?pointer-events:\s*none;/);
 });
 
-test("3A. A* opens north doorway into Snack Bar (no corridor detour) and forbids diagonal corner cutting", () => {
+test("3A. A* opens one west lane into the Snack Bar (checkout → kitchen in a few steps) and forbids diagonal corner cutting", () => {
   const s = createCleanState();
   const grid = buildNavGrid(s, {
     zones: ZONES,
@@ -61,14 +61,36 @@ test("3A. A* opens north doorway into Snack Bar (no corridor detour) and forbids
     furnitureCatalog: FURNITURE_CATALOG,
   });
 
-  // North doorway tiles (x=496..527, y=448..495) must be walkable
-  const doorTile = worldToTile(512, 456);
-  assert.equal(isWalkableTile(grid, doorTile.tx, doorTile.ty), true, "snack bar north doorway tile is walkable");
+  // West entrance lane (y=464..479, x=464..511) is walkable; the north side is the pickup counter (blocked)
+  for (const x of [472, 488, 504]) {
+    const t = worldToTile(x, 472);
+    assert.equal(isWalkableTile(grid, t.tx, t.ty), true, `snack bar west lane tile x=${x} is walkable`);
+  }
+  for (const x of [488, 520, 600]) {
+    const t = worldToTile(x, 456);
+    assert.equal(isWalkableTile(grid, t.tx, t.ty), false, `pickup counter tile x=${x} is blocked`);
+  }
+  // Nothing else inside the box is walkable (customers never cut through the kitchen)
+  const inner = worldToTile(560, 488);
+  assert.equal(isWalkableTile(grid, inner.tx, inner.ty), false);
 
-  // Path from Starter Hall bottom exit straight to KITCHEN_ANCHOR goes directly south without looping left past x=464!
+  // Checkout ↔ kitchen is a short straight walk
+  const hop = findPath(grid, COUNTER_CHECKOUT_POINT.x, COUNTER_CHECKOUT_POINT.y, KITCHEN_ANCHOR.x, KITCHEN_ANCHOR.y);
+  let hopLen = 0, px = COUNTER_CHECKOUT_POINT.x, py = COUNTER_CHECKOUT_POINT.y;
+  for (const pt of hop) { hopLen += Math.hypot(pt.x - px, pt.y - py); px = pt.x; py = pt.y; }
+  assert.ok(hopLen <= 56, `checkout → kitchen path ${hopLen.toFixed(0)}px`);
+
+  // From the Starter Hall the boss enters through the west lane (never through the pickup counter)
   const path = findPath(grid, 508, 412, KITCHEN_ANCHOR.x, KITCHEN_ANCHOR.y);
   assert.ok(path.length >= 1);
-  assert.ok(path.every((pt) => pt.x >= 480 && pt.x <= 544), `direct path through north doorway, got ${JSON.stringify(path)}`);
+  const end = path[path.length - 1];
+  assert.ok(Math.hypot(end.x - KITCHEN_ANCHOR.x, end.y - KITCHEN_ANCHOR.y) <= 8, "reaches the kitchen");
+  for (const pt of path) {
+    const t = worldToTile(pt.x, pt.y);
+    if (pt.x > COUNTER_BOX.x && pt.x < COUNTER_BOX.x + COUNTER_BOX.w && pt.y > COUNTER_BOX.y && pt.y < COUNTER_BOX.y + COUNTER_BOX.h) {
+      assert.equal(t.ty, worldToTile(0, 472).ty, `inside the snack bar only on the lane row, got ${JSON.stringify(pt)}`);
+    }
+  }
 
   // Diagonal corner cutting test on full 50x35 grid
   const cornerGrid = { cols: 50, rows: 35, tile: 16, cells: new Uint8Array(50 * 35) };
