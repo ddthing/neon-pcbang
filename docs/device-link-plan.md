@@ -1,6 +1,6 @@
 # 기기 연결 코드 — 폰·PC 진행 이어하기 (작업 계획)
 
-> 상태: **계획 단계, 구현 전.** 2026-12-03 사용자와 방향 합의: 회원가입(이메일·비밀번호)이나 소셜 로그인 대신 **기기 연결 코드**로 시작한다. 개인정보를 받지 않는다.
+> 상태: **구현 완료 — 브랜치 `feat/device-link`, main 병합(= 운영 배포) 전.** 실제로 만든 것과 계획에서 달라진 점은 맨 아래 8장. (처음 계획: 2026-12-03 사용자와 방향 합의: 회원가입(이메일·비밀번호)이나 소셜 로그인 대신 **기기 연결 코드**로 시작한다. 개인정보를 받지 않는다.)
 > 새 작업은 `main`에서 새 브랜치(예: `feat/device-link`)를 따서 하고, main 병합 = 운영 배포이므로 사용자 확인 후 병합한다.
 
 ## 1. 목표
@@ -127,3 +127,30 @@ CREATE TABLE IF NOT EXISTS cafe_device_links (
 - `TEST_SERVER_NO_SAVE`(`tycoon-v2.js` 58행)가 `true`면 클라우드 저장을 전부 건너뛴다. 연결 기능도 같이 꺼야 한다.
 - `memberHash`는 소금(salt) 없는 SHA-256이다. UUID는 추측이 불가능해서 지금은 괜찮다. 다만 연결 코드(6자리)는 추측 가능한 길이이므로 **반드시 만료 + 1회용 + 시도 제한**을 둔다.
 - 다른 API(`/api/arcade`, `/api/pvp`, `/api/presence`, `/api/cafe-board`)가 쓰는 플레이어 식별값이 타이쿤 기기 ID와 같은지 확인한다. 다르면 연결 후에도 미니게임 랭킹 이름 등이 기기별로 따로 남을 수 있다. 이번 범위에서 맞출지는 사용자와 정한다.
+
+## 8. 구현 결과 (2026-12-03, `feat/device-link`)
+
+**만든 것**
+- 서버 `lib/cafe-tycoon.mjs`: GET은 랭킹만 돌려준다(`?member=` 무시). POST `action`: `load`(저장 불러오기) · `peek`(저장 시각만) · `link-create` · `link-use` · 기존 `save`/`reset`. 테이블 `cafe_device_links`, `cafe_device_link_attempts`는 `ensureTycoonTable`에서 지연 생성(마이그레이션 파일 없음).
+- 순수 로직 `public/tycoon-cloud.mjs`: `parseCloudSave`, `cloudDecision`(adopt/newer/mark/none), 코드 입력 정리·표시, 오류 문구.
+- 화면 `public/tycoon-v2.js`: `tycoonPost`, `adoptCloudSave`, `renderCloudChip`, `peekCloud`, `renderLinkSection`(설정 시트), 개업 카드의 「다른 기기에서 하던 가게가 있어요」(`#tv2-ob-link*`).
+- 테스트 `tests/tycoon-device-link.test.mjs` 9개.
+
+**계획과 달라진 점 (이유)**
+1. **`savedAt`(기기 시계)을 쓰지 않는다.** 기기마다 시계가 다르면 판정이 틀린다. 대신 서버가 돌려준 `updated_at`을 기기가 `gilmotungi-tycoon-v2-cloud-at`(localStorage)에 기억하고, 저장할 때 `baseAt`으로 보낸다. 서버 저장이 `baseAt`보다 새로우면 409 `stale`. 저장 스키마(`serializeSave`)는 건드리지 않았다. `baseAt`을 안 보내는 예전 클라이언트(캐시된 JS)는 지금처럼 그대로 저장된다.
+2. **칩에 버튼이 두 개다**: 「그 가게 불러오기」와 「이 기기 걸로 계속」(`force: true`로 덮어씀). 하나만 있으면 불러오기 싫은 사람은 칩이 영영 안 사라지고 저장도 계속 거절된다.
+3. **불러오기는 영업 중에도 된다.** 어차피 이 기기의 상태를 통째로 버리고 새로고침하므로 준비 단계까지 기다리게 할 이유가 없었다. 바꾸기 전 가게는 `gilmotungi-tycoon-v2-save.prelink`에 1회 백업한다.
+4. **봉인 키 = SHA-256(서버 시크릿 + 코드).** 기존 `NEON_INVITE_VAULT_KEY`를 재사용하므로 Cloudflare 설정을 새로 할 필요가 없다. 시크릿이 없는 환경(로컬)에서도 코드만으로 동작한다. 행은 10분 뒤 다음 발급 때 지워진다.
+5. **코드를 쓴 기기가 원래 갖고 있던 서버 저장은 지운다**(설정에서 덮어쓰기를 확인한 경우, `dropOld`). 안 지우면 랭킹에 주인 없는 가게가 남는다.
+6. **크기·깨진 저장 가드를 서버에도 뒀다.** 쓸 수 없는 `stateJson`이 오면 멀쩡한 기존 저장을 `"{}"`로 덮지 않고 400 `state`. 클라이언트도 24,000자를 넘으면 보내지 않는다.
+7. 덮어쓰기 확인 문구에 상대 가게 이름은 넣지 못했다. 코드가 1회용이라 쓰기 전에는 이름을 알 수 없다.
+
+**검증한 것**
+- `node --test tests/*.test.mjs` 228/228, `npm run build` 통과.
+- `npm run dev`(로컬 D1)에서 주소 두 개(`localhost:5173` / `127.0.0.1:5173` = 저장소가 서로 다른 두 기기)로 실제 진행: A 개업 → 설정에서 코드 발급 → B 개업 카드에서 틀린 코드(오류 문구) → 맞는 코드 → B에 같은 가게 → B에서 더 진행·저장 → A를 열면 칩 → 「그 가게 불러오기」로 반영 → 다른 기기가 또 저장한 뒤 A가 저장 시도 → 거절·칩 → 「이 기기 걸로 계속」으로 서버가 A 것으로 바뀜. 375×812에서 설정의 코드 화면·입력 칸·덮어쓰기 확인이 잘리지 않음.
+
+**검증하지 못한 것 / 남은 것**
+- 운영 D1에서의 동작(테이블 지연 생성 포함)과 실제 폰 기기. 병합 후 확인 필요.
+- 시도 제한은 `CF-Connecting-IP` 기준이라 로컬에서는 모두 `unknown` 한 묶음이다. 실제 차단은 단위 테스트로만 확인했다.
+- 미니게임 쪽 식별값(`/api/arcade` 등)은 맞추지 않았다(7장 마지막 항목 그대로).
+- 로컬에서 `npm run dev`를 처음 띄울 때: `.dev.vars`에 `NEON_ADMIN_PASSWORD`(16자 이상)가 있어야 하고, 로컬 D1(`.wrangler/state/v3/d1/...sqlite`)에 `drizzle/*.sql`을 적용한 뒤 `invite_settings.site_access`를 `public`으로 바꿔야 초대 게이트를 지난다.

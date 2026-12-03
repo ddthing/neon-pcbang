@@ -169,6 +169,17 @@
           </div>
         </div>
         <button class="tv2-btn is-mint tv2-cta" id="tv2-ob-start" type="button">다음 · 가게 낼 동네 고르기</button>
+        <div class="tv2-ob-link">
+          <button class="tv2-link-btn" id="tv2-ob-link" type="button" aria-expanded="false" aria-controls="tv2-ob-link-box">다른 기기에서 하던 가게가 있어요</button>
+          <div class="tv2-ob-link-box" id="tv2-ob-link-box" hidden>
+            <p class="tv2-pl-note">하던 기기의 설정 → 「다른 기기에서 이어하기」에서 받은 코드를 입력하세요.</p>
+            <div class="tv2-link-row">
+              <input class="tv2-input tv2-link-input" id="tv2-ob-link-code" type="text" maxlength="9" placeholder="예: K7Q-4MZ" aria-label="다른 기기에서 받은 연결 코드" autocomplete="off" autocapitalize="characters" spellcheck="false">
+              <button class="tv2-btn" id="tv2-ob-link-go" type="button">이 가게 불러오기</button>
+            </div>
+            <p class="tv2-link-warn" id="tv2-ob-link-msg" role="alert"></p>
+          </div>
+        </div>
         </div>
         <div class="tv2-ob-step" id="tv2-ob-step2" hidden>
           <h3 class="tv2-section-title">어느 동네에 가게를 낼까요?</h3>

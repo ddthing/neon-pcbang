@@ -220,7 +220,7 @@ test("cafe-tycoon API: saves, returns leaderboard rankings, and cleanly resets m
   assert.equal(saveBody.rankings.length, 1);
   assert.equal(saveBody.rankings[0].shop_name, "코지 PC방");
 
-  const getReq = new Request(`https://motoongpc.com/api/tycoon?member=${member}`, { method: "GET" });
+  const getReq = new Request("https://motoongpc.com/api/tycoon", { method: "POST", body: JSON.stringify({ member, action: "load" }) });
   const getBody = await (await tycoonApi(getReq, db, 1001)).json();
   assert.equal(getBody.save.gold, 950);
 

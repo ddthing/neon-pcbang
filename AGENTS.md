@@ -1,6 +1,6 @@
 # Agent notes
 
-- **지금 이어서 할 작업 (인계)**: `artifacts/game-progress.md` 맨 위 「▶ 다음 작업자 인계」를 먼저 읽는다. **다음 작업은 기기 연결 코드(폰·PC 이어하기)이고 상세 계획은 `docs/device-link-plan.md`.** 회원가입은 하지 않는다. 이전 업그레이드 계획(화면 정리 → 꾸미기 모드 → 첫 시작 안내, 모두 배포 완료)은 `docs/tycoon-next-upgrades.md`. 새 작업은 `main`에서 새 브랜치를 따서 하고, main 병합 = 운영 배포이므로 사용자 확인 후.
+- **지금 이어서 할 작업 (인계)**: `artifacts/game-progress.md` 맨 위 「▶ 다음 작업자 인계」를 먼저 읽는다. **기기 연결 코드(폰·PC 이어하기)는 `feat/device-link` 브랜치에 구현돼 있고 main 병합(사용자 확인) 대기 중이다. 계획과 구현 결과는 `docs/device-link-plan.md`(8장).** 회원가입은 하지 않는다. 이전 업그레이드 계획(화면 정리 → 꾸미기 모드 → 첫 시작 안내, 모두 배포 완료)은 `docs/tycoon-next-upgrades.md`. 새 작업은 `main`에서 새 브랜치를 따서 하고, main 병합 = 운영 배포이므로 사용자 확인 후.
 
 - **3D 그래픽 및 UI 작업 시 반드시 루트의 `STYLE_GUIDE.md`를 읽고 따를 것.** (3D: NDS Soft Low-Poly Plushie 매트 셰이더·1.5~2등신 SD 비율·256×256 2D 얼굴 텍스처·부드러운 원형 바닥 그림자 / UI: 모던 미니멀 플로팅 HUD·뉴트럴 95% + 차콜 `#23211f` 단일 강조·반투명 플로팅 필 독 · 타이포그래피는 본문/수치 `Noto Sans KR` + 포인트 `MabinogiClassic`(마비옛체) 영구 고정).
 - **배포 규칙**: 브랜치에서 작업하고, 테스트가 전부 통과·검증되기 전에는 main에 push하지 않는다(main push = 운영 배포). `artifacts/game-progress.md`를 최신 상태로 유지한다.

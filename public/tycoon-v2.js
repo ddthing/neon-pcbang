@@ -35,6 +35,7 @@ import {
 } from "./tycoon-snackbar.mjs";
 import { EVENT_DEFS, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
+import { CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, cleanLinkCode, formatLinkCode, formatRemain, linkErrorText } from "./tycoon-cloud.mjs";
 import {
   GAMES, CROWDS, DISTRICTS, DAY_PARTS, FIT, TREND, SAT_REASONS, gameDef, dayPartAt, districtOf, partRate, crowdWeights,
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList,
@@ -62,6 +63,12 @@ const SAVE_KEY = "gilmotungi-tycoon-v2-save";
 const BACKUP_KEY = "gilmotungi-tycoon-v2-save.bak";
 const MEMBER_KEY = "gilmotungi-tycoon-v2-member";
 const SFX_KEY = "gilmotungi-tycoon-v2-sfx";
+// 이 기기가 마지막으로 확인한 서버 저장 시각(서버 시계). 다른 기기가 더 진행했는지 가리는 기준
+const CLOUD_AT_KEY = "gilmotungi-tycoon-v2-cloud-at";
+// 다른 기기의 가게를 불러오기 직전, 이 기기에 있던 가게의 1회 백업
+const PRELINK_KEY = "gilmotungi-tycoon-v2-save.prelink";
+// 다른 가게로 바꾸고 새로고침하는 사이에 옛 가게가 다시 저장되지 않게 막는다
+let localSaveFrozen = false;
 
 const fmtG = (n) => `${Math.round(n).toLocaleString("ko-KR")} G`;
 const signedG = (n) => `${n >= 0 ? "+" : "−"}${Math.abs(Math.round(n)).toLocaleString("ko-KR")} G`;
@@ -74,7 +81,7 @@ const canSwapPerks = (s) => s.dayPhase === "prep" || s.minutes < 10 * 60;
 function clearAllPlayRecords() {
   try {
     const keys = [
-      SAVE_KEY, BACKUP_KEY, CLEAN_FLAG, MEMBER_KEY,
+      SAVE_KEY, BACKUP_KEY, CLEAN_FLAG, MEMBER_KEY, CLOUD_AT_KEY, PRELINK_KEY,
       "neon-cafe-tycoon-v1", "neon-cafe-avatar-v2", "neon-cafe-nickname",
       "neon-cafe-onboarded-v2", "corner-cafe-member", "neon-cafe-mute",
       "neon-cafe-mute-all", "neon-cafe-focus", "corner-cafe-best",
@@ -134,8 +141,44 @@ function loadLocalSave() {
   }
 }
 
+function readCloudAt() {
+  try {
+    const n = Number(localStorage.getItem(CLOUD_AT_KEY));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCloudAt(n) {
+  try { if (Number.isFinite(n)) localStorage.setItem(CLOUD_AT_KEY, String(n)); } catch {}
+}
+
+/**
+ * 서버에서 받은 가게로 이 기기를 바꾸고 새로고침한다 (렌더러·엔진을 깨끗하게 다시 띄우는 가장 안전한 방법).
+ * member 를 주면 기기 ID도 그 가게의 것으로 바꾼다 = 두 기기가 같은 가게를 쓴다.
+ * 쓸 수 없는 저장("{}" 등)이면 아무것도 바꾸지 않고 false.
+ */
+function adoptCloudSave(save, member = null) {
+  const next = parseCloudSave(save);
+  if (!next) return false;
+  try {
+    const prev = localStorage.getItem(SAVE_KEY);
+    if (prev) localStorage.setItem(PRELINK_KEY, prev);
+    if (member) localStorage.setItem(MEMBER_KEY, member);
+    localStorage.setItem(SAVE_KEY, serializeSave(next));
+    writeCloudAt(save.updated_at);
+    localStorage.setItem(CLEAN_FLAG, "1");
+  } catch {
+    return false;
+  }
+  localSaveFrozen = true;
+  location.reload();
+  return true;
+}
+
 function persistLocalSave(state) {
-  if (TEST_SERVER_NO_SAVE) return;
+  if (TEST_SERVER_NO_SAVE || localSaveFrozen) return;
   try {
     localStorage.setItem(SAVE_KEY, serializeSave(state));
   } catch {}
@@ -440,6 +483,11 @@ function initTycoonV2() {
   let cookSession = null;
   let cookSessionSeq = 0;
   let cloudRankings = [];
+  // 기기 연결: 서버 시각 기준, 다른 기기가 더 진행했는지, 설정 시트의 연결 화면 상태
+  let cloudAt = readCloudAt();
+  let cloudNewer = false;
+  let lastPeek = 0;
+  let linkUi = { code: "", expiresAt: 0, input: "", msg: "", busy: false, armed: false, timer: 0 };
 
   function playChime(kind) {
     if (!sfxOn) return;
@@ -705,8 +753,79 @@ function initTycoonV2() {
     }
   }
 
-  async function syncCloud(action = "save") {
+  /** /api/tycoon POST. 기기 ID는 본문에만 싣는다 (주소에 넣지 않는다) */
+  async function tycoonPost(payload) {
+    try {
+      const res = await fetch("./api/tycoon", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ member: memberId, ...payload }),
+      });
+      const data = await res.json().catch(() => null);
+      return { ok: res.ok && Boolean(data?.ok), status: res.status, data: data || {} };
+    } catch {
+      return { ok: false, status: 0, data: { error: "network" } };
+    }
+  }
+
+  function markCloudNewer() {
+    if (cloudNewer) return;
+    cloudNewer = true;
+    renderCloudChip();
+  }
+
+  /** 다른 기기가 더 진행했을 때 뜨는 칩. 자동으로 덮어쓰지 않고 사용자가 고른다 */
+  function renderCloudChip() {
+    let chip = document.getElementById("tv2-cloud-chip");
+    if (!cloudNewer) { chip?.remove(); return; }
+    if (!chip) {
+      chip = document.createElement("div");
+      chip.id = "tv2-cloud-chip";
+      chip.className = "tv2-card tv2-cloud-chip";
+      chip.setAttribute("role", "status");
+      (rootEl || document.body).append(chip);
+    }
+    chip.replaceChildren();
+    const text = document.createElement("p");
+    text.textContent = "다른 기기에서 더 진행했어요";
+    const load = document.createElement("button");
+    load.type = "button";
+    load.className = "tv2-btn is-mint";
+    load.textContent = "그 가게 불러오기";
+    load.addEventListener("click", async () => {
+      load.disabled = true;
+      const r = await tycoonPost({ action: "load" });
+      if (r.ok && adoptCloudSave(r.data.save)) return;
+      load.disabled = false;
+      spawnToast("불러오지 못했어요. 잠시 뒤 다시 해 주세요", "warn");
+    });
+    const keep = document.createElement("button");
+    keep.type = "button";
+    keep.className = "tv2-btn";
+    keep.textContent = "이 기기 걸로 계속";
+    keep.title = "이 기기의 가게를 서버에 올려 다른 기기의 진행을 덮어씁니다";
+    keep.addEventListener("click", async () => {
+      keep.disabled = true;
+      await syncCloud("save", { force: true });
+      if (cloudNewer) { keep.disabled = false; spawnToast("올리지 못했어요. 잠시 뒤 다시 해 주세요", "warn"); }
+    });
+    chip.append(text, load, keep);
+  }
+
+  /** 탭으로 돌아왔을 때 서버 저장 시각만 가볍게 확인한다 */
+  async function peekCloud() {
+    if (TEST_SERVER_NO_SAVE || cloudNewer || !Number.isFinite(cloudAt)) return;
+    const now = Date.now();
+    if (now - lastPeek < 20_000) return;
+    lastPeek = now;
+    const r = await tycoonPost({ action: "peek" });
+    if (r.ok && Number.isFinite(r.data.updatedAt) && r.data.updatedAt > cloudAt) markCloudNewer();
+  }
+
+  async function syncCloud(action = "save", { force = false } = {}) {
     if (TEST_SERVER_NO_SAVE && action !== "reset") return;
+    // 다른 기기가 더 진행한 상태에서는 사용자가 고르기 전까지 올리지 않는다 (서버가 어차피 거절한다)
+    if (action === "save" && cloudNewer && !force) return;
     try {
       const payload = action === "reset"
         ? { member: memberId, action: "reset" }
@@ -724,15 +843,29 @@ function initTycoonV2() {
           reputation: computeReputation(state),
           totalEarned: state.totalEarned, // v3: 이 매장의 v3 이후 매출만 (레거시 누적은 meta.legacy)
           stateJson: serializeSave(state),
+          ...(Number.isFinite(cloudAt) ? { baseAt: cloudAt } : {}),
+          ...(force ? { force: true } : {}),
         };
+      // 한도를 넘는 저장은 서버가 받지 않는다. 멀쩡한 서버 백업을 지키려고 보내지 않는다
+      if (action === "save" && payload.stateJson.length > CLOUD_STATE_LIMIT) {
+        console.warn(`[tycoon] cloud save skipped: ${payload.stateJson.length} chars > ${CLOUD_STATE_LIMIT}`);
+        return;
+      }
       const res = await fetch("./api/tycoon", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (res.ok) {
-        const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (res.ok && data) {
         if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
+        if (action === "save" && Number.isFinite(data.saved?.updatedAt)) {
+          cloudAt = data.saved.updatedAt;
+          writeCloudAt(cloudAt);
+          if (cloudNewer) { cloudNewer = false; linkUi.msg = ""; renderCloudChip(); }
+        }
+      } else if (res.status === 409 && data?.error === "stale") {
+        markCloudNewer();
       }
     } catch {}
   }
@@ -1917,8 +2050,105 @@ function initTycoonV2() {
       const foot = document.createElement("footer");
       foot.className = "tv2-settings-foot";
       foot.append(licLink);
-      body.append(sfxBtn, relaxBtn, closeBtn, resetBtn, keyTitle, keyNote, foot);
+      body.append(sfxBtn, relaxBtn, closeBtn, resetBtn, ...renderLinkSection(), keyTitle, keyNote, foot);
     }
+  }
+
+  // ══════════ 기기 연결 코드 (폰·PC 이어하기) ══════════
+  function stopLinkTimer() {
+    if (linkUi.timer) { clearInterval(linkUi.timer); linkUi.timer = 0; }
+  }
+
+  /** 코드를 써서 그 가게로 바꾼다. 성공하면 새로고침되므로 돌아오지 않는다 */
+  async function useLinkCode(raw, { dropOld = false } = {}) {
+    const code = cleanLinkCode(raw);
+    if (code.length < 6) return "code";
+    const r = await tycoonPost({ action: "link-use", code, dropOld });
+    if (!r.ok) return r.data.error || "network";
+    return adoptCloudSave(r.data.save, r.data.member) ? null : "nosave";
+  }
+
+  function renderLinkSection() {
+    if (TEST_SERVER_NO_SAVE) return [];
+    const title = mk("h3", "tv2-section-title", "다른 기기에서 이어하기");
+    const box = mk("div", "tv2-link");
+    const rerender = () => { if (activeTab === "settings") renderSheet(); };
+
+    // ① 이 가게를 다른 기기에서 열기
+    const live = linkUi.code && linkUi.expiresAt > Date.now();
+    if (live) {
+      const card = mk("div", "tv2-link-code");
+      const codeEl = mk("b", "tv2-link-code-text", formatLinkCode(linkUi.code));
+      codeEl.setAttribute("aria-label", `연결 코드 ${linkUi.code.split("").join(" ")}`);
+      const remain = mk("span", "tv2-link-remain", `${formatRemain(linkUi.expiresAt - Date.now())} 남음`);
+      const copy = mkBtn("복사", "", async () => {
+        try { await navigator.clipboard.writeText(formatLinkCode(linkUi.code)); spawnToast("코드를 복사했어요", "check"); }
+        catch { spawnToast("복사하지 못했어요. 코드를 직접 적어 주세요", "warn"); }
+      });
+      card.append(codeEl, remain, copy);
+      box.append(card, mk("p", "tv2-pl-note", "이 코드를 다른 기기에 입력하면 이 가게를 함께 쓸 수 있어요. 10분 동안 한 번만 쓸 수 있어요."));
+      stopLinkTimer();
+      linkUi.timer = setInterval(() => {
+        const left = linkUi.expiresAt - Date.now();
+        if (left <= 0 || activeTab !== "settings") { stopLinkTimer(); if (left <= 0) { linkUi.code = ""; rerender(); } return; }
+        if (remain.isConnected) remain.textContent = `${formatRemain(left)} 남음`;
+      }, 1000);
+    } else {
+      box.append(mkBtn(linkUi.busy === "create" ? "코드 만드는 중…" : "이 가게를 다른 기기에서 열기 (코드 받기)", "is-mint", async () => {
+        linkUi.busy = "create"; linkUi.msg = ""; rerender();
+        // 코드가 가리킬 서버 저장을 지금 상태로 맞춘다
+        persistLocalSave(state);
+        await syncCloud("save");
+        const r = cloudNewer ? { ok: false, data: { error: "stale" } } : await tycoonPost({ action: "link-create" });
+        linkUi.busy = false;
+        if (r.ok) { linkUi.code = r.data.code; linkUi.expiresAt = r.data.expiresAt; }
+        else linkUi.msg = linkErrorText(r.data.error);
+        rerender();
+      }, Boolean(linkUi.busy)));
+    }
+
+    // ② 다른 기기의 가게를 이 기기로
+    const row = mk("div", "tv2-link-row");
+    const input = document.createElement("input");
+    input.className = "tv2-input tv2-link-input";
+    input.type = "text";
+    input.maxLength = 9;
+    input.placeholder = "예: K7Q-4MZ";
+    input.autocomplete = "off";
+    input.autocapitalize = "characters";
+    input.spellcheck = false;
+    input.setAttribute("aria-label", "다른 기기에서 받은 연결 코드");
+    input.value = linkUi.input;
+    const go = mkBtn(
+      linkUi.busy === "use" ? "불러오는 중…" : linkUi.armed ? "네, 바꿀게요" : "코드로 불러오기",
+      linkUi.armed ? "is-pink" : "",
+      async () => {
+        if (cleanLinkCode(linkUi.input).length < 6) { linkUi.msg = "코드 6자리를 입력해 주세요."; rerender(); return; }
+        if (!linkUi.armed) { linkUi.armed = true; linkUi.msg = ""; rerender(); return; }
+        linkUi.busy = "use"; linkUi.armed = false; rerender();
+        const err = await useLinkCode(linkUi.input, { dropOld: true });
+        linkUi.busy = false;
+        if (err) { linkUi.msg = linkErrorText(err); rerender(); }
+      },
+      Boolean(linkUi.busy),
+    );
+    input.addEventListener("input", () => {
+      input.value = formatLinkCode(input.value);
+      linkUi.input = input.value;
+      if (linkUi.armed) { linkUi.armed = false; rerender(); }
+    });
+    row.append(input, go);
+    box.append(row);
+    if (linkUi.armed) {
+      box.append(mk("p", "tv2-link-warn", `지금 이 기기의 ${state.shopName}(Lv.${state.level}, ${state.day}일차)은 사라지고 코드의 가게로 바뀌어요. 한 번 더 누르면 바꿉니다.`));
+    }
+    if (linkUi.msg) {
+      const msg = mk("p", "tv2-link-warn", linkUi.msg);
+      msg.setAttribute("role", "alert");
+      box.append(msg);
+    }
+    box.append(mk("p", "tv2-pl-note", "개인정보는 받지 않아요. 두 기기는 같은 가게를 쓰고, 나중에 저장한 쪽이 남아요. 초대제 기간에는 다른 기기도 초대코드로 먼저 입장해야 해요. 저장 데이터를 초기화하면 이 기기의 연결이 끊기고 서버에 올라간 가게도 지워져요."));
+    return [title, box];
   }
 
   // ══════════ Phase 2 운영 패널 ══════════
@@ -3613,6 +3843,33 @@ function initTycoonV2() {
       if (n === 2) renderObDistricts();
     };
     document.getElementById("tv2-ob-back")?.addEventListener("click", () => showObStep(1));
+    // 다른 기기에서 하던 가게를 코드로 불러온다 (이 기기에는 아직 가게가 없으니 덮어쓰기 확인이 필요 없다)
+    const obLink = document.getElementById("tv2-ob-link");
+    const obLinkBox = document.getElementById("tv2-ob-link-box");
+    const obLinkCode = document.getElementById("tv2-ob-link-code");
+    const obLinkGo = document.getElementById("tv2-ob-link-go");
+    const obLinkMsg = document.getElementById("tv2-ob-link-msg");
+    if (TEST_SERVER_NO_SAVE && obLink) obLink.hidden = true;
+    obLink?.addEventListener("click", () => {
+      if (!obLinkBox) return;
+      obLinkBox.hidden = !obLinkBox.hidden;
+      obLink.setAttribute("aria-expanded", String(!obLinkBox.hidden));
+      if (!obLinkBox.hidden) obLinkCode?.focus();
+    });
+    obLinkCode?.addEventListener("input", () => { obLinkCode.value = formatLinkCode(obLinkCode.value); if (obLinkMsg) obLinkMsg.textContent = ""; });
+    const submitObLink = async () => {
+      if (!obLinkCode || !obLinkGo || obLinkGo.disabled) return;
+      if (cleanLinkCode(obLinkCode.value).length < 6) { if (obLinkMsg) obLinkMsg.textContent = "코드 6자리를 입력해 주세요."; return; }
+      obLinkGo.disabled = true;
+      obLinkGo.textContent = "불러오는 중…";
+      const err = await useLinkCode(obLinkCode.value);
+      if (!err) return;
+      obLinkGo.disabled = false;
+      obLinkGo.textContent = "이 가게 불러오기";
+      if (obLinkMsg) obLinkMsg.textContent = linkErrorText(err);
+    };
+    obLinkGo?.addEventListener("click", submitObLink);
+    obLinkCode?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitObLink(); } });
     startBtn?.addEventListener("click", () => {
       if (!syncNameFields()) return;
       playChime("tap");
@@ -3659,9 +3916,17 @@ function initTycoonV2() {
     else if (state.meta?.migrationNotice) showMigrationNotice();
   }
   if (!TEST_SERVER_NO_SAVE) {
-    fetch(`./api/tycoon?member=${encodeURIComponent(memberId)}`).then((r) => r.ok ? r.json() : null).then((data) => {
-      if (Array.isArray(data?.rankings)) cloudRankings = data.rankings;
-    }).catch(() => {});
+    tycoonPost({ action: "load" }).then(({ ok, data }) => {
+      if (!ok) return;
+      if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
+      // 개업 카드가 아직 떠 있으면 이 기기에는 가게가 없는 것
+      const hasLocal = !rootEl?.classList.contains("is-pregame");
+      const decision = cloudDecision({ hasLocal, cloudAt, save: data.save });
+      if (decision === "adopt") adoptCloudSave(data.save);
+      else if (decision === "mark") { cloudAt = data.save.updated_at; writeCloudAt(cloudAt); }
+      else if (decision === "newer") markCloudNewer();
+    });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") peekCloud(); });
   }
 
   // Smooth 60fps Game & Canvas Loop
