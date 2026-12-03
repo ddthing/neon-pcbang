@@ -611,6 +611,48 @@ const TIER_TINT = { 1: PALETTE.lavender, 2: PALETTE.pink, 3: PALETTE.butter };
 const WALL_H = 3.2;
 const BACK_WALL_Y = 48; // 월드 px: 이 위쪽은 2D 시절 뒷벽 영역
 
+// ── 길모퉁이 거리 배치 (씬 단위 사각형 x0..x1 · z0..z1) ────────────────────────
+// 매장 앞(+z)·오른쪽(+x)이 차도, 뒤·왼쪽은 골목 너머 상가. 건물(lots)은 차도·보도·골목·매장과
+// 겹치지 않는다 (tests/tycoon-renderer-3d.test.mjs 가 검사). 좌표를 바꿀 땐 이 표만 고친다.
+export const STREET = Object.freeze({
+  store: { x0: -25.6, x1: 25.6, z0: -15, z1: 18 },
+  roads: [
+    { id: "front", x0: -300, x1: 300, z0: 23, z1: 30.2 },
+    { id: "side", x0: 31.2, x1: 38.4, z0: -300, z1: 300 },
+  ],
+  walks: [
+    { id: "front", x0: -300, x1: 31.2, z0: 17.8, z1: 23 },
+    { id: "side", x0: 26, x1: 31.2, z0: -300, z1: 17.8 },
+    { id: "far", x0: -300, x1: 31.2, z0: 30.2, z1: 32.9 },
+    { id: "farSide", x0: 26, x1: 31.2, z0: 32.9, z1: 300 },
+    { id: "park", x0: 38.4, x1: 41.6, z0: -300, z1: 23 },
+    { id: "parkFront", x0: 41.6, x1: 300, z0: 17.8, z1: 23 },
+    { id: "corner", x0: 38.4, x1: 300, z0: 30.2, z1: 32.9 },
+    { id: "cornerSide", x0: 38.4, x1: 41.6, z0: 32.9, z1: 300 },
+  ],
+  alleys: [
+    { id: "back", x0: -29.5, x1: 26, z0: -18.5, z1: -15 },
+    { id: "left", x0: -29.5, x1: -25.6, z0: -18.5, z1: 17.8 },
+  ],
+  // face: 가게 정면 방향. +z = 뒷골목 쪽, +x = 왼쪽 골목 쪽 (둘 다 카메라를 향한다)
+  lots: [
+    { id: "flower", kind: "flower", x0: -24.5, x1: -12.5, z0: -27, z1: -18.5, face: "+z", h: 4.8, floors: 2, wall: "#F9D7E4" },
+    { id: "mart", kind: "mart", x0: -11, x1: 1.5, z0: -27, z1: -18.5, face: "+z", h: 3.7, floors: 1, wall: "#E3F3EA" },
+    { id: "snack", kind: "snack", x0: 3, x1: 13.5, z0: -27, z1: -18.5, face: "+z", h: 4.6, floors: 2, wall: "#FBEBC4" },
+    { id: "laundry", kind: "laundry", x0: 15, x1: 25.5, z0: -27, z1: -18.5, face: "+z", h: 5.6, floors: 3, wall: "#DCE3F7" },
+    { id: "house", kind: "house", x0: -38, x1: -30, z0: -27, z1: -19, face: "+x", h: 4.8, floors: 2, wall: "#FBDCCB" },
+    { id: "cafe", kind: "cafe", x0: -38, x1: -30, z0: -17, z1: -1.5, face: "+x", h: 4.6, floors: 2, wall: "#EBD7F2" },
+    { id: "academy", kind: "academy", x0: -38, x1: -30, z0: 0, z1: 16, face: "+x", h: 6, floors: 3, wall: "#D2EEDF" },
+    // 두 번째 줄: 상가 뒤 주택가 (모바일 세로 화면 위쪽이 빈 잔디로 남지 않게)
+    { id: "apt1", kind: "apt", x0: -26, x1: -6, z0: -39, z1: -29, face: "+z", h: 8, floors: 4, wall: "#F3E3EC" },
+    { id: "apt2", kind: "apt", x0: -4, x1: 11, z0: -39, z1: -29, face: "+z", h: 6.6, floors: 3, wall: "#E4EAF6" },
+    { id: "apt3", kind: "apt", x0: 13, x1: 25.5, z0: -39, z1: -29, face: "+z", h: 7.4, floors: 4, wall: "#EEF0DC" },
+    { id: "apt4", kind: "apt", x0: -50, x1: -40, z0: -14, z1: 12, face: "+x", h: 7.6, floors: 4, wall: "#F6E6D6" },
+    { id: "apt5", kind: "apt", x0: -50, x1: -40, z0: -39, z1: -16, face: "+x", h: 6.4, floors: 3, wall: "#E6DDF3" },
+  ],
+  rival: { x0: -10.9, x1: 2.1, z0: 33, z1: 39 }, // 길 건너 경쟁 PC방 자리 (RIVAL_X ± 6.5, RIVAL_Z ± 3)
+});
+
 // ── 월드 px <-> 3D 씬 좌표 (1 타일 = 1 유닛, 원점 = 월드 중앙) ───────────────
 export function worldToScene(x, y) {
   return { x: (x - WORLD_W / 2) / TILE, z: (y - WORLD_H / 2) / TILE };
@@ -1209,6 +1251,125 @@ function crate(b, x, z, s = 1, pick = null) {
   b.add("box", "std", PALETTE.woodDeep, x, 0.3 * s, z, 0.62 * s, 0.6 * s, 0.62 * s, 0.2, 0, 0, pick);
   b.add("box", "std", PALETTE.woodWarm, x, 0.61 * s, z, 0.56 * s, 0.04 * s, 0.56 * s, 0.2, 0, 0, pick);
   b.add("box", "std", "#B58A68", x, 0.3 * s, z, 0.66 * s, 0.1 * s, 0.66 * s, 0.2);
+}
+
+// 이웃 가게 색 (차양 · 간판 · 문틀). 회색·검정 없이 파스텔 + 한 톤 진한 강조
+const SHOP_LOOK = {
+  flower: { awning: "#F4A7B9", sign: "#E58FA6", trim: "#D98AA0" },
+  mart: { awning: "#9ED4B1", sign: "#6FBF97", trim: "#7CBFA0" },
+  snack: { awning: "#F7A889", sign: "#EE8C6B", trim: "#E39A7A" },
+  laundry: { awning: "#9EC3E0", sign: "#7FA6D3", trim: "#8CB0D8" },
+  cafe: { awning: "#C89F7B", sign: "#A97D5C", trim: "#B58A68" },
+  academy: { awning: "#B8E0D2", sign: "#5FA88B", trim: "#8CC7AE" },
+  house: { awning: "#E8C3A8", sign: "#D9B39A", trim: "#D9B39A" },
+};
+
+/**
+ * 골목 너머 이웃 가게 한 채 (STREET.lots 한 칸). 1층 = 유리 진열창 + 줄무늬 차양 + 간판(업종 아이콘),
+ * 위층 = 창문 줄(주택은 발코니), 카메라에 보이는 옆면에도 창. 글자 없이 모양과 색으로 업종을 읽힌다.
+ */
+function streetShop(b, y0, night, s) {
+  const fz = s.face === "+z";
+  const W = fz ? s.x1 - s.x0 : s.z1 - s.z0;
+  const D = fz ? s.z1 - s.z0 : s.x1 - s.x0;
+  const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
+  // 로컬 (u = 정면 가로, v = 정면에서 바깥쪽, y = 높이) → 월드. +x 정면은 Y축 90° 회전
+  const add = (geo, mat, hex, u, y, v, su, sy, sv) => (fz
+    ? b.add(geo, mat, hex, cx + u, y0 + y, s.z1 + v, su, sy, sv)
+    : b.add(geo, mat, hex, s.x1 + v, y0 + y, cz - u, su, sy, sv, Math.PI / 2));
+  const look = SHOP_LOOK[s.kind] || SHOP_LOOK.house;
+  const h = s.h;
+  const lit = (i) => night && (i * 7 + Math.round(cx + cz)) % 3 !== 0;
+  // 몸체 · 옥상 테두리 · 바닥 띠
+  add("box", "std", s.wall, 0, h / 2, -D / 2, W, h, D);
+  add("box", "std", PALETTE.cream, 0, h + 0.09, -D / 2, W + 0.3, 0.18, D + 0.3);
+  add("box", "std", look.trim, 0, 0.14, 0.03, W, 0.28, 0.06);
+  const shopW = W - 2;
+  if (s.kind === "house" || s.kind === "apt") {
+    // 주택: 1층도 창 + 현관문 + 작은 계단
+    add("box", "std", look.trim, W / 2 - 1.6, 0.95, 0.04, 1.1, 1.9, 0.06);
+    add("box", "std", PALETTE.cream, W / 2 - 1.6, 0.08, 0.45, 1.6, 0.16, 0.8);
+    for (let c = 0; c < 3; c++) {
+      add("box", "std", PALETTE.cream, -W / 2 + 1.4 + c * 2.3, 1.3, 0.03, 1.2, 1.1, 0.05);
+      add("box", lit(c) ? "glow" : "std", lit(c) ? "#FFE3A8" : "#B9CFE6", -W / 2 + 1.4 + c * 2.3, 1.3, 0.06, 1.0, 0.9, 0.03);
+    }
+  } else {
+    // 진열창 + 문
+    add("box", night ? "glow" : "glass", night ? "#FFE9C2" : "#E8F3FF", -0.7, 1.0, 0.05, shopW - 1.6, 1.5, 0.05);
+    add("box", "std", PALETTE.cream, -0.7, 1.78, 0.06, shopW - 1.4, 0.08, 0.08);
+    add("box", "std", look.trim, shopW / 2 - 0.3, 0.95, 0.05, 1.15, 1.9, 0.06);
+    add("box", "glass", "#E8F3FF", shopW / 2 - 0.3, 1.05, 0.09, 0.75, 1.4, 0.02);
+    // 줄무늬 차양 + 물결 가장자리
+    const aw = shopW + 0.8, n = Math.max(4, Math.round(aw / 0.8));
+    for (let i = 0; i < n; i++) {
+      const u = -aw / 2 + (i + 0.5) * (aw / n), hex = i % 2 ? PALETTE.white : look.awning;
+      add("box", "std", hex, u, 2.15, 0.55, aw / n, 0.1, 1.1);
+      add("ball", "plush", hex, u, 2.06, 1.1, aw / n, 0.24, 0.2);
+    }
+    // 간판 + 업종 아이콘 (간판 왼쪽)
+    const signW = Math.min(W - 1.2, 8);
+    add("box", "std", look.sign, 0, 2.78, 0.08, signW, 0.7, 0.14);
+    add("box", night ? "glow" : "std", night ? "#FFF3DA" : PALETTE.white, 0.5, 2.78, 0.16, signW - 1.8, 0.42, 0.03);
+    const iu = -signW / 2 + 0.55;
+    if (s.kind === "mart") {
+      for (let i = 0; i < 3; i++) add("box", "std", [PALETTE.mint, PALETTE.butter, "#F2A97E"][i], iu - 0.2 + i * 0.2, 2.78, 0.2, 0.16, 0.5, 0.04);
+    } else if (s.kind === "snack") {
+      add("ball", "plush", PALETTE.white, iu, 2.7, 0.22, 0.56, 0.3, 0.2);
+      add("box", "std", PALETTE.woodWarm, iu + 0.12, 2.95, 0.24, 0.05, 0.5, 0.04);
+    } else if (s.kind === "flower") {
+      for (let i = 0; i < 3; i++) add("ball", "plush", [PALETTE.pink, PALETTE.butter, PALETTE.lavender][i], iu - 0.18 + i * 0.18, 2.86 - (i % 2) * 0.14, 0.22, 0.24, 0.24, 0.08);
+    } else if (s.kind === "cafe") {
+      add("cyl", "plush", PALETTE.white, iu, 2.76, 0.22, 0.34, 0.38, 0.12);
+      add("ring", "std", PALETTE.white, iu + 0.24, 2.78, 0.22, 0.2, 0.2, 0.2);
+    } else if (s.kind === "laundry") {
+      add("ring", "std", PALETTE.white, iu, 2.78, 0.2, 0.44, 0.44, 0.44);
+      add("ball", "plush", "#CFE3F5", iu, 2.78, 0.2, 0.28, 0.28, 0.06);
+    } else if (s.kind === "academy") {
+      add("box", "std", PALETTE.white, iu - 0.12, 2.78, 0.2, 0.22, 0.44, 0.05);
+      add("box", "std", PALETTE.butter, iu + 0.12, 2.78, 0.2, 0.22, 0.44, 0.05);
+    }
+    // 가게 앞 소품 (골목 안쪽, 벽에 붙여서)
+    if (s.kind === "flower") for (let i = 0; i < 4; i++) {
+      add("cyl", "plush", "#D9A57A", -shopW / 2 + 0.6 + i * 0.9, 0.22, 0.45, 0.5, 0.44, 0.5);
+      add("ball", "plush", [PALETTE.pink, PALETTE.butter, PALETTE.lavender, PALETTE.pink][i], -shopW / 2 + 0.6 + i * 0.9, 0.58, 0.45, 0.6, 0.46, 0.6);
+    }
+    if (s.kind === "mart") add("box", "glass", "#DFF2EA", -shopW / 2 + 0.6, 0.7, 0.4, 0.9, 1.4, 0.6);
+    if (s.kind === "cafe") for (const du of [-1.6, 0.2]) {
+      add("cyl", "plush", PALETTE.white, du, 0.55, 0.9, 0.7, 0.06, 0.7);
+      add("cyl", "plush", "#C2997A", du, 0.28, 0.9, 0.08, 0.56, 0.08);
+    }
+  }
+  // 위층 창 (주택류는 발코니 난간)
+  const balcony = s.kind === "house" || s.kind === "apt" || s.kind === "flower" || s.kind === "laundry";
+  const cols = Math.max(2, Math.floor(W / 2.3));
+  for (let f = 1; f < (s.floors || 1); f++) {
+    const wy = 3.3 + (f - 0.5) * ((h - 3.3) / Math.max(1, (s.floors || 1) - 1));
+    for (let c = 0; c < cols; c++) {
+      const u = -W / 2 + (c + 0.5) * (W / cols), on = lit(f * 5 + c);
+      add("box", "std", PALETTE.cream, u, wy, 0.03, 1.2, 1.0, 0.05);
+      add("box", on ? "glow" : "std", on ? "#FFE3A8" : "#B9CFE6", u, wy, 0.06, 1.0, 0.82, 0.03);
+      if (balcony) {
+        add("box", "std", PALETTE.cream, u, wy - 0.5, 0.3, 1.5, 0.08, 0.6);
+        add("box", "std", look.trim, u, wy - 0.28, 0.58, 1.5, 0.36, 0.05);
+      }
+    }
+  }
+  // 카메라에 보이는 옆면 창 (+z 정면은 +x 옆면, +x 정면은 +z 옆면)
+  const sideU = fz ? W / 2 + 0.02 : -W / 2 - 0.02;
+  for (let f = 0; f < (s.floors || 1); f++) {
+    const wy = f === 0 ? 1.3 : 3.3 + (f - 0.5) * ((h - 3.3) / Math.max(1, (s.floors || 1) - 1));
+    for (let v = -1.5; v > -D + 1; v -= 2.6) {
+      const on = lit(f * 3 + Math.round(-v));
+      add("box", on ? "glow" : "std", on ? "#FFE3A8" : "#B9CFE6", sideU, wy, v, 0.05, 0.82, 1.0);
+    }
+  }
+  // 옥상: 물탱크 · 실외기 · (카페·꽃집) 옥상 화분
+  add("cyl", "std", PALETTE.white, W / 2 - 1.4, h + 0.7, -D + 1.6, 1.1, 1.0, 1.1);
+  add("cone", "std", look.trim, W / 2 - 1.4, h + 1.32, -D + 1.6, 1.16, 0.26, 1.16);
+  add("box", "std", "#E7DED6", -W / 2 + 1.5, h + 0.42, -D / 2, 1.2, 0.66, 0.8);
+  if (s.kind === "cafe" || s.kind === "flower") {
+    for (let i = 0; i < 3; i++) add("bush", "plush", i % 2 ? PALETTE.leaf : PALETTE.leafDeep, -W / 2 + 1.2 + i * 1.3, h + 0.5, -0.8, 1.0, 0.7, 1.0);
+  }
 }
 
 function trafficCone(b, x, z) {
@@ -1860,7 +2021,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#F5F3EF");
-  const cam = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+  const cam = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 700);
 
   const staticBatch = new Batch(scene, { dynamic: false });
   const dynBatch = new Batch(scene, { dynamic: true });
@@ -2005,7 +2166,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const halfW = halfH * (camera.vw / camera.vh);
     cam.left = -halfW; cam.right = halfW; cam.top = halfH; cam.bottom = -halfH;
     cam.updateProjectionMatrix();
-    const dist = 60;
+    const dist = 220; // 정사영이라 거리는 화면 크기와 무관. 멀리 둬야 줌아웃 때 화면 아래(카메라 쪽) 땅이 근평면에 잘리지 않는다
     _camOffset.set(Math.sin(camera.az) * Math.cos(camera.el), Math.sin(camera.el), Math.cos(camera.az) * Math.cos(camera.el)).multiplyScalar(dist);
     cam.position.set(camera.target.x + _camOffset.x, _camOffset.y, camera.target.z + _camOffset.z);
     cam.lookAt(camera.target.x, 0, camera.target.z);
@@ -2245,21 +2406,24 @@ export function createTycoonRenderer(canvas, opts = {}) {
   /** 매장 밖 "길모퉁이": 앞·오른쪽 보도 + 차도 + 횡단보도 + 가로수·가로등 + 이웃 건물 (허공 대신 장소감) */
   function exterior(b, phase, y0 = 0) {
     const night = phase === "night";
-    // 지면 (세이지 잔디) · 보도 · 차도
-    b.add("box", "std", "#D5E6CF", 6, y0 - 0.45, 4, 110, 0.5, 90);
-    b.add("box", "std", "#EFE6DC", 2, y0 - 0.12, 20.4, 60, 0.24, 5.2);
-    b.add("box", "std", "#EFE6DC", 28.6, y0 - 0.12, 0, 5.2, 0.24, 46);
-    b.add("box", "std", "#BDB4C8", 2, y0 - 0.17, 26.6, 74, 0.1, 7.2);
-    b.add("box", "std", "#BDB4C8", 34.8, y0 - 0.17, -2, 7.2, 0.1, 64);
-    for (let i = -28; i <= 36; i += 3.2) b.add("box", "std", PALETTE.butter, i, y0 - 0.11, 26.6, 1.6, 0.02, 0.18);
-    for (let i = -28; i <= 22; i += 3.2) b.add("box", "std", PALETTE.butter, 34.8, y0 - 0.11, i, 0.18, 0.02, 1.6);
-    // 보도 블록 줄눈 + 연석
+    // 지면 (세이지 잔디) · 차도 · 보도 · 골목 — 전부 STREET 표 한 곳에서 (건물이 길 위에 올라가지 않게)
+    b.add("box", "std", "#D5E6CF", 0, y0 - 0.45, 0, 600, 0.5, 600);
+    const rect = (r, hex, y, hgt) => b.add("box", "std", hex, (r.x0 + r.x1) / 2, y0 + y, (r.z0 + r.z1) / 2, r.x1 - r.x0, hgt, r.z1 - r.z0);
+    for (const r of STREET.roads) rect(r, "#BDB4C8", -0.17, 0.1);
+    for (const r of STREET.walks) rect(r, "#EFE6DC", -0.12, 0.24);
+    for (const r of STREET.alleys) rect(r, "#E6DBD0", -0.1, 0.2);
+    // 차선 (교차로 안은 비운다)
+    for (let x = -150; x <= 160; x += 3.2) if (x < 29.5 || x > 40) b.add("box", "std", PALETTE.butter, x, y0 - 0.11, 26.6, 1.6, 0.02, 0.18);
+    for (let z = -150; z <= 160; z += 3.2) if (z < 21.5 || z > 31.7) b.add("box", "std", PALETTE.butter, 34.8, y0 - 0.11, z, 0.18, 0.02, 1.6);
+    // 보도 블록 줄눈 + 연석 (차도와 닿는 보도 가장자리마다)
     for (let x = -27; x <= 30; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.005, 20.4, 0.06, 0.02, 5.1);
-    for (let z = -20; z <= 22; z += 2) b.add("box", "std", "#E2D6CA", 28.6, y0 + 0.005, z, 5.1, 0.02, 0.06);
-    b.add("box", "std", PALETTE.cream, 2, y0 - 0.06, 23.05, 60, 0.12, 0.2);
-    b.add("box", "std", PALETTE.cream, 31.25, y0 - 0.06, 0, 0.2, 0.12, 46);
-    // 횡단보도 (모퉁이)
+    for (let z = -30; z <= 16; z += 2) b.add("box", "std", "#E2D6CA", 28.6, y0 + 0.005, z, 5.1, 0.02, 0.06);
+    const curb = (x0, x1, z0, z1) => b.add("box", "std", PALETTE.cream, (x0 + x1) / 2, y0 - 0.06, (z0 + z1) / 2, Math.max(0.2, x1 - x0), 0.12, Math.max(0.2, z1 - z0));
+    curb(-300, 31.2, 23, 23); curb(38.4, 300, 23, 23); curb(-300, 31.2, 30.2, 30.2); curb(38.4, 300, 30.2, 30.2);
+    curb(31.2, 31.2, -300, 23); curb(31.2, 31.2, 30.2, 300); curb(38.4, 38.4, -300, 23); curb(38.4, 38.4, 30.2, 300);
+    // 횡단보도 (모퉁이 양쪽: 앞 차도 · 옆 차도)
     for (let i = 0; i < 6; i++) b.add("box", "std", PALETTE.white, 28.6, y0 - 0.1, 24 + i * 0.8 + 0.4, 4.4, 0.02, 0.45);
+    for (let i = 0; i < 8; i++) b.add("box", "std", PALETTE.white, 31.8 + i * 0.85, y0 - 0.1, 20.4, 0.45, 0.02, 4.4);
     // 가로수 · 가로등 · 벤치 · 우체통 (부드러운 몽글 봉제 수관 + 원형 접지 그림자)
     for (const [x, z] of [[-20, 20.8], [-11, 20.8], [9, 20.8], [18, 20.8], [28.8, 10], [28.8, -2], [28.8, -12]]) {
       softShadow(b, x, z, 2.2, 2.2, y0 + 0.015);
@@ -2279,25 +2443,28 @@ export function createTycoonRenderer(canvas, opts = {}) {
     softShadow(b, 12.4, 22.2, 0.95, 0.95, y0 + 0.015);
     b.add("cyl", "plush", "#F299A8", 12.4, y0 + 0.52, 22.2, 0.56, 1.04, 0.56);
     b.add("ball", "plush", "#E88698", 12.4, y0 + 1.05, 22.2, 0.62, 0.36, 0.62);
-    // 이웃 건물 (왼쪽·뒤쪽, 낮은 파스텔 블록 + 창문 줄)
-    // 매장보다 낮게(주인공은 매장) · 따뜻한 파스텔 (회색 금지)
-    const blocks = [
-      [-33, 2, 12, 3.4, 14, "#EBD7F2"], [-33, -12, 12, 4.2, 12, "#FBDCCB"], [-31, 14, 8, 2.8, 8, "#D2EEDF"],
-      [-14, -24, 18, 3.8, 12, "#F9D7E4"], [8, -24, 16, 4.6, 12, "#DCE3F7"], [27, -24, 14, 3.2, 12, "#FBEBC4"],
-    ];
-    for (const [x, z, w, h, d, hex] of blocks) {
-      b.add("box", "std", hex, x, y0 + h / 2, z, w, h, d);
-      b.add("box", "std", PALETTE.cream, x, y0 + h + 0.08, z, w + 0.3, 0.16, d + 0.3);
-      const rows = Math.max(1, Math.floor((h - 1) / 1.6));
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < Math.floor(w / 2.2); c++) {
-          const wx = x - w / 2 + 1.3 + c * 2.2;
-          const lit = night && ((c * 7 + r * 3 + Math.round(x)) % 3 !== 0);
-          b.add("box", lit ? "glow" : "std", lit ? "#FFE3A8" : "#B9CFE6", wx, y0 + 1.2 + r * 1.6, z + d / 2 + 0.02, 0.9, 0.9, 0.05);
-          b.add("box", lit ? "glow" : "std", lit ? "#FFE3A8" : "#B9CFE6", x + w / 2 + 0.02, y0 + 1.2 + r * 1.6, z - d / 2 + 1.3 + c * 2.2 * (d / w), 0.05, 0.9, 0.9);
-        }
-      }
+    // 길 건너 보도 가로수 (경쟁점 자리 앞은 비운다) · 옆 차도 건너 작은 공원
+    for (const [x, z] of [[-26, 31.6], [-17, 31.6], [10, 31.6], [20, 31.6], [45, -16], [48.5, -6], [44.8, 4], [50, 12], [53, -24],
+      [-48, -44], [-38, -45], [-28, -44], [-18, -45.5], [-8, -44], [2, -45], [12, -44], [22, -45], [-56, -30], [-55, -18], [-56, -4], [-55, 8]]) {
+      softShadow(b, x, z, 2.2, 2.2, y0 + 0.015);
+      b.add("cyl", "plush", "#C2997A", x, y0 + 0.9, z, 0.24, 1.8, 0.24);
+      b.add("bush", "plush", PALETTE.leafDeep, x, y0 + 2.2, z, 2.0, 1.68, 2.0, x);
+      b.add("bush", "plush", PALETTE.leaf, x + 0.35, y0 + 2.75, z - 0.2, 1.32, 1.08, 1.32, z);
     }
+    for (let i = 0; i < 26; i++) b.add("bush", "plush", i % 2 ? PALETTE.leaf : PALETTE.leafDeep, 42.6, y0 + 0.5, -26 + i * 1.6, 1.4, 1.0, 1.4, i);
+    for (const [x, z, hex] of [[46.5, -1, PALETTE.pink], [47.4, -0.4, PALETTE.butter], [46.9, 0.2, PALETTE.lavender], [51, 6, PALETTE.pink], [51.8, 6.6, PALETTE.butter]]) {
+      b.add("disc", "plush", "#C9A98A", x, y0 + 0.06, z, 1.1, 0.1, 1.1);
+      b.add("ball", "plush", hex, x, y0 + 0.32, z, 0.5, 0.42, 0.5);
+    }
+    // 옆 보도 버스 정류장 (모퉁이 가까이)
+    b.add("box", "std", PALETTE.lavender, 29.9, y0 + 2.3, 13.2, 1.6, 0.14, 3.4);
+    for (const dz of [-1.5, 1.5]) b.add("box", "std", "#8E84A4", 30.5, y0 + 1.15, 13.2 + dz, 0.1, 2.3, 0.1);
+    b.add("box", "glass", "#E8F3FF", 29.15, y0 + 1.3, 13.2, 0.05, 1.7, 3.2);
+    b.add("box", "std", PALETTE.woodWarm, 29.6, y0 + 0.5, 13.2, 0.5, 0.1, 2.4);
+    b.add("cyl", "std", "#8E84A4", 30.7, y0 + 1.3, 15.5, 0.06, 2.6, 0.06);
+    b.add("cyl", "std", PALETTE.mint, 30.7, y0 + 2.6, 15.5, 0.5, 0.06, 0.5, 0, Math.PI / 2);
+    // 골목 너머 상가 (뒤·왼쪽) — 정면이 카메라 쪽을 향하는 1층 가게 + 위층
+    for (const s of STREET.lots) streetShop(b, y0, night, s);
   }
 
   /**
@@ -2313,9 +2480,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   const RIVAL_X = -4.4, RIVAL_Z = 36;
   function rivalBuilding(b, rv, night, day) {
     if (!rv || rv.disabled || rv.status === "none") return;
-    // 건너편 보도
-    b.add("box", "std", "#EFE6DC", 2, -0.12, 31.6, 74, 0.24, 2.6);
-    b.add("box", "std", PALETTE.cream, 2, -0.06, 30.35, 74, 0.12, 0.2);
+    // 건너편 보도는 exterior() 의 STREET.walks.far 가 늘 그린다
     const x = RIVAL_X, z = RIVAL_Z, w = 13, d = 6, front = z - d / 2;
     softShadow(b, x, z, w + 1.5, d + 1.5);
     if (rv.status === "announced") {

@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { createCleanState, bossSkin, DEFAULT_AVATAR, ZONES, WORLD_W, WORLD_H } from "../public/tycoon-engine.mjs";
 import { AVATAR_WARDROBE } from "../public/tycoon-wardrobe.mjs";
 import {
-  MAX_PIXEL_RATIO, PALETTE, SPECIES_BODY, worldToScene, sceneToWorld, seatLayout, lookForAvatar, drawCuteFace,
+  MAX_PIXEL_RATIO, PALETTE, SPECIES_BODY, STREET, worldToScene, sceneToWorld, seatLayout, lookForAvatar, drawCuteFace,
 } from "../public/tycoon-renderer.js";
 
 const root = new URL("../", import.meta.url);
@@ -46,6 +46,32 @@ test("3D renderer: every seat gets a desk, monitor facing the chair and a chair 
       assert.ok(toMonitor < 0 && toMonitor > -L.depth / 2, `${seat.id} monitor stays on the desk`);
     }
   }
+});
+
+test("3D renderer: street layout — no building sits on a road, sidewalk, alley, the store or another building", () => {
+  const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
+  const ground = [...STREET.roads, ...STREET.walks, ...STREET.alleys];
+  const buildings = [...STREET.lots, { id: "rival", ...STREET.rival }];
+  for (const lot of buildings) {
+    assert.ok(lot.x0 < lot.x1 && lot.z0 < lot.z1, `${lot.id} is a real rectangle`);
+    for (const g of ground) assert.ok(!overlap(lot, g), `${lot.id} overlaps ${g.id}`);
+    assert.ok(!overlap(lot, STREET.store), `${lot.id} overlaps the store`);
+    for (const other of buildings) if (other !== lot) assert.ok(!overlap(lot, other), `${lot.id} overlaps ${other.id}`);
+  }
+  for (const r of STREET.roads) assert.ok(!overlap(r, STREET.store), `road ${r.id} runs through the store`);
+  // 매장 앞·오른쪽 보도가 매장에 붙어 있고, 차도가 그 바깥에 붙어 있다 (틈·겹침 없음)
+  const walk = (id) => STREET.walks.find((w) => w.id === id), road = (id) => STREET.roads.find((r) => r.id === id);
+  assert.equal(walk("front").z1, road("front").z0);
+  assert.equal(walk("side").x1, road("side").x0);
+  // 경쟁점 자리와 렌더러 상수가 같은 곳
+  const m = src.match(/const RIVAL_X = (-?[\d.]+), RIVAL_Z = (-?[\d.]+)/);
+  assert.ok(m);
+  assert.ok(Math.abs((STREET.rival.x0 + STREET.rival.x1) / 2 - Number(m[1])) < 1e-9);
+  assert.ok(Math.abs((STREET.rival.z0 + STREET.rival.z1) / 2 - Number(m[2])) < 1e-9);
+  // 이웃 건물은 STREET.lots 로만 그린다 (손으로 넣은 좌표 상자 금지)
+  assert.match(src, /for \(const s of STREET\.lots\) streetShop\(b, y0, night, s\)/);
+  assert.ok(!/const blocks = \[/.test(src));
+  assert.ok(new Set(STREET.lots.map((l) => l.kind)).size >= 6, "neighbours are different kinds of shops");
 });
 
 test("3D renderer: rabbit owner by default, animal customers (bear/cat/squirrel) for human wardrobe codes", () => {
