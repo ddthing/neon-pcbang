@@ -19,11 +19,12 @@ import * as THREE from "./vendor/three/three.min.js";
 import { AVATAR_WARDROBE, normalizeAvatarCode } from "./tycoon-wardrobe.mjs";
 import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, COUNTER_CHECKOUT_POINT, KIOSK_POINT,
-  ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, canPlaceFurniture, bossSkin, hasAutoCheckout,
+  ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, bossSkin, hasAutoCheckout,
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, isFloor2Unlocked, STOVE_POINT,
   activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel,
 } from "./tycoon-engine.mjs";
 import { floorOf, wallOf } from "./tycoon-interior.mjs";
+import { furnitureFootprint, furnitureRotation } from "./tycoon-pathfind.mjs";
 import { facilityUpgradeCost } from "./tycoon-floors.mjs";
 import { computeNoise } from "./tycoon-noise.mjs";
 import { iconSVG, hasIcon } from "./pixel-icons.mjs";
@@ -1173,6 +1174,8 @@ class Batch {
     this.dynamic = dynamic;
     this.parts = new Map();
     this.parent = null; // 계층 변환 (캐릭터 루트)
+    this.furniturePick = null;
+    this.furnitureGhost = false;
   }
 
   part(geoName, matName) {
@@ -1213,14 +1216,14 @@ class Batch {
 
   /** 상자/원통 등 한 조각 추가. pick 이 있으면 Raycaster 피킹 대상 */
   add(geoName, matName, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null) {
-    const p = this.part(geoName, matName);
+    const p = this.part(geoName, this.furnitureGhost ? "ghost" : matName);
     this.ensure(p, p.count + 1);
     compose(_local, x, y, z, sx, sy, sz, ry, rx, rz);
     if (this.parent) _world.multiplyMatrices(this.parent, _local);
     else _world.copy(_local);
     p.mesh.setMatrixAt(p.count, _world);
     p.mesh.setColorAt(p.count, col(hex));
-    p.picks[p.count] = pick;
+    p.picks[p.count] = this.furniturePick || pick;
     p.count += 1;
   }
 
@@ -1510,6 +1513,19 @@ function trafficCone(b, x, z) {
 }
 
 /** 배치 가구 (FURNITURE_CATALOG) 로우폴리 모형 */
+function positionedFurniture(b, def, tx, ty, rot, mat = "std", pick = null) {
+  const { w, h } = furnitureFootprint(def, rot);
+  const cx = SX((tx + w / 2) * TILE), cz = SZ((ty + h / 2) * TILE);
+  compose(_root, cx, 0, cz, 1, 1, 1, furnitureRotation(rot) * Math.PI / 2);
+  b.parent = _root;
+  b.furniturePick = pick;
+  b.furnitureGhost = mat === "ghost";
+  furnitureModel(b, def.id, 0, 0, def.w, def.h, mat);
+  b.parent = null;
+  b.furniturePick = null;
+  b.furnitureGhost = false;
+}
+
 function furnitureModel(b, itemId, cx, cz, w, d, mat = "std") {
   const M = mat;
   const P = mat === "std" ? "plush" : mat;
@@ -3268,12 +3284,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", toFloor === 2 ? PALETTE.mint : PALETTE.lavender, sx + 1.05, 1.0, sz, 0.1, 0.1, 1.9, 0, 0.35);
   }
 
-  function placedFurniture(b, state) {
+  function placedFurniture(b, state, movingUid) {
     for (const f of state.placedFurniture || []) {
+      if (f.uid === movingUid) continue;
       const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
       if (!def) continue;
-      const cx = SX((f.tx + def.w / 2) * TILE), cz = SZ((f.ty + def.h / 2) * TILE);
-      furnitureModel(b, f.itemId, cx, cz, def.w, def.h);
+      positionedFurniture(b, def, f.tx, f.ty, f.rot, "std", { kind: "furniture", uid: f.uid });
     }
   }
 
@@ -3334,7 +3350,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
-  function rebuildStatic(state, phase, unlockedSet) {
+  function rebuildStatic(state, phase, unlockedSet, preview, movingUid) {
     staticBatch.begin();
     const b = staticBatch;
     if (state.activeFloor === 2) {
@@ -3349,16 +3365,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
       rivalBuilding(b, state.rival, phase === "night", state.day || 1);
       const cb = COUNTER_BOX;
       const plates = [...ZONES.map((z) => z.rect), cb];
-      lobbyFloor(b, floorOf(state, "lobby"), plates);
+      const displayedFloor = (id) => preview?.areaId === id ? preview.styleId : floorOf(state, id);
+      lobbyFloor(b, displayedFloor("lobby"), plates);
       for (const z of ZONES) {
-        if (unlockedSet.has(z.id)) zoneFloor(b, z.rect, floorOf(state, z.id), z.id);
+        if (unlockedSet.has(z.id)) zoneFloor(b, z.rect, displayedFloor(z.id), z.id);
         else zonePlate(b, z.rect, LOCKED_FLOOR, "#D9CAB8");
       }
       zonePlate(b, cb, KITCHEN_FLOOR, "#D8CCD6");
-      shellWalls(b, phase, state.shopName || "", wallOf(state));
+      shellWalls(b, phase, state.shopName || "", preview && preview.areaId === null ? preview.styleId : wallOf(state));
       seatsAndZones(b, state, unlockedSet, phase === "night");
       lobbyProps(b, state);
-      placedFurniture(b, state);
+      placedFurniture(b, state, movingUid);
     }
     staticBatch.end();
     layerStats.staticBuilds += 1;
@@ -3510,7 +3527,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
-  function render(state, { buildItemId = null, hoverTile = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false } = {}) {
+  function render(state, { decorate = false, furnitureDraft = null, movingFurnitureUid = null, previewInterior = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false } = {}) {
     if (disposed) return;
     const frameStart = performance.now();
     const dt = lastNow == null ? 1 / 60 : Math.min(0.1, Math.max(0, (now - lastNow) / 1000));
@@ -3534,7 +3551,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     ZONES.forEach((z, i) => { if (!unlockedSet.has(z.id) && state.gold >= z.cost) affordBits |= 1 << i; });
     const f2 = state.floors?.[2];
     const f2Key = floor === 2 ? FLOOR2_FACILITIES.map((d) => `${d.id}${f2?.facilities?.[d.id] || 0}${state.gold >= facilityUpgradeCost(d, 0) ? "a" : ""}`).join("") : "";
-    const furnKey = (state.placedFurniture || []).map((f) => `${f.itemId}@${f.tx},${f.ty}`).join(";");
+    const furnKey = (state.placedFurniture || []).map((f) => `${f.uid}:${f.itemId}@${f.tx},${f.ty},${furnitureRotation(f.rot)}`).join(";");
     const tierKey = ZONES.map((z) => `${state.zonePcTier?.[z.id] || 1}${seatExpansionLevel(state, z)}`).join("");
     const rv = state.rival;
     const rivalPromo = rv?.promo && rv.promo.until >= (state.day || 1) ? rv.promo.kind : "";
@@ -3551,8 +3568,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${[...unlockedSet].sort().join(",")}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${JSON.stringify(state.interior?.floors || {})}`;
-    if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet); }
+    const key = `${floor}|${phase}|${[...unlockedSet].sort().join(",")}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${JSON.stringify(state.interior?.floors || {})}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 배경 톤 (낮 / 노을 / 밤 / 정전 — 순흑 금지)
     const blackout = Boolean(state.blackout);
@@ -3580,7 +3597,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       camera.target.z = fr ? SZ(fr.y + fr.h / 2) : SZ(boss.y);
       camera.centered = true;
       camera.followBoss = false;
-    } else if (camera.followBoss || bossMoving) {
+    } else if (!decorate && (camera.followBoss || bossMoving)) {
       if (bossMoving) camera.followBoss = true;
       const k = 1 - Math.exp(-8.5 * dt);
       camera.target.x += (SX(boss.x) - camera.target.x) * k;
@@ -3718,16 +3735,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
 
     // 배치 모드: 격자 + 미리보기
-    if (buildItemId && floor === 1) {
-      for (let tx = 2; tx <= GRID_COLS - 2; tx += 2) b.add("box", "ghost", "#8F79B8", SX(tx * TILE), 0.04, (SZ(4 * TILE) + SZ((GRID_ROWS - 2) * TILE)) / 2, 0.07, 0.01, (GRID_ROWS - 6), 0);
-      for (let ty = 4; ty <= GRID_ROWS - 2; ty += 2) b.add("box", "ghost", "#8F79B8", 0, 0.04, SZ(ty * TILE), GRID_COLS - 4, 0.01, 0.07);
-      if (hoverTile) {
-        const def = FURNITURE_CATALOG.find((f) => f.id === buildItemId);
-        const valid = canPlaceFurniture(state, buildItemId, hoverTile.tx, hoverTile.ty);
-        const w = def?.w || 1, h = def?.h || 1;
-        const cx = SX((hoverTile.tx + w / 2) * TILE), cz = SZ((hoverTile.ty + h / 2) * TILE);
+    if (decorate && !previewInterior && floor === 1) {
+      for (let tx = 2; tx <= GRID_COLS - 2; tx++) b.add("box", "ghost", "#A69CAC", SX(tx * TILE), 0.04, (SZ(4 * TILE) + SZ((GRID_ROWS - 2) * TILE)) / 2, 0.03, 0.01, GRID_ROWS - 6);
+      for (let ty = 4; ty <= GRID_ROWS - 2; ty++) b.add("box", "ghost", "#A69CAC", 0, 0.04, SZ(ty * TILE), GRID_COLS - 4, 0.01, 0.03);
+      if (furnitureDraft) {
+        const { def, tx, ty, rot, valid } = furnitureDraft;
+        const { w, h } = furnitureFootprint(def, rot);
+        const cx = SX((tx + w / 2) * TILE), cz = SZ((ty + h / 2) * TILE);
         b.add("box", "ghost", valid ? "#84C99B" : "#EB7680", cx, 0.05, cz, w, 0.06, h);
-        if (valid) furnitureModel(b, buildItemId, cx, cz, w, h, "ghost");
+        positionedFurniture(b, def, tx, ty, rot, "ghost");
       }
     }
 
@@ -3744,7 +3760,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         badge("reserved", "tv3-label is-gold", "<span>단체 예약석 (19시)</span>", (x0 + x1) / 2, 1.2, z0 + 0.6);
       }
     }
-    if (floor === 1 && ((showNoise && !hideBadges) || buildItemId)) {
+    if (floor === 1 && showNoise && !hideBadges) {
       const noise = computeNoise(state);
       for (const z of ZONES) {
         const n = noise[z.id];
@@ -3774,12 +3790,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
 
     // 상호작용 하이라이트 링 · 조리 대기 표시
-    if (nearestInteractable && !buildItemId && !hideBadges) {
+    if (nearestInteractable && !decorate && !hideBadges) {
       const pulse = 1 + Math.sin(now / 180) * 0.08;
       b.add("ring", "ghost", PALETTE.butter, SX(nearestInteractable.x), 0.05, SZ(nearestInteractable.y), 1.5 * pulse, 1.5 * pulse, 1.5 * pulse, 0, Math.PI / 2);
       badge("interact", "tv3-key", "<b>E</b>", SX(nearestInteractable.x), 2.4, SZ(nearestInteractable.y), { dy: -18 });
     }
-    if (floor === 1 && bubbles.some((bb) => bb.kind === "order" || bb.kind === "vip") && !buildItemId) {
+    if (floor === 1 && bubbles.some((bb) => bb.kind === "order" || bb.kind === "vip") && !decorate) {
       const cb = COUNTER_BOX;
       const blink = Math.floor(now / 260) % 2 === 0;
       b.add("box", "ghost", blink ? "#FFE082" : "#FFD166", SX(cb.x + 40), 1.3, SZ(cb.y + 62), 2.2, 0.06, 1.1);
@@ -3893,11 +3909,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
   let lastState = null;
   const renderWithState = (state, opts) => { lastState = state; render(state, opts); };
 
-  function hitTest(clientX, clientY) {
+  function hitTest(clientX, clientY, furnitureOnly = false) {
     const rect = canvas.getBoundingClientRect();
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
-    for (let i = hitTargets.length - 1; i >= 0; i--) {
+    for (let i = furnitureOnly ? -1 : hitTargets.length - 1; i >= 0; i--) {
       const h = hitTargets[i];
       if (sx >= h.x && sx <= h.x + h.w && sy >= h.y && sy <= h.y + h.h) return h;
     }
@@ -3912,6 +3928,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const part = hit.object.userData.part;
       const pick = part?.picks[hit.instanceId];
       if (!pick) continue;
+      if (furnitureOnly) {
+        if (pick.kind === "furniture") return pick;
+        continue;
+      }
+      if (pick.kind === "furniture") continue;
       if (pick.kind === "seat") {
         const ss = state?.seatStates?.[pick.seatId];
         if (ss?.need || (ss?.dirty && !ss?.occupantId)) return { kind: "seat-task", seatId: pick.seatId };
@@ -4020,6 +4041,14 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
   return {
     camera,
+    saveCamera: () => {
+      const { target, az, el, zoom, zoomGoal, followBoss, centered, userZoom, zoomInit } = camera;
+      const position = { ...target };
+      return () => {
+        Object.assign(camera, { target: position, az, el, zoom, zoomGoal, followBoss, centered, userZoom, zoomInit });
+        applyCamera();
+      };
+    },
     resetSmartCamera,
     setCameraMode,
     getCameraInfo,

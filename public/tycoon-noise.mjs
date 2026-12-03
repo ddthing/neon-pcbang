@@ -7,6 +7,7 @@ import { ZONES, TILE, FURNITURE_CATALOG, getSeatDef, activeZoneSeats } from "./t
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { noiseSensitivity, zoneEmitMult, bumpSat } from "./tycoon-market.mjs";
 import { floorEmitMult } from "./tycoon-interior.mjs";
+import { furnitureFootprint } from "./tycoon-pathfind.mjs";
 
 const N = () => BALANCE.noise;
 
@@ -34,7 +35,8 @@ export function segmentHitsRect(p0, p1, r) {
 
 function furnitureRect(f) {
   const def = FURNITURE_CATALOG.find((x) => x.id === f.itemId);
-  return { x: f.tx * TILE, y: f.ty * TILE, w: (def?.w || 1) * TILE, h: (def?.h || 1) * TILE, def };
+  const { w, h } = furnitureFootprint(def, f.rot);
+  return { x: f.tx * TILE, y: f.ty * TILE, w: w * TILE, h: h * TILE, def };
 }
 
 export function zoneContaining(px, py) {

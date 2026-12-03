@@ -110,14 +110,15 @@ test("saves: old saves keep their look, junk is cleaned, new state round-trips",
 
 test("renderer and UI: floors and walls follow state, the build sheet sells them", () => {
   const r = read("public/tycoon-renderer.js");
-  assert.match(r, /lobbyFloor\(b, floorOf\(state, "lobby"\)/);
-  assert.match(r, /zoneFloor\(b, z\.rect, floorOf\(state, z\.id\)/);
+  assert.match(r, /lobbyFloor\(b, displayedFloor\("lobby"\)/);
+  assert.match(r, /preview\?\.areaId === id \? preview.styleId : floorOf\(state, id\)/);
+  assert.match(r, /zoneFloor\(b, z\.rect, displayedFloor\(z\.id\)/);
   assert.match(r, /shellWalls\([^)]*wallOf\(state\)\)/);
   assert.match(r, /JSON\.stringify\(state\.interior\?\.floors/, "static rebuild key includes the interior");
   for (const f of FLOOR_STYLES) if (!["plain", "pastel", "carpet"].includes(f.id)) assert.ok(r.includes(`${f.id}: {`), `FLOOR_LOOK.${f.id}`);
   for (const w of WALL_STYLES) assert.ok(new RegExp(`\\b${w.id}: \\{`).test(r), `WALL_LOOK.${w.id}`);
   const ui = read("public/tycoon-v2.js");
   assert.match(ui, /renderInteriorShop\(body\)/);
-  assert.match(ui, /buyFloor\(state, interiorArea, f\.id\)/);
-  assert.match(ui, /buyWallpaper\(state, w\.id\)/);
+  assert.match(ui, /buyFloor\(state, areaId, styleId\)/);
+  assert.match(ui, /buyWallpaper\(state, styleId\)/);
 });

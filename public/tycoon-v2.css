@@ -597,16 +597,23 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   bottom: calc(var(--dock-h) + 22px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: var(--z-hud);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px 6px 14px;
-  border-radius: var(--radius-pill);
-  max-width: calc(100vw - 24px);
+  display: grid;
+  gap: 6px;
+  width: min(480px, calc(100vw - 24px));
+  padding: 8px;
+  border-radius: var(--radius-panel);
   font-size: 12px;
   font-weight: 600;
 }
-#tv2-build-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.tv2-build-tray, .tv2-build-actions { display: flex; gap: 6px; }
+.tv2-build-tray { overflow-x: auto; padding: 2px; }
+.tv2-build-tray > * { flex: none; }
+.tv2-build-actions { flex-wrap: wrap; align-items: center; }
+.tv2-build-actions .tv2-btn:last-child { margin-inline-start: auto; }
+.tv2-build-label { margin: 0; padding-inline: 4px; }
+.tv2-buildbar .tv2-btn, .tv2-buildbar select { min-height: 44px; }
+.tv2-buildbar select { max-width: 100%; }
+#tycoon-v2-root.is-decorating :is(.tv2-coach, .tv2-event) { display: none; }
 
 /* ═════════ 손님 대화창 ═════════ */
 .tv2-dialogue {

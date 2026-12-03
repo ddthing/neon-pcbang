@@ -20,6 +20,15 @@ const DIRS = [
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+export const furnitureRotation = (rot) => Number.isInteger(rot) && rot >= 0 && rot < 4 ? rot : 0;
+
+export function furnitureFootprint(def, rot) {
+  const w = def?.w || 1, h = def?.h || 1;
+  return furnitureRotation(rot) % 2 ? { w: h, h: w } : { w, h };
+}
+
+export const blocksFurnitureWalk = (def) => def && def.category !== "rug" && def.id !== "partition" && def.id !== "partition2";
+
 export function worldToTile(x, y) {
   return {
     tx: clamp(Math.floor(x / TILE), 0, COLS - 1),
@@ -112,13 +121,11 @@ export function buildNavGrid(state, layout) {
   }
 
   // 4. 배치된 입체 가구 (rug 와 통로용 방음 파티션은 통과 가능, 일반 prop 만 차단)
-  const PASSABLE_PROPS = new Set(["partition", "partition2"]);
   const furnMap = new Map((furnitureCatalog || []).map((f) => [f.id, f]));
   for (const p of state?.placedFurniture || []) {
     const def = furnMap.get(p.itemId);
-    if (!def || def.category === "rug" || PASSABLE_PROPS.has(p.itemId)) continue;
-    const w = def.w || 1;
-    const h = def.h || 1;
+    if (!blocksFurnitureWalk(def)) continue;
+    const { w, h } = furnitureFootprint(def, p.rot);
     for (let dy = 0; dy < h; dy++) {
       for (let dx = 0; dx < w; dx++) {
         const tx = p.tx + dx;
@@ -345,7 +352,7 @@ const GRID_CACHE = new WeakMap();
 export function navGridKey(state) {
   const zones = (state?.unlockedZones || ["starter"]).join(",");
   const props = (state?.placedFurniture || [])
-    .map((f) => `${f.itemId}:${f.tx},${f.ty}`)
+    .map((f) => `${f.itemId}:${f.tx},${f.ty},${furnitureRotation(f.rot)}`)
     .join("|");
   return `${zones}#${props}`;
 }

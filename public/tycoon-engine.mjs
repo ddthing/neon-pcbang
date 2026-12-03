@@ -17,7 +17,7 @@ import {
 } from "./tycoon-staffmgmt.mjs";
 import { freshSnack, orderCost, pickRecipe, setFollowUp, rollTrends, snackOvernight } from "./tycoon-snackbar.mjs";
 import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects, restoreBlackout } from "./tycoon-events.mjs";
-import { getNavGrid, findPath, isWalkablePixel } from "./tycoon-pathfind.mjs";
+import { getNavGrid, findPath, isWalkablePixel, furnitureFootprint, furnitureRotation, blocksFurnitureWalk } from "./tycoon-pathfind.mjs";
 import {
   CROWDS, TOWN_CROWD, CURFEW_MINUTES, gameDef, dayPartAt, districtOf, freshMarket, ensureMarket,
   rollArrival, seatAffinity, seatFit, partRate, marketOvernight, bumpSat,
@@ -433,7 +433,8 @@ export function expandZoneSeats(state, zoneId) {
   if (info.maxed) return { ok: false, reason: "max" };
   for (const f of state.placedFurniture || []) {
     const def = FURNITURE_CATALOG.find((d) => d.id === f.itemId);
-    const fb = { x: f.tx * TILE, y: f.ty * TILE, w: (def?.w || 1) * TILE, h: (def?.h || 1) * TILE };
+    const { w, h } = furnitureFootprint(def, f.rot);
+    const fb = { x: f.tx * TILE, y: f.ty * TILE, w: w * TILE, h: h * TILE };
     if (info.seats.some((s) => boxesOverlap(fb, seatBox(s)))) return { ok: false, reason: "blocked", uid: f.uid };
   }
   if (state.gold < info.cost) return { ok: false, reason: "gold", cost: info.cost };
@@ -491,8 +492,8 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     interior: freshInterior(), // 바닥재(구역별)·벽지 — 새 매장은 기본 흰 타일·흰 벽
     recipes: { cup_ramen: 1, iced_tea: 1 },
     placedFurniture: [
-      { uid: "init-1", itemId: "bear_rug", tx: 24, ty: 26 },
-      { uid: "init-2", itemId: "plant_pot", tx: 28, ty: 28 },
+      { uid: "init-1", itemId: "bear_rug", tx: 24, ty: 26, paidGold: 0 },
+      { uid: "init-2", itemId: "plant_pot", tx: 28, ty: 28, paidGold: 0 },
     ],
     staffHired: { cat_server: 0, bear_cleaner: 0, tech_squirrel: 0, dog_manager: 0 },
     staffEntities: [],
@@ -672,51 +673,96 @@ export function unlockZone(state, zoneId) {
   return { ok: true, zone };
 }
 
-export function canPlaceFurniture(state, itemId, tx, ty) {
+export function furniturePlacementIssue(state, itemId, tx, ty, { rot = 0, ignoreUid = null } = {}) {
   const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
-  if (!item) return false;
-  if (tx < 2 || ty < 4 || tx + item.w > GRID_COLS - 2 || ty + item.h > GRID_ROWS - 2) return false;
-  const px = tx * TILE, py = ty * TILE, pw = item.w * TILE, ph = item.h * TILE;
-  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-  if (overlap({ x: px, y: py, w: pw, h: ph }, COUNTER_BOX)) return false;
+  if (!item || !Number.isInteger(tx) || !Number.isInteger(ty)) return "bounds";
+  const { w, h } = furnitureFootprint(item, rot);
+  if (tx < 2 || ty < 4 || tx + w > GRID_COLS - 2 || ty + h > GRID_ROWS - 2) return "bounds";
+  const box = { x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE };
+  if (boxesOverlap(box, COUNTER_BOX)) return "counter";
   // 열린 구역의 좌석 자리 전부 (아직 안 산 증설 자리 포함 — 나중에 증설이 가구에 막히지 않게)
   for (const z of ZONES) {
     if (!(state.unlockedZones || ["starter"]).includes(z.id)) continue;
     for (const seat of zoneSeatSlots(z)) {
-      if (overlap({ x: px, y: py, w: pw, h: ph }, seatBox(seat))) return false;
+      if (boxesOverlap(box, seatBox(seat))) return "seat";
     }
   }
   for (const placed of state.placedFurniture || []) {
+    if (ignoreUid != null && placed.uid === ignoreUid) continue;
     const pdef = FURNITURE_CATALOG.find((f) => f.id === placed.itemId);
-    const pbox = { x: placed.tx * TILE, y: placed.ty * TILE, w: (pdef?.w || 1) * TILE, h: (pdef?.h || 1) * TILE };
-    if (overlap({ x: px, y: py, w: pw, h: ph }, pbox)) return false;
+    const size = furnitureFootprint(pdef, placed.rot);
+    const pbox = { x: placed.tx * TILE, y: placed.ty * TILE, w: size.w * TILE, h: size.h * TILE };
+    if (boxesOverlap(box, pbox)) return "furniture";
   }
-  return true;
+  if (blocksFurnitureWalk(item)) {
+    for (const actor of [state.boss, ...(state.customers || []), ...(state.staffEntities || [])]) {
+      if (actor && actor.x >= box.x && actor.x < box.x + box.w && actor.y >= box.y && actor.y < box.y + box.h) return "occupied";
+    }
+  }
+  return null;
+}
+
+export function canPlaceFurniture(state, itemId, tx, ty, options) {
+  return furniturePlacementIssue(state, itemId, tx, ty, options) === null;
+}
+
+function refreshFurniturePaths(state, item) {
+  if (!blocksFurnitureWalk(item)) return;
+  const grid = getStateNavGrid(state);
+  const boss = state.boss;
+  const bossGoal = boss && Math.hypot(boss.targetX - boss.x, boss.targetY - boss.y) > 2
+    ? { x: boss.targetX, y: boss.targetY } : null;
+  for (const actor of [state.boss, ...(state.customers || []), ...(state.staffEntities || [])]) {
+    const target = actor?.path?.at(-1) || (actor === boss ? bossGoal : null);
+    if (!target) continue;
+    actor.path = findPath(grid, actor.x, actor.y, target.x, target.y);
+    if (actor === boss) {
+      const goal = actor.path.at(-1) || actor;
+      boss.targetX = goal.x;
+      boss.targetY = goal.y;
+    }
+  }
 }
 
 /** 쿠폰이 있으면 다음 가구 1개 무료 */
-export function placeFurniture(state, itemId, tx, ty) {
+export function placeFurniture(state, itemId, tx, ty, { rot = 0 } = {}) {
   const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
   if (!item) return { ok: false, reason: "invalid" };
   if (!isFurnitureUnlocked(state, item)) return { ok: false, reason: "locked" };
   const useCoupon = (state.meta?.coupons || 0) > 0;
   if (!useCoupon && state.gold < item.cost) return { ok: false, reason: "gold" };
-  if (!canPlaceFurniture(state, itemId, tx, ty)) return { ok: false, reason: "blocked" };
+  if (!canPlaceFurniture(state, itemId, tx, ty, { rot })) return { ok: false, reason: "blocked" };
   if (useCoupon) state.meta.coupons -= 1;
   else state.gold -= item.cost;
-  const entry = { uid: "f-" + (++state.nextUid), itemId, tx, ty };
+  const entry = { uid: "f-" + (++state.nextUid), itemId, tx, ty, rot: furnitureRotation(rot), paidGold: useCoupon ? 0 : item.cost };
   state.placedFurniture.push(entry);
+  refreshFurniturePaths(state, item);
   award(state, { hearts: 3, exp: 15, x: tx * TILE + 8, y: ty * TILE, text: useCoupon ? `${item.name} (쿠폰)` : `+${item.name}`, icon: "hammer", sound: "coin" });
   evaluateAchievements(state);
   return { ok: true, entry, coupon: useCoupon };
+}
+
+export function moveFurniture(state, uid, tx, ty, rot) {
+  const entry = state.placedFurniture?.find((f) => f.uid === uid);
+  if (!entry) return { ok: false, reason: "invalid" };
+  rot = furnitureRotation(rot ?? entry.rot);
+  if (!canPlaceFurniture(state, entry.itemId, tx, ty, { rot, ignoreUid: uid })) return { ok: false, reason: "blocked" };
+  Object.assign(entry, { tx, ty, rot });
+  refreshFurniturePaths(state, FURNITURE_CATALOG.find((f) => f.id === entry.itemId));
+  return { ok: true, entry };
+}
+
+export function furnitureRefund(f) {
+  const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
+  if (Number.isSafeInteger(f.paidGold) && f.paidGold >= 0) return Math.floor(f.paidGold * 0.6);
+  return def ? Math.floor(def.cost * 0.6) : 20;
 }
 
 export function removeFurniture(state, uid) {
   const idx = (state.placedFurniture || []).findIndex((f) => f.uid === uid);
   if (idx < 0) return { ok: false };
   const [removed] = state.placedFurniture.splice(idx, 1);
-  const def = FURNITURE_CATALOG.find((f) => f.id === removed.itemId);
-  const refund = def ? Math.floor(def.cost * 0.6) : 20;
+  const refund = furnitureRefund(removed);
   state.gold += refund;
   return { ok: true, refund };
 }

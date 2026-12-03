@@ -8,6 +8,7 @@ import { ensureFloors } from "./tycoon-floors.mjs";
 import { ensureMarket } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 import { normalizeInterior } from "./tycoon-interior.mjs";
+import { furnitureRotation } from "./tycoon-pathfind.mjs";
 
 /** 서버 state_json 한도 24,000자보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 22_000;
@@ -20,12 +21,22 @@ const STORE_FIELDS = [
 
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 
+function normalizeFurniture(entries, fallback) {
+  if (!Array.isArray(entries)) return fallback;
+  return entries.filter(isObj).map((f) => {
+    const entry = { ...f, rot: furnitureRotation(f.rot) };
+    if (!Number.isSafeInteger(entry.paidGold) || entry.paidGold < 0) delete entry.paidGold;
+    return entry;
+  });
+}
+
 /** v3 세이브의 누락 필드를 기본값으로 채움 (향후 필드 추가에도 사용) */
 export function normalizeV3(raw) {
   const base = createCleanState({
     shopName: raw.shopName, ownerName: raw.ownerName, avatar: raw.avatar || DEFAULT_AVATAR, bossSkin: raw.bossSkin,
   });
   const s = { ...base, ...raw, version: SAVE_VERSION, events: [] };
+  s.placedFurniture = normalizeFurniture(raw.placedFurniture, base.placedFurniture);
   s.ledger = { ...freshLedger(), ...(raw.ledger || {}) };
   s.ledger.inc = { ...freshLedger().inc, ...(raw.ledger?.inc || {}) };
   s.ledger.exp = { ...freshLedger().exp, ...(raw.ledger?.exp || {}) };
@@ -85,7 +96,8 @@ export function migrateV2(raw) {
   const s = createCleanState({
     shopName: raw.shopName, ownerName: raw.ownerName, avatar: raw.avatar || DEFAULT_AVATAR, bossSkin: raw.bossSkin,
   });
-  for (const k of STORE_FIELDS) if (raw[k] !== undefined) s[k] = raw[k];
+  s.placedFurniture = normalizeFurniture(raw.placedFurniture, s.placedFurniture);
+  for (const k of STORE_FIELDS) if (k !== "placedFurniture" && raw[k] !== undefined) s[k] = raw[k];
   s.gold = Math.max(0, Math.round(Number(raw.gold) || 0));
   s.stats = { ...s.stats, ...(isObj(raw.stats) ? raw.stats : {}) };
 
