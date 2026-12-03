@@ -46,7 +46,9 @@ export const BALANCE = Object.freeze({
   wageLvStep: 0.4,
 
   // ── 비용(구매) ────────────────────────────────────────
-  zoneCost: { starter: 0, solo: 900, couple: 1600, guild: 2600, island: 4200, vip: 7000 },
+  // 해금 순서 = 계산대·주방에서 가까운 순 (길드 15칸 → 커플 25칸 → 1인 부스 29칸). 1인 부스가 첫 해금이던 때는
+  // 직원 없는 초반에 사장님이 가장 먼 구석까지 왕복해야 했다. 순서만 바꾼 시뮬(5시드×40일)에서 해금 날짜·경쟁점 격파일은 같다.
+  zoneCost: { starter: 0, guild: 900, couple: 1600, solo: 2600, island: 4200, vip: 7000 },
   hireCost: { cat_server: 300, bear_cleaner: 250, tech_squirrel: 320, dog_manager: 600 },
   hireStepCost: { cat_server: 330, bear_cleaner: 280, tech_squirrel: 360, dog_manager: 480 },
   pcUpgradeBase: [400, 1000],

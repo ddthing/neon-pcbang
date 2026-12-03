@@ -4,7 +4,7 @@ import {
   RECIPES, getCookingSpec, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, unlockZone, placeFurniture, removeFurniture, upgradeZonePcs,
   unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, stepSimulation,
-  computeDaySummary, completeDay, talkToNpc, giftNpc, computeDecorScore, computeReputation, getUnlockedSeats,
+  computeDaySummary, completeDay, talkToNpc, giftNpc, computeDecorScore, computeReputation, getUnlockedSeats, ZONES,
 } from "../public/tycoon-engine.mjs";
 import { tycoonApi, memberHash } from "../lib/cafe-tycoon.mjs";
 
@@ -48,15 +48,16 @@ test("tycoon engine: clean state starts with 6 seats, 300G, unlocks zones, place
   assert.equal(s.version, 3);
   assert.equal(getUnlockedSeats(s).length, 6);
 
-  // Cannot immediately unlock solo (900G) with starting 300G
-  assert.equal(unlockZone(s, "solo").ok, false);
+  // 첫 해금은 계산대 옆 길드 원형 테이블 (900G) — 시작 300G로는 못 연다
+  assert.equal(ZONES[1].id, "guild");
+  assert.equal(unlockZone(s, "guild").ok, false);
 
-  // Unlock 1인 집중 부스 after earning funds (1050G - 900G -> 150G remaining, 10 seats total)
+  // 길드 해금 (1050G - 900G -> 150G remaining, 6 + 5 = 11 seats)
   s.gold = 1050;
-  const zRes = unlockZone(s, "solo");
+  const zRes = unlockZone(s, "guild");
   assert.equal(zRes.ok, true);
   assert.equal(s.gold, 150);
-  assert.equal(getUnlockedSeats(s).length, 10);
+  assert.equal(getUnlockedSeats(s).length, 11);
 
   // Place a Bear Rug on open floor corridor (tx: 24, ty: 20)
   const pRes = placeFurniture(s, "bear_rug", 24, 20);

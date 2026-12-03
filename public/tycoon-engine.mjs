@@ -98,33 +98,7 @@ export const ZONES = [
     // 증설 순서 (2석씩): A블록 4열 → B블록 1~4열
     extraSeats: seatList("st", 6, [[540, 236, "down"], [540, 260, "up"], ...ST_X.flatMap((x) => [[x, 340, "down"], [x, 364, "up"]])]),
   },
-  {
-    id: "solo",
-    name: "1인 집중 부스",
-    cost: BALANCE.zoneCost.solo,
-    mult: 1.35,
-    desc: `프라이빗 파스텔 핑크 1인실 (4석 · 시간당 ${R.solo}G · 임대료 +${BALANCE.rent.solo}G/일)`,
-    rect: { x: 24, y: 58, w: 176, h: 248 },
-    style: "solo",
-    seats: [
-      ...seatList("so", 0, [[30, 70, "left"], [172, 70, "right"], [30, 116, "left"], [172, 116, "right"]]),
-    ],
-    extraSeats: seatList("so", 4, SO_Y.slice(2).flatMap((y) => [[30, y, "left"], [172, y, "right"]])),
-  },
-  {
-    id: "couple",
-    name: "2인 커플존",
-    cost: BALANCE.zoneCost.couple,
-    mult: 1.45,
-    desc: `민트 파스텔 커플 트윈 부스 (4석 · 시간당 ${R.couple}G · 임대료 +${BALANCE.rent.couple}G/일)`,
-    rect: { x: 612, y: 58, w: 164, h: 248 },
-    style: "couple",
-    seats: [
-      ...seatList("cp", 0, CP_X.map((x) => [x, CP_Y[0], "up"])),
-    ],
-    // 커플석은 한 쌍(2석)씩 증설
-    extraSeats: seatList("cp", 4, CP_Y.slice(1).flatMap((y) => [[CP_X[0], y, "up"], [CP_X[1], y, "up"], [CP_X[2], y, "up"], [CP_X[3], y, "up"]])),
-  },
+  // 해금 순서 = 배열 순서 = 계산대에서 가까운 순 (비용은 BALANCE.zoneCost)
   {
     id: "guild",
     name: "5인 길드 원형 테이블",
@@ -141,6 +115,33 @@ export const ZONES = [
       { id: "gd-4", deskX: 302, deskY: 306, dir: "up", x: 328, y: 348 },
     ],
     extraSeats: [], // 원형 테이블이라 증설 없음
+  },
+  {
+    id: "couple",
+    name: "2인 커플존",
+    cost: BALANCE.zoneCost.couple,
+    mult: 1.45,
+    desc: `민트 파스텔 커플 트윈 부스 (4석 · 시간당 ${R.couple}G · 임대료 +${BALANCE.rent.couple}G/일)`,
+    rect: { x: 612, y: 58, w: 164, h: 248 },
+    style: "couple",
+    seats: [
+      ...seatList("cp", 0, CP_X.map((x) => [x, CP_Y[0], "up"])),
+    ],
+    // 커플석은 한 쌍(2석)씩 증설
+    extraSeats: seatList("cp", 4, CP_Y.slice(1).flatMap((y) => [[CP_X[0], y, "up"], [CP_X[1], y, "up"], [CP_X[2], y, "up"], [CP_X[3], y, "up"]])),
+  },
+  {
+    id: "solo",
+    name: "1인 집중 부스",
+    cost: BALANCE.zoneCost.solo,
+    mult: 1.35,
+    desc: `프라이빗 파스텔 핑크 1인실 (4석 · 시간당 ${R.solo}G · 임대료 +${BALANCE.rent.solo}G/일)`,
+    rect: { x: 24, y: 58, w: 176, h: 248 },
+    style: "solo",
+    seats: [
+      ...seatList("so", 0, [[30, 70, "left"], [172, 70, "right"], [30, 116, "left"], [172, 116, "right"]]),
+    ],
+    extraSeats: seatList("so", 4, SO_Y.slice(2).flatMap((y) => [[30, y, "left"], [172, y, "right"]])),
   },
   {
     id: "island",
