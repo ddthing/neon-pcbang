@@ -21,8 +21,9 @@ test("when the arcade corner is off-camera during prep, an edge marker opens the
   assert.match(fn, /screenBadge\(key, "tv3-edge is-arcade", [^\n]*오락기[^\n]*, sx, sy, ARCADE_PICK\)/);
 });
 
-test("arcade sheet launches games through the existing launcher, and the shop pauses while a game is open", () => {
-  assert.match(ui, /document\.querySelector\(`#pc-launcher \[data-open="\$\{g\.id\}"\]`\)/);
+test("arcade sheet launches games through window.cafeOpenGame, and the shop pauses while a game is open", () => {
+  assert.match(ui, /window\.cafeOpenGame\(g\.id\);/);
+  assert.ok(!ui.includes("#pc-launcher"), "no hidden launcher buttons");
   assert.match(ui, /state\.closure \|\| arcadeGameOpen\(\)\);/, "auto-pause includes open game windows");
   assert.match(ui, /if \(arcadeGameOpen\(\)\) \{ pressedKeys\.clear\(\); return; \}/, "keys go to the game, not the boss");
 });

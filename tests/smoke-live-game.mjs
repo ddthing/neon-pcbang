@@ -34,10 +34,10 @@ try {
       assert.match(await page.text(), /src="\.\/app\.js" type="module"/, "Game page must load the cafe entry point");
       await Promise.all([
         "style.css", "motion.css", "lucian-motion.css", "merge.css", "lucian-corner.css", "corner-shop.css",
-        "cafe-interface.css", "game-shell.css", "audio-engine.js", "lucian-motion.js", "wallpaper.js",
+        "cafe-interface.css", "game-shell.css", "audio-engine.js", "lucian-motion.js",
         "cafe-lucian.js", "cafe-lucian.css", "cafe-game-result.js", "arcade-leaderboard.js",
         "cafe-map.mjs", "cafe-clock.mjs", "omok-rules.mjs",
-        "assets/foods/soda_coke.png", "assets/foods/pastry_brioche.png", "sprites/launcher-icons.png",
+        "assets/foods/soda_coke.png", "assets/foods/pastry_brioche.png",
         "food-pixels.js", "assets/original/food/jjagyechi.png",
         "renewal-layout.mjs", "renewal-effects.mjs", "renewal-slice-art.mjs",
         "renewal-seat-picker.mjs", "renewal-slice.html", "renewal-slice.js",

@@ -136,10 +136,6 @@
 .pc-app-icon.lilac { color: #695a70; background: #dfd3e2; }
 .pc-app-icon.sage { color: #496250; background: #d4dfd2; }
 .pc-app-icon.cream { color: #685946; background: #e5dacc; }
-.pixel-launcher-slot {
-  background: #222830 url("./sprites/launcher-icons.png") no-repeat var(--lx, 0%) 50% / 900% 100%;
-  image-rendering: pixelated; border: 1px solid #434e5c;
-}
 
 .pc-taskbar {
   position: relative; z-index: 1; display: flex; align-items: center; gap: 5px; min-height: 38px;

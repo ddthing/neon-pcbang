@@ -290,9 +290,7 @@ test("PvP Arena enforces turns, detects 5-in-a-row Omok win, and simulates Alkka
 
 test("all cozy pixel sprite sheets, zone scenes, 흡연구역 labels, and cafe.html dialog targets exist cleanly", () => {
   const requiredFiles = [
-    "../public/sprites/launcher-icons.png",
     "../public/pcbang-cozy-hall.png",
-    "../public/pc-wallpaper-cozy.png",
     "../public/tycoon-wardrobe.mjs",
   ];
   for (const rel of requiredFiles) {
@@ -328,6 +326,10 @@ test("all cozy pixel sprite sheets, zone scenes, 흡연구역 labels, and cafe.h
     "../public/pixel-tiles.js",
     "../public/cafe-art.js",
     "../public/walk.js",
+    // Removed with the guest PC desktop shell (the arcade sheet opens minigames directly).
+    "../public/wallpaper.js",
+    "../public/pc-wallpaper-cozy.png",
+    "../public/sprites/launcher-icons.png",
     "../public/assets/downtown/catalog.json",
   ];
   for (const rel of unusedLegacyFiles) {
@@ -340,7 +342,7 @@ test("all cozy pixel sprite sheets, zone scenes, 흡연구역 labels, and cafe.h
   const html = readFileSync(new URL("../app/cafe.html", import.meta.url), "utf8");
   assert.ok(!html.includes("흡연존") && !html.includes("SMOKING ZONE") && !html.includes("흡연부스"));
   const openTargets = [...html.matchAll(/data-open="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(openTargets.length >= 12);
+  assert.equal(openTargets.length, 0, "minigames open through cafeOpenGame, not data-open buttons");
   for (const id of new Set(openTargets)) {
     assert.ok(html.includes(`id="${id}"`), `Missing dialog id="${id}" in cafe.html`);
   }

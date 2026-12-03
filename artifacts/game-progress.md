@@ -7,6 +7,11 @@
 **먼저 읽을 것**: 이 절 → `STYLE_GUIDE.md`(3D·UI 규칙) → `docs/tycoon-v4-market.md`(v4 설계·수치·함정 11가지, 8장 남은 일).
 
 ### 브랜치 상태
+- **`chore/remove-guest-pc-shell`**: 더 이상 열 길이 없는 옛 손님용 PC 화면 코드 정리. 테스트 219/219 · 빌드 통과. **main 병합 전(사용자 확인 대기).**
+  1. **삭제**: `app/cafe.html`의 손님용 PC 바탕화면(`#pc-desktop`)·게임 런처(`#pc-launcher`)·바탕화면 설정·책상 꾸미기 상점·집중 모드·매점 2.0·간식 쏘기·주문표·단골 쿠폰 대화상자(약 240줄). `public/app.js`는 590줄 → 50줄: 집중 타이머·일일 미션(`cafe-mission`)·책상 소품 상점(정의된 적 없는 `cafeSpendPoints`/`cafeEarnPoints`를 부르던 죽은 코드)·런처·시계를 걷어내고 미니게임 지연 로더만 남겼다. `cafe-lucian.js`의 런처 필터(`mountLauncher`, #292)와 그 CSS, `public/wallpaper.js`, 안 쓰는 이미지 `pc-wallpaper-cozy.png`·`sprites/launcher-icons.png` 삭제.
+  2. **새 진입점**: `window.cafeOpenGame(id)`(app.js). 오락기 시트(`tycoon-v2.js` `renderArcadeSheet`)가 숨은 런처 버튼을 대신 누르던 방식 대신 이 함수를 직접 부른다. 게임 창 열기·처음 한 번 지연 로딩·로딩 중 inert/aria-busy·실패 문구는 그대로.
+  3. **검증**: `minigames-renewal`·`tycoon-arcade-settings`·`upgrade-v2` 테스트를 새 구조로 갱신(옛 대화상자·`data-open` 버튼이 다시 생기면 실패). 정적 미리보기에서 11종 모두 `cafeOpenGame`으로 열림·로딩 완료 확인, 화면 가장자리 「오락기」 → 라벨 → 시트 → 솔리테어 카드 클릭으로 실제 열림 확인. 404는 정적 서버에 없는 `/api/tycoon`뿐.
+  4. **남은 것**: `pc.css`·`cafe-interface.css`에 `#pc-desktop`·`.pc-launcher`용 규칙이 일부 남아 있다(대상이 없어 화면에 영향 없음. 미니게임 규칙과 한 파일에 섞여 있어 이번엔 손대지 않음).
 - **`feat/arcade-edge-marker`**: 좁은 화면에서 오락기 찾기. 테스트 219/219 · 빌드 통과. **2026-12-03 사용자 승인으로 `main` 병합(fast-forward 1688454) = 운영 배포 (Actions 47061841677 성공).** 오락기 코너가 카메라 밖이면 화면 가장자리에 「◀ 오락기」 표시(`drawArcadeEdge`, `tv3-edge is-arcade`), 누르면 바로 오락기 시트. 영업 준비 중에만 띄운다(영업 중 가장자리는 주문·청소 화살표 자리). 작업 화살표와 겹치지 않게 아래쪽에 둔다. 510×766 미리보기에서 표시 확인 → 탭 → 시트 열림.
 - **`feat/boss-arcade`**: 휴식 오락기를 설정에서 매장으로 옮기고 설정·라이선스 정리. 테스트 218/218 · 빌드 통과. **2026-12-03 사용자 승인으로 `main` 병합(fast-forward 5b64a03) = 운영 배포 (Actions 47060072912 성공).**
   1. **문제 (사용자 지적)**: 설정 → 「사장님 휴식 오락기」가 예전 손님용 PC 바탕화면(`#pc-desktop`, 픽셀 화풍)을 그대로 열었다. 좌석 관리·이용 시간·자리 반납·흡연구역·간식 쏘기·따로 노는 150G 지갑과 미션 등 사장님과 무관한 기능이 섞여 있어 어떻게 쓰는지 알 수 없었다. 설정에는 오픈소스 크레딧이 줄줄이 붙어 있었다.

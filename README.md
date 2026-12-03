@@ -48,7 +48,7 @@ Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 �
 ---
 
 ### ④ 미니게임·런처·대전 AI·랭킹 개발 지침
-- **게임 런처 기본 상태:** `#pc-desktop`을 열 때 `#pc-launcher`는 기본 `hidden` 상태여야 하며(`pc.css` `.pc-launcher[hidden] { display: none !important; }`), `[data-launcher]` 버튼 클릭으로만 열립니다.
+- **미니게임 열기:** 미니게임 창은 매장 오락기 코너 → 「사장님 휴식 오락기」 시트(`tycoon-v2.js` `ARCADE_GAMES`)에서 `window.cafeOpenGame(id)`로 엽니다. 새 미니게임은 `app/cafe.html`의 `<dialog id>`, `public/app.js`의 `gameLoaders`, `ARCADE_GAMES` 세 곳에 함께 추가합니다.
 - **구조 분리 및 자원 정리:**
   - 순수 게임 규칙·상태 엔진은 `.mjs`(`solitaire-engine.mjs`, `knit-unravel-engine.mjs`, `pvp-ai.mjs` 등)로 분리해 브라우저 없이 Node 단위 테스트가 가능하게 작성합니다.
   - 모든 미니게임은 `dialog`가 닫히거나(`close` 이벤트) 탭이 비활성화(`document.hidden`)될 때 `requestAnimationFrame`과 `setInterval`을 즉시 정지해야 합니다.

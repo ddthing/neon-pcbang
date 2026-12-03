@@ -1937,7 +1937,7 @@ function initTycoonV2() {
   };
   /**
    * 사장님 휴식 오락기: 매장 입구 옆 오락기 코너를 누르면 열린다 (예전엔 설정 → 손님용 PC 바탕화면이었다).
-   * 게임 창 자체는 app.js 가 #pc-launcher 안의 [data-open] 버튼으로 불러오므로 그 버튼을 대신 누른다.
+   * 게임 창은 app.js 의 window.cafeOpenGame(id)가 열고 게임 코드를 처음 한 번만 불러온다.
    * 게임 창이 열려 있는 동안 매장 시간은 멈춘다 (isAutoPaused).
    */
   function renderArcadeSheet(title, body) {
@@ -1954,12 +1954,11 @@ function initTycoonV2() {
       text.append(mk("b", null, g.name), mk("small", null, g.desc));
       card.append(icon, text);
       card.addEventListener("click", () => {
-        const launch = document.querySelector(`#pc-launcher [data-open="${g.id}"]`);
-        if (!launch) return;
+        if (typeof window.cafeOpenGame !== "function" || !document.getElementById(g.id)) return;
         closeSheet();
         pressedKeys.clear();
         playChime("tap");
-        launch.click();
+        window.cafeOpenGame(g.id);
       });
       grid.append(card);
     }

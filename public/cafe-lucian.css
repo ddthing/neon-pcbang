@@ -8,15 +8,6 @@
 /* Lucian UX/UI Prompt #408 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#408 */
 /* Lucian UX/UI Prompt #092 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#092 */
 
-.u292{position:relative;width:340px;height:350px;display:flex;flex-direction:column;padding:16px;border-radius:28px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line),0 30px 60px -36px var(--ux-shadow-strong);overflow:hidden}
-.u292-fs{display:flex;gap:5px;flex-wrap:wrap}
-.u292-f{height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--ux-surface-2);font-size:12.5px;font-weight:750;color:var(--ux-ink-2);transition:background-color .25s,color .25s}
-.u292-f[aria-pressed="true"]{background:var(--ux-ink);color:var(--ux-page)}
-.u292-n{margin:8px 0 0;font-size:11.5px;font-weight:700;color:var(--ux-ink-3);font-variant-numeric:tabular-nums}
-.u292-g{position:relative;flex:1;margin-top:8px}
-.u292-t{position:absolute;left:0;top:0;width:68px;height:68px;border-radius:16px;display:grid;place-items:center;background:var(--bg);transition:transform .6s cubic-bezier(.3,1.25,.4,1),opacity .35s}
-.u292-t.out{opacity:0}
-.u292-t svg{width:30px;height:30px;fill:rgba(255,255,255,.9)}
 
 .u416{position:relative;width:340px;height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--ux-ink)}
 /* 손잡이: 왼쪽·오른쪽 끝을 따로 움직여 늘어났다 줄어드는 젤리 느낌을 냅니다 */
@@ -149,7 +140,7 @@
 .u092-sg:hover{background:var(--ux-surface-3);color:var(--ux-ink)}
 .u092-sg:active{transform:scale(.97)}
 
-.cafe-fullscreen :is(.cafe-launcher-gallery,.cafe-game-difficulty,.cafe-game-options,.cafe-game-tools,.cafe-game-result,.cafe-profile,.cafe-board-empty,.cafe-avatar-palette,.wardrobe-name-row) {
+.cafe-fullscreen :is(.cafe-game-difficulty,.cafe-game-options,.cafe-game-tools,.cafe-game-result,.cafe-profile,.cafe-board-empty,.cafe-avatar-palette,.wardrobe-name-row) {
   --ux-page: #f7efe5;
   --ux-surface: #fbf2e7;
   --ux-surface-2: #eee4f5;
@@ -168,7 +159,7 @@
   --ux-shadow-strong: #49364655;
   color-scheme: light;
 }
-body[data-cafe-light="night"] :is(.cafe-launcher-gallery,.cafe-game-difficulty,.cafe-game-options,.cafe-game-tools,.cafe-game-result,.cafe-profile,.cafe-board-empty) {
+body[data-cafe-light="night"] :is(.cafe-game-difficulty,.cafe-game-options,.cafe-game-tools,.cafe-game-result,.cafe-profile,.cafe-board-empty) {
   --ux-page: #f8e9dc;
   --ux-surface: #403147;
   --ux-surface-2: #514059;
@@ -183,22 +174,8 @@ body[data-cafe-light="night"] :is(.cafe-launcher-gallery,.cafe-game-difficulty,.
   --ux-mint: #96c8a5;
   color-scheme: dark;
 }
-body[data-cafe-light="night"] :is(.u292-f[aria-pressed="true"],.u093-again) { color: #403147; }
+body[data-cafe-light="night"] .u093-again { color: #403147; }
 
-.cafe-launcher-gallery.u292 { width: 100%; height: auto; padding: 12px; border-radius: 0; box-shadow: none; }
-.cafe-launcher-gallery .u292-f { min-height: 44px; }
-.cafe-launcher-gallery .pc-apps { padding: 0; flex: none; gap: 8px; }
-.cafe-launcher-gallery .pc-apps.is-laid-out { display: block; }
-.cafe-launcher-gallery .pc-apps:not(.is-laid-out) .u292-t { position: relative; width: 100% !important; transform: none !important; }
-.cafe-launcher-gallery .pc-apps:not(.is-laid-out) .u292-t.out { display: none; }
-.cafe-launcher-gallery .u292-t { display: grid; place-items: initial; align-items: center; height: 66px; padding: 6px 8px; background: var(--ux-surface-2); color: var(--ux-ink); border-color: var(--ux-line-2); }
-.cafe-launcher-gallery .u292-t small { color: var(--ux-ink-3); }
-.cafe-fullscreen .cafe-launcher-gallery .u292-t:hover { background: var(--ux-surface-3); }
-.cafe-launcher-gallery .u292-t.out { pointer-events: none; }
-.cafe-launcher-gallery .u292-t > svg { width: 13px; height: 13px; fill: none; }
-.cafe-launcher-gallery .pc-app-icon { background-color: #eee4f5; }
-.cafe-launcher-gallery [data-open="bungeoppang"] .pc-app-icon { background: #f6e4ce url("./assets/foods/pastry_brioche.png") center / 28px no-repeat; }
-.cafe-launcher-gallery [data-open="snack-tycoon"] .pc-app-icon { background: #f6e4ce url("./assets/foods/soda_coke.png") center / 28px no-repeat; }
 .game-food-pixel { display: inline-block; vertical-align: middle; width: 24px; height: 24px; background: var(--food-pixel) center / contain no-repeat; image-rendering: pixelated; }
 
 .cafe-game-difficulty.u416, .cafe-game-options.u433 { width: auto; height: auto; min-width: 0; }

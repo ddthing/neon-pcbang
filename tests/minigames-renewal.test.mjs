@@ -266,7 +266,7 @@ test("Arcade Leaderboard supports solitaire and knit games", async () => {
   }
 });
 
-test("rest arcade (opened from the shop's arcade corner) wires the launcher and all minigame dialogs", () => {
+test("rest arcade (opened from the shop's arcade corner) opens every minigame dialog through cafeOpenGame", () => {
   const html = readFileSync(new URL("../app/cafe.html", import.meta.url), "utf8");
   const pcCss = readFileSync(new URL("../public/pc.css", import.meta.url), "utf8");
   const shellCss = readFileSync(new URL("../public/game-shell.css", import.meta.url), "utf8");
@@ -280,7 +280,6 @@ test("rest arcade (opened from the shop's arcade corner) wires the launcher and 
   for (const id of ["pvp", "tetris", "bungeoppang", "snack-tycoon", "acidrain", "mines", "arcade", "merge", "sudoku", "solitaire", "knit"]) {
     assert.match(tycoonJs, new RegExp(`\\{ id: "${id}", name: `), `arcade sheet lists #${id}`);
     assert.match(html, new RegExp(`<dialog id="${id}"`), `minigame dialog #${id}`);
-    assert.match(html, new RegExp(`class="pc-app" type="button" data-open="${id}"`), `launcher tile for #${id}`);
     assert.ok(appJs.includes(id.includes("-") ? `"${id}": () => import(` : `${id}: () => import(`), `lazy loader for #${id}`);
   }
   assert.match(html, /id="knit-loom"/);
@@ -288,8 +287,9 @@ test("rest arcade (opened from the shop's arcade corner) wires the launcher and 
   assert.ok(!/pixel-tiles|cafe-art|walk\.js|id="main"|floor-kiosk|avatar-wardrobe/.test(html), "hidden legacy cafe UI must not ship");
   assert.match(wardrobeJs, /export const AVATAR_WARDROBE = \{/);
   assert.match(pcCss, /\.sudoku-cell\[data-given\]/);
-  assert.match(html, /<dialog class="pc-launcher" id="pc-launcher" aria-labelledby="pc-launcher-title">/);
-  assert.match(appJs, /openCafeWindow\(launcher, launcherOrigin, source\)/);
+  assert.ok(!/id="(pc-desktop|pc-launcher|wallpaper|desk-shop|focus|snacks|snack-gift|snack-board|snack-coupon)"/.test(html), "old guest PC dialogs must not ship");
+  assert.match(appJs, /window\.cafeOpenGame = openGame;/);
+  assert.ok(!/focus|desk-shop|cafe-mission|pc-desktop/.test(appJs), "app.js keeps only the minigame loader");
   assert.match(shellCss, /\.walk-button \{/);
   assert.match(readme, /공동개발자 필독 지침/);
   assert.match(readme, /Single Source of Truth/);

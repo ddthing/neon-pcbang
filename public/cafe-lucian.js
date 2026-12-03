@@ -1,4 +1,3 @@
-/* Lucian UX/UI Prompt #292 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#292 */
 /* Lucian UX/UI Prompt #416 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#416 */
 /* Lucian UX/UI Prompt #433 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#433 */
 /* Lucian UX/UI Prompt #437 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#437 */
@@ -20,88 +19,6 @@ function navigationIndex(event, index, count, arrows) {
   if (event.key === "Home") return 0;
   if (event.key === "End") return count - 1;
   return null;
-}
-
-function mountLauncher(root) {
-  const grid = root.querySelector(".u292-g");
-  const filters = root.querySelector(".u292-fs");
-  const count = root.querySelector(".u292-n");
-  const categories = [
-    ["전체", []],
-    ["대전", ["pvp"]],
-    ["퍼즐", ["mines", "sudoku", "solitaire", "merge", "knit"]],
-    ["아케이드", ["tetris", "arcade", "acidrain"]],
-    ["타이쿤", ["bungeoppang", "snack-tycoon"]],
-  ];
-  const tiles = [...grid.querySelectorAll(".pc-app")];
-  let selected = 0;
-  let laidOut = false;
-  const chips = categories.map(([label], index) => {
-    const chip = button("u292-f", label);
-    chip.addEventListener("click", () => apply(index, true));
-    return chip;
-  });
-  filters.replaceChildren(...chips);
-  for (const tile of tiles) tile.classList.add("u292-t");
-
-  function apply(index, animate) {
-    selected = index;
-    chips.forEach((chip, i) => chip.setAttribute("aria-pressed", String(i === index)));
-    const visible = tiles.filter((tile) => index === 0 || categories[index][1].includes(tile.dataset.open));
-    count.textContent = `${visible.length}개 게임`;
-    const width = grid.clientWidth;
-    if (!width) {
-      laidOut = false;
-      grid.classList.remove("is-laid-out");
-      grid.style.height = "";
-      return;
-    }
-    const columns = width >= 540 ? 3 : width >= 310 ? 2 : 1;
-    const gap = 8;
-    const height = 66;
-    const cellWidth = (width - (columns - 1) * gap) / columns;
-    grid.style.height = `${Math.ceil(visible.length / columns) * (height + gap) - gap}px`;
-    grid.classList.add("is-laid-out");
-    for (const tile of tiles) {
-      const slot = visible.indexOf(tile);
-      const keep = slot >= 0;
-      const wasHidden = tile.inert;
-      tile.inert = !keep;
-      tile.setAttribute("aria-hidden", String(!keep));
-      tile.style.width = `${cellWidth}px`;
-      if (keep) {
-        const x = (slot % columns) * (cellWidth + gap);
-        const y = Math.floor(slot / columns) * (height + gap);
-        const position = `translate(${x}px,${y}px)`;
-        if (wasHidden && animate && laidOut && !reducedMotion.matches) {
-          tile.style.transition = "none";
-          tile.style.transform = `${position} scale(0)`;
-          void tile.offsetWidth;
-        }
-        tile.style.transition = animate && laidOut ? "" : "none";
-        tile.style.transitionDelay = animate && laidOut && !reducedMotion.matches ? `${slot * 35}ms` : "0ms";
-        tile.classList.remove("out");
-        tile.style.transform = position;
-      } else {
-        const position = tile.style.transform.replace(/ scale\([^)]*\)/, "");
-        tile.style.transition = animate && laidOut ? "" : "none";
-        tile.style.transitionDelay = "0ms";
-        tile.classList.add("out");
-        tile.style.transform = `${position || "translate(0,0)"} scale(.2)`;
-      }
-    }
-    laidOut = true;
-  }
-
-  const launcher = root.closest(".pc-launcher");
-  new MutationObserver(() => apply(selected, false)).observe(launcher, { attributes: true, attributeFilter: ["open"] });
-  let lastWidth = 0;
-  new ResizeObserver(() => {
-    if (grid.clientWidth === lastWidth) return;
-    lastWidth = grid.clientWidth;
-    apply(selected, false);
-  }).observe(grid);
-  apply(0, false);
 }
 
 function mountDifficulty(source, options, current, choose, ariaLabel) {
@@ -277,9 +194,7 @@ function mountTooltips(root, entries) {
   root.closest("dialog").addEventListener("close", hide);
 }
 
-export function mountLucianCafe() {
-  mountLauncher(document.querySelector(".cafe-launcher-gallery"));
-  mountGameOptions();
+export function mountLucianCafe() {  mountGameOptions();
   mountSelectDifficulty(document.getElementById("sudoku-level"));
   const tiers = document.querySelector(".mine-tiers");
   const modes = [...tiers.querySelectorAll("[data-mine-tier]")];
