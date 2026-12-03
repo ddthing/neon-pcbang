@@ -14,6 +14,13 @@ test("the arcade corner cabinets are clickable and open the arcade sheet", () =>
   assert.match(ui, /hit\?\.kind === "arcade"\) \{\s*openSheet\("arcade"\);/);
 });
 
+test("when the arcade corner is off-camera during prep, an edge marker opens the arcade", () => {
+  assert.match(renderer, /if \(state\.dayPhase === "prep" && !decorate\) drawArcadeEdge\(\);/);
+  const fn = renderer.slice(renderer.indexOf("function drawArcadeEdge"), renderer.indexOf("function render(state"));
+  assert.match(fn, /if \(!offL && !offR && !offV\) return;/, "hidden while the corner is on screen");
+  assert.match(fn, /screenBadge\(key, "tv3-edge is-arcade", [^\n]*오락기[^\n]*, sx, sy, ARCADE_PICK\)/);
+});
+
 test("arcade sheet launches games through the existing launcher, and the shop pauses while a game is open", () => {
   assert.match(ui, /document\.querySelector\(`#pc-launcher \[data-open="\$\{g\.id\}"\]`\)/);
   assert.match(ui, /state\.closure \|\| arcadeGameOpen\(\)\);/, "auto-pause includes open game windows");

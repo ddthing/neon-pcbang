@@ -3554,6 +3554,26 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
+  // 휴식 오락기 코너가 화면 밖이면 (좁은 화면 기본 카메라에선 입구 왼쪽 밖) 가장자리에 작은 표시.
+  // 영업 준비 중에만 — 영업 중 가장자리는 주문·청소 화살표 자리다. 누르면 바로 오락기 시트가 열린다.
+  const ARCADE_SPOT = { x: 235, y: 522 };
+  function drawArcadeEdge() {
+    const p = worldToScreen(ARCADE_SPOT.x, ARCADE_SPOT.y, 2.2);
+    const offL = p.sx < 44, offR = p.sx > camera.vw - 44;
+    const offV = p.sy < 0 || p.sy > camera.vh;
+    if (!offL && !offR && !offV) return;
+    const mobile = camera.vw <= 768;
+    const bottom = camera.vh - (mobile ? 92 : 98);
+    const top = mobile ? 174 : 118;
+    // 작업 화살표(위쪽부터 쌓임)와 겹치지 않게 아래쪽에 둔다
+    const sy = Math.round(Math.max(top, Math.min(bottom - 40, p.sy - 14)));
+    const key = "edge:arcade";
+    const bw = Math.max(80, badges.get(key)?.w || 96);
+    const left = !offR;
+    const sx = left ? 8 : Math.max(8, camera.vw - bw - 8);
+    screenBadge(key, "tv3-edge is-arcade", `${ico(left ? "arrow_l" : "arrow_r")}${ico("joystick")}<span>오락기</span>`, sx, sy, ARCADE_PICK);
+  }
+
   function render(state, { decorate = false, furnitureDraft = null, movingFurnitureUid = null, previewInterior = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false, nudge = null } = {}) {
     bubbleNudge = nudge;
     if (disposed) return;
@@ -3875,6 +3895,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       if (!hideBadges) {
         drawBubbles(bubbles, now);
         drawOffscreenMarkers(bubbles);
+        if (state.dayPhase === "prep" && !decorate) drawArcadeEdge();
       }
     } else {
       badge("sign2", "tv3-sign", "<span>2F 복합 놀이공간</span>", 0, 3.0, zb + 0.2);
