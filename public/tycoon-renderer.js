@@ -2962,6 +2962,20 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", PALETTE.pink, 0, 0.02, 18.6, 3.2, 0.04, 1.4);
     plant(b, -2.8, 18.7, 1.1, true);
     plant(b, 2.8, 18.7, 1.1, true);
+    // 입구 옆 돌출형 PC 간판 (길에서 「PC방」으로 읽히게): 기둥 + 세로 판 + 양면 모니터 아이콘. 밤엔 화면이 빛난다
+    const sgX = 4.4, sgZ = 18.35, lit = phase === "day" ? "std" : "glow";
+    softShadow(b, sgX, sgZ, 0.7);
+    b.add("cyl", "std", PALETTE.plum, sgX, 1.45, sgZ, 0.14, 2.9, 0.14);
+    b.add("box", "plush", PALETTE.lavender, sgX, 2.55, sgZ, 0.16, 1.5, 1.05);
+    b.add("box", "std", PALETTE.cream, sgX, 3.33, sgZ, 0.22, 0.08, 1.12);
+    for (const side of [-1, 1]) {
+      const fx = sgX + side * 0.09;
+      b.add("box", "std", PALETTE.plum, fx, 2.7, sgZ, 0.02, 0.56, 0.74);
+      b.add("box", lit, phase === "day" ? "#BFE6F5" : "#A8F0D8", fx + side * 0.006, 2.72, sgZ, 0.02, 0.42, 0.6);
+      b.add("box", "std", PALETTE.plum, fx, 2.33, sgZ, 0.02, 0.18, 0.08);
+      b.add("box", "std", PALETTE.plum, fx, 2.23, sgZ, 0.02, 0.05, 0.34);
+      b.add("box", lit, PALETTE.butter, fx, 2.0, sgZ, 0.02, 0.12, 0.72);
+    }
     }
     // 창문 (반투명 유리 + 하늘색 패널)
     const sky = phase === "night" ? "#7C76B0" : phase === "dusk" ? "#F6C7A8" : PALETTE.sky;
@@ -3013,29 +3027,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
         b.add("box", "std", afford ? PALETTE.butter : PALETTE.cream, cx, 1.1, cz + 0.04, 2.4, 0.9, 0.12, 0, 0, 0, pick);
         continue;
       }
-      // 낮은 파스텔 레일 칸막이 (각 변 가운데 3타일 출입구)
+      // 열린 구역 경계 = 바닥에 박힌 구역색 띠 (서서 걷는 높이의 난간은 없다).
+      // 길찾기는 난간을 막지 않아서 예전엔 손님·사장님이 난간을 뚫고 지나갔다 (전체 해금 시 주요 동선 63개 중 48개).
       const accent = ZONE_ACCENT[zone.id] || PALETTE.lavender;
-      const rail = (ax, az, bx, bz) => {
-        const len = Math.hypot(bx - ax, bz - az);
-        const ry = Math.atan2(bx - ax, bz - az);
-        const half = (len - 3) / 2;
-        if (half <= 0.2) return;
-        for (const [s0, s1] of [[0, half], [len - half, len]]) {
-          const m0 = s0 / len, m1 = s1 / len;
-          const mx = ax + (bx - ax) * (m0 + m1) / 2, mz = az + (bz - az) * (m0 + m1) / 2;
-          b.add("box", "std", accent, mx, 0.25, mz, 0.18, 0.5, s1 - s0, ry);
-          b.add("box", "std", PALETTE.cream, mx, 0.53, mz, 0.24, 0.06, s1 - s0, ry);
-        }
-        for (const t of [0, 1]) b.add("cyl6", "std", PALETTE.cream, ax + (bx - ax) * t, 0.35, az + (bz - az) * t, 0.22, 0.7, 0.22);
-      };
-      rail(x0 + 0.15, z0 + 0.15, x1 - 0.15, z0 + 0.15);
-      rail(x1 - 0.15, z0 + 0.15, x1 - 0.15, z1 - 0.15);
-      rail(x1 - 0.15, z1 - 0.15, x0 + 0.15, z1 - 0.15);
-      rail(x0 + 0.15, z1 - 0.15, x0 + 0.15, z0 + 0.15);
+      const inlay = 0.16;
+      b.add("box", "std", accent, cx, 0.03, z0 + inlay / 2, x1 - x0, 0.02, inlay);
+      b.add("box", "std", accent, cx, 0.03, z1 - inlay / 2, x1 - x0, 0.02, inlay);
+      b.add("box", "std", accent, x0 + inlay / 2, 0.03, cz, inlay, 0.02, z1 - z0 - inlay * 2);
+      b.add("box", "std", accent, x1 - inlay / 2, 0.03, cz, inlay, 0.02, z1 - z0 - inlay * 2);
 
       if (zone.id === "starter") {
-        b.add("box", "std", "#B0CFB2", cx, 0.012, cz, (x1 - x0) - 1.4, 0.02, (z1 - z0) - 1.4);
-        b.add("box", "std", "#E6F0DE", cx, 0.02, cz, (x1 - x0) - 1.8, 0.02, (z1 - z0) - 1.8);
+        // (예전 민트 깔개는 구역 전체를 덮어 사 놓은 바닥재가 안 보였다 → 바닥은 zoneFloor 가 그린다)
         plant(b, x0 + 0.9, z1 - 0.9, 0.8);
         plant(b, x1 - 0.9, z1 - 0.9, 0.8);
       } else if (zone.id === "guild") {
@@ -3097,8 +3099,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const m = L.monitor;
         b.add("cyl6", "std", PALETTE.plum, m.x, 0.86, m.z, 0.12, 0.18, 0.12);
         b.add("box", "std", PALETTE.plum, m.x, 1.16, m.z, 1.0, 0.62, 0.07, L.faceSeat, 0, 0, pick);
-        // 키보드
-        b.add("box", "std", PALETTE.cream, d.x + L.dirX * L.depth * 0.25, 0.8, d.z + L.dirZ * L.depth * 0.25, 0.7, 0.03, 0.22, L.faceSeat);
+        // 짙은 장패드 위 크림 키보드 + 마우스 (멀리서도 「PC 자리」로 읽히게)
+        const kx = d.x + L.dirX * L.depth * 0.25, kz = d.z + L.dirZ * L.depth * 0.25;
+        const padW = Math.min(1.3, L.span * 0.82);
+        b.add("box", "std", "#4A4560", kx + L.rx * 0.12, 0.787, kz + L.rz * 0.12, padW, 0.014, 0.4, L.faceSeat);
+        b.add("box", "std", PALETTE.cream, kx - L.rx * 0.08, 0.805, kz - L.rz * 0.08, 0.68, 0.035, 0.22, L.faceSeat);
+        b.add("ball", "plush", PALETTE.white, kx + L.rx * (padW / 2 - 0.12), 0.81, kz + L.rz * (padW / 2 - 0.12), 0.11, 0.06, 0.15, L.faceSeat);
         // 본체 (티어 컬러)
         b.add("box", "std", tint, L.tower.x, 0.3, L.tower.z, 0.3, 0.6, 0.55, L.faceSeat, 0, 0, pick);
         // 게이밍 의자 (포근한 봉제 쿠션 + 부드러운 접지 그림자) · 의자 밑 둥근 러그
@@ -3210,7 +3216,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", PALETTE.cream, kx(pcx), 1.04, pcz, pcw + 0.2, 0.08, 1.05, 0, 0, 0, counterPick);
     b.add("box", "std", "#B7A2D6", kx(pcx), 0.5, pcz - 0.46, pcw - 0.1, 0.7, 0.02);
     for (let i = 0; i < 4; i++) b.add("box", "std", [PALETTE.pink, PALETTE.butter, PALETTE.mint, "#A8CCE6"][i], kx(pcx) - pcw / 2 + 1.2 + i * (pcw - 2.4) / 3, 0.5, pcz - 0.475, 0.5, 0.5, 0.02);
-    // 픽업대 위: 나온 라면 · 음료 · 메뉴 스탠드
+    // 픽업대 위: 쟁반(음식이 나오는 곳) + 호출벨 · 나온 라면 · 음료 · 메뉴 스탠드
+    b.add("box", "plush", "#E9DCCB", kx(cb.x + 64), 1.1, pcz, 1.5, 0.04, 0.66);
+    b.add("box", "plush", "#D9C7B2", kx(cb.x + 64), 1.115, pcz, 1.36, 0.012, 0.52);
+    b.add("cyl", "std", PALETTE.plum, kx(cb.x + 88), 1.1, pcz + 0.12, 0.26, 0.04, 0.26);
+    b.add("ball", "std", PALETTE.butter, kx(cb.x + 88), 1.14, pcz + 0.12, 0.22, 0.14, 0.22);
     b.add("cyl", "std", "#F7A889", kx(cb.x + 56), 1.2, pcz, 0.4, 0.24, 0.4);
     b.add("cyl", "std", "#FFF3CF", kx(cb.x + 56), 1.33, pcz, 0.32, 0.03, 0.32);
     b.add("cyl", "plush", "#A8CCE6", kx(cb.x + 72), 1.2, pcz + 0.1, 0.16, 0.26, 0.16);
@@ -3225,6 +3235,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", PALETTE.plum, posX + 0.1, 1.28, posZ, 0.36, 0.36, 0.5, 0, 0, 0, counterPick);
     b.add("box", "glow", PALETTE.mint, posX - 0.09, 1.32, posZ, 0.02, 0.24, 0.4);
     b.add("box", "std", "#F28B9B", posX - 0.3, 1.12, posZ + 0.28, 0.24, 0.06, 0.2);
+    // POS 뒤 세로 요금판 (계산하는 끝 = 높은 판, 음식 나오는 곳 = 낮은 쟁반으로 높낮이 구분)
+    const boardX = posX + 0.36, boardZ = posZ - 0.44;
+    b.add("cyl", "std", PALETTE.cream, boardX, 1.62, boardZ, 0.08, 1.16, 0.08);
+    b.add("box", "std", PALETTE.plum, boardX, 2.42, boardZ, 1.0, 0.78, 0.07, 0, 0, 0, counterPick);
+    b.add("box", "glow", "#FFF3DA", boardX, 2.42, boardZ + 0.04, 0.86, 0.64, 0.01);
+    for (let i = 0; i < 3; i++) {
+      const ry = 2.62 - i * 0.2;
+      b.add("box", "std", [PALETTE.mint, PALETTE.butter, PALETTE.pink][i], boardX - 0.22, ry, boardZ + 0.05, 0.3, 0.09, 0.01);
+      b.add("box", "std", "#CFC6D8", boardX + 0.2, ry, boardZ + 0.05, 0.34, 0.05, 0.01);
+    }
     // 조리 라인 (남쪽): 긴 작업대 + 스토브 3구(STOVE_POINT) + 도마 + 라면 진열
     const lineX0 = cb.x + 16, lineX1 = cb.x + 136, lz = kz(cb.y + 52);
     const lcx = kx((lineX0 + lineX1) / 2), lw = (lineX1 - lineX0) / TILE;
