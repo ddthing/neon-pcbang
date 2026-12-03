@@ -8,7 +8,7 @@
   - 서버(`cafe_tycoon_saves.state_json`)에는 가게 전체가 이미 저장되고 있다. 하지만 **클라이언트가 서버 저장을 불러오는 코드가 없다**(GET 응답의 `save`를 버림).
   - 기기 ID가 `?member=` 주소에 실린다. 계획서 단계 0(보안 정리) → 1(서버 저장 불러오기) → 2(연결 코드 API) → 3(화면) 순서로 한다.
 - `npm run dev`(D1 로컬)로 두 탭을 띄워 검증한다. 정적 미리보기는 `/api/*`가 없어 연결 흐름을 볼 수 없다.
-- 그 전에: `chore/remove-guest-pc-shell`(옛 손님용 PC 화면 정리)은 **사용자 병합 확인 대기 중**이다. 병합 여부를 사용자에게 확인하고, 병합됐으면 새 브랜치를 그 위(main)에서 딴다.
+- `chore/remove-guest-pc-shell`(옛 손님용 PC 화면 정리)은 운영 배포 완료. 새 브랜치는 최신 `main`에서 딴다.
 - 관리자 페이지(`/admin`, `lib/invite-gate.ts` 초대코드 발급·공개 설정)는 개발자 두 명만 쓴다. 지금 방식(공용 비밀번호·12시간 세션)을 유지하고 손대지 않는다.
 
 **이전 진행**: ① 화면 정리·② 꾸미기 모드·1층 동선 정리, ③ 첫 시작 안내(아래 `feat/first-start-guide`)는 운영 배포 완료. 오락기 코너(`feat/boss-arcade`, `feat/arcade-edge-marker`)도 운영 배포 완료. 그 밖의 후보는 [업그레이드 계획서](../docs/tycoon-next-upgrades.md) 「그 뒤 후보」와 잠긴 구역 셔터·카메라 조정.
@@ -16,7 +16,7 @@
 **먼저 읽을 것**: 이 절 → `STYLE_GUIDE.md`(3D·UI 규칙) → `docs/tycoon-v4-market.md`(v4 설계·수치·함정 11가지, 8장 남은 일).
 
 ### 브랜치 상태
-- **`chore/remove-guest-pc-shell`**: 더 이상 열 길이 없는 옛 손님용 PC 화면 코드 정리. 테스트 219/219 · 빌드 통과. **main 병합 전(사용자 확인 대기).**
+- **`chore/remove-guest-pc-shell`**: 더 이상 열 길이 없는 옛 손님용 PC 화면 코드 정리. 테스트 219/219 · 빌드 통과. **2026-12-03 사용자 승인으로 `main` 병합(fast-forward da59a15) = 운영 배포 (Actions 47065752972 성공).**
   1. **삭제**: `app/cafe.html`의 손님용 PC 바탕화면(`#pc-desktop`)·게임 런처(`#pc-launcher`)·바탕화면 설정·책상 꾸미기 상점·집중 모드·매점 2.0·간식 쏘기·주문표·단골 쿠폰 대화상자(약 240줄). `public/app.js`는 590줄 → 50줄: 집중 타이머·일일 미션(`cafe-mission`)·책상 소품 상점(정의된 적 없는 `cafeSpendPoints`/`cafeEarnPoints`를 부르던 죽은 코드)·런처·시계를 걷어내고 미니게임 지연 로더만 남겼다. `cafe-lucian.js`의 런처 필터(`mountLauncher`, #292)와 그 CSS, `public/wallpaper.js`, 안 쓰는 이미지 `pc-wallpaper-cozy.png`·`sprites/launcher-icons.png` 삭제.
   2. **새 진입점**: `window.cafeOpenGame(id)`(app.js). 오락기 시트(`tycoon-v2.js` `renderArcadeSheet`)가 숨은 런처 버튼을 대신 누르던 방식 대신 이 함수를 직접 부른다. 게임 창 열기·처음 한 번 지연 로딩·로딩 중 inert/aria-busy·실패 문구는 그대로.
   3. **검증**: `minigames-renewal`·`tycoon-arcade-settings`·`upgrade-v2` 테스트를 새 구조로 갱신(옛 대화상자·`data-open` 버튼이 다시 생기면 실패). 정적 미리보기에서 11종 모두 `cafeOpenGame`으로 열림·로딩 완료 확인, 화면 가장자리 「오락기」 → 라벨 → 시트 → 솔리테어 카드 클릭으로 실제 열림 확인. 404는 정적 서버에 없는 `/api/tycoon`뿐.
