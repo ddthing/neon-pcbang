@@ -7,7 +7,7 @@ import {
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimAttendance,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, closeShop, isRecipeAvailable,
-  assignBossMove, assignBossTask, startBusinessDay, moveBossByVector, findNearestInteractable,
+  assignBossMove, assignBossTask, assignZoneClean, startBusinessDay, moveBossByVector, findNearestInteractable,
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   hasAutoCheckout, buyAutoKiosk, resolveCounterCheckout,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue, restoreBlackout,
@@ -3146,18 +3146,9 @@ function initTycoonV2() {
 
     let hit = renderer.hitTest(e.clientX, e.clientY);
     if (hit?.kind === "zone-clean") {
-      const zone = ZONES.find((z) => z.id === hit.zoneId);
-      if (!zone || !state.unlockedZones.includes(zone.id)) return;
-      let nearest = null;
-      let bestDist = Infinity;
-      for (const seat of activeZoneSeats(state, zone)) {
-        const ss = state.seatStates[seat.id];
-        if (!ss?.dirty || ss.occupantId || ss.need) continue;
-        const dist = Math.hypot(seat.x - state.boss.x, seat.y - state.boss.y);
-        if (dist < bestDist) { nearest = seat; bestDist = dist; }
-      }
-      if (!nearest) return;
-      hit = { kind: "seat-task", seatId: nearest.id };
+      // 한 번 누르면 그 구역의 더러운 자리를 끝까지 차례로 치운다 (엔진 assignZoneClean)
+      if (assignZoneClean(state, hit.zoneId).ok) playChime("tap");
+      return;
     }
     if (hit?.kind === "pan-to") {
       renderer.centerOn(hit.wx, hit.wy);

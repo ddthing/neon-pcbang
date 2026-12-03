@@ -1238,12 +1238,63 @@ export function assignBossTask(state, task) {
   const last = path[path.length - 1] || { x: goalX, y: goalY };
   state.boss.task = kind === "deliver_order"
     ? { kind: "deliver_order", seatId, cookQuality: task.cookQuality || "good" }
-    : { kind, seatId };
+    : kind === "clean" && task.zoneId ? { kind, seatId, zoneId: task.zoneId } : { kind, seatId };
   state.boss.carryingRecipeId = kind === "deliver_order" ? (ss.recipeId || "cup_ramen") : null;
   state.boss.path = path;
   state.boss.targetX = last.x;
   state.boss.targetY = last.y;
   return { ok: true, kind, seatId, path };
+}
+
+/** 구역 청소 다음 자리: 그 구역에서 사장님과 가장 가까운 「손님 없는 더러운 자리」 */
+export function zoneCleanTarget(state, zoneId) {
+  const zone = ZONES.find((z) => z.id === zoneId);
+  if (!zone || !(state.unlockedZones || []).includes(zoneId)) return null;
+  let best = null, bestDist = Infinity;
+  for (const seat of activeZoneSeats(state, zone)) {
+    const ss = state.seatStates?.[seat.id];
+    if (!ss?.dirty || ss.occupantId || ss.need) continue;
+    const d = Math.hypot(seat.x - state.boss.x, seat.y - state.boss.y);
+    if (d < bestDist) { best = seat; bestDist = d; }
+  }
+  return best;
+}
+
+/**
+ * 빗자루 말풍선 한 번 = 그 구역 연속 청소. 한 자리를 치우면 같은 구역의 다음 더러운 자리로 이어 가고,
+ * 남은 자리가 없으면 끝난다. 사장님에게 다른 지시(이동·주문·수리·키보드)를 하면 작업이 바뀌며 자동으로 풀린다.
+ */
+export function assignZoneClean(state, zoneId) {
+  const seat = zoneCleanTarget(state, zoneId);
+  if (!seat) return { ok: false, reason: "empty" };
+  return assignBossTask(state, { kind: "clean", seatId: seat.id, zoneId });
+}
+
+/**
+ * 청소 작업 진행 (영업 준비·마감·일시정지 중에도 — 빗자루는 그때 가장 많이 누른다).
+ * 도착하면 치우고, 구역 청소면 다음 자리로. 그사이 직원이 치웠거나 손님이 앉았으면 건너뛴다.
+ */
+function stepBossClean(state, bossReached, now) {
+  const task = state.boss.task;
+  if (task?.kind !== "clean" || state.activeFloor === 2) return;
+  const seat = getSeatDef(task.seatId);
+  const ss = state.seatStates?.[task.seatId];
+  const next = () => {
+    const nextSeat = task.zoneId ? zoneCleanTarget(state, task.zoneId) : null;
+    if (nextSeat) assignBossTask(state, { kind: "clean", seatId: nextSeat.id, zoneId: task.zoneId });
+    else {
+      state.boss.task = null;
+      state.boss.path = [];
+      state.boss.targetX = state.boss.x;
+      state.boss.targetY = state.boss.y;
+    }
+  };
+  if (!seat || !ss?.dirty || ss.occupantId) { next(); return; }
+  const nearSeat = Math.hypot(seat.x - state.boss.x, Math.min(WORLD_H - 24, seat.y + 12) - state.boss.y) <= 24;
+  if (!bossReached && !nearSeat) return;
+  const act = resolveSeatAction(state, task.seatId, { byStaff: false, now, skipMove: true });
+  if (act.ok) addEvent(state, { kind: "bossPose", pose: "serve_clean" });
+  next();
 }
 
 /** 키보드(WASD/방향키) 연속 이동 + 내비게이션 그리드 벽면 슬라이딩 (코너 커팅 금지) */
@@ -1633,6 +1684,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
   } else {
     bossReached = true;
   }
+  stepBossClean(state, bossReached, now);
 
   if (state.dayPhase === "prep" || state.dayPhase === "closing" || state.speed === 0) {
     return { endOfDay: false };
@@ -1709,13 +1761,11 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         state.boss.targetY = state.boss.y;
         if (act.ok) addEvent(state, { kind: "bossPose", pose: "serve_clean" });
       }
-    } else {
+    } else if (kind === "repair") {
+      // 청소(clean)는 위 stepBossClean 에서 처리
       const seat = getSeatDef(seatId);
       const ss = state.seatStates[seatId];
-      const valid = seat && ss && (
-        (kind === "repair" && ss.need === "repair") ||
-        (kind === "clean" && ss.dirty && !ss.occupantId)
-      );
+      const valid = seat && ss && ss.need === "repair";
       if (!valid) {
         if (ss?.repairLockedBy === "boss") ss.repairLockedBy = null;
         state.boss.task = null;
