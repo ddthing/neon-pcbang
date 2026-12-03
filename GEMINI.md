@@ -1,6 +1,6 @@
 # Agent notes
 
-- **지금 이어서 할 작업 (인계)**: `artifacts/game-progress.md` 맨 위 「▶ 다음 작업자 인계」를 먼저 읽는다. 지금까지 작업은 모두 `main`에 병합·운영 배포됨(4e402ad, Actions 46841145854 성공). 새 작업은 `main`에서 새 브랜치를 따서 하고, main 병합 = 운영 배포이므로 사용자 확인 후.
+- **지금 이어서 할 작업 (인계)**: `artifacts/game-progress.md` 맨 위 「▶ 다음 작업자 인계」를 먼저 읽는다. **다음 작업은 기기 연결 코드(폰·PC 이어하기)이고 상세 계획은 `docs/device-link-plan.md`.** 회원가입은 하지 않는다. 새 작업은 `main`에서 새 브랜치를 따서 하고, main 병합 = 운영 배포이므로 사용자 확인 후.
 - 타이쿤 v4 시스템(손님별 게임·손님층·시간대·상권·주간 유행·전용석·경쟁 PC방·운영 방식 특성·느긋 모드·만족도 원인·홍보 캠페인)의 설계와 수치는 `docs/tycoon-v4-market.md`. 만족도는 `c.sat`을 직접 고치지 말고 `bumpSat(state, c, key, delta)`로 바꾼다.
 
 - **3D 그래픽 및 UI 작업 시 반드시 루트의 `STYLE_GUIDE.md`를 읽고 따를 것.** (3D: NDS Soft Low-Poly Plushie 매트 셰이더·1.5~2등신 SD 비율·256×256 2D 얼굴 텍스처·부드러운 원형 바닥 그림자 / UI: 모던 미니멀 플로팅 HUD·뉴트럴 95% + 차콜 `#23211f` 단일 강조·반투명 플로팅 필 독 · 타이포그래피는 본문/수치 `Noto Sans KR` + 포인트 `MabinogiClassic`(마비옛체) 영구 고정).
