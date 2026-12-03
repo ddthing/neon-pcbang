@@ -604,6 +604,8 @@ const ZONE_FLOOR = {
   island: ["#FAF2E8", "#F3E9DC"],
   vip: ["#FCF2D9", "#F7E9C8"],
 };
+// 의자 밑 러그 (구역 바닥보다 한 톤 밝은 파스텔)
+const ZONE_RUG = { starter: "#D3EBD8", solo: "#F9DCE7", couple: "#D3EEE2", guild: "#E6DCF4", island: "#E9E0F7", vip: "#FBEDC9" };
 const ZONE_ACCENT = { starter: PALETTE.mint, solo: PALETTE.pink, couple: PALETTE.mint, guild: PALETTE.lavender, island: PALETTE.lavender, vip: PALETTE.butter };
 const LOCKED_FLOOR = ["#ECE0D1", "#E5D7C6"];
 const TIER_TINT = { 1: PALETTE.lavender, 2: PALETTE.pink, 3: PALETTE.butter };
@@ -664,8 +666,12 @@ const SX = (x) => (x - WORLD_W / 2) / TILE;
 const SZ = (y) => (y - WORLD_H / 2) / TILE;
 const DIR_YAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
 
+/** 5인 길드 원형 테이블 (월드 px 중심 · 씬 반지름). 엔진의 길드 책상 사각형은 서로 겹쳐서 원형 배치로 다시 그린다 */
+export const GUILD_TABLE = Object.freeze({ x: 298, y: 298, r: 2.5 });
+
 /** 좌석 하나의 책상·모니터·의자 배치 (순수 함수, 모듈 로드 시 1회 계산) */
 export function seatLayout(seat) {
+  if (seat.id.startsWith("gd-")) return guildSeatLayout(seat);
   const vertical = seat.dir === "left" || seat.dir === "right";
   const w = vertical ? 20 : 32;
   const h = vertical ? 32 : 24;
@@ -673,8 +679,10 @@ export function seatLayout(seat) {
   const dcy = seat.deskY + h / 2;
   const dx = (seat.x - dcx) / TILE;
   const dz = (seat.y - dcy) / TILE;
-  const len = Math.hypot(dx, dz) || 1;
-  const dirX = dx / len, dirZ = dz / len;
+  // 엔진 좌석 좌표(손님이 걸어가는 지점)는 책상과의 거리·각도가 제각각이라(0.1~1.5칸, 대각선)
+  // 의자는 책상 정면 축에 똑바로, 모든 좌석이 같은 간격(CHAIR_GAP)으로 놓는다
+  const dirX = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0;
+  const dirZ = dirX === 0 ? Math.sign(dz) || 1 : 0;
   const yawToSeat = Math.atan2(dirX, dirZ);
   const desk = { x: SX(dcx), z: SZ(dcy), w: w / TILE, d: h / TILE };
   const alongZ = Math.abs(dirZ) >= Math.abs(dirX);
@@ -699,7 +707,33 @@ export function seatLayout(seat) {
     tower,
     led: { x: tower.x + dirX * 0.29, z: tower.z + dirZ * 0.29 },
     partition: { x: desk.x - dirX * (depth / 2 + 0.05), z: desk.z - dirZ * (depth / 2 + 0.05) },
-    chair: { x: SX(seat.x) - dirX * 0.15, z: SZ(seat.y) - dirZ * 0.15 },
+    chair: { x: desk.x + dirX * (depth / 2 + CHAIR_GAP), z: desk.z + dirZ * (depth / 2 + CHAIR_GAP) },
+  };
+}
+/** 책상 앞 가장자리 ~ 의자 중심 (씬 단위). 앉은 손님 무릎이 책상 밑으로 살짝 들어가는 거리 */
+export const CHAIR_GAP = 0.5;
+
+/** 길드 좌석: 원형 테이블 중심에서 좌석 쪽 방향으로, 테이블 가장자리 안쪽에 모니터 · 바깥에 의자 (모두 같은 간격) */
+function guildSeatLayout(seat) {
+  const cx = SX(GUILD_TABLE.x), cz = SZ(GUILD_TABLE.y);
+  const dx = SX(seat.x) - cx, dz = SZ(seat.y) - cz;
+  const len = Math.hypot(dx, dz) || 1;
+  const dirX = dx / len, dirZ = dz / len;
+  const yawToSeat = Math.atan2(dirX, dirZ);
+  const depth = 0.9, span = 1.5;
+  const R = GUILD_TABLE.r;
+  const desk = { x: cx + dirX * (R - depth / 2), z: cz + dirZ * (R - depth / 2), w: span, d: depth };
+  const rx = Math.cos(yawToSeat), rz = -Math.sin(yawToSeat);
+  const monitor = { x: desk.x - dirX * depth * 0.2, z: desk.z - dirZ * depth * 0.2 };
+  const tower = { x: desk.x + rx * span * 0.32 - dirX * 0.05, z: desk.z + rz * span * 0.32 - dirZ * 0.05 };
+  return {
+    id: seat.id, desk, span, depth, rx, rz, round: true,
+    faceSeat: yawToSeat, faceDesk: yawToSeat + Math.PI, dirX, dirZ, monitor,
+    screen: { x: monitor.x + dirX * 0.045, z: monitor.z + dirZ * 0.045 },
+    tower,
+    led: { x: tower.x + dirX * 0.29, z: tower.z + dirZ * 0.29 },
+    partition: { x: desk.x - dirX * (depth / 2 + 0.05), z: desk.z - dirZ * (depth / 2 + 0.05) },
+    chair: { x: desk.x + dirX * (depth / 2 + CHAIR_GAP), z: desk.z + dirZ * (depth / 2 + CHAIR_GAP) },
   };
 }
 const SEAT_LAYOUT = new Map();
@@ -2540,6 +2574,68 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
+  // ── 거리의 생활감: 보도를 걷는 행인 · 차도를 달리는 자동차 (매 프레임, 할당 없음) ─────
+  // 행인은 앞 보도 → 모퉁이 → 옆 보도를 따라 걷는다 (두 줄, 서로 반대 방향). 자동차는 차선마다 한 대씩,
+  // 교차로를 지나는 시각을 서로 다른 칸(slot)에 둬서 교차로에서 겹치지 않는다.
+  const PASSERS = ["212000", "100000", "011100", "023450", "0a0b0c", "300545"].map((code, i) => ({
+    look: lookForAvatar(code, "customer"),
+    lane: i % 2, // 0 = 바깥 줄(동→북), 1 = 안쪽 줄(북→동, 반대 방향)
+    phase: i / 6,
+    speed: 1.25 + (i % 3) * 0.18,
+  }));
+  const WALK_LANES = [
+    { fz: 19.2, sx: 27.8 }, // 앞 보도 z · 옆 보도 x
+    { fz: 20.25, sx: 26.6 },
+  ];
+  const ROAD_L = 150, CAR_V = 5.5;
+  const CARS = [
+    { road: "front", lane: 25.1, dir: 1, enter: 100, slot: 0, hex: "#F4A7B9" },
+    { road: "front", lane: 28.1, dir: -1, enter: 40.4, slot: 7, hex: "#9EC3E0" },
+    { road: "side", lane: 33.1, dir: 1, enter: 91.8, slot: 13.5, hex: "#FFE08A" },
+    { road: "side", lane: 36.5, dir: -1, enter: 48.6, slot: 20, hex: "#B8E0D2" },
+  ];
+  const CAR_WHEELS = [[-0.52, 0.62], [0.52, 0.62], [-0.52, -0.68], [0.52, -0.68]];
+  function car(b, x, z, yaw, hex, night) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    const y = -0.12; // 차도 윗면
+    b.add("plane", "shade", "#FFFFFF", x, y + 0.012, z, 1.5, 1, 2.6, yaw);
+    b.add("box", "plush", hex, x, y + 0.5, z, 1.1, 0.55, 2.1, yaw);
+    let [px, pz] = at(0, -0.15);
+    b.add("box", "plush", hex, px, y + 0.98, pz, 0.98, 0.46, 1.15, yaw);
+    b.add("box", "glass", "#E8F3FF", px, y + 0.98, pz, 1.0, 0.34, 1.0, yaw);
+    b.add("box", "plush", PALETTE.cream, px, y + 1.22, pz, 0.9, 0.06, 1.05, yaw);
+    for (const [lx, lz] of CAR_WHEELS) {
+      [px, pz] = at(lx, lz);
+      b.add("ball", "std", "#6E6488", px, y + 0.22, pz, 0.18, 0.44, 0.44, yaw);
+    }
+    for (const lx of [-0.34, 0.34]) {
+      [px, pz] = at(lx, 1.06);
+      b.add("ball", night ? "glow" : "std", night ? "#FFF1C4" : PALETTE.white, px, y + 0.52, pz, 0.2, 0.16, 0.06, yaw);
+      [px, pz] = at(lx, -1.06);
+      b.add("ball", night ? "glow" : "std", "#F28B9B", px, y + 0.52, pz, 0.2, 0.12, 0.06, yaw);
+    }
+  }
+  function streetLife(b, t, night) {
+    for (const cv of CARS) {
+      const off = cv.enter - CAR_V * cv.slot;
+      const sd = (((t * CAR_V + off) % ROAD_L) + ROAD_L) % ROAD_L;
+      const along = cv.dir > 0 ? -70 + sd : 80 - sd;
+      if (cv.road === "front") car(b, along, cv.lane, cv.dir > 0 ? Math.PI / 2 : -Math.PI / 2, cv.hex, night);
+      else car(b, cv.lane, along, cv.dir > 0 ? 0 : Math.PI, cv.hex, night);
+    }
+    for (const p of PASSERS) {
+      const ln = WALK_LANES[p.lane];
+      const legA = ln.sx + 70, legB = ln.fz + 60, total = legA + legB;
+      let d = (((t * p.speed) / total + p.phase) % 1) * total;
+      if (p.lane === 1) d = total - d; // 반대 방향
+      let x, z, yaw;
+      if (d < legA) { x = -70 + d; z = ln.fz; yaw = p.lane === 1 ? -Math.PI / 2 : Math.PI / 2; }
+      else { x = ln.sx; z = ln.fz - (d - legA); yaw = p.lane === 1 ? 0 : Math.PI; }
+      addCharacter(b, p.look, x, z, yaw, "walk", t * 1.1 + p.phase * 7, { scale: 0.82, blinkSeed: p.phase * 3.1 });
+    }
+  }
+
   /** 미해금 구역: 빈 회색 바닥 대신 "공사 중" 디오라마 (천 덮인 책상 · 사다리 · 페인트 · 포장된 PC 박스 · 바닥 테이프) */
   function constructionZone(b, zone, pick) {
     const { x, y, w, h } = zone.rect;
@@ -2662,7 +2758,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     void signTitle;
   }
 
-  function seatsAndZones(b, state, unlockedSet) {
+  function seatsAndZones(b, state, unlockedSet, night = false) {
     for (const zone of ZONES) {
       const { x, y, w, h } = zone.rect;
       const unlocked = unlockedSet.has(zone.id);
@@ -2712,8 +2808,13 @@ export function createTycoonRenderer(canvas, opts = {}) {
         plant(b, x0 + 0.9, z1 - 0.9, 0.8);
         plant(b, x1 - 0.9, z1 - 0.9, 0.8);
       } else if (zone.id === "guild") {
-        b.add("cyl6", "std", PALETTE.woodWarm, SX(298), 0.36, SZ(298), 4.2, 0.72, 3.8, Math.PI / 6);
-        b.add("cyl6", "std", PALETTE.lavender, SX(298), 0.74, SZ(298), 4.4, 0.06, 4.0, Math.PI / 6);
+        // 원형 테이블 (모니터 5대가 가장자리에 둘러앉는다) + 가운데 다리 · 접지 그림자
+        const gx = SX(GUILD_TABLE.x), gz = SZ(GUILD_TABLE.y), gd = GUILD_TABLE.r * 2;
+        softShadow(b, gx, gz, gd + 0.6, gd + 0.6);
+        b.add("cyl", "std", PALETTE.woodDeep, gx, 0.36, gz, 0.9, 0.72, 0.9);
+        b.add("cyl", "plush", PALETTE.woodWarm, gx, 0.74, gz, gd, 0.08, gd);
+        b.add("cyl", "plush", PALETTE.lavender, gx, 0.69, gz, gd + 0.08, 0.05, gd + 0.08);
+        b.add("cyl", "plush", "#EFE8F8", gx, 0.785, gz, gd * 0.42, 0.012, gd * 0.42);
       } else if (zone.id === "vip") {
         b.add("disc", "std", "#F7B5CA", SX(70), 0.02, SZ(440), 2.6, 0.03, 1.8);
         b.add("cyl5", "std", PALETTE.butter, SX(170), 0.02, SZ(440), 2.2, 0.03, 2.2);
@@ -2722,6 +2823,24 @@ export function createTycoonRenderer(canvas, opts = {}) {
         b.add("box", "std", PALETTE.lavender, SX(402), 0.4, SZ(136), 16, 0.06, 0.4);
       }
 
+      // 구역 모서리 화분 · 휴지통 (책상·의자와 겹치지 않는 모서리에만)
+      if (zone.id !== "starter") {
+        const clear = (px, pz) => zone.seats.every((s) => {
+          const L = SEAT_LAYOUT.get(s.id);
+          return Math.hypot(px - L.desk.x, pz - L.desk.z) > Math.max(L.span, L.depth) / 2 + 0.9 && Math.hypot(px - L.chair.x, pz - L.chair.z) > 1.3;
+        });
+        let n = 0;
+        for (const [px, pz] of [[x0 + 0.95, z0 + 0.95], [x1 - 0.95, z1 - 0.95], [x1 - 0.95, z0 + 0.95], [x0 + 0.95, z1 - 0.95]]) {
+          if (!clear(px, pz)) continue;
+          if (n % 2 === 0) plant(b, px, pz, 0.85, n === 0);
+          else {
+            softShadow(b, px, pz, 0.7);
+            b.add("cyl", "plush", PALETTE.cream, px, 0.3, pz, 0.46, 0.6, 0.46);
+            b.add("cyl", "plush", accent, px, 0.63, pz, 0.5, 0.08, 0.5);
+          }
+          n++;
+        }
+      }
       const tier = state.zonePcTier?.[zone.id] || 1;
       const tint = TIER_TINT[Math.min(3, tier)] || PALETTE.lavender;
       for (const s of zone.seats) {
@@ -2729,9 +2848,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const pick = L.pick;
         const d = L.desk;
         // 우드 책상 + 파스텔 측판 + 접지 그림자
+        if (!L.round) {
         softShadow(b, d.x, d.z, d.w + 0.5, d.d + 0.45);
         b.add("box", "std", PALETTE.woodWarm, d.x, 0.74, d.z, d.w * 0.96, 0.08, d.d * 0.9, 0, 0, 0, pick);
-        for (const side of [-1, 1]) {
+        }
+        for (const side of L.round ? [] : [-1, 1]) {
           b.add("box", "std", accent, d.x + L.rx * L.span * 0.44 * side, 0.36, d.z + L.rz * L.span * 0.44 * side, 0.08, 0.7, L.depth * 0.8, L.faceSeat, 0, 0, pick);
         }
         // 파스텔 파티션 (모니터 뒤). 길드 원형 테이블은 서로 마주 보는 자리라 칸막이가 테이블을 X 자로 가로지르므로 생략
@@ -2748,10 +2869,31 @@ export function createTycoonRenderer(canvas, opts = {}) {
         b.add("box", "std", PALETTE.cream, d.x + L.dirX * L.depth * 0.25, 0.8, d.z + L.dirZ * L.depth * 0.25, 0.7, 0.03, 0.22, L.faceSeat);
         // 본체 (티어 컬러)
         b.add("box", "std", tint, L.tower.x, 0.3, L.tower.z, 0.3, 0.6, 0.55, L.faceSeat, 0, 0, pick);
-        // 게이밍 의자 (포근한 봉제 쿠션 + 부드러운 접지 그림자)
+        // 게이밍 의자 (포근한 봉제 쿠션 + 부드러운 접지 그림자) · 의자 밑 둥근 러그
         const c = L.chair;
         const backX = c.x + L.dirX * 0.3, backZ = c.z + L.dirZ * 0.3;
-        softShadow(b, c.x, c.z, 1.05);
+        b.add("disc", "plush", ZONE_RUG[zone.id] || PALETTE.cream, c.x, 0.034, c.z, 1.6, 0.012, 1.6);
+        softShadow(b, c.x, c.z, 1.05, 1.05, 0.045);
+        // 헤드셋 (PC Lv.2 부터 책상 옆판에 걸림)
+        if (tier >= 2 && !L.round) {
+          const hx = d.x + L.rx * (L.span * 0.44 + 0.07), hz = d.z + L.rz * (L.span * 0.44 + 0.07);
+          b.add("ring", "std", PALETTE.plum, hx, 0.5, hz, 0.34, 0.34, 0.34, L.faceSeat + Math.PI / 2);
+          b.add("ball", "plush", tint, hx, 0.36, hz, 0.1, 0.16, 0.16, L.faceSeat);
+        }
+        if (zone.id === "solo") {
+          // 1인 집중 부스: 책상 양옆에서 의자 뒤까지 이어지는 칸막이 벽 + 스탠드 조명
+          const len = L.depth + CHAIR_GAP + 0.75;
+          const mid = len / 2 - L.depth / 2;
+          for (const side of [-1, 1]) {
+            const wx = d.x + L.rx * (L.span / 2 + 0.06) * side + L.dirX * mid, wz = d.z + L.rz * (L.span / 2 + 0.06) * side + L.dirZ * mid;
+            b.add("box", "std", accent, wx, 0.68, wz, 0.1, 1.36, len, L.faceSeat, 0, 0, pick);
+            b.add("box", "std", PALETTE.cream, wx, 1.38, wz, 0.16, 0.06, len + 0.04, L.faceSeat);
+          }
+          const lx = d.x - L.rx * L.span * 0.34 - L.dirX * L.depth * 0.15, lz = d.z - L.rz * L.span * 0.34 - L.dirZ * L.depth * 0.15;
+          b.add("cyl", "std", PALETTE.cream, lx, 0.82, lz, 0.2, 0.04, 0.2);
+          b.add("cyl", "std", PALETTE.cream, lx, 1.05, lz, 0.04, 0.46, 0.04);
+          b.add("cone", night ? "glow" : "plush", night ? "#FFE7B0" : PALETTE.butter, lx, 1.32, lz, 0.32, 0.2, 0.32);
+        }
         b.add("cyl", "std", PALETTE.plum, c.x, 0.04, c.z, 0.6, 0.06, 0.6);
         b.add("cyl", "std", PALETTE.plum, c.x, 0.22, c.z, 0.08, 0.36, 0.08);
         b.add("ball", "plush", tint, c.x, 0.44, c.z, 0.72, 0.22, 0.68, L.faceSeat, 0, 0, pick);
@@ -2935,7 +3077,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         return [PALETTE.woodWarm, "#EBD5BE"];
       });
       shellWalls(b, phase, state.shopName || "");
-      seatsAndZones(b, state, unlockedSet);
+      seatsAndZones(b, state, unlockedSet, phase === "night");
       lobbyProps(b, state);
       placedFurniture(b, state);
     }
@@ -3210,6 +3352,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
             b.add("box", "glow", gameCol.ui, L.screen.x + L.dirX * 0.004, 0.98, L.screen.z + L.dirZ * 0.004, 0.78, 0.08, 0.02, L.faceSeat);
           }
           b.add("box", "glow", ss?.occupantId && !blackout ? PALETTE.mint : "#E9E1F2", L.led.x, 0.48, L.led.z, 0.08, 0.08, 0.02, L.faceSeat);
+          if (guest && !blackout) {
+            // 타닥타닥: 키보드 위 눌린 키 불빛이 좌우로 옮겨 다닌다 (손님이 실제로 게임 중인 느낌)
+            const k = ((Math.floor(now / 110) + s.id.charCodeAt(3) * 3) % 5) - 2;
+            const kx = L.desk.x + L.dirX * L.depth * 0.25 + L.rx * k * 0.12, kz = L.desk.z + L.dirZ * L.depth * 0.25 + L.rz * k * 0.12;
+            b.add("box", "glow", gameCol?.ui || PALETTE.mint, kx, 0.825, kz, 0.1, 0.02, 0.07, L.faceSeat);
+          }
           if (ss?.dirty && !ss.occupantId) {
             // 월드 안 신호: 쏟은 얼룩 · 컵 · 과자 봉지 · 부스러기
             b.add("disc", "std", "#D8C6A8", L.chair.x + 0.3, 0.02, L.chair.z + 0.2, 0.62, 0.02, 0.44);
@@ -3272,6 +3420,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         badge(`name:${stf.type}`, "tv3-name", `<span>${meta.tag}</span>${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20 });
       }
 
+      streetLife(b, t, phase === "night" || blackout);
       (state.customers || []).forEach((c, idx) => {
         const look = lookForAvatar(c.avatar, "customer");
         const pick = { kind: "npc", data: c };

@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { createCleanState, bossSkin, DEFAULT_AVATAR, ZONES, WORLD_W, WORLD_H } from "../public/tycoon-engine.mjs";
 import { AVATAR_WARDROBE } from "../public/tycoon-wardrobe.mjs";
 import {
-  MAX_PIXEL_RATIO, PALETTE, SPECIES_BODY, STREET, worldToScene, sceneToWorld, seatLayout, lookForAvatar, drawCuteFace,
+  MAX_PIXEL_RATIO, PALETTE, SPECIES_BODY, STREET, CHAIR_GAP, GUILD_TABLE, worldToScene, sceneToWorld, seatLayout, lookForAvatar, drawCuteFace,
 } from "../public/tycoon-renderer.js";
 
 const root = new URL("../", import.meta.url);
@@ -44,6 +44,15 @@ test("3D renderer: every seat gets a desk, monitor facing the chair and a chair 
       // 모니터는 책상 안쪽 (좌석 반대편으로 살짝)
       const toMonitor = (L.monitor.x - L.desk.x) * L.dirX + (L.monitor.z - L.desk.z) * L.dirZ;
       assert.ok(toMonitor < 0 && toMonitor > -L.depth / 2, `${seat.id} monitor stays on the desk`);
+      // 의자는 책상 정면 축에 똑바로, 모든 좌석이 같은 간격 (가까운 자리·먼 자리·비스듬한 자리 없음)
+      if (L.round) {
+        // 길드 원형 테이블: 의자는 테이블 중심에서 바깥쪽으로, 모두 테이블 가장자리에서 같은 간격
+        const r = Math.hypot(L.chair.x - worldToScene(GUILD_TABLE.x, GUILD_TABLE.y).x, L.chair.z - worldToScene(GUILD_TABLE.x, GUILD_TABLE.y).z);
+        assert.ok(Math.abs(r - GUILD_TABLE.r - CHAIR_GAP) < 1e-9, `${seat.id} round-table chair distance`);
+      } else assert.ok(L.dirX === 0 || L.dirZ === 0, `${seat.id} chair is square to the desk`);
+      assert.ok(Math.abs(toChair - L.depth / 2 - CHAIR_GAP) < 1e-9, `${seat.id} chair gap`);
+      const lateral = (L.chair.x - L.desk.x) * L.dirZ - (L.chair.z - L.desk.z) * L.dirX;
+      assert.ok(Math.abs(lateral) < 1e-9, `${seat.id} chair centred on the desk`);
     }
   }
 });
