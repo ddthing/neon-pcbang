@@ -499,6 +499,22 @@ function initTycoonV2() {
    * v4 새 시스템 첫 안내(코치 카드). 처음 겪는 순간에 한 번만, 독 위에 짧게 띄운다.
    * 본 안내는 state.meta.hints 에 기록 → 저장과 함께 남고, 새 매장을 열어도 다시 안 뜬다.
    */
+  // 휴식 오락기 미니게임 (id = app/cafe.html 의 게임 <dialog> id, app.js gameLoaders 키)
+  const ARCADE_GAMES = [
+    { id: "tetris", name: "모퉁이 블록 드롭", desc: "홀드·고스트 정통 블록 쌓기", icon: "build" },
+    { id: "merge", name: "2048", desc: "같은 숫자를 밀어서 합치기", icon: "star" },
+    { id: "arcade", name: "모퉁이 벽돌깨기 DX", desc: "멀티볼·와이드 아이템", icon: "joystick" },
+    { id: "acidrain", name: "코지 빗방울 산성비", desc: "떨어지는 단어 타자 디펜스", icon: "drop" },
+    { id: "bungeoppang", name: "길모퉁이 붕어빵 포차", desc: "황금빛일 때 꺼내는 굽기 게임", icon: "fish" },
+    { id: "snack-tycoon", name: "알바냥의 매점 러시", desc: "주문 레시피 스피드 조리", icon: "bowl" },
+    { id: "solitaire", name: "코지 솔리테어", desc: "클론다이크 1·3장 뽑기", icon: "heart" },
+    { id: "mines", name: "지뢰찾기", desc: "초급·중급·고급", icon: "bolt" },
+    { id: "sudoku", name: "스도쿠", desc: "쉬움·보통·어려움", icon: "quest" },
+    { id: "knit", name: "뜨개 실풀기", desc: "겹친 색실을 같은 실타래로", icon: "sparkle" },
+    { id: "pvp", name: "모퉁이 대국장", desc: "알바냥 AI와 오목·알까기", icon: "dice" },
+  ];
+  const arcadeGameOpen = () => ARCADE_GAMES.some((g) => document.getElementById(g.id)?.open);
+
   const COACH_HINTS = [
     {
       id: "open", icon: "play", phase: "prep",
@@ -723,7 +739,7 @@ function initTycoonV2() {
 
   const isAutoPaused = () => {
     const onbEl = document.getElementById("tv2-onboarding");
-    return Boolean(decoration || activeTab || noticeOpen || ledgerOpen || (onbEl && !onbEl.hidden) || state.closure);
+    return Boolean(decoration || activeTab || noticeOpen || ledgerOpen || (onbEl && !onbEl.hidden) || state.closure || arcadeGameOpen());
   };
 
   function renderHud() {
@@ -1826,8 +1842,22 @@ function initTycoonV2() {
       body.append(...(legacyBox ? [legacyBox] : []), sTitle, sRow, vTitle, vWrap, rTitle, rBox);
     } else if (activeTab === "achv") {
       renderAchievementsTab(title, body);
+    } else if (activeTab === "arcade") {
+      renderArcadeSheet(title, body);
+    } else if (activeTab === "licenses") {
+      setIconLabel(title, "gear", "오픈소스 라이선스", 1);
+      const back = mkBtn("← 설정으로", "", () => { activeTab = null; openSheet("settings"); });
+      const credits = document.createElement("div");
+      credits.className = "tv2-credits";
+      credits.innerHTML = [
+        `<p><b>three.js</b> r187 — 3D 렌더링 · MIT License · <a href="https://threejs.org/" target="_blank" rel="noopener">threejs.org</a></p>`,
+        `<p><b>Noto Sans KR</b> — 본문 폰트 · SIL OFL 1.1 · Google Fonts</p>`,
+        `<p><b>마비옛체 (MabinogiClassic)</b> — 포인트 폰트 · NEXON Korea</p>`,
+        `<p>그 밖의 에셋과 라이선스 전문: <a href="https://github.com/ddthing/neon-pcbang/blob/main/README.md#에셋-라이선스" target="_blank" rel="noopener license">README 「에셋 라이선스」</a></p>`,
+      ].join("");
+      body.append(back, credits);
     } else if (activeTab === "settings") {
-      setIconLabel(title, "gear", "게임 설정 · 오픈소스 라이선스", 1);
+      setIconLabel(title, "gear", "게임 설정", 1);
       const sfxBtn = document.createElement("button");
       sfxBtn.type = "button";
       sfxBtn.className = "tv2-btn" + (sfxOn ? " is-mint" : "");
@@ -1844,14 +1874,6 @@ function initTycoonV2() {
       relaxBtn.addEventListener("click", () => {
         state.relaxed = !state.relaxed;
         persistLocalSave(state); renderHud(); renderSheet();
-      });
-      const restBtn = document.createElement("button");
-      restBtn.type = "button";
-      restBtn.className = "tv2-btn is-lavender";
-      setIconLabel(restBtn, "joystick", "사장님 휴식 오락기 (미니게임 열기)");
-      restBtn.addEventListener("click", () => {
-        closeSheet();
-        document.getElementById("pc-desktop")?.showModal?.();
       });
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
@@ -1886,18 +1908,16 @@ function initTycoonV2() {
       const keyNote = document.createElement("p");
       keyNote.className = "tv2-pl-note";
       keyNote.textContent = "WASD/방향키·클릭 이동 · E/Space 상호작용 · B 배치 · 1~6 메뉴 · ESC 닫기/설정 · 우클릭 회전 · 휠 줌";
-      const infoTitle = document.createElement("h3");
-      infoTitle.className = "tv2-section-title";
-      infoTitle.textContent = "오픈소스 라이선스 / 크레딧";
-      const credits = document.createElement("footer");
-      credits.className = "tv2-credits";
-      credits.innerHTML = [
-        `<p>3D 렌더링: <a href="https://threejs.org/" target="_blank" rel="noopener">three.js</a> (MIT)</p>`,
-        `<p>본문 폰트: Noto Sans KR — Google Fonts, SIL OFL 1.1</p>`,
-        `<p>포인트 폰트: 마비옛체 (MabinogiClassic) — NEXON Korea</p>`,
-        `<p><a href="https://github.com/ddthing/neon-pcbang/blob/main/README.md#에셋-라이선스" target="_blank" rel="noopener license">전체 에셋 라이선스 보기</a></p>`,
-      ].join("");
-      body.append(sfxBtn, relaxBtn, restBtn, closeBtn, resetBtn, keyTitle, keyNote, infoTitle, credits);
+      // 라이선스는 맨 아래 작은 링크 하나 → 별도 창 (three.js MIT 문구는 vendor/three/three.min.js 첫 줄에 있다)
+      const licLink = document.createElement("button");
+      licLink.type = "button";
+      licLink.className = "tv2-link-btn";
+      licLink.textContent = "오픈소스 라이선스";
+      licLink.addEventListener("click", () => { activeTab = null; openSheet("licenses"); });
+      const foot = document.createElement("footer");
+      foot.className = "tv2-settings-foot";
+      foot.append(licLink);
+      body.append(sfxBtn, relaxBtn, closeBtn, resetBtn, keyTitle, keyNote, foot);
     }
   }
 
@@ -1915,6 +1935,36 @@ function initTycoonV2() {
     b.addEventListener("click", onClick);
     return b;
   };
+  /**
+   * 사장님 휴식 오락기: 매장 입구 옆 오락기 코너를 누르면 열린다 (예전엔 설정 → 손님용 PC 바탕화면이었다).
+   * 게임 창 자체는 app.js 가 #pc-launcher 안의 [data-open] 버튼으로 불러오므로 그 버튼을 대신 누른다.
+   * 게임 창이 열려 있는 동안 매장 시간은 멈춘다 (isAutoPaused).
+   */
+  function renderArcadeSheet(title, body) {
+    setIconLabel(title, "joystick", "사장님 휴식 오락기", 1);
+    body.append(mk("p", "tv2-pl-note", "잠깐 쉬어 가요. 게임을 하는 동안 매장 시간은 멈춰 있어요."));
+    const grid = mk("div", "tv2-arcade-grid");
+    for (const g of ARCADE_GAMES) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "tv2-arcade-card";
+      const icon = mk("span", "tv2-arcade-ico");
+      icon.append(iconEl(g.icon, 2));
+      const text = mk("span", "tv2-arcade-text");
+      text.append(mk("b", null, g.name), mk("small", null, g.desc));
+      card.append(icon, text);
+      card.addEventListener("click", () => {
+        const launch = document.querySelector(`#pc-launcher [data-open="${g.id}"]`);
+        if (!launch) return;
+        closeSheet();
+        pressedKeys.clear();
+        playChime("tap");
+        launch.click();
+      });
+      grid.append(card);
+    }
+    body.append(grid);
+  }
   const after = (ok) => {
     if (!ok) return;
     flushEvents(); persistLocalSave(state); renderHud();
@@ -2991,6 +3041,8 @@ function initTycoonV2() {
 
   window.addEventListener("blur", () => { pressedKeys.clear(); });
   window.addEventListener("keydown", (e) => {
+    // 오락기 게임 창이 열려 있으면 키 입력은 게임 몫 (Space·방향키가 사장님 이동·상호작용으로 새지 않게, ESC 는 창이 닫는다)
+    if (arcadeGameOpen()) { pressedKeys.clear(); return; }
     if (e.key === "Escape") {
       if (cookSession && !cookSession.done) { e.preventDefault(); closeCookingMinigame(); return; }
       if (noticeOpen && !state.closure) { e.preventDefault(); hideNotice(); return; }
@@ -3266,6 +3318,11 @@ function initTycoonV2() {
     }
     if (hit?.kind === "rival") {
       openSheet("stats");
+      playChime("tap");
+      return;
+    }
+    if (hit?.kind === "arcade") {
+      openSheet("arcade");
       playChime("tap");
       return;
     }

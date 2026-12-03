@@ -266,7 +266,7 @@ test("Arcade Leaderboard supports solitaire and knit games", async () => {
   }
 });
 
-test("PC rest arcade shell (opened from the tycoon Settings sheet) wires the launcher and all minigame dialogs", () => {
+test("rest arcade (opened from the shop's arcade corner) wires the launcher and all minigame dialogs", () => {
   const html = readFileSync(new URL("../app/cafe.html", import.meta.url), "utf8");
   const pcCss = readFileSync(new URL("../public/pc.css", import.meta.url), "utf8");
   const shellCss = readFileSync(new URL("../public/game-shell.css", import.meta.url), "utf8");
@@ -276,8 +276,9 @@ test("PC rest arcade shell (opened from the tycoon Settings sheet) wires the lau
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 
   assert.match(html, /<script src="\.\/app\.js" type="module"><\/script>/);
-  assert.match(tycoonJs, /getElementById\("pc-desktop"\)\?\.showModal/);
+  assert.ok(!tycoonJs.includes('getElementById("pc-desktop")'), "the old guest PC desktop is no longer opened from the tycoon");
   for (const id of ["pvp", "tetris", "bungeoppang", "snack-tycoon", "acidrain", "mines", "arcade", "merge", "sudoku", "solitaire", "knit"]) {
+    assert.match(tycoonJs, new RegExp(`\\{ id: "${id}", name: `), `arcade sheet lists #${id}`);
     assert.match(html, new RegExp(`<dialog id="${id}"`), `minigame dialog #${id}`);
     assert.match(html, new RegExp(`class="pc-app" type="button" data-open="${id}"`), `launcher tile for #${id}`);
     assert.ok(appJs.includes(id.includes("-") ? `"${id}": () => import(` : `${id}: () => import(`), `lazy loader for #${id}`);

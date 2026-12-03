@@ -1302,13 +1302,15 @@ function coffeeTable(b, x, z, rugHex = PALETTE.pink) {
   b.add("cyl", "plush", PALETTE.mint, x + 0.15, 0.53, z, 0.15, 0.15, 0.15);
 }
 
+const ARCADE_PICK = Object.freeze({ kind: "arcade" });
+
 function arcadeCab(b, x, z, ry = 0, hex = PALETTE.pink, pick = null) {
   softShadow(b, x, z, 1.2, 1.1);
   boxAt(b, hex, x, z, 0.8, 1.5, 0.7, 0, ry, pick);
   const fx = Math.sin(ry) * 0.36, fz = Math.cos(ry) * 0.36;
-  b.add("box", "std", PALETTE.lavender, x + fx * 0.6, 1.0, z + fz * 0.6, 0.82, 0.12, 0.5, ry, -0.5);
-  b.add("box", "glow", "#C8EAF7", x + fx, 1.18, z + fz, 0.6, 0.42, 0.04, ry, -0.12);
-  b.add("box", "std", "#A993D1", x, 1.6, z, 0.84, 0.22, 0.74, ry);
+  b.add("box", "std", PALETTE.lavender, x + fx * 0.6, 1.0, z + fz * 0.6, 0.82, 0.12, 0.5, ry, -0.5, 0, pick);
+  b.add("box", "glow", "#C8EAF7", x + fx, 1.18, z + fz, 0.6, 0.42, 0.04, ry, -0.12, 0, pick);
+  b.add("box", "std", "#A993D1", x, 1.6, z, 0.84, 0.22, 0.74, ry, 0, 0, pick);
   b.add("box", "glow", "#FFEAB8", x + fx, 1.6, z + fz, 0.6, 0.12, 0.04, ry);
   b.add("ball", "plush", "#F296A6", x + fx * 1.25, 0.98, z + fz * 1.25, 0.12, 0.12, 0.12);
 }
@@ -3177,9 +3179,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     sofa(b, SX(312), SZ(404), 2.2, PALETTE.pink);
     coffeeTable(b, SX(286), SZ(430), PALETTE.lavender);
     plant(b, SX(224), SZ(404), 1, true);
-    // 오락기 코너
-    arcadeCab(b, SX(224), SZ(522), 0, PALETTE.pink);
-    arcadeCab(b, SX(246), SZ(522), 0, PALETTE.lavender);
+    // 오락기 코너 = 사장님 휴식 오락기 (누르면 미니게임 목록, tycoon-v2.js 「arcade」 시트)
+    arcadeCab(b, SX(224), SZ(522), 0, PALETTE.pink, ARCADE_PICK);
+    arcadeCab(b, SX(246), SZ(522), 0, PALETTE.lavender, ARCADE_PICK);
     vending(b, SX(270), SZ(522), 0, PALETTE.pink);
     b.add("box", "std", PALETTE.mint, SX(292), 0.5, SZ(524), 0.7, 1.0, 0.6);
     b.add("box", "glow", PALETTE.butter, SX(292), 0.75, SZ(524) + 0.31, 0.4, 0.2, 0.02);
@@ -3837,6 +3839,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     if (floor === 1) {
       badge("sign", "tv3-sign", `<span>${esc(state.shopName || "길모퉁이 PC방")}</span>`, 0, 3.0, zb + 0.2, { optional: true });
       badge("snack", "tv3-label is-gold", "<span>매점 · SNACK</span>", SX(COUNTER_BOX.x + 124), 2.6, SZ(COUNTER_BOX.y), { optional: true });
+      badge("arcade", "tv3-label", `${ico("joystick")}<span>휴식 오락기</span>`, SX(235), 2.2, SZ(522), { optional: true, click: ARCADE_PICK });
       // 길 건너 경쟁점 (입구 왼쪽 길가). 1초에 한 번만 다시 계산한다
       if (now - rivalAt > 1000) {
         rivalAt = now;
