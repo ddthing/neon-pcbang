@@ -147,7 +147,7 @@ export function buildNavGrid(state, layout) {
   }
   for (const z of zones || []) {
     if (!unlocked.has(z.id)) continue;
-    for (const seat of z.seats || []) {
+    for (const seat of [...(z.seats || []), ...(z.extraSeats || [])]) {
       openPixel(seat.x, seat.y);
       openPixel(seat.x, Math.min(WORLD_H - 24, seat.y + 12));
     }

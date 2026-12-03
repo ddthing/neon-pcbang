@@ -2,7 +2,7 @@
 // 단체 예약, 진상 손님, 회선 장애, 폭염, 위생 점검, 신작 출시 + 고난도 위기 3종(알바 무단결근, 대규모 패치 러시, 정전 배전반).
 // 하루 최대 1개(신작 출시는 별도). 선택지가 있는 이벤트는 게임 30분 안에 고르지 않으면 기본값으로 처리.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { ZONES, SEASONS, STAFF_TYPES, spawnCustomerAt, evictZoneCustomers } from "./tycoon-engine.mjs";
+import { ZONES, SEASONS, STAFF_TYPES, spawnCustomerAt, evictZoneCustomers, activeZoneSeats, zoneSeatSlots } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { staffRecord } from "./tycoon-staffmgmt.mjs";
 import { startRelease, activeRelease, gameDef, bumpSat as bumpSatWhy } from "./tycoon-market.mjs";
@@ -232,7 +232,7 @@ export function eventEffects(state) {
 function zoneCustomers(state, zoneId) {
   const z = ZONES.find((x) => x.id === zoneId);
   if (!z) return [];
-  const ids = new Set(z.seats.map((s) => s.id));
+  const ids = new Set(zoneSeatSlots(z).map((s) => s.id));
   return (state.customers || []).filter((c) => c.state === "sitting" && ids.has(c.seatId));
 }
 
@@ -348,7 +348,7 @@ export function stepEvents(state, rand = Math.random) {
   if (ev.id === "outage" && m >= ev.at + ev.minutes) done(state, ev, "restored");
   if (ev.id === "inspection" && m >= E().inspection.at) {
     const I = E().inspection;
-    const dirty = (state.unlockedZones || []).flatMap((id) => ZONES.find((z) => z.id === id)?.seats || [])
+    const dirty = ZONES.filter((z) => (state.unlockedZones || []).includes(z.id)).flatMap((z) => activeZoneSeats(state, z))
       .filter((s) => state.seatStates[s.id]?.dirty && !state.seatStates[s.id]?.occupantId).length;
     if (dirty >= I.dirtyLimit) {
       state.gold -= I.fine; state.ledger.exp.event += I.fine; state.ledger.paidLive += I.fine;

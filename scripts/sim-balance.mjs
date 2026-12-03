@@ -7,6 +7,7 @@ import {
   createCleanState, stepSimulation, resolveSeatAction, completeDay, claimQuest,
   unlockZone, hireOrUpgradeStaff, placeFurniture, ZONES, STAFF_TYPES,
   resolveCounterCheckout, restoreBlackout, upgradeZonePcs, pcUpgradeCost,
+  seatExpansionInfo, expandZoneSeats,
 } from "../public/tycoon-engine.mjs";
 import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
 import { rivalInfo, canStartCampaign, startCampaign, campaignCost } from "../public/tycoon-rival.mjs";
@@ -101,7 +102,7 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
  * play: "full" = 완벽 처리 + 확장 + PC 업그레이드 + 가격 전쟁 맞불 / "half" = 절반만 처리 + 보수적 투자 + 버티기
  * 반환 rows: 날짜별 잔고·구역·평균 PC 등급·경쟁점 상태·점유율·우위 일수
  */
-export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1 } = {}) {
+export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false } = {}) {
   const full = play === "full";
   const origRandom = Math.random;
   Math.random = mulberry32(seed);
@@ -145,6 +146,11 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
       for (const z of open) {
         const tier = s.zonePcTier[z.id] || 1;
         if (tier < 3 && s.gold >= pcUpgradeCost(z, tier) + buffer) upgradeZonePcs(s, z.id);
+      }
+      // 좌석 증설 (옵션): 구역을 다 연 뒤, 싼 것부터 하루 1번
+      if (expandSeats && !next) {
+        const offers = open.map((z) => ({ z, info: seatExpansionInfo(s, z.id) })).filter((o) => o.info && !o.info.maxed).sort((a, b) => a.info.cost - b.info.cost);
+        if (offers[0] && s.gold >= offers[0].info.cost + buffer) expandZoneSeats(s, offers[0].z.id);
       }
       // 남는 골드로 경쟁점 상대 홍보 캠페인 (완벽: 여유 1,500G 이상 / 절반: 4,000G 이상일 때만)
       if (canStartCampaign(s).ok && s.gold >= campaignCost(s) + (full ? 1500 : 4000)) startCampaign(s);

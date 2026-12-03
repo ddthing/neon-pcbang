@@ -3,7 +3,7 @@
 //   감쇠(d) = max(0, 1 − d / falloffPx), d = 두 구역 사각형 사이 최단거리
 //   흡수(o→z) = min(cap, 두 구역 중심을 잇는 선분과 겹치는 파티션들의 흡수 합)
 import { BALANCE } from "./tycoon-balance.mjs";
-import { ZONES, TILE, FURNITURE_CATALOG } from "./tycoon-engine.mjs";
+import { ZONES, TILE, FURNITURE_CATALOG, getSeatDef, activeZoneSeats } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { noiseSensitivity, zoneEmitMult, bumpSat } from "./tycoon-market.mjs";
 
@@ -58,8 +58,8 @@ function seatedByZone(state) {
   const out = {};
   for (const c of state.customers || []) {
     if (c.state !== "sitting") continue;
-    const z = ZONES.find((zz) => zz.seats.some((s) => s.id === c.seatId));
-    if (z) (out[z.id] || (out[z.id] = [])).push(c);
+    const zid = getSeatDef(c.seatId)?.zoneId;
+    if (zid) (out[zid] || (out[zid] = [])).push(c);
   }
   return out;
 }
@@ -88,7 +88,7 @@ export function computeNoise(state) {
     const here = seated[z.id] || [];
     const n = here.length;
     // 보이스챗 게임(AOS·FPS) 손님이 많으면 더 시끄럽고, 스터디·싱글 게임 손님이 많으면 조용하다
-    let e = base * (n / z.seats.length) * zoneEmitMult(here);
+    let e = base * (n / activeZoneSeats(state, z).length) * zoneEmitMult(here);
     if (z.id === "guild" && n >= cfg.crowdMin) e *= cfg.crowdMult;
     if (tournament && BALANCE.pricing.tournament.zones.includes(z.id)) e *= BALANCE.pricing.tournament.noiseMult;
     emit[z.id] = e * quiet;
@@ -124,7 +124,7 @@ export function applyNoise(state, gameMin, clampSat) {
   const premium = hasPerk(state, "premium") ? BALANCE.builds.premium.noiseSens : 1;
   for (const c of state.customers || []) {
     if (c.state !== "sitting") continue;
-    const z = ZONES.find((zz) => zz.seats.some((s) => s.id === c.seatId));
+    const z = ZONES.find((zz) => zz.id === getSeatDef(c.seatId)?.zoneId);
     const n = z && noise[z.id];
     if (!n || n.excess <= 0) continue;
     const sens = noiseSensitivity(c) * premium;

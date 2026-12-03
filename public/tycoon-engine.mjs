@@ -58,6 +58,30 @@ export const SEASONS = [
 ];
 
 const R = BALANCE.zoneHourlyRate;
+
+// ── 좌석 배치: 실제 PC방처럼 책상을 나란히·등을 맞댄 열로 놓는다 ─────────────────
+// 책상은 가로 32×24 / 세로 20×32 px. dir = 앉은 손님이 보는 방향 (down = 의자가 책상 북쪽).
+// 손님 자리(x,y)는 책상 앞 가장자리에서 10px — 렌더러 의자 위치(CHAIR_GAP)와 맞는다.
+function seatAt(id, deskX, deskY, dir) {
+  if (dir === "down") return { id, deskX, deskY, dir, x: deskX + 16, y: deskY - 10 };
+  if (dir === "up") return { id, deskX, deskY, dir, x: deskX + 16, y: deskY + 34 };
+  if (dir === "right") return { id, deskX, deskY, dir, x: deskX - 10, y: deskY + 16 };
+  return { id, deskX, deskY, dir, x: deskX + 30, y: deskY + 16 }; // left: 의자가 책상 동쪽
+}
+/** [deskX, deskY, dir] 목록 → 좌석 (id = prefix-번호, from 부터) */
+const seatList = (prefix, from, spots) => spots.map(([dx, dy, dir], i) => seatAt(`${prefix}-${from + i}`, dx, dy, dir));
+
+// 스타터: 4열 × 등을 맞댄 두 블록 (A = 위, B = 아래). 기본 6석 = A블록 왼쪽 3열
+const ST_X = [444, 476, 508, 540];
+// 1인 부스: 양쪽 벽에 붙은 세로 책상 5칸씩 (의자는 가운데 통로 쪽)
+const SO_Y = [70, 116, 162, 208, 254];
+// 커플: 2인 나란히 책상 2쌍 × 3줄
+const CP_X = [622, 654, 702, 734], CP_Y = [80, 152, 224];
+// 아일랜드: 등을 맞댄 2×2 팟 3개
+const IS_X = [262, 370, 478];
+// VIP: 넓은 간격 4열 × 2줄
+const VP_X = [40, 80, 120, 160], VP_Y = [350, 446];
+
 export const ZONES = [
   {
     id: "starter",
@@ -68,13 +92,10 @@ export const ZONES = [
     rect: { x: 424, y: 216, w: 168, h: 204 },
     style: "starter",
     seats: [
-      { id: "st-0", deskX: 448, deskY: 238, dir: "down", x: 464, y: 234 },
-      { id: "st-1", deskX: 520, deskY: 238, dir: "down", x: 536, y: 234 },
-      { id: "st-2", deskX: 448, deskY: 270, dir: "up", x: 464, y: 314 },
-      { id: "st-3", deskX: 520, deskY: 270, dir: "up", x: 536, y: 314 },
-      { id: "st-4", deskX: 448, deskY: 356, dir: "up", x: 464, y: 400 },
-      { id: "st-5", deskX: 520, deskY: 356, dir: "up", x: 536, y: 400 },
+      ...seatList("st", 0, [[444, 236, "down"], [476, 236, "down"], [508, 236, "down"], [444, 260, "up"], [476, 260, "up"], [508, 260, "up"]]),
     ],
+    // 증설 순서 (2석씩): A블록 4열 → B블록 1~4열
+    extraSeats: seatList("st", 6, [[540, 236, "down"], [540, 260, "up"], ...ST_X.flatMap((x) => [[x, 340, "down"], [x, 364, "up"]])]),
   },
   {
     id: "solo",
@@ -85,11 +106,9 @@ export const ZONES = [
     rect: { x: 24, y: 58, w: 176, h: 248 },
     style: "solo",
     seats: [
-      { id: "so-0", deskX: 56, deskY: 88, dir: "right", x: 48, y: 120 },
-      { id: "so-1", deskX: 144, deskY: 88, dir: "left", x: 168, y: 120 },
-      { id: "so-2", deskX: 56, deskY: 208, dir: "right", x: 48, y: 240 },
-      { id: "so-3", deskX: 144, deskY: 208, dir: "left", x: 168, y: 240 },
+      ...seatList("so", 0, [[30, 70, "left"], [172, 70, "right"], [30, 116, "left"], [172, 116, "right"]]),
     ],
+    extraSeats: seatList("so", 4, SO_Y.slice(2).flatMap((y) => [[30, y, "left"], [172, y, "right"]])),
   },
   {
     id: "couple",
@@ -100,11 +119,10 @@ export const ZONES = [
     rect: { x: 612, y: 58, w: 164, h: 248 },
     style: "couple",
     seats: [
-      { id: "cp-0", deskX: 636, deskY: 96, dir: "up", x: 652, y: 138 },
-      { id: "cp-1", deskX: 704, deskY: 96, dir: "up", x: 720, y: 138 },
-      { id: "cp-2", deskX: 636, deskY: 212, dir: "up", x: 652, y: 254 },
-      { id: "cp-3", deskX: 704, deskY: 212, dir: "up", x: 720, y: 254 },
+      ...seatList("cp", 0, CP_X.map((x) => [x, CP_Y[0], "up"])),
     ],
+    // 커플석은 한 쌍(2석)씩 증설
+    extraSeats: seatList("cp", 4, CP_Y.slice(1).flatMap((y) => [[CP_X[0], y, "up"], [CP_X[1], y, "up"], [CP_X[2], y, "up"], [CP_X[3], y, "up"]])),
   },
   {
     id: "guild",
@@ -121,6 +139,7 @@ export const ZONES = [
       { id: "gd-3", deskX: 262, deskY: 306, dir: "up", x: 268, y: 348 },
       { id: "gd-4", deskX: 302, deskY: 306, dir: "up", x: 328, y: 348 },
     ],
+    extraSeats: [], // 원형 테이블이라 증설 없음
   },
   {
     id: "island",
@@ -131,13 +150,10 @@ export const ZONES = [
     rect: { x: 218, y: 58, w: 368, h: 140 },
     style: "island",
     seats: [
-      { id: "is-0", deskX: 270, deskY: 112, dir: "down", x: 286, y: 98 },
-      { id: "is-1", deskX: 386, deskY: 112, dir: "down", x: 402, y: 98 },
-      { id: "is-2", deskX: 502, deskY: 112, dir: "down", x: 518, y: 98 },
-      { id: "is-3", deskX: 270, deskY: 128, dir: "up", x: 286, y: 174 },
-      { id: "is-4", deskX: 386, deskY: 128, dir: "up", x: 402, y: 174 },
-      { id: "is-5", deskX: 502, deskY: 128, dir: "up", x: 518, y: 174 },
+      ...seatList("is", 0, [...IS_X.map((x) => [x, 104, "down"]), ...IS_X.map((x) => [x, 128, "up"])]),
     ],
+    // 팟마다 오른쪽 한 줄(위·아래 2석)씩 증설
+    extraSeats: seatList("is", 6, IS_X.flatMap((x) => [[x + 32, 104, "down"], [x + 32, 128, "up"]])),
   },
   {
     id: "vip",
@@ -148,13 +164,9 @@ export const ZONES = [
     rect: { x: 24, y: 322, w: 184, h: 208 },
     style: "vip",
     seats: [
-      { id: "vp-0", deskX: 38, deskY: 350, dir: "up", x: 54, y: 390 },
-      { id: "vp-1", deskX: 98, deskY: 350, dir: "up", x: 114, y: 390 },
-      { id: "vp-2", deskX: 158, deskY: 350, dir: "up", x: 174, y: 390 },
-      { id: "vp-3", deskX: 38, deskY: 452, dir: "up", x: 54, y: 492 },
-      { id: "vp-4", deskX: 98, deskY: 452, dir: "up", x: 114, y: 492 },
-      { id: "vp-5", deskX: 158, deskY: 452, dir: "up", x: 174, y: 492 },
+      ...seatList("vp", 0, [...VP_X.slice(0, 3).map((x) => [x, VP_Y[0], "up"]), ...VP_X.slice(0, 3).map((x) => [x, VP_Y[1], "up"])]),
     ],
+    extraSeats: seatList("vp", 6, [[VP_X[3], VP_Y[0], "up"], [VP_X[3], VP_Y[1], "up"]]),
   },
 ];
 
@@ -358,9 +370,78 @@ export const TOWN_CHARACTERS = [
 
 const SEAT_MAP = new Map();
 for (const z of ZONES) {
-  for (const s of z.seats) {
+  for (const s of [...z.seats, ...(z.extraSeats || [])]) {
     SEAT_MAP.set(s.id, { ...s, zoneId: z.id, mult: z.mult });
   }
+}
+
+// ── 좌석 증설 ─────────────────────────────────────────────
+const SE = () => BALANCE.seatExpansion;
+/** 구역의 좌석 자리 전체 (기본 + 증설 가능 자리) */
+export function zoneSeatSlots(zone) {
+  return [...zone.seats, ...(zone.extraSeats || [])];
+}
+/** 이 구역에서 산 증설 횟수 (0 ~ 최대) */
+export function seatExpansionLevel(state, zoneId) {
+  const zone = typeof zoneId === "string" ? getZoneDef(zoneId) : zoneId;
+  if (!zone) return 0;
+  const max = Math.floor((zone.extraSeats || []).length / SE().perStep);
+  const n = Math.floor(Number(state?.seatExpansions?.[zone.id]) || 0);
+  return Math.max(0, Math.min(max, n));
+}
+/** 지금 쓰는 좌석 (기본 + 산 증설 자리) */
+export function activeZoneSeats(state, zone) {
+  const n = seatExpansionLevel(state, zone);
+  return n ? [...zone.seats, ...zone.extraSeats.slice(0, n * SE().perStep)] : zone.seats;
+}
+/** 다음 증설 정보: { level, max, cost, seats(다음에 생길 자리), maxed } */
+export function seatExpansionInfo(state, zoneId) {
+  const zone = getZoneDef(zoneId);
+  if (!zone) return null;
+  const step = SE().perStep;
+  const max = Math.floor((zone.extraSeats || []).length / step);
+  const level = seatExpansionLevel(state, zone);
+  const unit = SE().unit[zone.id] || 0;
+  const maxed = level >= max || !unit;
+  return {
+    level, max, maxed,
+    cost: maxed ? null : Math.round(unit * (1 + SE().growth * level)),
+    seats: maxed ? [] : zone.extraSeats.slice(level * step, (level + 1) * step),
+    remaining: maxed ? [] : zone.extraSeats.slice(level * step),
+  };
+}
+/** 전 구역 증설 합계 (동시 손님 상한 보너스) */
+export function totalSeatExpansions(state) {
+  return ZONES.reduce((a, z) => a + (state.unlockedZones?.includes(z.id) ? seatExpansionLevel(state, z) : 0), 0);
+}
+/** 책상 + 의자가 차지하는 칸 (가구를 못 놓는 자리) — 의자 쪽으로만 늘린다 */
+function seatBox(seat) {
+  switch (seat.dir) {
+    case "down": return { x: seat.deskX, y: seat.deskY - 18, w: 32, h: 42 };
+    case "up": return { x: seat.deskX, y: seat.deskY, w: 32, h: 42 };
+    case "right": return { x: seat.deskX - 18, y: seat.deskY, w: 38, h: 32 };
+    default: return { x: seat.deskX, y: seat.deskY, w: 38, h: 32 }; // left
+  }
+}
+const boxesOverlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+/** 좌석 증설 구매: 2석 + 동시 손님 +1. 그 자리에 가구가 있으면 먼저 치워야 한다 */
+export function expandZoneSeats(state, zoneId) {
+  const zone = getZoneDef(zoneId);
+  if (!zone || !state.unlockedZones.includes(zoneId)) return { ok: false, reason: "locked" };
+  const info = seatExpansionInfo(state, zoneId);
+  if (info.maxed) return { ok: false, reason: "max" };
+  for (const f of state.placedFurniture || []) {
+    const def = FURNITURE_CATALOG.find((d) => d.id === f.itemId);
+    const fb = { x: f.tx * TILE, y: f.ty * TILE, w: (def?.w || 1) * TILE, h: (def?.h || 1) * TILE };
+    if (info.seats.some((s) => boxesOverlap(fb, seatBox(s)))) return { ok: false, reason: "blocked", uid: f.uid };
+  }
+  if (state.gold < info.cost) return { ok: false, reason: "gold", cost: info.cost };
+  state.gold -= info.cost;
+  state.seatExpansions = { ...(state.seatExpansions || {}), [zoneId]: info.level + 1 };
+  const cx = info.seats.reduce((a, s) => a + s.x, 0) / info.seats.length;
+  const cy = info.seats.reduce((a, s) => a + s.y, 0) / info.seats.length;
+  award(state, { hearts: 6, exp: 30, x: cx, y: cy - 20, text: `+${info.seats.length}석 증설!`, icon: "party", sound: "level", fx: "unlock" });
+  return { ok: true, level: info.level + 1, cost: info.cost, seats: info.seats };
 }
 
 export function getSeatDef(seatId) {
@@ -405,6 +486,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     comboUntil: 0,
     unlockedZones: ["starter"],
     zonePcTier: { starter: 1, solo: 1, couple: 1, guild: 1, island: 1, vip: 1 },
+    seatExpansions: {}, // zoneId -> 산 증설 횟수 (1회 = 2석)
     recipes: { cup_ramen: 1, iced_tea: 1 },
     placedFurniture: [
       { uid: "init-1", itemId: "bear_rug", tx: 24, ty: 26 },
@@ -515,17 +597,18 @@ export function getUnlockedSeats(state) {
   const set = new Set(state.unlockedZones || ["starter"]);
   const list = [];
   for (const z of ZONES) {
-    if (set.has(z.id)) list.push(...z.seats.map((s) => ({ ...s, zoneId: z.id, mult: z.mult })));
+    if (set.has(z.id)) list.push(...activeZoneSeats(state, z).map((s) => ({ ...s, zoneId: z.id, mult: z.mult })));
   }
   return list;
 }
 
-/** 손님 동시 수용 상한 */
+/** 손님 동시 수용 상한 (좌석 증설 1회마다 +capPerStep) */
 export function maxGuests(state) {
   const seats = getUnlockedSeats(state).length;
   const managerLv = state.staffHired?.dog_manager || 0;
   const rep = computeReputation(state);
-  return Math.min(seats, 2 + Math.floor(state.level / 3) + managerLv + Math.max(0, Math.floor(rep - 2)));
+  const expand = totalSeatExpansions(state) * BALANCE.seatExpansion.capPerStep;
+  return Math.min(seats, 2 + Math.floor(state.level / 3) + managerLv + Math.max(0, Math.floor(rep - 2)) + expand);
 }
 
 function zoneAtTile(tx, ty) {
@@ -593,9 +676,12 @@ export function canPlaceFurniture(state, itemId, tx, ty) {
   const px = tx * TILE, py = ty * TILE, pw = item.w * TILE, ph = item.h * TILE;
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   if (overlap({ x: px, y: py, w: pw, h: ph }, COUNTER_BOX)) return false;
-  for (const seat of getUnlockedSeats(state)) {
-    const sbox = { x: seat.deskX - 4, y: seat.deskY - 12, w: 40, h: 48 };
-    if (overlap({ x: px, y: py, w: pw, h: ph }, sbox)) return false;
+  // 열린 구역의 좌석 자리 전부 (아직 안 산 증설 자리 포함 — 나중에 증설이 가구에 막히지 않게)
+  for (const z of ZONES) {
+    if (!(state.unlockedZones || ["starter"]).includes(z.id)) continue;
+    for (const seat of zoneSeatSlots(z)) {
+      if (overlap({ x: px, y: py, w: pw, h: ph }, seatBox(seat))) return false;
+    }
   }
   for (const placed of state.placedFurniture || []) {
     const pdef = FURNITURE_CATALOG.find((f) => f.id === placed.itemId);
@@ -1213,7 +1299,7 @@ export function findNearestInteractable(state, maxDist = 68) {
     let best = null;
     for (const z of ZONES) {
       if (!unlocked.has(z.id)) continue;
-      for (const s of z.seats) {
+      for (const s of activeZoneSeats(state, z)) {
         const ss = state.seatStates?.[s.id];
         if (!ss) continue;
         const ok = wantKind === "repair"
@@ -1242,7 +1328,7 @@ export function findNearestInteractable(state, maxDist = 68) {
   if (Math.hypot(KITCHEN_ANCHOR.x - bx, KITCHEN_ANCHOR.y - by) <= 46) {
     for (const z of ZONES) {
       if (!unlocked.has(z.id)) continue;
-      for (const s of z.seats) {
+      for (const s of activeZoneSeats(state, z)) {
         if (state.seatStates?.[s.id]?.need === "order") {
           return { kind: "seat-task", taskKind: "order", seatId: s.id, x: STOVE_POINT.x, y: STOVE_POINT.y, dist: Math.hypot(KITCHEN_ANCHOR.x - bx, KITCHEN_ANCHOR.y - by) };
         }
@@ -1452,7 +1538,7 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false } 
 export function evictZoneCustomers(state, zoneId) {
   ensureMeta(state);
   const z = ZONES.find((x) => x.id === zoneId);
-  const seatIds = new Set((z?.seats || []).map((s) => s.id));
+  const seatIds = new Set((z ? zoneSeatSlots(z) : []).map((s) => s.id));
   let evicted = 0;
   for (const c of state.customers || []) {
     if (!seatIds.has(c.seatId) || c.state === "leaving") continue;

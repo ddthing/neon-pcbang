@@ -11,6 +11,7 @@ import {
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   hasAutoCheckout, buyAutoKiosk, resolveCounterCheckout,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue, restoreBlackout,
+  expandZoneSeats, seatExpansionInfo, activeZoneSeats, zoneSeatSlots, getSeatDef,
 } from "./tycoon-engine.mjs";
 import { facilityUpgradeCost, floor2LevelRequired } from "./tycoon-floors.mjs";
 import { josa } from "./tycoon-ko.mjs";
@@ -948,6 +949,19 @@ function initTycoonV2() {
     if (bar) bar.hidden = true;
   }
 
+  /** 좌석 증설 (건설 시트 버튼 · 매장의 「+2석」 배지 공용). 성공하면 true */
+  function tryExpandSeats(zoneId, wx = null, wy = null) {
+    const res = expandZoneSeats(state, zoneId);
+    if (res.ok) {
+      flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
+      return true;
+    }
+    const at = wx != null ? [wx, wy] : (() => { const s = seatExpansionInfo(state, zoneId)?.seats?.[0]; return s ? [s.x, s.y] : [WORLD_W / 2, 200]; })();
+    if (res.reason === "gold") spawnFloat(at[0], at[1], "골드가 부족해요!", "heart");
+    else if (res.reason === "blocked") spawnToast("증설 자리에 가구가 있어요 — 먼저 치워 주세요", "warn");
+    return false;
+  }
+
   function renderSheet() {
     const title = document.getElementById("tv2-sheet-title");
     const body = document.getElementById("tv2-sheet-body");
@@ -959,7 +973,7 @@ function initTycoonV2() {
       title.textContent = "구역 확장 · 가구 배치 · PC 업그레이드";
       const zHead = document.createElement("h3");
       zHead.className = "tv2-section-title";
-      zHead.textContent = "매장 구역 확장 (6석 → 31석 성장)";
+      zHead.textContent = `매장 구역 확장 · 좌석 증설 (6석 → 최대 ${ZONES.reduce((a, z) => a + zoneSeatSlots(z).length, 0)}석)`;
       const zGrid = document.createElement("div");
       zGrid.className = "tv2-grid";
       for (const z of ZONES) {
@@ -971,7 +985,7 @@ function initTycoonV2() {
         const tierNote = unlocked && tier < 3
           ? ` 업그레이드 시 요금 ×${BALANCE.pcTierFeeMult[tier]} · 고장률 ${Math.round(BALANCE.bluescreenChance[tier] * 100)}% · 전기·유지비 증가`
           : "";
-        card.innerHTML = `<div class="tv2-item-head"><span>${z.name} (${z.seats.length}석)</span><span>${unlocked ? `PC Lv.${tier}` : z.cost + "G"}</span></div><p>${z.desc}${tierNote}</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${z.name} (${unlocked ? activeZoneSeats(state, z).length : z.seats.length}/${zoneSeatSlots(z).length}석)</span><span>${unlocked ? `PC Lv.${tier}` : z.cost + "G"}</span></div><p>${z.desc}${tierNote}</p>`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (unlocked ? " is-mint" : "");
@@ -996,7 +1010,24 @@ function initTycoonV2() {
           btn.disabled = true;
         }
         card.append(btn);
-        if (unlocked) card.append(renderThemeRow(z));
+        if (unlocked) {
+          const info = seatExpansionInfo(state, z.id);
+          if (info && info.max > 0) {
+            const sb = document.createElement("button");
+            sb.type = "button";
+            sb.className = "tv2-btn";
+            if (info.maxed) {
+              sb.textContent = "좌석 증설 완료";
+              sb.disabled = true;
+            } else {
+              sb.textContent = `좌석 +${info.seats.length}석 증설 (${info.cost.toLocaleString("ko-KR")} G · 손님 유입 +${Math.round(BALANCE.seatExpansion.spawnPerStep * 100)}% · 좌석당 전기·유지비)`;
+              sb.disabled = state.gold < info.cost;
+              sb.addEventListener("click", () => { if (tryExpandSeats(z.id)) renderSheet(); });
+            }
+            card.append(sb);
+          }
+          card.append(renderThemeRow(z));
+        }
         zGrid.append(card);
       }
 
@@ -1283,7 +1314,7 @@ function initTycoonV2() {
       title.textContent = "경영 통계 · 손익 · 랭킹";
       const grid = document.createElement("div");
       grid.className = "tv2-ledger-grid";
-      const unlockedSeatsCount = ZONES.filter((z) => state.unlockedZones.includes(z.id)).reduce((a, z) => a + z.seats.length, 0);
+      const unlockedSeatsCount = ZONES.filter((z) => state.unlockedZones.includes(z.id)).reduce((a, z) => a + activeZoneSeats(state, z).length, 0);
       const live = computeDaySummary(state);
       const fixed = computeFixedCosts(state);
       const graceText = fixed.grace.rent < 1 || fixed.grace.fixed < 1
@@ -1805,7 +1836,7 @@ function initTycoonV2() {
     box.replaceChildren();
     const g = gameDef(c.game);
     if (g) {
-      const zone = ZONES.find((z) => z.seats.some((x) => x.id === c.seatId));
+      const zone = ZONES.find((z) => z.id === getSeatDef(c.seatId)?.zoneId);
       const tier = zone ? (state.zonePcTier[zone.id] || 1) : 1;
       const lag = c.state === "sitting" && g.minTier > tier;
       const who = CROWDS[c.crowd]?.label;
@@ -2955,6 +2986,10 @@ function initTycoonV2() {
     if (hit?.kind === "rival") {
       openSheet("stats");
       playChime("tap");
+      return;
+    }
+    if (hit?.kind === "seat-expand") {
+      tryExpandSeats(hit.zoneId, wx, wy);
       return;
     }
     if (hit?.kind === "unlock-zone") {

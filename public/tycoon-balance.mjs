@@ -50,6 +50,19 @@ export const BALANCE = Object.freeze({
   hireCost: { cat_server: 300, bear_cleaner: 250, tech_squirrel: 320, dog_manager: 600 },
   hireStepCost: { cat_server: 330, bear_cleaner: 280, tech_squirrel: 360, dog_manager: 480 },
   pcUpgradeBase: [400, 1000],
+  // 좌석 증설: 한 번에 2석 + 손님 유입 +spawnPerStep + 동시 손님 상한 +capPerStep.
+  // (시뮬 실측: 손님 수는 상한이 아니라 유입 간격이 막는다 — 상한만 올리면 유지비만 늘어 손해였다.
+  //  완벽 플레이 60일 · 시드 3개 평균: 16번 다 사면(≈22,000G) 60일째 잔고가 안 산 쪽과 비슷 = 투자금 회수.
+  //  1.5%는 회수 못 함(−16,000G), 2.5% 이상은 후반 순이익이 두 배 가까이 돼 「다 사는 날」만 앞당긴다)
+  // n번째(0부터) 증설 비용 = unit × (1 + growth × n). 좌석이 늘면 전기 기본료·유지비(좌석당)도 는다.
+  // 길드는 원형 테이블이라 증설 없음
+  seatExpansion: {
+    perStep: 2,
+    capPerStep: 1,
+    spawnPerStep: 0.02,
+    growth: 0.5,
+    unit: { starter: 500, solo: 700, couple: 800, island: 1200, vip: 3000 },
+  },
 
   // ── 부채·폐업 (v1.1) ─────────────────────────────────
   debtLimit: -500,

@@ -103,18 +103,14 @@ test("3A. A* opens one west lane into the Snack Bar (checkout → kitchen in a f
 
 test("3B. Strict E-key 5-tier priority: repair > order > checkout > clean > npc", () => {
   const s = createCleanState({ dayPhase: "open" });
-  s.boss.x = 468;
-  s.boss.y = 398;
-
-  // Set up overlapping interactables within 68px of boss:
-  // st-4 (464, 400) = closest (4px away) -> dirty empty seat (clean)
-  // st-5 (536, 400) -> 68px away -> order
-  // st-2 (464, 314) -> put boss near st-2/st-4/st-5
-  s.boss.x = 496;
-  s.boss.y = 396;
+  // 좌석 좌표는 엔진 표에서 읽는다 (열 배치가 바뀌어도 같은 상황을 만든다)
+  const a = getSeatDef("st-4"), b = getSeatDef("st-5");
+  const mid = { x: Math.round((a.x + b.x) / 2), y: a.y + 2 };
+  s.boss.x = mid.x;
+  s.boss.y = mid.y;
   s.seatStates["st-4"] = { occupantId: null, need: null, dirty: true };
   s.seatStates["st-5"] = { occupantId: "c1", need: "order", recipeId: "cup_ramen", dirty: false };
-  s.customers.push({ id: "c1", seatId: "st-5", x: 496, y: 396, state: "sitting", name: "테스트", avatar: "100000" });
+  s.customers.push({ id: "c1", seatId: "st-5", x: mid.x, y: mid.y, state: "sitting", name: "테스트", avatar: "100000" });
 
   // Order beats closer clean & npc!
   let target = findNearestInteractable(s);
@@ -130,15 +126,17 @@ test("3B. Strict E-key 5-tier priority: repair > order > checkout > clean > npc"
   // Without repair & order, checkout beats clean & npc (when no auto kiosk)!
   s.seatStates["st-4"] = { occupantId: null, need: null, dirty: true };
   s.seatStates["st-5"] = { occupantId: "c1", need: null, dirty: false };
-  s.boss.x = 456;
-  s.boss.y = 440;
+  s.boss.x = COUNTER_CHECKOUT_POINT.x;
+  s.boss.y = COUNTER_CHECKOUT_POINT.y - 20;
   s.counterQueue = ["c-wait"];
   target = findNearestInteractable(s);
   assert.equal(target.kind, "checkout");
 
   // Clean beats npc when checkout is absent!
   s.counterQueue = [];
-  s.customers = [{ id: "c1", seatId: "st-5", x: 456, y: 440, state: "sitting", name: "테스트", avatar: "100000" }];
+  s.boss.x = mid.x;
+  s.boss.y = mid.y;
+  s.customers = [{ id: "c1", seatId: "st-5", x: mid.x, y: mid.y, state: "sitting", name: "테스트", avatar: "100000" }];
   target = findNearestInteractable(s);
   assert.equal(target.kind, "seat-task");
   assert.equal(target.taskKind, "clean");
@@ -148,7 +146,6 @@ test("3B. Strict E-key 5-tier priority: repair > order > checkout > clean > npc"
   target = findNearestInteractable(s);
   assert.equal(target.kind, "npc");
 });
-
 test("3C. Boss speed 1.35x boost and Kiosk auto-checkout coin flight FX (zero manual checkout prompt)", () => {
   assert.ok(BOSS_WALK_SPEED >= 186, `BOSS_WALK_SPEED=${BOSS_WALK_SPEED} >= 186`);
   assert.ok(BOSS_KEY_SPEED >= 205, `BOSS_KEY_SPEED=${BOSS_KEY_SPEED} >= 205`);

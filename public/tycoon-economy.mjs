@@ -1,7 +1,7 @@
 // 타이쿤 v3 경제: 일일 장부(P&L), 고정비, 유예, 마이너스 이자, 긴급 대출, 폐업 판정.
 // 순수 모듈 — DOM 없음. 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { ZONES, STAFF_TYPES, FURNITURE_CATALOG } from "./tycoon-engine.mjs";
+import { ZONES, STAFF_TYPES, FURNITURE_CATALOG, activeZoneSeats } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { wageFactor } from "./tycoon-staffmgmt.mjs";
 import { floor2DailyUpkeep } from "./tycoon-floors.mjs";
@@ -110,8 +110,9 @@ export function computeFixedCosts(state) {
     if (!unlocked.has(z.id)) continue;
     const tier = Math.max(1, Math.min(3, state.zonePcTier?.[z.id] || 1));
     rent += BALANCE.rent[z.id] || 0;
-    powerBase += BALANCE.powerBasePerSeat[tier - 1] * z.seats.length;
-    maint += BALANCE.maintPerSeat[tier - 1] * z.seats.length;
+    const seatN = activeZoneSeats(state, z).length;
+    powerBase += BALANCE.powerBasePerSeat[tier - 1] * seatN;
+    maint += BALANCE.maintPerSeat[tier - 1] * seatN;
   }
   // 방음 가구 유지비 · 화이트노이즈 전기 · 2층 시설 유지비
   for (const f of state.placedFurniture || []) {

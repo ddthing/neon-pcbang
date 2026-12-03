@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { createCleanState, bossSkin, DEFAULT_AVATAR, ZONES, WORLD_W, WORLD_H } from "../public/tycoon-engine.mjs";
+import { createCleanState, bossSkin, DEFAULT_AVATAR, ZONES, WORLD_W, WORLD_H, zoneSeatSlots } from "../public/tycoon-engine.mjs";
 import { AVATAR_WARDROBE } from "../public/tycoon-wardrobe.mjs";
 import {
   MAX_PIXEL_RATIO, PALETTE, SPECIES_BODY, STREET, CHAIR_GAP, GUILD_TABLE, worldToScene, sceneToWorld, seatLayout, lookForAvatar, drawCuteFace,
@@ -34,7 +34,7 @@ test("3D renderer: world px <-> scene units round-trip (1 tile = 1 unit, origin 
 
 test("3D renderer: every seat gets a desk, monitor facing the chair and a chair facing the desk", () => {
   for (const zone of ZONES) {
-    for (const seat of zone.seats) {
+    for (const seat of zoneSeatSlots(zone)) { // 증설 자리 포함
       const L = seatLayout(seat);
       assert.ok(Number.isFinite(L.faceSeat) && Number.isFinite(L.faceDesk), seat.id);
       assert.ok(Math.abs(Math.hypot(L.dirX, L.dirZ) - 1) < 1e-9, `${seat.id} unit direction`);

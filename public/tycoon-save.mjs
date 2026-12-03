@@ -49,6 +49,14 @@ export function normalizeV3(raw) {
   s.rival = isObj(raw.rival) ? raw.rival : freshRival(s.day || 1);
   ensureRival(s);
   s.relaxed = Boolean(raw.relaxed);
+  // 좌석 증설 (이전 세이브에는 없음): 구역별 0 이상의 정수만
+  s.seatExpansions = {};
+  if (isObj(raw.seatExpansions)) {
+    for (const [k, v] of Object.entries(raw.seatExpansions)) {
+      const n = Math.floor(Number(v));
+      if (n > 0 && n < 20) s.seatExpansions[k] = n;
+    }
+  }
   if (!isObj(s.ledger.satWhy)) s.ledger.satWhy = {};
   ensureFloors(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };

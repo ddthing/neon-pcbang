@@ -21,6 +21,7 @@ import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, COUNTER_CHECKOUT_POINT, KIOSK_POINT,
   ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, canPlaceFurniture, bossSkin, hasAutoCheckout,
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, isFloor2Unlocked, STOVE_POINT,
+  activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel,
 } from "./tycoon-engine.mjs";
 import { facilityUpgradeCost } from "./tycoon-floors.mjs";
 import { computeNoise } from "./tycoon-noise.mjs";
@@ -742,7 +743,7 @@ function guildSeatLayout(seat) {
   };
 }
 const SEAT_LAYOUT = new Map();
-for (const z of ZONES) for (const s of z.seats) SEAT_LAYOUT.set(s.id, { ...seatLayout(s), zoneId: z.id, pick: Object.freeze({ kind: "seat", seatId: s.id }) });
+for (const z of ZONES) for (const s of zoneSeatSlots(z)) SEAT_LAYOUT.set(s.id, { ...seatLayout(s), zoneId: z.id, pick: Object.freeze({ kind: "seat", seatId: s.id }) });
 
 // ── 종(species) 결정: 토끼 사장님 & 동물 손님 (곰·고양이·다람쥐) ───────────
 const STAFF_SPECIES = {
@@ -2840,16 +2841,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
         b.add("cyl", "plush", PALETTE.lavender, gx, 0.69, gz, gd + 0.08, 0.05, gd + 0.08);
         b.add("cyl", "plush", "#EFE8F8", gx, 0.785, gz, gd * 0.42, 0.012, gd * 0.42);
       } else if (zone.id === "vip") {
-        b.add("disc", "std", "#F7B5CA", SX(70), 0.02, SZ(440), 2.6, 0.03, 1.8);
-        b.add("cyl5", "std", PALETTE.butter, SX(170), 0.02, SZ(440), 2.2, 0.03, 2.2);
+        // 두 줄 사이 통로에 하트·별 러그 (책상·의자와 안 겹치게)
+        b.add("disc", "std", "#F7B5CA", SX(72), 0.02, SZ(416), 2.6, 0.03, 1.5);
+        b.add("cyl5", "std", PALETTE.butter, SX(148), 0.02, SZ(416), 1.8, 0.03, 1.8);
         b.add("disc", "std", "#D9A57A", SX(120), 0.02, SZ(520), 2.2, 0.03, 1.2);
       } else if (zone.id === "island") {
-        b.add("box", "std", PALETTE.lavender, SX(402), 0.4, SZ(136), 16, 0.06, 0.4);
+        b.add("box", "std", PALETTE.lavender, SX(402), 0.4, SZ(128), 16, 0.06, 0.3);
       }
 
       // 구역 모서리 화분 · 휴지통 (책상·의자와 겹치지 않는 모서리에만)
       if (zone.id !== "starter") {
-        const clear = (px, pz) => zone.seats.every((s) => {
+        const clear = (px, pz) => zoneSeatSlots(zone).every((s) => {
           const L = SEAT_LAYOUT.get(s.id);
           return Math.hypot(px - L.desk.x, pz - L.desk.z) > Math.max(L.span, L.depth) / 2 + 0.9 && Math.hypot(px - L.chair.x, pz - L.chair.z) > 1.3;
         });
@@ -2867,7 +2869,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       const tier = state.zonePcTier?.[zone.id] || 1;
       const tint = TIER_TINT[Math.min(3, tier)] || PALETTE.lavender;
-      for (const s of zone.seats) {
+      for (const s of activeZoneSeats(state, zone)) {
         const L = SEAT_LAYOUT.get(s.id);
         const pick = L.pick;
         const d = L.desk;
@@ -2924,6 +2926,34 @@ export function createTycoonRenderer(canvas, opts = {}) {
         b.add("box", "plush", tint, backX, 0.86, backZ, 0.62, 0.76, 0.14, L.faceSeat, 0.1, 0, pick);
         b.add("ball", "plush", PALETTE.white, backX, 1.12, backZ + 0.001, 0.46, 0.2, 0.18, L.faceSeat, 0.1);
       }
+      expansionSlots(b, state, zone, accent);
+    }
+  }
+
+  /**
+   * 아직 안 산 증설 자리: 바닥 테이프로 책상 자리를 표시하고, 바로 다음에 살 2석은
+   * 반투명 책상·의자로 미리 보여준다 (클릭 = 증설 시도 · 가격은 HTML 배지).
+   */
+  function expansionSlots(b, state, zone, accent) {
+    const info = seatExpansionInfo(state, zone.id);
+    if (!info || info.maxed) return;
+    const next = new Set(info.seats.map((s) => s.id));
+    const pick = { kind: "seat-expand", zoneId: zone.id };
+    for (const s of info.remaining) {
+      const L = SEAT_LAYOUT.get(s.id);
+      const d = L.desk;
+      const hw = d.w / 2, hd = d.d / 2;
+      // 모서리 ㄱ자 테이프 4개 (바닥 표시)
+      for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        b.add("box", "std", accent, d.x + sx * (hw - 0.2), 0.03, d.z + sz * hd, 0.4, 0.012, 0.07);
+        b.add("box", "std", accent, d.x + sx * hw, 0.03, d.z + sz * (hd - 0.2), 0.07, 0.012, 0.4);
+      }
+      if (!next.has(s.id)) continue;
+      const c = L.chair;
+      b.add("box", "ghost", accent, d.x, 0.4, d.z, d.w * 0.94, 0.8, d.d * 0.88, 0, 0, 0, pick);
+      b.add("box", "ghost", PALETTE.plum, L.monitor.x, 1.12, L.monitor.z, 0.9, 0.55, 0.07, L.faceSeat, 0, 0, pick);
+      b.add("ball", "ghost", accent, c.x, 0.45, c.z, 0.7, 0.5, 0.66, 0, 0, 0, pick);
+      b.add("disc", "std", ZONE_RUG[zone.id] || PALETTE.cream, c.x, 0.03, c.z, 1.3, 0.01, 1.3, 0, 0, 0, pick);
     }
   }
 
@@ -3246,7 +3276,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const list = [];
     for (const zone of ZONES) {
       if (!unlockedSet.has(zone.id)) continue;
-      for (const s of zone.seats) {
+      for (const s of activeZoneSeats(state, zone)) {
         const ss = state.seatStates[s.id];
         if (!ss) continue;
         let kind = null, caption = "";
@@ -3330,7 +3360,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const f2 = state.floors?.[2];
     const f2Key = floor === 2 ? FLOOR2_FACILITIES.map((d) => `${d.id}${f2?.facilities?.[d.id] || 0}${state.gold >= facilityUpgradeCost(d, 0) ? "a" : ""}`).join("") : "";
     const furnKey = (state.placedFurniture || []).map((f) => `${f.itemId}@${f.tx},${f.ty}`).join(";");
-    const tierKey = ZONES.map((z) => state.zonePcTier?.[z.id] || 1).join("");
+    const tierKey = ZONES.map((z) => `${state.zonePcTier?.[z.id] || 1}${seatExpansionLevel(state, z)}`).join("");
     const rv = state.rival;
     const rivalPromo = rv?.promo && rv.promo.until >= (state.day || 1) ? rv.promo.kind : "";
     const rivalKey = rv && !rv.disabled ? `${rv.status}${rv.level}${rv.tier}${rivalPromo}` : "";
@@ -3394,7 +3424,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       for (const c of state.customers || []) if (c.seatId && c.state === "sitting") seatGuest.set(c.seatId, c);
       for (const zone of ZONES) {
         if (!unlockedSet.has(zone.id)) continue;
-        for (const s of zone.seats) {
+        for (const s of activeZoneSeats(state, zone)) {
           const L = SEAT_LAYOUT.get(s.id);
           const ss = state.seatStates[s.id];
           const guest = ss?.occupantId ? seatGuest.get(s.id) : null;
@@ -3605,6 +3635,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const r = zone.rect;
         const afford = state.gold >= zone.cost;
         badge(`unlock:${zone.id}`, `tv3-unlock${afford ? " is-afford" : ""}`, `${ico("lock")}<b>${esc(zone.name)}</b><em>${zone.cost.toLocaleString("ko-KR")} G</em>`, SX(r.x + r.w / 2), 1.7, SZ(r.y + r.h / 2), { click: { kind: "unlock-zone", zoneId: zone.id } });
+      }
+      // 좌석 증설: 다음 2석 자리 위에 가격 배지 (영업 준비·마감 때만 — 영업 중엔 말풍선과 겹치지 않게)
+      if (state.dayPhase !== "open") {
+        for (const zone of ZONES) {
+          if (!unlockedSet.has(zone.id)) continue;
+          const info = seatExpansionInfo(state, zone.id);
+          if (!info || info.maxed) continue;
+          const ls = info.seats.map((s) => SEAT_LAYOUT.get(s.id).desk);
+          const bx = ls.reduce((a, d) => a + d.x, 0) / ls.length, bz = ls.reduce((a, d) => a + d.z, 0) / ls.length;
+          badge(`seatx:${zone.id}`, `tv3-label${state.gold >= info.cost ? " is-gold" : ""}`, `${ico("hammer")}<span>+${info.seats.length}석 ${info.cost.toLocaleString("ko-KR")}G</span>`, bx, 1.6, bz, { click: { kind: "seat-expand", zoneId: zone.id } });
+        }
       }
       if (isFloor2Unlocked(state)) badge("stairs", "tv3-label is-gold", "<span>2F 계단</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 2 } });
       if (state.counterQueue?.length > 0 && !hasAutoCheckout(state)) {

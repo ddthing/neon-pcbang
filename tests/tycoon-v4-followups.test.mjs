@@ -57,8 +57,12 @@ test("long run (50 days): skill decides the rival fight — full play wins fast,
 
   const half = summarizeLong(runLong({ days: 50, seed: 11, play: "half" }).rows);
   assert.equal(half.closedStore, false);
-  const h1 = half.rivals[0];
-  assert.ok(h1 && h1.closeDay && h1.closeDay - h1.openDay >= 10, `half #1 takes clearly longer: ${JSON.stringify(h1)}`);
+  // 1호점까지 걸린 날: 한 시드는 9~11일 사이에서 흔들려(main 기준 시드 9 = 9일) 시드 5개의 중앙값으로 본다
+  const halfDays = [7, 9, 11, 13, 15].map((seed) => {
+    const r = summarizeLong(runLong({ days: 30, seed, play: "half" }).rows).rivals[0];
+    return r?.closeDay ? r.closeDay - r.openDay : 99;
+  }).sort((a, b) => a - b);
+  assert.ok(halfDays[2] >= 10, `half #1 takes clearly longer (median of 5 seeds): ${halfDays.join(",")}`);
   // 2호점: 절반 플레이는 못 이기거나, 이겨도 완벽 플레이보다 확실히 오래 걸린다 (끈기 있게 버티면 결국 이길 수는 있다)
   const f2 = full.rivals[1], h2 = half.rivals[1];
   if (h2?.closeDay) assert.ok(h2.closeDay - h2.openDay >= (f2.closeDay - f2.openDay) + 5, `half #2 ${JSON.stringify(h2)} vs full #2 ${JSON.stringify(f2)}`);

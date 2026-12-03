@@ -1,7 +1,7 @@
 // 타이쿤 v4 — 맞은편 경쟁 PC방. 개업 며칠 뒤 길 건너에 들어와 손님을 나눠 가진다.
 // 점유율 = 내 매력 / (내 매력 + 경쟁점 매력). 매력 = 평점 × 가격 × PC 사양.
 // 며칠 연속 우위를 지키면 경쟁점이 폐업하고, 얼마 뒤 더 센 체인점이 들어온다.
-import { ZONES, computeReputation } from "./tycoon-engine.mjs";
+import { ZONES, computeReputation, activeZoneSeats } from "./tycoon-engine.mjs";
 import { ensureMeta } from "./tycoon-achievements.mjs";
 
 export const RIVAL = {
@@ -91,7 +91,7 @@ export function myAttraction(state) {
   const unlocked = ZONES.filter((z) => (state.unlockedZones || ["starter"]).includes(z.id));
   let seats = 0, priceSum = 0, tierSum = 0;
   for (const z of unlocked) {
-    const n = z.seats.length;
+    const n = activeZoneSeats(state, z).length;
     seats += n;
     priceSum += (state.pricing?.mult?.[z.id] || 1) * n;
     tierSum += (state.zonePcTier?.[z.id] || 1) * n;
