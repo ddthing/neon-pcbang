@@ -40,6 +40,7 @@ import {
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList,
 } from "./tycoon-market.mjs";
 import { RIVAL, rivalInfo, startCampaign } from "./tycoon-rival.mjs";
+import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus } from "./tycoon-guide.mjs";
 import {
   FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
 } from "./tycoon-interior.mjs";
@@ -554,6 +555,8 @@ function initTycoonV2() {
     const meta = state.meta;
     if (!meta) return;
     meta.hints = meta.hints || {};
+    // 첫날 안내가 진행 중이면 코치 카드는 쉰다 (영업 시작 안내가 겹치고, 카드가 안내 칩·말풍선을 가린다)
+    if (guideActive(state)) return;
     const hint = COACH_HINTS.find((h) => !meta.hints[h.id] && (h.phase || "open") === state.dayPhase && h.when(state));
     if (!hint) return;
     meta.hints[hint.id] = state.day;
@@ -581,6 +584,64 @@ function initTycoonV2() {
     coachTimer = setTimeout(close, 14000);
   }
   const isAutoPausedSafe = () => { try { return isAutoPaused(); } catch { return false; } };
+
+  /**
+   * 첫날 안내 칩 (tycoon-guide.mjs). 오늘의 미션 필 아래에 「2/5 · 주문 처리」 한 줄과 할 일을 보여 주고,
+   * 누를 곳(영업 시작 버튼·주문/청소 말풍선·꾸미기 버튼·정산 확정)에 is-nudge 링을 단다.
+   */
+  let guideEl = null;
+  let guideKey = "";
+  let guideNudge = null; // 렌더러에 넘길 말풍선 종류
+  function renderGuide() {
+    const fresh = updateGuide(state);
+    if (fresh.length) { flushEvents(); persistLocalSave(state); renderHud(); }
+    const focus = (decoration || state.activeFloor === 2) ? null : guideFocus(state, { ledgerOpen });
+    guideNudge = focus && (focus.target === "order" || focus.target === "clean") ? focus.target : null;
+    document.getElementById("tv2-ledger-next")?.classList.toggle("is-nudge", focus?.target === "ledger");
+    document.querySelector('.tv2-dock [data-tab="build"]')?.classList.toggle("is-nudge", focus?.target === "decor" && activeTab !== "build");
+    document.querySelector("#tv2-sheet [data-guide='decor']")?.classList.toggle("is-nudge", focus?.target === "decor");
+    if (!focus) {
+      if (guideEl) { guideEl.hidden = true; guideKey = ""; }
+      return;
+    }
+    if (!guideEl) {
+      guideEl = document.createElement("aside");
+      guideEl.className = "tv2-card tv2-guide";
+      guideEl.setAttribute("role", "status");
+      guideEl.setAttribute("aria-live", "polite");
+      document.getElementById("tycoon-v2-root")?.append(guideEl);
+    }
+    // 오늘의 미션 필(모바일·데스크톱 높이가 다르고 펼치면 길어진다) 바로 아래에 붙인다
+    const qb = document.getElementById("tv2-quests")?.getBoundingClientRect();
+    if (qb?.height) guideEl.style.top = `${Math.round(qb.bottom + 8)}px`;
+    const key = `${focus.step.id}|${focus.doneCount}|${focus.step.hint}`;
+    guideEl.hidden = false;
+    if (key === guideKey) return;
+    guideKey = key;
+    guideEl.replaceChildren();
+    const head = document.createElement("div");
+    head.className = "tv2-guide-head";
+    const count = Object.assign(document.createElement("b"), { textContent: `첫날 안내 ${focus.doneCount}/${focus.total}` });
+    const skip = Object.assign(document.createElement("button"), { type: "button", className: "tv2-guide-skip", textContent: "건너뛰기" });
+    skip.addEventListener("click", () => {
+      skipGuide(state);
+      persistLocalSave(state);
+      playChime("tap");
+      renderGuide();
+    });
+    head.append(count, skip);
+    const dots = document.createElement("ol");
+    dots.className = "tv2-guide-steps";
+    for (const s of GUIDE_STEPS) {
+      const li = Object.assign(document.createElement("li"), { textContent: s.title });
+      if (state.guide.done[s.id]) li.className = "is-done";
+      else if (s.id === focus.step.id) li.className = "is-now";
+      if (!s.required) li.title = "선택 — 해 보면 체크돼요";
+      dots.append(li);
+    }
+    const hint = Object.assign(document.createElement("p"), { textContent: focus.step.hint });
+    guideEl.append(head, dots, hint);
+  }
 
   /** 알바·손님 퇴장처럼 플레이어가 직접 하지 않은 수입은 맵 대신 골드 옆 티커로 모음 */
   let tickerSum = 0;
@@ -1344,7 +1405,9 @@ function initTycoonV2() {
         }
       }
 
-      body.append(mkBtn("꾸미기", "is-mint", () => enterBuildMode(), state.activeFloor === 2), zHead, zGrid, eHead, eGrid);
+      const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), state.activeFloor === 2);
+      decoBtn.dataset.guide = "decor";
+      body.append(decoBtn, zHead, zGrid, eHead, eGrid);
       renderNoisePanel(body);
       renderInteriorShop(body);
       body.append(fHead, fGrid);
@@ -3509,6 +3572,7 @@ function initTycoonV2() {
         district: obDistrict, relaxed: obRelaxed,
       });
       state.meta.perks.points += 1; // 개업 선물: 운영 방식 특성을 하나 고를 수 있다
+      startGuide(state); // 첫날 안내 (개업 카드로 연 새 매장만)
       lastPartKey = "";
       wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
       reopenOnboardingAfterSheet = false;
@@ -3586,7 +3650,7 @@ function initTycoonV2() {
       decorate: Boolean(decoration), furnitureDraft: furnitureDraft(decoration?.tile ?? decoration?.hover),
       movingFurnitureUid: decoration?.action === "move" ? decoration.uid : null,
       previewInterior: decoration?.preview, now, showNoise, nearestInteractable,
-      hideBadges: hideBadges || Boolean(decoration), buildSheetOpen: activeTab === "build",
+      hideBadges: hideBadges || Boolean(decoration), buildSheetOpen: activeTab === "build", nudge: guideNudge,
     });
     if (now - lastEventSync > 250) {
       lastEventSync = now;
@@ -3596,6 +3660,7 @@ function initTycoonV2() {
       lastHudSync = now;
       renderHud();
       renderQuests();
+      renderGuide();
       checkCoachHints();
     }
     if (now - lastSave > 8000) {

@@ -698,6 +698,53 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-open-btn.is-nudge { animation: tv2-nudge 1.6s ease-in-out infinite; }
 @keyframes tv2-nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(35, 33, 31, 0.28); } 50% { box-shadow: 0 0 0 7px rgba(35, 33, 31, 0); } }
 @media (prefers-reduced-motion: reduce) { .tv2-open-btn.is-nudge { animation: none; box-shadow: 0 0 0 3px rgba(35, 33, 31, 0.2); } }
+/* 첫날 안내가 가리키는 곳: 같은 차콜 링 (배지는 위치를 transform 으로 잡으므로 box-shadow 만 쓴다) */
+:is(.tv2-btn, .tv2-tab, .tv3-bubble).is-nudge { animation: tv2-nudge 1.6s ease-in-out infinite; }
+.tv3-bubble.is-nudge { border-color: var(--hud-active-bg); }
+@media (prefers-reduced-motion: reduce) { :is(.tv2-btn, .tv2-tab, .tv3-bubble).is-nudge { animation: none; box-shadow: 0 0 0 3px rgba(35, 33, 31, 0.2); } }
+
+/* ═════════ 첫날 안내 칩 (오늘의 미션 필 아래 · 플로팅 카드) ═════════ */
+.tv2-guide {
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 112px);
+  left: max(12px, env(safe-area-inset-left));
+  z-index: var(--z-hud);
+  width: min(264px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 10px 12px 11px;
+  border-radius: 16px;
+  background: var(--hud-surface-solid);
+  animation: tv2-guide-in 220ms ease-out;
+}
+.tv2-guide[hidden] { display: none; }
+.tv2-guide-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tv2-guide-head b { font-family: var(--tv2-font-display); font-weight: 400; font-size: 14px; color: var(--ink-primary); }
+.tv2-guide-skip {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.tv2-guide-skip:hover { background: var(--hud-border); }
+.tv2-guide-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.tv2-guide-steps li {
+  padding: 2px 8px;
+  border: 1px solid var(--hud-border);
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.tv2-guide-steps li.is-done { color: var(--ink-muted); text-decoration: line-through; opacity: 0.6; }
+.tv2-guide-steps li.is-now { background: var(--hud-active-bg); border-color: var(--hud-active-bg); color: var(--hud-active-ink); }
+.tv2-guide p { margin: 7px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-primary); word-break: keep-all; }
+#tycoon-v2-root.is-decorating .tv2-guide { display: none; }
+@keyframes tv2-guide-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tv2-guide { animation: none; } }
 @keyframes tv2-coach-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .tv2-coach { animation: none; } }
 

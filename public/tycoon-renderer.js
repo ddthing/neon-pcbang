@@ -3506,10 +3506,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
     return `${ico(BUBBLE_ICON[bb.kind] || "star", 2)}${bb.caption ? `<span>${esc(bb.caption)}</span>` : ""}${bar}`;
   }
 
+  // 첫날 안내가 가리키는 말풍선 종류 ("order" = 주문·VIP 주문 중 첫 번째, "clean" = 구역 청소 중 첫 번째)
+  let bubbleNudge = null;
   function drawBubbles(list, now) {
     const placed = [];
+    const nudgeAt = bubbleNudge === "order" ? list.findIndex((bb) => bb.kind === "order" || bb.kind === "vip")
+      : bubbleNudge === "clean" ? list.findIndex((bb) => bb.zoneId) : -1;
     const bob = Math.sin(now / 260) * 3;
-    for (const bb of list) {
+    for (let i = 0; i < list.length; i++) {
+      const bb = list[i];
       const p = worldToScreen(bb.wx, bb.wy, 2.3);
       let dy = bb.kind === "clean" ? 0 : bob;
       for (let tries = 0; tries < 3; tries++) {
@@ -3519,7 +3524,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       placed.push({ sx: p.sx, sy: p.sy + dy });
       const click = bb.zoneId ? { kind: "zone-clean", zoneId: bb.zoneId }
         : bb.seatId ? { kind: "seat-task", seatId: bb.seatId } : { kind: bb.kind };
-      badge(`bubble:${bb.seatId || bb.zoneId || bb.kind}`, `tv3-bubble is-${bb.kind}${bb.muted ? " is-muted" : ""}`, bubbleHtml(bb), SX(bb.wx), bb.h ?? 2.3, SZ(bb.wy), { dy, click });
+      badge(`bubble:${bb.seatId || bb.zoneId || bb.kind}`, `tv3-bubble is-${bb.kind}${bb.muted ? " is-muted" : ""}${i === nudgeAt ? " is-nudge" : ""}`, bubbleHtml(bb), SX(bb.wx), bb.h ?? 2.3, SZ(bb.wy), { dy, click });
     }
   }
 
@@ -3547,7 +3552,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
-  function render(state, { decorate = false, furnitureDraft = null, movingFurnitureUid = null, previewInterior = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false } = {}) {
+  function render(state, { decorate = false, furnitureDraft = null, movingFurnitureUid = null, previewInterior = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false, nudge = null } = {}) {
+    bubbleNudge = nudge;
     if (disposed) return;
     const frameStart = performance.now();
     const dt = lastNow == null ? 1 / 60 : Math.min(0.1, Math.max(0, (now - lastNow) / 1000));

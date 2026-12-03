@@ -8,6 +8,7 @@ import { ensureFloors } from "./tycoon-floors.mjs";
 import { ensureMarket } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 import { normalizeInterior } from "./tycoon-interior.mjs";
+import { normalizeGuide } from "./tycoon-guide.mjs";
 import { furnitureRotation } from "./tycoon-pathfind.mjs";
 
 /** 서버 state_json 한도 24,000자보다 여유를 둔다 */
@@ -71,6 +72,10 @@ export function normalizeV3(raw) {
       if (n > 0 && n < 20) s.seatExpansions[k] = n;
     }
   }
+  // 첫날 안내: 개업 카드로 연 새 매장에만 있다. 없으면 없는 그대로 (기존 세이브엔 안내가 안 뜬다)
+  const guide = normalizeGuide(raw.guide);
+  if (guide) s.guide = guide;
+  else delete s.guide;
   if (!isObj(s.ledger.satWhy)) s.ledger.satWhy = {};
   ensureFloors(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
