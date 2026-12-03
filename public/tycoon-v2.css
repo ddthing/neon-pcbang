@@ -708,7 +708,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   padding: 6px;
   border-radius: var(--radius-pill);
   display: inline-grid;
-  grid-template-columns: repeat(6, minmax(64px, auto));
+  grid-template-columns: repeat(7, minmax(64px, auto));
   gap: 4px;
 }
 .tv2-tab {
@@ -737,12 +737,12 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   color: var(--ink-primary);
 }
 .tv2-tab:active { transform: scale(0.97); }
-.tv2-tab[aria-selected="true"] {
+.tv2-tab:is([aria-selected="true"], [aria-pressed="true"]) {
   background: var(--hud-active-bg);
   border-color: var(--hud-active-bg);
   color: var(--hud-active-ink);
 }
-.tv2-tab[aria-selected="true"] span { font-weight: 600; }
+.tv2-tab:is([aria-selected="true"], [aria-pressed="true"]) span { font-weight: 600; }
 .tv2-tab-badge {
   position: absolute;
   top: 4px;
@@ -1512,6 +1512,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv3-unlock.is-afford em { color: rgba(250, 248, 244, 0.78); }
 
 .tv3-bubble {
+  z-index: 1;
   flex-wrap: wrap;
   justify-content: center;
   max-width: 116px;
@@ -1570,8 +1571,9 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   font-size: 12px;
   font-weight: 600;
 }
-.tv3-edge { padding: 5px 9px; }
+.tv3-edge { z-index: 2; padding: 5px 9px; }
 .tv3-edge.is-repair { border-color: rgba(180, 75, 82, 0.4); }
+:is(.tv3-bubble, .tv3-edge).is-clean.is-muted { opacity: 0.67; }
 
 /* ═════════ 반응형 (태블릿 · 모바일) ═════════ */
 @media (max-width: 768px) {
@@ -1613,7 +1615,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   .tv2-dock {
     width: min(372px, calc(100vw - 16px));
     padding: 5px;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(44px, 1fr));
     gap: 2px;
   }
   .tv2-tab {
@@ -1628,6 +1630,9 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   .tv2-sheet-body { padding: 12px 12px 16px; }
   .tv3-badge { font-size: 11px; }
   .tv3-sign { font-size: 11px; }
+}
+@media (max-width: 350px) {
+  .tv2-dock { width: calc(100vw - 8px); max-width: none; padding-inline: 0; gap: 0; }
 }
 @media (max-width: 520px) {
   .tv2-pl-cols { grid-template-columns: 1fr; }

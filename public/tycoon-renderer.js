@@ -124,6 +124,8 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uSceneTint;
   uniform vec3 uShadowTint;
   uniform float uRimStrength;
+  uniform float uNightExterior;
+  uniform vec4 uStoreBounds;
 
   varying vec3 vNormal;
   varying vec3 vWorldPos;
@@ -160,6 +162,12 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
       color = mix(color, tex.rgb * (0.86 + 0.14 * softLight) * uSceneTint, tex.a);
     }
 
+    if (uNightExterior > 0.5) {
+      vec2 outside = max(uStoreBounds.xy - vWorldPos.xz, vWorldPos.xz - uStoreBounds.zw);
+      float fade = smoothstep(0.0, 2.0, max(outside.x, outside.y));
+      color *= mix(vec3(1.0), vec3(0.46, 0.53, 0.75), fade);
+    }
+
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -190,6 +198,8 @@ export function createNdsMatteMaterial({
       uSceneTint:      { value: new THREE.Color("#FFFFFF") },
       uShadowTint:     { value: new THREE.Vector3(0.75, 0.71, 0.82) },
       uRimStrength:    { value: rimStrength },
+      uNightExterior:  { value: 0 },
+      uStoreBounds:    { value: [STREET.store.x0, STREET.store.z0, STREET.store.x1, STREET.store.z1] },
     },
     vertexShader: NDS_VERTEX_SHADER,
     fragmentShader: NDS_FRAGMENT_SHADER,
@@ -1114,13 +1124,14 @@ function disposeShared() {
 }
 
 /** NDS 매트 셰이더 전체에 조명 방향·시간대 파스텔 틴트 적용 (프레임당 alloc 0) */
-function syncNdsLighting(lx, ly, lz, tintHex, shR, shG, shB) {
+function syncNdsLighting(lx, ly, lz, tintHex, shR, shG, shB, nightExterior = 0) {
   if (!SHARED) return;
   const tint = col(tintHex);
   for (const m of SHARED.ndsMats) {
     m.uniforms.uLightDir.value.set(lx, ly, lz).normalize();
     m.uniforms.uSceneTint.value.copy(tint);
     m.uniforms.uShadowTint.value.set(shR, shG, shB);
+    m.uniforms.uNightExterior.value = nightExterior;
   }
 }
 
@@ -2118,6 +2129,37 @@ const ico = (id, s = 1) => (id && hasIcon(id) ? `<span class="tv3-ico">${iconSVG
 
 const BUBBLE_ICON = { repair: "wrench", vip: "crown", order: "bowl", clean: "broom", checkout: "gold", fusebox: "bolt" };
 const BUBBLE_PRIORITY = { fusebox: -2, checkout: -1, repair: 0, vip: 1, order: 2, clean: 3 };
+const CLOSING_BADGE_LIMIT = 12;
+
+export function bubbleList(state, unlockedSet) {
+  const list = [];
+  for (const zone of ZONES) {
+    if (!unlockedSet.has(zone.id)) continue;
+    let dirtyCount = 0;
+    for (const s of activeZoneSeats(state, zone)) {
+      const ss = state.seatStates[s.id];
+      if (!ss) continue;
+      let kind, caption = "";
+      if (ss.need === "repair") kind = "repair";
+      else if (ss.need === "order") {
+        kind = ss.vip ? "vip" : "order";
+        const rec = RECIPES.find((rc) => rc.id === ss.recipeId);
+        caption = ss.vip ? "VIP" : (rec?.name?.split(" ")[0].slice(0, 4) || "주문");
+      } else {
+        if (ss.dirty && !ss.occupantId) dirtyCount++;
+        continue;
+      }
+      const cust = ss.occupantId ? state.customers?.find((c) => c.id === ss.occupantId) : null;
+      list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, wy: s.y });
+    }
+    if (dirtyCount) {
+      const r = zone.rect;
+      list.push({ zoneId: zone.id, kind: "clean", caption: `×${dirtyCount}`, sat: null,
+        wx: r.x + r.w / 2, wy: r.y + r.h / 2, muted: state.staffHired?.bear_cleaner > 0 });
+    }
+  }
+  return list.sort((a, b) => BUBBLE_PRIORITY[a.kind] - BUBBLE_PRIORITY[b.kind]);
+}
 
 export function createTycoonRenderer(canvas, opts = {}) {
   shared();
@@ -2153,6 +2195,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
   canvas.insertAdjacentElement("afterend", overlay);
   const badges = new Map();
   let badgeFrame = 0;
+  let badgesHidden = false;
+  let deferredBadges = null;
   if (typeof document !== "undefined" && document.fonts?.ready) {
     document.fonts.ready.then(() => {
       if (disposed) return;
@@ -2437,7 +2481,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
   }
 
   // ── 배지 풀 (뷰포트·HUD 안전 영역 밖 배지는 깔끔하게 숨겨 잘림/겹침 방지) ────
-  function badge(key, cls, html, x, y, z, { dy = 0, click = null } = {}) {
+  function badge(key, cls, html, x, y, z, { dy = 0, click = null, optional = false } = {}, avoid = null) {
+    if (badgesHidden) return null;
+    if (optional && deferredBadges) {
+      deferredBadges.push([key, cls, html, x, y, z, { dy, click }]);
+      return null;
+    }
     let b = badges.get(key);
     if (!b) {
       const el = document.createElement("div");
@@ -2458,19 +2507,28 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
     _proj.set(x, y, z).project(cam);
     const sx = Math.round((_proj.x + 1) * 0.5 * camera.vw);
-    const sy = Math.round((1 - _proj.y) * 0.5 * camera.vh + dy);
+    let sy = Math.round((1 - _proj.y) * 0.5 * camera.vh + dy);
     const mobile = camera.vw <= 768;
     const topSafe = mobile ? 114 : 92;
     const bottomSafe = camera.vh - (mobile ? 84 : 90);
     const w = b.w || 40;
     const halfW = w / 2;
     const h = b.h || 24;
-    if (sx < 16 || sx > camera.vw - 16 || sy - h < topSafe || sy > bottomSafe) {
+    const left = Math.round(Math.max(6, Math.min(camera.vw - w - 6, sx - halfW)));
+    let blocked = false;
+    if (avoid) {
+      const overlaps = (y) => avoid.some((a) => left < a.x + a.w && left + w > a.x && y - h < a.y + a.h && y > a.y);
+      if (overlaps(sy)) {
+        if (click && sy + 36 <= bottomSafe && !overlaps(sy + 36)) sy += 36;
+        else if (click && !overlaps(sy - 36)) sy -= 36;
+        else blocked = true;
+      }
+    }
+    if (sx < 16 || sx > camera.vw - 16 || sy - h < topSafe || sy > bottomSafe || blocked) {
       if (b.shown) { b.el.style.display = "none"; b.shown = false; }
       b.frame = badgeFrame;
       return b;
     }
-    const left = Math.round(Math.max(6, Math.min(camera.vw - w - 6, sx - halfW)));
     if (left !== b.x || sy !== b.y) {
       b.el.style.transform = `translate3d(${left}px, ${sy - h}px, 0)`;
       b.x = left;
@@ -2495,6 +2553,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       b = { el, cls, html: null, w: 0, h: 0, x: NaN, y: NaN, shown: false, frame: 0 };
       badges.set(key, b);
     }
+    if (b.cls !== cls) { b.el.className = `tv3-badge ${cls}`; b.cls = cls; }
     if (b.html !== html) { b.el.innerHTML = html; b.html = html; b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; }
     if (sx !== b.x || sy !== b.y) { b.el.style.transform = `translate3d(${sx}px, ${sy}px, 0)`; b.x = sx; b.y = sy; }
     if (!b.shown) { b.el.style.display = ""; b.shown = true; }
@@ -3394,6 +3453,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   }
   function drawFloats(now) {
     floats = floats.filter((f) => now - f.born < FLOAT_MS);
+    if (badgesHidden) return;
     for (const f of floats) {
       const p = (now - f.born) / FLOAT_MS;
       const rise = 34 * Math.min(1, p * 1.4) + f.lane * 22;
@@ -3403,29 +3463,6 @@ export function createTycoonRenderer(canvas, opts = {}) {
   }
 
   // ── 동적 프레임 ─────────────────────────────────────────
-  function bubbleList(state, unlockedSet) {
-    const list = [];
-    for (const zone of ZONES) {
-      if (!unlockedSet.has(zone.id)) continue;
-      for (const s of activeZoneSeats(state, zone)) {
-        const ss = state.seatStates[s.id];
-        if (!ss) continue;
-        let kind = null, caption = "";
-        if (ss.need === "repair") kind = "repair";
-        else if (ss.need === "order") {
-          kind = ss.vip ? "vip" : "order";
-          const rec = RECIPES.find((rc) => rc.id === ss.recipeId);
-          caption = ss.vip ? "VIP" : (rec?.name?.split(" ")[0].slice(0, 4) || "주문");
-        } else if (ss.dirty && !ss.occupantId) kind = "clean";
-        if (!kind) continue;
-        const cust = ss.occupantId ? state.customers?.find((c) => c.id === ss.occupantId) : null;
-        list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, wy: s.y });
-      }
-    }
-    list.sort((a, b) => BUBBLE_PRIORITY[a.kind] - BUBBLE_PRIORITY[b.kind]);
-    return list;
-  }
-
   function bubbleHtml(bb) {
     const bar = bb.sat !== null && (bb.kind === "order" || bb.kind === "vip" || bb.kind === "repair")
       ? `<i class="tv3-patience" style="--p:${Math.max(4, Math.round(bb.sat))}%" data-low="${bb.sat < 40 ? 2 : bb.sat < 60 ? 1 : 0}"></i>` : "";
@@ -3437,14 +3474,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const bob = Math.sin(now / 260) * 3;
     for (const bb of list) {
       const p = worldToScreen(bb.wx, bb.wy, 2.3);
-      let dy = bob;
+      let dy = bb.kind === "clean" ? 0 : bob;
       for (let tries = 0; tries < 3; tries++) {
         if (!placed.some((q) => Math.abs(q.sx - p.sx) < 40 && Math.abs(q.sy - (p.sy + dy)) < 36)) break;
         dy -= 34;
       }
       placed.push({ sx: p.sx, sy: p.sy + dy });
-      const click = bb.kind === "checkout" ? { kind: "checkout" } : bb.kind === "fusebox" ? { kind: "fusebox" } : { kind: "seat-task", seatId: bb.seatId };
-      badge(`bubble:${bb.seatId || bb.kind}`, `tv3-bubble is-${bb.kind}`, bubbleHtml(bb), SX(bb.wx), bb.h ?? 2.3, SZ(bb.wy), { dy, click });
+      const click = bb.zoneId ? { kind: "zone-clean", zoneId: bb.zoneId }
+        : bb.seatId ? { kind: "seat-task", seatId: bb.seatId } : { kind: bb.kind };
+      badge(`bubble:${bb.seatId || bb.zoneId || bb.kind}`, `tv3-bubble is-${bb.kind}${bb.muted ? " is-muted" : ""}`, bubbleHtml(bb), SX(bb.wx), bb.h ?? 2.3, SZ(bb.wy), { dy, click });
     }
   }
 
@@ -3454,6 +3492,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const bottom = camera.vh - (mobile ? 92 : 98);
     const used = { L: [], R: [] };
     for (const bb of list) {
+      const id = bb.seatId || bb.zoneId || bb.kind;
+      const shown = badges.get(`bubble:${id}`);
+      if (bb.kind === "clean" && shown?.shown && shown.frame === badgeFrame) continue;
       const p = worldToScreen(bb.wx, bb.wy, 2.3);
       const offL = p.sx < 44, offR = p.sx > camera.vw - 44;
       if (!offL && !offR) continue;
@@ -3462,14 +3503,14 @@ export function createTycoonRenderer(canvas, opts = {}) {
       while (used[side].some((u) => Math.abs(u - sy) < 42) && sy <= bottom) sy += 42;
       if (sy > bottom) continue;
       used[side].push(sy);
-      const key = `edge:${bb.seatId || bb.kind}`;
+      const key = `edge:${id}`;
       const bw = Math.max(60, badges.get(key)?.w || 62);
       const sx = offL ? 8 : Math.max(8, camera.vw - bw - 8);
-      screenBadge(key, `tv3-edge is-${bb.kind}`, `${ico(offL ? "arrow_l" : "arrow_r")}${ico(BUBBLE_ICON[bb.kind])}`, sx, sy, { kind: "pan-to", wx: bb.wx, wy: bb.wy });
+      screenBadge(key, `tv3-edge is-${bb.kind}${bb.muted ? " is-muted" : ""}`, `${ico(offL ? "arrow_l" : "arrow_r")}${ico(BUBBLE_ICON[bb.kind])}`, sx, sy, { kind: "pan-to", wx: bb.wx, wy: bb.wy });
     }
   }
 
-  function render(state, { buildItemId = null, hoverTile = null, now = performance.now(), showNoise = false, nearestInteractable = null } = {}) {
+  function render(state, { buildItemId = null, hoverTile = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false } = {}) {
     if (disposed) return;
     const frameStart = performance.now();
     const dt = lastNow == null ? 1 / 60 : Math.min(0.1, Math.max(0, (now - lastNow) / 1000));
@@ -3478,12 +3519,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
     resize();
     hitTargets = [];
     badgeFrame += 1;
+    badgesHidden = hideBadges;
 
     const hour = Math.floor(state.minutes / 60) % 24;
     const phase = hour >= 19 || hour < 6 ? "night" : hour >= 16 ? "dusk" : "day";
     const season = SEASONS[(state.seasonIndex || 0) % SEASONS.length].id;
     const floor = state.activeFloor === 2 ? 2 : 1;
     const unlockedSet = new Set(state.unlockedZones || ["starter"]);
+    const bubbles = floor === 1 && !hideBadges ? bubbleList(state, unlockedSet) : [];
+    deferredBadges = state.dayPhase === "closing" && bubbles.some((bb) => bb.kind === "clean") ? [] : null;
 
     // 1) 정적 디오라마 (상태 키가 바뀔 때만 재구성)
     let affordBits = 0;
@@ -3517,7 +3561,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       syncNdsLighting(-0.35, 0.78, 0.52, "#746C90", 0.48, 0.44, 0.64);
     } else if (phase === "night") {
       scene.background.set("#6B648C");
-      syncNdsLighting(-0.35, 0.82, 0.52, "#C7C3E4", 0.52, 0.5, 0.72);
+      syncNdsLighting(-0.35, 0.82, 0.52, "#F2E8DC", 0.56, 0.52, 0.58, 1);
     } else if (phase === "dusk") {
       scene.background.set("#F4DFD8");
       syncNdsLighting(-0.5, 0.66, 0.56, "#FFEAD9", 0.66, 0.56, 0.7);
@@ -3617,7 +3661,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       spawnFx("dust", boss.x, boss.y);
     }
     const ownerLabel = (state.ownerName || "").trim() || "사장님";
-    badge("name:boss", "tv3-name is-boss", `${carrying ? ico(carrying.cookIcon || "bowl") : ""}<span>${esc(ownerLabel)}</span>`, SX(boss.x), 0, SZ(boss.y), { dy: 22 });
+    badge("name:boss", "tv3-name is-boss", `${carrying ? ico(carrying.cookIcon || "bowl") : ""}<span>${esc(ownerLabel)}</span>`, SX(boss.x), 0, SZ(boss.y), { dy: 22, optional: true });
     if (blackout) b.add("disc", "ghost", "#FFEAB0", SX(boss.x), 0.03, SZ(boss.y), 3.4, 0.01, 3.4);
 
     if (floor === 1) {
@@ -3637,7 +3681,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         }
         const fatigue = mgmt?.fatigue || 0;
         const bar = fatigue >= 40 ? `<i class="tv3-fatigue" style="--p:${Math.round(fatigue)}%" data-low="${fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0}"></i>` : "";
-        badge(`name:${stf.type}`, "tv3-name", `<span>${meta.tag}</span>${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20 });
+        badge(`name:${stf.type}`, "tv3-name", `<span>${meta.tag}</span>${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true });
       }
 
       streetLife(b, t, phase === "night" || blackout);
@@ -3700,7 +3744,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         badge("reserved", "tv3-label is-gold", "<span>단체 예약석 (19시)</span>", (x0 + x1) / 2, 1.2, z0 + 0.6);
       }
     }
-    if (floor === 1 && (showNoise || buildItemId)) {
+    if (floor === 1 && ((showNoise && !hideBadges) || buildItemId)) {
       const noise = computeNoise(state);
       for (const z of ZONES) {
         const n = noise[z.id];
@@ -3730,12 +3774,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
 
     // 상호작용 하이라이트 링 · 조리 대기 표시
-    if (nearestInteractable && !buildItemId) {
+    if (nearestInteractable && !buildItemId && !hideBadges) {
       const pulse = 1 + Math.sin(now / 180) * 0.08;
       b.add("ring", "ghost", PALETTE.butter, SX(nearestInteractable.x), 0.05, SZ(nearestInteractable.y), 1.5 * pulse, 1.5 * pulse, 1.5 * pulse, 0, Math.PI / 2);
       badge("interact", "tv3-key", "<b>E</b>", SX(nearestInteractable.x), 2.4, SZ(nearestInteractable.y), { dy: -18 });
     }
-    const bubbles = floor === 1 ? bubbleList(state, unlockedSet) : [];
     if (floor === 1 && bubbles.some((bb) => bb.kind === "order" || bb.kind === "vip") && !buildItemId) {
       const cb = COUNTER_BOX;
       const blink = Math.floor(now / 260) % 2 === 0;
@@ -3750,8 +3793,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     // 5) HTML 배지: 간판 · 존 해금 · 말풍선 · 2층 시설
     const zb = SZ(BACK_WALL_Y);
     if (floor === 1) {
-      badge("sign", "tv3-sign", `<span>${esc(state.shopName || "길모퉁이 PC방")}</span>`, 0, 3.0, zb + 0.2);
-      badge("snack", "tv3-label is-gold", "<span>매점 · SNACK</span>", SX(COUNTER_BOX.x + 124), 2.6, SZ(COUNTER_BOX.y));
+      badge("sign", "tv3-sign", `<span>${esc(state.shopName || "길모퉁이 PC방")}</span>`, 0, 3.0, zb + 0.2, { optional: true });
+      badge("snack", "tv3-label is-gold", "<span>매점 · SNACK</span>", SX(COUNTER_BOX.x + 124), 2.6, SZ(COUNTER_BOX.y), { optional: true });
       // 길 건너 경쟁점 (입구 왼쪽 길가). 1초에 한 번만 다시 계산한다
       if (now - rivalAt > 1000) {
         rivalAt = now;
@@ -3768,14 +3811,14 @@ export function createTycoonRenderer(canvas, opts = {}) {
         badge(`unlock:${zone.id}`, `tv3-unlock${afford ? " is-afford" : ""}`, `${ico("lock")}<b>${esc(zone.name)}</b><em>${zone.cost.toLocaleString("ko-KR")} G</em>`, SX(r.x + r.w / 2), 1.7, SZ(r.y + r.h / 2), { click: { kind: "unlock-zone", zoneId: zone.id } });
       }
       // 좌석 증설: 다음 2석 자리 위에 가격 배지 (영업 준비·마감 때만 — 영업 중엔 말풍선과 겹치지 않게)
-      if (state.dayPhase !== "open") {
+      if (state.dayPhase !== "open" && !buildSheetOpen && !hideBadges) {
         for (const zone of ZONES) {
           if (!unlockedSet.has(zone.id)) continue;
           const info = seatExpansionInfo(state, zone.id);
-          if (!info || info.maxed) continue;
+          if (!info || info.maxed || state.gold < info.cost) continue;
           const ls = info.seats.map((s) => SEAT_LAYOUT.get(s.id).desk);
           const bx = ls.reduce((a, d) => a + d.x, 0) / ls.length, bz = ls.reduce((a, d) => a + d.z, 0) / ls.length;
-          badge(`seatx:${zone.id}`, `tv3-label${state.gold >= info.cost ? " is-gold" : ""}`, `${ico("hammer")}<span>+${info.seats.length}석 ${info.cost.toLocaleString("ko-KR")}G</span>`, bx, 1.6, bz, { click: { kind: "seat-expand", zoneId: zone.id } });
+          badge(`seatx:${zone.id}`, "tv3-label is-gold", `${ico("hammer")}<span>+${info.seats.length}석 ${info.cost.toLocaleString("ko-KR")}G</span>`, bx, 1.6, bz, { click: { kind: "seat-expand", zoneId: zone.id }, optional: true });
         }
       }
       if (isFloor2Unlocked(state)) badge("stairs", "tv3-label is-gold", "<span>2F 계단</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 2 } });
@@ -3784,8 +3827,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
         bubbles.push({ seatId: null, kind: "checkout", caption: q > 1 ? `정산×${q}` : "정산", sat: null, wx: COUNTER_CHECKOUT_POINT.x, wy: COUNTER_CHECKOUT_POINT.y, h: 2.2 });
       }
       if (blackout) bubbles.push({ seatId: null, kind: "fusebox", caption: "정전 복구!", sat: null, wx: FUSEBOX_POINT.x, wy: BACK_WALL_Y + 6, h: 2.6 });
-      drawBubbles(bubbles, now);
-      drawOffscreenMarkers(bubbles);
+      if (!hideBadges) {
+        drawBubbles(bubbles, now);
+        drawOffscreenMarkers(bubbles);
+      }
     } else {
       badge("sign2", "tv3-sign", "<span>2F 복합 놀이공간</span>", 0, 3.0, zb + 0.2);
       badge("stairs", "tv3-label is-mint", "<span>1F PC방으로</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 1 } });
@@ -3808,6 +3853,18 @@ export function createTycoonRenderer(canvas, opts = {}) {
       if (pend >= 5) badge("f2collect", "tv3-bubble is-checkout", `${ico("gold", 2)}<span>+${Math.round(pend * 1.2)}G 수거</span>`, 0, 1.6, SZ(264), { dy: Math.sin(now / 260) * 3, click: { kind: "floor2-collect" } });
     }
     drawFloats(now);
+    if (deferredBadges?.length) {
+      // 마감 청소 중에는 작업 말풍선·화살표에 자리와 클릭 우선권을 준다.
+      let visible = 0;
+      for (const b of badges.values()) if (b.frame === badgeFrame && b.shown) visible++;
+      const taskHits = hitTargets;
+      hitTargets = [];
+      for (const args of deferredBadges) {
+        if (visible >= CLOSING_BADGE_LIMIT) break;
+        if (badge(...args, taskHits)?.shown) visible++;
+      }
+      hitTargets.push(...taskHits);
+    }
     sweepBadges();
 
     gl.render(scene, cam);

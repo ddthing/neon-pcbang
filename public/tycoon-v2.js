@@ -314,6 +314,7 @@ function initTycoonV2() {
   if (loaded) persistLocalSave(state); // 마이그레이션 결과를 즉시 저장
   let achvFilter = "all";
   let showNoise = false;
+  let hideBadges = false;
   let closeConfirmArmed = false;
   let reopenOnboardingAfterSheet = false;
   let visitingShopId = null;
@@ -3009,7 +3010,21 @@ function initTycoonV2() {
       return;
     }
 
-    const hit = renderer.hitTest(e.clientX, e.clientY);
+    let hit = renderer.hitTest(e.clientX, e.clientY);
+    if (hit?.kind === "zone-clean") {
+      const zone = ZONES.find((z) => z.id === hit.zoneId);
+      if (!zone || !state.unlockedZones.includes(zone.id)) return;
+      let nearest = null;
+      let bestDist = Infinity;
+      for (const seat of activeZoneSeats(state, zone)) {
+        const ss = state.seatStates[seat.id];
+        if (!ss?.dirty || ss.occupantId || ss.need) continue;
+        const dist = Math.hypot(seat.x - state.boss.x, seat.y - state.boss.y);
+        if (dist < bestDist) { nearest = seat; bestDist = dist; }
+      }
+      if (!nearest) return;
+      hit = { kind: "seat-task", seatId: nearest.id };
+    }
     if (hit?.kind === "pan-to") {
       renderer.centerOn(hit.wx, hit.wy);
       return;
@@ -3108,6 +3123,10 @@ function initTycoonV2() {
     spawnToast(`${state.day}일차 영업 시작!`, "play");
   });
   document.getElementById("tv2-settings-btn")?.addEventListener("click", () => openSheet("settings"));
+  document.getElementById("tv2-view-btn")?.addEventListener("click", (e) => {
+    hideBadges = !hideBadges;
+    e.currentTarget.setAttribute("aria-pressed", String(hideBadges));
+  });
   document.getElementById("tv2-quest-head")?.addEventListener("click", () => {
     document.getElementById("tv2-quests")?.classList.toggle("is-collapsed");
     renderQuests();
@@ -3438,7 +3457,7 @@ function initTycoonV2() {
     const nearestInteractable = (!paused && !cookSession && !activeNpc && !buildItemId)
       ? findNearestInteractable(state)
       : null;
-    renderer.render(state, { buildItemId, hoverTile, now, showNoise, nearestInteractable });
+    renderer.render(state, { buildItemId, hoverTile, now, showNoise, nearestInteractable, hideBadges, buildSheetOpen: activeTab === "build" });
     if (now - lastEventSync > 250) {
       lastEventSync = now;
       renderEventCard();

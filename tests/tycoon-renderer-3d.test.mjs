@@ -1,15 +1,42 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { createCleanState, bossSkin, DEFAULT_AVATAR, ZONES, WORLD_W, WORLD_H, zoneSeatSlots } from "../public/tycoon-engine.mjs";
+import { createCleanState, bossSkin, DEFAULT_AVATAR, ZONES, WORLD_W, WORLD_H, activeZoneSeats, zoneSeatSlots } from "../public/tycoon-engine.mjs";
 import { AVATAR_WARDROBE } from "../public/tycoon-wardrobe.mjs";
 import {
-  MAX_PIXEL_RATIO, PALETTE, SPECIES_BODY, STREET, CHAIR_GAP, GUILD_TABLE, worldToScene, sceneToWorld, seatLayout, lookForAvatar, drawCuteFace,
+  MAX_PIXEL_RATIO, PALETTE, SPECIES_BODY, STREET, CHAIR_GAP, GUILD_TABLE, worldToScene, sceneToWorld, seatLayout, lookForAvatar, drawCuteFace, bubbleList,
 } from "../public/tycoon-renderer.js";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
 const src = read("public/tycoon-renderer.js");
+
+test("3D renderer: nearby tasks stay per-seat while empty dirty seats share a badge per open zone", () => {
+  const state = createCleanState();
+  const [starter, solo, locked] = ZONES;
+  state.unlockedZones = [starter.id, solo.id];
+  state.seatExpansions[starter.id] = 1;
+  const starterSeats = activeZoneSeats(state, starter);
+  const soloSeats = activeZoneSeats(state, solo);
+  for (const seat of [...starterSeats, ...soloSeats, locked.seats[0], starter.extraSeats[2]]) {
+    state.seatStates[seat.id] = { dirty: true };
+  }
+  const [repair, order, vip, occupied] = starterSeats;
+  state.seatStates[repair.id].need = "repair";
+  state.seatStates[order.id].need = "order";
+  Object.assign(state.seatStates[vip.id], { need: "order", vip: true });
+  state.seatStates[occupied.id].occupantId = "busy";
+  const unlocked = new Set(state.unlockedZones);
+  const bubbles = bubbleList(state, unlocked);
+  assert.deepEqual(bubbles.filter((b) => b.seatId).map((b) => [b.kind, b.seatId]), [
+    ["repair", repair.id], ["vip", vip.id], ["order", order.id],
+  ]);
+  assert.deepEqual(bubbles.filter((b) => b.kind === "clean").map(({ zoneId, caption, muted }) => [zoneId, caption, muted]), [
+    [starter.id, `×${starterSeats.length - 4}`, false], [solo.id, `×${soloSeats.length}`, false],
+  ]);
+  state.staffHired.bear_cleaner = 1;
+  assert.ok(bubbleList(state, unlocked).filter((b) => b.kind === "clean").every((b) => b.muted));
+});
 
 test("3D renderer: Three.js is vendored as a tree-shaken MIT build and imported by relative path", () => {
   assert.ok(existsSync(new URL("public/vendor/three/three.min.js", root)));
