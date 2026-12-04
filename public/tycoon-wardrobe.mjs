@@ -100,7 +100,9 @@ export const AVATAR_WARDROBE = {
     { id: 1, name: "싱글벙글", style: "happy" },
     { id: 2, name: "새침 도도", style: "cool" },
     { id: 3, name: "졸린 멍때림", style: "sleepy" },
-    { id: 4, name: "초롱초롱", style: "sparkle" },
+    { id: 4, name: "윙크 찡긋", style: "wink" },
+    { id: 5, name: "반짝 별눈", style: "starry" },
+    { id: 6, name: "놀람·당황", style: "surprised" },
   ],
 };
 

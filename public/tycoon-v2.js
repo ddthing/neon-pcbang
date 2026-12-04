@@ -289,7 +289,7 @@ function optionVisual(titleText, labelText, index, total, visual = null) {
         noseColor: "#ee9bb5",
         blushRgba: "242, 166, 179",
         blushAlpha: 0.62,
-        style: visual.expr === "sparkle" ? "boss" : "cute",
+        style: "cute",
         expression: visual.expr || "cute",
       });
       ctx.restore();
@@ -3566,7 +3566,9 @@ function initTycoonV2() {
     };
 
     const grid = document.createElement("div");
-    grid.className = "tv2-dr-grid" + (dressroomCat === "title" ? " is-titles" : "");
+    grid.className = "tv2-dr-grid"
+      + (dressroomCat === "title" ? " is-titles" : "")
+      + (dressroomCat === "head" || dressroomCat === "outfit" ? " is-previews" : "");
 
     const makeItem = ({ label, active, locked = false, lockReason = "", thumb, onClick }) => {
       const btn = document.createElement("button");
@@ -3592,18 +3594,17 @@ function initTycoonV2() {
 
     if (dressroomCat === "head") {
       for (const p of HEAD_PRESETS) {
-        const sDef = AVATAR_WARDROBE.skins[p.skin % AVATAR_WARDROBE.skins.length];
         const thumb = document.createElement("span");
-        thumb.className = "tv2-dr-thumb is-dual";
-        thumb.style.background = sDef?.base || "#eee";
-        const dot = document.createElement("i");
-        if (p.skin === 0) {
-          const hc = AVATAR_WARDROBE.hairColors[(wardrobeCfg.hairColor || 0) % AVATAR_WARDROBE.hairColors.length];
-          dot.style.background = hc?.base || "#3b2c26";
-        } else {
-          dot.style.background = sDef?.ear || sDef?.hi || sDef?.base || "#ddd";
+        thumb.className = "tv2-dr-thumb is-3d";
+        const previewHex = encodeAvatarCode({ ...wardrobeCfg, skin: p.skin, hair: p.hair, headset: 0, accessory: 0 });
+        const url = getCachedChibiDataUrl(previewHex, { role: "boss", catBoss: false, framing: "bust", w: 96, h: 96 });
+        if (url) {
+          const img = document.createElement("img");
+          img.className = "tv2-dr-preview-img";
+          img.src = url;
+          img.alt = "";
+          thumb.append(img);
         }
-        thumb.append(dot);
         const active = wardrobeCfg.skin === p.skin && (p.skin !== 0 || wardrobeCfg.hair === p.hair);
         grid.append(makeItem({
           label: p.label.replace(/^사람 · /, ""),
@@ -3634,11 +3635,16 @@ function initTycoonV2() {
         const active = (wardrobeCfg.outfit || 0) === idx;
         if (active && locked) lockBannerMsg = `${o.name} — ${lockReason}`;
         const thumb = document.createElement("span");
-        thumb.className = "tv2-dr-thumb is-dual";
-        thumb.style.background = o.body;
-        const dot = document.createElement("i");
-        dot.style.background = o.hi || o.body;
-        thumb.append(dot);
+        thumb.className = "tv2-dr-thumb is-3d";
+        const previewHex = encodeAvatarCode({ ...wardrobeCfg, outfit: idx, headset: 0 });
+        const url = getCachedChibiDataUrl(previewHex, { role: "boss", catBoss: false, framing: "full", w: 96, h: 112 });
+        if (url) {
+          const img = document.createElement("img");
+          img.className = "tv2-dr-preview-img";
+          img.src = url;
+          img.alt = "";
+          thumb.append(img);
+        }
         grid.append(makeItem({
           label: o.name,
           active,
@@ -3696,7 +3702,7 @@ function initTycoonV2() {
             noseColor: "#ee9bb5",
             blushRgba: "242, 166, 179",
             blushAlpha: 0.62,
-            style: e.style === "sparkle" ? "boss" : "cute",
+            style: "cute",
             expression: e.style || "cute",
           });
           ctx.restore();

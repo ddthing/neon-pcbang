@@ -2,6 +2,14 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-04)
 
+**▶ 진행 중 브랜치 `feat/art-dressroom-polish` (푸시됨 · `main` 미병합 · 운영 미배포)**: 아트·드레스룸 Phase 1(요청 1~4번) 구현.
+- 1번 길가·광장 정리: 보도 소파·분홍 드럼통·펜스 앞 소파 세트·공사장 페인트 통/코너 드럼·잠긴 구역 3D 입간판 제거. 키오스크는 `hasAutoCheckout(state)`일 때만, 오른쪽 라운지는 `island` 해금 뒤에만 표시(`staticKey`에 키오스크 조건 추가). 잠긴 구역 클릭(`unlock-zone`)은 공사 소품 전체로 유지.
+- 2번 표정: 7종(`cute`·`happy`·`cool`·`sleepy`·`wink`·`starry`·`surprised`). 옛 `sparkle`은 `wink`로 매핑.
+- 3번 헤어·드레스룸: 사람 헤어 7종(`hairStyle` 0~6) 실루엣 분리, 드레스룸 「종족·헤어」「의상」 탭 썸네일을 3D 캐릭터 스냅샷(`getCachedChibiDataUrl`)으로 교체.
+- 4번 아트: 몸통 옷을 별도 껍질 메시(`outfitShell`)로 분리, 이웃 건물 지붕 4종(`gable`/`stepped`/`terrace`/`rooftop`) + 앞줄 6곳 `.tv3-neighbor-sign` 간판, 가게 간판 보드 확대 + 이름 배지를 보드 위치(`0, 2.55, zb + 0.18`)·자간 `0.08em`으로, 잠긴 구역 5곳 구역별 톤·미리보기 소품(`ZONE_CONST_THEME`), 자판기 3단 음료·가격표, 화분 흙·잎, 소파 쿠션·다리, 대형 포스터·트로피 선반·유리 진열장.
+- **검증**: `node --test tests/*.test.mjs` **277/277 통과**(신규 `tests/tycoon-art-phase1.test.mjs` 4개 포함). **브라우저 실사 QA는 아직 안 함**(브라우저 에이전트 사용량 한도로 중단, 사용자 결정으로 화면 확인 없이 브랜치 푸시). `main` 병합 전에 `static-preview.mjs`로 데스크톱·모바일 화면 확인이 필요하다.
+- **다음 작업**: 경영·재미 시스템(요청 5~6번)은 여러 에이전트로 나눠 진행한다. 분업표·인터페이스·복붙용 프롬프트는 [멀티 에이전트 작업 분리 가이드](../docs/multi-agent-split.md).
+
 **▶ 운영 상태**: Round 2 UI/기능 개선 통합본(**`feat/round2-ui-and-fixes`**)을 사용자 승인으로 `main`에 병합하고 운영 배포했다 (2026-12-04, `public/version.json` `dfff77f`). 이전 배포본(`polish/staff-nameplate-roles` `dd0a182`, `feat/all-fixes-a-to-h` `592f07a`)도 운영 반영 완료.
 - **자동 검증**: 최종 CSS 보정 포함 전체 수정 후 `node --test tests/*.test.mjs` **273/273 통과** (실패·스킵 없음; 신규 `tests/tycoon-round2.test.mjs` 4개 포함, `tycoon-qa-followups`·`tycoon-renderer-3d`·`tycoon-v3-phase3` 이모지·아이콘 규칙 모두 통과).
 - **브라우저 실사 QA (`static-preview.mjs` `127.0.0.1:8791`)**: 데스크톱(`1280×800`)·모바일(`390×844`) 실사 검증에서 ① 미온보딩·이전 버전 접속 시 패치노트 모달 자동 표시 및 확인 후 재표시 억제(C-5), ② 꾸미기 모드 고정 매장 시설(카운터·소파·자판기·진열대 등) 클릭 시 안내 토스트 및 기본 가구 피킹(C-4), ③ 좌측 상단 `#tv2-profile-btn` + `#tv2-profile-dot` 프로필·영구 특성 시트 분리 및 업적 배너·딥링크, ④ 전용 드레스룸(`꾸미기`, 중앙 3D 회전·랜덤 코디·8개 카테고리 칩·선택 슬롯 `"해제"`·3등급 `"칭호"` 탭·`"기본 토끼 사장님"` 버튼 제거), ⑤ `배치` 카드·`.tv2-build-tray` 3D 가구 썸네일(28종), 3D 확대 모달 + 1:1 `사장님 크기 비교` 토글, 선택 즉시 반투명 3D 고스트 배치 위치 자동 선택, ⑥ 마이홈형 `.tv2-gb-card` 방명록(풀바디 스냅샷·모바일 `<= 560px` 상반신 크롭·작성 폼 실시간 미리보기·작성 시점 스냅샷 불변 보존·좋아요/답글·가로 오버플로우 0·콘솔/페이지 에러 0건) 모두 확인(단, 정적 서버 특성상 `/api/tycoon` 404 및 `page.evaluate` 미지원 환경에서 `localStorage` 강제 리셋 테스트는 단위 테스트로 대체).
