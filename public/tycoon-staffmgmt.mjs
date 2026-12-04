@@ -25,6 +25,16 @@ export function freshStaffMgmt() {
   return out;
 }
 
+function findRosterEntry(state, key) {
+  return (state?.staffRoster || []).find((r) => r.uid === key || r.mgmtKey === key || r.type === key) || null;
+}
+
+function resolveHiredLv(state, key) {
+  const r = findRosterEntry(state, key);
+  if (r) return r.lv || 1;
+  return state?.staffHired?.[key] || 0;
+}
+
 export function staffRecord(state, typeId) {
   if (!state.staffMgmt) state.staffMgmt = freshStaffMgmt();
   if (!state.staffMgmt[typeId]) state.staffMgmt[typeId] = { fatigue: 0, shift: "full", trait: null, offDay: null };
@@ -53,20 +63,20 @@ export function wageFactor(state, typeId) {
 export function setShift(state, typeId, shift) {
   if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) return { ok: false, reason: "level" };
   if (!SHIFTS[shift]) return { ok: false };
-  if (!state.staffHired?.[typeId]) return { ok: false, reason: "hire" };
+  if (!resolveHiredLv(state, typeId)) return { ok: false, reason: "hire" };
   staffRecord(state, typeId).shift = shift;
   return { ok: true };
 }
 
 export function trainCost(state, typeId) {
-  return S().trainCostBase + S().trainCostPerLv * (state.staffHired?.[typeId] || 0);
+  return S().trainCostBase + S().trainCostPerLv * resolveHiredLv(state, typeId);
 }
 
 /** 교육: 비용 지불 + 다음 날 결근(일급 없음), 특성은 즉시 부여 */
 export function trainStaff(state, typeId, trait) {
   if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) return { ok: false, reason: "level" };
   if (!TRAITS[trait]) return { ok: false };
-  if (!state.staffHired?.[typeId]) return { ok: false, reason: "hire" };
+  if (!resolveHiredLv(state, typeId)) return { ok: false, reason: "hire" };
   const rec = staffRecord(state, typeId);
   if (rec.offDay === state.day + 1) return { ok: false, reason: "already" };
   const cost = trainCost(state, typeId);
@@ -89,7 +99,7 @@ export function staffSpeedMult(state, typeId) {
 /** 작업 1건 처리 후 피로 누적. 실수 여부를 돌려줌 */
 export function staffWorked(state, typeId, rand = Math.random) {
   const rec = staffRecord(state, typeId);
-  const lv = state.staffHired?.[typeId] || 1;
+  const lv = resolveHiredLv(state, typeId) || 1;
   let gain = S().fatiguePerTask;
   if (lv >= 3) gain *= S().fatigueLv3Mult;
   if (hasPerk(state, "kind")) gain *= S().kindPerkMult;
@@ -111,13 +121,18 @@ export function staffRest(state, typeId, gameMin, { offShift = false } = {}) {
 /** 정산 때: 피로 100이면 다음 날 결근, 아니면 밤사이 회복 */
 export function staffOvernight(state) {
   const absentNext = [];
-  for (const t of STAFF_TYPES) {
-    if (!state.staffHired?.[t.id]) continue;
-    const rec = staffRecord(state, t.id);
+  const roster = Array.isArray(state.staffRoster) && state.staffRoster.length
+    ? state.staffRoster.map((r) => ({ type: r.type, key: r.mgmtKey || r.type }))
+    : STAFF_TYPES.filter((t) => state.staffHired?.[t.id]).map((t) => ({ type: t.id, key: t.id }));
+  const handled = new Set();
+  for (const w of roster) {
+    if (handled.has(w.key)) continue;
+    handled.add(w.key);
+    const rec = staffRecord(state, w.key);
     if (rec.fatigue >= S().absentAt && rec.offDay !== state.day + 1) {
       rec.offDay = state.day + 1;
       rec.fatigue = 40;
-      absentNext.push(t.id);
+      absentNext.push(w.type);
     } else {
       rec.fatigue = Math.max(0, rec.fatigue - S().overnightRecover);
     }
@@ -126,5 +141,10 @@ export function staffOvernight(state) {
 }
 
 export function tipMult(state) {
-  return state.staffHired?.cat_server && staffRecord(state, "cat_server").trait === "charm" ? S().charmTipMult : 1;
+  if (!state.staffHired?.cat_server) return 1;
+  if (staffRecord(state, "cat_server").trait === "charm") return S().charmTipMult;
+  for (const r of state.staffRoster || []) {
+    if (r.type === "cat_server" && staffRecord(state, r.mgmtKey || r.type).trait === "charm") return S().charmTipMult;
+  }
+  return 1;
 }

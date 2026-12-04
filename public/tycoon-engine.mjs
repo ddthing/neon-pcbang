@@ -13,7 +13,7 @@ import {
   freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight,
 } from "./tycoon-pricing.mjs";
 import {
-  freshStaffMgmt, isAbsent, onShift, staffSpeedMult, staffWorked, staffRest, staffOvernight, tipMult,
+  freshStaffMgmt, isAbsent, onShift, staffSpeedMult, staffWorked, staffRest, staffOvernight, tipMult, wageFactor,
 } from "./tycoon-staffmgmt.mjs";
 import { freshSnack, orderCost, pickRecipe, setFollowUp, rollTrends, snackOvernight } from "./tycoon-snackbar.mjs";
 import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects, restoreBlackout } from "./tycoon-events.mjs";
@@ -348,6 +348,8 @@ export function recipeSellPrice(def, lv) {
   return def.basePrice + Math.max(0, lv - 1) * 8;
 }
 
+export const STAFF_MULTI_MULT = [1.0, 1.5, 2.0];
+
 export const STAFF_TYPES = [
   { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: BALANCE.hireCost.cat_server, stepCost: BALANCE.hireStepCost.cat_server, maxLv: 3, wage: BALANCE.wage.cat_server, speed: 92, desc: "직접 걸어다니며 손님 주문을 서빙해요!" },
   { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: BALANCE.hireCost.bear_cleaner, stepCost: BALANCE.hireStepCost.bear_cleaner, maxLv: 3, wage: BALANCE.wage.bear_cleaner, speed: 92, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
@@ -530,6 +532,9 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
       { uid: "init-2", itemId: "plant_pot", tx: 28, ty: 28, paidGold: 0 },
     ],
     staffHired: { cat_server: 0, bear_cleaner: 0, tech_squirrel: 0, dog_manager: 0 },
+    staffRoster: [],
+    staffFiredToday: {},
+    firedWageToday: 0,
     staffEntities: [],
     seatStates: {}, // seatId -> { occupantId, need: "order"|"repair"|null, recipeId, vip, dirty: bool, progress: 0..1 }
     customers: [],
@@ -888,30 +893,158 @@ export function unlockOrUpgradeRecipe(state, recipeId) {
   return { ok: true, level: lv + 1 };
 }
 
-export function hireOrUpgradeStaff(state, typeId) {
+/** 구형(1직군 1인) 세이브와 다중 고용 로스터 동기화 */
+export function ensureStaffRoster(state) {
+  if (!Array.isArray(state.staffRoster)) state.staffRoster = [];
+  if (!state.staffFiredToday || typeof state.staffFiredToday !== "object") state.staffFiredToday = {};
+  if (!Number.isFinite(state.firedWageToday)) state.firedWageToday = 0;
+  if (!Array.isArray(state.staffEntities)) state.staffEntities = [];
+  for (const t of STAFF_TYPES) {
+    const entries = state.staffRoster.filter((r) => r.type === t.id);
+    const hiredLv = state.staffHired?.[t.id] || 0;
+    if (entries.length === 0 && hiredLv > 0) {
+      const uid = "stf-" + t.id;
+      const entry = { uid, type: t.id, mgmtKey: t.id, lv: hiredLv, hiredDay: state.day || 1 };
+      state.staffRoster.push(entry);
+      if (!state.staffEntities.some((e) => e.id === uid || e.type === t.id)) {
+        state.staffEntities.push({
+          id: uid, type: t.id, mgmtKey: t.id,
+          x: 432 + (state.staffEntities.length * 24) % 72, y: 492, dir: "down", targetSeatId: null, workTimer: 0,
+        });
+      }
+    }
+  }
+  for (const e of state.staffEntities) {
+    if (!e.mgmtKey) {
+      const match = state.staffRoster.find((r) => r.uid === e.id) || state.staffRoster.find((r) => r.type === e.type);
+      e.mgmtKey = match?.mgmtKey || e.type;
+    }
+  }
+  return state.staffRoster;
+}
+
+function syncStaffHired(state) {
+  if (!state.staffHired) state.staffHired = { cat_server: 0, bear_cleaner: 0, tech_squirrel: 0, dog_manager: 0 };
+  for (const t of STAFF_TYPES) {
+    const list = (state.staffRoster || []).filter((r) => r.type === t.id);
+    state.staffHired[t.id] = list.length ? Math.max(...list.map((r) => r.lv || 1)) : 0;
+  }
+}
+
+/** 구역 확장에 따른 직군별 최대 고용 상한 (매니저는 1인 고정, 나머지는 기본 1 + 확장 존당 +1, 최대 3) */
+export function maxStaffCount(state, typeId) {
+  if (typeId === "dog_manager") return 1;
+  const zones = Math.max(1, state?.unlockedZones?.length || 1);
+  return Math.min(3, 1 + (zones - 1));
+}
+
+export function staffRosterOf(state, typeId) {
+  return (state?.staffRoster || []).filter((r) => r.type === typeId);
+}
+
+export function staffInstanceDailyWage(state, entry) {
+  if (!entry) return 0;
+  const list = staffRosterOf(state, entry.type);
+  const rank = Math.max(0, list.indexOf(entry));
+  return Math.round(staffDailyWage(entry.type, entry.lv || 1) * (STAFF_MULTI_MULT[rank] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1]));
+}
+
+export function staffFireSeverance(state, uid) {
+  const entry = (state?.staffRoster || []).find((r) => r.uid === uid);
+  if (!entry) return 0;
+  return Math.round(staffInstanceDailyWage(state, entry) * 0.5);
+}
+
+export function hireAdditionalStaff(state, typeId) {
   const def = STAFF_TYPES.find((s) => s.id === typeId);
-  if (!def) return { ok: false };
-  const lv = state.staffHired[typeId] || 0;
-  if (lv >= def.maxLv) return { ok: false, reason: "max" };
-  const cost = def.baseCost + lv * def.stepCost;
+  if (!def) return { ok: false, reason: "invalid" };
+  ensureStaffRoster(state);
+  if (state.staffFiredToday?.[typeId] === state.day) return { ok: false, reason: "fired_today" };
+  const list = staffRosterOf(state, typeId);
+  const cap = maxStaffCount(state, typeId);
+  if (list.length >= cap) return { ok: false, reason: "cap" };
+  const mult = STAFF_MULTI_MULT[list.length] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1];
+  const cost = Math.round(def.baseCost * mult);
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
   recordOutsideCash(state, "직원 채용·강화", -cost);
-  state.staffHired[typeId] = lv + 1;
-  if (lv === 0) {
-    state.staffEntities.push({
-      id: "stf-" + typeId,
-      type: typeId,
-      x: 432 + (state.staffEntities.length * 24) % 72,
-      y: 492,
-      dir: "down",
-      targetSeatId: null,
-      workTimer: 0,
-    });
-  }
-  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${def.name} ${lv === 0 ? "채용" : "승급"} · 인기도 +10`, icon: "paw", sound: "level" });
+  const hasDefaultMgmt = list.some((r) => r.mgmtKey === typeId);
+  const uid = !hasDefaultMgmt && !(state.staffEntities || []).some((e) => e.id === "stf-" + typeId)
+    ? "stf-" + typeId
+    : `stf-${typeId}-${++state.nextUid}`;
+  const mgmtKey = !hasDefaultMgmt ? typeId : uid;
+  const entry = { uid, type: typeId, mgmtKey, lv: 1, hiredDay: state.day || 1 };
+  state.staffRoster.push(entry);
+  state.staffEntities.push({
+    id: uid,
+    type: typeId,
+    mgmtKey,
+    x: 432 + (state.staffEntities.length * 24) % 72,
+    y: 492,
+    dir: "down",
+    targetSeatId: null,
+    workTimer: 0,
+  });
+  syncStaffHired(state);
+  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${def.name} 채용 · 인기도 +10`, icon: "paw", sound: "level" });
   evaluateAchievements(state);
-  return { ok: true, level: lv + 1 };
+  return { ok: true, entry, level: 1, count: list.length + 1 };
+}
+
+export function upgradeStaffInstance(state, uid) {
+  ensureStaffRoster(state);
+  const entry = state.staffRoster.find((r) => r.uid === uid);
+  if (!entry) return { ok: false, reason: "invalid" };
+  const def = STAFF_TYPES.find((s) => s.id === entry.type);
+  if (!def || entry.lv >= def.maxLv) return { ok: false, reason: "max" };
+  const list = staffRosterOf(state, entry.type);
+  const rank = Math.max(0, list.indexOf(entry));
+  const mult = STAFF_MULTI_MULT[rank] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1];
+  const cost = Math.round((def.baseCost + entry.lv * def.stepCost) * mult);
+  if (state.gold < cost) return { ok: false, reason: "gold" };
+  state.gold -= cost;
+  recordOutsideCash(state, "직원 채용·강화", -cost);
+  entry.lv += 1;
+  syncStaffHired(state);
+  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${def.name} 승급 Lv.${entry.lv}`, icon: "paw", sound: "level" });
+  evaluateAchievements(state);
+  return { ok: true, entry, level: entry.lv };
+}
+
+export function fireStaff(state, uid) {
+  ensureStaffRoster(state);
+  const idx = state.staffRoster.findIndex((r) => r.uid === uid);
+  if (idx < 0) return { ok: false, reason: "invalid" };
+  const entry = state.staffRoster[idx];
+  const dailyWage = staffInstanceDailyWage(state, entry);
+  const mgmtKey = entry.mgmtKey || entry.type;
+  const wf = wageFactor(state, mgmtKey);
+  const owedToday = Math.round(dailyWage * wf);
+  const severance = Math.round(dailyWage * 0.5);
+  state.firedWageToday = (state.firedWageToday || 0) + owedToday;
+  state.gold -= severance;
+  recordOutsideCash(state, "알바 퇴직금", -severance);
+  state.staffRoster.splice(idx, 1);
+  state.staffEntities = (state.staffEntities || []).filter((e) => e.id !== uid);
+  if (entry.type === "tech_squirrel") {
+    for (const ss of Object.values(state.seatStates || {})) {
+      if (ss?.repairLockedBy === uid || (ss?.repairLockedBy === "tech_squirrel" && !state.staffRoster.some((r) => r.type === "tech_squirrel"))) {
+        ss.repairLockedBy = null;
+      }
+    }
+  }
+  state.staffFiredToday[entry.type] = state.day || 1;
+  syncStaffHired(state);
+  const def = STAFF_TYPES.find((s) => s.id === entry.type);
+  addEvent(state, { kind: "heart", icon: "warn", x: 452, y: 472, text: `${def?.name || "직원"} 퇴직 · ${severance}G`, sound: "tap" });
+  return { ok: true, severance, owedToday, typeId: entry.type };
+}
+
+export function hireOrUpgradeStaff(state, typeId) {
+  ensureStaffRoster(state);
+  const list = staffRosterOf(state, typeId);
+  if (list.length === 0) return hireAdditionalStaff(state, typeId);
+  return upgradeStaffInstance(state, list[0].uid);
 }
 
 function customerAt(state, seatId) {
@@ -2131,12 +2264,14 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     }
   }
 
-  // Step physically walking Staff Entities (피로·교대·결근·파티션 동선·A* 우회 반영)
+  // Step physically walking Staff Entities (피로·교대·결근·파티션 동선·A* 우회·다중고용 비중복 타겟 반영)
   const slowZones = zonesWithPartitions(state);
   for (const stf of state.staffEntities || []) {
     const def = STAFF_TYPES.find((s) => s.id === stf.type);
-    const lv = state.staffHired[stf.type] || 1;
-    if (isAbsent(state, stf.type)) {
+    const mgmtKey = stf.mgmtKey || stf.type;
+    const rosterEntry = (state.staffRoster || []).find((r) => r.uid === stf.id);
+    const lv = rosterEntry?.lv || state.staffHired[stf.type] || 1;
+    if (isAbsent(state, mgmtKey)) {
       if (stf.type === "tech_squirrel" && stf.targetSeatId && state.seatStates[stf.targetSeatId]?.repairLockedBy === "tech_squirrel") {
         state.seatStates[stf.targetSeatId].repairLockedBy = null;
       }
@@ -2144,10 +2279,10 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       stf.path = [];
       continue;
     }
-    const working = onShift(state, stf.type);
+    const working = onShift(state, mgmtKey);
     const here = zoneContaining(stf.x, stf.y);
     const detour = here && slowZones.has(here) ? BALANCE.noise.staffSlowInPartitionZone : 1;
-    const spd = (def?.speed || 62) * (1 + (lv - 1) * 0.25) * staffSpeedMult(state, stf.type) * detour;
+    const spd = (def?.speed || 62) * (1 + (lv - 1) * 0.25) * staffSpeedMult(state, mgmtKey) * detour;
 
     if (!working) {
       if (stf.type === "tech_squirrel" && stf.targetSeatId && state.seatStates[stf.targetSeatId]?.repairLockedBy === "tech_squirrel") {
@@ -2160,7 +2295,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         if (!Array.isArray(stf.path) || stf.path.length === 0) stf.path = findPath(navGrid, stf.x, stf.y, restX, restY);
         stepAlongPath(stf, spd * 0.6, effDt);
       }
-      staffRest(state, stf.type, gameMin, { offShift: true });
+      staffRest(state, mgmtKey, gameMin, { offShift: true });
       continue;
     }
 
@@ -2195,7 +2330,13 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
 
     if (!stf.targetSeatId) {
       const wantKind = stf.type === "cat_server" ? "order" : stf.type === "tech_squirrel" ? "repair" : "clean";
+      const busyByPeer = new Set(
+        (state.staffEntities || [])
+          .filter((other) => other !== stf && other.type === stf.type && other.targetSeatId)
+          .map((other) => other.targetSeatId),
+      );
       const candidates = unlockedSeats.filter((s) => {
+        if (busyByPeer.has(s.id)) return false;
         const ss = state.seatStates[s.id];
         if (!ss) return false;
         if (wantKind === "order" && state.boss?.task && (state.boss.task.kind === "cook_order" || state.boss.task.kind === "deliver_order") && state.boss.task.seatId === s.id) {
@@ -2256,7 +2397,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             stepAlongPath(stf, spd * 0.7, effDt);
           }
         }
-        staffRest(state, stf.type, gameMin);
+        staffRest(state, mgmtKey, gameMin);
       }
     } else {
       const targetSeat = getSeatDef(stf.targetSeatId);
@@ -2277,7 +2418,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         }
         const arrived = stepAlongPath(stf, spd, effDt) || Math.hypot(targetSeat.x - stf.x, goalY - stf.y) <= 18;
         if (arrived) {
-          const { mistake } = staffWorked(state, stf.type);
+          const { mistake } = staffWorked(state, mgmtKey);
           if (!mistake) {
             resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now });
           } else if (stf.type === "cat_server") {
@@ -2397,6 +2538,10 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   const snackNight = snackOvernight(state);
 
   state.day += 1;
+  state.firedWageToday = 0;
+  for (const [k, d] of Object.entries(state.staffFiredToday || {})) {
+    if (d < state.day) delete state.staffFiredToday[k];
+  }
   if ((state.day - 1) % 7 === 0) state.seasonIndex = (state.seasonIndex + 1) % SEASONS.length;
   state.minutes = 9 * 60;
   state.dayPhase = nextPhase === "prep" ? "prep" : "open";

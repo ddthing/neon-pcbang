@@ -3797,15 +3797,18 @@ export function createTycoonRenderer(canvas, opts = {}) {
     if (blackout) b.add("disc", "ghost", "#FFEAB0", SX(boss.x), 0.03, SZ(boss.y), 3.4, 0.01, 3.4);
 
     if (floor === 1) {
+      const roleSeen = {};
       for (const stf of state.staffEntities || []) {
-        const mgmt = state.staffMgmt?.[stf.type];
+        roleSeen[stf.type] = (roleSeen[stf.type] || 0) + 1;
+        const idxInRole = roleSeen[stf.type];
+        const mgmt = state.staffMgmt?.[stf.mgmtKey || stf.type] || state.staffMgmt?.[stf.type];
         if (mgmt?.offDay === state.day) continue;
         const meta = STAFF_SPECIES[stf.type] || STAFF_SPECIES.dog_manager;
         const moving = Boolean(stf.targetSeatId || stf.patrolTarget);
         const look = staffLooks[stf.type] || (staffLooks[stf.type] = lookForStaff(stf.type));
         const tool = stf.type === "bear_cleaner" ? "broom" : stf.type === "cat_server" && moving ? "tray" : null;
-        addCharacter(b, look, SX(stf.x), SZ(stf.y), DIR_YAW[stf.dir] ?? 0, moving ? "walk" : "idle", t + stf.x * 0.01, {
-          tool, swing: stf.type === "bear_cleaner" && !moving, scale: 0.92, blinkSeed: 1.3 + stf.type.length * 0.4,
+        addCharacter(b, look, SX(stf.x), SZ(stf.y), DIR_YAW[stf.dir] ?? 0, moving ? "walk" : "idle", t + stf.x * 0.01 + idxInRole * 0.7, {
+          tool, swing: stf.type === "bear_cleaner" && !moving, scale: 0.92, blinkSeed: 1.3 + stf.type.length * 0.4 + idxInRole,
         });
         if (moving && now - lastNpcDust > 260) {
           lastNpcDust = now;
@@ -3814,7 +3817,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const fatigue = mgmt?.fatigue || 0;
         const bar = fatigue >= 40 ? `<i class="tv3-fatigue" style="--p:${Math.round(fatigue)}%" data-low="${fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0}"></i>` : "";
         const statusTag = stf.targetSeatId ? `<em class="tv3-staff-act">이동 중</em>` : "";
-        badge(`name:${stf.type}`, "tv3-name", `<span>${meta.tag}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true });
+        const numSuffix = idxInRole > 1 ? ` #${idxInRole}` : "";
+        badge(`name:${stf.id || stf.type}`, "tv3-name", `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true });
       }
 
       streetLife(b, t, phase === "night" || blackout);

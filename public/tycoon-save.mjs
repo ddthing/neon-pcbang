@@ -1,6 +1,6 @@
 // 타이쿤 세이브 버전 관리: v2 → v3 마이그레이션, v3 기본값 보정, 저장 크기 가드.
 import { SAVE_VERSION } from "./tycoon-balance.mjs";
-import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone } from "./tycoon-engine.mjs";
+import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone, ensureStaffRoster } from "./tycoon-engine.mjs";
 import { freshLedger, freshEcon, recordOutsideCash } from "./tycoon-economy.mjs";
 import { ensureMeta, evaluateAchievements } from "./tycoon-achievements.mjs";
 import { rollQuests, questDef } from "./tycoon-quests.mjs";
@@ -92,6 +92,7 @@ export function normalizeV3(raw) {
   else delete s.guide;
   if (!isObj(s.ledger.satWhy)) s.ledger.satWhy = {};
   ensureFloors(s);
+  ensureStaffRoster(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   ensureMeta(s);
   recoverLockedFurniture(s);

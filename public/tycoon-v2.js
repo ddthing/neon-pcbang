@@ -5,6 +5,7 @@ import {
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimAttendance,
+  STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
   assignBossMove, assignBossTask, assignZoneClean, startBusinessDay, moveBossByVector, findNearestInteractable, findPlacedFurnitureAt,
@@ -1776,31 +1777,92 @@ function initTycoonV2() {
       body.append(grid);
     } else if (activeTab === "staff") {
       setIconLabel(title, "staff", "동물 아르바이트 채용", 1);
+      ensureStaffRoster(state);
       const grid = document.createElement("div");
       grid.className = "tv2-grid";
       const faces = [];
       for (const st of STAFF_TYPES) {
-        const lv = state.staffHired[st.id] || 0;
-        const cost = st.baseCost + lv * st.stepCost;
+        const roster = staffRosterOf(state, st.id);
+        const cap = maxStaffCount(state, st.id);
+        const firedToday = state.staffFiredToday?.[st.id] === state.day;
         const card = document.createElement("div");
         card.className = "tv2-item-card";
-        const wageNow = staffDailyWage(st.id, lv);
-        const wageNext = lv < st.maxLv ? staffDailyWage(st.id, lv + 1) : wageNow;
-        const wageText = lv === 0 ? `고용 시 일급 ${wageNext}G` : lv < st.maxLv ? `일급 ${wageNow}G → 교육 후 ${wageNext}G` : `일급 ${wageNow}G`;
-        card.innerHTML = `<div class="tv2-staff-row"><span class="tv2-staff-face"><canvas aria-hidden="true"></canvas></span><div class="tv2-item-head"><span>${st.name} (${st.role})</span><span>${lv ? `Lv.${lv}/${st.maxLv}` : "미고용"}</span></div></div><p>${st.desc} (${wageText} · 매일 정산 때 지출)</p>`;
+        const capText = st.id === "dog_manager" ? "최대 1명 고정" : `정원 ${roster.length}/${cap}명 · 구역 확장 시↑`;
+        card.innerHTML = `<div class="tv2-staff-row"><span class="tv2-staff-face"><canvas aria-hidden="true"></canvas></span><div class="tv2-item-head"><span>${st.name} (${st.role})</span><span>${capText}</span></div></div><p>${st.desc} (기본 일급 ${st.wage}G · 추가 고용 시 +50%/+100%)</p>`;
         faces.push([card.querySelector("canvas"), st.id]);
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "tv2-btn is-lavender";
-        btn.textContent = lv >= st.maxLv ? "최고 숙련도 ★" : lv === 0 ? `고용하기 (${cost} G)` : `숙련도 승급 (${cost} G)`;
-        btn.disabled = lv >= st.maxLv || state.gold < cost;
-        btn.addEventListener("click", () => {
-          if (hireOrUpgradeStaff(state, st.id).ok) {
-            flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
-          }
+
+        roster.forEach((entry, rankIdx) => {
+          const inst = document.createElement("div");
+          inst.className = "tv2-staff-inst";
+          const iWage = staffInstanceDailyWage(state, entry);
+          const mult = STAFF_MULTI_MULT[rankIdx] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1];
+          const upgCost = Math.round((st.baseCost + entry.lv * st.stepCost) * mult);
+          const sev = staffFireSeverance(state, entry.uid);
+          const head = document.createElement("div");
+          head.className = "tv2-staff-inst-head";
+          head.append(
+            mk("strong", null, `${st.name} #${rankIdx + 1} · Lv.${entry.lv}/${st.maxLv}`),
+            mk("span", null, `일급 ${iWage}G`),
+          );
+          const btns = document.createElement("div");
+          btns.className = "tv2-staff-inst-btns";
+          const upgBtn = document.createElement("button");
+          upgBtn.type = "button";
+          upgBtn.className = "tv2-btn is-lavender";
+          upgBtn.textContent = entry.lv >= st.maxLv ? "최고 숙련 ★" : `승급 (${upgCost} G)`;
+          upgBtn.disabled = entry.lv >= st.maxLv || state.gold < upgCost;
+          upgBtn.addEventListener("click", () => {
+            if (upgradeStaffInstance(state, entry.uid).ok) {
+              flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
+            }
+          });
+          const fireBtn = document.createElement("button");
+          fireBtn.type = "button";
+          fireBtn.className = "tv2-btn is-pink";
+          fireBtn.textContent = `해고 (퇴직금 ${sev}G)`;
+          fireBtn.addEventListener("click", () => {
+            showNotice(`${st.name} #${rankIdx + 1} 해고할까요?`, [
+              `즉시 퇴직금 ${fmtG(sev)}(일급의 50%)가 차감되며, 오늘 근무한 일급도 정산에 포함돼요.`,
+              `해고한 당일에는 '${st.name}' 직군을 다시 고용할 수 없어요.`,
+            ], [
+              { label: "취소" },
+              { label: `해고 확정 (−${sev}G)`, cls: "is-mint", onClick: () => {
+                if (fireStaff(state, entry.uid).ok) {
+                  flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
+                }
+              } },
+            ]);
+          });
+          btns.append(upgBtn, fireBtn);
+          inst.append(head, btns);
+          renderStaffOps(inst, { ...st, id: entry.mgmtKey }, entry.mgmtKey);
+          card.append(inst);
         });
-        card.append(btn);
-        if (lv > 0) renderStaffOps(card, st);
+
+        if (roster.length < cap) {
+          const mult = STAFF_MULTI_MULT[roster.length] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1];
+          const hireCost = Math.round(st.baseCost * mult);
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "tv2-btn" + (roster.length === 0 ? " is-lavender" : "");
+          if (firedToday) {
+            addBtn.textContent = "오늘 해고 — 내일 재고용 가능";
+            addBtn.disabled = true;
+          } else {
+            addBtn.textContent = roster.length === 0
+              ? `고용하기 (${hireCost} G)`
+              : `+ 추가 고용 #${roster.length + 1} (${hireCost} G · 일급 ${Math.round(mult * 100)}%)`;
+            addBtn.disabled = state.gold < hireCost;
+          }
+          addBtn.addEventListener("click", () => {
+            if (hireAdditionalStaff(state, st.id).ok) {
+              flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
+            }
+          });
+          card.append(addBtn);
+        } else if (st.id !== "dog_manager" && cap < 3) {
+          card.append(mk("small", "tv2-pl-note", "구역을 더 해금하면 추가 고용할 수 있어요."));
+        }
         grid.append(card);
       }
       const managerLink = mkBtn("매니저 보기", "", () => grid.lastElementChild.scrollIntoView({ block: "nearest" }));

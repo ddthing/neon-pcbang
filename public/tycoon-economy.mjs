@@ -1,7 +1,7 @@
 // 타이쿤 v3 경제: 일일 장부(P&L), 고정비, 유예, 마이너스 이자, 긴급 대출, 폐업 판정.
 // 순수 모듈 — DOM 없음. 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { ZONES, STAFF_TYPES, FURNITURE_CATALOG, activeZoneSeats } from "./tycoon-engine.mjs";
+import { ZONES, STAFF_TYPES, STAFF_MULTI_MULT, FURNITURE_CATALOG, activeZoneSeats } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { wageFactor } from "./tycoon-staffmgmt.mjs";
 import { floor2DailyUpkeep } from "./tycoon-floors.mjs";
@@ -133,9 +133,19 @@ export function computeFixedCosts(state) {
   maint += floor2DailyUpkeep(state);
   if (state.event?.id === "heatwave" && state.event.day === state.day) powerBase *= BALANCE.events.heatwave.powerMult;
 
-  // 일급: 교대 배율 · 결근 0 · 심야 영업 수당
-  let wage = 0;
-  for (const s of STAFF_TYPES) wage += staffDailyWage(s.id, state.staffHired?.[s.id] || 0) * wageFactor(state, s.id);
+  // 일급: 로스터 다중 고용 누진 배율(1.0 / 1.5 / 2.0) · 교대 · 결근 · 당일 해고자 일급 보전 · 심야 영업 수당
+  let wage = state.firedWageToday || 0;
+  for (const s of STAFF_TYPES) {
+    const entries = (state.staffRoster || []).filter((r) => r.type === s.id);
+    if (entries.length > 0) {
+      entries.forEach((r, idx) => {
+        const mult = STAFF_MULTI_MULT[idx] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1];
+        wage += Math.round(staffDailyWage(s.id, r.lv || 1) * mult) * wageFactor(state, r.mgmtKey || s.id);
+      });
+    } else {
+      wage += staffDailyWage(s.id, state.staffHired?.[s.id] || 0) * wageFactor(state, s.id);
+    }
+  }
   if (state.ledger?.nightRan) wage *= 1 + BALANCE.night.wageAllowance;
 
   const d = districtOf(state);
