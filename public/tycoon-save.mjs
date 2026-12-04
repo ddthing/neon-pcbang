@@ -2,7 +2,10 @@
 import { SAVE_VERSION } from "./tycoon-balance.mjs";
 import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone, ensureStaffRoster } from "./tycoon-engine.mjs";
 import { freshLedger, freshEcon, recordOutsideCash } from "./tycoon-economy.mjs";
-import { ensureMeta, evaluateAchievements } from "./tycoon-achievements.mjs";
+import { ensureMeta, evaluateAchievements, ensureShopRank } from "./tycoon-achievements.mjs";
+import { ensureSnackPricing } from "./tycoon-snackbar.mjs";
+import { ensureMarketing } from "./tycoon-pricing.mjs";
+import { staffRecord } from "./tycoon-staffmgmt.mjs";
 import { rollQuests, questDef } from "./tycoon-quests.mjs";
 import { ensureFloors } from "./tycoon-floors.mjs";
 import { ensureMarket } from "./tycoon-market.mjs";
@@ -92,11 +95,27 @@ export function normalizeV3(raw) {
   if (guide) s.guide = guide;
   else delete s.guide;
   if (!isObj(s.ledger.satWhy)) s.ledger.satWhy = {};
+  // Phase 2 필드 (이전 세이브에는 없음): 메뉴 판매·목표·미션 활동, 메뉴 가격, 마케팅, 숙련도, 소음 단계, 가게 등급
+  if (!isObj(s.ledger.menuSales)) s.ledger.menuSales = {};
+  if (!isObj(s.ledger.questActivity)) delete s.ledger.questActivity;
+  if (!isObj(s.ledger.targets)) s.ledger.targets = null;
+  ensureSnackPricing(s);
+  s.marketing = isObj(raw.marketing) ? raw.marketing : { active: null, cooldownUntil: {} };
+  if (s.marketing.active && !isObj(s.marketing.active)) s.marketing.active = null;
+  if (!isObj(s.marketing.cooldownUntil)) s.marketing.cooldownUntil = {};
+  ensureMarketing(s);
+  if (!isObj(s.staffMgmt)) s.staffMgmt = { ...base.staffMgmt };
+  for (const key of Object.keys(s.staffMgmt)) {
+    if (!isObj(s.staffMgmt[key])) delete s.staffMgmt[key];
+    else staffRecord(s, key); // xp/lv 보정
+  }
+  if (!isObj(raw.noiseEscalation)) delete s.noiseEscalation;
   ensureFloors(s);
   ensureStaffRoster(s);
   ensureAdState(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   ensureMeta(s);
+  ensureShopRank(s);
   if (typeof raw.equippedTitle !== "string") s.equippedTitle = "초보 사장님";
   else if (raw.equippedTitle && !s.meta.unlocks.titles.includes(raw.equippedTitle)) s.equippedTitle = "초보 사장님";
   else s.equippedTitle = raw.equippedTitle;

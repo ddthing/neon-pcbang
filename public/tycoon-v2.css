@@ -1856,6 +1856,96 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-ops-btns .tv2-btn { min-height: 34px; min-width: 40px; padding: 4px 10px; font-size: 12px; }
 .tv2-ops-status { display: block; font-size: 11px; color: var(--ink-muted); }
 .tv2-fatigue { height: 5px; }
+.tv2-prof { height: 4px; }
+.tv2-prof i { opacity: 0.55; }
+.tv2-ops-line.is-on { background: var(--hud-good-soft); border-color: rgba(47, 111, 89, 0.2); }
+.tv2-ops-line.is-price-up b { color: var(--ink-primary); }
+
+/* ═════════ Phase 2: 가게 등급 · 추이 · 목표 대비 · 중기 목표 ═════════ */
+.tv2-rank-card { display: grid; gap: 8px; min-width: 0; }
+.tv2-rank-card > p { margin: 0; }
+.tv2-rank-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--ink-muted); }
+.tv2-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hud-border);
+  background: var(--hud-subtle);
+  color: var(--ink-primary);
+  font-family: "MabinogiClassic", "Noto Sans KR", sans-serif;
+  font-style: normal;
+  font-size: 14px;
+}
+.tv2-rank-badge.is-tier1 { background: var(--hud-good-soft); border-color: rgba(47, 111, 89, 0.2); }
+.tv2-rank-badge.is-tier2 { background: var(--ink-primary); border-color: var(--ink-primary); color: #fffdf9; }
+.tv2-rank-reqs { display: grid; gap: 6px; }
+.tv2-rank-req {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  font-size: 12px;
+  min-width: 0;
+}
+.tv2-rank-req > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv2-rank-req .tv2-progress { grid-column: 1 / -1; }
+.tv2-rank-req.is-met { color: var(--hud-good); }
+.tv2-rank-req.is-met .tv2-progress i { background: var(--hud-good); }
+
+.tv2-trend-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tv2-trend-chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid var(--hud-border);
+  border-radius: var(--radius-card);
+  background: rgba(255, 253, 249, 0.72);
+  min-width: 0;
+}
+.tv2-trend-col { display: grid; gap: 2px; min-width: 0; text-align: center; }
+.tv2-trend-well { display: flex; align-items: flex-end; height: 64px; }
+.tv2-trend-well i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--ink-primary); opacity: 0.72; }
+.tv2-trend-well i.is-loss { background: var(--hud-bad); }
+.tv2-trend-col small { font-size: 9px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; }
+
+.tv2-target-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tv2-target-cell {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--hud-border);
+  border-radius: var(--radius-card);
+  background: rgba(255, 253, 249, 0.72);
+  min-width: 0;
+}
+.tv2-target-cell small, .tv2-target-cell span { font-size: 11px; color: var(--ink-muted); }
+.tv2-target-cell strong { font-size: 14px; }
+.tv2-target-cell.is-met small { color: var(--hud-good); }
+.tv2-target-cell.is-met .tv2-progress i { background: var(--hud-good); }
+
+.tv2-goal-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 8px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--hud-border);
+  border-radius: var(--radius-card);
+  background: var(--hud-subtle);
+  color: var(--ink-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tv2-goal-row:hover { background: var(--hud-subtle-hover); }
+.tv2-goal-row small { font-size: 10px; color: var(--ink-muted); }
+.tv2-goal-row strong { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv2-goal-row span { font-size: 11px; color: var(--ink-muted); }
+.tv2-goal-row .tv2-progress { grid-column: 1 / -1; }
 
 /* ═════════ 매점 조리 미니게임 ═════════ */
 .tv2-cook-wrap {

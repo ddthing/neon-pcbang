@@ -6,7 +6,8 @@ import { RECIPE_CATEGORY } from "./tycoon-snackbar.mjs";
 const sales = (entries) => (entries.pc || 0) + (entries.snack || 0) + (entries.floor2 || 0);
 const scopedCount = (id, tier, branch, title, goal, read) => ({
   id, tier, branch, kind: "count", title, goal, read,
-  gold: [40, 110, 210][tier], hearts: [4, 7, 10][tier], exp: [30, 55, 85][tier],
+  // 갈래 미션은 목표가 가벼워 거의 매일 달성되므로 골드는 기본 미션보다 낮게 둔다 (통합 시 장기 시뮬 기준 조정)
+  gold: [15, 35, 70][tier], hearts: [4, 7, 10][tier], exp: [30, 55, 85][tier],
 });
 const timedServe = (id, tier, slot, label, goal) =>
   scopedCount(id, tier, "time_slot", `${label}에 주문 ${goal}회 서빙`, goal, (L) => L?.questActivity?.servedByPart?.[slot]);
@@ -55,7 +56,7 @@ export const QUEST_POOL = [
   { id: "s_noise0", tier: 1, kind: "close", title: "소음 불만 0건으로 마감 (손님 18명+)", gold: 130, hearts: 8, exp: 55,
     check: (d) => d.guests >= 18 && (d.noiseComplaints || 0) === 0 },
   timedServe("s_evening_serve", 1, "evening", "퇴근 피크", 3),
-  timedNoLoss("s_lunch_no_loss", 1, "lunch", "점심 러시", 3, 130, 8, 55),
+  timedNoLoss("s_lunch_no_loss", 1, "lunch", "점심 러시", 3, 45, 8, 55),
   crowdServe("s_worker_serve", 1, "worker", 3),
   crowdServe("s_owl_serve", 1, "owl", 3),
   hotGame("s_hot_game", 1, 5),
@@ -69,7 +70,7 @@ export const QUEST_POOL = [
     read: (L) => sales(L.inc) },
   { id: "g_perfect15", tier: 2, kind: "count", title: "PERFECT 조리 15회", goal: 15, gold: 220, hearts: 10, exp: 80, read: (L) => L.perfect },
   { id: "g_night500", tier: 2, branch: "time_slot", kind: "count", title: "심야 매출 500G (심야 영업)", goal: 500, gold: 240, hearts: 10, exp: 80, read: (L) => L.nightInc || 0 },
-  timedNoLoss("g_evening_no_loss", 2, "evening", "퇴근 피크", 5, 230, 11, 90),
+  timedNoLoss("g_evening_no_loss", 2, "evening", "퇴근 피크", 5, 80, 11, 90),
   crowdServe("g_worker_serve", 2, "worker", 5),
   crowdServe("g_owl_serve", 2, "owl", 5),
   hotGame("g_hot_game", 2, 8),

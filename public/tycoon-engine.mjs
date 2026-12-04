@@ -3,24 +3,31 @@
 import { BALANCE, SAVE_VERSION } from "./tycoon-balance.mjs";
 import {
   freshLedger, freshEcon, ledgerIncome, payLive, accrue, recordOutsideCash, cogsRate, staffDailyWage, powerPerSession,
-  previewBooks, applyBooks, averageSat,
+  previewBooks, applyBooks, averageSat, recordPriceWalkout, buildDailyTargets,
 } from "./tycoon-economy.mjs";
 export { cogsRate };
-import { freshMeta, ensureMeta, hasPerk, evaluateAchievements } from "./tycoon-achievements.mjs";
-import { rollQuests, questDef, judgeCloseQuests } from "./tycoon-quests.mjs";
-import { applyNoise, zonesWithPartitions, zoneContaining } from "./tycoon-noise.mjs";
 import {
-  freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight,
+  freshMeta, ensureMeta, hasPerk, evaluateAchievements, evaluateShopRank, shopRankBonus,
+} from "./tycoon-achievements.mjs";
+import { rollQuests, questDef, judgeCloseQuests, recordQuestActivity } from "./tycoon-quests.mjs";
+import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
+import {
+  freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight, marketingEffects,
 } from "./tycoon-pricing.mjs";
 import {
   freshStaffMgmt, isAbsent, onShift, staffSpeedMult, staffWorked, staffRest, staffOvernight, tipMult, wageFactor,
+  staffProficiency,
 } from "./tycoon-staffmgmt.mjs";
-import { freshSnack, orderCost, pickRecipe, setFollowUp, rollTrends, snackOvernight } from "./tycoon-snackbar.mjs";
-import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects, restoreBlackout } from "./tycoon-events.mjs";
+import {
+  freshSnack, orderCost, recipeWeight, setFollowUp, rollTrends, snackOvernight, RECIPE_CATEGORY,
+  menuPriceMult, menuWalkoutChance, recordMenuSale,
+} from "./tycoon-snackbar.mjs";
+import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects, restoreBlackout, calendarEffects } from "./tycoon-events.mjs";
 import { getNavGrid, findPath, isWalkablePixel, furnitureFootprint, furnitureRotation, blocksFurnitureWalk } from "./tycoon-pathfind.mjs";
 import {
   CROWDS, TOWN_CROWD, CURFEW_MINUTES, gameDef, dayPartAt, districtOf, freshMarket, ensureMarket,
   rollArrival, seatAffinity, seatFit, partRate, marketOvernight, bumpSat,
+  rollRegularRequest, resolveRegularRequest, triggerSuddenTrendShift,
 } from "./tycoon-market.mjs";
 import { freshRival, rivalOvernight, rivalMatch, RIVAL } from "./tycoon-rival.mjs";
 import { freshAdState, resetDailyAdBuffs } from "./tycoon-ads.mjs";
@@ -1102,11 +1109,13 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     const regMult = cust?.regular ? BALANCE.regularOrderMult : 1.0;
     // 알바는 항상 GOOD, 피로 실수(cookQuality "miss")만 예외
     const qDef = byStaff ? (cookQuality === "miss" ? COOK_QUALITY.miss : COOK_QUALITY.good) : (COOK_QUALITY[cookQuality] || COOK_QUALITY.good);
-    const price = recipeSellPrice(rec, rLv);
+    const basePrice = recipeSellPrice(rec, rLv);
+    // 메뉴 가격 ±20% (원가는 기본가 기준이라 올린 만큼 마진이 붙는다)
+    const price = Math.max(1, Math.round(basePrice * menuPriceMult(state, rec.id)));
     const setMult = ss.set ? BALANCE.snack.setDiscount : 1;
     const buildMult = hasPerk(state, "ramenhouse") ? BALANCE.builds.ramenhouse.snack : 1;
     const gold = Math.max(1, Math.round(price * setMult * vipMult * regMult * comboMult * qDef.mult * buildMult * autoPriceMult));
-    const { cost: cogs } = orderCost(state, rec.id, price);
+    const { cost: cogs } = orderCost(state, rec.id, basePrice);
     const hearts = Math.max(0, (ss.vip ? 9 : 4) + qDef.bonusHearts);
     const wasSet = Boolean(ss.set);
     ss.need = null;
@@ -1147,6 +1156,13 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     const qualityPrefix = autoPriceMult < 1 ? "셀프 조리 " : qDef.id === "perfect" ? "PERFECT " : qDef.id === "miss" ? "살짝 탐 " : "";
     award(state, { gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: autoPriceMult < 1 ? `셀프 +${gold}G` : byStaff ? `+${gold}G` : `${qualityPrefix}+${gold}G${comboSuffix}`, icon: byStaff ? "bowl" : ({ perfect: "sparkle", good: "check", miss: "poof" })[qDef.id], sound: qDef.sound, fx: "coin", auto: byStaff });
     payLive(state, "cogs", cogs);
+    recordMenuSale(state, rec.id, gold, { bySet: wasSet });
+    if (cust) {
+      recordQuestActivity(state, "serve", { customer: cust, recipeId: rec.id });
+      if (cust.regularRequest?.id === "menu" && cust.regularRequest.recipeId === rec.id) {
+        resolveRegularRequest(state, cust, null, true);
+      }
+    }
     let tip = 0;
     if (!byStaff && qDef.id === "perfect") {
       tip = BALANCE.tip.perfect;
@@ -1367,6 +1383,15 @@ export function buyNeighborSnack(state, cost = 20) {
   return { ok: true, cost };
 }
 
+/** 서빙 알바 숙련도 팁 보너스 (가장 숙련된 고양이 서버 기준) */
+function serverTipBonus(state) {
+  const keys = (state.staffRoster || []).filter((r) => r.type === "cat_server").map((r) => r.mgmtKey || r.type);
+  if (!keys.length && state.staffHired?.cat_server) keys.push("cat_server");
+  let best = 0;
+  for (const k of keys) best = Math.max(best, staffProficiency(state, k).tipBonus || 0);
+  return 1 + best;
+}
+
 function rollCheckoutTip(state, c, sat) {
   const seat = c?.seatId ? getSeatDef(c.seatId) : null;
   const catTipBonus = (seat && furnitureNearSeat(state, seat, "cat_tower") > 0) || (state.placedFurniture || []).some((f) => f.itemId === "cat_tower") ? 0.08 : 0;
@@ -1377,7 +1402,7 @@ function rollCheckoutTip(state, c, sat) {
     * (gameDef(c.game)?.tip || 1)
     * (districtOf(state).tip || 1);
   const raw = BALANCE.tip.min + Math.floor(Math.random() * (BALANCE.tip.max - BALANCE.tip.min + 1));
-  award(state, { gold: Math.round(raw * (1 + managerLv * BALANCE.tip.managerBoostPerLv) * tipMult(state) * personaTip), inc: "tip" });
+  award(state, { gold: Math.round(raw * (1 + managerLv * BALANCE.tip.managerBoostPerLv) * tipMult(state) * serverTipBonus(state) * personaTip), inc: "tip" });
 }
 
 function settlePendingCheckout(state, c, { auto = false, late = false } = {}) {
@@ -1805,7 +1830,8 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
   const decorSat = Math.min(BALANCE.sat.decorMax, computeDecorScore(state) / BALANCE.sat.decorDiv);
   const terms = arrivalTerms(state);
   const stay = (BALANCE.stay.min + Math.random() * BALANCE.stay.spread) * (terms.pass ? BALANCE.night.passStayMult : 1)
-    * crowd.stay * (game?.stay || 1) * BALANCE.market.stayNorm * (hasPerk(state, "turnover") ? BALANCE.builds.turnover.stay : 1);
+    * crowd.stay * (game?.stay || 1) * BALANCE.market.stayNorm * (hasPerk(state, "turnover") ? BALANCE.builds.turnover.stay : 1)
+    * (calendarNow(state).stayMult || 1);
   const c = {
     id: uid,
     townId: town.id,
@@ -1836,6 +1862,7 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
     if (regular) bumpSat(state, c, "regular", BALANCE.sat.regularBonus);
   }
   if (rivalMatch(state, "coupon")) bumpSat(state, c, "coupon", RIVAL.priceWar.couponSat);
+  if (regular) rollRegularRequest(state, c);
   c.path = findPath(getStateNavGrid(state), c.x, c.y, seat.x, seat.y);
   state.customers.push(c);
   state.ledger.guests += 1;
@@ -1847,6 +1874,8 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
 function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, walkedOut = false } = {}) {
   const ss = state.seatStates[c.seatId];
   const L = state.ledger;
+  // 끝까지 들어주지 못한 단골 요청은 퇴장 때 미달로 판정
+  if (c.regularRequest?.status === "pending") resolveRegularRequest(state, c, seat, false);
   const tier = Math.max(1, Math.min(3, state.zonePcTier[seat.zoneId] || 1));
   // 회선 장애·정전 중이던 시간은 과금하지 않음
   const billedSec = Math.max(0, (usedSec ?? c.stayDuration) - (c.outageSec || 0));
@@ -1863,12 +1892,12 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
 
   if (pendingNeed === "repair") {
     fee = 0;
-    if (!walkedOut) L.lost += 1;
+    if (!walkedOut) { L.lost += 1; recordQuestActivity(state, "lost", { customer: c }); }
     L.lostBy.repair += 1;
     if (peak) L.peakNeglect += 1;
     note = " 환불";
   } else if (pendingNeed === "order") {
-    if (!walkedOut) L.lost += 1;
+    if (!walkedOut) { L.lost += 1; recordQuestActivity(state, "lost", { customer: c }); }
     L.lostBy.order += 1;
   }
 
@@ -1960,6 +1989,67 @@ export function evictZoneCustomers(state, zoneId) {
   return { ok: true, evicted };
 }
 
+// ── Phase 2 통합 헬퍼 ─────────────────────────────────────
+const NEUTRAL_CAL = Object.freeze({ spawnMult: 1, stayMult: 1, drinkMult: 1, noodleMult: 1, powerMult: 1, bluescreenMult: 1, crowdMult: {} });
+const CAL_KEYS = ["spawnMult", "stayMult", "powerMult", "bluescreenMult"];
+let calNorm = null;
+/**
+ * 달력 배율의 장기 평균(계절 4개 × 7일 = 28일 주기). 매출 규모에 닿는 배율은 이 평균으로 나눠
+ * 날마다 오르내림은 살리되 전체 경제 균형(파산·흑자 기준)은 그대로 둔다.
+ */
+function calendarNorm() {
+  if (calNorm) return calNorm;
+  const sum = Object.fromEntries(CAL_KEYS.map((k) => [k, 0]));
+  let n = 0;
+  for (let rep = 0; rep < 8; rep++) {
+    for (let si = 0; si < SEASONS.length; si++) {
+      for (let d = 1; d <= 7; d++) {
+        const f = calendarEffects({ day: rep * 28 + si * 7 + d, seasonIndex: si });
+        for (const k of CAL_KEYS) sum[k] += f[k];
+        n += 1;
+      }
+    }
+  }
+  calNorm = Object.fromEntries(CAL_KEYS.map((k) => [k, sum[k] / n || 1]));
+  return calNorm;
+}
+/** 정규화한 오늘의 달력 효과 (엔진 전용) */
+export function calendarNow(state) {
+  const raw = calendarEffects(state);
+  const norm = calendarNorm();
+  const out = { ...raw };
+  for (const k of CAL_KEYS) out[k] = raw[k] / norm[k];
+  return out;
+}
+const calOf = (fx) => fx?.calendarNow || NEUTRAL_CAL;
+
+/** 마케팅·달력의 손님층 배율로 도착 손님층을 기울인다 (1회 재추첨 방식) */
+function rollArrivalBoosted(state, fx) {
+  const mk = marketingEffects(state).crowdMult || {};
+  const cal = calOf(fx).crowdMult || {};
+  const boost = (id) => (mk[id] ?? 1) * (cal[id] ?? 1);
+  const maxBoost = Math.max(1, ...Object.keys(CROWDS).map(boost));
+  const first = rollArrival(state);
+  if (maxBoost <= 1 || Math.random() < boost(first.crowd) / maxBoost) return first;
+  return rollArrival(state);
+}
+
+/** 달력 날씨(음료·면류 선호)까지 반영한 메뉴 추첨 */
+function pickOrderRecipe(state, owned, opts, fx) {
+  if (!owned.length) return "cup_ramen";
+  const cal = calOf(fx);
+  const catMult = (id) => (RECIPE_CATEGORY[id] === "drink" ? cal.drinkMult : RECIPE_CATEGORY[id] === "noodle" ? cal.noodleMult : 1) || 1;
+  const ws = owned.map((id) => recipeWeight(state, id, opts) * catMult(id));
+  let r = Math.random() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < owned.length; i++) { r -= ws[i]; if (r <= 0) return owned[i]; }
+  return owned[owned.length - 1];
+}
+
+/** 손님 이탈을 장부·미션 기록에 함께 남긴다 */
+function noteLost(state, customer = null) {
+  recordQuestActivity(state, "lost", { customer });
+}
+
 export function stepSimulation(state, dtSec, now = Date.now()) {
   if (state.closure) return { endOfDay: false };
   if (state.ledger && (state.ledger.minGold == null || state.gold < state.ledger.minGold)) {
@@ -2001,6 +2091,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
 
   stepEvents(state);
   const fx = eventEffects(state);
+  fx.calendarNow = calendarNow(state);
   const navGrid = getStateNavGrid(state);
 
   // 2층 복합 놀이공간 수익/손님 시뮬레이션
@@ -2095,7 +2186,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     });
     if (freeSeats.length > 0) {
       // 손님은 먼저 "무슨 게임을 하러 왔는지"가 정해지고, 그 게임에 맞는 구역(사양·전용석·분위기)을 고른다
-      const profile = rollArrival(state);
+      const profile = rollArrivalBoosted(state, fx);
       const weights = freeSeats.map((s) => zoneDemand(state, s.zoneId) * seatAffinity(state, s.zoneId, profile.game));
       let r = Math.random() * weights.reduce((a, b) => a + b, 0);
       let pick = freeSeats[freeSeats.length - 1];
@@ -2106,17 +2197,24 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       // 자리는 있는데 치우지 않아 못 앉음 → 돌아간 손님
       state.ledger.lost += 1;
       state.ledger.lostBy.dirty += 1;
+      noteLost(state);
     }
     // 유입 간격 = 기본 간격 ÷ (시간대 × 상권 배율). 점심·하교·퇴근에 몰리고 오전·심야 전은 한산하다
     const base = BALANCE.spawn.offPeak / Math.max(0.2, partRate(state));
-    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult);
+    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1));
     state.spawnCooldown = Math.max(BALANCE.spawn.min, base - managerLv * BALANCE.spawn.managerCutPerLv) / Math.max(0.2, rate);
   }
 
   // 소음: 게임 1분마다 반영
   state.noiseAcc = (state.noiseAcc || 0) + gameMin;
   if (state.noiseAcc >= 1) {
-    applyNoise(state, state.noiseAcc, clampSat);
+    const noise = applyNoise(state, state.noiseAcc, clampSat);
+    // 소음 초과가 계속되면 경고 → 민원 확산 (새로 2단계가 된 구역 손님만 한 번 만족도 하락)
+    const esc = noiseEscalation(state, { gameMin: state.noiseAcc, noise, apply: true });
+    if (esc.targets.length) {
+      state.ledger.noiseEscalations = (state.ledger.noiseEscalations || 0) + 1;
+      addEvent(state, { kind: "level", icon: "warn", x: WORLD_W / 2, y: 200, text: "소음 민원이 옆 구역까지 번졌어요!", sound: "tap" });
+    }
     state.noiseAcc = 0;
   }
 
@@ -2153,7 +2251,10 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         }
         const tier = Math.max(1, Math.min(3, state.zonePcTier[seat.zoneId] || 1));
         const nightMult = isNight(state) ? BALANCE.night.powerMult : 1;
-        accrue(state, "power", powerPerSession(state, tier) * nightMult * fx.powerMult);
+        accrue(state, "power", powerPerSession(state, tier) * nightMult * fx.powerMult * calOf(fx).powerMult);
+        recordQuestActivity(state, "guest", { customer: c });
+        const req = c.regularRequest;
+        if (req?.status === "pending" && (req.id === "zone" || req.id === "quiet")) resolveRegularRequest(state, c, seat);
       }
     } else if (c.state === "sitting") {
       const ss = state.seatStates[c.seatId];
@@ -2198,13 +2299,27 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
           const pDef = CUSTOMER_PERSONAS[c.persona] || null;
           const cDef = CROWDS[c.crowd] || null;
           const orderChance = Math.min(0.8, BALANCE.orderChance * (pDef?.orderMult || 1) * (cDef?.order || 1) * (gameDef(c.game)?.order || 1) * BALANCE.market.orderNorm);
-          const pRepair = bluescreenChance(state, seat.zoneId) * fx.bluescreenMult * (c.bsMult || 1);
+          const pRepair = bluescreenChance(state, seat.zoneId) * fx.bluescreenMult * calOf(fx).bluescreenMult * (c.bsMult || 1);
           if (roll < orderChance) {
-            ss.need = "order";
-            ss.recipeId = pickRecipe(state, ownedRecipes, { heatwave: fx.heatwave, budgetSnacks: Boolean(pDef?.budgetSnacks || cDef?.budget) });
-            ss.vip = peak ? Math.random() < 0.34 : Math.random() < 0.16;
-            // fx-only event (no text): steam over the snack counter's stove
-            addEvent(state, { kind: "fx", fx: "steam", x: STOVE_POINT.x, y: STOVE_POINT.y });
+            // 단골의 "먹고 싶은 메뉴" 요청이 있으면 그 메뉴를 시킨다
+            const wanted = c.regularRequest?.status === "pending" && c.regularRequest.id === "menu" ? c.regularRequest.recipeId : null;
+            const recipeId = wanted && ownedRecipes.includes(wanted)
+              ? wanted
+              : pickOrderRecipe(state, ownedRecipes, { heatwave: fx.heatwave, budgetSnacks: Boolean(pDef?.budgetSnacks || cDef?.budget) }, fx);
+            // 메뉴 가격을 올렸으면 손님층 민감도에 따라 주문을 포기할 수 있다
+            const walkChance = wanted ? 0 : menuWalkoutChance(state, c.crowd, recipeId);
+            if (walkChance > 0 && Math.random() < walkChance) {
+              recordPriceWalkout(state, { crowdId: c.crowd, recipeId });
+              noteLost(state, c);
+              bumpSat(state, c, "price", -6);
+              addEvent(state, { kind: "heart", icon: "warn", auto: true, x: seat.x, y: seat.y - 30, text: "가격이 부담돼요" });
+            } else {
+              ss.need = "order";
+              ss.recipeId = recipeId;
+              ss.vip = peak ? Math.random() < 0.34 : Math.random() < 0.16;
+              // fx-only event (no text): steam over the snack counter's stove
+              addEvent(state, { kind: "fx", fx: "steam", x: STOVE_POINT.x, y: STOVE_POINT.y });
+            }
           } else if (roll < orderChance + pRepair) {
             ss.need = "repair";
             ss.repairLockedBy = null;
@@ -2225,6 +2340,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       if (walkout && c.elapsed < c.stayDuration) {
         state.ledger.lost += 1;
         state.ledger.lostBy.walkout = (state.ledger.lostBy.walkout || 0) + 1;
+        noteLost(state, c);
         checkoutCustomer(state, c, seat, c.elapsed, { forceAuto: true, walkedOut: true });
         c.state = "leaving";
         c.path = findPath(navGrid, c.x, c.y, ENTRANCE.x, ENTRANCE.y + 8);
@@ -2439,7 +2555,10 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         }
         const arrived = stepAlongPath(stf, spd, effDt) || Math.hypot(targetSeat.x - stf.x, goalY - stf.y) <= 18;
         if (arrived) {
-          const { mistake } = staffWorked(state, mgmtKey);
+          const { mistake, leveledUp, profLv } = staffWorked(state, mgmtKey);
+          if (leveledUp) {
+            addEvent(state, { kind: "level", icon: "staff", auto: true, x: stf.x, y: stf.y - 30, text: `${STAFF_TYPES.find((t) => t.id === stf.type)?.name || "알바"} 숙련도 Lv.${profLv}!`, sound: "level" });
+          }
           if (!mistake) {
             resolveSeatAction(state, stf.targetSeatId, { byStaff: true, now });
           } else if (stf.type === "cat_server") {
@@ -2552,8 +2671,13 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   if (closure) {
     state.closure = { reason: "debt", day: state.day, gold: state.gold };
     state.speed = 0;
-    return { summary, closure: true, achievements };
+    return { summary, closure: true, achievements, rankUps: [] };
   }
+
+  // 가게 장기 등급: 정산이 끝난 장부(히스토리)로 승급 판정 + 등급별 매일 인기도 보너스
+  const rankUps = evaluateShopRank(state);
+  const rankHearts = shopRankBonus(state).heartsPerDay || 0;
+  if (rankHearts > 0) state.hearts += rankHearts;
 
   const absentNext = staffOvernight(state);
   const snackNight = snackOvernight(state);
@@ -2573,9 +2697,14 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.quests = rollQuests(state.level, state.day, summary);
   rollTrends(state);
   const marketNight = marketOvernight(state);
+  const trendShift = triggerSuddenTrendShift(state); // 주 중반(4~6일차) 하루짜리 돌발 유행
   rollDailyEvent(state);
   rivalOvernight(state); // 경쟁점 소식이 있으면 오늘의 이벤트를 대신한다
-  return { summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged };
+  state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
+  return {
+    summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
+    rankUps, trendShift,
+  };
 }
 
 /** 자발적 폐업 (설정 탭) → 새 매장 상태를 돌려줌 */
