@@ -1267,43 +1267,44 @@ function softShadow(b, x, z, w, d = w, y = 0.015) {
   b.add("plane", "shade", "#FFFFFF", x, y, z, w, 1, d);
 }
 
-function plant(b, x, z, s = 1, tall = false) {
+function plant(b, x, z, s = 1, tall = false, pick = null) {
   softShadow(b, x, z, 0.85 * s);
-  b.add("cyl", "plush", "#E8B7A4", x, 0.22 * s, z, 0.44 * s, 0.44 * s, 0.44 * s);
-  b.add("cyl", "plush", "#DBA08B", x, 0.45 * s, z, 0.5 * s, 0.08 * s, 0.5 * s);
+  b.add("cyl", "plush", "#E8B7A4", x, 0.22 * s, z, 0.44 * s, 0.44 * s, 0.44 * s, 0, 0, 0, pick);
+  b.add("cyl", "plush", "#DBA08B", x, 0.45 * s, z, 0.5 * s, 0.08 * s, 0.5 * s, 0, 0, 0, pick);
   if (tall) {
-    b.add("cyl", "plush", "#C2997A", x, 0.88 * s, z, 0.1 * s, 0.88 * s, 0.1 * s);
-    b.add("bush", "plush", PALETTE.leafDeep, x, 1.44 * s, z, 0.92 * s, 0.78 * s, 0.92 * s, 0.4);
-    b.add("bush", "plush", PALETTE.leaf, x + 0.18 * s, 1.74 * s, z - 0.08 * s, 0.66 * s, 0.58 * s, 0.66 * s, 1.2);
+    b.add("cyl", "plush", "#C2997A", x, 0.88 * s, z, 0.1 * s, 0.88 * s, 0.1 * s, 0, 0, 0, pick);
+    b.add("bush", "plush", PALETTE.leafDeep, x, 1.44 * s, z, 0.92 * s, 0.78 * s, 0.92 * s, 0.4, 0, 0, pick);
+    b.add("bush", "plush", PALETTE.leaf, x + 0.18 * s, 1.74 * s, z - 0.08 * s, 0.66 * s, 0.58 * s, 0.66 * s, 1.2, 0, 0, pick);
   } else {
-    b.add("bush", "plush", PALETTE.leaf, x, 0.72 * s, z, 0.68 * s, 0.58 * s, 0.68 * s, 0.7);
-    b.add("bush", "plush", PALETTE.leafDeep, x - 0.14 * s, 0.9 * s, z + 0.08 * s, 0.42 * s, 0.38 * s, 0.42 * s, 1.9);
+    b.add("bush", "plush", PALETTE.leaf, x, 0.72 * s, z, 0.68 * s, 0.58 * s, 0.68 * s, 0.7, 0, 0, pick);
+    b.add("bush", "plush", PALETTE.leafDeep, x - 0.14 * s, 0.9 * s, z + 0.08 * s, 0.42 * s, 0.38 * s, 0.42 * s, 1.9, 0, 0, pick);
   }
 }
 
-function sofa(b, x, z, w, hex, ry = 0) {
+function sofa(b, x, z, w, hex, ry = 0, pick = null) {
   const c = Math.cos(ry), s = Math.sin(ry);
   const off = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
   softShadow(b, x, z, w + 0.45, 1.35);
-  let p = off(0, 0); boxAt(b, hex, p[0], p[1], w, 0.4, 0.88, 0.08, ry, null, "plush");
-  p = off(0, -0.35); boxAt(b, hex, p[0], p[1], w, 0.58, 0.24, 0.32, ry, null, "plush");
-  p = off(-w / 2 + 0.11, 0); b.add("pill", "plush", hex, p[0], 0.54, p[1], 0.36, 0.78, 0.46, ry, Math.PI / 2);
-  p = off(w / 2 - 0.11, 0); b.add("pill", "plush", hex, p[0], 0.54, p[1], 0.36, 0.78, 0.46, ry, Math.PI / 2);
-  p = off(-w / 4, 0.05); b.add("ball", "plush", PALETTE.white, p[0], 0.52, p[1], w / 2 - 0.12, 0.22, 0.66, ry);
-  p = off(w / 4, 0.05); b.add("ball", "plush", PALETTE.white, p[0], 0.52, p[1], w / 2 - 0.12, 0.22, 0.66, ry);
-  b.add("cyl", "std", "#B58A68", x, 0.04, z, 0.12, 0.08, 0.12);
+  let p = off(0, 0); boxAt(b, hex, p[0], p[1], w, 0.4, 0.88, 0.08, ry, pick, "plush");
+  p = off(0, -0.35); boxAt(b, hex, p[0], p[1], w, 0.58, 0.24, 0.32, ry, pick, "plush");
+  p = off(-w / 2 + 0.11, 0); b.add("pill", "plush", hex, p[0], 0.54, p[1], 0.36, 0.78, 0.46, ry, Math.PI / 2, 0, pick);
+  p = off(w / 2 - 0.11, 0); b.add("pill", "plush", hex, p[0], 0.54, p[1], 0.36, 0.78, 0.46, ry, Math.PI / 2, 0, pick);
+  p = off(-w / 4, 0.05); b.add("ball", "plush", PALETTE.white, p[0], 0.52, p[1], w / 2 - 0.12, 0.22, 0.66, ry, 0, 0, pick);
+  p = off(w / 4, 0.05); b.add("ball", "plush", PALETTE.white, p[0], 0.52, p[1], w / 2 - 0.12, 0.22, 0.66, ry, 0, 0, pick);
+  b.add("cyl", "std", "#B58A68", x, 0.04, z, 0.12, 0.08, 0.12, 0, 0, 0, pick);
 }
 
-function coffeeTable(b, x, z, rugHex = PALETTE.pink) {
-  b.add("disc", "plush", rugHex, x, 0.015, z, 2.4, 0.03, 1.7);
-  b.add("disc", "plush", PALETTE.cream, x, 0.022, z, 2.0, 0.03, 1.35);
+function coffeeTable(b, x, z, rugHex = PALETTE.pink, pick = null) {
+  b.add("disc", "plush", rugHex, x, 0.015, z, 2.4, 0.03, 1.7, 0, 0, 0, pick);
+  b.add("disc", "plush", PALETTE.cream, x, 0.022, z, 2.0, 0.03, 1.35, 0, 0, 0, pick);
   softShadow(b, x, z, 1.25, 1.25, 0.038);
-  b.add("cyl", "std", "#D6B08C", x, 0.2, z, 0.16, 0.4, 0.16);
-  b.add("disc", "plush", PALETTE.woodWarm, x, 0.42, z, 0.98, 0.09, 0.98);
-  b.add("cyl", "plush", PALETTE.mint, x + 0.15, 0.53, z, 0.15, 0.15, 0.15);
+  b.add("cyl", "std", "#D6B08C", x, 0.2, z, 0.16, 0.4, 0.16, 0, 0, 0, pick);
+  b.add("disc", "plush", PALETTE.woodWarm, x, 0.42, z, 0.98, 0.09, 0.98, 0, 0, 0, pick);
+  b.add("cyl", "plush", PALETTE.mint, x + 0.15, 0.53, z, 0.15, 0.15, 0.15, 0, 0, 0, pick);
 }
 
 const ARCADE_PICK = Object.freeze({ kind: "arcade" });
+const FIXED_PROP = Object.freeze({ kind: "fixed_prop" });
 
 function arcadeCab(b, x, z, ry = 0, hex = PALETTE.pink, pick = null) {
   softShadow(b, x, z, 1.2, 1.1);
@@ -1312,18 +1313,18 @@ function arcadeCab(b, x, z, ry = 0, hex = PALETTE.pink, pick = null) {
   b.add("box", "std", PALETTE.lavender, x + fx * 0.6, 1.0, z + fz * 0.6, 0.82, 0.12, 0.5, ry, -0.5, 0, pick);
   b.add("box", "glow", "#C8EAF7", x + fx, 1.18, z + fz, 0.6, 0.42, 0.04, ry, -0.12, 0, pick);
   b.add("box", "std", "#A993D1", x, 1.6, z, 0.84, 0.22, 0.74, ry, 0, 0, pick);
-  b.add("box", "glow", "#FFEAB8", x + fx, 1.6, z + fz, 0.6, 0.12, 0.04, ry);
-  b.add("ball", "plush", "#F296A6", x + fx * 1.25, 0.98, z + fz * 1.25, 0.12, 0.12, 0.12);
+  b.add("box", "glow", "#FFEAB8", x + fx, 1.6, z + fz, 0.6, 0.12, 0.04, ry, 0, 0, pick);
+  b.add("ball", "plush", "#F296A6", x + fx * 1.25, 0.98, z + fz * 1.25, 0.12, 0.12, 0.12, 0, 0, 0, pick);
 }
 
-function vending(b, x, z, ry = 0, hex = PALETTE.pink) {
+function vending(b, x, z, ry = 0, hex = PALETTE.pink, pick = null) {
   softShadow(b, x, z, 1.3, 1.15);
-  boxAt(b, hex, x, z, 0.9, 1.7, 0.75, 0, ry);
+  boxAt(b, hex, x, z, 0.9, 1.7, 0.75, 0, ry, pick);
   const fx = Math.sin(ry) * 0.38, fz = Math.cos(ry) * 0.38;
-  b.add("box", "glow", "#EDF7FF", x + fx, 1.05, z + fz, 0.56, 0.9, 0.04, ry);
+  b.add("box", "glow", "#EDF7FF", x + fx, 1.05, z + fz, 0.56, 0.9, 0.04, ry, 0, 0, pick);
   const cans = ["#F4A7B9", PALETTE.mint, PALETTE.butter, PALETTE.lavender];
-  for (let i = 0; i < 4; i++) b.add("cyl", "plush", cans[i], x + fx * 1.06 + Math.cos(ry) * (i - 1.5) * 0.12, 1.15, z + fz * 1.06 - Math.sin(ry) * (i - 1.5) * 0.12, 0.09, 0.17, 0.09);
-  b.add("box", "std", PALETTE.cream, x + fx, 0.3, z + fz, 0.5, 0.16, 0.05, ry);
+  for (let i = 0; i < 4; i++) b.add("cyl", "plush", cans[i], x + fx * 1.06 + Math.cos(ry) * (i - 1.5) * 0.12, 1.15, z + fz * 1.06 - Math.sin(ry) * (i - 1.5) * 0.12, 0.09, 0.17, 0.09, 0, 0, 0, pick);
+  b.add("box", "std", PALETTE.cream, x + fx, 0.3, z + fz, 0.5, 0.16, 0.05, ry, 0, 0, pick);
 }
 
 function kiosk(b, x, z, pick = null) {
@@ -1331,35 +1332,35 @@ function kiosk(b, x, z, pick = null) {
   b.add("box", "std", PALETTE.lavender, x, 0.06, z, 0.7, 0.12, 0.6, 0, 0, 0, pick);
   b.add("box", "std", PALETTE.lavender, x, 0.7, z, 0.18, 1.2, 0.18, 0, 0, 0, pick);
   b.add("box", "std", "#B9A5D6", x, 1.35, z + 0.05, 0.7, 0.9, 0.16, 0, -0.18, 0, pick);
-  b.add("box", "glow", "#D4F4E7", x, 1.36, z + 0.14, 0.56, 0.72, 0.03, 0, -0.18);
+  b.add("box", "glow", "#D4F4E7", x, 1.36, z + 0.14, 0.56, 0.72, 0.03, 0, -0.18, 0, pick);
 }
 
-function shelfRack(b, x, z, w, ry = 0, colors = ["#F4A7B9", PALETTE.butter, PALETTE.mint, "#F6C9A8", PALETTE.lavender]) {
-  boxAt(b, PALETTE.woodWarm, x, z, w, 1.5, 0.55, 0, ry);
+function shelfRack(b, x, z, w, ry = 0, colors = ["#F4A7B9", PALETTE.butter, PALETTE.mint, "#F6C9A8", PALETTE.lavender], pick = null) {
+  boxAt(b, PALETTE.woodWarm, x, z, w, 1.5, 0.55, 0, ry, pick);
   const c = Math.cos(ry), s = Math.sin(ry);
   for (let row = 0; row < 3; row++) {
     const y = 0.32 + row * 0.42;
-    b.add("box", "std", PALETTE.cream, x + s * 0.2, y - 0.06, z + c * 0.2, w - 0.12, 0.05, 0.3, ry);
+    b.add("box", "std", PALETTE.cream, x + s * 0.2, y - 0.06, z + c * 0.2, w - 0.12, 0.05, 0.3, ry, 0, 0, pick);
     const n = Math.max(2, Math.round(w / 0.28));
     for (let i = 0; i < n; i++) {
       const lx = -w / 2 + 0.18 + i * ((w - 0.36) / Math.max(1, n - 1));
-      b.add("box", "plush", colors[(i + row) % colors.length], x + lx * c + s * 0.22, y + 0.08, z - lx * s + c * 0.22, 0.2, 0.24, 0.18, ry);
+      b.add("box", "plush", colors[(i + row) % colors.length], x + lx * c + s * 0.22, y + 0.08, z - lx * s + c * 0.22, 0.2, 0.24, 0.18, ry, 0, 0, pick);
     }
   }
 }
 
-function glassFridge(b, x, z, ry = 0) {
-  boxAt(b, PALETTE.mint, x, z, 1.1, 1.9, 0.8, 0, ry);
+function glassFridge(b, x, z, ry = 0, pick = null) {
+  boxAt(b, PALETTE.mint, x, z, 1.1, 1.9, 0.8, 0, ry, pick);
   const fx = Math.sin(ry) * 0.41, fz = Math.cos(ry) * 0.41;
   const bottles = ["#F4A7B9", PALETTE.butter, "#A8CCE6", PALETTE.lavender];
   for (let row = 0; row < 3; row++) {
     for (let i = 0; i < 4; i++) {
       const lx = -0.33 + i * 0.22;
-      b.add("cyl", "plush", bottles[(i + row) % 4], x + lx * Math.cos(ry) + fx * 0.7, 0.42 + row * 0.48, z - lx * Math.sin(ry) + fz * 0.7, 0.12, 0.3, 0.12);
+      b.add("cyl", "plush", bottles[(i + row) % 4], x + lx * Math.cos(ry) + fx * 0.7, 0.42 + row * 0.48, z - lx * Math.sin(ry) + fz * 0.7, 0.12, 0.3, 0.12, 0, 0, 0, pick);
     }
   }
-  b.add("box", "glass", "#E8F7FF", x + fx, 0.98, z + fz, 0.96, 1.6, 0.04, ry);
-  b.add("box", "glow", "#FFF6DC", x + fx * 0.8, 1.83, z + fz * 0.8, 0.9, 0.05, 0.05, ry);
+  b.add("box", "glass", "#E8F7FF", x + fx, 0.98, z + fz, 0.96, 1.6, 0.04, ry, 0, 0, pick);
+  b.add("box", "glow", "#FFF6DC", x + fx * 0.8, 1.83, z + fz * 0.8, 0.9, 0.05, 0.05, ry, 0, 0, pick);
 }
 
 function pendantLamp(b, x, z, h = 2.9) {
@@ -2247,6 +2248,147 @@ export function createChibiPreview(canvas) {
       }
     },
   };
+}
+
+const FURNITURE_HEIGHT = {
+  bear_rug: 0.25, heart_rug: 0.25, star_rug: 0.25, paw_trail: 0.25, red_carpet: 0.25,
+  white_noise: 0.55, induction: 0.85, pro_cooler: 0.88, rest_sofa: 0.95, golden_ladle: 1.0,
+  plant_pot: 1.15, air_purifier: 1.15, massage_chair: 1.25, self_ramen: 1.35, charger_station: 1.45,
+  season_prop: 1.55, bookshelf: 1.65, arcade_cab: 1.65, cat_tower: 1.65, neon_sign: 1.7,
+  figure_case: 1.72, partition: 1.72, partition2: 1.72, sound_panel: 1.72, vending: 1.75,
+  self_kiosk: 1.85, garland_set: 1.9, floor_lamp: 2.0,
+};
+
+function drawFallbackFurniture2d(ctx, w, h, def) {
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#EDE4D7";
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h * 0.78, w * 0.34, h * 0.11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const bw = Math.min(w * 0.56, Math.max(w * 0.28, (def?.w || 1) * w * 0.22));
+  const bh = (FURNITURE_HEIGHT[def?.id] || 1.2) <= 0.35 ? h * 0.14 : h * 0.42;
+  ctx.fillStyle = "#D9D0EC";
+  ctx.beginPath();
+  ctx.roundRect((w - bw) / 2, h * 0.74 - bh, bw, bh, 8);
+  ctx.fill();
+}
+
+/**
+ * 작은 2D 캔버스에 배치 가구(FURNITURE_CATALOG)의 로우폴리 3D 미리보기를 그린다.
+ * withBoss=true 이면 왼쪽에 사장님 치비를 세워 1:1 크기 비교를 보여 준다.
+ */
+export function createFurniturePreview(canvas) {
+  previewUsers += 1;
+  let alive = true;
+  const ctx = canvas.getContext("2d");
+  return {
+    render({
+      itemId,
+      seasonIndex = 0,
+      yaw = 0,
+      rot = 0,
+      withBoss = false,
+      bossCode = null,
+      catBoss = false,
+      bossLook = null,
+    } = {}) {
+      const def = FURNITURE_CATALOG.find((item) => item.id === itemId);
+      if (!alive || !ctx || !def) return false;
+      const forcedFail = typeof location !== "undefined" && /[?&]force_webgl_fail=1\b/.test(location.search || "");
+      const itemH = FURNITURE_HEIGHT[def.id] || 1.35;
+      try {
+        if (forcedFail) throw new Error("forced_webgl_fail");
+        const kit = previewKit();
+        const w = Math.max(16, canvas.width), h = Math.max(16, canvas.height);
+        if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
+        const aspect = w / h;
+        const isFlat = itemH <= 0.3;
+        const rotYaw = (rot || 0) * (Math.PI / 2) + (yaw || 0);
+        if (withBoss) {
+          const span = Math.max(def.w, def.h);
+          const half = Math.max(1.45, span * 0.52 + 0.72);
+          const lookY = Math.max(0.86, itemH * 0.48);
+          kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+          kit.cam.position.set(1.1, lookY + 1.45, 6.0);
+          kit.cam.lookAt(0, lookY, 0);
+          kit.cam.updateProjectionMatrix();
+          syncNdsLighting(0.45, 0.78, 0.65, "#FFFFFF", 0.75, 0.71, 0.82);
+          const b = kit.batch;
+          b.begin();
+          const resolvedLook = bossLook || lookForAvatar(bossCode, "boss", catBoss);
+          const bossX = -(span * 0.46 + 0.52);
+          addCharacter(b, resolvedLook, bossX, 0.12, 0.26, "idle", 0, { noShadow: false });
+          compose(_root, 0.42, 0, 0, 1, 1, 1, rotYaw);
+          b.parent = _root;
+          furnitureModel(b, def.id, 0, 0, def.w, def.h, "std", seasonIndex);
+          b.parent = null;
+          b.end();
+        } else {
+          const span = Math.max(def.w, def.h, itemH * 0.94);
+          const half = Math.max(0.68, span * (isFlat ? 0.52 : 0.54));
+          const lookY = isFlat ? 0.08 : itemH * 0.46;
+          const camElev = isFlat ? half * 1.95 : half * 1.35;
+          kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+          kit.cam.position.set(1.35, lookY + camElev, 5.6);
+          kit.cam.lookAt(0, lookY, 0);
+          kit.cam.updateProjectionMatrix();
+          syncNdsLighting(0.45, 0.78, 0.65, "#FFFFFF", 0.75, 0.71, 0.82);
+          const b = kit.batch;
+          b.begin();
+          compose(_root, 0, 0, 0, 1, 1, 1, rotYaw);
+          b.parent = _root;
+          furnitureModel(b, def.id, 0, 0, def.w, def.h, "std", seasonIndex);
+          b.parent = null;
+          b.end();
+        }
+        kit.gl.render(kit.scene, kit.cam);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(kit.glCanvas, 0, 0, canvas.width, canvas.height);
+        return true;
+      } catch {
+        drawFallbackFurniture2d(ctx, canvas.width, canvas.height, def);
+        return false;
+      }
+    },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      previewUsers -= 1;
+      if (previewUsers <= 0 && PREVIEW) {
+        PREVIEW.batch.dispose();
+        PREVIEW.gl.renderLists.dispose();
+        PREVIEW.gl.dispose();
+        PREVIEW = null;
+        previewUsers = 0;
+        if (mainRendererUsers <= 0) disposeShared();
+      }
+    },
+  };
+}
+
+const FURN_THUMB_CACHE = new Map();
+let FURN_THUMB_CANVAS = null;
+let FURN_THUMB_PREV = null;
+
+/** 가구 3D 썸네일 Data URL 반환 (itemId+seasonIndex+크기별 1회 렌더 후 캐시) */
+export function renderFurnitureDataUrl(itemId, { seasonIndex = 0, w = 128, h = 96 } = {}) {
+  if (!itemId || typeof document === "undefined") return "";
+  const key = `${itemId}|${seasonIndex}|${w}x${h}`;
+  const cached = FURN_THUMB_CACHE.get(key);
+  if (cached) return cached;
+  if (!FURN_THUMB_CANVAS) {
+    FURN_THUMB_CANVAS = document.createElement("canvas");
+    FURN_THUMB_CANVAS.width = w;
+    FURN_THUMB_CANVAS.height = h;
+    FURN_THUMB_PREV = createFurniturePreview(FURN_THUMB_CANVAS);
+  } else if (FURN_THUMB_CANVAS.width !== w || FURN_THUMB_CANVAS.height !== h) {
+    FURN_THUMB_CANVAS.width = w;
+    FURN_THUMB_CANVAS.height = h;
+  }
+  FURN_THUMB_PREV.render({ itemId, seasonIndex });
+  const url = FURN_THUMB_CANVAS.toDataURL("image/png");
+  FURN_THUMB_CACHE.set(key, url);
+  return url;
 }
 
 // ── 배지 HTML (깔끔한 3D 고정 오버레이) ─────────────────────────────────
@@ -3287,30 +3429,30 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
   function lobbyProps(b, state) {
     const kp = KIOSK_POINT;
-    kiosk(b, SX(kp.x), SZ(kp.y - 10), null);
+    kiosk(b, SX(kp.x), SZ(kp.y - 10), FIXED_PROP);
     // 왼쪽 휴게 공간: 소파 + 커피 테이블 + 러그
-    sofa(b, SX(258), SZ(404), 2.6, PALETTE.mint);
-    sofa(b, SX(312), SZ(404), 2.2, PALETTE.pink);
-    coffeeTable(b, SX(286), SZ(430), PALETTE.lavender);
+    sofa(b, SX(258), SZ(404), 2.6, PALETTE.mint, 0, FIXED_PROP);
+    sofa(b, SX(312), SZ(404), 2.2, PALETTE.pink, 0, FIXED_PROP);
+    coffeeTable(b, SX(286), SZ(430), PALETTE.lavender, FIXED_PROP);
     // 오락기 코너 = 사장님 휴식 오락기 (누르면 미니게임 목록, tycoon-v2.js 「arcade」 시트)
     arcadeCab(b, SX(224), SZ(522), 0, PALETTE.pink, ARCADE_PICK);
     arcadeCab(b, SX(246), SZ(522), 0, PALETTE.lavender, ARCADE_PICK);
-    vending(b, SX(270), SZ(522), 0, PALETTE.pink);
-    b.add("box", "std", PALETTE.mint, SX(292), 0.5, SZ(524), 0.7, 1.0, 0.6);
-    b.add("box", "glow", PALETTE.butter, SX(292), 0.75, SZ(524) + 0.31, 0.4, 0.2, 0.02);
+    vending(b, SX(270), SZ(522), 0, PALETTE.pink, FIXED_PROP);
+    b.add("box", "std", PALETTE.mint, SX(292), 0.5, SZ(524), 0.7, 1.0, 0.6, 0, 0, 0, FIXED_PROP);
+    b.add("box", "glow", PALETTE.butter, SX(292), 0.75, SZ(524) + 0.31, 0.4, 0.2, 0.02, 0, 0, 0, FIXED_PROP);
     // 오른쪽 대기 라운지
-    sofa(b, SX(690), SZ(352), 3, PALETTE.lavender);
-    coffeeTable(b, SX(690), SZ(378), PALETTE.pink);
+    sofa(b, SX(690), SZ(352), 3, PALETTE.lavender, 0, FIXED_PROP);
+    coffeeTable(b, SX(690), SZ(378), PALETTE.pink, FIXED_PROP);
     // 매점 셀프바 (COUNTER_BOX 오른쪽)
-    shelfRack(b, SX(660), SZ(458), 1.8, 0);
-    shelfRack(b, SX(692), SZ(458), 1.8, 0, ["#F6C9A8", "#F4A7B9", PALETTE.butter]);
-    b.add("box", "std", PALETTE.cream, SX(724), 0.5, SZ(456), 1.6, 1.0, 0.8);
-    b.add("box", "std", PALETTE.plum, SX(722), 1.2, SZ(456), 1.0, 0.5, 0.6);
-    b.add("box", "glow", "#FFE6A8", SX(722), 1.2, SZ(456) + 0.31, 0.6, 0.32, 0.02);
-    b.add("cyl", "std", PALETTE.cream, SX(756), 0.55, SZ(458), 0.6, 1.1, 0.6);
-    b.add("cyl", "glass", "#BFE6F5", SX(756), 1.35, SZ(458), 0.5, 0.6, 0.5);
-    b.add("cyl", "std", PALETTE.lavender, SX(756), 0.5, SZ(496), 0.5, 1.0, 0.5);
-    for (let i = 0; i < 3; i++) b.add("box", "std", [PALETTE.mint, PALETTE.butter, PALETTE.pink][i], SX(652) + i * 0.62, 0.35, SZ(512), 0.55, 0.7, 0.6);
+    shelfRack(b, SX(660), SZ(458), 1.8, 0, undefined, FIXED_PROP);
+    shelfRack(b, SX(692), SZ(458), 1.8, 0, ["#F6C9A8", "#F4A7B9", PALETTE.butter], FIXED_PROP);
+    b.add("box", "std", PALETTE.cream, SX(724), 0.5, SZ(456), 1.6, 1.0, 0.8, 0, 0, 0, FIXED_PROP);
+    b.add("box", "std", PALETTE.plum, SX(722), 1.2, SZ(456), 1.0, 0.5, 0.6, 0, 0, 0, FIXED_PROP);
+    b.add("box", "glow", "#FFE6A8", SX(722), 1.2, SZ(456) + 0.31, 0.6, 0.32, 0.02, 0, 0, 0, FIXED_PROP);
+    b.add("cyl", "std", PALETTE.cream, SX(756), 0.55, SZ(458), 0.6, 1.1, 0.6, 0, 0, 0, FIXED_PROP);
+    b.add("cyl", "glass", "#BFE6F5", SX(756), 1.35, SZ(458), 0.5, 0.6, 0.5, 0, 0, 0, FIXED_PROP);
+    b.add("cyl", "std", PALETTE.lavender, SX(756), 0.5, SZ(496), 0.5, 1.0, 0.5, 0, 0, 0, FIXED_PROP);
+    for (let i = 0; i < 3; i++) b.add("box", "std", [PALETTE.mint, PALETTE.butter, PALETTE.pink][i], SX(652) + i * 0.62, 0.35, SZ(512), 0.55, 0.7, 0.6, 0, 0, 0, FIXED_PROP);
 
     // 매점 — 동선 한 줄: 계산대(서쪽 입구 옆) → 입구 → 조리 위치 → 바로 앞 스토브.
     //   북쪽: 홀을 보는 픽업 카운터(손님은 여기서 안을 들여다본다) · 서쪽 끝: POS 계산대
@@ -3319,67 +3461,67 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const counterPick = { kind: "counter" };
     const kx = (px) => SX(px), kz = (py) => SZ(py);
     // 주방 안 통로 고무 매트 (보스가 서는 줄)
-    b.add("box", "std", "#EADCE6", kx(cb.x + 24), 0.014, kz(cb.y + 24), 2.9, 0.012, 0.86);
-    for (let i = 0; i < 6; i++) b.add("box", "std", "#DCCAD8", kx(cb.x + 2) + 0.25 + i * 0.48, 0.022, kz(cb.y + 24), 0.06, 0.008, 0.7);
+    b.add("box", "std", "#EADCE6", kx(cb.x + 24), 0.014, kz(cb.y + 24), 2.9, 0.012, 0.86, 0, 0, 0, counterPick);
+    for (let i = 0; i < 6; i++) b.add("box", "std", "#DCCAD8", kx(cb.x + 2) + 0.25 + i * 0.48, 0.022, kz(cb.y + 24), 0.06, 0.008, 0.7, 0, 0, 0, counterPick);
     // 픽업 카운터 (북쪽, x cb.x+16 ~ 끝) — 홀 쪽 앞판 + 파스텔 줄무늬
     const pcx = (cb.x + 16 + cb.x + cb.w) / 2, pcw = (cb.w - 16) / TILE, pcz = kz(cb.y) + 0.47;
     softShadow(b, kx(pcx), pcz, pcw + 0.4, 1.4);
     b.add("box", "std", PALETTE.lavender, kx(pcx), 0.5, pcz, pcw, 1.0, 0.9, 0, 0, 0, counterPick);
     b.add("box", "std", PALETTE.cream, kx(pcx), 1.04, pcz, pcw + 0.2, 0.08, 1.05, 0, 0, 0, counterPick);
-    b.add("box", "std", "#B7A2D6", kx(pcx), 0.5, pcz - 0.46, pcw - 0.1, 0.7, 0.02);
-    for (let i = 0; i < 4; i++) b.add("box", "std", [PALETTE.pink, PALETTE.butter, PALETTE.mint, "#A8CCE6"][i], kx(pcx) - pcw / 2 + 1.2 + i * (pcw - 2.4) / 3, 0.5, pcz - 0.475, 0.5, 0.5, 0.02);
+    b.add("box", "std", "#B7A2D6", kx(pcx), 0.5, pcz - 0.46, pcw - 0.1, 0.7, 0.02, 0, 0, 0, counterPick);
+    for (let i = 0; i < 4; i++) b.add("box", "std", [PALETTE.pink, PALETTE.butter, PALETTE.mint, "#A8CCE6"][i], kx(pcx) - pcw / 2 + 1.2 + i * (pcw - 2.4) / 3, 0.5, pcz - 0.475, 0.5, 0.5, 0.02, 0, 0, 0, counterPick);
     // 픽업대 위: 쟁반(음식이 나오는 곳) + 호출벨 · 나온 라면 · 음료 · 메뉴 스탠드
-    b.add("box", "plush", "#E9DCCB", kx(cb.x + 64), 1.1, pcz, 1.5, 0.04, 0.66);
-    b.add("box", "plush", "#D9C7B2", kx(cb.x + 64), 1.115, pcz, 1.36, 0.012, 0.52);
-    b.add("cyl", "std", PALETTE.plum, kx(cb.x + 88), 1.1, pcz + 0.12, 0.26, 0.04, 0.26);
-    b.add("ball", "std", PALETTE.butter, kx(cb.x + 88), 1.14, pcz + 0.12, 0.22, 0.14, 0.22);
-    b.add("cyl", "std", "#F7A889", kx(cb.x + 56), 1.2, pcz, 0.4, 0.24, 0.4);
-    b.add("cyl", "std", "#FFF3CF", kx(cb.x + 56), 1.33, pcz, 0.32, 0.03, 0.32);
-    b.add("cyl", "plush", "#A8CCE6", kx(cb.x + 72), 1.2, pcz + 0.1, 0.16, 0.26, 0.16);
-    b.add("box", "std", PALETTE.cream, kx(cb.x + 112), 1.3, pcz, 0.8, 0.44, 0.08, 0, -0.25);
-    b.add("box", "std", PALETTE.butter, kx(cb.x + 112), 1.32, pcz - 0.05, 0.64, 0.3, 0.02, 0, -0.25);
-    b.add("ball", "std", "#F6C9A8", kx(cb.x + 140), 1.2, pcz, 0.42, 0.24, 0.42);
+    b.add("box", "plush", "#E9DCCB", kx(cb.x + 64), 1.1, pcz, 1.5, 0.04, 0.66, 0, 0, 0, counterPick);
+    b.add("box", "plush", "#D9C7B2", kx(cb.x + 64), 1.115, pcz, 1.36, 0.012, 0.52, 0, 0, 0, counterPick);
+    b.add("cyl", "std", PALETTE.plum, kx(cb.x + 88), 1.1, pcz + 0.12, 0.26, 0.04, 0.26, 0, 0, 0, counterPick);
+    b.add("ball", "std", PALETTE.butter, kx(cb.x + 88), 1.14, pcz + 0.12, 0.22, 0.14, 0.22, 0, 0, 0, counterPick);
+    b.add("cyl", "std", "#F7A889", kx(cb.x + 56), 1.2, pcz, 0.4, 0.24, 0.4, 0, 0, 0, counterPick);
+    b.add("cyl", "std", "#FFF3CF", kx(cb.x + 56), 1.33, pcz, 0.32, 0.03, 0.32, 0, 0, 0, counterPick);
+    b.add("cyl", "plush", "#A8CCE6", kx(cb.x + 72), 1.2, pcz + 0.1, 0.16, 0.26, 0.16, 0, 0, 0, counterPick);
+    b.add("box", "std", PALETTE.cream, kx(cb.x + 112), 1.3, pcz, 0.8, 0.44, 0.08, 0, -0.25, 0, counterPick);
+    b.add("box", "std", PALETTE.butter, kx(cb.x + 112), 1.32, pcz - 0.05, 0.64, 0.3, 0.02, 0, -0.25, 0, counterPick);
+    b.add("ball", "std", "#F6C9A8", kx(cb.x + 140), 1.2, pcz, 0.42, 0.24, 0.42, 0, 0, 0, counterPick);
     // POS 계산대 (서쪽 끝, 입구 옆 — 화면은 줄 선 손님 쪽 서쪽을 본다)
     const posX = kx(cb.x + 8), posZ = kz(cb.y + 8);
     softShadow(b, posX, posZ, 1.3, 1.3);
     b.add("box", "std", PALETTE.lavender, posX, 0.5, posZ, 1.0, 1.0, 1.0, 0, 0, 0, counterPick);
     b.add("box", "std", PALETTE.cream, posX, 1.04, posZ, 1.12, 0.08, 1.12, 0, 0, 0, counterPick);
     b.add("box", "std", PALETTE.plum, posX + 0.1, 1.28, posZ, 0.36, 0.36, 0.5, 0, 0, 0, counterPick);
-    b.add("box", "glow", PALETTE.mint, posX - 0.09, 1.32, posZ, 0.02, 0.24, 0.4);
-    b.add("box", "std", "#F28B9B", posX - 0.3, 1.12, posZ + 0.28, 0.24, 0.06, 0.2);
+    b.add("box", "glow", PALETTE.mint, posX - 0.09, 1.32, posZ, 0.02, 0.24, 0.4, 0, 0, 0, counterPick);
+    b.add("box", "std", "#F28B9B", posX - 0.3, 1.12, posZ + 0.28, 0.24, 0.06, 0.2, 0, 0, 0, counterPick);
     // POS 뒤 세로 요금판 (계산하는 끝 = 높은 판, 음식 나오는 곳 = 낮은 쟁반으로 높낮이 구분)
     const boardX = posX + 0.36, boardZ = posZ - 0.44;
-    b.add("cyl", "std", PALETTE.cream, boardX, 1.62, boardZ, 0.08, 1.16, 0.08);
+    b.add("cyl", "std", PALETTE.cream, boardX, 1.62, boardZ, 0.08, 1.16, 0.08, 0, 0, 0, counterPick);
     b.add("box", "std", PALETTE.plum, boardX, 2.42, boardZ, 1.0, 0.78, 0.07, 0, 0, 0, counterPick);
-    b.add("box", "glow", "#FFF3DA", boardX, 2.42, boardZ + 0.04, 0.86, 0.64, 0.01);
+    b.add("box", "glow", "#FFF3DA", boardX, 2.42, boardZ + 0.04, 0.86, 0.64, 0.01, 0, 0, 0, counterPick);
     for (let i = 0; i < 3; i++) {
       const ry = 2.62 - i * 0.2;
-      b.add("box", "std", [PALETTE.mint, PALETTE.butter, PALETTE.pink][i], boardX - 0.22, ry, boardZ + 0.05, 0.3, 0.09, 0.01);
-      b.add("box", "std", "#CFC6D8", boardX + 0.2, ry, boardZ + 0.05, 0.34, 0.05, 0.01);
+      b.add("box", "std", [PALETTE.mint, PALETTE.butter, PALETTE.pink][i], boardX - 0.22, ry, boardZ + 0.05, 0.3, 0.09, 0.01, 0, 0, 0, counterPick);
+      b.add("box", "std", "#CFC6D8", boardX + 0.2, ry, boardZ + 0.05, 0.34, 0.05, 0.01, 0, 0, 0, counterPick);
     }
     // 조리 라인 (남쪽): 긴 작업대 + 스토브 3구(STOVE_POINT) + 도마 + 라면 진열
     const lineX0 = cb.x + 16, lineX1 = cb.x + 136, lz = kz(cb.y + 52);
     const lcx = kx((lineX0 + lineX1) / 2), lw = (lineX1 - lineX0) / TILE;
     softShadow(b, lcx, lz, lw + 0.4, 1.5);
-    b.add("box", "std", PALETTE.cream, lcx, 0.47, lz, lw, 0.94, 1.1);
-    b.add("box", "std", "#DDE3EA", lcx, 0.97, lz, lw + 0.08, 0.06, 1.16);
-    b.add("box", "std", "#EFE3D3", lcx, 0.45, lz - 0.56, lw - 0.3, 0.6, 0.02);
+    b.add("box", "std", PALETTE.cream, lcx, 0.47, lz, lw, 0.94, 1.1, 0, 0, 0, counterPick);
+    b.add("box", "std", "#DDE3EA", lcx, 0.97, lz, lw + 0.08, 0.06, 1.16, 0, 0, 0, counterPick);
+    b.add("box", "std", "#EFE3D3", lcx, 0.45, lz - 0.56, lw - 0.3, 0.6, 0.02, 0, 0, 0, counterPick);
     for (let i = 0; i < 3; i++) {
       const sx = kx(STOVE_POINT.x) - 0.62 + i * 0.62;
-      b.add("cyl", "std", PALETTE.plum, sx, 1.02, lz, 0.46, 0.04, 0.46);
-      b.add("cyl", "std", "#F7A889", sx, 1.14, lz, 0.38, 0.2, 0.38);
+      b.add("cyl", "std", PALETTE.plum, sx, 1.02, lz, 0.46, 0.04, 0.46, 0, 0, 0, counterPick);
+      b.add("cyl", "std", "#F7A889", sx, 1.14, lz, 0.38, 0.2, 0.38, 0, 0, 0, counterPick);
     }
-    b.add("box", "std", "#E8C9A0", kx(cb.x + 88), 1.02, lz, 1.0, 0.05, 0.62);
-    b.add("ball", "std", PALETTE.leaf, kx(cb.x + 84), 1.08, lz, 0.2, 0.1, 0.2);
+    b.add("box", "std", "#E8C9A0", kx(cb.x + 88), 1.02, lz, 1.0, 0.05, 0.62, 0, 0, 0, counterPick);
+    b.add("ball", "std", PALETTE.leaf, kx(cb.x + 84), 1.08, lz, 0.2, 0.1, 0.2, 0, 0, 0, counterPick);
     // 컵라면 탑 (작업대 위, 낮게 — 보스를 가리지 않게)
     for (let i = 0; i < 6; i++) {
       const col = ["#F28B9B", "#F7D478", "#F6C9A8"][i % 3];
-      b.add("cyl", "plush", col, kx(cb.x + 110) + (i % 3) * 0.34, 1.12 + Math.floor(i / 3) * 0.26, lz + (i >= 3 ? 0.05 : 0.2), 0.28, 0.24, 0.28);
+      b.add("cyl", "plush", col, kx(cb.x + 110) + (i % 3) * 0.34, 1.12 + Math.floor(i / 3) * 0.26, lz + (i >= 3 ? 0.05 : 0.2), 0.28, 0.24, 0.28, 0, 0, 0, counterPick);
     }
     // 유리 냉장고 (동쪽 끝 · 앞을 보고 음료가 보이게)
-    glassFridge(b, kx(cb.x + 158), kz(cb.y + 56), 0);
+    glassFridge(b, kx(cb.x + 158), kz(cb.y + 56), 0, counterPick);
     softShadow(b, kx(cb.x + 158), kz(cb.y + 56), 1.3, 1.0);
-    plant(b, kx(cb.x + 160), kz(cb.y + 26), 0.6);
+    plant(b, kx(cb.x + 160), kz(cb.y + 26), 0.6, false, counterPick);
     pendantLamp(b, kx(cb.x + 24), kz(cb.y + 30));
     pendantLamp(b, kx(cb.x + 88), kz(cb.y + 30));
 
@@ -4115,15 +4257,19 @@ export function createTycoonRenderer(canvas, opts = {}) {
     dynBatch.pickables(pickList);
     const hits = raycaster.intersectObjects(pickList, false);
     const state = lastState;
+    let fixedFallback = null;
     for (const hit of hits) {
       const part = hit.object.userData.part;
       const pick = part?.picks[hit.instanceId];
       if (!pick) continue;
       if (furnitureOnly) {
         if (pick.kind === "furniture") return pick;
+        if (!fixedFallback && (pick.kind === "fixed_prop" || pick.kind === "counter" || pick.kind === "arcade")) {
+          fixedFallback = pick;
+        }
         continue;
       }
-      if (pick.kind === "furniture") continue;
+      if (pick.kind === "furniture" || pick.kind === "fixed_prop") continue;
       if (pick.kind === "seat") {
         const ss = state?.seatStates?.[pick.seatId];
         if (ss?.need || (ss?.dirty && !ss?.occupantId)) return { kind: "seat-task", seatId: pick.seatId };
@@ -4143,7 +4289,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       return pick;
     }
-    return null;
+    return furnitureOnly ? fixedFallback : null;
   }
 
   function drawBossPortrait() {

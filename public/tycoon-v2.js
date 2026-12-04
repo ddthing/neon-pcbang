@@ -1,7 +1,7 @@
 // 길모퉁이 PC방 타이쿤 v2 — Interactive Controller, Free-Pan Camera, Bottom Sheets, Cloud Save & Reset
 import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode, isCosmeticUnlocked } from "./tycoon-wardrobe.mjs";
 import {
-  WORLD_W, WORLD_H, TILE, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
+  WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimAttendance,
@@ -50,7 +50,10 @@ import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocu
 import {
   FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
 } from "./tycoon-interior.mjs";
-import { createTycoonRenderer, createChibiPreview, lookForStaff, GAME_SCREEN, drawBodyPattern, drawCuteFace } from "./tycoon-renderer.js";
+import {
+  createTycoonRenderer, createChibiPreview, createFurniturePreview, renderFurnitureDataUrl,
+  lookForStaff, GAME_SCREEN, drawBodyPattern, drawCuteFace,
+} from "./tycoon-renderer.js";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
@@ -343,11 +346,66 @@ const ACC_PRESETS = [
   { label: "꿈나라 요정 날개", headset: 0, accessory: 10 },
 ];
 
+const CHIBI_URL_CACHE = new Map();
+let CHIBI_CACHE_CANVAS = null;
+let CHIBI_CACHE_PREV = null;
+
+/** 아바타 코드+포즈별 3D 치비 스냅샷을 1회만 렌더하고 Data URL로 캐시한다. */
+function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128 } = {}) {
+  const safeCode = code || DEFAULT_AVATAR;
+  const key = `${safeCode}|${role}|${catBoss ? 1 : 0}|${dir}|${framing}|${w}x${h}`;
+  const hit = CHIBI_URL_CACHE.get(key);
+  if (hit) return hit;
+  if (typeof document === "undefined") return "";
+  if (!CHIBI_CACHE_CANVAS) {
+    CHIBI_CACHE_CANVAS = document.createElement("canvas");
+    CHIBI_CACHE_CANVAS.width = w;
+    CHIBI_CACHE_CANVAS.height = h;
+    CHIBI_CACHE_PREV = createChibiPreview(CHIBI_CACHE_CANVAS);
+  } else if (CHIBI_CACHE_CANVAS.width !== w || CHIBI_CACHE_CANVAS.height !== h) {
+    CHIBI_CACHE_CANVAS.width = w;
+    CHIBI_CACHE_CANVAS.height = h;
+  }
+  CHIBI_CACHE_PREV.render(safeCode, { role, catBoss, dir, pose: "idle", framing });
+  const url = CHIBI_CACHE_CANVAS.toDataURL("image/png");
+  CHIBI_URL_CACHE.set(key, url);
+  return url;
+}
+
 const NEIGHBOR_SHOPS = [
-  { id: "nb-star", shop_name: "별빛골목 PC방", owner_name: "루나", level: 4, rep: 4.8, spec: "16석 커플·길드석 운영 중", snack: "김치 컵라면" },
-  { id: "nb-mint", shop_name: "민트초코 e스포츠", owner_name: "민트", level: 6, rep: 4.9, spec: "25석 풀옵션 파티 라운지", snack: "아샷추 라지" },
-  { id: "nb-cozy", shop_name: "모퉁이 24시 본점", owner_name: "코코", level: 3, rep: 4.5, spec: "1인 집중 부스 방음 특화", snack: "치즈볶이" },
-  { id: "nb-honey", shop_name: "꿀밤 라면카페", owner_name: "달곰", level: 5, rep: 4.7, spec: "매점 전 레시피 Lv.5 달성", snack: "바삭 붕어빵" },
+  {
+    id: "nb-star", shop_name: "별빛골목 PC방", owner_name: "루나",
+    avatar: "10043101", title: "골목 단골손님", level: 4, rep: 4.8,
+    spec: "16석 커플·길드석 운영 중", snack: "김치 컵라면",
+    guestbook: [
+      { id: "nb-star-1", author: "하늘곰", avatar: "20019301", title: "라면 마스터", level: 5, stars: 5, note: "커플석 모니터 색감 좋고 라면 국물이 끝내줘요!", minsAgo: 42, likes: 3 },
+      { id: "nb-star-2", author: "모카", avatar: "02354100", title: "초보 사장님", level: 2, stars: 5, note: "조명 따뜻해서 밤샘하기 좋아요.", minsAgo: 310, likes: 1 },
+    ],
+  },
+  {
+    id: "nb-mint", shop_name: "민트초코 e스포츠", owner_name: "민트",
+    avatar: "80022700", title: "체인점 킬러", level: 6, rep: 4.9,
+    spec: "25석 풀옵션 파티 라운지", snack: "아샷추 라지",
+    guestbook: [
+      { id: "nb-mint-1", author: "보리냥", avatar: "1002f404", title: "길모퉁이 재벌", level: 8, stars: 5, note: "프레임 드롭 1도 없이 팀전 쾌적하게 했어요!", minsAgo: 18, likes: 5 },
+    ],
+  },
+  {
+    id: "nb-cozy", shop_name: "모퉁이 24시 본점", owner_name: "코코",
+    avatar: "30035103", title: "초보 사장님", level: 3, rep: 4.5,
+    spec: "1인 집중 부스 방음 특화", snack: "치즈볶이",
+    guestbook: [
+      { id: "nb-cozy-1", author: "쪼꼬미", avatar: "70001400", title: "심야의 제왕", level: 7, stars: 5, note: "1인실 방음 잘 돼서 혼자 게임하기 최고예요.", minsAgo: 125, likes: 2 },
+    ],
+  },
+  {
+    id: "nb-honey", shop_name: "꿀밤 라면카페", owner_name: "달곰",
+    avatar: "200b6301", title: "라면 마스터", level: 5, rep: 4.7,
+    spec: "매점 전 레시피 Lv.5 달성", snack: "바삭 붕어빵",
+    guestbook: [
+      { id: "nb-honey-1", author: "루나", avatar: "10043101", title: "골목 단골손님", level: 4, stars: 5, note: "붕어빵 굽는 냄새 때문에 매번 두 개씩 시켜요.", minsAgo: 780, likes: 4 },
+    ],
+  },
 ];
 
 function createFallbackRenderer() {
@@ -512,6 +570,7 @@ function initTycoonV2() {
   let activeNpc = null;
   let wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
   let wardrobeDir = "down";
+  let dressroomCat = "outfit";
   let audioCtx = null;
   let ledgerOpen = false;
   let cookSession = null;
@@ -1012,6 +1071,12 @@ function initTycoonV2() {
     renderTaskbar();
     if (activeNpc) renderDlgWhy(activeNpc);
     renderHudPortrait();
+    const profDot = document.getElementById("tv2-profile-dot");
+    if (profDot) {
+      const showDot = (state.meta?.perks?.points || 0) > 0 || !state.meta?.hints?.profileSeen;
+      profDot.hidden = !showDot;
+      profDot.classList.toggle("is-new", showDot);
+    }
   }
 
   let lastTaskKey = "";
@@ -1194,11 +1259,13 @@ function initTycoonV2() {
     wrap.hidden = false;
     renderHud();
   }
+  let pendingPatchNotes = false;
   function hideNotice() {
     noticeOpen = false;
     const wrap = document.getElementById("tv2-notice");
     if (wrap) wrap.hidden = true;
     renderHud();
+    if (pendingPatchNotes) setTimeout(() => { if (pendingPatchNotes) openPatchNotesModal({ force: false }); }, 150);
   }
 
   function replaceState(next) {
@@ -1309,13 +1376,24 @@ function initTycoonV2() {
     }
     if (activeNpc) closeDialogue();
     if (tabId === "wardrobe") wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
+    if (tabId === "profile") {
+      if (!state.meta.hints) state.meta.hints = {};
+      if (!state.meta.hints.profileSeen) {
+        state.meta.hints.profileSeen = true;
+        persistLocalSave(state);
+        renderHud();
+      }
+    }
     activeTab = tabId;
     document.getElementById("tv2-sheet-settings").hidden = tabId === "settings";
     document.querySelectorAll("[data-tab]").forEach((t) => {
       t.setAttribute("aria-selected", String(t.dataset.tab === tabId));
     });
     const sheet = document.getElementById("tv2-sheet");
-    if (sheet) sheet.hidden = false;
+    if (sheet) {
+      sheet.classList.toggle("is-dressroom", tabId === "wardrobe");
+      sheet.hidden = false;
+    }
     syncBackdrop();
     renderHud();
     renderSheet();
@@ -1328,8 +1406,12 @@ function initTycoonV2() {
     idleChibi?.stop();
     activeTab = null;
     document.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-selected", "false"));
+    idleChibi?.stop();
     const sheet = document.getElementById("tv2-sheet");
-    if (sheet) sheet.hidden = true;
+    if (sheet) {
+      sheet.hidden = true;
+      sheet.classList.remove("is-dressroom");
+    }
     if (reopenOnboardingAfterSheet) {
       reopenOnboardingAfterSheet = false;
       const onbEl = document.getElementById("tv2-onboarding");
@@ -1363,9 +1445,173 @@ function initTycoonV2() {
     renderHud();
   }
 
+  function findInitialFurnitureTile(itemId, rot = 0) {
+    const cols = Math.round(WORLD_W / TILE);
+    const rows = Math.round(WORLD_H / TILE);
+    const searchFrom = (cx, cy) => {
+      for (let r = 0; r <= 18; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            const tx = cx + dx, ty = cy + dy;
+            if (tx < 2 || ty < 5 || tx > cols - 3 || ty > rows - 3) continue;
+            if (!furniturePlacementIssue(state, itemId, tx, ty, { rot })) return { tx, ty };
+          }
+        }
+      }
+      return null;
+    };
+    const bx = Math.max(4, Math.min(cols - 5, Math.round((state.boss?.x ?? WORLD_W * 0.52) / TILE)));
+    const by = Math.max(6, Math.min(rows - 4, Math.round((state.boss?.y ?? WORLD_H * 0.56) / TILE)));
+    return searchFrom(bx, by) || searchFrom(25, 19) || { tx: bx, ty: by };
+  }
+
   function selectFurniture(itemId = null) {
-    Object.assign(decoration, { itemId, uid: null, action: itemId ? "place" : "browse", tile: null, hover: null, rot: 0, preview: null });
+    Object.assign(decoration, {
+      itemId,
+      uid: null,
+      action: itemId ? "place" : "browse",
+      tile: itemId ? findInitialFurnitureTile(itemId, 0) : null,
+      hover: null,
+      rot: 0,
+      preview: null,
+    });
     renderBuildBar();
+  }
+
+  function openFurniturePreviewModal(item) {
+    if (!item) return;
+    document.querySelector(".tv2-furn-modal-backdrop")?.remove();
+    const back = document.createElement("div");
+    back.className = "tv2-furn-modal-backdrop";
+    back.setAttribute("role", "dialog");
+    back.setAttribute("aria-modal", "true");
+    back.setAttribute("aria-label", `${item.name} 3D 미리보기`);
+
+    const card = document.createElement("div");
+    card.className = "tv2-card tv2-furn-modal";
+
+    const head = document.createElement("div");
+    head.className = "tv2-furn-modal-head";
+    const hTitle = document.createElement("strong");
+    hTitle.textContent = `${item.name} (${item.w}×${item.h}칸)`;
+    const closeX = document.createElement("button");
+    closeX.type = "button";
+    closeX.className = "tv2-mini-btn";
+    closeX.setAttribute("aria-label", "미리보기 닫기");
+    closeX.textContent = "×";
+    head.append(hTitle, closeX);
+
+    const stage = document.createElement("div");
+    stage.className = "tv2-furn-modal-stage";
+    const cvs = document.createElement("canvas");
+    cvs.width = 320;
+    cvs.height = 220;
+    cvs.setAttribute("aria-hidden", "true");
+    const dragHint = mk("small", "tv2-furn-modal-hint", "드래그해서 돌려볼 수 있어요");
+    stage.append(cvs, dragHint);
+
+    let rot = 0;
+    let yaw = 0;
+    let withBoss = false;
+    const prev = createFurniturePreview(cvs);
+    const draw = () => {
+      prev.render({
+        itemId: item.id,
+        seasonIndex: state.seasonIndex || 0,
+        rot,
+        yaw,
+        withBoss,
+        bossCode: state.avatar,
+        catBoss: bossSkin(state) === "cat",
+      });
+    };
+
+    const ctrls = document.createElement("div");
+    ctrls.className = "tv2-furn-modal-ctrls";
+    const rL = document.createElement("button");
+    rL.type = "button"; rL.className = "tv2-mini-btn"; rL.setAttribute("aria-label", "왼쪽으로 90도 회전");
+    rL.append(iconEl("arrow_l", 1));
+    rL.addEventListener("click", () => { rot = (rot + 3) % 4; draw(); });
+    const rR = document.createElement("button");
+    rR.type = "button"; rR.className = "tv2-mini-btn"; rR.setAttribute("aria-label", "오른쪽으로 90도 회전");
+    rR.append(iconEl("arrow_r", 1));
+    rR.addEventListener("click", () => { rot = (rot + 1) % 4; draw(); });
+    const scaleBtn = document.createElement("button");
+    scaleBtn.type = "button";
+    scaleBtn.className = "tv2-btn";
+    scaleBtn.setAttribute("aria-pressed", "false");
+    setIconLabel(scaleBtn, "owner", "사장님 크기 비교");
+    scaleBtn.addEventListener("click", () => {
+      withBoss = !withBoss;
+      scaleBtn.classList.toggle("is-mint", withBoss);
+      scaleBtn.setAttribute("aria-pressed", String(withBoss));
+      draw();
+    });
+    ctrls.append(rL, rR, scaleBtn);
+
+    let dragStart = null;
+    cvs.addEventListener("pointerdown", (e) => {
+      dragStart = { x: e.clientX, yaw };
+      try { cvs.setPointerCapture(e.pointerId); } catch {}
+    });
+    cvs.addEventListener("pointermove", (e) => {
+      if (!dragStart) return;
+      yaw = dragStart.yaw + (e.clientX - dragStart.x) * 0.014;
+      draw();
+    });
+    const endDrag = () => { dragStart = null; };
+    cvs.addEventListener("pointerup", endDrag);
+    cvs.addEventListener("pointercancel", endDrag);
+
+    const metaRow = document.createElement("div");
+    metaRow.className = "tv2-stat-row";
+    metaRow.append(mk("span", "tv2-stat-chip", `${item.cost}G`), mk("span", "tv2-stat-chip", `+데코 ${item.decor}`));
+    if (Array.isArray(item.stats)) {
+      for (const st of item.stats) metaRow.append(mk("span", "tv2-stat-chip", st));
+    }
+    const desc = mk("p", "tv2-pl-note", item.desc);
+
+    const actions = document.createElement("div");
+    actions.className = "tv2-build-actions";
+    const unlockedItem = isFurnitureUnlocked(state, item);
+    const coupons = state.meta?.coupons || 0;
+    const placeBtn = document.createElement("button");
+    placeBtn.type = "button";
+    placeBtn.className = "tv2-btn is-mint";
+    if (!unlockedItem) {
+      const src = ACHIEVEMENTS.find((a) => a.reward?.id === item.id || a.reward?.also?.id === item.id);
+      placeBtn.textContent = src ? `업적 보상 · ${src.cat === "hidden" ? "???" : src.title}` : "업적 보상";
+      placeBtn.disabled = true;
+    } else {
+      placeBtn.textContent = coupons ? "쿠폰으로 무료 배치" : "바닥에 배치하기";
+      placeBtn.disabled = (!coupons && state.gold < item.cost) || state.activeFloor === 2;
+    }
+
+    const closeModal = () => {
+      document.removeEventListener("keydown", onKey);
+      prev.dispose();
+      back.remove();
+    };
+    const onKey = (e) => { if (e.key === "Escape") closeModal(); };
+    document.addEventListener("keydown", onKey);
+    closeX.addEventListener("click", closeModal);
+    back.addEventListener("click", (e) => { if (e.target === back) closeModal(); });
+    placeBtn.addEventListener("click", () => {
+      closeModal();
+      enterBuildMode(item.id);
+    });
+    const dismissBtn = document.createElement("button");
+    dismissBtn.type = "button";
+    dismissBtn.className = "tv2-btn";
+    dismissBtn.textContent = "닫기";
+    dismissBtn.addEventListener("click", closeModal);
+    actions.append(dismissBtn, placeBtn);
+
+    card.append(head, stage, ctrls, metaRow, desc, actions);
+    back.append(card);
+    (rootEl || document.body).append(back);
+    draw();
   }
 
   function furnitureDraft(tile) {
@@ -1428,7 +1674,16 @@ function initTycoonV2() {
       tray.setAttribute("aria-label", "가구 목록");
       for (const def of FURNITURE_CATALOG) {
         if (!isFurnitureUnlocked(state, def)) continue;
-        const entry = mkBtn(def.name, def.id === itemId ? "is-mint" : "", () => selectFurniture(def.id));
+        const entry = mkBtn("", def.id === itemId ? "is-mint" : "", () => selectFurniture(def.id));
+        const imgUrl = renderFurnitureDataUrl(def.id, { seasonIndex: state.seasonIndex || 0, w: 64, h: 48 });
+        if (imgUrl) {
+          const thumb = document.createElement("img");
+          thumb.className = "tv2-tray-thumb";
+          thumb.src = imgUrl;
+          thumb.alt = "";
+          entry.append(thumb);
+        }
+        entry.append(mk("span", null, def.name));
         entry.setAttribute("aria-pressed", String(def.id === itemId));
         tray.append(entry);
       }
@@ -1565,7 +1820,7 @@ function initTycoonV2() {
     const title = document.getElementById("tv2-sheet-title");
     const body = document.getElementById("tv2-sheet-body");
     if (!title || !body || !activeTab) return;
-    if (activeTab !== "wardrobe") idleChibi?.stop();
+    if (activeTab !== "wardrobe" && activeTab !== "profile") idleChibi?.stop();
     body.replaceChildren();
 
     if (activeTab === "build") {
@@ -1645,6 +1900,20 @@ function initTycoonV2() {
           ? `<div class="tv2-stat-row">${item.stats.map((s) => `<span class="tv2-stat-chip">${s}</span>`).join("")}</div>`
           : "";
         card.innerHTML = `<div class="tv2-item-head"><span>${item.name}</span><span>${item.cost}G</span></div>${chipsHtml}<p>${item.desc} (+데코 ${item.decor})</p>`;
+        const thumbBtn = document.createElement("button");
+        thumbBtn.type = "button";
+        thumbBtn.className = "tv2-furn-thumb";
+        thumbBtn.setAttribute("aria-label", `${item.name} 3D 크게 보기`);
+        const thumbUrl = renderFurnitureDataUrl(item.id, { seasonIndex: state.seasonIndex || 0, w: 160, h: 112 });
+        if (thumbUrl) {
+          const thumbImg = document.createElement("img");
+          thumbImg.src = thumbUrl;
+          thumbImg.alt = "";
+          thumbBtn.append(thumbImg);
+        }
+        thumbBtn.append(mk("span", "tv2-furn-thumb-tag", "3D 보기"));
+        thumbBtn.addEventListener("click", () => openFurniturePreviewModal(item));
+        card.prepend(thumbBtn);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn is-pink";
@@ -1877,168 +2146,10 @@ function initTycoonV2() {
       const managerLink = mkBtn("매니저 보기", "", () => grid.lastElementChild.scrollIntoView({ block: "nearest" }));
       body.append(managerLink, grid);
       for (const [cvs, typeId] of faces) paintChibi(cvs, state.avatar, { look: lookForStaff(typeId), dir: "down", pose: "idle", framing: "bust" }, 56, 56);
+    } else if (activeTab === "profile") {
+      renderProfileTab(title, body);
     } else if (activeTab === "wardrobe") {
-      setIconLabel(title, "owner", "사장님 정보 · 꾸미기", 1);
-      const top = document.createElement("div");
-      top.className = "tv2-wardrobe-top";
-      const stage = document.createElement("span");
-      stage.className = "tv2-wardrobe-stage";
-      const cvs = document.createElement("canvas");
-      cvs.id = "tv2-wardrobe-preview";
-      cvs.setAttribute("aria-hidden", "true");
-      stage.append(cvs);
-      const meta = document.createElement("div");
-      meta.className = "tv2-wardrobe-meta";
-      const rotRow = document.createElement("div");
-      rotRow.className = "tv2-dir-row";
-      const dirLabels = { down: "정면", right: "우측", up: "뒷모습", left: "좌측" };
-      for (const d of ["down", "right", "up", "left"]) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "tv2-mini-btn";
-        b.textContent = dirLabels[d];
-        b.setAttribute("aria-pressed", String(wardrobeDir === d));
-        b.addEventListener("click", () => { wardrobeDir = d; renderSheet(); });
-        rotRow.append(b);
-      }
-      const randBtn = document.createElement("button");
-      randBtn.type = "button";
-      randBtn.className = "tv2-btn is-pink";
-      setIconLabel(randBtn, "dice", "랜덤 스타일 적용");
-      randBtn.addEventListener("click", () => {
-        const unlockedAccs = AVATAR_WARDROBE.accessories.filter((a) => isCosmeticUnlocked(state, a));
-        const pickedAcc = unlockedAccs[Math.floor(Math.random() * unlockedAccs.length)]?.id ?? 0;
-        wardrobeCfg = {
-          skin: Math.floor(Math.random() * AVATAR_WARDROBE.skins.length),
-          hair: Math.floor(Math.random() * AVATAR_WARDROBE.hairs.length),
-          hairColor: Math.floor(Math.random() * AVATAR_WARDROBE.hairColors.length),
-          outfit: Math.floor(Math.random() * AVATAR_WARDROBE.outfits.length),
-          headset: Math.floor(Math.random() * AVATAR_WARDROBE.headsets.length),
-          accessory: pickedAcc,
-          pattern: Math.random() < 0.55 ? (1 + Math.floor(Math.random() * (AVATAR_WARDROBE.patterns.length - 1))) : 0,
-          expression: Math.floor(Math.random() * AVATAR_WARDROBE.expressions.length),
-        };
-        state.avatar = encodeAvatarCode(wardrobeCfg);
-        state.bossSkin = "custom";
-        persistLocalSave(state); renderHud(); renderSheet();
-      });
-      const catBtn = document.createElement("button");
-      catBtn.type = "button";
-      catBtn.className = "tv2-btn" + (bossSkin(state) === "cat" ? " is-mint" : "");
-      // 저장 키는 호환을 위해 "cat"을 유지하지만, 기본 사장님의 실제 모습은 토끼다.
-      setIconLabel(catBtn, "owner", bossSkin(state) === "cat" ? "기본 토끼 사장님 사용 중" : "기본 토끼 사장님으로 되돌리기");
-      catBtn.addEventListener("click", () => {
-        state.bossSkin = "cat";
-        persistLocalSave(state); renderHud(); renderSheet();
-      });
-      meta.append(rotRow, randBtn, catBtn);
-      top.append(stage, meta);
-      body.append(top);
-      const previewCode = encodeAvatarCode(wardrobeCfg);
-      const previewDir = wardrobeDir;
-      startIdleChibi(cvs, () => [previewCode, { role: "boss", catBoss: false, dir: previewDir, pose: "idle", framing: "full" }], 108, 144);
-
-      // 온보딩 캐릭터 생성창과 같은 5파츠 구조: 머리 / 몸통 / 몸 무늬 / 표정 / 악세사리
-      const commitWardrobe = () => {
-        const curAcc = AVATAR_WARDROBE.accessories[(wardrobeCfg.accessory || 0) % AVATAR_WARDROBE.accessories.length];
-        if (isCosmeticUnlocked(state, curAcc)) {
-          state.avatar = encodeAvatarCode(wardrobeCfg);
-        } else {
-          const prevAcc = normalizeAvatarCode(state.avatar, 0).accessory;
-          state.avatar = encodeAvatarCode({ ...wardrobeCfg, accessory: prevAcc });
-        }
-        state.bossSkin = "custom";
-        // 재렌더로 목록이 다시 만들어져도 누르던 파츠 줄이 화면에서 달아나지 않게 스크롤 유지
-        const keepScroll = body.scrollTop;
-        persistLocalSave(state); renderHud(); renderSheet();
-        body.scrollTop = keepScroll;
-      };
-      // 온보딩과 같은 줄 구성: [부위] [이전] [견본 + n/N] [다음] — 옵션 이름 글자 대신 보이는 견본
-      const addStepper = (label, text, index, total, onStep, visual = null) => {
-        const row = document.createElement("div");
-        row.className = "tv2-stepper";
-        const strong = document.createElement("strong");
-        strong.textContent = label;
-        const prev = document.createElement("button"); prev.type = "button"; prev.className = "tv2-mini-btn"; prev.append(iconEl("arrow_l", 1)); prev.setAttribute("aria-label", `${label} 이전`);
-        const next = document.createElement("button"); next.type = "button"; next.className = "tv2-mini-btn"; next.append(iconEl("arrow_r", 1)); next.setAttribute("aria-label", `${label} 다음`);
-        prev.addEventListener("click", () => { onStep(-1); commitWardrobe(); });
-        next.addEventListener("click", () => { onStep(1); commitWardrobe(); });
-        row.append(strong, prev, optionVisual(label, text, index, total, visual), next);
-        body.append(row);
-      };
-      const addListStepper = (label, key, list, visualOf = null) => {
-        const idx = (wardrobeCfg[key] || 0) % list.length;
-        addStepper(label, list[idx].name, idx, list.length, (delta) => {
-          wardrobeCfg[key] = ((wardrobeCfg[key] || 0) + delta + list.length) % list.length;
-        }, visualOf ? visualOf(list[idx]) : null);
-      };
-
-      // 머리: 종족 귀 + 사람 헤어를 한 줄로 (온보딩 HEAD_PRESETS 공유)
-      const headIdx = Math.max(0, HEAD_PRESETS.findIndex((p) => p.skin === wardrobeCfg.skin && (p.skin !== 0 || p.hair === wardrobeCfg.hair)));
-      const headSkin = AVATAR_WARDROBE.skins[HEAD_PRESETS[headIdx].skin % AVATAR_WARDROBE.skins.length];
-      addStepper("머리", HEAD_PRESETS[headIdx].label, headIdx, HEAD_PRESETS.length, (delta) => {
-        const nextHead = HEAD_PRESETS[(headIdx + delta + HEAD_PRESETS.length) % HEAD_PRESETS.length];
-        wardrobeCfg.skin = nextHead.skin;
-        wardrobeCfg.hair = nextHead.hair;
-      }, { kind: "color", color: headSkin?.base || "#eee" });
-      if (wardrobeCfg.skin === 0) addListStepper("머리색", "hairColor", AVATAR_WARDROBE.hairColors, (h) => ({ kind: "color", color: h.base }));
-      addListStepper("몸통", "outfit", AVATAR_WARDROBE.outfits, (o) => ({ kind: "color", color: o.hi || o.body }));
-
-      // 몸 무늬: 「없음」도 선택지 중 하나 (ON/OFF 토글 없음) · 견본 = 실제 몸에 감기는 무늬
-      const curOutfit = AVATAR_WARDROBE.outfits[(wardrobeCfg.outfit || 0) % AVATAR_WARDROBE.outfits.length];
-      addListStepper("몸 무늬", "pattern", AVATAR_WARDROBE.patterns, (p) => ({ kind: "pattern", pat: p.id, color: curOutfit.hi || curOutfit.body }));
-
-      addListStepper("표정", "expression", AVATAR_WARDROBE.expressions, (e) => ({ kind: "expression", expr: e.style, color: headSkin?.base || "#f7ecee" }));
-      addListStepper("모자", "headset", AVATAR_WARDROBE.headsets, (h) => ({ kind: "icon", icon: h.kind ? (HEADSET_ICONS[h.kind] || "hat_beret") : "none_slot", empty: !h.kind }));
-      addListStepper("악세사리", "accessory", AVATAR_WARDROBE.accessories, (a) => ({ kind: "icon", icon: ACCESSORY_ICONS[a.id] || "none_slot", empty: a.id === 0 }));
-      const viewedAcc = AVATAR_WARDROBE.accessories[(wardrobeCfg.accessory || 0) % AVATAR_WARDROBE.accessories.length];
-      if (!isCosmeticUnlocked(state, viewedAcc)) {
-        const lockNote = document.createElement("div");
-        lockNote.className = "tv2-wardrobe-lock";
-        const achvDef = viewedAcc.unlockAchv ? getAchievement(viewedAcc.unlockAchv) : null;
-        const hint = achvDef ? `업적 '${achvDef.title}' 달성 시 해금 (미리보기 전용 · 저장되지 않음)` : "미해금 코스메틱 (미리보기 전용)";
-        lockNote.append(iconEl("lock", 1), mk("span", null, `${viewedAcc.name} — ${hint}`));
-        body.append(lockNote);
-      }
-
-      // 칭호 장착 (3등급: 일반 / 희귀 / 전설)
-      const tTitle = mk("h3", "tv2-section-title", "사장님 칭호 장착");
-      const tNote = mk("p", "tv2-pl-note", "사장님 이름표와 시즌 랭킹에 표시할 칭호를 고르세요.");
-      const tGrid = document.createElement("div");
-      tGrid.className = "tv2-title-grid";
-      const tierNames = { normal: "일반", rare: "희귀", legendary: "전설" };
-      const unlockedTitles = new Set(state.meta?.unlocks?.titles || []);
-      const allTitles = [...TITLES];
-      for (const extraId of unlockedTitles) {
-        if (!allTitles.some((x) => x.id === extraId)) {
-          allTitles.push({ id: extraId, name: extraId, tier: "normal", desc: "특별 해금 칭호" });
-        }
-      }
-      for (const td of allTitles) {
-        const owned = unlockedTitles.has(td.id);
-        const equipped = state.equippedTitle === td.id;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "tv2-title-chip" + (equipped ? " is-active" : "") + (!owned ? " is-locked" : "");
-        btn.disabled = !owned;
-        btn.title = td.desc || td.name;
-        const tag = document.createElement("em");
-        tag.className = `tv3-title-tag is-${td.tier}`;
-        tag.textContent = tierNames[td.tier] || "일반";
-        const label = mk("strong", null, td.name);
-        const stTxt = mk("small", null, equipped ? "장착 중" : owned ? "장착하기" : "잠김");
-        btn.append(tag, label, stTxt);
-        if (owned) {
-          btn.addEventListener("click", () => {
-            const keepScroll = body.scrollTop;
-            equipTitle(state, equipped ? "" : td.id);
-            persistLocalSave(state); renderHud(); renderSheet();
-            body.scrollTop = keepScroll;
-          });
-        }
-        tGrid.append(btn);
-      }
-      body.append(tTitle, tNote, tGrid);
+      renderDressroomTab(title, body);
     } else if (activeTab === "stats") {
       title.textContent = "경영 통계 · 손익 · 랭킹";
       const grid = document.createElement("div");
@@ -2175,11 +2286,13 @@ function initTycoonV2() {
       if (cloudRankings.length) {
         cloudRankings.forEach((rk, i) => {
           const p = document.createElement("p");
-          const isMe = rk.shop_name === state.shopName && rk.owner_name === state.ownerName && myTitle;
-          if (isMe) {
+          const isMe = rk.shop_name === state.shopName && rk.owner_name === state.ownerName;
+          const rkTitleId = rk.equipped_title || (isMe ? state.equippedTitle : "");
+          const rkTitle = rkTitleId ? titleDef(rkTitleId) : null;
+          if (rkTitle) {
             const tag = document.createElement("em");
-            tag.className = `tv3-title-tag is-${myTitle.tier}`;
-            tag.textContent = myTitle.name;
+            tag.className = `tv3-title-tag is-${rkTitle.tier || "normal"}`;
+            tag.textContent = rkTitle.name;
             p.append(document.createTextNode(`${i + 1}. ${rk.shop_name} (`), tag, document.createTextNode(` ${rk.owner_name}) · Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`));
           } else {
             p.textContent = `${i + 1}. ${rk.shop_name} (${rk.owner_name}) · Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`;
@@ -2207,31 +2320,256 @@ function initTycoonV2() {
           id: `rk-${rk.shop_name}`,
           shop_name: rk.shop_name,
           owner_name: rk.owner_name || "사장님",
+          avatar: rk.avatar || DEFAULT_AVATAR,
+          title: rk.equipped_title || "",
           level: rk.level || 1,
           rep: rk.reputation || 4.0,
           spec: `시즌 매출 ${Number(rk.total_earned || 0).toLocaleString("ko-KR")} G`,
           snack: "김치 컵라면",
+          guestbook: [],
         });
       }
       for (const nb of NEIGHBOR_SHOPS) {
         if (!seenNames.has(nb.shop_name)) neighborList.push(nb);
       }
       const vWrap = document.createElement("div");
-      vWrap.className = "tv2-grid";
+      vWrap.className = "tv2-grid is-visit";
       const visitRecords = state.meta?.visitedShops || (state.meta.visitedShops = {});
+      const socialState = visitRecords._social || (visitRecords._social = { likes: {}, replies: {} });
+      const relTimeText = (ts, minsAgo = null) => {
+        const diffMin = typeof minsAgo === "number" ? minsAgo : Math.max(0, Math.floor((Date.now() - Number(ts || Date.now())) / 60000));
+        if (diffMin < 1) return "방금 전";
+        if (diffMin < 60) return `${diffMin}분 전`;
+        if (diffMin < 1440) return `${Math.floor(diffMin / 60)}시간 전`;
+        return `${Math.floor(diffMin / 1440)}일 전`;
+      };
+      const buildGbCard = ({
+        entryId, author, avatar, catBoss = false, titleId = "", level = 1, stars = 5,
+        note = "", badgeText = "", timeText = "방금 전", baseLikes = 0,
+        liked = false, replies = [], onLike = null, onAddReply = null,
+      }) => {
+        const gbCard = document.createElement("div");
+        gbCard.className = "tv2-gb-card";
+        const avBox = document.createElement("div");
+        avBox.className = "tv2-gb-avatar";
+        const avImg = document.createElement("img");
+        avImg.src = getCachedChibiDataUrl(avatar, { role: "boss", catBoss, framing: "full", w: 96, h: 128 });
+        avImg.alt = `${author} 아바타`;
+        avBox.append(avImg);
+
+        const main = document.createElement("div");
+        main.className = "tv2-gb-main";
+        const top = document.createElement("div");
+        top.className = "tv2-gb-top";
+        top.append(mk("strong", null, author));
+        const td = titleId ? titleDef(titleId) : null;
+        if (td) {
+          const tTag = document.createElement("em");
+          tTag.className = `tv3-title-tag is-${td.tier || "normal"}`;
+          tTag.textContent = td.name;
+          top.append(tTag);
+        }
+        top.append(mk("span", "tv2-tag", `Lv.${level}`), mk("span", "tv2-gb-stars", `★ ${stars}`));
+
+        const bubble = document.createElement("div");
+        bubble.className = "tv2-gb-bubble";
+        bubble.append(mk("p", null, note));
+        if (badgeText) bubble.append(mk("span", "tv2-stat-chip", badgeText));
+
+        const foot = document.createElement("div");
+        foot.className = "tv2-gb-foot";
+        foot.append(mk("small", "tv2-gb-time", timeText));
+
+        const likeBtn = document.createElement("button");
+        likeBtn.type = "button";
+        likeBtn.className = "tv2-gb-act" + (liked ? " is-liked" : "");
+        likeBtn.setAttribute("aria-pressed", String(Boolean(liked)));
+        likeBtn.append(iconEl(liked ? "heart" : "heart_empty", 0.9), mk("span", null, String(baseLikes + (liked ? 1 : 0))));
+        if (onLike) likeBtn.addEventListener("click", onLike);
+
+        const replyBox = document.createElement("div");
+        replyBox.className = "tv2-gb-reply-wrap";
+        replyBox.hidden = true;
+        const replyBtn = document.createElement("button");
+        replyBtn.type = "button";
+        replyBtn.className = "tv2-gb-act";
+        replyBtn.setAttribute("aria-expanded", "false");
+        replyBtn.append(iconEl("chat", 0.9), mk("span", null, replies.length ? `답글 ${replies.length}` : "답글"));
+        replyBtn.addEventListener("click", () => {
+          replyBox.hidden = !replyBox.hidden;
+          replyBtn.setAttribute("aria-expanded", String(!replyBox.hidden));
+          if (!replyBox.hidden) replyBox.querySelector("input")?.focus();
+        });
+        foot.append(likeBtn, replyBtn);
+
+        main.append(top, bubble, foot);
+        if (replies.length) {
+          const rpList = document.createElement("div");
+          rpList.className = "tv2-gb-replies";
+          for (const rp of replies) {
+            const row = document.createElement("div");
+            row.className = "tv2-gb-reply-item";
+            row.append(mk("strong", null, rp.author || "사장님"), mk("span", null, rp.text), mk("small", null, relTimeText(rp.at)));
+            rpList.append(row);
+          }
+          main.append(rpList);
+        }
+        if (onAddReply) {
+          const rInput = document.createElement("input");
+          rInput.type = "text";
+          rInput.className = "tv2-input";
+          rInput.maxLength = 60;
+          rInput.placeholder = "답글 남기기...";
+          rInput.setAttribute("aria-label", `${author} 방명록 답글`);
+          const rSend = document.createElement("button");
+          rSend.type = "button";
+          rSend.className = "tv2-mini-btn";
+          rSend.textContent = "등록";
+          const submitReply = () => {
+            const txt = rInput.value.trim();
+            if (!txt) return;
+            onAddReply(txt);
+          };
+          rSend.addEventListener("click", submitReply);
+          rInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitReply(); } });
+          replyBox.append(rInput, rSend);
+          main.append(replyBox);
+        }
+
+        gbCard.dataset.entryId = entryId;
+        gbCard.append(avBox, main);
+        return gbCard;
+      };
+
       for (const nb of neighborList) {
         const card = document.createElement("div");
         card.className = "tv2-item-card tv2-visit-card";
         const rec = visitRecords[nb.id];
-        card.innerHTML = `<div class="tv2-item-head"><span>${nb.shop_name}</span><span>Lv.${nb.level} · ★ ${Number(nb.rep || 4.5).toFixed(1)}</span></div><p>${nb.owner_name} 사장님 · ${nb.spec}</p>`;
-        if (rec) {
-          const prev = document.createElement("div");
-          prev.className = "tv2-visit-guestbook";
-          prev.textContent = `내 방명록 (★${rec.stars}): "${rec.note}"${rec.bought ? ` · ${nb.snack} 구매 완료` : ""}`;
-          card.append(prev);
+        const ownerHead = document.createElement("div");
+        ownerHead.className = "tv2-gb-shop-head";
+        const nbImg = document.createElement("img");
+        nbImg.className = "tv2-gb-shop-thumb";
+        nbImg.src = getCachedChibiDataUrl(nb.avatar || DEFAULT_AVATAR, { role: "boss", catBoss: false, framing: "bust", w: 64, h: 64 });
+        nbImg.alt = "";
+        const ownerText = document.createElement("div");
+        ownerText.className = "tv2-gb-shop-meta";
+        const titleRow = document.createElement("div");
+        titleRow.className = "tv2-item-head";
+        titleRow.append(mk("span", null, nb.shop_name), mk("span", null, `Lv.${nb.level} · ★ ${Number(nb.rep || 4.5).toFixed(1)}`));
+        const subRow = document.createElement("p");
+        const nbTd = nb.title ? titleDef(nb.title) : null;
+        if (nbTd) {
+          const nbTag = document.createElement("em");
+          nbTag.className = `tv3-title-tag is-${nbTd.tier || "normal"}`;
+          nbTag.textContent = nbTd.name;
+          subRow.append(nbTag, document.createTextNode(` ${nb.owner_name} 사장님 · ${nb.spec}`));
+        } else {
+          subRow.textContent = `${nb.owner_name} 사장님 · ${nb.spec}`;
         }
+        ownerText.append(titleRow, subRow);
+        ownerHead.append(nbImg, ownerText);
+        card.append(ownerHead);
+
+        const gbList = document.createElement("div");
+        gbList.className = "tv2-gb-list";
+        if (rec) {
+          const snap = rec.snapshot || {
+            ownerName: state.ownerName || "사장님",
+            avatar: state.avatar || DEFAULT_AVATAR,
+            catBoss: bossSkin(state) === "cat",
+            title: state.equippedTitle || "",
+            level: state.level || 1,
+          };
+          gbList.append(buildGbCard({
+            entryId: `${nb.id}:me`,
+            author: snap.ownerName,
+            avatar: snap.avatar,
+            catBoss: Boolean(snap.catBoss),
+            titleId: snap.title || "",
+            level: snap.level || 1,
+            stars: rec.stars || 5,
+            note: rec.note || "",
+            badgeText: rec.bought ? `${nb.snack} 구매 완료` : "",
+            timeText: relTimeText(rec.at),
+            baseLikes: rec.likes || 0,
+            liked: Boolean(rec.liked),
+            replies: Array.isArray(rec.replies) ? rec.replies : [],
+            onLike: () => {
+              const keepScroll = body.scrollTop;
+              rec.liked = !rec.liked;
+              persistLocalSave(state); renderSheet();
+              body.scrollTop = keepScroll;
+            },
+            onAddReply: (txt) => {
+              const keepScroll = body.scrollTop;
+              rec.replies = [...(Array.isArray(rec.replies) ? rec.replies : []), { author: state.ownerName || "사장님", text: txt, at: Date.now() }].slice(-3);
+              persistLocalSave(state); renderSheet();
+              body.scrollTop = keepScroll;
+            },
+          }));
+        }
+        for (const seed of (nb.guestbook || [])) {
+          const sLiked = Boolean(socialState.likes?.[seed.id]);
+          const sReplies = Array.isArray(socialState.replies?.[seed.id]) ? socialState.replies[seed.id] : [];
+          gbList.append(buildGbCard({
+            entryId: seed.id,
+            author: seed.author,
+            avatar: seed.avatar,
+            catBoss: false,
+            titleId: seed.title || "",
+            level: seed.level || 1,
+            stars: seed.stars || 5,
+            note: seed.note,
+            timeText: relTimeText(null, seed.minsAgo),
+            baseLikes: seed.likes || 0,
+            liked: sLiked,
+            replies: sReplies,
+            onLike: () => {
+              const keepScroll = body.scrollTop;
+              if (!socialState.likes) socialState.likes = {};
+              socialState.likes[seed.id] = !sLiked;
+              persistLocalSave(state); renderSheet();
+              body.scrollTop = keepScroll;
+            },
+            onAddReply: (txt) => {
+              const keepScroll = body.scrollTop;
+              if (!socialState.replies) socialState.replies = {};
+              const keys = Object.keys(socialState.replies);
+              if (keys.length >= 20 && !socialState.replies[seed.id]) delete socialState.replies[keys[0]];
+              socialState.replies[seed.id] = [...sReplies, { author: state.ownerName || "사장님", text: txt, at: Date.now() }].slice(-3);
+              persistLocalSave(state); renderSheet();
+              body.scrollTop = keepScroll;
+            },
+          }));
+        }
+        if (gbList.childElementCount) card.append(gbList);
+
         if (visitingShopId === nb.id) {
           let chosenStars = rec?.stars || 5;
+          const previewBox = document.createElement("div");
+          previewBox.className = "tv2-gb-preview";
+          const pvAv = document.createElement("div");
+          pvAv.className = "tv2-gb-avatar";
+          const pvImg = document.createElement("img");
+          pvImg.src = getCachedChibiDataUrl(state.avatar, { role: "boss", catBoss: bossSkin(state) === "cat", framing: "full", w: 96, h: 128 });
+          pvImg.alt = "내 캐릭터 스냅샷 미리보기";
+          pvAv.append(pvImg);
+          const pvInfo = document.createElement("div");
+          pvInfo.className = "tv2-gb-preview-meta";
+          const pvTop = document.createElement("div");
+          pvTop.className = "tv2-gb-top";
+          const curMyTitle = state.equippedTitle ? titleDef(state.equippedTitle) : null;
+          pvTop.append(mk("strong", null, state.ownerName || "사장님"));
+          if (curMyTitle) {
+            const pTag = document.createElement("em");
+            pTag.className = `tv3-title-tag is-${curMyTitle.tier || "normal"}`;
+            pTag.textContent = curMyTitle.name;
+            pvTop.append(pTag);
+          }
+          pvTop.append(mk("span", "tv2-tag", `Lv.${state.level}`));
+          pvInfo.append(pvTop, mk("small", null, "이 모습으로 방명록에 남아요"));
+          previewBox.append(pvAv, pvInfo);
+
           const starRow = document.createElement("div");
           starRow.className = "tv2-visit-row";
           const starBox = document.createElement("div");
@@ -2256,8 +2594,22 @@ function initTycoonV2() {
           snackBtn.disabled = state.gold < 20;
           snackBtn.addEventListener("click", () => {
             if (!buyNeighborSnack(state, 20).ok) return;
-            const prevRec = visitRecords[nb.id] || { stars: chosenStars, note: "자리 편하고 라면 최고예요!" };
-            visitRecords[nb.id] = { ...prevRec, bought: true };
+            const curRec = visitRecords[nb.id] || {
+              stars: chosenStars,
+              note: "자리 편하고 라면 최고예요!",
+              at: Date.now(),
+              likes: 0,
+              liked: false,
+              replies: [],
+              snapshot: {
+                ownerName: state.ownerName || "사장님",
+                avatar: state.avatar || DEFAULT_AVATAR,
+                catBoss: bossSkin(state) === "cat",
+                title: state.equippedTitle || "",
+                level: state.level || 1,
+              },
+            };
+            visitRecords[nb.id] = { ...curRec, bought: true };
             playChime("coin");
             persistLocalSave(state); renderHud(); renderSheet();
             spawnToast(`${nb.shop_name}에서 ${nb.snack} 구매! (팁 전달)`, "bowl");
@@ -2278,7 +2630,22 @@ function initTycoonV2() {
           submitBtn.addEventListener("click", () => {
             const firstVisit = !visitRecords[nb.id];
             const cleanNote = noteInput.value.trim() || "포근한 동네 PC방 잘 놀다 가요!";
-            visitRecords[nb.id] = { stars: chosenStars, note: cleanNote, bought: Boolean(visitRecords[nb.id]?.bought) };
+            visitRecords[nb.id] = {
+              stars: chosenStars,
+              note: cleanNote,
+              bought: Boolean(visitRecords[nb.id]?.bought),
+              at: Date.now(),
+              likes: visitRecords[nb.id]?.likes || 0,
+              liked: Boolean(visitRecords[nb.id]?.liked),
+              replies: Array.isArray(visitRecords[nb.id]?.replies) ? visitRecords[nb.id].replies : [],
+              snapshot: {
+                ownerName: state.ownerName || "사장님",
+                avatar: state.avatar || DEFAULT_AVATAR,
+                catBoss: bossSkin(state) === "cat",
+                title: state.equippedTitle || "",
+                level: state.level || 1,
+              },
+            };
             if (firstVisit) {
               state.meta.stats.alleyVisits = (state.meta.stats.alleyVisits || 0) + 1;
               state.hearts += 3;
@@ -2296,7 +2663,7 @@ function initTycoonV2() {
           cancelBtn.textContent = "닫기";
           cancelBtn.addEventListener("click", () => { visitingShopId = null; renderSheet(); });
           actRow.append(submitBtn, cancelBtn);
-          card.append(starRow, noteInput, actRow);
+          card.append(previewBox, starRow, noteInput, actRow);
         } else {
           const visitBtn = document.createElement("button");
           visitBtn.type = "button";
@@ -2955,13 +3322,69 @@ function initTycoonV2() {
     playChime("tap");
   }
 
-  // ── 업적 도감 + 특성 슬롯 ──
-  function renderAchievementsTab(title, body) {
-    const sum = achievementSummary(state);
-    title.textContent = `업적 도감 (${sum.done}/${sum.total})`;
+  // ── 사장님 프로필 · 영구 특성 ──
+  function renderProfileTab(title, body) {
+    setIconLabel(title, "owner", "사장님 정보 · 영구 특성", 1);
     const m = state.meta;
+    const sum = achievementSummary(state);
+    const unlockedTitles = new Set(m?.unlocks?.titles || []);
+    const curTitle = state.equippedTitle ? titleDef(state.equippedTitle) : null;
 
-    // 특성 슬롯
+    const card = document.createElement("div");
+    card.className = "tv2-profile-card";
+    const stage = document.createElement("div");
+    stage.className = "tv2-profile-stage";
+    const pCvs = document.createElement("canvas");
+    pCvs.setAttribute("aria-hidden", "true");
+    stage.append(pCvs);
+
+    const info = document.createElement("div");
+    info.className = "tv2-profile-info";
+    const names = document.createElement("div");
+    names.className = "tv2-profile-names";
+    if (curTitle) {
+      const tTag = document.createElement("em");
+      tTag.className = `tv3-title-tag is-${curTitle.tier || "normal"}`;
+      tTag.textContent = curTitle.name;
+      names.append(tTag);
+    }
+    names.append(mk("strong", null, state.ownerName || "사장님"), mk("span", "tv2-tag", state.shopName));
+
+    const stats = document.createElement("div");
+    stats.className = "tv2-profile-stats";
+    for (const [k, v] of [
+      ["레벨", `Lv.${state.level}`],
+      ["평점", `★ ${computeReputation(state).toFixed(1)}`],
+      ["영업 일수", `${state.day}일차`],
+      ["업적", `${sum.done}/${sum.total}`],
+    ]) {
+      const sp = document.createElement("span");
+      sp.textContent = `${k} `;
+      const b = document.createElement("b");
+      b.textContent = v;
+      sp.append(b);
+      stats.append(sp);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "tv2-dr-controls";
+    const dressBtn = document.createElement("button");
+    dressBtn.type = "button";
+    dressBtn.className = "tv2-btn is-mint";
+    setIconLabel(dressBtn, "wardrobe", "드레스룸 꾸미기");
+    dressBtn.addEventListener("click", () => openSheet("wardrobe"));
+    const titleBtn = document.createElement("button");
+    titleBtn.type = "button";
+    titleBtn.className = "tv2-btn";
+    titleBtn.textContent = `칭호 (${unlockedTitles.size}개)`;
+    titleBtn.addEventListener("click", () => { dressroomCat = "title"; openSheet("wardrobe"); });
+    actions.append(dressBtn, titleBtn);
+
+    info.append(names, stats, actions);
+    card.append(stage, info);
+    body.append(card);
+    startIdleChibi(pCvs, () => [state.avatar, { role: "boss", catBoss: false, dir: "down", pose: "idle", framing: "full" }], 92, 112);
+
     const pHead = document.createElement("h3");
     pHead.className = "tv2-section-title";
     pHead.textContent = `영구 특성 · 포인트 ${m.perks.points} · 슬롯 ${state.perksEquipped.length}/${perkSlots(state)}`;
@@ -2983,13 +3406,12 @@ function initTycoonV2() {
     }
     const pGrid = document.createElement("div");
     pGrid.className = "tv2-grid";
-    // 운영 방식 특성(장단이 함께 있는 것)을 맨 앞에 둔다
     for (const p of [...PERKS.filter((x) => x.build), ...PERKS.filter((x) => !x.build)]) {
       const owned = m.perks.unlocked.includes(p.id);
       if (p.hidden && !owned) continue;
       const equipped = state.perksEquipped.includes(p.id);
-      const card = document.createElement("div");
-      card.className = "tv2-item-card tv2-achv-card" + (equipped ? " is-done" : "");
+      const pCard = document.createElement("div");
+      pCard.className = "tv2-item-card tv2-achv-card" + (equipped ? " is-done" : "");
       const head = document.createElement("div");
       head.className = "tv2-item-head";
       head.innerHTML = `<span></span><span></span>`;
@@ -3003,7 +3425,7 @@ function initTycoonV2() {
       if (!owned) {
         btn.textContent = "포인트 1로 해금";
         btn.disabled = m.perks.points < 1;
-        btn.addEventListener("click", () => { if (unlockPerk(state, p.id).ok) { persistLocalSave(state); renderAchvBadge(); renderSheet(); } });
+        btn.addEventListener("click", () => { if (unlockPerk(state, p.id).ok) { persistLocalSave(state); renderHud(); renderAchvBadge(); renderSheet(); } });
       } else {
         btn.textContent = equipped ? "장착 해제" : "장착";
         btn.disabled = !canSwapPerks(state) || (!equipped && state.perksEquipped.length >= perkSlots(state));
@@ -3012,9 +3434,392 @@ function initTycoonV2() {
           if (r.ok) { persistLocalSave(state); renderHud(); renderSheet(); }
         });
       }
-      card.append(head, desc, btn);
-      pGrid.append(card);
+      pCard.append(head, desc, btn);
+      pGrid.append(pCard);
     }
+    body.append(pHead, swapNote, slots, pGrid);
+  }
+
+  // ── 전용 드레스룸 · 외형 + 칭호 ──
+  function renderDressroomTab(title, body) {
+    setIconLabel(title, "wardrobe", "꾸미기 · 드레스룸", 1);
+    const DRESSROOM_CATS = [
+      { id: "head", label: "종족·헤어" },
+      { id: "hairColor", label: "머리색" },
+      { id: "outfit", label: "의상" },
+      { id: "pattern", label: "무늬" },
+      { id: "expression", label: "표정" },
+      { id: "headset", label: "모자" },
+      { id: "accessory", label: "악세사리" },
+      { id: "title", label: "칭호" },
+    ];
+    if (!DRESSROOM_CATS.some((c) => c.id === dressroomCat)) dressroomCat = "outfit";
+
+    const curTitle = state.equippedTitle ? titleDef(state.equippedTitle) : null;
+    const stage = document.createElement("div");
+    stage.className = "tv2-dr-stage";
+    const titleFloat = document.createElement("div");
+    titleFloat.className = "tv2-dr-title-float";
+    if (curTitle) {
+      const tTag = document.createElement("span");
+      tTag.className = `tv3-title-tag is-${curTitle.tier || "normal"}`;
+      tTag.textContent = curTitle.name;
+      titleFloat.append(tTag);
+    }
+    const cvsWrap = document.createElement("div");
+    cvsWrap.className = "tv2-dr-canvas-wrap";
+    const cvs = document.createElement("canvas");
+    cvs.id = "tv2-wardrobe-preview";
+    cvs.setAttribute("aria-hidden", "true");
+    cvsWrap.append(cvs);
+
+    const dirOrder = ["down", "right", "up", "left"];
+    const dirLabels = { down: "정면", right: "우측", up: "뒷모습", left: "좌측" };
+    const ctrls = document.createElement("div");
+    ctrls.className = "tv2-dr-controls";
+    const rotL = document.createElement("button");
+    rotL.type = "button"; rotL.className = "tv2-mini-btn"; rotL.setAttribute("aria-label", "왼쪽으로 돌리기");
+    rotL.append(iconEl("arrow_l", 1));
+    rotL.addEventListener("click", () => {
+      wardrobeDir = dirOrder[(dirOrder.indexOf(wardrobeDir) + 3) % dirOrder.length];
+      renderSheet();
+    });
+    const dirTxt = mk("span", "tv2-tag", dirLabels[wardrobeDir] || "정면");
+    const rotR = document.createElement("button");
+    rotR.type = "button"; rotR.className = "tv2-mini-btn"; rotR.setAttribute("aria-label", "오른쪽으로 돌리기");
+    rotR.append(iconEl("arrow_r", 1));
+    rotR.addEventListener("click", () => {
+      wardrobeDir = dirOrder[(dirOrder.indexOf(wardrobeDir) + 1) % dirOrder.length];
+      renderSheet();
+    });
+    const randBtn = document.createElement("button");
+    randBtn.type = "button";
+    randBtn.className = "tv2-btn is-pink";
+    setIconLabel(randBtn, "dice", "랜덤 코디");
+    randBtn.addEventListener("click", () => {
+      const pickUnlocked = (list) => {
+        const okList = list.filter((x) => isCosmeticUnlocked(state, x));
+        return list.indexOf(okList[Math.floor(Math.random() * okList.length)] || list[0]);
+      };
+      wardrobeCfg = {
+        skin: Math.floor(Math.random() * AVATAR_WARDROBE.skins.length),
+        hair: Math.floor(Math.random() * AVATAR_WARDROBE.hairs.length),
+        hairColor: Math.floor(Math.random() * AVATAR_WARDROBE.hairColors.length),
+        outfit: Math.max(0, pickUnlocked(AVATAR_WARDROBE.outfits)),
+        headset: Math.max(0, pickUnlocked(AVATAR_WARDROBE.headsets)),
+        accessory: Math.max(0, pickUnlocked(AVATAR_WARDROBE.accessories)),
+        pattern: Math.random() < 0.55 ? (1 + Math.floor(Math.random() * (AVATAR_WARDROBE.patterns.length - 1))) : 0,
+        expression: Math.floor(Math.random() * AVATAR_WARDROBE.expressions.length),
+      };
+      state.avatar = encodeAvatarCode(wardrobeCfg);
+      state.bossSkin = "custom";
+      persistLocalSave(state); renderHud(); renderSheet();
+    });
+    ctrls.append(rotL, dirTxt, rotR, randBtn);
+    stage.append(titleFloat, cvsWrap, ctrls);
+
+    const previewCode = encodeAvatarCode(wardrobeCfg);
+    const previewDir = wardrobeDir;
+    body.append(stage);
+    startIdleChibi(cvs, () => [previewCode, { role: "boss", catBoss: false, dir: previewDir, pose: "idle", framing: "full" }], 168, 196);
+
+    const tabs = document.createElement("div");
+    tabs.className = "tv2-dr-tabs";
+    tabs.setAttribute("role", "tablist");
+    for (const c of DRESSROOM_CATS) {
+      const ch = document.createElement("button");
+      ch.type = "button";
+      ch.className = "tv2-chip";
+      ch.textContent = c.label;
+      ch.setAttribute("aria-pressed", String(dressroomCat === c.id));
+      ch.addEventListener("click", () => {
+        const keepScroll = body.scrollTop;
+        dressroomCat = c.id;
+        renderSheet();
+        body.scrollTop = keepScroll;
+      });
+      tabs.append(ch);
+    }
+    body.append(tabs);
+
+    const commitWardrobe = () => {
+      const prevSaved = normalizeAvatarCode(state.avatar, 0);
+      const curAcc = AVATAR_WARDROBE.accessories[(wardrobeCfg.accessory || 0) % AVATAR_WARDROBE.accessories.length];
+      const curHat = AVATAR_WARDROBE.headsets[(wardrobeCfg.headset || 0) % AVATAR_WARDROBE.headsets.length];
+      const curOut = AVATAR_WARDROBE.outfits[(wardrobeCfg.outfit || 0) % AVATAR_WARDROBE.outfits.length];
+      state.avatar = encodeAvatarCode({
+        ...wardrobeCfg,
+        accessory: isCosmeticUnlocked(state, curAcc) ? wardrobeCfg.accessory : prevSaved.accessory,
+        headset: isCosmeticUnlocked(state, curHat) ? wardrobeCfg.headset : prevSaved.headset,
+        outfit: isCosmeticUnlocked(state, curOut) ? wardrobeCfg.outfit : prevSaved.outfit,
+      });
+      state.bossSkin = "custom";
+      const keepScroll = body.scrollTop;
+      persistLocalSave(state); renderHud(); renderSheet();
+      body.scrollTop = keepScroll;
+    };
+
+    const lockTextFor = (item) => {
+      if (isCosmeticUnlocked(state, item)) return "";
+      const achvDef = item?.unlockAchv ? getAchievement(item.unlockAchv) : null;
+      return achvDef ? `업적 '${achvDef.title}' 달성 시 해금 (미리보기 전용)` : "미해금 코스메틱 (미리보기 전용)";
+    };
+
+    const grid = document.createElement("div");
+    grid.className = "tv2-dr-grid" + (dressroomCat === "title" ? " is-titles" : "");
+
+    const makeItem = ({ label, active, locked = false, lockReason = "", thumb, onClick }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tv2-dr-item" + (active ? " is-active" : "") + (locked ? " is-locked" : "");
+      btn.title = lockReason ? `${label} — ${lockReason}` : label;
+      btn.setAttribute("aria-pressed", String(active));
+      const lbl = mk("span", "tv2-dr-label", label);
+      btn.append(thumb, lbl);
+      if (locked) {
+        const lck = document.createElement("span");
+        lck.className = "tv2-dr-lock";
+        lck.append(iconEl("lock", 1));
+        btn.append(lck);
+      }
+      btn.addEventListener("click", onClick);
+      return btn;
+    };
+
+    const headSkin = AVATAR_WARDROBE.skins[(wardrobeCfg.skin || 0) % AVATAR_WARDROBE.skins.length];
+    const curOutfit = AVATAR_WARDROBE.outfits[(wardrobeCfg.outfit || 0) % AVATAR_WARDROBE.outfits.length];
+    let lockBannerMsg = "";
+
+    if (dressroomCat === "head") {
+      for (const p of HEAD_PRESETS) {
+        const sDef = AVATAR_WARDROBE.skins[p.skin % AVATAR_WARDROBE.skins.length];
+        const thumb = document.createElement("span");
+        thumb.className = "tv2-dr-thumb is-dual";
+        thumb.style.background = sDef?.base || "#eee";
+        const dot = document.createElement("i");
+        if (p.skin === 0) {
+          const hc = AVATAR_WARDROBE.hairColors[(wardrobeCfg.hairColor || 0) % AVATAR_WARDROBE.hairColors.length];
+          dot.style.background = hc?.base || "#3b2c26";
+        } else {
+          dot.style.background = sDef?.ear || sDef?.hi || sDef?.base || "#ddd";
+        }
+        thumb.append(dot);
+        const active = wardrobeCfg.skin === p.skin && (p.skin !== 0 || wardrobeCfg.hair === p.hair);
+        grid.append(makeItem({
+          label: p.label.replace(/^사람 · /, ""),
+          active,
+          thumb,
+          onClick: () => { wardrobeCfg.skin = p.skin; wardrobeCfg.hair = p.hair; commitWardrobe(); },
+        }));
+      }
+    } else if (dressroomCat === "hairColor") {
+      if (wardrobeCfg.skin !== 0) {
+        body.append(mk("p", "tv2-pl-note", "지금은 동물 귀 모습이에요. 「종족·헤어」에서 사람 헤어를 고르면 머리색이 적용돼요."));
+      }
+      AVATAR_WARDROBE.hairColors.forEach((hc, idx) => {
+        const thumb = document.createElement("span");
+        thumb.className = "tv2-dr-thumb";
+        thumb.style.background = hc.base;
+        grid.append(makeItem({
+          label: hc.name,
+          active: wardrobeCfg.hairColor === idx,
+          thumb,
+          onClick: () => { wardrobeCfg.hairColor = idx; commitWardrobe(); },
+        }));
+      });
+    } else if (dressroomCat === "outfit") {
+      AVATAR_WARDROBE.outfits.forEach((o, idx) => {
+        const locked = !isCosmeticUnlocked(state, o);
+        const lockReason = lockTextFor(o);
+        const active = (wardrobeCfg.outfit || 0) === idx;
+        if (active && locked) lockBannerMsg = `${o.name} — ${lockReason}`;
+        const thumb = document.createElement("span");
+        thumb.className = "tv2-dr-thumb is-dual";
+        thumb.style.background = o.body;
+        const dot = document.createElement("i");
+        dot.style.background = o.hi || o.body;
+        thumb.append(dot);
+        grid.append(makeItem({
+          label: o.name,
+          active,
+          locked,
+          lockReason,
+          thumb,
+          onClick: () => { wardrobeCfg.outfit = idx; commitWardrobe(); },
+        }));
+      });
+    } else if (dressroomCat === "pattern") {
+      AVATAR_WARDROBE.patterns.forEach((p, idx) => {
+        const thumb = document.createElement("span");
+        thumb.className = "tv2-dr-thumb";
+        if (!p.id) {
+          thumb.append(iconEl("none_slot", 1));
+        } else {
+          const c = document.createElement("canvas");
+          c.width = 46; c.height = 36;
+          const ctx = c.getContext("2d");
+          if (ctx) {
+            ctx.fillStyle = curOutfit?.hi || curOutfit?.body || "#f5ece4";
+            ctx.fillRect(0, 0, 46, 36);
+            ctx.save();
+            ctx.translate(23, 18);
+            ctx.scale(0.42, 0.42);
+            ctx.translate(-128, -128);
+            drawBodyPattern(ctx, 256, 256, p.id, { base: false });
+            ctx.restore();
+          }
+          thumb.append(c);
+        }
+        grid.append(makeItem({
+          label: p.id ? p.name : "해제",
+          active: (wardrobeCfg.pattern || 0) === idx,
+          thumb,
+          onClick: () => { wardrobeCfg.pattern = idx; commitWardrobe(); },
+        }));
+      });
+    } else if (dressroomCat === "expression") {
+      AVATAR_WARDROBE.expressions.forEach((e, idx) => {
+        const thumb = document.createElement("span");
+        thumb.className = "tv2-dr-thumb";
+        const c = document.createElement("canvas");
+        c.width = 46; c.height = 36;
+        const ctx = c.getContext("2d");
+        if (ctx) {
+          ctx.fillStyle = headSkin?.base || "#f7ecee";
+          ctx.fillRect(0, 0, 46, 36);
+          ctx.save();
+          ctx.translate(23, 18);
+          ctx.scale(0.62, 0.5);
+          ctx.translate(-128, -124);
+          drawCuteFace(ctx, 256, 256, {
+            lineColor: "#4a3a48",
+            noseColor: "#ee9bb5",
+            blushRgba: "242, 166, 179",
+            blushAlpha: 0.62,
+            style: e.style === "sparkle" ? "boss" : "cute",
+            expression: e.style || "cute",
+          });
+          ctx.restore();
+        }
+        thumb.append(c);
+        grid.append(makeItem({
+          label: e.name,
+          active: (wardrobeCfg.expression || 0) === idx,
+          thumb,
+          onClick: () => { wardrobeCfg.expression = idx; commitWardrobe(); },
+        }));
+      });
+    } else if (dressroomCat === "headset") {
+      AVATAR_WARDROBE.headsets.forEach((h, idx) => {
+        const locked = !isCosmeticUnlocked(state, h);
+        const lockReason = lockTextFor(h);
+        const active = (wardrobeCfg.headset || 0) === idx;
+        if (active && locked) lockBannerMsg = `${h.name} — ${lockReason}`;
+        const thumb = document.createElement("span");
+        thumb.className = "tv2-dr-thumb";
+        thumb.append(iconEl(h.kind ? (HEADSET_ICONS[h.kind] || "hat_beret") : "none_slot", 1.1));
+        grid.append(makeItem({
+          label: h.kind ? h.name : "해제",
+          active,
+          locked,
+          lockReason,
+          thumb,
+          onClick: () => { wardrobeCfg.headset = idx; commitWardrobe(); },
+        }));
+      });
+    } else if (dressroomCat === "accessory") {
+      AVATAR_WARDROBE.accessories.forEach((a, idx) => {
+        const locked = !isCosmeticUnlocked(state, a);
+        const lockReason = lockTextFor(a);
+        const active = (wardrobeCfg.accessory || 0) === idx;
+        if (active && locked) lockBannerMsg = `${a.name} — ${lockReason}`;
+        const thumb = document.createElement("span");
+        thumb.className = "tv2-dr-thumb";
+        thumb.append(iconEl(a.id ? (ACCESSORY_ICONS[a.id] || "sparkle") : "none_slot", 1.1));
+        grid.append(makeItem({
+          label: a.id ? a.name : "해제",
+          active,
+          locked,
+          lockReason,
+          thumb,
+          onClick: () => { wardrobeCfg.accessory = idx; commitWardrobe(); },
+        }));
+      });
+    } else if (dressroomCat === "title") {
+      const tierNames = { normal: "일반", rare: "희귀", legendary: "전설" };
+      const unlockedTitles = new Set(state.meta?.unlocks?.titles || []);
+      const allTitles = [...TITLES];
+      for (const extraId of unlockedTitles) {
+        if (!allTitles.some((x) => x.id === extraId)) {
+          allTitles.push({ id: extraId, name: extraId, tier: "normal", desc: "특별 해금 칭호" });
+        }
+      }
+      const noneBtn = document.createElement("button");
+      noneBtn.type = "button";
+      noneBtn.className = "tv2-title-chip" + (!state.equippedTitle ? " is-active" : "");
+      const noneTag = document.createElement("em");
+      noneTag.className = "tv3-title-tag is-normal";
+      noneTag.textContent = "해제";
+      noneBtn.append(noneTag, mk("strong", null, "칭호 해제"), mk("small", null, !state.equippedTitle ? "적용 중" : "해제하기"));
+      noneBtn.addEventListener("click", () => {
+        const keepScroll = body.scrollTop;
+        equipTitle(state, "");
+        persistLocalSave(state); renderHud(); renderSheet();
+        body.scrollTop = keepScroll;
+      });
+      grid.append(noneBtn);
+
+      for (const td of allTitles) {
+        const owned = unlockedTitles.has(td.id);
+        const equipped = state.equippedTitle === td.id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tv2-title-chip" + (equipped ? " is-active" : "") + (!owned ? " is-locked" : "");
+        btn.disabled = !owned;
+        btn.title = td.desc || td.name;
+        const tag = document.createElement("em");
+        tag.className = `tv3-title-tag is-${td.tier}`;
+        tag.textContent = tierNames[td.tier] || "일반";
+        const label = mk("strong", null, td.name);
+        const stTxt = mk("small", null, equipped ? "장착 중" : owned ? "장착하기" : "잠김");
+        btn.append(tag, label, stTxt);
+        if (owned) {
+          btn.addEventListener("click", () => {
+            const keepScroll = body.scrollTop;
+            equipTitle(state, equipped ? "" : td.id);
+            persistLocalSave(state); renderHud(); renderSheet();
+            body.scrollTop = keepScroll;
+          });
+        }
+        grid.append(btn);
+      }
+    }
+
+    if (lockBannerMsg) {
+      const lockNote = document.createElement("div");
+      lockNote.className = "tv2-wardrobe-lock";
+      lockNote.append(iconEl("lock", 1), mk("span", null, lockBannerMsg));
+      body.append(lockNote);
+    }
+    body.append(grid);
+  }
+
+  // ── 업적 도감 ──
+  function renderAchievementsTab(title, body) {
+    const sum = achievementSummary(state);
+    title.textContent = `업적 도감 (${sum.done}/${sum.total})`;
+    const m = state.meta;
+
+    const perkBanner = document.createElement("div");
+    perkBanner.className = "tv2-achv-perk-banner";
+    const pts = m.perks?.points || 0;
+    const bannerTxt = mk("span", null, `영구 특성 슬롯 ${state.perksEquipped.length}/${perkSlots(state)}${pts > 0 ? ` · 미사용 포인트 ${pts}` : ""} — 좌측 상단 사장님 프로필에서 관리해요.`);
+    const goProf = document.createElement("button");
+    goProf.type = "button";
+    goProf.className = "tv2-btn is-mint";
+    goProf.textContent = "프로필 열기";
+    goProf.addEventListener("click", () => openSheet("profile"));
+    perkBanner.append(bannerTxt, goProf);
 
     // 업적 목록
     const aHead = document.createElement("h3");
@@ -3061,9 +3866,24 @@ function initTycoonV2() {
       reward.className = "tv2-reward";
       reward.textContent = secret ? "보상: ???" : `보상: ${rewardLabel(def.reward)}`;
       card.append(head, desc, ...(secret ? [] : [bar]), meta, reward);
+      if (prog.done) {
+        const hasTitle = def.reward?.type === "title" || def.reward?.also?.type === "title";
+        const hasCosmetic = def.reward?.type === "cosmetic" || def.reward?.also?.type === "cosmetic";
+        if (hasCosmetic || hasTitle) {
+          const goBtn = document.createElement("button");
+          goBtn.type = "button";
+          goBtn.className = "tv2-btn is-mint";
+          goBtn.textContent = hasCosmetic ? "드레스룸에서 착용" : "드레스룸에서 칭호 장착";
+          goBtn.addEventListener("click", () => {
+            dressroomCat = hasCosmetic ? "accessory" : "title";
+            openSheet("wardrobe");
+          });
+          card.append(goBtn);
+        }
+      }
       aGrid.append(card);
     }
-    body.append(pHead, swapNote, slots, pGrid, aHead, chips, aGrid);
+    body.append(perkBanner, aHead, chips, aGrid);
   }
 
   const HEART_REACTIONS = [
@@ -3473,6 +4293,7 @@ function initTycoonV2() {
   function hideLedgerModal() {
     ledgerOpen = false;
     document.getElementById("tv2-ledger").hidden = true;
+    if (pendingPatchNotes) setTimeout(() => { if (pendingPatchNotes) openPatchNotesModal({ force: false }); }, 150);
   }
 
   function closeCookingMinigame() {
@@ -4008,6 +4829,7 @@ function initTycoonV2() {
 
   // 카메라 제스처: 한 손가락 드래그 = 이동, 두 손가락 = 핀치 줌, 휠 = 줌. 짧은 탭만 클릭으로 처리
   let tapStart = null;
+  let lastFixedWarnAt = 0;
   const pointers = new Map();
   let gesture = null; // { kind: "drag" | "pinch", lastDist }
 
@@ -4165,11 +4987,21 @@ function initTycoonV2() {
       } else if (!decoration.preview && decoration.action !== "sell") {
         const hit = renderer.hitTest(e.clientX, e.clientY, true);
         const entry = (hit?.uid && state.placedFurniture.find((f) => f.uid === hit.uid))
-          || findPlacedFurnitureAt(state, wx, wy, 0.35);
+          || findPlacedFurnitureAt(state, wx, wy, 0.45);
         if (entry) {
           const { uid, itemId, tx, ty, rot } = entry;
           Object.assign(decoration, { uid, itemId, action: "selected", tile: { tx, ty }, rot: furnitureRotation(rot) });
           renderBuildBar();
+        } else if (
+          hit?.kind === "fixed_prop" || hit?.kind === "counter" || hit?.kind === "arcade"
+          || (wx >= COUNTER_BOX.x && wx <= COUNTER_BOX.x + COUNTER_BOX.w && wy >= COUNTER_BOX.y && wy <= COUNTER_BOX.y + COUNTER_BOX.h)
+        ) {
+          if (decoration.action === "selected") selectFurniture();
+          const nowMs = Date.now();
+          if (nowMs - lastFixedWarnAt > 1600) {
+            lastFixedWarnAt = nowMs;
+            spawnToast("기본 매장 시설(카운터·자판기·휴게 공간)은 이동하거나 철거할 수 없어요", "warn");
+          }
         } else if (decoration.action === "selected") {
           selectFurniture();
         }
@@ -4310,6 +5142,16 @@ function initTycoonV2() {
     syncCloud("save");
     spawnToast(`${state.day}일차 영업 시작!`, "play");
   });
+  const profBtn = document.getElementById("tv2-profile-btn");
+  if (profBtn) {
+    profBtn.addEventListener("click", () => openSheet("profile"));
+    profBtn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openSheet("profile");
+      }
+    });
+  }
   document.getElementById("tv2-settings-btn")?.addEventListener("click", () => openSheet("settings"));
   document.getElementById("tv2-sheet-settings")?.addEventListener("click", () => openSheet("settings"));
   document.getElementById("tv2-view-btn")?.addEventListener("click", (e) => {
@@ -4652,8 +5494,11 @@ function initTycoonV2() {
       renderQuests();
       syncCloud("save", { force: true });
       renderAchvBadge();
+      if (versionInfo?.version) {
+        try { localStorage.setItem(VERSION_SEEN_KEY, versionInfo.version); } catch {}
+      }
       spawnToast(`${state.shopName} 오픈 준비! 세팅 후 영업 시작을 누르세요`, "party");
-      setTimeout(() => spawnToast("개업 선물: 특성 포인트 1 — 업적 탭에서 운영 방식을 골라 보세요", "gift"), 2600);
+      setTimeout(() => spawnToast("개업 선물: 특성 포인트 1 — 좌측 상단 사장님 프로필에서 운영 방식을 골라 보세요", "gift"), 2600);
     });
     showObStep(1);
     onb.hidden = false;
@@ -4672,11 +5517,22 @@ function initTycoonV2() {
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
     {
+      version: "round2",
+      date: "2026-12-04",
+      title: "드레스룸 · 3D 가구 미리보기 · 카드형 방명록",
+      items: [
+        "하단 '꾸미기' 전용 드레스룸 및 좌측 상단 프로필(영구 특성) 메뉴 분리",
+        "배치 카탈로그 3D 가구 미리보기(회전·사장님 크기 비교) 및 바닥 배치 고스트 즉시 표시",
+        "동네 PC방 카드형 방명록(작성자 전신 캐릭터 스냅샷·칭호·좋아요·답글)",
+        "접속 시 업데이트 공지 자동 표시 및 꾸미기 모드 기본 매장 시설 안내 추가",
+      ],
+    },
+    {
       version: "qa4",
       date: "2026-12-04",
       title: "저장 보호 · 꾸미기 · 장부 상세 개선",
       items: [
-        "데이터 초기화 후 이전 서버 저장으로 되돌아가지 않도록 저장 보호 강화",
+        "데이터 초기화 후 이전 서버 세이브로 되돌아가지 않도록 저장 보호 강화",
         "꾸미기 모드에서 러그·소품 클릭 및 드래그 이동 개선",
         "결산 창 ESC/Space 조작 및 장부 변동 내역 펼침 상세 추가",
       ],
@@ -4698,7 +5554,11 @@ function initTycoonV2() {
   }
 
   function openPatchNotesModal({ force = false } = {}) {
-    if (!force && (noticeOpen || ledgerOpen || (document.getElementById("tv2-onboarding")?.hidden === false))) return;
+    if (!force && (noticeOpen || ledgerOpen || (document.getElementById("tv2-onboarding")?.hidden === false))) {
+      pendingPatchNotes = true;
+      return;
+    }
+    pendingPatchNotes = false;
     const notes = Array.isArray(versionInfo.notes) && versionInfo.notes.length ? versionInfo.notes : FALLBACK_PATCH_NOTES;
     const wrap = document.getElementById("tv2-notice");
     const bodyEl = document.getElementById("tv2-notice-body");
@@ -4755,10 +5615,8 @@ function initTycoonV2() {
       bootVersion = data.version;
       let seen = "";
       try { seen = localStorage.getItem(VERSION_SEEN_KEY) || ""; } catch {}
-      if (!needsOnboarding && seen && seen !== data.version) {
+      if (!needsOnboarding && data.version && seen !== data.version) {
         openPatchNotesModal({ force: false });
-      } else if (!seen) {
-        try { localStorage.setItem(VERSION_SEEN_KEY, data.version); } catch {}
       }
       return;
     }

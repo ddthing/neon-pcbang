@@ -51,8 +51,9 @@
     </div>
 
     <header class="tv2-topbar">
-      <div class="tv2-card tv2-hud-left">
+      <div class="tv2-card tv2-hud-left tv2-profile-trigger" id="tv2-profile-btn" role="button" tabindex="0" aria-label="사장님 정보 및 영구 특성 열기" title="눌러서 사장님 정보와 영구 특성 보기">
         <span class="tv2-portrait-frame"><canvas id="tv2-portrait" width="78" height="78" aria-hidden="true"></canvas></span>
+        <span class="tv2-profile-dot" id="tv2-profile-dot" hidden aria-hidden="true"></span>
         <div class="tv2-shop-meta">
           <div class="tv2-shop-row">
             <strong id="tv2-shop-name">길모퉁이 PC방</strong>
@@ -120,7 +121,7 @@
       <button class="tv2-tab" type="button" data-tab="build" aria-selected="false"><i class="lp-icon" data-icon="build" data-s="1"></i><span>배치</span></button>
       <button class="tv2-tab" type="button" data-tab="menu" aria-selected="false"><i class="lp-icon" data-icon="menu" data-s="1"></i><span>매점</span></button>
       <button class="tv2-tab" type="button" data-tab="staff" aria-selected="false"><i class="lp-icon" data-icon="staff" data-s="1"></i><span>직원</span></button>
-      <button class="tv2-tab" type="button" data-tab="wardrobe" aria-selected="false"><i class="lp-icon" data-icon="owner" data-s="1"></i><span>사장님</span></button>
+      <button class="tv2-tab" type="button" data-tab="wardrobe" aria-selected="false"><i class="lp-icon" data-icon="wardrobe" data-s="1"></i><span>꾸미기</span></button>
       <button class="tv2-tab" type="button" data-tab="stats" aria-selected="false"><i class="lp-icon" data-icon="stats" data-s="1"></i><span>경영</span></button>
       <button class="tv2-tab" type="button" data-tab="achv" aria-selected="false"><i class="lp-icon" data-icon="achv" data-s="1"></i><span>업적</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
       <button class="tv2-tab" id="tv2-view-btn" type="button" aria-label="보기 모드" aria-pressed="false" title="보기 모드"><i class="lp-icon" data-icon="eye" data-s="1"></i><span>보기</span></button>
