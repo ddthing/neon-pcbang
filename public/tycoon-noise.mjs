@@ -11,6 +11,8 @@ import { furnitureFootprint } from "./tycoon-pathfind.mjs";
 
 const N = () => BALANCE.noise;
 
+export const NOISE_ESCALATION = Object.freeze({ warningMinutes: 20, complaintMinutes: 60, complaintSat: -4 });
+
 export function rectDistance(a, b) {
   const dx = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w));
   const dy = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
@@ -139,4 +141,41 @@ export function applyNoise(state, gameMin, clampSat) {
     }
   }
   return noise;
+}
+
+/**
+ * 소음 틱마다 한 번 호출한다. computeNoise 결과를 넘겨서 재계산을 피할 수 있다.
+ * targets는 2단계에 새로 들어선 구역과 소음 발원 구역에 앉아 있는 손님이다.
+ * apply가 true면 새 민원의 만족도 변동을 이 호출에서 한 번 적용한다.
+ */
+export function noiseEscalation(state, { gameMin = 1, noise = computeNoise(state), apply = false } = {}) {
+  const day = state.day || 1;
+  const previous = state.noiseEscalation?.day === day ? state.noiseEscalation.zones : {};
+  const minutes = Number.isFinite(gameMin) && gameMin > 0 ? gameMin : 0;
+  const zones = {};
+  const affectedZones = new Set();
+  let warningLevel = 0;
+  for (const [zoneId, reading] of Object.entries(noise)) {
+    const old = previous?.[zoneId];
+    const excessMinutes = reading.excess > 0 ? (old?.excessMinutes || 0) + minutes : 0;
+    const level = excessMinutes >= NOISE_ESCALATION.complaintMinutes ? 2
+      : excessMinutes >= NOISE_ESCALATION.warningMinutes ? 1 : 0;
+    zones[zoneId] = { excessMinutes, warningLevel: level };
+    warningLevel = Math.max(warningLevel, level);
+    if (level === 2 && old?.warningLevel !== 2) {
+      affectedZones.add(zoneId);
+      for (const source of reading.sources || []) affectedZones.add(source.from);
+    }
+  }
+  state.noiseEscalation = { day, zones };
+  const targets = [];
+  for (const customer of state.customers || []) {
+    if (customer.state !== "sitting") continue;
+    const zoneId = getSeatDef(customer.seatId)?.zoneId;
+    if (!affectedZones.has(zoneId)) continue;
+    const delta = NOISE_ESCALATION.complaintSat;
+    targets.push({ customerId: customer.id, zoneId, delta });
+    if (apply) bumpSat(state, customer, "noiseComplaint", delta);
+  }
+  return { warningLevel, zones, targets };
 }

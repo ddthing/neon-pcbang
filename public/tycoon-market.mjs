@@ -1,9 +1,10 @@
 // 타이쿤 v4 — 손님이 "왜" 오는가: 하러 온 게임, 손님층, 시간대, 상권, 유행 차트, 구역 전용석.
 // 기존 시스템(PC 등급·소음·요금·구역)에 원인을 붙이는 모듈이다. 순수 모듈 — DOM 없음.
 // 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
-import { ZONES } from "./tycoon-engine.mjs";
+import { ZONES, RECIPES, getSeatDef, isRecipeAvailable } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
+import { computeNoise } from "./tycoon-noise.mjs";
 
 /**
  * 게임 장르. minTier = 쾌적하게 돌리는 데 필요한 PC 등급.
@@ -78,6 +79,7 @@ export const districtOf = (state) => districtDef(state?.market?.district);
 
 /** 유행 가중치 */
 export const TREND = { hot: 2.2, rising: 1.5, cold: 0.5, release: 3.0, weekDays: 7 };
+export const SUDDEN_TREND = Object.freeze({ firstWeekday: 4, lastWeekday: 6, chance: 0.3, weight: 3.2 });
 /** 사양·전용석·유행이 만족도와 요금에 주는 영향 */
 export const FIT = {
   specSatPerGap: -9, specOkSat: 4, specBluescreenPerGap: 0.5,
@@ -99,6 +101,9 @@ export function freshMarket(district = "home") {
     zoneTheme: {},        // zoneId -> gameId (전용석)
     missed: {},           // 오늘 사양을 보고 돌아간 손님 수 (게임별)
     curfewDay: 0,         // 청소년 귀가 안내를 띄운 날
+    trendShift: null,     // { game, day, week } — 당일에만 추가로 붐이 일어난 게임
+    trendShiftWeek: -1,   // 지난 급변 기록 (같은 주에는 한 번만)
+    trendShiftAttemptDay: 0,
   };
 }
 
@@ -148,11 +153,38 @@ export function activeRelease(state) {
   return r && r.until >= (state.day || 1) ? r : null;
 }
 
+export function activeTrendShift(state) {
+  const shift = state.market?.trendShift;
+  return shift?.day === (state.day || 1) && gameDef(shift.game) ? shift : null;
+}
+
+/** 4–6일차에 하루 한 번 시도한다. 정규 주간 차트는 유지하며 붐은 주당 하루만 적용한다. */
+export function triggerSuddenTrendShift(state, rand = Math.random) {
+  const day = state.day || 1;
+  const week = weekOf(day);
+  const weekday = (day - 1) % TREND.weekDays + 1;
+  if (weekday < SUDDEN_TREND.firstWeekday || weekday > SUDDEN_TREND.lastWeekday) return null;
+  const m = state.market ??= freshMarket();
+  if (m.trendShiftWeek === week || m.trendShiftAttemptDay === day) return null;
+  m.trendShiftAttemptDay = day;
+  if (rand() >= SUDDEN_TREND.chance) return null;
+  const trend = rollTrend(state, rand);
+  const tier = bestTier(state);
+  const release = activeRelease(state)?.game;
+  const pool = GAMES.filter((game) => game.minTier <= tier && game.id !== trend.hot && game.id !== release);
+  const game = pool[Math.floor(rand() * pool.length)] || pool[0];
+  if (!game) return null;
+  m.trendShiftWeek = week;
+  m.trendShift = { game: game.id, day, week };
+  return m.trendShift;
+}
+
 /** 오늘 이 게임의 인기 배율 */
 export function trendWeight(state, gameId) {
   const t = state.market?.trend;
   if (!t) return 1;
   const released = activeRelease(state)?.game === gameId;
+  if (activeTrendShift(state)?.game === gameId) return SUDDEN_TREND.weight;
   let w = 1;
   if (t.hot === gameId) w *= TREND.hot * (hasPerk(state, "esports") ? BALANCE.builds.esports.hotWeight : 1);
   else if (t.rising === gameId) w *= TREND.rising;
@@ -161,7 +193,9 @@ export function trendWeight(state, gameId) {
   return w;
 }
 
-export const isHotGame = (state, gameId) => Boolean(gameId) && (state.market?.trend?.hot === gameId || activeRelease(state)?.game === gameId);
+export const isHotGame = (state, gameId) => Boolean(gameId) && (
+  state.market?.trend?.hot === gameId || activeRelease(state)?.game === gameId || activeTrendShift(state)?.game === gameId
+);
 
 function weightedPick(entries, rand) {
   let total = 0;
@@ -304,9 +338,77 @@ export function marketOvernight(state, rand = Math.random) {
   const m = ensureMarket(state);
   m.missed = {};
   if (m.trend?.release && m.trend.release.until < state.day) m.trend.release = null;
+  const trendShiftEnded = Boolean(m.trendShift && m.trendShift.day < state.day);
+  if (trendShiftEnded) m.trendShift = null;
   const before = m.trend?.week;
   rollTrend(state, rand);
-  return { trendChanged: before !== m.trend.week, trend: m.trend };
+  return { trendChanged: before !== m.trend.week, trend: m.trend, trendShiftEnded };
+}
+
+export const REGULAR_REQUESTS = Object.freeze([
+  { id: "zone", title: "선호 구역", successSat: 8, missSat: -5 },
+  { id: "menu", title: "즐겨 찾는 메뉴", successSat: 8, missSat: -5 },
+  { id: "quiet", title: "조용한 자리", successSat: 7, missSat: -5 },
+]);
+
+/** 단골 손님 한 번의 방문에 한 번만 판정하고 customer.regularRequest에 저장한다. */
+export function rollRegularRequest(state, customer, rand = Math.random) {
+  if (!customer?.regular) return null;
+  if (customer.regularRequest !== undefined) return customer.regularRequest;
+  if (rand() >= 0.35) return (customer.regularRequest = null);
+
+  const unlocked = state.unlockedZones || ["starter"];
+  const zones = ZONES.filter((zone) => unlocked.includes(zone.id));
+  const preferred = gameDef(customer.game)?.zones || [];
+  const matchingZones = zones.filter((zone) => preferred.includes(zone.id));
+  const recipes = RECIPES.filter((recipe) => state.recipes?.[recipe.id] > 0 && isRecipeAvailable(state, recipe));
+  const pool = REGULAR_REQUESTS.filter(({ id }) =>
+    id === "quiet" || (id === "zone" && zones.length > 1) || (id === "menu" && recipes.length > 0));
+  const pick = (options) => options[Math.floor(rand() * options.length)] || options[0];
+  const def = pick(pool);
+  const request = { id: def.id, title: def.title, status: "pending" };
+  if (def.id === "zone") {
+    const zone = pick(matchingZones.length ? matchingZones : zones);
+    request.zoneId = zone.id;
+    request.title = `${zone.name}에 앉고 싶어요`;
+  } else if (def.id === "menu") {
+    const recipe = pick(recipes);
+    request.recipeId = recipe.id;
+    request.title = `먹고 싶은 메뉴 · ${recipe.name}`;
+  }
+  customer.regularRequest = request;
+  return request;
+}
+
+/**
+ * 착석(구역·소음), 주문 서빙({ recipeId }), 또는 방문 종료(false) 때 판정한다.
+ * 호출자가 이미 충족 여부를 판단했다면 boolean을 전달할 수 있다.
+ */
+export function resolveRegularRequest(state, customer, seat, fulfilled) {
+  const request = customer?.regularRequest;
+  if (request?.status !== "pending") return null;
+  const def = REGULAR_REQUESTS.find(({ id }) => id === request.id);
+  if (!def) return null;
+  let ok = fulfilled;
+  if (typeof ok !== "boolean") {
+    if (request.id === "menu") {
+      if (!fulfilled?.recipeId) return null;
+      ok = fulfilled.recipeId === request.recipeId;
+    } else {
+      if (!seat) return null;
+      const zoneId = seat.zoneId || getSeatDef(seat.id)?.zoneId;
+      if (!zoneId) return null;
+      if (request.id === "zone") ok = zoneId === request.zoneId;
+      else {
+        const noise = computeNoise(state)[zoneId];
+        if (!noise) return null;
+        ok = noise.excess === 0;
+      }
+    }
+  }
+  request.status = ok ? "fulfilled" : "missed";
+  bumpSat(state, customer, "regularRequest", ok ? def.successSat : def.missSat);
+  return { request, fulfilled: ok };
 }
 
 // ── 만족도 원인 ────────────────────────────────────────────
@@ -314,11 +416,13 @@ export const SAT_REASONS = {
   decor: "인테리어", regular: "단골", spec: "PC 사양", theme: "전용석", trend: "유행 게임",
   noise: "소음", order: "주문 대기", repair: "고장 방치", cook: "음식", set: "세트 메뉴",
   outage: "회선·정전", checkout: "계산 대기", event: "소란", coupon: "서비스 쿠폰",
+  price: "매점 가격", regularRequest: "단골 특별 요청", noiseComplaint: "소음 민원",
 };
 /** 손님 머리 위에 띄우는 한마디 (가장 큰 불만) */
 export const SAT_GRIPES = {
   spec: "렉 걸려…", noise: "시끄러워!", order: "배고파…", repair: "PC 먹통!", theme: "자리가 안 맞아",
   outage: "인터넷이…", checkout: "계산 좀요", event: "소란스러워", cook: "맛이 좀…",
+  price: "가격이 부담돼요", regularRequest: "부탁한 것과 달라요", noiseComplaint: "옆 구역이 시끄러워요",
 };
 
 /** 만족도 변경 + 원인 기록 (손님별 c.why, 하루 합계 ledger.satWhy) */
