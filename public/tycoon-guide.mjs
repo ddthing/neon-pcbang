@@ -10,6 +10,9 @@
 // 방치 플레이(첫날 수입 45~125G)는 주문·청소 단계를 하지 않으니 골드 보상도 받지 않는다.
 
 import { ledgerIncome } from "./tycoon-economy.mjs";
+import { ZONES, STAFF_TYPES, pcUpgradeCost } from "./tycoon-engine.mjs";
+import { FLOOR2_UNLOCK_COST, floor2LevelRequired, isFloor2Unlocked } from "./tycoon-floors.mjs";
+import { RIVAL } from "./tycoon-rival.mjs";
 
 export const GUIDE_STEPS = Object.freeze([
   { id: "open", required: true, title: "영업 시작", hint: "「영업 시작」을 누르면 첫 손님이 들어와요." },
@@ -144,4 +147,84 @@ export function guideFocus(state, { ledgerOpen = false } = {}) {
   }
   if (g.done.settle && !g.done.clean) return pick("clean", null);
   return { step: { ...step("settle"), hint: "마감 시간까지 손님을 맞아 보세요. 마감하면 장부가 떠요." }, target: null, doneCount, total };
+}
+
+const goldGoal = (state, title, hint, target) => ({
+  title, hint, current: Math.max(0, state.gold || 0), target,
+});
+const expansionGoal = (state, zone) => zone && goldGoal(state, `${zone.name} 열기`,
+  `배치의 구역 해금에 ${zone.cost}G가 필요해요.`, zone.cost);
+
+function upgradeGoal(state, opened, target) {
+  const zone = opened.find(({ id }) => (state.zonePcTier?.[id] || 1) < target);
+  if (!zone) return null;
+  const current = state.zonePcTier?.[zone.id] || 1;
+  return {
+    title: `${zone.name} PC Lv.${target} 달성`,
+    hint: `배치에서 이 구역의 다음 PC 업그레이드에 ${pcUpgradeCost(zone, current)}G가 필요해요.`,
+    current, target,
+  };
+}
+
+/** 앞 순서의 미완료 목표부터 반환한다. actionTarget은 기존 관리 탭 ID다. */
+export const MID_TERM_MILESTONES = Object.freeze([
+  { id: "first_zone", actionTarget: "build", read: (state, { opened, nextZone }) =>
+    opened.length <= 1 ? expansionGoal(state, nextZone) : null },
+  { id: "pc_tier_2", actionTarget: "build", read: (state, { opened }) =>
+    opened.some(({ id }) => state.zonePcTier?.[id] >= 2) ? null : upgradeGoal(state, opened, 2) },
+  { id: "first_staff", actionTarget: "staff", read: (state) => {
+    const staffed = state.staffRoster?.length || Object.values(state.staffHired || {}).some((level) => level > 0);
+    if (staffed) return null;
+    const first = STAFF_TYPES[0];
+    return goldGoal(state, "첫 직원 채용", `직원 탭에서 ${first.name} 채용에 ${first.baseCost}G가 필요해요.`, first.baseCost);
+  } },
+  { id: "third_zone", actionTarget: "build", read: (state, { opened, nextZone }) =>
+    opened.length < 3 ? expansionGoal(state, nextZone) : null },
+  { id: "floor2_level", actionTarget: "build", read: (state) => {
+    const target = floor2LevelRequired();
+    const current = state.level || 1;
+    if (current >= target || isFloor2Unlocked(state)) return null;
+    return { title: `매장 Lv.${target} 달성`, hint: "손님을 응대하고 미션을 달성하면 2층을 열 수 있어요.", current, target };
+  } },
+  { id: "floor2_open", actionTarget: "build", read: (state) => isFloor2Unlocked(state) ? null
+    : goldGoal(state, "2층 복합 놀이공간 열기", `배치에서 2층을 열려면 ${FLOOR2_UNLOCK_COST}G가 필요해요.`, FLOOR2_UNLOCK_COST) },
+  { id: "expand_zone", actionTarget: "build", read: (state, { nextZone }) => expansionGoal(state, nextZone) },
+  { id: "pc_tier_3", actionTarget: "build", read: (state, { opened }) =>
+    opened.some(({ id }) => state.zonePcTier?.[id] >= 3) ? null : upgradeGoal(state, opened, 3) },
+  { id: "rival_defense", actionTarget: "stats", read: (state) => {
+    const rival = state.rival;
+    if (rival?.status !== "open" || rival.defeated > 0 || rival.disabled) return null;
+    return {
+      title: "경쟁점에 맞서기", hint: "경영에서 경쟁점과의 점유율을 확인하고 운영 방식을 조정해 보세요.",
+      current: rival.pressure || 0, target: RIVAL.winDays,
+    };
+  } },
+  { id: "shop_rank", actionTarget: "stats", read: (state) => {
+    const rank = state.meta?.shopRank;
+    const id = typeof rank === "string" ? rank : rank?.id;
+    if (id !== "alley" && id !== "hotspot") return null;
+    const current = id === "alley" ? 1 : 2;
+    return {
+      title: current === 1 ? "동네 명소로 승급하기" : "지역 대표로 승급하기",
+      hint: "경영에서 가게 등급과 남은 승급 조건을 확인하세요.", current, target: current + 1,
+    };
+  } },
+  { id: "operating_week", actionTarget: "stats", read: (state) => ({
+    title: "다음 일주일 영업하기", hint: "일일 정산을 마칠 때마다 영업 기록이 쌓여요.",
+    current: Math.max(0, (state.meta?.stats?.days || 0) % 7), target: 7,
+  }) },
+]);
+
+export function nextMilestoneGoal(state) {
+  if (!state || state.closure) return null;
+  const unlocked = state.unlockedZones || ["starter"];
+  const opened = ZONES.filter(({ id }) => unlocked.includes(id));
+  const nextZone = ZONES.find(({ id }) => id !== "starter" && !unlocked.includes(id));
+  for (const milestone of MID_TERM_MILESTONES) {
+    const goal = milestone.read(state, { opened, nextZone });
+    if (!goal) continue;
+    const progressPct = Math.max(0, Math.min(100, Math.round(goal.current * 100 / goal.target)));
+    return { id: milestone.id, ...goal, progressPct, actionTarget: milestone.actionTarget };
+  }
+  return null;
 }
