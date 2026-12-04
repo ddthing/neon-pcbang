@@ -92,20 +92,20 @@ test("seat expansion: more seats raise arrivals and per-seat upkeep; the guild h
   assert.equal(expandZoneSeats(s, "guild").reason, "max");
 });
 
-test("seat expansion: furniture cannot be placed on future seat spots, and an old save with furniture there blocks the purchase", () => {
+test("seat expansion: furniture in an empty future seat spot must be moved before adding seats", () => {
   const s = createCleanState();
   s.gold = 100_000;
   const next = seatExpansionInfo(s, "starter").seats[0];
   const tx = Math.floor((next.deskX + 8) / 16), ty = Math.floor((next.deskY + 8) / 16);
-  assert.equal(canPlaceFurniture(s, "plant_pot", tx, ty), false, "future seat spot is reserved");
-  assert.equal(placeFurniture(s, "plant_pot", tx, ty).ok, false);
-  // 예전 세이브: 그 자리에 이미 화분이 있다
-  s.placedFurniture.push({ uid: "old-1", itemId: "plant_pot", tx, ty });
+  assert.equal(canPlaceFurniture(s, "plant_pot", tx, ty), true);
+  const placed = placeFurniture(s, "plant_pot", tx, ty);
+  assert.equal(placed.ok, true);
+  const gold = s.gold;
   const res = expandZoneSeats(s, "starter");
   assert.equal(res.ok, false);
   assert.equal(res.reason, "blocked");
-  assert.equal(res.uid, "old-1");
-  assert.equal(s.gold, 100_000, "nothing spent");
+  assert.equal(res.uid, placed.entry.uid);
+  assert.equal(s.gold, gold, "the blocked expansion spends nothing");
 });
 
 test("seat expansion: saves keep the level, drop junk, and old saves start at 0", () => {

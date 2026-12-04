@@ -77,7 +77,7 @@ test("moving a starter rug counts as decorating (no purchase needed) and gives h
   assert.equal(s.hearts - hearts, 5);
 });
 
-test("an idle first day (no orders taken, nothing cleaned) still ends the guide at the ledger", () => {
+test("an idle first day records settlement and keeps optional tasks on the next day", () => {
   const s = fresh();
   const start = s.gold;
   startBusinessDay(s);
@@ -92,10 +92,16 @@ test("an idle first day (no orders taken, nothing cleaned) still ends the guide 
   completeDay(s, { nextPhase: "prep" });
   updateGuide(s);
   assert.ok(s.guide.done.settle);
-  assert.equal(s.guide.finished, true);
-  assert.equal(guideActive(s), false);
+  assert.equal(s.guide.finished, false);
+  assert.equal(guideActive(s), true);
   assert.ok(!s.guide.done.order && !s.guide.done.clean, "optional steps stay unchecked");
   assert.ok(s.gold < start + 400, "no free money for idling");
+  s.stats.served += 1;
+  s.stats.cleaned += 1;
+  const rug = s.placedFurniture[0];
+  assert.ok(moveFurniture(s, rug.uid, rug.tx - 3, rug.ty).ok);
+  updateGuide(s);
+  assert.equal(s.guide.finished, true);
 });
 
 test("skip turns the guide off for good", () => {

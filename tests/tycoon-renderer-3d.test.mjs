@@ -32,7 +32,7 @@ test("3D renderer: nearby tasks stay per-seat while empty dirty seats share a ba
     ["repair", repair.id], ["vip", vip.id], ["order", order.id],
   ]);
   assert.deepEqual(bubbles.filter((b) => b.kind === "clean").map(({ zoneId, caption, muted }) => [zoneId, caption, muted]), [
-    [starter.id, `×${starterSeats.length - 4}`, false], [solo.id, `×${soloSeats.length}`, false],
+    [starter.id, `청소 ${starterSeats.length - 4}석`, false], [solo.id, `청소 ${soloSeats.length}석`, false],
   ]);
   state.staffHired.bear_cleaner = 1;
   assert.ok(bubbleList(state, unlocked).filter((b) => b.kind === "clean").every((b) => b.muted));

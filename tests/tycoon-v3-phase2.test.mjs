@@ -199,7 +199,7 @@ test("staff: fatigue slows, then causes mistakes; exhausted staff are absent nex
   staffRest(s, "cat_server", 10);
   const plain = 50 - r2.fatigue;
   s.meta.unlocks.furniture.push("rest_sofa");
-  placeFurniture(s, "rest_sofa", 30, 10);
+  placeFurniture(s, "rest_sofa", 24, 18);
   r2.fatigue = 50;
   staffRest(s, "cat_server", 10);
   assert.equal(50 - r2.fatigue, plain * 2);

@@ -146,7 +146,7 @@ export const ACHIEVEMENTS = [
   { id: "C-11", cat: "challenge", title: "24시 무정전", desc: "전 구역 최고사양(PC Lv.3) 풀세팅으로 고장·컴플레인 없이 하루 완주", goal: 1,
     dayCheck: (s, d) => ZONES.every((z) => s.unlockedZones.includes(z.id) && (s.zonePcTier?.[z.id] || 1) >= 3) && d.lostBy.repair === 0 && (d.noiseComplaints || 0) === 0,
     reward: { type: "perk", also: { type: "title", id: "24시 무정전" } } },
-  { id: "C-12", cat: "challenge", title: "골목 단골손님", desc: "다른 유저 PC방 10곳 방문 및 방명록 작성", goal: 10,
+  { id: "C-12", cat: "challenge", title: "골목 단골손님", desc: "경영 → 동네 PC방 놀러가기에서 10곳을 방문해 방명록을 남기기", goal: 10,
     progress: (s) => s.meta.stats.alleyVisits || 0, reward: { type: "perk", also: { type: "title", id: "골목 단골손님" } } },
   // v4: 경쟁 PC방 (첫 승리의 특성 포인트는 폐업 소식과 함께 바로 지급된다)
   { id: "C-13", cat: "challenge", title: "골목의 승자", desc: "길 건너 경쟁 PC방을 폐업시키기", goal: 1,

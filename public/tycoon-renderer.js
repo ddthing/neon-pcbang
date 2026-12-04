@@ -2172,7 +2172,7 @@ export function bubbleList(state, unlockedSet) {
     }
     if (dirtyCount) {
       const r = zone.rect;
-      list.push({ zoneId: zone.id, kind: "clean", caption: `×${dirtyCount}`, sat: null,
+      list.push({ zoneId: zone.id, kind: "clean", caption: `청소 ${dirtyCount}석`, sat: null,
         wx: r.x + r.w / 2, wy: r.y + r.h / 2, muted: state.staffHired?.bear_cleaner > 0 });
     }
   }
@@ -3680,7 +3680,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
             // 화면 속 게임 UI 띠 (장르 강조색) — 같은 색 손님끼리 모여 있으면 전용석 구성이 한눈에 보인다
             b.add("box", "glow", gameCol.ui, L.screen.x + L.dirX * 0.004, 0.98, L.screen.z + L.dirZ * 0.004, 0.78, 0.08, 0.02, L.faceSeat);
           }
-          b.add("box", "glow", ss?.occupantId && !blackout ? PALETTE.mint : "#E9E1F2", L.led.x, 0.48, L.led.z, 0.08, 0.08, 0.02, L.faceSeat);
+          const led = ss?.dirty && !ss.occupantId ? "#E8BC89" : ss?.occupantId && !blackout ? PALETTE.mint : "#E9E1F2";
+          b.add("box", "glow", led, L.led.x, 0.48, L.led.z, 0.08, 0.08, 0.02, L.faceSeat);
           if (guest && !blackout) {
             // 타닥타닥: 키보드 위 눌린 키 불빛이 좌우로 옮겨 다닌다 (손님이 실제로 게임 중인 느낌)
             const k = ((Math.floor(now / 110) + s.id.charCodeAt(3) * 3) % 5) - 2;
@@ -3717,6 +3718,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const bossYaw = DIR_YAW[boss.dir] ?? 0;
     const bossTool = bossPose?.name === "serve_clean" ? "broom" : null;
     const carrying = boss.carryingRecipeId ? RECIPES.find((r) => r.id === boss.carryingRecipeId) : null;
+    if (boss.path?.length && !boss.task && !decorate) {
+      b.add("ring", "ghost", "#9ED4B1", SX(boss.targetX), 0.04, SZ(boss.targetY), 0.8, 0.8, 0.8, 0, Math.PI / 2);
+    }
     b.add("ring", "ghost", "#9ED4B1", SX(boss.x), 0.04, SZ(boss.y), 1.2, 1.2, 1.2, 0, Math.PI / 2);
     addCharacter(b, bossLook, SX(boss.x), SZ(boss.y), bossYaw, bossMoving ? "walk" : "idle", t, {
       tool: carrying ? "tray" : bossTool, swing: Boolean(bossTool), trayHex: "#F6C9A8", scale: 1.15, blinkSeed: 0.7,
@@ -3841,7 +3845,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     if (nearestInteractable && !decorate && !hideBadges) {
       const pulse = 1 + Math.sin(now / 180) * 0.08;
       b.add("ring", "ghost", PALETTE.butter, SX(nearestInteractable.x), 0.05, SZ(nearestInteractable.y), 1.5 * pulse, 1.5 * pulse, 1.5 * pulse, 0, Math.PI / 2);
-      badge("interact", "tv3-key", "<b>E</b>", SX(nearestInteractable.x), 2.4, SZ(nearestInteractable.y), { dy: -18 });
+      const action = { clean: "청소", order: "조리", repair: "수리", checkout: "정산", fusebox: "복구", stairs: "이동", npc: "대화", "unlock-zone": "구역 열기" };
+      const label = action[nearestInteractable.taskKind || nearestInteractable.kind] || "상호작용";
+      badge("interact", "tv3-key", `<b>E</b> <span>${label}</span>`, SX(nearestInteractable.x), 2.4, SZ(nearestInteractable.y), { dy: -18 });
     }
     if (floor === 1 && bubbles.some((bb) => bb.kind === "order" || bb.kind === "vip") && !decorate) {
       const cb = COUNTER_BOX;

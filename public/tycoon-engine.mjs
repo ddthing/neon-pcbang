@@ -218,7 +218,7 @@ export const RECIPES = [
   },
   {
     id: "iced_tea", name: "복숭아 아이스티", unlockCost: 0, basePrice: 22, baseExp: 10,
-    desc: "달콤 시원한 기본 샷추 음료",
+    desc: "얼음을 넣은 달콤한 복숭아 아이스티",
     cookMode: "pour", cookIcon: "tea", cookHint: "꾹 눌러서 황금 눈금선에 맞춰 떼세요!",
     cookSpeed: 0.62, perfectRange: [70, 84], goodRange: [54, 92],
   },
@@ -232,7 +232,7 @@ export const RECIPES = [
     id: "bungeoppang", name: "슈크림 붕어빵", unlockCost: 440, basePrice: 44, baseExp: 20,
     desc: "바삭하고 달콤한 힐링 간식",
     cookMode: "sequence", cookIcon: "fish", cookHint: "표시된 3단계를 순서대로 톡톡 탭하세요!",
-    cookSteps: [["mix", "반죽"], ["pudding", "슈크림"], ["fire", "뒤집기"]], cookTimeLimit: 3.6,
+    cookSteps: [["mix", "반죽"], ["pudding", "슈크림"], ["fire", "뒤집기"]], cookTimeLimit: 8,
   },
   {
     id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 680, basePrice: 56, baseExp: 24,
@@ -256,7 +256,7 @@ export const RECIPES = [
     id: "seasonal_special", name: "계절 한정 스페셜", unlockCost: 1450, basePrice: 80, baseExp: 32,
     desc: "계절마다 바뀌는 스페셜 메뉴 (최고 수익!)",
     cookMode: "sequence", cookIcon: "sparkle", cookHint: "스페셜 토핑 3단계를 순서대로 완성하세요!",
-    cookSteps: [["plate", "접시"], ["berry", "제철토핑"], ["sparkle", "마무리"]], cookTimeLimit: 3.3,
+    cookSteps: [["plate", "접시"], ["berry", "제철토핑"], ["sparkle", "마무리"]], cookTimeLimit: 8,
   },
   {
     id: "night_ramen", name: "야식 라면 (비밀 레시피)", unlockCost: 0, basePrice: 46, baseExp: 20, secret: true,
@@ -471,6 +471,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
   const phase = dayPhase === "prep" || dayPhase === "closing" ? dayPhase : "open";
   const state = {
     version: SAVE_VERSION,
+    storeId: globalThis.crypto.randomUUID(),
     shopName,
     ownerName,
     avatar: avatarCode,
@@ -582,14 +583,18 @@ export function computeDecorScore(state) {
   return score + interiorDecor(state);
 }
 
-export function computeReputation(state) {
+export function reputationFactors(state) {
   const zonesScore = (state.unlockedZones?.length || 1) * 0.25;
   const decorBonus = Math.min(1.5, computeDecorScore(state) / 140);
   const heartBonus = Math.min(1.2, (state.hearts || 0) / 250);
   const sat = averageSat(state);
   const satBonus = sat === null ? 0 : Math.max(-0.5, Math.min(0.5, (sat - 70) / 40));
   const perk = hasPerk(state, "viral") ? 0.2 : 0;
-  const raw = Math.max(1.0, Math.min(5.0, 2.0 + zonesScore + decorBonus + heartBonus + satBonus + perk));
+  return { "구역": zonesScore, "인테리어": decorBonus, "인기도": heartBonus, "손님 만족도": satBonus, "장착 특성": perk };
+}
+
+export function computeReputation(state, factors = reputationFactors(state)) {
+  const raw = Math.max(1.0, Math.min(5.0, 2.0 + Object.values(factors).reduce((sum, amount) => sum + amount, 0)));
   return Math.round(raw * 10) / 10;
 }
 
@@ -681,10 +686,10 @@ export function furniturePlacementIssue(state, itemId, tx, ty, { rot = 0, ignore
   if (tx < 2 || ty < 4 || tx + w > GRID_COLS - 2 || ty + h > GRID_ROWS - 2) return "bounds";
   const box = { x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE };
   if (boxesOverlap(box, COUNTER_BOX)) return "counter";
-  // 열린 구역의 좌석 자리 전부 (아직 안 산 증설 자리 포함 — 나중에 증설이 가구에 막히지 않게)
+  if (furnitureOverlapsLockedZone(state, item, tx, ty, rot)) return "locked-zone";
   for (const z of ZONES) {
     if (!(state.unlockedZones || ["starter"]).includes(z.id)) continue;
-    for (const seat of zoneSeatSlots(z)) {
+    for (const seat of activeZoneSeats(state, z)) {
       if (boxesOverlap(box, seatBox(seat))) return "seat";
     }
   }
@@ -701,6 +706,13 @@ export function furniturePlacementIssue(state, itemId, tx, ty, { rot = 0, ignore
     }
   }
   return null;
+}
+
+export function furnitureOverlapsLockedZone(state, def, tx, ty, rot) {
+  const { w, h } = furnitureFootprint(def, rot);
+  const footprint = { x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE };
+  const unlocked = state.unlockedZones || ["starter"];
+  return ZONES.some((z) => !unlocked.includes(z.id) && boxesOverlap(footprint, z.rect));
 }
 
 export function canPlaceFurniture(state, itemId, tx, ty, options) {
@@ -816,7 +828,7 @@ export function hireOrUpgradeStaff(state, typeId) {
       workTimer: 0,
     });
   }
-  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${def.name} ${lv === 0 ? "채용!" : "Lv." + (lv + 1)}`, icon: "paw", sound: "level" });
+  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${def.name} ${lv === 0 ? "채용" : "승급"} · 인기도 +10`, icon: "paw", sound: "level" });
   evaluateAchievements(state);
   return { ok: true, level: lv + 1 };
 }
@@ -927,7 +939,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     state.ledger.cleaned += 1;
     state.stats.cleaned += 1;
     state.meta.stats.cleaned += 1;
-    award(state, { hearts: 3, exp: 14, x: seat.x, y: seat.y - 20, text: "반짝!", icon: "broom", sound: "clean", fx: "clean", auto: byStaff });
+    award(state, { hearts: 3, exp: 14, x: seat.x, y: seat.y - 20, text: "청소 완료", icon: "broom", sound: "clean", fx: "clean", auto: byStaff });
     moveBoss(14);
     return { ok: true, kind: "clean", gold: 0 };
   }
@@ -939,7 +951,7 @@ export function claimQuest(state, questId) {
   const q = state.quests.find((item) => item.id === questId);
   const def = questDef(questId);
   if (!q || !def || q.claimed || def.kind !== "count") return { ok: false };
-  if ((def.read(state.ledger) || 0) < def.goal) return { ok: false };
+  if ((def.read(state.ledger) || 0) < (q.goal ?? def.goal)) return { ok: false };
   q.claimed = true;
   award(state, { gold: def.gold, hearts: def.hearts, exp: def.exp, inc: "quest", x: 160, y: 120, text: `미션 완료! +${def.gold}G`, icon: "quest", sound: "level" });
   return { ok: true };
@@ -1220,6 +1232,14 @@ export function assignBossTask(state, task) {
 
   releaseRepairLock(state, "boss");
   if (kind === "repair") ss.repairLockedBy = "boss";
+
+  if (kind === "cook_order" || kind === "deliver_order") {
+    const server = (state.staffEntities || []).find((staff) => staff.type === "cat_server" && staff.targetSeatId === seatId);
+    if (server) {
+      server.targetSeatId = null;
+      server.path = [];
+    }
+  }
 
   if (kind === "cook_order") {
     state.boss.carryingRecipeId = null;
@@ -1550,7 +1570,7 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
 }
 
 /** 손님 퇴장 정산: 시간 요금, 환불, 팁, 만족도 기록. 초반 수동 정산 시 카운터 대기열로 이동 */
-function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false } = {}) {
+function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, walkedOut = false } = {}) {
   const ss = state.seatStates[c.seatId];
   const L = state.ledger;
   const tier = Math.max(1, Math.min(3, state.zonePcTier[seat.zoneId] || 1));
@@ -1567,12 +1587,12 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false } 
 
   if (pendingNeed === "repair") {
     fee = 0;
-    L.lost += 1;
+    if (!walkedOut) L.lost += 1;
     L.lostBy.repair += 1;
     if (peak) L.peakNeglect += 1;
     note = " 환불";
   } else if (pendingNeed === "order") {
-    L.lost += 1;
+    if (!walkedOut) L.lost += 1;
     L.lostBy.order += 1;
   }
 
@@ -1588,7 +1608,8 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false } 
     ss.recipeId = null;
     ss.vip = false;
     ss.progress = 0;
-    ss.dirty = Math.random() < 0.65;
+    const firstDays = state.econ.openDay !== null && state.day - state.econ.openDay < 3;
+    ss.dirty = Math.random() < (firstDays ? 0.4 : 0.65);
   }
 
   // 초반 수동 정산 모드(키오스크·매니저 미보유) && 정상 과금 시 카운터로 걸어가 계산 대기
@@ -1805,7 +1826,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       for (let k = 0; k < freeSeats.length; k++) { r -= weights[k]; if (r <= 0) { pick = freeSeats[k]; break; } }
       spawnCustomerAt(state, pick, { profile });
       if (peak) state.ledger.peakGuests += 1;
-    } else if (unlockedSeats.some((s) => state.seatStates[s.id]?.dirty && !state.seatStates[s.id]?.occupantId)) {
+    } else if (unlockedSeats.some((s) => s.zoneId !== fx.reservedZone && state.seatStates[s.id]?.dirty && !state.seatStates[s.id]?.occupantId)) {
       // 자리는 있는데 치우지 않아 못 앉음 → 돌아간 손님
       state.ledger.lost += 1;
       state.ledger.lostBy.dirty += 1;
@@ -1856,7 +1877,10 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     } else if (c.state === "sitting") {
       const ss = state.seatStates[c.seatId];
       const repairPaused = ss?.need === "repair" && isRepairActivelyAssigned(state, c.seatId);
-      if (!repairPaused) {
+      const task = state.boss?.task;
+      const bossServingOrder = ss?.need === "order" && task?.seatId === c.seatId &&
+        (task.kind === "cook_order" || task.kind === "deliver_order");
+      if (!repairPaused && !bossServingOrder) {
         const elapsedScale = ss?.need === "repair" ? (BALANCE.stay.repairTimeScale ?? 0.38) : 1;
         c.elapsed += effDt * elapsedScale;
       }
@@ -1866,7 +1890,6 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       }
       if (ss) {
         ss.progress = Math.min(1, c.elapsed / c.stayDuration);
-        const bossServingOrder = ss.need === "order" && state.boss?.task && (state.boss.task.kind === "cook_order" || state.boss.task.kind === "deliver_order") && state.boss.task.seatId === c.seatId;
         if (ss.need === "order" && !bossServingOrder) bumpSat(state, c, "order", -BALANCE.sat.neglectPer5Min.order * kioskCut * (gameMin / 5));
         else if (ss.need === "repair" && !repairPaused) bumpSat(state, c, "repair", -BALANCE.sat.neglectPer5Min.repair * (gameMin / 5));
         // 세트 메뉴 후속 주문
@@ -1899,7 +1922,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         }
       }
       // 밤 10시: 청소년 손님은 이용한 만큼만 계산하고 귀가
-      if (c.crowd === "student" && state.minutes >= CURFEW_MINUTES && c.elapsed < c.stayDuration && !repairPaused) {
+      if (c.crowd === "student" && state.minutes >= CURFEW_MINUTES && c.elapsed < c.stayDuration && !repairPaused && !bossServingOrder) {
         if (ss && ss.need === "order") { ss.need = null; ss.recipeId = null; ss.vip = false; }
         if (state.market.curfewDay !== state.day) {
           state.market.curfewDay = state.day;
@@ -1907,14 +1930,14 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         }
         c.stayDuration = Math.max(0.1, c.elapsed);
       }
-      const walkout = !repairPaused && c.sat <= BALANCE.sat.walkoutAt && c.elapsed >= c.stayDuration * BALANCE.sat.walkoutMinProgress;
+      const walkout = !repairPaused && !bossServingOrder && c.sat <= BALANCE.sat.walkoutAt && c.elapsed >= c.stayDuration * BALANCE.sat.walkoutMinProgress;
       if (walkout && c.elapsed < c.stayDuration) {
         state.ledger.lost += 1;
         state.ledger.lostBy.walkout = (state.ledger.lostBy.walkout || 0) + 1;
-        checkoutCustomer(state, c, seat, c.elapsed, { forceAuto: true });
+        checkoutCustomer(state, c, seat, c.elapsed, { forceAuto: true, walkedOut: true });
         c.state = "leaving";
         c.path = findPath(navGrid, c.x, c.y, ENTRANCE.x, ENTRANCE.y + 8);
-      } else if (!repairPaused && c.elapsed >= c.stayDuration) {
+      } else if (!repairPaused && !bossServingOrder && c.elapsed >= c.stayDuration) {
         const mode = checkoutCustomer(state, c, seat);
         if (mode === "manual") {
           c.state = "checkout_walk";
@@ -2175,8 +2198,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
     const sq = state.quests.find((x) => x.id === q.id);
     if (sq && q.ok) {
       sq.claimed = true;
-      state.hearts += q.hearts;
-      state.exp += q.exp;
+      award(state, { hearts: q.hearts, exp: q.exp });
     }
   }
   const { closure } = applyBooks(state, summary);
@@ -2210,8 +2232,9 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.minutes = 9 * 60;
   state.dayPhase = nextPhase === "prep" ? "prep" : "open";
   state.speed = 1;
+  for (const ss of Object.values(state.seatStates)) if (ss && !ss.occupantId) ss.dirty = false;
   state.ledger = freshLedger(state.gold);
-  state.quests = rollQuests(state.level, state.day);
+  state.quests = rollQuests(state.level, state.day, summary);
   rollTrends(state);
   const marketNight = marketOvernight(state);
   rollDailyEvent(state);

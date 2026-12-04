@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ZONES, canPlaceFurniture, createCleanState, getStateNavGrid, moveFurniture, placeFurniture, removeFurniture,
+  ZONES, canPlaceFurniture, createCleanState, furniturePlacementIssue, getStateNavGrid, moveFurniture, placeFurniture, removeFurniture,
 } from "../public/tycoon-engine.mjs";
 import { isWalkablePixel } from "../public/tycoon-pathfind.mjs";
 import { computeNoise } from "../public/tycoon-noise.mjs";
@@ -56,7 +56,25 @@ test("rotated furniture and actual payment survive a save, and selling a coupon 
   assert.equal(stored.gold, 1000);
   const paid = placeFurniture(stored, "floor_lamp", 2, 18);
   assert.equal(removeFurniture(stored, paid.entry.uid).refund, 54);
-  const legacy = normalizeV3({ placedFurniture: [{ uid: "old", itemId: "floor_lamp", tx: 2, ty: 18 }] });
+  const legacy = normalizeV3({ unlockedZones: ["starter", "solo"], placedFurniture: [{ uid: "old", itemId: "floor_lamp", tx: 2, ty: 18 }] });
   assert.equal(legacy.placedFurniture[0].rot, 0);
   assert.equal(removeFurniture(legacy, "old").refund, 54);
+});
+
+test("locked zone and footprint overlap block purchases and moves; legacy refund happens once", () => {
+  const state = createCleanState();
+  state.gold = 300;
+  assert.equal(furniturePlacementIssue(state, "paw_trail", 17, 17), "locked-zone");
+  assert.equal(furniturePlacementIssue(state, "floor_lamp", 25, 12, { rot: 1 }), "locked-zone");
+  assert.equal(placeFurniture(state, "paw_trail", 17, 17).ok, false);
+  assert.equal(moveFurniture(state, "init-1", 17, 17).ok, false);
+  assert.equal(state.gold, 300);
+  state.placedFurniture.push(
+    { uid: "paid", itemId: "paw_trail", tx: 17, ty: 17, paidGold: 40 },
+    { uid: "coupon", itemId: "paw_trail", tx: 18, ty: 17, paidGold: 0 },
+  );
+  const recovered = normalizeV3(state);
+  assert.equal(recovered.placedFurniture.length, 2);
+  assert.equal(recovered.gold, 340);
+  assert.equal(normalizeV3(JSON.parse(serializeSave(recovered))).gold, 340);
 });

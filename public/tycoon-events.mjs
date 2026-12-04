@@ -1,6 +1,6 @@
 // 타이쿤 v3 Phase 2 & C — 돌발/고난도 위기 이벤트:
 // 단체 예약, 진상 손님, 회선 장애, 폭염, 위생 점검, 신작 출시 + 고난도 위기 3종(알바 무단결근, 대규모 패치 러시, 정전 배전반).
-// 하루 최대 1개(신작 출시는 별도). 선택지가 있는 이벤트는 게임 30분 안에 고르지 않으면 기본값으로 처리.
+// 하루 최대 1개(신작 출시는 별도). 선택 시간 안에 고르지 않으면 기본값으로 처리.
 import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES, SEASONS, STAFF_TYPES, spawnCustomerAt, evictZoneCustomers, activeZoneSeats, zoneSeatSlots } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
@@ -70,6 +70,7 @@ export const EVENT_DEFS = {
   // ── Phase C 고난도 위기 이벤트 3종 ──────────────────────
   absent_staff: {
     title: "위기! 알바 무단결근",
+    decideWindowMin: 210,
     text: (ev) => `${staffName(ev.staffId)} 직원이 연락 두절로 출근하지 않았어요! 오늘 직접 땜빵하거나 대타를 불러야 해요.`,
     choices: [["manual", "사장이 직접 땜빵 (일급 절약)"], ["sub", `급구 대타 호출 (−${BALANCE.events.absent_staff.subCost}G)`]],
     fallback: "manual",
@@ -167,7 +168,7 @@ export function triggerCrisisEvent(state, id, opts = {}) {
     day: state.day,
     status: def.choices.length ? "prompt" : "active",
     at,
-    deadline: def.choices.length ? at + E().decideWindowMin : null,
+    deadline: def.choices.length ? at + (def.decideWindowMin ?? E().decideWindowMin) : null,
     choice: null,
     seen: false,
     ...extra,
@@ -328,7 +329,7 @@ export function stepEvents(state, rand = Math.random) {
     }
     if (def.choices.length) {
       ev.status = "prompt";
-      ev.deadline = ev.at + E().decideWindowMin;
+      ev.deadline = ev.at + (def.decideWindowMin ?? E().decideWindowMin);
       if (ev.id === "rude") {
         const busy = ZONES.filter((z) => (state.unlockedZones || []).includes(z.id) && zoneCustomers(state, z.id).length);
         ev.zoneId = (busy[Math.floor(rand() * busy.length)] || ZONES[0]).id;

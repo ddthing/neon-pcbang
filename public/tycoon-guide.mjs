@@ -2,7 +2,7 @@
 //
 // 개업 카드에서 새 매장을 열 때만 시작한다 (`startGuide`). 기존 세이브·재개업 매장에는 `state.guide`가 없어서 나타나지 않는다.
 // 꼭 거쳐야 하는 단계는 「영업 시작」과 「첫 정산」 둘뿐이다. 주문·청소·가구 옮기기는 해 보면 체크되는 선택 단계라서,
-// 주문을 놓치거나 골드가 모자라도 정산 확정만 누르면 안내가 끝난다.
+// 정산 뒤에도 남은 선택 단계를 이어서 하거나 안내를 마칠 수 있다.
 //
 // 보상은 직접 해 본 활동에만 붙고 상태에서 다시 계산해 한 번만 지급한다 (`done[id]`가 이미 있으면 건너뜀).
 // 보상 금액 합계 30G = 주문·청소를 직접 처리한 첫날 총수입(시드 80회 368~714G)의 4~8%,
@@ -89,9 +89,9 @@ export function updateGuide(state) {
     const reward = s.gold ? ` +${s.gold}G` : s.hearts ? ` 하트 +${s.hearts}` : "";
     pushEvent(state, { kind: s.gold ? "gold" : "heart", icon: "check", x: 400, y: 200, text: `안내 완료: ${s.title}${reward}`, sound: "coin" });
   }
-  if (g.done.settle) {
+  if (GUIDE_STEPS.every((s) => g.done[s.id])) {
     g.finished = true;
-    pushEvent(state, { kind: "heart", icon: "party", x: 400, y: 170, text: "첫날 완료! 이제 내 방식대로 키워 보세요", sound: "level" });
+    pushEvent(state, { kind: "heart", icon: "party", x: 400, y: 170, text: "첫날 안내 완료!", sound: "level" });
   }
   return fresh;
 }
@@ -117,13 +117,15 @@ export function guideFocus(state, { ledgerOpen = false } = {}) {
   const step = (id) => GUIDE_STEPS.find((s) => s.id === id);
   const pick = (id, target) => ({ step: step(id), target, doneCount, total });
   if (!g.done.open) return pick("open", "open-btn");
-  if (ledgerOpen) return pick("settle", "ledger");
-  if (state.dayPhase === "open") {
+  if (ledgerOpen && !g.done.settle) return pick("settle", "ledger");
+  if (state.dayPhase === "open" || g.done.settle) {
     if (!g.done.order && hasOrder(state)) return pick("order", "order");
     if (!g.done.clean && hasDirty(state)) return pick("clean", "clean");
+    if (g.done.settle && !g.done.decor) return pick("decor", "decor");
     // 첫 주문 전에는 손님 맞이에 집중 (꾸미기는 시간을 멈추니 첫 손님이 오는 동안엔 권하지 않는다)
     if (!g.done.order) return { step: { ...step("order"), hint: "곧 손님이 와요. 머리 위에 주문 말풍선이 뜨면 눌러서 직접 처리해 보세요." }, target: null, doneCount, total };
     if (!g.done.decor) return pick("decor", "decor");
   }
+  if (g.done.settle && !g.done.clean) return pick("clean", null);
   return { step: { ...step("settle"), hint: "마감 시간까지 손님을 맞아 보세요. 마감하면 장부가 떠요." }, target: null, doneCount, total };
 }

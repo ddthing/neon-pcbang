@@ -174,7 +174,7 @@ test("v3 achievements: milestone, day-close challenge and hidden rewards change 
     resolveSeatAction(c5, "st-0", { cookQuality: "perfect", now: i * 100_000 });
   }
   assert.ok(c5.meta.achv.done["C-05"]);
-  assert.equal(placeFurniture(c5, "golden_ladle", 30, 10).ok, true);
+  assert.equal(placeFurniture(c5, "golden_ladle", 24, 18).ok, true);
   assert.deepEqual(getCookingSpecFor(c5, "cup_ramen").perfectRange, [40, 60]);
 
   // 모든 업적은 진행도를 계산할 수 있어야 한다
@@ -206,9 +206,9 @@ test("v3 closing time: seated guests pay for the time they used, walking guests 
 test("v3 furniture: reward items stay locked until earned", () => {
   const s = createCleanState();
   s.gold = 5000;
-  assert.equal(placeFurniture(s, "pro_cooler", 30, 10).reason, "locked");
+  assert.equal(placeFurniture(s, "pro_cooler", 24, 18).reason, "locked");
   s.meta.unlocks.furniture.push("pro_cooler");
-  assert.equal(placeFurniture(s, "pro_cooler", 30, 10).ok, true);
+  assert.equal(placeFurniture(s, "pro_cooler", 24, 18).ok, true);
 });
 
 test("v3 attendance uses the real date: once per day, streak, coupon every 7th day makes furniture free", () => {
@@ -222,7 +222,7 @@ test("v3 attendance uses the real date: once per day, streak, coupon every 7th d
   assert.equal(s.meta.attendance.streak, 7);
   assert.equal(s.meta.coupons, 1);
   const gold = s.gold;
-  const r = placeFurniture(s, "bookshelf", 30, 10);
+  const r = placeFurniture(s, "bookshelf", 24, 18);
   assert.equal(r.coupon, true);
   assert.equal(s.gold, gold);
   assert.equal(s.meta.coupons, 0);
@@ -344,13 +344,13 @@ test("v3 ranking: only version ≥ 3 saves rank, malformed state_json never brea
   assert.deepEqual(rows.map((r) => r.shop_name), ["v3 고수", "v3 새싹"]);
 });
 
-test("v3 balance targets (seeded simulator): idle closes around day 6, average stays solvent, perfect day 1 is bounded", () => {
-  const idle = runPolicy("idle", { days: 10 });
-  const closedAt = idle.rows.findIndex((r) => r.day === "폐업");
-  assert.ok(closedAt >= 4 && closedAt <= 8, `idle closure index ${closedAt}`);
-  assert.ok(idle.rows.slice(0, 2).every((r) => r.gold > 0), "no bankruptcy during the grace days");
-
+test("v3 balance targets: overnight cleaning restores traffic, idle still closes, average stays solvent", () => {
   for (const seed of [7, 11, 23]) {
+    const idle = runPolicy("idle", { days: 14, seed });
+    const closedAt = idle.rows.findIndex((r) => r.day === "폐업");
+    assert.ok(closedAt >= 7 && closedAt <= 10, `idle seed ${seed} closure index ${closedAt}`);
+    assert.ok(idle.rows.slice(0, closedAt).every((r) => r.guests > 0), `idle seed ${seed} admits customers each day`);
+    assert.ok(idle.rows.slice(0, 2).every((r) => r.gold > 0), "no bankruptcy during the grace days");
     const avg = runPolicy("average", { days: 8, seed });
     assert.ok(avg.rows.every((r) => r.day !== "폐업"), `average seed ${seed} survives`);
     assert.ok(avg.rows.slice(1).every((r) => r.net > 0), `average seed ${seed} stays profitable after day 1`);

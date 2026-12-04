@@ -162,7 +162,7 @@ function diagnose(s) {
   const out = [];
   const lb = s.lostBy;
   const causes = [
-    ["dirty", lb.dirty, `청소가 밀려 손님 ${lb.dirty}명이 자리가 없어 돌아갔어요`],
+    ["dirty", lb.dirty, `청소가 밀려 입장 전에 손님 ${lb.dirty}명이 돌아갔어요`],
     ["repair", lb.repair, `블루스크린 방치로 ${lb.repair}명에게 PC 요금을 환불했어요`],
     ["order", lb.order, `주문을 못 받은 손님 ${lb.order}명이 불만을 안고 떠났어요`],
     ["walkout", lb.walkout || 0, `만족도가 바닥난 손님 ${lb.walkout || 0}명이 중간에 자리를 떴어요`],
@@ -176,12 +176,13 @@ function diagnose(s) {
   // v4: 놓친 수요(사양 부족으로 돌아간 손님)와 만족도를 가장 깎은 원인
   if (s.missed?.top?.count >= 3) {
     const g = s.missed.top.game;
-    out.push(`'${g.name}' 하러 온 손님 ${s.missed.top.count}명이 사양을 보고 돌아갔어요 — PC Lv.${g.minTier} 구역이 필요해요`);
+    const action = s.maxPcTier >= g.minTier ? `지금은 권장 PC Lv.${g.minTier} 이상을 갖췄어요` : `권장 사양은 PC Lv.${g.minTier}예요. 배치에서 구역의 PC를 업그레이드할 수 있어요`;
+    out.push(`'${g.name}' 손님 ${s.missed.top.count}명이 당시 사양을 보고 돌아갔어요. ${action}`);
   }
   const worstWhy = (s.satLoss || []).find((r) => ["spec", "theme", "checkout", "outage"].includes(r.key));
-  if (worstWhy?.key === "spec") out.push(`PC 사양 부족으로 만족도 ${worstWhy.delta} — 유행 게임 권장 사양에 맞춰 PC를 올려 보세요`);
-  else if (worstWhy?.key === "theme") out.push(`전용석과 다른 게임 손님이 앉아 만족도 ${worstWhy.delta} — 전용석 지정을 다시 보세요`);
-  else if (worstWhy?.key === "checkout") out.push(`계산 대기로 만족도 ${worstWhy.delta} — 카운터를 자주 비우거나 키오스크를 들이세요`);
+  if (worstWhy?.key === "spec") out.push(`PC 사양 부족으로 손님 만족도 총 ${Math.abs(worstWhy.delta)}점 감소 — 유행 게임 권장 사양을 확인해 보세요`);
+  else if (worstWhy?.key === "theme") out.push(`전용석과 다른 게임 손님이 앉아 손님 만족도 총 ${Math.abs(worstWhy.delta)}점 감소 — 전용석 지정을 다시 보세요`);
+  else if (worstWhy?.key === "checkout") out.push(`계산 대기로 손님 만족도 총 ${Math.abs(worstWhy.delta)}점 감소 — 카운터를 자주 비우거나 키오스크를 들이세요`);
   if (s.stockouts > 0) out.push(`재고가 떨어져 긴급 보충 ${s.stockouts}회 (원가 55%) — 아침 선구매량을 늘려 보세요`);
   if (s.inc.snack >= 100 && s.cogsRatio > 0.42) out.push(`매점 원가율 ${Math.round(s.cogsRatio * 100)}% — 고단가 레시피 강화를 고려해 보세요`);
   if (s.incTotal > 0 && s.exp.wage > s.incTotal * 0.35) out.push("인건비가 매출의 35%를 넘었어요 — 처리량보다 알바가 많을 수 있어요");
@@ -248,6 +249,7 @@ export function previewBooks(state, closeQuests = []) {
     noiseComplaints: L.noiseComplaints || 0, noiseByZone: { ...(L.noiseByZone || {}) },
     nightInc: L.nightInc || 0, nightRan: Boolean(L.nightRan), stockouts: L.stockouts || 0,
     missed: missedSummary(state), satLoss: satLossSummary(L),
+    maxPcTier: Math.max(1, ...(state.unlockedZones || []).map((id) => state.zonePcTier?.[id] || 1)),
     quests: closeQuests,
     questGold,
     grace: fixed.grace,

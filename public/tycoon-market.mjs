@@ -63,7 +63,7 @@ export function dayPartAt(minutes) {
 /** 상권. 새 매장을 열 때 고른다. part = 시간대 유입 보정, crowd = 손님층 보정 */
 export const DISTRICTS = [
   { id: "home", name: "주택가", desc: "손님층이 고르게 오는 무난한 동네", rent: 1, tip: 1, crowd: {}, part: {} },
-  { id: "academy", name: "학원가", desc: "하교 러시가 폭발하지만 밤 10시 이후 썰렁 · 임대료 −15%", rent: 0.85, tip: 0.9,
+  { id: "academy", name: "학원가", desc: "하교 시간에 붐비고 밤 10시 이후 손님이 줄어요 · 임대료 −15%", rent: 0.85, tip: 0.9,
     crowd: { student: 2.4 }, part: { school: 1.4, late: 0.45, morning: 0.7, night: 0.5 } },
   { id: "campus", name: "대학가", desc: "오전·심야에도 손님이 오고 스터디 손님이 많음 · 점심·하교는 약함", rent: 1, tip: 0.95,
     crowd: { univ: 2.4, owl: 1.4 }, part: { morning: 1.5, afternoon: 1.3, late: 1.4, lunch: 0.85, school: 0.75, night: 1.3 } },

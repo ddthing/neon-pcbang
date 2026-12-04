@@ -5,7 +5,7 @@ import {
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimAttendance,
-  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
+  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
   assignBossMove, assignBossTask, assignZoneClean, startBusinessDay, moveBossByVector, findNearestInteractable,
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -18,7 +18,7 @@ import { facilityUpgradeCost, floor2LevelRequired } from "./tycoon-floors.mjs";
 import { josa } from "./tycoon-ko.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
-  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts,
+  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, graceFactors,
 } from "./tycoon-economy.mjs";
 import {
   ACHIEVEMENTS, PERKS, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
@@ -49,8 +49,10 @@ import { createTycoonRenderer, createChibiPreview, lookForStaff, GAME_SCREEN, dr
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
+const TOTAL_SEAT_SLOTS = ZONES.reduce((count, zone) => count + zoneSeatSlots(zone).length, 0);
 const FURNITURE_ISSUES = {
   bounds: "배치 구역 밖", counter: "매점과 겹침", seat: "좌석과 겹침",
+  "locked-zone": "구역 개방 후 배치할 수 있어요",
   furniture: "기존 가구와 겹침", occupied: "사람이 있는 자리",
 };
 
@@ -365,7 +367,6 @@ function initTycoonV2() {
   let achvFilter = "all";
   let showNoise = false;
   let hideBadges = false;
-  let closeConfirmArmed = false;
   let reopenOnboardingAfterSheet = false;
   let visitingShopId = null;
 
@@ -489,13 +490,20 @@ function initTycoonV2() {
   let lastPeek = 0;
   let linkUi = { code: "", expiresAt: 0, input: "", msg: "", busy: false, armed: false, timer: 0 };
 
+  let lastChime = -Infinity;
   function playChime(kind) {
-    if (!sfxOn) return;
+    if (!sfxOn || navigator.userActivation?.hasBeenActive === false) return;
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
       audioCtx = audioCtx || new Ctx();
-      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      lastChime = performance.now();
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().then(() => {
+          if (audioCtx.state === "running") playChime(kind);
+        }).catch(() => {});
+        return;
+      }
       const seqs = {
         coin: [[987.77, 0.05], [1318.5, 0.09]],
         heart: [[659.25, 0.05], [880, 0.05], [1046.5, 0.1]],
@@ -686,7 +694,7 @@ function initTycoonV2() {
     const head = document.createElement("div");
     head.className = "tv2-guide-head";
     const count = Object.assign(document.createElement("b"), { textContent: `첫날 안내 ${focus.doneCount}/${focus.total}` });
-    const skip = Object.assign(document.createElement("button"), { type: "button", className: "tv2-guide-skip", textContent: "건너뛰기" });
+    const skip = Object.assign(document.createElement("button"), { type: "button", className: "tv2-guide-skip", textContent: state.guide.done.settle ? "안내 마치기" : "건너뛰기" });
     skip.addEventListener("click", () => {
       skipGuide(state);
       persistLocalSave(state);
@@ -872,9 +880,10 @@ function initTycoonV2() {
 
   const isAutoPaused = () => {
     const onbEl = document.getElementById("tv2-onboarding");
-    return Boolean(decoration || activeTab || noticeOpen || state.dayPhase === "closing" || (onbEl && !onbEl.hidden) || state.closure || arcadeGameOpen());
+    return Boolean(decoration || activeTab || noticeOpen || cookSession || state.dayPhase === "closing" || (onbEl && !onbEl.hidden) || state.closure || arcadeGameOpen());
   };
 
+  let previousRating = null;
   function renderHud() {
     const season = SEASONS[state.seasonIndex % SEASONS.length];
     const h = Math.floor(state.minutes / 60) % 24;
@@ -894,7 +903,17 @@ function initTycoonV2() {
         : "보유 골드";
     }
     document.getElementById("tv2-hearts").textContent = String(state.hearts);
-    document.getElementById("tv2-rep").textContent = computeReputation(state).toFixed(1);
+    const factors = reputationFactors(state);
+    const rating = computeReputation(state, factors);
+    const repEl = document.getElementById("tv2-rep");
+    repEl.textContent = rating.toFixed(1);
+    if (previousRating?.storeId === state.storeId && previousRating.rating !== rating) {
+      const delta = rating - previousRating.rating;
+      const reasons = Object.keys(factors).filter((key) => Math.sign(factors[key] - previousRating.factors[key]) === Math.sign(delta));
+      const reason = reasons.length ? ` (${reasons.join("·")})` : "";
+      repEl.parentElement.title = `매장 평점 ${rating.toFixed(1)} · ${delta > 0 ? "+" : "−"}${Math.abs(delta).toFixed(1)}${reason}`;
+    }
+    previousRating = { storeId: state.storeId, rating, factors };
     const clockEl = document.getElementById("tv2-clock");
     const clockText = isPrep
       ? ` ${season.name} ${state.day}일 · 준비 중`
@@ -928,6 +947,22 @@ function initTycoonV2() {
       openBtn.classList.toggle("is-nudge", isPrep && !(state.meta?.stats?.days > 0) && state.day <= 1);
     }
     renderDayPartPill(isPrep);
+    let dirty = 0;
+    let orders = 0;
+    for (const ss of Object.values(state.seatStates || {})) {
+      if (ss?.dirty && !ss.occupantId) dirty += 1;
+      if (ss?.need === "order") orders += 1;
+    }
+    for (const [id, count, area, label] of [
+      ["tv2-clean-badge", dirty, "배치", "청소 대기"],
+      ["tv2-order-badge", orders, "매점", "주문 대기"],
+      ["tv2-checkout-badge", state.counterQueue?.length || 0, "경영", "계산 대기"],
+    ]) {
+      const badge = document.getElementById(id);
+      badge.hidden = !count;
+      if (badge.textContent !== String(count)) badge.textContent = String(count);
+      badge.parentElement.setAttribute("aria-label", count ? `${area} · ${label} ${count}건` : area);
+    }
     if (activeNpc) renderDlgWhy(activeNpc);
     renderHudPortrait();
   }
@@ -953,6 +988,7 @@ function initTycoonV2() {
     pill.title = "눌러서 오늘의 브리핑 보기";
   }
 
+  let questRenderKey = "";
   function renderQuests() {
     const box = document.getElementById("tv2-quests");
     const list = document.getElementById("tv2-quest-list");
@@ -960,7 +996,11 @@ function initTycoonV2() {
     if (!box || !list) return;
     const quests = listQuests(state);
     const done = quests.filter((q) => q.claimed || q.ready).length;
-    title.textContent = box.classList.contains("is-collapsed") ? `오늘의 미션 (${done}/${quests.length})` : "오늘의 미션";
+    const collapsed = box.classList.contains("is-collapsed");
+    const key = JSON.stringify([state.day, collapsed, quests.map(({ id, title, goal, progress, claimed }) => [id, title, goal, progress, claimed])]);
+    if (key === questRenderKey) return;
+    questRenderKey = key;
+    title.textContent = collapsed ? `오늘의 미션 (${done}/${quests.length})` : "오늘의 미션";
     list.replaceChildren();
     for (const q of quests) {
       const row = document.createElement("div");
@@ -980,7 +1020,7 @@ function initTycoonV2() {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn is-mint";
-        btn.textContent = "보상";
+        btn.textContent = "보상 받기";
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
           claimQuest(state, q.id);
@@ -1075,11 +1115,7 @@ function initTycoonV2() {
       const L = BALANCE.loan;
       actions.push({
         label: `긴급 대출 받기 (+${L.amount}G)`, cls: "is-pink",
-        onClick: () => {
-          takeLoan(state);
-          persistLocalSave(state); renderHud();
-          spawnFloat(400, 200, `대출 +${L.amount}G`, "gold");
-        },
+        onClick: confirmLoan,
       });
     }
     actions.push({ label: "대출 없이 버티기", cls: "is-mint" });
@@ -1090,6 +1126,22 @@ function initTycoonV2() {
         ? `긴급 대출(매장당 1회): +${BALANCE.loan.amount}G, ${BALANCE.loan.days}일간 ${BALANCE.loan.perDay}G씩 상환. 적자인 날은 상환이 자동으로 미뤄져요.`
         : "이 매장에서는 긴급 대출을 이미 사용했어요.",
     ], actions);
+  }
+
+  function confirmLoan() {
+    if (!canTakeLoan(state)) return;
+    const L = BALANCE.loan;
+    showNotice("긴급 대출을 받을까요?", [
+      `${L.amount}G가 들어오고 하루 ${L.perDay}G씩 ${L.days}회, 총 ${L.days * L.perDay}G를 갚아요.`,
+      "매장당 한 번만 받을 수 있어요. 적자인 날은 상환을 미뤄요.",
+    ], [
+      { label: "취소" },
+      { label: "대출 받기", cls: "is-mint", onClick: () => {
+        if (!takeLoan(state).ok) return;
+        persistLocalSave(state); renderHud(); renderSheet(); syncCloud("save");
+        spawnFloat(400, 200, `대출 +${L.amount}G`, "gold");
+      } },
+    ]);
   }
 
   function showMigrationNotice() {
@@ -1129,6 +1181,7 @@ function initTycoonV2() {
     }
     if (activeNpc) closeDialogue();
     activeTab = tabId;
+    document.getElementById("tv2-sheet-settings").hidden = tabId === "settings";
     document.querySelectorAll("[data-tab]").forEach((t) => {
       t.setAttribute("aria-selected", String(t.dataset.tab === tabId));
     });
@@ -1390,7 +1443,8 @@ function initTycoonV2() {
       title.textContent = "구역 확장 · 가구 배치 · PC 업그레이드";
       const zHead = document.createElement("h3");
       zHead.className = "tv2-section-title";
-      zHead.textContent = `매장 구역 확장 · 좌석 증설 (6석 → 최대 ${ZONES.reduce((a, z) => a + zoneSeatSlots(z).length, 0)}석)`;
+      zHead.textContent = `매장 구역 확장 · 좌석 증설 (최대 ${TOTAL_SEAT_SLOTS}석)`;
+      const zNote = mk("p", "tv2-pl-note", "매장 바닥의 + 표시는 좌석 증설 자리예요. 가구가 놓여 있으면 옮긴 뒤 좌석을 늘릴 수 있어요.");
       const zGrid = document.createElement("div");
       zGrid.className = "tv2-grid";
       for (const z of ZONES) {
@@ -1561,7 +1615,7 @@ function initTycoonV2() {
 
       const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), state.activeFloor === 2);
       decoBtn.dataset.guide = "decor";
-      body.append(decoBtn, zHead, zGrid, eHead, eGrid);
+      body.append(decoBtn, zHead, zNote, zGrid, eHead, eGrid);
       renderNoisePanel(body);
       renderInteriorShop(body);
       body.append(fHead, fGrid);
@@ -1623,7 +1677,8 @@ function initTycoonV2() {
         if (lv > 0) renderStaffOps(card, st);
         grid.append(card);
       }
-      body.append(grid);
+      const managerLink = mkBtn("매니저 보기", "", () => grid.lastElementChild.scrollIntoView({ block: "nearest" }));
+      body.append(managerLink, grid);
       for (const [cvs, typeId] of faces) paintChibi(cvs, state.avatar, { look: lookForStaff(typeId), dir: "down", pose: "idle", framing: "bust" }, 56, 56);
     } else if (activeTab === "wardrobe") {
       setIconLabel(title, "wardrobe", "사장님 캐릭터 옷장", 1);
@@ -1639,7 +1694,7 @@ function initTycoonV2() {
       meta.className = "tv2-wardrobe-meta";
       const rotRow = document.createElement("div");
       rotRow.className = "tv2-dir-row";
-      const dirLabels = { down: "정면", right: "옆모습", up: "뒷모습", left: "좌측" };
+      const dirLabels = { down: "정면", right: "우측", up: "뒷모습", left: "좌측" };
       for (const d of ["down", "right", "up", "left"]) {
         const b = document.createElement("button");
         b.type = "button";
@@ -1743,10 +1798,10 @@ function initTycoonV2() {
         : "";
       for (const [k, v] of [
         ["매장 평점 · 데코", `${computeReputation(state).toFixed(1)} · ${computeDecorScore(state)}점`],
-        ["보유 좌석 수", `${unlockedSeatsCount} / 31석`],
-        ["오늘 수입 (지금까지)", fmtG(live.incTotal)],
+        ["보유 좌석 · 전체 최대", `${unlockedSeatsCount} / ${TOTAL_SEAT_SLOTS}석`],
+        ["오늘 수입 (지금까지)", fmtG(live.incTotal - live.questGold)],
         [`오늘 지출 예상${graceText}`, fmtG(live.expTotal)],
-        ["오늘 손님 · 이탈", `${live.guests}명 · ${live.lost}명`],
+        ["오늘 입장 · 돌아감", `${live.guests}명 · ${live.lost}명`],
         ["평균 만족도", live.avgSat === null ? "-" : `${live.avgSat}%`],
       ]) {
         const cell = document.createElement("div");
@@ -1806,7 +1861,7 @@ function initTycoonV2() {
         loanBtn.type = "button";
         loanBtn.className = "tv2-btn is-pink";
         loanBtn.textContent = `긴급 대출 +${BALANCE.loan.amount}G (${BALANCE.loan.days}일 × ${BALANCE.loan.perDay}G)`;
-        loanBtn.addEventListener("click", () => { takeLoan(state); persistLocalSave(state); renderHud(); renderSheet(); });
+        loanBtn.addEventListener("click", confirmLoan);
         actionRow.append(loanBtn);
       }
       const loanInfo = document.createElement("p");
@@ -1887,7 +1942,7 @@ function initTycoonV2() {
       const vWrap = document.createElement("div");
       vWrap.className = "tv2-grid";
       const visitRecords = state.meta?.visitedShops || (state.meta.visitedShops = {});
-      for (const nb of neighborList.slice(0, 6)) {
+      for (const nb of neighborList) {
         const card = document.createElement("div");
         card.className = "tv2-item-card tv2-visit-card";
         const rec = visitRecords[nb.id];
@@ -2016,37 +2071,38 @@ function initTycoonV2() {
       });
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
-      closeBtn.className = "tv2-btn is-lavender";
-      closeBtn.textContent = closeConfirmArmed
-        ? "정말 폐업할까요? 한 번 더 누르면 새 매장으로 (업적·특성 유지)"
-        : "자발적 폐업 · 새 매장 시작 (업적·특성 유지)";
+      closeBtn.className = "tv2-btn";
+      closeBtn.textContent = "자발적 폐업";
       closeBtn.addEventListener("click", () => {
-        if (!closeConfirmArmed) {
-          closeConfirmArmed = true;
-          renderSheet();
-          setTimeout(() => { closeConfirmArmed = false; if (activeTab === "settings") renderSheet(); }, 4000);
-          return;
-        }
-        closeConfirmArmed = false;
-        closeSheet();
-        replaceState(closeStoreVoluntarily(state, { dayPhase: "prep" }));
-        spawnFloat(400, 320, `${state.shopName} 재개업!`, "level");
+        showNotice("현재 매장을 폐업할까요?", ["골드·시설·직원을 초기화하고 업적과 특성을 이어 새 매장을 열어요."], [
+          { label: "취소" },
+          { label: "폐업하고 새 매장 열기", cls: "is-mint", onClick: () => {
+            closeSheet();
+            replaceState(closeStoreVoluntarily(state, { dayPhase: "prep" }));
+            spawnFloat(400, 320, `${state.shopName} 재개업!`, "level");
+          } },
+        ]);
       });
       const resetBtn = document.createElement("button");
       resetBtn.type = "button";
-      resetBtn.className = "tv2-btn is-pink";
-      setIconLabel(resetBtn, "trash", "저장 데이터 완전 초기화 (업적까지 삭제)");
-      resetBtn.addEventListener("click", async () => {
-        clearAllPlayRecords();
-        await syncCloud("reset");
-        location.reload();
+      resetBtn.className = "tv2-btn";
+      setIconLabel(resetBtn, "trash", "저장 데이터 완전 초기화");
+      resetBtn.addEventListener("click", () => {
+        showNotice("저장 데이터를 모두 초기화할까요?", ["현재 매장과 업적·특성을 삭제합니다. 삭제한 기록은 복구할 수 없어요."], [
+          { label: "취소" },
+          { label: "모든 기록 삭제", cls: "is-mint", onClick: async () => {
+            clearAllPlayRecords();
+            await syncCloud("reset");
+            location.reload();
+          } },
+        ]);
       });
       const keyTitle = document.createElement("h3");
       keyTitle.className = "tv2-section-title";
       keyTitle.textContent = "조작 및 단축키";
       const keyNote = document.createElement("p");
       keyNote.className = "tv2-pl-note";
-      keyNote.textContent = "WASD/방향키·클릭 이동 · E/Space 상호작용 · B 배치 · 1~6 메뉴 · ESC 닫기/설정 · 우클릭 회전 · 휠 줌";
+      keyNote.textContent = "WASD/방향키·클릭 이동 · E/Space 상호작용 · B 배치 · 1~6 메뉴 · ESC 닫기/설정 · 왼쪽 드래그 화면 이동 · 오른쪽 드래그 회전 · 휠 확대/축소";
       // 라이선스는 맨 아래 작은 링크 하나 → 별도 창 (three.js MIT 문구는 vendor/three/three.min.js 첫 줄에 있다)
       const licLink = document.createElement("button");
       licLink.type = "button";
@@ -2056,7 +2112,9 @@ function initTycoonV2() {
       const foot = document.createElement("footer");
       foot.className = "tv2-settings-foot";
       foot.append(licLink);
-      body.append(sfxBtn, relaxBtn, closeBtn, resetBtn, ...renderLinkSection(), keyTitle, keyNote, foot);
+      const resetCamera = mkBtn("카메라 기본 위치", "", () => { renderer.resetSmartCamera(); closeSheet(); });
+      body.append(sfxBtn, relaxBtn, ...renderLinkSection(), keyTitle, keyNote, resetCamera,
+        mk("h3", "tv2-section-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
   }
 
@@ -2394,7 +2452,7 @@ function initTycoonV2() {
       const who = CROWDS[c.crowd]?.label;
       box.append(whyChip(`${who ? `${who} · ` : ""}${g.name} 하러 옴 · 권장 PC Lv.${g.minTier}${lag ? ` (이 자리 Lv.${tier})` : ""}`, lag ? "is-down" : "is-key"));
     }
-    box.append(whyChip(`만족도 ${sat}`, sat >= 80 ? "is-up" : sat < 48 ? "is-down" : ""));
+    box.append(whyChip(`만족도 ${sat}%`, sat >= 80 ? "is-up" : sat < 48 ? "is-down" : ""));
     for (const r of list) box.append(whyChip(`${r.label} ${signed(r.delta)}`, r.delta > 0 ? "is-up" : "is-down"));
   }
   const lockedNote = (key, what) => mk("p", "tv2-pl-note", `${josa(what, "은/는")} 매장 Lv.${BALANCE.unlockLevel[key]}에 열려요 (지금 Lv.${state.level}).`);
@@ -2423,11 +2481,11 @@ function initTycoonV2() {
   function renderSnackOps(body) {
     const sn = state.snack;
     body.append(mk("h3", "tv2-section-title", "매점 운영"));
-    if (!snackOpsUnlocked(state)) { body.append(lockedNote("snackOps", "재고 선구매·트렌드·세트 메뉴")); return; }
+    if (!snackOpsUnlocked(state)) { body.append(lockedNote("snackOps", "재고 미리 구매·트렌드·세트 메뉴")); return; }
     const modeRow = mk("div", "tv2-ops-row");
     modeRow.append(
       mkBtn(`${sn.mode === "auto" ? "✓ " : ""}자동 발주 (원가율 ${Math.round(BALANCE.cogsRate * 100)}%)`, sn.mode === "auto" ? "is-mint" : "is-off", () => after(setStockMode(state, "auto").ok)),
-      mkBtn(`${sn.mode === "bulk" ? "✓ " : ""}수동 대량 선구매 (원가 할인 · 재고 리스크)`, sn.mode === "bulk" ? "is-mint" : "is-off", () => after(setStockMode(state, "bulk").ok)),
+      mkBtn(`${sn.mode === "bulk" ? "✓ " : ""}재고 미리 구매 (원가 할인)`, sn.mode === "bulk" ? "is-mint" : "is-off", () => after(setStockMode(state, "bulk").ok)),
     );
     body.append(modeRow);
     if (sn.mode === "bulk") {
@@ -2440,7 +2498,7 @@ function initTycoonV2() {
         line.append(btns);
         list.append(line);
       }
-      body.append(list, mk("p", "tv2-pl-note", `선구매 재료는 자동 발주보다 ${Math.round((1 - BALANCE.snack.bulkPriceRate) * 100)}% 싸요 (실효 원가율 ${Math.round(BALANCE.cogsRate * BALANCE.snack.bulkPriceRate * 100)}%). 재고가 떨어지면 긴급 보충 원가 ${Math.round(BALANCE.snack.emergencyRate * 100)}%, 디저트는 마감 때 남은 만큼 폐기돼요.${sn.waste ? ` 어제 폐기 ${sn.waste}G.` : ""}`));
+      body.append(list, mk("p", "tv2-pl-note", `미리 산 재료는 자동 발주보다 ${Math.round((1 - BALANCE.snack.bulkPriceRate) * 100)}% 싸요 (실효 원가율 ${Math.round(BALANCE.cogsRate * BALANCE.snack.bulkPriceRate * 100)}%). 재고가 떨어지면 긴급 보충 원가 ${Math.round(BALANCE.snack.emergencyRate * 100)}%, 디저트는 마감 때 남은 만큼 폐기돼요.${sn.waste ? ` 어제 폐기 ${sn.waste}G.` : ""}`));
     }
     const t = sn.trends;
     if (t && t.day === state.day) {
@@ -2563,8 +2621,16 @@ function initTycoonV2() {
     let show = null;
     if (ev && (ev.status === "prompt" || (ev.status === "active" && !ev.seen) || (ev.status === "done" && !ev.seen))) show = { kind: "event", ev };
     else if (release) show = { kind: "release" };
-    const key = show ? `${show.kind}:${ev?.id}:${ev?.status}:${ev?.choice}:${ev?.result}` : "none";
-    if (key === lastCardKey) return;
+    const key = show ? `${state.day}:${show.kind}:${ev?.id}:${ev?.status}:${ev?.choice}:${ev?.result}` : "none";
+    const countdown = () => `약 ${Math.max(0, Math.ceil((ev.deadline - state.minutes) / BALANCE.gameMinPerSec))}초 안에 선택하세요`;
+    if (key === lastCardKey) {
+      const timer = box.querySelector("[data-countdown]");
+      if (timer) {
+        const label = countdown();
+        if (timer.textContent !== label) timer.textContent = label;
+      }
+      return;
+    }
     lastCardKey = key;
     if (!show) { box.hidden = true; return; }
     box.replaceChildren();
@@ -2574,8 +2640,9 @@ function initTycoonV2() {
     box.append(mk("p", null, text));
     const actions = mk("div", "tv2-ops-btns");
     if (show.kind === "event" && ev.status === "prompt") {
-      const left = Math.max(0, Math.ceil(ev.deadline - state.minutes));
-      box.append(mk("small", null, `${left}분 안에 고르지 않으면 기본 처리`));
+      const timer = mk("small", null, countdown());
+      timer.dataset.countdown = "";
+      box.append(timer);
       for (const [id, label] of def.choices) {
         actions.append(mkBtn(label, id === def.fallback ? "" : "is-mint", () => {
           chooseEvent(state, id);
@@ -2609,7 +2676,7 @@ function initTycoonV2() {
     const swapNote = document.createElement("p");
     swapNote.className = "tv2-pl-note";
     swapNote.textContent = canSwapPerks(state)
-      ? "오픈 준비 중이거나 개점 직후(09:00–10:00)라 장착을 바꿀 수 있어요. 해금한 특성 중 장착한 것만 효과가 있어요."
+      ? "오픈 준비 중이거나 개점 직후(09:00–10:00)라서 장착을 바꿀 수 있어요. 해금한 특성 중 장착한 것만 효과가 있어요."
       : "장착 교체는 다음 날 오픈 준비 단계(또는 09:00–10:00)에만 가능해요. 해금은 언제든 할 수 있어요.";
     const slots = document.createElement("div");
     slots.className = "tv2-slots";
@@ -2786,6 +2853,7 @@ function initTycoonV2() {
       const col = el("div", `tv2-pl-col ${cls}`);
       col.append(el("h3", null, titleText));
       for (const k of keys) {
+        if (k === "floor2" && !isFloor2Unlocked(state) && !values[k]) continue;
         const v = Math.round(values[k] || 0);
         if (!v && (k === "interest" || k === "loan" || k === "other" || k === "event")) continue;
         const row = el("div", "tv2-pl-row" + (v ? "" : " is-zero"));
@@ -2845,7 +2913,11 @@ function initTycoonV2() {
     }
 
     const notes = [];
-    if (sum.grace.rent < 1) notes.push(["", `개업 유예: 임대료 ${Math.round(sum.grace.rent * 100)}%만 부과`]);
+    if (sum.grace.rent < 1) notes.push(["", sum.grace.rent === 0 ? "개업 유예 · 임대료 면제" : `개업 유예 · 임대료 ${Math.round(sum.grace.rent * 100)}% 부과`]);
+    const nextRent = graceFactors({
+      day: state.day + 1, econ: { ...state.econ, migrationCloses: state.econ.migrationCloses == null ? null : state.econ.migrationCloses + 1 },
+    }).rent;
+    if (!sum.closure && nextRent > sum.grace.rent) notes.push(["", `내일은 임대료가 ${Math.round(nextRent * 100)}% 부과돼요.`]);
     if (sum.grace.fixed < 1) notes.push(["", `v3 전환 유예: 고정비 ${Math.round(sum.grace.fixed * 100)}%만 부과`]);
     if (sum.loanDeferred) notes.push(["", "오늘은 적자라 대출 상환을 하루 미뤘어요 (추가 이자 없음)"]);
     if (sum.exp.interest > 0) notes.push(["", `정산 후 이자 차감 전 잔고 ${fmtG(sum.beforeInterest)}를 기준으로 마이너스 이자 ${fmtG(sum.exp.interest)}가 붙어요.`]);
@@ -2857,7 +2929,7 @@ function initTycoonV2() {
     box.append(cols, net);
     if (sum.quests.length) {
       const q = el("div", "tv2-pl-quests");
-      for (const x of sum.quests) q.append(el("span", x.ok ? "is-ok" : "is-fail", `${x.ok ? "✓" : "✗"} 마감 미션: ${x.title} ${x.ok ? `+${x.gold}G` : ""}`));
+      for (const x of sum.quests) q.append(el("span", x.ok ? "is-ok" : "is-fail", `${x.ok ? "✓" : "✗"} ${x.title}${x.ok ? ` · 정산 시 +${x.gold}G` : ""}`));
       box.append(q);
     }
     for (const [cls, text] of notes) box.append(el("p", `tv2-pl-note ${cls}`, text));
@@ -2910,13 +2982,13 @@ function initTycoonV2() {
     const resEl = document.getElementById("tv2-cook-result");
     const ss = state.seatStates[sess.seatId];
 
-    if (!ss || ss.need !== "order") {
+    if (!ss || ss.need !== "order" || ss.occupantId !== sess.occupantId) {
       if (resEl) {
         resEl.hidden = false;
-        resEl.className = "tv2-cook-result is-good";
-        setIconLabel(resEl, "paw", "알바냥이 먼저 서빙했어요!");
+        resEl.className = "tv2-cook-result is-miss";
+        setIconLabel(resEl, "warn", "이 주문은 더 이상 받을 수 없어요");
       }
-      setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 420);
+      setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 1400);
       return;
     }
 
@@ -2938,7 +3010,7 @@ function initTycoonV2() {
       resEl.className = `tv2-cook-result is-${qDef.id}`;
       setIconLabel(resEl, noteIcon || QUALITY_ICON[qDef.id], `${customNote || qDef.label} · 서빙 이동!`);
     }
-    setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 380);
+    setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, 1400);
   }
 
   function startCookingMinigame(seatId) {
@@ -2962,7 +3034,8 @@ function initTycoonV2() {
     document.getElementById("tv2-cook-icon").replaceChildren(iconEl(spec.cookIcon || "bowl", 2));
     document.getElementById("tv2-cook-name").textContent = spec.name;
     setIconLabel(document.getElementById("tv2-cook-mode"), ...(modeTagMap[spec.cookMode] || ["pan", "조리"]), 1);
-    document.getElementById("tv2-cook-hint").textContent = spec.cookHint;
+    const timeLimit = spec.cookMode === "sequence" ? spec.cookTimeLimit : 10;
+    document.getElementById("tv2-cook-hint").textContent = `${spec.cookHint} · 제한 ${Math.ceil(timeLimit)}초`;
     const vipEl = document.getElementById("tv2-cook-vip");
     if (vipEl) vipEl.hidden = !ss.vip;
     if (resEl) { resEl.hidden = true; resEl.textContent = ""; }
@@ -3007,6 +3080,7 @@ function initTycoonV2() {
         finishCookingMinigame(q);
       };
       btn.addEventListener("pointerdown", triggerStop);
+      btn.addEventListener("click", triggerStop);
       stage.append(track, scale, btn);
 
       cookSession = {
@@ -3157,6 +3231,8 @@ function initTycoonV2() {
       };
     }
 
+    cookSession.occupantId = ss.occupantId;
+    if (cookSession.mode !== "sequence") cookSession.remaining = timeLimit;
     wrap.hidden = false;
     return true;
   }
@@ -3164,8 +3240,13 @@ function initTycoonV2() {
   function stepCookingMinigame(dt) {
     if (!cookSession || cookSession.done) return;
     const ss = state.seatStates[cookSession.seatId];
-    if (!ss || ss.need !== "order") {
+    if (!ss || ss.need !== "order" || ss.occupantId !== cookSession.occupantId) {
       finishCookingMinigame("good");
+      return;
+    }
+    cookSession.remaining = Math.max(0, cookSession.remaining - dt);
+    if (cookSession.remaining <= 0) {
+      finishCookingMinigame("miss", "시간 초과", "alarm");
       return;
     }
     if (cookSession.mode === "timing") {
@@ -3184,13 +3265,9 @@ function initTycoonV2() {
         }
       }
     } else if (cookSession.mode === "sequence") {
-      cookSession.remaining = Math.max(0, cookSession.remaining - dt);
       const ratio = Math.max(0, Math.min(100, (cookSession.remaining / cookSession.timeLimit) * 100));
       cookSession.timerFill.style.width = `${ratio.toFixed(1)}%`;
       if (ratio < 30) cookSession.timerFill.style.background = "#EC8E8E";
-      if (cookSession.remaining <= 0) {
-        finishCookingMinigame("miss", "시간 초과!", "alarm");
-      }
     }
   }
 
@@ -3623,6 +3700,10 @@ function initTycoonV2() {
       return;
     }
     // Tap walkable floor -> walk playable Boss character there via A* pathfinding!
+    if (wx < 0 || wx > WORLD_W || wy < 0 || wy > WORLD_H) {
+      spawnToast("매장 바닥을 눌러 이동하세요", "play");
+      return;
+    }
     assignBossMove(state, Math.max(24, Math.min(WORLD_W - 24, wx)), Math.max(56, Math.min(WORLD_H - 24, wy)));
   });
 
@@ -3652,9 +3733,16 @@ function initTycoonV2() {
     spawnToast(`${state.day}일차 영업 시작!`, "play");
   });
   document.getElementById("tv2-settings-btn")?.addEventListener("click", () => openSheet("settings"));
+  document.getElementById("tv2-sheet-settings")?.addEventListener("click", () => openSheet("settings"));
   document.getElementById("tv2-view-btn")?.addEventListener("click", (e) => {
     hideBadges = !hideBadges;
     e.currentTarget.setAttribute("aria-pressed", String(hideBadges));
+    e.currentTarget.querySelector("span").textContent = hideBadges ? "보기 중" : "보기";
+    spawnToast(hideBadges ? "보기 모드 켜짐" : "보기 모드 꺼짐", "eye");
+  });
+  rootEl?.addEventListener("click", (e) => {
+    const button = e.target.closest("button");
+    if (button && !button.disabled && performance.now() - lastChime > 60) playChime("tap");
   });
   document.getElementById("tv2-quest-head")?.addEventListener("click", () => {
     document.getElementById("tv2-quests")?.classList.toggle("is-collapsed");
@@ -3726,6 +3814,7 @@ function initTycoonV2() {
     else if (state.gold < 0) showDebtWarning();
     else document.getElementById("tv2-open-shop-btn")?.focus();
     if (!res.closure) {
+      renderer.resetSmartCamera();
       const names = (res.absentNext || []).map((id) => STAFF_TYPES.find((s) => s.id === id)?.name).filter(Boolean);
       if (names.length) spawnFloat(400, 220, `과로로 오늘 결근: ${names.join(", ")}`, "heart");
       if (res.wastedUnits) spawnFloat(400, 250, `디저트 재고 ${res.wastedUnits}개 폐기`, "heart");
@@ -4009,6 +4098,7 @@ function initTycoonV2() {
     const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
     const paused = isAutoPaused();
+    if (cookSession) stepCookingMinigame(dt);
     if (!paused) {
       // 데스크톱 WASD/방향키 연속 이동 (오픈 준비 & 영업 중 모두 즉각 반응)
       if (!cookSession && !activeNpc && !isTextInputFocused() && pressedKeys.size > 0) {
@@ -4024,11 +4114,9 @@ function initTycoonV2() {
           }
         }
       }
-      if (cookSession) stepCookingMinigame(dt);
       // 실시간 영업은 항상 고정 1배속
       if (state.dayPhase === "open") state.speed = 1;
-      const simDt = cookSession ? dt * 0.25 : dt;
-      const { endOfDay } = stepSimulation(state, simDt, Date.now());
+      const { endOfDay } = stepSimulation(state, dt, Date.now());
       flushEvents();
       if (endOfDay) {
         if (cookSession) closeCookingMinigame();
