@@ -2,7 +2,7 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-04)
 
-**▶ 운영 상태**: `origin/main`은 `855d911` 상태이며, QA3 리포트 + 확장 검수 수정본이 **`fix/tycoon-qa3-overhaul` 브랜치**에 반영되어 **사용자 최종 확인·승인 대기 중**이다 (`main` 미병합).
+**▶ 운영 상태**: QA3 리포트 + 확장 검수 수정 통합본 **`fix/tycoon-qa3-overhaul`**을 사용자 승인으로 `main`에 병합하고 운영 배포했다 (2026-12-04). 운영 사이트에서 새 매장 개업·조리·작업 바로가기·정산 장부·파스텔 포인트를 최종 확인한다.
 - 폰·PC 기기 연결 코드는 운영 배포 완료. 남은 검수는 실제 폰과 PC로 코드 교환 후 같은 가게를 여는지 확인하는 것이다. 구현·검증 범위는 [기기 연결 계획서](../docs/device-link-plan.md) 8장을 참고한다.
 - 관리자 페이지(`/admin`, `lib/invite-gate.ts` 초대코드 발급·공개 설정)는 개발자 두 명만 쓴다. 지금 방식(공용 비밀번호·12시간 세션)을 유지하고 손대지 않는다.
 
@@ -11,7 +11,7 @@
 **먼저 읽을 것**: 이 절 → `STYLE_GUIDE.md`(3D·UI 규칙 · §6 뉴트럴 95% + 은은한 파스텔 포인트 5% 이내 허용) → `docs/tycoon-v4-market.md`(v4 설계·수치·함정 11가지, 8장 남은 일).
 
 ### 브랜치 상태
-- **`fix/tycoon-qa3-overhaul`** (2026-12-04, 사용자 확인 대기 — Phase 1·2·3 및 확장 검수 A1~A9 완료)
+- **`fix/tycoon-qa3-overhaul`** (2026-12-04, 사용자 승인으로 `main` 병합 · 운영 배포 — Phase 1·2·3 및 확장 검수 A1~A9)
   - **Phase 1 (P0)**: `tycoon-guide.mjs` 보상 골드(`+20G`/`+10G`)를 `ledgerIncome(state, "quest")`에 기록해 `outsideLedger −230G` 누락 제거; `recordOutsideCash()`로 모든 영업 외 현금 출입(가구·PC업글·알바·교육·인테리어·2층·백업·간식·대출)을 `outsideItems`로 항목화해 장부에 풀어 표시; `computeFixedCosts()`에 상권/특성 할인 태그(`rentFactors`/`powerFactors`) 노출; `showLedgerModal()`에서 실시간/정산 잔고 브리지를 먼저 보여주고 `Enter` 확정/`Escape` 닫기 및 `#tv2-ledger-next` 기본 포커스; `maxGuests` 기본 상한 `2→3` + 입장/착석(`entering`/`sitting`) 손님 기준 스폰 판정; `newStoreRentFactor` 4일 완화 `[0,0,0.4,0.8]` + 초반 일급·`guild` 비용(`700G`) 하향 + `offPeak: 8.8` (couple `1800G`); `isOverlayOpen()`에서 `closing` 잠금 제거(Audit A1).
   - **Phase 2 (P1)**: 알바 이동 속도 상향(`84~92`), 작업 후 3초 대기(`idleTimer`), `cat_server` VIP·저만족 손님 우선 및 이동 중 주문 만족도 감소 `0.35×` 완화, 3D `"이동 중"` 배지; 조리 `COOK_QUALITY.miss.sound="miss"` 및 `perfectRange` 완화(`[39,61]`), WebAudio 게인 `0.13`, 3모드 `.tv2-cook-timer-bar`, 팝/쉐이크 피드백·`850ms` 닫기·조리 직후 4초 코치 카드 유예·`theme` 힌트 `prep` 이동; 배지 히트박스 `52px` + `tapStart.hit` 폴백 + 스마트 카메라 임계값; 겹침 없는 `.tv2-toast-stack`(최대 2개); 독 오해 배지 3종 제거(Audit A4) 및 클릭 가능한 `#tv2-taskbar` 바로가기 필 추가; `경영` 탭 내 요금제/프로모션 상단 배치; `STYLE_GUIDE.md` §6 은은한 저채도 파스텔 포인트(5% 이내) 반영.
   - **Phase 3 (P2 + 확장 검수)**: 주민 4종 추가(총 14종) 및 착석·입장 중 `townId` 중복 방지; 잠긴 구역 외곽 경계바/안전콘 보강; 온보딩 배경 블러 `1.5px` 완화; `rollCheckoutTip()` 공용화 및 수동 정산 완료 시점으로 `satSum`/`satN` 지연 반영(Audit A2/A3); 실버 미션 `s_perfect10`/`s_cogs38`/`s_noise0` 현실화(Audit A5); `link-create` 전 `syncCloud("save")` 성공 확인(Audit A7); `63석` 표기 통일(Audit A9).
