@@ -1785,7 +1785,7 @@ function initTycoonV2() {
       }
       body.append(grid);
     } else if (activeTab === "staff") {
-      setIconLabel(title, "staff", "동물 아르바이트 채용", 1);
+      setIconLabel(title, "staff", "아르바이트 채용", 1);
       ensureStaffRoster(state);
       const grid = document.createElement("div");
       grid.className = "tv2-grid is-staff";
@@ -1878,7 +1878,7 @@ function initTycoonV2() {
       body.append(managerLink, grid);
       for (const [cvs, typeId] of faces) paintChibi(cvs, state.avatar, { look: lookForStaff(typeId), dir: "down", pose: "idle", framing: "bust" }, 56, 56);
     } else if (activeTab === "wardrobe") {
-      setIconLabel(title, "wardrobe", "사장님 캐릭터 옷장", 1);
+      setIconLabel(title, "owner", "사장님 정보 · 꾸미기", 1);
       const top = document.createElement("div");
       top.className = "tv2-wardrobe-top";
       const stage = document.createElement("span");

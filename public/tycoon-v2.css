@@ -154,10 +154,13 @@ body.tycoon-v2-mode dialog {
 #tycoon-v2-canvas.is-build { cursor: crosshair; }
 
 /* ═════════ 고정 타이포그래피: 포인트 MabinogiClassic / 본문·수치 Noto Sans KR ═════════ */
+body.tycoon-v2-mode .mono {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
 body.tycoon-v2-mode :is(
   .tv2-shop-row strong, .tv2-lv-badge, .tv2-peak, .tv2-tab-badge,
   .tv2-sheet-head h2, .tv2-modal h2, .tv2-dlg-head strong, .tv2-cook-title-wrap strong,
-  .tv2-btn.tv2-cta, .tv2-btn.is-mint, .tv2-open-btn,
   .tv2-float, .tv2-ob-signboard, .tv2-ob-nametag
 ) {
   font-family: var(--font-accent);
@@ -216,6 +219,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   border-radius: var(--radius-pill);
   background: rgba(255, 253, 249, 0.72);
   color: var(--ink-primary);
+  font-family: var(--font-body);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
@@ -259,6 +263,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   background: var(--hud-active-bg);
   border-color: var(--hud-active-bg);
   color: var(--hud-active-ink);
+  font-weight: 600;
 }
 .tv2-btn.is-mint:hover:not(:disabled),
 .tv2-btn.tv2-cta:hover:not(:disabled),
@@ -508,6 +513,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   background: transparent;
   border-color: transparent;
   color: var(--ink-muted);
+  font-family: var(--font-body);
   font-size: 12px;
   font-weight: 500;
 }
@@ -1778,11 +1784,24 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv3-badge .tv3-ico svg { display: block; width: 14px; height: 14px; }
 .tv3-name { padding: 3px 9px; font-size: 11px; color: var(--ink-muted); }
 .tv3-name.is-boss {
-  background: var(--hud-active-bg);
-  border-color: var(--hud-active-bg);
-  color: var(--hud-active-ink);
+  gap: 5px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  color: var(--ink-primary);
   font-family: var(--tv2-font-display);
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 400;
+}
+.tv3-name.is-boss > span {
+  color: var(--ink-primary);
+  -webkit-text-stroke: 3.5px rgba(255, 253, 249, 0.96);
+  paint-order: stroke fill;
+  text-shadow: 0 1px 0 rgba(255, 253, 249, 0.95), 0 2px 6px rgba(35, 33, 31, 0.24);
 }
 .tv3-sign {
   padding: 5px 14px;
@@ -2148,9 +2167,10 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv3-title-tag {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
-  margin-right: 4px;
+  padding: 2px 8px;
+  margin-right: 0;
   border-radius: var(--radius-pill);
+  box-shadow: 0 2px 6px rgba(35, 33, 31, 0.12);
   font-style: normal;
   font-family: var(--tv2-font-body);
   font-size: 10.5px;
@@ -2159,18 +2179,18 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   vertical-align: middle;
 }
 .tv3-title-tag.is-normal {
-  background: rgba(255, 253, 249, 0.22);
-  border: 1px solid rgba(255, 253, 249, 0.3);
-  color: inherit;
+  background: rgba(255, 253, 249, 0.94);
+  border: 1px solid rgba(35, 33, 31, 0.22);
+  color: var(--ink-primary);
 }
 .tv3-title-tag.is-rare {
-  background: var(--pastel-mint);
-  border: 1px solid rgba(47, 111, 89, 0.28);
+  background: rgba(220, 244, 234, 0.96);
+  border: 1px solid rgba(47, 111, 89, 0.32);
   color: #214e3e;
 }
 .tv3-title-tag.is-legendary {
-  background: var(--pastel-cream);
-  border: 1px solid rgba(140, 98, 28, 0.35);
+  background: rgba(255, 244, 214, 0.96);
+  border: 1px solid rgba(140, 98, 28, 0.38);
   color: #6f4c12;
 }
 .tv2-title-chip .tv3-title-tag.is-normal,
@@ -2178,6 +2198,13 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   background: var(--hud-subtle);
   border-color: var(--hud-border-strong);
   color: var(--ink-muted);
+  box-shadow: none;
+}
+.tv2-title-chip.is-active .tv3-title-tag.is-normal {
+  background: rgba(255, 253, 249, 0.18);
+  border-color: rgba(255, 253, 249, 0.34);
+  color: var(--hud-active-ink);
+  box-shadow: none;
 }
 .tv2-title-grid {
   display: grid;
