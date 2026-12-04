@@ -2,10 +2,10 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-04)
 
-**▶ 현재 대기 상태**: Round 2 수정 통합본(**`feat/round2-ui-and-fixes`**) 구현·검증·브랜치 푸시 완료. **`main` 미병합(사용자 확인 후 운영 배포)**. 이전 배포본(`polish/staff-nameplate-roles` `dd0a182`, `feat/all-fixes-a-to-h` `592f07a`)은 `main` 운영 반영 완료.
+**▶ 운영 상태**: Round 2 UI/기능 개선 통합본(**`feat/round2-ui-and-fixes`**)을 사용자 승인으로 `main`에 병합하고 운영 배포했다 (2026-12-04, `public/version.json` `dfff77f`). 이전 배포본(`polish/staff-nameplate-roles` `dd0a182`, `feat/all-fixes-a-to-h` `592f07a`)도 운영 반영 완료.
 - **자동 검증**: 최종 CSS 보정 포함 전체 수정 후 `node --test tests/*.test.mjs` **273/273 통과** (실패·스킵 없음; 신규 `tests/tycoon-round2.test.mjs` 4개 포함, `tycoon-qa-followups`·`tycoon-renderer-3d`·`tycoon-v3-phase3` 이모지·아이콘 규칙 모두 통과).
 - **브라우저 실사 QA (`static-preview.mjs` `127.0.0.1:8791`)**: 데스크톱(`1280×800`)·모바일(`390×844`) 실사 검증에서 ① 미온보딩·이전 버전 접속 시 패치노트 모달 자동 표시 및 확인 후 재표시 억제(C-5), ② 꾸미기 모드 고정 매장 시설(카운터·소파·자판기·진열대 등) 클릭 시 안내 토스트 및 기본 가구 피킹(C-4), ③ 좌측 상단 `#tv2-profile-btn` + `#tv2-profile-dot` 프로필·영구 특성 시트 분리 및 업적 배너·딥링크, ④ 전용 드레스룸(`꾸미기`, 중앙 3D 회전·랜덤 코디·8개 카테고리 칩·선택 슬롯 `"해제"`·3등급 `"칭호"` 탭·`"기본 토끼 사장님"` 버튼 제거), ⑤ `배치` 카드·`.tv2-build-tray` 3D 가구 썸네일(28종), 3D 확대 모달 + 1:1 `사장님 크기 비교` 토글, 선택 즉시 반투명 3D 고스트 배치 위치 자동 선택, ⑥ 마이홈형 `.tv2-gb-card` 방명록(풀바디 스냅샷·모바일 `<= 560px` 상반신 크롭·작성 폼 실시간 미리보기·작성 시점 스냅샷 불변 보존·좋아요/답글·가로 오버플로우 0·콘솔/페이지 에러 0건) 모두 확인(단, 정적 서버 특성상 `/api/tycoon` 404 및 `page.evaluate` 미지원 환경에서 `localStorage` 강제 리셋 테스트는 단위 테스트로 대체).
-- **다음 할 일**: 사용자가 `feat/round2-ui-and-fixes` 확인 후 승인하면 `main`에 병합·푸시해 운영 반영한다. 이후 실제 환경에서 D1 `RANKING_SQL` 아바타/칭호 응답 및 보상형 광고/기기 연결 최종 확인.
+- **다음 할 일**: 운영 사이트 배포 반영 확인(패치노트 자동 표시 `version.json` `dfff77f`·C-4 고정 시설 토스트·드레스룸·3D 가구 미리보기·카드 방명록) 및 실제 환경에서 D1 `RANKING_SQL` 아바타/칭호 응답과 보상형 광고·기기 연결 최종 확인.
 
 **이전 운영 상태**: QA3 리포트 + 확장 검수 수정 통합본 **`fix/tycoon-qa3-overhaul`**은 `main`에 병합·운영 배포 완료 (2026-12-04).
 - 폰·PC 기기 연결 코드는 운영 배포 완료. 남은 검수는 실제 폰과 PC로 코드 교환 후 같은 가게를 여는지 확인하는 것이다. 구현·검증 범위는 [기기 연결 계획서](../docs/device-link-plan.md) 8장을 참고한다.
@@ -16,7 +16,7 @@
 **먼저 읽을 것**: 이 절 → `STYLE_GUIDE.md`(3D·UI 규칙 · §6 뉴트럴 95% + 은은한 파스텔 포인트 5% 이내 허용) → `docs/tycoon-v4-market.md`(v4 설계·수치·함정 11가지, 8장 남은 일).
 
 ### 브랜치 상태
-- **`feat/round2-ui-and-fixes`** (2026-12-04, **검증·원격 브랜치 푸시 완료 · `main` 미병합**): Round 2 UI/기능 개선 4종 통합 구현.
+- **`feat/round2-ui-and-fixes`** (2026-12-04, **사용자 승인으로 `main` 병합 · 운영 배포**): Round 2 UI/기능 개선 4종 통합 구현 (`version.json` `dfff77f`).
   - **C-5 · C-4**: `scripts/write-version.mjs`·`public/version.json` round2 내역 추가 및 비온보딩 버전 불일치 시 패치노트 모달 자동 표시(`pendingPatchNotes`·`VERSION_SEEN_KEY`); `public/tycoon-renderer.js` `FIXED_PROP` 피킹 보강(`sofa`·`coffeeTable`·`vending`·`kiosk`·`shelfRack`·`glassFridge`·카운터 전면/조리대/냉장고) + `public/tycoon-v2.js` `COUNTER_BOX` 폴백 및 스로틀 경고 토스트.
   - **프로필 분리 · 전용 드레스룸**: `app/cafe.html` 좌측 상단 `#tv2-profile-btn` + `#tv2-profile-dot` 및 하단 독 `꾸미기` 탭; `renderProfileTab`으로 영구 특성 이동(`renderAchievementsTab` 배너·딥링크 추가); `renderDressroomTab` 전용 UI(중앙 168×196 3D 치비 회전/랜덤 코디·8개 카테고리 칩·선택 슬롯 `"해제"`·3등급 `"칭호"` 탭·`"기본 토끼 사장님"` 버튼 제거; `.tv2-sheet.is-dressroom .tv2-sheet-body` 블록 흐름 및 칩 hover 우선순위 보정).
   - **3D 가구 미리보기 · 크기 비교 · 즉시 고스트**: `public/tycoon-renderer.js` `createFurniturePreview`(회전/오빗·1:1 `withBoss` 비교)·캐시된 `renderFurnitureDataUrl` 내보내기; `배치` 카드·`.tv2-build-tray` 3D 썸네일 및 `openFurniturePreviewModal` 모달; `findInitialFurnitureTile`로 선택 즉시 3D 반투명 배치 고스트 표시.
