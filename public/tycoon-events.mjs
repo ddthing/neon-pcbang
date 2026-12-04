@@ -201,6 +201,126 @@ export function restoreBlackout(state) {
   return { ok: true, hearts: bonusHearts };
 }
 
+// ── 달력 이벤트 (방학·대회 시즌·날씨) ───────────────────────
+// (state.day, state.seasonIndex) 만으로 정해지는 결정적 효과. 난수 상태를 쓰지 않는다.
+// 효과 키: spawnMult(손님 유입), stayMult(체류), drinkMult(음료 선호), noodleMult(면류 선호),
+// powerMult(전기세), bluescreenMult(고장), crowdMult(손님층별 유입 배율)
+const NEUTRAL_FX = () => ({
+  spawnMult: 1, stayMult: 1, drinkMult: 1, noodleMult: 1, powerMult: 1, bluescreenMult: 1, crowdMult: {},
+});
+
+export const CALENDAR_EVENTS = {
+  vacation: {
+    kind: "season", title: "방학 시즌", icon: "party",
+    desc: "학생 손님이 낮부터 몰려요. 체류 시간도 길어져요.",
+    seasons: ["summer", "winter"],
+    fx: { spawnMult: 1.15, stayMult: 1.1, crowdMult: { student: 1.4, univ: 1.15 } },
+  },
+  esports_season: {
+    kind: "season", title: "지역 e스포츠 대회 시즌", icon: "joystick",
+    desc: "대회 주간! 손님이 오래 머물고 PC가 쉴 틈이 없어요.",
+    seasons: ["spring", "autumn"], fromDayInSeason: 4,
+    fx: { spawnMult: 1.1, stayMult: 1.15, powerMult: 1.05, bluescreenMult: 1.1, drinkMult: 1.15, crowdMult: { univ: 1.2, owl: 1.15 } },
+  },
+  sunny_day: { kind: "weather", title: "맑음", icon: "spring", desc: "평범하게 맑은 날.", fx: {} },
+  hot_day: {
+    kind: "weather", title: "무더위", icon: "summer", desc: "시원한 음료가 잘 팔리고 에어컨 전기가 더 들어요.",
+    fx: { drinkMult: 1.3, powerMult: 1.1 },
+  },
+  rainy_day: {
+    kind: "weather", title: "비", icon: "drop", desc: "지나가던 손님은 줄지만 들어온 손님은 오래 머물러요. 라면이 당기는 날.",
+    fx: { spawnMult: 0.9, stayMult: 1.2, noodleMult: 1.5, drinkMult: 0.9 },
+  },
+  snowy_day: {
+    kind: "weather", title: "눈", icon: "winter", desc: "추워서 손님이 적지만 오래 머물고 따뜻한 면류가 인기. 난방비 증가.",
+    fx: { spawnMult: 0.85, stayMult: 1.25, noodleMult: 1.6, drinkMult: 0.85, powerMult: 1.15 },
+  },
+};
+
+/** 계절별 기본 보너스 (SEASONS.bonusDesc 와 같은 방향의 약한 보정) */
+export const SEASON_CALENDAR_BONUS = {
+  spring: { label: "벚꽃 나들이", fx: { spawnMult: 1.05 } },
+  summer: { label: "시원한 바캉스", fx: { drinkMult: 1.2 } },
+  autumn: { label: "단풍 캠핑", fx: { stayMult: 1.05 } },
+  winter: { label: "포근한 겨울", fx: { stayMult: 1.1, noodleMult: 1.15 } },
+};
+
+/** 계절별 날씨 확률표(%) — 순서대로 누적 판정 */
+const WEATHER_TABLE = {
+  spring: [["rainy_day", 25], ["sunny_day", 75]],
+  summer: [["rainy_day", 30], ["hot_day", 40], ["sunny_day", 30]],
+  autumn: [["rainy_day", 20], ["sunny_day", 80]],
+  winter: [["snowy_day", 35], ["sunny_day", 65]],
+};
+
+/** 날짜 → [0,100) 결정적 해시 */
+function dayRoll(day, salt = 0) {
+  let h = Math.imul((day | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(salt + 1, 0xc2b2ae35);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0x27d4eb2d);
+  h ^= h >>> 15;
+  return (h >>> 0) % 100;
+}
+
+/** 오늘의 달력 판정: 계절·날씨·활성 이벤트 목록 */
+export function calendarEventsForDay(state) {
+  const day = Math.max(1, state?.day | 0 || 1);
+  const season = SEASONS[((state?.seasonIndex | 0) % SEASONS.length + SEASONS.length) % SEASONS.length];
+  const seasonId = season?.id || "spring";
+  const dayInSeason = (day - 1) % 7; // 계절은 7일 주기로 넘어간다
+  const table = WEATHER_TABLE[seasonId] || WEATHER_TABLE.spring;
+  let r = dayRoll(day, 1);
+  let weather = "sunny_day";
+  for (const [id, p] of table) {
+    if (r < p) { weather = id; break; }
+    r -= p;
+  }
+  const active = [];
+  for (const [id, def] of Object.entries(CALENDAR_EVENTS)) {
+    if (def.kind !== "season") continue;
+    if (!def.seasons.includes(seasonId)) continue;
+    if (def.fromDayInSeason != null && dayInSeason < def.fromDayInSeason) continue;
+    active.push(id);
+  }
+  active.push(weather);
+  return {
+    day,
+    seasonId,
+    dayInSeason,
+    seasonBonus: { id: seasonId, ...(SEASON_CALENDAR_BONUS[seasonId] || { label: "", fx: {} }) },
+    weather,
+    active,
+  };
+}
+
+function mergeFx(into, fx) {
+  for (const k of ["spawnMult", "stayMult", "drinkMult", "noodleMult", "powerMult", "bluescreenMult"]) {
+    if (fx[k] != null) into[k] *= fx[k];
+  }
+  for (const [crowd, m] of Object.entries(fx.crowdMult || {})) {
+    into.crowdMult[crowd] = (into.crowdMult[crowd] ?? 1) * m;
+  }
+}
+
+const round3 = (x) => Math.round(x * 1000) / 1000;
+
+/** 달력·날씨 효과 합성 결과. 엔진은 이 배율을 기존 효과에 곱해서 쓴다. */
+export function calendarEffects(state) {
+  const cal = calendarEventsForDay(state);
+  const fx = NEUTRAL_FX();
+  mergeFx(fx, cal.seasonBonus.fx || {});
+  for (const id of cal.active) mergeFx(fx, CALENDAR_EVENTS[id].fx);
+  for (const k of ["spawnMult", "stayMult", "drinkMult", "noodleMult", "powerMult", "bluescreenMult"]) fx[k] = round3(fx[k]);
+  for (const k of Object.keys(fx.crowdMult)) fx.crowdMult[k] = round3(fx.crowdMult[k]);
+  return {
+    ...fx,
+    weather: cal.weather,
+    seasonId: cal.seasonId,
+    active: cal.active,
+    labels: cal.active.map((id) => CALENDAR_EVENTS[id].title),
+  };
+}
+
 export function isReleaseActive(state) {
   return (state.eventsMeta?.releaseUntil || 0) >= state.day && (state.eventsMeta?.releaseSeason || -1) <= state.day;
 }
@@ -209,6 +329,9 @@ export function isReleaseActive(state) {
 export function eventEffects(state) {
   const ev = state.event && state.event.day === state.day ? state.event : null;
   const fx = { powerMult: 1, heatwave: false, spawnMult: 1, bluescreenMult: 1, outage: false, outageSatPerHour: 0, reservedZone: null, blackout: Boolean(state.blackout) };
+  // 달력·날씨 효과는 기존 돌발 이벤트 배율과 섞지 않고 별도 키로 싣는다.
+  // (엔진 연결 시 fx.calendar.* 를 위 배율에 곱한다 — Agent E 통합 단계)
+  fx.calendar = calendarEffects(state);
   if (isReleaseActive(state)) { fx.spawnMult *= E().release.spawnMult; fx.bluescreenMult *= E().release.bluescreenMult; }
   if (state.blackout) {
     fx.outage = true;
