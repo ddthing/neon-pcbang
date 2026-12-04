@@ -1803,6 +1803,35 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   paint-order: stroke fill;
   text-shadow: 0 1px 0 rgba(255, 253, 249, 0.95), 0 2px 6px rgba(35, 33, 31, 0.24);
 }
+.tv3-name.is-staff {
+  font-weight: 600;
+  box-shadow: 0 3px 10px rgba(35, 33, 31, 0.08);
+}
+.tv3-name.is-staff .tv3-staff-act {
+  background: rgba(255, 253, 249, 0.78);
+  border: 1px solid rgba(35, 33, 31, 0.08);
+  color: inherit;
+}
+.tv3-name.is-role-cat_server {
+  background: rgba(252, 232, 222, 0.92);
+  border-color: rgba(196, 118, 92, 0.30);
+  color: #6b3828;
+}
+.tv3-name.is-role-bear_cleaner {
+  background: rgba(220, 244, 233, 0.92);
+  border-color: rgba(47, 111, 89, 0.28);
+  color: #1f503f;
+}
+.tv3-name.is-role-tech_squirrel {
+  background: rgba(220, 238, 250, 0.92);
+  border-color: rgba(68, 118, 166, 0.30);
+  color: #24486b;
+}
+.tv3-name.is-role-dog_manager {
+  background: rgba(233, 226, 250, 0.92);
+  border-color: rgba(114, 96, 166, 0.30);
+  color: #43326b;
+}
 .tv3-sign {
   padding: 5px 14px;
   background: var(--hud-active-bg);

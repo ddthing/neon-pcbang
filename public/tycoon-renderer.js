@@ -3870,7 +3870,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const bar = fatigue >= 40 ? `<i class="tv3-fatigue" style="--p:${Math.round(fatigue)}%" data-low="${fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0}"></i>` : "";
         const statusTag = stf.targetSeatId ? `<em class="tv3-staff-act">이동 중</em>` : "";
         const numSuffix = idxInRole > 1 ? ` #${idxInRole}` : "";
-        badge(`name:${stf.id || stf.type}`, "tv3-name", `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true });
+        badge(`name:${stf.id || stf.type}`, `tv3-name is-staff is-role-${stf.type}`, `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true });
       }
 
       streetLife(b, t, phase === "night" || blackout);

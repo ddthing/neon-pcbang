@@ -2,7 +2,8 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-04)
 
-**▶ 운영 상태**: A–H 전체 수정·기능 로드맵(`Sprint 1~5` + QA 레이아웃·UI 타이포그래피 보완)을 담은 **`feat/all-fixes-a-to-h`**를 사용자 승인으로 `main`에 병합하고 운영 배포했다 (2026-12-04).
+**▶ 작업 브랜치 상태**: 알바 직군별 파스텔 이름표 다듬기(**`polish/staff-nameplate-roles`**)를 `main`(`592f07a`)에서 분기해 구현·검증 완료하고 푸시했다 (`main`은 사용자 확인 전까지 유지).
+- **운영 배포 이력 (`592f07a`)**: A–H 전체 수정·기능 로드맵(`Sprint 1~5` + UI 타이포그래피·이름표·라벨 다듬기 `feat/all-fixes-a-to-h`)은 `main` 병합·운영 배포 완료 (2026-12-04).
 - **자동 검증**: 최종 코드 수정 후 `node --test tests/*.test.mjs` **269/269 통과** (실패·스킵 없음; `tycoon-qa4-sprint1~5`, `tycoon-renderer-3d`, `tycoon-v3-phase3` 이모지·모듈 등록 규칙 모두 통과).
 - **브라우저 실사 QA (`static-preview.mjs` `127.0.0.1:8791`)**: 데스크톱(`1280×800`)과 모바일(`390×844`)에서 온보딩/초기화·3D 옷장(잠금 미리보기·칭호 배지)·꾸미기(드래그·반경 표시)·기능성 가구 칩·알바 다중 고용/해고·모의 보상형 광고(취소 무보상/3초 수령/쿨다운)·정산 감면권/상세 내역/`Escape`/`Space`·패치노트 모달·모바일 HUD 적합성을 확인했고 콘솔/페이지 에러 0건(오프라인 프리뷰 `/api/tycoon` 404 제외). 데스크톱 `직원` 시트 3열 오버플로우·배지 겹침 수정 및 UI 5건 다듬기(버튼/시계 본문체 통일, 사장님 이름표 아웃라인·칭호 배지, `사장님`/`아르바이트 채용` 명칭)까지 실사 확인 완료.
 - **다음 할 일**: 운영 사이트 배포 반영 확인 및 실제 환경에서 보상형 광고(AdinPlay 심사 통과 후 `window.aiptag` 실연동)·기능성 가구·칭호·기기 연결 동작을 최종 확인한다.
@@ -16,6 +17,7 @@
 **먼저 읽을 것**: 이 절 → `STYLE_GUIDE.md`(3D·UI 규칙 · §6 뉴트럴 95% + 은은한 파스텔 포인트 5% 이내 허용) → `docs/tycoon-v4-market.md`(v4 설계·수치·함정 11가지, 8장 남은 일).
 
 ### 브랜치 상태
+- **`polish/staff-nameplate-roles`** (2026-12-04, **오리진 푸시 완료 · `main` 미병합(사용자 확인 대기)**): 알바 이름표를 일반 시설 라벨·사장님 아웃라인 이름표와 시각적으로 구분되도록 역할별 은은한 파스텔 알약 틴트 적용 (`서빙` 피치 `.is-role-cat_server` · `청소` 민트 `.is-role-bear_cleaner` · `수리` 스카이 `.is-role-tech_squirrel` · `매니저` 라벤더 `.is-role-dog_manager`, 내부 `이동 중` 배지는 반투명 아이보리 틴트). `node --test tests/*.test.mjs` **269/269 통과** 및 정적 프리뷰(`1280×800`)에서 `서빙`·`청소`·사장님·`매점 · SNACK` 동시 표시 실사 확인 완료(콘솔/페이지 에러 0건).
 - **`feat/all-fixes-a-to-h`** (2026-12-04, **사용자 승인으로 `main` 병합 · 운영 배포**)
   - **Sprint 1 (`2a73999`, P0·재검수)**: 초기화 클라우드 덮어쓰기 방지(`RESET_AT_KEY`·멤버ID 회전·`pagehide` 플러시·강제 동기화), 꾸미기 2D 판정 폴백·직접 드래그 이동·불필요 고정 바닥 화분 4개 제거, 정산 장부 `Escape`/`Space` 단축키 및 항목별 변동 상세(`<details>`), 조리 `1150ms` 실패 피드백·성공 팝, 걷는 손님 2D 클릭 폴백, 모바일 상단 우측 HUD 카드 압축, `/version.json` 폴링(`4분`+`visibilitychange`)·설정 패치노트 모달·`GET /` 및 `/version.json` `no-cache` 헤더.
   - **Sprint 2 (`0a4fe2e`, 기능성/장식 가구·시즌 메뉴·반경)**: 가구 8종(`charger_station`, `air_purifier`, `self_ramen`, `massage_chair`, `neon_sign`, `figure_case`, `cat_tower`, `season_prop`) 및 효과·반경·`.tv2-stat-chip` 배지, 계절 메뉴 3종(`winter_hotteok`, `energy_drink`, `iced_americano`)·세트 메뉴, 3D NDS 매트 모델 및 `decorate` 모드 반경 링.
