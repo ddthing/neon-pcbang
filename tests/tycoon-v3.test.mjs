@@ -175,7 +175,7 @@ test("v3 achievements: milestone, day-close challenge and hidden rewards change 
   }
   assert.ok(c5.meta.achv.done["C-05"]);
   assert.equal(placeFurniture(c5, "golden_ladle", 24, 18).ok, true);
-  assert.deepEqual(getCookingSpecFor(c5, "cup_ramen").perfectRange, [40, 60]);
+  assert.deepEqual(getCookingSpecFor(c5, "cup_ramen").perfectRange, [37, 63]);
 
   // 모든 업적은 진행도를 계산할 수 있어야 한다
   for (const def of ACHIEVEMENTS) {

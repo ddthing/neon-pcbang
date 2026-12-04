@@ -206,7 +206,7 @@ export function isFurnitureUnlocked(state, itemOrId) {
 export const COOK_QUALITY = {
   perfect: { id: "perfect", mult: 1.4, bonusHearts: 3, label: "PERFECT!", sound: "level" },
   good: { id: "good", mult: 1.0, bonusHearts: 0, label: "GOOD!", sound: "coin" },
-  miss: { id: "miss", mult: 0.6, bonusHearts: -1, label: "살짝 탐", sound: "clean" },
+  miss: { id: "miss", mult: 0.6, bonusHearts: -1, label: "살짝 탐", sound: "miss" },
 };
 
 export const RECIPES = [
@@ -214,19 +214,19 @@ export const RECIPES = [
     id: "cup_ramen", name: "김치 컵라면", unlockCost: 0, basePrice: 24, baseExp: 12,
     desc: "PC방 영원한 스테디셀러",
     cookMode: "timing", cookIcon: "bowl", cookHint: "황금 불조절 구간에 딱 맞춰 멈추세요!",
-    cookSpeed: 1.05, perfectRange: [42, 58], goodRange: [28, 72],
+    cookSpeed: 0.85, perfectRange: [39, 61], goodRange: [26, 74],
   },
   {
     id: "iced_tea", name: "복숭아 아이스티", unlockCost: 0, basePrice: 22, baseExp: 10,
     desc: "얼음을 넣은 달콤한 복숭아 아이스티",
     cookMode: "pour", cookIcon: "tea", cookHint: "꾹 눌러서 황금 눈금선에 맞춰 떼세요!",
-    cookSpeed: 0.62, perfectRange: [70, 84], goodRange: [54, 92],
+    cookSpeed: 0.58, perfectRange: [70, 84], goodRange: [54, 92],
   },
   {
     id: "jjagyechi", name: "짜계치 (짜파+계란+치즈)", unlockCost: 280, basePrice: 40, baseExp: 18,
     desc: "황금 레시피 고단가 시그니처 메뉴",
     cookMode: "timing", cookIcon: "pan", cookHint: "반숙 계란 황금 타이밍에 멈추세요!",
-    cookSpeed: 1.25, perfectRange: [44, 56], goodRange: [30, 70],
+    cookSpeed: 0.95, perfectRange: [39, 61], goodRange: [27, 73],
   },
   {
     id: "bungeoppang", name: "슈크림 붕어빵", unlockCost: 440, basePrice: 44, baseExp: 20,
@@ -238,19 +238,19 @@ export const RECIPES = [
     id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 680, basePrice: 56, baseExp: 24,
     desc: "든든한 한 끼로 높은 수익!",
     cookMode: "timing", cookIcon: "drumstick", cookHint: "바삭한 치킨 황금 불조절에 멈추세요!",
-    cookSpeed: 1.35, perfectRange: [44, 56], goodRange: [31, 69],
+    cookSpeed: 1.0, perfectRange: [39, 61], goodRange: [28, 72],
   },
   {
     id: "eolbaksa", name: "얼박사 (에너지 콤보)", unlockCost: 860, basePrice: 52, baseExp: 22,
     desc: "밤샘 게이머들이 찾는 필수 드링크",
     cookMode: "pour", cookIcon: "bolt", cookHint: "얼음+박카스+사이다 황금 비율에 떼세요!",
-    cookSpeed: 0.72, perfectRange: [72, 84], goodRange: [56, 92],
+    cookSpeed: 0.65, perfectRange: [72, 84], goodRange: [56, 92],
   },
   {
     id: "ashatchu", name: "아샷추 얼음가득", unlockCost: 1050, basePrice: 54, baseExp: 24,
     desc: "고정 팬층이 두터운 스페셜 음료",
     cookMode: "pour", cookIcon: "coffee", cookHint: "에스프레소 샷 황금 라인에 맞춰 떼세요!",
-    cookSpeed: 0.76, perfectRange: [73, 85], goodRange: [58, 92],
+    cookSpeed: 0.68, perfectRange: [73, 85], goodRange: [58, 92],
   },
   {
     id: "seasonal_special", name: "계절 한정 스페셜", unlockCost: 1450, basePrice: 80, baseExp: 32,
@@ -262,7 +262,7 @@ export const RECIPES = [
     id: "night_ramen", name: "야식 라면 (비밀 레시피)", unlockCost: 0, basePrice: 46, baseExp: 20, secret: true,
     desc: "히든 업적으로만 얻는 심야 한정 비밀 레시피",
     cookMode: "timing", cookIcon: "bowl", cookHint: "새벽 감성 황금 불조절에 멈추세요!",
-    cookSpeed: 1.15, perfectRange: [44, 57], goodRange: [30, 71],
+    cookSpeed: 0.90, perfectRange: [39, 61], goodRange: [27, 73],
   },
 ];
 
@@ -322,10 +322,10 @@ export function recipeSellPrice(def, lv) {
 }
 
 export const STAFF_TYPES = [
-  { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: BALANCE.hireCost.cat_server, stepCost: BALANCE.hireStepCost.cat_server, maxLv: 3, wage: BALANCE.wage.cat_server, speed: 68, desc: "직접 걸어다니며 손님 주문을 서빙해요!" },
-  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: BALANCE.hireCost.bear_cleaner, stepCost: BALANCE.hireStepCost.bear_cleaner, maxLv: 3, wage: BALANCE.wage.bear_cleaner, speed: 62, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
-  { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: BALANCE.hireCost.tech_squirrel, stepCost: BALANCE.hireStepCost.tech_squirrel, maxLv: 3, wage: BALANCE.wage.tech_squirrel, speed: 70, desc: "고장난 블루스크린 PC를 빠르게 수리해요!" },
-  { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: BALANCE.hireCost.dog_manager, stepCost: BALANCE.hireStepCost.dog_manager, maxLv: 3, wage: BALANCE.wage.dog_manager, speed: 54, desc: "동시 손님 +1/Lv · 손님 유입 가속 · 팁 +20%/Lv" },
+  { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: BALANCE.hireCost.cat_server, stepCost: BALANCE.hireStepCost.cat_server, maxLv: 3, wage: BALANCE.wage.cat_server, speed: 92, desc: "직접 걸어다니며 손님 주문을 서빙해요!" },
+  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: BALANCE.hireCost.bear_cleaner, stepCost: BALANCE.hireStepCost.bear_cleaner, maxLv: 3, wage: BALANCE.wage.bear_cleaner, speed: 84, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
+  { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: BALANCE.hireCost.tech_squirrel, stepCost: BALANCE.hireStepCost.tech_squirrel, maxLv: 3, wage: BALANCE.wage.tech_squirrel, speed: 92, desc: "고장난 블루스크린 PC를 빠르게 수리해요!" },
+  { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: BALANCE.hireCost.dog_manager, stepCost: BALANCE.hireStepCost.dog_manager, maxLv: 3, wage: BALANCE.wage.dog_manager, speed: 88, desc: "동시 손님 +1/Lv · 손님 유입 가속 · 팁 +20%/Lv" },
 ];
 
 export { staffDailyWage };
@@ -1923,8 +1923,13 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       }
       if (ss) {
         ss.progress = Math.min(1, c.elapsed / c.stayDuration);
-        if (ss.need === "order" && !bossServingOrder) bumpSat(state, c, "order", -BALANCE.sat.neglectPer5Min.order * kioskCut * (gameMin / 5));
-        else if (ss.need === "repair" && !repairPaused) bumpSat(state, c, "repair", -BALANCE.sat.neglectPer5Min.repair * (gameMin / 5));
+        if (ss.need === "order" && !bossServingOrder) {
+          const catEnRoute = (state.staffEntities || []).some(
+            (stf) => stf.type === "cat_server" && stf.targetSeatId === seat.id && !isAbsent(state, "cat_server") && onShift(state, "cat_server"),
+          );
+          const orderDecayScale = catEnRoute ? 0.35 : 1;
+          bumpSat(state, c, "order", -BALANCE.sat.neglectPer5Min.order * kioskCut * orderDecayScale * (gameMin / 5));
+        } else if (ss.need === "repair" && !repairPaused) bumpSat(state, c, "repair", -BALANCE.sat.neglectPer5Min.repair * (gameMin / 5));
         // 세트 메뉴 후속 주문
         if (c.followUp && !ss.need && c.elapsed >= c.followUp.at && c.elapsed < c.stayDuration * 0.9) {
           ss.need = "order";
@@ -2100,26 +2105,46 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         return wantKind === "clean" ? (ss.dirty && !ss.occupantId) : (ss.need === wantKind);
       });
       if (candidates.length > 0) {
-        // 가장 가까운 좌석 우선 (이미 사장님이 수리하러 가는 중인 좌석은 후순위)
-        candidates.sort((a, b) => {
-          const aBoss = wantKind === "repair" && state.seatStates[a.id]?.repairLockedBy === "boss" ? 1 : 0;
-          const bBoss = wantKind === "repair" && state.seatStates[b.id]?.repairLockedBy === "boss" ? 1 : 0;
-          if (aBoss !== bBoss) return aBoss - bBoss;
-          return Math.hypot(a.x - stf.x, a.y - stf.y) - Math.hypot(b.x - stf.x, b.y - stf.y);
-        });
+        if (stf.type === "cat_server") {
+          const satOf = (seatId) => {
+            const occ = state.seatStates[seatId]?.occupantId;
+            return (occ && state.customers?.find((c) => c.id === occ)?.sat) ?? 70;
+          };
+          // 알바냥: VIP → 만족도 낮은 손님(10점 단위) → 가까운 순
+          candidates.sort((a, b) => {
+            const vipDiff = (state.seatStates[b.id]?.vip ? 1 : 0) - (state.seatStates[a.id]?.vip ? 1 : 0);
+            if (vipDiff !== 0) return vipDiff;
+            const satDiff = Math.floor(satOf(a.id) / 10) - Math.floor(satOf(b.id) / 10);
+            if (satDiff !== 0) return satDiff;
+            return Math.hypot(a.x - stf.x, a.y - stf.y) - Math.hypot(b.x - stf.x, b.y - stf.y);
+          });
+        } else {
+          // 가장 가까운 좌석 우선 (이미 사장님이 수리하러 가는 중인 좌석은 후순위)
+          candidates.sort((a, b) => {
+            const aBoss = wantKind === "repair" && state.seatStates[a.id]?.repairLockedBy === "boss" ? 1 : 0;
+            const bBoss = wantKind === "repair" && state.seatStates[b.id]?.repairLockedBy === "boss" ? 1 : 0;
+            if (aBoss !== bBoss) return aBoss - bBoss;
+            return Math.hypot(a.x - stf.x, a.y - stf.y) - Math.hypot(b.x - stf.x, b.y - stf.y);
+          });
+        }
         const pick = candidates[0];
         stf.targetSeatId = pick.id;
+        stf.idleTimer = 0;
         stf.path = findPath(navGrid, stf.x, stf.y, pick.x, Math.min(WORLD_H - 24, pick.y + 12));
         if (stf.type === "tech_squirrel") {
           const ssPick = state.seatStates[pick.id];
           if (ssPick && !ssPick.repairLockedBy) ssPick.repairLockedBy = "tech_squirrel";
         }
       } else {
-        const homeX = stf.type === "cat_server" ? KITCHEN_ANCHOR.x : 444;
-        const homeY = stf.type === "cat_server" ? KITCHEN_ANCHOR.y : 492;
-        if (Math.hypot(homeX - stf.x, homeY - stf.y) > 4) {
-          if (!Array.isArray(stf.path) || stf.path.length === 0) stf.path = findPath(navGrid, stf.x, stf.y, homeX, homeY);
-          stepAlongPath(stf, spd * 0.7, effDt);
+        if ((stf.idleTimer || 0) > 0) {
+          stf.idleTimer = Math.max(0, stf.idleTimer - effDt);
+        } else {
+          const homeX = stf.type === "cat_server" ? KITCHEN_ANCHOR.x : 444;
+          const homeY = stf.type === "cat_server" ? KITCHEN_ANCHOR.y : 492;
+          if (Math.hypot(homeX - stf.x, homeY - stf.y) > 4) {
+            if (!Array.isArray(stf.path) || stf.path.length === 0) stf.path = findPath(navGrid, stf.x, stf.y, homeX, homeY);
+            stepAlongPath(stf, spd * 0.7, effDt);
+          }
         }
         staffRest(state, stf.type, gameMin);
       }
@@ -2153,6 +2178,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 헛걸음..." });
           }
           stf.targetSeatId = null;
+          stf.idleTimer = 3.0;
           stf.path = [];
         }
       }

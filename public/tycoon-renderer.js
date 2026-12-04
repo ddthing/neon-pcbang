@@ -2555,8 +2555,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     if (!b.shown) { b.el.style.display = ""; b.shown = true; }
     b.frame = badgeFrame;
     if (click) {
-      const pad = mobile ? 8 : 4;
-      const cw = Math.max(w + pad * 2, 44), ch = Math.max(h + pad * 2, 44);
+      const pad = mobile ? 10 : 6;
+      const cw = Math.max(w + pad * 2, 52), ch = Math.max(h + pad * 2, 52);
       hitTargets.push({ x: left + halfW - cw / 2, y: sy - h / 2 - ch / 2, w: cw, h: ch, ...click });
     }
     return b;
@@ -2576,7 +2576,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     if (sx !== b.x || sy !== b.y) { b.el.style.transform = `translate3d(${sx}px, ${sy}px, 0)`; b.x = sx; b.y = sy; }
     if (!b.shown) { b.el.style.display = ""; b.shown = true; }
     b.frame = badgeFrame;
-    if (click) hitTargets.push({ x: sx - 6, y: sy - 6, w: Math.max(44, b.w + 12), h: Math.max(44, b.h + 12), ...click });
+    if (click) hitTargets.push({ x: sx - 6, y: sy - 6, w: Math.max(52, b.w + 12), h: Math.max(52, b.h + 12), ...click });
   }
 
   function sweepBadges() {
@@ -3646,10 +3646,13 @@ export function createTycoonRenderer(canvas, opts = {}) {
       camera.centered = true;
       camera.followBoss = false;
     } else if (!decorate && (camera.followBoss || bossMoving)) {
-      if (bossMoving) camera.followBoss = true;
-      const k = 1 - Math.exp(-8.5 * dt);
-      camera.target.x += (SX(boss.x) - camera.target.x) * k;
-      camera.target.z += (SZ(boss.y) - camera.target.z) * k;
+      const distFromTarget = Math.hypot(SX(boss.x) - camera.target.x, SZ(boss.y) - camera.target.z);
+      if (bossMoving && distFromTarget > 6.0) camera.followBoss = true;
+      if (camera.followBoss) {
+        const k = 1 - Math.exp(-8.5 * dt);
+        camera.target.x += (SX(boss.x) - camera.target.x) * k;
+        camera.target.z += (SZ(boss.y) - camera.target.z) * k;
+      }
     }
     clampTarget();
     camera.zoom += (camera.zoomGoal - camera.zoom) * (1 - Math.exp(-12 * dt));
@@ -3750,7 +3753,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
         }
         const fatigue = mgmt?.fatigue || 0;
         const bar = fatigue >= 40 ? `<i class="tv3-fatigue" style="--p:${Math.round(fatigue)}%" data-low="${fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0}"></i>` : "";
-        badge(`name:${stf.type}`, "tv3-name", `<span>${meta.tag}</span>${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true });
+        const statusTag = stf.targetSeatId ? `<em class="tv3-staff-act">이동 중</em>` : "";
+        badge(`name:${stf.type}`, "tv3-name", `<span>${meta.tag}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true });
       }
 
       streetLife(b, t, phase === "night" || blackout);

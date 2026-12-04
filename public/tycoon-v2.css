@@ -39,6 +39,12 @@ body.tycoon-v2-mode {
   --hud-warn: #8c621c;
   --hud-warn-soft: rgba(217, 165, 62, 0.14);
 
+  /* ── 은은한 파스텔 포인트 (5% 이내 저채도 틴트) ── */
+  --pastel-cream: rgba(255, 245, 224, 0.72);
+  --pastel-peach: rgba(251, 219, 206, 0.38);
+  --pastel-mint: rgba(213, 240, 227, 0.42);
+  --pastel-lavender: rgba(226, 220, 247, 0.42);
+
   /* ── 고정 타이포그래피: 본문 Noto Sans KR · 포인트 MabinogiClassic ── */
   --tv2-font-display: var(--font-accent);
   --tv2-font-body: var(--font-body);
@@ -268,11 +274,14 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   color: rgba(87, 83, 78, 0.45);
 }
 
-/* 보조 버튼은 뉴트럴 유지 (알록달록한 파스텔 버튼 도배 금지) */
+/* 보조 버튼은 은은한 저채도 파스텔 틴트 허용 */
 .tv2-btn.is-lavender {
-  background: var(--hud-subtle);
-  border-color: var(--hud-border);
+  background: var(--pastel-lavender);
+  border-color: rgba(128, 114, 178, 0.22);
   color: var(--ink-primary);
+}
+.tv2-btn.is-lavender:hover:not(:disabled) {
+  background: rgba(226, 220, 247, 0.65);
 }
 .tv2-btn.is-pink {
   background: transparent;
@@ -329,6 +338,18 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   z-index: var(--z-toast);
   overflow: hidden;
 }
+.tv2-toast-stack {
+  position: fixed;
+  top: max(72px, calc(env(safe-area-inset-top) + 64px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: var(--z-toast);
+}
 .tv2-float {
   position: absolute;
   display: inline-flex;
@@ -344,6 +365,19 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   font-weight: 600;
   white-space: nowrap;
   animation: tv2-rise 1.4s cubic-bezier(.2, .8, .3, 1) forwards;
+}
+.tv2-float.is-toast {
+  position: relative;
+  transform: none;
+  background: rgba(35, 33, 31, 0.92);
+  border: 1px solid rgba(255, 253, 249, 0.14);
+  animation: tv2-toast-in 1.7s cubic-bezier(.2, .8, .3, 1) forwards;
+}
+@keyframes tv2-toast-in {
+  0% { opacity: 0; transform: translateY(8px) scale(.96); }
+  14% { opacity: 1; transform: translateY(0) scale(1); }
+  82% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-10px); }
 }
 .tv2-float .lp-icon svg { width: 15px; height: 15px; }
 @keyframes tv2-rise {
@@ -714,7 +748,8 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   box-sizing: border-box;
   padding: 10px 12px 11px;
   border-radius: 16px;
-  background: var(--hud-surface-solid);
+  background: linear-gradient(180deg, rgba(255, 249, 240, 0.96), var(--hud-surface-solid));
+  border-color: rgba(196, 154, 114, 0.24);
   animation: tv2-guide-in 220ms ease-out;
 }
 .tv2-guide[hidden] { display: none; }
@@ -845,6 +880,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   gap: 10px;
   flex: none;
   padding: 12px 14px 12px 18px;
+  background: linear-gradient(180deg, rgba(255, 247, 238, 0.65), transparent);
   border-bottom: 1px solid var(--hud-border);
 }
 .tv2-sheet-actions { display: flex; gap: 6px; }
@@ -1337,7 +1373,8 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   border-radius: var(--radius-card);
   background: var(--bg-canvas);
 }
-.tv2-pl-col.is-exp { background: rgba(180, 75, 82, 0.04); }
+.tv2-pl-col.is-inc { background: var(--pastel-mint); border-color: rgba(47, 111, 89, 0.16); }
+.tv2-pl-col.is-exp { background: var(--pastel-peach); border-color: rgba(180, 75, 82, 0.16); }
 .tv2-pl-col h3 { margin: 0 0 2px; font-size: 13px; }
 .tv2-pl-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; align-items: center; }
 .tv2-pl-row b { font-size: 12px; }
@@ -1501,7 +1538,10 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   gap: 12px;
   animation: tv2-pop 180ms cubic-bezier(.2, .8, .3, 1);
 }
-.tv2-cook-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tv2-cook-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--hud-border); }
+.tv2-cook-card.is-pop { animation: tv2CookPop 260ms cubic-bezier(.2, .9, .3, 1.2); }
+.tv2-cook-card.is-shake { animation: tv2CookShake 260ms ease-in-out; }
+@keyframes tv2CookPop { 0% { transform: scale(1); } 45% { transform: scale(1.03); } 100% { transform: scale(1); } }
 .tv2-cook-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .tv2-cook-icon {
   display: grid;
@@ -1613,6 +1653,51 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-cook-result.is-perfect { background: var(--hud-active-bg); color: var(--hud-active-ink); }
 .tv2-cook-result.is-good { background: var(--hud-good-soft); color: var(--hud-good); }
 .tv2-cook-result.is-miss { background: var(--hud-bad-soft); color: var(--hud-bad); }
+
+/* ═════════ 작업 바로가기 필 & 알바 상태 배지 ═════════ */
+.tv2-taskbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--dock-h) + 22px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: var(--z-dock);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+}
+.tv2-taskbar[hidden] { display: none; }
+.tv2-task-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border: 1px solid var(--hud-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--hud-surface-solid);
+  color: var(--ink-primary);
+  font: 600 11.5px/1 var(--font-body);
+  box-shadow: var(--hud-shadow);
+  cursor: pointer;
+  transition: transform 110ms ease, background-color 140ms ease;
+}
+.tv2-task-pill:hover { transform: translateY(-1px); }
+.tv2-task-pill.is-peach { background: rgba(255, 241, 233, 0.95); border-color: rgba(210, 125, 92, 0.28); }
+.tv2-task-pill.is-mint { background: rgba(235, 248, 241, 0.95); border-color: rgba(47, 111, 89, 0.26); }
+.tv2-task-pill.is-lavender { background: rgba(241, 238, 253, 0.95); border-color: rgba(128, 114, 178, 0.28); }
+.tv2-task-pill.is-warn { background: rgba(253, 235, 236, 0.96); border-color: rgba(180, 75, 82, 0.32); color: var(--hud-bad); }
+.tv2-task-pill .lp-icon svg { width: 14px; height: 14px; }
+.tv3-staff-act {
+  font-style: normal;
+  font-size: 9.5px;
+  padding: 1px 5px;
+  margin-left: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--pastel-mint);
+  color: var(--hud-good);
+}
 
 /* ═════════ 미니멀 스크롤바 ═════════ */
 #tycoon-v2-root,
