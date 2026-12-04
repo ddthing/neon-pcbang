@@ -14,7 +14,8 @@ const read = (p) => readFileSync(new URL(p, root), "utf8");
 test("Round 2 C-5 & C-4: boot patch notes auto-open and decorate fixed-prop warning vs starter movable items", () => {
   const version = JSON.parse(read("public/version.json"));
   assert.ok(Array.isArray(version.notes) && version.notes.length >= 2);
-  assert.ok(version.notes[0].items.some((s) => s.includes("드레스룸") || s.includes("프로필")));
+  const round2 = version.notes.find((n) => n.version === "round2");
+  assert.ok(round2 && round2.items.some((s) => s.includes("드레스룸") || s.includes("프로필")));
 
   const ui = read("public/tycoon-v2.js");
   assert.match(ui, /let pendingPatchNotes = false;/);
