@@ -2,7 +2,12 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-04)
 
-**▶ 운영 상태**: QA3 리포트 + 확장 검수 수정 통합본 **`fix/tycoon-qa3-overhaul`**을 사용자 승인으로 `main`에 병합하고 운영 배포했다 (2026-12-04). 운영 사이트에서 새 매장 개업·조리·작업 바로가기·정산 장부·파스텔 포인트를 최종 확인한다.
+**▶ 작업 브랜치 상태**: A–H 전체 수정·기능 로드맵(`Sprint 1~5` + QA 레이아웃 보완)을 새 브랜치 **`feat/all-fixes-a-to-h`**에 구현·검증 완료하고 푸시했다 (`main` `846b102`은 사용자 최종 확인·승인 전까지 그대로 유지).
+- **자동 검증**: 최종 수정 후 `node --test tests/*.test.mjs` **269/269 통과** (실패·스킵 없음; `tycoon-qa4-sprint1~5`, `tycoon-renderer-3d`, `tycoon-v3-phase3` 이모지·모듈 등록 규칙 모두 통과).
+- **브라우저 실사 QA (`static-preview.mjs` `127.0.0.1:8791`)**: 데스크톱(`1280×800`)과 모바일(`390×844`)에서 온보딩/초기화·3D 옷장(잠금 미리보기·칭호 배지)·꾸미기(드래그·반경 표시)·기능성 가구 칩·알바 다중 고용/해고·모의 보상형 광고(취소 무보상/3초 수령/쿨다운)·정산 감면권/상세 내역/`Escape`/`Space`·패치노트 모달·모바일 HUD 적합성을 확인했고 콘솔/페이지 에러 0건(오프라인 프리뷰 `/api/tycoon` 404 제외). 데스크톱 `직원` 시트 3열 오버플로우와 배지 겹침은 `.tv2-grid.is-staff`·세로 스택 정렬로 수정 후 데스크톱/모바일 재검증 완료.
+- **다음 할 일**: 사용자가 실제 환경(선택 시 AdinPlay 심사 연동 포함)과 변경 사항을 최종 확인한 뒤, 승인 시 `feat/all-fixes-a-to-h` → `main` 병합 및 배포.
+
+**이전 운영 상태**: QA3 리포트 + 확장 검수 수정 통합본 **`fix/tycoon-qa3-overhaul`**은 `main`에 병합·운영 배포 완료 (2026-12-04).
 - 폰·PC 기기 연결 코드는 운영 배포 완료. 남은 검수는 실제 폰과 PC로 코드 교환 후 같은 가게를 여는지 확인하는 것이다. 구현·검증 범위는 [기기 연결 계획서](../docs/device-link-plan.md) 8장을 참고한다.
 - 관리자 페이지(`/admin`, `lib/invite-gate.ts` 초대코드 발급·공개 설정)는 개발자 두 명만 쓴다. 지금 방식(공용 비밀번호·12시간 세션)을 유지하고 손대지 않는다.
 
@@ -11,6 +16,13 @@
 **먼저 읽을 것**: 이 절 → `STYLE_GUIDE.md`(3D·UI 규칙 · §6 뉴트럴 95% + 은은한 파스텔 포인트 5% 이내 허용) → `docs/tycoon-v4-market.md`(v4 설계·수치·함정 11가지, 8장 남은 일).
 
 ### 브랜치 상태
+- **`feat/all-fixes-a-to-h`** (2026-12-04, **오리진 푸시 완료 · `main` 미병합(사용자 확인 대기)**)
+  - **Sprint 1 (`2a73999`, P0·재검수)**: 초기화 클라우드 덮어쓰기 방지(`RESET_AT_KEY`·멤버ID 회전·`pagehide` 플러시·강제 동기화), 꾸미기 2D 판정 폴백·직접 드래그 이동·불필요 고정 바닥 화분 4개 제거, 정산 장부 `Escape`/`Space` 단축키 및 항목별 변동 상세(`<details>`), 조리 `1150ms` 실패 피드백·성공 팝, 걷는 손님 2D 클릭 폴백, 모바일 상단 우측 HUD 카드 압축, `/version.json` 폴링(`4분`+`visibilitychange`)·설정 패치노트 모달·`GET /` 및 `/version.json` `no-cache` 헤더.
+  - **Sprint 2 (`0a4fe2e`, 기능성/장식 가구·시즌 메뉴·반경)**: 가구 8종(`charger_station`, `air_purifier`, `self_ramen`, `massage_chair`, `neon_sign`, `figure_case`, `cat_tower`, `season_prop`) 및 효과·반경·`.tv2-stat-chip` 배지, 계절 메뉴 3종(`winter_hotteok`, `energy_drink`, `iced_americano`)·세트 메뉴, 3D NDS 매트 모델 및 `decorate` 모드 반경 링.
+  - **Sprint 3 (`50dd250`, 알바 다중 고용·해고)**: 역할별 최대 3명 다중 고용(`dog_manager` 1명 고정), 추가 배수 일급(`1.0×/1.5×/2.0×`), 당일 재고용 제한 및 50% 퇴직금 해고, 인스턴스별 승급/교대/교육 및 중복 타깃 방지, 3D 인스턴스 배지(`#2`/`#3`).
+  - **Sprint 4 (`ccbff04`, 옷장 3D 메시·코스메틱·3등급 칭호)**: 악세사리 `12..15`(`하트 선글라스`, `골드 앞치마 조끼`, `RGB 고양이귀 바이저`, `VIP 사장님 제복`) 및 업적(`M-02`/`M-04`/`C-02`/`C-08`) 연동 해금, `TITLES` 3등급(`normal`/`rare`/`legendary`) 카탈로그·기본 칭호·사장님 이름표/랭킹 표시, 3D 안경·선글라스·바이저·조끼·제복·RGB 고양이귀 헤드셋 메시(`shared()` 재사용), 미해금 미리보기 전용 가드.
+  - **Sprint 5 (`958a5ba`, 선택형 보상형 광고 H-1~H-4)**: `public/tycoon-ads.mjs`(비현금 6종: 손님 유입 부스트·즉시 청소·이자 최대 50G 감면·알바 급여 최대 150G 지원·조리 판정 확대·코스메틱 상자, 1일 6회·5분 쿨다운·중단 무보상), 심사 중 모의 3초 미리보기 모달 + `window.aiptag` AdinPlay 런타임 어댑터, `경영`/`배치`/`정산서(조건부)` 진입 버튼, 직렬화 크기 한도 유지.
+  - **후속 레이아웃 보완 (`tycoon-v2.css`·`tycoon-v2.js`)**: 데스크톱 `직원` 시트 카드 가로 오버플로우 및 정원 배지 겹침 수정(`.tv2-grid.is-staff` + 세로 헤더 스택).
 - **`fix/tycoon-qa3-overhaul`** (2026-12-04, 사용자 승인으로 `main` 병합 · 운영 배포 — Phase 1·2·3 및 확장 검수 A1~A9)
   - **Phase 1 (P0)**: `tycoon-guide.mjs` 보상 골드(`+20G`/`+10G`)를 `ledgerIncome(state, "quest")`에 기록해 `outsideLedger −230G` 누락 제거; `recordOutsideCash()`로 모든 영업 외 현금 출입(가구·PC업글·알바·교육·인테리어·2층·백업·간식·대출)을 `outsideItems`로 항목화해 장부에 풀어 표시; `computeFixedCosts()`에 상권/특성 할인 태그(`rentFactors`/`powerFactors`) 노출; `showLedgerModal()`에서 실시간/정산 잔고 브리지를 먼저 보여주고 `Enter` 확정/`Escape` 닫기 및 `#tv2-ledger-next` 기본 포커스; `maxGuests` 기본 상한 `2→3` + 입장/착석(`entering`/`sitting`) 손님 기준 스폰 판정; `newStoreRentFactor` 4일 완화 `[0,0,0.4,0.8]` + 초반 일급·`guild` 비용(`700G`) 하향 + `offPeak: 8.8` (couple `1800G`); `isOverlayOpen()`에서 `closing` 잠금 제거(Audit A1).
   - **Phase 2 (P1)**: 알바 이동 속도 상향(`84~92`), 작업 후 3초 대기(`idleTimer`), `cat_server` VIP·저만족 손님 우선 및 이동 중 주문 만족도 감소 `0.35×` 완화, 3D `"이동 중"` 배지; 조리 `COOK_QUALITY.miss.sound="miss"` 및 `perfectRange` 완화(`[39,61]`), WebAudio 게인 `0.13`, 3모드 `.tv2-cook-timer-bar`, 팝/쉐이크 피드백·`850ms` 닫기·조리 직후 4초 코치 카드 유예·`theme` 힌트 `prep` 이동; 배지 히트박스 `52px` + `tapStart.hit` 폴백 + 스마트 카메라 임계값; 겹침 없는 `.tv2-toast-stack`(최대 2개); 독 오해 배지 3종 제거(Audit A4) 및 클릭 가능한 `#tv2-taskbar` 바로가기 필 추가; `경영` 탭 내 요금제/프로모션 상단 배치; `STYLE_GUIDE.md` §6 은은한 저채도 파스텔 포인트(5% 이내) 반영.

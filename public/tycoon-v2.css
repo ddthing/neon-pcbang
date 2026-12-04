@@ -899,6 +899,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 #tv2-sheet-close { width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 18px; }
 .tv2-sheet-body {
   padding: 14px 16px 18px;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -923,10 +924,14 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 8px;
 }
+.tv2-grid.is-staff {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
 .tv2-item-card {
   display: grid;
   align-content: start;
   gap: 6px;
+  min-width: 0;
   padding: 12px;
   border: 1px solid var(--hud-border);
   border-radius: var(--radius-card);
@@ -1039,7 +1044,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   overflow: hidden;
 }
 .tv2-staff-face canvas { display: block; width: 52px; height: 52px; }
-.tv2-staff-row .tv2-item-head { flex: 1; min-width: 0; }
+.tv2-staff-row .tv2-item-head { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 3px; }
 
 /* 오픈소스 라이선스 (설정 맨 아래 작은 링크 → 별도 시트) */
 .tv2-settings-foot { display: flex; justify-content: center; margin-top: 14px; }
@@ -1910,7 +1915,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   .tv2-quests { width: min(198px, calc(100vw - 178px)); }
   .tv2-peak { font-size: 11px; padding: 3px 10px; }
   .tv2-event { top: calc(max(10px, env(safe-area-inset-top)) + 150px); }
-  .tv2-grid { grid-template-columns: 1fr; }
+  .tv2-grid, .tv2-grid.is-staff { grid-template-columns: 1fr; }
   .tv2-dock {
     width: min(372px, calc(100vw - 16px));
     padding: 5px;

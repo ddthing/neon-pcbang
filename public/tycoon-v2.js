@@ -1788,7 +1788,7 @@ function initTycoonV2() {
       setIconLabel(title, "staff", "동물 아르바이트 채용", 1);
       ensureStaffRoster(state);
       const grid = document.createElement("div");
-      grid.className = "tv2-grid";
+      grid.className = "tv2-grid is-staff";
       const faces = [];
       for (const st of STAFF_TYPES) {
         const roster = staffRosterOf(state, st.id);
