@@ -1896,7 +1896,8 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-trend-chart {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(0, 36px);
+  justify-content: center;
   gap: 3px;
   padding: 6px 8px;
   border: 1px solid var(--hud-border);

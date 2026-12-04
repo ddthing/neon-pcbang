@@ -3516,6 +3516,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const { x, y, w, h } = zone.rect;
       const unlocked = unlockedSet.has(zone.id);
       const x0 = SX(x), x1 = SX(x + w), z0 = SZ(y), z1 = SZ(y + h);
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       if (!unlocked) {
         const pick = { kind: "unlock-zone", zoneId: zone.id };
         fenceRun(b, x0 + 0.3, z0 + 0.3, x1 - 0.3, z0 + 0.3, null);

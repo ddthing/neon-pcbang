@@ -2,7 +2,16 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-04)
 
-**▶ 진행 중 브랜치 `feat/art-dressroom-polish` (푸시됨 · `main` 미병합 · 운영 미배포)**: 아트·드레스룸 Phase 1(요청 1~4번) 구현.
+**▶ 운영 상태: Phase 2 통합본 `feat/phase2-integration`을 사용자 승인으로 `main`에 병합·운영 배포 (2026-12-04)**. A(`feat/art-dressroom-polish`)·B(`feat/biz-pricing-marketing`)·C(`feat/biz-staff-events-rank`)·D(`feat/fun-quests-goals`) 네 브랜치를 머지하고 엔진·세이브·UI를 연결했다 ([분업 가이드](../docs/multi-agent-split.md) Agent E).
+- **엔진**: 메뉴 가격 배율(원가는 기본가 기준)·가격 이탈(`recordPriceWalkout` + `bumpSat "price"`)·메뉴별 판매 기록, 미션 활동 기록(`recordQuestActivity` guest/serve/lost), 달력·날씨 효과(손님·체류·전력·고장·면/음료 선호; `calendarNow`가 28일 평균으로 정규화해 장기 경제는 그대로), 마케팅·가게 등급 유입 보너스, 알바 숙련도 레벨업 토스트·서빙 팁 보너스, 단골 요청(구역·조용한 자리·메뉴), 소음 확산, `completeDay`의 등급 평가·하트·돌발 유행·내일 목표(`ledger.targets`).
+- **세이브**: `snack.priceMult`·`marketing`·알바 xp/lv·`meta.shopRank`·`ledger.menuSales/targets/questActivity`·`noiseEscalation` 기본값 보정(옛 세이브 호환).
+- **UI**: 매점 메뉴 가격 ±(Lv.3+), 경영 탭 가게 등급 카드·마케팅·7/14일 추이 차트, 브리핑 달력·돌발 유행 칩, 정산서 목표 대비·가격 이탈 경고·메뉴 TOP3, 알바 숙련도 바, 미션 아래 「다음 목표」 줄(시작 안내 중엔 숨김).
+- **밸런스 수정(D 파일)**: 분기 미션이 연결되자 미션 골드가 main 대비 3.4배가 되어 반쯤 플레이에서 조기 과확장 파산 3/16 → 보상만 축소(count 15/35/70G, 무손실 45/80G). 0/16, 미션 골드 64 G/일(main 43).
+- **A 버그 수정**: `tycoon-renderer.js` `seatsAndZones`의 `cx is not defined`(첫 화면에서 렌더러가 멈춤) 수정.
+- **검증**: `node --test tests/*.test.mjs` **318/318 통과**(신규 `tests/tycoon-phase2-integration.test.mjs` 10개). 브라우저 실사(`static-preview.mjs`, `1280×800`·`390×844`): 온보딩→개업→영업→정산(목표 대비·가격 이탈·TOP2)→경영(등급·마케팅 집행·추이)→매점 가격→직원 숙련도→미션 목표 줄→드레스룸(헤어 7·표정 7) 확인, 콘솔 에러 0(정적 서버 `/api` 404 제외), 가로 오버플로 0.
+- **다음 할 일**: 운영에서 실제 며칠 플레이하며 가격 이탈 빈도·마케팅 체감·등급 승급 속도 확인.
+
+**이전 브랜치 `feat/art-dressroom-polish` (위 통합본에 포함되어 운영 배포됨)**: 아트·드레스룸 Phase 1(요청 1~4번) 구현.
 - 1번 길가·광장 정리: 보도 소파·분홍 드럼통·펜스 앞 소파 세트·공사장 페인트 통/코너 드럼·잠긴 구역 3D 입간판 제거. 키오스크는 `hasAutoCheckout(state)`일 때만, 오른쪽 라운지는 `island` 해금 뒤에만 표시(`staticKey`에 키오스크 조건 추가). 잠긴 구역 클릭(`unlock-zone`)은 공사 소품 전체로 유지.
 - 2번 표정: 7종(`cute`·`happy`·`cool`·`sleepy`·`wink`·`starry`·`surprised`). 옛 `sparkle`은 `wink`로 매핑.
 - 3번 헤어·드레스룸: 사람 헤어 7종(`hairStyle` 0~6) 실루엣 분리, 드레스룸 「종족·헤어」「의상」 탭 썸네일을 3D 캐릭터 스냅샷(`getCachedChibiDataUrl`)으로 교체.

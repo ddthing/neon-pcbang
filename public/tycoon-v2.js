@@ -1245,7 +1245,9 @@ function initTycoonV2() {
       strong.textContent = goal.title;
       const isGold = goal.target >= 100;
       const meta = document.createElement("span");
-      meta.textContent = isGold
+      meta.textContent = goal.progressPct >= 100
+        ? "준비 완료 · 눌러서 진행"
+        : isGold
         ? `${Math.max(0, Math.round(goal.current)).toLocaleString("ko-KR")} / ${goal.target.toLocaleString("ko-KR")}`
         : `${Math.round(goal.current * 10) / 10} / ${goal.target}`;
       const bar = document.createElement("div");
