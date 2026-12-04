@@ -95,6 +95,9 @@ export function normalizeV3(raw) {
   ensureStaffRoster(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   ensureMeta(s);
+  if (typeof raw.equippedTitle !== "string") s.equippedTitle = "초보 사장님";
+  else if (raw.equippedTitle && !s.meta.unlocks.titles.includes(raw.equippedTitle)) s.equippedTitle = "초보 사장님";
+  else s.equippedTitle = raw.equippedTitle;
   recoverLockedFurniture(s);
   if (!Array.isArray(s.quests) || s.quests.some((q) => !questDef(q?.id))) s.quests = rollQuests(s.level, s.day);
   hydrateCustomers(s);

@@ -500,7 +500,7 @@ export function bossSkin(state) {
   return !state?.avatar || state.avatar === DEFAULT_AVATAR ? "cat" : "custom";
 }
 
-export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = "사장님", avatar = DEFAULT_AVATAR, bossSkin: skin = null, meta = null, perksEquipped = null, dayPhase = "open", district = "home", relaxed = false } = {}) {
+export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = "사장님", avatar = DEFAULT_AVATAR, bossSkin: skin = null, meta = null, perksEquipped = null, dayPhase = "open", district = "home", relaxed = false, equippedTitle = "초보 사장님" } = {}) {
   const avatarCode = /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(avatar || "") ? avatar.toLowerCase() : DEFAULT_AVATAR;
   const phase = dayPhase === "prep" || dayPhase === "closing" ? dayPhase : "open";
   const state = {
@@ -510,6 +510,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     ownerName,
     avatar: avatarCode,
     bossSkin: skin === "cat" || skin === "custom" ? skin : (avatarCode === DEFAULT_AVATAR ? "cat" : "custom"),
+    equippedTitle: typeof equippedTitle === "string" ? equippedTitle : "초보 사장님",
     gold: BALANCE.startGold,
     hearts: 30,
     level: 1,
@@ -590,11 +591,26 @@ export function startNewStore(prev, { shopName, ownerName, dayPhase = "open", di
     dayPhase,
     district: district || prev.market?.district || "home",
     relaxed: relaxed == null ? Boolean(prev.relaxed) : Boolean(relaxed),
+    equippedTitle: prev.equippedTitle ?? "초보 사장님",
   });
   // 이긴 경쟁점 수는 새 매장에서도 이어진다 (다음 경쟁점이 더 세다)
   next.rival.defeated = prev.rival?.defeated || 0;
   next.friendships = prev.friendships || {};
   return next;
+}
+
+export function equipTitle(state, titleId) {
+  if (!state) return { ok: false };
+  ensureMeta(state);
+  if (!titleId) {
+    state.equippedTitle = "";
+    return { ok: true, equippedTitle: "" };
+  }
+  if (!state.meta?.unlocks?.titles?.includes(titleId)) {
+    return { ok: false, reason: "locked" };
+  }
+  state.equippedTitle = titleId;
+  return { ok: true, equippedTitle: titleId };
 }
 
 /** 오픈 준비(prep) → 실시간 영업(open, 고정 1배속) 전환 */

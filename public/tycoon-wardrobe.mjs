@@ -82,6 +82,10 @@ export const AVATAR_WARDROBE = {
     { id: 9, name: "가을 따뜻한 텀블러" },
     { id: 10, name: "꿈나라 요정 날개" },
     { id: 11, name: "사탕 홍조 스파클" },
+    { id: 12, name: "하트 선글라스", cosmeticId: "heart_shades", unlockAchv: "C-02" },
+    { id: 13, name: "골드 앞치마 조끼", cosmeticId: "gold_apron", unlockAchv: "M-02" },
+    { id: 14, name: "RGB 고양이귀 바이저", cosmeticId: "rgb_visor", unlockAchv: "C-08" },
+    { id: 15, name: "VIP 사장님 제복", cosmeticId: "vip_uniform", unlockAchv: "M-04" },
   ],
   patterns: [
     { id: 0, name: "무늬 없음", kind: "none" },
@@ -143,3 +147,10 @@ export function encodeAvatarCode(cfg) {
 
 export const BUILTIN_AVATAR_CODES = new Set(Array.from({ length: 16 }, (_, seed) =>
   encodeAvatarCode(normalizeAvatarCode(null, seed))));
+
+export function isCosmeticUnlocked(state, entry) {
+  if (!entry || (!entry.cosmeticId && !entry.unlockAchv)) return true;
+  if (entry.cosmeticId && state?.meta?.unlocks?.cosmetics?.includes(entry.cosmeticId)) return true;
+  if (entry.unlockAchv && state?.meta?.achv?.done?.[entry.unlockAchv]) return true;
+  return false;
+}

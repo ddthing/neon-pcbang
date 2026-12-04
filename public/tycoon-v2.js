@@ -1,5 +1,5 @@
 // 길모퉁이 PC방 타이쿤 v2 — Interactive Controller, Free-Pan Camera, Bottom Sheets, Cloud Save & Reset
-import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode } from "./tycoon-wardrobe.mjs";
+import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode, isCosmeticUnlocked } from "./tycoon-wardrobe.mjs";
 import {
   WORLD_W, WORLD_H, TILE, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
@@ -13,7 +13,7 @@ import {
   hasAutoCheckout, buyAutoKiosk, resolveCounterCheckout,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue, restoreBlackout,
   expandZoneSeats, seatExpansionInfo, activeZoneSeats, zoneSeatSlots, getSeatDef,
-  buyBackupLine, buyNeighborSnack,
+  buyBackupLine, buyNeighborSnack, equipTitle,
 } from "./tycoon-engine.mjs";
 import { furnitureRotation } from "./tycoon-pathfind.mjs";
 import { facilityUpgradeCost, floor2LevelRequired } from "./tycoon-floors.mjs";
@@ -23,7 +23,7 @@ import {
   INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, graceFactors,
 } from "./tycoon-economy.mjs";
 import {
-  ACHIEVEMENTS, PERKS, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
+  ACHIEVEMENTS, PERKS, TITLES, titleDef, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
@@ -220,6 +220,7 @@ const NAME_VALID_RE = /^[\p{L}\p{N} _·\-!]*$/u;
 const ACCESSORY_ICONS = [
   "none_slot", "acc_glasses", "acc_shades", "acc_scarf", "acc_bow", "acc_bag",
   "acc_pack", "acc_mic", "acc_cape", "coffee", "acc_wings", "sparkle",
+  "acc_shades", "acc_bow", "sparkle", "crown",
 ];
 const HEADSET_ICONS = {
   headset: "hat_headset", catphone: "hat_catphone", beret: "hat_beret", flower: "spring",
@@ -1304,6 +1305,7 @@ function initTycoonV2() {
       onbEl.hidden = true;
     }
     if (activeNpc) closeDialogue();
+    if (tabId === "wardrobe") wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
     activeTab = tabId;
     document.getElementById("tv2-sheet-settings").hidden = tabId === "settings";
     document.querySelectorAll("[data-tab]").forEach((t) => {
@@ -1897,13 +1899,15 @@ function initTycoonV2() {
       randBtn.className = "tv2-btn is-pink";
       setIconLabel(randBtn, "dice", "랜덤 스타일 적용");
       randBtn.addEventListener("click", () => {
+        const unlockedAccs = AVATAR_WARDROBE.accessories.filter((a) => isCosmeticUnlocked(state, a));
+        const pickedAcc = unlockedAccs[Math.floor(Math.random() * unlockedAccs.length)]?.id ?? 0;
         wardrobeCfg = {
           skin: Math.floor(Math.random() * AVATAR_WARDROBE.skins.length),
           hair: Math.floor(Math.random() * AVATAR_WARDROBE.hairs.length),
           hairColor: Math.floor(Math.random() * AVATAR_WARDROBE.hairColors.length),
           outfit: Math.floor(Math.random() * AVATAR_WARDROBE.outfits.length),
           headset: Math.floor(Math.random() * AVATAR_WARDROBE.headsets.length),
-          accessory: Math.floor(Math.random() * AVATAR_WARDROBE.accessories.length),
+          accessory: pickedAcc,
           pattern: Math.random() < 0.55 ? (1 + Math.floor(Math.random() * (AVATAR_WARDROBE.patterns.length - 1))) : 0,
           expression: Math.floor(Math.random() * AVATAR_WARDROBE.expressions.length),
         };
@@ -1929,7 +1933,13 @@ function initTycoonV2() {
 
       // 온보딩 캐릭터 생성창과 같은 5파츠 구조: 머리 / 몸통 / 몸 무늬 / 표정 / 악세사리
       const commitWardrobe = () => {
-        state.avatar = encodeAvatarCode(wardrobeCfg);
+        const curAcc = AVATAR_WARDROBE.accessories[(wardrobeCfg.accessory || 0) % AVATAR_WARDROBE.accessories.length];
+        if (isCosmeticUnlocked(state, curAcc)) {
+          state.avatar = encodeAvatarCode(wardrobeCfg);
+        } else {
+          const prevAcc = normalizeAvatarCode(state.avatar, 0).accessory;
+          state.avatar = encodeAvatarCode({ ...wardrobeCfg, accessory: prevAcc });
+        }
         state.bossSkin = "custom";
         // 재렌더로 목록이 다시 만들어져도 누르던 파츠 줄이 화면에서 달아나지 않게 스크롤 유지
         const keepScroll = body.scrollTop;
@@ -1974,6 +1984,54 @@ function initTycoonV2() {
       addListStepper("표정", "expression", AVATAR_WARDROBE.expressions, (e) => ({ kind: "expression", expr: e.style, color: headSkin?.base || "#f7ecee" }));
       addListStepper("모자", "headset", AVATAR_WARDROBE.headsets, (h) => ({ kind: "icon", icon: h.kind ? (HEADSET_ICONS[h.kind] || "hat_beret") : "none_slot", empty: !h.kind }));
       addListStepper("악세사리", "accessory", AVATAR_WARDROBE.accessories, (a) => ({ kind: "icon", icon: ACCESSORY_ICONS[a.id] || "none_slot", empty: a.id === 0 }));
+      const viewedAcc = AVATAR_WARDROBE.accessories[(wardrobeCfg.accessory || 0) % AVATAR_WARDROBE.accessories.length];
+      if (!isCosmeticUnlocked(state, viewedAcc)) {
+        const lockNote = document.createElement("div");
+        lockNote.className = "tv2-wardrobe-lock";
+        const achvDef = viewedAcc.unlockAchv ? getAchievement(viewedAcc.unlockAchv) : null;
+        const hint = achvDef ? `업적 '${achvDef.title}' 달성 시 해금 (미리보기 전용 · 저장되지 않음)` : "미해금 코스메틱 (미리보기 전용)";
+        lockNote.append(iconEl("lock", 1), mk("span", null, `${viewedAcc.name} — ${hint}`));
+        body.append(lockNote);
+      }
+
+      // 칭호 장착 (3등급: 일반 / 희귀 / 전설)
+      const tTitle = mk("h3", "tv2-section-title", "사장님 칭호 장착");
+      const tNote = mk("p", "tv2-pl-note", "사장님 이름표와 시즌 랭킹에 표시할 칭호를 고르세요.");
+      const tGrid = document.createElement("div");
+      tGrid.className = "tv2-title-grid";
+      const tierNames = { normal: "일반", rare: "희귀", legendary: "전설" };
+      const unlockedTitles = new Set(state.meta?.unlocks?.titles || []);
+      const allTitles = [...TITLES];
+      for (const extraId of unlockedTitles) {
+        if (!allTitles.some((x) => x.id === extraId)) {
+          allTitles.push({ id: extraId, name: extraId, tier: "normal", desc: "특별 해금 칭호" });
+        }
+      }
+      for (const td of allTitles) {
+        const owned = unlockedTitles.has(td.id);
+        const equipped = state.equippedTitle === td.id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tv2-title-chip" + (equipped ? " is-active" : "") + (!owned ? " is-locked" : "");
+        btn.disabled = !owned;
+        btn.title = td.desc || td.name;
+        const tag = document.createElement("em");
+        tag.className = `tv3-title-tag is-${td.tier}`;
+        tag.textContent = tierNames[td.tier] || "일반";
+        const label = mk("strong", null, td.name);
+        const stTxt = mk("small", null, equipped ? "장착 중" : owned ? "장착하기" : "잠김");
+        btn.append(tag, label, stTxt);
+        if (owned) {
+          btn.addEventListener("click", () => {
+            const keepScroll = body.scrollTop;
+            equipTitle(state, equipped ? "" : td.id);
+            persistLocalSave(state); renderHud(); renderSheet();
+            body.scrollTop = keepScroll;
+          });
+        }
+        tGrid.append(btn);
+      }
+      body.append(tTitle, tNote, tGrid);
     } else if (activeTab === "stats") {
       title.textContent = "경영 통계 · 손익 · 랭킹";
       const grid = document.createElement("div");
@@ -2091,14 +2149,33 @@ function initTycoonV2() {
       rTitle.textContent = "v3 시즌 매출 명예의 전당";
       const rBox = document.createElement("div");
       rBox.className = "tv2-item-card";
+      const myTitle = state.equippedTitle ? titleDef(state.equippedTitle) : null;
+      if (myTitle) {
+        const myRow = document.createElement("div");
+        myRow.className = "tv2-rank-title-row";
+        myRow.append(mk("span", null, "내 매장 칭호 "));
+        const tag = document.createElement("em");
+        tag.className = `tv3-title-tag is-${myTitle.tier}`;
+        tag.textContent = myTitle.name;
+        myRow.append(tag);
+        rBox.append(myRow);
+      }
       if (cloudRankings.length) {
         cloudRankings.forEach((rk, i) => {
           const p = document.createElement("p");
-          p.textContent = `${i + 1}. ${rk.shop_name} (${rk.owner_name}) · Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`;
+          const isMe = rk.shop_name === state.shopName && rk.owner_name === state.ownerName && myTitle;
+          if (isMe) {
+            const tag = document.createElement("em");
+            tag.className = `tv3-title-tag is-${myTitle.tier}`;
+            tag.textContent = myTitle.name;
+            p.append(document.createTextNode(`${i + 1}. ${rk.shop_name} (`), tag, document.createTextNode(` ${rk.owner_name}) · Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`));
+          } else {
+            p.textContent = `${i + 1}. ${rk.shop_name} (${rk.owner_name}) · Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`;
+          }
           rBox.append(p);
         });
       } else {
-        rBox.textContent = "영업 정산 시 자동으로 서버 랭킹에 등록됩니다! (v3 개편 이후 매출 기준)";
+        rBox.append(mk("p", null, "영업 정산 시 자동으로 서버 랭킹에 등록됩니다! (v3 개편 이후 매출 기준)"));
       }
 
       renderBriefing(body);

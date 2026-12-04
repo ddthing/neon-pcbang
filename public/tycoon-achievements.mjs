@@ -22,11 +22,31 @@ export const PERKS = [
   { id: "esports", name: "e스포츠 성지", desc: "유행 게임 손님 쏠림·요금 +30% · 그 외 게임 요금 −10%", build: true },
 ];
 
+export const TITLES = [
+  { id: "초보 사장님", name: "초보 사장님", tier: "normal", desc: "모퉁이 PC방을 막 연 새내기 사장님" },
+  { id: "얼리 테스터", name: "얼리 테스터", tier: "normal", desc: "모퉁이 PC방과 함께 걸음을 뗀 개척자" },
+  { id: "럭키 박스 오너", name: "럭키 박스 오너", tier: "normal", desc: "행운의 코스메틱 상자에서 찾아낸 칭호" },
+  { id: "단호한 사장님", name: "단호한 사장님", tier: "rare", desc: "진상 손님을 단호하게 퇴장시킨 강단" },
+  { id: "라면 마스터", name: "라면 마스터", tier: "rare", desc: "피크타임 라면 5연속 30초 컷" },
+  { id: "골목 단골손님", name: "골목 단골손님", tier: "rare", desc: "동네 PC방 10곳에 발자국을 남김" },
+  { id: "골목의 승자", name: "골목의 승자", tier: "rare", desc: "길 건너 경쟁점을 이겨낸 주인장" },
+  { id: "수다왕", name: "수다왕", tier: "rare", desc: "주민과 깊은 우정을 나눈 이야기꾼" },
+  { id: "무인 매장", name: "무인 매장", tier: "rare", desc: "손 하나 까딱 않고 흑자를 낸 자동화의 달인" },
+  { id: "심야의 제왕", name: "심야의 제왕", tier: "legendary", desc: "새벽 PC방 매출 1,000G를 돌파한 밤의 주인" },
+  { id: "24시 무정전", name: "24시 무정전", tier: "legendary", desc: "풀세팅 전 구역 무고장·무클레임 완주" },
+  { id: "체인점 킬러", name: "체인점 킬러", tier: "legendary", desc: "경쟁 PC방 3곳을 연달아 제압" },
+  { id: "길모퉁이 재벌", name: "길모퉁이 재벌", tier: "legendary", desc: "누적 매출 100,000G를 이룬 전설" },
+];
+
+export function titleDef(id) {
+  return TITLES.find((t) => t.id === id) || (id ? { id, name: id, tier: "normal", desc: "" } : null);
+}
+
 export function freshMeta() {
   return {
     achv: { done: {}, prog: {} },
     perks: { points: 0, unlocked: [], slots: BALANCE.perkSlotsBase },
-    unlocks: { furniture: [], regulars: [], titles: [], buffs: [], recipes: [] },
+    unlocks: { furniture: [], regulars: [], titles: ["초보 사장님", "얼리 테스터"], cosmetics: [], buffs: [], recipes: [] },
     stats: {
       guests: 0, served: 0, cleaned: 0, repaired: 0, earned: 0, days: 0,
       catDays: 0, cleanPeakDays: 0, perfectRun: 0, maxPerfectRun: 0, stores: 1,
@@ -54,6 +74,11 @@ export function ensureMeta(state) {
     stats: { ...base.stats, ...(m.stats || {}) },
     attendance: { ...base.attendance, ...(m.attendance || {}) },
   };
+  if (!Array.isArray(state.meta.unlocks.cosmetics)) state.meta.unlocks.cosmetics = [];
+  if (!Array.isArray(state.meta.unlocks.titles)) state.meta.unlocks.titles = [];
+  for (const starter of ["초보 사장님", "얼리 테스터"]) {
+    if (!state.meta.unlocks.titles.includes(starter)) state.meta.unlocks.titles.unshift(starter);
+  }
   if (!Array.isArray(state.perksEquipped)) state.perksEquipped = [];
   return state.meta;
 }
@@ -103,11 +128,11 @@ export const ACHIEVEMENTS = [
   { id: "M-01", cat: "milestone", title: "동네 PC방", desc: "누적 손님 100명", goal: 100,
     progress: (s) => s.meta.stats.guests, reward: { type: "regular", id: "town:minji" }, retro: false },
   { id: "M-02", cat: "milestone", title: "라면 장인", desc: "누적 서빙 300회", goal: 300,
-    progress: (s) => s.meta.stats.served, reward: { type: "furniture", id: "induction" }, retro: true },
+    progress: (s) => s.meta.stats.served, reward: { type: "furniture", id: "induction", cosmetic: "gold_apron" }, retro: true },
   { id: "M-03", cat: "milestone", title: "확장의 시작", desc: "구역 3개 운영", goal: 3,
     progress: zonesOpen, reward: { type: "perk" }, retro: true },
   { id: "M-04", cat: "milestone", title: "풀 하우스", desc: "6개 구역 모두 운영", goal: 6,
-    progress: zonesOpen, reward: { type: "perk", also: { type: "furniture", id: "red_carpet" } }, retro: true },
+    progress: zonesOpen, reward: { type: "perk", also: { type: "furniture", id: "red_carpet" }, cosmetic: "vip_uniform" }, retro: true },
   { id: "M-05", cat: "milestone", title: "첫 만 골드", desc: "누적 매출 10,000G", goal: 10000,
     progress: (s) => s.meta.stats.earned, reward: { type: "perk" }, retro: true },
   { id: "M-06", cat: "milestone", title: "길모퉁이 재벌", desc: "누적 매출 100,000G", goal: 100000,
@@ -126,7 +151,7 @@ export const ACHIEVEMENTS = [
     progress: (s) => s.meta.stats.cleanPeakDays, reward: { type: "furniture", id: "pro_cooler" } },
   { id: "C-02", cat: "challenge", title: "별점 맛집", desc: "평균 만족도 90% 이상 + 일매출 3,000G", goal: 1,
     dayCheck: (s, d) => d.avgSat !== null && d.avgSat >= 90 && d.incTotal >= 3000,
-    reward: { type: "perk", also: { type: "regular", id: "town:taeyang" } } },
+    reward: { type: "perk", also: { type: "regular", id: "town:taeyang" }, cosmetic: "heart_shades" } },
   { id: "C-03", cat: "challenge", title: "흑자 행진", desc: "7일 연속 흑자", goal: 7,
     progress: (s) => s.econ?.profitStreak || 0, reward: { type: "slot" } },
   { id: "C-04", cat: "challenge", title: "원맨쇼", desc: "알바 없이 하루 순이익 500G", goal: 1,
@@ -138,7 +163,7 @@ export const ACHIEVEMENTS = [
   { id: "C-07", cat: "challenge", title: "정숙 엄수", desc: "1인 부스와 길드 테이블을 함께 운영하며 소음 불만 0건인 날 5일 (손님 15명+)", goal: 5,
     progress: (s) => s.meta.stats.quietDays, reward: { type: "furniture", id: "partition2" } },
   { id: "C-08", cat: "challenge", title: "심야의 제왕", desc: "심야 영업(24시 이후) 매출 하루 1,000G", goal: 1,
-    dayCheck: (s, d) => (d.nightInc || 0) >= 1000, reward: { type: "perk", also: { type: "title", id: "심야의 제왕" } } },
+    dayCheck: (s, d) => (d.nightInc || 0) >= 1000, reward: { type: "perk", also: { type: "title", id: "심야의 제왕" }, cosmetic: "rgb_visor" } },
   { id: "C-09", cat: "challenge", title: "라면 마스터", desc: "피크타임에 라면 주문 5건을 30초 안에 연속 서빙", goal: 1,
     progress: (s) => s.meta.stats.ramenMaster || 0, reward: { type: "perk", also: { type: "title", id: "라면 마스터" } } },
   { id: "C-10", cat: "challenge", title: "단호한 사장님", desc: "진상 손님 원격 강제종료 후 퇴장 처리", goal: 1,
@@ -179,6 +204,13 @@ export function achievementProgress(state, def) {
   return { cur, goal: def.goal, done };
 }
 
+const COSMETIC_REWARD_NAMES = {
+  heart_shades: "하트 선글라스",
+  gold_apron: "골드 앞치마 조끼",
+  rgb_visor: "RGB 고양이귀 바이저",
+  vip_uniform: "VIP 사장님 제복",
+};
+
 export function rewardLabel(reward) {
   if (!reward) return "";
   const one = (r) => {
@@ -191,11 +223,16 @@ export function rewardLabel(reward) {
       case "bestFriendRegular": return "가장 친한 주민이 단골이 됨";
       case "buff": return r.label || "영구 버프";
       case "recipe": return "비밀 레시피 해금";
+      case "cosmetic": return `코스메틱 '${COSMETIC_REWARD_NAMES[r.id] || r.id}'`;
       case "title": return `칭호 '${r.id}'`;
       default: return "";
     }
   };
-  return [one(reward), reward.also ? one(reward.also) : ""].filter(Boolean).join(" · ");
+  return [
+    one(reward),
+    reward.also ? one(reward.also) : "",
+    reward.cosmetic ? `코스메틱 '${COSMETIC_REWARD_NAMES[reward.cosmetic] || reward.cosmetic}'` : "",
+  ].filter(Boolean).join(" · ");
 }
 
 export const FURNITURE_REWARD_NAMES = {
@@ -228,8 +265,10 @@ function applyReward(state, r, ctx) {
       pushUnique(m.unlocks.recipes, r.id);
       if (state.recipes && !state.recipes[r.id]) state.recipes[r.id] = 1;
       break;
+    case "cosmetic": pushUnique(m.unlocks.cosmetics, r.id); break;
     case "title": pushUnique(m.unlocks.titles, r.id); break;
   }
+  if (r.cosmetic) pushUnique(m.unlocks.cosmetics, r.cosmetic);
   if (r.also) applyReward(state, r.also, ctx);
 }
 
