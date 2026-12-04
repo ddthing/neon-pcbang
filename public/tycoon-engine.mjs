@@ -368,6 +368,10 @@ export const TOWN_CHARACTERS = [
   { id: "town:siwoo", name: "시우", role: "호랑이 셰프", persona: "party_snacker", avatar: "635b60", lines: ["오픈키친 라면 퀄리티 실화냐!", "6인 아일랜드에서 팟 구해요~"] },
   { id: "town:taeyang", name: "태양", role: "기린 산타", persona: "party_snacker", avatar: "553fc3", lines: ["사장님 센스가 날마다 좋아지네요!", "VIP 라운지 분위기 최고예요"] },
   { id: "town:yerin", name: "예린", role: "할로윈 곰돌이", persona: "party_snacker", avatar: "234eb8", lines: ["우리 길드 다 여기로 모이기로 했어요!", "단풍잎/벚꽃 뷰가 너무 예쁘다~"] },
+  { id: "town:haru", name: "하루", role: "강아지 알바생", persona: "budget_student", avatar: "712a40", lines: ["오늘도 컵라면 국물 최고!", "여기 자리 편해서 매일 와요"] },
+  { id: "town:sora", name: "소라", role: "토끼 일러레", persona: "pro_gamer", avatar: "364d34", lines: ["1인석에서 그림 그리다 게임해요!", "복숭아 아이스티 한 잔 리필할래요"] },
+  { id: "town:doyun", name: "도윤", role: "생쥐 복학생", persona: "budget_student", avatar: "401a01", lines: ["시험 기간이라 과제하러 매일 와요", "여기 키보드 타건감이 쫀득하네요"] },
+  { id: "town:seoa", name: "서아", role: "고양이 스트리머", persona: "party_snacker", avatar: "125d27", lines: ["오늘 방송 텐션 미쳤다!", "아일랜드 구역 모니터 색감 찰떡이에요"] },
 ];
 
 const SEAT_MAP = new Map();
@@ -1139,12 +1143,25 @@ export function buyNeighborSnack(state, cost = 20) {
   return { ok: true, cost };
 }
 
+function rollCheckoutTip(state, c, sat) {
+  if (sat < BALANCE.tip.satThreshold || Math.random() >= BALANCE.tip.chance || c.specGap || hasPerk(state, "turnover")) return;
+  const managerLv = state.staffHired?.dog_manager || 0;
+  const personaTip = (CUSTOMER_PERSONAS[c.persona]?.tipMult || 1)
+    * (CROWDS[c.crowd]?.tip || 1)
+    * (gameDef(c.game)?.tip || 1)
+    * (districtOf(state).tip || 1);
+  const raw = BALANCE.tip.min + Math.floor(Math.random() * (BALANCE.tip.max - BALANCE.tip.min + 1));
+  award(state, { gold: Math.round(raw * (1 + managerLv * BALANCE.tip.managerBoostPerLv) * tipMult(state) * personaTip), inc: "tip" });
+}
+
 function settlePendingCheckout(state, c, { auto = false, late = false } = {}) {
   const pc = c.pendingCheckout;
   if (!pc) return 0;
   const L = state.ledger;
   const fee = late ? Math.max(1, Math.round(pc.fee * (BALANCE.manualCheckout.lateFeeMult || 0.75))) : pc.fee;
   const sat = clampSat(c.sat ?? pc.sat ?? BALANCE.sat.start);
+  L.satSum += sat;
+  L.satN += 1;
   const heartDelta = late ? -2 : (sat < BALANCE.sat.lostBelow ? -3 : sat >= 70 ? (pc.tier >= 2 ? 3 : 2) : 1);
   if (pc.night) L.nightInc += fee;
   const px = COUNTER_CHECKOUT_POINT.x;
@@ -1162,13 +1179,7 @@ function settlePendingCheckout(state, c, { auto = false, late = false } = {}) {
     fx: late ? null : "coin",
     auto,
   });
-  if (!late && sat >= BALANCE.tip.satThreshold && Math.random() < BALANCE.tip.chance) {
-    const managerLv = state.staffHired?.dog_manager || 0;
-    const personaDef = CUSTOMER_PERSONAS[c.persona] || null;
-    const personaTip = personaDef?.tipMult || 1;
-    const raw = BALANCE.tip.min + Math.floor(Math.random() * (BALANCE.tip.max - BALANCE.tip.min + 1));
-    award(state, { gold: Math.round(raw * (1 + managerLv * BALANCE.tip.managerBoostPerLv) * tipMult(state) * personaTip), inc: "tip" });
-  }
+  if (!late) rollCheckoutTip(state, c, sat);
   c.pendingCheckout = null;
   if (Array.isArray(state.counterQueue)) {
     state.counterQueue = state.counterQueue.filter((q) => q.customerId !== c.id);
@@ -1537,10 +1548,12 @@ export function findNearestInteractable(state, maxDist = 68) {
 }
 
 function pickTownCharacter(state, crowdId = null) {
+  const present = new Set(
+    (state.customers || []).filter((c) => c.state === "entering" || c.state === "sitting").map((c) => c.townId),
+  );
   const regs = state.meta?.unlocks?.regulars || [];
   const chance = BALANCE.regularPickChance * (hasPerk(state, "ledgerbook") ? 1.25 : 1);
   if (regs.length && Math.random() < chance) {
-    const present = new Set(state.customers.map((c) => c.townId));
     const avail = regs.filter((id) => !present.has(id));
     if (avail.length) {
       const t = TOWN_CHARACTERS.find((x) => x.id === avail[Math.floor(Math.random() * avail.length)]);
@@ -1549,7 +1562,10 @@ function pickTownCharacter(state, crowdId = null) {
   }
   const fits = crowdId ? TOWN_CHARACTERS.filter((t) => (TOWN_CROWD[t.id] || []).includes(crowdId)) : [];
   const pool = fits.length ? fits : TOWN_CHARACTERS;
-  return { town: pool[Math.floor(Math.random() * pool.length)], regular: false };
+  const freePool = pool.filter((t) => !present.has(t.id));
+  const allFree = freePool.length ? freePool : TOWN_CHARACTERS.filter((t) => !present.has(t.id));
+  const finalPool = allFree.length ? allFree : pool;
+  return { town: finalPool[Math.floor(Math.random() * finalPool.length)], regular: false };
 }
 
 /** 좌석 하나에 손님 입장 (일반 스폰·단체 예약 공용) */
@@ -1629,8 +1645,6 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
   }
 
   const sat = clampSat(c.sat ?? BALANCE.sat.start);
-  L.satSum += sat;
-  L.satN += 1;
   const heartDelta = sat < BALANCE.sat.lostBelow ? -3 : sat >= 70 ? (tier >= 2 ? 3 : 2) : 1;
 
   if (ss) {
@@ -1644,7 +1658,7 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
     ss.dirty = Math.random() < (firstDays ? 0.4 : 0.65);
   }
 
-  // 초반 수동 정산 모드(키오스크·매니저 미보유) && 정상 과금 시 카운터로 걸어가 계산 대기
+  // 초반 수동 정산 모드(키오스크·매니저 미보유) && 정상 과금 시 카운터로 걸어가 계산 대기 (satSum은 정산 완료 시 반영)
   if (!forceAuto && fee > 0 && !hasAutoCheckout(state)) {
     c.pendingCheckout = {
       fee,
@@ -1658,6 +1672,9 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
     };
     return "manual";
   }
+
+  L.satSum += sat;
+  L.satN += 1;
 
   if (fee > 0) {
     if (c.night || isNight(state)) L.nightInc += fee;
@@ -1677,14 +1694,7 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
     award(state, { hearts: heartDelta, exp: 4, x: seat.x, y: seat.y - 24, text: `블루스크린${note}`, icon: "warn", sound: "miss", auto: true });
   }
 
-  const tipRoll = Math.random();
-  const tipSpan = Math.random();
-  if (sat >= BALANCE.tip.satThreshold && tipRoll < BALANCE.tip.chance && !c.specGap && !hasPerk(state, "turnover")) {
-    const managerLv = state.staffHired?.dog_manager || 0;
-    const personaTip = (CUSTOMER_PERSONAS[c.persona]?.tipMult || 1) * (CROWDS[c.crowd]?.tip || 1) * (gameDef(c.game)?.tip || 1) * (districtOf(state).tip || 1);
-    const raw = BALANCE.tip.min + Math.floor(tipSpan * (BALANCE.tip.max - BALANCE.tip.min + 1));
-    award(state, { gold: Math.round(raw * (1 + managerLv * BALANCE.tip.managerBoostPerLv) * tipMult(state) * personaTip), inc: "tip" });
-  }
+  rollCheckoutTip(state, c, sat);
   return "settled";
 }
 

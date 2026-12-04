@@ -348,8 +348,8 @@ test("v3 balance targets: overnight cleaning restores traffic, idle still closes
   for (const seed of [7, 11, 23]) {
     const idle = runPolicy("idle", { days: 14, seed });
     const closedAt = idle.rows.findIndex((r) => r.day === "폐업");
-    // 4일차까지 연장된 개업 유예 완만 곡선으로 순수 방치 폐업은 7~11일차(인덱스 7..11)에 일어난다
-    assert.ok(closedAt >= 7 && closedAt <= 11, `idle seed ${seed} closure index ${closedAt}`);
+    // 4일차까지 연장된 개업 유예 + 초반 정원 확대로 순수 방치 폐업은 7~13일차(인덱스 7..13)에 일어난다
+    assert.ok(closedAt >= 7 && closedAt <= 13, `idle seed ${seed} closure index ${closedAt}`);
     assert.ok(idle.rows.slice(0, closedAt).every((r) => r.guests > 0), `idle seed ${seed} admits customers each day`);
     assert.ok(idle.rows.slice(0, 2).every((r) => r.gold > 0), "no bankruptcy during the grace days");
     const avg = runPolicy("average", { days: 8, seed });

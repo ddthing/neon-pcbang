@@ -1195,6 +1195,11 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   place-items: center;
   padding: max(12px, env(safe-area-inset-top)) 12px max(18px, env(safe-area-inset-bottom));
 }
+#tv2-onboarding.tv2-modal-wrap {
+  background: rgba(35, 33, 31, 0.16);
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
+}
 .tv2-modal {
   box-sizing: border-box;
   width: min(440px, 100%);

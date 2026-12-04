@@ -39,6 +39,7 @@ export const TOWN_CROWD = {
   "town:minji": ["student"], "town:mochi": ["student", "univ"], "town:ruby": ["univ", "owl"],
   "town:coco": ["owl"], "town:bambi": ["worker", "univ"], "town:jihoon": ["worker", "owl"],
   "town:yujin": ["univ"], "town:siwoo": ["worker"], "town:taeyang": ["worker"], "town:yerin": ["student", "univ"],
+  "town:haru": ["student", "univ"], "town:sora": ["univ", "worker"], "town:doyun": ["univ", "owl"], "town:seoa": ["worker", "owl"],
 };
 
 /** 하루의 시간대. rate = 유입 배율(기본 대비), peak = 피크 타임(VIP 주문↑·피크 업적) */

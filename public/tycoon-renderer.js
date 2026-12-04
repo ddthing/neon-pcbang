@@ -2841,12 +2841,18 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
-  /** 미해금 구역: 빈 회색 바닥 대신 "공사 중" 디오라마 (천 덮인 책상 · 사다리 · 페인트 · 포장된 PC 박스 · 바닥 테이프) */
+  /** 미해금 구역: 빈 회색 바닥 대신 "공사 중" 디오라마 (천 덮인 책상 · 사다리 · 페인트 · 포장된 PC 박스 · 바닥 테이프 · 경계 안전바) */
   function constructionZone(b, zone, pick) {
     const { x, y, w, h } = zone.rect;
     const x0 = SX(x), x1 = SX(x + w), z0 = SZ(y), z1 = SZ(y + h);
-    // 보호 비닐 바닥 + 대각 테이프
-    b.add("box", "std", "#F3E6D6", (x0 + x1) / 2, 0.012, (z0 + z1) / 2, x1 - x0 - 0.8, 0.02, z1 - z0 - 0.8);
+    // 보호 비닐 바닥 + 대각 경고 테이프 + 외곽 공사 경계선
+    b.add("box", "std", "#E6DDD3", (x0 + x1) / 2, 0.012, (z0 + z1) / 2, x1 - x0 - 0.8, 0.02, z1 - z0 - 0.8);
+    b.add("box", "std", "#DFC28D", (x0 + x1) / 2, 0.022, z0 + 0.14, x1 - x0 - 0.5, 0.016, 0.14);
+    b.add("box", "std", "#DFC28D", (x0 + x1) / 2, 0.022, z1 - 0.14, x1 - x0 - 0.5, 0.016, 0.14);
+    for (const [cx, cz] of [[x0 + 0.5, z0 + 0.5], [x1 - 0.5, z0 + 0.5], [x0 + 0.5, z1 - 0.5], [x1 - 0.5, z1 - 0.5]]) {
+      b.add("cyl", "std", "#E8A86C", cx, 0.28, cz, 0.26, 0.56, 0.26);
+      b.add("cyl", "std", "#FAF2E8", cx, 0.34, cz, 0.22, 0.12, 0.22);
+    }
     for (let i = 0; i < 5; i++) {
       const t = (i + 0.5) / 5;
       b.add("box", "std", i % 2 ? PALETTE.butter : "#E8C66A", x0 + 0.6 + (x1 - x0 - 1.2) * t, 0.026, z0 + 0.7, 0.9, 0.02, 0.16, 0.6);

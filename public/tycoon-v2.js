@@ -858,9 +858,9 @@ function initTycoonV2() {
   }
 
   async function syncCloud(action = "save", { force = false } = {}) {
-    if (TEST_SERVER_NO_SAVE && action !== "reset") return;
+    if (TEST_SERVER_NO_SAVE && action !== "reset") return false;
     // 다른 기기가 더 진행한 상태에서는 사용자가 고르기 전까지 올리지 않는다 (서버가 어차피 거절한다)
-    if (action === "save" && cloudNewer && !force) return;
+    if (action === "save" && cloudNewer && !force) return false;
     try {
       const payload = action === "reset"
         ? { member: memberId, action: "reset" }
@@ -884,7 +884,7 @@ function initTycoonV2() {
       // 한도를 넘는 저장은 서버가 받지 않는다. 멀쩡한 서버 백업을 지키려고 보내지 않는다
       if (action === "save" && payload.stateJson.length > CLOUD_STATE_LIMIT) {
         console.warn(`[tycoon] cloud save skipped: ${payload.stateJson.length} chars > ${CLOUD_STATE_LIMIT}`);
-        return;
+        return false;
       }
       const res = await fetch("./api/tycoon", {
         method: "POST",
@@ -899,10 +899,12 @@ function initTycoonV2() {
           writeCloudAt(cloudAt);
           if (cloudNewer) { cloudNewer = false; linkUi.msg = ""; renderCloudChip(); }
         }
+        return true;
       } else if (res.status === 409 && data?.error === "stale") {
         markCloudNewer();
       }
     } catch {}
+    return false;
   }
 
   const isAutoPaused = () => {
@@ -2249,8 +2251,10 @@ function initTycoonV2() {
         linkUi.busy = "create"; linkUi.msg = ""; rerender();
         // 코드가 가리킬 서버 저장을 지금 상태로 맞춘다
         persistLocalSave(state);
-        await syncCloud("save");
-        const r = cloudNewer ? { ok: false, data: { error: "stale" } } : await tycoonPost({ action: "link-create" });
+        const saved = TEST_SERVER_NO_SAVE ? true : await syncCloud("save");
+        const r = cloudNewer ? { ok: false, data: { error: "stale" } }
+          : !saved ? { ok: false, data: { error: "network" } }
+          : await tycoonPost({ action: "link-create" });
         linkUi.busy = false;
         if (r.ok) { linkUi.code = r.data.code; linkUi.expiresAt = r.data.expiresAt; }
         else linkUi.msg = linkErrorText(r.data.error);

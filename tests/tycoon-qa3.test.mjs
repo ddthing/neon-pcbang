@@ -5,11 +5,15 @@ import { readFileSync } from "node:fs";
 import {
   createCleanState, startBusinessDay, stepSimulation, maxGuests,
   placeFurniture, removeFurniture, upgradeZonePcs, hireOrUpgradeStaff,
-  buyBackupLine, buyNeighborSnack,
+  buyBackupLine, buyNeighborSnack, COOK_QUALITY, STAFF_TYPES, TOWN_CHARACTERS,
+  resolveCounterCheckout, getCookingSpec,
 } from "../public/tycoon-engine.mjs";
 import { computeFixedCosts, previewBooks, takeLoan } from "../public/tycoon-economy.mjs";
 import { startGuide, updateGuide } from "../public/tycoon-guide.mjs";
 import { unlockPerk, equipPerk } from "../public/tycoon-achievements.mjs";
+import { QUEST_POOL } from "../public/tycoon-quests.mjs";
+import { TOWN_CROWD } from "../public/tycoon-market.mjs";
+import { FLOORS } from "../public/tycoon-floors.mjs";
 import { runRealistic } from "../scripts/sim-balance.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -102,4 +106,80 @@ test("QA3 P0-6 & A1: ledger focuses next button, handles Enter/Escape, and closi
   assert.doesNotMatch(ui, /isOverlayOpen\s*=\s*\(\)\s*=>\s*Boolean\([^)]*dayPhase === "closing"/, "closing phase no longer locks canvas pointer");
   assert.match(ui, /buyNeighborSnack\(state/);
   assert.match(ui, /buyBackupLine\(state\)/);
+});
+
+test("QA3 P1-1: COOK_QUALITY.miss uses miss chime, timing gauges are gentler, audio & coach UX improved", () => {
+  assert.equal(COOK_QUALITY.miss.sound, "miss");
+  const ramen = getCookingSpec("cup_ramen");
+  assert.deepEqual(ramen.perfectRange, [39, 61]);
+  assert.ok(ramen.cookSpeed <= 0.9);
+  const ui = readFileSync(new URL("public/tycoon-v2.js", root), "utf8");
+  assert.match(ui, /gain\.setValueAtTime\(0\.13/);
+  assert.match(ui, /coachDeferUntil\s*=\s*performance\.now\(\)\s*\+\s*4000/);
+  assert.match(ui, /id:\s*"theme",\s*icon:\s*"pin",\s*phase:\s*"prep"/);
+  assert.match(ui, /className = "tv2-cook-timer-bar"/);
+});
+
+test("QA3 P1-2: Staff speeds boosted, cat_server prioritizes VIP & low-sat and slows order decay", () => {
+  assert.ok(STAFF_TYPES.every((s) => s.speed >= 84));
+  const s = createCleanState();
+  s.gold = 2000;
+  hireOrUpgradeStaff(s, "cat_server");
+  s.customers = [
+    { id: "c1", seatId: "st-0", state: "sitting", sat: 80, elapsed: 1, stayDuration: 25, game: "aos" },
+    { id: "c2", seatId: "st-1", state: "sitting", sat: 42, elapsed: 1, stayDuration: 25, game: "aos" },
+    { id: "c3", seatId: "st-2", state: "sitting", sat: 90, elapsed: 1, stayDuration: 25, game: "aos" },
+  ];
+  s.seatStates["st-0"] = { occupantId: "c1", need: "order", recipeId: "cup_ramen", vip: false };
+  s.seatStates["st-1"] = { occupantId: "c2", need: "order", recipeId: "cup_ramen", vip: false };
+  s.seatStates["st-2"] = { occupantId: "c3", need: "order", recipeId: "cup_ramen", vip: true };
+  stepSimulation(s, 0.1, 1000);
+  assert.equal(s.staffEntities[0].targetSeatId, "st-2", "cat_server picks VIP seat first");
+  assert.match(readFileSync(new URL("public/tycoon-renderer.js", root), "utf8"), /tv3-staff-act.*이동 중/);
+});
+
+test("QA3 P1-3 & A4: taskbar replaces misleading dock badges, toasts stack, pricing moved up, pastel CSS tokens exist", () => {
+  const html = readFileSync(new URL("app/cafe.html", root), "utf8");
+  const ui = readFileSync(new URL("public/tycoon-v2.js", root), "utf8");
+  const css = readFileSync(new URL("public/tycoon-v2.css", root), "utf8");
+  assert.ok(!html.includes("tv2-clean-badge") && !html.includes("tv2-order-badge") && !html.includes("tv2-checkout-badge"));
+  assert.ok(html.includes('id="tv2-taskbar"'));
+  assert.match(ui, /function renderTaskbar\(\)/);
+  assert.match(ui, /tv2-toast-stack/);
+  assert.ok(ui.indexOf("renderPricingOps(body)") < ui.indexOf("renderRivalCard(body)"));
+  assert.ok(css.includes("--pastel-mint:") && css.includes(".tv2-task-pill"));
+  const renderer = readFileSync(new URL("public/tycoon-renderer.js", root), "utf8");
+  assert.match(renderer, /Math\.max\(w \+ pad \* 2, 52\)/);
+  assert.match(ui, /hit: renderer\.hitTest\(e\.clientX, e\.clientY\)/);
+});
+
+test("QA3 P2 & A2/A3/A5/A7/A9: crowd variety, deferred manual satSum, silver quest scale, syncCloud guard, 63 seats copy", () => {
+  assert.equal(TOWN_CHARACTERS.length, 14);
+  for (const t of TOWN_CHARACTERS) assert.ok(Array.isArray(TOWN_CROWD[t.id]), `TOWN_CROWD mapped for ${t.id}`);
+
+  // A3: manual checkout defers satSum/satN until settlePendingCheckout
+  const s = createCleanState();
+  s.minutes = 11 * 60;
+  s.seatStates["st-0"] = { occupantId: "m1", need: null, dirty: false };
+  s.customers.push({ id: "m1", seatId: "st-0", state: "sitting", sat: 78, stayDuration: 20, elapsed: 20, needChecked: true, game: "aos", crowd: "univ", persona: "budget_student" });
+  stepSimulation(s, 0.1, 1000);
+  assert.equal(s.ledger.satN, 0, "satN is not recorded before counter settlement");
+  const cust = s.customers.find((c) => c.id === "m1");
+  cust.state = "checkout_wait";
+  cust.sat = 60;
+  assert.ok(resolveCounterCheckout(s, { byStaff: false }).ok);
+  assert.equal(s.ledger.satN, 1);
+  assert.equal(s.ledger.satSum, 60, "avgSat captures checkout wait penalty");
+
+  // A5: Silver quests realistically scaled
+  assert.equal(QUEST_POOL.find((q) => q.id === "s_perfect10").goal, 6);
+  assert.equal(QUEST_POOL.find((q) => q.id === "s_cogs38").check({ inc: { snack: 190 }, cogsRatio: 0.35 }), true);
+  assert.equal(QUEST_POOL.find((q) => q.id === "s_noise0").check({ guests: 19, noiseComplaints: 0 }), true);
+
+  // A7 & A9
+  const ui = readFileSync(new URL("public/tycoon-v2.js", root), "utf8");
+  assert.match(ui, /const saved = TEST_SERVER_NO_SAVE \? true : await syncCloud\("save"\)/);
+  assert.ok(FLOORS[0].desc.includes("63석"));
+  assert.ok(readFileSync(new URL("app/cafe.html", root), "utf8").includes("63석"));
+  assert.ok(readFileSync(new URL("public/tycoon-v2.css", root), "utf8").includes("blur(1.5px)"));
 });
