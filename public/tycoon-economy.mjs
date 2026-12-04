@@ -6,6 +6,7 @@ import { hasPerk } from "./tycoon-achievements.mjs";
 import { wageFactor } from "./tycoon-staffmgmt.mjs";
 import { floor2DailyUpkeep } from "./tycoon-floors.mjs";
 import { districtOf, missedSummary, satLossSummary, gameDef } from "./tycoon-market.mjs";
+import { menuSalesSummary } from "./tycoon-snackbar.mjs";
 
 export const INCOME_KEYS = ["pc", "snack", "floor2", "tip", "quest", "other"];
 export const EXPENSE_KEYS = ["rent", "power", "maint", "wage", "cogs", "event", "interest", "loan"];
@@ -25,7 +26,9 @@ export function freshLedger(openingGold = null) {
     exp: { rent: 0, power: 0, maint: 0, wage: 0, cogs: 0, event: 0, interest: 0, loan: 0 },
     paidLive: 0, // 영업 중 이미 골드에서 빠진 지출 (매점 원가·재고·이벤트)
     guests: 0, served: 0, cleaned: 0, repaired: 0, perfect: 0,
-    lost: 0, lostBy: { dirty: 0, order: 0, repair: 0, walkout: 0 },
+    lost: 0, lostBy: { dirty: 0, order: 0, repair: 0, walkout: 0, price: 0 },
+    menuSales: {},
+    targets: null,
     satSum: 0, satN: 0,
     peakGuests: 0, peakNeglect: 0,
     manual: 0,
@@ -65,6 +68,15 @@ export function recordOutsideCash(state, label, amt) {
   const prev = state.ledger.outsideLog.find((x) => x.label === label);
   if (prev) prev.amt += amt;
   else state.ledger.outsideLog.push({ label, amt });
+}
+
+/** 주문 엔진은 가격 때문에 포기한 손님당 한 번 호출한다. */
+export function recordPriceWalkout(state, _details = {}) {
+  const ledger = state.ledger ??= freshLedger();
+  const lostBy = ledger.lostBy ??= {};
+  ledger.lost = (ledger.lost ?? 0) + 1;
+  lostBy.price = (lostBy.price ?? 0) + 1;
+  return lostBy.price;
 }
 
 /** 영업 중 즉시 차감되는 지출 (매점 원가) */
@@ -199,6 +211,90 @@ export function powerPerSession(state, tier) {
 
 const sum = (o) => Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0);
 
+// 매출은 유료 서비스 수입으로 집계한다. 미션 보상이나 팁은 수입과 손익에는 포함된다.
+const sales = ({ pc = 0, snack = 0, floor2 = 0 } = {}) => pc + snack + floor2;
+const historyIncome = ({ i } = {}) => ({ pc: i?.[0] ?? 0, snack: i?.[1] ?? 0, floor2: i?.[2] ?? 0 });
+const historyOf = (state) => Array.isArray(state.econ?.history) ? state.econ.history : [];
+
+function trendTotals(rows) {
+  let rev = 0, net = 0, guests = 0, satSum = 0, satDays = 0;
+  for (const row of rows) {
+    rev += row.rev;
+    net += row.net;
+    guests += row.guests;
+    if (row.sat !== null) {
+      satSum += row.sat;
+      satDays += 1;
+    }
+  }
+  return { rev, net, guests, sat: satDays ? Math.round(satSum * 10 / satDays) / 10 : null };
+}
+
+function trendDelta(current, previous) {
+  if (!current || !previous) return null;
+  return {
+    rev: current.rev - previous.rev,
+    net: current.net - previous.net,
+    guests: current.guests - previous.guests,
+    sat: current.sat === null || previous.sat === null ? null : Math.round((current.sat - previous.sat) * 10) / 10,
+  };
+}
+
+/** 완료한 영업일만 차트에 포함한다. 직전 구간과 길이가 같을 때 기간 증감을 계산한다. */
+export function periodTrend(state, days = 7) {
+  const windowDays = Number.isInteger(days) && days > 0 ? Math.min(days, BALANCE.historyDays) : 7;
+  const rows = historyOf(state).map((entry) => ({
+    day: entry.d,
+    rev: sales(historyIncome(entry)),
+    net: entry.net ?? 0,
+    guests: entry.g ?? 0,
+    sat: Number.isFinite(entry.sat) ? entry.sat : null,
+  }));
+  const series = rows.slice(-windowDays);
+  const previousSeries = rows.slice(-2 * windowDays, -windowDays);
+  const totals = trendTotals(series);
+  const previousTotals = previousSeries.length ? trendTotals(previousSeries) : null;
+  return {
+    days: windowDays, series, totals, previousTotals,
+    dayDelta: trendDelta(rows.at(-1), rows.at(-2)),
+    periodDelta: previousSeries.length === series.length ? trendDelta(totals, previousTotals) : null,
+  };
+}
+
+/** 개점 시 반환값을 ledger.targets에 저장하면 그날 목표가 고정된다. */
+export function buildDailyTargets(state) {
+  const recent = historyOf(state).slice(-7);
+  const unlocked = state.unlockedZones || ["starter"];
+  const seats = ZONES.reduce((count, zone) => count + (unlocked.includes(zone.id) ? activeZoneSeats(state, zone).length : 0), 0);
+  const dailyAverage = (read, fallback) => recent.length ? recent.reduce((total, day) => total + read(day), 0) / recent.length : fallback;
+  const measured = recent.filter((day) => Number.isFinite(day.sat));
+  const sat = measured.length ? measured.reduce((total, day) => total + day.sat, 0) / measured.length + 3 : 70;
+  const goldGoal = (average, floor) => Math.max(floor, Math.ceil(average * 1.1 / 10) * 10);
+  return {
+    revGoal: goldGoal(dailyAverage((day) => sales(historyIncome(day)), seats * 45), 100),
+    guestsGoal: Math.max(4, Math.ceil(dailyAverage((day) => day.g ?? 0, seats * 2) * 1.1)),
+    satGoal: Math.max(65, Math.min(90, Math.round(sat))),
+    snackGoal: goldGoal(dailyAverage((day) => historyIncome(day).snack, seats * 8), 20),
+  };
+}
+
+/** 실적이 없는 만족도는 null이다. pct는 초과 달성도 그대로 보여 준다. */
+export function compareSettlementToTargets(state, preview) {
+  const targets = state.ledger?.targets ?? preview.targets ?? buildDailyTargets(state);
+  const measure = (actual, goal) => ({
+    actual, goal, pct: actual === null ? null : Math.round(actual * 100 / goal),
+    achieved: actual !== null && actual >= goal,
+    delta: actual === null ? null : actual - goal,
+  });
+  return {
+    rev: measure(sales(preview.inc), targets.revGoal),
+    guests: measure(preview.guests ?? 0, targets.guestsGoal),
+    sat: measure(preview.avgSat ?? null, targets.satGoal),
+    snack: measure(preview.inc?.snack ?? 0, targets.snackGoal),
+    priceLost: preview.lostBy?.price ?? state.ledger?.lostBy?.price ?? 0,
+  };
+}
+
 function diagnose(s) {
   const out = [];
   const lb = s.lostBy;
@@ -206,6 +302,7 @@ function diagnose(s) {
     ["dirty", lb.dirty, `청소가 밀려 입장 전에 손님 ${lb.dirty}명이 돌아갔어요`],
     ["repair", lb.repair, `블루스크린 방치로 ${lb.repair}명에게 PC 요금을 환불했어요`],
     ["order", lb.order, `주문을 못 받은 손님 ${lb.order}명이 불만을 안고 떠났어요`],
+    ["price", lb.price, `매점 가격 때문에 손님 ${lb.price}명이 주문을 포기했어요`],
     ["walkout", lb.walkout || 0, `만족도가 바닥난 손님 ${lb.walkout || 0}명이 중간에 자리를 떴어요`],
   ].filter((c) => c[1] > 0).sort((a, b) => b[1] - a[1]);
   for (const c of causes.slice(0, 2)) out.push(c[2]);
@@ -306,7 +403,7 @@ export function previewBooks(state, closeQuests = []) {
   const s = {
     day: state.day,
     inc, exp, incTotal, expTotal, net, netBeforeFinance,
-    guests: L.guests, served: L.served, lost: L.lost, lostBy: { ...L.lostBy },
+    guests: L.guests, served: L.served, lost: L.lost, lostBy: { price: 0, ...L.lostBy },
     avgSat, cogsRatio, manual: L.manual, perfect: L.perfect,
     peakGuests: L.peakGuests, peakNeglect: L.peakNeglect,
     noiseComplaints: L.noiseComplaints || 0, noiseByZone: { ...(L.noiseByZone || {}) },
@@ -335,7 +432,11 @@ export function previewBooks(state, closeQuests = []) {
     closure: !state.relaxed && projected <= BALANCE.debtLimit,
     relaxed: Boolean(state.relaxed),
     prevNet: state.econ?.history?.length ? state.econ.history[state.econ.history.length - 1].net : null,
+    menuSales: menuSalesSummary(state),
+    targets: { ...(L.targets ?? buildDailyTargets(state)) },
   };
+  s.targetComparison = compareSettlementToTargets(state, s);
+  s.priceLost = s.targetComparison.priceLost;
   s.diagnostics = diagnose(s);
   return s;
 }
@@ -343,6 +444,9 @@ export function previewBooks(state, closeQuests = []) {
 /** 정산 적용: 골드 차감, 히스토리, 연속 기록, 대출 진행. 폐업 여부를 돌려줌 */
 export function applyBooks(state, s) {
   const econ = state.econ;
+  const targets = s.targets ?? { ...(state.ledger?.targets ?? buildDailyTargets(state)) };
+  const targetComparison = s.targetComparison ?? compareSettlementToTargets(state, s);
+  const menuSales = s.menuSales ?? menuSalesSummary(state);
   state.gold = s.projectedGold;
   state.totalEarned += s.questGold;
   if (state.meta?.stats) state.meta.stats.earned += s.questGold;
@@ -368,7 +472,7 @@ export function applyBooks(state, s) {
   });
   while (econ.history.length > BALANCE.historyDays) econ.history.shift();
 
-  return { closure: s.closure };
+  return { closure: s.closure, targets, targetComparison, menuSales, priceLost: targetComparison.priceLost };
 }
 
 export function canTakeLoan(state) {

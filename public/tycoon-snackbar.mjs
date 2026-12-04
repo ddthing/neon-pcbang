@@ -1,9 +1,12 @@
 // 타이쿤 v3 Phase 2 — 매점 운영: 재고 모드(자동 발주 vs 수동 대량 선구매), 일일 트렌드, 세트 메뉴.
 import { BALANCE } from "./tycoon-balance.mjs";
 import { RECIPES } from "./tycoon-engine.mjs";
-import { cogsRate } from "./tycoon-economy.mjs";
+import { cogsRate, freshLedger } from "./tycoon-economy.mjs";
 
 const K = () => BALANCE.snack;
+
+export const MENU_PRICE_RANGE = Object.freeze({ min: 0.8, max: 1.2, step: 0.05 });
+export const CROWD_PRICE_SENSITIVITY = Object.freeze({ student: 1.4, univ: 1.2, owl: 0.9, worker: 0.7 });
 
 export const RECIPE_CATEGORY = {
   cup_ramen: "noodle", jjagyechi: "noodle", chicken_mayo: "noodle", night_ramen: "noodle",
@@ -20,7 +23,71 @@ export const SET_MENUS = [
 ];
 
 export function freshSnack() {
-  return { mode: "auto", stock: { noodle: 0, drink: 0, dessert: 0 }, sets: [], trends: null, waste: 0 };
+  return { mode: "auto", stock: { noodle: 0, drink: 0, dessert: 0 }, sets: [], trends: null, waste: 0, priceMult: {} };
+}
+
+function roundedMenuPrice(mult) {
+  const { min, max, step } = MENU_PRICE_RANGE;
+  const clamped = Math.max(min, Math.min(max, mult));
+  return Number((Math.round((clamped + Number.EPSILON) / step) * step).toFixed(2));
+}
+
+/** 구세이브에는 레시피별 기본 배율을 채운다. */
+export function ensureSnackPricing(state) {
+  const snack = state.snack ??= freshSnack();
+  if (!snack.priceMult || typeof snack.priceMult !== "object" || Array.isArray(snack.priceMult)) {
+    snack.priceMult = {};
+  }
+  for (const { id } of RECIPES) snack.priceMult[id] = menuPriceMult(state, id);
+  return snack.priceMult;
+}
+
+export function setMenuPrice(state, recipeId, mult) {
+  if (!RECIPES.some((recipe) => recipe.id === recipeId) || !Number.isFinite(mult)) return { ok: false };
+  const rounded = roundedMenuPrice(mult);
+  ensureSnackPricing(state)[recipeId] = rounded;
+  return { ok: true, mult: rounded };
+}
+
+export function menuPriceMult(state, recipeId) {
+  const mult = state.snack?.priceMult?.[recipeId];
+  return Number.isFinite(mult) ? roundedMenuPrice(mult) : 1;
+}
+
+export function effectiveMenuPrice(state, recipeId, basePrice) {
+  return Math.round(basePrice * menuPriceMult(state, recipeId));
+}
+
+export function menuWalkoutChance(state, crowdId, recipeId) {
+  const markup = Math.max(0, menuPriceMult(state, recipeId) - 1);
+  const sensitivity = Object.hasOwn(CROWD_PRICE_SENSITIVITY, crowdId) ? CROWD_PRICE_SENSITIVITY[crowdId] : 1;
+  return Math.min(0.45, markup * 1.6 * sensitivity);
+}
+
+/** 수량과 수익을 기록한다. 매출 반영은 서빙 처리에서 한다. */
+export function recordMenuSale(state, recipeId, amount, { bySet = false } = {}) {
+  if (!RECIPES.some((recipe) => recipe.id === recipeId) || !Number.isFinite(amount) || amount < 0) return null;
+  const ledger = state.ledger ??= freshLedger();
+  const sales = ledger.menuSales ??= {};
+  const entry = sales[recipeId] ??= { qty: 0, rev: 0, bySet: 0 };
+  entry.qty += 1;
+  entry.rev += amount;
+  if (bySet) entry.bySet += 1;
+  return entry;
+}
+
+/** item별 bySet은 세트 판매 건수다. 반환 데이터는 장부와 독립적이다. */
+export function menuSalesSummary(state) {
+  const items = Object.entries(state.ledger?.menuSales || {})
+    .map(([recipeId, entry]) => ({ recipeId, qty: entry.qty, rev: entry.rev, bySet: entry.bySet }))
+    .sort((a, b) => b.rev - a.rev || b.qty - a.qty || a.recipeId.localeCompare(b.recipeId));
+  const totals = { qty: 0, rev: 0, bySet: 0 };
+  for (const entry of items) {
+    totals.qty += entry.qty;
+    totals.rev += entry.rev;
+    totals.bySet += entry.bySet;
+  }
+  return { items, totals };
 }
 
 export const snackOpsUnlocked = (state) => (state.level || 1) >= BALANCE.unlockLevel.snackOps;

@@ -1,11 +1,66 @@
 // 타이쿤 v3 Phase 2 — 구역별 요금 배율, 수요 탄력성, 일일 프로모션(해피아워·대회 응원전), 심야 영업.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { freshLedger, recordOutsideCash } from "./tycoon-economy.mjs";
 import { ZONES, activeZoneSeats, totalSeatExpansions } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { rivalSpawnMult, rivalMatch, RIVAL } from "./tycoon-rival.mjs";
 
 const P = () => BALANCE.pricing;
+
+export const MARKETING_ACTIONS = Object.freeze({
+  sns: Object.freeze({
+    id: "sns", name: "SNS 홍보", cost: 70, durationDays: 2, cooldownDays: 2,
+    spawnBoost: 1.18, crowdBonus: Object.freeze({ univ: 1.3, owl: 1.15 }),
+  }),
+  coupon: Object.freeze({
+    id: "coupon", name: "할인·서비스 쿠폰", cost: 90, durationDays: 1, cooldownDays: 2,
+    spawnBoost: 1.28, crowdBonus: Object.freeze({ student: 1.4, univ: 1.25 }),
+  }),
+  flyer: Object.freeze({
+    id: "flyer", name: "동네 전단지", cost: 50, durationDays: 2, cooldownDays: 3,
+    spawnBoost: 1.12, crowdBonus: Object.freeze({ worker: 1.3, student: 1.15 }),
+  }),
+});
+
+export function ensureMarketing(state) {
+  const marketing = state.marketing ??= { active: null, cooldownUntil: {} };
+  marketing.active ??= null;
+  marketing.cooldownUntil ??= {};
+  return marketing;
+}
+
+function activeMarketing(state) {
+  const active = state.marketing?.active;
+  if (!active || !(state.day >= active.startDay && state.day < active.untilDay)) return null;
+  return Object.hasOwn(MARKETING_ACTIONS, active.id) ? MARKETING_ACTIONS[active.id] : null;
+}
+
+/** untilDay와 cooldownUntil은 캠페인 효과가 끝나는 날과 재시작할 수 있는 첫날이다. */
+export function launchMarketing(state, actionId) {
+  if (!Object.hasOwn(MARKETING_ACTIONS, actionId)) return { ok: false, reason: "invalid" };
+  if (activeMarketing(state)) return { ok: false, reason: "active" };
+  if (state.day < (state.marketing?.cooldownUntil?.[actionId] || 0)) return { ok: false, reason: "cooldown" };
+  const action = MARKETING_ACTIONS[actionId];
+  if (!Number.isFinite(state.gold) || state.gold < action.cost) return { ok: false, reason: "gold" };
+
+  const marketing = ensureMarketing(state);
+  const untilDay = state.day + action.durationDays;
+  const cooldownUntil = untilDay + action.cooldownDays;
+  marketing.active = { id: actionId, startDay: state.day, untilDay };
+  marketing.cooldownUntil[actionId] = cooldownUntil;
+  state.ledger ??= freshLedger();
+  state.gold -= action.cost;
+  recordOutsideCash(state, action.name, -action.cost);
+  return { ok: true, cost: action.cost, untilDay, cooldownUntil };
+}
+
+export function marketingEffects(state) {
+  const action = activeMarketing(state);
+  return {
+    spawnMult: action?.spawnBoost ?? 1,
+    crowdMult: { student: 1, univ: 1, owl: 1, worker: 1, ...action?.crowdBonus },
+  };
+}
 
 export function freshPricing() {
   return {
@@ -110,6 +165,7 @@ export function spawnRateMult(state, unlockedZoneIds, extra = 1) {
   if (hasPerk(state, "premium")) mult *= BALANCE.builds.premium.spawn;
   if (hasPerk(state, "turnover")) mult *= BALANCE.builds.turnover.spawn;
   if (state.ads?.buffs?.guestBoostDay === state.day) mult *= 1.2;
+  mult *= marketingEffects(state).spawnMult;
   return mult * extra;
 }
 
