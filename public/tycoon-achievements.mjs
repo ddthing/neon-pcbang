@@ -32,6 +32,7 @@ export const TITLES = [
   { id: "골목의 승자", name: "골목의 승자", tier: "rare", desc: "길 건너 경쟁점을 이겨낸 주인장" },
   { id: "수다왕", name: "수다왕", tier: "rare", desc: "주민과 깊은 우정을 나눈 이야기꾼" },
   { id: "무인 매장", name: "무인 매장", tier: "rare", desc: "손 하나 까딱 않고 흑자를 낸 자동화의 달인" },
+  { id: "지역 대표 사장님", name: "지역 대표 사장님", tier: "legendary", desc: "가게를 지역 대표 PC방으로 키워 낸 사장님" },
   { id: "심야의 제왕", name: "심야의 제왕", tier: "legendary", desc: "새벽 PC방 매출 1,000G를 돌파한 밤의 주인" },
   { id: "24시 무정전", name: "24시 무정전", tier: "legendary", desc: "풀세팅 전 구역 무고장·무클레임 완주" },
   { id: "체인점 킬러", name: "체인점 킬러", tier: "legendary", desc: "경쟁 PC방 3곳을 연달아 제압" },
@@ -299,6 +300,125 @@ export function evaluateAchievements(state, { trigger = "tick", summary = null }
     }
   }
   return newly;
+}
+
+// ── 가게 장기 등급 (골목 가게 → 동네 명소 → 지역 대표) ─────────
+// 승급만 있고 강등은 없다. 판정 결과는 state.meta.shopRank 에 저장.
+const recentHistory = (s, days) => (s.econ?.history || []).slice(-days);
+const recentAvgSat = (s, days = 7) => {
+  const h = recentHistory(s, days).filter((x) => x.sat != null);
+  return h.length ? h.reduce((a, x) => a + x.sat, 0) / h.length : 0;
+};
+const recentNet = (s, days = 7) => recentHistory(s, days).reduce((a, x) => a + (x.net || 0), 0);
+
+export const SHOP_RANKS = [
+  {
+    id: "alley", name: "골목 가게", tier: 0, desc: "막 문을 연 골목 모퉁이 PC방",
+    reqs: [], reward: null, bonus: { spawnMult: 1, heartsPerDay: 0 },
+  },
+  {
+    id: "hotspot", name: "동네 명소", tier: 1, desc: "동네 사람들이 약속 장소로 고르는 PC방",
+    reqs: [
+      { id: "days", label: "영업일", goal: 14, value: (s) => s.day || 1 },
+      { id: "level", label: "가게 레벨", goal: 5, value: (s) => s.level || 1 },
+      { id: "zones", label: "운영 구역", goal: 3, value: zonesOpen },
+      { id: "sat", label: "최근 7일 평균 만족도", goal: 70, value: (s) => recentAvgSat(s, 7) },
+      { id: "net", label: "최근 7일 순이익", goal: 1500, value: (s) => recentNet(s, 7) },
+    ],
+    reward: { type: "perk" },
+    bonus: { spawnMult: 1.05, heartsPerDay: 1 },
+  },
+  {
+    id: "landmark", name: "지역 대표", tier: 2, desc: "옆 동네에서도 찾아오는 이 지역 대표 PC방",
+    reqs: [
+      { id: "days", label: "영업일", goal: 40, value: (s) => s.day || 1 },
+      { id: "level", label: "가게 레벨", goal: 9, value: (s) => s.level || 1 },
+      { id: "zones", label: "운영 구역", goal: 5, value: zonesOpen },
+      { id: "sat", label: "최근 7일 평균 만족도", goal: 80, value: (s) => recentAvgSat(s, 7) },
+      // 경쟁점 1곳 이상 이기기 또는 누적 매출 50,000G 중 하나
+      { id: "dominance", label: "경쟁점 승리 또는 누적 매출 50,000G", goal: 1,
+        value: (s) => ((s.meta?.stats?.rivalsBeaten || 0) >= 1 || (s.meta?.stats?.earned || 0) >= 50000 ? 1 : 0) },
+    ],
+    reward: { type: "perk", also: { type: "title", id: "지역 대표 사장님" } },
+    bonus: { spawnMult: 1.1, heartsPerDay: 2 },
+  },
+];
+
+export function shopRankDef(id) {
+  return SHOP_RANKS.find((r) => r.id === id) || SHOP_RANKS[0];
+}
+
+/** state.meta.shopRank 를 안전하게 채움 */
+export function ensureShopRank(state) {
+  if (!state.meta) state.meta = freshMeta();
+  const cur = state.meta.shopRank;
+  if (!cur || typeof cur !== "object" || !SHOP_RANKS.some((r) => r.id === cur.id)) {
+    state.meta.shopRank = { id: "alley", reached: { alley: cur?.reached?.alley ?? (state.day || 1) } };
+  }
+  if (!state.meta.shopRank.reached || typeof state.meta.shopRank.reached !== "object") {
+    state.meta.shopRank.reached = { [state.meta.shopRank.id]: state.day || 1 };
+  }
+  return state.meta.shopRank;
+}
+
+function rankReqProgress(state, def) {
+  return def.reqs.map((r) => {
+    const raw = Number(r.value(state)) || 0;
+    const value = Math.round(raw * 10) / 10;
+    return { id: r.id, label: r.label, value, goal: r.goal, met: raw >= r.goal, pct: Math.max(0, Math.min(100, Math.round((raw / r.goal) * 100))) };
+  });
+}
+
+/**
+ * 등급 판정. 조건을 모두 채운 다음 등급이 있으면 한 단계씩 승급하고 보상을 준다.
+ * 새로 오른 등급 목록을 반환한다 (없으면 빈 배열).
+ */
+export function evaluateShopRank(state) {
+  ensureMeta(state);
+  const rank = ensureShopRank(state);
+  const promoted = [];
+  for (;;) {
+    const idx = SHOP_RANKS.findIndex((r) => r.id === rank.id);
+    const next = SHOP_RANKS[idx + 1];
+    if (!next) break;
+    if (!rankReqProgress(state, next).every((r) => r.met)) break;
+    rank.id = next.id;
+    rank.reached[next.id] = state.day || 1;
+    if (next.reward) applyReward(state, next.reward, { retro: false });
+    promoted.push(next);
+    if (!state.events) state.events = [];
+    state.events.push({
+      id: "ev-shoprank-" + next.id, kind: "achv", icon: "crown",
+      x: 400, y: 150, text: `가게 등급 승급: ${next.name}`, sound: "level",
+    });
+  }
+  return promoted;
+}
+
+/** UI 요약: 현재 등급, 다음 등급과 조건별 진행도 */
+export function shopRankSummary(state) {
+  const rank = ensureShopRank(state);
+  const cur = shopRankDef(rank.id);
+  const idx = SHOP_RANKS.indexOf(cur);
+  const next = SHOP_RANKS[idx + 1] || null;
+  const reqs = next ? rankReqProgress(state, next) : [];
+  return {
+    id: cur.id,
+    name: cur.name,
+    tier: cur.tier,
+    desc: cur.desc,
+    bonus: { ...cur.bonus },
+    reachedDay: rank.reached?.[cur.id] ?? null,
+    next: next ? { id: next.id, name: next.name, rewardLabel: rewardLabel(next.reward) } : null,
+    reqs,
+    progressPct: next ? Math.round(reqs.reduce((a, r) => a + r.pct, 0) / reqs.length) : 100,
+    maxed: !next,
+  };
+}
+
+/** 현재 등급의 상시 보너스 (엔진 연결용) */
+export function shopRankBonus(state) {
+  return { ...shopRankDef(state?.meta?.shopRank?.id).bonus };
 }
 
 export function achievementSummary(state) {
