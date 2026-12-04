@@ -35,6 +35,7 @@ export function freshLedger(openingGold = null) {
     stockouts: 0,
     minGold: null,
     satWhy: {}, // v4: 만족도 원인별 하루 합계
+    outsideLog: [],
   };
 }
 
@@ -53,8 +54,17 @@ export function freshEcon(day = 1) {
 
 /** 원장에 수입 기록 (골드 반영은 호출자가) */
 export function ledgerIncome(state, key, amt) {
-  if (!amt) return;
+  if (!amt || !state?.ledger?.inc) return;
   state.ledger.inc[key] = (state.ledger.inc[key] || 0) + amt;
+}
+
+/** 정산 장부(영업 수입/지출) 외 현금 변동을 항목별로 기록 */
+export function recordOutsideCash(state, label, amt) {
+  if (!amt || !state?.ledger) return;
+  if (!Array.isArray(state.ledger.outsideLog)) state.ledger.outsideLog = [];
+  const prev = state.ledger.outsideLog.find((x) => x.label === label);
+  if (prev) prev.amt += amt;
+  else state.ledger.outsideLog.push({ label, amt });
 }
 
 /** 영업 중 즉시 차감되는 지출 (매점 원가) */
@@ -128,15 +138,28 @@ export function computeFixedCosts(state) {
   for (const s of STAFF_TYPES) wage += staffDailyWage(s.id, state.staffHired?.[s.id] || 0) * wageFactor(state, s.id);
   if (state.ledger?.nightRan) wage *= 1 + BALANCE.night.wageAllowance;
 
-  rent *= districtOf(state).rent || 1; // 상권 임대료
-  if (hasPerk(state, "lease")) rent *= 0.9;
+  const d = districtOf(state);
+  const rentFactors = [];
+  if (d?.rent && d.rent !== 1) {
+    rent *= d.rent; // 상권 임대료
+    const pct = Math.round((d.rent - 1) * 100);
+    rentFactors.push(`${d.name} ${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`);
+  }
+  if (hasPerk(state, "lease")) {
+    rent *= 0.9;
+    rentFactors.push("장기 임대 −10%");
+  }
+  const powerFactors = [];
   const powerMult = hasPerk(state, "bios") ? 0.85 : 1;
+  if (powerMult < 1) powerFactors.push("저전력 BIOS −15%");
   return {
     rent: Math.round(rent * g.rent),
     powerBase: Math.round(powerBase * g.fixed * powerMult),
     maint: Math.round(maint * g.fixed),
     wage: Math.round(wage * g.fixed),
     grace: g,
+    rentFactors,
+    powerFactors,
   };
 }
 
@@ -182,7 +205,12 @@ function diagnose(s) {
   const worstWhy = (s.satLoss || []).find((r) => ["spec", "theme", "checkout", "outage"].includes(r.key));
   if (worstWhy?.key === "spec") out.push(`PC 사양 부족으로 손님 만족도 총 ${Math.abs(worstWhy.delta)}점 감소 — 유행 게임 권장 사양을 확인해 보세요`);
   else if (worstWhy?.key === "theme") out.push(`전용석과 다른 게임 손님이 앉아 손님 만족도 총 ${Math.abs(worstWhy.delta)}점 감소 — 전용석 지정을 다시 보세요`);
-  else if (worstWhy?.key === "checkout") out.push(`계산 대기로 손님 만족도 총 ${Math.abs(worstWhy.delta)}점 감소 — 카운터를 자주 비우거나 키오스크를 들이세요`);
+  else if (worstWhy?.key === "checkout") {
+    const canKiosk = (s.projectedGold ?? 0) >= (BALANCE.autoKioskCost || 450);
+    out.push(canKiosk
+      ? `계산 대기로 손님 만족도 총 ${Math.abs(worstWhy.delta)}점 감소 — 카운터를 자주 비우거나 키오스크를 들이세요`
+      : `계산 대기로 손님 만족도 총 ${Math.abs(worstWhy.delta)}점 감소 — 손님이 나가기 전에 카운터를 비워 두세요`);
+  }
   if (s.stockouts > 0) out.push(`재고가 떨어져 긴급 보충 ${s.stockouts}회 (원가 55%) — 아침 선구매량을 늘려 보세요`);
   if (s.inc.snack >= 100 && s.cogsRatio > 0.42) out.push(`매점 원가율 ${Math.round(s.cogsRatio * 100)}% — 고단가 레시피 강화를 고려해 보세요`);
   if (s.incTotal > 0 && s.exp.wage > s.incTotal * 0.35) out.push("인건비가 매출의 35%를 넘었어요 — 처리량보다 알바가 많을 수 있어요");
@@ -238,6 +266,13 @@ export function previewBooks(state, closeQuests = []) {
   const projected = Math.round(state.gold + questGold - remainingExpenses);
   const projectedGold = state.relaxed ? Math.max(projected, BALANCE.debtLimit + 1) : projected;
   const openingGold = Number.isFinite(L.openingGold) ? L.openingGold : null;
+  const outsideLedger = openingGold === null ? null : state.gold - openingGold - sum(L.inc) + liveAlready;
+  const rawLog = (L.outsideLog || []).filter((x) => x && x.amt);
+  const logSum = rawLog.reduce((a, x) => a + x.amt, 0);
+  const outsideItems = rawLog.map((x) => ({ ...x }));
+  if (outsideLedger !== null && outsideLedger !== logSum) {
+    outsideItems.push({ label: "기타 현금 변동", amt: outsideLedger - logSum });
+  }
   const avgSat = L.satN ? Math.round(L.satSum / L.satN) : null;
   const cogsRatio = inc.snack > 0 ? exp.cogs / inc.snack : 0;
   const s = {
@@ -253,9 +288,12 @@ export function previewBooks(state, closeQuests = []) {
     quests: closeQuests,
     questGold,
     grace: fixed.grace,
+    rentFactors: fixed.rentFactors,
+    powerFactors: fixed.powerFactors,
     loanDeferred,
     openingGold,
-    outsideLedger: openingGold === null ? null : state.gold - openingGold - sum(L.inc) + liveAlready,
+    outsideLedger,
+    outsideItems,
     cashBeforeSettlement: state.gold,
     remainingExpenses,
     beforeInterest,
@@ -308,6 +346,7 @@ export function takeLoan(state) {
   if (!canTakeLoan(state)) return { ok: false };
   const L = BALANCE.loan;
   state.gold += L.amount;
+  recordOutsideCash(state, "긴급 대출", L.amount);
   state.econ.loan = { remaining: L.perDay * L.days, perDay: L.perDay };
   state.econ.loanUsed = true;
   return { ok: true, amount: L.amount, total: L.perDay * L.days };

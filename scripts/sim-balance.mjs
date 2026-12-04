@@ -40,6 +40,58 @@ const POLICIES = {
   overhire: { handle: 1, delay: 2, cleanDelay: 2, quality: "perfect", expand: false, hireAll: true },
 };
 
+/** 현실적 플레이(초보자): 75% 대응·5초 반응·6초 청소·GOOD 조리, 초반 알바/레시피 투자 */
+export function runRealistic({ days = 7, seed = 7, dt = 0.1 } = {}) {
+  const origRandom = Math.random;
+  Math.random = mulberry32(seed);
+  try {
+    const s = createCleanState();
+    const rows = [];
+    let now = 0;
+    const seen = new Map();
+    for (let d = 0; d < days; d++) {
+      let res;
+      do {
+        now += dt * 1000;
+        res = stepSimulation(s, dt, now);
+        const t = now / 1000;
+        for (const [id, ss] of Object.entries(s.seatStates)) {
+          const kind = ss.need || (ss.dirty && !ss.occupantId ? "clean" : null);
+          if (!kind) continue;
+          const key = `${id}:${kind}:${ss.occupantId || "-"}`;
+          const isClean = kind === "clean";
+          if (!seen.has(key)) seen.set(key, { t, act: isClean || Math.random() < 0.75 });
+          const e = seen.get(key);
+          if (e.act && t - e.t >= (isClean ? 6 : 5)) {
+            resolveSeatAction(s, id, { byStaff: false, now, cookQuality: "good" });
+            seen.delete(key);
+          }
+        }
+        if (s.counterQueue?.length > 0) resolveCounterCheckout(s, { byStaff: false });
+        if (s.blackout) restoreBlackout(s);
+        for (const q of listQuests(s)) if (q.ready) claimQuest(s, q.id);
+        s.events.length = 0;
+      } while (!res.endOfDay);
+
+      const out = completeDay(s);
+      if (!s.staffHired.cat_server && s.gold >= 500) hireOrUpgradeStaff(s, "cat_server");
+      const next = ZONES.find((z) => !s.unlockedZones.includes(z.id));
+      if (next && s.gold >= next.cost + 450) unlockZone(s, next.id);
+      const sm = out.summary;
+      rows.push({
+        day: sm.day, guests: sm.guests, lost: sm.lost, sat: sm.avgSat,
+        inc: Math.round(sm.incTotal), exp: Math.round(sm.expTotal), rent: sm.exp.rent, net: Math.round(sm.net),
+        gold: s.gold, zones: s.unlockedZones.length, lv: s.level,
+      });
+      s.events.length = 0;
+      if (out.closure) { rows.push({ day: "폐업", gold: s.gold }); break; }
+    }
+    return { rows, state: s };
+  } finally {
+    Math.random = origRandom;
+  }
+}
+
 export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } = {}) {
   const p = POLICIES[name];
   const origRandom = Math.random;
@@ -259,6 +311,11 @@ if (isMain) {
       { case: "파티션 없음", ...runNoiseScenario({ withPartitions: false, days: Number(days), seed: Number(seed) }) },
       { case: "파티션 3개", ...runNoiseScenario({ withPartitions: true, days: Number(days), seed: Number(seed) }) },
     ]);
+    process.exit(0);
+  }
+  if (policy === "realistic") {
+    console.log("\n■ realistic");
+    console.table(runRealistic({ days: Number(days), seed: Number(seed) }).rows);
     process.exit(0);
   }
   const names = policy === "all" ? Object.keys(POLICIES) : [policy];

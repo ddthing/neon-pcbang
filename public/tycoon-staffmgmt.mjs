@@ -1,5 +1,6 @@
 // 타이쿤 v3 Phase 2 — 알바 피로도, 근무 교대, 교육(특성), 결근.
 import { BALANCE } from "./tycoon-balance.mjs";
+import { recordOutsideCash } from "./tycoon-economy.mjs";
 import { STAFF_TYPES } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 
@@ -71,6 +72,7 @@ export function trainStaff(state, typeId, trait) {
   const cost = trainCost(state, typeId);
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
+  recordOutsideCash(state, "직원 교육", -cost);
   rec.trait = trait;
   rec.offDay = state.day + 1;
   return { ok: true, cost };

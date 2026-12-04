@@ -9,6 +9,8 @@
 // 실제 화면에서 반쯤만 손댄 첫날(수입 152G)의 20%. 30% 예산 안이다.
 // 방치 플레이(첫날 수입 45~125G)는 주문·청소 단계를 하지 않으니 골드 보상도 받지 않는다.
 
+import { ledgerIncome } from "./tycoon-economy.mjs";
+
 export const GUIDE_STEPS = Object.freeze([
   { id: "open", required: true, title: "영업 시작", hint: "「영업 시작」을 누르면 첫 손님이 들어와요." },
   { id: "order", title: "주문 처리", hint: "손님 머리 위 주문 말풍선을 누르면 사장님이 만들어 가져다줘요.", gold: 20 },
@@ -84,7 +86,12 @@ export function updateGuide(state) {
     if (g.done[s.id] || !stepMet(state, g, s.id)) continue;
     g.done[s.id] = state.day || 1;
     fresh.push(s.id);
-    if (s.gold) state.gold += s.gold;
+    if (s.gold) {
+      state.gold += s.gold;
+      ledgerIncome(state, "quest", s.gold);
+      state.totalEarned = (state.totalEarned || 0) + s.gold;
+      if (state.meta?.stats) state.meta.stats.earned = (state.meta.stats.earned || 0) + s.gold;
+    }
     if (s.hearts) state.hearts = (state.hearts || 0) + s.hearts;
     const reward = s.gold ? ` +${s.gold}G` : s.hearts ? ` 하트 +${s.hearts}` : "";
     pushEvent(state, { kind: s.gold ? "gold" : "heart", icon: "check", x: 400, y: 200, text: `안내 완료: ${s.title}${reward}`, sound: "coin" });
@@ -119,9 +126,18 @@ export function guideFocus(state, { ledgerOpen = false } = {}) {
   if (!g.done.open) return pick("open", "open-btn");
   if (ledgerOpen && !g.done.settle) return pick("settle", "ledger");
   if (state.dayPhase === "open" || g.done.settle) {
-    if (!g.done.order && hasOrder(state)) return pick("order", "order");
+    const task = state.boss?.task;
+    if (!g.done.order) {
+      if (task?.kind === "cook_order") return { step: { ...step("order"), hint: "조리가 시작됐어요. 게이지를 맞춰 음식을 완성해 주세요!" }, target: null, doneCount, total };
+      if (task?.kind === "deliver_order") return { step: { ...step("order"), hint: "완성된 음식을 들고 손님 자리로 가고 있어요." }, target: null, doneCount, total };
+      if (hasOrder(state)) return pick("order", "order");
+    }
     if (!g.done.clean && hasDirty(state)) return pick("clean", "clean");
     if (g.done.settle && !g.done.decor) return pick("decor", "decor");
+    if (g.done.settle && state.dayPhase === "prep" && (!g.done.order || !g.done.clean)) {
+      const need = !g.done.order ? "주문 처리" : "빈자리 청소";
+      return { step: { id: "next-open", title: `${need} 이어하기`, hint: `「영업 시작」을 누르고 다음 날 손님에게 ${need}를 해 보세요.` }, target: "open-btn", doneCount, total };
+    }
     // 첫 주문 전에는 손님 맞이에 집중 (꾸미기는 시간을 멈추니 첫 손님이 오는 동안엔 권하지 않는다)
     if (!g.done.order) return { step: { ...step("order"), hint: "곧 손님이 와요. 머리 위에 주문 말풍선이 뜨면 눌러서 직접 처리해 보세요." }, target: null, doneCount, total };
     if (!g.done.decor) return pick("decor", "decor");

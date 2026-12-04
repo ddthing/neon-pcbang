@@ -6,6 +6,7 @@ import {
   unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, stepSimulation,
   computeDaySummary, completeDay, talkToNpc, giftNpc, computeDecorScore, computeReputation, getUnlockedSeats, ZONES,
 } from "../public/tycoon-engine.mjs";
+import { BALANCE } from "../public/tycoon-balance.mjs";
 import { tycoonApi, memberHash } from "../lib/cafe-tycoon.mjs";
 
 function makeMemoryDb() {
@@ -48,21 +49,22 @@ test("tycoon engine: clean state starts with 6 seats, 300G, unlocks zones, place
   assert.equal(s.version, 3);
   assert.equal(getUnlockedSeats(s).length, 6);
 
-  // 첫 해금은 계산대 옆 길드 원형 테이블 (900G) — 시작 300G로는 못 연다
+  // 첫 해금은 계산대 옆 길드 원형 테이블 (BALANCE.zoneCost.guild) — 시작 300G로는 못 연다
   assert.equal(ZONES[1].id, "guild");
   assert.equal(unlockZone(s, "guild").ok, false);
 
-  // 길드 해금 (1050G - 900G -> 150G remaining, 6 + 5 = 11 seats)
+  // 길드 해금 (1050G - zone.cost -> remaining, 6 + 5 = 11 seats)
   s.gold = 1050;
   const zRes = unlockZone(s, "guild");
   assert.equal(zRes.ok, true);
-  assert.equal(s.gold, 150);
+  assert.equal(s.gold, 1050 - ZONES[1].cost);
   assert.equal(getUnlockedSeats(s).length, 11);
 
   // Place a Bear Rug on open floor corridor (tx: 24, ty: 20)
+  const beforeRug = s.gold;
   const pRes = placeFurniture(s, "bear_rug", 24, 20);
   assert.equal(pRes.ok, true);
-  assert.equal(s.gold, 90);
+  assert.equal(s.gold, beforeRug - 60);
   assert.ok(computeDecorScore(s) >= 20);
   assert.ok(computeReputation(s) >= 2.5);
 
@@ -70,7 +72,7 @@ test("tycoon engine: clean state starts with 6 seats, 300G, unlocks zones, place
   const rem = removeFurniture(s, pRes.entry.uid);
   assert.equal(rem.ok, true);
   assert.equal(rem.refund, 36);
-  assert.equal(s.gold, 126);
+  assert.equal(s.gold, beforeRug - 60 + 36);
 
   // Upgrade starter PCs after funding (v3: 400G)
   s.gold = 500;
@@ -127,7 +129,7 @@ test("tycoon engine: customer lifecycle, bluescreen refund, P&L costs, walking s
   // Day 1: rent waived (grace), wages & PC upkeep charged at close
   const sumCheck = computeDaySummary(s);
   assert.equal(sumCheck.exp.rent, 0);
-  assert.equal(sumCheck.exp.wage, 90);
+  assert.equal(sumCheck.exp.wage, BALANCE.wage.cat_server);
   assert.equal(sumCheck.exp.maint, 18);
   const goldBeforeDay = s.gold;
   const closed = completeDay(s);

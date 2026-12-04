@@ -23,15 +23,15 @@ function closeEmptyDay(s) {
   return completeDay(s);
 }
 
-test("v3 economy: new-store grace waives rent on days 1–2, half on day 3, full from day 4", () => {
+test("v3 economy: new-store grace waives rent on days 1–2, tapers on days 3–4, full from day 5", () => {
   const s = createCleanState();
   const rents = [];
-  for (let d = 0; d < 4; d++) {
+  for (let d = 0; d < 5; d++) {
     rents.push(computeFixedCosts(s).rent);
     s.gold = 10_000; // 폐업 없이 일차만 넘김
     closeEmptyDay(s);
   }
-  assert.deepEqual(rents, [0, 0, 80, 160]);
+  assert.deepEqual(rents, [0, 0, 64, 128, 160]);
 });
 
 test("v3 economy: fixed costs scale with zones, PC tier and staff wages", () => {
@@ -44,7 +44,7 @@ test("v3 economy: fixed costs scale with zones, PC tier and staff wages", () => 
   assert.equal(c.rent, 160 + 70);
   assert.equal(c.powerBase, 6 * 6 + 4 * 4);
   assert.equal(c.maint, 6 * 5 + 4 * 3);
-  assert.equal(c.wage, Math.round(70 * 1.4));
+  assert.equal(c.wage, Math.round(BALANCE.wage.bear_cleaner * 1.4));
 });
 
 test("v3 debt: interest is capped, loan repayment is deferred on loss days, ≤ −500G forces closure", () => {
@@ -348,7 +348,8 @@ test("v3 balance targets: overnight cleaning restores traffic, idle still closes
   for (const seed of [7, 11, 23]) {
     const idle = runPolicy("idle", { days: 14, seed });
     const closedAt = idle.rows.findIndex((r) => r.day === "폐업");
-    assert.ok(closedAt >= 7 && closedAt <= 10, `idle seed ${seed} closure index ${closedAt}`);
+    // 4일차까지 연장된 개업 유예 완만 곡선으로 순수 방치 폐업은 7~11일차(인덱스 7..11)에 일어난다
+    assert.ok(closedAt >= 7 && closedAt <= 11, `idle seed ${seed} closure index ${closedAt}`);
     assert.ok(idle.rows.slice(0, closedAt).every((r) => r.guests > 0), `idle seed ${seed} admits customers each day`);
     assert.ok(idle.rows.slice(0, 2).every((r) => r.gold > 0), "no bankruptcy during the grace days");
     const avg = runPolicy("average", { days: 8, seed });

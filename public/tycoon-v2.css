@@ -740,7 +740,13 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   font-size: 11px;
   color: var(--ink-muted);
 }
-.tv2-guide-steps li.is-done { color: var(--ink-muted); text-decoration: line-through; opacity: 0.6; }
+.tv2-guide-steps li.is-done {
+  color: var(--hud-good);
+  border-color: rgba(63, 125, 102, 0.25);
+  background: rgba(63, 125, 102, 0.08);
+  text-decoration: none;
+  opacity: 0.92;
+}
 .tv2-guide-steps li.is-now { background: var(--hud-active-bg); border-color: var(--hud-active-bg); color: var(--hud-active-ink); }
 .tv2-guide p { margin: 7px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-primary); word-break: keep-all; }
 #tycoon-v2-root.is-decorating .tv2-guide { display: none; }
@@ -1339,6 +1345,8 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-pl-col.is-exp .tv2-pl-row i { background: var(--hud-bad); }
 .tv2-pl-row.is-zero { opacity: 0.4; }
 .tv2-pl-sum { border-top: 1px solid var(--hud-border); padding-top: 6px; display: flex; justify-content: space-between; font-size: 13px; }
+.tv2-pl-subhead { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--hud-border); font-size: 11px; color: var(--ink-muted); font-weight: 600; }
+.tv2-pl-row.is-sub { font-size: 11.5px; color: var(--ink-muted); }
 .tv2-pl-net {
   display: flex;
   align-items: center;

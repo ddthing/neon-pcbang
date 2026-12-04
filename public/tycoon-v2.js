@@ -12,6 +12,7 @@ import {
   hasAutoCheckout, buyAutoKiosk, resolveCounterCheckout,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue, restoreBlackout,
   expandZoneSeats, seatExpansionInfo, activeZoneSeats, zoneSeatSlots, getSeatDef,
+  buyBackupLine, buyNeighborSnack,
 } from "./tycoon-engine.mjs";
 import { furnitureRotation } from "./tycoon-pathfind.mjs";
 import { facilityUpgradeCost, floor2LevelRequired } from "./tycoon-floors.mjs";
@@ -664,15 +665,26 @@ function initTycoonV2() {
   let guideEl = null;
   let guideKey = "";
   let guideNudge = null; // 렌더러에 넘길 말풍선 종류
+  let guideFinishTimer = null;
+  let guideFinishUntil = 0;
   function renderGuide() {
+    const wasFinished = Boolean(state.guide?.finished);
     const fresh = updateGuide(state);
-    if (fresh.length) { flushEvents(); persistLocalSave(state); renderHud(); }
+    if (fresh.length) {
+      if (!wasFinished && state.guide?.finished) {
+        guideFinishUntil = Date.now() + 2500;
+        clearTimeout(guideFinishTimer);
+        guideFinishTimer = setTimeout(() => { guideFinishUntil = 0; renderGuide(); }, 2550);
+      }
+      flushEvents(); persistLocalSave(state); renderHud();
+    }
+    const showFinishBanner = Boolean(state.guide?.finished && !state.guide?.skipped && Date.now() < guideFinishUntil && !decoration && state.activeFloor !== 2);
     const focus = (decoration || state.activeFloor === 2) ? null : guideFocus(state, { ledgerOpen });
     guideNudge = focus && (focus.target === "order" || focus.target === "clean") ? focus.target : null;
     document.getElementById("tv2-ledger-next")?.classList.toggle("is-nudge", focus?.target === "ledger");
     document.querySelector('.tv2-dock [data-tab="build"]')?.classList.toggle("is-nudge", focus?.target === "decor" && activeTab !== "build");
     document.querySelector("#tv2-sheet [data-guide='decor']")?.classList.toggle("is-nudge", focus?.target === "decor");
-    if (!focus) {
+    if (!focus && !showFinishBanner) {
       if (guideEl) { guideEl.hidden = true; guideKey = ""; }
       return;
     }
@@ -686,17 +698,25 @@ function initTycoonV2() {
     // 오늘의 미션 필(모바일·데스크톱 높이가 다르고 펼치면 길어진다) 바로 아래에 붙인다
     const qb = document.getElementById("tv2-quests")?.getBoundingClientRect();
     if (qb?.height) guideEl.style.top = `${Math.round(qb.bottom + 8)}px`;
-    const key = `${focus.step.id}|${focus.doneCount}|${focus.step.hint}`;
+    const activeFocus = focus || {
+      step: { id: "done", hint: "첫날 안내를 모두 마쳤어요! 이제 나만의 PC방을 자유롭게 꾸며 보세요." },
+      doneCount: GUIDE_STEPS.length,
+      total: GUIDE_STEPS.length,
+    };
+    const key = `${activeFocus.step.id}|${activeFocus.doneCount}|${showFinishBanner ? 1 : 0}|${activeFocus.step.hint}`;
     guideEl.hidden = false;
     if (key === guideKey) return;
     guideKey = key;
     guideEl.replaceChildren();
     const head = document.createElement("div");
     head.className = "tv2-guide-head";
-    const count = Object.assign(document.createElement("b"), { textContent: `첫날 안내 ${focus.doneCount}/${focus.total}` });
+    const guideTitle = state.guide?.finished ? "첫날 안내 완료!" : state.guide?.done?.settle ? "시작 안내" : "첫날 안내";
+    const count = Object.assign(document.createElement("b"), { textContent: `${guideTitle} ${activeFocus.doneCount}/${activeFocus.total}` });
     const skip = Object.assign(document.createElement("button"), { type: "button", className: "tv2-guide-skip", textContent: state.guide.done.settle ? "안내 마치기" : "건너뛰기" });
     skip.addEventListener("click", () => {
       skipGuide(state);
+      guideFinishUntil = 0;
+      clearTimeout(guideFinishTimer);
       persistLocalSave(state);
       playChime("tap");
       renderGuide();
@@ -705,13 +725,14 @@ function initTycoonV2() {
     const dots = document.createElement("ol");
     dots.className = "tv2-guide-steps";
     for (const s of GUIDE_STEPS) {
-      const li = Object.assign(document.createElement("li"), { textContent: s.title });
-      if (state.guide.done[s.id]) li.className = "is-done";
-      else if (s.id === focus.step.id) li.className = "is-now";
+      const done = Boolean(state.guide.done[s.id]);
+      const li = Object.assign(document.createElement("li"), { textContent: done ? `✓ ${s.title}` : s.title });
+      if (done) li.className = "is-done";
+      else if (s.id === activeFocus.step.id) li.className = "is-now";
       if (!s.required) li.title = "선택 — 해 보면 체크돼요";
       dots.append(li);
     }
-    const hint = Object.assign(document.createElement("p"), { textContent: focus.step.hint });
+    const hint = Object.assign(document.createElement("p"), { textContent: activeFocus.step.hint });
     guideEl.append(head, dots, hint);
   }
 
@@ -1978,9 +1999,7 @@ function initTycoonV2() {
           snackBtn.textContent = `${nb.snack} 사먹기 (+팁 전달)`;
           snackBtn.disabled = state.gold < 20;
           snackBtn.addEventListener("click", () => {
-            if (state.gold < 20) return;
-            state.gold -= 20;
-            state.hearts += 2;
+            if (!buyNeighborSnack(state, 20).ok) return;
             const prevRec = visitRecords[nb.id] || { stars: chosenStars, note: "자리 편하고 라면 최고예요!" };
             visitRecords[nb.id] = { ...prevRec, bought: true };
             playChime("coin");
@@ -2603,7 +2622,7 @@ function initTycoonV2() {
     }
     if (!state.licenses.backupLine) {
       const c = BALANCE.events.outage.backupLineCost;
-      nightRow.append(mkBtn(`백업 회선 설치 (${c}G · 장애 10분으로)`, "", () => { if (state.gold >= c) { state.gold -= c; state.licenses.backupLine = true; after(true); } }, state.gold < c));
+      nightRow.append(mkBtn(`백업 회선 설치 (${c}G · 장애 10분으로)`, "", () => after(buyBackupLine(state).ok), state.gold < c));
     }
     body.append(nightRow);
     if (state.licenses.night) {
@@ -2857,7 +2876,10 @@ function initTycoonV2() {
         const v = Math.round(values[k] || 0);
         if (!v && (k === "interest" || k === "loan" || k === "other" || k === "event")) continue;
         const row = el("div", "tv2-pl-row" + (v ? "" : " is-zero"));
-        row.append(el("span", null, labels[k]), el("b", null, fmtG(v)));
+        let labelText = labels[k];
+        if (k === "rent" && sum.rentFactors?.length) labelText += ` (${sum.rentFactors.join(" · ")})`;
+        else if (k === "power" && sum.powerFactors?.length) labelText += ` (${sum.powerFactors.join(" · ")})`;
+        row.append(el("span", null, labelText), el("b", null, fmtG(v)));
         const bar = el("i");
         bar.style.width = `${Math.round((v / maxItem) * 100)}%`;
         row.append(bar);
@@ -2913,6 +2935,7 @@ function initTycoonV2() {
     }
 
     const notes = [];
+    notes.push(["", "영업 중 매점 매출·원가는 보유 골드에 바로 반영되고, 임대료·전기·유지비·알바 일급은 정산 확정 시 차감돼요."]);
     if (sum.grace.rent < 1) notes.push(["", sum.grace.rent === 0 ? "개업 유예 · 임대료 면제" : `개업 유예 · 임대료 ${Math.round(sum.grace.rent * 100)}% 부과`]);
     const nextRent = graceFactors({
       day: state.day + 1, econ: { ...state.econ, migrationCloses: state.econ.migrationCloses == null ? null : state.econ.migrationCloses + 1 },
@@ -2942,24 +2965,29 @@ function initTycoonV2() {
       row.append(el("span", null, label), el("b", null, format(amount)));
       balance.append(row);
     };
-    if (sum.openingGold === null) {
-      balanceRow("정산 전 잔고", sum.cashBeforeSettlement);
-      if (sum.questGold) balanceRow("마감 미션 보상", sum.questGold, signedG);
-      balanceRow("정산 시 차감할 비용", -sum.remainingExpenses, signedG);
-    } else {
-      balanceRow("하루 시작 잔고", sum.openingGold);
-      balanceRow("오늘 순이익", sum.net, signedG);
-      if (sum.outsideLedger) balanceRow("장부 밖 변동 (구매·대출 등)", sum.outsideLedger, signedG);
-    }
+    balanceRow("현재 보유 골드 (영업 마감)", sum.cashBeforeSettlement);
+    if (sum.questGold) balanceRow("마감 미션 보상", sum.questGold, signedG);
+    balanceRow("정산 시 차감할 비용", -sum.remainingExpenses, signedG);
     if (sum.debtAdjustment) balanceRow("느긋 모드 부채 조정", sum.debtAdjustment, signedG);
     balanceRow("정산 후 잔고", sum.projectedGold, fmtG, "tv2-pl-sum");
+    if (sum.openingGold !== null || (sum.outsideItems || []).length) {
+      balance.append(el("div", "tv2-pl-subhead", "장부 변동 내역"));
+      if (sum.openingGold !== null) {
+        balanceRow("하루 시작 잔고", sum.openingGold, fmtG, "tv2-pl-row is-sub");
+        balanceRow("오늘 영업 순이익", sum.net, signedG, "tv2-pl-row is-sub");
+      }
+      for (const item of sum.outsideItems || []) {
+        balanceRow(item.label, item.amt, signedG, "tv2-pl-row is-sub");
+      }
+    }
     box.append(balance);
 
     document.getElementById("tv2-ledger-next").textContent = sum.closure ? "정산 확정 (폐업)" : "정산 확정 · 다음 날 준비 시작";
     const modal = document.getElementById("tv2-ledger");
     modal.hidden = false;
     modal.firstElementChild.scrollTop = 0;
-    document.getElementById("tv2-ledger-close").focus({ preventScroll: true });
+    const focusBtn = sum.closure ? document.getElementById("tv2-ledger-close") : document.getElementById("tv2-ledger-next");
+    focusBtn?.focus({ preventScroll: true });
     renderHud();
   }
 
@@ -3494,7 +3522,7 @@ function initTycoonV2() {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
-  const isOverlayOpen = () => Boolean(activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen || (state.dayPhase === "closing" && !decoration));
+  const isOverlayOpen = () => Boolean(activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen);
 
   // 3D 카메라: 우클릭 드래그 = 소폭 회전 (브라우저 메뉴 대신)
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -3799,6 +3827,12 @@ function initTycoonV2() {
     if (e.target === e.currentTarget) dismissLedger();
   });
   document.getElementById("tv2-ledger")?.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); dismissLedger(); return; }
+    if (e.key === "Enter" && !e.target?.closest("button")) {
+      e.preventDefault();
+      document.getElementById("tv2-ledger-next")?.click();
+      return;
+    }
     if (e.key !== "Tab") return;
     e.preventDefault();
     const close = document.getElementById("tv2-ledger-close");

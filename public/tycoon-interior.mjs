@@ -1,6 +1,7 @@
 // 바닥·벽지 상점: 새 매장은 수수한 흰 바닥·흰 벽에서 시작하고, 구역마다 바닥재를, 매장 전체에 벽지를 사서 꾸민다.
 // 순수 모듈 (DOM 없음). 엔진과 서로 import 하지만 최상위에서는 엔진 값을 쓰지 않는다 (ZONES 는 호출 시점에 읽음).
 import { ZONES, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX } from "./tycoon-engine.mjs";
+import { recordOutsideCash } from "./tycoon-economy.mjs";
 
 /**
  * 바닥재. price = 150칸(구역 하나쯤) 기준 시공비 — 실제 값은 칸 수에 비례 (floorPrice).
@@ -109,7 +110,10 @@ export function interiorDecor(state) {
 }
 
 // 구역 해금·PC 업그레이드처럼 투자 구매 (일일 지출 장부와 별개로 골드에서 바로 빠진다)
-const spend = (state, cost) => { state.gold -= cost; };
+const spend = (state, cost, label = "인테리어") => {
+  state.gold -= cost;
+  recordOutsideCash(state, label, -cost);
+};
 
 /** 바닥 시공: 구역은 열려 있어야 한다. 같은 바닥이면 아무것도 안 함, 기본 흰 타일로 되돌리기는 무료 */
 export function buyFloor(state, areaId, styleId) {
@@ -120,7 +124,7 @@ export function buyFloor(state, areaId, styleId) {
   if (floorOf(state, areaId) === styleId) return { ok: false, reason: "same" };
   const cost = floorPrice(styleId, areaId);
   if (state.gold < cost) return { ok: false, reason: "gold", cost };
-  spend(state, cost);
+  spend(state, cost, "바닥 시공");
   if (!state.interior) state.interior = freshInterior();
   state.interior.floors = { ...state.interior.floors, [areaId]: styleId };
   return { ok: true, cost, area, style: def };
@@ -132,7 +136,7 @@ export function buyWallpaper(state, styleId) {
   if (wallOf(state) === styleId) return { ok: false, reason: "same" };
   const cost = wallPrice(styleId);
   if (state.gold < cost) return { ok: false, reason: "gold", cost };
-  spend(state, cost);
+  spend(state, cost, "벽지 시공");
   if (!state.interior) state.interior = freshInterior();
   state.interior.wall = styleId;
   return { ok: true, cost, style: def };

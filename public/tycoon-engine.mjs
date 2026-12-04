@@ -2,7 +2,7 @@
 // 경제 규칙: tycoon-economy.mjs · 업적/특성: tycoon-achievements.mjs · 미션: tycoon-quests.mjs · 수치: tycoon-balance.mjs
 import { BALANCE, SAVE_VERSION } from "./tycoon-balance.mjs";
 import {
-  freshLedger, freshEcon, ledgerIncome, payLive, accrue, cogsRate, staffDailyWage, powerPerSession,
+  freshLedger, freshEcon, ledgerIncome, payLive, accrue, recordOutsideCash, cogsRate, staffDailyWage, powerPerSession,
   previewBooks, applyBooks, averageSat,
 } from "./tycoon-economy.mjs";
 export { cogsRate };
@@ -440,6 +440,7 @@ export function expandZoneSeats(state, zoneId) {
   }
   if (state.gold < info.cost) return { ok: false, reason: "gold", cost: info.cost };
   state.gold -= info.cost;
+  recordOutsideCash(state, "좌석 증설", -info.cost);
   state.seatExpansions = { ...(state.seatExpansions || {}), [zoneId]: info.level + 1 };
   const cx = info.seats.reduce((a, s) => a + s.x, 0) / info.seats.length;
   const cy = info.seats.reduce((a, s) => a + s.y, 0) / info.seats.length;
@@ -586,9 +587,9 @@ export function computeDecorScore(state) {
 export function reputationFactors(state) {
   const zonesScore = (state.unlockedZones?.length || 1) * 0.25;
   const decorBonus = Math.min(1.5, computeDecorScore(state) / 140);
-  const heartBonus = Math.min(1.2, (state.hearts || 0) / 250);
+  const heartBonus = Math.min(1.2, (state.hearts || 0) / 200);
   const sat = averageSat(state);
-  const satBonus = sat === null ? 0 : Math.max(-0.5, Math.min(0.5, (sat - 70) / 40));
+  const satBonus = sat === null ? 0 : Math.max(-0.5, Math.min(0.5, (sat - 65) / 40));
   const perk = hasPerk(state, "viral") ? 0.2 : 0;
   return { "구역": zonesScore, "인테리어": decorBonus, "인기도": heartBonus, "손님 만족도": satBonus, "장착 특성": perk };
 }
@@ -618,7 +619,7 @@ export function maxGuests(state) {
   const managerLv = state.staffHired?.dog_manager || 0;
   const rep = computeReputation(state);
   const expand = totalSeatExpansions(state) * BALANCE.seatExpansion.capPerStep;
-  return Math.min(seats, 2 + Math.floor(state.level / 3) + managerLv + Math.max(0, Math.floor(rep - 2)) + expand);
+  return Math.min(seats, 3 + Math.floor(state.level / 3) + managerLv + Math.max(0, Math.floor(rep - 2)) + expand);
 }
 
 function zoneAtTile(tx, ty) {
@@ -664,6 +665,7 @@ export function unlockZone(state, zoneId) {
   if (!zone || state.unlockedZones.includes(zoneId)) return { ok: false, reason: "already" };
   if (state.gold < zone.cost) return { ok: false, reason: "gold" };
   state.gold -= zone.cost;
+  recordOutsideCash(state, "구역 확장", -zone.cost);
   state.unlockedZones.push(zoneId);
   award(state, {
     hearts: 15,
@@ -746,7 +748,10 @@ export function placeFurniture(state, itemId, tx, ty, { rot = 0 } = {}) {
   if (!useCoupon && state.gold < item.cost) return { ok: false, reason: "gold" };
   if (!canPlaceFurniture(state, itemId, tx, ty, { rot })) return { ok: false, reason: "blocked" };
   if (useCoupon) state.meta.coupons -= 1;
-  else state.gold -= item.cost;
+  else {
+    state.gold -= item.cost;
+    recordOutsideCash(state, "가구 배치", -item.cost);
+  }
   const entry = { uid: "f-" + (++state.nextUid), itemId, tx, ty, rot: furnitureRotation(rot), paidGold: useCoupon ? 0 : item.cost };
   state.placedFurniture.push(entry);
   refreshFurniturePaths(state, item);
@@ -777,6 +782,7 @@ export function removeFurniture(state, uid) {
   const [removed] = state.placedFurniture.splice(idx, 1);
   const refund = furnitureRefund(removed);
   state.gold += refund;
+  recordOutsideCash(state, "가구 회수", refund);
   return { ok: true, refund };
 }
 
@@ -788,6 +794,7 @@ export function upgradeZonePcs(state, zoneId) {
   const cost = pcUpgradeCost(zone, tier);
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
+  recordOutsideCash(state, "PC 업그레이드", -cost);
   state.zonePcTier[zoneId] = tier + 1;
   award(state, { hearts: 8, exp: 35, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `${zone.name} PC Lv.${tier + 1}!`, icon: "star", sound: "level" });
   return { ok: true, tier: tier + 1 };
@@ -802,6 +809,7 @@ export function unlockOrUpgradeRecipe(state, recipeId) {
   const cost = recipeUpgradeCost(def, lv);
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
+  recordOutsideCash(state, "레시피 강화", -cost);
   state.recipes[recipeId] = lv + 1;
   award(state, { hearts: 4, exp: 20, x: COUNTER_BOX.x + 80, y: COUNTER_BOX.y, text: `${def.name} Lv.${lv + 1}`, icon: "bowl", sound: "level" });
   evaluateAchievements(state);
@@ -816,6 +824,7 @@ export function hireOrUpgradeStaff(state, typeId) {
   const cost = def.baseCost + lv * def.stepCost;
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
+  recordOutsideCash(state, "직원 채용·강화", -cost);
   state.staffHired[typeId] = lv + 1;
   if (lv === 0) {
     state.staffEntities.push({
@@ -991,6 +1000,7 @@ export function giftNpc(state, townId) {
   const f = state.friendships[townId];
   if (f.giftedDay >= state.day) return { ok: false, reason: "today" };
   state.gold -= 25;
+  recordOutsideCash(state, "주민 선물", -25);
   f.giftedDay = state.day;
   f.hearts = Math.min(5, f.hearts + 1);
   award(state, { hearts: 8, exp: 25, x: state.boss.x, y: state.boss.y - 26, text: "감동! 인기도 +8", icon: "gift", sound: "level", fx: "heart" });
@@ -1091,6 +1101,7 @@ export function buyAutoKiosk(state) {
   const cost = BALANCE.autoKioskCost || 450;
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
+  recordOutsideCash(state, "무인 키오스크", -cost);
   state.upgrades.autoKiosk = true;
   award(state, {
     hearts: 8,
@@ -1104,6 +1115,27 @@ export function buyAutoKiosk(state) {
   });
   // 이미 카운터 대기 중인 손님 즉시 자동 정산
   resolveCounterCheckout(state, { byStaff: true });
+  return { ok: true, cost };
+}
+
+/** 백업 회선 구매 (장애 지속 시간 60분 -> 10분) */
+export function buyBackupLine(state) {
+  if (!state.licenses) state.licenses = { night: false, backupLine: false };
+  if (state.licenses.backupLine) return { ok: false, reason: "already" };
+  const cost = BALANCE.events.outage.backupLineCost;
+  if (state.gold < cost) return { ok: false, reason: "gold" };
+  state.gold -= cost;
+  recordOutsideCash(state, "백업 회선", -cost);
+  state.licenses.backupLine = true;
+  return { ok: true, cost };
+}
+
+/** 이웃 PC방 간식 구매 (방명록 연동) */
+export function buyNeighborSnack(state, cost = 20) {
+  if (state.gold < cost) return { ok: false, reason: "gold" };
+  state.gold -= cost;
+  state.hearts += 2;
+  recordOutsideCash(state, "이웃 매장 간식", -cost);
   return { ok: true, cost };
 }
 
@@ -1811,7 +1843,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
 
   // Spawn customers at entrance (요금 탄력성으로 좌석 선택 가중, 단체 예약석은 제외)
   state.spawnCooldown -= effDt;
-  if (state.spawnCooldown <= 0 && state.customers.length < cap) {
+  const activeGuests = state.customers.filter((c) => c.state === "entering" || c.state === "sitting").length;
+  if (state.spawnCooldown <= 0 && activeGuests < cap) {
     const freeSeats = unlockedSeats.filter((s) => {
       if (fx.reservedZone && s.zoneId === fx.reservedZone) return false;
       const ss = state.seatStates[s.id];

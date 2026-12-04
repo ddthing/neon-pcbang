@@ -19,7 +19,7 @@ export const BALANCE = Object.freeze({
 
   // ── 손님 흐름 ─────────────────────────────────────────
   // 기본 스폰 간격(실초). v4부터 시간대 배율(tycoon-market.mjs DAY_PARTS.rate)로 나눈다 → 별도 피크 값 없음
-  spawn: { offPeak: 5.5, min: 2.2, managerCutPerLv: 0.35 },
+  spawn: { offPeak: 8.8, min: 2.2, managerCutPerLv: 0.35 },
   stay: { min: 15, spread: 11, repairTimeScale: 0.38 }, // 실초 (블루스크린 중 경과속도 0.38× -> 수리 제한시간 ~2.6× 여유)
   gameMinPerSec: 4.6,
   regularPickChance: 0.25,
@@ -42,13 +42,13 @@ export const BALANCE = Object.freeze({
   powerBasePerSeat: [4, 6, 9],
   powerPerSession: [2.0, 3.5, 5.5],
   maintPerSeat: [3, 5, 8],
-  wage: { cat_server: 90, bear_cleaner: 70, tech_squirrel: 85, dog_manager: 130 },
+  wage: { cat_server: 65, bear_cleaner: 50, tech_squirrel: 65, dog_manager: 110 },
   wageLvStep: 0.4,
 
   // ── 비용(구매) ────────────────────────────────────────
   // 해금 순서 = 계산대·주방에서 가까운 순 (길드 15칸 → 커플 25칸 → 1인 부스 29칸). 1인 부스가 첫 해금이던 때는
   // 직원 없는 초반에 사장님이 가장 먼 구석까지 왕복해야 했다. 순서만 바꾼 시뮬(5시드×40일)에서 해금 날짜·경쟁점 격파일은 같다.
-  zoneCost: { starter: 0, guild: 900, couple: 1600, solo: 2600, island: 4200, vip: 7000 },
+  zoneCost: { starter: 0, guild: 700, couple: 1600, solo: 2400, island: 4000, vip: 6800 },
   hireCost: { cat_server: 300, bear_cleaner: 250, tech_squirrel: 320, dog_manager: 600 },
   hireStepCost: { cat_server: 330, bear_cleaner: 280, tech_squirrel: 360, dog_manager: 480 },
   pcUpgradeBase: [400, 1000],
@@ -73,7 +73,7 @@ export const BALANCE = Object.freeze({
 
   // ── 유예 ─────────────────────────────────────────────
   /** 새 매장 n일차 임대료 배율 (index 0 = 1일차) */
-  newStoreRentFactor: [0, 0, 0.5],
+  newStoreRentFactor: [0, 0, 0.4, 0.8],
   /** v2 마이그레이션 후 n번째 정산의 고정비 배율 */
   migrationCostFactor: [0.5, 0.75],
 

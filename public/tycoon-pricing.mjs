@@ -1,5 +1,6 @@
 // 타이쿤 v3 Phase 2 — 구역별 요금 배율, 수요 탄력성, 일일 프로모션(해피아워·대회 응원전), 심야 영업.
 import { BALANCE } from "./tycoon-balance.mjs";
+import { recordOutsideCash } from "./tycoon-economy.mjs";
 import { ZONES, activeZoneSeats, totalSeatExpansions } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { rivalSpawnMult, rivalMatch, RIVAL } from "./tycoon-rival.mjs";
@@ -63,6 +64,7 @@ export function buyNightLicense(state) {
   if (state.licenses.night) return { ok: false, reason: "already" };
   if (state.gold < BALANCE.night.license) return { ok: false, reason: "gold" };
   state.gold -= BALANCE.night.license;
+  recordOutsideCash(state, "심야 영업 허가", -BALANCE.night.license);
   state.licenses.night = true;
   return { ok: true };
 }

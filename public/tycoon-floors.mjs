@@ -2,6 +2,7 @@
 // 순수 ESM (브라우저 런타임 & Node 단위 테스트 공용, 시스템 이모지 금지)
 
 import { BALANCE } from "./tycoon-balance.mjs";
+import { recordOutsideCash } from "./tycoon-economy.mjs";
 
 export const STAIRS_POINT = { x: 240, y: 468 };
 export const FUSEBOX_POINT = { x: 600, y: 62 };
@@ -137,6 +138,7 @@ export function unlockFloor2(state) {
   if (!check.ok) return check;
   const f2 = ensureFloors(state);
   state.gold -= FLOOR2_UNLOCK_COST;
+  recordOutsideCash(state, "2층 개방", -FLOOR2_UNLOCK_COST);
   f2.unlocked = true;
   if (!f2.facilities.gacha) f2.facilities.gacha = 1;
   state.hearts += 20;
@@ -166,6 +168,7 @@ export function upgradeFloor2Facility(state, facilityId) {
   const cost = facilityUpgradeCost(def, lv);
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
+  recordOutsideCash(state, "2층 시설", -cost);
   f2.facilities[facilityId] = lv + 1;
   state.hearts += 6;
   state.exp += 28;

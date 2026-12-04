@@ -36,7 +36,8 @@ test("step 1 points at the open button, and opening checks it without a gold rew
   assert.notEqual(guideFocus(s).target, "open-btn");
 });
 
-test("order and clean pay once each, even when updateGuide runs every tick", () => {
+test("order and clean pay once each, even when updateGuide runs every tick, and record quest income", async () => {
+  const { previewBooks } = await import("../public/tycoon-economy.mjs");
   const s = fresh();
   startBusinessDay(s);
   updateGuide(s);
@@ -45,6 +46,8 @@ test("order and clean pay once each, even when updateGuide runs every tick", () 
   s.stats.cleaned += 1;
   for (let i = 0; i < 5; i++) updateGuide(s);
   assert.equal(s.gold - gold, 30, "+20G order, +10G clean, once");
+  assert.equal(s.ledger.inc.quest, 30, "guide rewards enter ledger.inc.quest");
+  assert.equal(previewBooks(s).outsideLedger, 0, "no unexplained outsideLedger drift");
   assert.ok(s.guide.done.order && s.guide.done.clean);
 });
 

@@ -1,7 +1,7 @@
 // 타이쿤 세이브 버전 관리: v2 → v3 마이그레이션, v3 기본값 보정, 저장 크기 가드.
 import { SAVE_VERSION } from "./tycoon-balance.mjs";
 import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone } from "./tycoon-engine.mjs";
-import { freshLedger, freshEcon } from "./tycoon-economy.mjs";
+import { freshLedger, freshEcon, recordOutsideCash } from "./tycoon-economy.mjs";
 import { ensureMeta, evaluateAchievements } from "./tycoon-achievements.mjs";
 import { rollQuests, questDef } from "./tycoon-quests.mjs";
 import { ensureFloors } from "./tycoon-floors.mjs";
@@ -36,7 +36,9 @@ function recoverLockedFurniture(state) {
     const def = FURNITURE_CATALOG.find((item) => item.id === entry.itemId);
     if (!def || !furnitureOverlapsLockedZone(state, def, entry.tx, entry.ty, entry.rot)) return true;
     const starterGift = entry.uid === "init-1" || entry.uid === "init-2";
-    state.gold += entry.paidGold ?? (starterGift ? 0 : def.cost);
+    const refund = entry.paidGold ?? (starterGift ? 0 : def.cost);
+    state.gold += refund;
+    if (refund) recordOutsideCash(state, "가구 회수", refund);
     return false;
   });
 }
@@ -53,6 +55,7 @@ export function normalizeV3(raw) {
   s.ledger.inc = { ...freshLedger().inc, ...(raw.ledger?.inc || {}) };
   s.ledger.exp = { ...freshLedger().exp, ...(raw.ledger?.exp || {}) };
   s.ledger.lostBy = { ...freshLedger().lostBy, ...(raw.ledger?.lostBy || {}) };
+  if (!Array.isArray(s.ledger.outsideLog)) s.ledger.outsideLog = [];
   s.econ = { ...freshEcon(), ...(raw.econ || {}) };
   if (!Array.isArray(s.econ.history)) s.econ.history = [];
   s.stats = { ...base.stats, ...(raw.stats || {}) };
