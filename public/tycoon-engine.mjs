@@ -503,7 +503,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     boss: { x: 420, y: 486, dir: "down", targetX: 420, targetY: 486, path: [], task: null, carryingRecipeId: null },
     friendships: {},
     quests: rollQuests(1, 1),
-    ledger: freshLedger(),
+    ledger: freshLedger(BALANCE.startGold),
     econ: freshEcon(1),
     stats: { served: 0, cleaned: 0, repaired: 0 },
     meta: meta || freshMeta(),
@@ -561,7 +561,7 @@ export function startNewStore(prev, { shopName, ownerName, dayPhase = "open", di
 
 /** 오픈 준비(prep) → 실시간 영업(open, 고정 1배속) 전환 */
 export function startBusinessDay(state) {
-  if (!state || state.closure) return { ok: false };
+  if (!state || state.closure || state.dayPhase === "closing") return { ok: false };
   state.dayPhase = "open";
   state.speed = 1;
   state.spawnCooldown = Math.min(state.spawnCooldown || 1.0, 1.0);
@@ -2144,6 +2144,15 @@ export function closeShop(state) {
   }
 }
 
+/** 자동 마감과 조기 마감 모두 정산 대기 상태로 저장할 수 있게 한다. */
+export function beginDaySettlement(state) {
+  if (state.closure || state.dayPhase === "prep") return false;
+  state.dayPhase = "closing";
+  state.speed = 0;
+  closeShop(state);
+  return true;
+}
+
 /** 정산 미리보기 (상태 변경 없음): 손익계산서 + 마감 판정 미션 + 진단 */
 export function computeDaySummary(state) {
   const pre = previewBooks(state, []);
@@ -2201,7 +2210,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.minutes = 9 * 60;
   state.dayPhase = nextPhase === "prep" ? "prep" : "open";
   state.speed = 1;
-  state.ledger = freshLedger();
+  state.ledger = freshLedger(state.gold);
   state.quests = rollQuests(state.level, state.day);
   rollTrends(state);
   const marketNight = marketOvernight(state);

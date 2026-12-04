@@ -6,7 +6,7 @@ import {
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimAttendance,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, isPeakTime,
-  isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, closeShop, isRecipeAvailable,
+  isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
   assignBossMove, assignBossTask, assignZoneClean, startBusinessDay, moveBossByVector, findNearestInteractable,
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   hasAutoCheckout, buyAutoKiosk, resolveCounterCheckout,
@@ -27,7 +27,7 @@ import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
 import { computeNoise } from "./tycoon-noise.mjs";
 import {
-  featureUnlocked, setZonePrice, setPromo, buyNightLicense, setNightOps, zoneDemand,
+  featureUnlocked, setZonePrice, setPromo, buyNightLicense, setNightOps, zoneDemand, dayEndMinutes,
 } from "./tycoon-pricing.mjs";
 import { SHIFTS, TRAITS, staffRecord, isAbsent, setShift, trainStaff, trainCost } from "./tycoon-staffmgmt.mjs";
 import {
@@ -872,7 +872,7 @@ function initTycoonV2() {
 
   const isAutoPaused = () => {
     const onbEl = document.getElementById("tv2-onboarding");
-    return Boolean(decoration || activeTab || noticeOpen || ledgerOpen || (onbEl && !onbEl.hidden) || state.closure || arcadeGameOpen());
+    return Boolean(decoration || activeTab || noticeOpen || state.dayPhase === "closing" || (onbEl && !onbEl.hidden) || state.closure || arcadeGameOpen());
   };
 
   function renderHud() {
@@ -880,6 +880,7 @@ function initTycoonV2() {
     const h = Math.floor(state.minutes / 60) % 24;
     const min = Math.floor(state.minutes % 60 / 10) * 10;
     const isPrep = state.dayPhase === "prep";
+    const isClosing = state.dayPhase === "closing";
     const paused = !isPrep && isAutoPaused();
     document.getElementById("tv2-shop-name").textContent = state.shopName;
     document.getElementById("tv2-level").textContent = `Lv.${state.level}`;
@@ -897,6 +898,7 @@ function initTycoonV2() {
     const clockEl = document.getElementById("tv2-clock");
     const clockText = isPrep
       ? ` ${season.name} ${state.day}일 · 준비 중`
+      : isClosing ? ` ${season.name} ${state.day}일 · 정산 대기`
       : ` ${season.name} ${state.day}일 · ${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}${paused ? " (일시정지)" : ""}`;
     if (clockEl) {
       clockEl.classList.toggle("is-prep", isPrep);
@@ -917,8 +919,11 @@ function initTycoonV2() {
     }
     const openBtn = document.getElementById("tv2-open-shop-btn");
     if (openBtn) {
-      openBtn.hidden = !isPrep;
+      openBtn.hidden = Boolean(state.closure);
       openBtn.disabled = Boolean(decoration);
+      const label = isPrep ? "영업 시작" : isClosing ? "정산 다시 열기" : "영업 종료";
+      const labelEl = openBtn.querySelector("span");
+      if (labelEl.textContent !== label) labelEl.textContent = label;
       // 첫 영업 전까지 「영업 시작」을 은은하게 강조 (처음 할 일이 우측 상단 작은 버튼이라 놓치기 쉬웠다)
       openBtn.classList.toggle("is-nudge", isPrep && !(state.meta?.stats?.days > 0) && state.day <= 1);
     }
@@ -1792,8 +1797,9 @@ function initTycoonV2() {
       closeDayBtn.className = "tv2-btn";
       const inPrep = state.dayPhase === "prep";
       closeDayBtn.disabled = inPrep;
-      closeDayBtn.textContent = inPrep ? "영업 시작 후 조기 마감 가능" : "오늘 영업 조기 마감 (고정비는 하루치 전부)";
-      closeDayBtn.addEventListener("click", () => { if (state.dayPhase !== "prep") { closeSheet(); showLedgerModal(); } });
+      closeDayBtn.textContent = inPrep ? "영업 시작 후 조기 마감 가능"
+        : state.dayPhase === "closing" ? "정산 다시 열기" : "오늘 영업 조기 마감 (고정비는 하루치 전부)";
+      closeDayBtn.addEventListener("click", () => { closeSheet(); requestDaySettlement(); });
       actionRow.append(attBtn, closeDayBtn);
       if (canTakeLoan(state)) {
         const loanBtn = document.createElement("button");
@@ -2740,14 +2746,29 @@ function initTycoonV2() {
     syncBackdrop();
   }
 
+  function requestDaySettlement() {
+    if (ledgerOpen || noticeOpen || state.closure || state.dayPhase === "prep") return;
+    if (state.dayPhase === "closing") {
+      showLedgerModal();
+      return;
+    }
+    showNotice("영업을 종료할까요?", [
+      "남은 손님은 이용한 시간만큼 결제하고 나갑니다. 고정비는 하루치가 부과돼요.",
+    ], [
+      { label: "계속 영업", onClick: () => document.getElementById("tv2-open-shop-btn")?.focus() },
+      { label: "영업 종료", cls: "is-mint", onClick: showLedgerModal },
+    ]);
+    document.querySelector("#tv2-notice-actions button")?.focus();
+  }
+
   function showLedgerModal() {
-    if (ledgerOpen) return;
+    if (ledgerOpen || !beginDaySettlement(state)) return;
     ledgerOpen = true;
-    state.speed = 0;
     playChime("day");
-    const early = state.minutes < 24 * 60 - 1;
-    closeShop(state); // 앉아 있던 손님은 이용 시간만큼 결제
+    const early = state.minutes < dayEndMinutes(state);
     flushEvents();
+    renderGuide();
+    persistLocalSave(state);
     const sum = computeDaySummary(state);
     document.getElementById("tv2-ledger-sub").textContent =
       `${sum.season.name} ${sum.day}일차 ${early ? "조기 마감" : "영업 마감"} · 손님 ${sum.guests}명 · 평점 ${sum.reputation}`;
@@ -2827,8 +2848,8 @@ function initTycoonV2() {
     if (sum.grace.rent < 1) notes.push(["", `개업 유예: 임대료 ${Math.round(sum.grace.rent * 100)}%만 부과`]);
     if (sum.grace.fixed < 1) notes.push(["", `v3 전환 유예: 고정비 ${Math.round(sum.grace.fixed * 100)}%만 부과`]);
     if (sum.loanDeferred) notes.push(["", "오늘은 적자라 대출 상환을 하루 미뤘어요 (추가 이자 없음)"]);
-    if (sum.projectedGold < 0) notes.push(["is-warn", `정산 후 잔고 ${fmtG(sum.projectedGold)} — ${fmtG(BALANCE.debtLimit)}에 닿으면 폐업`]);
-    if (sum.closure) notes.push(["is-warn", "이대로 정산하면 부채 한도를 넘어 폐업합니다"]);
+    if (sum.exp.interest > 0) notes.push(["", `정산 후 이자 차감 전 잔고 ${fmtG(sum.beforeInterest)}를 기준으로 마이너스 이자 ${fmtG(sum.exp.interest)}가 붙어요.`]);
+    if (sum.closure) notes.push(["is-warn", `정산 후 잔고가 부채 한도 ${fmtG(BALANCE.debtLimit)} 이하라 폐업합니다.`]);
 
     const diag = el("ul", "tv2-diag");
     for (const d of sum.diagnostics) diag.append(el("li", null, d));
@@ -2842,9 +2863,37 @@ function initTycoonV2() {
     for (const [cls, text] of notes) box.append(el("p", `tv2-pl-note ${cls}`, text));
     box.append(el("h3", "tv2-section-title", "경영 진단"), diag);
 
+    const balance = el("div", "tv2-pl-col");
+    balance.append(el("h3", null, "보유 골드"));
+    const balanceRow = (label, amount, format = fmtG, cls = "tv2-pl-row") => {
+      const row = el("div", cls);
+      row.append(el("span", null, label), el("b", null, format(amount)));
+      balance.append(row);
+    };
+    if (sum.openingGold === null) {
+      balanceRow("정산 전 잔고", sum.cashBeforeSettlement);
+      if (sum.questGold) balanceRow("마감 미션 보상", sum.questGold, signedG);
+      balanceRow("정산 시 차감할 비용", -sum.remainingExpenses, signedG);
+    } else {
+      balanceRow("하루 시작 잔고", sum.openingGold);
+      balanceRow("오늘 순이익", sum.net, signedG);
+      if (sum.outsideLedger) balanceRow("장부 밖 변동 (구매·대출 등)", sum.outsideLedger, signedG);
+    }
+    if (sum.debtAdjustment) balanceRow("느긋 모드 부채 조정", sum.debtAdjustment, signedG);
+    balanceRow("정산 후 잔고", sum.projectedGold, fmtG, "tv2-pl-sum");
+    box.append(balance);
+
     document.getElementById("tv2-ledger-next").textContent = sum.closure ? "정산 확정 (폐업)" : "정산 확정 · 다음 날 준비 시작";
-    document.getElementById("tv2-ledger").hidden = false;
+    const modal = document.getElementById("tv2-ledger");
+    modal.hidden = false;
+    modal.firstElementChild.scrollTop = 0;
+    document.getElementById("tv2-ledger-close").focus({ preventScroll: true });
     renderHud();
+  }
+
+  function hideLedgerModal() {
+    ledgerOpen = false;
+    document.getElementById("tv2-ledger").hidden = true;
   }
 
   function closeCookingMinigame() {
@@ -3273,6 +3322,7 @@ function initTycoonV2() {
     // 오락기 게임 창이 열려 있으면 키 입력은 게임 몫 (Space·방향키가 사장님 이동·상호작용으로 새지 않게, ESC 는 창이 닫는다)
     if (arcadeGameOpen()) { pressedKeys.clear(); return; }
     if (e.key === "Escape") {
+      if (ledgerOpen) { e.preventDefault(); if (!e.repeat) dismissLedger(); return; }
       if (cookSession && !cookSession.done) { e.preventDefault(); closeCookingMinigame(); return; }
       if (noticeOpen && !state.closure) { e.preventDefault(); hideNotice(); return; }
       if (activeNpc) { e.preventDefault(); closeDialogue(); return; }
@@ -3367,7 +3417,7 @@ function initTycoonV2() {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
-  const isOverlayOpen = () => Boolean(activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen);
+  const isOverlayOpen = () => Boolean(activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen || (state.dayPhase === "closing" && !decoration));
 
   // 3D 카메라: 우클릭 드래그 = 소폭 회전 (브라우저 메뉴 대신)
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -3589,8 +3639,12 @@ function initTycoonV2() {
     }
   });
   document.getElementById("tv2-open-shop-btn")?.addEventListener("click", () => {
-    if (decoration || state.dayPhase !== "prep") return;
-    startBusinessDay(state);
+    if (decoration || ledgerOpen || state.closure) return;
+    if (state.dayPhase !== "prep") {
+      requestDaySettlement();
+      return;
+    }
+    if (!startBusinessDay(state).ok) return;
     playChime("level");
     persistLocalSave(state);
     renderHud();
@@ -3647,13 +3701,30 @@ function initTycoonV2() {
       flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); showNpcDialogue(activeNpc);
     }
   });
+  function dismissLedger() {
+    hideLedgerModal();
+    renderHud();
+    document.getElementById("tv2-open-shop-btn")?.focus();
+  }
+  document.getElementById("tv2-ledger-close")?.addEventListener("click", dismissLedger);
+  document.getElementById("tv2-ledger")?.addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) dismissLedger();
+  });
+  document.getElementById("tv2-ledger")?.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    e.preventDefault();
+    const close = document.getElementById("tv2-ledger-close");
+    const next = document.getElementById("tv2-ledger-next");
+    (document.activeElement === close ? next : close).focus();
+  });
   document.getElementById("tv2-ledger-next")?.addEventListener("click", () => {
-    ledgerOpen = false;
+    if (!ledgerOpen || state.dayPhase !== "closing" || state.closure) return;
+    hideLedgerModal();
     const res = completeDay(state, { nextPhase: "prep" });
-    document.getElementById("tv2-ledger").hidden = true;
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderAchvBadge(); syncCloud("save");
     if (res.closure) showClosure();
     else if (state.gold < 0) showDebtWarning();
+    else document.getElementById("tv2-open-shop-btn")?.focus();
     if (!res.closure) {
       const names = (res.absentNext || []).map((id) => STAFF_TYPES.find((s) => s.id === id)?.name).filter(Boolean);
       if (names.length) spawnFloat(400, 220, `과로로 오늘 결근: ${names.join(", ")}`, "heart");

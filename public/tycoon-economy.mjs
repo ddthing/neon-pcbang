@@ -18,8 +18,9 @@ export const EXPENSE_LABELS = {
   cogs: "매점 원가", event: "이벤트 비용", interest: "마이너스 이자", loan: "대출 상환",
 };
 
-export function freshLedger() {
+export function freshLedger(openingGold = null) {
   return {
+    openingGold, // 전날 정산 직후(또는 새 매장 개업 시) 보유 골드
     inc: { pc: 0, snack: 0, floor2: 0, tip: 0, quest: 0, other: 0 },
     exp: { rent: 0, power: 0, maint: 0, wage: 0, cogs: 0, event: 0, interest: 0, loan: 0 },
     paidLive: 0, // 영업 중 이미 골드에서 빠진 지출 (매점 원가·재고·이벤트)
@@ -221,18 +222,21 @@ export function previewBooks(state, closeQuests = []) {
 
   // 정산 후 예상 잔고 → 음수면 이자 (한도 때문에 최대 |debtLimit| × rate)
   const liveAlready = L.paidLive || 0;
-  let projected = state.gold + questGold - (expBeforeFinance - liveAlready) - exp.loan;
+  const beforeInterest = state.gold + questGold - (expBeforeFinance - liveAlready) - exp.loan;
   exp.interest = 0;
-  if (projected < 0) {
+  if (beforeInterest < 0) {
     const cap = Math.abs(BALANCE.debtLimit) * BALANCE.negInterestRate;
-    let interest = Math.min(cap, Math.round(-projected * BALANCE.negInterestRate));
+    let interest = Math.min(cap, Math.round(-beforeInterest * BALANCE.negInterestRate));
     if (hasPerk(state, "grit")) interest = Math.round(interest / 2);
     exp.interest = interest;
-    projected -= interest;
   }
 
   const expTotal = sum(exp);
   const net = incTotal - expTotal;
+  const remainingExpenses = expTotal - liveAlready;
+  const projected = Math.round(state.gold + questGold - remainingExpenses);
+  const projectedGold = state.relaxed ? Math.max(projected, BALANCE.debtLimit + 1) : projected;
+  const openingGold = Number.isFinite(L.openingGold) ? L.openingGold : null;
   const avgSat = L.satN ? Math.round(L.satSum / L.satN) : null;
   const cogsRatio = inc.snack > 0 ? exp.cogs / inc.snack : 0;
   const s = {
@@ -248,7 +252,13 @@ export function previewBooks(state, closeQuests = []) {
     questGold,
     grace: fixed.grace,
     loanDeferred,
-    projectedGold: Math.round(projected),
+    openingGold,
+    outsideLedger: openingGold === null ? null : state.gold - openingGold - sum(L.inc) + liveAlready,
+    cashBeforeSettlement: state.gold,
+    remainingExpenses,
+    beforeInterest,
+    debtAdjustment: projectedGold - projected,
+    projectedGold,
     closure: !state.relaxed && projected <= BALANCE.debtLimit,
     relaxed: Boolean(state.relaxed),
     prevNet: state.econ?.history?.length ? state.econ.history[state.econ.history.length - 1].net : null,
@@ -260,11 +270,9 @@ export function previewBooks(state, closeQuests = []) {
 /** 정산 적용: 골드 차감, 히스토리, 연속 기록, 대출 진행. 폐업 여부를 돌려줌 */
 export function applyBooks(state, s) {
   const econ = state.econ;
-  state.gold += s.questGold;
+  state.gold = s.projectedGold;
   state.totalEarned += s.questGold;
   if (state.meta?.stats) state.meta.stats.earned += s.questGold;
-  state.gold -= (s.expTotal - (state.ledger.paidLive || 0));
-  state.gold = Math.round(state.gold);
 
   if (econ.loan) {
     econ.loan.remaining -= s.exp.loan;
@@ -273,7 +281,7 @@ export function applyBooks(state, s) {
 
   econ.profitStreak = s.net > 0 ? econ.profitStreak + 1 : 0;
   if (state.gold < 0 && econ.negSinceDay == null) econ.negSinceDay = state.day;
-  econ.lowestGold = Math.min(econ.lowestGold ?? 0, state.gold);
+  econ.lowestGold = Math.min(econ.lowestGold ?? 0, state.gold - s.debtAdjustment);
   if (econ.migrationCloses != null) econ.migrationCloses += 1;
 
   econ.history.push({
@@ -287,12 +295,7 @@ export function applyBooks(state, s) {
   });
   while (econ.history.length > BALANCE.historyDays) econ.history.shift();
 
-  // 느긋 모드: 폐업이 없다. 빚은 한도 직전에서 멈춘다
-  if (state.relaxed) {
-    state.gold = Math.max(state.gold, BALANCE.debtLimit + 1);
-    return { closure: false };
-  }
-  return { closure: state.gold <= BALANCE.debtLimit };
+  return { closure: s.closure };
 }
 
 export function canTakeLoan(state) {

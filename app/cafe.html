@@ -73,7 +73,7 @@
         </div>
         <div class="tv2-ctrl-row">
           <button class="tv2-btn is-lavender tv2-floor-btn" id="tv2-floor-btn" type="button" hidden>2F 이동</button>
-          <button class="tv2-btn is-mint tv2-open-btn" id="tv2-open-shop-btn" type="button" hidden><i class="lp-icon" data-icon="play" data-s="1"></i> 영업 시작</button>
+          <button class="tv2-btn is-mint tv2-open-btn" id="tv2-open-shop-btn" type="button" hidden><span>영업 시작</span></button>
           <button class="tv2-mini-btn" id="tv2-settings-btn" type="button" title="설정 및 초기화" aria-label="설정"><i class="lp-icon" data-icon="gear" data-s="1"></i></button>
         </div>
       </div>
@@ -195,11 +195,14 @@
     </div>
 
     <div class="tv2-modal-wrap" id="tv2-ledger" hidden>
-      <div class="tv2-card tv2-modal tv2-modal-wide">
-        <h2><i class="lp-icon" data-icon="stats" data-s="1"></i> 오늘 영업 손익계산서</h2>
+      <div class="tv2-card tv2-modal tv2-modal-wide" role="dialog" aria-modal="true" aria-labelledby="tv2-ledger-title">
+        <h2 id="tv2-ledger-title"><i class="lp-icon" data-icon="stats" data-s="1"></i> 오늘 영업 손익계산서</h2>
         <p id="tv2-ledger-sub"></p>
         <div class="tv2-pl" id="tv2-ledger-grid"></div>
-        <button class="tv2-btn is-mint tv2-cta" id="tv2-ledger-next" type="button">정산 확정 · 다음 날 준비 시작</button>
+        <div class="tv2-ledger-actions">
+          <button class="tv2-btn tv2-cta" id="tv2-ledger-close" type="button">나중에</button>
+          <button class="tv2-btn is-mint tv2-cta" id="tv2-ledger-next" type="button">정산 확정 · 다음 날 준비 시작</button>
+        </div>
       </div>
     </div>
 
