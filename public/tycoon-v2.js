@@ -1635,7 +1635,10 @@ function initTycoonV2() {
         const unlockedItem = isFurnitureUnlocked(state, item);
         const card = document.createElement("div");
         card.className = "tv2-item-card" + (item.reward ? " tv2-achv-card" + (unlockedItem ? "" : " is-hidden") : "");
-        card.innerHTML = `<div class="tv2-item-head"><span>${item.name}</span><span>${item.cost}G</span></div><p>${item.desc} (+데코 ${item.decor})</p>`;
+        const chipsHtml = Array.isArray(item.stats) && item.stats.length
+          ? `<div class="tv2-stat-row">${item.stats.map((s) => `<span class="tv2-stat-chip">${s}</span>`).join("")}</div>`
+          : "";
+        card.innerHTML = `<div class="tv2-item-head"><span>${item.name}</span><span>${item.cost}G</span></div>${chipsHtml}<p>${item.desc} (+데코 ${item.decor})</p>`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn is-pink";
@@ -3277,8 +3280,8 @@ function initTycoonV2() {
       zPerf.style.height = `${pMax - pMin}%`;
       const liquid = document.createElement("div");
       liquid.className = "tv2-cook-liquid";
-      if (spec.id === "eolbaksa") liquid.style.background = "linear-gradient(180deg, #f8e185 0%, #e7b848 100%)";
-      else if (spec.id === "ashatchu") liquid.style.background = "linear-gradient(180deg, #b88462 0%, #734c3a 100%)";
+      if (spec.id === "eolbaksa" || spec.id === "energy_drink") liquid.style.background = "linear-gradient(180deg, #f8e185 0%, #e7b848 100%)";
+      else if (spec.id === "ashatchu" || spec.id === "iced_americano") liquid.style.background = "linear-gradient(180deg, #b88462 0%, #734c3a 100%)";
       cup.append(liquid, zGood, zPerf);
 
       const meta = document.createElement("div");

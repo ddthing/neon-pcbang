@@ -111,9 +111,9 @@ export const BALANCE = Object.freeze({
     // (scripts/sim-balance.mjs noise, 8시드 × 7일 합계. 0.72 일 땐 +2.4%로 설계 목표 +6~10%에 못 미쳤다)
     complaintFeeMult: 0.6,
   },
-  /** 소음 관련 가구 일일 유지비 (P&L exp.maint / exp.power) */
-  furnitureUpkeep: { partition: 6, partition2: 6, sound_panel: 10 },
-  furniturePower: { white_noise: 6 },
+  /** 소음·기능성 가구 일일 유지비 (P&L exp.maint / exp.power) */
+  furnitureUpkeep: { partition: 6, partition2: 6, sound_panel: 10, self_ramen: 6, massage_chair: 5 },
+  furniturePower: { white_noise: 6, air_purifier: 4, neon_sign: 5 },
 
   // ── 요금제 ────────────────────────────────────────────
   pricing: {

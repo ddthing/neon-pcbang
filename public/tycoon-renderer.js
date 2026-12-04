@@ -1515,20 +1515,20 @@ function trafficCone(b, x, z) {
 }
 
 /** 배치 가구 (FURNITURE_CATALOG) 로우폴리 모형 */
-function positionedFurniture(b, def, tx, ty, rot, mat = "std", pick = null) {
+function positionedFurniture(b, def, tx, ty, rot, mat = "std", pick = null, seasonIdx = 0) {
   const { w, h } = furnitureFootprint(def, rot);
   const cx = SX((tx + w / 2) * TILE), cz = SZ((ty + h / 2) * TILE);
   compose(_root, cx, 0, cz, 1, 1, 1, furnitureRotation(rot) * Math.PI / 2);
   b.parent = _root;
   b.furniturePick = pick;
   b.furnitureGhost = mat === "ghost";
-  furnitureModel(b, def.id, 0, 0, def.w, def.h, mat);
+  furnitureModel(b, def.id, 0, 0, def.w, def.h, mat, seasonIdx);
   b.parent = null;
   b.furniturePick = null;
   b.furnitureGhost = false;
 }
 
-function furnitureModel(b, itemId, cx, cz, w, d, mat = "std") {
+function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   const M = mat;
   const P = mat === "std" ? "plush" : mat;
   switch (itemId) {
@@ -1621,6 +1621,64 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std") {
       b.add("cyl", P, PALETTE.cream, cx, 0.2, cz, 0.6, 0.4, 0.6);
       b.add("cyl", P, PALETTE.lavender, cx, 0.42, cz, 0.5, 0.06, 0.5);
       break;
+    case "charger_station":
+      if (M === "std") softShadow(b, cx, cz, 0.9, 0.9);
+      boxAt(b, PALETTE.cream, cx, cz, 0.72, 1.35, 0.64, 0, 0, null, M);
+      b.add("box", M === "std" ? "glow" : M, PALETTE.mint, cx, 0.96, cz + 0.33, 0.48, 0.28, 0.02);
+      for (let i = 0; i < 3; i++) b.add("cyl", P, PALETTE.butter, cx - 0.16 + i * 0.16, 0.56, cz + 0.33, 0.08, 0.18, 0.08);
+      break;
+    case "air_purifier":
+      if (M === "std") softShadow(b, cx, cz, 0.85, 0.85);
+      b.add("cyl", P, PALETTE.cream, cx, 0.52, cz, 0.68, 1.04, 0.68);
+      b.add("disc", M === "std" ? "glow" : M, "#BFE6F5", cx, 1.05, cz, 0.52, 0.04, 0.52);
+      b.add("ring", P, PALETTE.mint, cx, 0.56, cz + 0.34, 0.36, 0.36, 0.24);
+      break;
+    case "self_ramen":
+      if (M === "std") softShadow(b, cx, cz, 1.0, 1.3);
+      boxAt(b, PALETTE.cream, cx, cz, 0.86, 0.9, d * 0.84, 0, 0, null, M);
+      b.add("box", P, "#F4A7B9", cx, 1.05, cz - 0.16, 0.72, 0.42, 0.52);
+      b.add("cyl", M === "std" ? "glow" : M, "#FFD166", cx, 1.1, cz + 0.22, 0.34, 0.12, 0.34);
+      break;
+    case "massage_chair":
+      if (M === "std") softShadow(b, cx, cz, 1.5, 1.5);
+      b.add("box", P, "#DFD2EC", cx, 0.38, cz + 0.12, 1.35, 0.48, 1.05);
+      b.add("box", P, "#C8B6E2", cx, 0.86, cz - 0.36, 1.28, 0.85, 0.42, 0, -0.25);
+      b.add("box", P, PALETTE.cream, cx, 0.22, cz + 0.68, 1.1, 0.26, 0.42);
+      break;
+    case "neon_sign":
+      if (M === "std") softShadow(b, cx, cz, 1.5, 0.8);
+      boxAt(b, PALETTE.plum, cx, cz, w * 0.88, 1.65, 0.26, 0, 0, null, M);
+      b.add("box", M === "std" ? "glow" : M, "#F4C2D7", cx, 1.25, cz + 0.15, w * 0.74, 0.22, 0.03);
+      b.add("box", M === "std" ? "glow" : M, "#B8E0D2", cx, 0.95, cz + 0.15, w * 0.62, 0.16, 0.03);
+      break;
+    case "figure_case":
+      if (M === "std") softShadow(b, cx, cz, 0.95, 1.35);
+      boxAt(b, PALETTE.woodWarm, cx, cz, 0.82, 1.68, d * 0.82, 0, 0, null, M);
+      b.add("box", M === "std" ? "glass" : M, "#DFF3FB", cx, 0.94, cz + 0.04, 0.68, 1.2, d * 0.7);
+      for (let i = 0; i < 3; i++) b.add("ball", P, [PALETTE.pink, PALETTE.butter, PALETTE.mint][i], cx - 0.15 + i * 0.15, 0.56 + (i % 2) * 0.42, cz + 0.08, 0.2, 0.24, 0.2);
+      break;
+    case "cat_tower":
+      if (M === "std") softShadow(b, cx, cz, 1.5, 1.5);
+      b.add("box", P, PALETTE.woodWarm, cx, 0.16, cz, 1.35, 0.32, 1.35);
+      b.add("cyl", P, PALETTE.cream, cx - 0.24, 0.7, cz, 0.26, 0.9, 0.26);
+      b.add("cyl", P, PALETTE.cream, cx + 0.28, 0.52, cz + 0.16, 0.24, 0.56, 0.24);
+      b.add("disc", P, PALETTE.pink, cx - 0.24, 1.18, cz, 0.72, 0.1, 0.72);
+      b.add("ball", P, "#F5DFC6", cx - 0.24, 1.36, cz, 0.34, 0.26, 0.32); // 상주 고양이
+      b.add("ball", P, "#F5DFC6", cx - 0.14, 1.5, cz + 0.12, 0.22, 0.2, 0.22);
+      break;
+    case "season_prop": {
+      if (M === "std") softShadow(b, cx, cz, 0.85, 0.85);
+      const sCol = ["#F4B5C8", "#8FC9E6", "#E59D6C", "#8CC29E"][seasonIdx % 4];
+      b.add("cyl", P, PALETTE.woodDeep, cx, 0.28, cz, 0.54, 0.56, 0.54);
+      if (seasonIdx % 4 === 3) {
+        b.add("cone", P, sCol, cx, 0.96, cz, 0.72, 0.96, 0.72);
+        b.add("ball", M === "std" ? "glow" : M, PALETTE.butter, cx, 1.48, cz, 0.16, 0.16, 0.16);
+      } else {
+        b.add("cyl", P, PALETTE.woodWarm, cx, 0.66, cz, 0.12, 0.5, 0.12);
+        b.add("ball", P, sCol, cx, 1.04, cz, 0.74, 0.58, 0.74);
+      }
+      break;
+    }
     default:
       boxAt(b, PALETTE.lavender, cx, cz, w * 0.8, 0.6, d * 0.8, 0, 0, null, M);
   }
@@ -3308,12 +3366,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", toFloor === 2 ? PALETTE.mint : PALETTE.lavender, sx + 1.05, 1.0, sz, 0.1, 0.1, 1.9, 0, 0.35);
   }
 
-  function placedFurniture(b, state, movingUid) {
+  function placedFurniture(b, state, movingUid, seasonIdx = 0) {
     for (const f of state.placedFurniture || []) {
       if (f.uid === movingUid) continue;
       const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
       if (!def) continue;
-      positionedFurniture(b, def, f.tx, f.ty, f.rot, "std", { kind: "furniture", uid: f.uid });
+      positionedFurniture(b, def, f.tx, f.ty, f.rot, "std", { kind: "furniture", uid: f.uid }, seasonIdx);
     }
   }
 
@@ -3399,7 +3457,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       shellWalls(b, phase, state.shopName || "", preview && preview.areaId === null ? preview.styleId : wallOf(state));
       seatsAndZones(b, state, unlockedSet, phase === "night");
       lobbyProps(b, state);
-      placedFurniture(b, state, movingUid);
+      placedFurniture(b, state, movingUid, state.seasonIndex || 0);
     }
     staticBatch.end();
     layerStats.staticBuilds += 1;
@@ -3618,7 +3676,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${[...unlockedSet].sort().join(",")}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${JSON.stringify(state.interior?.floors || {})}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${[...unlockedSet].sort().join(",")}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${JSON.stringify(state.interior?.floors || {})}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 배경 톤 (낮 / 노을 / 밤 / 정전 — 순흑 금지)
@@ -3802,14 +3860,21 @@ export function createTycoonRenderer(canvas, opts = {}) {
         if (!def) continue;
         const { w, h } = furnitureFootprint(def, f.rot);
         const sel = f.uid === selectedFurnitureUid;
-        b.add("box", "ghost", sel ? "#F7D478" : "#B8E0D2", SX((f.tx + w / 2) * TILE), sel ? 0.055 : 0.045, SZ((f.ty + h / 2) * TILE), w + 0.14, sel ? 0.05 : 0.03, h + 0.14);
+        const rx = SX((f.tx + w / 2) * TILE), rz = SZ((f.ty + h / 2) * TILE);
+        b.add("box", "ghost", sel ? "#F7D478" : "#B8E0D2", rx, sel ? 0.055 : 0.045, rz, w + 0.14, sel ? 0.05 : 0.03, h + 0.14);
+        if (sel && def.radiusTiles && !furnitureDraft) {
+          b.add("disc", "ghost", "#B8E0D2", rx, 0.042, rz, def.radiusTiles * 2, 0.01, def.radiusTiles * 2);
+        }
       }
       if (furnitureDraft) {
         const { def, tx, ty, rot, valid } = furnitureDraft;
         const { w, h } = furnitureFootprint(def, rot);
         const cx = SX((tx + w / 2) * TILE), cz = SZ((ty + h / 2) * TILE);
         b.add("box", "ghost", valid ? "#84C99B" : "#EB7680", cx, 0.05, cz, w, 0.06, h);
-        positionedFurniture(b, def, tx, ty, rot, "ghost");
+        if (def.radiusTiles) {
+          b.add("disc", "ghost", valid ? "#B8E0D2" : "#F5B8CC", cx, 0.042, cz, def.radiusTiles * 2, 0.01, def.radiusTiles * 2);
+        }
+        positionedFurniture(b, def, tx, ty, rot, "ghost", null, state.seasonIndex || 0);
       }
     }
 

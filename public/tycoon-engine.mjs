@@ -186,15 +186,24 @@ export const FURNITURE_CATALOG = [
   // ── 업적 보상 기능성 가구 (meta.unlocks.furniture 에 있어야 배치 가능) ──
   { id: "induction", name: "업소용 인덕션", category: "prop", cost: 220, decor: 4, w: 1, h: 1, reward: true, desc: "불조절·붓기 조리의 GOOD 구간이 넓어져요 (+6)" },
   { id: "golden_ladle", name: "황금 국자", category: "prop", cost: 150, decor: 6, w: 1, h: 1, reward: true, desc: "PERFECT 구간 +4, 3콤보 제한시간 +0.4초" },
-  { id: "pro_cooler", name: "고성능 쿨러", category: "prop", cost: 260, decor: 3, w: 1, h: 1, reward: true, desc: "놓인 구역의 블루스크린 확률 −40%" },
-  { id: "self_kiosk", name: "셀프 키오스크", category: "prop", cost: 320, decor: 6, w: 1, h: 2, reward: true, desc: "주문 대기로 깎이는 만족도 −20%" },
-  { id: "red_carpet", name: "VIP 레드카펫", category: "rug", cost: 300, decor: 30, w: 2, h: 2, reward: true, desc: "고급스러운 레드카펫 (인테리어 +30)" },
-  { id: "rest_sofa", name: "휴게실 소파", category: "prop", cost: 240, decor: 12, w: 2, h: 1, reward: true, desc: "배치하면 알바 피로 회복 속도 ×2" },
-  { id: "sound_panel", name: "흡음 패널", category: "prop", cost: 200, decor: 6, w: 1, h: 2, reward: true, desc: "3타일 안 구역의 소음 방출 −1 · 유지비 10G/일" },
+  { id: "pro_cooler", name: "고성능 쿨러", category: "prop", cost: 260, decor: 3, w: 1, h: 1, radiusTiles: 4, reward: true, stats: ["반경 4칸", "고장 −40%"], desc: "놓인 구역의 블루스크린 확률 −40%" },
+  { id: "self_kiosk", name: "셀프 키오스크", category: "prop", cost: 320, decor: 6, w: 1, h: 2, reward: true, stats: ["주문대기 −20%"], desc: "주문 대기로 깎이는 만족도 −20%" },
+  { id: "red_carpet", name: "VIP 레드카펫", category: "rug", cost: 300, decor: 30, w: 2, h: 2, reward: true, stats: ["데코 +30"], desc: "고급스러운 레드카펫 (인테리어 +30)" },
+  { id: "rest_sofa", name: "휴게실 소파", category: "prop", cost: 240, decor: 12, w: 2, h: 1, reward: true, stats: ["피로회복 ×2"], desc: "배치하면 알바 피로 회복 속도 ×2" },
+  { id: "sound_panel", name: "흡음 패널", category: "prop", cost: 200, decor: 6, w: 1, h: 2, radiusTiles: 3, reward: true, stats: ["반경 3칸", "소음 −1", "유지 10G"], desc: "3타일 안 구역의 소음 방출 −1 · 유지비 10G/일" },
   // ── Phase 2 소음 대응 가구 ──
-  { id: "partition", name: "방음 파티션", category: "prop", cost: 140, decor: 2, w: 1, h: 2, absorb: 0.45, desc: "두 구역 사이에 두면 소음 45% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
-  { id: "partition2", name: "방음 파티션 II", category: "prop", cost: 260, decor: 4, w: 1, h: 2, absorb: 0.65, reward: true, desc: "소음 65% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
-  { id: "white_noise", name: "화이트노이즈 기계", category: "prop", cost: 120, decor: 2, w: 1, h: 1, desc: "놓인 구역의 소음 허용치 +1 · 전기 +6G/일" },
+  { id: "partition", name: "방음 파티션", category: "prop", cost: 140, decor: 2, w: 1, h: 2, absorb: 0.45, radiusTiles: 3, stats: ["소음흡수 45%", "유지 6G"], desc: "두 구역 사이에 두면 소음 45% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
+  { id: "partition2", name: "방음 파티션 II", category: "prop", cost: 260, decor: 4, w: 1, h: 2, absorb: 0.65, radiusTiles: 3, reward: true, stats: ["소음흡수 65%", "유지 6G"], desc: "소음 65% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
+  { id: "white_noise", name: "화이트노이즈 기계", category: "prop", cost: 120, decor: 2, w: 1, h: 1, radiusTiles: 4, stats: ["소음허용 +1", "전기 6G"], desc: "놓인 구역의 소음 허용치 +1 · 전기 +6G/일" },
+  // ── D-2 기능성 아이템 & D-1 인테리어 소품 ──
+  { id: "charger_station", name: "충전기 대여함", category: "prop", cost: 120, decor: 5, w: 1, h: 1, stats: ["대여 +5G", "유지 0G"], desc: "퇴장 손님 35%가 대여 이용 (+5G 패시브 수익)" },
+  { id: "air_purifier", name: "공기청정기", category: "prop", cost: 180, decor: 8, w: 1, h: 1, radiusTiles: 4, stats: ["반경 4칸", "오염 −35%", "전기 4G"], desc: "주변 좌석 오염 속도 35% 감소" },
+  { id: "self_ramen", name: "셀프 라면 조리기", category: "prop", cost: 340, decor: 6, w: 1, h: 2, stats: ["라면 자동", "가격 0.75×", "유지 6G"], desc: "컵라면 8초 대기 시 자동 서빙 (0.75배 수익)" },
+  { id: "massage_chair", name: "안마의자석", category: "prop", cost: 420, decor: 14, w: 2, h: 2, radiusTiles: 3, stats: ["반경 3칸", "요금 +12%", "만족 +4"], desc: "주변 좌석 요금 +12%(최대 +24%) · 만족도 +4" },
+  { id: "neon_sign", name: "RGB 네온 간판", category: "prop", cost: 220, decor: 18, w: 2, h: 1, stats: ["데코 +18", "야간유입 +10%", "전기 5G"], desc: "18시 이후 손님 유입 +10% (최대 +20%)" },
+  { id: "figure_case", name: "피규어 진열장", category: "prop", cost: 260, decor: 22, w: 1, h: 2, radiusTiles: 4, stats: ["반경 4칸", "게이머 만족 +6"], desc: "주변 학생·게이머 손님 만족도 +6" },
+  { id: "cat_tower", name: "상주 고양이·캣타워", category: "prop", cost: 300, decor: 26, w: 2, h: 2, radiusTiles: 5, stats: ["반경 5칸", "만족 +3", "팁 +8%"], desc: "주변 만족도 +3 · 팁 확률 +8%" },
+  { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "현재 계절 모습으로 바뀌며 제철 데코 +10" },
 ];
 
 export function isFurnitureUnlocked(state, itemOrId) {
@@ -263,6 +272,24 @@ export const RECIPES = [
     desc: "히든 업적으로만 얻는 심야 한정 비밀 레시피",
     cookMode: "timing", cookIcon: "bowl", cookHint: "새벽 감성 황금 불조절에 멈추세요!",
     cookSpeed: 0.90, perfectRange: [39, 61], goodRange: [27, 73],
+  },
+  {
+    id: "winter_hotteok", name: "겨울 호떡·붕어빵", unlockCost: 360, basePrice: 38, baseExp: 17,
+    desc: "따끈한 겨울 길거리 간식 콤보 (겨울 주문율↑)",
+    cookMode: "sequence", cookIcon: "fish", cookHint: "3단계 순서를 눌러 따끈하게 구워 내세요!",
+    cookSteps: [["mix", "반죽"], ["pudding", "꿀소"], ["fire", "굽기"]], cookTimeLimit: 8,
+  },
+  {
+    id: "energy_drink", name: "에너지드링크", unlockCost: 180, basePrice: 28, baseExp: 13,
+    desc: "심야·게이머 손님이 즐겨 찾는 각성 드링크",
+    cookMode: "pour", cookIcon: "bolt", cookHint: "황금 눈금선에 맞춰 떼세요!",
+    cookSpeed: 0.60, perfectRange: [70, 84], goodRange: [54, 92],
+  },
+  {
+    id: "iced_americano", name: "아이스 아메리카노", unlockCost: 150, basePrice: 26, baseExp: 12,
+    desc: "낮 시간대 대학생·직장인 필수 시원한 아아",
+    cookMode: "pour", cookIcon: "coffee", cookHint: "얼음 컵 황금 라인에 맞춰 떼세요!",
+    cookSpeed: 0.58, perfectRange: [70, 84], goodRange: [54, 92],
   },
 ];
 
@@ -582,10 +609,29 @@ export function computeDecorScore(state) {
   let score = 0;
   for (const p of state.placedFurniture || []) {
     const def = FURNITURE_CATALOG.find((f) => f.id === p.itemId);
-    if (def) score += def.decor;
+    if (!def) continue;
+    score += def.decor;
+    if (p.itemId === "season_prop") score += 10;
   }
   // 바닥재·벽지 (tycoon-interior.mjs)
   return score + interiorDecor(state);
+}
+
+/** 반경 내 특정 기능성/장식 가구 개수 */
+export function furnitureNearSeat(state, seat, itemId) {
+  if (!seat || !(state?.placedFurniture?.length)) return 0;
+  const def = FURNITURE_CATALOG.find((f) => f.id === itemId);
+  if (!def) return 0;
+  const maxPx = (def.radiusTiles || 4) * TILE;
+  let count = 0;
+  for (const f of state.placedFurniture) {
+    if (f.itemId !== itemId) continue;
+    const { w, h } = furnitureFootprint(def, f.rot);
+    const fx = (f.tx + w / 2) * TILE;
+    const fy = (f.ty + h / 2) * TILE;
+    if (Math.hypot(seat.x - fx, seat.y - fy) <= maxPx) count += 1;
+  }
+  return count;
 }
 
 export function reputationFactors(state) {
@@ -876,7 +922,7 @@ function customerAt(state, seatId) {
 
 const clampSat = (v) => Math.max(0, Math.min(100, v));
 
-export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.now(), cookQuality = "good", skipMove = false } = {}) {
+export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.now(), cookQuality = "good", skipMove = false, autoPriceMult = 1 } = {}) {
   const ss = state.seatStates[seatId];
   const seat = getSeatDef(seatId);
   if (!ss || !seat) return { ok: false };
@@ -905,7 +951,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     const price = recipeSellPrice(rec, rLv);
     const setMult = ss.set ? BALANCE.snack.setDiscount : 1;
     const buildMult = hasPerk(state, "ramenhouse") ? BALANCE.builds.ramenhouse.snack : 1;
-    const gold = Math.max(1, Math.round(price * setMult * vipMult * regMult * comboMult * qDef.mult * buildMult));
+    const gold = Math.max(1, Math.round(price * setMult * vipMult * regMult * comboMult * qDef.mult * buildMult * autoPriceMult));
     const { cost: cogs } = orderCost(state, rec.id, price);
     const hearts = Math.max(0, (ss.vip ? 9 : 4) + qDef.bonusHearts);
     const wasSet = Boolean(ss.set);
@@ -913,6 +959,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     ss.recipeId = null;
     ss.vip = false;
     ss.set = false;
+    ss.orderWaitSec = 0;
     state.ledger.served += 1;
     state.stats.served += 1;
     state.meta.stats.served += 1;
@@ -943,8 +990,8 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
       }
     }
     const comboSuffix = !byStaff && state.combo >= 2 ? ` (${state.combo}콤보)` : "";
-    const qualityPrefix = qDef.id === "perfect" ? "PERFECT " : qDef.id === "miss" ? "살짝 탐 " : "";
-    award(state, { gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: byStaff ? `+${gold}G` : `${qualityPrefix}+${gold}G${comboSuffix}`, icon: byStaff ? "bowl" : ({ perfect: "sparkle", good: "check", miss: "poof" })[qDef.id], sound: qDef.sound, fx: "coin", auto: byStaff });
+    const qualityPrefix = autoPriceMult < 1 ? "셀프 조리 " : qDef.id === "perfect" ? "PERFECT " : qDef.id === "miss" ? "살짝 탐 " : "";
+    award(state, { gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: autoPriceMult < 1 ? `셀프 +${gold}G` : byStaff ? `+${gold}G` : `${qualityPrefix}+${gold}G${comboSuffix}`, icon: byStaff ? "bowl" : ({ perfect: "sparkle", good: "check", miss: "poof" })[qDef.id], sound: qDef.sound, fx: "coin", auto: byStaff });
     payLive(state, "cogs", cogs);
     let tip = 0;
     if (!byStaff && qDef.id === "perfect") {
@@ -1167,7 +1214,9 @@ export function buyNeighborSnack(state, cost = 20) {
 }
 
 function rollCheckoutTip(state, c, sat) {
-  if (sat < BALANCE.tip.satThreshold || Math.random() >= BALANCE.tip.chance || c.specGap || hasPerk(state, "turnover")) return;
+  const seat = c?.seatId ? getSeatDef(c.seatId) : null;
+  const catTipBonus = (seat && furnitureNearSeat(state, seat, "cat_tower") > 0) || (state.placedFurniture || []).some((f) => f.itemId === "cat_tower") ? 0.08 : 0;
+  if (sat < BALANCE.tip.satThreshold || Math.random() >= (BALANCE.tip.chance + catTipBonus) || c.specGap || hasPerk(state, "turnover")) return;
   const managerLv = state.staffHired?.dog_manager || 0;
   const personaTip = (CUSTOMER_PERSONAS[c.persona]?.tipMult || 1)
     * (CROWDS[c.crowd]?.tip || 1)
@@ -1650,7 +1699,9 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
   const hours = (billedSec * BALANCE.gameMinPerSec) / 60;
   const rate = BALANCE.zoneHourlyRate[seat.zoneId] || 10;
   const noiseMult = c.noiseHit ? (BALANCE.noise.complaintFeeMult ?? 1) : 1;
-  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c) * noiseMult * (c.fitFee || 1));
+  const massageCount = furnitureNearSeat(state, seat, "massage_chair");
+  const massageMult = 1 + Math.min(0.24, massageCount * 0.12);
+  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c) * noiseMult * (c.fitFee || 1) * massageMult);
   const pendingNeed = ss?.need || null;
   const peak = isPeakTime(state.minutes);
   let fee = fullFee;
@@ -1678,8 +1729,12 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
     ss.vip = false;
     ss.progress = 0;
     const firstDays = state.econ.openDay !== null && state.day - state.econ.openDay < 3;
-    ss.dirty = Math.random() < (firstDays ? 0.4 : 0.65);
+    const purifierCut = furnitureNearSeat(state, seat, "air_purifier") > 0 ? 0.65 : 1;
+    ss.dirty = Math.random() < (firstDays ? 0.4 : 0.65) * purifierCut;
     ss.dirtyAt = ss.dirty ? (state.minutes || 0) : 0;
+  }
+  if (!walkedOut && fee > 0 && (state.placedFurniture || []).some((f) => f.itemId === "charger_station") && Math.random() < 0.35) {
+    award(state, { gold: 5, inc: "other", x: seat.x, y: seat.y - 34, text: "충전 +5G", icon: "bolt", sound: "coin", auto: true });
   }
 
   // 초반 수동 정산 모드(키오스크·매니저 미보유) && 정상 과금 시 카운터로 걸어가 계산 대기 (satSum은 정산 완료 시 반영)
@@ -1937,6 +1992,11 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         c.specGap = fit.specGap;
         c.fitFee = fit.fee;
         c.bsMult = fit.bluescreen;
+        if (furnitureNearSeat(state, seat, "massage_chair") > 0) bumpSat(state, c, "decor", 4);
+        if (furnitureNearSeat(state, seat, "cat_tower") > 0) bumpSat(state, c, "decor", 3);
+        if ((c.crowd === "student" || c.crowd === "univ" || c.persona === "pro_gamer") && furnitureNearSeat(state, seat, "figure_case") > 0) {
+          bumpSat(state, c, "decor", 6);
+        }
         const tier = Math.max(1, Math.min(3, state.zonePcTier[seat.zoneId] || 1));
         const nightMult = isNight(state) ? BALANCE.night.powerMult : 1;
         accrue(state, "power", powerPerSession(state, tier) * nightMult * fx.powerMult);
@@ -1958,11 +2018,16 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       if (ss) {
         ss.progress = Math.min(1, c.elapsed / c.stayDuration);
         if (ss.need === "order" && !bossServingOrder) {
+          ss.orderWaitSec = (ss.orderWaitSec || 0) + effDt;
           const catEnRoute = (state.staffEntities || []).some(
             (stf) => stf.type === "cat_server" && stf.targetSeatId === seat.id && !isAbsent(state, "cat_server") && onShift(state, "cat_server"),
           );
-          const orderDecayScale = catEnRoute ? 0.35 : 1;
-          bumpSat(state, c, "order", -BALANCE.sat.neglectPer5Min.order * kioskCut * orderDecayScale * (gameMin / 5));
+          if (ss.recipeId === "cup_ramen" && !catEnRoute && ss.orderWaitSec >= 8 && (state.placedFurniture || []).some((f) => f.itemId === "self_ramen")) {
+            resolveSeatAction(state, seat.id, { byStaff: true, now, cookQuality: "good", autoPriceMult: 0.75 });
+          } else {
+            const orderDecayScale = catEnRoute ? 0.35 : 1;
+            bumpSat(state, c, "order", -BALANCE.sat.neglectPer5Min.order * kioskCut * orderDecayScale * (gameMin / 5));
+          }
         } else if (ss.need === "repair" && !repairPaused) bumpSat(state, c, "repair", -BALANCE.sat.neglectPer5Min.repair * (gameMin / 5));
         // 세트 메뉴 후속 주문
         if (c.followUp && !ss.need && c.elapsed >= c.followUp.at && c.elapsed < c.stayDuration * 0.9) {

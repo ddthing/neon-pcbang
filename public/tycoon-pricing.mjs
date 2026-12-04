@@ -103,6 +103,10 @@ export function spawnRateMult(state, unlockedZoneIds, extra = 1) {
   }
   // v4: 경쟁점 점유율, 플레이 방식 특성
   mult *= rivalSpawnMult(state);
+  if (state.minutes >= 18 * 60) {
+    const neonCount = (state.placedFurniture || []).filter((f) => f.itemId === "neon_sign").length;
+    if (neonCount > 0) mult *= 1 + Math.min(0.2, neonCount * 0.1);
+  }
   if (hasPerk(state, "premium")) mult *= BALANCE.builds.premium.spawn;
   if (hasPerk(state, "turnover")) mult *= BALANCE.builds.turnover.spawn;
   return mult * extra;

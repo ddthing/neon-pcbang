@@ -7,8 +7,8 @@ const K = () => BALANCE.snack;
 
 export const RECIPE_CATEGORY = {
   cup_ramen: "noodle", jjagyechi: "noodle", chicken_mayo: "noodle", night_ramen: "noodle",
-  iced_tea: "drink", eolbaksa: "drink", ashatchu: "drink",
-  bungeoppang: "dessert", seasonal_special: "dessert",
+  iced_tea: "drink", eolbaksa: "drink", ashatchu: "drink", energy_drink: "drink", iced_americano: "drink",
+  bungeoppang: "dessert", seasonal_special: "dessert", winter_hotteok: "dessert",
 };
 export const CATEGORY_LABELS = { noodle: "면·밥", drink: "음료", dessert: "디저트 (당일 폐기)" };
 
@@ -16,6 +16,7 @@ export const SET_MENUS = [
   { id: "set_ramen_tea", name: "라면 + 아이스티", a: "cup_ramen", b: "iced_tea" },
   { id: "set_jjagye_energy", name: "짜계치 + 얼박사", a: "jjagyechi", b: "eolbaksa" },
   { id: "set_bungeo_coffee", name: "붕어빵 + 아샷추", a: "bungeoppang", b: "ashatchu" },
+  { id: "set_hotteok_americano", name: "호떡·붕어빵 + 아아", a: "winter_hotteok", b: "iced_americano" },
 ];
 
 export function freshSnack() {
@@ -104,6 +105,10 @@ export function recipeWeight(state, recipeId, { heatwave = false, budgetSnacks =
   }
   if (heatwave && RECIPE_CATEGORY[recipeId] === "drink") w *= K().heatwaveDrink;
   if (budgetSnacks && (recipeId === "cup_ramen" || recipeId === "iced_tea")) w *= 1.6;
+  const seasonIdx = (state.seasonIndex || 0) % 4;
+  if (recipeId === "winter_hotteok" && seasonIdx === 3) w *= 1.35;
+  if (recipeId === "energy_drink" && (state.minutes || 0) >= 19 * 60) w *= 1.35;
+  if (recipeId === "iced_americano" && (state.minutes || 0) >= 10 * 60 && (state.minutes || 0) < 17 * 60) w *= 1.3;
   return w;
 }
 
