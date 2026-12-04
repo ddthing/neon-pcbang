@@ -253,6 +253,11 @@ export function previewBooks(state, closeQuests = []) {
   exp.power = Math.round((L.exp.power || 0) * fixed.grace.fixed) + fixed.powerBase;
   exp.maint = fixed.maint;
   exp.wage = fixed.wage;
+  let wageWaiverAmt = 0;
+  if (state.ads?.buffs?.wageWaiverDay === state.day && exp.wage > 0) {
+    wageWaiverAmt = Math.min(150, exp.wage);
+    exp.wage -= wageWaiverAmt;
+  }
 
   const incTotal = sum(inc);
   const expBeforeFinance = sum({ ...exp, interest: 0, loan: 0 });
@@ -276,6 +281,11 @@ export function previewBooks(state, closeQuests = []) {
     let interest = Math.min(cap, Math.round(-beforeInterest * BALANCE.negInterestRate));
     if (hasPerk(state, "grit")) interest = Math.round(interest / 2);
     exp.interest = interest;
+  }
+  let interestWaiverAmt = 0;
+  if (state.ads?.buffs?.interestWaiverDay === state.day && exp.interest > 0) {
+    interestWaiverAmt = Math.min(50, exp.interest);
+    exp.interest -= interestWaiverAmt;
   }
 
   const expTotal = sum(exp);
@@ -310,6 +320,8 @@ export function previewBooks(state, closeQuests = []) {
     rentDiscountAmt: fixed.rentDiscountAmt || 0,
     powerFactors: fixed.powerFactors,
     powerDiscountAmt: fixed.powerDiscountAmt || 0,
+    wageWaiverAmt,
+    interestWaiverAmt,
     paidLive: liveAlready,
     loanDeferred,
     openingGold,

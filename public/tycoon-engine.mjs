@@ -23,6 +23,7 @@ import {
   rollArrival, seatAffinity, seatFit, partRate, marketOvernight, bumpSat,
 } from "./tycoon-market.mjs";
 import { freshRival, rivalOvernight, rivalMatch, RIVAL } from "./tycoon-rival.mjs";
+import { freshAdState, resetDailyAdBuffs } from "./tycoon-ads.mjs";
 import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -310,15 +311,18 @@ export function getCookingSpecFor(state, recipeId) {
   const base = getCookingSpec(recipeId);
   const induction = hasPlaced(state, "induction");
   const ladle = hasPlaced(state, "golden_ladle");
-  if (!induction && !ladle) return base;
+  const cookBoost = state?.ads?.buffs?.cookBoostDay === state?.day;
+  if (!induction && !ladle && !cookBoost) return base;
   const spec = { ...base };
   if (spec.goodRange && spec.perfectRange) {
-    const gPad = induction ? 3 : 0;
-    const pPad = ladle ? 2 : 0;
+    const gPad = (induction ? 3 : 0) + (cookBoost ? 6 : 0);
+    const pPad = (ladle ? 2 : 0) + (cookBoost ? 4 : 0);
     spec.goodRange = [Math.max(0, base.goodRange[0] - gPad), Math.min(100, base.goodRange[1] + gPad)];
     spec.perfectRange = [Math.max(0, base.perfectRange[0] - pPad), Math.min(100, base.perfectRange[1] + pPad)];
   }
-  if (spec.cookMode === "sequence" && ladle) spec.cookTimeLimit = (base.cookTimeLimit || 3.4) + 0.4;
+  if (spec.cookMode === "sequence" && (ladle || cookBoost)) {
+    spec.cookTimeLimit = (base.cookTimeLimit || 3.4) + (ladle ? 0.4 : 0) + (cookBoost ? 0.5 : 0);
+  }
   return spec;
 }
 
@@ -569,6 +573,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     market: freshMarket(district),
     rival: freshRival(1),
     relaxed: Boolean(relaxed),
+    ads: freshAdState(1),
   };
   ensureMeta(state);
   ensureMarket(state);
@@ -2554,6 +2559,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   const snackNight = snackOvernight(state);
 
   state.day += 1;
+  resetDailyAdBuffs(state);
   state.firedWageToday = 0;
   for (const [k, d] of Object.entries(state.staffFiredToday || {})) {
     if (d < state.day) delete state.staffFiredToday[k];

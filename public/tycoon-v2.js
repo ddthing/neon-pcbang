@@ -43,6 +43,9 @@ import {
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList,
 } from "./tycoon-market.mjs";
 import { RIVAL, rivalInfo, startCampaign } from "./tycoon-rival.mjs";
+import {
+  AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
+} from "./tycoon-ads.mjs";
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus } from "./tycoon-guide.mjs";
 import {
   FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
@@ -1744,7 +1747,11 @@ function initTycoonV2() {
 
       const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), state.activeFloor === 2);
       decoBtn.dataset.guide = "decor";
-      body.append(decoBtn, zHead, zNote, zGrid, eHead, eGrid);
+      const adEntryBtn = mkBtn("광고 보고 혜택", "", () => { activeTab = null; openSheet("ads"); });
+      const topBuildRow = document.createElement("div");
+      topBuildRow.className = "tv2-row";
+      topBuildRow.append(decoBtn, adEntryBtn);
+      body.append(topBuildRow, zHead, zNote, zGrid, eHead, eGrid);
       renderNoisePanel(body);
       renderInteriorShop(body);
       body.append(fHead, fGrid);
@@ -2101,7 +2108,12 @@ function initTycoonV2() {
       closeDayBtn.textContent = inPrep ? "영업 시작 후 조기 마감 가능"
         : state.dayPhase === "closing" ? "정산 다시 열기" : "오늘 영업 조기 마감 (고정비는 하루치 전부)";
       closeDayBtn.addEventListener("click", () => { closeSheet(); requestDaySettlement(); });
-      actionRow.append(attBtn, closeDayBtn);
+      const adStatsBtn = document.createElement("button");
+      adStatsBtn.type = "button";
+      adStatsBtn.className = "tv2-btn";
+      setIconLabel(adStatsBtn, "gift", "광고 보고 혜택");
+      adStatsBtn.addEventListener("click", () => { activeTab = null; openSheet("ads"); });
+      actionRow.append(attBtn, closeDayBtn, adStatsBtn);
       if (canTakeLoan(state)) {
         const loanBtn = document.createElement("button");
         loanBtn.type = "button";
@@ -2299,6 +2311,8 @@ function initTycoonV2() {
       body.append(...(legacyBox ? [legacyBox] : []), sTitle, sRow, vTitle, vWrap, rTitle, rBox);
     } else if (activeTab === "achv") {
       renderAchievementsTab(title, body);
+    } else if (activeTab === "ads") {
+      renderAdsSheet(title, body);
     } else if (activeTab === "arcade") {
       renderArcadeSheet(title, body);
     } else if (activeTab === "licenses") {
@@ -3106,14 +3120,167 @@ function initTycoonV2() {
     document.querySelector("#tv2-notice-actions button")?.focus();
   }
 
-  function showLedgerModal() {
-    if (ledgerOpen || !beginDaySettlement(state)) return;
-    ledgerOpen = true;
-    playChime("day");
+  function showMockAdModal({ reward, complete, cancel }) {
+    const root = document.getElementById("tycoon-v2-root");
+    if (!root) { cancel?.(); return; }
+    document.getElementById("tv2-ad-modal")?.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "tv2-ad-modal";
+    wrap.className = "tv2-ad-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+
+    const card = document.createElement("div");
+    card.className = "tv2-card tv2-ad-card";
+    const head = document.createElement("div");
+    head.className = "tv2-ad-head";
+    head.append(iconEl(reward.icon || "gift", 1), mk("strong", null, "보상형 광고 미리보기 (심사 중 모의)"));
+    const titleEl = mk("p", "tv2-ad-name", `${reward.name} — ${reward.desc}`);
+    const noteEl = mk("p", "tv2-pl-note", "현금(골드)은 직접 지급되지 않으며, 중간에 닫으면 보상을 받을 수 없어요.");
+    const bar = document.createElement("div");
+    bar.className = "tv2-ad-progress";
+    const fill = document.createElement("i");
+    bar.append(fill);
+    const status = mk("p", "tv2-ad-status", "3초 후 보상 수령 가능");
+    const row = document.createElement("div");
+    row.className = "tv2-row";
+    const cancelBtn = mkBtn("닫기 (보상 없음)", "", () => {});
+    const claimBtn = mkBtn("보상 받기 (3초)", "tv2-cta", () => {}, true);
+    row.append(cancelBtn, claimBtn);
+    card.append(head, titleEl, noteEl, bar, status, row);
+    wrap.append(card);
+    root.append(wrap);
+
+    let remain = 3;
+    let done = false;
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeCancel(); }
+    };
+    document.addEventListener("keydown", onKey, true);
+    const cleanup = () => {
+      clearInterval(timer);
+      document.removeEventListener("keydown", onKey, true);
+      wrap.remove();
+    };
+    const closeCancel = () => {
+      if (done) return;
+      done = true;
+      cleanup();
+      cancel?.();
+    };
+    const timer = setInterval(() => {
+      remain -= 1;
+      const pct = Math.min(100, Math.round(((3 - remain) / 3) * 100));
+      fill.style.width = `${pct}%`;
+      if (remain <= 0) {
+        clearInterval(timer);
+        status.textContent = "시청 완료! 아래 버튼을 눌러 혜택을 받으세요.";
+        claimBtn.disabled = false;
+        claimBtn.textContent = "보상 받기";
+        claimBtn.focus({ preventScroll: true });
+      } else {
+        status.textContent = `${remain}초 후 보상 수령 가능`;
+        claimBtn.textContent = `보상 받기 (${remain}초)`;
+      }
+    }, 1000);
+    cancelBtn.addEventListener("click", closeCancel);
+    claimBtn.addEventListener("click", () => {
+      if (done || remain > 0) return;
+      done = true;
+      cleanup();
+      complete?.();
+    });
+    cancelBtn.focus({ preventScroll: true });
+  }
+
+  function triggerRewardedAd(rewardId, ctx = {}) {
+    const now = Date.now();
+    const chk = canWatchAd(state, rewardId, now, ctx);
+    if (!chk.ok) {
+      const msg = chk.reason === "daily_limit"
+        ? `오늘 광고 보상은 모두 사용했어요 (1일 ${AD_LIMITS.maxPerDay}회)`
+        : chk.reason === "reward_limit"
+          ? "이 혜택은 오늘 최대 횟수를 이미 받았어요"
+          : chk.reason === "cooldown"
+            ? `다음 광고까지 ${Math.max(1, Math.ceil((chk.remainMs || 0) / 1000))}초 남았어요`
+            : "지금은 이 혜택을 받을 수 없어요";
+      spawnToast(msg, "warn");
+      return;
+    }
+    requestRewardedAd({
+      rewardId,
+      onShowMock: showMockAdModal,
+      onComplete: () => {
+        const res = applyAdReward(state, rewardId, Date.now(), { force: true, ctx });
+        if (res.ok) {
+          persistLocalSave(state);
+          renderHud();
+          if (ledgerOpen) renderLedgerBody();
+          if (activeTab) renderSheet();
+          spawnToast(res.detail, chk.def?.icon || "gift");
+        } else {
+          spawnToast("광고 보상 조건을 충족하지 못했어요", "warn");
+        }
+      },
+      onFail: (reason) => {
+        recordAdEvent(state, { id: rewardId, ok: false, reason });
+        persistLocalSave(state);
+        spawnToast(
+          reason === "cancelled"
+            ? "광고를 중단해 보상이 지급되지 않았어요"
+            : "광고를 불러오지 못했어요 (광고 차단기 등을 확인해 주세요)",
+          "warn",
+        );
+      },
+    });
+  }
+
+  function renderAdsSheet(title, body) {
+    setIconLabel(title, "gift", "선택형 광고 혜택", 1);
+    const ads = ensureAdState(state);
+    const sameDay = ads.day === state.day;
+    const todayUsed = sameDay ? ads.todayCount : 0;
+    const cdMs = getRemainingCooldownMs(state, Date.now());
+    const cdSec = Math.ceil(cdMs / 1000);
+    const statusText = cdMs > 0
+      ? `오늘 시청 ${todayUsed}/${AD_LIMITS.maxPerDay}회 · 다음 광고까지 ${Math.floor(cdSec / 60)}분 ${cdSec % 60}초`
+      : `오늘 시청 ${todayUsed}/${AD_LIMITS.maxPerDay}회 · 5분마다 선택 시청 가능`;
+    body.append(mk("p", "tv2-pl-note", `${statusText} (현금 보상은 없고, 이자·알바비 감면은 마감 정산서에서만 열려요)`));
+
+    const grid = document.createElement("div");
+    grid.className = "tv2-grid";
+    for (const r of AD_REWARDS) {
+      if (r.ledgerOnly) continue;
+      const used = sameDay ? (ads.byIdToday?.[r.id] || 0) : 0;
+      const chk = canWatchAd(state, r.id, Date.now());
+      const card = document.createElement("div");
+      card.className = "tv2-item-card";
+      const head = document.createElement("div");
+      head.className = "tv2-item-head";
+      const nameWrap = document.createElement("span");
+      setIconLabel(nameWrap, r.icon || "gift", r.name);
+      head.append(nameWrap, mk("span", null, `오늘 ${used}/${r.maxPerDay}회`));
+      card.append(head, mk("p", null, r.desc));
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tv2-btn" + (chk.ok ? " is-mint" : "");
+      btn.disabled = !chk.ok;
+      btn.textContent = chk.ok
+        ? "광고 보고 혜택 받기"
+        : chk.reason === "daily_limit"
+          ? `일일 한도 도달 (${AD_LIMITS.maxPerDay}회)`
+          : chk.reason === "reward_limit"
+            ? "오늘 수령 완료"
+            : `대기 중 (${Math.max(1, Math.ceil((chk.remainMs || 0) / 1000))}초)`;
+      btn.addEventListener("click", () => triggerRewardedAd(r.id));
+      card.append(btn);
+      grid.append(card);
+    }
+    body.append(grid);
+  }
+
+  function renderLedgerBody() {
     const early = state.minutes < dayEndMinutes(state);
-    flushEvents();
-    renderGuide();
-    persistLocalSave(state);
     const sum = computeDaySummary(state);
     document.getElementById("tv2-ledger-sub").textContent =
       `${sum.season.name} ${sum.day}일차 ${early ? "조기 마감" : "영업 마감"} · 손님 ${sum.guests}명 · 평점 ${sum.reputation}`;
@@ -3142,6 +3309,10 @@ function initTycoonV2() {
         } else if (k === "power" && sum.powerFactors?.length) {
           const savedNote = sum.powerDiscountAmt > 0 ? ` · −${fmtG(sum.powerDiscountAmt)}` : "";
           labelText += ` (${sum.powerFactors.join(" · ")}${savedNote})`;
+        } else if (k === "wage" && sum.wageWaiverAmt > 0) {
+          labelText += ` (급여 지원 −${fmtG(sum.wageWaiverAmt)})`;
+        } else if (k === "interest" && sum.interestWaiverAmt > 0) {
+          labelText += ` (이자 감면 −${fmtG(sum.interestWaiverAmt)})`;
         }
         row.append(el("span", null, labelText), el("b", null, fmtG(v)));
         const bar = el("i");
@@ -3234,7 +3405,7 @@ function initTycoonV2() {
     balanceRow("정산 시 차감할 비용", -sum.remainingExpenses, signedG);
     if (sum.debtAdjustment) balanceRow("느긋 모드 부채 조정", sum.debtAdjustment, signedG);
     balanceRow("정산 후 잔고", sum.projectedGold, fmtG, "tv2-pl-sum");
-    if (sum.openingGold !== null || (sum.outsideItems || []).length || sum.lostBy?.repair > 0) {
+    if (sum.openingGold !== null || (sum.outsideItems || []).length || sum.lostBy?.repair > 0 || sum.wageWaiverAmt > 0 || sum.interestWaiverAmt > 0) {
       const details = document.createElement("details");
       details.className = "tv2-pl-details";
       const summaryEl = document.createElement("summary");
@@ -3251,13 +3422,46 @@ function initTycoonV2() {
         if (sum.paidLive > 0) subRow("영업 중 즉시 차감(원가·재고 등)", -sum.paidLive, signedG);
       }
       if (sum.rentDiscountAmt > 0) subRow("장기 임대 계약 절감액", sum.rentDiscountAmt, signedG);
+      if (sum.wageWaiverAmt > 0) subRow("광고 알바 급여 지원", sum.wageWaiverAmt, signedG);
+      if (sum.interestWaiverAmt > 0) subRow("광고 마이너스 이자 감면", sum.interestWaiverAmt, signedG);
       if (sum.lostBy?.repair > 0) subRow(`블루스크린 요금 환불 (${sum.lostBy.repair}건)`, 0, () => `${sum.lostBy.repair}건`);
       for (const item of sum.outsideItems || []) subRow(item.label, item.amt, signedG);
       balance.append(details);
     }
+
+    const adLedgerRow = document.createElement("div");
+    adLedgerRow.className = "tv2-ad-ledger-row";
+    const addWaiverBtn = (id, label, ctx) => {
+      const chk = canWatchAd(state, id, Date.now(), ctx);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "tv2-btn" + (chk.ok ? " is-mint" : "");
+      b.disabled = !chk.ok;
+      b.textContent = chk.ok ? label : (chk.reason === "reward_limit" ? `${label} (오늘 적용 완료)` : `${label} (대기 중)`);
+      b.addEventListener("click", () => triggerRewardedAd(id, ctx));
+      adLedgerRow.append(b);
+    };
+    if (sum.exp.interest > 0) {
+      addWaiverBtn("interest_waiver", `광고 보고 이자 최대 ${AD_LIMITS.interestWaiverCap}G 감면`, { hasInterest: true, hasWage: sum.exp.wage > 0 });
+    }
+    if (sum.exp.wage > 0) {
+      addWaiverBtn("wage_waiver", `광고 보고 알바 급여 최대 ${AD_LIMITS.wageWaiverCap}G 지원`, { hasInterest: sum.exp.interest > 0, hasWage: true });
+    }
+    if (adLedgerRow.childElementCount) balance.append(adLedgerRow);
     box.append(balance);
 
     document.getElementById("tv2-ledger-next").textContent = sum.closure ? "정산 확정 (폐업)" : "정산 확정 · 다음 날 준비 시작";
+  }
+
+  function showLedgerModal() {
+    if (ledgerOpen || !beginDaySettlement(state)) return;
+    ledgerOpen = true;
+    playChime("day");
+    flushEvents();
+    renderGuide();
+    persistLocalSave(state);
+    renderLedgerBody();
+    const sum = computeDaySummary(state);
     const modal = document.getElementById("tv2-ledger");
     modal.hidden = false;
     modal.firstElementChild.scrollTop = 0;

@@ -109,6 +109,7 @@ export function spawnRateMult(state, unlockedZoneIds, extra = 1) {
   }
   if (hasPerk(state, "premium")) mult *= BALANCE.builds.premium.spawn;
   if (hasPerk(state, "turnover")) mult *= BALANCE.builds.turnover.spawn;
+  if (state.ads?.buffs?.guestBoostDay === state.day) mult *= 1.2;
   return mult * extra;
 }
 

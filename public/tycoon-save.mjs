@@ -10,6 +10,7 @@ import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 import { normalizeInterior } from "./tycoon-interior.mjs";
 import { normalizeGuide } from "./tycoon-guide.mjs";
 import { furnitureRotation } from "./tycoon-pathfind.mjs";
+import { ensureAdState } from "./tycoon-ads.mjs";
 
 /** 서버 state_json 한도 24,000자보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 22_000;
@@ -93,6 +94,7 @@ export function normalizeV3(raw) {
   if (!isObj(s.ledger.satWhy)) s.ledger.satWhy = {};
   ensureFloors(s);
   ensureStaffRoster(s);
+  ensureAdState(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   ensureMeta(s);
   if (typeof raw.equippedTitle !== "string") s.equippedTitle = "초보 사장님";
