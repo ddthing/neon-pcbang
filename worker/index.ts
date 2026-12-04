@@ -22,6 +22,11 @@ const worker = {
     }
     if (pathname !== "/" && pathname !== "/world.js" && !pathname.startsWith("/api/") && /\.[a-z0-9]+$/i.test(pathname) && env.ASSETS) {
       const assetResponse = await env.ASSETS.fetch(request);
+      if (pathname === "/version.json" && assetResponse.status === 200) {
+        const headers = new Headers(assetResponse.headers);
+        headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
+        return new Response(assetResponse.body, { status: assetResponse.status, statusText: assetResponse.statusText, headers });
+      }
       if (pathname.startsWith("/assets/") && assetResponse.status === 200) {
         const headers = new Headers(assetResponse.headers);
         headers.set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
@@ -50,15 +55,13 @@ const worker = {
     }
     const response = await runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
     // Refresh the long-lived admission cookie when the member actually visits the PC bang.
-    // The session remains revocable in D1; cookie renewal does not extend a revoked session.
+    // Always disable HTML caching on GET / so deployed bundle updates take effect immediately.
     if (request.method === "GET" && pathname === "/" && response.status === 200) {
+      const headers = new Headers(response.headers);
+      headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
       const renewed = renewUserCookie(request);
-      if (renewed) {
-        const headers = new Headers(response.headers);
-        headers.append("Set-Cookie", renewed);
-        headers.set("Cache-Control", "private, no-store");
-        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
-      }
+      if (renewed) headers.append("Set-Cookie", renewed);
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     return response;
   },

@@ -1388,6 +1388,11 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-pl-row.is-zero { opacity: 0.4; }
 .tv2-pl-sum { border-top: 1px solid var(--hud-border); padding-top: 6px; display: flex; justify-content: space-between; font-size: 13px; }
 .tv2-pl-subhead { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--hud-border); font-size: 11px; color: var(--ink-muted); font-weight: 600; }
+.tv2-pl-details { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--hud-border); display: grid; gap: 5px; }
+.tv2-pl-details summary { cursor: pointer; font-size: 11.5px; font-weight: 600; color: var(--ink-primary); list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 2px 0; }
+.tv2-pl-details summary::-webkit-details-marker { display: none; }
+.tv2-pl-details summary::after { content: "펼치기"; font-size: 11px; color: var(--ink-muted); font-weight: 500; }
+.tv2-pl-details[open] summary::after { content: "접기"; }
 .tv2-pl-row.is-sub { font-size: 11.5px; color: var(--ink-muted); }
 .tv2-pl-net {
   display: flex;
@@ -1655,9 +1660,10 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   font-weight: 600;
 }
 .tv2-cook-result .lp-icon svg { width: 18px; height: 18px; }
-.tv2-cook-result.is-perfect { background: var(--hud-active-bg); color: var(--hud-active-ink); }
+.tv2-cook-result.is-perfect { background: var(--pastel-cream); color: var(--ink-primary); border: 1px solid rgba(180, 130, 40, 0.35); }
+.tv2-cook-result.is-perfect-pop { animation: tv2CookPop 280ms ease-out; font-size: 14px; font-weight: 700; }
 .tv2-cook-result.is-good { background: var(--hud-good-soft); color: var(--hud-good); }
-.tv2-cook-result.is-miss { background: var(--hud-bad-soft); color: var(--hud-bad); }
+.tv2-cook-result.is-miss { background: var(--hud-bad-soft); color: var(--hud-bad); border: 1px solid rgba(180, 75, 82, 0.35); animation: tv2CookShake 240ms ease-in-out; }
 
 /* ═════════ 작업 바로가기 필 & 알바 상태 배지 ═════════ */
 .tv2-taskbar {
@@ -1890,14 +1896,15 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   .tv2-hud-right {
     flex-direction: column;
     align-items: flex-end;
-    gap: 4px;
+    gap: 5px;
     padding: 6px 8px;
     border-radius: 18px;
   }
-  .tv2-clock { min-height: 24px; padding: 1px 6px; font-size: 11px; }
-  .tv2-ctrl-row .tv2-btn { min-height: 44px; padding: 4px 12px; font-size: 12px; }
+  .tv2-clock { min-height: 22px; padding: 0 4px; font-size: 13.5px; font-weight: 700; }
+  .tv2-ctrl-row { gap: 5px; }
+  .tv2-ctrl-row .tv2-btn { min-height: 32px; padding: 4px 10px; font-size: 12px; }
   .tv2-ctrl-row .tv2-mini-btn,
-  #tv2-settings-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  #tv2-settings-btn { width: 32px; min-width: 32px; height: 32px; min-height: 32px; }
   .tv2-quests,
   .tv2-peak { top: calc(max(10px, env(safe-area-inset-top)) + 104px); }
   .tv2-quests { width: min(198px, calc(100vw - 178px)); }
@@ -2063,3 +2070,27 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   .tv2-district-grid { grid-template-columns: 1fr; }
   .tv2-peak small { display: none; }
 }
+
+.tv2-update-banner {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hud-border-strong);
+  background: var(--hud-surface-solid);
+  box-shadow: var(--hud-shadow);
+  font-size: 12.5px;
+  max-width: calc(100vw - 24px);
+}
+.tv2-patch-list { display: grid; gap: 10px; max-height: 48vh; overflow-y: auto; }
+.tv2-patch-item { padding: 10px 12px; border-radius: var(--radius-card); background: var(--bg-canvas); border: 1px solid var(--hud-border); display: grid; gap: 4px; }
+.tv2-patch-item header { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--ink-primary); }
+.tv2-patch-item small { color: var(--ink-muted); font-weight: 500; }
+.tv2-patch-item ul { margin: 2px 0 0; padding-left: 16px; font-size: 12px; color: var(--ink-muted); display: grid; gap: 2px; }

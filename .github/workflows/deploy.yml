@@ -34,6 +34,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: node scripts/write-version.mjs
       - run: npm run build
       - run: node --test tests/*.test.mjs
       - name: Configure Cloudflare Worker

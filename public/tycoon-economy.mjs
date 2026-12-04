@@ -145,16 +145,24 @@ export function computeFixedCosts(state) {
     const pct = Math.round((d.rent - 1) * 100);
     rentFactors.push(`${d.name} ${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`);
   }
+  const rentBeforeLease = Math.round(rent * g.rent);
   if (hasPerk(state, "lease")) {
     rent *= 0.9;
     rentFactors.push("장기 임대 −10%");
   }
+  const rentFinal = Math.round(rent * g.rent);
+  const rentDiscountAmt = Math.max(0, rentBeforeLease - rentFinal);
   const powerFactors = [];
   const powerMult = hasPerk(state, "bios") ? 0.85 : 1;
   if (powerMult < 1) powerFactors.push("저전력 BIOS −15%");
+  const powerBeforeBios = Math.round(powerBase * g.fixed);
+  const powerFinal = Math.round(powerBase * g.fixed * powerMult);
+  const powerDiscountAmt = Math.max(0, powerBeforeBios - powerFinal);
   return {
-    rent: Math.round(rent * g.rent),
-    powerBase: Math.round(powerBase * g.fixed * powerMult),
+    rent: rentFinal,
+    rentDiscountAmt,
+    powerBase: powerFinal,
+    powerDiscountAmt,
     maint: Math.round(maint * g.fixed),
     wage: Math.round(wage * g.fixed),
     grace: g,
@@ -289,7 +297,10 @@ export function previewBooks(state, closeQuests = []) {
     questGold,
     grace: fixed.grace,
     rentFactors: fixed.rentFactors,
+    rentDiscountAmt: fixed.rentDiscountAmt || 0,
     powerFactors: fixed.powerFactors,
+    powerDiscountAmt: fixed.powerDiscountAmt || 0,
+    paidLive: liveAlready,
     loanDeferred,
     openingGold,
     outsideLedger,

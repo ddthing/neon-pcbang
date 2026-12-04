@@ -323,7 +323,7 @@ export function recipeSellPrice(def, lv) {
 
 export const STAFF_TYPES = [
   { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: BALANCE.hireCost.cat_server, stepCost: BALANCE.hireStepCost.cat_server, maxLv: 3, wage: BALANCE.wage.cat_server, speed: 92, desc: "직접 걸어다니며 손님 주문을 서빙해요!" },
-  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: BALANCE.hireCost.bear_cleaner, stepCost: BALANCE.hireStepCost.bear_cleaner, maxLv: 3, wage: BALANCE.wage.bear_cleaner, speed: 84, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
+  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: BALANCE.hireCost.bear_cleaner, stepCost: BALANCE.hireStepCost.bear_cleaner, maxLv: 3, wage: BALANCE.wage.bear_cleaner, speed: 92, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
   { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: BALANCE.hireCost.tech_squirrel, stepCost: BALANCE.hireStepCost.tech_squirrel, maxLv: 3, wage: BALANCE.wage.tech_squirrel, speed: 92, desc: "고장난 블루스크린 PC를 빠르게 수리해요!" },
   { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: BALANCE.hireCost.dog_manager, stepCost: BALANCE.hireStepCost.dog_manager, maxLv: 3, wage: BALANCE.wage.dog_manager, speed: 88, desc: "동시 손님 +1/Lv · 손님 유입 가속 · 팁 +20%/Lv" },
 ];
@@ -774,6 +774,28 @@ export function moveFurniture(state, uid, tx, ty, rot) {
   return { ok: true, entry };
 }
 
+/** 배치된 가구를 월드 좌표(px)로 찾는다. 겹치면 바닥 러그보다 입체 가구 우선 */
+export function findPlacedFurnitureAt(state, wx, wy, padTiles = 0.28) {
+  const placed = state?.placedFurniture;
+  if (!Array.isArray(placed) || !Number.isFinite(wx) || !Number.isFinite(wy)) return null;
+  const px = wx / TILE;
+  const py = wy / TILE;
+  for (const passProps of [true, false]) {
+    for (let i = placed.length - 1; i >= 0; i--) {
+      const f = placed[i];
+      const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
+      if (!def) continue;
+      const isProp = def.category !== "rug";
+      if (isProp !== passProps) continue;
+      const { w, h } = furnitureFootprint(def, f.rot);
+      if (px >= f.tx - padTiles && px <= f.tx + w + padTiles && py >= f.ty - padTiles && py <= f.ty + h + padTiles) {
+        return f;
+      }
+    }
+  }
+  return null;
+}
+
 export function furnitureRefund(f) {
   const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
   if (Number.isSafeInteger(f.paidGold) && f.paidGold >= 0) return Math.floor(f.paidGold * 0.6);
@@ -949,6 +971,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
 
   if (ss.dirty && !ss.occupantId) {
     ss.dirty = false;
+    ss.dirtyAt = 0;
     state.ledger.cleaned += 1;
     state.stats.cleaned += 1;
     state.meta.stats.cleaned += 1;
@@ -1656,6 +1679,7 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
     ss.progress = 0;
     const firstDays = state.econ.openDay !== null && state.day - state.econ.openDay < 3;
     ss.dirty = Math.random() < (firstDays ? 0.4 : 0.65);
+    ss.dirtyAt = ss.dirty ? (state.minutes || 0) : 0;
   }
 
   // 초반 수동 정산 모드(키오스크·매니저 미보유) && 정상 과금 시 카운터로 걸어가 계산 대기 (satSum은 정산 완료 시 반영)
@@ -2128,6 +2152,17 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             if (satDiff !== 0) return satDiff;
             return Math.hypot(a.x - stf.x, a.y - stf.y) - Math.hypot(b.x - stf.x, b.y - stf.y);
           });
+        } else if (stf.type === "bear_cleaner") {
+          // 청소 곰돌이: 같은 구역 빈 좌석 우선 → 오래 방치된 자리 → 가까운 순
+          candidates.sort((a, b) => {
+            const aZone = here && a.zoneId === here ? 0 : 1;
+            const bZone = here && b.zoneId === here ? 0 : 1;
+            if (aZone !== bZone) return aZone - bZone;
+            const aAge = state.minutes - (state.seatStates[a.id]?.dirtyAt ?? state.minutes);
+            const bAge = state.minutes - (state.seatStates[b.id]?.dirtyAt ?? state.minutes);
+            if (Math.abs(aAge - bAge) >= 45) return bAge - aAge;
+            return Math.hypot(a.x - stf.x, a.y - stf.y) - Math.hypot(b.x - stf.x, b.y - stf.y);
+          });
         } else {
           // 가장 가까운 좌석 우선 (이미 사장님이 수리하러 가는 중인 좌석은 후순위)
           candidates.sort((a, b) => {
@@ -2188,7 +2223,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             addEvent(state, { kind: "heart", icon: "warn", auto: true, x: stf.x, y: stf.y - 24, text: "피곤해서 헛걸음..." });
           }
           stf.targetSeatId = null;
-          stf.idleTimer = 3.0;
+          stf.idleTimer = stf.type === "bear_cleaner" ? 4.5 : 3.0;
           stf.path = [];
         }
       }

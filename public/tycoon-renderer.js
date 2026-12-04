@@ -3180,22 +3180,19 @@ export function createTycoonRenderer(canvas, opts = {}) {
   function lobbyProps(b, state) {
     const kp = KIOSK_POINT;
     kiosk(b, SX(kp.x), SZ(kp.y - 10), null);
-    // 왼쪽 휴게 공간: 소파 + 커피 테이블 + 러그 + 화분
+    // 왼쪽 휴게 공간: 소파 + 커피 테이블 + 러그
     sofa(b, SX(258), SZ(404), 2.6, PALETTE.mint);
     sofa(b, SX(312), SZ(404), 2.2, PALETTE.pink);
     coffeeTable(b, SX(286), SZ(430), PALETTE.lavender);
-    plant(b, SX(224), SZ(404), 1, true);
     // 오락기 코너 = 사장님 휴식 오락기 (누르면 미니게임 목록, tycoon-v2.js 「arcade」 시트)
     arcadeCab(b, SX(224), SZ(522), 0, PALETTE.pink, ARCADE_PICK);
     arcadeCab(b, SX(246), SZ(522), 0, PALETTE.lavender, ARCADE_PICK);
     vending(b, SX(270), SZ(522), 0, PALETTE.pink);
     b.add("box", "std", PALETTE.mint, SX(292), 0.5, SZ(524), 0.7, 1.0, 0.6);
     b.add("box", "glow", PALETTE.butter, SX(292), 0.75, SZ(524) + 0.31, 0.4, 0.2, 0.02);
-    plant(b, SX(306), SZ(528), 0.8);
     // 오른쪽 대기 라운지
     sofa(b, SX(690), SZ(352), 3, PALETTE.lavender);
     coffeeTable(b, SX(690), SZ(378), PALETTE.pink);
-    plant(b, SX(758), SZ(350), 1.2, true);
     // 매점 셀프바 (COUNTER_BOX 오른쪽)
     shelfRack(b, SX(660), SZ(458), 1.8, 0);
     shelfRack(b, SX(692), SZ(458), 1.8, 0, ["#F6C9A8", "#F4A7B9", PALETTE.butter]);
@@ -3206,7 +3203,6 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("cyl", "glass", "#BFE6F5", SX(756), 1.35, SZ(458), 0.5, 0.6, 0.5);
     b.add("cyl", "std", PALETTE.lavender, SX(756), 0.5, SZ(496), 0.5, 1.0, 0.5);
     for (let i = 0; i < 3; i++) b.add("box", "std", [PALETTE.mint, PALETTE.butter, PALETTE.pink][i], SX(652) + i * 0.62, 0.35, SZ(512), 0.55, 0.7, 0.6);
-    plant(b, SX(726), SZ(508), 1, true);
 
     // 매점 — 동선 한 줄: 계산대(서쪽 입구 옆) → 입구 → 조리 위치 → 바로 앞 스토브.
     //   북쪽: 홀을 보는 픽업 카운터(손님은 여기서 안을 들여다본다) · 서쪽 끝: POS 계산대
@@ -3580,7 +3576,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     screenBadge(key, "tv3-edge is-arcade", `${ico(left ? "arrow_l" : "arrow_r")}${ico("joystick")}<span>오락기</span>`, sx, sy, ARCADE_PICK);
   }
 
-  function render(state, { decorate = false, furnitureDraft = null, movingFurnitureUid = null, previewInterior = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false, nudge = null } = {}) {
+  function render(state, { decorate = false, furnitureDraft = null, movingFurnitureUid = null, selectedFurnitureUid = null, previewInterior = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false, nudge = null } = {}) {
     bubbleNudge = nudge;
     if (disposed) return;
     const frameStart = performance.now();
@@ -3796,10 +3792,18 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
     }
 
-    // 배치 모드: 격자 + 미리보기
+    // 배치 모드: 격자 + 배치된 가구 선택 테두리 + 미리보기
     if (decorate && !previewInterior && floor === 1) {
       for (let tx = 2; tx <= GRID_COLS - 2; tx++) b.add("box", "ghost", "#A69CAC", SX(tx * TILE), 0.04, (SZ(4 * TILE) + SZ((GRID_ROWS - 2) * TILE)) / 2, 0.03, 0.01, GRID_ROWS - 6);
       for (let ty = 4; ty <= GRID_ROWS - 2; ty++) b.add("box", "ghost", "#A69CAC", 0, 0.04, SZ(ty * TILE), GRID_COLS - 4, 0.01, 0.03);
+      for (const f of state.placedFurniture || []) {
+        if (f.uid === movingFurnitureUid) continue;
+        const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
+        if (!def) continue;
+        const { w, h } = furnitureFootprint(def, f.rot);
+        const sel = f.uid === selectedFurnitureUid;
+        b.add("box", "ghost", sel ? "#F7D478" : "#B8E0D2", SX((f.tx + w / 2) * TILE), sel ? 0.055 : 0.045, SZ((f.ty + h / 2) * TILE), w + 0.14, sel ? 0.05 : 0.03, h + 0.14);
+      }
       if (furnitureDraft) {
         const { def, tx, ty, rot, valid } = furnitureDraft;
         const { w, h } = furnitureFootprint(def, rot);

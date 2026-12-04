@@ -28,8 +28,9 @@ export function parseCloudSave(save) {
  * - "none":  할 일 없음
  * cloudAt = 이 기기가 마지막으로 확인한 서버 저장 시각(서버 시계). 기기 시계를 쓰지 않아 시계가 틀려도 안전하다.
  */
-export function cloudDecision({ hasLocal, cloudAt, save }) {
+export function cloudDecision({ hasLocal, cloudAt, save, resetAt = null }) {
   if (!parseCloudSave(save)) return "none";
+  if (Number.isFinite(resetAt) && Number.isFinite(save.updated_at) && save.updated_at <= resetAt) return "none";
   if (!hasLocal) return "adopt";
   if (!Number.isFinite(cloudAt)) return "mark";
   return save.updated_at > cloudAt ? "newer" : "none";
