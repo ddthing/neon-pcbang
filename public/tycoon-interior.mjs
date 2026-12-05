@@ -10,8 +10,12 @@ import { recordOutsideCash } from "./tycoon-economy.mjs";
 export const FLOOR_STYLES = [
   { id: "plain", name: "기본 흰 타일", price: 0, decor: 0, desc: "처음 들어올 때 깔려 있던 수수한 타일" },
   { id: "pastel", name: "파스텔 체크", price: 200, decor: 6, desc: "구역 색에 맞춘 말랑한 체크 타일" },
+  // 모던·무난 계열 (사용자 피드백 2026-12-05: 무늬가 요란하지 않은 마감재)
+  { id: "concrete", name: "폴리싱 콘크리트", price: 300, decor: 8, desc: "무늬 없이 매끈한 연회색 바닥 · 모던" },
   { id: "wood", name: "원목 마루", price: 450, decor: 10, desc: "엇갈려 깐 따뜻한 원목 마루" },
+  { id: "oak_wide", name: "라이트 오크", price: 650, decor: 13, desc: "결이 차분한 밝은 오크 와이드 마루 · 모던" },
   { id: "carpet", name: "폭신 카펫", price: 900, decor: 16, emitMult: 0.85, desc: "발소리를 먹는 카펫 · 그 구역 소음 −15%" },
+  { id: "greige_tile", name: "그레이지 타일", price: 1100, decor: 19, desc: "따뜻한 회베이지 대형 타일 · 모던" },
   { id: "herringbone", name: "헤링본 마루", price: 1400, decor: 22, desc: "V자로 엮은 카페풍 마루" },
   { id: "terrazzo", name: "테라조 타일", price: 2500, decor: 30, desc: "알록달록 조각이 박힌 돌 타일" },
   { id: "marble", name: "대리석", price: 4000, decor: 40, desc: "결이 흐르는 큰 대리석 판" },
@@ -20,8 +24,11 @@ export const FLOOR_STYLES = [
 /** 벽지 (매장 전체 한 번에). */
 export const WALL_STYLES = [
   { id: "plain", name: "기본 흰 벽", price: 0, decor: 0, desc: "아무것도 안 바른 흰 벽" },
+  { id: "greige", name: "웜 그레이지 페인트", price: 200, decor: 4, desc: "차분한 회베이지 단색 벽 · 모던" },
   { id: "pastel", name: "라벤더 페인트", price: 300, decor: 5, desc: "연보라 벽 + 분홍 웨인스코팅" },
+  { id: "white_wood", name: "화이트 & 우드", price: 500, decor: 8, desc: "무늬 없는 흰 벽 + 원목 걸레받이 · 모던" },
   { id: "stripe", name: "캔디 스트라이프", price: 700, decor: 10, desc: "민트·크림 세로 줄무늬" },
+  { id: "microcement", name: "마이크로시멘트", price: 1000, decor: 13, desc: "은은한 회색 미장 벽 · 모던" },
   { id: "dots", name: "물방울 벽지", price: 1200, decor: 14, desc: "버터색 물방울이 콕콕" },
   { id: "panel", name: "원목 패널", price: 2000, decor: 20, desc: "허리 위까지 올라오는 원목 판넬" },
   { id: "stars", name: "별빛 벽지", price: 3200, decor: 28, desc: "보랏빛 밤하늘에 반짝이는 별" },

@@ -1,6 +1,7 @@
 // 길모퉁이 PC방 — 아바타 옷장 데이터 및 6자리 hex 코드 정규화/인코딩
 // 3D 로우폴리 봉제인형(NDS Soft Low-Poly Plushie) 캐릭터와 기존 세이브 호환을 함께 유지한다.
-// 11종족: 사람, 고양이, 곰, 토끼, 쥐, 기린, 호랑이, 강아지, 다람쥐, 펭귄, 돌고래
+// 11종족: 사람, 고양이, 곰, 토끼, 쥐, 기린, 여우, 강아지, 다람쥐, 펭귄, 돌고래
+// (id 6 은 세이브 호환을 위해 내부 species 키 "tiger" 를 유지하고 이름·꼬리만 여우로 바꿨다 · 2026-12-05 사용자 피드백)
 
 export const AVATAR_WARDROBE = {
   skins: [
@@ -10,7 +11,7 @@ export const AVATAR_WARDROBE = {
     { id: 3, name: "토끼", species: "bunny", base: "#f7ecee", hi: "#fff6f8", shade: "#d4bcc2", muzzle: "#fff6f8", iris: "#4f3a3f" },
     { id: 4, name: "쥐", species: "mouse", base: "#d6d9e2", hi: "#edf0f7", shade: "#a4a9ba", muzzle: "#f4f6fb", iris: "#3e4452" },
     { id: 5, name: "기린", species: "giraffe", base: "#ecd494", hi: "#faecc0", shade: "#c2a666", muzzle: "#faf3dc", iris: "#4a4339" },
-    { id: 6, name: "호랑이", species: "tiger", base: "#e8aa7b", hi: "#f7cb9e", shade: "#ba7d54", muzzle: "#faf0e2", iris: "#4f3628" },
+    { id: 6, name: "여우", species: "tiger", base: "#e8aa7b", hi: "#f7cb9e", shade: "#ba7d54", muzzle: "#faf0e2", iris: "#4f3628" },
     { id: 7, name: "강아지", species: "dog", base: "#e6decb", hi: "#f5efe2", shade: "#bfb297", muzzle: "#f7f3e8", iris: "#4a4339" },
     { id: 8, name: "다람쥐", species: "squirrel", base: "#bf9374", hi: "#deb899", shade: "#91684c", muzzle: "#f5e8d6", iris: "#3f2e22" },
     { id: 9, name: "펭귄", species: "penguin", base: "#626b80", hi: "#8791a8", shade: "#434a5c", muzzle: "#f5f1eb", iris: "#373a42", beak: "#f0b775" },

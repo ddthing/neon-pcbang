@@ -405,7 +405,7 @@ export const TOWN_CHARACTERS = [
   { id: "town:bambi", name: "밤비", role: "캠핑 마니아", persona: "party_snacker", avatar: "800899", lines: ["따뜻한 커피 한 잔 부탁해요", "5인 길드전 여기서 해야겠어요!"] },
   { id: "town:jihoon", name: "지훈", role: "펭귄 프로그래머", persona: "pro_gamer", avatar: "942899", lines: ["코딩하다 막혀서 게임하러 왔어요", "모니터 색감이 너무 좋네요!"] },
   { id: "town:yujin", name: "유진", role: "돌고래 서퍼", persona: "pro_gamer", avatar: "a126d2", lines: ["여름 바캉스 튜브 어때요?", "얼박사 한 잔이면 승급전 각!"] },
-  { id: "town:siwoo", name: "시우", role: "호랑이 셰프", persona: "party_snacker", avatar: "635b60", lines: ["오픈키친 라면 퀄리티 실화냐!", "6인 아일랜드에서 팟 구해요~"] },
+  { id: "town:siwoo", name: "시우", role: "여우 셰프", persona: "party_snacker", avatar: "635b60", lines: ["오픈키친 라면 퀄리티 실화냐!", "6인 아일랜드에서 팟 구해요~"] },
   { id: "town:taeyang", name: "태양", role: "기린 산타", persona: "party_snacker", avatar: "553fc3", lines: ["사장님 센스가 날마다 좋아지네요!", "VIP 라운지 분위기 최고예요"] },
   { id: "town:yerin", name: "예린", role: "할로윈 곰돌이", persona: "party_snacker", avatar: "234eb8", lines: ["우리 길드 다 여기로 모이기로 했어요!", "단풍잎/벚꽃 뷰가 너무 예쁘다~"] },
   { id: "town:haru", name: "하루", role: "강아지 알바생", persona: "budget_student", avatar: "712a40", lines: ["오늘도 컵라면 국물 최고!", "여기 자리 편해서 매일 와요"] },
@@ -724,7 +724,7 @@ function addEvent(state, ev) {
 }
 
 /** 보상 지급. inc 가 있으면 장부 수입·누적 매출에 기록 */
-function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y = null, text = null, icon = null, sound = null, fx = null, auto = false }) {
+function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y = null, text = null, icon = null, sound = null, fx = null, auto = false, toast = null }) {
   state.gold += gold;
   state.hearts += hearts;
   state.exp += exp;
@@ -739,7 +739,7 @@ function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y =
     addEvent(state, { kind: "level", icon: "party", x: WORLD_W / 2, y: 180, text: `카페 Lv.${state.level} 달성!`, sound: "level" });
   }
   if (x !== null && y !== null && text) {
-    addEvent(state, { kind: gold > 0 ? "gold" : "heart", icon, x, y, text, sound, ...(auto ? { auto: true } : {}), ...(fx ? { fx } : {}) });
+    addEvent(state, { kind: gold > 0 ? "gold" : "heart", icon, x, y, text, sound, ...(auto ? { auto: true } : {}), ...(fx ? { fx } : {}), ...(toast ? { toast } : {}) });
   }
 }
 
@@ -1154,7 +1154,10 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     }
     const comboSuffix = !byStaff && state.combo >= 2 ? ` (${state.combo}콤보)` : "";
     const qualityPrefix = autoPriceMult < 1 ? "셀프 조리 " : qDef.id === "perfect" ? "PERFECT " : qDef.id === "miss" ? "살짝 탐 " : "";
-    award(state, { gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: autoPriceMult < 1 ? `셀프 +${gold}G` : byStaff ? `+${gold}G` : `${qualityPrefix}+${gold}G${comboSuffix}`, icon: byStaff ? "bowl" : ({ perfect: "sparkle", good: "check", miss: "poof" })[qDef.id], sound: qDef.sound, fx: "coin", auto: byStaff });
+    // 사장님이 직접 서빙한 판매는 화면 하단 토스트로도 금액을 남긴다 (QA5 재검수: 붓기 결과에 G 표시 없음)
+    const qualityNote = qDef.id === "perfect" ? " · PERFECT 140%" : qDef.id === "miss" ? " · 조리 실패 60%" : "";
+    const saleToast = byStaff ? null : `${rec.name} 판매 +${gold}G${qualityNote}`;
+    award(state, { toast: saleToast, gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: autoPriceMult < 1 ? `셀프 +${gold}G` : byStaff ? `+${gold}G` : `${qualityPrefix}+${gold}G${comboSuffix}`, icon: byStaff ? "bowl" : ({ perfect: "sparkle", good: "check", miss: "poof" })[qDef.id], sound: qDef.sound, fx: "coin", auto: byStaff });
     payLive(state, "cogs", cogs);
     recordMenuSale(state, rec.id, gold, { bySet: wasSet });
     if (cust) {
@@ -1900,6 +1903,8 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
   } else if (pendingNeed === "order") {
     if (!walkedOut) { L.lost += 1; recordQuestActivity(state, "lost", { customer: c }); }
     L.lostBy.order += 1;
+    // 조용히 사라지지 않게 주문 놓침을 자리에 띄운다
+    addEvent(state, { kind: "heart", icon: "warn", x: seat.x, y: seat.y - 30, text: "주문 놓침" });
   }
 
   const sat = clampSat(c.sat ?? BALANCE.sat.start);

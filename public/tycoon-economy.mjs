@@ -427,7 +427,9 @@ export function previewBooks(state, closeQuests = []) {
     outsideItems,
     repairRefundGold: Math.max(0, Math.round(L.repairRefundGold || 0)),
     // 장부 변동 내역 합계: 시작 잔고 + 오늘 수입 − 영업 중 즉시 지출 + 영업 외 현금 = 현재 보유 골드
-    ledgerTrailTotal: openingGold === null ? null : openingGold + incTotal - liveAlready + outsideItems.reduce((a, x) => a + x.amt, 0),
+    // 마감 미션 보상(questGold)은 incTotal 에 들어 있지만 아직 지급 전이라 보유 골드에는 없다 → 빼고 맞춘다
+    receivedIncome: incTotal - questGold,
+    ledgerTrailTotal: openingGold === null ? null : openingGold + (incTotal - questGold) - liveAlready + outsideItems.reduce((a, x) => a + x.amt, 0),
     cashBeforeSettlement: state.gold,
     remainingExpenses,
     beforeInterest,

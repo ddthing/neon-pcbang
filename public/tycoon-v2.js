@@ -81,6 +81,7 @@ const MEMBER_KEY = "gilmotungi-tycoon-v2-member";
 const SFX_KEY = "gilmotungi-tycoon-v2-sfx";
 const RESET_AT_KEY = "gilmotungi-tycoon-v2-reset-at";
 const VERSION_SEEN_KEY = "gilmotungi-tycoon-v2-ver";
+const NOTES_SEEN_KEY = "gilmotungi-tycoon-v2-notes-seen";
 // 이 기기가 마지막으로 확인한 서버 저장 시각(서버 시계). 다른 기기가 더 진행했는지 가리는 기준
 const CLOUD_AT_KEY = "gilmotungi-tycoon-v2-cloud-at";
 // 다른 기기의 가게를 불러오기 직전, 이 기기에 있던 가게의 1회 백업
@@ -315,16 +316,17 @@ function optionVisual(titleText, labelText, index, total, visual = null) {
 }
 
 const HEAD_PRESETS = [
-  { label: "토끼 귀", skin: 3, hair: 0 },
-  { label: "고양이 귀", skin: 1, hair: 0 },
-  { label: "곰돌이 귀", skin: 2, hair: 0 },
-  { label: "강아지 처진 귀", skin: 7, hair: 0 },
-  { label: "다람쥐 귀", skin: 8, hair: 0 },
-  { label: "아기 쥐 귀", skin: 4, hair: 0 },
-  { label: "기린 뿔·귀", skin: 5, hair: 0 },
-  { label: "아기 호랑이", skin: 6, hair: 0 },
-  { label: "아기 펭귄", skin: 9, hair: 0 },
-  { label: "아기 돌고래", skin: 10, hair: 0 },
+  // 드레스룸·개업 카드 표기는 동물 이름만 (「○○ 귀」 표기 금지 · 사용자 피드백 2026-12-05)
+  { label: "토끼", skin: 3, hair: 0 },
+  { label: "고양이", skin: 1, hair: 0 },
+  { label: "곰", skin: 2, hair: 0 },
+  { label: "강아지", skin: 7, hair: 0 },
+  { label: "다람쥐", skin: 8, hair: 0 },
+  { label: "쥐", skin: 4, hair: 0 },
+  { label: "기린", skin: 5, hair: 0 },
+  { label: "여우", skin: 6, hair: 0 },
+  { label: "펭귄", skin: 9, hair: 0 },
+  { label: "돌고래", skin: 10, hair: 0 },
   { label: "사람 · 내추럴 숏컷", skin: 0, hair: 0 },
   { label: "사람 · 포근 단발뱅", skin: 0, hair: 1 },
   { label: "사람 · 롱 웨이브", skin: 0, hair: 2 },
@@ -887,6 +889,7 @@ function initTycoonV2() {
         if (m) tickerAdd(Number(m[1]));
         else if (ev.icon === "warn" && ev.text) spawnFloat(ev.x, ev.y, ev.text, "heart", "warn");
       } else if (ev.text) spawnFloat(ev.x, ev.y, ev.text, ev.kind, ev.icon);
+      if (ev.toast) spawnToast(ev.toast, "gold");
       if (ev.sound) playChime(ev.sound);
       // world coordinates in, the renderer converts while drawing (camera pan/zoom safe)
       if (ev.fx) renderer.spawnFx(ev.fx, ev.x, ev.y);
@@ -1719,8 +1722,10 @@ function initTycoonV2() {
     } else if (action === "browse" || action === "place") {
       const tray = mk("div", "tv2-build-tray");
       tray.setAttribute("aria-label", "가구 목록");
+      bar.append(buildCategoryChips(renderBuildBar, { furnitureOnly: true }));
       for (const def of FURNITURE_CATALOG) {
         if (!isFurnitureUnlocked(state, def)) continue;
+        if (buildCategory !== "all" && buildCategory !== "finish" && furnitureCategory(def) !== buildCategory && def.id !== itemId) continue;
         const entry = mkBtn("", def.id === itemId ? "is-mint" : "", () => selectFurniture(def.id));
         const imgUrl = renderFurnitureDataUrl(def.id, { seasonIndex: state.seasonIndex || 0, w: 64, h: 48 });
         if (imgUrl) {
@@ -1793,6 +1798,9 @@ function initTycoonV2() {
     herringbone: "repeating-linear-gradient(45deg, #D5A77B 0 6px, #C2915F 6px 7px, #E0B88F 7px 13px, #C2915F 13px 14px)",
     terrazzo: "radial-gradient(circle at 20% 30%, #E7A2A2 2px, transparent 3px), radial-gradient(circle at 70% 60%, #8FC9B5 2px, transparent 3px), radial-gradient(circle at 45% 80%, #F2C879 1.5px, transparent 2.5px), #EEE9E2",
     marble: "linear-gradient(120deg, #F6F4F1 0 45%, #D9D3DB 47%, #F6F4F1 50% 100%)",
+    concrete: "radial-gradient(#B9B5AF 0.8px, transparent 1.2px) 0 0/6px 6px, #D6D3CE",
+    oak_wide: "repeating-linear-gradient(0deg, #E3C9A6 0 15px, #D2B48D 15px 16px)",
+    greige_tile: "linear-gradient(90deg, transparent 0 13px, #CFC7BC 13px 14px) 0 0/14px 14px, linear-gradient(transparent 0 13px, #CFC7BC 13px 14px) 0 0/14px 14px, #E6E0D7",
   };
   const WALL_SWATCH = {
     plain: "#F7F5F1", pastel: "linear-gradient(#E9DDF0 0 60%, #F1E6F0 60%)",
@@ -1800,7 +1808,37 @@ function initTycoonV2() {
     dots: "radial-gradient(#F4D58A 2.5px, #FBF6EA 3px) 0 0/12px 12px",
     panel: "linear-gradient(#F3EBDD 0 35%, #C89D72 35%)",
     stars: "radial-gradient(#FFE9A8 1.5px, transparent 2px) 0 0/11px 11px, #5E5689",
+    greige: "#DCD5CB",
+    white_wood: "repeating-linear-gradient(90deg, #F6F3EE 0 10px, #E4DFD7 10px 11px)",
+    microcement: "radial-gradient(circle at 30% 40%, #D3CFC9 0 30%, transparent 60%), #E2DFDA",
   };
+  /** 건설 탭 카테고리 칩 — 선택은 기기에 기억한다 (뮤즈 제안 2026-12-05) */
+  const BUILD_CATS = [["all", "전체"], ["furniture", "가구"], ["facility", "설비"], ["decor", "데코"], ["finish", "마감재"]];
+  const FURN_CAT = {
+    induction: "facility", pro_cooler: "facility", self_kiosk: "facility", sound_panel: "facility", partition: "facility",
+    partition2: "facility", white_noise: "facility", charger_station: "facility", air_purifier: "facility", self_ramen: "facility", vending: "facility",
+    plant_pot: "decor", floor_lamp: "decor", garland_set: "decor", neon_sign: "decor", season_prop: "decor", golden_ladle: "decor",
+  };
+  function furnitureCategory(def) { return FURN_CAT[def.id] || (def.category === "rug" ? "decor" : "furniture"); }
+  const BUILD_CAT_KEY = "tv2.buildCategory";
+  let buildCategory = (() => { try { const v = localStorage.getItem(BUILD_CAT_KEY); return BUILD_CATS.some(([id]) => id === v) ? v : "all"; } catch { return "all"; } })();
+  function setBuildCategory(id) {
+    buildCategory = id;
+    try { localStorage.setItem(BUILD_CAT_KEY, id); } catch { /* 저장 불가 기기 */ }
+  }
+  function buildCategoryChips(onPick, { furnitureOnly = false } = {}) {
+    const row = mk("div", "tv2-interior-chips tv2-build-cats");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "건설 카테고리");
+    for (const [id, name] of BUILD_CATS) {
+      if (furnitureOnly && id === "finish") continue;
+      const chip = mkBtn(name, id === buildCategory ? "is-mint" : "", () => { setBuildCategory(id); onPick(); });
+      chip.setAttribute("aria-pressed", String(id === buildCategory));
+      row.append(chip);
+    }
+    return row;
+  }
+  const showCat = (cat) => buildCategory === "all" || buildCategory === cat;
   let interiorArea = "lobby";
   function previewFinish(areaId, styleId) {
     enterBuildMode();
@@ -1940,6 +1978,7 @@ function initTycoonV2() {
       const fGrid = document.createElement("div");
       fGrid.className = "tv2-grid";
       for (const item of FURNITURE_CATALOG) {
+        if (!showCat(furnitureCategory(item))) continue;
         const unlockedItem = isFurnitureUnlocked(state, item);
         const card = document.createElement("div");
         card.className = "tv2-item-card" + (item.reward ? " tv2-achv-card" + (unlockedItem ? "" : " is-hidden") : "");
@@ -2067,16 +2106,20 @@ function initTycoonV2() {
       const topBuildRow = document.createElement("div");
       topBuildRow.className = "tv2-row";
       topBuildRow.append(decoBtn, adEntryBtn);
-      body.append(topBuildRow, zHead, zNote, zGrid, eHead, eGrid);
-      renderNoisePanel(body);
-      renderInteriorShop(body);
-      body.append(fHead, fGrid);
+      body.append(topBuildRow, buildCategoryChips(renderSheet));
+      if (showCat("facility")) {
+        body.append(zHead, zNote, zGrid, eHead, eGrid);
+        renderNoisePanel(body);
+      }
+      if (showCat("finish")) renderInteriorShop(body);
+      if (buildCategory !== "finish") body.append(fHead, fGrid);
     } else if (activeTab === "menu") {
       setIconLabel(title, "menu", "매점 오픈키친 레시피", 1);
       const grid = document.createElement("div");
       grid.className = "tv2-grid";
       const modeLabels = { timing: "불조절", pour: "붓기", sequence: "3콤보" };
       renderSnackOps(body);
+      body.append(mk("p", "tv2-pl-note tv2-snack-rev-note", "매점 매출은 판매가 그대로가 아니에요: 조리 PERFECT 140% · 실패 60%, VIP·단골·세트 배율, 알바 자동 서빙 75%가 붙어 「판매가 × 개수」와 다를 수 있어요. 건별 금액은 서빙할 때 뜨는 「판매 +nG」로 확인하세요."));
       for (const rec of RECIPES) {
         if (!isRecipeAvailable(state, rec)) continue;
         const lv = state.recipes[rec.id] || 0;
@@ -4511,7 +4554,7 @@ function initTycoonV2() {
       // 더하면 현재 보유 골드가 되는 줄만 위에 두고, 합계 행으로 맞는지 보여 준다
       if (sum.openingGold !== null) {
         subRow("하루 시작 잔고", sum.openingGold, fmtG);
-        subRow("오늘 영업 수입", sum.incTotal, signedG);
+        subRow(sum.questGold ? "오늘 받은 수입 (마감 미션 보상은 정산 때 지급)" : "오늘 영업 수입", sum.receivedIncome ?? sum.incTotal, signedG);
         if (sum.paidLive > 0) subRow("영업 중 즉시 지출(원가·재고·이벤트 등)", -sum.paidLive, signedG);
       }
       for (const item of sum.outsideItems || []) subRow(item.label, item.amt, signedG);
@@ -4632,8 +4675,9 @@ function initTycoonV2() {
       resEl.className = `tv2-cook-result is-${qDef.id}${quality === "perfect" ? " is-perfect-pop" : ""}`;
       setIconLabel(resEl, noteIcon || QUALITY_ICON[qDef.id], quality === "miss" ? detail : `${customNote || detail} · 서빙 이동!`);
     }
-    const toastText = quality === "miss" ? `${sess.spec.name} 조리 실패 · ${customNote || qDef.label} — 요금 60%로 서빙`
-      : `${sess.spec.name} ${qDef.label} — 서빙하면 판매돼요`;
+    // 판매 금액은 서빙 순간 「○○ 판매 +nG」 토스트로 따로 뜬다
+    const toastText = quality === "miss" ? `${sess.spec.name} 조리 실패 · ${customNote || qDef.label} — 60% 가격으로 서빙`
+      : `${sess.spec.name} ${qDef.label} — 손님 자리로 서빙 중`;
     setTimeout(() => {
       if (cookSession?.id !== sid) return;
       closeCookingMinigame();
@@ -5833,6 +5877,18 @@ function initTycoonV2() {
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
     {
+      version: "qa5b",
+      date: "2026-12-05",
+      title: "새 마감재 · 건설 카테고리 · 표정 수정",
+      items: [
+        "[신규] 모던 바닥·벽지 6종 (콘크리트·와이드 오크·그레이지 타일 등)",
+        "[신규] 건설 탭 카테고리 칩 (전체·가구·설비·데코·마감재)",
+        "[개선] 붓기 판매 금액 토스트, 떠나기 직전 손님 말풍선 경고",
+        "[수정] 윙크·새침 눈, 펭귄 흰 얼굴, 호랑이 → 여우 귀·꼬리",
+        "[개선] 패치노트는 최신 버전만 먼저, 지난 버전은 월별로 접어 보기",
+      ],
+    },
+    {
       version: "round2",
       date: "2026-12-04",
       title: "드레스룸 · 3D 가구 미리보기 · 카드형 방명록",
@@ -5881,22 +5937,68 @@ function initTycoonV2() {
     const actEl = document.getElementById("tv2-notice-actions");
     if (!wrap || !bodyEl || !actEl) return;
     noticeOpen = true;
-    document.getElementById("tv2-notice-title").textContent = "업데이트 패치노트";
-    const list = mk("div", "tv2-patch-list");
-    for (const n of notes) {
-      const item = mk("article", "tv2-patch-item");
-      const hdr = document.createElement("header");
-      hdr.append(mk("span", null, n.title || n.version), mk("small", null, n.date || n.version));
+    // 처음 뜰 때는 최신 버전 한 장만, [자세히]에서 전체(최신만 펼친 월별 아코디언)
+    let seenNote = "";
+    try { seenNote = localStorage.getItem(NOTES_SEEN_KEY) || ""; } catch {}
+    const seenIdx = notes.findIndex((n) => n.version === seenNote);
+    const isNew = (i) => (seenIdx < 0 ? i === 0 : i < seenIdx);
+    const header = (n, i) => {
+      const hdr = mk("span", "tv2-patch-head");
+      hdr.append(mk("span", null, n.title || n.version));
+      if (isNew(i)) hdr.append(mk("b", "tv2-patch-new", "NEW"));
+      return [hdr, mk("small", null, n.date || n.version)];
+    };
+    const lines = (n, max = 99) => {
       const ul = document.createElement("ul");
-      for (const line of n.items || []) ul.append(mk("li", null, line));
-      item.append(hdr, ul);
-      list.append(item);
-    }
-    bodyEl.replaceChildren(list);
-    actEl.replaceChildren(mkBtn(returnTo === "settings" ? "확인 · 설정으로" : "확인", "is-mint", () => {
+      for (const raw of (n.items || []).slice(0, max)) {
+        const m = /^\[([^\]]{1,4})\]\s*(.*)$/.exec(raw);
+        const li = document.createElement("li");
+        if (m) li.append(mk("span", "tv2-patch-tag", m[1]), mk("span", null, m[2]));
+        else li.textContent = raw;
+        ul.append(li);
+      }
+      return ul;
+    };
+    const close = () => {
       hideNotice();
       if (returnTo) { activeTab = null; openSheet(returnTo); }
-    }));
+    };
+    const showLatest = () => {
+      document.getElementById("tv2-notice-title").textContent = "업데이트 소식";
+      const n = notes[0];
+      const item = mk("article", "tv2-patch-item");
+      const hdr = document.createElement("header");
+      hdr.append(...header(n, 0));
+      item.append(hdr, lines(n, 5));
+      const list = mk("div", "tv2-patch-list");
+      list.append(item);
+      bodyEl.replaceChildren(list);
+      actEl.replaceChildren(mkBtn("자세히", "", showAll), mkBtn(returnTo === "settings" ? "확인 · 설정으로" : "확인", "is-mint", close));
+    };
+    const showAll = () => {
+      document.getElementById("tv2-notice-title").textContent = "업데이트 패치노트";
+      const list = mk("div", "tv2-patch-list is-all");
+      let month = "";
+      notes.forEach((n, i) => {
+        const m = String(n.date || "").slice(0, 7);
+        if (i > 0 && m && m !== month) list.append(mk("h4", "tv2-patch-month", m.replace("-", "년 ") + "월"));
+        if (i > 0) month = m;
+        const item = document.createElement("details");
+        item.className = "tv2-patch-item";
+        item.open = i === 0;
+        const sum = document.createElement("summary");
+        sum.append(...header(n, i));
+        item.append(sum, lines(n));
+        list.append(item);
+      });
+      bodyEl.replaceChildren(list);
+      actEl.replaceChildren(mkBtn(returnTo === "settings" ? "확인 · 설정으로" : "확인", "is-mint", close));
+    };
+    if (returnTo === "settings") showAll();
+    else showLatest();
+    if (notes[0]?.version) {
+      try { localStorage.setItem(NOTES_SEEN_KEY, notes[0].version); } catch {}
+    }
     wrap.hidden = false;
     if (versionInfo.version) {
       try { localStorage.setItem(VERSION_SEEN_KEY, versionInfo.version); } catch {}
@@ -6043,6 +6145,7 @@ function initTycoonV2() {
     triggerCrisis: (id, opts) => { const r = triggerCrisisEvent(state, id, opts); renderEventCard(); return r; },
     openTab: openSheet,
     openLedger: showLedgerModal,
+    openPatchNotes: (opts) => openPatchNotesModal({ force: true, ...opts }),
     setState: (s) => replaceState(s),
     camera: () => renderer.getCameraInfo(),
     layerStats: () => renderer.getLayerStats(),

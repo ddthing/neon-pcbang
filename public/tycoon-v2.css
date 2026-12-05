@@ -2302,7 +2302,15 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   color: var(--hud-bad);
   animation: tv3-alert 1.2s ease-in-out infinite;
 }
-.tv3-bubble.is-vip,
+/* 주문 만료 임박: 붉은 테두리 + 깜빡임 (VIP 차콜 배경보다 우선) */
+.tv3-bubble.is-urgent,
+.tv3-edge.is-urgent {
+  background: var(--hud-bad-soft);
+  border-color: var(--hud-bad);
+  color: var(--hud-bad);
+  animation: tv3-alert 0.8s ease-in-out infinite;
+}
+.tv3-bubble.is-vip:not(.is-urgent),
 .tv3-bubble.is-checkout {
   background: var(--hud-active-bg);
   border-color: var(--hud-active-bg);
@@ -2573,6 +2581,16 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-patch-item { padding: 10px 12px; border-radius: var(--radius-card); background: var(--bg-canvas); border: 1px solid var(--hud-border); display: grid; gap: 4px; }
 .tv2-patch-item header { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--ink-primary); }
 .tv2-patch-item small { color: var(--ink-muted); font-weight: 500; }
+.tv2-patch-item summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--ink-primary); cursor: pointer; list-style: none; }
+.tv2-patch-item summary::-webkit-details-marker { display: none; }
+.tv2-patch-item summary::after { content: "▾"; color: var(--ink-muted); font-size: 11px; }
+.tv2-patch-item:not([open]) summary::after { content: "▸"; }
+.tv2-patch-item summary small, .tv2-patch-item header small { margin-left: auto; }
+.tv2-patch-head { display: inline-flex; align-items: center; gap: 6px; }
+.tv2-patch-new { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #23211f; color: #fff; }
+.tv2-patch-month { margin: 6px 2px 0; font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+.tv2-patch-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid var(--hud-border); color: var(--ink-primary); background: var(--bg-canvas); }
+.tv2-patch-item li:has(.tv2-patch-tag) { list-style: none; margin-left: -16px; }
 .tv2-patch-item ul { margin: 2px 0 0; padding-left: 16px; font-size: 12px; color: var(--ink-muted); display: grid; gap: 2px; }
 
 .tv2-stat-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0; }

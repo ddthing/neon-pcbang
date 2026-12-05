@@ -305,7 +305,7 @@ test("rest arcade (opened from the shop's arcade corner) opens every minigame di
 test("Cute pixel avatars support 11 species within 6-nibble hex bounds", () => {
   assert.deepEqual(
     AVATAR_WARDROBE.skins.map((s) => s.name),
-    ["사람", "고양이", "곰", "토끼", "쥐", "기린", "호랑이", "강아지", "다람쥐", "펭귄", "돌고래"],
+    ["사람", "고양이", "곰", "토끼", "쥐", "기린", "여우", "강아지", "다람쥐", "펭귄", "돌고래"],
   );
   for (const [key, list] of Object.entries(AVATAR_WARDROBE)) {
     assert.ok(list.length <= 16, `${key} exceeds 16 items for hex nibble encoding`);

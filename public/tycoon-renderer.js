@@ -298,11 +298,12 @@ export function drawCuteFace(ctx, w, h, {
       ctx.arc(cx + dx, cy + 1, 5.4, 1.15 * Math.PI, 1.85 * Math.PI);
       ctx.stroke();
     } else if (expr === "wink" && dx > 0) {
+      // 찡긋한 눈은 「<」 모양 (사용자 피드백 2026-12-05: 「>」로 뒤집혀 보였다)
       ctx.lineWidth = 2.9;
       ctx.beginPath();
-      ctx.moveTo(cx + dx - 4.4, cy - 5.4);
-      ctx.lineTo(cx + dx + 4.4, cy - 1.2);
-      ctx.lineTo(cx + dx - 4.4, cy + 3.0);
+      ctx.moveTo(cx + dx + 4.4, cy - 5.4);
+      ctx.lineTo(cx + dx - 4.4, cy - 1.2);
+      ctx.lineTo(cx + dx + 4.4, cy + 3.0);
       ctx.stroke();
     } else if (expr === "sleepy") {
       ctx.fillStyle = lineColor;
@@ -323,10 +324,12 @@ export function drawCuteFace(ctx, w, h, {
       ctx.fillStyle = "#fffdf8";
       oval(cx + dx - 1.2, cy - 2.6, 1.7, 2.3);
       ctx.fill();
+      // 새침한 눈꺼풀: 양쪽 눈을 좌우 대칭으로 (바깥쪽이 살짝 높게). 예전엔 왼쪽 눈 선만 눈을 가로질러 삐뚤어졌다
+      const side = Math.sign(dx);
       ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(cx + dx - 5.6, cy - 5.2);
-      ctx.lineTo(cx + dx + 5.6, cy - 6.8 * Math.sign(dx));
+      ctx.moveTo(cx + dx + 5.6 * side, cy - 7.0);
+      ctx.lineTo(cx + dx - 5.6 * side, cy - 4.6);
       ctx.stroke();
     } else if (expr === "surprised") {
       ctx.fillStyle = "#fffdf8";
@@ -698,6 +701,9 @@ const LOBBY_PASTEL = { a: PALETTE.woodWarm, b: "#EBD5BE", grout: PALETTE.woodDee
 const ZONE_CARPET = { lobby: "#E7D3C8", starter: "#C4E0C9", solo: "#F3CBD9", couple: "#BFE3D3", guild: "#D6C9EE", island: "#E2D3F1", vip: "#F4DCA6" };
 const FLOOR_LOOK = {
   plain: { a: "#F4F2EF", b: "#EDEAE6", grout: "#D9D4CE" },
+  concrete: { slabs: ["#E3E0DB", "#E1DED9", "#E5E2DD"], grout: "#D3CEC7" },
+  oak_wide: { planks: ["#EAD9C3", "#E7D5BE", "#ECDCC7", "#E5D2BA"], grout: "#CDB698" },
+  greige_tile: { a: "#DED8D0", b: "#DBD5CD", grout: "#CBC4BB" },
   wood: { planks: ["#E9C9A4", "#E2BD95", "#EDD2B0", "#DDB58C"], grout: "#BC9470" },
   herringbone: { slats: ["#D9AE84", "#E4BE96", "#CFA176"], grout: "#B48B66" },
   terrazzo: { a: "#F4F0EA", b: "#F1ECE5", grout: "#DCD3C9", chips: ["#E8A7B5", "#9CC4E2", "#B9DDC6", "#F2D48A", "#C9B8E8"] },
@@ -718,7 +724,8 @@ function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
     case "carpet":
       b.add("plane", "std", P.a, cx, y, cz, w + 0.002, 1, h + 0.002);
       return;
-    case "wood": {
+    case "wood":
+    case "oak_wide": {
       // 반 칸 폭 널빤지 두 줄 · 줄마다 이음매를 한 칸씩 엇갈린다
       for (let k = 0; k < 2; k++) {
         const r = j * 2 + k;
@@ -747,13 +754,14 @@ function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
       }
       return;
     }
+    case "concrete":
     case "marble": {
       // 2×2 칸 크기 판 (이음매는 짝수 칸 경계에만) + 몇 칸에 흐르는 결
       const gx0 = i % 2 === 0 ? 0.012 : 0, gx1 = i % 2 === 1 ? 0.012 : 0;
       const gz0 = j % 2 === 0 ? 0.012 : 0, gz1 = j % 2 === 1 ? 0.012 : 0;
       b.add("plane", "std", P.slabs[fhash(i >> 1, j >> 1) % 3], x0 + gx0 + (w - gx0 - gx1) / 2, y, z0 + gz0 + (h - gz0 - gz1) / 2, w - gx0 - gx1, 1, h - gz0 - gz1);
       const v = fhash(i, j, 7);
-      if (v % 3 === 0) b.add("plane", "std", P.vein, cx, y + 0.001, cz, 0.035, 1, 0.85 * Math.min(w, h), (v % 6) * Math.PI / 6);
+      if (P.vein && v % 3 === 0) b.add("plane", "std", P.vein, cx, y + 0.001, cz, 0.035, 1, 0.85 * Math.min(w, h), (v % 6) * Math.PI / 6);
       return;
     }
     default: // plain · pastel: 줄눈 있는 체크
@@ -765,6 +773,9 @@ function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
 const WALL_LOOK = {
   plain: { wall: "#F5F3F0", wain: "#EDEAE6", seam: "#E0DBD5" },
   pastel: { wall: PALETTE.wall, wain: "#F1E6F0", seam: "#E6D6E8" },
+  greige: { wall: "#E9E4DD", wain: "#E2DCD4", seam: "#D7D0C7" },
+  white_wood: { wall: "#F7F5F1", wain: "#F7F5F1", seam: "#F7F5F1" },
+  microcement: { wall: "#DDD9D3", wain: "#D4CFC8", seam: "#C8C2BA" },
   stripe: { wall: "#F4FAF6", wain: "#F1E6F0", seam: "#E6D6E8", stripe: "#CDEAD8" },
   dots: { wall: "#FBF6EC", wain: "#EEE3F2", seam: "#E2D2E6", dot: "#F4D98E" },
   panel: { wall: "#FAF4EC", wain: "#DDB892", seam: "#C49C74", tall: true },
@@ -1200,6 +1211,24 @@ function shared() {
     // groundContact: 부드러운 원형 그라데이션 디스크 그림자 (하드 섀도우 대체)
     shade: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.shadow, transparent: true, opacity: 0.95, depthWrite: false }),
   };
+  // 표정 + 종족 얼굴 무늬(펭귄 흰 얼굴 · 곰·강아지 등 주둥이)를 함께 그린 표정 재질.
+  // 예전엔 표정을 고르면 종족 무늬 없는 공용 표정 텍스처가 덮어 펭귄 흰 얼굴이 사라졌다 (사용자 피드백 2026-12-05)
+  const EXPR_FACE_OPTS = {
+    blink: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
+    happy: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62 },
+    cool: { lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179" },
+    sleepy: { lineColor: "#4a4339", noseColor: "#e69da8", blushRgba: "242, 166, 179" },
+    wink: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62 },
+    starry: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64 },
+    surprised: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
+  };
+  for (const [expr, opts] of Object.entries(EXPR_FACE_OPTS)) {
+    for (const variant of ["penguin", "muzzle"]) {
+      const key = `face_${expr}_${variant}`;
+      tex[key] = createCuteFaceTexture({ ...opts, ...(variant === "muzzle" ? { lineColor: "#46372c", noseColor: "#5c4335" } : {}), style: variant, expression: expr });
+      mat[key] = nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[key], rimStrength: 0.075 });
+    }
+  }
   const ndsMats = Object.values(mat).filter((m) => m.uniforms?.uSceneTint);
   SHARED = { geo, mat, tex, ndsMats };
   return SHARED;
@@ -1843,13 +1872,16 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
 
 // ── NDS 소프트 로우폴리 봉제인형 캐릭터 (1.5~2등신 SD · 2D 얼굴 텍스처 · 부드러운 실루엣) ──
 const EXPR_MATS = [null, "face_happy", "face_cool", "face_sleepy", "face_wink", "face_starry", "face_surprised"];
+const MUZZLE_SPECIES = new Set(["bear", "dog", "squirrel", "tiger", "giraffe"]);
 function faceMatFor(look, blinking = false) {
-  if (blinking) return "face_blink";
+  // 종족 얼굴 무늬가 있는 종은 표정·깜빡임에서도 무늬를 유지한다
+  const variant = look.species === "penguin" ? "penguin" : MUZZLE_SPECIES.has(look.species) ? "muzzle" : null;
+  if (blinking) return variant ? `face_blink_${variant}` : "face_blink";
   const exprMat = EXPR_MATS[look.expression || 0];
-  if (exprMat) return exprMat;
-  if (look.species === "penguin") return "face_penguin";
+  if (exprMat) return variant ? `${exprMat}_${variant}` : exprMat;
+  if (variant === "penguin") return "face_penguin";
   if (look.isBoss && look.species === "bunny") return "face_boss";
-  if (look.species === "bear" || look.species === "dog" || look.species === "squirrel" || look.species === "tiger" || look.species === "giraffe") return "face_muzzle";
+  if (variant === "muzzle") return "face_muzzle";
   return "face_cute";
 }
 
@@ -1883,10 +1915,16 @@ function earParts(b, look) {
       b.add("pill", "plush", "#C5A888", -0.54, 1.1, -0.02, 0.3, 0.52, 0.28, 0, 0, -0.28);
       b.add("pill", "plush", "#C5A888", 0.54, 1.1, -0.02, 0.3, 0.52, 0.28, 0, 0, 0.28);
       break;
-    case "cat":
     case "tiger":
+      // 여우(내부 키 tiger): 고양이보다 길쭉하고 뾰족한 귀 + 흰 안쪽 귀
+      b.add("earCat", "plush", f, -0.32, 1.58, -0.02, 0.42, 0.62, 0.34, 0, 0, 0.26);
+      b.add("earCat", "plush", f, 0.32, 1.58, -0.02, 0.42, 0.62, 0.34, 0, 0, -0.26);
+      b.add("earCat", "plush", PALETTE.white, -0.32, 1.55, 0.07, 0.24, 0.38, 0.16, 0, 0, 0.26);
+      b.add("earCat", "plush", PALETTE.white, 0.32, 1.55, 0.07, 0.24, 0.38, 0.16, 0, 0, -0.26);
+      break;
+    case "cat":
     case "squirrel":
-      // 고양이·다람쥐·호랑이: 통통한 둥근 삼각 봉제 귀 + 파스텔 안쪽 귀
+      // 고양이·다람쥐: 통통한 둥근 삼각 봉제 귀 + 파스텔 안쪽 귀
       b.add("earCat", "plush", f, -0.33, 1.52, -0.02, 0.44, 0.44, 0.36, 0, 0, 0.32);
       b.add("earCat", "plush", f, 0.33, 1.52, -0.02, 0.44, 0.44, 0.36, 0, 0, -0.32);
       b.add("earCat", "plush", inner, -0.33, 1.5, 0.07, 0.24, 0.27, 0.16, 0, 0, 0.32);
@@ -2162,9 +2200,10 @@ function tailParts(b, look, bodyY, sb, tailWag) {
       b.add("tailCurve", "plush", f, 0, bodyY - 0.10, tz, 0.95, 0.95, 0.95, tailWag * 1.4, -0.05, tailWag * 0.7);
       break;
     case "tiger":
-      b.add("tailCurve", "plush", f, 0, bodyY - 0.10, tz, 1.05, 0.98, 1.05, tailWag * 1.3, -0.05, tailWag * 0.6);
-      b.add("ball", "plush", "#6E4B3A", 0, bodyY + 0.01, tz - 0.40, 0.15, 0.09, 0.15, tailWag * 1.1);
-      b.add("ball", "plush", "#6E4B3A", 0, bodyY + 0.21, tz - 0.52, 0.15, 0.09, 0.15, tailWag * 1.1);
+      // 여우(내부 키 tiger): 굵고 복슬한 꼬리 + 흰 꼬리 끝 (예전 호랑이 줄무늬 링은 여우처럼 보여 혼란)
+      b.add("tailCurve", "plush", f, 0, bodyY - 0.10, tz, 1.45, 1.05, 1.45, tailWag * 1.3, -0.05, tailWag * 0.6);
+      b.add("ball", "plush", f, 0, bodyY + 0.06, tz - 0.42, 0.3, 0.3, 0.3, tailWag * 1.1);
+      b.add("ball", "plush", PALETTE.white, 0, bodyY + 0.26, tz - 0.52, 0.22, 0.22, 0.22, tailWag * 1.1);
       break;
     case "dog":
       b.add("tailCurve", "plush", f, 0, bodyY - 0.06, tz, 1.10, 0.62, 0.85, tailWag * 2.1, -0.1, tailWag * 1.1);
@@ -2626,7 +2665,15 @@ export function bubbleList(state, unlockedSet) {
         continue;
       }
       const cust = ss.occupantId ? state.customers?.find((c) => c.id === ss.occupantId) : null;
-      list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, wy: s.y });
+      // 주문 만료 임박: 손님이 곧 자리를 뜨거나(남은 체류 8초 이하) 불만으로 나가기 직전이면 경고
+      let urgent = false;
+      if (kind !== "repair" && cust) {
+        const leftSec = (cust.stayDuration || 0) - (cust.elapsed || 0);
+        const walkAt = BALANCE.sat?.walkoutAt ?? 30;
+        urgent = leftSec <= 8 || (cust.sat ?? 100) <= walkAt + 10;
+        if (urgent) caption = leftSec <= 8 ? `곧 떠나요 ${Math.max(0, Math.ceil(leftSec))}초` : "곧 나가요!";
+      }
+      list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, wy: s.y, urgent });
     }
     if (dirtyCount) {
       const r = zone.rect;
@@ -4022,7 +4069,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       placed.push({ sx: p.sx, sy: p.sy + dy });
       const click = bb.zoneId ? { kind: "zone-clean", zoneId: bb.zoneId }
         : bb.seatId ? { kind: "seat-task", seatId: bb.seatId } : { kind: bb.kind };
-      badge(`bubble:${bb.seatId || bb.zoneId || bb.kind}`, `tv3-bubble is-${bb.kind}${bb.muted ? " is-muted" : ""}${i === nudgeAt ? " is-nudge" : ""}`, bubbleHtml(bb), SX(bb.wx), bb.h ?? 2.3, SZ(bb.wy), { dy, click });
+      badge(`bubble:${bb.seatId || bb.zoneId || bb.kind}`, `tv3-bubble is-${bb.kind}${bb.muted ? " is-muted" : ""}${bb.urgent ? " is-urgent" : ""}${i === nudgeAt ? " is-nudge" : ""}`, bubbleHtml(bb), SX(bb.wx), bb.h ?? 2.3, SZ(bb.wy), { dy, click });
     }
   }
 
@@ -4046,7 +4093,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const key = `edge:${id}`;
       const bw = Math.max(60, badges.get(key)?.w || 62);
       const sx = offL ? 8 : Math.max(8, camera.vw - bw - 8);
-      screenBadge(key, `tv3-edge is-${bb.kind}${bb.muted ? " is-muted" : ""}`, `${ico(offL ? "arrow_l" : "arrow_r")}${ico(BUBBLE_ICON[bb.kind])}`, sx, sy, { kind: "pan-to", wx: bb.wx, wy: bb.wy });
+      screenBadge(key, `tv3-edge is-${bb.kind}${bb.muted ? " is-muted" : ""}${bb.urgent ? " is-urgent" : ""}`, `${ico(offL ? "arrow_l" : "arrow_r")}${ico(BUBBLE_ICON[bb.kind])}`, sx, sy, { kind: "pan-to", wx: bb.wx, wy: bb.wy });
     }
   }
 

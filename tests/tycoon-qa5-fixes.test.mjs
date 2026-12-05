@@ -66,7 +66,7 @@ test("QA5-3: 붓기는 누른 실제 시간으로 게이지를 채우고 결과�
   assert.match(ui, /performance\.now\(\) - sess\.holdStart/);
   assert.match(ui, /setPointerCapture/);
   assert.match(ui, /덜 부었어요|너무 많이 부었어요/);
-  assert.match(ui, /서빙하면 판매돼요/);
+  assert.match(ui, /손님 자리로 서빙 중/);
 });
 
 test("QA5 중: 패치노트·이웃 간식·매점 가격·이벤트 시한·정산창 높이·계산 대기 완화", () => {
