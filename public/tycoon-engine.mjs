@@ -736,7 +736,7 @@ function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y =
   while (state.exp >= expForLevel(state.level)) {
     state.exp -= expForLevel(state.level);
     state.level += 1;
-    addEvent(state, { kind: "level", icon: "party", x: WORLD_W / 2, y: 180, text: `카페 Lv.${state.level} 달성!`, sound: "level" });
+    addEvent(state, { kind: "level", icon: "party", x: WORLD_W / 2, y: 180, text: `가게 Lv.${state.level} 달성!`, sound: "level", levelUp: state.level });
   }
   if (x !== null && y !== null && text) {
     addEvent(state, { kind: gold > 0 ? "gold" : "heart", icon, x, y, text, sound, ...(auto ? { auto: true } : {}), ...(fx ? { fx } : {}), ...(toast ? { toast } : {}) });

@@ -2462,10 +2462,11 @@ export function createChibiPreview(canvas) {
         const w = Math.max(16, canvas.width), h = Math.max(16, canvas.height);
         if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
         const aspect = w / h;
-        const half = framing === "bust" ? 0.88 : 1.3;
+        // 전신은 키 큰 모자·귀가 위로 잘리지 않게 여유를 둔다 (뮤즈 QA5 하: 드레스룸 미리보기 상단 잘림)
+        const half = framing === "bust" ? 0.88 : 1.46;
         kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
         kit.cam.position.set(framing === "bust" ? 0.9 : 1.3, framing === "bust" ? 1.8 : 2.1, 6);
-        kit.cam.lookAt(0, framing === "bust" ? 1.15 : 0.98, 0);
+        kit.cam.lookAt(0, framing === "bust" ? 1.15 : 1.1, 0);
         kit.cam.updateProjectionMatrix();
         syncNdsLighting(0.45, 0.78, 0.65, "#FFFFFF", 0.75, 0.71, 0.82);
         const b = kit.batch;
@@ -4341,8 +4342,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
     // 배치 모드: 격자 + 배치된 가구 선택 테두리 + 미리보기
     if (decorate && !previewInterior && floor === 1) {
-      for (let tx = 2; tx <= GRID_COLS - 2; tx++) b.add("box", "ghost", "#A69CAC", SX(tx * TILE), 0.04, (SZ(4 * TILE) + SZ((GRID_ROWS - 2) * TILE)) / 2, 0.03, 0.01, GRID_ROWS - 6);
-      for (let ty = 4; ty <= GRID_ROWS - 2; ty++) b.add("box", "ghost", "#A69CAC", 0, 0.04, SZ(ty * TILE), GRID_COLS - 4, 0.01, 0.03);
+      // 격자선을 진하게 해 눈으로 본 칸과 실제 칸이 어긋나 보이지 않게 한다 (뮤즈 오후 제보: 타일 경계가 옅음)
+      for (let tx = 2; tx <= GRID_COLS - 2; tx++) b.add("box", "ghost", "#5F5866", SX(tx * TILE), 0.04, (SZ(4 * TILE) + SZ((GRID_ROWS - 2) * TILE)) / 2, 0.05, 0.01, GRID_ROWS - 6);
+      for (let ty = 4; ty <= GRID_ROWS - 2; ty++) b.add("box", "ghost", "#5F5866", 0, 0.04, SZ(ty * TILE), GRID_COLS - 4, 0.01, 0.05);
       for (const f of state.placedFurniture || []) {
         if (f.uid === movingFurnitureUid) continue;
         const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
@@ -4360,6 +4362,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const { w, h } = furnitureFootprint(def, rot);
         const cx = SX((tx + w / 2) * TILE), cz = SZ((ty + h / 2) * TILE);
         b.add("box", "ghost", valid ? "#84C99B" : "#EB7680", cx, 0.05, cz, w, 0.06, h);
+        // 놓일 칸 테두리: 진한 4변 (고스트가 옅어 어느 칸에 놓이는지 잘 안 보였다)
+        const edge = valid ? "#2F6F59" : "#B44B52";
+        b.add("box", "ghost", edge, cx, 0.09, cz - h / 2, w + 0.08, 0.04, 0.08);
+        b.add("box", "ghost", edge, cx, 0.09, cz + h / 2, w + 0.08, 0.04, 0.08);
+        b.add("box", "ghost", edge, cx - w / 2, 0.09, cz, 0.08, 0.04, h + 0.08);
+        b.add("box", "ghost", edge, cx + w / 2, 0.09, cz, 0.08, 0.04, h + 0.08);
         if (def.radiusTiles) {
           b.add("disc", "ghost", valid ? "#B8E0D2" : "#F5B8CC", cx, 0.042, cz, def.radiusTiles * 2, 0.01, def.radiusTiles * 2);
         }

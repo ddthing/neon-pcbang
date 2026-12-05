@@ -120,9 +120,23 @@ export function normalizeV3(raw) {
   else if (raw.equippedTitle && !s.meta.unlocks.titles.includes(raw.equippedTitle)) s.equippedTitle = "초보 사장님";
   else s.equippedTitle = raw.equippedTitle;
   recoverLockedFurniture(s);
-  if (!Array.isArray(s.quests) || s.quests.some((q) => !questDef(q?.id))) s.quests = rollQuests(s.level, s.day);
+  s.quests = keepTodayQuests(s);
   hydrateCustomers(s);
   return s;
+}
+
+/**
+ * 오늘 미션은 하루 동안 고정한다 (뮤즈 QA5 중4: 같은 날 미션이 통째로 바뀌며 진행 중 미션이 사라짐).
+ * 업데이트로 없어진 미션만 새로 채우고, 남은 미션·완료 표시는 그대로 둔다. 바뀐 개수는 안내용으로 남긴다.
+ */
+export function keepTodayQuests(s) {
+  if (!Array.isArray(s.quests) || !s.quests.length) return rollQuests(s.level, s.day);
+  const keep = s.quests.filter((q) => questDef(q?.id));
+  if (keep.length === s.quests.length) return s.quests;
+  const used = new Set(keep.map((q) => q.id));
+  const fill = rollQuests(s.level, s.day).filter((q) => !used.has(q.id)).slice(0, Math.max(0, s.quests.length - keep.length));
+  if (fill.length) ensureMeta(s).questSwapNotice = fill.length;
+  return [...keep, ...fill];
 }
 
 /** 저장 시 잘라낸 손님 대사를 주민 정의에서 복원 */
