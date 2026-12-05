@@ -27,6 +27,7 @@ export function freshLedger(openingGold = null) {
     paidLive: 0, // 영업 중 이미 골드에서 빠진 지출 (매점 원가·재고·이벤트)
     guests: 0, served: 0, cleaned: 0, repaired: 0, perfect: 0,
     lost: 0, lostBy: { dirty: 0, order: 0, repair: 0, walkout: 0, price: 0 },
+    repairRefundGold: 0, // 블루스크린 방치로 받지 못한(환불한) PC 요금 합계 — 수입에는 이미 빠져 있다
     menuSales: {},
     targets: null,
     satSum: 0, satN: 0,
@@ -424,6 +425,9 @@ export function previewBooks(state, closeQuests = []) {
     openingGold,
     outsideLedger,
     outsideItems,
+    repairRefundGold: Math.max(0, Math.round(L.repairRefundGold || 0)),
+    // 장부 변동 내역 합계: 시작 잔고 + 오늘 수입 − 영업 중 즉시 지출 + 영업 외 현금 = 현재 보유 골드
+    ledgerTrailTotal: openingGold === null ? null : openingGold + incTotal - liveAlready + outsideItems.reduce((a, x) => a + x.amt, 0),
     cashBeforeSettlement: state.gold,
     remainingExpenses,
     beforeInterest,

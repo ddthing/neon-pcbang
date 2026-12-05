@@ -1894,6 +1894,7 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
     fee = 0;
     if (!walkedOut) { L.lost += 1; recordQuestActivity(state, "lost", { customer: c }); }
     L.lostBy.repair += 1;
+    L.repairRefundGold = (L.repairRefundGold || 0) + fullFee;
     if (peak) L.peakNeglect += 1;
     note = " 환불";
   } else if (pendingNeed === "order") {

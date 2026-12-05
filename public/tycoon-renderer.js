@@ -31,7 +31,8 @@ import { iconSVG, hasIcon } from "./pixel-icons.mjs";
 import { eventEffects } from "./tycoon-events.mjs";
 import { topGripe, SAT_GRIPES } from "./tycoon-market.mjs";
 import { rivalInfo } from "./tycoon-rival.mjs";
-import { titleDef } from "./tycoon-achievements.mjs";
+import { titleDef, ownerNameBesideTitle } from "./tycoon-achievements.mjs";
+import { BALANCE } from "./tycoon-balance.mjs";
 
 export const MAX_PIXEL_RATIO = 1.5;
 
@@ -4227,10 +4228,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
       lastBossDust = now;
       spawnFx("dust", boss.x, boss.y);
     }
-    const ownerLabel = (state.ownerName || "").trim() || "사장님";
+    const ownerLabel = ownerNameBesideTitle(state.ownerName, state.equippedTitle);
     const tDef = state.equippedTitle ? titleDef(state.equippedTitle) : null;
     const titleHtml = tDef ? `<em class="tv3-title-tag is-${tDef.tier}">${esc(tDef.name)}</em>` : "";
-    badge("name:boss", "tv3-name is-boss", `${carrying ? ico(carrying.cookIcon || "bowl") : ""}${titleHtml}<span>${esc(ownerLabel)}</span>`, SX(boss.x), 0, SZ(boss.y), { dy: 22, optional: true });
+    badge("name:boss", "tv3-name is-boss", `${carrying ? ico(carrying.cookIcon || "bowl") : ""}${titleHtml}${ownerLabel ? `<span>${esc(ownerLabel)}</span>` : ""}`, SX(boss.x), 0, SZ(boss.y), { dy: 22, optional: true });
     if (blackout) b.add("disc", "ghost", "#FFEAB0", SX(boss.x), 0.03, SZ(boss.y), 3.4, 0.01, 3.4);
 
     if (floor === 1) {
@@ -4423,7 +4424,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
       if (isFloor2Unlocked(state)) badge("stairs", "tv3-label is-gold", "<span>2F 계단</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 2 } });
       if (state.counterQueue?.length > 0 && !hasAutoCheckout(state)) {
         const q = state.counterQueue.length;
-        bubbles.push({ seatId: null, kind: "checkout", caption: q > 1 ? `정산×${q}` : "정산", sat: null, wx: COUNTER_CHECKOUT_POINT.x, wy: COUNTER_CHECKOUT_POINT.y, h: 2.2 });
+        // 만족도가 깎이기 시작한(warnSec 초과) 손님이 있으면 말풍선으로 먼저 알린다
+        const urgent = state.counterQueue.some((e) => (e?.waitSec || 0) > (BALANCE.manualCheckout?.warnSec ?? 7) - 3);
+        bubbles.push({ seatId: null, kind: "checkout", caption: `${urgent ? "급해요! " : ""}${q > 1 ? `정산×${q}` : "정산"}`, sat: null, wx: COUNTER_CHECKOUT_POINT.x, wy: COUNTER_CHECKOUT_POINT.y, h: 2.2 });
       }
       if (blackout) bubbles.push({ seatId: null, kind: "fusebox", caption: "정전 복구!", sat: null, wx: FUSEBOX_POINT.x, wy: BACK_WALL_Y + 6, h: 2.6 });
       if (!hideBadges) {

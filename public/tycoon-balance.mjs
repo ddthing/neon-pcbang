@@ -92,7 +92,8 @@ export const BALANCE = Object.freeze({
 
   /** 수동 정산 → 키오스크 자동화 */
   autoKioskCost: 450,
-  manualCheckout: { maxWaitSec: 20, warnSec: 7, satDropPerSec: 2.2, lateFeeMult: 0.75 },
+  // QA5: 계산 대기 한 번에 최대 −28점(10명이면 −283점)까지 떨어져 완화 → 최대 약 −16점
+  manualCheckout: { maxWaitSec: 20, warnSec: 10, satDropPerSec: 1.6, lateFeeMult: 0.75 },
 
   // ── 소음 ──────────────────────────────────────────────
   noise: {
@@ -151,7 +152,7 @@ export const BALANCE = Object.freeze({
 
   // ── 돌발 이벤트 (Phase C 고난도 위기 3종 포함) ─────────
   events: {
-    fromDay: 4, decideWindowMin: 30,
+    fromDay: 4, decideWindowMin: 46, // 46분 ≈ 실제 10초 (버튼 있는 안내는 최소 8초 유지)
     chance: {
       inspection: 0.08, rude: 0.10, outage: 0.07, booking: 0.12, heatwave: 0.16,
       absent_staff: 0.10, patch_rush: 0.12, blackout: 0.10,

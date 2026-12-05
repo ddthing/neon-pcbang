@@ -25,7 +25,7 @@ import {
 } from "./tycoon-economy.mjs";
 import {
   ACHIEVEMENTS, PERKS, TITLES, titleDef, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
-  shopRankSummary,
+  shopRankSummary, ownerNameBesideTitle,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
@@ -582,6 +582,12 @@ function initTycoonV2() {
   let cookSession = null;
   let cookSessionSeq = 0;
   let cloudRankings = [];
+  /** 랭킹 행이 내 가게인지: 서버가 준 store_id로 판단하고, 옛 응답(store_id 없음)만 이름으로 맞춘다. */
+  function isMyRankRow(rk) {
+    if (!rk) return false;
+    if (rk.store_id && state?.storeId) return rk.store_id === state.storeId;
+    return rk.shop_name === state?.shopName && rk.owner_name === state?.ownerName;
+  }
   // 기기 연결: 서버 시각 기준, 다른 기기가 더 진행했는지, 설정 시트의 연결 화면 상태
   let cloudAt = readCloudAt();
   let cloudNewer = false;
@@ -651,7 +657,8 @@ function initTycoonV2() {
     el.dataset.kind = "level";
     setIconLabel(el, icon, text, 1);
     stack.append(el);
-    setTimeout(() => el.remove(), 1700);
+    // 긴 안내는 읽을 시간을 더 준다 (1.7초 ~ 5초)
+    setTimeout(() => el.remove(), Math.min(5000, Math.max(1700, String(text).length * 90)));
   }
 
   /**
@@ -2076,9 +2083,11 @@ function initTycoonV2() {
         const cost = recipeUpgradeCost(rec, lv);
         const card = document.createElement("div");
         card.className = "tv2-item-card";
-        const price = recipeSellPrice(rec, Math.max(1, lv));
-        const ingr = Math.round(price * cogsRate(state, rec.id));
-        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p>${rec.desc} (${modeLabels[rec.cookMode] || "조리"} · 판매가 ${price}G · 원가 ${ingr}G · 마진 ${price - ingr}G)</p>`;
+        const basePrice = recipeSellPrice(rec, Math.max(1, lv));
+        // 판매가는 가격 조정 배율까지 반영, 원가는 기본가 기준 (엔진과 같은 규칙)
+        const price = Math.round(basePrice * (lv > 0 ? menuPriceMult(state, rec.id) : 1));
+        const ingr = Math.round(basePrice * cogsRate(state, rec.id));
+        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p class="tv2-menu-price"><b>판매가 ${price}G</b><span>원가 ${ingr}G</span><span>마진 ${price - ingr}G</span>${lv ? "" : "<small>(Lv.1 기준)</small>"}</p><p>${rec.desc} (${modeLabels[rec.cookMode] || "조리"} · PERFECT 140% · 실패 60%)</p>`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (lv > 0 ? " is-pink" : "");
@@ -2326,16 +2335,22 @@ function initTycoonV2() {
       if (cloudRankings.length) {
         cloudRankings.forEach((rk, i) => {
           const p = document.createElement("p");
-          const isMe = rk.shop_name === state.shopName && rk.owner_name === state.ownerName;
+          const isMe = isMyRankRow(rk);
           const rkTitleId = rk.equipped_title || (isMe ? state.equippedTitle : "");
           const rkTitle = rkTitleId ? titleDef(rkTitleId) : null;
+          const rkName = ownerNameBesideTitle(rk.owner_name, rkTitleId);
+          const tail = ` · Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`;
+          p.append(document.createTextNode(`${i + 1}. ${rk.shop_name} (`));
           if (rkTitle) {
             const tag = document.createElement("em");
             tag.className = `tv3-title-tag is-${rkTitle.tier || "normal"}`;
             tag.textContent = rkTitle.name;
-            p.append(document.createTextNode(`${i + 1}. ${rk.shop_name} (`), tag, document.createTextNode(` ${rk.owner_name}) · Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`));
-          } else {
-            p.textContent = `${i + 1}. ${rk.shop_name} (${rk.owner_name}) · Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`;
+            p.append(tag);
+          }
+          p.append(document.createTextNode(`${rkTitle && rkName ? " " : ""}${rkName})${tail}`));
+          if (isMe) {
+            p.classList.add("is-me");
+            p.append(mk("span", "tv2-rank-me", "내 가게"));
           }
           rBox.append(p);
         });
@@ -2516,7 +2531,9 @@ function initTycoonV2() {
 
         const gbList = document.createElement("div");
         gbList.className = "tv2-gb-list";
-        if (rec) {
+        if (rec && !rec.note && rec.bought) {
+          gbList.append(mk("p", "tv2-gb-bought-note", `${nb.snack} 사 먹었어요 · 방명록은 아직 안 남겼어요`));
+        } else if (rec) {
           const snap = rec.snapshot || {
             ownerName: state.ownerName || "사장님",
             avatar: state.avatar || DEFAULT_AVATAR,
@@ -2603,13 +2620,14 @@ function initTycoonV2() {
           const pvTop = document.createElement("div");
           pvTop.className = "tv2-gb-top";
           const curMyTitle = state.equippedTitle ? titleDef(state.equippedTitle) : null;
-          pvTop.append(mk("strong", null, state.ownerName || "사장님"));
           if (curMyTitle) {
             const pTag = document.createElement("em");
             pTag.className = `tv3-title-tag is-${curMyTitle.tier || "normal"}`;
             pTag.textContent = curMyTitle.name;
             pvTop.append(pTag);
           }
+          const pvName = ownerNameBesideTitle(state.ownerName, state.equippedTitle);
+          if (pvName) pvTop.append(mk("strong", null, pvName));
           pvTop.append(mk("span", "tv2-tag", `Lv.${state.level}`));
           pvInfo.append(pvTop, mk("small", null, "이 모습으로 방명록에 남아요"));
           previewBox.append(pvAv, pvInfo);
@@ -2634,29 +2652,17 @@ function initTycoonV2() {
           const snackBtn = document.createElement("button");
           snackBtn.type = "button";
           snackBtn.className = "tv2-btn";
-          snackBtn.textContent = `${nb.snack} 사먹기 (+팁 전달)`;
-          snackBtn.disabled = state.gold < 20;
+          const NB_SNACK_COST = 20;
+          snackBtn.textContent = state.gold < NB_SNACK_COST ? `${nb.snack} 사먹기 · ${NB_SNACK_COST}G (골드 부족)` : `${nb.snack} 사먹기 · ${NB_SNACK_COST}G`;
+          snackBtn.disabled = state.gold < NB_SNACK_COST;
           snackBtn.addEventListener("click", () => {
-            if (!buyNeighborSnack(state, 20).ok) return;
-            const curRec = visitRecords[nb.id] || {
-              stars: chosenStars,
-              note: "자리 편하고 라면 최고예요!",
-              at: Date.now(),
-              likes: 0,
-              liked: false,
-              replies: [],
-              snapshot: {
-                ownerName: state.ownerName || "사장님",
-                avatar: state.avatar || DEFAULT_AVATAR,
-                catBoss: bossSkin(state) === "cat",
-                title: state.equippedTitle || "",
-                level: state.level || 1,
-              },
-            };
-            visitRecords[nb.id] = { ...curRec, bought: true };
+            if (!buyNeighborSnack(state, NB_SNACK_COST).ok) return;
+            // 구매만 기록한다. 방명록은 「방명록 · 별점 남기기」를 눌렀을 때만 쓴다.
+            const curRec = visitRecords[nb.id] || { note: "", likes: 0, liked: false, replies: [] };
+            visitRecords[nb.id] = { ...curRec, bought: true, boughtAt: Date.now() };
             playChime("coin");
             persistLocalSave(state); renderHud(); renderSheet();
-            spawnToast(`${nb.shop_name}에서 ${nb.snack} 구매! (팁 전달)`, "bowl");
+            spawnToast(`${nb.shop_name}에서 ${nb.snack} 구매 · −${NB_SNACK_COST}G`, "bowl");
           });
           starRow.append(starBox, snackBtn);
           const noteInput = document.createElement("input");
@@ -2672,7 +2678,7 @@ function initTycoonV2() {
           submitBtn.className = "tv2-btn is-mint";
           submitBtn.textContent = "방명록 · 별점 남기기";
           submitBtn.addEventListener("click", () => {
-            const firstVisit = !visitRecords[nb.id];
+            const firstVisit = !visitRecords[nb.id]?.note;
             const cleanNote = noteInput.value.trim() || "포근한 동네 PC방 잘 놀다 가요!";
             visitRecords[nb.id] = {
               stars: chosenStars,
@@ -2811,7 +2817,8 @@ function initTycoonV2() {
       foot.append(licLink);
       const patchBtn = mkBtn("패치노트 보기", "", () => {
         closeSheet();
-        openPatchNotesModal({ force: true });
+        // 패치노트만 닫히고 설정 화면으로 돌아오게 한다
+        openPatchNotesModal({ force: true, returnTo: "settings" });
       });
       const resetCamera = mkBtn("카메라 기본 위치", "", () => { renderer.resetSmartCamera(); closeSheet(); });
       body.append(sfxBtn, relaxBtn, ...renderLinkSection(), keyTitle, keyNote, resetCamera, patchBtn,
@@ -3489,6 +3496,14 @@ function initTycoonV2() {
 
   /** 돌발 이벤트 카드 (화면 상단) */
   let lastCardKey = "";
+  /** 선택 카드에 포인터·포커스가 있는 동안은 선택 시한이 끝나지 않게 2초씩 미룬다 (누르려는 순간 사라짐 방지) */
+  function holdEventDeadlineWhileInteracting() {
+    const ev = state.event;
+    if (!ev || ev.status !== "prompt" || ev.day !== state.day || !Number.isFinite(ev.deadline)) return;
+    const box = document.getElementById("tv2-event");
+    if (!box || box.hidden || !(box.matches(":hover") || box.contains(document.activeElement))) return;
+    ev.deadline = Math.max(ev.deadline, state.minutes + BALANCE.gameMinPerSec * 2);
+  }
   function renderEventCard() {
     const box = document.getElementById("tv2-event");
     if (!box) return;
@@ -3565,7 +3580,9 @@ function initTycoonV2() {
       tTag.textContent = curTitle.name;
       names.append(tTag);
     }
-    names.append(mk("strong", null, state.ownerName || "사장님"), mk("span", "tv2-tag", state.shopName));
+    const profileName = ownerNameBesideTitle(state.ownerName, state.equippedTitle);
+    if (profileName) names.append(mk("strong", null, profileName));
+    names.append(mk("span", "tv2-tag", state.shopName));
 
     const stats = document.createElement("div");
     stats.className = "tv2-profile-stats";
@@ -4491,16 +4508,29 @@ function initTycoonV2() {
         row.append(el("span", null, label), el("b", null, format(amount)));
         details.append(row);
       };
+      // 더하면 현재 보유 골드가 되는 줄만 위에 두고, 합계 행으로 맞는지 보여 준다
       if (sum.openingGold !== null) {
         subRow("하루 시작 잔고", sum.openingGold, fmtG);
-        subRow("오늘 영업 순이익", sum.net, signedG);
-        if (sum.paidLive > 0) subRow("영업 중 즉시 차감(원가·재고 등)", -sum.paidLive, signedG);
+        subRow("오늘 영업 수입", sum.incTotal, signedG);
+        if (sum.paidLive > 0) subRow("영업 중 즉시 지출(원가·재고·이벤트 등)", -sum.paidLive, signedG);
       }
-      if (sum.rentDiscountAmt > 0) subRow("장기 임대 계약 절감액", sum.rentDiscountAmt, signedG);
-      if (sum.wageWaiverAmt > 0) subRow("광고 알바 급여 지원", sum.wageWaiverAmt, signedG);
-      if (sum.interestWaiverAmt > 0) subRow("광고 마이너스 이자 감면", sum.interestWaiverAmt, signedG);
-      if (sum.lostBy?.repair > 0) subRow(`블루스크린 요금 환불 (${sum.lostBy.repair}건)`, 0, () => `${sum.lostBy.repair}건`);
       for (const item of sum.outsideItems || []) subRow(item.label, item.amt, signedG);
+      if (sum.ledgerTrailTotal !== null && sum.ledgerTrailTotal !== undefined) {
+        const totalRow = el("div", "tv2-pl-row is-sub is-total");
+        const ok = Math.round(sum.ledgerTrailTotal) === Math.round(sum.cashBeforeSettlement);
+        totalRow.append(el("span", null, ok ? "내역 합계 = 현재 보유 골드" : "내역 합계 (보유 골드와 차이 있음)"), el("b", null, fmtG(sum.ledgerTrailTotal)));
+        details.append(totalRow);
+      }
+      // 참고: 잔고에 따로 더하거나 빼지 않는 항목 (이미 수입·정산 비용에 반영됨)
+      const infoRow = (label, value) => {
+        const row = el("div", "tv2-pl-row is-sub is-info");
+        row.append(el("span", null, label), el("b", null, value));
+        details.append(row);
+      };
+      if (sum.lostBy?.repair > 0) infoRow(`블루스크린 환불 ${sum.lostBy.repair}건 (수입에서 이미 빠짐)`, `−${fmtG(sum.repairRefundGold || 0)}`);
+      if (sum.rentDiscountAmt > 0) infoRow("장기 임대 계약 절감액 (정산 비용에 반영)", signedG(sum.rentDiscountAmt));
+      if (sum.wageWaiverAmt > 0) infoRow("광고 알바 급여 지원 (정산 비용에 반영)", signedG(sum.wageWaiverAmt));
+      if (sum.interestWaiverAmt > 0) infoRow("광고 마이너스 이자 감면 (정산 비용에 반영)", signedG(sum.interestWaiverAmt));
       balance.append(details);
     }
 
@@ -4552,6 +4582,7 @@ function initTycoonV2() {
   }
 
   function closeCookingMinigame() {
+    if (cookSession?.pourTimer) clearInterval(cookSession.pourTimer);
     cookSession = null;
     const wrap = document.getElementById("tv2-cook");
     if (wrap) wrap.hidden = true;
@@ -4561,6 +4592,7 @@ function initTycoonV2() {
     if (!cookSession || cookSession.done) return;
     const sess = cookSession;
     sess.done = true;
+    if (sess.pourTimer) clearInterval(sess.pourTimer);
     coachDeferUntil = performance.now() + 4000;
     const sid = sess.id;
     const resEl = document.getElementById("tv2-cook-result");
@@ -4600,7 +4632,13 @@ function initTycoonV2() {
       resEl.className = `tv2-cook-result is-${qDef.id}${quality === "perfect" ? " is-perfect-pop" : ""}`;
       setIconLabel(resEl, noteIcon || QUALITY_ICON[qDef.id], quality === "miss" ? detail : `${customNote || detail} · 서빙 이동!`);
     }
-    setTimeout(() => { if (cookSession?.id === sid) closeCookingMinigame(); }, quality === "miss" ? 1150 : 850);
+    const toastText = quality === "miss" ? `${sess.spec.name} 조리 실패 · ${customNote || qDef.label} — 요금 60%로 서빙`
+      : `${sess.spec.name} ${qDef.label} — 서빙하면 판매돼요`;
+    setTimeout(() => {
+      if (cookSession?.id !== sid) return;
+      closeCookingMinigame();
+      spawnToast(toastText, quality === "miss" ? "warn" : "gold");
+    }, quality === "miss" ? 1600 : 1300);
   }
 
   function startCookingMinigame(seatId) {
@@ -4719,18 +4757,30 @@ function initTycoonV2() {
 
       const startPour = (e) => {
         e?.preventDefault?.();
-        if (!cookSession || cookSession.id !== id || cookSession.done) return;
+        if (!cookSession || cookSession.id !== id || cookSession.done || cookSession.holding) return;
+        // 터치 스크롤·포인터 이탈로 pointercancel 이 먼저 와서 0%에 판정되는 것을 막는다
+        if (e?.pointerId !== undefined) { try { btn.setPointerCapture(e.pointerId); } catch { /* 지원 안 함 */ } }
         cookSession.holding = true;
         cookSession.started = true;
+        cookSession.holdStart = performance.now();
+        cookSession.fillAtStart = cookSession.fill;
         btn.classList.add("is-holding");
         setIconLabel(btn, "drop", "붓는 중... 눈금에 떼기!");
+        // 프레임 루프가 느리거나 멈춰도(백그라운드 탭 등) 게이지가 보이게 별도 타이머로도 갱신
+        clearInterval(cookSession.pourTimer);
+        cookSession.pourTimer = setInterval(() => syncPourFill(cookSession), 50);
       };
       const releasePour = () => {
         if (!cookSession || cookSession.id !== id || cookSession.done || !cookSession.holding) return;
+        syncPourFill(cookSession);
+        if (cookSession.done) return;
         cookSession.holding = false;
+        clearInterval(cookSession.pourTimer);
         btn.classList.remove("is-holding");
         const q = evaluateCookingGauge(cookSession.fill, spec);
-        finishCookingMinigame(q);
+        const pctTxt = `${Math.round(cookSession.fill)}%`;
+        const note = q === "miss" ? (cookSession.fill < spec.goodRange[0] ? `덜 부었어요 (${pctTxt})` : `너무 많이 부었어요 (${pctTxt})`) : null;
+        finishCookingMinigame(q, note, q === "miss" ? "drop" : null);
       };
       btn.addEventListener("pointerdown", startPour);
       meta.append(pctRow, btn);
@@ -4739,7 +4789,7 @@ function initTycoonV2() {
 
       cookSession = {
         id, seatId, spec, mode: "pour", done: false,
-        fill: 0, holding: false, started: false, liquid, pctLabel, timerFill, timeLimit, startPour, releasePour,
+        fill: 0, holding: false, started: false, holdStart: 0, fillAtStart: 0, pourTimer: null, liquid, pctLabel, timerFill, timeLimit, startPour, releasePour,
       };
     } else {
       const steps = spec.cookSteps || [["mix", "반죽"], ["pudding", "속재료"], ["fire", "완성"]];
@@ -4849,15 +4899,24 @@ function initTycoonV2() {
       else if (cookSession.pos <= 4) { cookSession.pos = 4; cookSession.dir = 1; }
       cookSession.needle.style.left = `${cookSession.pos.toFixed(1)}%`;
     } else if (cookSession.mode === "pour") {
-      if (cookSession.holding) {
-        cookSession.fill = Math.min(100, cookSession.fill + (cookSession.spec.cookSpeed || 0.65) * 100 * dt);
-        cookSession.liquid.style.height = `${cookSession.fill.toFixed(1)}%`;
-        cookSession.pctLabel.textContent = `${Math.round(cookSession.fill)}%`;
-        if (cookSession.fill >= 99) {
-          cookSession.holding = false;
-          finishCookingMinigame("miss", "컵이 넘쳤어요!", "drop");
-        }
-      }
+      syncPourFill(cookSession);
+    }
+  }
+
+  /** 붓기: 누른 실제 시간으로 채운 양을 계산해 게이지·퍼센트를 갱신한다 (프레임 수와 무관) */
+  function syncPourFill(sess) {
+    if (!sess || sess.mode !== "pour" || sess.done || !sess.holding) return;
+    const speed = (sess.spec.cookSpeed || 0.65) * 100;
+    sess.fill = Math.min(100, sess.fillAtStart + speed * Math.max(0, performance.now() - sess.holdStart) / 1000);
+    sess.liquid.style.height = `${sess.fill.toFixed(1)}%`;
+    sess.pctLabel.textContent = `${Math.round(sess.fill)}%`;
+    const [gMin, gMax] = sess.spec.goodRange;
+    const [pMin, pMax] = sess.spec.perfectRange;
+    sess.pctLabel.dataset.zone = sess.fill >= pMin && sess.fill <= pMax ? "perfect" : sess.fill >= gMin && sess.fill <= gMax ? "good" : "";
+    if (sess.fill >= 99) {
+      sess.holding = false;
+      clearInterval(sess.pourTimer);
+      finishCookingMinigame("miss", "컵이 넘쳤어요!", "drop");
     }
   }
 
@@ -5810,7 +5869,7 @@ function initTycoonV2() {
     return null;
   }
 
-  function openPatchNotesModal({ force = false } = {}) {
+  function openPatchNotesModal({ force = false, returnTo = null } = {}) {
     if (!force && (noticeOpen || ledgerOpen || (document.getElementById("tv2-onboarding")?.hidden === false))) {
       pendingPatchNotes = true;
       return;
@@ -5834,7 +5893,10 @@ function initTycoonV2() {
       list.append(item);
     }
     bodyEl.replaceChildren(list);
-    actEl.replaceChildren(mkBtn("확인", "is-mint", () => hideNotice()));
+    actEl.replaceChildren(mkBtn(returnTo === "settings" ? "확인 · 설정으로" : "확인", "is-mint", () => {
+      hideNotice();
+      if (returnTo) { activeTab = null; openSheet(returnTo); }
+    }));
     wrap.hidden = false;
     if (versionInfo.version) {
       try { localStorage.setItem(VERSION_SEEN_KEY, versionInfo.version); } catch {}
@@ -5936,6 +5998,7 @@ function initTycoonV2() {
       }
       // 실시간 영업은 항상 고정 1배속
       if (state.dayPhase === "open") state.speed = 1;
+      holdEventDeadlineWhileInteracting();
       const { endOfDay } = stepSimulation(state, dt, Date.now());
       flushEvents();
       if (endOfDay) {

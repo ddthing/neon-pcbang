@@ -43,6 +43,18 @@ export function titleDef(id) {
   return TITLES.find((t) => t.id === id) || (id ? { id, name: id, tier: "normal", desc: "" } : null);
 }
 
+/**
+ * 칭호 옆에 붙일 사장님 이름. 칭호가 이미 이름으로 끝나면(기본 이름 "사장님" + 칭호 "초보 사장님")
+ * 이름을 빈 문자열로 돌려 "초보 사장님 사장님"처럼 겹쳐 보이지 않게 한다.
+ */
+export function ownerNameBesideTitle(ownerName, titleId) {
+  const name = String(ownerName || "").trim() || "사장님";
+  const t = titleId ? titleDef(titleId) : null;
+  if (!t) return name;
+  const tName = String(t.name || "").trim();
+  return tName === name || tName.endsWith(` ${name}`) ? "" : name;
+}
+
 export function freshMeta() {
   return {
     achv: { done: {}, prog: {} },
