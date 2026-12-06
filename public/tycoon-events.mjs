@@ -214,12 +214,15 @@ export const CALENDAR_EVENTS = {
     kind: "season", title: "방학 시즌", icon: "party",
     desc: "학생 손님이 낮부터 몰려요. 체류 시간도 길어져요.",
     seasons: ["summer", "winter"],
+    names: { summer: "여름방학", winter: "겨울방학" },
     fx: { spawnMult: 1.15, stayMult: 1.1, crowdMult: { student: 1.4, univ: 1.15 } },
   },
   esports_season: {
     kind: "season", title: "지역 e스포츠 대회 시즌", icon: "joystick",
     desc: "대회 주간! 손님이 오래 머물고 PC가 쉴 틈이 없어요.",
     seasons: ["spring", "autumn"], fromDayInSeason: 4,
+    names: { spring: "봄 길모퉁이 리그", autumn: "가을 지역 e스포츠 대회" },
+    short: { spring: "봄 리그", autumn: "가을 대회" },
     fx: { spawnMult: 1.1, stayMult: 1.15, powerMult: 1.05, bluescreenMult: 1.1, drinkMult: 1.15, crowdMult: { univ: 1.2, owl: 1.15 } },
   },
   sunny_day: { kind: "weather", title: "맑음", icon: "spring", desc: "평범하게 맑은 날.", fx: {} },
@@ -303,6 +306,41 @@ function mergeFx(into, fx) {
 }
 
 const round3 = (x) => Math.round(x * 1000) / 1000;
+
+/** 계절에 맞춘 이벤트 이름 (예: 방학 시즌 → 여름방학 / 겨울방학) */
+export function calendarEventName(id, seasonId, { short = false } = {}) {
+  const def = CALENDAR_EVENTS[id];
+  return (short && def?.short?.[seasonId]) || def?.names?.[seasonId] || def?.title || "";
+}
+
+/**
+ * 오늘부터 n일 달력 (계절은 7일마다 넘어간다 — 엔진 completeDay 와 같은 규칙).
+ * 각 날: { day, offset, seasonId, weather, events: [{ id, name, icon }], starts: [이 날 새로 시작하는 이벤트 id] }
+ * (뮤즈 4차 검수: 방학·대회 같은 이름 붙은 이벤트가 안 보임 — 브리핑 주간 달력·시계 태그·시작 안내용)
+ */
+export function calendarAhead(state, n = 7) {
+  const day0 = Math.max(1, state?.day | 0 || 1);
+  const si0 = state?.seasonIndex | 0;
+  const week0 = Math.floor((day0 - 1) / 7);
+  const out = [];
+  let prev = null;
+  for (let k = -1; k < n; k++) {
+    const day = day0 + k;
+    if (day < 1) continue;
+    const seasonIndex = si0 + Math.floor((day - 1) / 7) - week0;
+    const cal = calendarEventsForDay({ day, seasonIndex });
+    const named = cal.active.filter((id) => CALENDAR_EVENTS[id]?.kind === "season");
+    if (k >= 0) {
+      out.push({
+        day, offset: k, seasonId: cal.seasonId, weather: cal.weather,
+        events: named.map((id) => ({ id, name: calendarEventName(id, cal.seasonId), short: calendarEventName(id, cal.seasonId, { short: true }), icon: CALENDAR_EVENTS[id].icon })),
+        starts: named.filter((id) => !prev || !prev.includes(id)),
+      });
+    }
+    prev = named;
+  }
+  return out;
+}
 
 /** 달력·날씨 효과 합성 결과. 엔진은 이 배율을 기존 효과에 곱해서 쓴다. */
 export function calendarEffects(state) {

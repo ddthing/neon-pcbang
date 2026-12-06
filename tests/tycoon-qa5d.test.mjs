@@ -63,3 +63,36 @@ test("UI: 주문 순번·잠금 표시, 구역 구매 2단 확인, 키오스크 
   assert.match(css, /\.tv2-build-actions \{ display: grid; grid-auto-flow: column/);
   assert.match(ui, /const isNew = \(i\) => i === 0/);
 });
+
+test("하단 5탭(가게·손님·직원·꾸미기·게시판)과 묶음 칩, 보기 버튼은 상단", () => {
+  const html = read("app/cafe.html");
+  const ui = read("public/tycoon-v2.js");
+  const dock = html.slice(html.indexOf('class="tv2-card tv2-dock"'), html.indexOf("</nav>", html.indexOf('class="tv2-card tv2-dock"')));
+  assert.deepEqual([...dock.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["가게", "손님", "직원", "꾸미기", "게시판"]);
+  assert.match(dock, /data-tab="build" data-group="build stats"/);
+  assert.match(dock, /data-tab="board" data-group="board achv"/);
+  assert.ok(!dock.includes("tv2-view-btn"));
+  assert.match(html, /tv2-ctrl-row[\s\S]*id="tv2-view-btn"/);
+  assert.match(ui, /function renderSubtabs\(body\)/);
+  assert.match(ui, /if \(activeTab === "board"\) body\.replaceChildren\(vTitle, vWrap, rTitle, rBox\)/);
+});
+
+test("달력 명명 이벤트: 계절별 이름, 7일 달력, 시작일 표시", async () => {
+  const { calendarAhead, calendarEventName } = await import("../public/tycoon-events.mjs");
+  assert.equal(calendarEventName("vacation", "summer"), "여름방학");
+  assert.equal(calendarEventName("vacation", "winter"), "겨울방학");
+  assert.equal(calendarEventName("esports_season", "spring"), "봄 길모퉁이 리그");
+  // 1일차(봄)부터 7일: 5일차(dayInSeason 4)부터 봄 리그 시작
+  const week = calendarAhead({ day: 1, seasonIndex: 0 }, 7);
+  assert.equal(week.length, 7);
+  assert.deepEqual(week[4].starts, ["esports_season"]);
+  assert.equal(week[3].events.length, 0);
+  // 7일차 → 8일차는 여름으로 넘어가며 여름방학 시작
+  const next = calendarAhead({ day: 7, seasonIndex: 0 }, 2);
+  assert.equal(next[1].seasonId, "summer");
+  assert.equal(next[1].events[0].name, "여름방학");
+  assert.deepEqual(next[1].starts, ["vacation"]);
+  const ui = read("public/tycoon-v2.js");
+  assert.match(ui, /tv2-cal-week/);
+  assert.match(ui, /오늘부터 \$\{ev\.name\}/);
+});

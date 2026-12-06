@@ -80,6 +80,7 @@
         <div class="tv2-ctrl-row">
           <button class="tv2-btn is-lavender tv2-floor-btn" id="tv2-floor-btn" type="button" hidden>2F 이동</button>
           <button class="tv2-btn is-mint tv2-open-btn" id="tv2-open-shop-btn" type="button" hidden><span>영업 시작</span></button>
+          <button class="tv2-mini-btn" id="tv2-view-btn" type="button" aria-label="보기 모드" aria-pressed="false" title="보기 모드 (HUD 숨기고 가게 구경)"><i class="lp-icon" data-icon="eye" data-s="1"></i></button>
           <button class="tv2-mini-btn" id="tv2-settings-btn" type="button" title="설정 및 초기화" aria-label="설정"><i class="lp-icon" data-icon="gear" data-s="1"></i></button>
         </div>
       </div>
@@ -123,13 +124,12 @@
     <div class="tv2-taskbar" id="tv2-taskbar" aria-label="대기 작업 바로 처리" hidden></div>
 
     <nav class="tv2-card tv2-dock" aria-label="타이쿤 핵심 관리 메뉴">
-      <button class="tv2-tab" type="button" data-tab="build" aria-selected="false"><i class="lp-icon" data-icon="build" data-s="1"></i><span>배치</span></button>
-      <button class="tv2-tab" type="button" data-tab="menu" aria-selected="false"><i class="lp-icon" data-icon="menu" data-s="1"></i><span>매점</span></button>
-      <button class="tv2-tab" type="button" data-tab="staff" aria-selected="false"><i class="lp-icon" data-icon="staff" data-s="1"></i><span>직원</span></button>
-      <button class="tv2-tab" type="button" data-tab="wardrobe" aria-selected="false"><i class="lp-icon" data-icon="wardrobe" data-s="1"></i><span>꾸미기</span></button>
-      <button class="tv2-tab" type="button" data-tab="stats" aria-selected="false"><i class="lp-icon" data-icon="stats" data-s="1"></i><span>경영</span></button>
-      <button class="tv2-tab" type="button" data-tab="achv" aria-selected="false"><i class="lp-icon" data-icon="achv" data-s="1"></i><span>업적</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
-      <button class="tv2-tab" id="tv2-view-btn" type="button" aria-label="보기 모드" aria-pressed="false" title="보기 모드"><i class="lp-icon" data-icon="eye" data-s="1"></i><span>보기</span></button>
+      <!-- 하단 5탭 (뮤즈 4차 검수 · 사용자 승인 12-06): 가게(배치·경영) · 손님(매점) · 직원 · 꾸미기 · 게시판(이웃·랭킹·업적) -->
+      <button class="tv2-tab" type="button" data-tab="build" data-group="build stats" aria-selected="false"><i class="lp-icon" data-icon="build" data-s="1"></i><span>가게</span></button>
+      <button class="tv2-tab" type="button" data-tab="menu" data-group="menu" aria-selected="false"><i class="lp-icon" data-icon="menu" data-s="1"></i><span>손님</span></button>
+      <button class="tv2-tab" type="button" data-tab="staff" data-group="staff" aria-selected="false"><i class="lp-icon" data-icon="staff" data-s="1"></i><span>직원</span></button>
+      <button class="tv2-tab" type="button" data-tab="wardrobe" data-group="wardrobe" aria-selected="false"><i class="lp-icon" data-icon="wardrobe" data-s="1"></i><span>꾸미기</span></button>
+      <button class="tv2-tab" type="button" data-tab="board" data-group="board achv" aria-selected="false"><i class="lp-icon" data-icon="achv" data-s="1"></i><span>게시판</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
     </nav>
 
     <section class="tv2-card tv2-sheet" id="tv2-sheet" hidden>

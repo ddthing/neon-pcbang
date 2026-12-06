@@ -41,7 +41,7 @@ import {
   CATEGORY_LABELS, SET_MENUS, snackOpsUnlocked, setStockMode, buyStock, stockServings, toggleSet,
   MENU_PRICE_RANGE, menuPriceMult, setMenuPrice, menuSalesSummary,
 } from "./tycoon-snackbar.mjs";
-import { EVENT_DEFS, CALENDAR_EVENTS, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
+import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
 import { CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, cleanLinkCode, formatLinkCode, formatRemain, linkErrorText } from "./tycoon-cloud.mjs";
 import {
@@ -1363,7 +1363,8 @@ function initTycoonV2() {
     pill.classList.toggle("is-peak", !isPrep && Boolean(part.peak));
     const main = isPrep ? `${dist.name} · 오픈 준비` : `${part.name} · ${CROWDS[top[0]].label}`;
     const weather = weatherId && weatherId !== "sunny_day" ? CALENDAR_EVENTS[weatherId]?.title : "";
-    const sub = [hot ? `${rel ? "신작" : "유행"} ${hot.name} (PC Lv.${hot.minTier})` : "", weather].filter(Boolean).join(" · ");
+    const named = calendarAhead(state, 1)[0]?.events.map((e) => e.name).join(" · ") || "";
+    const sub = [named, hot ? `${rel ? "신작" : "유행"} ${hot.name} (PC Lv.${hot.minTier})` : "", weather].filter(Boolean).join(" · ");
     pill.replaceChildren(iconEl(isPrep ? "star" : part.peak ? "fire" : part.id === "late" || part.id === "night" ? "moon" : "staff", 1), mk("span", null, main), mk("small", null, sub));
     pill.title = "눌러서 오늘의 브리핑 보기";
   }
@@ -1586,6 +1587,33 @@ function initTycoonV2() {
     syncBackdrop();
   }
 
+  /** 하단 5탭 묶음: 한 탭 안의 화면은 시트 위 칩으로 오간다 */
+  const SUBTAB_LABEL = { build: "배치", stats: "경영", board: "이웃·랭킹", achv: "업적" };
+  const tabGroupOf = (btn) => (btn?.dataset.group || "").split(" ").filter(Boolean);
+  function sheetGroup(tabId) {
+    const btn = [...document.querySelectorAll(".tv2-dock [data-group]")].find((t) => tabGroupOf(t).includes(tabId));
+    return btn ? tabGroupOf(btn) : [];
+  }
+  function renderSubtabs(body) {
+    const group = sheetGroup(activeTab);
+    if (group.length < 2) return;
+    const row = mk("div", "tv2-interior-chips tv2-subtabs");
+    row.setAttribute("role", "tablist");
+    for (const id of group) {
+      const chip = mkBtn(SUBTAB_LABEL[id] || id, id === activeTab ? "is-mint" : "", () => { if (id !== activeTab) openSheet(id); });
+      chip.setAttribute("role", "tab");
+      chip.setAttribute("aria-selected", String(id === activeTab));
+      if (id === "achv") { const n = document.getElementById("tv2-achv-badge"); if (n && !n.hidden) chip.append(mk("b", "tv2-tab-badge", n.textContent)); }
+      row.append(chip);
+    }
+    body.prepend(row);
+  }
+  function onDockTab(btn) {
+    // 지금 열린 화면이 이 탭 묶음이면 닫고, 아니면 묶음의 첫 화면을 연다
+    if (activeTab && tabGroupOf(btn).includes(activeTab)) { closeSheet(); return; }
+    openSheet(btn.dataset.tab);
+  }
+
   function openSheet(tabId) {
     exitBuildMode();
     if (activeTab === tabId) {
@@ -1610,7 +1638,7 @@ function initTycoonV2() {
     activeTab = tabId;
     document.getElementById("tv2-sheet-settings").hidden = tabId === "settings";
     document.querySelectorAll("[data-tab]").forEach((t) => {
-      t.setAttribute("aria-selected", String(t.dataset.tab === tabId));
+      t.setAttribute("aria-selected", String(t.dataset.tab === tabId || tabGroupOf(t).includes(tabId)));
     });
     const sheet = document.getElementById("tv2-sheet");
     if (sheet) {
@@ -2478,8 +2506,8 @@ function initTycoonV2() {
       renderProfileTab(title, body);
     } else if (activeTab === "wardrobe") {
       renderDressroomTab(title, body);
-    } else if (activeTab === "stats") {
-      title.textContent = "경영 통계 · 손익 · 랭킹";
+    } else if (activeTab === "stats" || activeTab === "board") {
+      title.textContent = activeTab === "board" ? "게시판 · 이웃 · 명예의 전당" : "가게 · 경영 통계 · 손익";
       const grid = document.createElement("div");
       grid.className = "tv2-ledger-grid";
       const unlockedSeatsCount = ZONES.filter((z) => state.unlockedZones.includes(z.id)).reduce((a, z) => a + activeZoneSeats(state, z).length, 0);
@@ -3027,7 +3055,9 @@ function initTycoonV2() {
         vWrap.append(card);
       }
 
-      body.append(...(legacyBox ? [legacyBox] : []), sTitle, sRow, vTitle, vWrap, rTitle, rBox);
+      // 게시판 탭은 이웃 방문·방명록·명예의 전당만, 경영 탭은 장부·추이·운영만 (하단 5탭 재편)
+      if (activeTab === "board") body.replaceChildren(vTitle, vWrap, rTitle, rBox);
+      else body.append(...(legacyBox ? [legacyBox] : []), sTitle, sRow);
     } else if (activeTab === "achv") {
       renderAchievementsTab(title, body);
     } else if (activeTab === "ads") {
@@ -3136,6 +3166,7 @@ function initTycoonV2() {
       body.append(sfxBtn, bgmBtn, relaxBtn, ...renderLinkSection(), keyTitle, keyNote, resetCamera, patchBtn,
         mk("h3", "tv2-section-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
+    renderSubtabs(body);
   }
 
   // ══════════ 기기 연결 코드 (폰·PC 이어하기) ══════════
@@ -3309,7 +3340,7 @@ function initTycoonV2() {
     for (const id of cal.active) {
       const def = CALENDAR_EVENTS[id];
       if (!def || id === "sunny_day") continue;
-      const chip = whyChip(def.title, def.kind === "season" ? "is-key" : "");
+      const chip = whyChip(calendarEventName(id, cal.seasonId), def.kind === "season" ? "is-key" : "");
       chip.title = def.desc;
       calRow.append(chip);
     }
@@ -3327,6 +3358,23 @@ function initTycoonV2() {
     if (calRow.childElementCount) {
       const weather = CALENDAR_EVENTS[cal.weather]?.title || "맑음";
       card.append(mk("p", "tv2-brief-note", `오늘의 달력 · 날씨 ${weather}`), calRow);
+    }
+    // 이번 주 달력: 7일치 날씨·방학·대회 (다가오는 이벤트는 D-n)
+    const week = calendarAhead(state, 7);
+    const strip = mk("div", "tv2-cal-week");
+    strip.setAttribute("aria-label", "이번 주 달력");
+    for (const d of week) {
+      const cell = mk("div", "tv2-cal-day" + (d.offset === 0 ? " is-today" : "") + (d.events.length ? " is-event" : ""));
+      cell.append(mk("small", null, d.offset === 0 ? "오늘" : `${d.day}일`), iconEl(CALENDAR_EVENTS[d.weather]?.icon || "spring", 1));
+      if (d.events.length) cell.append(mk("b", null, d.events[0].short));
+      cell.title = [CALENDAR_EVENTS[d.weather]?.title, ...d.events.map((e) => e.name)].filter(Boolean).join(" · ");
+      strip.append(cell);
+    }
+    const next = week.find((d) => d.offset > 0 && d.starts.length);
+    card.append(strip);
+    if (next) {
+      const ev = next.events.find((e) => next.starts.includes(e.id));
+      if (ev) card.append(mk("p", "tv2-brief-note", `D-${next.offset} ${ev.name} — ${CALENDAR_EVENTS[ev.id]?.desc || ""}`));
     }
 
     const chart = mk("div", "tv2-brief-row");
@@ -5408,8 +5456,9 @@ function initTycoonV2() {
     Digit2: "menu",
     Digit3: "staff",
     Digit4: "wardrobe",
-    Digit5: "stats",
-    Digit6: "achv",
+    Digit5: "board",
+    Digit6: "stats",
+    Digit7: "achv",
   };
   const isModalBlocking = () => {
     const onbEl = document.getElementById("tv2-onboarding");
@@ -5822,6 +5871,10 @@ function initTycoonV2() {
     }
     if (!startBusinessDay(state).ok) return;
     playChime("level");
+    // 방학·대회가 오늘 시작하면 알려 준다 (뮤즈 4차 검수: 이름 붙은 달력 이벤트가 안 보임)
+    for (const ev of calendarAhead(state, 1)[0]?.events || []) {
+      if (calendarAhead(state, 1)[0].starts.includes(ev.id)) spawnToast(`오늘부터 ${ev.name}! ${CALENDAR_EVENTS[ev.id]?.desc || ""}`, ev.icon || "party");
+    }
     persistLocalSave(state);
     renderHud();
     renderQuests();
@@ -5844,7 +5897,8 @@ function initTycoonV2() {
   document.getElementById("tv2-view-btn")?.addEventListener("click", (e) => {
     hideBadges = !hideBadges;
     e.currentTarget.setAttribute("aria-pressed", String(hideBadges));
-    e.currentTarget.querySelector("span").textContent = hideBadges ? "보기 중" : "보기";
+    const lbl = e.currentTarget.querySelector("span");
+    if (lbl) lbl.textContent = hideBadges ? "보기 중" : "보기";
     spawnToast(hideBadges ? "보기 모드 켜짐" : "보기 모드 꺼짐", "eye");
   });
   rootEl?.addEventListener("click", (e) => {
@@ -5855,7 +5909,7 @@ function initTycoonV2() {
     document.getElementById("tv2-quests")?.classList.toggle("is-collapsed");
     renderQuests();
   });
-  document.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => openSheet(t.dataset.tab)));
+  document.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => onDockTab(t)));
   document.getElementById("tv2-sheet-close")?.addEventListener("click", closeSheet);
 
   document.getElementById("tv2-dlg-close")?.addEventListener("click", closeDialogue);
@@ -6210,6 +6264,18 @@ function initTycoonV2() {
   }
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
+    {
+      version: "qa5d",
+      date: "2026-12-06",
+      title: "하단 5탭 · 방학·대회 달력",
+      items: [
+        "[개선] 하단 메뉴를 가게·손님·직원·꾸미기·게시판 5탭으로 정리",
+        "[개선] 가게 탭은 배치·경영, 게시판은 이웃·랭킹·업적을 위 칩으로 전환",
+        "[신규] 여름·겨울방학, 봄 리그·가을 대회 이름 표시와 시작 안내",
+        "[신규] 브리핑에 이번 주 7일 달력과 다가오는 이벤트 D-day",
+        "[개선] 보기 모드 버튼은 상단 설정 옆으로 이동",
+      ],
+    },
     {
       version: "qa5c",
       date: "2026-12-06",
