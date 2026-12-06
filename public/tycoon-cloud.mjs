@@ -36,6 +36,28 @@ export function cloudDecision({ hasLocal, cloudAt, save, resetAt = null }) {
   return save.updated_at > cloudAt ? "newer" : "none";
 }
 
+/**
+ * 서버 전체 초기화 시각(serverResetAt)보다 오래된 로컬 저장을 지워야 하는지 판단한다.
+ * - 로컬 저장이 없으면 지울 게 없다 (호출자가 serverResetAt 만 기록하고 개업 화면을 유지한다).
+ * - 이미 serverResetAt 이상을 처리(seenServerResetAt >= serverResetAt)했거나
+ *   서버 시계 기준으로 그 이후에 동기화(cloudAt > serverResetAt)한 저장이면 새 저장이므로 유지한다.
+ */
+export function shouldResetLocalForServer({ hasLocal, serverResetAt, seenServerResetAt = null, cloudAt = null }) {
+  if (!hasLocal) return false;
+  if (!Number.isFinite(serverResetAt) || serverResetAt <= 0) return false;
+  if (Number.isFinite(seenServerResetAt) && seenServerResetAt >= serverResetAt) return false;
+  if (Number.isFinite(cloudAt) && cloudAt > serverResetAt) return false;
+  return true;
+}
+
+/** 로컬 수동 초기화 시각과 서버 전체 초기화 시각 중 더 최신 기준을 고른다 */
+export function effectiveResetAt(localResetAt, serverResetAt) {
+  const a = Number.isFinite(localResetAt) && localResetAt > 0 ? localResetAt : 0;
+  const b = Number.isFinite(serverResetAt) && serverResetAt > 0 ? serverResetAt : 0;
+  const max = Math.max(a, b);
+  return max > 0 ? max : null;
+}
+
 /** 입력한 글자에서 코드만 추려 대문자로 (공백·하이픈 무시) */
 export function cleanLinkCode(raw) {
   return String(raw ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, LINK_CODE_LENGTH);

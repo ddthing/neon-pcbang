@@ -2,11 +2,16 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
+**▶ 12-06 밤: 베타 모집 준비 — 데이터 초기화 장치 + 옛 테스트 코드 회수 (브랜치 `feat/beta-reset-device-and-invites`, `main` 미병합 — 사용자 확인 후 배포)**
+- **서버 초기화 (`drizzle/0013_beta_play_reset.sql`)**: 플레이 기록 테이블 11종(`cafe_tycoon_saves`, `cafe_device_links`, `cafe_device_link_attempts`, `cafe_board_posts`, `cafe_leaderboard`, `cafe_pvp_matches`, `cafe_orders`, `cafe_visitors`, `cafe_loyalty`, `cafe_chat_messages`, `cafe_chat_rate_limits`)을 비우고 `cafe_tycoon_meta.play_reset_at`에 초기화 시각(ms) 기록. 초대·관리자 테이블(`invite_*`) 미변경.
+- **옛 테스트 코드·세션 회수 (`drizzle/0014_beta_revoke_test_invites.sql`)**: 미회수 `invite_codes.revoked_at` 일괄 채움 + `invite_sessions`의 `role = 'user'` 세션 정리(관리자 세션·`invite_settings` 유지, `lib/invite-gate.ts` 미수정). **배포 시 기존 테스터(뮤즈 포함)는 새 초대코드가 필요함.**
+- **기기 초기화 연동 (`lib/cafe-tycoon.mjs`, `public/tycoon-cloud.mjs`, `public/tycoon-v2.js`, `public/tycoon-v2.css`)**: `loadServerResetAt()` + API(`GET`/`load`/`peek`/`reset`/`save`) 응답 `resetAt` 포함 및 초기화 미반영 구 탭 저장 `409 reset` 차단(`newShop: true` 개업 첫 저장 허용), `ensureTycoonTable()` 동시 호출 `initializingDbs` 단일화. 클라이언트는 `SERVER_RESET_AT_KEY`·`shouldResetLocalForServer`로 구 로컬 저장 삭제(미니게임 키 4종 포함) 후 자동 새로고침하고 1회 안내 토스트 + `#tv2-beta-reset-banner` 표시. 부수 수정: `tick()` 8초 자동 저장에 `!rootEl?.classList.contains("is-pregame")` 가드 추가(개업 화면 8초 체류 시 기본 매장 자동 저장 버그 수정).
+- **검증**: `node --test tests/*.test.mjs` **363/363** 통과(신규 `tests/tycoon-beta-reset.test.mjs` 5건 포함) + 로컬 2단계 실사(`127.0.0.1:8794`)에서 개업→`0013+0014` 적용→자동 초기화·1회 배너→8.5초 경과 재접속 유지→신규 매장 영구 유지 확인.
+
 **▶ 12-06 밤: 초대 페이지 정비 (베타 모집 준비)**
 - 입장 화면(`lib/invite-gate.ts` `entryDocument`·`invitePage`, `public/invite-entry.css`): 옛 2D 픽셀 배경 `pcbang-cozy-hall.png`(2.5MB, 흡연구역 표지) 삭제 → 3D 매장 캡처 `public/invite-hall-3d.webp`(117KB). 스타일 가이드 톤 플로팅 카드.
 - 관리 화면(`adminPanel`): 요약 3칸(쓸 수 있는 코드·입장한 기기·회수/만료), 여러 장 한 번에 발급(`sheets` 1~50, 같은 `created_at`=묶음 → `/admin?batch=`), 초대 문구 복사. `invite-admin.js`는 `data-copy` 공용 복사.
 - 코드: 새 발급은 12자리 `XXXX-XXXX-XXXX`(0·O·1·I·L 제외 31자), `normalizeInviteCode()`가 소문자·공백·하이픈 없이도 받음, 예전 24자리도 그대로 사용 가능. 초대코드 입력은 IP당 15분 10회 실패 제한(`invite-redeem`).
-- 남은 일(사용자 확인 후): 베타 모집 직전 데이터 초기화(서버 테이블 + 기기 저장 초기화 시각) · 옛 테스트 코드·세션 회수.
 
 **▶ 12-06 저녁: 탭 전환·뮤즈 재검수 부분 8건 (패치노트 qa5f, 브랜치 — 배포는 사용자 확인 후)**
 - 7d70805 배포 완료: 서브탭 세그먼트(`.tv2-subtabs`), 꾸미기·광고 버튼 줄(`.tv2-build-top`), 탭·필터 전환 `is-swap` 애니메이션(동작 줄이기 시 끔), 명예의 전당 1등 떨림 수정.

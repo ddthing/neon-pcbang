@@ -1473,6 +1473,20 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 }
 #tv2-ledger-next { flex: 1; }
 .tv2-ob-modal { width: min(680px, 100%); }
+.tv2-beta-reset-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--radius-card);
+  background: var(--pastel-mint);
+  border: 1px solid var(--hud-border);
+  color: var(--ink-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
 .tv2-cta { min-height: 44px; font-size: 14px; }
 .tv2-input {
   width: 100%;

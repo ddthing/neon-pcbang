@@ -43,7 +43,10 @@ import {
 } from "./tycoon-snackbar.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
-import { CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, cleanLinkCode, formatLinkCode, formatRemain, linkErrorText } from "./tycoon-cloud.mjs";
+import {
+  CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, shouldResetLocalForServer, effectiveResetAt,
+  cleanLinkCode, formatLinkCode, formatRemain, linkErrorText,
+} from "./tycoon-cloud.mjs";
 import {
   GAMES, CROWDS, DISTRICTS, DAY_PARTS, FIT, TREND, SAT_REASONS, gameDef, dayPartAt, districtOf, partRate, crowdWeights,
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList, activeTrendShift,
@@ -84,6 +87,8 @@ const BGM_KEY = "gilmotungi-tycoon-v2-bgm";
 /** 방명록을 비워 두고 남길 때 모든 가게에서 같은 기본 문구 */
 const GUESTBOOK_DEFAULT_NOTE = "포근한 동네 PC방 잘 놀다 가요!";
 const RESET_AT_KEY = "gilmotungi-tycoon-v2-reset-at";
+const SERVER_RESET_AT_KEY = "gilmotungi-tycoon-v2-server-reset-at";
+const SERVER_RESET_NOTICE_KEY = "gilmotungi-tycoon-v2-beta-reset-notice";
 const VERSION_SEEN_KEY = "gilmotungi-tycoon-v2-ver";
 const NOTES_SEEN_KEY = "gilmotungi-tycoon-v2-notes-seen";
 // 이 기기가 마지막으로 확인한 서버 저장 시각(서버 시계). 다른 기기가 더 진행했는지 가리는 기준
@@ -108,6 +113,7 @@ function clearAllPlayRecords() {
       "neon-cafe-tycoon-v1", "neon-cafe-avatar-v2", "neon-cafe-nickname",
       "neon-cafe-onboarded-v2", "corner-cafe-member", "neon-cafe-mute",
       "neon-cafe-mute-all", "neon-cafe-focus", "corner-cafe-best",
+      "neon-pcbang-arcade-best", "neon-pcbang-tetris-best", "neon-pcbang-merge-best", "neon-pcbang-pvp-wins",
     ];
     for (const k of keys) localStorage.removeItem(k);
     sessionStorage.clear();
@@ -199,6 +205,33 @@ function writeResetAt(n) {
     if (Number.isFinite(n) && n > 0) localStorage.setItem(RESET_AT_KEY, String(n));
     else localStorage.removeItem(RESET_AT_KEY);
   } catch {}
+}
+
+function readServerResetAt() {
+  try {
+    const n = Number(localStorage.getItem(SERVER_RESET_AT_KEY));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeServerResetAt(n) {
+  try {
+    if (Number.isFinite(n) && n > 0) localStorage.setItem(SERVER_RESET_AT_KEY, String(n));
+    else localStorage.removeItem(SERVER_RESET_AT_KEY);
+  } catch {}
+}
+
+function consumeServerResetNotice() {
+  try {
+    const v = localStorage.getItem(SERVER_RESET_NOTICE_KEY);
+    if (!v) return false;
+    localStorage.removeItem(SERVER_RESET_NOTICE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -596,6 +629,7 @@ function initTycoonV2() {
   }
   // 기기 연결: 서버 시각 기준, 다른 기기가 더 진행했는지, 설정 시트의 연결 화면 상태
   let cloudAt = readCloudAt();
+  let knownServerResetAt = readServerResetAt();
   let cloudNewer = false;
   let lastPeek = 0;
   let syncEpoch = 0;
@@ -1100,17 +1134,44 @@ function initTycoonV2() {
     chip.append(text, load, keep);
   }
 
-  /** 탭으로 돌아왔을 때 서버 저장 시각만 가볍게 확인한다 */
+  function syncServerResetAt(serverResetAt) {
+    if (!Number.isFinite(serverResetAt) || serverResetAt <= 0) return false;
+    const hasLocal = !rootEl?.classList.contains("is-pregame");
+    if (shouldResetLocalForServer({ hasLocal, serverResetAt, seenServerResetAt: knownServerResetAt, cloudAt })) {
+      localSaveFrozen = true;
+      syncEpoch += 1;
+      clearAllPlayRecords();
+      try {
+        localStorage.setItem(CLEAN_FLAG, "1");
+        localStorage.setItem(MEMBER_KEY, crypto.randomUUID());
+        writeResetAt(serverResetAt);
+        writeServerResetAt(serverResetAt);
+        localStorage.setItem(SERVER_RESET_NOTICE_KEY, String(serverResetAt));
+      } catch {}
+      location.reload();
+      return true;
+    }
+    if (!Number.isFinite(knownServerResetAt) || serverResetAt > knownServerResetAt) {
+      knownServerResetAt = serverResetAt;
+      writeServerResetAt(serverResetAt);
+    }
+    return false;
+  }
+
+  /** 탭으로 돌아왔을 때 서버 저장·초기화 시각을 가볍게 확인한다 */
   async function peekCloud() {
-    if (TEST_SERVER_NO_SAVE || cloudNewer || !Number.isFinite(cloudAt)) return;
+    const hasLocal = !rootEl?.classList.contains("is-pregame");
+    if (TEST_SERVER_NO_SAVE || localSaveFrozen || (!hasLocal && (cloudNewer || !Number.isFinite(cloudAt)))) return;
     const now = Date.now();
     if (now - lastPeek < 20_000) return;
     lastPeek = now;
     const r = await tycoonPost({ action: "peek" });
-    if (r.ok && Number.isFinite(r.data.updatedAt) && r.data.updatedAt > cloudAt) markCloudNewer();
+    if (!r.ok || localSaveFrozen) return;
+    if (syncServerResetAt(r.data.resetAt)) return;
+    if (!cloudNewer && Number.isFinite(cloudAt) && Number.isFinite(r.data.updatedAt) && r.data.updatedAt > cloudAt) markCloudNewer();
   }
 
-  async function syncCloud(action = "save", { force = false } = {}) {
+  async function syncCloud(action = "save", { force = false, newShop = false } = {}) {
     if (TEST_SERVER_NO_SAVE && action !== "reset") return false;
     // 다른 기기가 더 진행한 상태에서는 사용자가 고르기 전까지 올리지 않는다 (서버가 어차피 거절한다)
     if (action === "save" && cloudNewer && !force) return false;
@@ -1132,7 +1193,9 @@ function initTycoonV2() {
           totalEarned: state.totalEarned, // v3: 이 매장의 v3 이후 매출만 (레거시 누적은 meta.legacy)
           stateJson: serializeSave(state),
           ...(Number.isFinite(cloudAt) ? { baseAt: cloudAt } : {}),
+          ...(Number.isFinite(knownServerResetAt) ? { seenResetAt: knownServerResetAt } : {}),
           ...(force ? { force: true } : {}),
+          ...(newShop ? { newShop: true } : {}),
         };
       // 한도를 넘는 저장은 서버가 받지 않는다. 멀쩡한 서버 백업을 지키려고 보내지 않는다
       if (action === "save" && payload.stateJson.length > CLOUD_STATE_LIMIT) {
@@ -1147,12 +1210,18 @@ function initTycoonV2() {
       const data = await res.json().catch(() => null);
       if (res.ok && data) {
         if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
+        if (Number.isFinite(data.resetAt) && (!Number.isFinite(knownServerResetAt) || data.resetAt > knownServerResetAt)) {
+          knownServerResetAt = data.resetAt;
+          writeServerResetAt(knownServerResetAt);
+        }
         if (action === "save" && Number.isFinite(data.saved?.updatedAt)) {
           cloudAt = data.saved.updatedAt;
           writeCloudAt(cloudAt);
           if (cloudNewer) { cloudNewer = false; linkUi.msg = ""; renderCloudChip(); }
         }
         return true;
+      } else if (res.status === 409 && data?.error === "reset") {
+        syncServerResetAt(data.resetAt);
       } else if (res.status === 409 && data?.error === "stale") {
         markCloudNewer();
       }
@@ -6273,7 +6342,7 @@ function initTycoonV2() {
       persistLocalSave(state);
       renderHud();
       renderQuests();
-      syncCloud("save", { force: true });
+      syncCloud("save", { force: true, newShop: true });
       renderAchvBadge();
       if (versionInfo?.version) {
         try { localStorage.setItem(VERSION_SEEN_KEY, versionInfo.version); } catch {}
@@ -6291,6 +6360,19 @@ function initTycoonV2() {
   renderHud();
   renderQuests();
   renderAchvBadge();
+  if (consumeServerResetNotice()) {
+    const msg = "베타 테스트가 새로 시작됐어요 · 이전 테스트 기록을 비우고 새 매장을 준비했어요";
+    spawnToast(msg, "party");
+    const obModal = onb?.querySelector(".tv2-ob-modal");
+    if (needsOnboarding && obModal && !obModal.querySelector("#tv2-beta-reset-banner")) {
+      const notice = document.createElement("p");
+      notice.id = "tv2-beta-reset-banner";
+      notice.className = "tv2-beta-reset-banner";
+      notice.setAttribute("role", "status");
+      setIconLabel(notice, "party", msg, 1);
+      obModal.prepend(notice);
+    }
+  }
   if (!needsOnboarding) {
     if (state.closure) showClosure();
     else if (state.meta?.migrationNotice) showMigrationNotice();
@@ -6543,10 +6625,16 @@ function initTycoonV2() {
     const epoch = syncEpoch;
     tycoonPost({ action: "load" }).then(({ ok, data }) => {
       if (!ok || epoch !== syncEpoch || localSaveFrozen) return;
+      if (syncServerResetAt(data.resetAt)) return;
       if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
       // 개업 카드가 아직 떠 있으면 이 기기에는 가게가 없는 것
       const hasLocal = !rootEl?.classList.contains("is-pregame");
-      const decision = cloudDecision({ hasLocal, cloudAt, save: data.save, resetAt: readResetAt() });
+      const decision = cloudDecision({
+        hasLocal,
+        cloudAt,
+        save: data.save,
+        resetAt: effectiveResetAt(readResetAt(), knownServerResetAt),
+      });
       if (decision === "adopt") adoptCloudSave(data.save);
       else if (decision === "mark") { cloudAt = data.save.updated_at; writeCloudAt(cloudAt); }
       else if (decision === "newer") markCloudNewer();
@@ -6613,7 +6701,7 @@ function initTycoonV2() {
     }
     if (now - lastSave > 8000) {
       lastSave = now;
-      persistLocalSave(state);
+      if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
     }
     rafId = requestAnimationFrame(tick);
   }
