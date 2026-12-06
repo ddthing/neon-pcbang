@@ -1532,7 +1532,18 @@ function snackLoungeA(b, pick) {
   const floorRect = (ax0, ay0, ax1, ay1, hex, y = 0.012) =>
     b.add("box", "std", hex, SX((ax0 + ax1) / 2), y, SZ((ay0 + ay1) / 2), (ax1 - ax0) / TILE, 0.01, (ay1 - ay0) / TILE, 0, 0, 0, pick);
   if (LAYOUT_B) {
+    // 매점 주방(카운터) 오른쪽부터 아래 외벽까지 한 장: 위 = 바·테이블, 아래 = 셀프 코너. 사이에 끊기는 일반 바닥 없음.
     floorRect(x0, y0, x1, y1, "#F6E6DA");
+    floorRect(COUNTER_BOX.x + COUNTER_BOX.w, y1, x1, COUNTER_BOX.y + COUNTER_BOX.h, "#F6E6DA");
+    // 셀프 코너 (아래 외벽에 붙여 한 줄): 라면 진열대 2 → 전자레인지 → 정수기. 손님 쪽(북쪽)을 본다.
+    const wz = SZ(COUNTER_BOX.y + COUNTER_BOX.h - 10);
+    shelfRack(b, SX(664), wz, 1.8, 0, undefined, pick);
+    shelfRack(b, SX(696), wz, 1.8, 0, ["#F6C9A8", "#F4A7B9", PALETTE.butter], pick);
+    b.add("box", "std", PALETTE.cream, SX(732), 0.5, wz, 1.6, 1.0, 0.8, 0, 0, 0, pick);
+    b.add("box", "std", PALETTE.plum, SX(730), 1.2, wz, 1.0, 0.5, 0.6, 0, 0, 0, pick);
+    b.add("box", "glow", "#FFE6A8", SX(730), 1.2, wz + 0.31, 0.6, 0.32, 0.02, 0, 0, 0, pick);
+    b.add("cyl", "std", PALETTE.cream, SX(766), 0.55, wz, 0.6, 1.1, 0.6, 0, 0, 0, pick);
+    b.add("cyl", "glass", "#BFE6F5", SX(766), 1.35, wz, 0.5, 0.6, 0.5, 0, 0, 0, pick);
   } else {
     // 바닥: 매점 앞 통로(스타터존 아래 ~ 커플존 입구)까지 한 장으로 깔아 매점·픽업 대기·먹자리를 한 공간으로 묶는다.
     floorRect(464, 420, 592, 448, "#F6E6DA");
@@ -1566,7 +1577,7 @@ function snackLoungeA(b, pick) {
     barStool(b, x + 0.75, z, PALETTE.lavender, pick);
   }
   // 화분은 통로를 막지 않게 바깥 모서리에만
-  plant(b, SX(x1 - 8), SZ(y1 - 4), 0.7, false, pick);
+  if (!LAYOUT_B) plant(b, SX(x1 - 8), SZ(y1 - 4), 0.7, false, pick);
 }
 
 function pendantLamp(b, x, z, h = 2.9) {
@@ -3830,16 +3841,18 @@ export function createTycoonRenderer(canvas, opts = {}) {
       sofa(b, SX(690), SZ(352), 3, PALETTE.lavender, 0, FIXED_PROP);
       coffeeTable(b, SX(690), SZ(378), PALETTE.pink, FIXED_PROP);
     }
-    // 매점 셀프바 (COUNTER_BOX 오른쪽)
-    shelfRack(b, SX(660), SZ(458), 1.8, 0, undefined, FIXED_PROP);
-    shelfRack(b, SX(692), SZ(458), 1.8, 0, ["#F6C9A8", "#F4A7B9", PALETTE.butter], FIXED_PROP);
-    b.add("box", "std", PALETTE.cream, SX(724), 0.5, SZ(456), 1.6, 1.0, 0.8, 0, 0, 0, FIXED_PROP);
-    b.add("box", "std", PALETTE.plum, SX(722), 1.2, SZ(456), 1.0, 0.5, 0.6, 0, 0, 0, FIXED_PROP);
-    b.add("box", "glow", "#FFE6A8", SX(722), 1.2, SZ(456) + 0.31, 0.6, 0.32, 0.02, 0, 0, 0, FIXED_PROP);
-    b.add("cyl", "std", PALETTE.cream, SX(756), 0.55, SZ(458), 0.6, 1.1, 0.6, 0, 0, 0, FIXED_PROP);
-    b.add("cyl", "glass", "#BFE6F5", SX(756), 1.35, SZ(458), 0.5, 0.6, 0.5, 0, 0, 0, FIXED_PROP);
-    b.add("cyl", "std", PALETTE.lavender, SX(756), 0.5, SZ(496), 0.5, 1.0, 0.5, 0, 0, 0, FIXED_PROP);
-    for (let i = 0; i < 3; i++) b.add("box", "std", [PALETTE.mint, PALETTE.butter, PALETTE.pink][i], SX(652) + i * 0.62, 0.35, SZ(512), 0.55, 0.7, 0.6, 0, 0, 0, FIXED_PROP);
+    // 매점 셀프바 (COUNTER_BOX 오른쪽). 시안 B에서는 먹자리 안 「셀프 코너」로 옮겨 그린다 (snackLoungeA)
+    if (!LAYOUT_B) {
+      shelfRack(b, SX(660), SZ(458), 1.8, 0, undefined, FIXED_PROP);
+      shelfRack(b, SX(692), SZ(458), 1.8, 0, ["#F6C9A8", "#F4A7B9", PALETTE.butter], FIXED_PROP);
+      b.add("box", "std", PALETTE.cream, SX(724), 0.5, SZ(456), 1.6, 1.0, 0.8, 0, 0, 0, FIXED_PROP);
+      b.add("box", "std", PALETTE.plum, SX(722), 1.2, SZ(456), 1.0, 0.5, 0.6, 0, 0, 0, FIXED_PROP);
+      b.add("box", "glow", "#FFE6A8", SX(722), 1.2, SZ(456) + 0.31, 0.6, 0.32, 0.02, 0, 0, 0, FIXED_PROP);
+      b.add("cyl", "std", PALETTE.cream, SX(756), 0.55, SZ(458), 0.6, 1.1, 0.6, 0, 0, 0, FIXED_PROP);
+      b.add("cyl", "glass", "#BFE6F5", SX(756), 1.35, SZ(458), 0.5, 0.6, 0.5, 0, 0, 0, FIXED_PROP);
+      b.add("cyl", "std", PALETTE.lavender, SX(756), 0.5, SZ(496), 0.5, 1.0, 0.5, 0, 0, 0, FIXED_PROP);
+      for (let i = 0; i < 3; i++) b.add("box", "std", [PALETTE.mint, PALETTE.butter, PALETTE.pink][i], SX(652) + i * 0.62, 0.35, SZ(512), 0.55, 0.7, 0.6, 0, 0, 0, FIXED_PROP);
+    }
 
     // 매점 — 동선 한 줄: 계산대(서쪽 입구 옆) → 입구 → 조리 위치 → 바로 앞 스토브.
     //   북쪽: 홀을 보는 픽업 카운터(손님은 여기서 안을 들여다본다) · 서쪽 끝: POS 계산대
