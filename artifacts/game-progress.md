@@ -2,6 +2,11 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
+**▶ 12-07 클로드: 얼리 테스터 칭호 + 알바 처리 중 표시 (qa5h, 브랜치 `claude/quirky-mccarthy-gwk4gv`)**
+- **얼리 테스터**: 예전에는 모든 새 매장이 기본으로 받았는데, 이제는 서버 명단 `cafe_early_testers`(`drizzle/0016_early_testers.sql`)가 확인한 매장만 받는다. 초대 전용(`site_access='invite'`) 기간에 초대·운영자 세션으로 `load`하면 `m:기기해시`·`p:증표해시`·`i:초대id`를 적고, 공개 뒤에는 조회만 한다. 클라이언트 증표 `gilmotungi-early-proof`와 표시 `gilmotungi-early-tester`는 `clearAllPlayRecords`가 지우지 않으므로 **공개 전환 때 플레이 데이터를 초기화해도 칭호는 다시 붙는다.** ⚠ 공개 초기화 마이그레이션에서 `cafe_early_testers`는 절대 지우지 말 것. 명단에 없는 매장이 칭호를 달고 저장하면 랭킹 `equipped_title`은 비운다.
+- **알바 처리 중 표시**: 흐리게만 하던 말풍선을 점선 테두리와 알바 아이콘·문구(「곰돌이 청소 중」 발바닥, 「알바냥 서빙 중」, 「다람쥐 수리 중」)로 바꿨고, 누르면 "청소 곰돌이가 치우는 중이에요" 식으로 알려 준다(조사 버그 "알바냥가"도 수정).
+- 테스트 387/387 (`tests/tycoon-early-tester.test.mjs` 신규).
+
 **▶ 12-06 22:10 KST: 성능 병목 개선 + 보안 강화 + 사용자 제보 2건 수정 (`feat/perf-security-hardening` → `main` 병합·운영 배포 진행)**
 - **D1 랭킹·세이브 최적화 및 스키마 (`drizzle/0015_tycoon_perf_security.sql`, `lib/cafe-tycoon.mjs`)**: `cafe_tycoon_saves`에 `save_version`·`equipped_title` 컬럼과 부분 인덱스 `cafe_tycoon_v3_rank (total_earned DESC, level DESC) WHERE save_version >= 3` 추가(기존 db 호환용 순차 `ALTER TABLE` + backfill 포함). `EXPLAIN QUERY PLAN` 기준 `SCAN cafe_tycoon_saves USING INDEX cafe_tycoon_v3_rank` 적용(550행 로컬 SQLite 기준 100회 평균 `0.0749 ms`). `save` 응답에서 `rankings` 제외, `action: "rankings"` 신설, `peek`는 `updated_at`만 조회(`loadTycoonSaveMeta`), `public/tycoon-v2.js`는 30초 쓰로틀(`refreshCloudRankings`)로 통계·게시판 진입 및 정산 직후에만 갱신.
 - **API 보안·악용 방지 (`lib/cafe-tycoon.mjs`, `lib/cafe-pvp.mjs`, `lib/cafe-arcade.mjs`, `public/pvp.js`)**:

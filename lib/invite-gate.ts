@@ -511,6 +511,19 @@ export async function cafeBoardAdmin(request: Request, db: DB | undefined) {
   return Boolean(db && (await currentSession(db, request))?.role === "admin");
 }
 /** Clears only a regular beta user's invitation session (never an admin session). Returns an expired Set-Cookie header or null. */
+/**
+ * 얼리 테스터 판정용: 초대 코드(또는 운영자)로 들어온 세션이면 그 초대 id와
+ * 지금 초대 전용 기간인지(open)를 돌려준다. 세션이 없으면 null.
+ */
+export async function earlyTesterInvite(db: DB | undefined, request: Request): Promise<{ inviteId: string; open: boolean } | null> {
+  if (!db) return null;
+  const session = await currentSession(db, request);
+  if (!session) return null;
+  const inviteId = session.role === "user" ? session.invite_id : `admin:${session.id}`;
+  if (!inviteId) return null;
+  return { inviteId, open: (await accessMode(db)) === "invite" };
+}
+
 export async function clearUserInviteSession(db: DB | undefined, request: Request): Promise<string | null> {
   if (!db) return null;
   const token = getCookie(request);

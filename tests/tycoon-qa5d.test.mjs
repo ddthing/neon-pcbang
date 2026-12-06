@@ -48,7 +48,8 @@ test("UI: 주문 순번·잠금 표시, 구역 구매 2단 확인, 키오스크 
   const r = read("public/tycoon-renderer.js");
   const css = read("public/tycoon-v2.css");
   assert.match(r, /tv3-order-no/);
-  assert.match(r, /알바 처리 중/);
+  assert.match(r, /곰돌이 청소 중/);
+  assert.match(r, /알바냥 서빙 중/);
   assert.match(r, /state\.dayPhase === "open" \? \[\] : ZONES/, "영업 중에는 구역 구매 카드 숨김");
   assert.match(ui, /function confirmZoneBuy\(/);
   assert.match(ui, /state\.boss\.cookingSeatId = seatId/);

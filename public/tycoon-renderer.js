@@ -2789,6 +2789,12 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const ico = (id, s = 1) => (id && hasIcon(id) ? `<span class="tv3-ico">${iconSVG(id, s)}</span>` : "");
 
 const BUBBLE_ICON = { repair: "wrench", vip: "crown", order: "bowl", clean: "broom", checkout: "gold", fusebox: "bolt" };
+// 알바가 맡은 작업 말풍선: 흐리게만 두지 않고 누가 하는 중인지 아이콘·문구로 보여 준다 (뮤즈 검수 12-07)
+const STAFF_BUSY = {
+  bear_cleaner: { icon: "paw", caption: "곰돌이 청소 중" },
+  cat_server: { icon: "cat", caption: "알바냥 서빙 중" },
+  tech_squirrel: { icon: "wrench", caption: "다람쥐 수리 중" },
+};
 const BUBBLE_PRIORITY = { fusebox: -2, checkout: -1, repair: 0, vip: 1, order: 2, clean: 3 };
 const CLOSING_BADGE_LIMIT = 12;
 
@@ -2825,14 +2831,15 @@ export function bubbleList(state, unlockedSet) {
         urgent = leftSec <= 8 || (cust.sat ?? 100) <= walkAt + 10;
         if (urgent) caption = leftSec <= 8 ? `곧 떠나요 ${Math.max(0, Math.ceil(leftSec))}초` : "곧 나가요!";
       }
+      const staff = kind === "repair" ? "tech_squirrel" : "cat_server";
       const handled = (kind === "repair" ? staffOn[s.id] === "tech_squirrel" || ss.repairLockedBy === "tech_squirrel" : staffOn[s.id] === "cat_server");
-      if (handled && !urgent) caption = "알바 처리 중";
-      list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, wy: s.y, urgent, muted: handled, wait: ss.orderWaitSec || 0 });
+      if (handled && !urgent) caption = STAFF_BUSY[staff].caption;
+      list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, wy: s.y, urgent, muted: handled, staff: handled ? staff : null, wait: ss.orderWaitSec || 0 });
     }
     if (dirtyCount || cleanerCount) {
       const r = zone.rect;
-      list.push({ zoneId: zone.id, kind: "clean", caption: dirtyCount ? `청소 ${dirtyCount}석` : "알바 처리 중", sat: null,
-        wx: r.x + r.w / 2, wy: r.y + r.h / 2, muted: !dirtyCount });
+      list.push({ zoneId: zone.id, kind: "clean", caption: dirtyCount ? `청소 ${dirtyCount}석` : STAFF_BUSY.bear_cleaner.caption, sat: null,
+        wx: r.x + r.w / 2, wy: r.y + r.h / 2, muted: !dirtyCount, staff: dirtyCount ? null : "bear_cleaner" });
     }
   }
   // 주문 접수 순번 (사용자 지적 12-06: 들어온 순서가 안 보여 오래된 주문을 알 수 없음) — 오래 기다린 주문이 1번
@@ -4243,11 +4250,14 @@ export function createTycoonRenderer(canvas, opts = {}) {
   }
 
   // ── 동적 프레임 ─────────────────────────────────────────
+  function bubbleIcon(bb) {
+    return (bb.muted && STAFF_BUSY[bb.staff]?.icon) || BUBBLE_ICON[bb.kind] || "star";
+  }
   function bubbleHtml(bb) {
     const bar = bb.sat !== null && (bb.kind === "order" || bb.kind === "vip" || bb.kind === "repair")
       ? `<i class="tv3-patience"></i>` : "";
     const no = bb.no ? `<b class="tv3-order-no">${bb.no}</b>` : "";
-    return `${no}${ico(BUBBLE_ICON[bb.kind] || "star", 2)}${bb.caption ? `<span>${esc(bb.caption)}</span>` : ""}${bar}`;
+    return `${no}${ico(bubbleIcon(bb), 2)}${bb.caption ? `<span>${esc(bb.caption)}</span>` : ""}${bar}`;
   }
 
   // 첫날 안내가 가리키는 말풍선 종류 ("order" = 주문·VIP 주문 중 첫 번째, "clean" = 구역 청소 중 첫 번째)
@@ -4294,7 +4304,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const key = `edge:${id}`;
       const bw = Math.max(60, badges.get(key)?.w || 62);
       const sx = offL ? 8 : Math.max(8, camera.vw - bw - 8);
-      screenBadge(key, `tv3-edge is-${bb.kind}${bb.muted ? " is-muted" : ""}${bb.urgent ? " is-urgent" : ""}`, `${ico(offL ? "arrow_l" : "arrow_r")}${ico(BUBBLE_ICON[bb.kind])}`, sx, sy, { kind: "pan-to", wx: bb.wx, wy: bb.wy });
+      screenBadge(key, `tv3-edge is-${bb.kind}${bb.muted ? " is-muted" : ""}${bb.urgent ? " is-urgent" : ""}`, `${ico(offL ? "arrow_l" : "arrow_r")}${ico(bubbleIcon(bb))}`, sx, sy, { kind: "pan-to", wx: bb.wx, wy: bb.wy });
     }
   }
 

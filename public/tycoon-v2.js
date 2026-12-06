@@ -26,6 +26,7 @@ import {
 import {
   ACHIEVEMENTS, PERKS, TITLES, titleDef, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
   shopRankSummary, ownerNameBesideTitle,
+  grantEarlyTester, EARLY_TESTER_TITLE,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
@@ -82,6 +83,9 @@ const CLEAN_FLAG = "gilmotungi-tycoon-v2-clean";
 const SAVE_KEY = "gilmotungi-tycoon-v2-save";
 const BACKUP_KEY = "gilmotungi-tycoon-v2-save.bak";
 const MEMBER_KEY = "gilmotungi-tycoon-v2-member";
+// 얼리 테스터 증표: 베타 참여 확인용 무작위 ID와 확인 표시. 데이터 초기화(clearAllPlayRecords)에도 지우지 않는다
+const EARLY_PROOF_KEY = "gilmotungi-early-proof";
+const EARLY_FLAG_KEY = "gilmotungi-early-tester";
 const SFX_KEY = "gilmotungi-tycoon-v2-sfx";
 const BGM_KEY = "gilmotungi-tycoon-v2-bgm";
 /** 방명록을 비워 두고 남길 때 모든 가게에서 같은 기본 문구 */
@@ -144,6 +148,23 @@ function resetLegacyClientStorage() {
   } catch {
     return false;
   }
+}
+
+function ensureEarlyProof() {
+  try {
+    let id = localStorage.getItem(EARLY_PROOF_KEY);
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
+      id = crypto.randomUUID();
+      localStorage.setItem(EARLY_PROOF_KEY, id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+function earlyTesterKnown() {
+  try { return localStorage.getItem(EARLY_FLAG_KEY) === "1"; } catch { return false; }
 }
 
 function ensureMemberId() {
@@ -492,6 +513,7 @@ function initTycoonV2() {
 
   const didResetLegacy = resetLegacyClientStorage();
   const memberId = ensureMemberId();
+  const earlyProof = TEST_SERVER_NO_SAVE ? null : ensureEarlyProof();
   let sfxOn = true;
   try { sfxOn = localStorage.getItem(SFX_KEY) !== "0"; } catch {}
 
@@ -499,6 +521,7 @@ function initTycoonV2() {
   let state = loaded || createCleanState({ dayPhase: "prep" });
   const needsOnboarding = !loaded;
   setPregame(needsOnboarding);
+  if (earlyTesterKnown()) grantEarlyTester(state);
   if (loaded) persistLocalSave(state); // 마이그레이션 결과를 즉시 저장
   let achvFilter = "all";
   let showNoise = false;
@@ -1118,7 +1141,7 @@ function initTycoonV2() {
       const res = await fetch("./api/tycoon", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ member: memberId, ...payload }),
+        body: JSON.stringify({ member: memberId, ...(earlyProof ? { earlyProof } : {}), ...payload }),
       });
       const data = await res.json().catch(() => null);
       return { ok: res.ok && Boolean(data?.ok), status: res.status, data: data || {} };
@@ -5479,11 +5502,19 @@ function initTycoonV2() {
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
   };
   /** 알바가 이미 맡은 작업을 눌렀을 때 안내 (사용자 지시 12-06: 중복 처리 잠금) */
+  // 알바가 맡은 일을 눌렀을 때: 누가 무엇을 하는 중인지 말풍선과 같은 아이콘으로 알려 준다 (뮤즈 검수 12-07)
+  const STAFF_BUSY_NOTE = {
+    bear_cleaner: { verb: "치우는 중이에요", icon: "paw" },
+    cat_server: { verb: "서빙하는 중이에요", icon: "cat" },
+    tech_squirrel: { verb: "고치는 중이에요", icon: "wrench" },
+  };
   function staffBusyNotice(type, seatId) {
     const name = STAFF_TYPES.find((t) => t.id === type)?.name || "알바";
+    const note = STAFF_BUSY_NOTE[type] || { verb: "처리 중이에요", icon: "pin" };
+    const text = `${josa(name, "이/가")} ${note.verb}`;
     const s = seatId ? getSeatDef(seatId) : null;
-    if (s) spawnFloat(s.x, s.y - 24, `${name}가 처리 중이에요`, "gold", "pin");
-    else spawnToast(`${name}가 처리 중이에요`, "pin");
+    if (s) spawnFloat(s.x, s.y - 24, text, "gold", note.icon);
+    else spawnToast(`${text} · 사장님은 다른 일을 보셔도 돼요`, note.icon);
   }
   function bossTaskOrNotice(task) {
     const act = assignBossTask(state, task);
@@ -6402,6 +6433,7 @@ function initTycoonV2() {
         shopName: sName, ownerName: oName, avatar: obCode, bossSkin: obCode === DEFAULT_AVATAR ? "cat" : "custom", dayPhase: "prep",
         district: obDistrict, relaxed: obRelaxed,
       });
+      if (earlyTesterKnown()) grantEarlyTester(state);
       state.meta.perks.points += 1; // 개업 선물: 운영 방식 특성을 하나 고를 수 있다
       startGuide(state); // 첫날 안내 (개업 카드로 연 새 매장만)
       lastPartKey = "";
@@ -6466,6 +6498,17 @@ function initTycoonV2() {
   }
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
+    {
+      version: "qa5h",
+      date: "2026-12-07",
+      title: "얼리 테스터 칭호 · 알바 표시",
+      items: [
+        "[신규] 베타 참여 사장님께 '얼리 테스터' 칭호를 드려요",
+        "[개선] 정식 오픈 때 기록이 새로 시작돼도 칭호는 남아요",
+        "[개선] 알바가 맡은 일은 점선 말풍선과 알바 아이콘으로 보여요",
+        "[수정] 알바 일을 누르면 누가 무엇을 하는 중인지 알려 줘요",
+      ],
+    },
     {
       version: "qa5g",
       date: "2026-12-07",
@@ -6714,6 +6757,14 @@ function initTycoonV2() {
       if (!ok || epoch !== syncEpoch || localSaveFrozen) return;
       if (syncServerResetAt(data.resetAt)) return;
       if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
+      if (data.earlyTester === true) {
+        try { localStorage.setItem(EARLY_FLAG_KEY, "1"); } catch {}
+        if (grantEarlyTester(state)) {
+          if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
+          renderHud();
+          spawnToast(`베타에 함께해 주셔서 고마워요! 「${EARLY_TESTER_TITLE}」 칭호를 받았어요`, "party");
+        }
+      }
       // 개업 카드가 아직 떠 있으면 이 기기에는 가게가 없는 것
       const hasLocal = !rootEl?.classList.contains("is-pregame");
       const decision = cloudDecision({

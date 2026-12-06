@@ -39,7 +39,7 @@ test("3D renderer: nearby tasks stay per-seat while empty dirty seats share a ba
   assert.ok(bubbleList(state, unlocked).filter((b) => b.kind === "clean").every((b) => !b.muted));
   state.staffEntities = soloSeats.map((st, i) => ({ id: `b${i}`, type: "bear_cleaner", targetSeatId: st.id }));
   const soloBubble = bubbleList(state, unlocked).find((b) => b.zoneId === solo.id);
-  assert.deepEqual([soloBubble.caption, soloBubble.muted], ["알바 처리 중", true]);
+  assert.deepEqual([soloBubble.caption, soloBubble.muted], ["곰돌이 청소 중", true]);
 });
 
 test("3D renderer: Three.js is vendored as a tree-shaken MIT build and imported by relative path", () => {

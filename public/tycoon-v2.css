@@ -2337,8 +2337,15 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   font: 700 10px/1 "Noto Sans KR", sans-serif;
 }
 .tv3-bubble.is-vip .tv3-order-no { background: #fff; color: var(--ink-primary); }
-/* 알바가 처리 중인 작업: 흐리게 (눌러도 사장님이 가지 않는다) */
-.tv3-bubble.is-muted { opacity: 0.6; animation: none; }
+/* 알바가 처리 중인 작업: 점선 테두리 + 연한 바탕 + 알바 아이콘·문구 (눌러도 사장님이 가지 않는다) */
+.tv3-bubble.is-muted,
+.tv3-edge.is-muted {
+  border: 1.5px dashed rgba(35, 33, 31, 0.32);
+  background: rgba(250, 248, 244, 0.86);
+  color: var(--ink-muted);
+  box-shadow: none;
+  animation: none;
+}
 /* 주문 만료 임박: 붉은 테두리 + 깜빡임 (VIP 차콜 배경보다 우선) */
 .tv3-bubble.is-urgent,
 .tv3-edge.is-urgent {
@@ -2395,7 +2402,6 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 }
 .tv3-edge { z-index: 2; padding: 5px 9px; }
 .tv3-edge.is-repair { border-color: rgba(180, 75, 82, 0.4); }
-:is(.tv3-bubble, .tv3-edge).is-clean.is-muted { opacity: 0.67; }
 
 /* ═════════ 반응형 (태블릿 · 모바일) ═════════ */
 @media (max-width: 768px) {

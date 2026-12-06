@@ -55,11 +55,30 @@ export function ownerNameBesideTitle(ownerName, titleId) {
   return tName === name || tName.endsWith(` ${name}`) ? "" : name;
 }
 
+export const EARLY_TESTER_TITLE = "얼리 테스터";
+
+/**
+ * 베타(초대 코드) 기간에 들어온 사장님 표시. 서버가 확인해 줄 때만 부른다.
+ * 처음 받으면 true. 기본 칭호를 달고 있었으면 얼리 테스터로 바꿔 단다.
+ */
+export function grantEarlyTester(state) {
+  if (!state) return false;
+  const meta = ensureMeta(state);
+  const fresh = meta.earlyTester !== true;
+  meta.earlyTester = true;
+  if (!meta.unlocks.titles.includes(EARLY_TESTER_TITLE)) {
+    const at = meta.unlocks.titles.indexOf("초보 사장님");
+    meta.unlocks.titles.splice(at + 1, 0, EARLY_TESTER_TITLE);
+  }
+  if (fresh && (!state.equippedTitle || state.equippedTitle === "초보 사장님")) state.equippedTitle = EARLY_TESTER_TITLE;
+  return fresh;
+}
+
 export function freshMeta() {
   return {
     achv: { done: {}, prog: {} },
     perks: { points: 0, unlocked: [], slots: BALANCE.perkSlotsBase },
-    unlocks: { furniture: [], regulars: [], titles: ["초보 사장님", "얼리 테스터"], cosmetics: [], buffs: [], recipes: [] },
+    unlocks: { furniture: [], regulars: [], titles: ["초보 사장님"], cosmetics: [], buffs: [], recipes: [] },
     stats: {
       guests: 0, served: 0, cleaned: 0, repaired: 0, earned: 0, days: 0,
       catDays: 0, cleanPeakDays: 0, perfectRun: 0, maxPerfectRun: 0, stores: 1,
@@ -89,8 +108,11 @@ export function ensureMeta(state) {
   };
   if (!Array.isArray(state.meta.unlocks.cosmetics)) state.meta.unlocks.cosmetics = [];
   if (!Array.isArray(state.meta.unlocks.titles)) state.meta.unlocks.titles = [];
-  for (const starter of ["초보 사장님", "얼리 테스터"]) {
-    if (!state.meta.unlocks.titles.includes(starter)) state.meta.unlocks.titles.unshift(starter);
+  if (!state.meta.unlocks.titles.includes("초보 사장님")) state.meta.unlocks.titles.unshift("초보 사장님");
+  // 「얼리 테스터」는 서버의 베타 참여 명단이 확인해 준 매장만 가진다 (예전 저장은 누구나 받아 두었다)
+  if (state.meta.earlyTester !== true) {
+    state.meta.unlocks.titles = state.meta.unlocks.titles.filter((t) => t !== EARLY_TESTER_TITLE);
+    if (state.equippedTitle === EARLY_TESTER_TITLE) state.equippedTitle = "초보 사장님";
   }
   if (!Array.isArray(state.perksEquipped)) state.perksEquipped = [];
   return state.meta;

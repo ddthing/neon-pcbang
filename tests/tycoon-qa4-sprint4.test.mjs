@@ -5,6 +5,7 @@ import {
 } from "../public/tycoon-wardrobe.mjs";
 import {
   TITLES, titleDef, rewardLabel, getAchievement, evaluateAchievements,
+  grantEarlyTester,
 } from "../public/tycoon-achievements.mjs";
 import { createCleanState, equipTitle, startNewStore } from "../public/tycoon-engine.mjs";
 import { serializeSave, migrateSave } from "../public/tycoon-save.mjs";
@@ -72,11 +73,14 @@ test("S4-3: 3등급 칭호 장착 검증 및 세이브·새 매장 이월 보존
   const s = createCleanState();
   assert.equal(s.equippedTitle, "초보 사장님");
   assert.ok(s.meta.unlocks.titles.includes("초보 사장님"));
-  assert.ok(s.meta.unlocks.titles.includes("얼리 테스터"));
+  // 얼리 테스터는 서버가 베타 참여를 확인해 줄 때만 받는다
+  assert.ok(!s.meta.unlocks.titles.includes("얼리 테스터"));
+  assert.equal(equipTitle(s, "얼리 테스터").ok, false);
   assert.equal(equipTitle(s, "길모퉁이 재벌").ok, false);
 
-  assert.equal(equipTitle(s, "얼리 테스터").ok, true);
+  assert.equal(grantEarlyTester(s), true);
   assert.equal(s.equippedTitle, "얼리 테스터");
+  assert.equal(equipTitle(s, "얼리 테스터").ok, true);
 
   // 전설 칭호 해금 후 장착
   s.meta.stats.earned = 100_000;
