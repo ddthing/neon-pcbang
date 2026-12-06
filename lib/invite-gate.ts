@@ -86,6 +86,11 @@ function page(title: string, body: string, status = 200, adminTools = false) {
   .admin .table-wrap{overflow:auto}.admin table{min-width:620px}.admin .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
   .admin summary{cursor:pointer;color:var(--muted);font-size:13px}.admin td a{font-size:13px}
   .admin .danger summary{color:var(--bad)}.admin .danger p{font-size:12px;color:var(--muted);margin:6px 0}.admin .danger button{background:var(--bad);padding:7px 12px;font-size:12px}
+  .admin .bulk-clean{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .admin .bulk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px}
+  .admin .bulk-grid form{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+  .admin .check-row{display:flex;gap:8px;align-items:center;font-weight:500;font-size:12px;color:var(--muted);margin:8px 0 10px}
+  .admin .check-row input{width:auto;margin:0}
   .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--chip);color:var(--muted)}
   .badge.is-live{background:var(--good-soft);color:var(--good)}.badge.is-off{background:var(--bad-soft);color:var(--bad)}
   .code-reveal{padding:14px;border-radius:14px;background:var(--chip)}.code-reveal .row{align-items:stretch}
@@ -287,11 +292,12 @@ async function adminPanel(db: DB, url: URL, secret?: string) {
     ORDER BY c.created_at DESC, c.label, c.id LIMIT ? OFFSET ?`)
     .bind(pageSize + 1, (pageNumber - 1) * pageSize).all<InviteRow>();
   const stats = await db.prepare(`SELECT
+      (SELECT COUNT(*) FROM invite_codes) AS total,
       (SELECT COUNT(*) FROM invite_codes WHERE revoked_at IS NULL AND expires_at > ? AND uses < max_uses) AS live,
       (SELECT COUNT(*) FROM invite_sessions s JOIN invite_codes c ON c.id = s.invite_id
         WHERE s.role = 'user' AND c.revoked_at IS NULL) AS members,
       (SELECT COUNT(*) FROM invite_codes WHERE revoked_at IS NOT NULL OR expires_at <= ?) AS closed`)
-    .bind(now, now).first<{ live: number; members: number; closed: number }>();
+    .bind(now, now).first<{ total: number; live: number; members: number; closed: number }>();
 
   let reveal = "";
   if (inviteIdPattern.test(selected)) {
@@ -347,9 +353,13 @@ async function adminPanel(db: DB, url: URL, secret?: string) {
       <p>이 코드로 이미 입장한 기기도 더는 들어올 수 없어요.</p>
       <form method="post" action="/auth/invite-revoke"><input type="hidden" name="id" value="${esc(item.id)}">
       <button type="submit">코드 회수 확인</button></form></details>`;
+    const del = `<details class="danger"><summary>삭제</summary>
+      <p>목록에서 영구 삭제돼요. 이 코드로 입장한 기기도 로그아웃돼요.</p>
+      <form method="post" action="/auth/invite-delete"><input type="hidden" name="id" value="${esc(item.id)}">
+      <button type="submit">영구 삭제 확인</button></form></details>`;
     return `<tr><td><strong>${esc(item.label || "초대권")}</strong><br><small class="muted">${seoulDate.format(item.created_at)} 발급</small></td>
       <td>${statusBadge(status)}</td><td>${item.uses} / ${item.max_uses}회<br><small class="muted">${Math.max(0, item.max_uses - item.uses)}회 남음</small></td>
-      <td>${seoulDate.format(item.expires_at)}</td><td><div class="actions">${view}${revoke}</div></td></tr>`;
+      <td>${seoulDate.format(item.expires_at)}</td><td><div class="actions">${view}${revoke}${del}</div></td></tr>`;
   }).join("");
   return pageWithForm(db, "초대코드 관리", `
   <header class="admin-header"><div><p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>초대코드 관리</h1></div>
@@ -380,7 +390,21 @@ async function adminPanel(db: DB, url: URL, secret?: string) {
     ${pageNumber > 1 ? `<a href="/admin?page=${pageNumber - 1}#invite-list">이전</a>` : ""}
     <span class="muted">${pageNumber}페이지</span>
     ${results.length > pageSize ? `<a href="/admin?page=${pageNumber + 1}#invite-list">다음</a>` : ""}
-  </nav>` : ""}</section>
+  </nav>` : ""}
+  ${(stats?.total ?? 0) > 0 ? `<details class="danger bulk-clean"><summary>발급 목록 일괄 삭제</summary>
+    <p>지운 코드는 복구할 수 없고, 해당 코드로 입장한 기기도 로그아웃돼요. 관리자 로그인은 유지돼요.</p>
+    <div class="bulk-grid">
+      ${(stats?.closed ?? 0) > 0 ? `<form method="post" action="/auth/invite-purge">
+        <input type="hidden" name="scope" value="closed">
+        <label class="check-row"><input type="checkbox" name="confirm" value="yes" required> 회수·만료된 ${stats?.closed ?? 0}건만 영구 삭제할게요</label>
+        <button type="submit">회수·만료 코드 일괄 삭제</button>
+      </form>` : ""}
+      <form method="post" action="/auth/invite-purge">
+        <input type="hidden" name="scope" value="all">
+        <label class="check-row"><input type="checkbox" name="confirm" value="yes" required> 발급된 ${stats?.total ?? 0}건 전체를 영구 삭제할게요</label>
+        <button type="submit">발급 목록 전체 삭제</button>
+      </form>
+    </div></details>` : ""}</section>
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"
     ? `<p class="hint">정식 공개로 바꾸면 누구나 초대코드 없이 들어올 수 있어요.</p>
@@ -544,6 +568,40 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         const id = input.get("id") || "";
         if (!inviteIdPattern.test(id)) return new Response("Bad Request", { status: 400 });
         await db.prepare("UPDATE invite_codes SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").bind(Date.now(), id).run();
+        return go("/admin");
+      }
+      if (path === "/auth/invite-delete") {
+        const id = input.get("id") || "";
+        if (!inviteIdPattern.test(id)) return new Response("Bad Request", { status: 400 });
+        await db.batch([
+          db.prepare("DELETE FROM invite_sessions WHERE invite_id = ?").bind(id),
+          db.prepare("DELETE FROM invite_code_vault WHERE invite_id = ?").bind(id),
+          db.prepare("DELETE FROM invite_codes WHERE id = ?").bind(id),
+        ]);
+        return go("/admin");
+      }
+      if (path === "/auth/invite-purge") {
+        const scope = input.get("scope");
+        if (scope !== "closed" && scope !== "all") return new Response("Bad Request", { status: 400 });
+        if (input.get("confirm") !== "yes") return new Response("Confirmation Required", { status: 400 });
+        if (scope === "closed") {
+          const now = Date.now();
+          await db.batch([
+            db.prepare(`DELETE FROM invite_sessions WHERE invite_id IN (
+              SELECT id FROM invite_codes WHERE revoked_at IS NOT NULL OR expires_at <= ?
+            )`).bind(now),
+            db.prepare(`DELETE FROM invite_code_vault WHERE invite_id IN (
+              SELECT id FROM invite_codes WHERE revoked_at IS NOT NULL OR expires_at <= ?
+            )`).bind(now),
+            db.prepare("DELETE FROM invite_codes WHERE revoked_at IS NOT NULL OR expires_at <= ?").bind(now),
+          ]);
+        } else {
+          await db.batch([
+            db.prepare("DELETE FROM invite_sessions WHERE invite_id IS NOT NULL").bind(),
+            db.prepare("DELETE FROM invite_code_vault").bind(),
+            db.prepare("DELETE FROM invite_codes").bind(),
+          ]);
+        }
         return go("/admin");
       }
       return new Response("Not Found", { status: 404 });

@@ -2,6 +2,10 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
+**▶ 12-06 밤: 관리 화면 초대코드 개별·일괄 삭제 (`feat/admin-invite-delete`, `main` 미병합 — 사용자 확인 후 배포)**
+- `lib/invite-gate.ts`: `adminPanel`에 행별 `삭제` 버튼(`POST /auth/invite-delete`)과 `발급 목록 일괄 삭제`(`POST /auth/invite-purge`, `scope=closed|all` · 확인 체크 필수) 추가. D1 외래키 제약을 고려해 `db.batch`로 `invite_sessions` → `invite_code_vault` → `invite_codes` 순서로 삭제하며 관리자 세션과 `invite_settings`는 유지.
+- `tests/invite-gate.test.mjs`: `PRAGMA foreign_keys = ON` 조건에서 권한/입력 검증, 개별 삭제(원문 없는 이전 코드 포함), 회수·만료만 일괄 삭제, 전체 일괄 삭제 테스트 추가.
+
 **▶ 12-06 밤: 초대 페이지 정비 (베타 모집 준비)**
 - 입장 화면(`lib/invite-gate.ts` `entryDocument`·`invitePage`, `public/invite-entry.css`): 옛 2D 픽셀 배경 `pcbang-cozy-hall.png`(2.5MB, 흡연구역 표지) 삭제 → 3D 매장 캡처 `public/invite-hall-3d.webp`(117KB). 스타일 가이드 톤 플로팅 카드.
 - 관리 화면(`adminPanel`): 요약 3칸(쓸 수 있는 코드·입장한 기기·회수/만료), 여러 장 한 번에 발급(`sheets` 1~50, 같은 `created_at`=묶음 → `/admin?batch=`), 초대 문구 복사. `invite-admin.js`는 `data-copy` 공용 복사.
