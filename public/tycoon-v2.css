@@ -2925,8 +2925,10 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-podium-col.is-rank2 .tv2-podium-step { min-height: 62px; }
 .tv2-podium-col.is-rank3 .tv2-podium-step { min-height: 50px; }
 .tv2-podium-col.is-me .tv2-podium-av { filter: drop-shadow(0 0 0 #23211f) drop-shadow(0 2px 0 rgba(35, 33, 31, 0.25)); }
-@keyframes tv2-podium-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-.tv2-podium-col.is-rank1 .tv2-podium-av { animation: tv2-podium-bob 2.4s ease-in-out infinite; }
+/* 1위 캐릭터: 열 때 한 번만 올라오고 멈춘다. 3px 무한 반복은 이미지가 픽셀 단위로 끊겨 「덜덜 떨림」으로 보였다 (사용자 제보 12-06) */
+@keyframes tv2-podium-rise { from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.96); } to { opacity: 1; transform: none; } }
+.tv2-podium-col.is-rank1 .tv2-podium-av { animation: tv2-podium-rise 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .tv2-podium-col.is-rank1 .tv2-podium-av { animation: none; } }
 /* 정산서 메뉴별 판매 */
 .tv2-menu-sales summary { cursor: pointer; font-size: 12px; color: var(--ink-muted); }
 .tv2-menu-sales-list { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 10px; margin-top: 4px; font-size: 12px; }

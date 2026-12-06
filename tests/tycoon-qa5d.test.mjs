@@ -113,3 +113,12 @@ test("모바일 상단 HUD: 두 줄 같은 폭, 이름 말줄임, 짧은 영업 
   assert.match(ui, /openBtn\.dataset\.short = isPrep \? "오픈"/);
   assert.ok(!/repeat\(7, minmax\((44|64)px/.test(css), "하단 탭은 5칸");
 });
+
+test("명예의 전당 1위 캐릭터는 무한 반복 움직임 없이 한 번만 올라온다 (덜덜 떨림 제보 12-06)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  const rule = css.match(/\.tv2-podium-col\.is-rank1 \.tv2-podium-av \{[^}]*\}/)?.[0] || "";
+  assert.match(rule, /animation: tv2-podium-rise/);
+  assert.ok(!/infinite/.test(rule));
+  assert.ok(!css.includes("tv2-podium-bob"));
+});
