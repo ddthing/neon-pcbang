@@ -12,7 +12,7 @@ import {
 } from "../public/tycoon-achievements.mjs";
 import { listQuests, rollQuests, QUEST_POOL } from "../public/tycoon-quests.mjs";
 import { migrateSave, serializeSave, SAVE_SOFT_LIMIT } from "../public/tycoon-save.mjs";
-import { RANKING_SQL, sanitizeStateJson } from "../lib/cafe-tycoon.mjs";
+import { RANKING_SQL, listTycoonRankings, sanitizeStateJson } from "../lib/cafe-tycoon.mjs";
 import { runPolicy } from "../scripts/sim-balance.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -333,15 +333,41 @@ test("v3 ranking: only version ≥ 3 saves rank, malformed state_json never brea
   const db = new DatabaseSync(":memory:");
   db.exec(`CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY, shop_name TEXT, owner_name TEXT, avatar TEXT,
     level INTEGER, gold INTEGER, hearts INTEGER, day INTEGER, season TEXT, reputation REAL, total_earned INTEGER,
-    state_json TEXT, updated_at INTEGER)`);
-  const ins = db.prepare("INSERT INTO cafe_tycoon_saves VALUES (?, ?, 'o', 'a', 1, 0, 0, 1, 'spring', 3, ?, ?, 0)");
-  ins.run("a", "v2 부자", 999_999, '{"version":2}');
-  ins.run("b", "v3 새싹", 1200, '{"version":3}');
-  ins.run("c", "깨진 세이브", 5_000_000, "{not json");
-  ins.run("d", "버전 없음", 7000, "{}");
-  ins.run("e", "v3 고수", 4800, '{"version":3,"gold":-20}');
+    state_json TEXT, updated_at INTEGER, save_version INTEGER NOT NULL DEFAULT 3, equipped_title TEXT NOT NULL DEFAULT '')`);
+  const ins = db.prepare("INSERT INTO cafe_tycoon_saves VALUES (?, ?, 'o', 'a', 1, 0, 0, 1, 'spring', 3, ?, ?, 0, ?, ?)");
+  ins.run("a", "v2 부자", 999_999, '{"version":2}', 2, "");
+  ins.run("b", "v3 새싹", 1200, '{"version":3}', 3, "");
+  ins.run("c", "깨진 세이브", 5_000_000, "{not json", 0, "");
+  ins.run("d", "버전 없음", 7000, "{}", 2, "");
+  ins.run("e", "v3 고수", 4800, '{"version":3,"gold":-20}', 3, "골목대장");
   const rows = db.prepare(RANKING_SQL).all();
   assert.deepEqual(rows.map((r) => r.shop_name), ["v3 고수", "v3 새싹"]);
+
+  const d1 = {
+    async batch(stmts) { return Promise.all(stmts.map((s) => s.run())); },
+    prepare(sql) {
+      const bound = (...args) => ({
+        async all() {
+          if (/SELECT save_version, equipped_title/i.test(sql) || /SELECT member_id,/i.test(sql)) {
+            return { results: db.prepare(sql).all(...args) };
+          }
+          return { results: [] };
+        },
+        async run() { return { meta: { changes: 0 } }; },
+        async first() { return null; },
+      });
+      return { ...bound(), bind: (...args) => bound(...args) };
+    },
+  };
+  const apiRows = await listTycoonRankings(d1, "e");
+  assert.equal(apiRows.length, 2);
+  assert.equal(apiRows[0].isMine, true);
+  assert.equal(apiRows[0].equipped_title, "골목대장");
+  assert.equal(apiRows[1].isMine, false);
+  for (const row of apiRows) {
+    assert.equal("member_id" in row, false);
+    assert.equal("store_id" in row, false);
+  }
 });
 
 test("v3 balance targets: overnight cleaning restores traffic, idle still closes, average stays solvent", () => {

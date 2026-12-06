@@ -85,19 +85,24 @@ test("staff absence offers time to choose based on simulation time", () => {
   assert.equal(state.event.deadline - state.minutes, 210);
 });
 
-test("rankings keep the latest save of a verified shop without merging namesakes", () => {
+test("rankings keep distinct member stores without merging namesakes or letting spoofed storeId evict another shop", () => {
   const db = new DatabaseSync(":memory:");
   db.exec(`CREATE TABLE cafe_tycoon_saves (
-    member_id TEXT, state_json TEXT, updated_at INTEGER, shop_name TEXT, owner_name TEXT,
-    level INTEGER, reputation REAL, total_earned INTEGER, day INTEGER, season TEXT
+    member_id TEXT PRIMARY KEY, state_json TEXT, updated_at INTEGER, shop_name TEXT, owner_name TEXT,
+    avatar TEXT NOT NULL DEFAULT '000000', level INTEGER, reputation REAL, total_earned INTEGER, day INTEGER, season TEXT,
+    save_version INTEGER NOT NULL DEFAULT 3, equipped_title TEXT NOT NULL DEFAULT ''
   )`);
-  const insert = db.prepare("INSERT INTO cafe_tycoon_saves VALUES (?, ?, ?, '모퉁이', '사장님', ?, 3, ?, 3, 'spring')");
+  const insert = db.prepare("INSERT INTO cafe_tycoon_saves VALUES (?, ?, ?, '모퉁이', '사장님', '000000', ?, 3, ?, 3, 'spring', ?, '')");
   const state = createCleanState();
   const save = serializeSave(state);
-  insert.run("old device", save, 1, 1, 900);
-  insert.run("latest device", save, 2, 2, 500);
-  insert.run("different shop", serializeSave(createCleanState()), 2, 5, 800);
-  insert.run("legacy shop", '{"version":3}', 2, 7, 1000);
-  assert.deepEqual(db.prepare(RANKING_SQL).all().map((row) => row.level), [7, 5, 2]);
+  const spoofSave = JSON.stringify({ ...JSON.parse(save), version: 3 });
+  insert.run("v2 shop", '{"version":2}', 99, 99, 9999, 2);
+  insert.run("shop a", save, 1, 2, 500, 3);
+  insert.run("spoofed same storeId", spoofSave, 10, 4, 600, 3);
+  insert.run("different shop", serializeSave(createCleanState()), 2, 5, 800, 3);
+  insert.run("legacy shop", '{"version":3}', 2, 7, 1000, 3);
+  const ranked = db.prepare(RANKING_SQL).all();
+  assert.deepEqual(ranked.map((row) => row.level), [7, 5, 4, 2]);
+  assert.ok(ranked.some((row) => row.member_id === "shop a"), "spoofed storeId from another member never hides original shop");
   db.close();
 });

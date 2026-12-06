@@ -621,11 +621,31 @@ function initTycoonV2() {
   let cookSession = null;
   let cookSessionSeq = 0;
   let cloudRankings = [];
-  /** 랭킹 행이 내 가게인지: 서버가 준 store_id로 판단하고, 옛 응답(store_id 없음)만 이름으로 맞춘다. */
+  let lastRankingFetch = 0;
+  let rankingFetchInFlight = null;
+  /** 랭킹 행이 내 가게인지: 서버가 준 isMine(우선) 또는 store_id/이름으로 판단한다. */
   function isMyRankRow(rk) {
     if (!rk) return false;
+    if (typeof rk.isMine === "boolean") return rk.isMine;
     if (rk.store_id && state?.storeId) return rk.store_id === state.storeId;
     return rk.shop_name === state?.shopName && rk.owner_name === state?.ownerName;
+  }
+  async function refreshCloudRankings(force = false) {
+    if (TEST_SERVER_NO_SAVE || localSaveFrozen) return cloudRankings;
+    const now = Date.now();
+    if (!force && now - lastRankingFetch < 30_000) return cloudRankings;
+    if (rankingFetchInFlight) return rankingFetchInFlight;
+    rankingFetchInFlight = tycoonPost({ action: "rankings" }).then(({ ok, data }) => {
+      if (ok && Array.isArray(data.rankings)) {
+        lastRankingFetch = Date.now();
+        cloudRankings = data.rankings;
+        if (activeTab === "stats" || activeTab === "board") renderSheet();
+      }
+      return cloudRankings;
+    }).finally(() => {
+      rankingFetchInFlight = null;
+    });
+    return rankingFetchInFlight;
   }
   // 기기 연결: 서버 시각 기준, 다른 기기가 더 진행했는지, 설정 시트의 연결 화면 상태
   let cloudAt = readCloudAt();
@@ -958,6 +978,17 @@ function initTycoonV2() {
   let guideNudge = null; // 렌더러에 넘길 말풍선 종류
   let guideFinishTimer = null;
   let guideFinishUntil = 0;
+  let cachedQuestBottom = 0;
+  let lastGuideTopPx = "";
+  const questsBoxEl = document.getElementById("tv2-quests");
+  const syncQuestBottom = () => {
+    const qb = questsBoxEl?.getBoundingClientRect();
+    cachedQuestBottom = qb?.height ? Math.round(qb.bottom + 8) : 0;
+  };
+  const questRo = typeof ResizeObserver !== "undefined" && questsBoxEl
+    ? new ResizeObserver(syncQuestBottom) : null;
+  questRo?.observe(questsBoxEl);
+  window.addEventListener("resize", syncQuestBottom);
   function renderGuide() {
     const wasFinished = Boolean(state.guide?.finished);
     const fresh = updateGuide(state);
@@ -987,8 +1018,14 @@ function initTycoonV2() {
       document.getElementById("tycoon-v2-root")?.append(guideEl);
     }
     // 오늘의 미션 필(모바일·데스크톱 높이가 다르고 펼치면 길어진다) 바로 아래에 붙인다
-    const qb = document.getElementById("tv2-quests")?.getBoundingClientRect();
-    if (qb?.height) guideEl.style.top = `${Math.round(qb.bottom + 8)}px`;
+    if (!cachedQuestBottom) syncQuestBottom();
+    if (cachedQuestBottom) {
+      const nextTop = `${cachedQuestBottom}px`;
+      if (lastGuideTopPx !== nextTop) {
+        guideEl.style.top = nextTop;
+        lastGuideTopPx = nextTop;
+      }
+    }
     const activeFocus = focus || {
       step: { id: "done", hint: "첫날 안내를 모두 마쳤어요! 이제 나만의 PC방을 자유롭게 꾸며 보세요." },
       doneCount: GUIDE_STEPS.length,
@@ -1171,6 +1208,7 @@ function initTycoonV2() {
     if (!cloudNewer && Number.isFinite(cloudAt) && Number.isFinite(r.data.updatedAt) && r.data.updatedAt > cloudAt) markCloudNewer();
   }
 
+  let oversizeWarned = false;
   async function syncCloud(action = "save", { force = false, newShop = false } = {}) {
     if (TEST_SERVER_NO_SAVE && action !== "reset") return false;
     // 다른 기기가 더 진행한 상태에서는 사용자가 고르기 전까지 올리지 않는다 (서버가 어차피 거절한다)
@@ -1200,6 +1238,10 @@ function initTycoonV2() {
       // 한도를 넘는 저장은 서버가 받지 않는다. 멀쩡한 서버 백업을 지키려고 보내지 않는다
       if (action === "save" && payload.stateJson.length > CLOUD_STATE_LIMIT) {
         console.warn(`[tycoon] cloud save skipped: ${payload.stateJson.length} chars > ${CLOUD_STATE_LIMIT}`);
+        if (!oversizeWarned) {
+          oversizeWarned = true;
+          spawnToast("저장 용량이 커서 클라우드 백업을 건너뛰었어요", "warn");
+        }
         return false;
       }
       const res = await fetch("./api/tycoon", {
@@ -1722,6 +1764,7 @@ function initTycoonV2() {
     syncBackdrop();
     renderHud();
     renderSheet();
+    if (tabId === "stats" || tabId === "board") refreshCloudRankings();
     // 탭을 바꿔 열 때는 항상 맨 위에서 시작
     const sheetBody = document.getElementById("tv2-sheet-body");
     if (sheetBody) sheetBody.scrollTop = 0;
@@ -6118,7 +6161,8 @@ function initTycoonV2() {
     if (!ledgerOpen || state.dayPhase !== "closing" || state.closure) return;
     hideLedgerModal();
     const res = completeDay(state, { nextPhase: "prep" });
-    flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderAchvBadge(); syncCloud("save");
+    flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderAchvBadge();
+    syncCloud("save").then((ok) => { if (ok) refreshCloudRankings(true); });
     if (res.closure) showClosure();
     else if (state.gold < 0) showDebtWarning();
     else document.getElementById("tv2-open-shop-btn")?.focus();

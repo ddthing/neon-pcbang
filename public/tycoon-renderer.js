@@ -35,6 +35,7 @@ import { titleDef, ownerNameBesideTitle } from "./tycoon-achievements.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 
 export const MAX_PIXEL_RATIO = 1.5;
+const FURNITURE_BY_ID = new Map(FURNITURE_CATALOG.map((item) => [item.id, item]));
 
 // ── 아트 디렉션 팔레트 (순흑·형광 원색 금지 · NDS 파스텔 봉제인형 표준) ────────
 export const PALETTE = {
@@ -951,36 +952,49 @@ function hashStr(str) {
   return h >>> 0;
 }
 
+const LOOK_CACHE = new Map();
+
 /** 아바타 코드 → 3D 치비 외형. role: "boss" | "customer" */
 export function lookForAvatar(code, role = "customer", catBoss = false) {
+  const key = `${code ?? ""}|${role}|${catBoss ? 1 : 0}`;
+  const cached = LOOK_CACHE.get(key);
+  if (cached) return cached;
+  let look;
   if (role === "boss" && catBoss) {
-    return {
+    look = Object.freeze({
       species: "bunny", fur: FUR.bunny, outfit: "#C6B6E2", outfitStyle: "apron", outfitSub: "#9B86BD", accent: PALETTE.cream,
       apron: "#F4C4D7", shoe: "#A592BE", hat: null, hair: null, hairStyle: 0, accessory: 0, pattern: 0, expression: 0, isBoss: true,
-    };
+    });
+  } else {
+    const cfg = normalizeAvatarCode(code, 0);
+    const skin = AVATAR_WARDROBE.skins[cfg.skin] || AVATAR_WARDROBE.skins[0];
+    const outfit = AVATAR_WARDROBE.outfits[cfg.outfit] || AVATAR_WARDROBE.outfits[0];
+    const head = AVATAR_WARDROBE.headsets[cfg.headset] || AVATAR_WARDROBE.headsets[0];
+    let species = skin.species;
+    if (species === "human" && role === "customer") species = CUSTOMER_FALLBACK[hashStr(String(code)) % 3];
+    look = Object.freeze({
+      species,
+      fur: species === skin.species ? skin.base : FUR[species],
+      outfit: outfit.hi || outfit.body,
+      outfitStyle: outfit.style || "overalls",
+      outfitSub: outfit.sub || PALETTE.plum,
+      accent: outfit.accent,
+      tie: outfit.tie || PALETTE.butter,
+      hat: head.kind ? { kind: head.kind, color: head.color, band: head.band } : null,
+      hair: species === "human" ? (AVATAR_WARDROBE.hairColors[cfg.hairColor] || AVATAR_WARDROBE.hairColors[0]).base : null,
+      hairStyle: cfg.hair || 0,
+      accessory: cfg.accessory || 0,
+      pattern: cfg.pattern || 0,
+      expression: cfg.expression || 0,
+      isBoss: role === "boss",
+    });
   }
-  const cfg = normalizeAvatarCode(code, 0);
-  const skin = AVATAR_WARDROBE.skins[cfg.skin] || AVATAR_WARDROBE.skins[0];
-  const outfit = AVATAR_WARDROBE.outfits[cfg.outfit] || AVATAR_WARDROBE.outfits[0];
-  const head = AVATAR_WARDROBE.headsets[cfg.headset] || AVATAR_WARDROBE.headsets[0];
-  let species = skin.species;
-  if (species === "human" && role === "customer") species = CUSTOMER_FALLBACK[hashStr(String(code)) % 3];
-  return {
-    species,
-    fur: species === skin.species ? skin.base : FUR[species],
-    outfit: outfit.hi || outfit.body,
-    outfitStyle: outfit.style || "overalls",
-    outfitSub: outfit.sub || PALETTE.plum,
-    accent: outfit.accent,
-    tie: outfit.tie || PALETTE.butter,
-    hat: head.kind ? { kind: head.kind, color: head.color, band: head.band } : null,
-    hair: species === "human" ? (AVATAR_WARDROBE.hairColors[cfg.hairColor] || AVATAR_WARDROBE.hairColors[0]).base : null,
-    hairStyle: cfg.hair || 0,
-    accessory: cfg.accessory || 0,
-    pattern: cfg.pattern || 0,
-    expression: cfg.expression || 0,
-    isBoss: role === "boss",
-  };
+  if (LOOK_CACHE.size >= 512) {
+    const oldest = LOOK_CACHE.keys().next().value;
+    if (oldest !== undefined) LOOK_CACHE.delete(oldest);
+  }
+  LOOK_CACHE.set(key, look);
+  return look;
 }
 
 /** 알바 종류 → 3D 치비 외형 (직원 카드 초상화에도 사용) */
@@ -1300,7 +1314,7 @@ class Batch {
     const key = `${geoName}|${matName}`;
     let p = this.parts.get(key);
     if (!p) {
-      p = { geoName, matName, mesh: null, cap: 0, count: 0, picks: [] };
+      p = { geoName, matName, mesh: null, cap: 0, count: 0, prevCount: 0, picks: [] };
       this.parts.set(key, p);
     }
     return p;
@@ -1348,6 +1362,9 @@ class Batch {
   end() {
     for (const p of this.parts.values()) {
       if (!p.mesh) continue;
+      const wasZero = p.prevCount === 0;
+      p.prevCount = p.count;
+      if (p.count === 0 && wasZero) { p.mesh.visible = false; continue; }
       p.mesh.count = p.count;
       p.mesh.visible = p.count > 0;
       p.mesh.instanceMatrix.needsUpdate = true;
@@ -2667,7 +2684,7 @@ export function createFurniturePreview(canvas) {
       catBoss = false,
       bossLook = null,
     } = {}) {
-      const def = FURNITURE_CATALOG.find((item) => item.id === itemId);
+      const def = FURNITURE_BY_ID.get(itemId);
       if (!alive || !ctx || !def) return false;
       const forcedFail = typeof location !== "undefined" && /[?&]force_webgl_fail=1\b/.test(location.search || "");
       const itemH = FURNITURE_HEIGHT[def.id] || 1.35;
@@ -2894,14 +2911,21 @@ export function createTycoonRenderer(canvas, opts = {}) {
   let bossPose = null;
   let disposed = false;
   let lastNow = null;
+  let needsResize = true;
+  const onCanvasResize = () => { needsResize = true; };
+  const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onCanvasResize) : null;
+  ro?.observe(canvas);
+  if (typeof window !== "undefined") window.addEventListener("resize", onCanvasResize);
   const qaMode = typeof location !== "undefined" && /[?&]qa=1\b/.test(location.search || "");
   let qaLogged = false;
 
   function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    if (!needsResize && camera.sized && dpr === camera.dpr) return false;
+    needsResize = false;
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(300, Math.round(rect.width || window.innerWidth));
     const h = Math.max(300, Math.round(rect.height || window.innerHeight));
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
     if (w === camera.vw && h === camera.vh && dpr === camera.dpr && camera.sized) return false;
     camera.vw = w;
     camera.vh = h;
@@ -3028,6 +3052,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     camera.centered = false;
     camera.lastNow = null;
     camera.sized = false;
+    needsResize = true;
     resize();
     applyCamera();
   }
@@ -3141,10 +3166,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
   }
 
   // ── 배지 풀 (뷰포트·HUD 안전 영역 밖 배지는 깔끔하게 숨겨 잘림/겹침 방지) ────
-  function badge(key, cls, html, x, y, z, { dy = 0, click = null, optional = false } = {}, avoid = null) {
+  function badge(key, cls, html, x, y, z, { dy = 0, click = null, optional = false, bar = null } = {}, avoid = null) {
     if (badgesHidden) return null;
     if (optional && deferredBadges) {
-      deferredBadges.push([key, cls, html, x, y, z, { dy, click }]);
+      deferredBadges.push([key, cls, html, x, y, z, { dy, click, bar }]);
       return null;
     }
     let b = badges.get(key);
@@ -3153,17 +3178,30 @@ export function createTycoonRenderer(canvas, opts = {}) {
       el.className = `tv3-badge ${cls}`;
       el.style.display = "none";
       overlay.append(el);
-      b = { el, cls, html: null, w: 0, h: 0, x: NaN, y: NaN, shown: false, frame: 0 };
+      b = { el, cls, html: null, w: 0, h: 0, x: NaN, y: NaN, shown: false, frame: 0, barEl: null, barPct: -1, barLow: -1 };
       badges.set(key, b);
     }
-    if (b.cls !== cls) { b.el.className = `tv3-badge ${cls}`; b.cls = cls; b.html = null; b.w = 0; }
+    if (b.cls !== cls) { b.el.className = `tv3-badge ${cls}`; b.cls = cls; b.html = null; b.w = 0; b.barEl = null; b.barPct = -1; b.barLow = -1; }
     if (b.html !== html || !b.w) {
       const wasHidden = !b.shown;
       if (wasHidden) { b.el.style.visibility = "hidden"; b.el.style.display = ""; }
-      if (b.html !== html) { b.el.innerHTML = html; b.html = html; }
+      if (b.html !== html) {
+        b.el.innerHTML = html;
+        b.html = html;
+        b.barEl = b.el.querySelector(".tv3-patience, .tv3-fatigue");
+        b.barPct = -1;
+        b.barLow = -1;
+      }
+      if (bar && b.barEl) {
+        if (b.barPct !== bar.pct) { b.barEl.style.setProperty("--p", `${bar.pct}%`); b.barPct = bar.pct; }
+        if (b.barLow !== bar.low) { b.barEl.dataset.low = String(bar.low); b.barLow = bar.low; }
+      }
       b.w = b.el.offsetWidth;
       b.h = b.el.offsetHeight;
       if (wasHidden) { b.el.style.display = "none"; b.el.style.visibility = ""; }
+    } else if (bar && b.barEl) {
+      if (b.barPct !== bar.pct) { b.barEl.style.setProperty("--p", `${bar.pct}%`); b.barPct = bar.pct; }
+      if (b.barLow !== bar.low) { b.barEl.dataset.low = String(bar.low); b.barLow = bar.low; }
     }
     _proj.set(x, y, z).project(cam);
     const sx = Math.round((_proj.x + 1) * 0.5 * camera.vw);
@@ -4009,7 +4047,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   function placedFurniture(b, state, movingUid, seasonIdx = 0) {
     for (const f of state.placedFurniture || []) {
       if (f.uid === movingUid) continue;
-      const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
+      const def = FURNITURE_BY_ID.get(f.itemId);
       if (!def) continue;
       positionedFurniture(b, def, f.tx, f.ty, f.rot, "std", { kind: "furniture", uid: f.uid }, seasonIdx);
     }
@@ -4205,7 +4243,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   // ── 동적 프레임 ─────────────────────────────────────────
   function bubbleHtml(bb) {
     const bar = bb.sat !== null && (bb.kind === "order" || bb.kind === "vip" || bb.kind === "repair")
-      ? `<i class="tv3-patience" style="--p:${Math.max(4, Math.round(bb.sat))}%" data-low="${bb.sat < 40 ? 2 : bb.sat < 60 ? 1 : 0}"></i>` : "";
+      ? `<i class="tv3-patience"></i>` : "";
     const no = bb.no ? `<b class="tv3-order-no">${bb.no}</b>` : "";
     return `${no}${ico(BUBBLE_ICON[bb.kind] || "star", 2)}${bb.caption ? `<span>${esc(bb.caption)}</span>` : ""}${bar}`;
   }
@@ -4228,7 +4266,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
       placed.push({ sx: p.sx, sy: p.sy + dy });
       const click = bb.zoneId ? { kind: "zone-clean", zoneId: bb.zoneId }
         : bb.seatId ? { kind: "seat-task", seatId: bb.seatId } : { kind: bb.kind };
-      badge(`bubble:${bb.seatId || bb.zoneId || bb.kind}`, `tv3-bubble is-${bb.kind}${bb.muted ? " is-muted" : ""}${bb.urgent ? " is-urgent" : ""}${i === nudgeAt ? " is-nudge" : ""}`, bubbleHtml(bb), SX(bb.wx), bb.h ?? 2.3, SZ(bb.wy), { dy, click });
+      const bar = bb.sat !== null && (bb.kind === "order" || bb.kind === "vip" || bb.kind === "repair")
+        ? { pct: Math.max(4, Math.round(bb.sat)), low: bb.sat < 40 ? 2 : bb.sat < 60 ? 1 : 0 } : null;
+      badge(`bubble:${bb.seatId || bb.zoneId || bb.kind}`, `tv3-bubble is-${bb.kind}${bb.muted ? " is-muted" : ""}${bb.urgent ? " is-urgent" : ""}${i === nudgeAt ? " is-nudge" : ""}`, bubbleHtml(bb), SX(bb.wx), bb.h ?? 2.3, SZ(bb.wy), { dy, click, bar });
     }
   }
 
@@ -4276,6 +4316,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     screenBadge(key, "tv3-edge is-arcade", `${ico(left ? "arrow_l" : "arrow_r")}${ico("joystick")}<span>오락기</span>`, sx, sy, ARCADE_PICK);
   }
 
+  const unlockedSet = new Set();
+
   function render(state, { decorate = false, furnitureDraft = null, movingFurnitureUid = null, selectedFurnitureUid = null, previewInterior = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false, nudge = null } = {}) {
     bubbleNudge = nudge;
     if (disposed) return;
@@ -4292,17 +4334,42 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const phase = hour >= 19 || hour < 6 ? "night" : hour >= 16 ? "dusk" : "day";
     const season = SEASONS[(state.seasonIndex || 0) % SEASONS.length].id;
     const floor = state.activeFloor === 2 ? 2 : 1;
-    const unlockedSet = new Set(state.unlockedZones || ["starter"]);
+    unlockedSet.clear();
+    const uz = state.unlockedZones || ["starter"];
+    for (let i = 0; i < uz.length; i++) unlockedSet.add(uz[i]);
     const bubbles = floor === 1 && !hideBadges ? bubbleList(state, unlockedSet) : [];
     deferredBadges = state.dayPhase === "closing" && bubbles.some((bb) => bb.kind === "clean") ? [] : null;
 
     // 1) 정적 디오라마 (상태 키가 바뀔 때만 재구성)
+    let unlockedMask = 0;
     let affordBits = 0;
-    ZONES.forEach((z, i) => { if (!unlockedSet.has(z.id) && state.gold >= z.cost) affordBits |= 1 << i; });
+    let tierKey = "";
+    const zTiers = state.zonePcTier;
+    for (let i = 0; i < ZONES.length; i++) {
+      const z = ZONES[i];
+      if (unlockedSet.has(z.id)) unlockedMask |= 1 << i;
+      else if (state.gold >= z.cost) affordBits |= 1 << i;
+      tierKey += `${zTiers?.[z.id] || 1}${seatExpansionLevel(state, z)}`;
+    }
     const f2 = state.floors?.[2];
-    const f2Key = floor === 2 ? FLOOR2_FACILITIES.map((d) => `${d.id}${f2?.facilities?.[d.id] || 0}${state.gold >= facilityUpgradeCost(d, 0) ? "a" : ""}`).join("") : "";
-    const furnKey = (state.placedFurniture || []).map((f) => `${f.uid}:${f.itemId}@${f.tx},${f.ty},${furnitureRotation(f.rot)}`).join(";");
-    const tierKey = ZONES.map((z) => `${state.zonePcTier?.[z.id] || 1}${seatExpansionLevel(state, z)}`).join("");
+    let f2Key = "";
+    if (floor === 2) {
+      for (let i = 0; i < FLOOR2_FACILITIES.length; i++) {
+        const d = FLOOR2_FACILITIES[i];
+        f2Key += `${d.id}${f2?.facilities?.[d.id] || 0}${state.gold >= facilityUpgradeCost(d, 0) ? "a" : ""}`;
+      }
+    }
+    let furnKey = "";
+    const pf = state.placedFurniture;
+    if (pf) {
+      for (let i = 0; i < pf.length; i++) {
+        const f = pf[i];
+        furnKey += `${i ? ";" : ""}${f.uid}:${f.itemId}@${f.tx},${f.ty},${furnitureRotation(f.rot)}`;
+      }
+    }
+    const fl = state.interior?.floors;
+    let floorKey = fl?.lobby || "";
+    for (let i = 0; i < ZONES.length; i++) floorKey += `,${fl?.[ZONES[i].id] || ""}`;
     const rv = state.rival;
     const rivalPromo = rv?.promo && rv.promo.until >= (state.day || 1) ? rv.promo.kind : "";
     const rivalKey = rv && !rv.disabled ? `${rv.status}${rv.level}${rv.tier}${rivalPromo}` : "";
@@ -4311,14 +4378,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
     if (floor === 1) {
       // 로비 중심부(키오스크·카운터·입구) + 연 구역들
       let x0 = 340, y0 = 205, x1 = 660, y1 = 548;
-      for (const z of ZONES) {
+      for (let i = 0; i < ZONES.length; i++) {
+        const z = ZONES[i];
         if (!unlockedSet.has(z.id)) continue;
         x0 = Math.min(x0, z.rect.x); y0 = Math.min(y0, z.rect.y);
         x1 = Math.max(x1, z.rect.x + z.rect.w); y1 = Math.max(y1, z.rect.y + z.rect.h);
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${season}|${[...unlockedSet].sort().join(",")}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${JSON.stringify(state.interior?.floors || {})}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${floorKey}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 배경 톤 (낮 / 노을 / 밤 / 정전 — 순흑 금지)
@@ -4459,10 +4527,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
           spawnFx("dust", stf.x, stf.y);
         }
         const fatigue = mgmt?.fatigue || 0;
-        const bar = fatigue >= 40 ? `<i class="tv3-fatigue" style="--p:${Math.round(fatigue)}%" data-low="${fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0}"></i>` : "";
+        const bar = fatigue >= 40 ? `<i class="tv3-fatigue"></i>` : "";
+        const barVal = fatigue >= 40 ? { pct: Math.round(fatigue), low: fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0 } : null;
         const statusTag = stf.targetSeatId ? `<em class="tv3-staff-act">이동 중</em>` : "";
         const numSuffix = idxInRole > 1 ? ` #${idxInRole}` : "";
-        badge(`name:${stf.id || stf.type}`, `tv3-name is-staff is-role-${stf.type}`, `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true });
+        badge(`name:${stf.id || stf.type}`, `tv3-name is-staff is-role-${stf.type}`, `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true, bar: barVal });
       }
 
       streetLife(b, t, phase === "night" || blackout);
@@ -4505,7 +4574,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       for (let ty = 4; ty <= GRID_ROWS - 2; ty++) b.add("box", "ghost", "#5F5866", 0, 0.04, SZ(ty * TILE), GRID_COLS - 4, 0.01, 0.05);
       for (const f of state.placedFurniture || []) {
         if (f.uid === movingFurnitureUid) continue;
-        const def = FURNITURE_CATALOG.find((item) => item.id === f.itemId);
+        const def = FURNITURE_BY_ID.get(f.itemId);
         if (!def) continue;
         const { w, h } = furnitureFootprint(def, f.rot);
         const sel = f.uid === selectedFurnitureUid;
@@ -4814,6 +4883,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   function onContextRestored() {
     staticKey = "";
     camera.sized = false;
+    needsResize = true;
     resize();
     applyCamera();
     opts.onContextRestored?.();
@@ -4828,6 +4898,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     mainRendererUsers = Math.max(0, mainRendererUsers - 1);
     canvas.removeEventListener("webglcontextlost", onContextLost);
     canvas.removeEventListener("webglcontextrestored", onContextRestored);
+    ro?.disconnect();
+    if (typeof window !== "undefined") window.removeEventListener("resize", onCanvasResize);
     staticBatch.dispose();
     dynBatch.dispose();
     if (mainRendererUsers <= 0 && previewUsers <= 0) disposeShared();

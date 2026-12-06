@@ -2,6 +2,20 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
+**▶ 12-06 밤: 성능 병목 개선 및 보안 강화 통합 구현 (`feat/perf-security-hardening`, `main` 미병합 — 사용자 승인 후 병합·운영 배포)**
+- **D1 랭킹·세이브 최적화 및 스키마 (`drizzle/0015_tycoon_perf_security.sql`, `lib/cafe-tycoon.mjs`)**: `cafe_tycoon_saves`에 `save_version`·`equipped_title` 컬럼과 부분 인덱스 `cafe_tycoon_v3_rank (total_earned DESC, level DESC) WHERE save_version >= 3` 추가(기존 db 호환용 순차 `ALTER TABLE` + backfill 포함). `EXPLAIN QUERY PLAN` 기준 `SCAN cafe_tycoon_saves USING INDEX cafe_tycoon_v3_rank` 적용(550행 로컬 SQLite 기준 100회 평균 `0.0749 ms`). `save` 응답에서 `rankings` 제외, `action: "rankings"` 신설, `peek`는 `updated_at`만 조회(`loadTycoonSaveMeta`), `public/tycoon-v2.js`는 30초 쓰로틀(`refreshCloudRankings`)로 통계·게시판 진입 및 정산 직후에만 갱신.
+- **API 보안·악용 방지 (`lib/cafe-tycoon.mjs`, `lib/cafe-pvp.mjs`, `lib/cafe-arcade.mjs`, `public/pvp.js`)**:
+  - `RANKING_SQL`에서 `store_id` 제거 및 응답에서 `member_id`/`store_id` 스트립 후 서버 판별 `isMine` 반환(타인 `storeId` 위장 탈취 방지).
+  - `cafe_tycoon_rate_limits` 기반 IP 레이트 리밋(`RATE_LIMITS`: write 40/60s, newStore 10/15m, linkCreate 10/10m → `429`), 1일차/JSON 대비 `totalEarned`·`level`·`day` 경제 상한 보정, `hasValidLinkSecret` 32자 미만 시 fail-closed `503`, `Origin` 불일치 `403`, JSON 파싱 오류 `400`, 500 에러 `detail` 제거, 만료된 `attempt` 정리.
+  - `lib/cafe-pvp.mjs`(`Origin` + `seat` regex 검증)·`lib/cafe-arcade.mjs`(`Origin` + `metric` 정제)·`public/pvp.js`(`textContent` DOM 구성으로 XSS 차단) 보강.
+  - 미사용 레거시 엔드포인트 5종(`/api/presence`, `/api/snacks`, `/api/cafe-board`, `/api/weather`, `/world.js`) `410 Gone` + `Cache-Control: no-store` 전환.
+- **게이트 캐시 & 보안 헤더 (`lib/invite-gate.ts`, `lib/security-headers.mjs`, `worker/index.ts`)**: `invite-gate.ts`에서 캐시 가능 정적 자산 요청(`/api/`·`/world.js`·`/invite-admin.js`·`/version.json` 제외)에 한해 15초 TTL 메모리 캐시(`accessModeCache` + 상한 200개 `staticSessionCache`, 인증/모드/해제/회수 시 즉시 무효화) 및 만료 세션·로그인 시도 정리 추가; HTML·API는 매 요청 D1 실시간 검증 유지. `lib/security-headers.mjs` + `worker/index.ts`로 CSP(`MAIN_HTML_CSP`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` 및 정적 자산 `private, max-age` 적용.
+- **초기 로딩 CSS 지연 로드 & 60fps 렌더러·저장 압축 (`app/cafe.html`, `public/app.js`, `public/tycoon-v2.css`, `public/tycoon-renderer.js`, `public/tycoon-noise.mjs`, `public/tycoon-save.mjs`, `public/tycoon-v2.js`)**:
+  - `app/cafe.html` 부트 CSS를 `tycoon-v2.css` 1개(`114,570B`, gzip `23,155B`)로 축소하고 `modulepreload` 13개 배치; 오락기 10종 CSS(`133,841B`, gzip `35,128B`)는 `app.js` `ensureArcadeStyles()`로 미니게임 열 때만 `tycoon-v2.css` 앞에 지연 삽입.
+  - `tycoon-renderer.js`: `ResizeObserver` 리사이즈, `lookForAvatar` `LOOK_CACHE`(최대 512), 빈 `Batch.end` 스킵, `badge()`/`drawBubbles()` `--p`·`data-low` 직접 갱신, `render()` 내 `JSON.stringify`·배열/Set 할당 제거. `tycoon-noise.mjs` 지연 `getFurnitureDef` 맵 및 `PARTITION_ZONES_CACHE` WeakMap 추가. `tycoon-v2.js` `#tv2-quests` `ResizeObserver` 캐시.
+  - `tycoon-save.mjs`: 빈 `seatStates` 생략(`compactSeatStates`) + 로드 시 복원 및 `visitedShops` 단계별 축소(`compactVisitedShops`)로 63석 풀확장·40가구·30일 기록·10방명록·20손님 상태 직렬화 크기 `17,421자`(`19,615B`) 유지(`SAVE_SOFT_LIMIT` `22,000` / `CLOUD_STATE_LIMIT` `24,000` 이내).
+- **검증**: `node --check` 전체 통과, `tests/perf-security-hardening.test.mjs`(10건) 포함 `node --test tests/*.test.mjs` **378/378 통과(0 실패)**, `static-preview`(`127.0.0.1:8799`) 헤드리스 크롬 검증에서 초기 CSS `1개`·`window.cafeOpenGame("pvp")` 호출 후 `11개`(`tycoon-v2.css` 맨 마지막 유지)·콘솔/네트워크 에러 `0건` 확인.
+
 **▶ 12-06 오후: 뮤즈 재검수 잔여 2건 + 사용자 지시 2건 수정 (`fix/qa5g-seat-confirm-chip-reset-auth` → `main` 병합·운영 배포 완료)**
 - **좌석 증설 배지 2단 확인 (`public/tycoon-v2.js`)**: 매장 바닥의 `+2석 500G` 배지(`hit.kind === "seat-expand"`)에 `confirmSeatExpand()` 2단계 확인(준비 중 첫 클릭 안내 플로팅·토스트, 4초 내 재클릭 시 구매, 영업 중 차단) 추가. 건설 시트 내 버튼은 기존대로 1회 클릭 유지.
 - **가구 옮기기 칩 10초 자동 닫힘 및 러그 클릭 판정 보강 (`public/tycoon-v2.js`)**: `showFurnitureChip`(.tv2-furn-chip)에 `Date.now()` 기준 `furnChipWallAt`·타이머 해제·`openSheet`/`enterBuildMode` 즉시 닫기·`visibilitychange` 복귀 검사 추가, 일반 화면 가구 클릭 시 `findPlacedFurnitureAt(state, wx, wy, 0)` 폴백 추가. 꾸미기 모드 하단 편집 바(`#tv2-buildbar`)는 배치 편의상 자동 닫힘 없이 유지.

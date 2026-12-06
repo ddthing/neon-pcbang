@@ -381,7 +381,11 @@ export function initPvp() {
       const gameLabel = r.game === "alkkagi" ? "🎯 알까기" : "⚫ 오목";
       const inviteBadge = r.invitedSeat && r.invitedSeat === mySeat ? " · 💌 내 좌석 초대!" : "";
       const info = document.createElement("span");
-      info.innerHTML = `<strong>${gameLabel} · ${r.hostName}</strong><small>${r.status === "waiting" ? "대기 중" : `대국 중 (${r.guestName})`}${inviteBadge}</small>`;
+      const titleEl = document.createElement("strong");
+      titleEl.textContent = `${gameLabel} · ${r.hostName}`;
+      const subEl = document.createElement("small");
+      subEl.textContent = `${r.status === "waiting" ? "대기 중" : `대국 중 (${r.guestName})`}${inviteBadge}`;
+      info.append(titleEl, subEl);
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "walk-button";

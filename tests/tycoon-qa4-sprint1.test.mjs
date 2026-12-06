@@ -95,5 +95,5 @@ test("Sprint 1 C-1 & C-5: mobile HUD right card styled compactly, version.json s
   assert.ok(Array.isArray(payload.notes) && payload.notes.length >= 1);
   const workerSrc = read("worker/index.ts");
   assert.match(workerSrc, /pathname === "\/version\.json"[\s\S]{0,200}no-cache/);
-  assert.match(workerSrc, /Cache-Control",\s*"private, no-cache, no-store, must-revalidate"/);
+  assert.match(workerSrc, /(?:Cache-Control",\s*|cacheControl:\s*)"private, no-cache, no-store, must-revalidate"/);
 });

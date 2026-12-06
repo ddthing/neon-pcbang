@@ -1,9 +1,11 @@
-import { env } from "cloudflare:workers";
-import { snacks } from "../../../lib/cafe-snacks.mjs";
-import menu from "../../../public/snack-menu.json";
-
 export const dynamic = "force-dynamic";
 
-export function POST(request: Request) {
-  return snacks(request, env.DB, menu);
+function gone() {
+  return Response.json(
+    { error: "gone" },
+    { status: 410, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
+  );
 }
+
+export const GET = gone;
+export const POST = gone;

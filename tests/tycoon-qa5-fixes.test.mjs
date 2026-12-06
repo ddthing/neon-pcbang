@@ -24,10 +24,15 @@ test("QA5-1: 기본 이름 + 칭호가 「초보 사장님 사장님」으로 �
   assert.ok((ui.match(/ownerNameBesideTitle\(/g) || []).length >= 3, "프로필·방명록·랭킹에서 같은 규칙을 쓴다");
 });
 
-test("QA5-1: 랭킹은 store_id 로 내 가게를 구분하고 「내 가게」 배지를 단다", () => {
-  assert.match(RANKING_SQL, /season, store_id,/);
+test("QA5-1: 랭킹은 서버 isMine 으로 내 가게를 구분하고 store_id 를 노출하지 않으며 「내 가게」 배지를 단다", () => {
+  assert.match(RANKING_SQL, /\bmember_id\b/);
+  assert.doesNotMatch(RANKING_SQL, /\bstore_id\b/);
+  const tycoonLib = read("lib/cafe-tycoon.mjs");
+  assert.match(tycoonLib, /export async function listTycoonRankings\(/);
+  assert.match(tycoonLib, /\bisMine:/);
   const ui = read("public/tycoon-v2.js");
   assert.match(ui, /function isMyRankRow\(rk\)/);
+  assert.match(ui, /rk\.isMine/);
   assert.match(ui, /"tv2-rank-me", "내 가게"/);
 });
 
