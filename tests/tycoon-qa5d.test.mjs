@@ -96,3 +96,20 @@ test("달력 명명 이벤트: 계절별 이름, 7일 달력, 시작일 표시",
   assert.match(ui, /tv2-cal-week/);
   assert.match(ui, /오늘부터 \$\{ev\.name\}/);
 });
+
+test("명예의 전당: 0G 제외·상위 3 시상대·4위 아래 접기·내 순위·동명 가게 구분", () => {
+  const ui = read("public/tycoon-v2.js");
+  assert.match(ui, /const ranked = cloudRankings\.filter\(\(rk\) => Number\(rk\.total_earned\) > 0\)/);
+  assert.match(ui, /nameCount\[rk\.shop_name\] > 1 \?/);
+  assert.match(ui, /tv2-rank-more/);
+  assert.match(ui, /if \(myIdx >= 3\) rBox\.append\(mk\("p", "tv2-rank-mine-head", "내 순위"\)/);
+});
+
+test("모바일 상단 HUD: 두 줄 같은 폭, 이름 말줄임, 짧은 영업 버튼, 하단 5칸", () => {
+  const css = read("public/tycoon-v2.css");
+  const ui = read("public/tycoon-v2.js");
+  assert.match(css, /모바일 상단 HUD 정리[\s\S]*\.tv2-topbar \{ display: grid; grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /#tv2-open-shop-btn::after \{ content: attr\(data-short\); \}/);
+  assert.match(ui, /openBtn\.dataset\.short = isPrep \? "오픈"/);
+  assert.ok(!/repeat\(7, minmax\((44|64)px/.test(css), "하단 탭은 5칸");
+});

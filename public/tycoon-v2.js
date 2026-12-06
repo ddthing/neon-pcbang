@@ -1227,6 +1227,9 @@ function initTycoonV2() {
       const label = isPrep ? "영업 시작" : isClosing ? "정산 다시 열기" : "영업 종료";
       const labelEl = openBtn.querySelector("span");
       if (labelEl.textContent !== label) labelEl.textContent = label;
+      // 모바일은 좁아서 짧은 글자로 (CSS 가 data-short 를 보여 준다, 사용자 제보 12-06 C-1)
+      openBtn.dataset.short = isPrep ? "오픈" : isClosing ? "정산" : "마감";
+      openBtn.setAttribute("aria-label", label);
       // 첫 영업 전까지 「영업 시작」을 은은하게 강조 (처음 할 일이 우측 상단 작은 버튼이라 놓치기 쉬웠다)
       openBtn.classList.toggle("is-nudge", isPrep && !(state.meta?.stats?.days > 0) && state.day <= 1);
     }
@@ -2639,11 +2642,35 @@ function initTycoonV2() {
         myRow.append(tag);
         rBox.append(myRow);
       }
-      if (cloudRankings.length) {
-        // 상위 3곳 시상대: 사장님 캐릭터 스냅샷 + 순위 단 (뮤즈 4차 검수: 랭킹이 텍스트 목록뿐)
+      // 명예의 전당 정리 (사용자 제보 12-05): 시즌 매출 0G 매장은 빼고, 상위 3곳은 시상대, 4위 아래는 접고 내 순위만 늘 보이게.
+      // 같은 이름 가게는 사장님 이름을 붙여 구분한다.
+      const ranked = cloudRankings.filter((rk) => Number(rk.total_earned) > 0);
+      const nameCount = {};
+      for (const rk of ranked) nameCount[rk.shop_name] = (nameCount[rk.shop_name] || 0) + 1;
+      const shopLabel = (rk) => (nameCount[rk.shop_name] > 1 ? `${rk.shop_name} · ${ownerNameBesideTitle(rk.owner_name, "") || "사장님"}` : rk.shop_name);
+      const rankLine = (rk, i) => {
+        const p = document.createElement("p");
+        const isMe = isMyRankRow(rk);
+        const rkTitleId = rk.equipped_title || (isMe ? state.equippedTitle : "");
+        const rkTitle = rkTitleId ? titleDef(rkTitleId) : null;
+        p.append(mk("b", "tv2-rank-no", `${i + 1}`), mk("span", "tv2-rank-name", shopLabel(rk)));
+        if (rkTitle) {
+          const tag = document.createElement("em");
+          tag.className = `tv3-title-tag is-${rkTitle.tier || "normal"}`;
+          tag.textContent = rkTitle.name;
+          p.append(tag);
+        }
+        p.append(mk("small", "tv2-rank-tail", `Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`));
+        if (isMe) {
+          p.classList.add("is-me");
+          p.append(mk("span", "tv2-rank-me", "내 가게"));
+        }
+        return p;
+      };
+      if (ranked.length) {
         const podium = mk("div", "tv2-podium");
         for (const i of [1, 0, 2]) {
-          const rk = cloudRankings[i];
+          const rk = ranked[i];
           if (!rk) continue;
           const col = mk("div", `tv2-podium-col is-rank${i + 1}` + (isMyRankRow(rk) ? " is-me" : ""));
           const img = document.createElement("img");
@@ -2651,32 +2678,21 @@ function initTycoonV2() {
           img.alt = "";
           img.src = getCachedChibiDataUrl(rk.avatar || DEFAULT_AVATAR, { role: "boss", catBoss: false, framing: "bust", w: 168, h: 168 }) || ""; // 상반신 확대 (뮤즈 재검수 12-06: 캐릭터가 작아 안 보임)
           const step = mk("div", "tv2-podium-step");
-          step.append(mk("b", null, String(i + 1)), mk("span", null, rk.shop_name), mk("small", null, `${Number(rk.total_earned).toLocaleString("ko-KR")}G`));
+          step.append(mk("b", null, String(i + 1)), mk("span", null, shopLabel(rk)), mk("small", null, `${Number(rk.total_earned).toLocaleString("ko-KR")}G`));
           col.append(img, step);
           podium.append(col);
         }
         rBox.append(podium);
-        cloudRankings.forEach((rk, i) => {
-          const p = document.createElement("p");
-          const isMe = isMyRankRow(rk);
-          const rkTitleId = rk.equipped_title || (isMe ? state.equippedTitle : "");
-          const rkTitle = rkTitleId ? titleDef(rkTitleId) : null;
-          const rkName = ownerNameBesideTitle(rk.owner_name, rkTitleId);
-          const tail = ` · Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`;
-          p.append(document.createTextNode(`${i + 1}. ${rk.shop_name} (`));
-          if (rkTitle) {
-            const tag = document.createElement("em");
-            tag.className = `tv3-title-tag is-${rkTitle.tier || "normal"}`;
-            tag.textContent = rkTitle.name;
-            p.append(tag);
-          }
-          p.append(document.createTextNode(`${rkTitle && rkName ? " " : ""}${rkName})${tail}`));
-          if (isMe) {
-            p.classList.add("is-me");
-            p.append(mk("span", "tv2-rank-me", "내 가게"));
-          }
-          rBox.append(p);
-        });
+        const myIdx = ranked.findIndex((rk) => isMyRankRow(rk));
+        if (myIdx >= 3) rBox.append(mk("p", "tv2-rank-mine-head", "내 순위"), rankLine(ranked[myIdx], myIdx));
+        else if (myIdx < 0) rBox.append(mk("p", "tv2-pl-note", "내 가게는 시즌 매출이 생기면 영업 정산 때 순위에 올라가요."));
+        if (ranked.length > 3) {
+          const more = document.createElement("details");
+          more.className = "tv2-rank-more";
+          more.append(Object.assign(document.createElement("summary"), { textContent: `4~${ranked.length}위 더 보기` }));
+          ranked.slice(3).forEach((rk, k) => more.append(rankLine(rk, k + 3)));
+          rBox.append(more);
+        }
       } else {
         rBox.append(mk("p", null, "영업 정산 시 자동으로 서버 랭킹에 등록됩니다! (v3 개편 이후 매출 기준)"));
       }
@@ -6269,11 +6285,11 @@ function initTycoonV2() {
       date: "2026-12-06",
       title: "하단 5탭 · 방학·대회 달력",
       items: [
-        "[개선] 하단 메뉴를 가게·손님·직원·꾸미기·게시판 5탭으로 정리",
-        "[개선] 가게 탭은 배치·경영, 게시판은 이웃·랭킹·업적을 위 칩으로 전환",
-        "[신규] 여름·겨울방학, 봄 리그·가을 대회 이름 표시와 시작 안내",
+        "[개선] 하단 메뉴 5탭(가게·손님·직원·꾸미기·게시판), 탭 안은 위 칩으로 전환",
+        "[신규] 여름·겨울방학, 봄 리그·가을 대회 이름과 시작 안내",
         "[신규] 브리핑에 이번 주 7일 달력과 다가오는 이벤트 D-day",
-        "[개선] 보기 모드 버튼은 상단 설정 옆으로 이동",
+        "[개선] 명예의 전당: 매출 0G 제외, 4위부터 접기, 내 순위·같은 이름 구분",
+        "[개선] 모바일 상단 HUD 두 줄 정리, 보기 버튼은 상단으로",
       ],
     },
     {
