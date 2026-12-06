@@ -1514,6 +1514,51 @@ function glassFridge(b, x, z, ry = 0, pick = null) {
   b.add("box", "glow", "#FFF6DC", x + fx * 0.8, 1.83, z + fz * 0.8, 0.9, 0.05, 0.05, ry, 0, 0, pick);
 }
 
+/**
+ * [시안 A · 12-06] 매점 앞 먹자리(셀프바): 커플존 아래 빈 바닥을 매점의 연장으로 쓴다. ?snack_a=1 일 때만 그린다.
+ * 커플존 아래 벽을 따라 바 테이블+스툴, 가운데 높은 원형 테이블 2개, 매점 바닥 톤 깔개, 스타터 홀과의 화분 경계.
+ */
+const SNACK_LOUNGE_A = typeof location !== "undefined" && /[?&]snack_a=1\b/.test(location.search || "");
+function barStool(b, x, z, seat = PALETTE.pink, pick = null) {
+  softShadow(b, x, z, 0.5, 0.5, 0.02);
+  b.add("cyl", "std", "#B58A68", x, 0.3, z, 0.07, 0.6, 0.07, 0, 0, 0, pick);
+  b.add("disc", "std", "#C9A27E", x, 0.18, z, 0.34, 0.03, 0.34, 0, 0, 0, pick);
+  b.add("cyl", "plush", seat, x, 0.66, z, 0.42, 0.13, 0.42, 0, 0, 0, pick);
+}
+function snackLoungeA(b, pick) {
+  const x0 = 604, x1 = 776, y0 = 314, y1 = 444;
+  const cx = SX((x0 + x1) / 2), cz = SZ((y0 + y1) / 2);
+  // 매점과 같은 톤의 바닥 깔개 (매점 카운터까지 이어 보이게 아래로 조금 더)
+  b.add("box", "std", "#F6E6DA", cx, 0.012, cz + 0.4, (x1 - x0) / TILE, 0.01, (y1 - y0) / TILE + 0.8, 0, 0, 0, pick);
+  for (let i = 0; i < 5; i++) b.add("box", "std", "#EFD6C6", cx, 0.016, SZ(y0) + 0.9 + i * 1.75, (x1 - x0) / TILE - 0.3, 0.008, 0.06, 0, 0, 0, pick);
+  // 커플존 아래 벽을 따라 바 테이블 (우드 상판 + 파스텔 앞판) + 스툴 5개
+  const barZ = SZ(y0 + 14), barW = (x1 - x0 - 24) / TILE;
+  softShadow(b, cx, barZ, barW + 0.3, 1.0);
+  b.add("box", "std", PALETTE.peach || "#F6C9A8", cx, 0.5, barZ, barW, 1.0, 0.55, 0, 0, 0, pick);
+  b.add("box", "std", PALETTE.woodWarm, cx, 1.04, barZ + 0.05, barW + 0.2, 0.09, 0.8, 0, 0, 0, pick);
+  for (let i = 0; i < 5; i++) {
+    const sx = SX(x0 + 26 + i * ((x1 - x0 - 52) / 4));
+    barStool(b, sx, barZ + 0.85, [PALETTE.pink, PALETTE.mint, PALETTE.butter, PALETTE.lavender, PALETTE.pink][i], pick);
+    // 바 위 라면 그릇·컵 소품
+    if (i % 2 === 0) { b.add("cyl", "plush", PALETTE.cream, sx, 1.16, barZ + 0.1, 0.32, 0.16, 0.32, 0, 0, 0, pick); b.add("disc", "glow", "#F4B860", sx, 1.25, barZ + 0.1, 0.24, 0.02, 0.24, 0, 0, 0, pick); }
+    else b.add("cyl", "glass", "#BFE6F5", sx, 1.2, barZ + 0.1, 0.16, 0.26, 0.16, 0, 0, 0, pick);
+  }
+  for (const lx of [x0 + 50, (x0 + x1) / 2, x1 - 50]) pendantLamp(b, SX(lx), barZ + 0.1, 2.6);
+  // 가운데 높은 원형 테이블 2개 + 스툴
+  for (const [tx, ty] of [[648, 400], [730, 400]]) {
+    const x = SX(tx), z = SZ(ty);
+    softShadow(b, x, z, 1.1, 1.1, 0.02);
+    b.add("cyl", "std", "#B58A68", x, 0.45, z, 0.12, 0.9, 0.12, 0, 0, 0, pick);
+    b.add("disc", "std", "#C9A27E", x, 0.05, z, 0.6, 0.05, 0.6, 0, 0, 0, pick);
+    b.add("disc", "plush", PALETTE.cream, x, 0.93, z, 1.05, 0.08, 1.05, 0, 0, 0, pick);
+    b.add("cyl", "plush", PALETTE.mint, x + 0.12, 1.05, z, 0.18, 0.18, 0.18, 0, 0, 0, pick);
+    barStool(b, x - 0.75, z, PALETTE.butter, pick);
+    barStool(b, x + 0.75, z, PALETTE.lavender, pick);
+  }
+  // 스타터 홀과의 경계: 낮은 화분 줄
+  for (let i = 0; i < 4; i++) plant(b, SX(600), SZ(y0 + 20 + i * 34), 0.7, false, pick);
+}
+
 function pendantLamp(b, x, z, h = 2.9) {
   b.add("cyl", "std", PALETTE.plum, x, h + 0.45, z, 0.025, 0.9, 0.025);
   b.add("cone", "plush", PALETTE.butter, x, h - 0.08, z, 0.58, 0.36, 0.58);
@@ -3770,7 +3815,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", PALETTE.mint, SX(292), 0.5, SZ(524), 0.7, 1.0, 0.6, 0, 0, 0, FIXED_PROP);
     b.add("box", "glow", PALETTE.butter, SX(292), 0.75, SZ(524) + 0.31, 0.4, 0.2, 0.02, 0, 0, 0, FIXED_PROP);
     // 오른쪽 대기 라운지 (6인 아일랜드 해금 뒤 확장 휴게 라운지)
-    if ((state.unlockedZones || []).includes("island")) {
+    if (SNACK_LOUNGE_A) snackLoungeA(b, FIXED_PROP);
+    else if ((state.unlockedZones || []).includes("island")) {
       sofa(b, SX(690), SZ(352), 3, PALETTE.lavender, 0, FIXED_PROP);
       coffeeTable(b, SX(690), SZ(378), PALETTE.pink, FIXED_PROP);
     }
@@ -4490,6 +4536,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const sz = fz ? s.z1 + 0.18 : (s.z0 + s.z1) / 2 - 0.5;
         badge(`nb:${s.id}`, "tv3-neighbor-sign", `<span>${esc(sl.label)}</span>`, sx, 2.78, sz, { optional: true });
       }
+      if (SNACK_LOUNGE_A) badge("snackA", "tv3-label", "<span>매점 먹자리 · 셀프바</span>", SX(690), 2.2, SZ(372), { optional: true });
       badge("snack", "tv3-label is-gold", "<span>매점 · SNACK</span>", SX(COUNTER_BOX.x + 124), 2.6, SZ(COUNTER_BOX.y), { optional: true });
       badge("arcade", "tv3-label", `${ico("joystick")}<span>휴식 오락기</span>`, SX(235), 2.2, SZ(522), { optional: true, click: ARCADE_PICK });
       // 길 건너 경쟁점 (입구 왼쪽 길가). 1초에 한 번만 다시 계산한다
