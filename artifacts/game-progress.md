@@ -2,6 +2,13 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
+**▶ 12-06 오후: 뮤즈 재검수 잔여 2건 + 사용자 지시 2건 수정 (`fix/qa5g-seat-confirm-chip-reset-auth` → `main` 병합·운영 배포 완료)**
+- **좌석 증설 배지 2단 확인 (`public/tycoon-v2.js`)**: 매장 바닥의 `+2석 500G` 배지(`hit.kind === "seat-expand"`)에 `confirmSeatExpand()` 2단계 확인(준비 중 첫 클릭 안내 플로팅·토스트, 4초 내 재클릭 시 구매, 영업 중 차단) 추가. 건설 시트 내 버튼은 기존대로 1회 클릭 유지.
+- **가구 옮기기 칩 10초 자동 닫힘 및 러그 클릭 판정 보강 (`public/tycoon-v2.js`)**: `showFurnitureChip`(.tv2-furn-chip)에 `Date.now()` 기준 `furnChipWallAt`·타이머 해제·`openSheet`/`enterBuildMode` 즉시 닫기·`visibilitychange` 복귀 검사 추가, 일반 화면 가구 클릭 시 `findPlacedFurnitureAt(state, wx, wy, 0)` 폴백 추가. 꾸미기 모드 하단 편집 바(`#tv2-buildbar`)는 배치 편의상 자동 닫힘 없이 유지.
+- **설정 완전 초기화 시 초대 인증 해제 (`lib/invite-gate.ts`, `lib/cafe-tycoon.mjs`, `app/api/tycoon/route.ts`, `public/tycoon-v2.js`)**: `clearUserInviteSession()` + `tycoonApi` `onReset` 연결로 `저장 데이터 완전 초기화`(`action: "reset"`) 실행 시 일반 사용자 `invite_sessions`와 `cafe_access` 쿠키를 함께 만료해 `/invite`로 복귀(1회용 코드 `uses` 복구 없음, 관리자 세션·매장 폐업 재개업은 유지).
+- **문구 통일 (`public/tycoon-v2.js`)**: `FURNITURE_ISSUES.counter`를 `fixture`와 같은 `"매점·주방 설비와 겹침"`으로 통일.
+- **검증**: `tests/tycoon-qa5g-followups.test.mjs` 추가 포함 `node --test tests/*.test.mjs` **368/368 통과** + `800G` 프리뷰(`127.0.0.1:8796`) 실사에서 `+2석 500G` 1클릭 미차감(`800 G`)·안내 토스트 및 2클릭(`300 G`) 차감(헤드리스 크롬 실사)과 `곰돌이 러그` 칩 10초 자동 닫힘(크롬 10.6초·브라우저 서브에이전트 11.5초, 콘솔·네트워크 에러 0) 확인.
+
 **▶ 12-06 밤: 베타 모집 준비 통합 배포 완료 (`main` 병합·운영 배포)**
 - **베타 초기화 + 옛 테스트 코드 회수 (`feat/beta-reset-device-and-invites`)**:
   - **서버 초기화 (`drizzle/0013_beta_play_reset.sql`)**: 플레이 기록 테이블 11종(`cafe_tycoon_saves`, `cafe_device_links`, `cafe_device_link_attempts`, `cafe_board_posts`, `cafe_leaderboard`, `cafe_pvp_matches`, `cafe_orders`, `cafe_visitors`, `cafe_loyalty`, `cafe_chat_messages`, `cafe_chat_rate_limits`)을 비우고 `cafe_tycoon_meta.play_reset_at`에 초기화 시각(ms) 기록. 초대·관리자 테이블(`invite_*`) 미변경.

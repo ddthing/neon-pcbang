@@ -68,7 +68,7 @@ import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
 const TOTAL_SEAT_SLOTS = ZONES.reduce((count, zone) => count + zoneSeatSlots(zone).length, 0);
 const FURNITURE_ISSUES = {
-  bounds: "배치 구역 밖", counter: "매점과 겹침", seat: "좌석과 겹침",
+  bounds: "배치 구역 밖", counter: "매점·주방 설비와 겹침", seat: "좌석과 겹침",
   "locked-zone": "구역 개방 후 배치할 수 있어요",
   furniture: "기존 가구와 겹침", occupied: "사람이 있는 자리",
   fixture: "매점·주방 설비와 겹침",
@@ -1688,6 +1688,7 @@ function initTycoonV2() {
   }
 
   function openSheet(tabId) {
+    furnChipClose?.();
     exitBuildMode();
     if (activeTab === tabId) {
       closeSheet();
@@ -1748,6 +1749,7 @@ function initTycoonV2() {
 
   function enterBuildMode(itemId = null) {
     if (state.activeFloor === 2 || canvas.hidden) return;
+    furnChipClose?.();
     if (!decoration) {
       decoration = { restoreCamera: renderer.saveCamera() };
       pressedKeys.clear();
@@ -1761,6 +1763,7 @@ function initTycoonV2() {
   let furnChip = null;
   let furnChipClose = null;
   let furnChipAt = 0;
+  let furnChipWallAt = 0;
   function showFurnitureChip(entry, cx, cy) {
     furnChipClose?.();
     const def = FURNITURE_CATALOG.find((f) => f.id === entry.itemId);
@@ -1780,9 +1783,12 @@ function initTycoonV2() {
     (rootEl || document.body).append(chip);
     furnChip = chip;
     furnChipAt = performance.now();
+    furnChipWallAt = Date.now();
     // 3.5초면 누르기 전에 사라졌다 (뮤즈 재검수 12-06). 다른 곳을 누르거나 10초가 지나면 닫는다.
-    // 타이머가 밀려도(백그라운드 탭 등) 프레임 루프에서 한 번 더 확인한다 (뮤즈 재검수: 10초 지나도 유지)
+    // 타이머가 밀려도(백그라운드 탭 등) 프레임 루프·복귀 시 한 번 더 확인한다 (뮤즈 재검수: 10초 지나도 유지)
+    let timer = 0;
     const close = () => {
+      if (timer) { clearTimeout(timer); timer = 0; }
       chip.remove();
       if (furnChip === chip) { furnChip = null; furnChipClose = null; }
       document.removeEventListener("pointerdown", outside, true);
@@ -1790,7 +1796,7 @@ function initTycoonV2() {
     furnChipClose = close;
     const outside = (e) => { if (!chip.contains(e.target)) close(); };
     setTimeout(() => { if (furnChip === chip) document.addEventListener("pointerdown", outside, true); }, 0);
-    setTimeout(close, 10000);
+    timer = setTimeout(close, 10000);
   }
 
   function exitBuildMode() {
@@ -3222,7 +3228,7 @@ function initTycoonV2() {
       resetBtn.className = "tv2-btn";
       setIconLabel(resetBtn, "trash", "저장 데이터 완전 초기화");
       resetBtn.addEventListener("click", () => {
-        showNotice("저장 데이터를 모두 초기화할까요?", ["현재 매장과 업적·특성을 삭제합니다. 삭제한 기록은 복구할 수 없어요."], [
+        showNotice("저장 데이터를 모두 초기화할까요?", ["현재 매장과 업적·특성을 삭제합니다. 삭제한 기록은 복구할 수 없어요. 베타 초대제 기간에는 초대 인증도 함께 해제돼요."], [
           { label: "취소" },
           { label: "모든 기록 삭제", cls: "is-mint", onClick: async () => {
             localSaveFrozen = true;
@@ -5471,7 +5477,28 @@ function initTycoonV2() {
     if (zoneBuyArm?.zoneId === zoneId && now - zoneBuyArm.at < 4000) { zoneBuyArm = null; return true; }
     if (state.gold < z.cost) { zoneBuyArm = null; spawnFloat(x, y, "골드가 부족해요!", "heart"); return false; }
     zoneBuyArm = { zoneId, at: now };
-    spawnFloat(x, y, `한 번 더 누르면 ${z.name} 구매 (${z.cost.toLocaleString("ko-KR")}G)`, "gold", "lock");
+    const msg = `한 번 더 누르면 ${z.name} 구매 (${z.cost.toLocaleString("ko-KR")}G)`;
+    spawnFloat(x, y, msg, "gold", "lock");
+    spawnToast(msg, "lock");
+    return false;
+  }
+
+  let seatExpandArm = null;
+  function confirmSeatExpand(zoneId, x, y) {
+    const info = seatExpansionInfo(state, zoneId);
+    if (!info || info.maxed) return false;
+    if (state.dayPhase === "open") {
+      spawnFloat(x, y, "좌석 증설은 영업 준비 시간에 할 수 있어요", "gold", "lock");
+      return false;
+    }
+    const now = performance.now();
+    if (seatExpandArm?.zoneId === zoneId && now - seatExpandArm.at < 4000) { seatExpandArm = null; return true; }
+    if (state.gold < info.cost) { seatExpandArm = null; spawnFloat(x, y, "골드가 부족해요!", "heart"); return false; }
+    seatExpandArm = { zoneId, at: now };
+    const zName = ZONES.find((zz) => zz.id === zoneId)?.name || "";
+    const msg = `한 번 더 누르면 ${zName ? `${zName} ` : ""}+${info.seats.length}석 증설 (${info.cost.toLocaleString("ko-KR")}G)`;
+    spawnFloat(x, y, msg, "gold", "lock");
+    spawnToast(msg, "lock");
     return false;
   }
 
@@ -5927,6 +5954,7 @@ function initTycoonV2() {
       return;
     }
     if (hit?.kind === "seat-expand") {
+      if (!confirmSeatExpand(hit.zoneId, wx, wy)) return;
       tryExpandSeats(hit.zoneId, wx, wy);
       return;
     }
@@ -5947,7 +5975,8 @@ function initTycoonV2() {
     // 놓인 가구를 누르면 바로 「옮기기·팔기」로 가는 칩을 띄운다 (뮤즈 오후 제보: 재배치 진입 경로가 안 보임)
     if (state.activeFloor !== 2) {
       const fPick = renderer.hitTest(e.clientX, e.clientY, true);
-      const fEntry = fPick?.uid ? state.placedFurniture.find((f) => f.uid === fPick.uid) : null;
+      const fEntry = (fPick?.uid && state.placedFurniture.find((f) => f.uid === fPick.uid))
+        || findPlacedFurnitureAt(state, wx, wy, 0);
       if (fEntry) { showFurnitureChip(fEntry, e.clientX, e.clientY); return; }
     }
     // Tap walkable floor -> walk playable Boss character there via A* pathfinding!
@@ -6639,7 +6668,12 @@ function initTycoonV2() {
       else if (decision === "mark") { cloudAt = data.save.updated_at; writeCloudAt(cloudAt); }
       else if (decision === "newer") markCloudNewer();
     });
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") peekCloud(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        peekCloud();
+        if (furnChip && Date.now() - furnChipWallAt > 10000) furnChipClose?.();
+      }
+    });
   }
 
   // Smooth 60fps Game & Canvas Loop
@@ -6694,6 +6728,7 @@ function initTycoonV2() {
     if (now - lastHudSync > 350) {
       lastHudSync = now;
       if (furnChip && (!furnChip.isConnected || now - furnChipAt > 10000)) furnChipClose?.();
+      if (furnChip && Date.now() - furnChipWallAt > 10000) furnChipClose?.();
       renderHud();
       renderQuests();
       renderGuide();
