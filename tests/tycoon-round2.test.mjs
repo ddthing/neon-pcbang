@@ -123,10 +123,10 @@ test("Round 2 Section 4: card-style guestbook snapshots, avatar cache, ranking c
   const db = new DatabaseSync(":memory:");
   db.exec(`CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY, shop_name TEXT, owner_name TEXT, avatar TEXT,
     level INTEGER, gold INTEGER, hearts INTEGER, day INTEGER, season TEXT, reputation REAL, total_earned INTEGER,
-    state_json TEXT, updated_at INTEGER)`);
-  const ins = db.prepare("INSERT INTO cafe_tycoon_saves VALUES (?, ?, ?, ?, 4, 500, 10, 5, 'spring', 4.8, ?, ?, 10)");
-  ins.run("u1", "별빛 PC방", "루나", "10043101", 4200, '{"version":3,"avatar":"10043101","equippedTitle":"골목 단골손님"}');
-  ins.run("u2", "깨진 JSON", "에러", "000000", 99999, "{bad");
+    state_json TEXT, updated_at INTEGER, save_version INTEGER NOT NULL DEFAULT 3, equipped_title TEXT NOT NULL DEFAULT '')`);
+  const ins = db.prepare("INSERT INTO cafe_tycoon_saves VALUES (?, ?, ?, ?, 4, 500, 10, 5, 'spring', 4.8, ?, ?, 10, ?, ?)");
+  ins.run("u1", "별빛 PC방", "루나", "10043101", 4200, '{"version":3,"avatar":"10043101","equippedTitle":"골목 단골손님"}', 3, "골목 단골손님");
+  ins.run("u2", "깨진 JSON", "에러", "000000", 99999, "{bad", 0, "");
   const rows = db.prepare(RANKING_SQL).all();
   assert.equal(rows.length, 1);
   assert.equal(rows[0].avatar, "10043101");

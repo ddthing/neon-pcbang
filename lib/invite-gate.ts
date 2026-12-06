@@ -118,10 +118,63 @@ export function renewUserCookie(request: Request) {
   const token = getCookie(request);
   return /^u_[a-f0-9]{64}$/.test(token) ? cookie(token, request, Math.floor(userLife / 1000)) : null;
 }
+const GATE_CACHE_TTL_MS = 15_000;
+const STATIC_SESSION_CACHE_MAX = 200;
+const accessModeCache = new WeakMap<DB, { mode: "invite" | "public"; expiresAt: number }>();
+const staticSessionCache = new WeakMap<DB, Map<string, number>>();
+
+function setCachedAccessMode(db: DB, mode: "invite" | "public", now = Date.now()) {
+  accessModeCache.set(db, { mode, expiresAt: now + GATE_CACHE_TTL_MS });
+}
+
+function getCachedAccessMode(db: DB, now = Date.now()): "invite" | "public" | null {
+  const hit = accessModeCache.get(db);
+  return hit && hit.expiresAt > now ? hit.mode : null;
+}
+
+function setCachedStaticSession(db: DB, tokenHash: string, now = Date.now()) {
+  let map = staticSessionCache.get(db);
+  if (!map) {
+    map = new Map();
+    staticSessionCache.set(db, map);
+  }
+  if (!map.has(tokenHash) && map.size >= STATIC_SESSION_CACHE_MAX) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(tokenHash, now + GATE_CACHE_TTL_MS);
+}
+
+function hasCachedStaticSession(db: DB, tokenHash: string, now = Date.now()) {
+  const map = staticSessionCache.get(db);
+  const exp = map?.get(tokenHash);
+  if (exp === undefined) return false;
+  if (exp <= now) {
+    map!.delete(tokenHash);
+    return false;
+  }
+  return true;
+}
+
+function invalidateGateCache(db: DB, tokenHash?: string) {
+  accessModeCache.delete(db);
+  if (tokenHash) staticSessionCache.get(db)?.delete(tokenHash);
+  else staticSessionCache.delete(db);
+}
+
+function isCacheableStaticAsset(method: string, path: string) {
+  if (method !== "GET" && method !== "HEAD") return false;
+  if (path.startsWith("/api/") || path === "/world.js") return false;
+  if (path === "/invite-admin.js" || path === "/version.json") return false;
+  return /\.(?:js|mjs|css|woff2|png|webp|ico|svg|webmanifest)$/i.test(path);
+}
+
 async function accessMode(db: DB): Promise<"invite" | "public"> {
   const setting = await db.prepare("SELECT value FROM invite_settings WHERE key = 'site_access'")
     .first<{ value: string }>();
-  return setting?.value === "public" ? "public" : "invite";
+  const mode = setting?.value === "public" ? "public" : "invite";
+  setCachedAccessMode(db, mode);
+  return mode;
 }
 type FormResult = { params: URLSearchParams; error?: never } | { params?: never; error: string };
 async function form(request: Request, db: DB): Promise<FormResult> {
@@ -184,16 +237,19 @@ async function adminLogin(db: DB, message = "") {
   <form method="post" action="/auth/admin-login"><label for="password">관리자 비밀번호</label><input type="password" id="password" name="password" maxlength="256" required autocomplete="current-password"><p style="margin-top:14px"><button>로그인</button></p></form>
   <p><a href="/invite">초대코드 입력으로 돌아가기</a></p>`);
 }
-async function currentSession(db: DB, request: Request) {
-  const token = getCookie(request);
+async function currentSession(db: DB, request: Request, precomputed?: { token: string; hash: string }) {
+  const token = precomputed ? precomputed.token : getCookie(request);
   if (!/^[ua]_[a-f0-9]{64}$/.test(token)) return null;
-  const hash = await digest(token);
+  const hash = precomputed ? precomputed.hash : await digest(token);
   const now = Date.now();
-  return db.prepare(`SELECT s.id, s.role, s.invite_id FROM invite_sessions s
+  const row = await db.prepare(`SELECT s.id, s.role, s.invite_id FROM invite_sessions s
     LEFT JOIN invite_codes c ON c.id = s.invite_id
     WHERE s.token_hash = ? AND s.expires_at > ?
     AND (s.role = 'admin' OR (s.role = 'user' AND c.id IS NOT NULL AND c.revoked_at IS NULL))
     LIMIT 1`).bind(hash, now).first<{ id: string; role: string; invite_id: string | null }>();
+  if (row) setCachedStaticSession(db, hash, now);
+  else staticSessionCache.get(db)?.delete(hash);
+  return row;
 }
 // Scope chat throttles to a real invitation session across browser tabs.
 // Public mode falls back to the visitor token used by cafe-presence.
@@ -208,9 +264,14 @@ async function createSession(db: DB, role: "admin" | "user", inviteId: string | 
   const token = (role === "user" ? "u_" : "a_") +
     Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, "0")).join("");
   const life = role === "admin" ? adminLife : userLife;
-  await db.prepare("INSERT INTO invite_sessions (id, token_hash, role, invite_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(crypto.randomUUID(), await digest(token), role, inviteId, Date.now(),
-      role === "user" ? userSessionExpiry : Date.now() + life).run();
+  const now = Date.now();
+  const tokenHash = await digest(token);
+  await db.batch([
+    db.prepare("DELETE FROM invite_sessions WHERE expires_at <= ?").bind(now),
+    db.prepare("INSERT INTO invite_sessions (id, token_hash, role, invite_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(crypto.randomUUID(), tokenHash, role, inviteId, now, role === "user" ? userSessionExpiry : now + life),
+  ]);
+  setCachedStaticSession(db, tokenHash, now);
   return cookie(token, request, Math.floor(life / 1000));
 }
 // 폰으로 치기 쉬운 12자리 (헷갈리는 0·O·1·I·L 제외 31자, 약 59비트) — 입력 시도 제한과 함께 쓴다
@@ -425,10 +486,13 @@ async function rateLimit(db: DB, request: Request, success: boolean, scope = "ad
     return false;
   }
   const now = Date.now();
-  await db.prepare(`INSERT INTO invite_login_attempts(id, count, reset_at) VALUES (?, 1, ?)
-    ON CONFLICT(id) DO UPDATE SET count = CASE WHEN reset_at < ? THEN 1 ELSE count + 1 END,
-    reset_at = CASE WHEN reset_at < ? THEN ? ELSE reset_at END`)
-    .bind(key, now + 15 * 60_000, now, now, now + 15 * 60_000).run();
+  await db.batch([
+    db.prepare("DELETE FROM invite_login_attempts WHERE reset_at < ?").bind(now),
+    db.prepare(`INSERT INTO invite_login_attempts(id, count, reset_at) VALUES (?, 1, ?)
+      ON CONFLICT(id) DO UPDATE SET count = CASE WHEN reset_at < ? THEN 1 ELSE count + 1 END,
+      reset_at = CASE WHEN reset_at < ? THEN ? ELSE reset_at END`)
+      .bind(key, now + 15 * 60_000, now, now, now + 15 * 60_000),
+  ]);
   const record = await db.prepare("SELECT count FROM invite_login_attempts WHERE id = ?").bind(key).first<{ count: number }>();
   return (record?.count ?? 0) >= limit;
 }
@@ -453,6 +517,7 @@ export async function clearUserInviteSession(db: DB | undefined, request: Reques
   if (!/^u_[a-f0-9]{64}$/.test(token)) return null;
   const hash = await digest(token);
   await db.prepare("DELETE FROM invite_sessions WHERE token_hash = ? AND role = 'user'").bind(hash).run();
+  invalidateGateCache(db, hash);
   return clearCookie(request);
 }
 
@@ -473,6 +538,20 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
     return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD, POST" } });
   }
   try {
+    const cacheableStatic = isCacheableStaticAsset(request.method, path);
+    if (cacheableStatic && !isAuthRoute) {
+      const now = Date.now();
+      const cachedMode = getCachedAccessMode(db, now);
+      const mode = cachedMode ?? await accessMode(db);
+      if (mode === "public") return null;
+      const token = getCookie(request);
+      if (!/^[ua]_[a-f0-9]{64}$/.test(token)) return go("/invite");
+      const tokenHash = await digest(token);
+      if (hasCachedStaticSession(db, tokenHash, now)) return null;
+      const session = await currentSession(db, request, { token, hash: tokenHash });
+      return session ? null : go("/invite");
+    }
+
     const mode = await accessMode(db);
     // Public release does not require invitations for pages, assets, or APIs.
     // Administrator authentication and management endpoints remain protected.
@@ -530,7 +609,11 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         return go("/admin", await createSession(db, "admin", null, request));
       }
       if (path === "/auth/logout" || path === "/auth/admin-logout") {
-        if (session) await db.prepare("DELETE FROM invite_sessions WHERE id = ?").bind(session.id).run();
+        if (session) {
+          await db.prepare("DELETE FROM invite_sessions WHERE id = ?").bind(session.id).run();
+          const token = getCookie(request);
+          invalidateGateCache(db, token ? await digest(token) : undefined);
+        }
         return go(path === "/auth/admin-logout" ? "/admin/login" : "/invite", clearCookie(request));
       }
       if (!admin) return new Response("Forbidden", { status: 403 });
@@ -539,6 +622,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         if (next !== "public" && next !== "invite") return new Response("Bad Request", { status: 400 });
         if (next === "public" && input.get("confirm") !== "yes") return new Response("Confirmation Required", { status: 400 });
         await db.prepare("UPDATE invite_settings SET value = ? WHERE key = 'site_access'").bind(next).run();
+        invalidateGateCache(db);
         return go("/admin");
       }
       if (path === "/auth/invite-create") {
@@ -577,6 +661,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         const id = input.get("id") || "";
         if (!inviteIdPattern.test(id)) return new Response("Bad Request", { status: 400 });
         await db.prepare("UPDATE invite_codes SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").bind(Date.now(), id).run();
+        invalidateGateCache(db);
         return go("/admin");
       }
       if (path === "/auth/invite-delete") {
@@ -587,6 +672,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
           db.prepare("DELETE FROM invite_code_vault WHERE invite_id = ?").bind(id),
           db.prepare("DELETE FROM invite_codes WHERE id = ?").bind(id),
         ]);
+        invalidateGateCache(db);
         return go("/admin");
       }
       if (path === "/auth/invite-purge") {
@@ -611,6 +697,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
             db.prepare("DELETE FROM invite_codes").bind(),
           ]);
         }
+        invalidateGateCache(db);
         return go("/admin");
       }
       return new Response("Not Found", { status: 404 });

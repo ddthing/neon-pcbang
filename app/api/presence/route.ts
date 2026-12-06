@@ -1,11 +1,11 @@
-import { env } from "cloudflare:workers";
-import { cafeChatSessionId } from "../../../lib/invite-gate";
-import { presence } from "../../../lib/cafe-presence.mjs";
-
 export const dynamic = "force-dynamic";
 
-export function POST(request: Request) {
-  return presence(request, env.DB, {
-    resolveChatActor: () => cafeChatSessionId(request, env.DB),
-  });
+function gone() {
+  return Response.json(
+    { error: "gone" },
+    { status: 410, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
+  );
 }
+
+export const GET = gone;
+export const POST = gone;

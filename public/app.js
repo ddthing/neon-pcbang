@@ -19,26 +19,69 @@ const gameLoaders = {
 };
 const requestedGames = new Set();
 
+const ARCADE_STYLESHEETS = [
+  "./style.css",
+  "./lucian-motion.css",
+  "./motion.css",
+  "./pc.css",
+  "./merge.css",
+  "./game-shell.css",
+  "./lucian-corner.css",
+  "./corner-shop.css",
+  "./cafe-interface.css",
+  "./cafe-lucian.css",
+];
+let arcadeStylesPromise = null;
+
+function ensureArcadeStyles() {
+  if (arcadeStylesPromise) return arcadeStylesPromise;
+  const anchor = document.querySelector('link[rel="stylesheet"][href*="tycoon-v2.css"]');
+  const loads = ARCADE_STYLESHEETS.map((href) => {
+    const existing = document.querySelector(`link[rel="stylesheet"][href="${href}"]`);
+    if (existing) return Promise.resolve();
+    return new Promise((resolve) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      const done = () => resolve();
+      link.addEventListener("load", done, { once: true });
+      link.addEventListener("error", done, { once: true });
+      if (anchor?.parentNode) anchor.parentNode.insertBefore(link, anchor);
+      else document.head.append(link);
+    });
+  });
+  const timeout = new Promise((resolve) => setTimeout(resolve, 2000));
+  arcadeStylesPromise = Promise.race([Promise.all(loads), timeout]).then(() => undefined);
+  return arcadeStylesPromise;
+}
+
 window.openCafeWindow = openCafeWindow;
 window.closeCafeWindow = closeCafeWindow;
 
-/** 미니게임 창을 열고, 처음이면 게임 코드를 불러온다. origin 은 창이 닫힐 때 포커스를 돌려줄 요소. */
+/** 미니게임 창을 열고, 처음이면 스타일·게임 코드를 함께 불러온다. origin 은 창이 닫힐 때 포커스를 돌려줄 요소. */
 function openGame(id, origin = document.activeElement) {
   const dialog = gameLoaders[id] && document.getElementById(id);
   if (!dialog) return false;
-  if (!dialog.open) openCafeWindow(dialog, origin instanceof HTMLElement ? origin : null);
-  if (requestedGames.has(id)) return true;
+  if (requestedGames.has(id)) {
+    if (!dialog.open) openCafeWindow(dialog, origin instanceof HTMLElement ? origin : null);
+    return true;
+  }
   requestedGames.add(id);
-  dialog.setAttribute("aria-busy", "true");
-  const controls = [...dialog.querySelector(".dialog-inner").children].filter((el) => !el.inert && !el.matches(".dialog-head"));
-  controls.forEach((el) => { el.inert = true; });
-  gameLoaders[id]().catch(() => {
-    requestedGames.delete(id);
-    const status = dialog.querySelector(".game-status");
-    if (status) status.textContent = "게임을 불러오지 못했어요. 페이지를 새로고침해 주세요.";
-  }).finally(() => {
-    controls.forEach((el) => { el.inert = false; });
-    dialog.removeAttribute("aria-busy");
+  const styleWait = ensureArcadeStyles();
+  const gameWait = gameLoaders[id]();
+  styleWait.then(() => {
+    if (!dialog.open) openCafeWindow(dialog, origin instanceof HTMLElement ? origin : null);
+    dialog.setAttribute("aria-busy", "true");
+    const controls = [...dialog.querySelector(".dialog-inner").children].filter((el) => !el.inert && !el.matches(".dialog-head"));
+    controls.forEach((el) => { el.inert = true; });
+    gameWait.catch(() => {
+      requestedGames.delete(id);
+      const status = dialog.querySelector(".game-status");
+      if (status) status.textContent = "게임을 불러오지 못했어요. 페이지를 새로고침해 주세요.";
+    }).finally(() => {
+      controls.forEach((el) => { el.inert = false; });
+      dialog.removeAttribute("aria-busy");
+    });
   });
   return true;
 }

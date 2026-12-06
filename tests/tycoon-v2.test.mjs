@@ -11,8 +11,10 @@ import { tycoonApi, memberHash } from "../lib/cafe-tycoon.mjs";
 
 function makeMemoryDb() {
   const saves = new Map();
+  const rateLimits = new Map();
   return {
     saves,
+    rateLimits,
     async batch(stmts) { return Promise.all(stmts.map((s) => s.run())); },
     prepare(sql) {
       return {
@@ -24,16 +26,29 @@ function makeMemoryDb() {
                   member_id: vals[0], shop_name: vals[1], owner_name: vals[2], avatar: vals[3],
                   level: vals[4], gold: vals[5], hearts: vals[6], day: vals[7], season: vals[8],
                   reputation: vals[9], total_earned: vals[10], state_json: vals[11], updated_at: vals[12],
+                  save_version: vals[13] ?? 3, equipped_title: vals[14] ?? "",
                 });
               } else if (/DELETE FROM cafe_tycoon_saves/i.test(sql)) {
                 saves.delete(vals[0]);
+              } else if (/DELETE FROM cafe_tycoon_rate_limits/i.test(sql)) {
+                for (const [k, row] of rateLimits) if (row.reset_at < vals[0]) rateLimits.delete(k);
+              } else if (/INSERT INTO cafe_tycoon_rate_limits/i.test(sql)) {
+                const [id, until, now] = vals;
+                const row = rateLimits.get(id);
+                if (!row || row.reset_at < now) rateLimits.set(id, { count: 1, reset_at: until });
+                else row.count += 1;
               }
               return { meta: { changes: 1 } };
             },
             async first() {
+              if (/FROM cafe_tycoon_rate_limits/i.test(sql)) return rateLimits.get(vals[0]) || null;
+              if (/FROM cafe_tycoon_meta/i.test(sql)) return null;
               return saves.get(vals[0]) || null;
             },
             async all() {
+              if (/FROM cafe_tycoon_saves WHERE save_version >= 3/i.test(sql)) {
+                return { results: [...saves.values()].filter((r) => (r.save_version ?? 0) >= 3).sort((a, b) => b.total_earned - a.total_earned || b.level - a.level).slice(0, 10) };
+              }
               return { results: [...saves.values()].sort((a, b) => b.total_earned - a.total_earned) };
             },
           };
@@ -213,18 +228,29 @@ test("cafe-tycoon API: saves, returns leaderboard rankings, and cleanly resets m
       season: "summer",
       reputation: 4.2,
       totalEarned: 2400,
-      stateJson: JSON.stringify({ gold: 950 }),
+      stateJson: JSON.stringify({ version: 3, gold: 950, day: 4, level: 3, totalEarned: 2400 }),
     }),
   });
   const saveRes = await tycoonApi(saveReq, db, 1000);
   const saveBody = await saveRes.json();
   assert.equal(saveBody.ok, true);
-  assert.equal(saveBody.rankings.length, 1);
-  assert.equal(saveBody.rankings[0].shop_name, "코지 PC방");
+  assert.equal(saveBody.saved.shopName, "코지 PC방");
+  assert.equal(saveBody.rankings, undefined);
+
+  const rankReq = new Request("https://motoongpc.com/api/tycoon", { method: "POST", body: JSON.stringify({ member, action: "rankings" }) });
+  const rankBody = await (await tycoonApi(rankReq, db, 1001)).json();
+  assert.equal(rankBody.rankings.length, 1);
+  assert.equal(rankBody.rankings[0].shop_name, "코지 PC방");
+  assert.equal(rankBody.rankings[0].isMine, true);
+  assert.equal("member_id" in rankBody.rankings[0], false);
+  assert.equal("store_id" in rankBody.rankings[0], false);
 
   const getReq = new Request("https://motoongpc.com/api/tycoon", { method: "POST", body: JSON.stringify({ member, action: "load" }) });
   const getBody = await (await tycoonApi(getReq, db, 1001)).json();
   assert.equal(getBody.save.gold, 950);
+  assert.equal(getBody.rankings.length, 1);
+  assert.equal(getBody.rankings[0].isMine, true);
+  assert.equal("member_id" in getBody.rankings[0], false);
 
   const resetReq = new Request("https://motoongpc.com/api/tycoon", {
     method: "POST",

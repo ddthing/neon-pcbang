@@ -1,6 +1,6 @@
 // 타이쿤 세이브 버전 관리: v2 → v3 마이그레이션, v3 기본값 보정, 저장 크기 가드.
 import { SAVE_VERSION } from "./tycoon-balance.mjs";
-import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone, ensureStaffRoster, ZONES, furniturePlacementIssue } from "./tycoon-engine.mjs";
+import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone, ensureStaffRoster, ZONES, activeZoneSeats, furniturePlacementIssue } from "./tycoon-engine.mjs";
 import { freshLedger, freshEcon, recordOutsideCash } from "./tycoon-economy.mjs";
 import { ensureMeta, evaluateAchievements, ensureShopRank } from "./tycoon-achievements.mjs";
 import { ensureSnackPricing } from "./tycoon-snackbar.mjs";
@@ -211,6 +211,15 @@ export function normalizeV3(raw) {
   }
   s.quests = keepTodayQuests(s);
   hydrateCustomers(s);
+  if (!isObj(s.seatStates)) s.seatStates = {};
+  for (const z of ZONES) {
+    if (!(s.unlockedZones || []).includes(z.id)) continue;
+    for (const st of activeZoneSeats(s, z)) {
+      if (!s.seatStates[st.id]) {
+        s.seatStates[st.id] = { occupantId: null, need: null, recipeId: null, vip: false, dirty: false, progress: 0 };
+      }
+    }
+  }
   return s;
 }
 
@@ -315,20 +324,72 @@ function roundMap(m) {
   return out;
 }
 
-/** 저장용 직렬화: 이벤트·손님 대사 제거, 한도 초과 시 히스토리 축소 */
+function compactSeatStates(seatStates) {
+  if (!isObj(seatStates)) return seatStates;
+  const out = {};
+  for (const [id, ss] of Object.entries(seatStates)) {
+    if (!ss || (!ss.occupantId && !ss.dirty && !ss.need)) continue;
+    out[id] = ss;
+  }
+  return out;
+}
+
+function compactVisitedShops(visitedShops, mode) {
+  if (!isObj(visitedShops) || mode === "full") return visitedShops;
+  const out = {};
+  if (mode === "compact") {
+    if (isObj(visitedShops._social)) {
+      const replies = {};
+      if (isObj(visitedShops._social.replies)) {
+        for (const [k, list] of Object.entries(visitedShops._social.replies)) {
+          if (Array.isArray(list) && list.length) replies[k] = list.slice(-1);
+        }
+      }
+      out._social = { likes: isObj(visitedShops._social.likes) ? visitedShops._social.likes : {}, replies };
+    }
+    let kept = 0;
+    for (const [k, v] of Object.entries(visitedShops)) {
+      if (k === "_social" || !isObj(v)) continue;
+      if (kept >= 8) break;
+      kept += 1;
+      out[k] = Array.isArray(v.entries) ? { ...v, entries: v.entries.slice(-1) } : v;
+    }
+    return out;
+  }
+  for (const [k, v] of Object.entries(visitedShops)) {
+    if (k === "_social" || !isObj(v)) continue;
+    out[k] = {
+      ...(v.visitedDay !== undefined ? { visitedDay: v.visitedDay } : {}),
+      ...(v.snackBought ? { snackBought: true } : {}),
+    };
+  }
+  return out;
+}
+
+/** 저장용 직렬화: 이벤트·손님 대사·빈 좌석 상태 제거, 한도 초과 시 히스토리·방명록 축소 */
 export function serializeSave(state) {
-  const pack = (histLen) => JSON.stringify({
-    ...state,
-    events: [],
-    boss: state.boss ? { x: state.boss.x, y: state.boss.y, dir: state.boss.dir, targetX: state.boss.targetX, targetY: state.boss.targetY, task: state.boss.task || null } : state.boss,
-    customers: (state.customers || []).map(({ lines, path, why, ...c }) => ({ ...c, why: roundMap(why) })),
-    ledger: state.ledger ? { ...state.ledger, satWhy: roundMap(state.ledger.satWhy) } : state.ledger,
-    staffEntities: (state.staffEntities || []).map(({ path, ...st }) => st),
-    floors: state.floors ? { 2: { ...state.floors[2], guests: [] } } : state.floors,
-    econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
-  });
-  let out = pack(14);
-  if (out.length > SAVE_SOFT_LIMIT) out = pack(7);
-  if (out.length > SAVE_SOFT_LIMIT) out = pack(0);
+  const cleanSeats = compactSeatStates(state.seatStates);
+  const pack = (histLen, visitMode = "full") => {
+    const meta = state.meta && visitMode !== "full" && state.meta.visitedShops
+      ? { ...state.meta, visitedShops: compactVisitedShops(state.meta.visitedShops, visitMode) }
+      : state.meta;
+    return JSON.stringify({
+      ...state,
+      events: [],
+      meta,
+      seatStates: cleanSeats,
+      boss: state.boss ? { x: state.boss.x, y: state.boss.y, dir: state.boss.dir, targetX: state.boss.targetX, targetY: state.boss.targetY, task: state.boss.task || null } : state.boss,
+      customers: (state.customers || []).map(({ lines, path, why, ...c }) => ({ ...c, why: roundMap(why) })),
+      ledger: state.ledger ? { ...state.ledger, satWhy: roundMap(state.ledger.satWhy) } : state.ledger,
+      staffEntities: (state.staffEntities || []).map(({ path, ...st }) => st),
+      floors: state.floors ? { 2: { ...state.floors[2], guests: [] } } : state.floors,
+      econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
+    });
+  };
+  let out = pack(14, "full");
+  if (out.length > SAVE_SOFT_LIMIT) out = pack(7, "full");
+  if (out.length > SAVE_SOFT_LIMIT) out = pack(0, "full");
+  if (out.length > SAVE_SOFT_LIMIT) out = pack(0, "compact");
+  if (out.length > SAVE_SOFT_LIMIT) out = pack(0, "strip");
   return out;
 }

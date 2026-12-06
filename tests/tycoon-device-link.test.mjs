@@ -15,8 +15,9 @@ function makeDb() {
   const saves = new Map();
   const links = new Map();
   const attempts = new Map();
+  const rateLimits = new Map();
   return {
-    saves, links, attempts,
+    saves, links, attempts, rateLimits,
     async batch(stmts) { return Promise.all(stmts.map((s) => s.run())); },
     prepare(sql) {
       return {
@@ -24,7 +25,11 @@ function makeDb() {
           return {
             async run() {
               if (/INSERT INTO cafe_tycoon_saves/i.test(sql)) {
-                saves.set(v[0], { member_id: v[0], shop_name: v[1], owner_name: v[2], level: v[4], gold: v[5], day: v[7], total_earned: v[10], state_json: v[11], updated_at: v[12] });
+                saves.set(v[0], {
+                  member_id: v[0], shop_name: v[1], owner_name: v[2], avatar: v[3], level: v[4], gold: v[5],
+                  hearts: v[6], day: v[7], season: v[8], reputation: v[9], total_earned: v[10], state_json: v[11],
+                  updated_at: v[12], save_version: v[13] ?? 3, equipped_title: v[14] ?? "",
+                });
               } else if (/DELETE FROM cafe_tycoon_saves/i.test(sql)) {
                 saves.delete(v[0]);
               } else if (/DELETE FROM cafe_device_links/i.test(sql)) {
@@ -35,20 +40,36 @@ function makeDb() {
                 const row = links.get(v[1]);
                 if (row && row.used_at == null && row.expires_at > v[2]) { row.used_at = v[0]; return { meta: { changes: 1 } }; }
                 return { meta: { changes: 0 } };
+              } else if (/DELETE FROM cafe_device_link_attempts/i.test(sql)) {
+                for (const [k, row] of attempts) if (row.reset_at < v[0]) attempts.delete(k);
               } else if (/INSERT INTO cafe_device_link_attempts/i.test(sql)) {
                 const [id, until, now] = v;
                 const row = attempts.get(id);
                 if (!row || row.reset_at < now) attempts.set(id, { count: 1, reset_at: until });
                 else row.count += 1;
+              } else if (/DELETE FROM cafe_tycoon_rate_limits/i.test(sql)) {
+                for (const [k, row] of rateLimits) if (row.reset_at < v[0]) rateLimits.delete(k);
+              } else if (/INSERT INTO cafe_tycoon_rate_limits/i.test(sql)) {
+                const [id, until, now] = v;
+                const row = rateLimits.get(id);
+                if (!row || row.reset_at < now) rateLimits.set(id, { count: 1, reset_at: until });
+                else row.count += 1;
               }
               return { meta: { changes: 1 } };
             },
             async first() {
+              if (/FROM cafe_tycoon_rate_limits/i.test(sql)) return rateLimits.get(v[0]) || null;
+              if (/FROM cafe_tycoon_meta/i.test(sql)) return null;
               if (/FROM cafe_device_link_attempts/i.test(sql)) return attempts.get(v[0]) || null;
               if (/FROM cafe_device_links/i.test(sql)) return links.get(v[0]) || null;
               return saves.get(v[0]) || null;
             },
-            async all() { return { results: [...saves.values()] }; },
+            async all() {
+              if (/FROM cafe_tycoon_saves/i.test(sql)) {
+                return { results: [...saves.values()].filter((r) => (r.save_version ?? 3) >= 3) };
+              }
+              return { results: [] };
+            },
           };
         },
       };

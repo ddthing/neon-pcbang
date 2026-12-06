@@ -10,6 +10,15 @@ import { floorEmitMult } from "./tycoon-interior.mjs";
 import { furnitureFootprint } from "./tycoon-pathfind.mjs";
 
 const N = () => BALANCE.noise;
+let furnitureById = null;
+function getFurnitureDef(itemId) {
+  if (!furnitureById) {
+    furnitureById = new Map();
+    for (const x of FURNITURE_CATALOG) furnitureById.set(x.id, x);
+  }
+  return furnitureById.get(itemId);
+}
+const PARTITION_ZONES_CACHE = new WeakMap();
 
 export const NOISE_ESCALATION = Object.freeze({ warningMinutes: 20, complaintMinutes: 60, complaintSat: -4 });
 
@@ -36,7 +45,7 @@ export function segmentHitsRect(p0, p1, r) {
 }
 
 function furnitureRect(f) {
-  const def = FURNITURE_CATALOG.find((x) => x.id === f.itemId);
+  const def = getFurnitureDef(f.itemId);
   const { w, h } = furnitureFootprint(def, f.rot);
   return { x: f.tx * TILE, y: f.ty * TILE, w: w * TILE, h: h * TILE, def };
 }
@@ -47,14 +56,26 @@ export function zoneContaining(px, py) {
 
 /** 파티션이 놓인 구역 (알바 동선 우회 판정용) */
 export function zonesWithPartitions(state) {
+  const list = state?.placedFurniture || [];
+  let sig = "";
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
+    const def = getFurnitureDef(f.itemId);
+    if (def?.absorb) sig += `${f.itemId}:${f.tx},${f.ty},${f.rot || 0};`;
+  }
+  const cached = state && typeof state === "object" ? PARTITION_ZONES_CACHE.get(state) : null;
+  if (cached && cached.sig === sig) return cached.set;
   const set = new Set();
-  for (const f of state.placedFurniture || []) {
-    const r = furnitureRect(f);
-    if (!r.def?.absorb) continue;
-    for (const z of ZONES) {
-      if (rectDistance(r, z.rect) === 0) set.add(z.id);
+  if (sig) {
+    for (let i = 0; i < list.length; i++) {
+      const r = furnitureRect(list[i]);
+      if (!r.def?.absorb) continue;
+      for (const z of ZONES) {
+        if (rectDistance(r, z.rect) === 0) set.add(z.id);
+      }
     }
   }
+  if (state && typeof state === "object") PARTITION_ZONES_CACHE.set(state, { sig, set });
   return set;
 }
 
