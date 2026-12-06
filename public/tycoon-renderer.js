@@ -3945,6 +3945,32 @@ export function createTycoonRenderer(canvas, opts = {}) {
     plant(b, kx(cb.x + 160), kz(cb.y + 26), 0.6, false, counterPick);
     pendantLamp(b, kx(cb.x + 24), kz(cb.y + 30));
     pendantLamp(b, kx(cb.x + 88), kz(cb.y + 30));
+    if (LAYOUT_B) {
+      // 시안 B: 주방을 ㄷ자로 막는다 — 북 = 픽업 카운터(기존), 서 = 낮은 칸막이 + 스윙 도어(사장님 출입), 동 = 낮은 칸막이,
+      //   남 = 외벽에 붙인 뒤 작업대(싱크·재료 박스·라면 박스). 조리 라인·스토브 위치는 그대로.
+      const lowWall = (px, py0, py1) => {
+        const z0 = kz(py0), z1 = kz(py1), len = z1 - z0;
+        b.add("box", "std", PALETTE.lavender, kx(px), 0.45, (z0 + z1) / 2, 0.3, 0.9, len, 0, 0, 0, counterPick);
+        b.add("box", "std", PALETTE.cream, kx(px), 0.93, (z0 + z1) / 2, 0.42, 0.07, len + 0.06, 0, 0, 0, counterPick);
+      };
+      const bottom = SNACK_B_BOTTOM;
+      lowWall(cb.x + 2, cb.y + 40, bottom);          // 서쪽 (위쪽 cb.y+16~40 은 스윙 도어)
+      b.add("box", "std", PALETTE.butter, kx(cb.x + 2), 0.45, kz(cb.y + 28), 0.1, 0.62, 1.3, 0, 0, 0, counterPick);
+      b.add("box", "std", "#E9C46A", kx(cb.x + 2), 0.78, kz(cb.y + 28), 0.12, 0.05, 1.3, 0, 0, 0, counterPick);
+      lowWall(cb.x + cb.w - 2, cb.y + 14, bottom);   // 동쪽 (먹자리와 경계)
+      // 뒤 작업대 (외벽 쪽 한 줄)
+      const bz = kz(bottom - 10), bx0 = cb.x + 16, bx1 = cb.x + 140, bcx = kx((bx0 + bx1) / 2), bw = (bx1 - bx0) / TILE;
+      softShadow(b, bcx, bz, bw + 0.3, 1.1);
+      b.add("box", "std", PALETTE.cream, bcx, 0.45, bz, bw, 0.9, 0.85, 0, 0, 0, counterPick);
+      b.add("box", "std", "#DDE3EA", bcx, 0.93, bz, bw + 0.06, 0.06, 0.9, 0, 0, 0, counterPick);
+      // 싱크 + 수전
+      b.add("box", "std", "#C9D6E2", kx(cb.x + 36), 0.97, bz, 1.2, 0.04, 0.6, 0, 0, 0, counterPick);
+      b.add("cyl", "std", "#B8C4D0", kx(cb.x + 36), 1.2, bz + 0.24, 0.07, 0.46, 0.07, 0, 0, 0, counterPick);
+      // 재료 통 · 라면 박스 더미 · 접시 더미
+      for (let i = 0; i < 3; i++) b.add("cyl", "plush", [PALETTE.mint, PALETTE.pink, PALETTE.butter][i], kx(cb.x + 64 + i * 10), 1.1, bz, 0.42, 0.3, 0.42, 0, 0, 0, counterPick);
+      for (let i = 0; i < 3; i++) b.add("box", "std", ["#F6C9A8", "#F28B9B", "#F7D478"][i], kx(cb.x + 108), 1.1 + i * 0.3, bz, 0.9, 0.28, 0.6, 0, 0.1 * i, 0, counterPick);
+      for (let i = 0; i < 4; i++) b.add("cyl", "std", PALETTE.white, kx(cb.x + 130), 1.0 + i * 0.06, bz, 0.5, 0.05, 0.5, 0, 0, 0, counterPick);
+    }
 
     // 바닥 안내: 입구 → 계산대 줄 발자국 · 홀로 가는 통로 러너
     const q = COUNTER_CHECKOUT_POINT;
