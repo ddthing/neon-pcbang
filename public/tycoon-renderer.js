@@ -2095,6 +2095,24 @@ function hairAndHatParts(b, look, t = 0) {
 }
 
 
+/** 의상 껍질 실루엣 (가로·세로·깊이 배율, 세로 위치, 선택: 퍼지는 밑단) */
+const OUTFIT_SHAPE = {
+  default: { sx: 0.67, sy: 0.56, sz: 0.67, dy: 0 },
+  overalls: { sx: 0.63, sy: 0.46, sz: 0.64, dy: -0.06 },
+  overalls_daily: { sx: 0.63, sy: 0.46, sz: 0.64, dy: -0.06 },
+  gardener: { sx: 0.63, sy: 0.46, sz: 0.64, dy: -0.06 },
+  hoodie: { sx: 0.73, sy: 0.6, sz: 0.72, dy: 0.01 },
+  pajama: { sx: 0.7, sy: 0.64, sz: 0.69, dy: -0.03 },
+  winter: { sx: 0.76, sy: 0.62, sz: 0.75, dy: 0 },
+  christmas: { sx: 0.74, sy: 0.6, sz: 0.73, dy: 0 },
+  raincoat: { sx: 0.7, sy: 0.6, sz: 0.69, dy: 0, hem: { y: 0.2, w: 0.78, h: 0.22 } },
+  fairy: { sx: 0.64, sy: 0.5, sz: 0.64, dy: 0.03, hem: { y: 0.16, w: 0.82, h: 0.2 } },
+  picnic: { sx: 0.65, sy: 0.52, sz: 0.65, dy: 0.02, hem: { y: 0.17, w: 0.76, h: 0.18 } },
+  idol: { sx: 0.65, sy: 0.52, sz: 0.65, dy: 0.02, hem: { y: 0.17, w: 0.76, h: 0.18 } },
+  chef: { sx: 0.69, sy: 0.6, sz: 0.68, dy: -0.02 },
+  camping: { sx: 0.71, sy: 0.58, sz: 0.7, dy: 0 },
+};
+
 /** 의상 종류별 3D 봉제 디테일 (멜빵 끈/단추 · 후드·끈 · 세일러 V칼라 · 겨울 퍼 · 요정 꽃잎 등) */
 function outfitDetailParts(b, look, bodyY, sb, pat) {
   if (look.apron || look.outfitStyle === "staff") return;
@@ -2268,7 +2286,14 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const bodyY = sitting ? 0.44 : 0.42;
   const pat = Math.max(0, Math.min(BODY_PATTERN_COUNT - 1, look.pattern || 0));
   b.add("body", `body_p${pat}`, f, 0, bodyY, 0, 0.56 * sb.sx, 0.62 * sb.sy, 0.56 * sb.sz, 0, 0, 0, pick);
-  b.add("outfitShell", `body_p${pat}`, look.outfit, 0, bodyY - 0.015 * sb.sy, 0, 0.67 * sb.sx, 0.56 * sb.sy, 0.67 * sb.sz, 0, 0, 0, pick);
+  // 의상마다 껍질 실루엣을 다르게 — 멜빵은 짧고 몸에 붙게, 후드·방한복은 넉넉하게, 잠옷·우비는 길게, 치마형은 아래로 퍼지게
+  // (뮤즈 재검수 12-06: 옷 4종의 몸통 실루엣이 같고 색·무늬만 바뀜)
+  const shape = OUTFIT_SHAPE[look.outfitStyle] || OUTFIT_SHAPE.default;
+  b.add("outfitShell", `body_p${pat}`, look.outfit, 0, bodyY + (shape.dy - 0.015) * sb.sy, 0, shape.sx * sb.sx, shape.sy * sb.sy, shape.sz * sb.sz, 0, 0, 0, pick);
+  if (shape.hem) {
+    // 아래로 퍼지는 치마·코트 자락 (원뿔을 낮게 눌러 밑단만 보이게)
+    b.add("cone", "plush", look.outfit, 0, bodyY - shape.hem.y * sb.sy, 0, shape.hem.w * sb.sx, shape.hem.h * sb.sy, shape.hem.w * sb.sz, 0, 0, 0, pick);
+  }
   if (!look.apron) b.add("ring", "plush", look.accent || PALETTE.cream, 0, bodyY + 0.175 * sb.sy, 0, 0.52 * sb.sx, 0.52 * sb.sz, 0.36, 0, Math.PI / 2);
   outfitDetailParts(b, look, bodyY, sb, pat);
   if (look.apron) {
@@ -2463,10 +2488,12 @@ export function createChibiPreview(canvas) {
         if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
         const aspect = w / h;
         // 전신은 키 큰 모자·귀가 위로 잘리지 않게 여유를 둔다 (뮤즈 QA5 하: 드레스룸 미리보기 상단 잘림)
-        const half = framing === "bust" ? 0.88 : 1.46;
+        // 모자·긴 귀(토끼)는 머리 위로 더 솟으므로 위쪽 여백을 더 준다 (뮤즈 재검수 12-06: 토끼+마녀모자 귀 끝 잘림)
+        const tallTop = framing !== "bust" && (resolvedLook.hat || resolvedLook.species === "bunny") ? 0.14 : 0;
+        const half = framing === "bust" ? 0.88 : 1.46 + tallTop;
         kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
-        kit.cam.position.set(framing === "bust" ? 0.9 : 1.3, framing === "bust" ? 1.8 : 2.1, 6);
-        kit.cam.lookAt(0, framing === "bust" ? 1.15 : 1.1, 0);
+        kit.cam.position.set(framing === "bust" ? 0.9 : 1.3, framing === "bust" ? 1.8 : 2.1 + tallTop, 6);
+        kit.cam.lookAt(0, framing === "bust" ? 1.15 : 1.1 + tallTop, 0);
         kit.cam.updateProjectionMatrix();
         syncNdsLighting(0.45, 0.78, 0.65, "#FFFFFF", 0.75, 0.71, 0.82);
         const b = kit.batch;
@@ -2649,6 +2676,11 @@ const CLOSING_BADGE_LIMIT = 12;
 
 export function bubbleList(state, unlockedSet) {
   const list = [];
+  // 알바가 맡아 가는 중인 좌석 (사장님이 또 잡지 않게 잠금 표시 — 사용자 지시 12-06)
+  const staffOn = {};
+  for (const stf of state.staffEntities || []) {
+    if (stf.targetSeatId && (stf.type === "cat_server" || stf.type === "tech_squirrel")) staffOn[stf.targetSeatId] = stf.type;
+  }
   for (const zone of ZONES) {
     if (!unlockedSet.has(zone.id)) continue;
     let dirtyCount = 0;
@@ -2674,7 +2706,9 @@ export function bubbleList(state, unlockedSet) {
         urgent = leftSec <= 8 || (cust.sat ?? 100) <= walkAt + 10;
         if (urgent) caption = leftSec <= 8 ? `곧 떠나요 ${Math.max(0, Math.ceil(leftSec))}초` : "곧 나가요!";
       }
-      list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, wy: s.y, urgent });
+      const handled = (kind === "repair" ? staffOn[s.id] === "tech_squirrel" || ss.repairLockedBy === "tech_squirrel" : staffOn[s.id] === "cat_server");
+      if (handled && !urgent) caption = "알바 처리 중";
+      list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, wy: s.y, urgent, muted: handled, wait: ss.orderWaitSec || 0 });
     }
     if (dirtyCount) {
       const r = zone.rect;
@@ -2682,6 +2716,8 @@ export function bubbleList(state, unlockedSet) {
         wx: r.x + r.w / 2, wy: r.y + r.h / 2, muted: state.staffHired?.bear_cleaner > 0 });
     }
   }
+  // 주문 접수 순번 (사용자 지적 12-06: 들어온 순서가 안 보여 오래된 주문을 알 수 없음) — 오래 기다린 주문이 1번
+  list.filter((bb) => bb.kind === "order" || bb.kind === "vip").sort((a, b) => b.wait - a.wait).forEach((bb, i) => { bb.no = i + 1; });
   return list.sort((a, b) => BUBBLE_PRIORITY[a.kind] - BUBBLE_PRIORITY[b.kind]);
 }
 
@@ -3723,7 +3759,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
   function lobbyProps(b, state) {
     const kp = KIOSK_POINT;
-    if (hasAutoCheckout(state)) kiosk(b, SX(kp.x), SZ(kp.y - 10), FIXED_PROP);
+    // 로비 고정 키오스크는 「무인 결제 키오스크」를 샀을 때만. 셀프 키오스크 가구를 놓으면 그 가구가 키오스크 역할을 하므로
+    // 여기서 또 그리면 보라색 키오스크가 2대가 된다 (사용자 재제보 12-06). 매니저 고용만으로는 키오스크를 그리지 않는다.
+    const placedKiosk = (state.placedFurniture || []).some((f) => f.itemId === "self_kiosk");
+    if (state.upgrades?.autoKiosk && !placedKiosk) kiosk(b, SX(kp.x), SZ(kp.y - 10), FIXED_PROP);
     // 오락기 코너 = 사장님 휴식 오락기 (누르면 미니게임 목록, tycoon-v2.js 「arcade」 시트)
     arcadeCab(b, SX(224), SZ(522), 0, PALETTE.pink, ARCADE_PICK);
     arcadeCab(b, SX(246), SZ(522), 0, PALETTE.lavender, ARCADE_PICK);
@@ -4049,7 +4088,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
   function bubbleHtml(bb) {
     const bar = bb.sat !== null && (bb.kind === "order" || bb.kind === "vip" || bb.kind === "repair")
       ? `<i class="tv3-patience" style="--p:${Math.max(4, Math.round(bb.sat))}%" data-low="${bb.sat < 40 ? 2 : bb.sat < 60 ? 1 : 0}"></i>` : "";
-    return `${ico(BUBBLE_ICON[bb.kind] || "star", 2)}${bb.caption ? `<span>${esc(bb.caption)}</span>` : ""}${bar}`;
+    const no = bb.no ? `<b class="tv3-order-no">${bb.no}</b>` : "";
+    return `${no}${ico(BUBBLE_ICON[bb.kind] || "star", 2)}${bb.caption ? `<span>${esc(bb.caption)}</span>` : ""}${bar}`;
   }
 
   // 첫날 안내가 가리키는 말풍선 종류 ("order" = 주문·VIP 주문 중 첫 번째, "clean" = 구역 청소 중 첫 번째)
@@ -4368,6 +4408,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
         b.add("box", "ghost", edge, cx, 0.09, cz + h / 2, w + 0.08, 0.04, 0.08);
         b.add("box", "ghost", edge, cx - w / 2, 0.09, cz, 0.08, 0.04, h + 0.08);
         b.add("box", "ghost", edge, cx + w / 2, 0.09, cz, 0.08, 0.04, h + 0.08);
+        // 놓을 수 없는 칸: 책상·가구에 가려 바닥 빨강이 안 보였다 (뮤즈 재검수 12-06) — 반투명 빨간 기둥으로 위로 띄운다
+        if (!valid) b.add("box", "ghost", "#EB7680", cx, 0.5, cz, w + 0.04, 1.0, h + 0.04);
         if (def.radiusTiles) {
           b.add("disc", "ghost", valid ? "#B8E0D2" : "#F5B8CC", cx, 0.042, cz, def.radiusTiles * 2, 0.01, def.radiusTiles * 2);
         }
@@ -4459,7 +4501,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
           : `<span>길 건너 · ${esc(ri.name)}</span><em>내 점유율 ${Math.round(ri.share * 100)}%</em>`;
       }
       if (rivalHtml) badge("rival", "tv3-label is-rival", rivalHtml, RIVAL_X, 6.4, RIVAL_Z - 3, { click: { kind: "rival" } });
-      for (const zone of ZONES) {
+      // 구역 구매 카드는 영업 준비·마감 때만 (사용자 제보 12-06: 영업 중 서빙하다 잘못 눌러 돈이 나감)
+      for (const zone of state.dayPhase === "open" ? [] : ZONES) {
         if (unlockedSet.has(zone.id)) continue;
         const r = zone.rect;
         const afford = state.gold >= zone.cost;
@@ -4497,6 +4540,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const r = def.rect;
         const cx = SX(r.x + r.w / 2), cz = SZ(r.y + r.h / 2);
         if (lv === 0) {
+          if (state.dayPhase === "open") continue;
           const cost = facilityUpgradeCost(def, 0);
           badge(`f2:${def.id}`, `tv3-unlock${state.gold >= cost ? " is-afford" : ""}`, `${ico("hammer")}<b>${esc(def.name)} 설치</b><em>${cost.toLocaleString("ko-KR")} G · ${esc(def.subtitle)}</em>`, cx, 1.7, cz, { click: { kind: "floor2-upgrade", facilityId: def.id } });
         } else {

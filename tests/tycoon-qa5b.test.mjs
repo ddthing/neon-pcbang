@@ -27,7 +27,7 @@ test("건설 탭 카테고리 칩은 5종이고 선택을 기억하며 시트·�
   const ui = read("public/tycoon-v2.js");
   assert.match(ui, /\["all", "전체"\], \["furniture", "가구"\], \["facility", "설비"\], \["decor", "데코"\], \["finish", "마감재"\]/);
   assert.match(ui, /localStorage\.setItem\(BUILD_CAT_KEY, id\)/);
-  assert.match(ui, /buildCategoryChips\(renderBuildBar, \{ furnitureOnly: true \}\)/);
+  assert.match(ui, /bar\.append\(buildCategoryChips\(renderBuildBar\)\)/, "하단 목록에도 마감재 칩");
   assert.match(ui, /buildCategoryChips\(renderSheet\)/);
   assert.match(ui, /if \(showCat\("finish"\)\) renderInteriorShop\(body\)/);
 });

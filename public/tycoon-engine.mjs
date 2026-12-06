@@ -9,7 +9,7 @@ export { cogsRate };
 import {
   freshMeta, ensureMeta, hasPerk, evaluateAchievements, evaluateShopRank, shopRankBonus,
 } from "./tycoon-achievements.mjs";
-import { rollQuests, questDef, judgeCloseQuests, recordQuestActivity } from "./tycoon-quests.mjs";
+import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity } from "./tycoon-quests.mjs";
 import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
 import {
   freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight, marketingEffects,
@@ -1488,6 +1488,29 @@ export function assignBossMove(state, tx, ty) {
  * - checkout: 카운터 계산대(COUNTER_CHECKOUT_POINT)로 이동 → 대기 손님 수동 정산
  * - fusebox: 배전반(FUSEBOX_POINT)으로 이동 → 정전 복구
  */
+const STAFF_FOR_KIND = { order: "cat_server", cook_order: "cat_server", clean: "bear_cleaner", repair: "tech_squirrel" };
+
+/**
+ * 알바가 이미 맡아 가는 중인 좌석 작업이면 그 알바 종류를 돌려준다 (사용자 지시 12-06: 알바 처리 중 작업은 사장이 또 잡지 않게 잠금).
+ * kind: "order" | "clean" | "repair" (cook_order 는 order 와 같다)
+ */
+export function staffHandlingSeat(state, seatId, kind) {
+  const type = STAFF_FOR_KIND[kind];
+  if (!type || !seatId) return null;
+  const busy = (state.staffEntities || []).some((stf) => stf.type === type && stf.targetSeatId === seatId
+    && !isAbsent(state, type) && onShift(state, type));
+  if (busy) return type;
+  if (kind === "repair" && state.seatStates?.[seatId]?.repairLockedBy === "tech_squirrel") return type;
+  return null;
+}
+
+/** 사장님이 맡은 좌석(이동 중인 작업 대상이거나 조리 미니게임 중인 주문) — 알바·셀프 조리대가 가로채지 않는다 */
+export function bossHoldsSeat(state, seatId) {
+  const b = state.boss;
+  if (!b || !seatId) return false;
+  return b.task?.seatId === seatId || b.cookingSeatId === seatId;
+}
+
 export function assignBossTask(state, task) {
   const kind = task?.kind;
   const grid = getStateNavGrid(state);
@@ -1526,6 +1549,8 @@ export function assignBossTask(state, task) {
   if (kind === "clean" && (!ss.dirty || ss.occupantId)) return { ok: false, reason: "state" };
   if ((kind === "cook_order" || kind === "deliver_order") && ss.need !== "order") return { ok: false, reason: "state" };
   if (!["repair", "clean", "cook_order", "deliver_order"].includes(kind)) return { ok: false, reason: "kind" };
+  const staffBusy = kind !== "deliver_order" && staffHandlingSeat(state, seatId, kind);
+  if (staffBusy) return { ok: false, reason: "staff", staff: staffBusy };
 
   releaseRepairLock(state, "boss");
   if (kind === "repair") ss.repairLockedBy = "boss";
@@ -2266,8 +2291,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       const ss = state.seatStates[c.seatId];
       const repairPaused = ss?.need === "repair" && isRepairActivelyAssigned(state, c.seatId);
       const task = state.boss?.task;
-      const bossServingOrder = ss?.need === "order" && task?.seatId === c.seatId &&
-        (task.kind === "cook_order" || task.kind === "deliver_order");
+      const bossServingOrder = ss?.need === "order" && (state.boss?.cookingSeatId === c.seatId || (task?.seatId === c.seatId &&
+        (task.kind === "cook_order" || task.kind === "deliver_order")));
       if (!repairPaused && !bossServingOrder) {
         const elapsedScale = ss?.need === "repair" ? (BALANCE.stay.repairTimeScale ?? 0.38) : 1;
         c.elapsed += effDt * elapsedScale;
@@ -2482,9 +2507,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         if (busyByPeer.has(s.id)) return false;
         const ss = state.seatStates[s.id];
         if (!ss) return false;
-        if (wantKind === "order" && state.boss?.task && (state.boss.task.kind === "cook_order" || state.boss.task.kind === "deliver_order") && state.boss.task.seatId === s.id) {
-          return false;
-        }
+        // 사장님이 맡은 좌석(조리 미니게임 중 포함)은 같은 작업을 다시 잡지 않는다 — 중복 처리·이중 이동 방지
+        if (wantKind !== "repair" && bossHoldsSeat(state, s.id)) return false;
         return wantKind === "clean" ? (ss.dirty && !ss.occupantId) : (ss.need === wantKind);
       });
       if (candidates.length > 0) {
@@ -2493,11 +2517,11 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             const occ = state.seatStates[seatId]?.occupantId;
             return (occ && state.customers?.find((c) => c.id === occ)?.sat) ?? 70;
           };
-          // 알바냥: VIP → 만족도 낮은 손님(10점 단위) → 가까운 순
+          // 알바냥: 먼저 들어온 주문부터 (사용자 지적 12-06: 접수 순 원칙) → 같은 시각이면 만족도 낮은 손님 → 가까운 순
           candidates.sort((a, b) => {
-            const vipDiff = (state.seatStates[b.id]?.vip ? 1 : 0) - (state.seatStates[a.id]?.vip ? 1 : 0);
-            if (vipDiff !== 0) return vipDiff;
-            const satDiff = Math.floor(satOf(a.id) / 10) - Math.floor(satOf(b.id) / 10);
+            const waitDiff = (state.seatStates[b.id]?.orderWaitSec || 0) - (state.seatStates[a.id]?.orderWaitSec || 0);
+            if (Math.abs(waitDiff) >= 0.5) return waitDiff;
+            const satDiff = satOf(a.id) - satOf(b.id);
             if (satDiff !== 0) return satDiff;
             return Math.hypot(a.x - stf.x, a.y - stf.y) - Math.hypot(b.x - stf.x, b.y - stf.y);
           });
@@ -2700,7 +2724,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.speed = 1;
   for (const ss of Object.values(state.seatStates)) if (ss && !ss.occupantId) ss.dirty = false;
   state.ledger = freshLedger(state.gold);
-  state.quests = rollQuests(state.level, state.day, summary);
+  state.quests = rollQuests(state.level, state.day, summary, questFeatures(state));
   rollTrends(state);
   const marketNight = marketOvernight(state);
   const trendShift = triggerSuddenTrendShift(state); // 주 중반(4~6일차) 하루짜리 돌발 유행

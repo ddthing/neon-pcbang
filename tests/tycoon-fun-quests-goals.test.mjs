@@ -20,8 +20,9 @@ test("quest rolls are deterministic, retain each tier's IDs, and mix three disti
   for (const [level, prefix, tier] of [[1, "b_", 0], [5, "s_", 1], [10, "g_", 2]]) {
     const seen = new Set();
     for (let day = 1; day <= 30; day += 1) {
-      const picked = rollQuests(level, day);
-      assert.deepEqual(rollQuests(level, day), picked);
+      const picked = rollQuests(level, day, null, { night: true });
+      assert.deepEqual(rollQuests(level, day, null, { night: true }), picked);
+      assert.ok(!rollQuests(level, day).some(({ id }) => questDef(id).requires === "night"), "심야 미해금이면 심야 미션 없음");
       assert.equal(picked.length, 3);
       assert.equal(new Set(picked.map(({ id }) => questDef(id).branch)).size, 3);
       for (const { id } of picked) {

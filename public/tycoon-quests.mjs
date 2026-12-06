@@ -69,7 +69,7 @@ export const QUEST_POOL = [
   { id: "g_rev4000", tier: 2, kind: "count", title: "하루 매출 4,000G", goal: 4000, gold: 260, hearts: 12, exp: 90,
     read: (L) => sales(L.inc) },
   { id: "g_perfect15", tier: 2, kind: "count", title: "PERFECT 조리 15회", goal: 15, gold: 220, hearts: 10, exp: 80, read: (L) => L.perfect },
-  { id: "g_night500", tier: 2, branch: "time_slot", kind: "count", title: "심야 매출 500G (심야 영업)", goal: 500, gold: 240, hearts: 10, exp: 80, read: (L) => L.nightInc || 0 },
+  { id: "g_night500", tier: 2, branch: "time_slot", requires: "night", kind: "count", title: "심야 매출 500G (심야 영업)", goal: 500, gold: 240, hearts: 10, exp: 80, read: (L) => L.nightInc || 0 },
   timedNoLoss("g_evening_no_loss", 2, "evening", "퇴근 피크", 5, 80, 11, 90),
   crowdServe("g_worker_serve", 2, "worker", 5),
   crowdServe("g_owl_serve", 2, "owl", 5),
@@ -108,9 +108,18 @@ export function questTier(level) {
   return level >= 10 ? 2 : level >= 5 ? 1 : 0;
 }
 
+/** 지금 열려 있는 기능(심야 영업 허가 등). 잠긴 기능이 필요한 미션은 뽑지 않는다 (사용자 제보 12-06: 심야 미해금인데 심야 매출 미션) */
+export function questFeatures(state) {
+  return { night: !!state?.licenses?.night };
+}
+
+export function questAvailable(def, features = {}) {
+  return !def?.requires || !!features[def.requires];
+}
+
 /** 일차·레벨로 결정되는 3개 (같은 날 다시 뽑아도 동일) */
-export function rollQuests(level, day, previous = null) {
-  const pool = QUEST_POOL.filter((q) => q.tier === questTier(level));
+export function rollQuests(level, day, previous = null, features = {}) {
+  const pool = QUEST_POOL.filter((q) => q.tier === questTier(level) && questAvailable(q, features));
   const index = Math.max(0, Math.floor(day || 1) - 1);
   const omitted = index % EXTRA_BRANCHES.length;
   const branches = ["core", ...EXTRA_BRANCHES.filter((_, i) => i !== omitted)];

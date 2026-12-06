@@ -120,7 +120,7 @@ test("QA3 P1-1: COOK_QUALITY.miss uses miss chime, timing gauges are gentler, au
   assert.match(ui, /className = "tv2-cook-timer-bar"/);
 });
 
-test("QA3 P1-2: Staff speeds boosted, cat_server prioritizes VIP & low-sat and slows order decay", () => {
+test("QA3 P1-2: Staff speeds boosted, cat_server serves the oldest order first and slows order decay", () => {
   assert.ok(STAFF_TYPES.every((s) => s.speed >= 84));
   const s = createCleanState();
   s.gold = 2000;
@@ -130,11 +130,11 @@ test("QA3 P1-2: Staff speeds boosted, cat_server prioritizes VIP & low-sat and s
     { id: "c2", seatId: "st-1", state: "sitting", sat: 42, elapsed: 1, stayDuration: 25, game: "aos" },
     { id: "c3", seatId: "st-2", state: "sitting", sat: 90, elapsed: 1, stayDuration: 25, game: "aos" },
   ];
-  s.seatStates["st-0"] = { occupantId: "c1", need: "order", recipeId: "cup_ramen", vip: false };
-  s.seatStates["st-1"] = { occupantId: "c2", need: "order", recipeId: "cup_ramen", vip: false };
-  s.seatStates["st-2"] = { occupantId: "c3", need: "order", recipeId: "cup_ramen", vip: true };
+  s.seatStates["st-0"] = { occupantId: "c1", need: "order", recipeId: "cup_ramen", vip: false, orderWaitSec: 9 };
+  s.seatStates["st-1"] = { occupantId: "c2", need: "order", recipeId: "cup_ramen", vip: false, orderWaitSec: 2 };
+  s.seatStates["st-2"] = { occupantId: "c3", need: "order", recipeId: "cup_ramen", vip: true, orderWaitSec: 4 };
   stepSimulation(s, 0.1, 1000);
-  assert.equal(s.staffEntities[0].targetSeatId, "st-2", "cat_server picks VIP seat first");
+  assert.equal(s.staffEntities[0].targetSeatId, "st-0", "cat_server picks the oldest order first (접수 순)");
   assert.match(readFileSync(new URL("public/tycoon-renderer.js", root), "utf8"), /tv3-staff-act.*이동 중/);
 });
 

@@ -27,7 +27,7 @@ test("Item 1: cluttered street/plaza props are gone and lounge props are gated",
 
   const lobby = fnBody("lobbyProps");
   assert.ok(!lobby.includes("SX(258)") && !lobby.includes("SX(312)"), "no fence-front sofa set");
-  assert.match(lobby, /if \(hasAutoCheckout\(state\)\) kiosk\(/);
+  assert.match(lobby, /if \(state\.upgrades\?\.autoKiosk && !placedKiosk\) kiosk\(/, "로비 키오스크는 무인 결제 키오스크 구매 때만, 셀프 키오스크와 중복 없음");
   assert.match(lobby, /includes\("island"\)\)\s*\{\s*sofa\(b, SX\(690\)/);
 
   const seats = fnBody("seatsAndZones");

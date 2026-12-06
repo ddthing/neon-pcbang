@@ -376,7 +376,10 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   transform: none;
   background: rgba(35, 33, 31, 0.92);
   border: 1px solid rgba(255, 253, 249, 0.14);
-  animation: tv2-toast-in 1.7s cubic-bezier(.2, .8, .3, 1) forwards;
+  /* 표시 시간은 JS 가 글자 수로 정해 --toast-ms 로 넘긴다 (예전엔 1.7초에 투명해져 판매·레벨업 토스트를 놓침) */
+  animation: tv2-toast-in var(--toast-ms, 2.8s) cubic-bezier(.2, .8, .3, 1) forwards;
+  pointer-events: auto;
+  cursor: pointer;
 }
 @keyframes tv2-toast-in {
   0% { opacity: 0; transform: translateY(8px) scale(.96); }
@@ -681,8 +684,10 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-build-tray > * { flex: none; }
 .tv2-build-tray .tv2-btn { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; }
 .tv2-tray-thumb { width: 32px; height: 24px; object-fit: contain; border-radius: 6px; background: rgba(255, 253, 249, 0.72); flex: none; }
-.tv2-build-actions { flex-wrap: wrap; align-items: center; }
-.tv2-build-actions .tv2-btn:last-child { margin-inline-start: auto; }
+/* 버튼을 한 줄에 고르게 채운다 — 「완료」가 오른쪽 끝에 따로 떨어져 가운데가 비던 문제 (뮤즈 재검수 12-06) */
+.tv2-build-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; }
+.tv2-build-actions .tv2-btn { padding-inline: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv2-tray-swatch { display: block; width: 32px; height: 24px; border-radius: 6px; border: 1px solid rgba(35, 33, 31, 0.12); flex: none; }
 .tv2-build-label { margin: 0; padding-inline: 4px; }
 .tv2-buildbar .tv2-btn, .tv2-buildbar select { min-height: 44px; }
 .tv2-buildbar select { max-width: 100%; }
@@ -2303,6 +2308,22 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   color: var(--hud-bad);
   animation: tv3-alert 1.2s ease-in-out infinite;
 }
+/* 주문 접수 순번 — 1번이 가장 오래 기다린 주문 */
+.tv3-order-no {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-right: 3px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--ink-primary);
+  color: #fff;
+  font: 700 10px/1 "Noto Sans KR", sans-serif;
+}
+.tv3-bubble.is-vip .tv3-order-no { background: #fff; color: var(--ink-primary); }
+/* 알바가 처리 중인 작업: 흐리게 (눌러도 사장님이 가지 않는다) */
+.tv3-bubble.is-muted { opacity: 0.6; animation: none; }
 /* 주문 만료 임박: 붉은 테두리 + 깜빡임 (VIP 차콜 배경보다 우선) */
 .tv3-bubble.is-urgent,
 .tv3-edge.is-urgent {
@@ -2879,7 +2900,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-speed button .lp-icon svg { width: 12px; height: 12px; }
 /* 레벨업 배너 */
 @keyframes tv2-levelup-in { 0% { opacity: 0; transform: translate(-50%, -40%) scale(0.86); } 18% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); } 28% { transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -54%); } }
-.tv2-levelup { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px; min-width: 200px; padding: 16px 26px; border-radius: var(--radius-card); background: var(--hud-surface-solid); border: 1px solid var(--hud-border-strong); box-shadow: var(--hud-shadow); pointer-events: auto; cursor: pointer; animation: tv2-levelup-in 3.6s ease forwards; z-index: 5; }
+.tv2-levelup { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px; min-width: 200px; padding: 16px 26px; border-radius: var(--radius-card); background: var(--hud-surface-solid); border: 1px solid var(--hud-border-strong); box-shadow: var(--hud-shadow); pointer-events: auto; cursor: pointer; animation: tv2-levelup-in var(--levelup-ms, 4.2s) ease forwards; z-index: 5; }
 .tv2-levelup small { font: 700 10px/1 var(--font-body); letter-spacing: 0.2em; color: var(--ink-muted); }
 .tv2-levelup-num { font-family: "MabinogiClassic", var(--font-body); font-size: 34px; line-height: 1.1; color: #23211f; }
 .tv2-levelup ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12px; color: var(--ink-primary); text-align: center; }
@@ -2891,7 +2912,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 /* 랭킹 시상대 */
 .tv2-podium { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 6px; margin: 4px 0 10px; }
 .tv2-podium-col { display: grid; justify-items: center; gap: 2px; min-width: 0; }
-.tv2-podium-av { width: 64px; height: 75px; object-fit: contain; }
+.tv2-podium-av { width: 84px; height: 84px; object-fit: contain; }
 .tv2-podium-step { width: 100%; display: grid; justify-items: center; gap: 1px; padding: 6px 4px; border-radius: 10px 10px 4px 4px; background: var(--bg-canvas); border: 1px solid var(--hud-border); text-align: center; }
 .tv2-podium-step b { font-family: "MabinogiClassic", var(--font-body); font-size: 18px; }
 .tv2-podium-step span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; }

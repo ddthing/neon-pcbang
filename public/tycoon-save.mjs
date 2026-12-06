@@ -6,7 +6,7 @@ import { ensureMeta, evaluateAchievements, ensureShopRank } from "./tycoon-achie
 import { ensureSnackPricing } from "./tycoon-snackbar.mjs";
 import { ensureMarketing } from "./tycoon-pricing.mjs";
 import { staffRecord } from "./tycoon-staffmgmt.mjs";
-import { rollQuests, questDef } from "./tycoon-quests.mjs";
+import { rollQuests, questDef, questFeatures, questAvailable } from "./tycoon-quests.mjs";
 import { ensureFloors } from "./tycoon-floors.mjs";
 import { ensureMarket } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
@@ -114,6 +114,7 @@ export function normalizeV3(raw) {
   ensureStaffRoster(s);
   ensureAdState(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
+  delete s.boss.cookingSeatId; // 조리 미니게임 잠금은 저장하지 않는다
   ensureMeta(s);
   ensureShopRank(s);
   if (typeof raw.equippedTitle !== "string") s.equippedTitle = "초보 사장님";
@@ -130,11 +131,13 @@ export function normalizeV3(raw) {
  * 업데이트로 없어진 미션만 새로 채우고, 남은 미션·완료 표시는 그대로 둔다. 바뀐 개수는 안내용으로 남긴다.
  */
 export function keepTodayQuests(s) {
-  if (!Array.isArray(s.quests) || !s.quests.length) return rollQuests(s.level, s.day);
-  const keep = s.quests.filter((q) => questDef(q?.id));
+  const features = questFeatures(s);
+  if (!Array.isArray(s.quests) || !s.quests.length) return rollQuests(s.level, s.day, null, features);
+  // 없어진 미션과, 아직 잠긴 기능이 필요한 미션(완료 수령 전)만 바꾼다
+  const keep = s.quests.filter((q) => questDef(q?.id) && (q.claimed || questAvailable(questDef(q.id), features)));
   if (keep.length === s.quests.length) return s.quests;
   const used = new Set(keep.map((q) => q.id));
-  const fill = rollQuests(s.level, s.day).filter((q) => !used.has(q.id)).slice(0, Math.max(0, s.quests.length - keep.length));
+  const fill = rollQuests(s.level, s.day, null, features).filter((q) => !used.has(q.id)).slice(0, Math.max(0, s.quests.length - keep.length));
   if (fill.length) ensureMeta(s).questSwapNotice = fill.length;
   return [...keep, ...fill];
 }
@@ -190,7 +193,7 @@ export function migrateV2(raw) {
   m.stats.repaired = s.stats.repaired || 0;
   m.migrationNotice = true;
 
-  s.quests = rollQuests(s.level, s.day);
+  s.quests = rollQuests(s.level, s.day, null, questFeatures(s));
   hydrateCustomers(s);
   for (const id of Object.keys(s.seatStates || {})) {
     const ss = s.seatStates[id];

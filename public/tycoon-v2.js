@@ -8,7 +8,7 @@ import {
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
-  assignBossMove, assignBossTask, assignZoneClean, startBusinessDay, moveBossByVector, findNearestInteractable, findPlacedFurnitureAt,
+  assignBossMove, assignBossTask, assignZoneClean, staffHandlingSeat, bossHoldsSeat, startBusinessDay, moveBossByVector, findNearestInteractable, findPlacedFurnitureAt,
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   hasAutoCheckout, buyAutoKiosk, resolveCounterCheckout,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue, restoreBlackout,
@@ -601,16 +601,26 @@ function initTycoonV2() {
   let linkUi = { code: "", expiresAt: 0, input: "", msg: "", busy: false, armed: false, timer: 0 };
 
   let lastChime = -Infinity;
+  /**
+   * 오디오 컨텍스트를 쓸 수 있는 상태로 만든다. 모바일(iOS 사파리)은 화면 잠금·전화·다른 앱 소리 뒤에
+   * 상태가 "interrupted" 가 되어 "suspended" 만 깨우던 예전 코드로는 영영 무음이 됐다 (사용자 제보 12-06: 며칠 영업하면 소리 꺼짐).
+   * 닫힌 컨텍스트는 새로 만든다. running 이면 true.
+   */
+  function ensureAudio() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return false;
+    if (audioCtx?.state === "closed") { audioCtx = null; bgm.out = null; }
+    audioCtx = audioCtx || new Ctx();
+    if (audioCtx.state !== "running") audioCtx.resume().catch(() => {});
+    return audioCtx.state === "running";
+  }
   function playChime(kind) {
     if (!sfxOn || navigator.userActivation?.hasBeenActive === false) return;
     try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      audioCtx = audioCtx || new Ctx();
       lastChime = performance.now();
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume().then(() => {
-          if (audioCtx.state === "running") playChime(kind);
+      if (!ensureAudio()) {
+        audioCtx?.resume().then(() => {
+          if (audioCtx?.state === "running") playChime(kind);
         }).catch(() => {});
         return;
       }
@@ -683,10 +693,8 @@ function initTycoonV2() {
   function startBgm() {
     if (!bgmOn || bgm.timer || document.hidden || navigator.userActivation?.hasBeenActive === false) return;
     try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      audioCtx = audioCtx || new Ctx();
-      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      ensureAudio();
+      if (!audioCtx) return;
       if (!bgm.out) {
         const lp = audioCtx.createBiquadFilter();
         lp.type = "lowpass";
@@ -706,7 +714,8 @@ function initTycoonV2() {
     bgm.timer = 0;
     if (audioCtx && bgm.out) bgm.out.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.15);
   }
-  document.addEventListener("pointerdown", () => startBgm(), { passive: true });
+  // 손가락이 닿을 때마다 멈춘 오디오를 깨운다 (모바일은 사용자 동작 안에서만 resume 이 허용된다)
+  document.addEventListener("pointerdown", () => { if (sfxOn || bgmOn) ensureAudio(); startBgm(); }, { passive: true });
   document.addEventListener("visibilitychange", () => (document.hidden ? stopBgm() : startBgm()));
 
   /** 골드가 모자라 잠긴 버튼에 이유를 붙인다 (뮤즈 QA5 하: 비활성 버튼에 사유 없음) */
@@ -733,7 +742,20 @@ function initTycoonV2() {
     if (lv === 10) out.push("골드 미션 (보상 ↑)");
     return out;
   }
+  /**
+   * 중요 팝업은 한 번에 하나만 — 정산서·공지·장부가 떠 있으면 레벨업 배너는 그 창을 닫은 뒤 띄운다
+   * (뮤즈 재검수 12-06: 레벨업 팝업이 정산서 위에 겹침). renderHud 에서 대기분을 꺼낸다.
+   */
+  let pendingLevelUp = 0;
+  const levelUpBlocked = () => { try { return Boolean(state.closure || noticeOpen || ledgerOpen); } catch { return Boolean(state.closure); } };
+  function flushPendingLevelUp() {
+    if (!pendingLevelUp || levelUpBlocked()) return;
+    const lv = pendingLevelUp;
+    pendingLevelUp = 0;
+    showLevelUp(lv);
+  }
   function showLevelUp(lv) {
+    if (levelUpBlocked()) { pendingLevelUp = Math.max(pendingLevelUp, lv); return; }
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
     layer.querySelector(".tv2-levelup")?.remove();
@@ -749,7 +771,10 @@ function initTycoonV2() {
     }
     el.addEventListener("click", () => el.remove());
     layer.append(el);
-    setTimeout(() => el.remove(), unlocks.length ? 3600 : 2400);
+    // 놓치지 않게 오래 둔다 (뮤즈 재검수: 수 초 만에 사라짐). 눌러서 바로 닫을 수 있다
+    const ms = unlocks.length ? 6000 : 4200;
+    el.style.setProperty("--levelup-ms", `${ms}ms`);
+    setTimeout(() => el.remove(), ms);
     const badge = document.getElementById("tv2-level");
     if (badge) {
       badge.classList.remove("is-levelup");
@@ -774,8 +799,11 @@ function initTycoonV2() {
     el.dataset.kind = "level";
     setIconLabel(el, icon, text, 1);
     stack.append(el);
-    // 긴 안내는 읽을 시간을 더 준다 (1.7초 ~ 5초)
-    setTimeout(() => el.remove(), Math.min(5000, Math.max(1700, String(text).length * 90)));
+    // 긴 안내는 읽을 시간을 더 준다 (2.8초 ~ 6초 — 뮤즈 재검수: 판매·레벨업 토스트를 놓치기 쉬움). 누르면 바로 닫힌다
+    const ms = Math.min(6000, Math.max(2800, String(text).length * 110));
+    el.style.setProperty("--toast-ms", `${ms}ms`);
+    el.addEventListener("click", () => el.remove());
+    setTimeout(() => el.remove(), ms);
   }
 
   /**
@@ -1140,6 +1168,7 @@ function initTycoonV2() {
 
   let previousRating = null;
   function renderHud() {
+    flushPendingLevelUp();
     const season = SEASONS[state.seasonIndex % SEASONS.length];
     const h = Math.floor(state.minutes / 60) % 24;
     const min = Math.floor(state.minutes % 60 / 10) * 10;
@@ -1254,11 +1283,12 @@ function initTycoonV2() {
         if (!dirtyZoneId) dirtyZoneId = zid;
       } else if (ss.need === "repair") {
         repairCount += 1;
-        if (!repairSeat) repairSeat = sid;
+        if (!repairSeat && !staffHandlingSeat(state, sid, "repair")) repairSeat = sid;
       } else if (ss.need === "order") {
         orderCount += 1;
-        const cust = ss.occupantId ? state.customers?.find((c) => c.id === ss.occupantId) : null;
-        const w = (ss.vip ? 1000 : 0) + (100 - (cust?.sat ?? 70));
+        // 주문 칩은 가장 먼저 들어온 주문부터 (사용자 지적 12-06), 알바가 맡은 주문은 건너뛴다
+        if (staffHandlingSeat(state, sid, "order") || bossHoldsSeat(state, sid)) continue;
+        const w = ss.orderWaitSec || 0;
         if (w > bestOrderWeight) { bestOrderWeight = w; orderSeat = sid; }
       }
     }
@@ -1273,7 +1303,7 @@ function initTycoonV2() {
     { id: "repair", cls: "is-warn", ico: "wrench", label: (t) => `수리 ${t.repairCount}`, count: (t) => (t.repairSeat ? t.repairCount : 0),
       run: (t) => {
         const s = getSeatDef(t.repairSeat);
-        if (assignBossTask(state, { kind: "repair", seatId: t.repairSeat }).ok) { if (s) renderer.centerOn(s.x, s.y); playChime("tap"); }
+        if (bossTaskOrNotice({ kind: "repair", seatId: t.repairSeat }).ok) { if (s) renderer.centerOn(s.x, s.y); playChime("tap"); }
       } },
     { id: "order", cls: "is-peach", ico: "bowl", label: (t) => `주문 ${t.orderCount}`, count: (t) => (t.orderSeat ? t.orderCount : 0),
       run: (t) => { const s = getSeatDef(t.orderSeat); if (triggerOrderFlow(t.orderSeat)) { if (s) renderer.centerOn(s.x, s.y); } } },
@@ -1645,7 +1675,11 @@ function initTycoonV2() {
     chip.style.top = `${Math.round(cy - rootRect.top - 46)}px`;
     (rootEl || document.body).append(chip);
     furnChip = chip;
-    setTimeout(() => { if (furnChip === chip) { chip.remove(); furnChip = null; } }, 3500);
+    // 3.5초면 누르기 전에 사라졌다 (뮤즈 재검수 12-06). 다른 곳을 누르거나 10초가 지나면 닫는다
+    const close = () => { if (furnChip === chip) { chip.remove(); furnChip = null; } document.removeEventListener("pointerdown", outside, true); };
+    const outside = (e) => { if (!chip.contains(e.target)) close(); };
+    setTimeout(() => { if (furnChip === chip) document.addEventListener("pointerdown", outside, true); }, 0);
+    setTimeout(close, 10000);
   }
 
   function exitBuildMode() {
@@ -1887,10 +1921,24 @@ function initTycoonV2() {
     } else if (action === "browse" || action === "place") {
       const tray = mk("div", "tv2-build-tray");
       tray.setAttribute("aria-label", "가구 목록");
-      bar.append(buildCategoryChips(renderBuildBar, { furnitureOnly: true }));
-      for (const def of FURNITURE_CATALOG) {
+      // 마감재 칩도 하단 목록에 둔다 — 없으면 건설 시트에서 고른 마감재 선택이 전체로 돌아간다 (뮤즈 재검수 12-06)
+      bar.append(buildCategoryChips(renderBuildBar));
+      if (buildCategory === "finish") {
+        const swatch = (bg) => { const i = mk("i", "tv2-tray-swatch"); i.style.background = bg; return i; };
+        for (const st of FLOOR_STYLES) {
+          const b = mkBtn("", "", () => previewFinish(interiorArea, st.id));
+          b.append(swatch(SWATCH[st.id] || "#eee"), mk("span", null, `바닥 · ${st.name}`));
+          tray.append(b);
+        }
+        for (const st of WALL_STYLES) {
+          const b = mkBtn("", "", () => previewFinish(null, st.id));
+          b.append(swatch(WALL_SWATCH[st.id] || "#eee"), mk("span", null, `벽지 · ${st.name}`));
+          tray.append(b);
+        }
+      }
+      for (const def of buildCategory === "finish" ? [] : FURNITURE_CATALOG) {
         if (!isFurnitureUnlocked(state, def)) continue;
-        if (buildCategory !== "all" && buildCategory !== "finish" && furnitureCategory(def) !== buildCategory && def.id !== itemId) continue;
+        if (buildCategory !== "all" && furnitureCategory(def) !== buildCategory && def.id !== itemId) continue;
         const entry = mkBtn("", def.id === itemId ? "is-mint" : "", () => selectFurniture(def.id));
         const imgUrl = renderFurnitureDataUrl(def.id, { seasonIndex: state.seasonIndex || 0, w: 64, h: 48 });
         if (imgUrl) {
@@ -1907,7 +1955,7 @@ function initTycoonV2() {
       }
       bar.append(tray);
       tray.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      label.textContent = "놓을 가구를 고르거나 매장 가구를 누르세요";
+      label.textContent = buildCategory === "finish" ? "미리 볼 바닥재·벽지를 고르세요" : "놓을 가구를 고르거나 매장 가구를 누르세요";
     }
     const def = FURNITURE_CATALOG.find((f) => f.id === itemId);
     if (action === "place" || action === "move") {
@@ -2573,7 +2621,7 @@ function initTycoonV2() {
           const img = document.createElement("img");
           img.className = "tv2-podium-av";
           img.alt = "";
-          img.src = getCachedChibiDataUrl(rk.avatar || DEFAULT_AVATAR, { role: "boss", catBoss: false, framing: "full", w: 72, h: 84 }) || "";
+          img.src = getCachedChibiDataUrl(rk.avatar || DEFAULT_AVATAR, { role: "boss", catBoss: false, framing: "bust", w: 168, h: 168 }) || ""; // 상반신 확대 (뮤즈 재검수 12-06: 캐릭터가 작아 안 보임)
           const step = mk("div", "tv2-podium-step");
           step.append(mk("b", null, String(i + 1)), mk("span", null, rk.shop_name), mk("small", null, `${Number(rk.total_earned).toLocaleString("ko-KR")}G`));
           col.append(img, step);
@@ -4861,6 +4909,7 @@ function initTycoonV2() {
 
   function closeCookingMinigame() {
     if (cookSession?.pourTimer) clearInterval(cookSession.pourTimer);
+    if (state.boss) delete state.boss.cookingSeatId;
     cookSession = null;
     const wrap = document.getElementById("tv2-cook");
     if (wrap) wrap.hidden = true;
@@ -4949,6 +4998,7 @@ function initTycoonV2() {
 
     // Walk boss to open kitchen stove while cooking (A* pathfinding)
     assignBossMove(state, KITCHEN_ANCHOR.x, KITCHEN_ANCHOR.y);
+    state.boss.cookingSeatId = seatId; // 조리 중인 주문은 알바·셀프 조리대가 가로채지 않는다 (붓기 PERFECT 금액이 GOOD로 기록되던 원인)
     playChime("tap");
 
     stage.replaceChildren();
@@ -5223,9 +5273,24 @@ function initTycoonV2() {
     const tag = el.tagName;
     return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
   };
+  /** 알바가 이미 맡은 작업을 눌렀을 때 안내 (사용자 지시 12-06: 중복 처리 잠금) */
+  function staffBusyNotice(type, seatId) {
+    const name = STAFF_TYPES.find((t) => t.id === type)?.name || "알바";
+    const s = seatId ? getSeatDef(seatId) : null;
+    if (s) spawnFloat(s.x, s.y - 24, `${name}가 처리 중이에요`, "gold", "pin");
+    else spawnToast(`${name}가 처리 중이에요`, "pin");
+  }
+  function bossTaskOrNotice(task) {
+    const act = assignBossTask(state, task);
+    if (!act.ok && act.reason === "staff") staffBusyNotice(act.staff, task.seatId);
+    return act;
+  }
+
   function triggerOrderFlow(seatId) {
     const ss = state.seatStates[seatId];
     if (!ss || ss.need !== "order") return false;
+    const busy = staffHandlingSeat(state, seatId, "order");
+    if (busy) { staffBusyNotice(busy, seatId); return false; }
     // 이미 매점 조리대 바로 앞이면 즉시 조리 미니게임, 멀리 있으면 매점으로 먼저 이동
     if (Math.hypot(KITCHEN_ANCHOR.x - state.boss.x, KITCHEN_ANCHOR.y - state.boss.y) <= 44) {
       return startCookingMinigame(seatId);
@@ -5233,6 +5298,26 @@ function initTycoonV2() {
     const res = assignBossTask(state, { kind: "cook_order", seatId });
     if (res.ok) playChime("tap");
     return res.ok;
+  }
+
+  /**
+   * 구역 구매는 영업 준비 중에만, 그리고 같은 카드를 한 번 더 눌러야 산다 (사용자 제보 12-06: 서빙·청소하다 잘못 눌러 돈이 써짐).
+   * true 를 돌려주면 이번 탭에서 실제 구매를 진행한다.
+   */
+  let zoneBuyArm = null;
+  function confirmZoneBuy(zoneId, x, y) {
+    const z = ZONES.find((zz) => zz.id === zoneId);
+    if (!z) return false;
+    if (state.dayPhase === "open") {
+      spawnFloat(x, y, "구역 구매는 영업 준비 시간에 할 수 있어요", "gold", "lock");
+      return false;
+    }
+    const now = performance.now();
+    if (zoneBuyArm?.zoneId === zoneId && now - zoneBuyArm.at < 4000) { zoneBuyArm = null; return true; }
+    if (state.gold < z.cost) { zoneBuyArm = null; spawnFloat(x, y, "골드가 부족해요!", "heart"); return false; }
+    zoneBuyArm = { zoneId, at: now };
+    spawnFloat(x, y, `한 번 더 누르면 ${z.name} 구매 (${z.cost.toLocaleString("ko-KR")}G)`, "gold", "lock");
+    return false;
   }
 
   let lastNoTargetTip = 0;
@@ -5295,7 +5380,7 @@ function initTycoonV2() {
           return true;
         }
       }
-      const act = assignBossTask(state, { kind: target.taskKind, seatId: target.seatId });
+      const act = bossTaskOrNotice({ kind: target.taskKind, seatId: target.seatId });
       if (act.ok) playChime("tap");
       return act.ok;
     }
@@ -5304,6 +5389,7 @@ function initTycoonV2() {
       return true;
     }
     if (target.kind === "unlock-zone") {
+      if (!confirmZoneBuy(target.zoneId, target.x, target.y)) return false;
       const res = unlockZone(state, target.zoneId);
       if (res.ok) {
         flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
@@ -5669,7 +5755,7 @@ function initTycoonV2() {
       }
       const kind = ss?.need === "repair" ? "repair" : (ss?.dirty && !ss?.occupantId ? "clean" : null);
       if (kind) {
-        const act = assignBossTask(state, { kind, seatId: hit.seatId });
+        const act = bossTaskOrNotice({ kind, seatId: hit.seatId });
         if (act.ok) playChime("tap");
       }
       return;
@@ -5689,6 +5775,7 @@ function initTycoonV2() {
       return;
     }
     if (hit?.kind === "unlock-zone") {
+      if (!confirmZoneBuy(hit.zoneId, wx, wy)) return;
       const res = unlockZone(state, hit.zoneId);
       if (res.ok) {
         flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
@@ -6124,6 +6211,18 @@ function initTycoonV2() {
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
     {
+      version: "qa5c",
+      date: "2026-12-06",
+      title: "주문 순서 · 알바 중복 · 실수 구매 방지",
+      items: [
+        "[개선] 주문 말풍선에 접수 순번, 알바는 먼저 온 주문부터",
+        "[개선] 알바가 처리 중인 일은 잠금 표시, 영업 중엔 구역 구매 카드 숨김",
+        "[수정] 조리 중 주문을 알바가 가로채 PERFECT 금액이 깎이던 문제",
+        "[수정] 심야 미해금 심야 미션, 키오스크 2대, 모바일 소리 꺼짐",
+        "[개선] 옷별 몸통 실루엣, 레벨업·알림 오래 표시, 완료 버튼 정리",
+      ],
+    },
+    {
       version: "qa5b",
       date: "2026-12-05",
       title: "영업 속도 · 레벨업 · 꾸미기 개선",
@@ -6188,7 +6287,8 @@ function initTycoonV2() {
     let seenNote = "";
     try { seenNote = localStorage.getItem(NOTES_SEEN_KEY) || ""; } catch {}
     const seenIdx = notes.findIndex((n) => n.version === seenNote);
-    const isNew = (i) => (seenIdx < 0 ? i === 0 : i < seenIdx);
+    // 최신 버전은 언제 열어도 NEW (뮤즈 재검수 12-06: 전체 보기의 최신 항목에 배지가 없음), 안 본 버전도 NEW
+    const isNew = (i) => i === 0 || (seenIdx > 0 && i < seenIdx);
     const header = (n, i) => {
       const hdr = mk("span", "tv2-patch-head");
       hdr.append(mk("span", null, n.title || n.version));
@@ -6399,6 +6499,7 @@ function initTycoonV2() {
     hitTest: (clientX, clientY) => renderer.hitTest(clientX, clientY),
     project: (wx, wy, h = 0) => renderer.worldToScreen(wx, wy, h),
     openCook: startCookingMinigame,
+    enterBuild: (id) => enterBuildMode(id),
     resetAll: () => { localStorage.removeItem(CLEAN_FLAG); localStorage.removeItem(SAVE_KEY); },
     ready: () => true,
   };

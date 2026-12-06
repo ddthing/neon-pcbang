@@ -1,0 +1,65 @@
+// 뮤즈 재검수 12-06 + 사용자 제보 12-05~06 반영분
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createCleanState, assignBossTask, staffHandlingSeat, bossHoldsSeat, stepSimulation, hireOrUpgradeStaff } from "../public/tycoon-engine.mjs";
+import { rollQuests, questDef } from "../public/tycoon-quests.mjs";
+import { keepTodayQuests } from "../public/tycoon-save.mjs";
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+test("심야 영업을 열지 않았으면 심야 매출 미션이 나오지 않고, 남아 있던 것도 바뀐다", () => {
+  for (let day = 1; day <= 40; day += 1) {
+    assert.ok(!rollQuests(12, day).some(({ id }) => id === "g_night500"));
+  }
+  assert.ok([...Array(40).keys()].some((d) => rollQuests(12, d + 1, null, { night: true }).some(({ id }) => id === "g_night500")));
+  const s = createCleanState();
+  s.level = 12;
+  s.quests = [{ id: "g_night500", claimed: false }, { id: "g_net1200", claimed: false }, { id: "g_hot_game", claimed: false }];
+  const next = keepTodayQuests(s);
+  assert.equal(next.length, 3);
+  assert.ok(!next.some((q) => q.id === "g_night500"));
+  assert.ok(next.every((q) => questDef(q.id)));
+});
+
+test("알바가 맡은 주문·청소는 사장이 잡지 못하고, 사장이 조리 중인 주문은 알바가 가로채지 않는다", () => {
+  const s = createCleanState();
+  s.gold = 5000;
+  hireOrUpgradeStaff(s, "cat_server");
+  s.customers = [{ id: "c1", seatId: "st-0", state: "sitting", sat: 80, elapsed: 1, stayDuration: 40, game: "aos" }];
+  s.seatStates["st-0"] = { occupantId: "c1", need: "order", recipeId: "cup_ramen", vip: false, orderWaitSec: 3 };
+  // 사장님이 조리 미니게임 중이면 알바는 다른 일을 찾는다
+  s.boss.cookingSeatId = "st-0";
+  assert.ok(bossHoldsSeat(s, "st-0"));
+  stepSimulation(s, 0.1, 1000);
+  assert.notEqual(s.staffEntities[0].targetSeatId, "st-0");
+  // 조리가 끝나면 알바가 맡고, 이제 사장님은 그 주문을 잡을 수 없다
+  delete s.boss.cookingSeatId;
+  stepSimulation(s, 0.1, 1100);
+  assert.equal(s.staffEntities[0].targetSeatId, "st-0");
+  assert.equal(staffHandlingSeat(s, "st-0", "order"), "cat_server");
+  const res = assignBossTask(s, { kind: "cook_order", seatId: "st-0" });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, "staff");
+});
+
+test("UI: 주문 순번·잠금 표시, 구역 구매 2단 확인, 키오스크 중복 제거, 팝업 대기열, 모바일 오디오 복구", () => {
+  const ui = read("public/tycoon-v2.js");
+  const r = read("public/tycoon-renderer.js");
+  const css = read("public/tycoon-v2.css");
+  assert.match(r, /tv3-order-no/);
+  assert.match(r, /알바 처리 중/);
+  assert.match(r, /state\.dayPhase === "open" \? \[\] : ZONES/, "영업 중에는 구역 구매 카드 숨김");
+  assert.match(ui, /function confirmZoneBuy\(/);
+  assert.match(ui, /state\.boss\.cookingSeatId = seatId/);
+  assert.match(ui, /function staffBusyNotice\(/);
+  assert.match(ui, /pendingLevelUp/);
+  assert.match(ui, /--toast-ms/);
+  assert.match(css, /animation: tv2-toast-in var\(--toast-ms/);
+  assert.match(ui, /function ensureAudio\(\)/);
+  assert.match(ui, /audioCtx\.state !== "running"/);
+  assert.match(r, /const OUTFIT_SHAPE = \{/);
+  assert.match(r, /if \(!valid\) b\.add\("box", "ghost", "#EB7680"/);
+  assert.match(css, /\.tv2-build-actions \{ display: grid; grid-auto-flow: column/);
+  assert.match(ui, /const isNew = \(i\) => i === 0/);
+});
