@@ -1527,12 +1527,18 @@ function barStool(b, x, z, seat = PALETTE.pink, pick = null) {
 }
 function snackLoungeA(b, pick) {
   const x0 = 604, x1 = 776, y0 = 314, y1 = 444;
-  const cx = SX((x0 + x1) / 2), cz = SZ((y0 + y1) / 2);
-  // 매점과 같은 톤의 바닥 깔개 (매점 카운터까지 이어 보이게 아래로 조금 더)
-  b.add("box", "std", "#F6E6DA", cx, 0.012, cz + 0.4, (x1 - x0) / TILE, 0.01, (y1 - y0) / TILE + 0.8, 0, 0, 0, pick);
-  for (let i = 0; i < 5; i++) b.add("box", "std", "#EFD6C6", cx, 0.016, SZ(y0) + 0.9 + i * 1.75, (x1 - x0) / TILE - 0.3, 0.008, 0.06, 0, 0, 0, pick);
+  // 바닥: 매점 앞 통로(스타터존 아래 ~ 커플존 입구)까지 한 장으로 깔아 매점·픽업 대기·먹자리를 한 공간으로 묶는다.
+  //   ㄱ자 = 가로띠(매점 카운터 위, y 420~448) + 세로판(커플존 아래, x 592~776 · y 306~448). 기존 셀프바 선반(y 456~)은 덮지 않는다.
+  const cx = SX((x0 + x1) / 2);
+  const floorRect = (ax0, ay0, ax1, ay1, hex, y = 0.012) =>
+    b.add("box", "std", hex, SX((ax0 + ax1) / 2), y, SZ((ay0 + ay1) / 2), (ax1 - ax0) / TILE, 0.01, (ay1 - ay0) / TILE, 0, 0, 0, pick);
+  floorRect(464, 420, 592, 448, "#F6E6DA");
+  floorRect(592, 306, 776, 448, "#F6E6DA");
+  // 걸어 다니는 길은 한 톤 진한 러너로 표시 (입구 쪽 → 커플존 입구). 이 위에는 가구를 두지 않는다.
+  floorRect(464, 428, 612, 442, "#EFD6C6", 0.016);
+  floorRect(598, 306, 612, 442, "#EFD6C6", 0.016);
   // 커플존 아래 벽을 따라 바 테이블 (우드 상판 + 파스텔 앞판) + 스툴 5개
-  const barZ = SZ(y0 + 14), barW = (x1 - x0 - 24) / TILE;
+  const barZ = SZ(y0 + 30), barW = (x1 - x0 - 24) / TILE;
   softShadow(b, cx, barZ, barW + 0.3, 1.0);
   b.add("box", "std", PALETTE.peach || "#F6C9A8", cx, 0.5, barZ, barW, 1.0, 0.55, 0, 0, 0, pick);
   b.add("box", "std", PALETTE.woodWarm, cx, 1.04, barZ + 0.05, barW + 0.2, 0.09, 0.8, 0, 0, 0, pick);
@@ -1545,7 +1551,7 @@ function snackLoungeA(b, pick) {
   }
   for (const lx of [x0 + 50, (x0 + x1) / 2, x1 - 50]) pendantLamp(b, SX(lx), barZ + 0.1, 2.6);
   // 가운데 높은 원형 테이블 2개 + 스툴
-  for (const [tx, ty] of [[648, 400], [730, 400]]) {
+  for (const [tx, ty] of [[656, 404], [736, 404]]) {
     const x = SX(tx), z = SZ(ty);
     softShadow(b, x, z, 1.1, 1.1, 0.02);
     b.add("cyl", "std", "#B58A68", x, 0.45, z, 0.12, 0.9, 0.12, 0, 0, 0, pick);
@@ -1555,8 +1561,8 @@ function snackLoungeA(b, pick) {
     barStool(b, x - 0.75, z, PALETTE.butter, pick);
     barStool(b, x + 0.75, z, PALETTE.lavender, pick);
   }
-  // 스타터 홀과의 경계: 낮은 화분 줄
-  for (let i = 0; i < 4; i++) plant(b, SX(600), SZ(y0 + 20 + i * 34), 0.7, false, pick);
+  // 화분은 통로를 막지 않게 바깥 모서리에만
+  plant(b, SX(x1 - 8), SZ(y1 - 4), 0.7, false, pick);
 }
 
 function pendantLamp(b, x, z, h = 2.9) {
