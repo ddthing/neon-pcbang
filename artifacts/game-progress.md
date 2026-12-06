@@ -2,14 +2,14 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
-**▶ 12-06 밤: 베타 모집 준비 — 데이터 초기화 장치 + 옛 테스트 코드 회수 (브랜치 `feat/beta-reset-device-and-invites`)**
-- **서버 초기화 (`drizzle/0013_beta_play_reset.sql`)**: 플레이 기록 테이블 11종(`cafe_tycoon_saves`, `cafe_device_links`, `cafe_device_link_attempts`, `cafe_board_posts`, `cafe_leaderboard`, `cafe_pvp_matches`, `cafe_orders`, `cafe_visitors`, `cafe_loyalty`, `cafe_chat_messages`, `cafe_chat_rate_limits`)을 비우고 `cafe_tycoon_meta.play_reset_at`에 초기화 시각(ms) 기록. 초대·관리자 테이블(`invite_*`) 미변경.
-- **옛 테스트 코드·세션 회수 (`drizzle/0014_beta_revoke_test_invites.sql`)**: 미회수 `invite_codes.revoked_at` 일괄 채움 + `invite_sessions`의 `role = 'user'` 세션 정리(관리자 세션·`invite_settings` 유지, `lib/invite-gate.ts` 미수정). **배포 시 기존 테스터(뮤즈 포함)는 새 초대코드가 필요함.**
-- **기기 초기화 연동 (`lib/cafe-tycoon.mjs`, `public/tycoon-cloud.mjs`, `public/tycoon-v2.js`, `public/tycoon-v2.css`)**: `loadServerResetAt()` + API(`GET`/`load`/`peek`/`reset`/`save`) 응답 `resetAt` 포함 및 초기화 미반영 구 탭 저장 `409 reset` 차단(`newShop: true` 개업 첫 저장 허용), `ensureTycoonTable()` 동시 호출 `initializingDbs` 단일화. 클라이언트는 `SERVER_RESET_AT_KEY`·`shouldResetLocalForServer`로 구 로컬 저장 삭제(미니게임 키 4종 포함) 후 자동 새로고침하고 1회 안내 토스트 + `#tv2-beta-reset-banner` 표시. 부수 수정: `tick()` 8초 자동 저장에 `!rootEl?.classList.contains("is-pregame")` 가드 추가(개업 화면 8초 체류 시 기본 매장 자동 저장 버그 수정).
-- **검증**: `node --test tests/*.test.mjs` **363/363** 통과(신규 `tests/tycoon-beta-reset.test.mjs` 5건 포함) + 로컬 2단계 실사(`127.0.0.1:8794`)에서 개업→`0013+0014` 적용→자동 초기화·1회 배너→8.5초 경과 재접속 유지→신규 매장 영구 유지 확인.
-
-**▶ 12-06 밤: 하단 탭 이름 불일치 수정 (브랜치 `fix/dock-tab-snack-label`)**
-- `app/cafe.html` 하단 5탭 두 번째 버튼(`data-tab="menu"`) 라벨을 `'손님'` → `'매점'`으로 변경하고 `tests/tycoon-qa5d.test.mjs` 단언을 함께 갱신함. 베타 초기화 브랜치(`feat/beta-reset-device-and-invites`)와 분리해 독립 배포 가능.
+**▶ 12-06 밤: 베타 모집 준비 통합 배포 완료 (`main` 병합·운영 배포)**
+- **베타 초기화 + 옛 테스트 코드 회수 (`feat/beta-reset-device-and-invites`)**:
+  - **서버 초기화 (`drizzle/0013_beta_play_reset.sql`)**: 플레이 기록 테이블 11종(`cafe_tycoon_saves`, `cafe_device_links`, `cafe_device_link_attempts`, `cafe_board_posts`, `cafe_leaderboard`, `cafe_pvp_matches`, `cafe_orders`, `cafe_visitors`, `cafe_loyalty`, `cafe_chat_messages`, `cafe_chat_rate_limits`)을 비우고 `cafe_tycoon_meta.play_reset_at`에 초기화 시각(ms) 기록. 초대·관리자 테이블(`invite_*`) 미변경.
+  - **옛 테스트 코드·세션 회수 (`drizzle/0014_beta_revoke_test_invites.sql`)**: 미회수 `invite_codes.revoked_at` 일괄 채움 + `invite_sessions`의 `role = 'user'` 세션 정리(관리자 세션·`invite_settings` 유지). **운영 반영으로 기존 테스터(뮤즈 포함)는 새 초대코드가 필요함.**
+  - **기기 초기화 연동 (`lib/cafe-tycoon.mjs`, `public/tycoon-cloud.mjs`, `public/tycoon-v2.js`, `public/tycoon-v2.css`)**: `loadServerResetAt()` + API(`GET`/`load`/`peek`/`reset`/`save`) 응답 `resetAt` 포함 및 초기화 미반영 구 탭 저장 `409 reset` 차단(`newShop: true` 개업 첫 저장 허용), `ensureTycoonTable()` 동시 호출 `initializingDbs` 단일화. 클라이언트는 `SERVER_RESET_AT_KEY`·`shouldResetLocalForServer`로 구 로컬 저장 삭제(미니게임 키 4종 포함) 후 자동 새로고침하고 1회 안내 토스트 + `#tv2-beta-reset-banner` 표시. `tick()` 8초 자동 저장에 `!rootEl?.classList.contains("is-pregame")` 가드 추가.
+- **하단 탭 이름 불일치 수정 (`fix/dock-tab-snack-label`)**: `app/cafe.html` 하단 5탭 두 번째 버튼(`data-tab="menu"`) 라벨 `'손님'` → `'매점'` 변경 및 `tests/tycoon-qa5d.test.mjs` 갱신.
+- **관리 화면 초대코드 개별·일괄 삭제 (`feat/admin-invite-delete`)**: `lib/invite-gate.ts` `adminPanel`에 행별 `삭제`(`POST /auth/invite-delete`) 및 `발급 목록 일괄 삭제`(`POST /auth/invite-purge`, `scope=closed|all`, 확인 체크 필수) 추가. D1 외래키 순서(`invite_sessions` → `invite_code_vault` → `invite_codes`)로 `db.batch` 삭제, 관리자 세션·`invite_settings` 유지. `tests/invite-gate.test.mjs` 외래키 테스트 추가.
+- **통합 검증**: `node --test tests/*.test.mjs` **364/364** 통과(신규 `tycoon-beta-reset` 5건 + `invite-gate` 삭제 테스트 1건 포함).
 
 **▶ 12-06 밤: 초대 페이지 정비 (베타 모집 준비)**
 - 입장 화면(`lib/invite-gate.ts` `entryDocument`·`invitePage`, `public/invite-entry.css`): 옛 2D 픽셀 배경 `pcbang-cozy-hall.png`(2.5MB, 흡연구역 표지) 삭제 → 3D 매장 캡처 `public/invite-hall-3d.webp`(117KB). 스타일 가이드 톤 플로팅 카드.
