@@ -847,9 +847,12 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   padding: 6px;
   border-radius: var(--radius-pill);
   display: inline-grid;
-  grid-template-columns: repeat(5, minmax(64px, auto));
+  /* 5칸 같은 폭 (예전 7칸 격자에 5탭만 남아 한쪽으로 쏠리고 칸 폭도 제각각이었다 — 사용자 지적 12-06) */
+  grid-template-columns: repeat(5, 84px);
+  justify-content: center;
   gap: 4px;
 }
+.tv2-dock .tv2-tab { justify-content: center; }
 .tv2-dock:has([aria-selected="true"]) { z-index: calc(var(--z-modal-backdrop) + 1); }
 .tv2-tab {
   position: relative;
