@@ -1659,6 +1659,7 @@ function initTycoonV2() {
   function closeSheet() {
     idleChibi?.stop();
     activeTab = null;
+    lastSheetView = "";
     document.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-selected", "false"));
     idleChibi?.stop();
     const sheet = document.getElementById("tv2-sheet");
@@ -2357,8 +2358,10 @@ function initTycoonV2() {
       const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), state.activeFloor === 2);
       decoBtn.dataset.guide = "decor";
       const adEntryBtn = mkBtn("광고 보고 혜택", "", () => { activeTab = null; openSheet("ads"); });
+      setIconLabel(decoBtn, "build", "꾸미기");
+      setIconLabel(adEntryBtn, "gift", "광고 보고 혜택");
       const topBuildRow = document.createElement("div");
-      topBuildRow.className = "tv2-row";
+      topBuildRow.className = "tv2-build-top"; // 필터 칩이 아니라 실행 버튼 — 칩 줄과 모양을 구분한다
       topBuildRow.append(decoBtn, adEntryBtn);
       body.append(topBuildRow, buildCategoryChips(renderSheet));
       if (showCat("facility")) {
@@ -3183,7 +3186,16 @@ function initTycoonV2() {
         mk("h3", "tv2-section-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);
+    // 보는 화면(탭·필터)이 바뀌었을 때만 내용이 살짝 올라오며 바뀐다. 구매 등으로 같은 화면을 다시 그릴 때는 그대로 둔다
+    const viewKey = [activeTab, buildCategory, achvFilter, dressroomCat, interiorArea].join("|");
+    if (viewKey !== lastSheetView) {
+      body.classList.remove("is-swap");
+      void body.offsetWidth;
+      body.classList.add("is-swap");
+    }
+    lastSheetView = viewKey;
   }
+  let lastSheetView = "";
 
   // ══════════ 기기 연결 코드 (폰·PC 이어하기) ══════════
   function stopLinkTimer() {

@@ -2935,7 +2935,6 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-menu-sales-list b { text-align: right; }
 
 /* 하단 5탭 묶음의 화면 전환 칩 (가게: 배치·경영 / 게시판: 이웃·랭킹·업적) */
-.tv2-subtabs { position: sticky; top: 0; z-index: 2; margin: -2px 0 10px; padding: 4px 0 6px; background: var(--hud-surface-solid); }
 .tv2-subtabs .tv2-btn { position: relative; }
 .tv2-subtabs .tv2-tab-badge { position: static; margin-left: 4px; }
 .tv2-ctrl-row #tv2-view-btn[aria-pressed="true"] { background: var(--hud-active-bg); color: var(--hud-active-ink); }
@@ -3001,4 +3000,57 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 /* 아주 좁은 폰(≤360px): 보조 기능인 보기 모드 버튼은 숨기고 배속·마감 버튼 자리를 지킨다 */
 @media (max-width: 360px) {
   .tv2-ctrl-row #tv2-view-btn { display: none; }
+}
+
+/* ═════════ 12-06 탭·필터 정리 + 화면 전환 모션 ═════════ */
+/* 하단 탭 안 화면 전환(배치·경영 / 이웃·랭킹·업적)은 세그먼트 — 아래 필터 칩(검정 알약)과 모양을 구분한다.
+   트랙 자체가 불투명이라 스크롤해도 뒤 내용이 비치지 않는다 (예전 반투명 띠가 밝게 겹쳐 보였음) */
+.tv2-subtabs {
+  position: sticky; top: 0; z-index: 3;
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px;
+  margin: -4px 0 2px; padding: 3px;
+  border-radius: var(--radius-pill);
+  background: #ECE7E0;
+  box-shadow: 0 6px 10px -8px rgba(35, 33, 31, 0.25);
+}
+.tv2-subtabs .tv2-btn,
+.tv2-subtabs .tv2-btn.is-mint {
+  min-height: 32px; padding: 4px 10px;
+  border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--ink-muted); font-weight: 600;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+.tv2-subtabs .tv2-btn:hover:not(:disabled) { background: rgba(255, 253, 249, 0.55); color: var(--ink-primary); }
+.tv2-subtabs .tv2-btn.is-mint,
+.tv2-subtabs .tv2-btn.is-mint:hover:not(:disabled) {
+  background: #fffdf9; color: #23211f;
+  box-shadow: 0 1px 3px rgba(35, 33, 31, 0.16), 0 0 0 1px rgba(35, 33, 31, 0.04);
+}
+/* 가게 탭 맨 위 실행 버튼 두 개: 반반 폭, 칩보다 크게 */
+.tv2-build-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tv2-build-top .tv2-btn { width: 100%; min-height: 40px; font-weight: 600; }
+/* 필터 칩은 한 단계 작게 — 세그먼트 > 실행 버튼 > 필터 칩 순으로 위계 */
+.tv2-build-cats .tv2-btn { min-height: 30px; padding: 4px 11px; }
+.tv2-sheet-body > .tv2-chips .tv2-chip { min-height: 30px; }
+/* 화면(탭·필터)이 바뀔 때 내용이 위에서부터 차례로 살짝 올라온다 */
+@keyframes tv2-swap-in { from { opacity: 0; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
+.tv2-sheet-body.is-swap > :not(.tv2-subtabs) { animation: tv2-swap-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.tv2-sheet-body.is-swap > :nth-child(2) { animation-delay: 20ms; }
+.tv2-sheet-body.is-swap > :nth-child(3) { animation-delay: 40ms; }
+.tv2-sheet-body.is-swap > :nth-child(4) { animation-delay: 60ms; }
+.tv2-sheet-body.is-swap > :nth-child(5) { animation-delay: 80ms; }
+.tv2-sheet-body.is-swap > :nth-child(n+6) { animation-delay: 100ms; }
+/* 카드 목록(가구·직원·업적·메뉴 카드)은 카드 단위로도 차례로 */
+.tv2-sheet-body.is-swap :is(.tv2-grid, .tv2-dr-grid, .tv2-arcade-grid) > * { animation: tv2-swap-in 240ms cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.tv2-sheet-body.is-swap :is(.tv2-grid, .tv2-dr-grid, .tv2-arcade-grid) > :nth-child(n+2) { animation-delay: 40ms; }
+.tv2-sheet-body.is-swap :is(.tv2-grid, .tv2-dr-grid, .tv2-arcade-grid) > :nth-child(n+4) { animation-delay: 80ms; }
+.tv2-sheet-body.is-swap :is(.tv2-grid, .tv2-dr-grid, .tv2-arcade-grid) > :nth-child(n+7) { animation-delay: 120ms; }
+/* 카드: 마우스를 올리면 살짝 떠오른다 (터치 기기 제외) */
+@media (hover: hover) {
+  .tv2-sheet-body .tv2-item-card { transition: transform 160ms ease, box-shadow 160ms ease; }
+  .tv2-sheet-body .tv2-item-card:hover { transform: translateY(-2px); box-shadow: 0 6px 14px -8px rgba(35, 33, 31, 0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv2-sheet-body.is-swap > *, .tv2-sheet-body.is-swap :is(.tv2-grid, .tv2-dr-grid, .tv2-arcade-grid) > * { animation: none; }
+  .tv2-sheet-body .tv2-item-card:hover { transform: none; }
 }
