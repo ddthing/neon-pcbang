@@ -21,7 +21,7 @@ import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, COUNTER_CHECKOUT_POINT, KIOSK_POINT,
   ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, bossSkin, hasAutoCheckout,
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, isFloor2Unlocked, STOVE_POINT,
-  activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel,
+  activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel, LAYOUT_B, LAYOUT_B_SHIFT,
 } from "./tycoon-engine.mjs";
 import { floorOf, wallOf } from "./tycoon-interior.mjs";
 import { furnitureFootprint, furnitureRotation } from "./tycoon-pathfind.mjs";
@@ -841,7 +841,7 @@ const SZ = (y) => (y - WORLD_H / 2) / TILE;
 const DIR_YAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
 
 /** 5인 길드 원형 테이블 (월드 px 중심 · 씬 반지름). 엔진의 길드 책상 사각형은 서로 겹쳐서 원형 배치로 다시 그린다 */
-export const GUILD_TABLE = Object.freeze({ x: 298, y: 298, r: 2.5 });
+export const GUILD_TABLE = Object.freeze({ x: 298 + (LAYOUT_B_SHIFT.guild?.dx || 0), y: 298 + (LAYOUT_B_SHIFT.guild?.dy || 0), r: 2.5 });
 
 /** 좌석 하나의 책상·모니터·의자 배치 (순수 함수, 모듈 로드 시 1회 계산) */
 export function seatLayout(seat) {
@@ -1518,7 +1518,7 @@ function glassFridge(b, x, z, ry = 0, pick = null) {
  * [시안 A · 12-06] 매점 앞 먹자리(셀프바): 커플존 아래 빈 바닥을 매점의 연장으로 쓴다. ?snack_a=1 일 때만 그린다.
  * 커플존 아래 벽을 따라 바 테이블+스툴, 가운데 높은 원형 테이블 2개, 매점 바닥 톤 깔개, 스타터 홀과의 화분 경계.
  */
-const SNACK_LOUNGE_A = typeof location !== "undefined" && /[?&]snack_a=1\b/.test(location.search || "");
+const SNACK_LOUNGE_A = LAYOUT_B || (typeof location !== "undefined" && /[?&]snack_a=1\b/.test(location.search || ""));
 function barStool(b, x, z, seat = PALETTE.pink, pick = null) {
   softShadow(b, x, z, 0.5, 0.5, 0.02);
   b.add("cyl", "std", "#B58A68", x, 0.3, z, 0.07, 0.6, 0.07, 0, 0, 0, pick);
@@ -1526,19 +1526,23 @@ function barStool(b, x, z, seat = PALETTE.pink, pick = null) {
   b.add("cyl", "plush", seat, x, 0.66, z, 0.42, 0.13, 0.42, 0, 0, 0, pick);
 }
 function snackLoungeA(b, pick) {
-  const x0 = 604, x1 = 776, y0 = 314, y1 = 444;
-  // 바닥: 매점 앞 통로(스타터존 아래 ~ 커플존 입구)까지 한 장으로 깔아 매점·픽업 대기·먹자리를 한 공간으로 묶는다.
-  //   ㄱ자 = 가로띠(매점 카운터 위, y 420~448) + 세로판(커플존 아래, x 592~776 · y 306~448). 기존 셀프바 선반(y 456~)은 덮지 않는다.
+  // 시안 B(통로 2칸 통일)에서는 먹자리도 2칸 통로로 둘러싸인 칸(x 624~784 · y 336~448)에 맞춘다
+  const x0 = LAYOUT_B ? 624 : 604, x1 = LAYOUT_B ? 784 : 776, y0 = LAYOUT_B ? 336 : 314, y1 = LAYOUT_B ? 448 : 444;
   const cx = SX((x0 + x1) / 2);
   const floorRect = (ax0, ay0, ax1, ay1, hex, y = 0.012) =>
     b.add("box", "std", hex, SX((ax0 + ax1) / 2), y, SZ((ay0 + ay1) / 2), (ax1 - ax0) / TILE, 0.01, (ay1 - ay0) / TILE, 0, 0, 0, pick);
-  floorRect(464, 420, 592, 448, "#F6E6DA");
-  floorRect(592, 306, 776, 448, "#F6E6DA");
-  // 걸어 다니는 길은 한 톤 진한 러너로 표시 (입구 쪽 → 커플존 입구). 이 위에는 가구를 두지 않는다.
-  floorRect(464, 428, 612, 442, "#EFD6C6", 0.016);
-  floorRect(598, 306, 612, 442, "#EFD6C6", 0.016);
+  if (LAYOUT_B) {
+    floorRect(x0, y0, x1, y1, "#F6E6DA");
+  } else {
+    // 바닥: 매점 앞 통로(스타터존 아래 ~ 커플존 입구)까지 한 장으로 깔아 매점·픽업 대기·먹자리를 한 공간으로 묶는다.
+    floorRect(464, 420, 592, 448, "#F6E6DA");
+    floorRect(592, 306, 776, 448, "#F6E6DA");
+    // 걸어 다니는 길은 한 톤 진한 러너로 표시 (입구 쪽 → 커플존 입구). 이 위에는 가구를 두지 않는다.
+    floorRect(464, 428, 612, 442, "#EFD6C6", 0.016);
+    floorRect(598, 306, 612, 442, "#EFD6C6", 0.016);
+  }
   // 커플존 아래 벽을 따라 바 테이블 (우드 상판 + 파스텔 앞판) + 스툴 5개
-  const barZ = SZ(y0 + 30), barW = (x1 - x0 - 24) / TILE;
+  const barZ = SZ(y0 + (LAYOUT_B ? 16 : 30)), barW = (x1 - x0 - 24) / TILE;
   softShadow(b, cx, barZ, barW + 0.3, 1.0);
   b.add("box", "std", PALETTE.peach || "#F6C9A8", cx, 0.5, barZ, barW, 1.0, 0.55, 0, 0, 0, pick);
   b.add("box", "std", PALETTE.woodWarm, cx, 1.04, barZ + 0.05, barW + 0.2, 0.09, 0.8, 0, 0, 0, pick);
@@ -1551,7 +1555,7 @@ function snackLoungeA(b, pick) {
   }
   for (const lx of [x0 + 50, (x0 + x1) / 2, x1 - 50]) pendantLamp(b, SX(lx), barZ + 0.1, 2.6);
   // 가운데 높은 원형 테이블 2개 + 스툴
-  for (const [tx, ty] of [[656, 404], [736, 404]]) {
+  for (const [tx, ty] of LAYOUT_B ? [[672, 412], [752, 412]] : [[656, 404], [736, 404]]) {
     const x = SX(tx), z = SZ(ty);
     softShadow(b, x, z, 1.1, 1.1, 0.02);
     b.add("cyl", "std", "#B58A68", x, 0.45, z, 0.12, 0.9, 0.12, 0, 0, 0, pick);
@@ -4542,7 +4546,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const sz = fz ? s.z1 + 0.18 : (s.z0 + s.z1) / 2 - 0.5;
         badge(`nb:${s.id}`, "tv3-neighbor-sign", `<span>${esc(sl.label)}</span>`, sx, 2.78, sz, { optional: true });
       }
-      if (SNACK_LOUNGE_A) badge("snackA", "tv3-label", "<span>매점 먹자리 · 셀프바</span>", SX(690), 2.2, SZ(372), { optional: true });
+      if (SNACK_LOUNGE_A) badge("snackA", "tv3-label", "<span>매점 먹자리 · 셀프바</span>", SX(LAYOUT_B ? 704 : 690), 2.2, SZ(LAYOUT_B ? 390 : 372), { optional: true });
       badge("snack", "tv3-label is-gold", "<span>매점 · SNACK</span>", SX(COUNTER_BOX.x + 124), 2.6, SZ(COUNTER_BOX.y), { optional: true });
       badge("arcade", "tv3-label", `${ico("joystick")}<span>휴식 오락기</span>`, SX(235), 2.2, SZ(522), { optional: true, click: ARCADE_PICK });
       // 길 건너 경쟁점 (입구 왼쪽 길가). 1초에 한 번만 다시 계산한다

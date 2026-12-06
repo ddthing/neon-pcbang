@@ -180,6 +180,34 @@ export const ZONES = [
   },
 ];
 
+/**
+ * [시안 B · 12-06] 구역 사이 통로를 전부 2칸(32px)으로 통일하고 경계를 16px 바닥 칸에 맞춘 배치.
+ * ?layout_b=1 일 때만 적용(브라우저 전용). 좌석은 구역 원점 이동량만큼 같이 옮긴다. 저장 데이터는 건드리지 않는다.
+ */
+export const LAYOUT_B = typeof location !== "undefined" && /[?&]layout_b=1\b/.test(location.search || "");
+export const LAYOUT_B_RECTS = {
+  solo: { x: 16, y: 64, w: 176, h: 240 },
+  island: { x: 224, y: 64, w: 368, h: 128 },
+  couple: { x: 624, y: 64, w: 160, h: 240 },
+  guild: { x: 224, y: 224, w: 160, h: 160 },
+  starter: { x: 416, y: 224, w: 176, h: 192 },
+  vip: { x: 16, y: 336, w: 176, h: 192 },
+};
+/** 구역 원점 이동량 (렌더러의 고정 소품 위치 보정용) */
+export const LAYOUT_B_SHIFT = {};
+if (LAYOUT_B) {
+  for (const z of ZONES) {
+    const r = LAYOUT_B_RECTS[z.id];
+    if (!r) continue;
+    const dx = r.x - z.rect.x, dy = r.y - z.rect.y;
+    LAYOUT_B_SHIFT[z.id] = { dx, dy };
+    const mv = (st) => { st.x += dx; st.y += dy; if (st.deskX != null) { st.deskX += dx; st.deskY += dy; } };
+    z.seats.forEach(mv);
+    (z.extraSeats || []).forEach(mv);
+    z.rect = { ...r };
+  }
+}
+
 export const FURNITURE_CATALOG = [
   { id: "bear_rug", name: "곰돌이 러그", category: "rug", cost: 60, decor: 8, w: 2, h: 2, desc: "바닥 아무 곳에나 놓을 수 있는 포근한 곰돌이 러그" },
   { id: "heart_rug", name: "하트 러그", category: "rug", cost: 75, decor: 10, w: 2, h: 2, desc: "사랑스러운 베이비 핑크 하트 러그" },
