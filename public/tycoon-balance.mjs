@@ -98,7 +98,8 @@ export const BALANCE = Object.freeze({
   // ── 소음 ──────────────────────────────────────────────
   noise: {
     emit: { starter: 2, solo: 0, couple: 1, guild: 5, island: 4, vip: 3 },
-    tol: { starter: 6, solo: 1, couple: 3, guild: 6, island: 6, vip: 3 },
+    // 1인 부스 허용 1 → 2 (12-07): 시끄러운 세 구역에 둘러싸여 파티션 두 겹으로도 못 막던 구조 완화
+    tol: { starter: 6, solo: 2, couple: 3, guild: 6, island: 6, vip: 3 },
     falloffPx: 240,
     crowdMin: 3, crowdMult: 1.5, // 길드 3명 이상 = 보이스챗
     satPerHourPerExcess: 4,

@@ -419,7 +419,8 @@ test("Phase 1 v3 saves load with Phase 2 defaults", () => {
 
 test("balance: in a busy late-game shop, partitions pay for themselves and cut complaints", () => {
   // v4 부터 손님마다 하는 게임(체류·소음·민감도)이 달라 시드 하나의 순이익은 ±수백 G 흔들린다.
-  // 그래서 시드 8개를 합쳐서 본다: 파티션 쪽이 순이익 합계가 높고, 불만은 20% 넘게 줄고, 1인 부스 만족도는 +5 이상.
+  // 그래서 시드 8개를 합쳐서 본다: 파티션 쪽이 순이익 합계가 높고, 불만은 20% 넘게 줄고, 1인 부스 만족도는 +3 이상.
+  // (12-07 1인 부스 허용 소음 1 → 2: 파티션 없이도 덜 괴로워져 차이가 +5 → 약 +3.4로 줄었다)
   const sum = { offNet: 0, onNet: 0, offC: 0, onC: 0, offSat: 0, onSat: 0 };
   const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
   for (const seed of seeds) {
@@ -432,7 +433,7 @@ test("balance: in a busy late-game shop, partitions pay for themselves and cut c
   // 설계 목표: 바쁜 매장에서 파티션이 순이익 +6~10% (complaintFeeMult 0.6 · absorb 0.45 · 후반 PC Lv.2~3 기준 실측 +9.4%)
   assert.ok(sum.onNet >= sum.offNet * 1.05, `net ${sum.onNet} >= ${sum.offNet} × 1.05`);
   assert.ok(sum.onC < sum.offC * 0.8, `complaints ${sum.onC} vs ${sum.offC}`);
-  assert.ok(sum.onSat / seeds.length >= sum.offSat / seeds.length + 5, `solo sat ${sum.onSat} vs ${sum.offSat}`);
+  assert.ok(sum.onSat / seeds.length >= sum.offSat / seeds.length + 3, `solo sat ${sum.onSat} vs ${sum.offSat}`);
 });
 
 test("Phase 2 modules contain no system emoji", () => {

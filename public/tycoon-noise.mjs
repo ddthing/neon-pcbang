@@ -79,6 +79,40 @@ export function zonesWithPartitions(state) {
   return set;
 }
 
+const ZONE_SHORT = { starter: "스타터", guild: "길드", couple: "커플존", solo: "1인 부스", island: "아일랜드", vip: "VIP" };
+
+/**
+ * 파티션을 (tx, ty, rot)에 놓으면 어느 구역 사이의 소음 길목을 막는지. 꾸미기 모드 안내용.
+ * 소음은 두 구역 중심을 잇는 선분 위에 있는 파티션만 흡수한다. 시끄러운 쪽이 있는 짝만, 막는 양이 큰 순서.
+ * → [{ from, to, label, absorb }]  (흡수 가구가 아니거나 길목이 아니면 빈 배열)
+ */
+export function partitionPaths(state, itemId, tx, ty, rot = 0) {
+  const def = getFurnitureDef(itemId);
+  if (!def?.absorb) return [];
+  const cfg = N();
+  const { w, h } = furnitureFootprint(def, rot);
+  const r = { x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE };
+  const unlocked = ZONES.filter((z) => (state.unlockedZones || ["starter"]).includes(z.id));
+  const out = [];
+  for (let i = 0; i < unlocked.length; i++) {
+    for (let j = i + 1; j < unlocked.length; j++) {
+      const a = unlocked[i], b = unlocked[j];
+      const ea = cfg.emit[a.id] || 0, eb = cfg.emit[b.id] || 0;
+      if (!ea && !eb) continue;
+      const fall = Math.max(0, 1 - rectDistance(a.rect, b.rect) / cfg.falloffPx);
+      if (!fall || !segmentHitsRect(center(a.rect), center(b.rect), r)) continue;
+      // 조용한 쪽(허용치가 낮은 쪽)을 "지키는" 구역으로 보여 준다
+      const [quiet, loud] = (cfg.tol[a.id] || 3) <= (cfg.tol[b.id] || 3) ? [a, b] : [b, a];
+      out.push({
+        from: loud.id, to: quiet.id, absorb: def.absorb,
+        label: `${ZONE_SHORT[quiet.id] || quiet.id}·${ZONE_SHORT[loud.id] || loud.id} 사이`,
+        weight: Math.max(ea, eb) * fall,
+      });
+    }
+  }
+  return out.sort((x, y) => y.weight - x.weight);
+}
+
 /** 구역별 착석 손님 목록 */
 function seatedByZone(state) {
   const out = {};

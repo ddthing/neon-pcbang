@@ -30,7 +30,7 @@ import {
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
-import { computeNoise } from "./tycoon-noise.mjs";
+import { computeNoise, partitionPaths } from "./tycoon-noise.mjs";
 import {
   featureUnlocked, setZonePrice, setPromo, buyNightLicense, setNightOps, zoneDemand, dayEndMinutes,
   MARKETING_ACTIONS, launchMarketing, ensureMarketing,
@@ -2142,12 +2142,20 @@ function initTycoonV2() {
       label.textContent = buildCategory === "finish" ? "미리 볼 바닥재·벽지를 고르세요" : "놓을 가구를 고르거나 매장 가구를 누르세요";
     }
     const def = FURNITURE_CATALOG.find((f) => f.id === itemId);
+    // 방음 파티션: 소음은 두 구역 중심을 잇는 길목에 있어야 막힌다 → 지금 칸이 어느 길목인지 알려 준다
+    const partitionHint = (d, t) => {
+      if (!d?.absorb || !t) return "";
+      const paths = partitionPaths(state, d.id, t.tx, t.ty, rot);
+      if (!paths.length) return " · 소음 길목이 아니에요";
+      const names = paths.slice(0, 2).map((p) => p.label).join(", ");
+      return ` · ${names} 소음 ${Math.round(d.absorb * 100)}% 차단`;
+    };
     if (action === "place" || action === "move") {
       const moving = action === "move";
       const draft = furnitureDraft(tile);
       const coupon = state.meta?.coupons > 0;
       const affordable = moving || coupon || state.gold >= def.cost;
-      label.textContent = `${def.name} · ${rot * 90}° · ${!affordable ? "골드 부족" : !draft ? "놓을 칸 선택" : draft.issue ? FURNITURE_ISSUES[draft.issue] || "놓을 수 없는 자리" : "배치 가능"}`;
+      label.textContent = `${def.name} · ${rot * 90}° · ${!affordable ? "골드 부족" : !draft ? "놓을 칸 선택" : draft.issue ? FURNITURE_ISSUES[draft.issue] || "놓을 수 없는 자리" : "배치 가능"}${draft && !draft.issue ? partitionHint(def, tile) : ""}`;
       button("회전", rotateFurnitureDraft);
       button("취소", () => selectFurniture());
       button(moving ? "이동 확정" : coupon ? "놓기 · 쿠폰 1장" : `놓기 · ${fmtG(def.cost)}`, () => {
@@ -3734,13 +3742,13 @@ function initTycoonV2() {
     if (ri.status === "none") {
       card.append(mk("p", null, daysTo > 0 ? `아직 이 골목엔 우리 가게뿐이에요. 장사가 잘된다는 소문이 나면 누군가 들어올지도… (${daysTo}일쯤 뒤)` : "길 건너 빈 건물에 누가 드나들기 시작했어요."));
     } else if (ri.status === "announced") {
-      card.append(mk("p", null, `'${ri.name}' 입점 공사 중 — ${ri.daysToOpen}일 뒤 오픈. PC Lv.${ri.tier} · 요금 ×${ri.price.toFixed(2)}. 미리 평점과 PC 사양을 올려 두세요.`));
+      card.append(mk("p", null, `'${ri.name}'${ri.styleName ? `(${ri.styleName})` : ""} 입점 공사 중 — ${ri.daysToOpen}일 뒤 오픈. PC Lv.${ri.tier} · 요금 ×${ri.price.toFixed(2)}.${ri.styleDesc ? ` ${ri.styleDesc}.` : ""} 미리 평점과 PC 사양을 올려 두세요.`));
     } else if (ri.status === "closed") {
       card.append(mk("p", null, `경쟁점 ${ri.defeated}곳을 이겼어요! 골목 독점 중이라 손님 +${Math.round((RIVAL.monopolyMult - 1) * 100)}%. ${daysTo}일쯤 뒤 더 큰 체인점이 들어온다는 소문이 있어요.`));
     } else {
       const pct = Math.round(ri.share * 100);
       const head = mk("div", "tv2-item-head");
-      head.append(mk("span", null, `${ri.name} · PC Lv.${ri.tier}`), mk("span", null, `내 점유율 ${pct}%`));
+      head.append(mk("span", null, `${ri.name}${ri.styleName ? ` · ${ri.styleName}` : ""} · PC Lv.${ri.tier}`), mk("span", null, `내 점유율 ${pct}%`));
       const bar = mk("div", "tv2-share");
       const fill = mk("i");
       fill.style.width = `${pct}%`;
@@ -3751,6 +3759,7 @@ function initTycoonV2() {
         `우위 ${Number(ri.pressure).toFixed(1)}/${ri.winDays} — 하루를 넘길 때마다 점유율만큼 쌓여요 (${Math.round(RIVAL.winShare * 100)}% 이상 +1, ${Math.round(((RIVAL.winShare + RIVAL.loseShare) / 2) * 100)}% +0.5, ${Math.round(RIVAL.loseShare * 100)}% 밑이면 깎임). ${ri.winDays}이 차면 경쟁점이 폐업해요.`,
         `오늘 이 점유율이면 우위 ${ri.dailyPressure >= 0 ? "+" : ""}${ri.dailyPressure.toFixed(1)}${ri.share >= RIVAL.counterShare ? " · 크게 밀린 경쟁점이 곧 반격해 와요" : ""}`,
       ];
+      if (ri.styleDesc) lines.push(`경쟁점 성격: ${ri.styleDesc}. 우리 요금이 비싸면 가격 전쟁을, 우리 PC가 좋으면 PC 교체를 더 자주 걸어와요.`);
       if (ri.promo) lines.push(`경쟁점 움직임: ${ri.promo}`);
       if (ri.match) lines.push(ri.match === "price" ? "내 대응: 맞불 할인 중" : "내 대응: 서비스 쿠폰 배포 중");
       // 홍보 캠페인: 남는 골드를 점유율로 바꾸는 직접 수단
@@ -6498,6 +6507,18 @@ function initTycoonV2() {
   }
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
+    {
+      version: "qa5i",
+      date: "2026-12-07",
+      title: "1인 부스 소음 · 경쟁점 성격",
+      items: [
+        "[개선] 1인 부스가 소음을 조금 더 잘 견뎌요",
+        "[신규] 파티션을 놓을 때 어느 구역 사이 소음을 막는지 보여요",
+        "[신규] 경쟁 PC방마다 저가형·고사양형·이벤트형 성격이 있어요",
+        "[신규] 경쟁점이 내 약점을 노리고 유행 게임 대회를 열어요",
+        "[신규] 가끔 경쟁점에 사고가 나 역전 기회가 생겨요",
+      ],
+    },
     {
       version: "qa5h",
       date: "2026-12-07",

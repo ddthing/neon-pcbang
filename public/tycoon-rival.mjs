@@ -26,7 +26,77 @@ export const RIVAL = {
   // 홍보 캠페인: 골드로 내 매력을 며칠 올린다. 후반에 쌓이는 골드의 쓸 곳 + 3호점 이후 벽 해소
   // (80일 장기 시뮬: 캠페인 없이는 PC 전부 Lv.3·잔고 9만 G 매장도 3호점을 33일간 못 이겼다)
   campaign: { baseCost: 600, perLevel: 600, boost: 1.22, days: 3, cooldown: 2 },
+  // 유행 게임 대회: 이틀간 손님이 쏠린다. 같은 날 내가 요금제 탭에서 대회 이벤트를 열면 맞불로 상쇄된다
+  tourney: { boost: 1.3, days: 2 },
+  // 경쟁점 사고(정전·악평 등): 이틀간 매력 −30%. 몰아붙일 기회
+  mishap: { chance: 0.07, mult: 0.7, days: 2 },
+  // 내 약점 노리기: 내 평균 요금이 이보다 비싸면 가격 전쟁을, 내 PC 등급이 같거나 높으면 PC 교체를 더 자주 고른다
+  weakness: { priceAbove: 1.05, priceWeight: 1.6, tierWeight: 1.5 },
 };
+
+/**
+ * 경쟁점 성격. 입점 예고 때 정해지고(직전 경쟁점과 다른 성격), 고르는 수의 비중과 시작 조건이 다르다.
+ * moves: 다음 수를 고르는 기본 비중 (pricewar 가격 전쟁 · upgrade PC 교체 · event 경품 · tourney 유행 게임 대회)
+ */
+export const RIVAL_STYLES = {
+  budget: {
+    name: "저가형", desc: "요금을 깎아 손님을 끌어요. 가격 전쟁이 잦아요",
+    price: -0.05, rep: -0.1, tier: 0,
+    moves: { pricewar: 0.6, upgrade: 0.15, event: 0.15, tourney: 0.1 },
+  },
+  tech: {
+    name: "고사양형", desc: "PC 사양으로 승부해요. 요금은 조금 비싸요",
+    price: 0.05, rep: 0, tier: 1,
+    moves: { pricewar: 0.15, upgrade: 0.55, event: 0.15, tourney: 0.15 },
+  },
+  showman: {
+    name: "이벤트형", desc: "경품·대회로 손님을 몰아가요",
+    price: 0, rep: 0.1, tier: 0,
+    moves: { pricewar: 0.2, upgrade: 0.15, event: 0.35, tourney: 0.3 },
+  },
+};
+const STYLE_ORDER = ["budget", "tech", "showman"];
+const MISHAPS = ["정전으로 반나절 문을 닫았어요", "위생 악평 리뷰가 퍼졌어요", "에어컨이 고장 나 손님이 빠져나갔어요", "와이파이 장애로 게임이 끊겨요"];
+
+/** 내 매장 평균 요금 배율·PC 등급 (좌석 가중) */
+function myShopProfile(state) {
+  let seats = 0, priceSum = 0, tierSum = 0;
+  for (const z of ZONES.filter((zz) => (state.unlockedZones || ["starter"]).includes(zz.id))) {
+    const n = activeZoneSeats(state, z).length;
+    seats += n;
+    priceSum += (state.pricing?.mult?.[z.id] || 1) * n;
+    tierSum += (state.zonePcTier?.[z.id] || 1) * n;
+  }
+  return { price: seats ? priceSum / seats : 1, tier: seats ? tierSum / seats : 1 };
+}
+
+/**
+ * 경쟁점이 다음에 둘 수의 비중. 성격 기본값에 내 약점을 얹는다.
+ * PC가 이미 최고(3)면 교체는 없다.
+ */
+export function rivalMoveWeights(state) {
+  const r = state.rival || {};
+  const style = RIVAL_STYLES[r.style] || RIVAL_STYLES.budget;
+  const w = { ...style.moves };
+  const me = myShopProfile(state);
+  if (me.price > RIVAL.weakness.priceAbove) w.pricewar *= RIVAL.weakness.priceWeight;
+  if ((r.tier || 1) >= 3) w.upgrade = 0;
+  else if (me.tier >= (r.tier || 1)) w.upgrade *= RIVAL.weakness.tierWeight;
+  const total = Object.values(w).reduce((a, b) => a + b, 0) || 1;
+  for (const k of Object.keys(w)) w[k] /= total;
+  return w;
+}
+
+function pickMove(weights, roll) {
+  let acc = 0;
+  for (const k of ["pricewar", "upgrade", "event", "tourney"]) {
+    acc += weights[k] || 0;
+    if (roll < acc) return k;
+  }
+  return "event";
+}
+
+const myTournamentToday = (state) => state.pricing?.promo?.kind === "tournament" && state.pricing.promo.day === state.day;
 
 /** 이번 경쟁점 상대로 홍보 캠페인 비용 (경쟁점 레벨이 높을수록 비싸다) */
 export const campaignCost = (state) => RIVAL.campaign.baseCost + RIVAL.campaign.perLevel * Math.max(1, state.rival?.level || 1);
@@ -64,13 +134,20 @@ export function freshRival(day = 1) {
     promo: null,        // { kind: "opening" | "pricewar" | "event", until }
     match: null,        // 내 대응: { kind: "price" | "coupon", until }
     nextMoveDay: 0, pressure: 0, defeated: 0, lastShare: null,
+    style: "", lastStyle: "",
     disabled: false,
   };
 }
 
 export function ensureRival(state) {
   state.rival = { ...freshRival(state.day || 1), ...(state.rival || {}) };
-  return state.rival;
+  const r = state.rival;
+  // 성격이 생기기 전 저장: 이미 들어온 경쟁점은 레벨 순서대로 성격을 붙인다
+  if (!RIVAL_STYLES[r.style] && (r.status === "announced" || r.status === "open")) {
+    r.style = STYLE_ORDER[Math.max(0, (r.level || 1) - 1) % STYLE_ORDER.length];
+    r.lastStyle = r.style;
+  }
+  return r;
 }
 
 const active = (x, day) => Boolean(x && x.until >= day);
@@ -114,6 +191,8 @@ export function rivalAttraction(state) {
     if (r.promo.kind === "pricewar") price = RIVAL.priceWar.price;
     else if (r.promo.kind === "opening") price = RIVAL.openingPromo.price;
     else if (r.promo.kind === "event") boost = RIVAL.eventPromo.boost;
+    else if (r.promo.kind === "tourney") boost = myTournamentToday(state) ? 1 : RIVAL.tourney.boost;
+    else if (r.promo.kind === "mishap") boost = RIVAL.mishap.mult;
   }
   return (r.rep / 3) * Math.pow(1 / price, RIVAL.priceElasticity) * (0.85 + 0.15 * r.tier) * boost;
 }
@@ -145,6 +224,8 @@ const promoText = (r, day) => {
   const left = r.promo.until - day + 1;
   if (r.promo.kind === "pricewar") return `가격 인하 전쟁 중 (요금 ×${RIVAL.priceWar.price}, ${left}일 남음)`;
   if (r.promo.kind === "opening") return `개업 할인 중 (요금 ×${RIVAL.openingPromo.price}, ${left}일 남음)`;
+  if (r.promo.kind === "tourney") return `유행 게임 대회 중 (${left}일 남음) · 같은 날 우리도 대회 이벤트를 열면 맞불`;
+  if (r.promo.kind === "mishap") return `${r.promo.note || "사고"} (${left}일 남음) · 지금이 치고 나갈 기회`;
   return `이벤트 진행 중 (${left}일 남음)`;
 };
 
@@ -155,6 +236,7 @@ export function rivalInfo(state) {
   const share = r.status === "open" ? marketShare(state) : 1;
   return {
     status: r.status, name: r.name, level: r.level, tier: r.tier, price: r.price,
+    style: r.style || "", styleName: RIVAL_STYLES[r.style]?.name || "", styleDesc: RIVAL_STYLES[r.style]?.desc || "",
     share, spawnMult: rivalSpawnMult(state), promo: promoText(r, state.day),
     dailyPressure: r.status === "open" ? dailyPressure(share) : 0,
     pressure: r.pressure, winDays: RIVAL.winDays, defeated: r.defeated,
@@ -180,13 +262,19 @@ export function rivalOvernight(state, rand = Math.random) {
       r.status = "announced";
       r.level = r.defeated + 1;
       r.name = NAMES[(r.level - 1) % NAMES.length];
-      r.tier = Math.min(3, r.level);
-      r.rep = 2.6 + 0.35 * r.level;
-      r.price = Math.max(0.8, 1 - 0.05 * r.level);
+      // 성격: 직전 경쟁점과 겹치지 않게 고른다
+      let si = Math.floor(rand() * STYLE_ORDER.length) % STYLE_ORDER.length;
+      if (STYLE_ORDER[si] === r.lastStyle) si = (si + 1) % STYLE_ORDER.length;
+      r.style = STYLE_ORDER[si];
+      r.lastStyle = r.style;
+      const st = RIVAL_STYLES[r.style];
+      r.tier = Math.min(3, r.level + st.tier);
+      r.rep = 2.6 + 0.35 * r.level + st.rep;
+      r.price = Math.max(0.75, 1 - 0.05 * r.level + st.price);
       r.openDay = day + RIVAL.buildDays;
       r.pressure = 0;
       r.promo = null;
-      return news(state, "rival_news", { kind: "announce" });
+      return news(state, "rival_news", { kind: "announce", style: r.style });
     }
     return null;
   }
@@ -231,18 +319,28 @@ export function rivalOvernight(state, rand = Math.random) {
   if (day >= r.nextMoveDay) {
     const [a, b] = RIVAL.moveEvery;
     r.nextMoveDay = day + a + Math.floor(rand() * (b - a + 1));
-    const roll = rand();
-    if (roll < 0.45) {
+    const move = pickMove(rivalMoveWeights(state), rand());
+    if (move === "pricewar") {
       r.promo = { kind: "pricewar", until: day + RIVAL.priceWar.days - 1 };
       return news(state, "rival_pricewar", {});
     }
-    if (roll < 0.75 && r.tier < 3) {
+    if (move === "upgrade" && r.tier < 3) {
       r.tier += 1;
       r.rep += 0.15;
       return news(state, "rival_news", { kind: "upgrade", tier: r.tier });
     }
+    if (move === "tourney") {
+      r.promo = { kind: "tourney", until: day + RIVAL.tourney.days - 1 };
+      return news(state, "rival_news", { kind: "tourney" });
+    }
     r.promo = { kind: "event", until: day + RIVAL.eventPromo.days - 1 };
     return news(state, "rival_news", { kind: "event" });
+  }
+  // 아무 수도 두지 않은 날, 가끔 경쟁점에 사고가 난다 (역전 기회)
+  if (!r.promo && rand() < RIVAL.mishap.chance) {
+    const note = MISHAPS[Math.floor(rand() * MISHAPS.length) % MISHAPS.length];
+    r.promo = { kind: "mishap", until: day + RIVAL.mishap.days - 1, note };
+    return news(state, "rival_news", { kind: "mishap", note });
   }
   return null;
 }
@@ -269,7 +367,12 @@ export function respondPriceWar(state, choice) {
 export function rivalNewsText(ev) {
   const n = ev.rivalName || "경쟁 PC방";
   switch (ev.kind) {
-    case "announce": return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤 오픈! 평점·요금·PC 사양으로 손님을 나눠 갖게 됩니다. (경영 탭에서 점유율 확인)`;
+    case "announce": {
+      const st = RIVAL_STYLES[ev.style];
+      return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤 오픈! ${st ? `소문으로는 ${st.name} 가게래요 — ${st.desc}. ` : ""}평점·요금·PC 사양으로 손님을 나눠 갖게 됩니다. (경영 탭에서 점유율 확인)`;
+    }
+    case "tourney": return `'${n}'이(가) ${RIVAL.tourney.days}일간 유행 게임 대회를 열어요. 손님이 크게 쏠리니, 같은 날 우리도 요금제 탭에서 대회 이벤트를 열어 맞불을 놓아 보세요.`;
+    case "mishap": return `'${n}' 소식: ${ev.note || "사고가 났어요"}. ${RIVAL.mishap.days}일 동안 손님이 우리 쪽으로 넘어와요 — 우위를 쌓을 기회!`;
     case "open": return `'${n}' 오픈! ${RIVAL.openingPromo.days}일간 개업 할인(요금 ×${RIVAL.openingPromo.price})으로 손님을 끌어가요. 점유율 ${Math.round(RIVAL.winShare * 100)}% 이상이면 하루에 우위가 1씩 쌓이고(근소한 우세는 조금씩), ${RIVAL.winDays}이 차면 이길 수 있어요.`;
     case "upgrade": return `'${n}'이(가) PC를 Lv.${ev.tier}로 교체했어요. 우리 사양이 밀리면 손님이 넘어갑니다.`;
     case "event": return `'${n}'이(가) ${RIVAL.eventPromo.days}일간 경품 이벤트를 열어요. 그동안 손님이 조금 쏠립니다.`;
