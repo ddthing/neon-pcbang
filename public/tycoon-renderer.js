@@ -2055,71 +2055,72 @@ function earParts(b, look) {
   }
 }
 
-function hairAndHatParts(b, look, t = 0) {
+function hairAndHatParts(b, look, t = 0, dy = 0) {
+  const y = (v) => v + dy;
   if (look.hair) {
     // 인간 캐릭터 7종 헤어(0~6)별 고유 3D 실루엣 + 몽글 앞머리
     const hs = look.hairStyle | 0;
     const hAcc = look.accent || PALETTE.pink;
-    b.add("head", "plush", look.hair, 0, 1.15, -0.06, 0.65, 0.63, 0.64);
+    b.add("head", "plush", look.hair, 0, y(1.145), -0.05, 0.665, 0.65, 0.655);
     if (hs === 0) {
       // 0: 내추럴 숏컷 — 부드러운 가르마 앞머리 + 구레나룻 + 둥근 목선 볼륨
-      b.add("ball", "plush", look.hair, -0.22, 1.4, 0.34, 0.28, 0.21, 0.22, 0, 0, 0.22);
-      b.add("ball", "plush", look.hair, 0.03, 1.44, 0.37, 0.28, 0.2, 0.22, 0, 0, -0.08);
-      b.add("ball", "plush", look.hair, 0.24, 1.39, 0.34, 0.26, 0.21, 0.22, 0, 0, -0.22);
-      b.add("pill", "plush", look.hair, -0.42, 1.16, 0.08, 0.14, 0.28, 0.16, 0, 0, 0.1);
-      b.add("pill", "plush", look.hair, 0.42, 1.16, 0.08, 0.14, 0.28, 0.16, 0, 0, -0.1);
+      b.add("ball", "plush", look.hair, -0.22, y(1.4), 0.34, 0.28, 0.21, 0.22, 0, 0, 0.22);
+      b.add("ball", "plush", look.hair, 0.03, y(1.44), 0.37, 0.28, 0.2, 0.22, 0, 0, -0.08);
+      b.add("ball", "plush", look.hair, 0.24, y(1.39), 0.34, 0.26, 0.21, 0.22, 0, 0, -0.22);
+      b.add("pill", "plush", look.hair, -0.42, y(1.16), 0.08, 0.14, 0.28, 0.16, 0, 0, 0.1);
+      b.add("pill", "plush", look.hair, 0.42, y(1.16), 0.08, 0.14, 0.28, 0.16, 0, 0, -0.1);
     } else if (hs === 1) {
       // 1: 포근 단발뱅 — 턱선 단발 C컬 커튼 + 일자 풀뱅 앞머리
-      b.add("ball", "plush", look.hair, 0, 1.41, 0.38, 0.62, 0.2, 0.22);
-      b.add("pill", "plush", look.hair, -0.45, 1.06, -0.04, 0.26, 0.46, 0.32, 0, 0, -0.12);
-      b.add("pill", "plush", look.hair, 0.45, 1.06, -0.04, 0.26, 0.46, 0.32, 0, 0, 0.12);
-      b.add("ball", "plush", look.hair, 0, 0.96, -0.34, 0.62, 0.36, 0.28);
+      b.add("ball", "plush", look.hair, 0, y(1.41), 0.38, 0.62, 0.2, 0.22);
+      b.add("pill", "plush", look.hair, -0.45, y(1.06), -0.04, 0.26, 0.46, 0.32, 0, 0, -0.12);
+      b.add("pill", "plush", look.hair, 0.45, y(1.06), -0.04, 0.26, 0.46, 0.32, 0, 0, 0.12);
+      b.add("ball", "plush", look.hair, 0, y(0.96), -0.34, 0.62, 0.36, 0.28);
     } else if (hs === 2) {
       // 2: 롱 웨이브 — 어깨 아래 3단 풍성한 웨이브 + 여신 사이드 록
-      b.add("ball", "plush", look.hair, -0.22, 1.41, 0.34, 0.3, 0.22, 0.22, 0, 0, 0.2);
-      b.add("ball", "plush", look.hair, 0.22, 1.41, 0.34, 0.3, 0.22, 0.22, 0, 0, -0.2);
-      b.add("pill", "plush", look.hair, -0.49, 0.88, -0.1, 0.3, 0.68, 0.28);
-      b.add("pill", "plush", look.hair, 0.49, 0.88, -0.1, 0.3, 0.68, 0.28);
-      b.add("ball", "plush", look.hair, 0, 0.82, -0.36, 0.72, 0.68, 0.32);
-      b.add("ball", "plush", look.hair, -0.44, 0.64, -0.1, 0.26, 0.22, 0.26);
-      b.add("ball", "plush", look.hair, 0.44, 0.64, -0.1, 0.26, 0.22, 0.26);
+      b.add("ball", "plush", look.hair, -0.22, y(1.41), 0.34, 0.3, 0.22, 0.22, 0, 0, 0.2);
+      b.add("ball", "plush", look.hair, 0.22, y(1.41), 0.34, 0.3, 0.22, 0.22, 0, 0, -0.2);
+      b.add("pill", "plush", look.hair, -0.49, y(0.88), -0.1, 0.3, 0.68, 0.28);
+      b.add("pill", "plush", look.hair, 0.49, y(0.88), -0.1, 0.3, 0.68, 0.28);
+      b.add("ball", "plush", look.hair, 0, y(0.82), -0.36, 0.72, 0.68, 0.32);
+      b.add("ball", "plush", look.hair, -0.44, y(0.64), -0.1, 0.26, 0.22, 0.26);
+      b.add("ball", "plush", look.hair, 0.44, y(0.64), -0.1, 0.26, 0.22, 0.26);
     } else if (hs === 3) {
       // 3: 트윈 만두머리 — 큼직한 양갈래 경단 번 + 파스텔 머리끈
-      b.add("ball", "plush", look.hair, -0.2, 1.4, 0.35, 0.28, 0.21, 0.22, 0, 0, 0.18);
-      b.add("ball", "plush", look.hair, 0.2, 1.4, 0.35, 0.28, 0.21, 0.22, 0, 0, -0.18);
+      b.add("ball", "plush", look.hair, -0.2, y(1.4), 0.35, 0.28, 0.21, 0.22, 0, 0, 0.18);
+      b.add("ball", "plush", look.hair, 0.2, y(1.4), 0.35, 0.28, 0.21, 0.22, 0, 0, -0.18);
       for (const s of [-1, 1]) {
-        b.add("ball", "plush", look.hair, s * 0.47, 1.54, -0.04, 0.35, 0.34, 0.32);
-        b.add("ring", "plush", hAcc, s * 0.41, 1.45, -0.04, 0.24, 0.24, 0.24, 0, Math.PI / 2 - s * 0.4);
+        b.add("ball", "plush", look.hair, s * 0.47, y(1.54), -0.04, 0.35, 0.34, 0.32);
+        b.add("ring", "plush", hAcc, s * 0.41, y(1.45), -0.04, 0.24, 0.24, 0.24, 0, Math.PI / 2 - s * 0.4);
       }
     } else if (hs === 4) {
       // 4: 삐죽 숏컷 — 역동적 5개 뾰족 뿔(아호게) + 사선 앞머리
-      b.add("earCat", "plush", look.hair, -0.24, 1.41, 0.34, 0.24, 0.26, 0.16, 0, 0, -2.5);
-      b.add("earCat", "plush", look.hair, 0.04, 1.42, 0.37, 0.24, 0.28, 0.16, 0, 0, 2.9);
-      b.add("earCat", "plush", look.hair, 0.26, 1.39, 0.33, 0.22, 0.24, 0.16, 0, 0, 2.3);
-      b.add("earCat", "plush", look.hair, -0.22, 1.62, -0.04, 0.24, 0.32, 0.2, 0, 0, 0.42);
-      b.add("earCat", "plush", look.hair, 0.06, 1.67, -0.06, 0.26, 0.36, 0.22, 0, -0.1, -0.12);
-      b.add("earCat", "plush", look.hair, 0.28, 1.59, -0.08, 0.22, 0.3, 0.2, 0, 0, -0.5);
+      b.add("earCat", "plush", look.hair, -0.24, y(1.41), 0.34, 0.24, 0.26, 0.16, 0, 0, -2.5);
+      b.add("earCat", "plush", look.hair, 0.04, y(1.42), 0.37, 0.24, 0.28, 0.16, 0, 0, 2.9);
+      b.add("earCat", "plush", look.hair, 0.26, y(1.39), 0.33, 0.22, 0.24, 0.16, 0, 0, 2.3);
+      b.add("earCat", "plush", look.hair, -0.22, y(1.62), -0.04, 0.24, 0.32, 0.2, 0, 0, 0.42);
+      b.add("earCat", "plush", look.hair, 0.06, y(1.67), -0.06, 0.26, 0.36, 0.22, 0, -0.1, -0.12);
+      b.add("earCat", "plush", look.hair, 0.28, y(1.59), -0.08, 0.22, 0.3, 0.2, 0, 0, -0.5);
     } else if (hs === 5) {
       // 5: 코지 비니 — 니트 크림 비니 + 몽글 폼폼 + 양옆 포인트 헤어
-      b.add("ball", "plush", "#EDE2D5", 0, 1.39, -0.04, 0.72, 0.44, 0.68);
-      b.add("ring", "plush", "#D8C6B4", 0, 1.28, -0.02, 0.76, 0.72, 0.85, 0, Math.PI / 2);
-      if (!look.headset) b.add("ball", "plush", PALETTE.cream, 0, 1.63, -0.06, 0.22, 0.2, 0.22);
-      b.add("ball", "plush", look.hair, -0.24, 1.29, 0.36, 0.24, 0.18, 0.2, 0, 0, 0.2);
-      b.add("ball", "plush", look.hair, 0.24, 1.29, 0.36, 0.24, 0.18, 0.2, 0, 0, -0.2);
-      b.add("pill", "plush", look.hair, -0.45, 1.06, 0.06, 0.18, 0.34, 0.18, 0, 0, 0.14);
-      b.add("pill", "plush", look.hair, 0.45, 1.06, 0.06, 0.18, 0.34, 0.18, 0, 0, -0.14);
+      b.add("ball", "plush", "#EDE2D5", 0, y(1.42), -0.05, 1.26, 0.64, 1.12);
+      b.add("ring", "plush", "#D8C6B4", 0, y(1.31), -0.04, 1.24, 1.06, 1.5, 0, Math.PI / 2);
+      if (!look.hat) b.add("ball", "plush", PALETTE.cream, 0, y(1.76), -0.06, 0.24, 0.22, 0.24);
+      b.add("ball", "plush", look.hair, -0.24, y(1.29), 0.36, 0.24, 0.18, 0.2, 0, 0, 0.2);
+      b.add("ball", "plush", look.hair, 0.24, y(1.29), 0.36, 0.24, 0.18, 0.2, 0, 0, -0.2);
+      b.add("pill", "plush", look.hair, -0.45, y(1.06), 0.06, 0.18, 0.34, 0.18, 0, 0, 0.14);
+      b.add("pill", "plush", look.hair, 0.45, y(1.06), 0.06, 0.18, 0.34, 0.18, 0, 0, -0.14);
     } else {
       // 6: 리본 반묶음 — 긴 하프업 뒷머리 + 뒷통수 반묶음 번 + 큰 파스텔 리본 핀
-      b.add("ball", "plush", look.hair, -0.22, 1.4, 0.34, 0.28, 0.21, 0.22, 0, 0, 0.18);
-      b.add("ball", "plush", look.hair, 0.22, 1.4, 0.34, 0.28, 0.21, 0.22, 0, 0, -0.18);
-      b.add("ball", "plush", look.hair, 0, 0.86, -0.34, 0.64, 0.56, 0.28);
-      b.add("pill", "plush", look.hair, -0.44, 0.96, -0.08, 0.22, 0.48, 0.22);
-      b.add("pill", "plush", look.hair, 0.44, 0.96, -0.08, 0.22, 0.48, 0.22);
-      b.add("ball", "plush", look.hair, 0, 1.4, -0.42, 0.28, 0.24, 0.24);
-      b.add("ball", "plush", hAcc, -0.14, 1.41, -0.52, 0.2, 0.14, 0.1, 0, 0, 0.24);
-      b.add("ball", "plush", hAcc, 0.14, 1.41, -0.52, 0.2, 0.14, 0.1, 0, 0, -0.24);
-      b.add("ball", "plush", PALETTE.cream, 0, 1.41, -0.54, 0.1, 0.1, 0.08);
-      b.add("ball", "plush", hAcc, 0.34, 1.44, 0.22, 0.14, 0.1, 0.08, 0, 0, -0.3);
+      b.add("ball", "plush", look.hair, -0.22, y(1.4), 0.34, 0.28, 0.21, 0.22, 0, 0, 0.18);
+      b.add("ball", "plush", look.hair, 0.22, y(1.4), 0.34, 0.28, 0.21, 0.22, 0, 0, -0.18);
+      b.add("ball", "plush", look.hair, 0, y(0.86), -0.34, 0.64, 0.56, 0.28);
+      b.add("pill", "plush", look.hair, -0.44, y(0.96), -0.08, 0.22, 0.48, 0.22);
+      b.add("pill", "plush", look.hair, 0.44, y(0.96), -0.08, 0.22, 0.48, 0.22);
+      b.add("ball", "plush", look.hair, 0, y(1.4), -0.48, 0.28, 0.24, 0.24);
+      b.add("ball", "plush", hAcc, -0.14, y(1.41), -0.58, 0.2, 0.14, 0.1, 0, 0, 0.24);
+      b.add("ball", "plush", hAcc, 0.14, y(1.41), -0.58, 0.2, 0.14, 0.1, 0, 0, -0.24);
+      b.add("ball", "plush", PALETTE.cream, 0, y(1.41), -0.6, 0.1, 0.1, 0.08);
+      b.add("ball", "plush", hAcc, 0.38, y(1.42), 0.28, 0.15, 0.11, 0.09, 0, 0, -0.3);
     }
   }
   const hat = look.hat;
@@ -2130,84 +2131,84 @@ function hairAndHatParts(b, look, t = 0) {
       case "headset":
       case "catphone":
       case "earmuffs":
-        b.add("band", "plush", band, 0, 1.16, 0, 1.18, 1.12, 1.12);
-        b.add("ball", "plush", c, -0.6, 1.08, 0, 0.2, 0.32, 0.3);
-        b.add("ball", "plush", c, 0.6, 1.08, 0, 0.2, 0.32, 0.3);
+        b.add("band", "plush", band, 0, y(1.16), 0, 1.18, 1.12, 1.12);
+        b.add("ball", "plush", c, -0.6, y(1.08), 0, 0.2, 0.32, 0.3);
+        b.add("ball", "plush", c, 0.6, y(1.08), 0, 0.2, 0.32, 0.3);
         if (hat.kind === "catphone") {
           const rgbHex = ["#F4A9C4", "#9ED9C5", "#B8C7F5"][Math.floor(Math.max(0, t) * 1.6) % 3];
-          b.add("earCat", "plush", c, -0.32, 1.66, 0, 0.26, 0.28, 0.16, 0, 0, 0.3);
-          b.add("earCat", "plush", c, 0.32, 1.66, 0, 0.26, 0.28, 0.16, 0, 0, -0.3);
-          b.add("earCat", "glow", rgbHex, -0.32, 1.66, 0.06, 0.14, 0.16, 0.09, 0, 0, 0.3);
-          b.add("earCat", "glow", rgbHex, 0.32, 1.66, 0.06, 0.14, 0.16, 0.09, 0, 0, -0.3);
-          b.add("disc", "glow", rgbHex, -0.63, 1.08, 0, 0.16, 0.04, 0.16, 0, 0, Math.PI / 2);
-          b.add("disc", "glow", rgbHex, 0.63, 1.08, 0, 0.16, 0.04, 0.16, 0, 0, Math.PI / 2);
+          b.add("earCat", "plush", c, -0.32, y(1.66), 0, 0.26, 0.28, 0.16, 0, 0, 0.3);
+          b.add("earCat", "plush", c, 0.32, y(1.66), 0, 0.26, 0.28, 0.16, 0, 0, -0.3);
+          b.add("earCat", "glow", rgbHex, -0.32, y(1.66), 0.06, 0.14, 0.16, 0.09, 0, 0, 0.3);
+          b.add("earCat", "glow", rgbHex, 0.32, y(1.66), 0.06, 0.14, 0.16, 0.09, 0, 0, -0.3);
+          b.add("disc", "glow", rgbHex, -0.63, y(1.08), 0, 0.16, 0.04, 0.16, 0, 0, Math.PI / 2);
+          b.add("disc", "glow", rgbHex, 0.63, y(1.08), 0, 0.16, 0.04, 0.16, 0, 0, Math.PI / 2);
         }
         break;
       case "witch":
       case "santa":
       case "sleepcap":
-        b.add("disc", "plush", band, 0, 1.54, 0, 0.96, 0.08, 0.96);
-        b.add("cone", "plush", c, 0, 1.84, -0.04, 0.72, 0.64, 0.72, 0, -0.2);
-        b.add("ball", "plush", band, 0, 2.14, -0.14, 0.18, 0.18, 0.18);
+        b.add("disc", "plush", band, 0, y(1.54), 0, 0.96, 0.08, 0.96);
+        b.add("cone", "plush", c, 0, y(1.84), -0.04, 0.72, 0.64, 0.72, 0, -0.2);
+        b.add("ball", "plush", band, 0, y(2.14), -0.14, 0.18, 0.18, 0.18);
         break;
       case "chefhat":
-        b.add("cyl", "plush", c, 0, 1.6, 0, 0.66, 0.3, 0.66);
-        b.add("ball", "plush", c, 0, 1.84, 0, 0.78, 0.42, 0.78);
+        b.add("cyl", "plush", c, 0, y(1.6), 0, 0.66, 0.3, 0.66);
+        b.add("ball", "plush", c, 0, y(1.84), 0, 0.78, 0.42, 0.78);
         break;
       case "strawhat":
       case "safari":
       case "bucket":
-        b.add("disc", "plush", c, 0, 1.52, 0, 1.24, 0.06, 1.24);
-        b.add("cyl", "plush", c, 0, 1.64, 0, 0.7, 0.26, 0.7);
-        b.add("cyl", "plush", band, 0, 1.56, 0, 0.72, 0.07, 0.72);
+        b.add("disc", "plush", c, 0, y(1.52), 0, 1.24, 0.06, 1.24);
+        b.add("cyl", "plush", c, 0, y(1.64), 0, 0.7, 0.26, 0.7);
+        b.add("cyl", "plush", band, 0, y(1.56), 0, 0.72, 0.07, 0.72);
         break;
       case "crown":
-        b.add("cyl5", "plush", c, 0, 1.62, 0, 0.46, 0.24, 0.46);
+        b.add("cyl5", "plush", c, 0, y(1.62), 0, 0.46, 0.24, 0.46);
         break;
       case "flower":
         // 앞쪽 이마 라인을 따라 5송이 화관 (토끼·곰·기린 귀/뿔과 겹치지 않게 앞쪽 아치 배치)
         for (let i = 0; i < 5; i++) {
           const a = -1.1 + (i / 4) * 2.2;
-          b.add("ball", "plush", i % 2 ? c : band, Math.sin(a) * 0.42, 1.44, Math.cos(a) * 0.36 + 0.08, 0.16, 0.15, 0.15);
+          b.add("ball", "plush", i % 2 ? c : band, Math.sin(a) * 0.42, y(1.44), Math.cos(a) * 0.36 + 0.08, 0.16, 0.15, 0.15);
         }
         break;
       default: // beret, beanie, rainhood (납작 둥근 베레모 · 비니)
-        b.add("ball", "plush", c, 0, 1.52, -0.04, 1.02, 0.42, 0.96, 0, -0.14);
-        b.add("ball", "plush", band, 0, 1.74, -0.08, 0.15, 0.14, 0.15);
+        b.add("ball", "plush", c, 0, y(1.52), -0.04, 1.02, 0.42, 0.96, 0, -0.14);
+        b.add("ball", "plush", band, 0, y(1.74), -0.08, 0.15, 0.14, 0.15);
     }
   }
   const faceZ = look.species === "penguin" ? 0.54 : 0.505;
   if (look.accessory === 1) {
     for (const s of [-1, 1]) {
-      b.add("ring", "plush", "#5B4F61", s * 0.19, 1.07, faceZ, 0.25, 0.25, 0.28);
-      b.add("pill", "plush", "#5B4F61", s * 0.34, 1.08, faceZ - 0.18, 0.032, 0.36, 0.032, 0, Math.PI / 2, s * 0.18);
+      b.add("ring", "plush", "#5B4F61", s * 0.19, y(1.07), faceZ, 0.25, 0.25, 0.28);
+      b.add("pill", "plush", "#5B4F61", s * 0.34, y(1.08), faceZ - 0.18, 0.032, 0.36, 0.032, 0, Math.PI / 2, s * 0.18);
     }
-    b.add("pill", "plush", "#5B4F61", 0, 1.08, faceZ + 0.005, 0.036, 0.11, 0.036, 0, 0, Math.PI / 2);
+    b.add("pill", "plush", "#5B4F61", 0, y(1.08), faceZ + 0.005, 0.036, 0.11, 0.036, 0, 0, Math.PI / 2);
   } else if (look.accessory === 2) {
     for (const s of [-1, 1]) {
-      b.add("ring", "plush", "#F2C6A0", s * 0.195, 1.07, faceZ, 0.26, 0.22, 0.28);
-      b.add("disc", "plush", "#3B3548", s * 0.195, 1.07, faceZ + 0.004, 0.22, 0.04, 0.18, 0, Math.PI / 2);
-      b.add("ball", "glow", "#FFFDF8", s * 0.195 - 0.04, 1.1, faceZ + 0.025, 0.04, 0.03, 0.02);
-      b.add("pill", "plush", "#F2C6A0", s * 0.35, 1.08, faceZ - 0.18, 0.035, 0.36, 0.035, 0, Math.PI / 2, s * 0.18);
+      b.add("ring", "plush", "#F2C6A0", s * 0.195, y(1.07), faceZ, 0.26, 0.22, 0.28);
+      b.add("disc", "plush", "#3B3548", s * 0.195, y(1.07), faceZ + 0.004, 0.22, 0.04, 0.18, 0, Math.PI / 2);
+      b.add("ball", "glow", "#FFFDF8", s * 0.195 - 0.04, y(1.1), faceZ + 0.025, 0.04, 0.03, 0.02);
+      b.add("pill", "plush", "#F2C6A0", s * 0.35, y(1.08), faceZ - 0.18, 0.035, 0.36, 0.035, 0, Math.PI / 2, s * 0.18);
     }
-    b.add("pill", "plush", "#F2C6A0", 0, 1.09, faceZ + 0.005, 0.042, 0.12, 0.04, 0, 0, Math.PI / 2);
+    b.add("pill", "plush", "#F2C6A0", 0, y(1.09), faceZ + 0.005, 0.042, 0.12, 0.04, 0, 0, Math.PI / 2);
   } else if (look.accessory === 12) {
     for (const s of [-1, 1]) {
       const lx = s * 0.195;
-      b.add("ball", "plush", "#F29BB5", lx - 0.055, 1.1, faceZ, 0.14, 0.14, 0.06);
-      b.add("ball", "plush", "#F29BB5", lx + 0.055, 1.1, faceZ, 0.14, 0.14, 0.06);
-      b.add("earCat", "plush", "#F29BB5", lx, 1.02, faceZ, 0.22, 0.18, 0.06, 0, 0, Math.PI);
-      b.add("disc", "plush", "#694158", lx, 1.07, faceZ + 0.015, 0.18, 0.04, 0.14, 0, Math.PI / 2);
-      b.add("pill", "plush", "#E6C265", s * 0.35, 1.08, faceZ - 0.18, 0.034, 0.36, 0.034, 0, Math.PI / 2, s * 0.18);
+      b.add("ball", "plush", "#F29BB5", lx - 0.055, y(1.1), faceZ, 0.14, 0.14, 0.06);
+      b.add("ball", "plush", "#F29BB5", lx + 0.055, y(1.1), faceZ, 0.14, 0.14, 0.06);
+      b.add("earCat", "plush", "#F29BB5", lx, y(1.02), faceZ, 0.22, 0.18, 0.06, 0, 0, Math.PI);
+      b.add("disc", "plush", "#694158", lx, y(1.07), faceZ + 0.015, 0.18, 0.04, 0.14, 0, Math.PI / 2);
+      b.add("pill", "plush", "#E6C265", s * 0.35, y(1.08), faceZ - 0.18, 0.034, 0.36, 0.034, 0, Math.PI / 2, s * 0.18);
     }
-    b.add("pill", "plush", "#E6C265", 0, 1.09, faceZ + 0.012, 0.04, 0.11, 0.04, 0, 0, Math.PI / 2);
+    b.add("pill", "plush", "#E6C265", 0, y(1.09), faceZ + 0.012, 0.04, 0.11, 0.04, 0, 0, Math.PI / 2);
   } else if (look.accessory === 14) {
     const visorCol = ["#F4A9C4", "#9ED9C5", "#B8C7F5"][Math.floor(Math.max(0, t) * 1.8) % 3];
-    b.add("box", "plush", "#5A4F6B", 0, 1.1, faceZ + 0.01, 0.56, 0.16, 0.06);
-    b.add("box", "glow", visorCol, 0, 1.1, faceZ + 0.025, 0.5, 0.11, 0.05);
-    b.add("band", "plush", "#5A4F6B", 0, 1.18, 0, 1.15, 1.06, 1.08);
-    b.add("earCat", "glow", visorCol, -0.34, 1.54, 0.14, 0.24, 0.26, 0.14, 0, 0, 0.32);
-    b.add("earCat", "glow", visorCol, 0.34, 1.54, 0.14, 0.24, 0.26, 0.14, 0, 0, -0.32);
+    b.add("box", "plush", "#5A4F6B", 0, y(1.1), faceZ + 0.01, 0.56, 0.16, 0.06);
+    b.add("box", "glow", visorCol, 0, y(1.1), faceZ + 0.025, 0.5, 0.11, 0.05);
+    b.add("band", "plush", "#5A4F6B", 0, y(1.18), 0, 1.15, 1.06, 1.08);
+    b.add("earCat", "glow", visorCol, -0.34, y(1.54), 0.14, 0.24, 0.26, 0.14, 0, 0, 0.32);
+    b.add("earCat", "glow", visorCol, 0.34, y(1.54), 0.14, 0.24, 0.26, 0.14, 0, 0, -0.32);
   }
 }
 
@@ -2497,12 +2498,12 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
 
   compose(_root, x, bounce + headLagY * scale, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw + lookAround, 0, headRoll);
   b.add("head", faceMatFor(look, blinking), f, 0, headY, 0, 0.62, 0.62, 0.62, 0, 0, 0, pick);
+  hairAndHatParts(b, look, t, headY - 1.06);
 
-  // 5) 귀 · 머리카락 · 모자 (한 박자 더 늦은 2차 지연 모션)
+  // 5) 동물 귀 (한 박자 더 늦은 2차 지연 모션)
   const earLagY = walking ? Math.sin((t - 0.14) * 22.0) * 0.025 : Math.sin((t - 0.14) * 2.6) * 0.008;
   compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale, z, scale, scale, scale, yaw + lookAround, 0, headRoll * 1.35);
   earParts(b, look);
-  hairAndHatParts(b, look, t);
   compose(_root, x, bounce, z, scale, scale, scale, yaw);
 
   // 6) 업무 도구: 빗자루(청소) / 쟁반(서빙)

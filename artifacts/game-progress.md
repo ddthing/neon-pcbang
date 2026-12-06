@@ -2,7 +2,7 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
-**▶ 12-06 밤: 성능 병목 개선 및 보안 강화 통합 구현 (`feat/perf-security-hardening`, `main` 미병합 — 사용자 승인 후 병합·운영 배포)**
+**▶ 12-06 밤: 성능 병목 개선 + 보안 강화 + 사용자 제보 2건 수정 (`feat/perf-security-hardening`, `main` 미병합 — 사용자 승인 후 병합·운영 배포)**
 - **D1 랭킹·세이브 최적화 및 스키마 (`drizzle/0015_tycoon_perf_security.sql`, `lib/cafe-tycoon.mjs`)**: `cafe_tycoon_saves`에 `save_version`·`equipped_title` 컬럼과 부분 인덱스 `cafe_tycoon_v3_rank (total_earned DESC, level DESC) WHERE save_version >= 3` 추가(기존 db 호환용 순차 `ALTER TABLE` + backfill 포함). `EXPLAIN QUERY PLAN` 기준 `SCAN cafe_tycoon_saves USING INDEX cafe_tycoon_v3_rank` 적용(550행 로컬 SQLite 기준 100회 평균 `0.0749 ms`). `save` 응답에서 `rankings` 제외, `action: "rankings"` 신설, `peek`는 `updated_at`만 조회(`loadTycoonSaveMeta`), `public/tycoon-v2.js`는 30초 쓰로틀(`refreshCloudRankings`)로 통계·게시판 진입 및 정산 직후에만 갱신.
 - **API 보안·악용 방지 (`lib/cafe-tycoon.mjs`, `lib/cafe-pvp.mjs`, `lib/cafe-arcade.mjs`, `public/pvp.js`)**:
   - `RANKING_SQL`에서 `store_id` 제거 및 응답에서 `member_id`/`store_id` 스트립 후 서버 판별 `isMine` 반환(타인 `storeId` 위장 탈취 방지).
@@ -14,7 +14,10 @@
   - `app/cafe.html` 부트 CSS를 `tycoon-v2.css` 1개(`114,570B`, gzip `23,155B`)로 축소하고 `modulepreload` 13개 배치; 오락기 10종 CSS(`133,841B`, gzip `35,128B`)는 `app.js` `ensureArcadeStyles()`로 미니게임 열 때만 `tycoon-v2.css` 앞에 지연 삽입.
   - `tycoon-renderer.js`: `ResizeObserver` 리사이즈, `lookForAvatar` `LOOK_CACHE`(최대 512), 빈 `Batch.end` 스킵, `badge()`/`drawBubbles()` `--p`·`data-low` 직접 갱신, `render()` 내 `JSON.stringify`·배열/Set 할당 제거. `tycoon-noise.mjs` 지연 `getFurnitureDef` 맵 및 `PARTITION_ZONES_CACHE` WeakMap 추가. `tycoon-v2.js` `#tv2-quests` `ResizeObserver` 캐시.
   - `tycoon-save.mjs`: 빈 `seatStates` 생략(`compactSeatStates`) + 로드 시 복원 및 `visitedShops` 단계별 축소(`compactVisitedShops`)로 63석 풀확장·40가구·30일 기록·10방명록·20손님 상태 직렬화 크기 `17,421자`(`19,615B`) 유지(`SAVE_SOFT_LIMIT` `22,000` / `CLOUD_STATE_LIMIT` `24,000` 이내).
-- **검증**: `node --check` 전체 통과, `tests/perf-security-hardening.test.mjs`(10건) 포함 `node --test tests/*.test.mjs` **378/378 통과(0 실패)**, `static-preview`(`127.0.0.1:8799`) 헤드리스 크롬 검증에서 초기 CSS `1개`·`window.cafeOpenGame("pvp")` 호출 후 `11개`(`tycoon-v2.css` 맨 마지막 유지)·콘솔/네트워크 에러 `0건` 확인.
+- **사용자 제보 2건 수정 (`public/tycoon-v2.css`, `public/tycoon-renderer.js`, `tests/tycoon-mobile-name-and-hair.test.mjs`)**:
+  - **모바일 손님 상세 팝업 이름 잘림**: `.tv2-dlg-role`을 전역 `flex-shrink: 0` 목록에서 분리하고 `.tv2-dlg-head strong`을 `flex: 0 0 auto`로 보호했으며, `@media (max-width: 768px)`에서 `.tv2-dlg-head`를 2행 그리드(1행 이름 · 2행 역할 · 우측 닫기 버튼)로 배치해 `360px`/`390px` 모바일에서도 `'서아'` 이름이 잘리지 않게 수정.
+  - **사람 캐릭터 이동 시 머리 윗부분 깨짐**: `addCharacter`에서 `hairAndHatParts(b, look, t, headY - 1.06)`를 걷기 스트레치(`bodySx`/`bodySy`)가 적용된 머리 `_root` 행렬에 직접 결합해 정수리 관통·분리를 차단(동물 귀 `earParts`는 기존 2차 지연 유지). `hairAndHatParts` 기본 헤어 돔 여유(`0.665 × 0.65 × 0.655`) 확대 및 `hs === 5` 비니 크라운/커프·`!look.hat` 폼폼·`hs === 6` 리본/머리핀 위치 보정.
+- **검증**: `node --check` 전체 통과, `tests/perf-security-hardening.test.mjs`(10건) 및 `tests/tycoon-mobile-name-and-hair.test.mjs`(2건) 포함 `node --test tests/*.test.mjs` **380/380 통과(0 실패)**. `static-preview`(`127.0.0.1:8799`) 헤드리스 크롬 실사에서 초기 CSS `1개`·`cafeOpenGame("pvp")` 후 `11개`·`360x740`/`390x844` 모바일 `#tv2-dialogue` 이름/역할 미잘림(`nameScrollW === nameClientW`, 겹침 0)·보행 스트레치(`bodySy=1.075`) 및 각도별 인간 헤어 7종 + 모자 7종 시트 관통/비니 깨짐 0건·예상 외 콘솔/네트워크 에러 `0건` 확인.
 
 **▶ 12-06 오후: 뮤즈 재검수 잔여 2건 + 사용자 지시 2건 수정 (`fix/qa5g-seat-confirm-chip-reset-auth` → `main` 병합·운영 배포 완료)**
 - **좌석 증설 배지 2단 확인 (`public/tycoon-v2.js`)**: 매장 바닥의 `+2석 500G` 배지(`hit.kind === "seat-expand"`)에 `confirmSeatExpand()` 2단계 확인(준비 중 첫 클릭 안내 플로팅·토스트, 4초 내 재클릭 시 구매, 영업 중 차단) 추가. 건설 시트 내 버튼은 기존대로 1회 클릭 유지.
