@@ -64,11 +64,11 @@ test("UI: 주문 순번·잠금 표시, 구역 구매 2단 확인, 키오스크 
   assert.match(ui, /const isNew = \(i\) => i === 0/);
 });
 
-test("하단 5탭(가게·손님·직원·꾸미기·게시판)과 묶음 칩, 보기 버튼은 상단", () => {
+test("하단 5탭(가게·매점·직원·꾸미기·게시판)과 묶음 칩, 보기 버튼은 상단", () => {
   const html = read("app/cafe.html");
   const ui = read("public/tycoon-v2.js");
   const dock = html.slice(html.indexOf('class="tv2-card tv2-dock"'), html.indexOf("</nav>", html.indexOf('class="tv2-card tv2-dock"')));
-  assert.deepEqual([...dock.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["가게", "손님", "직원", "꾸미기", "게시판"]);
+  assert.deepEqual([...dock.matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]), ["가게", "매점", "직원", "꾸미기", "게시판"]);
   assert.match(dock, /data-tab="build" data-group="build stats"/);
   assert.match(dock, /data-tab="board" data-group="board achv"/);
   assert.ok(!dock.includes("tv2-view-btn"));
