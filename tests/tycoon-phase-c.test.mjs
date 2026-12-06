@@ -125,12 +125,12 @@ test("Phase C: customer personas cover all 3 archetypes and snack bar props are 
     assert.ok(CUSTOMER_PERSONAS[t.persona], `${t.name} must have a valid persona`);
   }
   const renderer = read("public/tycoon-renderer.js");
-  // 매점 소품(snack_rack, microwave, water_cooler, recycle_bins)이 y=448..510 매점 구역에 16px 격자로 통합 배치됨
-  // 3D: 진열대 2개 · 전자레인지 랙 · 정수기가 매점 셀프바(x=644..768, y=448..528)에 붙어 있다
-  assert.match(renderer, /shelfRack\(b, SX\(660\), SZ\(458\)/);
-  assert.match(renderer, /shelfRack\(b, SX\(692\), SZ\(458\)/);
-  assert.match(renderer, /PALETTE\.plum, SX\(722\), 1\.2, SZ\(456\)/);
-  assert.match(renderer, /PALETTE\.cream, SX\(756\), 0\.55, SZ\(458\)/);
+  // 12-06 배치 정리: 진열대 2개 · 전자레인지 · 정수기는 매점 먹자리 아래 외벽 「셀프 코너」로 한 줄 (충돌 상자 snack_self)
+  const lounge = renderer.slice(renderer.indexOf("function snackLounge("), renderer.indexOf("function pendantLamp("));
+  assert.match(lounge, /shelfRack\(b, SX\(664\), wz/);
+  assert.match(lounge, /shelfRack\(b, SX\(696\), wz/);
+  assert.match(lounge, /PALETTE\.plum, SX\(730\), 1\.2, wz/);
+  assert.match(lounge, /PALETTE\.cream, SX\(766\), 0\.55, wz/);
 });
 
 test("Phase C: 3 crisis events (absent_staff, patch_rush, blackout + fusebox physical recovery)", () => {

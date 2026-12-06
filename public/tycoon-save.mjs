@@ -1,6 +1,6 @@
 // 타이쿤 세이브 버전 관리: v2 → v3 마이그레이션, v3 기본값 보정, 저장 크기 가드.
 import { SAVE_VERSION } from "./tycoon-balance.mjs";
-import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone, ensureStaffRoster } from "./tycoon-engine.mjs";
+import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone, ensureStaffRoster, ZONES, furniturePlacementIssue } from "./tycoon-engine.mjs";
 import { freshLedger, freshEcon, recordOutsideCash } from "./tycoon-economy.mjs";
 import { ensureMeta, evaluateAchievements, ensureShopRank } from "./tycoon-achievements.mjs";
 import { ensureSnackPricing } from "./tycoon-snackbar.mjs";
@@ -12,7 +12,7 @@ import { ensureMarket } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 import { normalizeInterior } from "./tycoon-interior.mjs";
 import { normalizeGuide } from "./tycoon-guide.mjs";
-import { furnitureRotation } from "./tycoon-pathfind.mjs";
+import { furnitureRotation, furnitureFootprint } from "./tycoon-pathfind.mjs";
 import { ensureAdState } from "./tycoon-ads.mjs";
 
 /** 서버 state_json 한도 24,000자보다 여유를 둔다 */
@@ -45,6 +45,90 @@ function recoverLockedFurniture(state) {
     if (refund) recordOutsideCash(state, "가구 회수", refund);
     return false;
   });
+}
+
+/** 12-06 이전 구역 배치 (layoutV 1). 통로 2칸 통일 전 좌표 — 옛 세이브의 가구·손님 위치를 옮길 때만 쓴다. */
+export const LEGACY_ZONE_RECTS = Object.freeze({
+  starter: { x: 424, y: 216, w: 168, h: 204 },
+  guild: { x: 218, y: 216, w: 160, h: 160 },
+  couple: { x: 612, y: 58, w: 164, h: 248 },
+  solo: { x: 24, y: 58, w: 176, h: 248 },
+  island: { x: 218, y: 58, w: 368, h: 140 },
+  vip: { x: 24, y: 322, w: 184, h: 208 },
+});
+const inRect = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+/** 옛 배치 좌표(px)가 속한 구역의 이동량 (구역 밖이면 0) */
+function legacyShift(x, y) {
+  for (const z of ZONES) {
+    const old = LEGACY_ZONE_RECTS[z.id];
+    if (old && inRect(old, x, y)) return { dx: z.rect.x - old.x, dy: z.rect.y - old.y };
+  }
+  return { dx: 0, dy: 0 };
+}
+// 가구를 못 놓게 된 이유 중 「사람이 서 있음」은 무시한다 (불러오는 순간 잠깐 겹칠 뿐)
+const MIGRATE_BLOCKERS = new Set(["bounds", "counter", "fixture", "seat", "furniture", "locked-zone"]);
+
+/**
+ * 구역 배치 판 1 → 2 (12-06 통로 2칸 통일 + 매점 먹자리).
+ * 구역 안 가구는 구역이 움직인 만큼(칸 단위 반올림) 같이 옮기고, 새 고정 소품·좌석과 겹치면 가까운 빈칸(4칸 안)으로,
+ * 그래도 자리가 없으면 산 값을 돌려주고 회수한다. 손님·직원·사장님 위치도 옮기고 경로는 다시 계산하게 비운다.
+ * @returns {{ moved: number, refunded: number }}
+ */
+export function migrateZoneLayout(state) {
+  let moved = 0, refunded = 0;
+  const list = state.placedFurniture || [];
+  for (const f of list) {
+    const def = FURNITURE_CATALOG.find((d) => d.id === f.itemId);
+    if (!def) continue;
+    const { w, h } = furnitureFootprint(def, f.rot);
+    const { dx, dy } = legacyShift(f.tx * 16 + w * 8, f.ty * 16 + h * 8);
+    const stx = Math.round(dx / 16), sty = Math.round(dy / 16);
+    if (stx || sty) { f.tx += stx; f.ty += sty; moved += 1; }
+  }
+  const keep = [];
+  for (const f of list) {
+    const def = FURNITURE_CATALOG.find((d) => d.id === f.itemId);
+    if (!def) { keep.push(f); continue; }
+    const others = { ...state, placedFurniture: keep };
+    const ok = (tx, ty) => !MIGRATE_BLOCKERS.has(furniturePlacementIssue(others, f.itemId, tx, ty, { rot: f.rot }));
+    let spot = ok(f.tx, f.ty) ? { tx: f.tx, ty: f.ty } : null;
+    for (let r = 1; !spot && r <= 4; r++) {
+      for (let oy = -r; oy <= r && !spot; oy++) for (let ox = -r; ox <= r && !spot; ox++) {
+        if (Math.max(Math.abs(ox), Math.abs(oy)) === r && ok(f.tx + ox, f.ty + oy)) spot = { tx: f.tx + ox, ty: f.ty + oy };
+      }
+    }
+    if (spot) {
+      if (spot.tx !== f.tx || spot.ty !== f.ty) moved += 1;
+      f.tx = spot.tx; f.ty = spot.ty;
+      keep.push(f);
+    } else {
+      const starterGift = f.uid === "init-1" || f.uid === "init-2";
+      const refund = f.paidGold ?? (starterGift ? 0 : def.cost);
+      state.gold += refund;
+      if (refund) recordOutsideCash(state, "가구 회수", refund);
+      refunded += 1;
+    }
+  }
+  state.placedFurniture = keep;
+  // 사람: 앉은 손님은 새 좌석 위치로, 나머지는 구역 이동량만큼
+  const seatById = new Map();
+  for (const z of ZONES) for (const st of [...z.seats, ...(z.extraSeats || [])]) seatById.set(st.id, st);
+  const shiftActor = (a) => {
+    if (!a || typeof a.x !== "number") return;
+    const { dx, dy } = legacyShift(a.x, a.y);
+    a.x += dx; a.y += dy;
+    if (typeof a.targetX === "number") { const t = legacyShift(a.targetX, a.targetY); a.targetX += t.dx; a.targetY += t.dy; }
+    a.path = [];
+  };
+  for (const c of state.customers || []) {
+    const seat = c.seatId && seatById.get(c.seatId);
+    if (seat && c.state === "sitting") { c.x = seat.x; c.y = seat.y; c.path = []; }
+    else shiftActor(c);
+  }
+  for (const st of state.staffEntities || []) shiftActor(st);
+  shiftActor(state.boss);
+  state.layoutV = 2;
+  return { moved, refunded };
 }
 
 /** v3 세이브의 누락 필드를 기본값으로 채움 (향후 필드 추가에도 사용) */
@@ -121,6 +205,10 @@ export function normalizeV3(raw) {
   else if (raw.equippedTitle && !s.meta.unlocks.titles.includes(raw.equippedTitle)) s.equippedTitle = "초보 사장님";
   else s.equippedTitle = raw.equippedTitle;
   recoverLockedFurniture(s);
+  if (raw.layoutV !== 2) {
+    const r = migrateZoneLayout(s);
+    if (r.moved || r.refunded) ensureMeta(s).layoutNotice = r;
+  }
   s.quests = keepTodayQuests(s);
   hydrateCustomers(s);
   return s;
@@ -162,6 +250,7 @@ export function migrateV2(raw) {
   for (const k of STORE_FIELDS) if (k !== "placedFurniture" && raw[k] !== undefined) s[k] = raw[k];
   s.gold = Math.max(0, Math.round(Number(raw.gold) || 0));
   recoverLockedFurniture(s);
+  migrateZoneLayout(s);
   s.stats = { ...s.stats, ...(isObj(raw.stats) ? raw.stats : {}) };
 
   // 진행 중이던 하루의 수입을 새 장부로 이관

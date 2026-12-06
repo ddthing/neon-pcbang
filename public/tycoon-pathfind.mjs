@@ -75,7 +75,7 @@ function blockRectInterior(cells, rect, pad = 0) {
  * @param {{ zones: Array, counterBox: object, entrance: object, kitchenAnchor: object, furnitureCatalog: Array }} layout
  */
 export function buildNavGrid(state, layout) {
-  const { zones, counterBox, entrance, kitchenAnchor, furnitureCatalog } = layout;
+  const { zones, counterBox, fixedObstacles, entrance, kitchenAnchor, furnitureCatalog } = layout;
   const cells = new Uint8Array(COLS * ROWS);
 
   // 1. 외벽 (상단 벽 ty<=2, 하단 벽 ty>=34, 좌우 벽 tx=0 / tx=49)
@@ -110,12 +110,8 @@ export function buildNavGrid(state, layout) {
       cells[tileIdx(tx, laneTy)] = 0;
     }
   }
-  // 3.5 셀프바·하단 고정 가구 충돌 (화분·오락기·진열대 통과 방지, 앞 통로는 100% 개방 유지)
-  const staticObstacles = [
-    { x: 216, y: 524, w: 96, h: 20 }, // 하단 외벽 밀착 오락기·자판기 열 (앞쪽 통로 y=512 유지)
-    { x: 644, y: 448, w: 120, h: 32 }, // 셀프바 진열대·전자레인지·정수기
-    { x: 652, y: 504, w: 48, h: 20 }, // 분리수거함
-  ];
+  // 3.5 고정 소품 충돌 (오락기 열·주방 뒤 작업대·먹자리 바/테이블/셀프 코너). 목록은 엔진 FIXED_OBSTACLES 가 원본.
+  const staticObstacles = fixedObstacles || [];
   for (const ob of staticObstacles) {
     blockRectInterior(cells, ob, 0);
   }

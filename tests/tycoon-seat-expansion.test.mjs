@@ -96,7 +96,7 @@ test("seat expansion: furniture in an empty future seat spot must be moved befor
   const s = createCleanState();
   s.gold = 100_000;
   const next = seatExpansionInfo(s, "starter").seats[0];
-  const tx = Math.floor((next.deskX + 8) / 16), ty = Math.floor((next.deskY + 8) / 16);
+  const tx = Math.floor((next.deskX + 16) / 16), ty = Math.floor((next.deskY + 12) / 16); // 책상 한가운데 칸
   assert.equal(canPlaceFurniture(s, "plant_pot", tx, ty), true);
   const placed = placeFurniture(s, "plant_pot", tx, ty);
   assert.equal(placed.ok, true);

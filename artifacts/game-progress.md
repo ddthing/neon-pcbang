@@ -2,6 +2,14 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
+**▶ 12-06 오후: 매장 배치 정리 (브랜치 `claude/quirky-mccarthy-gwk4gv`, 패치노트 qa5e, main 미병합 — 사용자 확인 후 배포)**
+- 구역 사이 통로 전부 2칸(32px) · 경계 16px 칸 정렬. `ZONES` rect·좌석 상수(ST_X/SO_Y/CP_X·CP_Y/IS_X/VP_X·VP_Y, 길드 좌석)를 새 좌표로, 렌더러 `GUILD_TABLE` (304,306).
+- 커플존 아래 = 매점 먹자리 `SNACK_HALL`(x640~784·y336~552): 바+스툴·러그 위 원형 테이블 4·셀프 코너(진열대·전자레인지·정수기)·입간판·반납대·화분·가랜드 (`snackLounge()`). 옛 셀프바 소품·아일랜드 해금 소파는 제거.
+- 주방 ㄷ자(서 칸막이+스윙도어 / 동 칸막이 / 외벽 뒤 작업대), 주방·먹자리 바닥은 앞 외벽(552)까지 — 그림만, 엔진 `COUNTER_BOX`는 그대로.
+- 충돌: 엔진 `FIXED_OBSTACLES` 한 곳이 원본 → 길찾기(`NAV_LAYOUT.fixedObstacles`)·가구 배치(`"fixture"`) 모두 사용. 그림 위치를 바꾸면 여기도 같이.
+- 옛 세이브: `layoutV` 없으면 `migrateZoneLayout()`(tycoon-save) — 구역 안 가구는 구역 이동량만큼, 소품·좌석과 겹치면 4칸 안 빈칸, 없으면 환불. 앉은 손님은 새 좌석으로. 한 번 토스트 `meta.layoutNotice`.
+- 테스트 `tests/tycoon-layout-v2.test.mjs`(통로 2칸·좌석 포함·입구→전 좌석 길·이전). 옛 좌표 기준 테스트 4개 갱신. 348/348.
+
 **▶ 브랜치 `claude/quirky-mccarthy-gwk4gv` (main 미병합 — 사용자 확인 후 배포) — 뮤즈 12-06 재검수 잔여 + 사용자 제보 12-05~06**
 - **판매 금액 불일치(PERFECT 84G 기대 → 54G)**: 조리 미니게임 중에는 `boss.task`가 비어 알바냥·셀프 라면이 같은 주문을 GOOD으로 먼저 처리함 → `state.boss.cookingSeatId`(저장 안 함) 잠금, 엔진 `bossHoldsSeat()`로 알바 후보·셀프 조리·만족도 감소에서 제외.
 - **알바 작업 중복**: `staffHandlingSeat()` — 알바가 맡은 주문·청소·수리는 `assignBossTask`가 `{ reason: "staff" }`로 거절, UI 「○○가 처리 중이에요」, 말풍선 흐리게 「알바 처리 중」.

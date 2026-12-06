@@ -81,15 +81,36 @@ function seatAt(id, deskX, deskY, dir) {
 const seatList = (prefix, from, spots) => spots.map(([dx, dy, dir], i) => seatAt(`${prefix}-${from + i}`, dx, dy, dir));
 
 // 스타터: 4열 × 등을 맞댄 두 블록 (A = 위, B = 아래). 기본 6석 = A블록 왼쪽 3열
-const ST_X = [444, 476, 508, 540];
+const ST_X = [436, 468, 500, 532];
 // 1인 부스: 양쪽 벽에 붙은 세로 책상 5칸씩 (의자는 가운데 통로 쪽)
-const SO_Y = [70, 116, 162, 208, 254];
+const SO_Y = [76, 122, 168, 214, 260];
 // 커플: 2인 나란히 책상 2쌍 × 3줄
-const CP_X = [622, 654, 702, 734], CP_Y = [80, 152, 224];
+const CP_X = [634, 666, 714, 746], CP_Y = [86, 158, 230];
 // 아일랜드: 등을 맞댄 2×2 팟 3개
-const IS_X = [262, 370, 478];
+const IS_X = [268, 376, 484];
 // VIP: 넓은 간격 4열 × 2줄
-const VP_X = [40, 80, 120, 160], VP_Y = [350, 446];
+const VP_X = [32, 72, 112, 152], VP_Y = [364, 460];
+
+// ── 구역 배치 (12-06 정리) ─────────────────────────────────────────────
+// 구역 사이 통로는 전부 2칸(32px), 경계는 16px 바닥 칸에 맞춘다. 구역을 옮기면 좌석·가구도 같이 옮겨야 한다
+// (옛 배치 세이브는 tycoon-save.mjs migrateZoneLayout 이 가구·손님 위치를 옮긴다).
+/** 매점 먹자리(셀프바·테이블·셀프 코너): 매점 카운터 오른쪽 끝 ~ 오른쪽 벽, 커플존 아래 통로 ~ 앞 외벽 */
+export const SNACK_HALL = Object.freeze({ x: 640, y: 336, w: 144, h: 216 });
+/** 고정 소품 충돌 상자 — 손님·직원 길찾기에서 막히고, 가구도 겹쳐 놓을 수 없다. 렌더러 그림 위치와 맞춘다. */
+export const FIXED_OBSTACLES = Object.freeze([
+  { id: "arcade_row", x: 216, y: 524, w: 96, h: 20 },   // 하단 외벽 밀착 오락기·자판기 열 (앞 통로 y=512 유지)
+  { id: "kitchen_back", x: 464, y: 520, w: 176, h: 32 }, // 매점 주방 뒤 작업대 (외벽 쪽)
+  { id: "snack_bar", x: 648, y: 336, w: 132, h: 32 },    // 먹자리 바 + 스툴
+  { id: "snack_table_1", x: 652, y: 394, w: 40, h: 20 },
+  { id: "snack_table_2", x: 728, y: 394, w: 40, h: 20 },
+  { id: "snack_table_3", x: 652, y: 452, w: 40, h: 20 },
+  { id: "snack_table_4", x: 728, y: 452, w: 40, h: 20 },
+  { id: "snack_sign", x: 642, y: 432, w: 16, h: 16 },     // 오늘의 메뉴 입간판
+  { id: "snack_self", x: 644, y: 528, w: 140, h: 24 },    // 셀프 코너 (진열대·전자레인지·정수기)
+  { id: "snack_return", x: 760, y: 496, w: 24, h: 24 },   // 쟁반 반납대
+  { id: "snack_plant_1", x: 768, y: 368, w: 16, h: 16 },
+  { id: "snack_plant_2", x: 768, y: 454, w: 16, h: 16 },
+]);
 
 export const ZONES = [
   {
@@ -98,13 +119,13 @@ export const ZONES = [
     cost: BALANCE.zoneCost.starter,
     mult: 1.0,
     desc: `포근한 6석 기본 PC존 & 오픈키친 (시간당 ${R.starter}G · 임대료 ${BALANCE.rent.starter}G/일)`,
-    rect: { x: 424, y: 216, w: 168, h: 204 },
+    rect: { x: 416, y: 224, w: 176, h: 192 },
     style: "starter",
     seats: [
-      ...seatList("st", 0, [[444, 236, "down"], [476, 236, "down"], [508, 236, "down"], [444, 260, "up"], [476, 260, "up"], [508, 260, "up"]]),
+      ...seatList("st", 0, [[436, 244, "down"], [468, 244, "down"], [500, 244, "down"], [436, 268, "up"], [468, 268, "up"], [500, 268, "up"]]),
     ],
     // 증설 순서 (2석씩): A블록 4열 → B블록 1~4열
-    extraSeats: seatList("st", 6, [[540, 236, "down"], [540, 260, "up"], ...ST_X.flatMap((x) => [[x, 340, "down"], [x, 364, "up"]])]),
+    extraSeats: seatList("st", 6, [[532, 244, "down"], [532, 268, "up"], ...ST_X.flatMap((x) => [[x, 348, "down"], [x, 372, "up"]])]),
   },
   // 해금 순서 = 배열 순서 = 계산대에서 가까운 순 (비용은 BALANCE.zoneCost)
   {
@@ -113,14 +134,14 @@ export const ZONES = [
     cost: BALANCE.zoneCost.guild,
     mult: 1.55,
     desc: `다 같이 모여 게임하는 5인 팔각 테이블 (시간당 ${R.guild}G · 임대료 +${BALANCE.rent.guild}G/일)`,
-    rect: { x: 218, y: 216, w: 160, h: 160 },
+    rect: { x: 224, y: 224, w: 160, h: 160 },
     style: "guild",
     seats: [
-      { id: "gd-0", deskX: 282, deskY: 272, dir: "down", x: 298, y: 246 },
-      { id: "gd-1", deskX: 254, deskY: 288, dir: "right", x: 242, y: 292 },
-      { id: "gd-2", deskX: 312, deskY: 288, dir: "left", x: 356, y: 292 },
-      { id: "gd-3", deskX: 262, deskY: 306, dir: "up", x: 268, y: 348 },
-      { id: "gd-4", deskX: 302, deskY: 306, dir: "up", x: 328, y: 348 },
+      { id: "gd-0", deskX: 288, deskY: 280, dir: "down", x: 304, y: 254 },
+      { id: "gd-1", deskX: 260, deskY: 296, dir: "right", x: 248, y: 300 },
+      { id: "gd-2", deskX: 318, deskY: 296, dir: "left", x: 362, y: 300 },
+      { id: "gd-3", deskX: 268, deskY: 314, dir: "up", x: 274, y: 356 },
+      { id: "gd-4", deskX: 308, deskY: 314, dir: "up", x: 334, y: 356 },
     ],
     extraSeats: [], // 원형 테이블이라 증설 없음
   },
@@ -130,7 +151,7 @@ export const ZONES = [
     cost: BALANCE.zoneCost.couple,
     mult: 1.45,
     desc: `민트 파스텔 커플 트윈 부스 (4석 · 시간당 ${R.couple}G · 임대료 +${BALANCE.rent.couple}G/일)`,
-    rect: { x: 612, y: 58, w: 164, h: 248 },
+    rect: { x: 624, y: 64, w: 160, h: 240 },
     style: "couple",
     seats: [
       ...seatList("cp", 0, CP_X.map((x) => [x, CP_Y[0], "up"])),
@@ -144,12 +165,12 @@ export const ZONES = [
     cost: BALANCE.zoneCost.solo,
     mult: 1.35,
     desc: `프라이빗 파스텔 핑크 1인실 (4석 · 시간당 ${R.solo}G · 임대료 +${BALANCE.rent.solo}G/일)`,
-    rect: { x: 24, y: 58, w: 176, h: 248 },
+    rect: { x: 16, y: 64, w: 176, h: 240 },
     style: "solo",
     seats: [
-      ...seatList("so", 0, [[30, 70, "left"], [172, 70, "right"], [30, 116, "left"], [172, 116, "right"]]),
+      ...seatList("so", 0, [[22, 76, "left"], [164, 76, "right"], [22, 122, "left"], [164, 122, "right"]]),
     ],
-    extraSeats: seatList("so", 4, SO_Y.slice(2).flatMap((y) => [[30, y, "left"], [172, y, "right"]])),
+    extraSeats: seatList("so", 4, SO_Y.slice(2).flatMap((y) => [[22, y, "left"], [164, y, "right"]])),
   },
   {
     id: "island",
@@ -157,13 +178,13 @@ export const ZONES = [
     cost: BALANCE.zoneCost.island,
     mult: 1.65,
     desc: `북측 대형 6인 아일랜드석 & LAN 허브 (시간당 ${R.island}G · 임대료 +${BALANCE.rent.island}G/일)`,
-    rect: { x: 218, y: 58, w: 368, h: 140 },
+    rect: { x: 224, y: 64, w: 368, h: 128 },
     style: "island",
     seats: [
-      ...seatList("is", 0, [...IS_X.map((x) => [x, 104, "down"]), ...IS_X.map((x) => [x, 128, "up"])]),
+      ...seatList("is", 0, [...IS_X.map((x) => [x, 110, "down"]), ...IS_X.map((x) => [x, 134, "up"])]),
     ],
     // 팟마다 오른쪽 한 줄(위·아래 2석)씩 증설
-    extraSeats: seatList("is", 6, IS_X.flatMap((x) => [[x + 32, 104, "down"], [x + 32, 128, "up"]])),
+    extraSeats: seatList("is", 6, IS_X.flatMap((x) => [[x + 32, 110, "down"], [x + 32, 134, "up"]])),
   },
   {
     id: "vip",
@@ -171,7 +192,7 @@ export const ZONES = [
     cost: BALANCE.zoneCost.vip,
     mult: 1.85,
     desc: `하트·별·곰돌이 러그와 최상급 6인 파티룸 (시간당 ${R.vip}G · 임대료 +${BALANCE.rent.vip}G/일)`,
-    rect: { x: 24, y: 322, w: 184, h: 208 },
+    rect: { x: 16, y: 336, w: 176, h: 192 },
     style: "vip",
     seats: [
       ...seatList("vp", 0, [...VP_X.slice(0, 3).map((x) => [x, VP_Y[0], "up"]), ...VP_X.slice(0, 3).map((x) => [x, VP_Y[1], "up"])]),
@@ -179,34 +200,6 @@ export const ZONES = [
     extraSeats: seatList("vp", 6, [[VP_X[3], VP_Y[0], "up"], [VP_X[3], VP_Y[1], "up"]]),
   },
 ];
-
-/**
- * [시안 B · 12-06] 구역 사이 통로를 전부 2칸(32px)으로 통일하고 경계를 16px 바닥 칸에 맞춘 배치.
- * ?layout_b=1 일 때만 적용(브라우저 전용). 좌석은 구역 원점 이동량만큼 같이 옮긴다. 저장 데이터는 건드리지 않는다.
- */
-export const LAYOUT_B = typeof location !== "undefined" && /[?&]layout_b=1\b/.test(location.search || "");
-export const LAYOUT_B_RECTS = {
-  solo: { x: 16, y: 64, w: 176, h: 240 },
-  island: { x: 224, y: 64, w: 368, h: 128 },
-  couple: { x: 624, y: 64, w: 160, h: 240 },
-  guild: { x: 224, y: 224, w: 160, h: 160 },
-  starter: { x: 416, y: 224, w: 176, h: 192 },
-  vip: { x: 16, y: 336, w: 176, h: 192 },
-};
-/** 구역 원점 이동량 (렌더러의 고정 소품 위치 보정용) */
-export const LAYOUT_B_SHIFT = {};
-if (LAYOUT_B) {
-  for (const z of ZONES) {
-    const r = LAYOUT_B_RECTS[z.id];
-    if (!r) continue;
-    const dx = r.x - z.rect.x, dy = r.y - z.rect.y;
-    LAYOUT_B_SHIFT[z.id] = { dx, dy };
-    const mv = (st) => { st.x += dx; st.y += dy; if (st.deskX != null) { st.deskX += dx; st.deskY += dy; } };
-    z.seats.forEach(mv);
-    (z.extraSeats || []).forEach(mv);
-    z.rect = { ...r };
-  }
-}
 
 export const FURNITURE_CATALOG = [
   { id: "bear_rug", name: "곰돌이 러그", category: "rug", cost: 60, decor: 8, w: 2, h: 2, desc: "바닥 아무 곳에나 놓을 수 있는 포근한 곰돌이 러그" },
@@ -567,6 +560,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     seatExpansions: {}, // zoneId -> 산 증설 횟수 (1회 = 2석)
     interior: freshInterior(), // 바닥재(구역별)·벽지 — 새 매장은 기본 흰 타일·흰 벽
     recipes: { cup_ramen: 1, iced_tea: 1 },
+    layoutV: 2, // 구역 배치 판 (2 = 12-06 통로 2칸 통일). 옛 세이브는 tycoon-save.mjs 가 옮긴다
     placedFurniture: [
       { uid: "init-1", itemId: "bear_rug", tx: 24, ty: 26, paidGold: 0 },
       { uid: "init-2", itemId: "plant_pot", tx: 28, ty: 28, paidGold: 0 },
@@ -799,6 +793,7 @@ export function furniturePlacementIssue(state, itemId, tx, ty, { rot = 0, ignore
   if (tx < 2 || ty < 4 || tx + w > GRID_COLS - 2 || ty + h > GRID_ROWS - 2) return "bounds";
   const box = { x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE };
   if (boxesOverlap(box, COUNTER_BOX)) return "counter";
+  if (FIXED_OBSTACLES.some((ob) => boxesOverlap(box, ob))) return "fixture";
   if (furnitureOverlapsLockedZone(state, item, tx, ty, rot)) return "locked-zone";
   for (const z of ZONES) {
     if (!(state.unlockedZones || ["starter"]).includes(z.id)) continue;
@@ -1286,6 +1281,7 @@ export function giftNpc(state, townId) {
 const NAV_LAYOUT = {
   zones: ZONES,
   counterBox: COUNTER_BOX,
+  fixedObstacles: FIXED_OBSTACLES,
   entrance: ENTRANCE,
   kitchenAnchor: KITCHEN_ANCHOR,
   furnitureCatalog: FURNITURE_CATALOG,

@@ -17,18 +17,19 @@ function shop() {
 
 test("rotating a solid 1×2 part in place replaces the cached walkable cells and keeps its UID", () => {
   const state = shop();
-  const { entry } = placeFurniture(state, "floor_lamp", 2, 18);
+  // 솔로존 아래 2칸 통로 (12-06 배치: 좌석 앞 칸은 늘 열려 있으므로 좌석에서 떨어진 칸을 쓴다)
+  const { entry } = placeFurniture(state, "floor_lamp", 2, 20);
   const open = (grid, tx, ty) => isWalkablePixel(grid, tx * 16 + 8, ty * 16 + 8);
   const old = getStateNavGrid(state);
-  assert.equal(open(old, 2, 19), false);
-  assert.equal(open(old, 3, 18), true);
-  assert.equal(moveFurniture(state, entry.uid, 2, 18, 1).ok, true);
+  assert.equal(open(old, 2, 21), false);
+  assert.equal(open(old, 3, 20), true);
+  assert.equal(moveFurniture(state, entry.uid, 2, 20, 1).ok, true);
   assert.equal(state.placedFurniture[0], entry);
   const next = getStateNavGrid(state);
   assert.notEqual(next, old);
-  assert.equal(open(next, 2, 19), true);
-  assert.equal(open(next, 3, 18), false);
-  assert.equal(canPlaceFurniture(state, "floor_lamp", 3, 18), false);
+  assert.equal(open(next, 2, 21), true);
+  assert.equal(open(next, 3, 20), false);
+  assert.equal(canPlaceFurniture(state, "floor_lamp", 3, 20), false);
   assert.equal(moveFurniture(state, entry.uid, 0, 0, 2).ok, false);
   assert.equal(entry.rot, 1);
   assert.equal(state.gold, 910);
@@ -65,7 +66,7 @@ test("locked zone and footprint overlap block purchases and moves; legacy refund
   const state = createCleanState();
   state.gold = 300;
   assert.equal(furniturePlacementIssue(state, "paw_trail", 17, 17), "locked-zone");
-  assert.equal(furniturePlacementIssue(state, "floor_lamp", 25, 12, { rot: 1 }), "locked-zone");
+  assert.equal(furniturePlacementIssue(state, "floor_lamp", 25, 11, { rot: 1 }), "locked-zone");
   assert.equal(placeFurniture(state, "paw_trail", 17, 17).ok, false);
   assert.equal(moveFurniture(state, "init-1", 17, 17).ok, false);
   assert.equal(state.gold, 300);

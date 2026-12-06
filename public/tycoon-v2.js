@@ -6277,9 +6277,27 @@ function initTycoonV2() {
       delete state.meta.questSwapNotice;
       persistLocalSave(state);
     }
+    if (state.meta?.layoutNotice) {
+      const { moved = 0, refunded = 0 } = state.meta.layoutNotice;
+      spawnToast(`매장 배치가 새로 정리됐어요 · 가구 ${moved}개를 새 자리로 옮겼어요${refunded ? ` · 놓을 곳이 없는 ${refunded}개는 환불했어요` : ""}`, "sparkle");
+      delete state.meta.layoutNotice;
+      persistLocalSave(state);
+    }
   }
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
+    {
+      version: "qa5e",
+      date: "2026-12-06",
+      title: "매장 배치 정리 · 매점 먹자리",
+      items: [
+        "[개선] 구역 사이 통로를 모두 2칸으로 통일하고 바닥 칸에 맞춰 정렬",
+        "[신규] 커플존 아래 매점 먹자리: 셀프바·원형 테이블 4개·셀프 코너",
+        "[개선] 매점 주방을 ㄷ자로 막고 뒤 작업대(싱크·재료) 추가",
+        "[수정] 먹자리 소품·주방 뒤로 손님이 지나가지 않게 막음",
+        "[개선] 기존 가구는 새 배치에 맞춰 자동으로 옮겨져요",
+      ],
+    },
     {
       version: "qa5d",
       date: "2026-12-06",
