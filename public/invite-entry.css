@@ -1,3 +1,4 @@
+/* 초대코드 입장 화면 — STYLE_GUIDE: 뉴트럴 95% + 차콜 #23211f 단일 강조, 3D 매장 배경 위 반투명 플로팅 카드 */
 @import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
 
 @font-face {
@@ -9,40 +10,32 @@
 }
 
 :root {
-  color-scheme: dark;
-  --charcoal: #302b25;
-  --cream: #f3ead9;
-  --sage: #cad6c2;
-  --green: #486154;
-  --line: #82705b;
+  color-scheme: light;
+  --bg: #f5f3ef;
+  --ink: #23211f;
+  --muted: #57534e;
+  --soft: #8a847c;
+  --line: #e7e2da;
+  --chip: #efebe5;
+  --bad: #b44b52;
+  --good: #2f6f59;
   --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --font-accent: "MabinogiClassic", "Noto Sans KR", sans-serif;
-  --display: var(--font-accent);
-  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   font-family: var(--font-body);
 }
 
 * { box-sizing: border-box; }
+h1, p { margin: 0; }
 body {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
-  color: var(--cream);
-  background: #302922;
-}
-h1, h2, p { margin: 0; }
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(90deg, #241e19eb, #26211bb8 28%, #30251f32 68%, #241e1966),
-    linear-gradient(0deg, #201a16aa, transparent 35%);
-  pointer-events: none;
+  color: var(--ink);
+  background: var(--bg);
 }
 .entry-art {
   position: fixed;
@@ -51,172 +44,109 @@ body::before {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 58%;
-  image-rendering: pixelated;
+  object-position: center 45%;
 }
-.entry-bar, .entry-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding-inline: clamp(14px, 3vw, 34px);
-  background: #302b25ed;
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(245, 243, 239, 0.82), rgba(245, 243, 239, 0.35) 55%, rgba(245, 243, 239, 0.1));
+  pointer-events: none;
 }
+
 .entry-bar {
-  min-height: 52px;
-  padding-block: 8px;
-  border-bottom: 1px solid var(--line);
-  box-shadow: 0 2px #252019;
-}
-.entry-brand { font: 21px/1.15 var(--display); color: #f2d9b4; }
-.entry-location {
-  display: inline-block;
-  margin-left: 7px;
-  padding-left: 9px;
-  border-left: 1px solid var(--line);
-  color: #f5ebda;
-  font-size: 14px;
-}
-.entry-open, .entry-footer {
-  color: #e2d2b6;
-  font: 11px/1.4 var(--mono);
-  letter-spacing: .08em;
-}
-.entry-open { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
-.entry-open i {
-  width: 6px;
-  height: 6px;
-  background: #d3e4c1;
-  box-shadow: 0 0 9px #b9dfaeaa;
-}
-.entry-footer { min-height: 37px; border-top: 1px solid #635546; }
-.entry-layout {
-  width: min(100% - 44px, 1120px);
-  margin: auto;
-  padding-block: clamp(28px, 8vh, 100px);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 390px);
-  gap: clamp(28px, 6vw, 90px);
-  align-items: center;
-}
-.entry-sign { text-shadow: 0 2px 3px #211911; }
-.entry-eyebrow {
-  font: 700 11px/1.45 var(--mono);
-  letter-spacing: .15em;
-}
-.entry-sign .entry-eyebrow { color: #e9cfa8; }
-.entry-sign .entry-eyebrow span { margin-inline: 4px; color: #d8b483; }
-.entry-sign h1 {
-  margin-block: 8px 12px;
-  color: #fff0d3;
-  font: clamp(35px, 5.9vw, 84px)/1.04 var(--display);
-  letter-spacing: -.04em;
-  text-shadow: 0 3px #694d38, 0 6px #2b2018, 0 0 38px #e7bb7d40;
-}
-.entry-welcome {
-  color: #ece2d0;
-  font-size: clamp(13px, 1.7vw, 17px);
-  font-weight: 650;
-  line-height: 1.5;
-  word-break: keep-all;
-}
-.entry-kiosk {
-  padding: 8px 11px 9px;
-  border: 1px solid #e6ebe1;
-  border-radius: 10px;
-  background: #aab9ab;
-  color: #30473a;
-  box-shadow: inset 0 0 0 3px #cbd5c7, 0 5px #405348, 0 7px #211e18, 0 22px 60px #201a15bd;
-}
-.entry-bezel {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: 2px 7px 6px;
-  font: 800 11px/1.25 var(--mono);
-  letter-spacing: .09em;
+  gap: 10px;
+  margin: 14px clamp(12px, 3vw, 28px) 0;
+  padding: 8px 10px 8px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 8px 24px rgba(35, 33, 31, 0.08);
 }
-.entry-screen {
-  padding: clamp(15px, 3vw, 22px);
-  border: 4px solid #46524a;
-  border-radius: 6px;
-  background: var(--cream);
-  box-shadow: inset 0 0 0 1px #d2c3ae;
-  color: #343631;
-  color-scheme: light;
+.entry-brand { font: 20px/1.2 var(--font-accent); }
+.entry-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-.entry-screen .entry-eyebrow { color: #4b6253; }
-.entry-screen h2 {
-  margin: 6px 0;
-  font: 31px/1.13 var(--display);
+.entry-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+
+.entry-layout {
+  width: min(100% - 32px, 1120px);
+  margin: auto;
+  padding-block: clamp(24px, 7vh, 80px);
 }
-.entry-description {
-  color: #584e42;
-  font-size: 13px;
-  line-height: 1.55;
-  word-break: keep-all;
+.entry-card {
+  width: min(100%, 420px);
+  padding: clamp(22px, 4vw, 34px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 24px 60px rgba(35, 33, 31, 0.14);
 }
-.entry-screen form { display: grid; gap: 8px; margin-top: 17px; }
-.entry-screen label { color: #484539; font-size: 12px; font-weight: 750; }
-.entry-screen input {
+.entry-eyebrow { color: var(--soft); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; }
+.entry-card h1 { margin: 8px 0 10px; font: 400 clamp(28px, 4vw, 36px)/1.2 var(--font-accent); }
+.entry-description { color: var(--muted); font-size: 14px; line-height: 1.65; word-break: keep-all; }
+.entry-card form { display: grid; gap: 8px; margin-top: 22px; }
+.entry-card label { color: var(--muted); font-size: 13px; font-weight: 600; }
+.entry-card input {
   width: 100%;
-  min-height: 46px;
-  padding: 10px;
-  border: 1px solid #a99e8d;
-  border-radius: 4px;
-  background: #fff9ec;
-  color: #263b2f;
-  font: 700 clamp(12px, 1.1vw, 14px)/1.4 var(--mono);
-  letter-spacing: .025em;
+  min-height: 52px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fbfaf8;
+  color: var(--ink);
+  font: 700 18px/1.3 ui-monospace, Menlo, Consolas, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
-.entry-screen input::placeholder { color: #695f51; font-weight: 500; }
-.entry-screen input[aria-invalid="true"] { border-color: #a0574d; }
-.entry-screen :is(input, button):focus-visible { outline: 2px solid #446653; outline-offset: 3px; }
-.entry-error { color: #873c33; font-size: 12px; font-weight: 750; line-height: 1.5; }
-.entry-screen button {
-  min-height: 46px;
-  margin-top: 3px;
-  padding: 9px 13px;
-  border: 1px solid #3c5246;
-  border-bottom: 3px solid #35483c;
-  border-radius: 4px;
-  background: var(--green);
-  color: #fff9eb;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.2;
+.entry-card input::placeholder { color: #b8b1a8; font-weight: 500; }
+.entry-card input[aria-invalid="true"] { border-color: var(--bad); background: #fdf5f5; }
+.entry-card :is(input, button):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.entry-error { color: var(--bad); font-size: 13px; font-weight: 600; line-height: 1.5; }
+.entry-card button {
+  min-height: 52px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font: 600 16px/1.2 var(--font-body);
   cursor: pointer;
 }
-.entry-screen button:hover { background: #536e5c; }
-.entry-screen button:active { translate: 0 1px; }
-.entry-screen button span { display: inline-block; margin-left: 4px; }
-.entry-bezel-bottom { justify-content: center; min-height: 18px; padding-block: 8px 1px; }
-.entry-bezel-bottom span { width: 26px; height: 2px; background: #78877a; }
-.entry-bezel-bottom i { width: 5px; height: 5px; background: #dce8cf; box-shadow: 0 0 5px #eef9d9; }
+.entry-card button:hover { background: #3a3733; }
+.entry-card button:active { transform: scale(0.98); }
+.entry-card button span { display: inline-block; margin-left: 4px; }
+.entry-note { margin-top: 16px; color: var(--soft); font-size: 12px; line-height: 1.6; word-break: keep-all; }
 
 @media (max-width: 720px) {
-  .entry-layout {
-    grid-template-columns: minmax(0, 1fr);
-    width: min(100% - 28px, 400px);
-    gap: 19px;
-    padding-block: 28px;
-  }
-  .entry-art { object-position: 44% 50%; }
-  body::before { background: linear-gradient(180deg, #241e1970, #221b17bb 39%, #221c18df); }
-  .entry-sign { text-align: center; }
-  .entry-sign h1 { margin-block: 6px 8px; font-size: clamp(33px, 10vw, 53px); }
-  .entry-location { font-size: 12px; }
-  .entry-screen input { font-size: 16px; }
-  .entry-screen input::placeholder { font-size: clamp(10px, 3.2vw, 14px); }
+  body::before { background: linear-gradient(180deg, rgba(245, 243, 239, 0.35), rgba(245, 243, 239, 0.8) 45%, rgba(245, 243, 239, 0.92)); }
+  .entry-art { object-position: 40% 40%; }
+  .entry-layout { display: grid; align-items: end; padding-block: 20px; }
+  .entry-card { margin-inline: auto; }
+  .entry-brand { font-size: 17px; }
+  .entry-tag { font-size: 11px; padding: 5px 10px; }
+  .entry-card input { font-size: 17px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .entry-open i, .entry-bezel-bottom i { animation: entry-light 4s ease-in-out infinite alternate; }
-  .entry-kiosk { animation: entry-kiosk-in .34s ease-out both; }
-  .entry-screen button span { transition: transform .18s ease; }
-  .entry-screen button:is(:hover, :focus-visible) span { transform: translateX(3px); }
+  .entry-card { animation: entry-card-in 0.4s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+  .entry-card button span { transition: transform 0.18s ease; }
+  .entry-card button:is(:hover, :focus-visible) span { transform: translateX(3px); }
 }
-@keyframes entry-light { to { opacity: .64; } }
-@keyframes entry-kiosk-in { from { opacity: .4; transform: translateY(8px); } }
+@keyframes entry-card-in { from { opacity: 0; transform: translateY(10px); } }

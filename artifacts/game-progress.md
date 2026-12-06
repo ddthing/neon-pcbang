@@ -2,6 +2,12 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
+**▶ 12-06 밤: 초대 페이지 정비 (베타 모집 준비)**
+- 입장 화면(`lib/invite-gate.ts` `entryDocument`·`invitePage`, `public/invite-entry.css`): 옛 2D 픽셀 배경 `pcbang-cozy-hall.png`(2.5MB, 흡연구역 표지) 삭제 → 3D 매장 캡처 `public/invite-hall-3d.webp`(117KB). 스타일 가이드 톤 플로팅 카드.
+- 관리 화면(`adminPanel`): 요약 3칸(쓸 수 있는 코드·입장한 기기·회수/만료), 여러 장 한 번에 발급(`sheets` 1~50, 같은 `created_at`=묶음 → `/admin?batch=`), 초대 문구 복사. `invite-admin.js`는 `data-copy` 공용 복사.
+- 코드: 새 발급은 12자리 `XXXX-XXXX-XXXX`(0·O·1·I·L 제외 31자), `normalizeInviteCode()`가 소문자·공백·하이픈 없이도 받음, 예전 24자리도 그대로 사용 가능. 초대코드 입력은 IP당 15분 10회 실패 제한(`invite-redeem`).
+- 남은 일(사용자 확인 후): 베타 모집 직전 데이터 초기화(서버 테이블 + 기기 저장 초기화 시각) · 옛 테스트 코드·세션 회수.
+
 **▶ 12-06 저녁: 탭 전환·뮤즈 재검수 부분 8건 (패치노트 qa5f, 브랜치 — 배포는 사용자 확인 후)**
 - 7d70805 배포 완료: 서브탭 세그먼트(`.tv2-subtabs`), 꾸미기·광고 버튼 줄(`.tv2-build-top`), 탭·필터 전환 `is-swap` 애니메이션(동작 줄이기 시 끔), 명예의 전당 1등 떨림 수정.
 - 배치 헤더: `FURNITURE_ISSUES.fixture` 추가, 모르는 이유는 「놓을 수 없는 자리」(예전엔 '배치 가능'으로 떨어짐).

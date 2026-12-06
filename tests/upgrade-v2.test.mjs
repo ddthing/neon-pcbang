@@ -290,7 +290,7 @@ test("PvP Arena enforces turns, detects 5-in-a-row Omok win, and simulates Alkka
 
 test("all cozy pixel sprite sheets, zone scenes, 흡연구역 labels, and cafe.html dialog targets exist cleanly", () => {
   const requiredFiles = [
-    "../public/pcbang-cozy-hall.png",
+    "../public/invite-hall-3d.webp",
     "../public/tycoon-wardrobe.mjs",
   ];
   for (const rel of requiredFiles) {

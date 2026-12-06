@@ -8,7 +8,7 @@ const userSessionExpiry = 253402300799000;
 const adminLife = 12 * 3600_000;
 const enc = new TextEncoder();
 const entryStylesheet = "/invite-entry.css";
-const entryBackdrop = "/pcbang-cozy-hall.png";
+const entryBackdrop = "/invite-hall-3d.webp";
 
 async function digest(value: string) {
   const bytes = await crypto.subtle.digest("SHA-256", enc.encode(value));
@@ -53,33 +53,47 @@ function htmlResponse(document: string, status: number, assets = "") {
   return new Response(document, { status, headers });
 }
 
+const fontCss = `@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
+  @font-face{font-family:"MabinogiClassic";src:url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2207-01@1.0/MabinogiClassicR.woff2") format("woff2");font-display:swap}`;
+// 관리 화면도 게임과 같은 톤 (STYLE_GUIDE: 뉴트럴 95% + 차콜 #23211f 단일 강조, 본문 Noto Sans KR · 포인트 마비옛체)
 function page(title: string, body: string, status = 200, adminTools = false) {
-  return htmlResponse(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · 길모퉁이 PC방</title><style>
-  :root{font-family:system-ui,-apple-system,sans-serif;color:#4b4150;background:#f4efed;color-scheme:light}
+  return htmlResponse(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} · 길모퉁이 PC방</title><style>
+  ${fontCss}
+  :root{--bg:#f5f3ef;--card:#fff;--ink:#23211f;--muted:#57534e;--soft:#8a847c;--line:#e7e2da;--chip:#efebe5;--good:#2f6f59;--good-soft:#e3f1ea;--bad:#b44b52;--bad-soft:#f8e5e6;
+    font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--bg);color-scheme:light}
   *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
-  main{width:min(100%,600px);padding:36px;background:#fffaf6;border:2px solid #e5d9d7;border-radius:22px;box-shadow:0 20px 60px #44372b1a}
-  h1{margin:0 0 12px;font-size:25px}h2{font-size:18px;margin:24px 0 10px}p{line-height:1.65}
-  label{font-weight:650;display:block;margin:14px 0 6px}input{width:100%;font:inherit;padding:12px;border:1px solid #c8bfc7;border-radius:10px;background:white}
-  button,.button{display:inline-block;border:0;background:#574a62;color:#fff;padding:12px 18px;border-radius:10px;font:inherit;cursor:pointer;text-decoration:none}
-  button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #a78fdb;outline-offset:3px}
-  form{margin:14px 0}.hint{color:#716979;font-size:14px}.error{color:#a02542;font-weight:650}
+  main{width:min(100%,560px);padding:32px;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 18px 50px #23211f14}
+  h1{margin:4px 0 12px;font:400 27px/1.2 "MabinogiClassic","Noto Sans KR",sans-serif}h2{font-size:16px;font-weight:700;margin:0 0 12px}p{line-height:1.65;margin:0 0 10px}
+  label{font-size:13px;font-weight:600;display:block;margin:0 0 6px;color:var(--muted)}
+  input,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fbfaf8;color:var(--ink)}
+  textarea{font:600 13px/1.7 ui-monospace,Menlo,monospace;resize:vertical}
+  button,.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-family:inherit;font-size:14px;font-weight:600;line-height:1.2;cursor:pointer;text-decoration:none}
+  button:hover{background:#3a3733}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  a{color:var(--ink)}form{margin:12px 0}.hint{color:var(--soft);font-size:13px}.error{color:var(--bad);font-weight:600}
+  .eyebrow{color:var(--soft);font-size:12px;font-weight:600;letter-spacing:.06em;margin:0}
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex-shrink:0}
-  table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #e5d9d7;padding:10px 6px;text-align:left;overflow-wrap:anywhere}th{color:#5a5360}
-  .muted{color:#7a7380}.code{font-family:ui-monospace,monospace;letter-spacing:1px;overflow-wrap:anywhere;background:#f0eafa;padding:12px;border-radius:8px}
-  main.admin{width:min(100%,960px);padding:clamp(15px,4vw,32px)}.admin-header{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}
-  .admin-header form,.admin td form{margin:0}.admin section{border-top:1px solid #e5d9d7;margin-top:22px;padding-top:17px}
-  .admin section h2{margin-top:0}.admin-fields{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
-  .admin-fields label{margin-top:0}.admin-nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0}
-  .admin .quiet{background:#f1e9ed;color:#56475b;border:1px solid #d5c7ce;padding:7px 11px}
-  .admin .table-wrap{overflow:auto}.admin table{min-width:580px}.admin .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-  .admin td a,.admin summary{cursor:pointer;color:#56475b;text-decoration:underline}.admin summary{white-space:nowrap}
-  .admin .danger{color:#8b2838}.admin .danger button{background:#8b3646;padding:7px 11px}
-  .admin .code-reveal{padding:13px;background:#f3ecef;border:1px solid #e1d3dc;border-radius:8px}
-  .admin .code-reveal .row{align-items:stretch}.admin .code-reveal input{flex:1 1 240px;width:auto;min-width:0;font:700 clamp(12px,2vw,16px) ui-monospace,monospace}
-  .admin .copy-status{min-height:1.4em;margin:6px 0 0}.admin .badge{font-weight:750;white-space:nowrap}
-  @media(max-width:530px){body{padding:12px}.admin-fields{grid-template-columns:1fr 1fr}.admin-fields>div:first-child{grid-column:1 / -1}}
+  table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:11px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{color:var(--soft);font-weight:600;font-size:12px}
+  .muted{color:var(--soft)}
+  main.admin{width:min(100%,980px);padding:clamp(16px,4vw,34px)}.admin-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .admin-header h1{margin-bottom:0}.admin-header form,.admin td form{margin:0}
+  .admin section{margin-top:18px;padding:18px;border:1px solid var(--line);border-radius:18px;background:#fdfcfa}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+  .stat{padding:14px 16px;border-radius:16px;background:var(--chip)}.stat b{display:block;font-size:26px;line-height:1.2}.stat span{font-size:12px;color:var(--muted)}
+  .admin-fields{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;align-items:end}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--chip);font-size:12px;font-weight:600;color:var(--muted)}
+  .pill.is-on{background:var(--good-soft);color:var(--good)}
+  .admin .quiet{background:var(--chip);color:var(--ink)}.admin .quiet:hover{background:#e5e0d8}
+  .admin .table-wrap{overflow:auto}.admin table{min-width:620px}.admin .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+  .admin summary{cursor:pointer;color:var(--muted);font-size:13px}.admin td a{font-size:13px}
+  .admin .danger summary{color:var(--bad)}.admin .danger p{font-size:12px;color:var(--muted);margin:6px 0}.admin .danger button{background:var(--bad);padding:7px 12px;font-size:12px}
+  .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--chip);color:var(--muted)}
+  .badge.is-live{background:var(--good-soft);color:var(--good)}.badge.is-off{background:var(--bad-soft);color:var(--bad)}
+  .code-reveal{padding:14px;border-radius:14px;background:var(--chip)}.code-reveal .row{align-items:stretch}
+  .code-reveal input{flex:1 1 220px;width:auto;min-width:0;font:700 clamp(15px,2.4vw,20px) ui-monospace,Menlo,monospace;letter-spacing:.08em;background:#fff}
+  .copy-status{min-height:1.4em;margin:6px 0 0}
+  @media(max-width:640px){body{padding:10px}.stats{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:20px}.admin-fields{grid-template-columns:1fr 1fr}.admin-fields>div:first-child{grid-column:1 / -1}}
   </style>${adminTools ? '<script defer src="/invite-admin.js"></script>' : ""}</head><body><main${adminTools ? ' class="admin"' : ""}>${body}</main></body></html>`, status,
-    adminTools ? "style-src 'unsafe-inline'; script-src 'self'" : "");
+    "style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net" + (adminTools ? "; script-src 'self'" : ""));
 }
 function go(path: string, cookie?: string) {
   const headers = new Headers({ Location: path, "Cache-Control": "no-store" });
@@ -126,51 +140,43 @@ function entryDocument(title: string, body: string, status: number) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#302b25">
+  <meta name="theme-color" content="#f5f3ef">
+  <meta name="robots" content="noindex,nofollow">
   <title>${esc(title)} · 길모퉁이 PC방</title>
   <link rel="stylesheet" href="${entryStylesheet}">
 </head>
 <body>
-  <img class="entry-art" src="${entryBackdrop}" width="1536" height="1024" fetchpriority="high" alt="">
+  <img class="entry-art" src="${entryBackdrop}" width="1800" height="1125" fetchpriority="high" alt="">
   <header class="entry-bar">
-    <span class="entry-brand">길모퉁이 PC방 <span class="entry-location">PC방 입구</span></span>
-    <span class="entry-open"><i aria-hidden="true"></i> 24H OPEN</span>
+    <span class="entry-brand">길모퉁이 PC방</span>
+    <span class="entry-tag"><i aria-hidden="true"></i> 베타 테스트 · 초대제</span>
   </header>
   <main class="entry-layout">${body}</main>
-  <footer class="entry-footer"><span>GILMOTUNGI PC BANG</span><span>2F · BETA</span></footer>
 </body>
 </html>`, status, "style-src 'self' https://fonts.googleapis.com; img-src 'self'; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com");
 }
 
 async function invitePage(db: DB, message = "", status = 200) {
   return pageWithForm(db, "초대코드 입장", `
-    <section class="entry-sign" aria-labelledby="entry-title">
-      <p class="entry-eyebrow">02F <span aria-hidden="true">/</span> BETA ENTRANCE</p>
-      <h1 id="entry-title">길모퉁이 PC방</h1>
-      <p class="entry-welcome">초대받은 손님을 기다리고 있어요.</p>
-    </section>
-    <section class="entry-kiosk" aria-labelledby="entry-kiosk-title">
-      <div class="entry-bezel"><span>길모퉁이 PC방</span><span>▦ 키오스크</span></div>
-      <div class="entry-screen">
-        <p class="entry-eyebrow">01 / ADMISSION</p>
-        <h2 id="entry-kiosk-title">초대코드 입장</h2>
-        <p class="entry-description" id="entry-help">받은 초대코드를 입력하면 매장으로 들어갈 수 있어요.</p>
-        <form method="post" action="/auth/redeem">
-          <label for="code">초대코드</label>
-          <input id="code" name="code" maxlength="64" autocomplete="one-time-code" autocapitalize="characters"
-            spellcheck="false" required placeholder="XXXXXX-XXXXXX-XXXXXX-XXXXXX"
-            aria-describedby="entry-help${message ? " entry-error" : ""}"${message ? ' aria-invalid="true"' : ""}>
-          ${message ? `<p class="entry-error" id="entry-error" role="alert">${esc(message)}</p>` : ""}
-          <button type="submit">PC방 입장하기 <span aria-hidden="true">→</span></button>
-        </form>
-      </div>
-      <div class="entry-bezel entry-bezel-bottom" aria-hidden="true"><span></span><i></i><span></span></div>
+    <section class="entry-card" aria-labelledby="entry-title">
+      <p class="entry-eyebrow">BETA ENTRANCE</p>
+      <h1 id="entry-title">어서 오세요, 사장님</h1>
+      <p class="entry-description" id="entry-help">초대받은 분만 들어올 수 있는 베타 테스트예요. 받은 초대코드를 입력하면 내 PC방을 열 수 있어요.</p>
+      <form method="post" action="/auth/redeem">
+        <label for="code">초대코드</label>
+        <input id="code" name="code" maxlength="64" autocomplete="one-time-code" autocapitalize="characters"
+          spellcheck="false" required placeholder="XXXX-XXXX-XXXX"
+          aria-describedby="entry-help${message ? " entry-error" : ""}"${message ? ' aria-invalid="true"' : ""}>
+        ${message ? `<p class="entry-error" id="entry-error" role="alert">${esc(message)}</p>` : ""}
+        <button type="submit">입장하기 <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="entry-note">코드가 없다면 초대해 준 분께 받아 주세요. 한 번 입장한 기기는 다음부터 바로 들어와요.</p>
     </section>`, status, entryDocument);
 }
 async function adminLogin(db: DB, message = "") {
-  return pageWithForm(db, "관리자 로그인", `<p class="hint">PRIVATE ACCESS · ADMIN</p><h1>관리자 로그인</h1>
+  return pageWithForm(db, "관리자 로그인", `<p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>관리자 로그인</h1>
   ${message ? `<p class="error">${esc(message)}</p>` : ""}
-  <form method="post" action="/auth/admin-login"><label for="password">관리자 비밀번호</label><input type="password" id="password" name="password" maxlength="256" required autocomplete="current-password"><p><button>로그인</button></p></form>
+  <form method="post" action="/auth/admin-login"><label for="password">관리자 비밀번호</label><input type="password" id="password" name="password" maxlength="256" required autocomplete="current-password"><p style="margin-top:14px"><button>로그인</button></p></form>
   <p><a href="/invite">초대코드 입력으로 돌아가기</a></p>`);
 }
 async function currentSession(db: DB, request: Request) {
@@ -202,10 +208,23 @@ async function createSession(db: DB, role: "admin" | "user", inviteId: string | 
       role === "user" ? userSessionExpiry : Date.now() + life).run();
   return cookie(token, request, Math.floor(life / 1000));
 }
+// 폰으로 치기 쉬운 12자리 (헷갈리는 0·O·1·I·L 제외 31자, 약 59비트) — 입력 시도 제한과 함께 쓴다
+const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 function generateCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  const str = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-  return str.match(/.{1,6}/g)!.join("-");
+  let out = "";
+  while (out.length < 12) {
+    for (const b of crypto.getRandomValues(new Uint8Array(16))) {
+      if (b < 248 && out.length < 12) out += CODE_ALPHABET[b % 31]; // 248 = 31×8, 치우침 없이
+    }
+  }
+  return out.match(/.{4}/g)!.join("-");
+}
+/** 입력한 글자를 저장 형식으로 — 새 12자리(XXXX-XXXX-XXXX) 또는 예전 24자리 16진수(XXXXXX-…) */
+export function normalizeInviteCode(raw: string) {
+  const plain = String(raw || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  if (plain.length === 12 && [...plain].every((c) => CODE_ALPHABET.includes(c))) return plain.match(/.{4}/g)!.join("-");
+  if (/^[0-9A-F]{24}$/.test(plain)) return plain.match(/.{6}/g)!.join("-");
+  return null;
 }
 function vaultConfigured(secret?: string): secret is string {
   return typeof secret === "string" && /^[0-9a-f]{64}$/i.test(secret);
@@ -245,6 +264,14 @@ const seoulDate = new Intl.DateTimeFormat("ko-KR", {
 });
 const inviteIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
+function inviteMessage(origin: string, code: string) {
+  return `길모퉁이 PC방 베타 테스트에 초대합니다!\n입장 주소: ${origin}/invite\n초대코드: ${code}`;
+}
+function statusBadge(status: string) {
+  const cls = status === "사용 가능" ? " is-live" : status === "회수됨" ? " is-off" : "";
+  return `<span class="badge${cls}">${status}</span>`;
+}
+
 async function adminPanel(db: DB, url: URL, secret?: string) {
   const canIssue = vaultConfigured(secret);
   const mode = await accessMode(db);
@@ -252,12 +279,19 @@ async function adminPanel(db: DB, url: URL, secret?: string) {
   const pageNumber = Number.isSafeInteger(requestedPage) ? Math.min(100000, Math.max(1, requestedPage)) : 1;
   const pageSize = 25;
   const selected = url.searchParams.get("code") || "";
+  const batch = Number(url.searchParams.get("batch") || 0);
   const now = Date.now();
   const { results } = await db.prepare(`SELECT c.id, c.label, c.created_at, c.expires_at, c.max_uses, c.uses, c.revoked_at,
     v.invite_id IS NOT NULL AS recoverable FROM invite_codes c
     LEFT JOIN invite_code_vault v ON v.invite_id = c.id
-    ORDER BY c.created_at DESC, c.id LIMIT ? OFFSET ?`)
+    ORDER BY c.created_at DESC, c.label, c.id LIMIT ? OFFSET ?`)
     .bind(pageSize + 1, (pageNumber - 1) * pageSize).all<InviteRow>();
+  const stats = await db.prepare(`SELECT
+      (SELECT COUNT(*) FROM invite_codes WHERE revoked_at IS NULL AND expires_at > ? AND uses < max_uses) AS live,
+      (SELECT COUNT(*) FROM invite_sessions s JOIN invite_codes c ON c.id = s.invite_id
+        WHERE s.role = 'user' AND c.revoked_at IS NULL) AS members,
+      (SELECT COUNT(*) FROM invite_codes WHERE revoked_at IS NOT NULL OR expires_at <= ?) AS closed`)
+    .bind(now, now).first<{ live: number; members: number; closed: number }>();
 
   let reveal = "";
   if (inviteIdPattern.test(selected)) {
@@ -273,8 +307,30 @@ async function adminPanel(db: DB, url: URL, secret?: string) {
         reveal = `<div class="code-reveal">
           <label for="issued-code">${esc(item.label || "초대코드")} · ${inviteStatus(item, now)}</label>
           <div class="row"><input id="issued-code" value="${esc(code)}" readonly spellcheck="false">
-          <button type="button" id="copy-invite">코드 복사</button></div>
-          <p class="hint copy-status" id="copy-invite-status" role="status"></p>
+          <button type="button" data-copy="issued-code">코드 복사</button>
+          <button type="button" class="quiet" data-copy="issued-message">초대 문구 복사</button></div>
+          <textarea id="issued-message" rows="3" readonly hidden>${esc(inviteMessage(url.origin, code))}</textarea>
+          <p class="hint copy-status" role="status"></p>
+        </div>`;
+      } catch {
+        reveal = '<p class="error" role="status">보관된 코드를 열 수 없어요. 암호화 설정을 확인해 주세요.</p>';
+      }
+    }
+  } else if (Number.isSafeInteger(batch) && batch > 0) {
+    const { results: items } = await db.prepare(`SELECT c.id, c.label, v.sealed FROM invite_codes c
+      JOIN invite_code_vault v ON v.invite_id = c.id WHERE c.created_at = ? ORDER BY c.label LIMIT 50`)
+      .bind(batch).all<{ id: string; label: string; sealed: string }>();
+    if (!items.length || !canIssue) reveal = '<p class="error" role="status">이 묶음의 코드를 열 수 없어요.</p>';
+    else {
+      try {
+        const lines: string[] = [];
+        for (const it of items) lines.push(`${it.label} · ${await readInvite(it.sealed, it.id, secret)}`);
+        reveal = `<div class="code-reveal">
+          <label for="issued-batch">방금 발급한 ${items.length}장 · 한 줄에 한 사람씩 보내 주세요</label>
+          <textarea id="issued-batch" rows="${Math.min(12, items.length + 1)}" readonly spellcheck="false">${esc(lines.join("\n"))}</textarea>
+          <div class="row" style="margin-top:8px"><button type="button" data-copy="issued-batch">전체 복사</button>
+          <span class="hint">입장 주소: ${esc(url.origin)}/invite</span></div>
+          <p class="hint copy-status" role="status"></p>
         </div>`;
       } catch {
         reveal = '<p class="error" role="status">보관된 코드를 열 수 없어요. 암호화 설정을 확인해 주세요.</p>';
@@ -288,53 +344,58 @@ async function adminPanel(db: DB, url: URL, secret?: string) {
       ? `<a href="/admin?page=${pageNumber}&amp;code=${encodeURIComponent(item.id)}#invite-code">코드 보기</a>`
       : '<span class="muted">이전 발급분 · 원문 없음</span>';
     const revoke = item.revoked_at !== null ? "" : `<details class="danger"><summary>회수</summary>
-      <p>이 코드로 이미 입장한 손님도 접속할 수 없게 돼요.</p>
+      <p>이 코드로 이미 입장한 기기도 더는 들어올 수 없어요.</p>
       <form method="post" action="/auth/invite-revoke"><input type="hidden" name="id" value="${esc(item.id)}">
       <button type="submit">코드 회수 확인</button></form></details>`;
-    return `<tr><td>${esc(item.label || "초대권")}<br><small class="muted">${seoulDate.format(item.created_at)} 발급</small></td>
-      <td class="badge">${status}</td><td>${Math.max(0, item.max_uses - item.uses)}회 남음<br><small class="muted">${item.uses} / ${item.max_uses} 사용</small></td>
+    return `<tr><td><strong>${esc(item.label || "초대권")}</strong><br><small class="muted">${seoulDate.format(item.created_at)} 발급</small></td>
+      <td>${statusBadge(status)}</td><td>${item.uses} / ${item.max_uses}회<br><small class="muted">${Math.max(0, item.max_uses - item.uses)}회 남음</small></td>
       <td>${seoulDate.format(item.expires_at)}</td><td><div class="actions">${view}${revoke}</div></td></tr>`;
   }).join("");
-  const accessStatus = mode === "public" ? "정식 공개" : "베타 초대제";
   return pageWithForm(db, "초대코드 관리", `
-  <header class="admin-header"><div><p class="hint">길모퉁이 PC방 · 관리자</p><h1>초대코드 관리</h1>
-  <p>입장 방식 <strong>${accessStatus}</strong></p></div>
-  <form method="post" action="/auth/admin-logout"><button class="quiet">로그아웃</button></form></header>
-  <nav class="admin-nav" aria-label="관리 메뉴"><a href="#invite-new">코드 발급</a><a href="#invite-list">발급 목록</a>
-    <a href="#access-settings">공개 설정</a><a href="/">PC방으로 이동</a></nav>
-  ${reveal ? `<section id="invite-code"><h2>초대코드 확인</h2>${reveal}</section>` : ""}
+  <header class="admin-header"><div><p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>초대코드 관리</h1></div>
+  <div class="row"><span class="pill${mode === "invite" ? " is-on" : ""}">${mode === "public" ? "정식 공개 중" : "베타 초대제"}</span>
+  <a class="button quiet" href="/">PC방으로</a>
+  <form method="post" action="/auth/admin-logout"><button class="quiet">로그아웃</button></form></div></header>
+  <div class="stats" aria-label="요약">
+    <div class="stat"><b>${stats?.live ?? 0}</b><span>지금 쓸 수 있는 코드</span></div>
+    <div class="stat"><b>${stats?.members ?? 0}</b><span>입장한 기기</span></div>
+    <div class="stat"><b>${stats?.closed ?? 0}</b><span>회수·만료된 코드</span></div>
+  </div>
+  ${reveal ? `<section id="invite-code"><h2>발급한 코드</h2>${reveal}</section>` : ""}
   <section id="invite-new"><h2>새 코드 발급</h2>
   ${canIssue ? `<form method="post" action="/auth/invite-create"><div class="admin-fields">
-    <div><label for="label">메모 (선택)</label><input id="label" name="label" maxlength="40" placeholder="예: 친구 초대"></div>
-    <div><label for="count">사용 가능 횟수</label><input id="count" name="count" type="number" min="1" max="100" value="1" required></div>
-    <div><label for="days">유효 기간 (일)</label><input id="days" name="days" type="number" min="1" max="365" value="30" required></div>
-    </div><p><button type="submit">초대코드 발급</button></p></form>`
+    <div><label for="label">메모</label><input id="label" name="label" maxlength="40" placeholder="예: 베타 1차, 친구 지민"></div>
+    <div><label for="sheets">발급 장수</label><input id="sheets" name="sheets" type="number" min="1" max="50" value="1" required></div>
+    <div><label for="count">한 장당 입장 횟수</label><input id="count" name="count" type="number" min="1" max="100" value="1" required></div>
+    <div><label for="days">유효 기간(일)</label><input id="days" name="days" type="number" min="1" max="365" value="14" required></div>
+    </div><p class="hint" style="margin-top:8px">한 사람에 한 장씩, 입장 1회로 발급하는 걸 권해요. 코드가 새면 그 장만 회수하면 돼요.</p>
+    <button type="submit">초대코드 발급</button></form>`
     : '<p class="error" role="status">코드 보관 설정이 준비되면 새 코드를 발급할 수 있어요.</p>'}
   </section>
-  <section id="invite-list"><h2>발급 목록</h2><p class="hint">새로 발급한 코드는 ‘코드 보기’에서 다시 복사할 수 있어요.</p>
+  <section id="invite-list"><h2>발급 목록</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-label="초대코드 발급 목록">
-    <table><thead><tr><th scope="col">메모</th><th scope="col">상태</th><th scope="col">남은 횟수</th><th scope="col">만료일</th><th scope="col">관리</th></tr></thead>
-    <tbody>${rows || '<tr><td colspan="5">이 페이지에 표시할 코드가 없어요.</td></tr>'}</tbody></table></div>
-  ${pageNumber > 1 || results.length > pageSize ? `<nav class="admin-nav" aria-label="목록 페이지">
+    <table><thead><tr><th scope="col">메모</th><th scope="col">상태</th><th scope="col">입장</th><th scope="col">만료일</th><th scope="col">관리</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="5">아직 발급한 코드가 없어요.</td></tr>'}</tbody></table></div>
+  ${pageNumber > 1 || results.length > pageSize ? `<nav class="row" aria-label="목록 페이지" style="margin-top:10px">
     ${pageNumber > 1 ? `<a href="/admin?page=${pageNumber - 1}#invite-list">이전</a>` : ""}
-    <span>${pageNumber}페이지</span>
+    <span class="muted">${pageNumber}페이지</span>
     ${results.length > pageSize ? `<a href="/admin?page=${pageNumber + 1}#invite-list">다음</a>` : ""}
   </nav>` : ""}</section>
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"
-    ? `<p class="hint">정식 공개로 전환하면 누구나 초대코드 없이 입장할 수 있어요.</p>
+    ? `<p class="hint">정식 공개로 바꾸면 누구나 초대코드 없이 들어올 수 있어요.</p>
        <form method="post" action="/auth/access-mode"><input type="hidden" name="mode" value="public">
-       <label><input type="checkbox" name="confirm" value="yes" required style="width:auto"> 모든 방문자에게 입장을 허용하는 것을 확인했습니다.</label>
-       <p><button type="submit" class="quiet">정식 공개로 전환</button></p></form>`
-    : `<p class="hint">초대제로 돌아가면 초대 인증을 받은 손님만 입장할 수 있어요.</p>
+       <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" name="confirm" value="yes" required style="width:auto"> 모든 방문자에게 입장을 허용하는 것을 확인했어요</label>
+       <button type="submit" class="quiet">정식 공개로 전환</button></form>`
+    : `<p class="hint">초대제로 돌아가면 초대 인증을 받은 기기만 들어올 수 있어요.</p>
        <form method="post" action="/auth/access-mode"><input type="hidden" name="mode" value="invite">
        <button type="submit" class="quiet">베타 초대제로 전환</button></form>`}
   </section>`, 200, (title, body, status) => page(title, body, status, true));
 }
 
-async function rateLimit(db: DB, request: Request, success: boolean) {
+async function rateLimit(db: DB, request: Request, success: boolean, scope = "admin-login", limit = 5) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const key = await digest("admin-login:" + ip);
+  const key = await digest(scope + ":" + ip);
   if (success) {
     await db.prepare("DELETE FROM invite_login_attempts WHERE id = ?").bind(key).run();
     return false;
@@ -345,15 +406,18 @@ async function rateLimit(db: DB, request: Request, success: boolean) {
     reset_at = CASE WHEN reset_at < ? THEN ? ELSE reset_at END`)
     .bind(key, now + 15 * 60_000, now, now, now + 15 * 60_000).run();
   const record = await db.prepare("SELECT count FROM invite_login_attempts WHERE id = ?").bind(key).first<{ count: number }>();
-  return (record?.count ?? 0) >= 5;
+  return (record?.count ?? 0) >= limit;
 }
-async function blockedLogin(db: DB, request: Request) {
+async function blockedLogin(db: DB, request: Request, scope = "admin-login", limit = 5) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const key = await digest("admin-login:" + ip);
+  const key = await digest(scope + ":" + ip);
   const record = await db.prepare("SELECT count, reset_at FROM invite_login_attempts WHERE id = ?")
     .bind(key).first<{ count: number; reset_at: number }>();
-  return Boolean(record && record.count >= 5 && record.reset_at > Date.now());
+  return Boolean(record && record.count >= limit && record.reset_at > Date.now());
 }
+// 초대코드 입력은 IP당 15분에 10번까지 틀릴 수 있다 (무작위 대입 방지)
+const REDEEM_SCOPE = "invite-redeem";
+const REDEEM_LIMIT = 10;
 /** Returns a response for access-controlled routes, or null to continue normal routing. */
 export async function cafeBoardAdmin(request: Request, db: DB | undefined) {
   return Boolean(db && (await currentSession(db, request))?.role === "admin");
@@ -382,7 +446,12 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
     if (mode === "public" && !isAuthRoute) return null;
     const session = await currentSession(db, request);
     const admin = session?.role === "admin";
-    if (path === "/invite") return mode === "public" || session ? go("/") : invitePage(db, url.searchParams.get("error") ? "초대코드를 다시 확인해 주세요." : "");
+    if (path === "/invite") {
+      if (mode === "public" || session) return go("/");
+      const err = url.searchParams.get("error");
+      return invitePage(db, err === "busy" ? "입력 시도가 너무 많아요. 15분 뒤에 다시 시도해 주세요."
+        : err ? "초대코드를 다시 확인해 주세요. 이미 쓴 코드이거나 기간이 지났을 수 있어요." : "");
+    }
     if (path === "/admin/login") return admin ? go("/admin") : adminLogin(db, url.searchParams.get("error") ? "로그인에 실패했습니다." : "");
     if (path === "/admin") return admin ? adminPanel(db, url, env.NEON_INVITE_VAULT_KEY) : go("/admin/login");
     if (path === "/invite-admin.js") return admin ? null : new Response("Forbidden", { status: 403 });
@@ -403,14 +472,15 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
       const input = parsed.params;
       if (path === "/auth/redeem") {
         if (mode === "public") return go("/");
-        const code = (input.get("code") || "").trim().toUpperCase();
-        if (!/^[0-9A-F]{6}(?:-[0-9A-F]{6}){3}$/.test(code)) return go("/invite?error=1");
+        if (await blockedLogin(db, request, REDEEM_SCOPE, REDEEM_LIMIT)) return go("/invite?error=busy");
+        const code = normalizeInviteCode(input.get("code") || "");
+        if (!code) { await rateLimit(db, request, false, REDEEM_SCOPE, REDEEM_LIMIT); return go("/invite?error=1"); }
         const now = Date.now();
         const hash = await digest(code);
         const updated = await db.prepare(`UPDATE invite_codes SET uses = uses + 1
           WHERE code_hash = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses`)
           .bind(hash, now).run();
-        if (!updated.meta.changes) return go("/invite?error=1");
+        if (!updated.meta.changes) { await rateLimit(db, request, false, REDEEM_SCOPE, REDEEM_LIMIT); return go("/invite?error=1"); }
         const invite = await db.prepare("SELECT id FROM invite_codes WHERE code_hash = ?").bind(hash).first<{ id: string }>();
         if (!invite) return go("/invite?error=1");
         return go("/", await createSession(db, "user", invite.id, request));
@@ -446,19 +516,29 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         const label = (input.get("label") || "").trim().slice(0, 40);
         const count = Number(input.get("count"));
         const days = Number(input.get("days"));
-        if (!Number.isInteger(count) || count < 1 || count > 100 || !Number.isInteger(days) || days < 1 || days > 365) {
+        const sheets = Number(input.get("sheets") || 1);
+        if (!Number.isInteger(count) || count < 1 || count > 100 || !Number.isInteger(days) || days < 1 || days > 365
+          || !Number.isInteger(sheets) || sheets < 1 || sheets > 50) {
           return page("입력 오류", '<h1>입력값을 확인해주세요</h1><p><a href="/admin">돌아가기</a></p>', 400);
         }
-        const code = generateCode();
-        const id = crypto.randomUUID();
+        // 여러 장을 한 번에 발급하면 같은 발급 시각을 묶음 번호로 쓴다 (스키마 변경 없이 묶음 보기)
         const now = Date.now();
-        const [hash, sealed] = await Promise.all([digest(code), sealInvite(code, id, secret)]);
-        await db.batch([
-          db.prepare(`INSERT INTO invite_codes (id, code_hash, label, created_at, expires_at, max_uses, uses)
-            VALUES (?, ?, ?, ?, ?, ?, 0)`).bind(id, hash, label, now, now + days * 86400_000, count),
-          db.prepare("INSERT INTO invite_code_vault (invite_id, sealed) VALUES (?, ?)").bind(id, sealed),
-        ]);
-        return go("/admin?code=" + id + "#invite-code");
+        const statements: D1PreparedStatement[] = [];
+        let firstId = "";
+        for (let i = 0; i < sheets; i++) {
+          const code = generateCode();
+          const id = crypto.randomUUID();
+          if (!firstId) firstId = id;
+          const name = sheets > 1 ? `${label || "초대권"} #${i + 1}` : label;
+          const [hash, sealed] = await Promise.all([digest(code), sealInvite(code, id, secret)]);
+          statements.push(
+            db.prepare(`INSERT INTO invite_codes (id, code_hash, label, created_at, expires_at, max_uses, uses)
+              VALUES (?, ?, ?, ?, ?, ?, 0)`).bind(id, hash, name, now, now + days * 86400_000, count),
+            db.prepare("INSERT INTO invite_code_vault (invite_id, sealed) VALUES (?, ?)").bind(id, sealed),
+          );
+        }
+        await db.batch(statements);
+        return go(sheets > 1 ? `/admin?batch=${now}#invite-code` : "/admin?code=" + firstId + "#invite-code");
       }
       if (path === "/auth/invite-revoke") {
         const id = input.get("id") || "";

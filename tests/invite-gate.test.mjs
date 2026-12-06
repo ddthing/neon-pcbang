@@ -79,10 +79,11 @@ test("beta invitation and public launch use one-time database-backed form tokens
   assert.equal((await gate(get("/app.js"), env)).headers.get("Location"), "/invite");
   assert.equal((await gate(get("/api/presence"), env)).status, 401);
   assert.equal(await gate(get("/invite-entry.css"), env), null);
-  assert.equal(await gate(get("/pcbang-cozy-hall.png"), env), null);
+  assert.equal(await gate(get("/invite-hall-3d.webp"), env), null);
+  assert.equal((await gate(get("/pcbang-cozy-hall.png"), env)).headers.get("Location"), "/invite");
   const entryHtml = await refreshForm("/invite");
   assert.match(entryHtml, /href="\/invite-entry\.css"/);
-  assert.match(entryHtml, /src="\/pcbang-cozy-hall\.png"/);
+  assert.match(entryHtml, /src="\/invite-hall-3d\.webp"/);
   assert.match(entryHtml, /<form method="post" action="\/auth\/redeem">/);
   const retryPage = await gate(post("/auth/redeem", { csrf: "expired", code: "invalid" }), env);
   assert.equal(retryPage.status, 403);
@@ -130,7 +131,7 @@ test("beta invitation and public launch use one-time database-backed form tokens
   const reveal = created.headers.get("Location");
   assert.match(reveal, /^\/admin\?code=[0-9a-f-]+#invite-code$/);
   const html = await refreshForm(reveal, adminCookie);
-  const code=html.match(/[A-F0-9]{6}(?:-[A-F0-9]{6}){3}/)?.[0];
+  const code=html.match(/value="([2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2})"/)?.[1];
   assert.ok(code);
   assert.equal((await gate(get(reveal), env)).headers.get("Location"), "/admin/login");
   assert.equal((await gate(get("/invite-admin.js"), env)).status, 403);
@@ -171,4 +172,35 @@ test("beta invitation and public launch use one-time database-backed form tokens
   await gate(post("/auth/invite-revoke",{id:invite.id},adminCookie),env);
   assert.equal((await gate(get("/",userCookie),env)).headers.get("Location"),"/invite");
   assert.equal((await gate(get("/"),{DB:db})).status,503);
+});
+
+test("beta recruiting: bulk issue, typo-tolerant short codes, and redeem attempt limit", async () => {
+  await refreshForm("/admin/login");
+  const login = await gate(post("/auth/admin-login", { password }, null, { "CF-Connecting-IP": "10.0.0.9" }), env);
+  const adminCookie = issuedCookie(login);
+  await refreshForm("/admin", adminCookie);
+  const made = await gate(post("/auth/invite-create", { label: "베타 1차", sheets: "3", count: "1", days: "14" }, adminCookie), env);
+  const loc = made.headers.get("Location");
+  assert.match(loc, /^\/admin\?batch=\d+#invite-code$/);
+  const html = await refreshForm(loc, adminCookie);
+  const codes = [...html.matchAll(/베타 1차 #\d · ([2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4})/g)].map((m) => m[1]);
+  assert.equal(codes.length, 3);
+  assert.equal(new Set(codes).size, 3);
+  assert.match(html, /지금 쓸 수 있는 코드/);
+  assert.match(html, /data-copy="issued-batch"/);
+  // 소문자 · 하이픈 없이 · 공백 섞여도 들어간다
+  await refreshForm("/invite");
+  const typed = ` ${codes[0].replace(/-/g, "").toLowerCase()} `;
+  assert.equal((await gate(post("/auth/redeem", { code: typed }, null, { "CF-Connecting-IP": "10.0.0.7" }), env)).headers.get("Location"), "/");
+  // 한 IP에서 10번 틀리면 15분 동안 맞는 코드도 막힌다
+  for (let i = 0; i < 10; i++) {
+    await refreshForm("/invite");
+    assert.equal((await gate(post("/auth/redeem", { code: "ZZZZ-ZZZZ-ZZZZ" }, null, { "CF-Connecting-IP": "10.0.0.8" }), env)).headers.get("Location"), "/invite?error=1");
+  }
+  await refreshForm("/invite");
+  assert.equal((await gate(post("/auth/redeem", { code: codes[1] }, null, { "CF-Connecting-IP": "10.0.0.8" }), env)).headers.get("Location"), "/invite?error=busy");
+  assert.match(await (await gate(get("/invite?error=busy"), env)).text(), /15분 뒤에 다시/);
+  // 다른 IP는 영향 없음
+  await refreshForm("/invite");
+  assert.equal((await gate(post("/auth/redeem", { code: codes[1] }, null, { "CF-Connecting-IP": "10.0.0.6" }), env)).headers.get("Location"), "/");
 });
