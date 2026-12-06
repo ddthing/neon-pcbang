@@ -2797,11 +2797,11 @@ export function bubbleList(state, unlockedSet) {
   // 알바가 맡아 가는 중인 좌석 (사장님이 또 잡지 않게 잠금 표시 — 사용자 지시 12-06)
   const staffOn = {};
   for (const stf of state.staffEntities || []) {
-    if (stf.targetSeatId && (stf.type === "cat_server" || stf.type === "tech_squirrel")) staffOn[stf.targetSeatId] = stf.type;
+    if (stf.targetSeatId && (stf.type === "cat_server" || stf.type === "tech_squirrel" || stf.type === "bear_cleaner")) staffOn[stf.targetSeatId] = stf.type;
   }
   for (const zone of ZONES) {
     if (!unlockedSet.has(zone.id)) continue;
-    let dirtyCount = 0;
+    let dirtyCount = 0, cleanerCount = 0;
     for (const s of activeZoneSeats(state, zone)) {
       const ss = state.seatStates[s.id];
       if (!ss) continue;
@@ -2812,7 +2812,8 @@ export function bubbleList(state, unlockedSet) {
         const rec = RECIPES.find((rc) => rc.id === ss.recipeId);
         caption = ss.vip ? "VIP" : (rec?.name?.split(" ")[0].slice(0, 4) || "주문");
       } else {
-        if (ss.dirty && !ss.occupantId) dirtyCount++;
+        // 청소 곰돌이가 치우러 가는 자리는 사장님 몫에서 뺀다 (서빙·수리와 같은 잠금 표시)
+        if (ss.dirty && !ss.occupantId) { if (staffOn[s.id] === "bear_cleaner") cleanerCount++; else dirtyCount++; }
         continue;
       }
       const cust = ss.occupantId ? state.customers?.find((c) => c.id === ss.occupantId) : null;
@@ -2828,10 +2829,10 @@ export function bubbleList(state, unlockedSet) {
       if (handled && !urgent) caption = "알바 처리 중";
       list.push({ seatId: s.id, kind, caption, sat: cust?.sat ?? null, wx: s.x, wy: s.y, urgent, muted: handled, wait: ss.orderWaitSec || 0 });
     }
-    if (dirtyCount) {
+    if (dirtyCount || cleanerCount) {
       const r = zone.rect;
-      list.push({ zoneId: zone.id, kind: "clean", caption: `청소 ${dirtyCount}석`, sat: null,
-        wx: r.x + r.w / 2, wy: r.y + r.h / 2, muted: state.staffHired?.bear_cleaner > 0 });
+      list.push({ zoneId: zone.id, kind: "clean", caption: dirtyCount ? `청소 ${dirtyCount}석` : "알바 처리 중", sat: null,
+        wx: r.x + r.w / 2, wy: r.y + r.h / 2, muted: !dirtyCount });
     }
   }
   // 주문 접수 순번 (사용자 지적 12-06: 들어온 순서가 안 보여 오래된 주문을 알 수 없음) — 오래 기다린 주문이 1번

@@ -1394,6 +1394,7 @@ function initTycoonV2() {
       const ss = state.seatStates?.[sid];
       if (!ss) continue;
       if (ss.need !== "repair" && ss.need !== "order" && ss.dirty && !ss.occupantId) {
+        if (staffHandlingSeat(state, sid, "clean")) continue;
         dirtyCount += 1;
         if (!dirtyZoneId) dirtyZoneId = zid;
       } else if (ss.need === "repair") {
@@ -5932,7 +5933,9 @@ function initTycoonV2() {
     }
     if (hit?.kind === "zone-clean") {
       // 한 번 누르면 그 구역의 더러운 자리를 끝까지 차례로 치운다 (엔진 assignZoneClean)
-      if (assignZoneClean(state, hit.zoneId).ok) playChime("tap");
+      const act = assignZoneClean(state, hit.zoneId);
+      if (act.ok) playChime("tap");
+      else if (act.reason === "staff") staffBusyNotice(act.staff, null);
       return;
     }
     if (hit?.kind === "pan-to") {

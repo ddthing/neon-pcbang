@@ -34,8 +34,12 @@ test("3D renderer: nearby tasks stay per-seat while empty dirty seats share a ba
   assert.deepEqual(bubbles.filter((b) => b.kind === "clean").map(({ zoneId, caption, muted }) => [zoneId, caption, muted]), [
     [starter.id, `청소 ${starterSeats.length - 4}석`, false], [solo.id, `청소 ${soloSeats.length}석`, false],
   ]);
+  // 청소 곰돌이를 고용만 해서는 흐려지지 않는다 — 실제로 맡은 자리만 사장님 몫에서 빠진다 (사용자 제보 12-07)
   state.staffHired.bear_cleaner = 1;
-  assert.ok(bubbleList(state, unlocked).filter((b) => b.kind === "clean").every((b) => b.muted));
+  assert.ok(bubbleList(state, unlocked).filter((b) => b.kind === "clean").every((b) => !b.muted));
+  state.staffEntities = soloSeats.map((st, i) => ({ id: `b${i}`, type: "bear_cleaner", targetSeatId: st.id }));
+  const soloBubble = bubbleList(state, unlocked).find((b) => b.zoneId === solo.id);
+  assert.deepEqual([soloBubble.caption, soloBubble.muted], ["알바 처리 중", true]);
 });
 
 test("3D renderer: Three.js is vendored as a tree-shaken MIT build and imported by relative path", () => {

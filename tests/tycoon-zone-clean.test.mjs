@@ -89,5 +89,5 @@ test("a new order mid-walk does not hijack the clean; an explicit order command 
 
 test("UI: the broom bubble starts a zone clean in the engine", () => {
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(ui, /hit\?\.kind === "zone-clean"\) \{\s*\/\/[^\n]*\n\s*if \(assignZoneClean\(state, hit\.zoneId\)\.ok\)/);
+  assert.match(ui, /hit\?\.kind === "zone-clean"\) \{\s*\/\/[^\n]*\n\s*const act = assignZoneClean\(state, hit\.zoneId\);\s*if \(act\.ok\)[^\n]*\n\s*else if \(act\.reason === "staff"\) staffBusyNotice/);
 });

@@ -1620,6 +1620,8 @@ export function zoneCleanTarget(state, zoneId) {
   for (const seat of activeZoneSeats(state, zone)) {
     const ss = state.seatStates?.[seat.id];
     if (!ss?.dirty || ss.occupantId || ss.need) continue;
+    // 청소 곰돌이가 치우러 가는 자리는 건너뛴다 (사용자 제보 12-07: 알바가 청소 중인데 사장님 아이콘이 뜸)
+    if (staffHandlingSeat(state, seat.id, "clean")) continue;
     const d = Math.hypot(seat.x - state.boss.x, seat.y - state.boss.y);
     if (d < bestDist) { best = seat; bestDist = d; }
   }
@@ -1632,7 +1634,11 @@ export function zoneCleanTarget(state, zoneId) {
  */
 export function assignZoneClean(state, zoneId) {
   const seat = zoneCleanTarget(state, zoneId);
-  if (!seat) return { ok: false, reason: "empty" };
+  if (!seat) {
+    const zone = ZONES.find((z) => z.id === zoneId);
+    const byStaff = zone && activeZoneSeats(state, zone).some((st) => state.seatStates?.[st.id]?.dirty && staffHandlingSeat(state, st.id, "clean"));
+    return byStaff ? { ok: false, reason: "staff", staff: "bear_cleaner" } : { ok: false, reason: "empty" };
+  }
   return assignBossTask(state, { kind: "clean", seatId: seat.id, zoneId });
 }
 
