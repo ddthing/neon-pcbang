@@ -2,6 +2,9 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
+**▶ 12-06 밤: 하단 탭 이름 불일치 수정 (브랜치 `fix/dock-tab-snack-label`, `main` 미병합 — 사용자 확인 후 배포)**
+- `app/cafe.html` 하단 5탭 두 번째 버튼(`data-tab="menu"`) 라벨을 `'손님'` → `'매점'`으로 변경하고 `tests/tycoon-qa5d.test.mjs` 단언을 함께 갱신함. 베타 초기화 브랜치(`feat/beta-reset-device-and-invites`)와 분리해 독립 배포 가능.
+
 **▶ 12-06 밤: 초대 페이지 정비 (베타 모집 준비)**
 - 입장 화면(`lib/invite-gate.ts` `entryDocument`·`invitePage`, `public/invite-entry.css`): 옛 2D 픽셀 배경 `pcbang-cozy-hall.png`(2.5MB, 흡연구역 표지) 삭제 → 3D 매장 캡처 `public/invite-hall-3d.webp`(117KB). 스타일 가이드 톤 플로팅 카드.
 - 관리 화면(`adminPanel`): 요약 3칸(쓸 수 있는 코드·입장한 기기·회수/만료), 여러 장 한 번에 발급(`sheets` 1~50, 같은 `created_at`=묶음 → `/admin?batch=`), 초대 문구 복사. `invite-admin.js`는 `data-copy` 공용 복사.
