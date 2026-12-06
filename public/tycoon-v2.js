@@ -68,6 +68,7 @@ const FURNITURE_ISSUES = {
   bounds: "배치 구역 밖", counter: "매점과 겹침", seat: "좌석과 겹침",
   "locked-zone": "구역 개방 후 배치할 수 있어요",
   furniture: "기존 가구와 겹침", occupied: "사람이 있는 자리",
+  fixture: "매점·주방 설비와 겹침",
 };
 
 // 테스트 서버 모드: true 면 접속할 때마다 모든 플레이 기록을 지우고 저장하지 않는다.
@@ -1689,12 +1690,14 @@ function initTycoonV2() {
   }
 
   let furnChip = null;
+  let furnChipClose = null;
+  let furnChipAt = 0;
   function showFurnitureChip(entry, cx, cy) {
-    furnChip?.remove();
+    furnChipClose?.();
     const def = FURNITURE_CATALOG.find((f) => f.id === entry.itemId);
     if (!def) return;
     const chip = mkBtn("", "is-mint tv2-furn-chip", () => {
-      chip.remove();
+      furnChipClose?.();
       enterBuildMode();
       if (!decoration) return;
       const { uid, itemId, tx, ty, rot } = entry;
@@ -1707,8 +1710,15 @@ function initTycoonV2() {
     chip.style.top = `${Math.round(cy - rootRect.top - 46)}px`;
     (rootEl || document.body).append(chip);
     furnChip = chip;
-    // 3.5초면 누르기 전에 사라졌다 (뮤즈 재검수 12-06). 다른 곳을 누르거나 10초가 지나면 닫는다
-    const close = () => { if (furnChip === chip) { chip.remove(); furnChip = null; } document.removeEventListener("pointerdown", outside, true); };
+    furnChipAt = performance.now();
+    // 3.5초면 누르기 전에 사라졌다 (뮤즈 재검수 12-06). 다른 곳을 누르거나 10초가 지나면 닫는다.
+    // 타이머가 밀려도(백그라운드 탭 등) 프레임 루프에서 한 번 더 확인한다 (뮤즈 재검수: 10초 지나도 유지)
+    const close = () => {
+      chip.remove();
+      if (furnChip === chip) { furnChip = null; furnChipClose = null; }
+      document.removeEventListener("pointerdown", outside, true);
+    };
+    furnChipClose = close;
     const outside = (e) => { if (!chip.contains(e.target)) close(); };
     setTimeout(() => { if (furnChip === chip) document.addEventListener("pointerdown", outside, true); }, 0);
     setTimeout(close, 10000);
@@ -1995,7 +2005,7 @@ function initTycoonV2() {
       const draft = furnitureDraft(tile);
       const coupon = state.meta?.coupons > 0;
       const affordable = moving || coupon || state.gold >= def.cost;
-      label.textContent = `${def.name} · ${rot * 90}° · ${!affordable ? "골드 부족" : !draft ? "놓을 칸 선택" : FURNITURE_ISSUES[draft.issue] || "배치 가능"}`;
+      label.textContent = `${def.name} · ${rot * 90}° · ${!affordable ? "골드 부족" : !draft ? "놓을 칸 선택" : draft.issue ? FURNITURE_ISSUES[draft.issue] || "놓을 수 없는 자리" : "배치 가능"}`;
       button("회전", rotateFurnitureDraft);
       button("취소", () => selectFurniture());
       button(moving ? "이동 확정" : coupon ? "놓기 · 쿠폰 1장" : `놓기 · ${fmtG(def.cost)}`, () => {
@@ -6299,6 +6309,18 @@ function initTycoonV2() {
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
     {
+      version: "qa5f",
+      date: "2026-12-06",
+      title: "탭 전환 · 매점 소품 다듬기",
+      items: [
+        "[개선] 탭·필터 전환이 부드럽게, 상위 탭은 세그먼트 모양으로",
+        "[수정] 명예의 전당 1등 캐릭터가 떨리던 모션 수정",
+        "[수정] 매점 설비 위에서 '배치 가능'으로 뜨던 안내 수정",
+        "[수정] 가구 옮기기 칩이 10초 뒤 확실히 닫히게",
+        "[개선] 전자레인지·정수기·반납대·주방 칸막이 모양 보강",
+      ],
+    },
+    {
       version: "qa5e",
       date: "2026-12-06",
       title: "매장 배치 정리 · 매점 먹자리",
@@ -6583,6 +6605,7 @@ function initTycoonV2() {
     }
     if (now - lastHudSync > 350) {
       lastHudSync = now;
+      if (furnChip && (!furnChip.isConnected || now - furnChipAt > 10000)) furnChipClose?.();
       renderHud();
       renderQuests();
       renderGuide();

@@ -129,8 +129,8 @@ test("Phase C: customer personas cover all 3 archetypes and snack bar props are 
   const lounge = renderer.slice(renderer.indexOf("function snackLounge("), renderer.indexOf("function pendantLamp("));
   assert.match(lounge, /shelfRack\(b, SX\(664\), wz/);
   assert.match(lounge, /shelfRack\(b, SX\(696\), wz/);
-  assert.match(lounge, /PALETTE\.plum, SX\(730\), 1\.2, wz/);
-  assert.match(lounge, /PALETTE\.cream, SX\(766\), 0\.55, wz/);
+  assert.match(lounge, /const mx = SX\(730\)/);
+  assert.match(lounge, /const wx = SX\(766\)/);
 });
 
 test("Phase C: 3 crisis events (absent_staff, patch_rush, blackout + fusebox physical recovery)", () => {
