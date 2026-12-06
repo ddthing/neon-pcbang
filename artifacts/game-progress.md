@@ -2,7 +2,7 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
-**▶ 12-06 밤: 성능 병목 개선 + 보안 강화 + 사용자 제보 2건 수정 (`feat/perf-security-hardening`, `main` 미병합 — 사용자 승인 후 병합·운영 배포)**
+**▶ 12-06 22:10 KST: 성능 병목 개선 + 보안 강화 + 사용자 제보 2건 수정 (`feat/perf-security-hardening` → `main` 병합·운영 배포 진행)**
 - **D1 랭킹·세이브 최적화 및 스키마 (`drizzle/0015_tycoon_perf_security.sql`, `lib/cafe-tycoon.mjs`)**: `cafe_tycoon_saves`에 `save_version`·`equipped_title` 컬럼과 부분 인덱스 `cafe_tycoon_v3_rank (total_earned DESC, level DESC) WHERE save_version >= 3` 추가(기존 db 호환용 순차 `ALTER TABLE` + backfill 포함). `EXPLAIN QUERY PLAN` 기준 `SCAN cafe_tycoon_saves USING INDEX cafe_tycoon_v3_rank` 적용(550행 로컬 SQLite 기준 100회 평균 `0.0749 ms`). `save` 응답에서 `rankings` 제외, `action: "rankings"` 신설, `peek`는 `updated_at`만 조회(`loadTycoonSaveMeta`), `public/tycoon-v2.js`는 30초 쓰로틀(`refreshCloudRankings`)로 통계·게시판 진입 및 정산 직후에만 갱신.
 - **API 보안·악용 방지 (`lib/cafe-tycoon.mjs`, `lib/cafe-pvp.mjs`, `lib/cafe-arcade.mjs`, `public/pvp.js`)**:
   - `RANKING_SQL`에서 `store_id` 제거 및 응답에서 `member_id`/`store_id` 스트립 후 서버 판별 `isMine` 반환(타인 `storeId` 위장 탈취 방지).
