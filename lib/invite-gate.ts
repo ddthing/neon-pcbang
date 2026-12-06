@@ -446,6 +446,15 @@ const REDEEM_LIMIT = 10;
 export async function cafeBoardAdmin(request: Request, db: DB | undefined) {
   return Boolean(db && (await currentSession(db, request))?.role === "admin");
 }
+/** Clears only a regular beta user's invitation session (never an admin session). Returns an expired Set-Cookie header or null. */
+export async function clearUserInviteSession(db: DB | undefined, request: Request): Promise<string | null> {
+  if (!db) return null;
+  const token = getCookie(request);
+  if (!/^u_[a-f0-9]{64}$/.test(token)) return null;
+  const hash = await digest(token);
+  await db.prepare("DELETE FROM invite_sessions WHERE token_hash = ? AND role = 'user'").bind(hash).run();
+  return clearCookie(request);
+}
 
 export async function gate(request: Request, env: GateEnv): Promise<Response | null> {
   const url = new URL(request.url);
