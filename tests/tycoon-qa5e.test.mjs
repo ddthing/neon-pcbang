@@ -36,5 +36,6 @@ test("셀프 코너 소품·주방 칸막이가 형태로 구분된다", () => {
   assert.match(renderer, /정수기[\s\S]{0,200}물통/);
   assert.match(renderer, /반납대[\s\S]{0,200}쟁반/);
   assert.match(renderer, /스윙 도어: 문틀 기둥/);
-  assert.match(renderer, /badge\("snackSelf"/);
+  // 설명용 이름표는 두지 않는다 (사용자 12-06: 이름표가 정신없음)
+  for (const id of ["snackSelf", "snackA", "snack"]) assert.doesNotMatch(renderer, new RegExp(`badge\\("${id}"`));
 });

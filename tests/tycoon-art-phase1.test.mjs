@@ -76,9 +76,9 @@ test("Item 4: garment shell, street silhouettes, signs, locked zones, props and 
   assert.ok(STREET.lots.length >= 6);
 
   assert.match(src, /badge\("sign", "tv3-sign", [^\n]*, 0, 2\.55, zb \+ 0\.18/);
-  assert.match(src, /"tv3-neighbor-sign"/);
+  // 이웃 가게 이름표는 사용자 요청(12-06)으로 뺐다
+  assert.doesNotMatch(src, /badge\(`nb:/);
   assert.match(css, /\.tv3-sign[\s\S]{0,400}letter-spacing: 0\.08em/);
-  assert.match(css, /\.tv3-neighbor-sign\b/);
 
   for (const z of ["guild", "couple", "solo", "island", "vip"]) assert.match(src, new RegExp(`ZONE_CONST_THEME[\\s\\S]{0,600}${z}: \\{ tarp:`));
 

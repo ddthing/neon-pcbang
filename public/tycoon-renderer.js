@@ -4600,17 +4600,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const zb = SZ(BACK_WALL_Y);
     if (floor === 1) {
       badge("sign", "tv3-sign", `<span>${esc(state.shopName || "길모퉁이 PC방")}</span>`, 0, 2.55, zb + 0.18, { optional: true });
-      for (const s of STREET.lots) {
-        const sl = SHOP_LOOK[s.kind];
-        if (!sl?.label) continue;
-        const fz = s.face === "+z";
-        const sx = fz ? (s.x0 + s.x1) / 2 + 0.5 : s.x1 + 0.18;
-        const sz = fz ? s.z1 + 0.18 : (s.z0 + s.z1) / 2 - 0.5;
-        badge(`nb:${s.id}`, "tv3-neighbor-sign", `<span>${esc(sl.label)}</span>`, sx, 2.78, sz, { optional: true });
-      }
-      badge("snackA", "tv3-label", "<span>매점 먹자리 · 셀프바</span>", SX(712), 2.2, SZ(386), { optional: true });
-      badge("snackSelf", "tv3-label", "<span>셀프 코너 · 전자레인지 · 정수기</span>", SX(724), 2.4, SZ(SNACK_B_BOTTOM - 10), { optional: true });
-      badge("snack", "tv3-label is-gold", "<span>매점 · SNACK</span>", SX(COUNTER_BOX.x + 124), 2.6, SZ(COUNTER_BOX.y), { optional: true });
+      // 이웃 가게 이름표 · 매점/먹자리/셀프 코너 설명 이름표는 뺐다 (사용자 12-06: 불필요한 이름표가 정신없음).
+      // 화면 글자는 누를 수 있거나 플레이에 필요한 것만 남긴다 — 가게 간판 · 오락기 입구 · 해금/증설 · 계단 · 소음/예약.
       badge("arcade", "tv3-label", `${ico("joystick")}<span>휴식 오락기</span>`, SX(235), 2.2, SZ(522), { optional: true, click: ARCADE_PICK });
       // 길 건너 경쟁점 (입구 왼쪽 길가). 1초에 한 번만 다시 계산한다
       if (now - rivalAt > 1000) {
