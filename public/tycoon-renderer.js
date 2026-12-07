@@ -417,6 +417,14 @@ export function drawCuteFace(ctx, w, h, {
     ctx.fillStyle = "#f8d39c";
     oval(cx, cy + 4, 3.0, 2.4);
     ctx.fill();
+  } else if (style === "octo") {
+    // 문어: 코·웃는 입 대신 3D 주둥이(렌더러 addTaxman)가 붙는 자리에 은은한 그림자만
+    const g = ctx.createRadialGradient(cx, cy + 16, 1, cx, cy + 16, 11);
+    g.addColorStop(0, "rgba(214, 112, 140, 0.5)");
+    g.addColorStop(1, "rgba(214, 112, 140, 0)");
+    ctx.fillStyle = g;
+    oval(cx, cy + 16, 11, 11);
+    ctx.fill();
   } else {
     ctx.fillStyle = nose;
     oval(cx, cy + 4.8, 2.7, 3.3);
@@ -1254,6 +1262,10 @@ function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
   // 몸통: 큰 동그란 머리(2등신 인형) + 낮게 퍼진 아래쪽. 얼룩처럼 보이던 점무늬·빨판은 없앴다
   b.add("ball", "plush", TAXMAN_FUR, 0, 0.28, 0, 0.86, 0.3, 0.82, 0, 0, 0, pick);
   b.add("head", "face_octo", TAXMAN_FUR, 0, 0.84, 0, 0.84, 0.8, 0.8, 0, 0, 0, pick);
+  // 문어 주둥이: 입 자리에서 앞으로 쏙 나온 「ㅇ」 모양 관 (몸보다 짙은 분홍 + 도톰한 입술 고리 + 어두운 구멍)
+  b.add("cyl", "plush", "#F29DB2", 0, 0.7, 0.66, 0.13, 0.1, 0.12, 0, Math.PI / 2 - 0.25, 0, pick);
+  b.add("ring", "plush", "#EE8FA8", 0, 0.69, 0.71, 0.13, 0.12, 0.35, 0, -0.25, 0);
+  b.add("ball", "plush", "#7A3E56", 0, 0.69, 0.71, 0.075, 0.07, 0.03, 0, -0.25, 0);
   // 전용 모자 1종: 남색 중절모 + 금색 띠 + 작은 깃(펜촉 모양)
   b.add("disc", "plush", "#3F4A6B", 0.04, 1.43, -0.04, 0.96, 0.05, 0.9, 0, -0.1, 0.06, pick);
   b.add("dome", "plush", "#3F4A6B", 0.04, 1.45, -0.06, 0.6, 0.4, 0.56, 0, -0.1, 0.06, pick);
@@ -1594,7 +1606,7 @@ function shared() {
     faceSleepy: createCuteFaceTexture({ lineColor: "#4a4339", noseColor: "#e69da8", blushRgba: "242, 166, 179", expression: "sleepy" }),
     faceWink: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "wink" }),
     faceStarry: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64, style: "boss", expression: "starry" }),
-    faceOcto: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 140, 168", blushAlpha: 0.6, style: "cute", topTint: "236, 138, 164" }),
+    faceOcto: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 140, 168", blushAlpha: 0.6, style: "octo", topTint: "236, 138, 164" }),
     faceSurprised: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "surprised" }),
   };
 
