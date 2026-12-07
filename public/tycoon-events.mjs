@@ -79,7 +79,7 @@ export const EVENT_DEFS = {
   patch_rush: {
     title: "위기! 대규모 패치 러시",
     text: () => "인기 게임 대규모 패치로 손님이 1.8배 몰려요! 대신 PC 발열·블루스크린 확률이 2.2배 급증합니다.",
-    choices: [["push", "과열 감수 풀가동 (수익 극대화)"], ["cool", `임시 쿨링팬 임대 (−${BALANCE.events.patch_rush.coolCost}G · 발열 완화)`]],
+    choices: [["push", "열나도 풀가동 (돈 더 벌기)"], ["cool", `임시 쿨링팬 임대 (−${BALANCE.events.patch_rush.coolCost}G · 발열 완화)`]],
     fallback: "push",
   },
   blackout: {
@@ -565,6 +565,6 @@ export const EVENT_RESULT_TEXT = {
 
 export function eventResultText(ev) {
   if (!ev?.result) return "";
-  if (ev.result.startsWith("fined:")) return `치우지 않은 자리 ${ev.result.split(":")[1]}석 — 벌금 ${E().inspection.fine}G.`;
+  if (ev.result.startsWith("fined:")) return `안 치운 자리가 ${ev.result.split(":")[1]}석 있어 벌금 ${E().inspection.fine}G를 냈어요.`;
   return EVENT_RESULT_TEXT[ev.result] || "";
 }

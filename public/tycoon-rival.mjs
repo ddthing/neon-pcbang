@@ -371,10 +371,10 @@ export function rivalNewsText(ev) {
   switch (ev.kind) {
     case "announce": {
       const st = RIVAL_STYLES[ev.style];
-      return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤 오픈! ${st ? `소문으로는 ${st.name} 가게래요 — ${st.desc}. ` : ""}평점·요금·PC 사양으로 손님을 나눠 갖게 됩니다. (경영 탭에서 점유율 확인)`;
+      return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤 오픈! ${st ? `${st.name} 가게라는 소문이에요. ${st.desc}. ` : ""}이제 평점, 요금, PC 사양에 따라 손님을 나눠 가져요. 점유율은 경영 탭에서 볼 수 있어요.`;
     }
     case "tourney": return `'${n}'이(가) ${RIVAL.tourney.days}일간 유행 게임 대회를 열어요. 손님이 크게 쏠리니, 같은 날 우리도 요금제 탭에서 대회 이벤트를 열어 맞불을 놓아 보세요.`;
-    case "mishap": return `'${n}' 소식: ${ev.note || "사고가 났어요"}. ${RIVAL.mishap.days}일 동안 손님이 우리 쪽으로 넘어와요 — 우위를 쌓을 기회!`;
+    case "mishap": return `'${n}' 소식: ${ev.note || "사고가 났어요"}. ${RIVAL.mishap.days}일 동안 손님이 우리 쪽으로 넘어와요. 우위를 쌓을 기회예요!`;
     case "open": return `'${n}' 오픈! ${RIVAL.openingPromo.days}일간 개업 할인(요금 ×${RIVAL.openingPromo.price})으로 손님을 끌어가요. 점유율 ${Math.round(RIVAL.winShare * 100)}% 이상이면 하루에 우위가 1씩 쌓이고(근소한 우세는 조금씩), ${RIVAL.winDays}이 차면 이길 수 있어요.`;
     case "upgrade": return `'${n}'이(가) PC를 Lv.${ev.tier}로 교체했어요. 우리 사양이 밀리면 손님이 넘어갑니다.`;
     case "event": return `'${n}'이(가) ${RIVAL.eventPromo.days}일간 경품 이벤트를 열어요. 그동안 손님이 조금 쏠립니다.`;

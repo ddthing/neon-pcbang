@@ -112,6 +112,6 @@ test("1인 부스: 허용 소음 2, 파티션은 놓을 칸이 어느 구역 사
   assert.deepEqual(partitionPaths(s, "partition", 30, 30), []);
   assert.deepEqual(partitionPaths(s, "plant", 12, 9), [], "흡수 가구가 아니면 안내 없음");
   const ui = read("public/tycoon-v2.js");
-  assert.match(ui, /소음 길목이 아니에요/);
+  assert.match(ui, /소리가 지나는 길이 아니에요/);
   assert.match(ui, /partitionPaths\(state, d\.id, t\.tx, t\.ty, rot\)/);
 });
