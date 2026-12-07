@@ -181,10 +181,16 @@ export function triggerCrisisEvent(state, id, opts = {}) {
   return { ok: true, event: state.event };
 }
 
+// 칭호 「진상 킬러」: 진상 손님을 환불·퇴장·타이르기로 풀어낸 횟수 (못 본 척·타이르기 실패는 안 센다)
+function noteRudeSolved(state) {
+  if (state.meta?.stats) state.meta.stats.rudeSolved = (state.meta.stats.rudeSolved || 0) + 1;
+}
+
 /** 배전반(두꺼비집) 물리 복구 -> 정전 해제 */
 export function restoreBlackout(state) {
   if (!state.blackout) return { ok: false };
   state.blackout = false;
+  if (state.meta?.stats) state.meta.stats.blackoutFixed = (state.meta.stats.blackoutFixed || 0) + 1; // 칭호 「정전 극복자」
   const bonusHearts = E().blackout.rewardHearts || 6;
   state.hearts += bonusHearts;
   if (state.event?.id === "blackout" && state.event.day === state.day && state.event.status !== "done") {
@@ -438,13 +444,16 @@ export function chooseEvent(state, choiceId, rand = Math.random) {
     if (choiceId === "refund") {
       state.gold -= R.refund; L.exp.event += R.refund; L.paidLive += R.refund;
       done(state, ev, "refunded");
+      noteRudeSolved(state);
     } else if (choiceId === "evict") {
+      noteRudeSolved(state); // 퇴장 처리 안에서 칭호를 판정하므로 먼저 센다
       evictZoneCustomers(state, ev.zoneId);
       done(state, ev, "evicted");
     } else if (choiceId === "warn") {
       const calm = rand() < 0.5;
       if (!calm) bumpSat(state, ev.zoneId, R.warnFailSat);
       done(state, ev, calm ? "calmed" : "riot");
+      if (calm) noteRudeSolved(state);
     } else {
       bumpSat(state, ev.zoneId, R.ignoreSat);
       done(state, ev, "ignored");
