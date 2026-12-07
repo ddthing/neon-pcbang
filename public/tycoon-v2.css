@@ -3140,6 +3140,27 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-part-row .tv2-pl-note { margin: 0; }
 .tv2-part-row .tv2-tag { flex: none; }
 
+/* ═════════ ⓘ 접이식 설명 (infoNote) ═════════ */
+.tv2-info { display: grid; gap: 4px; }
+.tv2-info-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tv2-info-btn {
+  flex: none; width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--hud-border); background: transparent; color: var(--ink-muted);
+  font: italic 700 11px/1 "Noto Sans KR", sans-serif; cursor: pointer; margin-left: auto;
+}
+.tv2-info-btn.is-open { background: #23211f; border-color: #23211f; color: #fff; }
+.tv2-info-btn:focus-visible { outline: 2px solid #23211f; outline-offset: 2px; }
+.tv2-info-detail { margin: 0; padding: 6px 12px; font-size: 12px; line-height: 1.5; color: var(--ink-muted); }
+.tv2-info-detail[hidden] { display: none; }
+.tv2-info-line > span { min-width: 0; }
+.tv2-lock-line, .tv2-lock-tag { display: inline-flex; align-items: center; gap: 6px; }
+.tv2-trend-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tv2-tag.is-up { color: #23211f; font-weight: 700; }
+.tv2-tag.is-down { color: var(--ink-muted); }
+.tv2-trend-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--ink-muted); }
+.tv2-trend-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.tv2-trend-legend .is-rev::before, .tv2-trend-legend .is-loss::before { content: ""; width: 8px; height: 8px; border-radius: 2px; }
+
 /* ═════════ 건의함 시트 · 게시판 진입 ═════════ */
 .tv2-fb-entry {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -3182,3 +3203,5 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   color: #1e5b3f;
 }
 .tv2-fb-submit { width: 100%; min-height: 40px; font-weight: 700; }
+.tv2-trend-legend .is-rev::before { background: var(--ink-primary); opacity: 0.72; }
+.tv2-trend-legend .is-loss::before { background: var(--hud-bad); }

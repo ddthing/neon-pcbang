@@ -2468,7 +2468,7 @@ function initTycoonV2() {
       const zHead = document.createElement("h3");
       zHead.className = "tv2-section-title";
       zHead.textContent = `매장 구역 확장 · 좌석 증설 (최대 ${TOTAL_SEAT_SLOTS}석)`;
-      const zNote = mk("p", "tv2-pl-note", "매장 바닥의 + 표시는 좌석 증설 자리예요. 가구가 놓여 있으면 옮긴 뒤 좌석을 늘릴 수 있어요.");
+      const zNote = infoNote("build-plus", "바닥 + = 좌석 증설 자리", "가구가 놓여 있으면 옮긴 뒤 좌석을 늘릴 수 있어요.");
       const zGrid = document.createElement("div");
       zGrid.className = "tv2-grid";
       for (const z of ZONES) {
@@ -2710,7 +2710,7 @@ function initTycoonV2() {
       grid.className = "tv2-grid";
       const modeLabels = { timing: "불조절", pour: "붓기", sequence: "3콤보" };
       renderSnackOps(body);
-      body.append(mk("p", "tv2-pl-note tv2-snack-rev-note", "매점 매출은 판매가 그대로가 아니에요: 조리 PERFECT 140% · 실패 60%, VIP·단골·세트 배율, 알바 자동 서빙 75%가 붙어 「판매가 × 개수」와 다를 수 있어요. 건별 금액은 서빙할 때 뜨는 「판매 +nG」로 확인하세요."));
+      body.append(infoNote("snack-rev", "실제 매출 ≠ 판매가 × 개수", "조리 PERFECT 140% · 실패 60%, VIP·단골·세트 배율, 알바 자동 서빙 75%가 붙어요. 건별 금액은 서빙할 때 뜨는 「판매 +nG」로 확인하세요."));
       for (const rec of RECIPES) {
         // 한정 메뉴는 기간 밖에도 카드를 보여 주고(다음에 언제 열리는지), 비밀 레시피만 숨긴다
         const limitedOff = Boolean(rec.limited) && !limitedActive(state, rec);
@@ -2849,7 +2849,9 @@ function initTycoonV2() {
           });
           card.append(addBtn);
         } else if (st.id !== "dog_manager" && cap < 3) {
-          card.append(mk("small", "tv2-pl-note", "구역을 더 해금하면 추가 고용할 수 있어요."));
+          const lockTag = mk("small", "tv2-tag tv2-lock-tag");
+          lockTag.append(iconEl("lock", 0.9), mk("span", null, "구역 해금 필요"));
+          card.append(lockTag);
         }
         grid.append(card);
       }
@@ -3019,7 +3021,7 @@ function initTycoonV2() {
         if (seasonMode) {
           const [y, m] = String(cloudSeason.key).split("-");
           const left = Math.max(0, Math.ceil((cloudSeason.endsAt - Date.now()) / 86_400_000));
-          rBox.append(mk("p", "tv2-pl-note", `${y}년 ${Number(m)}월 시즌 · ${left}일 남음 · 상위 10위는 시즌 칭호를 받아요`));
+          rBox.append(mk("p", "tv2-pl-note", `${Number(m)}월 시즌 · D-${left} · TOP10 칭호`));
         }
       }
       const ranked = (seasonMode ? cloudSeason.rankings : cloudRankings).filter((rk) => earnedOf(rk) > 0);
@@ -3063,7 +3065,7 @@ function initTycoonV2() {
         rBox.append(podium);
         const myIdx = ranked.findIndex((rk) => isMyRankRow(rk));
         if (myIdx >= 3) rBox.append(mk("p", "tv2-rank-mine-head", "내 순위"), rankLine(ranked[myIdx], myIdx));
-        else if (myIdx < 0) rBox.append(mk("p", "tv2-pl-note", seasonMode ? "내 가게는 이번 시즌 10위 밖이에요. 영업 정산 때마다 순위가 갱신돼요." : "내 가게는 매출이 생기면 영업 정산 때 순위에 올라가요."));
+        else if (myIdx < 0) rBox.append(mk("p", "tv2-pl-note", seasonMode ? "내 가게: 10위 밖 · 정산 때 갱신" : "내 가게: 첫 매출 정산 뒤 등록"));
         if (ranked.length > 3) {
           const more = document.createElement("details");
           more.className = "tv2-rank-more";
@@ -3648,9 +3650,7 @@ function initTycoonV2() {
       const keyTitle = document.createElement("h3");
       keyTitle.className = "tv2-section-title";
       keyTitle.textContent = "조작 및 단축키";
-      const keyNote = document.createElement("p");
-      keyNote.className = "tv2-pl-note";
-      keyNote.textContent = "WASD/방향키·클릭 이동 · E/Space 상호작용 · B 배치 · 1~6 메뉴 · ESC 닫기/설정 · 왼쪽 드래그 화면 이동 · 오른쪽 드래그 회전 · 휠 확대/축소";
+      const keyNote = infoNote("keys", "조작키 보기", "WASD/방향키·클릭 이동 · E/Space 상호작용 · B 배치 · 1~6 메뉴 · ESC 닫기/설정 · 왼쪽 드래그 화면 이동 · 오른쪽 드래그 회전 · 휠 확대/축소");
       // 라이선스는 맨 아래 작은 링크 하나 → 별도 창 (three.js MIT 문구는 vendor/three/three.min.js 첫 줄에 있다)
       const licLink = document.createElement("button");
       licLink.type = "button";
@@ -3715,7 +3715,7 @@ function initTycoonV2() {
         catch { spawnToast("복사하지 못했어요. 코드를 직접 적어 주세요", "warn"); }
       });
       card.append(codeEl, remain, copy);
-      box.append(card, mk("p", "tv2-pl-note", "이 코드를 다른 기기에 입력하면 이 가게를 함께 쓸 수 있어요. 10분 동안 한 번만 쓸 수 있어요."));
+      box.append(card, mk("p", "tv2-pl-note", "다른 기기에 입력 · 10분 · 1회용"));
       stopLinkTimer();
       linkUi.timer = setInterval(() => {
         const left = linkUi.expiresAt - Date.now();
@@ -3778,7 +3778,7 @@ function initTycoonV2() {
       msg.setAttribute("role", "alert");
       box.append(msg);
     }
-    box.append(mk("p", "tv2-pl-note", "개인정보는 받지 않아요. 두 기기는 같은 가게를 쓰고, 나중에 저장한 쪽이 남아요. 초대제 기간에는 다른 기기도 초대코드로 먼저 입장해야 해요. 저장 데이터를 초기화하면 이 기기의 연결이 끊기고 서버에 올라간 가게도 지워져요."));
+    box.append(infoNote("link", "두 기기가 같은 가게 · 나중에 저장한 쪽이 남아요", "개인정보는 받지 않아요. 초대제 기간에는 다른 기기도 초대코드로 먼저 입장해야 해요. 저장 데이터를 초기화하면 이 기기의 연결이 끊기고 서버에 올라간 가게도 지워져요."));
     return [title, box];
   }
 
@@ -3797,13 +3797,41 @@ function initTycoonV2() {
     return b;
   };
   /**
+   * 짧은 한 줄 + ⓘ: 자세한 설명은 접어 두고 누르면 그 자리에 펼친다 (사용자 피드백 12-07: 글 설명이 너무 많다).
+   * key 로 펼친 상태를 기억해 시트가 다시 그려져도 닫히지 않는다. short 가 비면 ⓘ 줄만 그린다.
+   */
+  const infoOpen = new Set();
+  const infoNote = (key, short, detail, { warn = false, cls = "tv2-pl-note" } = {}) => {
+    const wrap = mk("div", "tv2-info" + (warn ? " is-warn" : ""));
+    const line = mk("p", `${cls} tv2-info-line` + (warn ? " is-warn" : ""));
+    if (short) line.append(mk("span", null, short));
+    const btn = mk("button", "tv2-info-btn", "i");
+    btn.type = "button";
+    btn.setAttribute("aria-label", "자세히");
+    const more = mk("p", "tv2-info-detail", detail);
+    const sync = () => {
+      const open = infoOpen.has(key);
+      more.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+      btn.classList.toggle("is-open", open);
+    };
+    btn.addEventListener("click", () => {
+      if (infoOpen.has(key)) infoOpen.delete(key); else infoOpen.add(key);
+      sync();
+    });
+    line.append(btn);
+    wrap.append(line, more);
+    sync();
+    return wrap;
+  };
+  /**
    * 사장님 휴식 오락기: 매장 입구 옆 오락기 코너를 누르면 열린다 (예전엔 설정 → 손님용 PC 바탕화면이었다).
    * 게임 창은 app.js 의 window.cafeOpenGame(id)가 열고 게임 코드를 처음 한 번만 불러온다.
    * 게임 창이 열려 있는 동안 매장 시간은 멈춘다 (isAutoPaused).
    */
   function renderArcadeSheet(title, body) {
     setIconLabel(title, "joystick", "사장님 휴식 오락기", 1);
-    body.append(mk("p", "tv2-pl-note", "잠깐 쉬어 가요. 게임을 하는 동안 매장 시간은 멈춰 있어요."));
+    body.append(mk("p", "tv2-pl-note", "하는 동안 매장 시간 정지"));
     const grid = mk("div", "tv2-arcade-grid");
     for (const g of ARCADE_GAMES) {
       const card = document.createElement("button");
@@ -3910,9 +3938,8 @@ function initTycoonV2() {
       legend.append(item);
     }
     card.append(
-      mk("p", "tv2-brief-note", `이번 주 게임 차트 (${weekLeft}일 뒤 교체) — 유행 게임 손님이 2배 넘게 와요. 권장 사양보다 낮은 PC에 앉으면 렉으로 불만이 쌓이고, 아예 못 돌리면 그냥 돌아가요.`),
+      infoNote("game-chart", `이번 주 게임 차트 · ${weekLeft}일 뒤 교체`, "유행 게임 손님이 2배 넘게 와요. 권장 사양보다 낮은 PC에 앉으면 렉으로 불만이 쌓이고, 아예 못 돌리면 그냥 돌아가요. 매장 모니터는 손님이 하는 게임 색으로 켜지고, 화면이 끊기면 사양이 모자란 자리예요.", { cls: "tv2-brief-note" }),
       chart,
-      mk("p", "tv2-brief-note", "매장 모니터는 손님이 하는 게임 색으로 켜져요. 화면이 끊기면 사양이 모자란 자리예요."),
       legend,
     );
 
@@ -3933,7 +3960,7 @@ function initTycoonV2() {
       col.append(well, mk("small", null, `${p.from}시`), mk("small", null, PART_SHORT[p.id]), mk("small", "is-crowd", CROWD_SHORT[top[0]] || CROWDS[top[0]].label));
       flow.append(col);
     });
-    card.append(mk("p", "tv2-brief-note", `시간대별 손님 흐름 — ${dist.desc}. 밤 10시엔 학생 손님이 귀가해요.`), flow);
+    card.append(mk("p", "tv2-brief-note", `손님 흐름 — ${dist.desc}`), flow);
 
     const miss = missedSummary(state);
     if (miss.total) {
@@ -3952,7 +3979,7 @@ function initTycoonV2() {
     if (why.length) {
       const row = mk("div", "tv2-brief-row");
       for (const r of why.slice(0, 8)) row.append(whyChip(`${r.label} ${signed(r.delta)}`, r.delta > 0 ? "is-up" : "is-down"));
-      card.append(mk("p", "tv2-brief-note", "오늘 만족도를 움직인 원인 (손님 전체 합계 · 손님을 누르면 한 명씩 볼 수 있어요)"), row);
+      card.append(mk("p", "tv2-brief-note", "오늘 만족도 원인"), row);
     }
     body.append(card);
   }
@@ -3997,7 +4024,7 @@ function initTycoonV2() {
     }
     card.append(ladder);
     if (r.next) {
-      card.append(mk("p", "tv2-brief-note", `다음 등급 「${r.next.name}」 · 보상 ${r.next.rewardLabel} · 조건을 모두 채우면 정산 때 승급해요.`));
+      card.append(mk("p", "tv2-brief-note", `다음 「${r.next.name}」 · 보상 ${r.next.rewardLabel}`));
       const list = mk("div", "tv2-rank-reqs");
       for (const q of r.reqs) {
         const row = mk("div", "tv2-rank-req" + (q.met ? " is-met" : ""));
@@ -4037,7 +4064,7 @@ function initTycoonV2() {
       line.append(goldShort(mkBtn(label, isOn ? "is-mint" : "", () => after(launchMarketing(state, a.id).ok), isOn || cooling || Boolean(active) || state.gold < a.cost), a.cost));
       list.append(line);
     }
-    body.append(list, mk("p", "tv2-pl-note", "한 번에 한 가지 캠페인만 돌릴 수 있어요. 끝나면 잠시 쉬었다가 다시 집행할 수 있어요."));
+    body.append(list);
   }
 
   /** 경영 탭: 기간별 추이 (최근 7일 / 14일) */
@@ -4057,7 +4084,7 @@ function initTycoonV2() {
     head.append(toggle);
     body.append(head);
     if (!t.series.length) {
-      body.append(mk("p", "tv2-pl-note", "정산을 마친 날부터 매출·순이익·손님 추이가 쌓여요."));
+      body.append(mk("p", "tv2-pl-note", "첫 정산 뒤부터 보여요"));
       return;
     }
     const chart = mk("div", "tv2-trend-chart");
@@ -4083,7 +4110,10 @@ function initTycoonV2() {
       whyChip(`손님 ${tot.guests}명${delta ? deltaText(delta.guests, (v) => `${v}명`) : ""}`, ""),
     );
     if (tot.sat !== null) row.append(whyChip(`평균 만족도 ${Math.round(tot.sat)}%`, ""));
-    body.append(row, mk("p", "tv2-pl-note", delta ? `괄호는 그 전 ${t.days}일과 비교한 증감이에요. 막대는 하루 매출, 빨간 막대는 적자인 날.` : "막대는 하루 매출, 빨간 막대는 적자인 날이에요."));
+    const legend = mk("div", "tv2-trend-legend");
+    legend.append(mk("span", "is-rev", "하루 매출"), mk("span", "is-loss", "적자"));
+    if (delta) legend.append(mk("span", null, `( ) 전 ${t.days}일 대비`));
+    body.append(row, legend);
   }
 
   /** 경영 탭: 길 건너 경쟁 PC방 현황 */
@@ -4133,7 +4163,7 @@ function initTycoonV2() {
         after(res.ok);
       });
       card.append(head, bar, ...lines.map((x) => mk("p", null, x)), camp,
-        mk("p", "tv2-brief-note", `점유율은 평점 × 요금 × PC 사양으로 정해져요. 평점·PC·요금으로 안 밀리면 홍보 캠페인으로 며칠 몰아붙이세요 (경쟁점 레벨이 높을수록 비싸요).`));
+        infoNote("rival-share", "", "점유율은 평점 × 요금 × PC 사양으로 정해져요. 평점·PC·요금으로 안 밀리면 홍보 캠페인으로 며칠 몰아붙이세요 (경쟁점 레벨이 높을수록 비싸요).", { cls: "tv2-brief-note" }));
     }
     body.append(card);
   }
@@ -4196,7 +4226,12 @@ function initTycoonV2() {
     box.append(whyChip(`만족도 ${sat}%`, sat >= 80 ? "is-up" : sat < 48 ? "is-down" : ""));
     for (const r of list) box.append(whyChip(`${r.label} ${signed(r.delta)}`, r.delta > 0 ? "is-up" : "is-down"));
   }
-  const lockedNote = (key, what) => mk("p", "tv2-pl-note", `${josa(what, "은/는")} 매장 Lv.${BALANCE.unlockLevel[key]}에 열려요 (지금 Lv.${state.level}).`);
+  const lockedNote = (key, what) => {
+    const el = mk("p", "tv2-pl-note tv2-lock-line");
+    el.append(iconEl("lock", 0.9), mk("span", null, `${what} · Lv.${BALANCE.unlockLevel[key]}`));
+    el.title = `매장 Lv.${BALANCE.unlockLevel[key]}에 열려요 (지금 Lv.${state.level})`;
+    return el;
+  };
 
   /** 배치 탭: 소음 현황 + 히트맵 토글 */
   function renderNoisePanel(body) {
@@ -4217,7 +4252,7 @@ function initTycoonV2() {
       line.append(mk("span", null, z.name + escText), mk("b", null, `${n.felt.toFixed(1)} / 허용 ${n.tol}${src}`));
       list.append(line);
     }
-    body.append(list, mk("p", "tv2-pl-note", "지금 앉아 있는 손님 기준이에요. 시끄러운 구역(길드·아일랜드)과 예민한 구역(1인 부스) 사이 통로에 방음 파티션을 두면 소음이 줄어요. 대신 하나당 유지비 6G/일, 그 구역 알바 이동 −8%."));
+    body.append(list, infoNote("noise", "통로에 방음 파티션 → 소음 감소", "지금 앉아 있는 손님 기준이에요. 시끄러운 구역(길드·아일랜드)과 예민한 구역(1인 부스) 사이 통로에 두면 효과가 커요. 하나당 유지비 6G/일, 그 구역 알바 이동 −8%."));
   }
 
   /** 매점 탭: 메뉴 가격 ±20% · 오늘 메뉴별 판매 */
@@ -4246,8 +4281,7 @@ function initTycoonV2() {
       list.append(line);
     }
     const priceLost = state.ledger?.lostBy?.price || 0;
-    body.append(list, mk("p", "tv2-pl-note" + (priceLost ? " is-warn" : ""),
-      `값을 올리면 한 그릇당 마진이 늘지만 학생·대학생 손님은 주문을 포기하기도 해요 (직장인·밤샘 손님은 덜 민감).${priceLost ? ` 오늘 가격 때문에 주문을 포기한 손님 ${priceLost}명.` : ""}`));
+    body.append(list, infoNote("menu-price", priceLost ? `가격 때문에 주문 포기 ${priceLost}명` : "", "값을 올리면 한 그릇당 마진이 늘지만 학생·대학생 손님은 주문을 포기하기도 해요 (직장인·밤샘 손님은 덜 민감).", { warn: priceLost > 0 }));
   }
 
   /** 매점 탭: 재고 모드 · 대량 구매 · 트렌드 · 세트 */
@@ -4272,12 +4306,15 @@ function initTycoonV2() {
         line.append(btns);
         list.append(line);
       }
-      body.append(list, mk("p", "tv2-pl-note", `미리 산 재료는 자동 발주보다 ${Math.round((1 - BALANCE.snack.bulkPriceRate) * 100)}% 싸요 (실효 원가율 ${Math.round(BALANCE.cogsRate * BALANCE.snack.bulkPriceRate * 100)}%). 재고가 떨어지면 긴급 보충 원가 ${Math.round(BALANCE.snack.emergencyRate * 100)}%, 디저트는 마감 때 남은 만큼 폐기돼요.${sn.waste ? ` 어제 폐기 ${sn.waste}G.` : ""}`));
+      body.append(list, infoNote("snack-bulk", `미리 사면 ${Math.round((1 - BALANCE.snack.bulkPriceRate) * 100)}% 싸요${sn.waste ? ` · 어제 폐기 ${sn.waste}G` : ""}`, `실효 원가율 ${Math.round(BALANCE.cogsRate * BALANCE.snack.bulkPriceRate * 100)}%. 재고가 떨어지면 긴급 보충 원가 ${Math.round(BALANCE.snack.emergencyRate * 100)}%, 디저트는 마감 때 남은 만큼 폐기돼요.`));
     }
     const t = sn.trends;
     if (t && t.day === state.day) {
       const name = (id) => RECIPES.find((r) => r.id === id)?.name || id;
-      body.append(mk("p", "tv2-pl-note", `오늘의 트렌드: 인기 ${t.up.map(name).join(", ") || "-"} (주문 ×${BALANCE.snack.trendUp}) · 시들 ${t.down.map(name).join(", ") || "-"} (×${BALANCE.snack.trendDown})`));
+      const trendRow = mk("div", "tv2-trend-tags");
+      for (const id of t.up) trendRow.append(Object.assign(mk("span", "tv2-tag is-up", `▲ ${name(id)}`), { title: `오늘 인기 · 주문 ×${BALANCE.snack.trendUp}` }));
+      for (const id of t.down) trendRow.append(Object.assign(mk("span", "tv2-tag is-down", `▼ ${name(id)}`), { title: `오늘 시들 · 주문 ×${BALANCE.snack.trendDown}` }));
+      if (trendRow.childElementCount) body.append(trendRow);
     }
     const sets = mk("div", "tv2-ops-row");
     for (const s of SET_MENUS) {
@@ -4285,7 +4322,7 @@ function initTycoonV2() {
       const can = state.recipes[s.a] > 0 && state.recipes[s.b] > 0;
       sets.append(mkBtn(`${on ? "✓ " : ""}세트: ${s.name}`, on ? "is-mint" : "is-off", () => after(toggleSet(state, s.id).ok), !on && (!can || sn.sets.length >= BALANCE.snack.maxSets)));
     }
-    body.append(mk("p", "tv2-pl-note", `세트 메뉴 (최대 ${BALANCE.snack.maxSets}개): 첫 메뉴를 먹은 손님 ${Math.round(BALANCE.snack.setFollowChance * 100)}%가 짝 메뉴를 ${Math.round((1 - BALANCE.snack.setDiscount) * 100)}% 할인가로 추가 주문, 만족도 +${BALANCE.snack.setSat}.`), sets);
+    body.append(infoNote("snack-sets", `세트 최대 ${BALANCE.snack.maxSets}개 · 짝 메뉴 ${Math.round((1 - BALANCE.snack.setDiscount) * 100)}% 할인`, `첫 메뉴를 먹은 손님 ${Math.round(BALANCE.snack.setFollowChance * 100)}%가 짝 메뉴를 추가 주문하고, 만족도 +${BALANCE.snack.setSat}.`), sets);
   }
 
   /** 직원 탭 카드: 피로도 · 교대 · 교육 */
@@ -4395,13 +4432,14 @@ function initTycoonV2() {
       line.append(btns);
       list.append(line);
     }
-    body.append(list, mk("p", "tv2-pl-note", "요금을 올리면 손님당 매출은 늘지만 유입이 줄어요. VIP는 가격에 둔감하고, 스타터 홀은 민감해요."));
+    body.append(list, infoNote("pricing", "", "요금을 올리면 손님당 매출은 늘지만 유입이 줄어요. VIP는 가격에 둔감하고, 스타터 홀은 민감해요."));
 
     const promo = state.pricing.promo;
     const promoRow = mk("div", "tv2-ops-row");
     if (promo?.day === state.day) {
-      promoRow.append(mk("p", "tv2-pl-note", promo.kind === "happy"
-        ? `오늘 ${promo.hour}시 해피아워 예약됨 (요금 −30%, 유입 ×1.8)` : "오늘 대회 응원전 (길드·아일랜드 요금 +20%, 소음 ×1.5)"));
+      const promoNote = mk("p", "tv2-pl-note", promo.kind === "happy" ? `오늘 ${promo.hour}시 해피아워 예약됨` : "오늘 대회 응원전");
+      promoNote.title = promo.kind === "happy" ? "요금 −30%, 유입 ×1.8" : "길드·아일랜드 요금 +20%, 소음 ×1.5";
+      promoRow.append(promoNote);
     } else {
       const nextHour = Math.max(10, Math.floor(state.minutes / 60) + 1);
       if (nextHour <= 22) promoRow.append(mkBtn(`${nextHour}시 해피아워 예약`, "is-pink", () => after(setPromo(state, "happy", nextHour).ok)));
@@ -4428,7 +4466,7 @@ function initTycoonV2() {
     }
     body.append(nightRow);
     if (state.licenses.night) {
-      body.append(mk("p", "tv2-pl-note", `심야(24–02시): 전기 ×${BALANCE.night.powerMult}, 알바 일급 +${Math.round(BALANCE.night.wageAllowance * 100)}%. 정액권은 오래 머무는 대신 시간당 요금 ×${BALANCE.night.passFeeMult}, 유입 ×${BALANCE.night.passSpawnMult}.`));
+      body.append(infoNote("night", "심야 24–02시", `전기 ×${BALANCE.night.powerMult}, 알바 일급 +${Math.round(BALANCE.night.wageAllowance * 100)}%. 정액권은 오래 머무는 대신 시간당 요금 ×${BALANCE.night.passFeeMult}, 유입 ×${BALANCE.night.passSpawnMult}.`));
     }
   }
 
@@ -4560,11 +4598,7 @@ function initTycoonV2() {
     const pHead = document.createElement("h3");
     pHead.className = "tv2-section-title";
     pHead.textContent = `영구 특성 · 포인트 ${m.perks.points} · 슬롯 ${state.perksEquipped.length}/${perkSlots(state)}`;
-    const swapNote = document.createElement("p");
-    swapNote.className = "tv2-pl-note";
-    swapNote.textContent = canSwapPerks(state)
-      ? "오픈 준비 중이거나 개점 직후(09:00–10:00)라서 장착을 바꿀 수 있어요. 해금한 특성 중 장착한 것만 효과가 있어요."
-      : "장착 교체는 다음 날 오픈 준비 단계(또는 09:00–10:00)에만 가능해요. 해금은 언제든 할 수 있어요.";
+    const swapNote = mk("p", "tv2-pl-note", canSwapPerks(state) ? "지금 교체 가능 · 장착한 것만 효과" : "교체: 오픈 준비 · 09–10시");
     const slots = document.createElement("div");
     slots.className = "tv2-slots";
     for (let i = 0; i < BALANCE.perkSlotsMax; i++) {
@@ -4794,7 +4828,7 @@ function initTycoonV2() {
       }
     } else if (dressroomCat === "hairColor") {
       if (wardrobeCfg.skin !== 0) {
-        body.append(mk("p", "tv2-pl-note", "지금은 동물 귀 모습이에요. 「종족·헤어」에서 사람 헤어를 고르면 머리색이 적용돼요."));
+        body.append(mk("p", "tv2-pl-note", "사람 헤어에만 적용돼요"));
       }
       AVATAR_WARDROBE.hairColors.forEach((hc, idx) => {
         const thumb = document.createElement("span");
@@ -5221,7 +5255,7 @@ function initTycoonV2() {
     head.className = "tv2-ad-head";
     head.append(iconEl(reward.icon || "gift", 1), mk("strong", null, "보상형 광고 미리보기 (심사 중 모의)"));
     const titleEl = mk("p", "tv2-ad-name", `${reward.name} — ${reward.desc}`);
-    const noteEl = mk("p", "tv2-pl-note", "현금(골드)은 직접 지급되지 않으며, 중간에 닫으면 보상을 받을 수 없어요.");
+    const noteEl = mk("p", "tv2-pl-note", "끝까지 보면 보상 · 골드 지급 없음");
     const bar = document.createElement("div");
     bar.className = "tv2-ad-progress";
     const fill = document.createElement("i");
@@ -5330,7 +5364,7 @@ function initTycoonV2() {
     const statusText = cdMs > 0
       ? `오늘 시청 ${todayUsed}/${AD_LIMITS.maxPerDay}회 · 다음 광고까지 ${Math.floor(cdSec / 60)}분 ${cdSec % 60}초`
       : `오늘 시청 ${todayUsed}/${AD_LIMITS.maxPerDay}회 · 5분마다 선택 시청 가능`;
-    body.append(mk("p", "tv2-pl-note", `${statusText} (현금 보상은 없고, 이자·알바비 감면은 마감 정산서에서만 열려요)`));
+    body.append(mk("p", "tv2-pl-note", `${statusText} · 혜택은 정산서에서`));
 
     const grid = document.createElement("div");
     grid.className = "tv2-grid";
