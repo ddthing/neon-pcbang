@@ -127,3 +127,30 @@ test("e스포츠 화면: 경영 탭이 아니라 직원 탭 안 「e스포츠 �
   assert.doesNotMatch(ui, /renderRivalCard\(body\);\s+renderEsportsCard\(body\);/, "경영 탭에서는 뺀다");
   assert.match(ui, /paintChibi\(cvs, p\.avatar, \{ role: "customer"/);
 });
+
+test("e스포츠 장비·유니폼: 장비 단계마다 전력 +1, 유니폼 색 저장, 우승하면 무늬", async () => {
+  const { buyGear, gearInfo, gearPower, setTeamColor, teamPattern, TEAM_COLORS } = await import("../public/tycoon-esports.mjs");
+  const s = teamOf5();
+  const p0 = teamPower(s);
+  for (let i = 0; i < 3; i++) assert.equal(buyGear(s, "keyboard").ok, true);
+  assert.equal(gearInfo(s, "keyboard").maxed, true);
+  assert.equal(buyGear(s, "keyboard").ok, false);
+  assert.equal(buyGear(s, "chair").ok, true);
+  assert.equal(gearPower(s), 4);
+  assert.ok(Math.abs(teamPower(s) - p0 - 4) < 1e-9);
+  assert.equal(setTeamColor(s, "mint").ok, true);
+  assert.equal(setTeamColor(s, "nope").ok, false);
+  assert.equal(TEAM_COLORS.length >= 6, true);
+  assert.equal(teamPattern(s.esports), 0);
+  s.esports.banners = 1;
+  assert.equal(teamPattern(s.esports), 1);
+  const back = migrateSave(JSON.parse(serializeSave(s))).state;
+  assert.equal(back.esports.color, "mint");
+  assert.equal(back.esports.gear.keyboard, 3);
+  // 대회 중 아레나 앞 5석은 우리 팀 유니폼, 명소 이상 PC Lv.1 경고가 브리핑에 있다
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  assert.match(src, /lookForPlayer\(player\.avatar, team\.color, teamPattern\(team\)\)/);
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /function lowPcWarning\(\)/);
+});

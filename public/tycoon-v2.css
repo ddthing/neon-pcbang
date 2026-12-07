@@ -3259,3 +3259,14 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-esports-player > button { flex: none; }
 .tv2-esports-recruit { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; min-width: 0; }
 .tv2-esports-recruit .tv2-btn { flex: 1 1 160px; min-width: 0; white-space: normal; }
+.tv2-esports-colors { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.tv2-esports-colors .tv2-chip { display: inline-flex; align-items: center; gap: 6px; }
+.tv2-esports-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid; flex: none; }
+.tv2-esports-gear { display: grid; gap: 6px; margin: 4px 0; min-width: 0; }
+.tv2-esports-gear-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: rgba(35, 33, 31, 0.04); min-width: 0; }
+.tv2-esports-gear-row > button { flex: none; }
+.tv2-esports-pips { display: flex; gap: 4px; }
+.tv2-esports-pips i { width: 18px; height: 6px; border-radius: 999px; background: var(--hud-subtle-hover); }
+.tv2-esports-pips i.is-on { background: #23211f; }
+/* 브리핑 경고: 명소 이상인데 PC Lv.1 구역이 남았을 때 */
+.tv2-item-card p.tv2-brief-warn { margin: 0 0 8px; padding: 8px 10px; border-radius: 12px; background: rgba(217, 120, 108, 0.12); border: 1px solid rgba(217, 120, 108, 0.35); font-size: 12px; line-height: 1.5; font-weight: 600; }
