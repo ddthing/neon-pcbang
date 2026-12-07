@@ -7,7 +7,9 @@
 //   우승 배너마다 1층 손님 +3%(최대 +12%), 이긴 다음 날 손님 +5%
 // 2단계(12-07): 스토브리그 — 시즌이 끝나면 다음 리그 날까지 재계약 · FA 시장 · 전지훈련(하나).
 //   연봉은 계약할 때 정해진다(p.salary). 많이 큰 선수는 재계약 때 연봉을 올려 달라고 한다.
-// 이적·은퇴 뒤 코치·해설, 유저 배틀은 다음 차수.
+// 3단계(12-07): 나이·이적·은퇴 — 시즌마다 한 살, 28세부터 하락, 은퇴 나이(30~32)에 은퇴 → 코치(훈련 ↑)·해설(경기마다 중계 수입).
+//   스토브리그에 NPC 팀 이적 제안(팔면 목돈)과 상대 팀 에이스 이적 시장.
+// 유저 배틀은 다음 차수.
 import { isRankFloorOpen, isRankZoneBuilt, TOURNAMENT_EVERY } from "./tycoon-rank-floor.mjs";
 import { recordOutsideCash } from "./tycoon-economy.mjs";
 
@@ -47,6 +49,20 @@ export const ESPORTS = {
   bannerSpawn: 0.03,
   bannerSpawnMax: 0.12,
   winSpawn: 0.05,
+  // 나이: 시즌마다 +1, 28세부터 시즌마다 (나이−27)×2 하락, 은퇴 나이 30~32
+  age: {
+    start: { scout: [21, 25], youth: [16, 18], talent: [18, 23], fa: [22, 26] },
+    faStart: { veteran: [27, 29], prospect: [18, 20], value: [22, 26], transfer: [22, 25] },
+    decline: 28, declinePer: 2, retire: [30, 32],
+  },
+  // 이적 제안: 리그 상대 전력 −3 이상인 선수에게. 이적료 = 스카우트비 × min(1.5, 0.7 + 상대보다 강한 만큼×0.03 + 22세 이하 0.2)
+  //   (상한이 없으면 유스 250G를 한 시즌 키워 4,000G 넘게 파는 돈 복사가 됨 — 12-07 시뮬)
+  transfer: { minVsOpp: -3, base: 0.7, perPower: 0.03, youngAge: 22, youngBonus: 0.2, maxMult: 1.5, secondChance: 0.5 },
+  // 은퇴 선수의 두 번째 직업 (자리 하나씩)
+  staff: {
+    coach: { label: "코치", salary: 15, trainPerPeak: 1 / 300, trainMax: 0.3 },
+    caster: { label: "해설", salary: 12, base: 80, perPeak: 2, studio: 1.5 },
+  },
   // 스토브리그: 시즌 종료 ~ 다음 리그 날(7일)
   stove: {
     minRaise: 3,       // 연봉이 이만큼 안 오르면 조용히 자동 재계약
@@ -56,6 +72,7 @@ export const ESPORTS = {
       { kind: "veteran", label: "베테랑", fee: 0.8, salary: 1.2 }, // 지금 강함 · 거의 안 큼 · 연봉 비쌈
       { kind: "prospect", label: "유망주", fee: 0.6, salary: 1.0 }, // 약하지만 잠재력 높음
       { kind: "value", label: "알짜", fee: 0.4, salary: 1.0 },      // 리그 평균보다 조금 약함 · 쌈
+      { kind: "transfer", label: "상대 팀 에이스", fee: 1.6, salary: 1.1 }, // 이적료 비쌈 · 바로 리그 상위
     ],
     camps: [
       { id: "skill", name: "실력 캠프", icon: "bolt", cost: [600, 1000, 1600], skillGain: 0.2 },
@@ -98,7 +115,13 @@ export function freshEsports() {
   return { founded: false, name: "", color: "lavender", gear: {}, tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0 };
 }
 
+const hashId = (id) => { let h = 7; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+
 const normPlayer = (p) => ({
+  // 나이 (옛 저장: id로 정해지는 20~24세) · 은퇴 나이 · 최고 실력
+  age: clamp(Math.floor(Number(p.age) || 20 + (hashId(p.id) % 5)), 15, 40),
+  retireAge: clamp(Math.floor(Number(p.retireAge) || ESPORTS.age.retire[0] + (hashId(p.id) % 3)), 28, 36),
+  peak: clamp(Math.max(Number(p.peak) || 0, Number(p.skill) || 20), 1, 99),
   id: String(p.id), name: String(p.name || "선수"), avatar: String(p.avatar || AVATARS[0]),
   origin: ESPORTS.origin[p.origin] ? p.origin : "scout",
   skill: clamp(Number(p.skill) || 20, 1, 99), potential: clamp(Number(p.potential) || 50, 1, 99),
@@ -131,6 +154,8 @@ export function ensureEsports(state) {
   if (!e.gear || typeof e.gear !== "object") e.gear = {};
   for (const g of ESPORTS.gear) e.gear[g.id] = clamp(Math.floor(Number(e.gear[g.id]) || 0), 0, g.costs.length);
   e.stove = normStove(e.stove);
+  e.coach = normStaff(e.coach);
+  e.caster = normStaff(e.caster);
   e.campBuff = e.campBuff && typeof e.campBuff === "object" ? { season: Number(e.campBuff.season) || 0, power: Number(e.campBuff.power) || 0 } : null;
   return e;
 }
@@ -166,6 +191,9 @@ function pushEvent(state, text, kind = "level") {
   state.events.push({ id: "ev-esp-" + (++state.nextUid), kind, icon: "star", x: 400, y: 300, text, sound: kind === "level" ? "level" : undefined });
 }
 
+const ageIn = ([a, b], rng) => range(a, b, rng);
+const retireAgeOf = (rng) => ageIn(ESPORTS.age.retire, rng);
+
 function newPlayer(state, origin, rng, extra = {}) {
   const e = ensureEsports(state);
   const t = e.tier;
@@ -176,6 +204,7 @@ function newPlayer(state, origin, rng, extra = {}) {
   return normPlayer({
     id: `p${e.nextId++}`, name: extra.name || `${pick(NICKS, rng)}${range(1, 99, rng)}`,
     avatar: extra.avatar || pick(AVATARS, rng), origin, skill, potential: Math.max(skill, potential), joinedDay: state.day || 1,
+    age: ageIn(ESPORTS.age.start[origin] || ESPORTS.age.start.scout, rng), retireAge: retireAgeOf(rng),
   });
 }
 
@@ -270,7 +299,7 @@ export function gearPower(state) {
 export function esportsDailySalary(state) {
   const e = state?.esports;
   if (!e?.founded) return 0;
-  return e.players.reduce((a, p) => a + playerSalary(p), 0);
+  return e.players.reduce((a, p) => a + playerSalary(p), 0) + (e.coach ? ESPORTS.staff.coach.salary : 0) + (e.caster ? ESPORTS.staff.caster.salary : 0);
 }
 
 export function playerSalary(p) {
@@ -333,7 +362,13 @@ function playMatch(state, rng) {
   }
   e.season.played += 1;
   if (win) e.season.wins += 1;
-  const rec = { day: state.day, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, forfeit: power <= 0, tier: e.tier };
+  // 해설: 경기가 열리면(부전패 제외) 이기든 지든 중계 수입
+  const cast = power > 0 ? casterIncome(state) : 0;
+  if (cast) {
+    state.gold += cast;
+    if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + cast;
+  }
+  const rec = { day: state.day, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier };
   e.history.push(rec);
   e.history = e.history.slice(-8);
   e.lastMatchDay = state.day;
@@ -361,10 +396,11 @@ export function closeEsportsDay(state, rng = Math.random) {
   const e = state.esports;
   if (!e?.founded || e.dayDone === state.day) return null;
   e.dayDone = state.day;
-  const train = ESPORTS.train * (isRankZoneBuilt(state, "streaming_studio") ? ESPORTS.broadcast.train : 1);
+  const train = ESPORTS.train * (isRankZoneBuilt(state, "streaming_studio") ? ESPORTS.broadcast.train : 1) * (1 + coachTrainBonus(state));
   for (const p of e.players) {
     const g = ESPORTS.origin[p.origin].grow;
     p.skill = clamp(p.skill + Math.max(0, p.potential - p.skill) * train * g, 1, p.potential);
+    p.peak = Math.max(p.peak, p.skill);
   }
   e.talents = e.talents.filter((t) => t.until >= state.day);
   if (e.talents.length < 2 && rng() < ESPORTS.talentChance) {
@@ -392,9 +428,51 @@ function normStove(st) {
     season: Number(st.season) || 0,
     until: Number(st.until) || 0,
     resign: (Array.isArray(st.resign) ? st.resign : []).map((r) => ({ id: String(r.id), from: Number(r.from) || 0, ask: Number(r.ask) || 0, star: Boolean(r.star) })),
-    fa: (Array.isArray(st.fa) ? st.fa : []).slice(0, 3).map((f) => ({ ...normPlayer(f), kind: String(f.kind || "value"), fee: Number(f.fee) || 0 })),
+    fa: (Array.isArray(st.fa) ? st.fa : []).slice(0, 4).map((f) => ({ ...normPlayer(f), kind: String(f.kind || "value"), fee: Number(f.fee) || 0, team: f.team ? String(f.team) : "" })),
     camp: st.camp ? String(st.camp) : null,
+    offers: (Array.isArray(st.offers) ? st.offers : []).slice(0, 2).map((o) => ({ id: String(o.id), fee: Number(o.fee) || 0, team: String(o.team || "") })),
+    retired: (Array.isArray(st.retired) ? st.retired : []).slice(0, ESPORTS.roster).map(normPlayer),
   };
+}
+
+function normStaff(x) {
+  if (!x || typeof x !== "object") return null;
+  return { name: String(x.name || "코치"), avatar: String(x.avatar || AVATARS[0]), peak: clamp(Number(x.peak) || 50, 1, 99), since: Number(x.since) || 1 };
+}
+
+/** 코치: 최고 실력에 비례해 훈련 속도 + (최대 30%) */
+export function coachTrainBonus(state) {
+  const c = state?.esports?.coach;
+  const d = ESPORTS.staff.coach;
+  return c ? Math.min(d.trainMax, c.peak * d.trainPerPeak) : 0;
+}
+
+/** 해설: 리그 경기마다 중계 수입 (스튜디오가 있으면 ×1.5) */
+export function casterIncome(state) {
+  const c = state?.esports?.caster;
+  const d = ESPORTS.staff.caster;
+  if (!c) return 0;
+  return Math.round((d.base + c.peak * d.perPeak) * (isRankZoneBuilt(state, "streaming_studio") ? d.studio : 1));
+}
+
+/** 시즌이 끝날 때: 한 살 더, 28세부터 하락, 은퇴 나이면 은퇴 명단으로 */
+function ageSeason(state) {
+  const e = state.esports;
+  const A = ESPORTS.age;
+  const retired = [];
+  for (const p of [...e.players]) {
+    p.age += 1;
+    if (p.age >= A.decline) {
+      p.skill = clamp(p.skill - (p.age - A.decline + 1) * A.declinePer, 1, 99);
+      p.potential = Math.min(p.potential, p.skill);
+    }
+    if (p.age >= p.retireAge) {
+      retired.push(p);
+      e.players.splice(e.players.indexOf(p), 1);
+    }
+  }
+  for (const p of retired) pushEvent(state, `${p.name} 선수(${p.age}세) 은퇴! 코치나 해설로 남길 수 있어요`, "level");
+  return retired;
 }
 
 /** 스토브리그 중인가 (시즌이 끝난 뒤 ~ 다음 리그 날 마감 전) */
@@ -412,6 +490,7 @@ export function stoveDaysLeft(state) {
 export function openStove(state, rng = Math.random) {
   const e = ensureEsports(state);
   const S = ESPORTS.stove;
+  const retired = ageSeason(state);
   const resign = [];
   for (const p of e.players) {
     const fair = salaryFor(p.skill);
@@ -425,13 +504,28 @@ export function openStove(state, rng = Math.random) {
     let skill, potential;
     if (def.kind === "veteran") { skill = 50 + t * 10 + range(0, 8, rng); potential = skill + range(0, 3, rng); }
     else if (def.kind === "prospect") { skill = range(30, 42, rng) + t * 6; potential = range(80, 95, rng); }
+    else if (def.kind === "transfer") { skill = ESPORTS.tiers[t].opp + range(4, 10, rng); potential = skill + range(3, 8, rng); }
     else { const opp = ESPORTS.tiers[t].opp; skill = opp - range(4, 10, rng); potential = skill + range(6, 12, rng); }
     skill = clamp(skill, 1, 99);
-    const p = normPlayer({ id: `p${e.nextId++}`, name: `${pick(NICKS, rng)}${range(1, 99, rng)}`, avatar: pick(AVATARS, rng), origin: "fa", skill, potential: clamp(Math.max(skill, potential), 1, 99), joinedDay: state.day || 1 });
+    const p = normPlayer({
+      id: `p${e.nextId++}`, name: `${pick(NICKS, rng)}${range(1, 99, rng)}`, avatar: pick(AVATARS, rng), origin: "fa", skill, potential: clamp(Math.max(skill, potential), 1, 99), joinedDay: state.day || 1,
+      age: ageIn(ESPORTS.age.faStart[def.kind], rng), retireAge: retireAgeOf(rng),
+    });
     p.salary = Math.round(salaryFor(p.skill) * def.salary);
-    return { ...p, kind: def.kind, fee: Math.round((base * def.fee) / 10) * 10 };
+    return { ...p, kind: def.kind, fee: Math.round((base * def.fee) / 10) * 10, team: def.kind === "transfer" ? pick(OPP_NAMES[t], rng) : "" };
   });
-  e.stove = { season: e.season.no - 1, until: (state.day || 1) + TOURNAMENT_EVERY, resign, fa, camp: null };
+  // 이적 제안: 리그 상대만큼 잘하는 선수에게 윗리그(또는 같은 프로) 팀이
+  const T = ESPORTS.transfer;
+  const opp = ESPORTS.tiers[t].opp;
+  const offers = [];
+  const cands = e.players.filter((p) => p.skill >= opp + T.minVsOpp).sort((a, b) => b.skill - a.skill);
+  cands.slice(0, 2).forEach((p, i) => {
+    if (i === 1 && rng() >= T.secondChance) return;
+    const mult = Math.min(T.maxMult, T.base + Math.max(0, p.skill - opp) * T.perPower + (p.age <= T.youngAge ? T.youngBonus : 0));
+    offers.push({ id: p.id, fee: Math.round((base * mult) / 10) * 10, team: pick(OPP_NAMES[Math.min(OPP_NAMES.length - 1, t + 1)], rng) });
+  });
+  e.stove = { season: e.season.no - 1, until: (state.day || 1) + TOURNAMENT_EVERY, resign, fa, camp: null, offers, retired };
+  for (const o of offers) pushEvent(state, `${o.team}에서 ${e.players.find((p) => p.id === o.id)?.name} 선수 이적 제안 (${o.fee}G)`, "info");
   pushEvent(state, `스토브리그 시작! 다음 시즌 전까지 재계약·FA 영입·전지훈련을 정해요 (${TOURNAMENT_EVERY}일)`, "level");
   return e.stove;
 }
@@ -444,6 +538,7 @@ export function closeStove(state) {
     const p = e.players.find((x) => x.id === r.id);
     if (p) { p.salary = r.ask; p.signedSkill = p.skill; }
   }
+  for (const r of e.stove.retired || []) pushEvent(state, `${r.name} 선수와 작별했어요`, "info");
   e.stove = null;
 }
 
@@ -545,3 +640,44 @@ export function campPower(state) {
 let townLookup = null;
 export function setTownLookup(fn) { townLookup = fn; }
 function TOWN_LOOKUP(state, id) { return townLookup ? townLookup(id) : null; }
+
+/** 이적 제안 수락: 이적료를 받고 선수를 보낸다 */
+export function acceptOffer(state, id) {
+  const e = state.esports;
+  if (!isStoveOpen(state)) return { ok: false, reason: "closed" };
+  const i = e.stove.offers.findIndex((o) => o.id === id);
+  const p = e.players.find((x) => x.id === id);
+  if (i < 0 || !p) return { ok: false, reason: "invalid" };
+  const o = e.stove.offers[i];
+  e.stove.offers.splice(i, 1);
+  e.stove.resign = e.stove.resign.filter((r) => r.id !== id);
+  releasePlayer(state, id);
+  state.gold += o.fee;
+  recordOutsideCash(state, "e스포츠 이적료", o.fee);
+  pushEvent(state, `${p.name} 선수 ${o.team}(으)로 이적 · 이적료 +${o.fee}G`, "level");
+  return { ok: true, fee: o.fee };
+}
+
+export function declineOffer(state, id) {
+  const e = state.esports;
+  if (!isStoveOpen(state)) return { ok: false, reason: "closed" };
+  const i = e.stove.offers.findIndex((o) => o.id === id);
+  if (i < 0) return { ok: false, reason: "invalid" };
+  e.stove.offers.splice(i, 1);
+  return { ok: true };
+}
+
+/** 은퇴 선수: 코치 · 해설 (자리마다 한 명, 있던 사람은 바뀐다) · 작별 */
+export function assignRetired(state, id, role) {
+  const e = state.esports;
+  if (!isStoveOpen(state)) return { ok: false, reason: "closed" };
+  const i = e.stove.retired.findIndex((r) => r.id === id);
+  if (i < 0) return { ok: false, reason: "invalid" };
+  if (role !== "coach" && role !== "caster" && role !== "farewell") return { ok: false, reason: "invalid" };
+  const p = e.stove.retired[i];
+  e.stove.retired.splice(i, 1);
+  if (role === "farewell") { pushEvent(state, `${p.name} 선수와 작별했어요`, "info"); return { ok: true }; }
+  e[role] = { name: p.name, avatar: p.avatar, peak: p.peak, since: state.day || 1 };
+  pushEvent(state, `${p.name}, 이제 우리 팀 ${ESPORTS.staff[role].label}!`, "level");
+  return { ok: true };
+}
