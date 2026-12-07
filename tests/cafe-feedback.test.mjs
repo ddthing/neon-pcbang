@@ -8,6 +8,8 @@ import { gate, feedbackInviteSession, normalizeInviteCode } from "../lib/invite-
 import {
   FEEDBACK_COOLDOWN_SEC,
   FEEDBACK_NTFY_ARRIVAL_TEXT,
+  feedbackPreviewText,
+  feedbackAdminLink,
   FEEDBACK_NTFY_TEST_TEXT,
   ensureFeedbackTable,
   feedbackMemberHash,
@@ -319,11 +321,18 @@ test("POST feedback ignores spoofed client fields, attaches server metadata, and
   const ntfyBody = ntfyCalls[0].init.body;
   const ntfyHeaders = JSON.stringify(ntfyCalls[0].init.headers);
   assert.match(ntfyUrl, /^https:\/\/ntfy\.sh\/gilmotungi-fb-[0-9a-f]{40}$/);
-  assert.equal(ntfyBody, FEEDBACK_NTFY_ARRIVAL_TEXT);
-  assert.equal(ntfyBody.includes("손님"), false);
+  // 알림 = 분류 + 내용 앞 40자 미리보기 + 도착 안내 (가게 이름·초대 ID·기기 정보는 넣지 않는다)
+  assert.equal(
+    ntfyBody,
+    `${feedbackPreviewText({ category: "bug", content: "손님 좌석 클릭이 가끔 <script>alert(1)</script> 씹혀요." })}\n${FEEDBACK_NTFY_ARRIVAL_TEXT}`,
+  );
+  assert.ok(ntfyBody.startsWith("[버그] 손님 좌석 클릭이"));
   assert.equal(ntfyBody.includes("네온스타"), false);
   assert.equal(ntfyBody.includes("inv-real"), false);
+  assert.equal(ntfyBody.includes("iOS"), false);
   assert.equal(ntfyHeaders.includes("손님"), false);
+  // 알림을 누르면 관리 화면의 해당 건의 카드로 이동
+  assert.equal(ntfyCalls[0].init.headers.Click, `https://example.test/admin?fbStatus=all#fb-${out.body.id}`);
 
   // Graceful fallback when ntfy throws
   const out2 = await submitFeedbackApi(
@@ -652,4 +661,14 @@ test("feedback sources stay free of email/Gmail sending, emojis, THREE, and pure
   assert.ok(uiSrc.includes('buildFeedbackEntryCard("settings")'));
   assert.ok(uiSrc.includes('buildFeedbackEntryCard("board")'));
   assert.ok(uiSrc.includes("건의함 · 버그·건의 보내기"));
+});
+
+test("feedbackPreviewText trims to 40 chars with category, and feedbackAdminLink only builds https links", () => {
+  assert.equal(feedbackPreviewText({ category: "suggestion", content: "  짧은\n건의  " }), "[건의] 짧은 건의");
+  const long = "가".repeat(50);
+  assert.equal(feedbackPreviewText({ category: "bug", content: long }), `[버그] ${"가".repeat(40)}…`);
+  assert.equal(feedbackPreviewText({ category: "weird", content: "x" }), "[기타] x");
+  assert.equal(feedbackAdminLink("https://a.example/api/feedback", "1234abcd-0000"), "https://a.example/admin?fbStatus=all#fb-1234abcd-0000");
+  assert.equal(feedbackAdminLink("http://a.example", "1234abcd-0000"), "");
+  assert.equal(feedbackAdminLink("https://a.example", "bad id<script>"), "");
 });

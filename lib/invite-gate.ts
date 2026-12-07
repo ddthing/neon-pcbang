@@ -127,6 +127,7 @@ function page(title: string, body: string, status = 200, adminTools = false) {
   .fb-filter.is-on{background:#23211f;border-color:#23211f;color:#fff}
   .fb-list{display:grid;gap:10px}
   .fb-card{padding:14px;border:1px solid #e5e0d8;border-radius:14px;background:#fcfbf9;display:grid;gap:8px}
+  .fb-card{scroll-margin-top:16px}.fb-card:target{border-color:#23211f;box-shadow:0 0 0 2px rgba(35,33,31,.18)}
   .fb-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
   .fb-badges{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
   .fb-cat{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#ece7df;color:#23211f}
@@ -489,7 +490,7 @@ function renderFeedbackSection(
           const options = FEEDBACK_STATUSES.map(
             (s) => `<option value="${fbEsc(s.id)}"${s.id === st ? " selected" : ""}>${fbEsc(s.label)}</option>`,
           ).join("");
-          return `<article class="fb-card">
+          return `<article class="fb-card" id="fb-${fbEsc(item.id)}">
             <div class="fb-head">
               <div class="fb-badges">
                 <span class="fb-cat fb-cat-${cat}">${fbEsc(feedbackCategoryLabel(cat))}</span>
@@ -548,7 +549,7 @@ function renderFeedbackSection(
     <details class="fb-ntfy"${openNtfy ? " open" : ""}>
       <summary>ntfy 도착 알림 설정</summary>
       <div class="fb-ntfy-body">
-        <p class="muted">개인정보와 건의 본문을 보호하기 위해 외부 알림에는 <strong>새 건의 도착 알림</strong>만 전송되며 내용은 /admin에서만 확인합니다.</p>
+        <p class="muted">개인정보와 건의 본문을 보호하기 위해 외부 알림에는 <strong>분류와 내용 앞 40자</strong>만 실리고(가게 이름·초대 ID·기기 정보 제외), 알림을 누르면 이 화면의 해당 건의로 이동합니다. 전체 내용은 /admin에서만 확인합니다.</p>
         <div class="code-reveal">
           <span class="fb-copy-label">1) 휴대폰 ntfy 앱 '+' 구독용 토픽 이름</span>
           <div class="row">
