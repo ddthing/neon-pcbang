@@ -34,10 +34,33 @@ export const ESPORTS = {
   talentCost: 300,
   talentChance: 0.25,
   talentDays: 3,
+  // 팀 장비: 종류마다 Lv.0~3, 한 단계마다 팀 전력 +1 (12-07 사용자 「팀 옷이든 장비가 따로 있어야」)
+  gear: [
+    { id: "keyboard", name: "키보드·마우스", costs: [800, 1800, 3500] },
+    { id: "headset", name: "게이밍 헤드셋", costs: [800, 1800, 3500] },
+    { id: "chair", name: "게이밍 의자", costs: [800, 1800, 3500] },
+  ],
+  gearPower: 1,
   bannerSpawn: 0.03,
   bannerSpawnMax: 0.12,
   winSpawn: 0.05,
 };
+
+/** 팀 유니폼 색 (창단할 때 고르고, 언제든 바꿀 수 있다). 파스텔 + 단일 강조 규칙 */
+export const TEAM_COLORS = [
+  { id: "lavender", name: "라벤더", body: "#B9A6E0", sub: "#8F7BC0", trim: "#FFF3CF" },
+  { id: "mint", name: "민트", body: "#9ED9C5", sub: "#5FAF95", trim: "#FFFFFF" },
+  { id: "coral", name: "코랄", body: "#F4A9A0", sub: "#D9786C", trim: "#FFF3CF" },
+  { id: "sky", name: "하늘", body: "#A9CFF2", sub: "#6E9FD0", trim: "#FFFFFF" },
+  { id: "butter", name: "버터", body: "#F5D98B", sub: "#D2AE4F", trim: "#6B5B95" },
+  { id: "charcoal", name: "차콜", body: "#4A4744", sub: "#23211F", trim: "#F4C2D7" },
+];
+export const TEAM_COLOR_BY_ID = Object.fromEntries(TEAM_COLORS.map((c) => [c.id, c]));
+
+/** 유니폼 무늬: 프로 리그 우승 배너를 딸 때마다 그 시즌 무늬가 붙는다 (0 = 민무늬) */
+export function teamPattern(e) {
+  return e?.banners > 0 ? 1 + ((e.banners - 1) % 5) : 0;
+}
 
 const NICKS = ["번개", "솜사탕", "라떼", "모카", "별똥", "도토리", "콩떡", "꿀벌", "구름", "달토끼", "초코", "버터", "민트", "자두", "호두", "보리", "나비", "새싹", "감자", "하늘"];
 const AVATARS = ["010545", "300545", "7009a3", "100350", "800899", "942899", "500620", "200410"];
@@ -53,7 +76,7 @@ const pick = (arr, rng) => arr[Math.floor(rng() * arr.length) % arr.length];
 const range = (a, b, rng) => Math.round(a + (b - a) * rng());
 
 export function freshEsports() {
-  return { founded: false, name: "", tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0 };
+  return { founded: false, name: "", color: "lavender", gear: {}, tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0 };
 }
 
 const normPlayer = (p) => ({
@@ -77,6 +100,9 @@ export function ensureEsports(state) {
   e.history = (Array.isArray(e.history) ? e.history : []).slice(-8);
   for (const k of ["banners", "nextId", "lastMatchDay", "lastWinDay", "dayDone"]) e[k] = Math.max(0, Number(e[k]) || 0);
   if (!e.nextId) e.nextId = 1;
+  if (!TEAM_COLOR_BY_ID[e.color]) e.color = "lavender";
+  if (!e.gear || typeof e.gear !== "object") e.gear = {};
+  for (const g of ESPORTS.gear) e.gear[g.id] = clamp(Math.floor(Number(e.gear[g.id]) || 0), 0, g.costs.length);
   return e;
 }
 
@@ -92,10 +118,11 @@ export function canFoundTeam(state) {
   return { ok: true };
 }
 
-export function foundTeam(state, rng = Math.random) {
+export function foundTeam(state, rng = Math.random, color = null) {
   const chk = canFoundTeam(state);
   if (!chk.ok) return chk;
   const e = ensureEsports(state);
+  if (TEAM_COLOR_BY_ID[color]) e.color = color;
   state.gold -= ESPORTS.foundCost;
   recordOutsideCash(state, "e스포츠 팀 창단", -ESPORTS.foundCost);
   e.founded = true;
@@ -168,6 +195,48 @@ export function releasePlayer(state, id) {
   return { ok: true };
 }
 
+/** 유니폼 색 바꾸기 (무료) */
+export function setTeamColor(state, color) {
+  const e = state.esports;
+  if (!e?.founded || !TEAM_COLOR_BY_ID[color]) return { ok: false };
+  e.color = color;
+  return { ok: true };
+}
+
+export function gearInfo(state, id) {
+  const def = ESPORTS.gear.find((g) => g.id === id);
+  if (!def) return null;
+  const lv = state.esports?.gear?.[id] || 0;
+  const maxed = lv >= def.costs.length;
+  return { ...def, level: lv, max: def.costs.length, maxed, cost: maxed ? 0 : def.costs[lv] };
+}
+
+export function canBuyGear(state, id) {
+  if (!state.esports?.founded) return { ok: false, reason: "team" };
+  const g = gearInfo(state, id);
+  if (!g) return { ok: false, reason: "invalid" };
+  if (g.maxed) return { ok: false, reason: "max" };
+  if ((state.gold || 0) < g.cost) return { ok: false, reason: "gold" };
+  return { ok: true, cost: g.cost };
+}
+
+export function buyGear(state, id) {
+  const chk = canBuyGear(state, id);
+  if (!chk.ok) return chk;
+  const g = gearInfo(state, id);
+  state.gold -= chk.cost;
+  recordOutsideCash(state, "e스포츠 팀 장비", -chk.cost);
+  state.esports.gear[id] = g.level + 1;
+  pushEvent(state, `${g.name} Lv.${g.level + 1}! 팀 전력 +${ESPORTS.gearPower}`, "level");
+  return { ok: true };
+}
+
+/** 장비로 오른 팀 전력 */
+export function gearPower(state) {
+  const gear = state?.esports?.gear || {};
+  return ESPORTS.gear.reduce((a, g) => a + (gear[g.id] || 0), 0) * ESPORTS.gearPower;
+}
+
 /** 하루 연봉 합계 (정산서 인건비) */
 export function esportsDailySalary(state) {
   const e = state?.esports;
@@ -179,12 +248,12 @@ export function playerSalary(p) {
   return Math.round(ESPORTS.salary.base + p.skill * ESPORTS.salary.perSkill);
 }
 
-/** 팀 전력: 선수 평균 실력 (+ 아레나 홈경기) */
+/** 팀 전력: 선수 평균 실력 + 장비 (+ 아레나 홈경기) */
 export function teamPower(state) {
   const e = state?.esports;
   if (!e?.founded || e.players.length < ESPORTS.roster) return 0;
   const avg = e.players.reduce((a, p) => a + p.skill, 0) / e.players.length;
-  return avg + (isRankZoneBuilt(state, "esports_arena") ? ESPORTS.home.power : 0);
+  return avg + gearPower(state) + (isRankZoneBuilt(state, "esports_arena") ? ESPORTS.home.power : 0);
 }
 
 export function winChance(power, opp) {

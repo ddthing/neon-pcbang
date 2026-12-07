@@ -38,6 +38,7 @@ import {
   RANK_FLOOR_PROPS, RANK_FLOOR_PROP_BY_ID,
   drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel, drawRankFloorProp, drawArenaStands,
 } from "./tycoon-rank-art.mjs";
+import { TEAM_COLORS, TEAM_COLOR_BY_ID, teamPattern } from "./tycoon-esports.mjs";
 import {
   RANK_FLOOR_ZONES, ARENA_STANDS, STAND_ROW_SEATS, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, isMatchLive,
   rankFloorOccupancy, rankSeatCount, standSeatCount, standCrowd, rankExpandInfo, rankExpandLevel,
@@ -1043,6 +1044,23 @@ export function lookForAvatar(code, role = "customer", catBoss = false) {
     if (oldest !== undefined) LOOK_CACHE.delete(oldest);
   }
   LOOK_CACHE.set(key, look);
+  return look;
+}
+
+/** e스포츠 선수 → 손님 외형 + 팀 유니폼(팀 색 후드 · 헤드셋 · 우승 무늬). 직원 탭 초상화와 3층 아레나 경기에 쓴다 */
+const PLAYER_LOOK_CACHE = new Map();
+export function lookForPlayer(code, colorId, pattern = 0) {
+  const key = `${code}|${colorId}|${pattern}`;
+  const hit = PLAYER_LOOK_CACHE.get(key);
+  if (hit) return hit;
+  const c = TEAM_COLOR_BY_ID[colorId] || TEAM_COLORS[0];
+  const look = Object.freeze({
+    ...lookForAvatar(code, "customer"),
+    outfit: c.body, outfitStyle: "hoodie", outfitSub: c.sub, accent: c.trim, tie: c.trim,
+    hat: { kind: "headset", color: c.sub, band: c.trim }, pattern,
+  });
+  if (PLAYER_LOOK_CACHE.size >= 128) PLAYER_LOOK_CACHE.delete(PLAYER_LOOK_CACHE.keys().next().value);
+  PLAYER_LOOK_CACHE.set(key, look);
   return look;
 }
 
@@ -5199,6 +5217,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     } else if (floor === 3) {
       // 3층 손님은 의자에 앉아 방송·경기 중 (자리 정보만 읽는다)
       const f3 = state.floors?.[3];
+      // 대회 중이면 아레나 앞 5석은 우리 e스포츠 팀 선수(팀 유니폼)
+      const team = state.esports?.founded && state.esports.players.length >= 5 && isMatchLive(state) ? state.esports : null;
       for (let zi = 0; zi < RANK_FLOOR_ZONES.length; zi++) {
         const z = RANK_FLOOR_ZONES[zi];
         const seats = f3?.seats?.[z.id];
@@ -5207,7 +5227,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
           const occ = seats[i];
           if (!occ || !(occ.left > 0)) continue;
           const sp = z.seats[i];
-          addCharacter(b, lookForAvatar(occ.avatar || "300545", "customer"), SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, { scale: 0.9, blinkSeed: (i + 1) * 0.37 + zi, y: sp.seatY });
+          const player = team && z.id === "esports_arena" && i < 5 ? team.players[i] : null;
+          const look = player ? lookForPlayer(player.avatar, team.color, teamPattern(team)) : lookForAvatar(occ.avatar || "300545", "customer");
+          addCharacter(b, look, SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, { scale: 0.9, blinkSeed: (i + 1) * 0.37 + zi, y: sp.seatY });
         }
       }
       f3Motion(b, state, now, t);
