@@ -1,6 +1,25 @@
 // Beta invitation gate and administrator-controlled public launch mode.
+import {
+  listFeedbackForAdmin,
+  resolveNtfyConfig,
+  rotateNtfyTopic,
+  sendNtfyArrival,
+  updateFeedbackStatus,
+} from "./cafe-feedback.mjs";
+import {
+  FEEDBACK_STATUSES,
+  feedbackCategoryLabel,
+  feedbackStatusLabel,
+} from "../public/tycoon-feedback.mjs";
+
 type DB = D1Database;
-type GateEnv = { DB?: DB; NEON_ADMIN_PASSWORD?: string; NEON_INVITE_VAULT_KEY?: string };
+type GateEnv = {
+  DB?: DB;
+  NEON_ADMIN_PASSWORD?: string;
+  NEON_INVITE_VAULT_KEY?: string;
+  NEON_NTFY_TOPIC?: string;
+  NEON_NTFY_BASE_URL?: string;
+};
 const cookieName = "cafe_access";
 // The admission record never expires. The browser cookie lasts a year and is renewed on each visit.
 const userLife = 365 * 86400_000;
@@ -96,6 +115,32 @@ function page(title: string, body: string, status = 200, adminTools = false) {
   .code-reveal{padding:14px;border-radius:14px;background:var(--chip)}.code-reveal .row{align-items:stretch}
   .code-reveal input{flex:1 1 220px;width:auto;min-width:0;font:700 clamp(15px,2.4vw,20px) ui-monospace,Menlo,monospace;letter-spacing:.08em;background:#fff}
   .copy-status{min-height:1.4em;margin:6px 0 0}
+  select{font:inherit;min-height:36px;padding:6px 10px;border:1px solid #d4cfc7;border-radius:10px;background:#fff;color:#23211f}
+  .fb-notice{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#eef3f9;color:#1e3a5f;font-size:13px;font-weight:600}
+  .fb-filters{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}
+  .fb-filter{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:999px;border:1px solid #d4cfc7;background:#fff;color:#23211f;text-decoration:none;font-size:13px;font-weight:600}
+  .fb-filter.is-on{background:#23211f;border-color:#23211f;color:#fff}
+  .fb-list{display:grid;gap:10px}
+  .fb-card{padding:14px;border:1px solid #e5e0d8;border-radius:14px;background:#fcfbf9;display:grid;gap:8px}
+  .fb-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+  .fb-badges{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .fb-cat{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#ece7df;color:#23211f}
+  .fb-cat-bug{background:#fdeceb;color:#991b1b}
+  .fb-cat-suggestion{background:#eef3f9;color:#1e40af}
+  .fb-status{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#ece7df;color:#3f3a36}
+  .fb-status-received{background:#fef3c7;color:#92400e}
+  .fb-status-checked{background:#e0f2fe;color:#075985}
+  .fb-status-applied{background:#dcfce7;color:#166534}
+  .fb-status-rejected{background:#f3f4f6;color:#4b5563}
+  .fb-content{margin:0;white-space:pre-wrap;word-break:break-word;line-height:1.55;color:#23211f;font-size:14px}
+  .fb-meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#66605a}
+  .fb-status-form{display:inline-flex;align-items:center;gap:6px}
+  .fb-ntfy{margin-top:14px;padding:12px 14px;border:1px solid #e5e0d8;border-radius:12px;background:#f8f6f2}
+  .fb-ntfy>summary{cursor:pointer;font-weight:700;color:#23211f;font-size:14px}
+  .fb-ntfy-body{margin-top:10px;display:grid;gap:10px}
+  .fb-ntfy-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .fb-ntfy .code-reveal input{font-size:13px;letter-spacing:.02em}
+  .fb-empty{margin:8px 0;color:#66605a;font-size:14px}
   @media(max-width:640px){body{padding:10px}.stats{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:20px}.admin-fields{grid-template-columns:1fr 1fr}.admin-fields>div:first-child{grid-column:1 / -1}}
   </style>${adminTools ? '<script defer src="/invite-admin.js"></script>' : ""}</head><body><main${adminTools ? ' class="admin"' : ""}>${body}</main></body></html>`, status,
     "style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net" + (adminTools ? "; script-src 'self'" : ""));
@@ -338,7 +383,155 @@ function statusBadge(status: string) {
   return `<span class="badge${cls}">${status}</span>`;
 }
 
-async function adminPanel(db: DB, url: URL, secret?: string) {
+function fbEsc(raw: unknown) {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const feedbackKstFmt = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+function feedbackNoticeText(code: string) {
+  if (code === "status_updated") return "건의 상태를 변경했어요.";
+  if (code === "ntfy_sent") return "ntfy 테스트 도착 알림을 보냈어요.";
+  if (code === "ntfy_failed") return "ntfy 테스트 전송에 실패했어요. ntfy 서버 상태를 확인해 주세요.";
+  if (code === "ntfy_rotated") return "새 ntfy 토픽을 발급했어요. 아래 새 구독 주소를 다시 등록해 주세요.";
+  if (code === "error") return "건의함 요청을 처리하지 못했어요.";
+  return "";
+}
+
+function renderFeedbackSection(
+  feedbackData: Awaited<ReturnType<typeof listFeedbackForAdmin>>,
+  ntfyCfg: Awaited<ReturnType<typeof resolveNtfyConfig>>,
+  noticeCode: string,
+  openNtfy: boolean,
+) {
+  const filters = [
+    { id: "all", label: "전체", count: feedbackData.counts.all },
+    ...FEEDBACK_STATUSES.map((s) => ({
+      id: s.id,
+      label: s.label,
+      count: feedbackData.counts[s.id as keyof typeof feedbackData.counts] ?? 0,
+    })),
+  ];
+  const filterHtml = filters
+    .map(
+      (f) =>
+        `<a class="fb-filter${feedbackData.statusFilter === f.id ? " is-on" : ""}" href="/admin?fbStatus=${fbEsc(f.id)}#feedback-list">${fbEsc(f.label)} (${Number(f.count || 0)})</a>`,
+    )
+    .join("");
+  const notice = feedbackNoticeText(noticeCode);
+  const noticeHtml = notice ? `<p class="fb-notice" role="status">${fbEsc(notice)}</p>` : "";
+
+  const rowsHtml = feedbackData.items.length
+    ? `<div class="fb-list">${feedbackData.items
+        .map((item: {
+          id?: string;
+          invite_id?: string;
+          member_id?: string;
+          category?: string;
+          content?: string;
+          status?: string;
+          shop_name?: string;
+          shop_level?: number;
+          shop_rank?: string;
+          build_version?: string;
+          device_info?: string;
+          created_at?: number;
+        }) => {
+          const cat = item.category === "bug" || item.category === "suggestion" ? item.category : "other";
+          const st = FEEDBACK_STATUSES.some((s) => s.id === item.status) ? item.status : "received";
+          const shopText = item.shop_name
+            ? `${item.shop_name} · Lv.${Number(item.shop_level || 1)}${item.shop_rank ? ` (${item.shop_rank})` : ""}`
+            : "클라우드 저장 없음";
+          const timeText = `${feedbackKstFmt.format(Number(item.created_at || Date.now()))} KST`;
+          const options = FEEDBACK_STATUSES.map(
+            (s) => `<option value="${fbEsc(s.id)}"${s.id === st ? " selected" : ""}>${fbEsc(s.label)}</option>`,
+          ).join("");
+          return `<article class="fb-card">
+            <div class="fb-head">
+              <div class="fb-badges">
+                <span class="fb-cat fb-cat-${cat}">${fbEsc(feedbackCategoryLabel(cat))}</span>
+                <span class="fb-status fb-status-${st}">${fbEsc(feedbackStatusLabel(st))}</span>
+                <span class="muted">${fbEsc(timeText)}</span>
+              </div>
+              <form method="post" action="/auth/feedback-status" class="fb-status-form">
+                <input type="hidden" name="id" value="${fbEsc(item.id)}">
+                <input type="hidden" name="fbStatus" value="${fbEsc(feedbackData.statusFilter)}">
+                <select name="status" aria-label="건의 처리 상태">${options}</select>
+                <button type="submit" class="quiet">저장</button>
+              </form>
+            </div>
+            <p class="fb-content">${fbEsc(item.content)}</p>
+            <div class="fb-meta">
+              <span>가게: ${fbEsc(shopText)}</span>
+              <span>빌드: ${fbEsc(item.build_version || "정보 없음")}</span>
+              <span>기기: ${fbEsc(item.device_info || "정보 없음")}</span>
+              <span>초대ID: ${fbEsc(item.invite_id)}${item.member_id ? ` · ${fbEsc(String(item.member_id).slice(0, 8))}` : ""}</span>
+            </div>
+          </article>`;
+        })
+        .join("")}</div>`
+    : `<p class="fb-empty">아직 접수된 건의가 없어요.</p>`;
+
+  const envNotice =
+    ntfyCfg.source === "env"
+      ? `<p class="muted">환경 변수 NEON_NTFY_TOPIC으로 고정된 토픽을 사용 중입니다.</p>`
+      : "";
+
+  return `<section id="feedback-list">
+    <h2>건의함 (${Number(feedbackData.counts.all || 0)})</h2>
+    <p class="muted">초대코드로 입장한 사장님들이 보낸 버그·건의 목록입니다. 서버가 가게·빌드·기기 정보를 자동으로 기록합니다.</p>
+    ${noticeHtml}
+    <div class="fb-filters">${filterHtml}</div>
+    ${rowsHtml}
+    <details class="fb-ntfy"${openNtfy ? " open" : ""}>
+      <summary>ntfy 도착 알림 설정</summary>
+      <div class="fb-ntfy-body">
+        <p class="muted">개인정보와 건의 본문을 보호하기 위해 ntfy에는 <strong>새 건의 도착 알림</strong>만 전송되며 내용은 /admin에서만 확인합니다.</p>
+        <div class="code-reveal">
+          <div class="row">
+            <input id="ntfy-subscribe-url" type="text" readonly value="${fbEsc(ntfyCfg.subscribeUrl)}" aria-label="ntfy 구독 주소">
+            <button type="button" class="quiet" data-copy="ntfy-subscribe-url">구독 주소 복사</button>
+          </div>
+          <p class="copy-status muted" role="status"></p>
+        </div>
+        ${envNotice}
+        <div class="fb-ntfy-actions">
+          <form method="post" action="/auth/feedback-ntfy-test">
+            <input type="hidden" name="fbStatus" value="${fbEsc(feedbackData.statusFilter)}">
+            <button type="submit" class="quiet">테스트 알림 보내기</button>
+          </form>
+          <form method="post" action="/auth/feedback-ntfy-rotate">
+            <input type="hidden" name="fbStatus" value="${fbEsc(feedbackData.statusFilter)}">
+            <button type="submit" class="quiet">토픽 재발급</button>
+          </form>
+        </div>
+      </div>
+    </details>
+  </section>`;
+}
+
+async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
+  const secret = env.NEON_INVITE_VAULT_KEY;
+  const fbStatusParam = url.searchParams.get("fbStatus") || "all";
+  const fbMsgParam = url.searchParams.get("fbMsg") || "";
+  const fbOpenNtfy = url.searchParams.get("openNtfy") === "1";
+  const [feedbackData, ntfyCfg] = await Promise.all([
+    listFeedbackForAdmin(db, { status: fbStatusParam, limit: 60 }),
+    resolveNtfyConfig(db, env),
+  ]);
   const canIssue = vaultConfigured(secret);
   const mode = await accessMode(db);
   const requestedPage = Number(url.searchParams.get("page") || 1);
@@ -425,6 +618,7 @@ async function adminPanel(db: DB, url: URL, secret?: string) {
   return pageWithForm(db, "초대코드 관리", `
   <header class="admin-header"><div><p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>초대코드 관리</h1></div>
   <div class="row"><span class="pill${mode === "invite" ? " is-on" : ""}">${mode === "public" ? "정식 공개 중" : "베타 초대제"}</span>
+  <a class="button quiet" href="#feedback-list">건의함 (${Number(feedbackData.counts.received || 0)})</a>
   <a class="button quiet" href="/">PC방으로</a>
   <form method="post" action="/auth/admin-logout"><button class="quiet">로그아웃</button></form></div></header>
   <div class="stats" aria-label="요약">
@@ -466,6 +660,7 @@ async function adminPanel(db: DB, url: URL, secret?: string) {
         <button type="submit">발급 목록 전체 삭제</button>
       </form>
     </div></details>` : ""}</section>
+  ${renderFeedbackSection(feedbackData, ntfyCfg, fbMsgParam, fbOpenNtfy)}
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"
     ? `<p class="hint">정식 공개로 바꾸면 누구나 초대코드 없이 들어올 수 있어요.</p>
@@ -510,6 +705,21 @@ const REDEEM_LIMIT = 10;
 export async function cafeBoardAdmin(request: Request, db: DB | undefined) {
   return Boolean(db && (await currentSession(db, request))?.role === "admin");
 }
+export async function feedbackInviteSession(db: DB | undefined, request: Request) {
+  if (!db) return null;
+  const session = await currentSession(db, request);
+  if (!session || (session.role !== "user" && session.role !== "admin")) return null;
+  let inviteId = (session as { invite_id?: string | null }).invite_id || null;
+  if (!inviteId && session.role === "user") {
+    const row = await db
+      .prepare("SELECT invite_id FROM invite_sessions WHERE id = ? LIMIT 1")
+      .bind(session.id)
+      .first<{ invite_id: string | null }>();
+    inviteId = row?.invite_id || null;
+  }
+  if (session.role === "user" && !inviteId) return null;
+  return { sessionId: session.id, role: session.role, inviteId: inviteId || "admin" };
+}
 /** Clears only a regular beta user's invitation session (never an admin session). Returns an expired Set-Cookie header or null. */
 /**
  * 얼리 테스터 판정용: 초대 코드(또는 운영자)로 들어온 세션이면 그 초대 id와
@@ -541,7 +751,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
   if ((request.method === "GET" || request.method === "HEAD") &&
       (path === entryStylesheet || path === entryBackdrop)) return null;
   const isAdminRoute = path === "/admin" || path === "/admin/login" || path === "/invite-admin.js" ||
-    path.startsWith("/auth/admin-") || path.startsWith("/auth/invite-");
+    path.startsWith("/auth/admin-") || path.startsWith("/auth/invite-") || path.startsWith("/auth/feedback-");
   const isAuthRoute = path === "/invite" || path.startsWith("/auth/") || isAdminRoute;
   const db = env.DB;
   if (!db || !env.NEON_ADMIN_PASSWORD || env.NEON_ADMIN_PASSWORD.length < 16) {
@@ -578,7 +788,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         : err ? "초대코드를 다시 확인해 주세요. 이미 쓴 코드이거나 기간이 지났을 수 있어요." : "");
     }
     if (path === "/admin/login") return admin ? go("/admin") : adminLogin(db, url.searchParams.get("error") ? "로그인에 실패했습니다." : "");
-    if (path === "/admin") return admin ? adminPanel(db, url, env.NEON_INVITE_VAULT_KEY) : go("/admin/login");
+    if (path === "/admin") return admin ? adminPanel(db, url, env) : go("/admin/login");
     if (path === "/invite-admin.js") return admin ? null : new Response("Forbidden", { status: 403 });
     if (path.startsWith("/auth/")) {
       if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
@@ -712,6 +922,29 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         }
         invalidateGateCache(db);
         return go("/admin");
+      }
+      if (path.startsWith("/auth/feedback-")) {
+        const rawFilter = String(input.get("fbStatus") || "all");
+        const fbFilter = FEEDBACK_STATUSES.some((s) => s.id === rawFilter) ? rawFilter : "all";
+        const backToFeedback = (msg: string, openNtfy = false) =>
+          go(
+            `/admin?fbStatus=${encodeURIComponent(fbFilter)}&fbMsg=${encodeURIComponent(msg)}${openNtfy ? "&openNtfy=1" : ""}#feedback-list`,
+          );
+        if (path === "/auth/feedback-status") {
+          const id = String(input.get("id") || "");
+          const status = String(input.get("status") || "");
+          const res = await updateFeedbackStatus(db, { id, status });
+          return backToFeedback(res.ok ? "status_updated" : "error");
+        }
+        if (path === "/auth/feedback-ntfy-test") {
+          const cfg = await resolveNtfyConfig(db, env);
+          const sent = await sendNtfyArrival({ baseUrl: cfg.baseUrl, topic: cfg.topic, isTest: true });
+          return backToFeedback(sent.sent ? "ntfy_sent" : "ntfy_failed", true);
+        }
+        if (path === "/auth/feedback-ntfy-rotate") {
+          await rotateNtfyTopic(db, env);
+          return backToFeedback("ntfy_rotated", true);
+        }
       }
       return new Response("Not Found", { status: 404 });
     }

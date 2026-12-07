@@ -2,6 +2,14 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+**▶ 12-07 제미나이: `[PC방] 건의함 — DB 저장 + ntfy 알림` 구현 및 테스트 서버 배포 (브랜치 `feat/feedback-box` → `staging`, 뮤즈 검수 대기)**
+- D1 마이그레이션 `drizzle/0018_feedback_box.sql`: `cafe_feedback`(분류 `bug|suggestion|other`, 본문 5~1,000자, 상태 `received|checked|applied|rejected`, 가게명·레벨·등급·빌드·기기·초대ID·멤버해시), `cafe_feedback_rate_limits`, `cafe_feedback_config` 추가 (`cafe_early_testers` 등 기존 테이블 무변경).
+- 서버 `lib/cafe-feedback.mjs` + `app/api/feedback/route.ts`: `feedbackInviteSession`으로 `site_access = 'public'` 전환 뒤에도 초대코드 인증(`user`/`admin`) 세션만 작성 허용(미인증 401 `invite_required`), 초대ID당 10분 5회/IP당 10분 10회 레이트 리밋, 클라이언트 위조 메타 무시 및 `cafe_tycoon_saves`·`/version.json`·`User-Agent` 서버 자동 첨부.
+- ntfy 알림: 160비트 랜덤 비공개 토픽(`gilmotungi-fb-<40hex>`)을 D1에 자동 발급·보관하며, 외부 전송 본문에는 **새 건의 도착 여부**만 넣고 건의 본문·매장명·이메일·Gmail/SMTP 연동은 일절 제외. 실패 시에도 건의 저장(`201`)은 정상 처리.
+- 인게임 UI(`public/tycoon-feedback.mjs`, `public/tycoon-v2.js`, `public/tycoon-v2.css`): 3D HUD를 건드리지 않고 **설정**과 **게시판**에서 열리는 가벼운 「건의함」 시트(분류 칩 3종 + 텍스트 입력 1칸 + 자동 첨부 안내, 답글 없음).
+- `/admin` (`lib/invite-gate.ts`): `#feedback-list` 목록·상태 필터(`전체|접수|확인|반영|반려`)·인라인 상태 변경·XSS 이스케이프·접힌 `ntfy 도착 알림 설정`(`구독 주소 복사`, 테스트 발송, 토픽 재발급, 전 POST CSRF 검증).
+- 테스트·검증: `tests/cafe-feedback.test.mjs` 추가 및 등록 갱신(`smoke-live-game.mjs`, `tycoon-v3-phase3.test.mjs`). `node --check`, `npm run build`, `node --test tests/*.test.mjs` 통과, Headless Chrome 데스크톱/모바일/`/admin` 스크린샷 검증 완료.
+
 **▶ 12-07 클로드: 장기 유저 스케일링 (컨텐츠 확장 축 1 보강, 사용자 승인) — 상위 구역 2종은 사용자 지시로 미룸**
 - 새 모듈 `public/tycoon-scaling.mjs` (`SCALING` 표 한 곳에서 조절). 압박은 「동네 명소」(2단계)부터 — 동네 가게는 4일차쯤 올라 초반을 누르지 않게.
 - 단계별(명소/지역 대표/전국구): 입장 만족도 −2/−3/−5(원인 「높아진 기대치」) · 요금 +5/8/12% · 임대료 ×1.08/1.15/1.25 · 경쟁점 매력 ×1.04/1.08/1.12. 손님 증가는 기존 등급 유입 보너스.

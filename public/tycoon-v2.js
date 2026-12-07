@@ -71,6 +71,13 @@ import {
   lookForStaff, GAME_SCREEN, drawBodyPattern, drawCuteFace,
 } from "./tycoon-renderer.js";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
+import {
+  FEEDBACK_CATEGORIES,
+  FEEDBACK_MAX_LENGTH,
+  cleanFeedbackContent,
+  validateFeedbackDraft,
+  feedbackErrorText,
+} from "./tycoon-feedback.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
 const TOTAL_SEAT_SLOTS = ZONES.reduce((count, zone) => count + zoneSeatSlots(zone).length, 0);
@@ -88,6 +95,33 @@ const FURNITURE_ISSUES = {
   furniture: "기존 가구와 겹침", occupied: "사람이 있는 자리",
   fixture: "매점·주방 설비와 겹침",
 };
+
+const feedbackUi = { category: "suggestion", text: "", sending: false, error: "", done: false, backTab: "settings" };
+
+async function submitFeedbackPost(category, content, memberToken) {
+  const checked = validateFeedbackDraft({ category, content });
+  if (!checked.ok) return { ok: false, error: feedbackErrorText(checked.error) };
+  try {
+    const res = await fetch("./api/feedback", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category: checked.category,
+        content: checked.content,
+        memberId: typeof memberToken === "string" ? memberToken : "",
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const code = data?.error || (res.status === 401 ? "invite_required" : res.status === 429 ? "rate_limited" : "unknown");
+      return { ok: false, error: feedbackErrorText(code) };
+    }
+    return { ok: true, id: data?.id || "" };
+  } catch {
+    return { ok: false, error: feedbackErrorText("network_error") };
+  }
+}
 
 // 테스트 서버 모드: true 면 접속할 때마다 모든 플레이 기록을 지우고 저장하지 않는다.
 // v4 부터 false — 며칠에 걸친 유행·경쟁점 흐름이 이어지도록 진행을 저장한다.
@@ -3395,12 +3429,136 @@ function initTycoonV2() {
       // 게시판 탭은 이웃 방문·방명록·명예의 전당만, 경영 탭은 장부·추이·운영만 (하단 5탭 재편)
       if (activeTab === "board") body.replaceChildren(vTitle, vWrap, rTitle, rBox);
       else body.append(...(legacyBox ? [legacyBox] : []), sTitle, sRow);
+      if (activeTab === "board") {
+        const fbEntry = mk("div", "tv2-fb-entry");
+        const fbCopy = mk("div", "tv2-fb-entry-copy");
+        fbCopy.append(
+          mk("strong", null, "건의함"),
+          mk("small", null, "버그 제보나 바라는 기능을 가볍게 남겨 주세요."),
+        );
+        const fbOpenBtn = mkBtn("건의 보내기", "", () => {
+          feedbackUi.backTab = "board";
+          feedbackUi.error = "";
+          feedbackUi.done = false;
+          activeTab = null;
+          openSheet("feedback");
+        });
+        setIconLabel(fbOpenBtn, "chat", "건의 보내기");
+        fbEntry.append(fbCopy, fbOpenBtn);
+        body.append(fbEntry);
+      }
     } else if (activeTab === "achv") {
       renderAchievementsTab(title, body);
     } else if (activeTab === "ads") {
       renderAdsSheet(title, body);
     } else if (activeTab === "arcade") {
       renderArcadeSheet(title, body);
+    } else if (activeTab === "feedback") {
+      setIconLabel(title, "chat", "건의함", 1);
+      const backLabel = feedbackUi.backTab === "board" ? "← 게시판으로" : "← 설정으로";
+      const backBtn = mkBtn(backLabel, "", () => {
+        const target = feedbackUi.backTab === "board" ? "board" : "settings";
+        activeTab = null;
+        openSheet(target);
+      });
+      const wrap = mk("div", "tv2-fb-sheet");
+      const intro = mk("p", "tv2-fb-intro", "버그 제보나 바라는 점을 간단히 적어 주세요. 답글 기능은 없으며 확인 후 다음 패치에 참고합니다.");
+
+      const catTitle = mk("div", "tv2-field-head");
+      const catLabel = mk("span", "tv2-field-label", "분류 선택");
+      const activeCatDef = FEEDBACK_CATEGORIES.find((c) => c.id === feedbackUi.category) || FEEDBACK_CATEGORIES[1];
+      const catHint = mk("span", "tv2-char-count", activeCatDef.hint);
+      catTitle.append(catLabel, catHint);
+
+      const catRow = mk("div", "tv2-fb-cats");
+      catRow.setAttribute("role", "radiogroup");
+      catRow.setAttribute("aria-label", "건의 분류");
+      for (const cat of FEEDBACK_CATEGORIES) {
+        const selected = feedbackUi.category === cat.id;
+        const btn = mkBtn(cat.label, selected ? "tv2-fb-cat is-mint" : "tv2-fb-cat", () => {
+          feedbackUi.category = cat.id;
+          feedbackUi.error = "";
+          renderSheet();
+        });
+        btn.setAttribute("role", "radio");
+        btn.setAttribute("aria-checked", String(selected));
+        setIconLabel(btn, cat.icon, cat.label);
+        catRow.append(btn);
+      }
+
+      const field = mk("div", "tv2-field");
+      const fieldHead = mk("div", "tv2-field-head");
+      const txtLabel = mk("label", "tv2-field-label", "내용");
+      txtLabel.setAttribute("for", "tv2-feedback-textarea");
+      const countEl = mk("span", "tv2-char-count", `${feedbackUi.text.length} / ${FEEDBACK_MAX_LENGTH}`);
+      fieldHead.append(txtLabel, countEl);
+
+      const ta = document.createElement("textarea");
+      ta.id = "tv2-feedback-textarea";
+      ta.className = "tv2-input tv2-textarea" + (feedbackUi.error ? " is-invalid" : "");
+      ta.maxLength = FEEDBACK_MAX_LENGTH;
+      ta.rows = 5;
+      ta.placeholder = "겪은 상황이나 바라는 기능을 편하게 적어 주세요 (5~1,000자)";
+      ta.value = feedbackUi.text;
+      ta.disabled = feedbackUi.sending;
+      ta.addEventListener("input", () => {
+        feedbackUi.text = ta.value;
+        feedbackUi.done = false;
+        if (feedbackUi.error) {
+          feedbackUi.error = "";
+          ta.classList.remove("is-invalid");
+        }
+        countEl.textContent = `${cleanFeedbackContent(ta.value).length} / ${FEEDBACK_MAX_LENGTH}`;
+      });
+      field.append(fieldHead, ta);
+
+      const autoBox = mk("div", "tv2-fb-meta");
+      const rankName = shopRankSummary(state)?.name || "골목 가게";
+      autoBox.append(
+        mk("span", null, `자동 첨부 정보: ${state.shopName || "내 PC방"} · Lv.${state.level || 1} (${rankName}) · 현재 기기/빌드`),
+        mk("span", null, "초대코드로 인증한 사장님만 보낼 수 있어요."),
+      );
+
+      wrap.append(intro, catTitle, catRow, field, autoBox);
+      if (feedbackUi.error) {
+        const errBox = mk("p", "tv2-fb-status is-error", feedbackUi.error);
+        errBox.setAttribute("role", "alert");
+        wrap.append(errBox);
+      } else if (feedbackUi.done) {
+        const okBox = mk("p", "tv2-fb-status is-ok", "소중한 건의를 잘 받았어요! 확인 후 반영해 볼게요.");
+        okBox.setAttribute("role", "status");
+        wrap.append(okBox);
+      }
+
+      const submitBtn = mkBtn(feedbackUi.sending ? "보내는 중..." : "건의 보내기", "is-mint tv2-fb-submit", async () => {
+        if (feedbackUi.sending) return;
+        feedbackUi.text = ta.value;
+        feedbackUi.done = false;
+        const checked = validateFeedbackDraft({ category: feedbackUi.category, content: feedbackUi.text });
+        if (!checked.ok) {
+          feedbackUi.error = feedbackErrorText(checked.error);
+          renderSheet();
+          return;
+        }
+        feedbackUi.sending = true;
+        feedbackUi.error = "";
+        renderSheet();
+        const res = await submitFeedbackPost(checked.category, checked.content, memberId);
+        feedbackUi.sending = false;
+        if (!res.ok) {
+          feedbackUi.error = res.error;
+          renderSheet();
+          return;
+        }
+        feedbackUi.text = "";
+        feedbackUi.error = "";
+        feedbackUi.done = true;
+        spawnToast("건의를 보냈어요. 고맙습니다!", "check");
+        renderSheet();
+      });
+      submitBtn.disabled = feedbackUi.sending;
+      wrap.append(submitBtn);
+      body.append(backBtn, wrap);
     } else if (activeTab === "licenses") {
       setIconLabel(title, "gear", "오픈소스 라이선스", 1);
       const back = mkBtn("← 설정으로", "", () => { activeTab = null; openSheet("settings"); });
@@ -3494,13 +3652,24 @@ function initTycoonV2() {
       const foot = document.createElement("footer");
       foot.className = "tv2-settings-foot";
       foot.append(licLink);
+      const feedbackBtn = document.createElement("button");
+      feedbackBtn.type = "button";
+      feedbackBtn.className = "tv2-btn";
+      setIconLabel(feedbackBtn, "chat", "건의함 · 버그·건의 보내기");
+      feedbackBtn.addEventListener("click", () => {
+        feedbackUi.backTab = "settings";
+        feedbackUi.error = "";
+        feedbackUi.done = false;
+        activeTab = null;
+        openSheet("feedback");
+      });
       const patchBtn = mkBtn("패치노트 보기", "", () => {
         closeSheet();
         // 패치노트만 닫히고 설정 화면으로 돌아오게 한다
         openPatchNotesModal({ force: true, returnTo: "settings" });
       });
       const resetCamera = mkBtn("카메라 기본 위치", "", () => { renderer.resetSmartCamera(); closeSheet(); });
-      body.append(sfxBtn, bgmBtn, relaxBtn, ...renderLinkSection(), keyTitle, keyNote, resetCamera, patchBtn,
+      body.append(sfxBtn, bgmBtn, relaxBtn, feedbackBtn, ...renderLinkSection(), keyTitle, keyNote, resetCamera, patchBtn,
         mk("h3", "tv2-section-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);
