@@ -1,0 +1,357 @@
+// e스포츠 상주 팀 (컨텐츠 확장 축 9, 1단계: 육성 + NPC 리그). 사용자 확정 2026-12-07.
+// - 창단은 3층이 열리는 지역 대표부터. 선수 5명이 모여야 리그에 나간다.
+// - 스카우트 3경로: 손님 숨은 재능(단골 중에서 가끔) · 돈 스카우트(즉시, 실력 높음) · 유스(싸고 잘 큼)
+// - 매일 정산 때 훈련(잠재력까지 성장) · 연봉(인건비로 정산서에 잡힘)
+// - 7일마다 리그 경기(3판 2선승) → 4경기가 한 시즌: 3승 이상 승격, 1승 이하 강등, 프로 리그 3승 이상이면 우승 배너
+// - 시너지: 아레나를 지으면 홈경기(전력 +3·상금 ×1.25), 스튜디오를 지으면 중계(훈련 +30%·상금 ×1.1),
+//   우승 배너마다 1층 손님 +3%(최대 +12%), 이긴 다음 날 손님 +5%
+// 이적·은퇴 뒤 코치·해설, 유저 배틀, 스토브리그는 다음 차수.
+import { isRankFloorOpen, isRankZoneBuilt, TOURNAMENT_EVERY } from "./tycoon-rank-floor.mjs";
+import { recordOutsideCash } from "./tycoon-economy.mjs";
+
+export const ESPORTS = {
+  foundCost: 1500,
+  roster: 5,
+  season: 4, // 한 시즌 경기 수
+  tiers: [
+    { id: "amateur", name: "아마추어 리그", opp: 40, prize: 150 },
+    { id: "semipro", name: "세미프로 리그", opp: 57, prize: 550 },
+    { id: "pro", name: "프로 리그", opp: 74, prize: 1400 },
+  ],
+  oppSpread: 8,
+  winScale: 6, // 전력 차 6이면 한 판 이길 확률 약 73%
+  home: { power: 3, prize: 1.25 },
+  broadcast: { train: 1.3, prize: 1.1 },
+  salary: { base: 8, perSkill: 0.4 },
+  train: 0.05, // 하루에 (잠재력 − 실력)의 5% 성장
+  origin: {
+    talent: { label: "손님 숨은 재능", grow: 1.3 },
+    scout: { label: "스카우트", grow: 1.0 },
+    youth: { label: "유스", grow: 1.6 },
+  },
+  scoutCost: [1200, 1800, 2600],
+  youthCost: 250,
+  talentCost: 300,
+  talentChance: 0.25,
+  talentDays: 3,
+  // 팀 장비: 종류마다 Lv.0~3, 한 단계마다 팀 전력 +1 (12-07 사용자 「팀 옷이든 장비가 따로 있어야」)
+  gear: [
+    { id: "keyboard", name: "키보드·마우스", costs: [800, 1800, 3500] },
+    { id: "headset", name: "게이밍 헤드셋", costs: [800, 1800, 3500] },
+    { id: "chair", name: "게이밍 의자", costs: [800, 1800, 3500] },
+  ],
+  gearPower: 1,
+  bannerSpawn: 0.03,
+  bannerSpawnMax: 0.12,
+  winSpawn: 0.05,
+};
+
+/** 팀 유니폼 색 (창단할 때 고르고, 언제든 바꿀 수 있다). 파스텔 + 단일 강조 규칙 */
+export const TEAM_COLORS = [
+  { id: "lavender", name: "라벤더", body: "#B9A6E0", sub: "#8F7BC0", trim: "#FFF3CF" },
+  { id: "mint", name: "민트", body: "#9ED9C5", sub: "#5FAF95", trim: "#FFFFFF" },
+  { id: "coral", name: "코랄", body: "#F4A9A0", sub: "#D9786C", trim: "#FFF3CF" },
+  { id: "sky", name: "하늘", body: "#A9CFF2", sub: "#6E9FD0", trim: "#FFFFFF" },
+  { id: "butter", name: "버터", body: "#F5D98B", sub: "#D2AE4F", trim: "#6B5B95" },
+  { id: "charcoal", name: "차콜", body: "#4A4744", sub: "#23211F", trim: "#F4C2D7" },
+];
+export const TEAM_COLOR_BY_ID = Object.fromEntries(TEAM_COLORS.map((c) => [c.id, c]));
+
+/** 유니폼 무늬: 프로 리그 우승 배너를 딸 때마다 그 시즌 무늬가 붙는다 (0 = 민무늬) */
+export function teamPattern(e) {
+  return e?.banners > 0 ? 1 + ((e.banners - 1) % 5) : 0;
+}
+
+const NICKS = ["번개", "솜사탕", "라떼", "모카", "별똥", "도토리", "콩떡", "꿀벌", "구름", "달토끼", "초코", "버터", "민트", "자두", "호두", "보리", "나비", "새싹", "감자", "하늘"];
+const AVATARS = ["010545", "300545", "7009a3", "100350", "800899", "942899", "500620", "200410"];
+const OPP_NAMES = [
+  ["골목 연합", "동네 형들", "PC방 친구들", "새벽 파티", "주말 용사"],
+  ["번개 게이밍", "하이퍼 노바", "레드 폭스", "블루 웨일", "스톰 크루"],
+  ["갤럭시 원", "드래곤 킹스", "T-레전드", "퀀텀 제로", "크라운 스타"],
+];
+const TEAM_NAMES = ["길모퉁이 펭귄즈", "길모퉁이 래빗츠", "길모퉁이 코알라즈", "길모퉁이 판다즈"];
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = (arr, rng) => arr[Math.floor(rng() * arr.length) % arr.length];
+const range = (a, b, rng) => Math.round(a + (b - a) * rng());
+
+export function freshEsports() {
+  return { founded: false, name: "", color: "lavender", gear: {}, tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0 };
+}
+
+const normPlayer = (p) => ({
+  id: String(p.id), name: String(p.name || "선수"), avatar: String(p.avatar || AVATARS[0]),
+  origin: ESPORTS.origin[p.origin] ? p.origin : "scout",
+  skill: clamp(Number(p.skill) || 20, 1, 99), potential: clamp(Number(p.potential) || 50, 1, 99),
+  joinedDay: Number(p.joinedDay) || 1, wins: Number(p.wins) || 0,
+});
+
+export function ensureEsports(state) {
+  let e = state.esports;
+  if (!e || typeof e !== "object") e = state.esports = freshEsports();
+  const base = freshEsports();
+  for (const k of Object.keys(base)) if (e[k] === undefined) e[k] = base[k];
+  e.founded = Boolean(e.founded);
+  e.tier = clamp(Math.floor(Number(e.tier) || 0), 0, ESPORTS.tiers.length - 1);
+  e.players = (Array.isArray(e.players) ? e.players : []).slice(0, ESPORTS.roster).map(normPlayer);
+  e.talents = (Array.isArray(e.talents) ? e.talents : []).slice(0, 2).map((t) => ({ ...normPlayer(t), until: Number(t.until) || 0 }));
+  if (!e.season || typeof e.season !== "object") e.season = { ...base.season };
+  e.season = { no: Number(e.season.no) || 1, played: Number(e.season.played) || 0, wins: Number(e.season.wins) || 0 };
+  e.history = (Array.isArray(e.history) ? e.history : []).slice(-8);
+  for (const k of ["banners", "nextId", "lastMatchDay", "lastWinDay", "dayDone"]) e[k] = Math.max(0, Number(e[k]) || 0);
+  if (!e.nextId) e.nextId = 1;
+  if (!TEAM_COLOR_BY_ID[e.color]) e.color = "lavender";
+  if (!e.gear || typeof e.gear !== "object") e.gear = {};
+  for (const g of ESPORTS.gear) e.gear[g.id] = clamp(Math.floor(Number(e.gear[g.id]) || 0), 0, g.costs.length);
+  return e;
+}
+
+/** 창단 가능 등급 = 3층이 열리는 지역 대표 */
+export function isEsportsOpen(state) {
+  return isRankFloorOpen(state);
+}
+
+export function canFoundTeam(state) {
+  if (!isEsportsOpen(state)) return { ok: false, reason: "rank" };
+  if (state.esports?.founded) return { ok: false, reason: "already" };
+  if ((state.gold || 0) < ESPORTS.foundCost) return { ok: false, reason: "gold" };
+  return { ok: true };
+}
+
+export function foundTeam(state, rng = Math.random, color = null) {
+  const chk = canFoundTeam(state);
+  if (!chk.ok) return chk;
+  const e = ensureEsports(state);
+  if (TEAM_COLOR_BY_ID[color]) e.color = color;
+  state.gold -= ESPORTS.foundCost;
+  recordOutsideCash(state, "e스포츠 팀 창단", -ESPORTS.foundCost);
+  e.founded = true;
+  e.foundedDay = state.day || 1;
+  e.name = pick(TEAM_NAMES, rng);
+  pushEvent(state, `e스포츠 팀 「${e.name}」 창단! 선수 ${ESPORTS.roster}명을 모으면 리그에 나가요`, "level");
+  return { ok: true };
+}
+
+function pushEvent(state, text, kind = "level") {
+  if (!state.events) state.events = [];
+  state.events.push({ id: "ev-esp-" + (++state.nextUid), kind, icon: "star", x: 400, y: 300, text, sound: kind === "level" ? "level" : undefined });
+}
+
+function newPlayer(state, origin, rng, extra = {}) {
+  const e = ensureEsports(state);
+  const t = e.tier;
+  let skill, potential;
+  if (origin === "scout") { skill = range(45, 60, rng) + t * 8; potential = skill + range(8, 18, rng); }
+  else if (origin === "youth") { skill = range(18, 28, rng); potential = range(65, 90, rng); }
+  else { skill = range(25, 40, rng); potential = range(70, 92, rng); }
+  return normPlayer({
+    id: `p${e.nextId++}`, name: extra.name || `${pick(NICKS, rng)}${range(1, 99, rng)}`,
+    avatar: extra.avatar || pick(AVATARS, rng), origin, skill, potential: Math.max(skill, potential), joinedDay: state.day || 1,
+  });
+}
+
+export function scoutCost(state) {
+  return ESPORTS.scoutCost[ensureEsports(state).tier] || ESPORTS.scoutCost[0];
+}
+
+/** 돈 스카우트 · 유스 · 손님 재능(talentId) 영입 */
+export function canRecruit(state, kind, talentId = null) {
+  const e = state.esports;
+  if (!e?.founded) return { ok: false, reason: "team" };
+  if (e.players.length >= ESPORTS.roster) return { ok: false, reason: "full" };
+  if (kind === "talent" && !e.talents.some((t) => t.id === talentId && t.until >= (state.day || 1))) return { ok: false, reason: "gone" };
+  const cost = recruitCost(state, kind);
+  if ((state.gold || 0) < cost) return { ok: false, reason: "gold", cost };
+  return { ok: true, cost };
+}
+
+export function recruitCost(state, kind) {
+  return kind === "scout" ? scoutCost(state) : kind === "youth" ? ESPORTS.youthCost : ESPORTS.talentCost;
+}
+
+export function recruit(state, kind, talentId = null, rng = Math.random) {
+  const chk = canRecruit(state, kind, talentId);
+  if (!chk.ok) return chk;
+  const e = state.esports;
+  let p;
+  if (kind === "talent") {
+    const i = e.talents.findIndex((t) => t.id === talentId);
+    const { until, ...rest } = e.talents[i];
+    e.talents.splice(i, 1);
+    p = normPlayer({ ...rest, joinedDay: state.day || 1 });
+  } else p = newPlayer(state, kind, rng);
+  state.gold -= chk.cost;
+  recordOutsideCash(state, `e스포츠 선수 영입`, -chk.cost);
+  e.players.push(p);
+  pushEvent(state, `${p.name} 선수 영입! (실력 ${Math.round(p.skill)} · 잠재력 ${Math.round(p.potential)})`, "level");
+  return { ok: true, player: p };
+}
+
+export function releasePlayer(state, id) {
+  const e = state.esports;
+  const i = e?.players?.findIndex((p) => p.id === id) ?? -1;
+  if (i < 0) return { ok: false };
+  e.players.splice(i, 1);
+  return { ok: true };
+}
+
+/** 유니폼 색 바꾸기 (무료) */
+export function setTeamColor(state, color) {
+  const e = state.esports;
+  if (!e?.founded || !TEAM_COLOR_BY_ID[color]) return { ok: false };
+  e.color = color;
+  return { ok: true };
+}
+
+export function gearInfo(state, id) {
+  const def = ESPORTS.gear.find((g) => g.id === id);
+  if (!def) return null;
+  const lv = state.esports?.gear?.[id] || 0;
+  const maxed = lv >= def.costs.length;
+  return { ...def, level: lv, max: def.costs.length, maxed, cost: maxed ? 0 : def.costs[lv] };
+}
+
+export function canBuyGear(state, id) {
+  if (!state.esports?.founded) return { ok: false, reason: "team" };
+  const g = gearInfo(state, id);
+  if (!g) return { ok: false, reason: "invalid" };
+  if (g.maxed) return { ok: false, reason: "max" };
+  if ((state.gold || 0) < g.cost) return { ok: false, reason: "gold" };
+  return { ok: true, cost: g.cost };
+}
+
+export function buyGear(state, id) {
+  const chk = canBuyGear(state, id);
+  if (!chk.ok) return chk;
+  const g = gearInfo(state, id);
+  state.gold -= chk.cost;
+  recordOutsideCash(state, "e스포츠 팀 장비", -chk.cost);
+  state.esports.gear[id] = g.level + 1;
+  pushEvent(state, `${g.name} Lv.${g.level + 1}! 팀 전력 +${ESPORTS.gearPower}`, "level");
+  return { ok: true };
+}
+
+/** 장비로 오른 팀 전력 */
+export function gearPower(state) {
+  const gear = state?.esports?.gear || {};
+  return ESPORTS.gear.reduce((a, g) => a + (gear[g.id] || 0), 0) * ESPORTS.gearPower;
+}
+
+/** 하루 연봉 합계 (정산서 인건비) */
+export function esportsDailySalary(state) {
+  const e = state?.esports;
+  if (!e?.founded) return 0;
+  return e.players.reduce((a, p) => a + Math.round(ESPORTS.salary.base + p.skill * ESPORTS.salary.perSkill), 0);
+}
+
+export function playerSalary(p) {
+  return Math.round(ESPORTS.salary.base + p.skill * ESPORTS.salary.perSkill);
+}
+
+/** 팀 전력: 선수 평균 실력 + 장비 (+ 아레나 홈경기) */
+export function teamPower(state) {
+  const e = state?.esports;
+  if (!e?.founded || e.players.length < ESPORTS.roster) return 0;
+  const avg = e.players.reduce((a, p) => a + p.skill, 0) / e.players.length;
+  return avg + gearPower(state) + (isRankZoneBuilt(state, "esports_arena") ? ESPORTS.home.power : 0);
+}
+
+export function winChance(power, opp) {
+  return 1 / (1 + Math.exp(-(power - opp) / ESPORTS.winScale));
+}
+
+/** 다음 리그 경기까지 남은 날 (오늘이 대회 날이면 0) */
+export function daysToMatch(state) {
+  const d = state.day || 1;
+  return (TOURNAMENT_EVERY - (d % TOURNAMENT_EVERY)) % TOURNAMENT_EVERY;
+}
+
+/** 리그 경기 날: 7일마다 (아레나가 없어도 원정 경기로 열림, 아레나 대회 날과 같은 날) */
+export function isLeagueDay(state) {
+  return (state.day || 1) % TOURNAMENT_EVERY === 0;
+}
+
+export function esportsSpawnMult(state) {
+  const e = state?.esports;
+  if (!e?.founded) return 1;
+  let m = 1 + Math.min(ESPORTS.bannerSpawnMax, e.banners * ESPORTS.bannerSpawn);
+  if (e.lastWinDay && e.lastWinDay === (state.day || 0) - 1) m *= 1 + ESPORTS.winSpawn;
+  return m;
+}
+
+function playMatch(state, rng) {
+  const e = state.esports;
+  const tier = ESPORTS.tiers[e.tier];
+  const opp = tier.opp + (rng() * 2 - 1) * ESPORTS.oppSpread;
+  const oppName = pick(OPP_NAMES[e.tier], rng);
+  const power = teamPower(state);
+  let w = 0, l = 0;
+  if (power > 0) {
+    const p = winChance(power, opp);
+    while (w < 2 && l < 2) { if (rng() < p) w++; else l++; }
+  } else l = 2; // 선수가 모자라면 부전패
+  const win = w > l;
+  let prize = 0;
+  if (win) {
+    prize = tier.prize;
+    if (isRankZoneBuilt(state, "esports_arena")) prize *= ESPORTS.home.prize;
+    if (isRankZoneBuilt(state, "streaming_studio")) prize *= ESPORTS.broadcast.prize;
+    prize = Math.round(prize);
+    state.gold += prize;
+    if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + prize;
+    e.lastWinDay = state.day;
+    for (const pl of e.players) pl.wins += 1;
+  }
+  e.season.played += 1;
+  if (win) e.season.wins += 1;
+  const rec = { day: state.day, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, forfeit: power <= 0, tier: e.tier };
+  e.history.push(rec);
+  e.history = e.history.slice(-8);
+  e.lastMatchDay = state.day;
+  pushEvent(state, power <= 0 ? `리그 경기 부전패 (선수 ${e.players.length}/${ESPORTS.roster}명)` : win ? `리그 승리! ${oppName}에 ${w}:${l} · 상금 +${prize}G` : `리그 패배… ${oppName}에 ${w}:${l}`, win ? "level" : "info");
+  // 시즌 마감: 3승 이상 승격, 1승 이하 강등, 프로 리그 3승 이상은 우승 배너
+  if (e.season.played >= ESPORTS.season) {
+    const wins = e.season.wins;
+    let note = `시즌 ${e.season.no} 종료 (${wins}승 ${ESPORTS.season - wins}패)`;
+    if (e.tier === ESPORTS.tiers.length - 1 && wins >= 3) { e.banners += 1; note += " · 프로 리그 우승! 배너 획득"; }
+    if (wins >= 3 && e.tier < ESPORTS.tiers.length - 1) { e.tier += 1; note += ` · ${ESPORTS.tiers[e.tier].name} 승격`; }
+    else if (wins <= 1 && e.tier > 0) { e.tier -= 1; note += ` · ${ESPORTS.tiers[e.tier].name} 강등`; }
+    rec.seasonEnd = note;
+    e.season = { no: e.season.no + 1, played: 0, wins: 0 };
+    pushEvent(state, note, "level");
+  }
+  return rec;
+}
+
+/**
+ * 하루 마감 (closeShop·completeDay 둘 다 부르므로 하루 한 번만):
+ * 훈련 → 손님 재능 발견 → 대회 날이면 리그 경기.
+ */
+export function closeEsportsDay(state, rng = Math.random) {
+  const e = state.esports;
+  if (!e?.founded || e.dayDone === state.day) return null;
+  e.dayDone = state.day;
+  const train = ESPORTS.train * (isRankZoneBuilt(state, "streaming_studio") ? ESPORTS.broadcast.train : 1);
+  for (const p of e.players) {
+    const g = ESPORTS.origin[p.origin].grow;
+    p.skill = clamp(p.skill + Math.max(0, p.potential - p.skill) * train * g, 1, p.potential);
+  }
+  e.talents = e.talents.filter((t) => t.until >= state.day);
+  if (e.talents.length < 2 && rng() < ESPORTS.talentChance) {
+    const regs = state.meta?.unlocks?.regulars || [];
+    const who = regs.length ? pick(regs, rng) : null;
+    const town = who ? TOWN_LOOKUP(state, who) : null;
+    const t = newPlayer(state, "talent", rng, town ? { name: town.name, avatar: town.avatar } : {});
+    if (!e.players.some((p) => p.name === t.name) && !e.talents.some((x) => x.name === t.name)) {
+      e.talents.push({ ...t, until: state.day + ESPORTS.talentDays });
+      pushEvent(state, `단골 ${t.name} 손님에게 숨은 재능이! e스포츠 팀에 데려올 수 있어요 (${ESPORTS.talentDays}일)`, "info");
+    }
+  }
+  if (isLeagueDay(state)) return playMatch(state, rng);
+  return null;
+}
+
+// 단골 이름·아바타는 엔진 TOWN_CHARACTERS 에 있다 (순환 import 를 피해 state 에 붙은 조회만 쓴다)
+let townLookup = null;
+export function setTownLookup(fn) { townLookup = fn; }
+function TOWN_LOOKUP(state, id) { return townLookup ? townLookup(id) : null; }

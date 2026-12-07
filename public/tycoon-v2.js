@@ -18,9 +18,19 @@ import {
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue, restoreBlackout,
   expandZoneSeats, seatExpansionInfo, activeZoneSeats, zoneSeatSlots, getSeatDef,
   buyBackupLine, buyNeighborSnack, equipTitle, calendarNow,
+  shopRankTier,
 } from "./tycoon-engine.mjs";
 import { furnitureRotation } from "./tycoon-pathfind.mjs";
-import { facilityUpgradeCost, floor2LevelRequired } from "./tycoon-floors.mjs";
+import { facilityUpgradeCost, floor2LevelRequired, availableFloors, nextFloor, FLOOR_LABEL } from "./tycoon-floors.mjs";
+import {
+  RANK_FLOOR_ZONES, RANK_FLOOR_BY_ID, TOURNAMENT_EVERY, canBuildRankZone, buildRankZone, isRankZoneBuilt, isRankZoneActive,
+  isRankFloorOpen, isTournamentDay, rankFloorSpawnMult, rankExpandInfo, expandRankZone, rankSeatCount, standSeatCount,
+} from "./tycoon-rank-floor.mjs";
+import {
+  ESPORTS, ensureEsports, isEsportsOpen, canFoundTeam, foundTeam, canRecruit, recruit, recruitCost, releasePlayer,
+  esportsDailySalary, playerSalary, teamPower, winChance, daysToMatch, esportsSpawnMult,
+  TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
+} from "./tycoon-esports.mjs";
 import { josa } from "./tycoon-ko.mjs";
 import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
@@ -69,7 +79,7 @@ import {
 } from "./tycoon-interior.mjs";
 import {
   createTycoonRenderer, createChibiPreview, createFurniturePreview, renderFurnitureDataUrl,
-  lookForStaff, GAME_SCREEN, drawBodyPattern, drawCuteFace,
+  lookForStaff, lookForPlayer, GAME_SCREEN, drawBodyPattern, drawCuteFace,
 } from "./tycoon-renderer.js";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 import {
@@ -88,6 +98,24 @@ function zoneNoiseChips(zoneId) {
   const emitWord = emit <= 0 ? "조용함" : emit <= 2 ? "약함" : emit <= 4 ? "보통" : "시끄러움";
   const tolWord = tol <= 2 ? "예민함" : tol <= 3 ? "보통" : "잘 견딤";
   return `<div class="tv2-stat-row"><span class="tv2-stat-chip">내는 소음 ${emit} · ${emitWord}</span><span class="tv2-stat-chip">허용 소음 ${tol} · ${tolWord}</span></div>`;
+}
+
+/** 숫자 칩 (글 설명 대신 그림·수치로 — 사용자 피드백 12-07: 줄글이 많다). cls: is-up / is-down / is-key */
+function statChip(text, cls = "", icon = "") {
+  return `<span class="tv2-stat-chip tv2-fact ${cls}">${icon ? iconSVG(icon, 1) : ""}${text}</span>`;
+}
+/** "설명 (시간당 10G · 임대료 160G/일)" → [설명, ["시간당 10G", "임대료 160G/일"]] */
+function splitDescStats(desc) {
+  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(String(desc || ""));
+  return m ? [m[1], m[2].split(/\s*·\s*/).filter(Boolean)] : [String(desc || ""), []];
+}
+
+/** 알바 카드: 설명 한 줄 + 효과·일급 칩. 「a · b · c」 꼴 설명은 통째로 칩이 된다 */
+function staffFactsHTML(st) {
+  const listy = !/[.!]/.test(st.desc) && st.desc.includes(" · ");
+  const perks = listy ? st.desc.split(/\s*·\s*/).map((x) => statChip(x, "is-up")).join("") : "";
+  const extra = st.id === "dog_manager" ? "" : statChip("2번째 +50%", "is-down") + statChip("3번째 +100%", "is-down");
+  return `${listy ? "" : `<p>${st.desc}</p>`}<div class="tv2-stat-row">${perks}${statChip(`일급 ${st.wage}G`, "", "gold")}${extra}</div>`;
 }
 
 const FURNITURE_ISSUES = {
@@ -699,6 +727,10 @@ function initTycoonV2() {
   let activeTab = null;
   let decoration = null;
   let activeNpc = null;
+  // 1층이 아닌 층(2층 놀이공간·3층 프로층)에서는 1층 전용 기능(꾸미기·가구 배치·손님 말풍선)을 쉰다
+  const upstairs = () => (state.activeFloor || 1) !== 1;
+  const FLOOR_TOAST = { 1: "1층 PC방", 2: "2층 복합 놀이공간", 3: "3층 프로층" };
+  const STAND_ROW_SEATS_UI = 8;
   let wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
   let wardrobeDir = "down";
   let dressroomCat = "outfit";
@@ -1125,8 +1157,8 @@ function initTycoonV2() {
       }
       flushEvents(); persistLocalSave(state); renderHud();
     }
-    const showFinishBanner = Boolean(state.guide?.finished && !state.guide?.skipped && Date.now() < guideFinishUntil && !decoration && state.activeFloor !== 2);
-    const focus = (decoration || state.activeFloor === 2) ? null : guideFocus(state, { ledgerOpen });
+    const showFinishBanner = Boolean(state.guide?.finished && !state.guide?.skipped && Date.now() < guideFinishUntil && !decoration && !upstairs());
+    const focus = (decoration || upstairs()) ? null : guideFocus(state, { ledgerOpen });
     guideNudge = focus && (focus.target === "order" || focus.target === "clean") ? focus.target : null;
     document.getElementById("tv2-ledger-next")?.classList.toggle("is-nudge", focus?.target === "ledger");
     document.querySelector('.tv2-dock [data-tab="build"]')?.classList.toggle("is-nudge", focus?.target === "decor" && activeTab !== "build");
@@ -1453,10 +1485,10 @@ function initTycoonV2() {
     }
     const floorBtn = document.getElementById("tv2-floor-btn");
     if (floorBtn) {
-      const f2Ready = isFloor2Unlocked(state);
-      floorBtn.hidden = !f2Ready;
+      const floorsOpen = availableFloors(state).length > 1;
+      floorBtn.hidden = !floorsOpen;
       floorBtn.disabled = Boolean(decoration);
-      if (f2Ready) floorBtn.textContent = state.activeFloor === 2 ? "1F PC방" : "2F 놀이공간";
+      if (floorsOpen) floorBtn.textContent = FLOOR_LABEL[nextFloor(state)];
     }
     const openBtn = document.getElementById("tv2-open-shop-btn");
     if (openBtn) {
@@ -1555,7 +1587,7 @@ function initTycoonV2() {
   function renderTaskbar() {
     const bar = document.getElementById("tv2-taskbar");
     if (!bar) return;
-    if (state.dayPhase === "prep" || state.closure || decoration || activeTab || state.activeFloor === 2) {
+    if (state.dayPhase === "prep" || state.closure || decoration || activeTab || upstairs()) {
       bar.hidden = true;
       return;
     }
@@ -1861,7 +1893,7 @@ function initTycoonV2() {
   }
 
   /** 하단 5탭 묶음: 한 탭 안의 화면은 시트 위 칩으로 오간다 */
-  const SUBTAB_LABEL = { build: "배치", stats: "경영", board: "이웃·랭킹", achv: "업적" };
+  const SUBTAB_LABEL = { build: "배치", stats: "경영", board: "이웃·랭킹", achv: "업적", staff: "알바", esports: "e스포츠 팀" };
   const tabGroupOf = (btn) => (btn?.dataset.group || "").split(" ").filter(Boolean);
   function sheetGroup(tabId) {
     const btn = [...document.querySelectorAll(".tv2-dock [data-group]")].find((t) => tabGroupOf(t).includes(tabId));
@@ -1993,7 +2025,7 @@ function initTycoonV2() {
   }
 
   function enterBuildMode(itemId = null) {
-    if (state.activeFloor === 2 || canvas.hidden) return;
+    if (upstairs() || canvas.hidden) return;
     furnChipClose?.();
     if (!decoration) {
       decoration = { restoreCamera: renderer.saveCamera() };
@@ -2196,7 +2228,7 @@ function initTycoonV2() {
       placeBtn.disabled = true;
     } else {
       placeBtn.textContent = coupons ? "쿠폰으로 무료 배치" : "바닥에 배치하기";
-      placeBtn.disabled = (!coupons && state.gold < item.cost) || state.activeFloor === 2;
+      placeBtn.disabled = (!coupons && state.gold < item.cost) || upstairs();
     }
 
     const closeModal = () => {
@@ -2487,7 +2519,7 @@ function initTycoonV2() {
       btn.type = "button";
       btn.className = "tv2-btn is-pink";
       btn.textContent = current ? "사용 중 · 보기" : "미리보기";
-      btn.disabled = state.activeFloor === 2;
+      btn.disabled = upstairs();
       btn.addEventListener("click", onPreview);
       c.append(btn);
       return c;
@@ -2535,10 +2567,13 @@ function initTycoonV2() {
         const upgCost = pcUpgradeCost(z, tier);
         const card = document.createElement("div");
         card.className = "tv2-item-card";
-        const tierNote = unlocked && tier < 3
-          ? ` 업그레이드 시 요금 ×${BALANCE.pcTierFeeMult[tier]} · 고장률 ${Math.round(BALANCE.bluescreenChance[tier] * 100)}% · 전기·유지비 증가`
+        const [zDesc, zStats] = splitDescStats(z.desc);
+        const zoneFacts = zStats.map((x) => statChip(x, "", /임대료/.test(x) ? "store" : /시간당/.test(x) ? "gold" : "")).join("");
+        // 다음 PC 단계: Lv.1 → Lv.2 요금·고장률 비교 (글 대신 화살표 칩)
+        const tierFacts = unlocked && tier < 3
+          ? `<div class="tv2-stat-row tv2-tier-next"><b>Lv.${tier} → Lv.${tier + 1}</b>${statChip(`요금 ×${BALANCE.pcTierFeeMult[tier]}`, "is-up", "gold")}${statChip(`고장 ${Math.round(BALANCE.bluescreenChance[tier] * 100)}%`, "is-down", "wrench")}${statChip("전기·유지비 ↑", "is-down", "bolt")}</div>`
           : "";
-        card.innerHTML = `<div class="tv2-item-head"><span>${z.name} (${unlocked ? activeZoneSeats(state, z).length : z.seats.length}/${zoneSeatSlots(z).length}석)</span><span>${unlocked ? `PC Lv.${tier}` : z.cost + "G"}</span></div>${zoneNoiseChips(z.id)}<p>${z.desc}${tierNote}</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${z.name} (${unlocked ? activeZoneSeats(state, z).length : z.seats.length}/${zoneSeatSlots(z).length}석)</span><span>${unlocked ? `PC Lv.${tier}` : z.cost + "G"}</span></div><p>${zDesc}</p><div class="tv2-stat-row">${zoneFacts}</div>${zoneNoiseChips(z.id)}${tierFacts}`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (unlocked ? " is-mint" : "");
@@ -2656,7 +2691,7 @@ function initTycoonV2() {
           btn.disabled = !coupons && state.gold < item.cost;
           goldShort(btn, item.cost);
         }
-        btn.disabled ||= state.activeFloor === 2;
+        btn.disabled ||= upstairs();
         btn.addEventListener("click", () => enterBuildMode(item.id));
         card.append(btn);
         fGrid.append(card);
@@ -2664,7 +2699,7 @@ function initTycoonV2() {
       // 자동화 업그레이드 & 2층 복합 놀이공간 확장 섹션
       const eHead = document.createElement("h3");
       eHead.className = "tv2-section-title";
-      eHead.textContent = "자동화 설비 · 2층 복합 놀이공간 확장";
+      eHead.textContent = "자동화 설비 · 위층 확장";
       const eGrid = document.createElement("div");
       eGrid.className = "tv2-grid";
 
@@ -2722,6 +2757,63 @@ function initTycoonV2() {
       f2Card.append(f2Btn);
       eGrid.append(f2Card);
 
+      // 3) 3층 프로층: 지역 대표에 스튜디오, 전국구에 아레나 (제미나이 3D 모델)
+      const rankTier = shopRankTier(state);
+      for (const z of RANK_FLOOR_ZONES) {
+        const built = isRankZoneBuilt(state, z.id);
+        const active = isRankZoneActive(state, z.id);
+        const card = document.createElement("div");
+        card.className = "tv2-item-card";
+        const tag = built ? (active ? "운영 중" : "쉬는 중") : rankTier < z.reqTier ? `${z.rankName} 등급` : `${z.cost.toLocaleString("ko-KR")}G`;
+        const last = state.floors?.[3]?.lastBy?.[z.id];
+        const tourneyNote = z.id === "esports_arena" && built
+          ? (isTournamentDay(state) ? " · 오늘 대회 날" : ` · 대회까지 ${TOURNAMENT_EVERY - ((state.day || 1) % TOURNAMENT_EVERY)}일`)
+          : "";
+        const xinfo = rankExpandInfo(state, z.id);
+        const isStudio = z.id === "streaming_studio";
+        const sizeText = isStudio ? `${built ? rankSeatCount(state, z.id) : z.baseSeats}/${z.seats.length}부스` : `${z.seats.length}석 · 관람석 ${built ? standSeatCount(state) : STAND_ROW_SEATS_UI}석`;
+        const upkeepNow = z.upkeep + (xinfo?.level || 0) * z.expand.upkeep;
+        // 관객 매출 (응원 간식 = 매점 매출, 우리 팀 굿즈 = 기타): 대회 날에 몰린다
+        const sideSales = (state.floors?.[3]?.lastSnack || 0) + (state.floors?.[3]?.lastMerch || 0);
+        card.innerHTML = `<div class="tv2-item-head"><span>3층 ${z.name} (${sizeText})</span><span>${tag}</span></div>`
+          + `<div class="tv2-stat-row"><span class="tv2-stat-chip">시간당 ${z.hourly}G</span>${isStudio ? "" : `<span class="tv2-stat-chip">관객 입장료·간식·굿즈</span>`}<span class="tv2-stat-chip">유지비 ${upkeepNow}G/일</span>${built && last != null ? `<span class="tv2-stat-chip">어제 ${last.toLocaleString("ko-KR")}G</span>` : ""}${built && !isStudio && sideSales > 0 ? `<span class="tv2-stat-chip">어제 간식·굿즈 ${sideSales.toLocaleString("ko-KR")}G</span>` : ""}</div>`
+          + `<p>${z.perk}${tourneyNote}</p>`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tv2-btn is-lavender";
+        if (built || rankTier >= z.reqTier) {
+          btn.textContent = state.activeFloor === 3 ? "3층 보는 중" : built ? "3층 프로층 가기" : "3층에서 공사하기";
+          btn.disabled = state.activeFloor === 3 || Boolean(decoration);
+          btn.addEventListener("click", () => {
+            if (!switchFloor(state, 3).ok) return;
+            renderer.resetSmartCamera();
+            closeSheet();
+            renderHud();
+            spawnToast(FLOOR_TOAST[3], "star");
+          });
+        } else {
+          btn.textContent = `${z.rankName} 등급에 열려요`;
+          btn.disabled = true;
+        }
+        card.append(btn);
+        // 증설 버튼 (지은 뒤에만): 스튜디오 방송 부스 +2 · 아레나 관람석 +8
+        if (built && xinfo) {
+          const xb = document.createElement("button");
+          xb.type = "button";
+          xb.className = "tv2-btn is-mint";
+          const what = isStudio ? `방송 부스 +${xinfo.step}` : `관람석 +${xinfo.step}석`;
+          xb.textContent = xinfo.maxed ? `${isStudio ? "방송 부스" : "관람석"} 최대` : `${what} 증설 (${xinfo.cost.toLocaleString("ko-KR")}G · 유지 +${z.expand.upkeep}G)`;
+          xb.disabled = xinfo.maxed || !active || state.gold < xinfo.cost || state.dayPhase === "open";
+          if (!xinfo.maxed) goldShort(xb, xinfo.cost);
+          xb.addEventListener("click", () => {
+            const res = expandRankZone(state, z.id);
+            if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); renderSheet(); playChime("level"); }
+          });
+          card.append(xb);
+        }
+        eGrid.append(card);
+      }
+
       // 2층 해금 시 4종 시설 업그레이드 카드 표시
       if (f2Open) {
         const f2Data = state.floors?.[2]?.facilities || {};
@@ -2747,7 +2839,7 @@ function initTycoonV2() {
         }
       }
 
-      const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), state.activeFloor === 2);
+      const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), upstairs());
       decoBtn.dataset.guide = "decor";
       const adEntryBtn = mkBtn("광고 보고 혜택", "", () => { activeTab = null; openSheet("ads"); });
       setIconLabel(decoBtn, "build", "꾸미기");
@@ -2781,7 +2873,7 @@ function initTycoonV2() {
         // 판매가는 가격 조정 배율까지 반영, 원가는 기본가 기준 (엔진과 같은 규칙)
         const price = Math.round(basePrice * (lv > 0 ? menuPriceMult(state, rec.id) : 1));
         const ingr = Math.round(basePrice * cogsRate(state, rec.id));
-        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p class="tv2-menu-price"><b>판매가 ${price}G</b><span>원가 ${ingr}G</span><span>마진 ${price - ingr}G</span>${lv ? "" : "<small>(Lv.1 기준)</small>"}</p><p>${rec.desc} (${modeLabels[rec.cookMode] || "조리"} · PERFECT 140% · 실패 60%)</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p class="tv2-menu-price"><b>판매가 ${price}G</b><span>원가 ${ingr}G</span><span>마진 ${price - ingr}G</span>${lv ? "" : "<small>(Lv.1 기준)</small>"}</p><p>${rec.desc}</p><div class="tv2-stat-row">${statChip(`조리 ${modeLabels[rec.cookMode] || "기본"}`, "is-key", "pan")}${statChip("PERFECT 140%", "is-up", "sparkle")}${statChip("실패 60%", "is-down", "poof")}</div>`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (lv > 0 ? " is-pink" : "");
@@ -2832,7 +2924,7 @@ function initTycoonV2() {
         card.className = "tv2-item-card";
         card.dataset.staff = st.id;
         const capText = st.id === "dog_manager" ? "최대 1명 고정" : `정원 ${roster.length}/${cap}명 · 구역 확장 시↑`;
-        card.innerHTML = `<div class="tv2-staff-row"><span class="tv2-staff-face"><canvas aria-hidden="true"></canvas></span><div class="tv2-item-head"><span>${st.name} (${st.role})</span><span>${capText}</span></div></div><p>${st.desc} (기본 일급 ${st.wage}G · 추가 고용 시 +50%/+100%)</p>`;
+        card.innerHTML = `<div class="tv2-staff-row"><span class="tv2-staff-face"><canvas aria-hidden="true"></canvas></span><div class="tv2-item-head"><span>${st.name} (${st.role})</span><span>${capText}</span></div></div>${staffFactsHTML(st)}`;
         faces.push([card.querySelector("canvas"), st.id]);
 
         roster.forEach((entry, rankIdx) => {
@@ -2925,6 +3017,9 @@ function initTycoonV2() {
       });
       body.append(managerLink, grid);
       for (const [cvs, typeId] of faces) paintChibi(cvs, state.avatar, { look: lookForStaff(typeId), dir: "down", pose: "idle", framing: "bust" }, 56, 56);
+    } else if (activeTab === "esports") {
+      title.textContent = "e스포츠 상주 팀";
+      renderEsportsCard(body);
     } else if (activeTab === "profile") {
       renderProfileTab(title, body);
     } else if (activeTab === "wardrobe") {
@@ -3925,14 +4020,69 @@ function initTycoonV2() {
   const signed = (n) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
   const PART_SHORT = { morning: "오전", lunch: "점심", afternoon: "오후", school: "하교", evening: "퇴근", late: "심야 전", night: "심야" };
   const CROWD_SHORT = { student: "학생", univ: "대학생", worker: "직장인", owl: "밤샘" };
+  /** 요일·달력 효과(fx)를 ▲▼ 칩으로: 「학생 ▲20%」 「직장인 ▼10%」 (사용자 피드백 12-07: 줄글 대신 그림) */
+  const fxPct = (label, m) => {
+    const p = Math.round(((m || 1) - 1) * 100);
+    return p ? whyChip(`${label} ${p > 0 ? "▲" : "▼"}${Math.abs(p)}%`, p > 0 ? "is-up" : "is-down") : null;
+  };
+  const fxChips = (fx = {}) => [
+    fxPct("손님", fx.spawnMult),
+    ...Object.entries(fx.crowdMult || {}).map(([id, m]) => fxPct(CROWD_SHORT[id] || id, m)),
+    fxPct("체류", fx.stayMult), fxPct("음료", fx.drinkMult), fxPct("면류", fx.noodleMult),
+  ].filter(Boolean);
+  /** 작은 이름표 + 칩 줄 */
+  const labeledRow = (label, chips, cls = "") => {
+    const row = mk("div", `tv2-brief-row tv2-labeled ${cls}`.trim());
+    row.append(mk("small", "tv2-row-label", label), ...chips);
+    return row;
+  };
 
   /** 경영 탭 맨 위: 유행 차트 · 시간대별 손님 흐름 · 오늘 놓친 손님 · 만족도 원인 */
+  /**
+   * 명소 이상인데 PC Lv.1 구역이 남아 있으면 경고 (12-07 사용자 결정: 돈을 받쳐 주지 않고 미리 알려 준다).
+   * 「올리면 하루 약 +N G」는 최근 3일 PC 요금을 구역 몫으로 나눠 요금 배율 차이만큼 어림한다.
+   */
+  function lowPcWarning() {
+    if (shopRankTier(state) < 2) return null;
+    const open = ZONES.filter((z) => state.unlockedZones.includes(z.id));
+    const low = open.filter((z) => (state.zonePcTier[z.id] || 1) === 1);
+    if (!low.length) return null;
+    const M = BALANCE.pcTierFeeMult;
+    const weight = (z) => activeZoneSeats(state, z).length * (BALANCE.zoneHourlyRate[z.id] || 10) * M[(state.zonePcTier[z.id] || 1) - 1];
+    const total = open.reduce((a, z) => a + weight(z), 0) || 1;
+    const hist = (state.econ?.history || []).slice(-3);
+    const pcAvg = hist.length ? hist.reduce((a, h) => a + (h.i?.[0] || 0), 0) / hist.length : 0;
+    const best = low.map((z) => ({ z, gain: Math.round(pcAvg * (weight(z) / total) * (M[1] / M[0] - 1)) })).sort((a, b) => b.gain - a.gain)[0];
+    const cost = pcUpgradeCost(best.z, 1);
+    const losing = hist.length >= 3 && hist.every((h) => (h.i || []).reduce((a, v) => a + v, 0) - (h.e || []).reduce((a, v) => a + v, 0) < 0);
+    return { count: low.length, zone: best.z, gain: best.gain, cost, losing };
+  }
+  /** 경고 카드: 아이콘 · 구역 · Lv.1 → Lv.2 · +N G/일 · 비용 · 배치 탭 바로가기 */
+  function lowPcWarnEl(w) {
+    const box = mk("div", "tv2-brief-warn");
+    const top = mk("div", "tv2-warn-top");
+    top.append(iconEl("warn", 1), mk("b", null, w.losing ? "3일째 적자 · PC가 낡았어요" : `PC Lv.1 구역 ${w.count}곳`));
+    const row = mk("div", "tv2-warn-row");
+    const lv = mk("span", "tv2-warn-lv");
+    lv.append(mk("span", null, "Lv.1"), iconEl("arrow_r", 0.8), mk("b", null, "Lv.2"));
+    row.append(mk("span", "tv2-warn-zone", w.zone.name), lv, mk("b", "tv2-warn-gain", w.gain > 0 ? `+${fmtG(w.gain)}/일` : "요금 +25%"));
+    const go = mk("button", "tv2-btn", `올리기 ${fmtG(w.cost)}`);
+    go.type = "button";
+    go.addEventListener("click", () => openSheet("build"));
+    row.append(go);
+    box.append(top, row);
+    box.title = "가게 등급이 오를수록 손님 눈높이도 올라서 Lv.1 PC로는 버티기 어려워요";
+    return box;
+  }
+
   function renderBriefing(body) {
     const dist = districtOf(state);
     const t = state.market?.trend || {};
     const rel = activeRelease(state);
     body.append(mk("h3", "tv2-section-title", `오늘의 브리핑 · ${dist.name}`));
     const card = mk("div", "tv2-item-card tv2-brief");
+    const pcWarn = lowPcWarning();
+    if (pcWarn) card.append(lowPcWarnEl(pcWarn));
 
     // 달력·날씨: 방학·대회 시즌·비/눈 등 오늘 손님 흐름을 바꾸는 요인
     const cal = calendarNow(state);
@@ -3952,6 +4102,8 @@ function initTycoonV2() {
     // 가게 등급 보너스와 경쟁점에 뺏기는 손님을 따로 보여 준다 (뮤즈 검수 12-07: 등급 +5%가 체감 안 됨)
     const rankSpawn = shopRankBonus(state).spawnMult || 1;
     if (rankSpawn > 1) calRow.append(whyChip(`가게 등급 덕에 손님 +${Math.round((rankSpawn - 1) * 100)}%`, "is-up"));
+    const f3Spawn = rankFloorSpawnMult(state);
+    if (f3Spawn > 1.001) calRow.append(whyChip(`3층 ${isTournamentDay(state) ? "대회" : "방송"} 보고 온 손님 +${Math.round((f3Spawn - 1) * 100)}%`, "is-up"));
     const rivalCut = Math.round((1 - rivalSpawnMult(state)) * 100);
     if (rivalCut >= 3) calRow.append(whyChip(`옆 가게에 뺏긴 손님 −${rivalCut}%`, "is-down"));
     else if (rivalCut <= -3) calRow.append(whyChip(`옆 가게가 문 닫아 손님 +${-rivalCut}%`, "is-up"));
@@ -3978,10 +4130,17 @@ function initTycoonV2() {
     }
     const next = week.find((d) => d.offset > 0 && d.starts.length);
     const todayWd = weekdayOf(state.day);
-    card.append(strip, mk("p", "tv2-brief-note", `오늘은 ${todayWd.short}요일 「${todayWd.title}」. ${todayWd.desc}`));
+    const wdRow = labeledRow(`${todayWd.short}요일`, [whyChip(todayWd.title, "is-key"), ...fxChips(todayWd.fx)]);
+    wdRow.title = todayWd.desc;
+    card.append(strip, wdRow);
     if (next) {
       const ev = next.events.find((e) => next.starts.includes(e.id));
-      if (ev) card.append(mk("p", "tv2-brief-note", `D-${next.offset} ${ev.name} — ${CALENDAR_EVENTS[ev.id]?.desc || ""}`));
+      if (ev) {
+        const def = CALENDAR_EVENTS[ev.id];
+        const evRow = labeledRow(`D-${next.offset}`, [whyChip(ev.name, "is-key"), ...fxChips(def?.fx)], "is-soon");
+        evRow.title = def?.desc || "";
+        card.append(evRow);
+      }
     }
 
     const chart = mk("div", "tv2-brief-row");
@@ -4024,7 +4183,7 @@ function initTycoonV2() {
       col.append(well, mk("small", null, `${p.from}시`), mk("small", null, PART_SHORT[p.id]), mk("small", "is-crowd", CROWD_SHORT[top[0]] || CROWDS[top[0]].label));
       flow.append(col);
     });
-    card.append(mk("p", "tv2-brief-note", `손님 흐름: ${dist.desc}`), flow);
+    card.append(infoNote("district-flow", "시간대별 손님", dist.desc, { cls: "tv2-brief-note" }), flow);
 
     const miss = missedSummary(state);
     if (miss.total) {
@@ -4061,13 +4220,13 @@ function initTycoonV2() {
     if (r.bonus.heartsPerDay) perks.push(`매일 인기도 +${r.bonus.heartsPerDay}`);
     const sc = scalingSummary(state);
     if (sc.feePct) perks.push(`요금 +${sc.feePct}%`);
-    if (perks.length) card.append(mk("p", "tv2-brief-note", `등급 혜택: ${perks.join(" · ")}`));
+    if (perks.length) card.append(labeledRow("혜택", perks.map((x) => whyChip(x, "is-up"))));
     // 장기 스케일링: 이름난 가게일수록 커지는 압박 (사용자 승인 12-07) — 숨기지 않고 보여 준다
     if (sc.expectSat || sc.wears) {
       const press = [`손님 기대치 ${sc.expectSat}`, `임대료 +${sc.rentPct}%`];
       if (sc.rivalPct) press.push(`경쟁점 매력 +${sc.rivalPct}%`);
-      if (sc.wears) press.push("장비가 낡아요 (구역 카드에서 정비)");
-      card.append(mk("p", "tv2-brief-note", `등급 압박: ${press.join(" · ")}`));
+      if (sc.wears) press.push("장비 노후 → 구역 카드에서 정비");
+      card.append(labeledRow("압박", press.map((x) => whyChip(x, "is-down"))));
     }
     // 5단계 전체 사다리: 지난 등급 ✓, 지금 등급, 다음 등급과 그 위까지 조건 요약 (뮤즈 검수 12-07: 전체 목록이 안 보임)
     const reqShort = (q) => q.id === "earned" ? `매출 ${q.goal.toLocaleString("ko-KR")}G`
@@ -4089,7 +4248,7 @@ function initTycoonV2() {
     }
     card.append(ladder);
     if (r.next) {
-      card.append(mk("p", "tv2-brief-note", `다음 「${r.next.name}」 · 보상 ${r.next.rewardLabel}`));
+      card.append(labeledRow("다음", [mk("em", `tv2-rank-badge is-tier${r.tier + 1}`, r.next.name), ...String(r.next.rewardLabel).split(/\s*·\s*/).map((x) => whyChip(x, "is-key"))]));
       const list = mk("div", "tv2-rank-reqs");
       for (const q of r.reqs) {
         const row = mk("div", "tv2-rank-req" + (q.met ? " is-met" : ""));
@@ -4116,14 +4275,17 @@ function initTycoonV2() {
     body.append(mk("h3", "tv2-section-title", "마케팅"));
     const mkt = ensureMarketing(state);
     const active = mkt.active && state.day >= mkt.active.startDay && state.day < mkt.active.untilDay ? mkt.active : null;
-    const crowdText = (bonus) => Object.entries(bonus).map(([id, m]) => `${CROWD_SHORT[id] || id} +${Math.round((m - 1) * 100)}%`).join(", ");
     const list = mk("div", "tv2-ops-list");
     for (const a of Object.values(MARKETING_ACTIONS)) {
       const isOn = active?.id === a.id;
       const cdUntil = mkt.cooldownUntil?.[a.id] || 0;
       const cooling = !isOn && state.day < cdUntil;
       const line = mk("div", "tv2-ops-line" + (isOn ? " is-on" : ""));
-      line.append(mk("span", null, `${a.name} · 손님 +${Math.round((a.spawnBoost - 1) * 100)}% (${crowdText(a.crowdBonus)}) · ${a.durationDays}일`));
+      const facts = mk("div", "tv2-ops-facts");
+      facts.append(mk("b", null, a.name), whyChip(`손님 ▲${Math.round((a.spawnBoost - 1) * 100)}%`, "is-up"),
+        ...Object.entries(a.crowdBonus).map(([id, m]) => whyChip(`${CROWD_SHORT[id] || id} ▲${Math.round((m - 1) * 100)}%`, "")),
+        whyChip(`${a.durationDays}일`, ""));
+      line.append(facts);
       const label = isOn ? `진행 중 · ${active.untilDay - state.day}일 남음`
         : cooling ? `재사용 ${cdUntil}일차부터` : `${a.cost}G 집행`;
       line.append(goldShort(mkBtn(label, isOn ? "is-mint" : "", () => after(launchMarketing(state, a.id).ok), isOn || cooling || Boolean(active) || state.gold < a.cost), a.cost));
@@ -4188,12 +4350,28 @@ function initTycoonV2() {
     body.append(mk("h3", "tv2-section-title", "길 건너 경쟁 PC방"));
     const card = mk("div", "tv2-item-card tv2-brief tv2-rival-card");
     const daysTo = Math.max(0, (state.rival?.announceDay || 0) - state.day);
+    // 글 대신: 상태 아이콘 줄 · 점유율 막대(손님 안 뺏기는 선·폐업 쌓이는 선) · 우위 칸 (사용자 피드백 12-07)
+    const statusRow = (icon, label, chips) => {
+      const row = mk("div", "tv2-rival-status");
+      row.append(iconEl(icon, 1.4), mk("b", null, label));
+      const chipRow = mk("div", "tv2-brief-row");
+      chipRow.append(...chips);
+      row.append(chipRow);
+      return row;
+    };
     if (ri.status === "none") {
-      card.append(mk("p", null, daysTo > 0 ? `아직 이 골목엔 우리 가게뿐이에요. 장사가 잘된다는 소문이 나면 누군가 들어올지도… (${daysTo}일쯤 뒤)` : "길 건너 빈 건물에 누가 드나들기 시작했어요."));
+      card.append(statusRow("store", "골목 독점", [daysTo > 0 ? whyChip(`경쟁점 소문 D-${daysTo}`, "") : whyChip("길 건너 공사 기미", "is-down")]));
     } else if (ri.status === "announced") {
-      card.append(mk("p", null, `'${ri.name}'${ri.styleName ? `(${ri.styleName})` : ""} 공사 중이에요. ${ri.daysToOpen}일 뒤 문을 열어요. PC Lv.${ri.tier} · 요금 ×${ri.price.toFixed(2)}.${ri.styleDesc ? ` ${ri.styleDesc}.` : ""} 미리 평점과 PC 사양을 올려 두세요.`));
+      const chips = [whyChip(`개업 D-${ri.daysToOpen}`, "is-down"), whyChip(`PC Lv.${ri.tier}`, ""), whyChip(`요금 ×${ri.price.toFixed(2)}`, "")];
+      if (ri.styleName) chips.unshift(whyChip(ri.styleName, "is-key"));
+      card.append(statusRow("hammer", `'${ri.name}' 공사 중`, chips));
+      card.append(labeledRow("미리", [whyChip("평점 ▲", "is-key"), whyChip("PC 사양 ▲", "is-key")]));
+      if (ri.styleDesc) card.lastChild.title = ri.styleDesc;
     } else if (ri.status === "closed") {
-      card.append(mk("p", null, `경쟁점 ${ri.defeated}곳을 이겼어요! 골목 독점 중이라 손님 +${Math.round((RIVAL.monopolyMult - 1) * 100)}%. ${daysTo}일쯤 뒤 더 큰 체인점이 들어온다는 소문이 있어요.`));
+      card.append(statusRow("crown", `경쟁점 ${ri.defeated}곳 격파`, [
+        whyChip(`독점 손님 ▲${Math.round((RIVAL.monopolyMult - 1) * 100)}%`, "is-up"),
+        whyChip(`다음 체인점 D-${daysTo}`, "is-down"),
+      ]));
     } else {
       const pct = Math.round(ri.share * 100);
       const head = mk("div", "tv2-item-head");
@@ -4202,15 +4380,36 @@ function initTycoonV2() {
       const fill = mk("i");
       fill.style.width = `${pct}%`;
       bar.append(fill);
+      // 기준선: 이 선을 넘으면 손님을 안 뺏김 / 우위가 하루 +1
+      const ticks = RIVAL.parShare === RIVAL.winShare ? [[RIVAL.winShare, "is-win", "안 뺏김 · 우위 +1"]]
+        : [[RIVAL.parShare, "is-par", "안 뺏김"], [RIVAL.winShare, "is-win", "우위 +1"]];
+      for (const [v, cls, label] of ticks) {
+        const tick = mk("span", `tv2-share-tick ${cls}`);
+        tick.style.left = `${Math.round(v * 100)}%`;
+        tick.title = `${Math.round(v * 100)}% ${label}`;
+        tick.append(mk("small", null, `${Math.round(v * 100)}%`));
+        bar.append(tick);
+      }
       const lost = Math.round((1 - ri.spawnMult) * 100);
-      const lines = [
-        lost > 0 ? `지금 손님 ${lost}%를 뺏기고 있어요. 점유율이 ${Math.round(RIVAL.parShare * 100)}% 넘으면 안 뺏겨요.` : "지금은 손님을 뺏기지 않고 있어요.",
-        `우위 ${Number(ri.pressure).toFixed(1)}/${ri.winDays}. 하루가 지날 때마다 점유율만큼 쌓여요 (${Math.round(RIVAL.winShare * 100)}% 이상 +1, ${Math.round(((RIVAL.winShare + RIVAL.loseShare) / 2) * 100)}% +0.5, ${Math.round(RIVAL.loseShare * 100)}% 밑이면 깎임). ${ri.winDays}이 차면 경쟁점이 폐업해요.`,
-        `오늘 이 점유율이면 우위 ${ri.dailyPressure >= 0 ? "+" : ""}${ri.dailyPressure.toFixed(1)}${ri.share >= RIVAL.counterShare ? " · 크게 밀린 경쟁점이 곧 반격해 와요" : ""}`,
-      ];
-      if (ri.styleDesc) lines.push(`경쟁점 성격: ${ri.styleDesc}. 우리 요금이 비싸면 가격 전쟁을, 우리 PC가 좋으면 PC 교체를 더 자주 걸어와요.`);
-      if (ri.promo) lines.push(`경쟁점 움직임: ${ri.promo}`);
-      if (ri.match) lines.push(ri.match === "price" ? "내 대응: 맞불 할인 중" : "내 대응: 서비스 쿠폰 배포 중");
+      // 우위 칸: winDays 칸이 다 차면 경쟁점 폐업
+      const pips = mk("div", "tv2-rival-pips");
+      pips.setAttribute("aria-label", `우위 ${Number(ri.pressure).toFixed(1)}/${ri.winDays}`);
+      for (let i = 0; i < ri.winDays; i++) {
+        const f = Math.max(0, Math.min(1, ri.pressure - i));
+        const pip = mk("i", f >= 1 ? "is-full" : f > 0 ? "is-half" : "");
+        pips.append(pip);
+      }
+      const pressRow = labeledRow("우위", [pips, whyChip(`오늘 ${ri.dailyPressure >= 0 ? "+" : ""}${ri.dailyPressure.toFixed(1)}`, ri.dailyPressure > 0 ? "is-up" : ri.dailyPressure < 0 ? "is-down" : ""), whyChip(`${ri.winDays}칸 → 폐업`, "")]);
+      const now = [lost > 0 ? whyChip(`손님 −${lost}% 뺏김`, "is-down") : whyChip("손님 안 뺏김", "is-up")];
+      if (ri.share >= RIVAL.counterShare) now.push(whyChip("곧 반격", "is-down"));
+      if (ri.promo) {
+        const [pHead, ...pTip] = ri.promo.split(" · ");
+        const pc = whyChip(pHead, "is-down");
+        if (pTip.length) pc.title = pTip.join(" · ");
+        now.push(pc);
+      }
+      if (ri.match) now.push(whyChip(ri.match === "price" ? "맞불 할인 중" : "서비스 쿠폰 중", "is-key"));
+      const nowRow = labeledRow("지금", now);
       // 홍보 캠페인: 남는 골드를 점유율로 바꾸는 직접 수단
       const C = RIVAL.campaign;
       const can = ri.canCampaign;
@@ -4227,10 +4426,223 @@ function initTycoonV2() {
         if (res.ok) { playChime("coin"); spawnToast(`홍보 캠페인 시작! ${C.days}일간 우리 가게 매력 +${Math.round((C.boost - 1) * 100)}%`, "party"); }
         after(res.ok);
       });
-      card.append(head, bar, ...lines.map((x) => mk("p", null, x)), camp,
-        infoNote("rival-share", "", "점유율은 평점 × 요금 × PC 사양으로 정해져요. 평점·PC·요금으로 안 밀리면 홍보 캠페인으로 며칠 몰아붙이세요 (경쟁점 레벨이 높을수록 비싸요).", { cls: "tv2-brief-note" }));
+      const rules = `점유율은 평점 × 요금 × PC 사양으로 정해져요. ${Math.round(RIVAL.parShare * 100)}%를 넘으면 손님을 안 뺏기고, 하루마다 ${Math.round(RIVAL.winShare * 100)}% 이상 +1, ${Math.round(((RIVAL.winShare + RIVAL.loseShare) / 2) * 100)}% +0.5, ${Math.round(RIVAL.loseShare * 100)}% 밑이면 우위가 깎여요. ${ri.winDays}칸이 차면 경쟁점이 폐업해요.${ri.styleDesc ? ` 경쟁점 성격: ${ri.styleDesc}. 우리 요금이 비싸면 가격 전쟁을, 우리 PC가 좋으면 PC 교체를 더 자주 걸어와요.` : ""} 밀리면 홍보 캠페인으로 며칠 몰아붙이세요 (경쟁점 레벨이 높을수록 비싸요).`;
+      card.append(head, bar, nowRow, pressRow, camp,
+        infoNote("rival-share", "", rules, { cls: "tv2-brief-note" }));
     }
     body.append(card);
+  }
+
+  /** 경영 탭: e스포츠 상주 팀 (지역 대표부터 창단, 7일마다 리그 경기) */
+  let esportsReleaseArm = null;
+  // 선수 얼굴: 알바 카드처럼 손님 아바타 흉상
+  function esportsPlayerRow(p, sub, btn, look = null) {
+    const row = mk("div", "tv2-esports-player");
+    const face = mk("span", "tv2-staff-face");
+    const cvs = document.createElement("canvas");
+    cvs.setAttribute("aria-hidden", "true");
+    face.append(cvs);
+    const info = mk("div", "tv2-esports-info");
+    info.append(mk("b", null, p.name), mk("small", null, sub));
+    const bar = mk("div", "tv2-esports-skill");
+    const fill = mk("i");
+    fill.style.width = `${Math.round(p.skill)}%`;
+    const pot = mk("i", "is-pot");
+    pot.style.width = `${Math.round(p.potential)}%`;
+    bar.append(pot, fill);
+    info.append(bar);
+    row.append(face, info);
+    if (btn) row.append(btn);
+    requestAnimationFrame(() => paintChibi(cvs, p.avatar, { role: "customer", look, dir: "down", pose: "idle", framing: "bust" }, 52, 52));
+    return row;
+  }
+  let esportsPickColor = "lavender"; // 창단 전에 고른 유니폼 색
+  function esportsColorRow(cur, onPick) {
+    const row = mk("div", "tv2-esports-colors");
+    for (const c of TEAM_COLORS) {
+      const chip = mk("button", "tv2-chip");
+      chip.type = "button";
+      chip.setAttribute("aria-pressed", String(c.id === cur));
+      const dot = mk("i", "tv2-esports-dot");
+      dot.style.background = c.body;
+      dot.style.borderColor = c.sub;
+      chip.append(dot, mk("span", null, c.name));
+      chip.addEventListener("click", () => onPick(c.id));
+      row.append(chip);
+    }
+    return row;
+  }
+  function renderEsportsCard(body) {
+    const card = mk("div", "tv2-item-card tv2-brief tv2-esports-card");
+    body.append(card);
+    // 한눈에 보는 흐름: 창단 → 7일마다 경기 → 승격·우승 (글 대신 그림, 12-07 사용자 「시각화 더」)
+    const flow = () => {
+      const f = mk("div", "tv2-esp-flow");
+      for (const [ico, top, sub] of [["staff", `선수 ${ESPORTS.roster}명`, "영입·훈련"], ["joystick", "7일마다", "리그 경기"], ["crown", "3승 승격", "프로 우승 배너"]]) {
+        const st = mk("div", "tv2-esp-step");
+        st.append(iconEl(ico, 1.1), mk("b", null, top), mk("small", null, sub));
+        f.append(st);
+      }
+      return f;
+    };
+    if (!isEsportsOpen(state)) {
+      const lock = mk("div", "tv2-esp-lock");
+      lock.append(iconEl("lock", 1), mk("b", null, "가게 등급 「지역 대표」에 열려요"));
+      card.append(lock, flow());
+      return;
+    }
+    const e = ensureEsports(state);
+    if (!e.founded) {
+      const can = canFoundTeam(state);
+      const b = mk("button", "tv2-btn tv2-cta", `팀 창단 (−${fmtG(ESPORTS.foundCost)})`);
+      b.type = "button";
+      b.disabled = !can.ok;
+      if (can.reason === "gold") b.title = "골드가 부족해요";
+      b.addEventListener("click", () => { const r = foundTeam(state, Math.random, esportsPickColor); if (r.ok) { flushEvents(); playChime("level"); persistLocalSave(state); } after(r.ok); });
+      card.append(flow(), mk("h3", "tv2-section-title", "팀 유니폼 색"), esportsColorRow(esportsPickColor, (id) => { esportsPickColor = id; after(true); }), b);
+      return;
+    }
+    const tier = ESPORTS.tiers[e.tier];
+    const col = TEAM_COLORS.find((c) => c.id === e.color) || TEAM_COLORS[0];
+    // ① 팀 머리: 팀 색 엠블럼 · 이름 · 우승 배너 별
+    const head = mk("div", "tv2-esp-head");
+    const emb = mk("span", "tv2-esp-emblem", e.name.replace("길모퉁이 ", "").slice(0, 1));
+    emb.style.background = col.body;
+    emb.style.borderColor = col.sub;
+    const nm = mk("div", "tv2-esp-name");
+    nm.append(mk("b", null, e.name), mk("small", null, `시즌 ${e.season.no}`));
+    const stars = mk("span", "tv2-esp-banners");
+    for (let i = 0; i < Math.max(1, Math.min(5, e.banners)); i++) stars.append(iconEl("crown", 0.9));
+    stars.classList.toggle("is-empty", !e.banners);
+    stars.title = `우승 배너 ${e.banners}개`;
+    if (e.banners > 5) stars.append(mk("small", null, `×${e.banners}`));
+    head.append(emb, nm, stars);
+    card.append(head);
+    // ② 리그 계단: 아마추어 → 세미프로 → 프로
+    const ladder = mk("div", "tv2-esp-ladder");
+    ESPORTS.tiers.forEach((t, i) => {
+      const step = mk("span", `tv2-esp-rung${i === e.tier ? " is-now" : i < e.tier ? " is-done" : ""}`, t.name.replace(" 리그", ""));
+      ladder.append(step);
+      if (i < ESPORTS.tiers.length - 1) ladder.append(iconEl("arrow_r", 0.8));
+    });
+    card.append(ladder);
+    // ③ 이번 시즌 4경기: 승(진한 점) · 패(빈 점) · 남은 경기(점선)
+    const season = mk("div", "tv2-esp-season");
+    const seasonGames = e.season.played ? e.history.slice(-e.season.played) : [];
+    for (let i = 0; i < ESPORTS.season; i++) {
+      const g = i < e.season.played ? seasonGames[i] : null;
+      season.append(mk("span", `tv2-esp-dot${g ? (g.win ? " is-win" : " is-loss") : ""}`, g ? (g.win ? "승" : "패") : `${i + 1}`));
+    }
+    season.append(mk("small", null, `3승 승격 · 1승 이하 강등`));
+    card.append(season);
+    // ④ 다음 경기: D-day · 우리 전력 vs 상대 막대 · 이길 확률 · 상금
+    const power = teamPower(state);
+    const dtm = daysToMatch(state);
+    const match = mk("div", "tv2-esp-match");
+    const dday = mk("span", "tv2-esp-dday", dtm === 0 ? "오늘" : `D-${dtm}`);
+    const vs = mk("div", "tv2-esp-vs");
+    const barRow = (label, v, cls) => {
+      const r = mk("div", "tv2-esp-bar-row");
+      const bar = mk("div", "tv2-esp-bar");
+      const fill = mk("i", cls);
+      fill.style.width = `${Math.max(2, Math.min(100, v))}%`;
+      if (cls === "is-us") fill.style.background = col.sub;
+      bar.append(fill);
+      r.append(mk("small", null, label), bar, mk("b", null, v > 0 ? String(Math.round(v)) : "—"));
+      return r;
+    };
+    vs.append(barRow("우리", power, "is-us"), barRow("상대", tier.opp, "is-them"));
+    const odds = mk("div", "tv2-esp-odds");
+    const winPct = power > 0 ? Math.round(winChance(power, tier.opp) * 100) : 0;
+    odds.append(mk("b", null, power > 0 ? `${winPct}%` : "부전패"), mk("small", null, power > 0 ? "한 판 승률" : `선수 ${e.players.length}/${ESPORTS.roster}`));
+    match.append(dday, vs, odds);
+    card.append(match);
+    // ⑤ 칩: 상금 · 연봉 · 지난 경기 · 시너지 (켜짐/잠김)
+    const chips = mk("div", "tv2-esp-chips");
+    const chip = (ico, text, on = true, title = "") => {
+      const c = mk("span", `tv2-esp-chip${on ? "" : " is-off"}`);
+      c.append(iconEl(on ? ico : "lock", 0.85), mk("span", null, text));
+      if (title) c.title = title;
+      chips.append(c);
+    };
+    chip("gold", `상금 ${fmtG(tier.prize)}`);
+    chip("staff", `연봉 ${fmtG(esportsDailySalary(state))}/일`);
+    if (gearPower(state)) chip("wrench", `장비 +${gearPower(state)}`);
+    const last = e.history.at(-1);
+    if (last) chip(last.win ? "check" : "warn", last.forfeit ? "지난 경기 부전패" : `지난 경기 ${last.w}:${last.l}${last.win ? ` +${fmtG(last.prize)}` : ""}`, true, last.seasonEnd || "");
+    const spawn = Math.round((esportsSpawnMult(state) - 1) * 100);
+    if (spawn > 0) chip("party", `1층 손님 +${spawn}%`);
+    const arena = isRankZoneBuilt(state, "esports_arena");
+    chip("crown", arena ? `홈경기 전력 +${ESPORTS.home.power}` : "홈경기 (아레나 필요)", arena, "아레나를 지으면 홈경기: 전력·상금 보너스");
+    const studio = isRankZoneBuilt(state, "streaming_studio");
+    chip("sparkle", studio ? `중계 훈련 +${Math.round((ESPORTS.broadcast.train - 1) * 100)}%` : "중계 (스튜디오 필요)", studio, "스튜디오를 지으면 중계: 훈련 속도 보너스");
+    card.append(chips);
+    // 선수 명단
+    const list = mk("div", "tv2-esports-roster");
+    for (const p of e.players) {
+      const armed = esportsReleaseArm?.id === p.id && performance.now() - esportsReleaseArm.at < 4000;
+      const rb = mk("button", "tv2-chip", armed ? "한 번 더 누르면 방출" : "방출");
+      rb.type = "button";
+      rb.addEventListener("click", () => {
+        if (esportsReleaseArm?.id === p.id && performance.now() - esportsReleaseArm.at < 4000) { esportsReleaseArm = null; releasePlayer(state, p.id); persistLocalSave(state); after(true); return; }
+        esportsReleaseArm = { id: p.id, at: performance.now() };
+        after(true);
+      });
+      list.append(esportsPlayerRow(p, `${ESPORTS.origin[p.origin].label} · 실력 ${Math.round(p.skill)} → ${Math.round(p.potential)} · ${playerSalary(p)}G/일`, rb, lookForPlayer(p.avatar, e.color, teamPattern(e))));
+    }
+    if (e.players.length) card.append(mk("h3", "tv2-section-title", `선수 명단 ${e.players.length}/${ESPORTS.roster}`), list);
+    // 영입: 손님 숨은 재능 · 돈 스카우트 · 유스
+    if (e.players.length < ESPORTS.roster) {
+      const rec = mk("div", "tv2-esports-recruit");
+      const mkBuy = (kind, label, id = null) => {
+        const chk = canRecruit(state, kind, id);
+        const b = mk("button", "tv2-btn", `${label} (−${fmtG(recruitCost(state, kind))})`);
+        if (kind !== "talent") {
+          // 영입 타일: 아이콘 · 이름 · 특징 막대(지금 실력 / 성장) · 비용
+          b.textContent = "";
+          b.classList.add("tv2-esp-tile");
+          const [ico, name, now, grow] = kind === "scout" ? ["star", "스카우트", 4, 1] : ["sparkle", "유스", 1, 4];
+          const meter = (lab, n) => { const m = mk("span", "tv2-esp-meter"); m.append(mk("small", null, lab)); for (let k = 0; k < 4; k++) m.append(mk("i", k < n ? "is-on" : "")); return m; };
+          b.append(iconEl(ico, 1.1), mk("b", null, name), meter("실력", now), meter("성장", grow), mk("span", "tv2-esp-cost", `−${fmtG(recruitCost(state, kind))}`));
+        }
+        b.type = "button";
+        b.disabled = !chk.ok;
+        if (chk.reason === "gold") b.title = "골드가 부족해요";
+        b.addEventListener("click", () => { const r = recruit(state, kind, id); if (r.ok) { flushEvents(); playChime("coin"); persistLocalSave(state); } after(r.ok); });
+        return b;
+      };
+      const talents = e.talents.filter((x) => x.until >= state.day);
+      if (talents.length) {
+        const tl = mk("div", "tv2-esports-roster");
+        for (const t of talents) tl.append(esportsPlayerRow(t, `단골 숨은 재능 · 실력 ${Math.round(t.skill)}/${Math.round(t.potential)} · ${Math.max(0, t.until - state.day) + 1}일 남음`, mkBuy("talent", "영입", t.id)));
+        card.append(mk("h3", "tv2-section-title", "숨은 재능 발견"), tl);
+      }
+      rec.append(mkBuy("scout", "스카우트 (실력 높음)"), mkBuy("youth", "유스 (싸고 잘 큼)"));
+      card.append(rec);
+    }
+    // 팀 장비 (전력 +1씩) · 유니폼 색
+    const gearBox = mk("div", "tv2-esports-gear");
+    for (const g0 of ESPORTS.gear) {
+      const g = gearInfo(state, g0.id);
+      const row = mk("div", "tv2-esports-gear-row");
+      row.append(iconEl({ keyboard: "joystick", headset: "sound", chair: "owner" }[g.id] || "gear", 1.2));
+      const info = mk("div", "tv2-esports-info");
+      info.append(mk("b", null, g.name), mk("small", null, `전력 +${g.level * ESPORTS.gearPower}`));
+      const pips = mk("div", "tv2-esports-pips");
+      for (let k = 0; k < g.max; k++) pips.append(mk("i", k < g.level ? "is-on" : ""));
+      info.append(pips);
+      const chk = canBuyGear(state, g.id);
+      const b = mk("button", "tv2-btn", g.maxed ? "최고 단계" : `Lv.${g.level + 1} (−${fmtG(g.cost)})`);
+      b.type = "button";
+      b.disabled = !chk.ok;
+      if (chk.reason === "gold") b.title = "골드가 부족해요";
+      b.addEventListener("click", () => { const r = buyGear(state, g.id); if (r.ok) { flushEvents(); playChime("coin"); persistLocalSave(state); } after(r.ok); });
+      row.append(info, b);
+      gearBox.append(row);
+    }
+    card.append(mk("h3", "tv2-section-title", "팀 장비"), gearBox);
+    card.append(mk("h3", "tv2-section-title", `팀 유니폼${e.banners ? " · 우승 무늬" : ""}`), esportsColorRow(e.color, (id) => { if (setTeamColor(state, id).ok) persistLocalSave(state); after(true); }));
+    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 손님 중에 가끔 숨은 재능이 나타나요(3일 안에 영입). 연봉은 정산서 인건비에 들어가요.", { cls: "tv2-brief-note" }));
   }
 
   /** 배치 탭 구역 카드: 전용석 지정 */
@@ -4489,8 +4901,12 @@ function initTycoonV2() {
       // 가게 등급 요금 보너스까지 넣은 실제 시간당 요금 (뮤즈 검수 12-07: 요금 +5%가 안 보임)
       const rankFee = rankFeeMult(state);
       const rate = Math.round(BALANCE.zoneHourlyRate[z.id] * m * rankFee * 10) / 10;
-      const feeTag = rankFee > 1 ? ` (등급 +${Math.round((rankFee - 1) * 100)}%)` : "";
-      line.append(mk("span", null, `${z.name} · 시간당 ${rate}G${feeTag} · 손님 유입 ×${zoneDemand(state, z.id).toFixed(2)}`));
+      const facts = mk("div", "tv2-ops-facts");
+      const dem = zoneDemand(state, z.id);
+      facts.append(mk("b", null, z.name), whyChip(`${rate}G/시간`, "is-key"));
+      if (rankFee > 1) facts.append(whyChip(`등급 ▲${Math.round((rankFee - 1) * 100)}%`, "is-up"));
+      facts.append(whyChip(`유입 ×${dem.toFixed(2)}`, dem < 0.98 ? "is-down" : dem > 1.02 ? "is-up" : ""));
+      line.append(facts);
       const btns = mk("div", "tv2-ops-btns");
       btns.append(
         mkBtn("−", "", () => after(setZonePrice(state, z.id, m - BALANCE.pricing.multStep).ok), m <= BALANCE.pricing.multMin),
@@ -6163,6 +6579,58 @@ function initTycoonV2() {
     return false;
   }
 
+  // 3층 등급 전용 구역도 같은 규칙: 영업 준비 중에만, 두 번 눌러야 짓는다
+  let rankZoneArm = null;
+  function confirmRankZoneBuild(zoneId, x, y) {
+    const z = RANK_FLOOR_BY_ID[zoneId];
+    if (!z) return false;
+    const chk = canBuildRankZone(state, zoneId);
+    if (chk.reason === "rank") { spawnFloat(x, y, `${z.rankName} 등급이 되면 지을 수 있어요`, "gold", "lock"); return false; }
+    if (!chk.ok && chk.reason !== "gold") return false;
+    if (state.dayPhase === "open") {
+      spawnFloat(x, y, "공사는 영업 준비 시간에 할 수 있어요", "gold", "lock");
+      return false;
+    }
+    const now = performance.now();
+    if (rankZoneArm?.zoneId === zoneId && now - rankZoneArm.at < 4000) { rankZoneArm = null; return true; }
+    if (state.gold < z.cost) { rankZoneArm = null; spawnFloat(x, y, "골드가 부족해요!", "heart"); return false; }
+    rankZoneArm = { zoneId, at: now };
+    const msg = `한 번 더 누르면 ${z.name} 공사 (${z.cost.toLocaleString("ko-KR")}G)`;
+    spawnFloat(x, y, msg, "gold", "lock");
+    spawnToast(msg, "lock");
+    return false;
+  }
+  // 3층 증설(스튜디오 부스 +2 · 아레나 관람석 +8): 영업 준비 중에만, 두 번 눌러야
+  let rankExpandArm = null;
+  function confirmRankExpand(zoneId, x, y) {
+    const z = RANK_FLOOR_BY_ID[zoneId];
+    const info = rankExpandInfo(state, zoneId);
+    if (!z || !info || info.maxed) return false;
+    if (state.dayPhase === "open") {
+      spawnFloat(x, y, "증설은 영업 준비 시간에 할 수 있어요", "gold", "lock");
+      return false;
+    }
+    const now = performance.now();
+    if (rankExpandArm?.zoneId === zoneId && now - rankExpandArm.at < 4000) { rankExpandArm = null; return true; }
+    if (state.gold < info.cost) { rankExpandArm = null; spawnFloat(x, y, "골드가 부족해요!", "heart"); return false; }
+    rankExpandArm = { zoneId, at: now };
+    const what = zoneId === "streaming_studio" ? `방송 부스 +${info.step}` : `관람석 +${info.step}석`;
+    const msg = `한 번 더 누르면 ${what} 증설 (${info.cost.toLocaleString("ko-KR")}G)`;
+    spawnFloat(x, y, msg, "gold", "lock");
+    spawnToast(msg, "lock");
+    return false;
+  }
+  function expandRankZoneNow(zoneId) {
+    const res = expandRankZone(state, zoneId);
+    if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); renderSheet(); playChime("level"); }
+    return res.ok;
+  }
+  function buildRankZoneNow(zoneId) {
+    const res = buildRankZone(state, zoneId);
+    if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); playChime("level"); }
+    return res.ok;
+  }
+
   let seatExpandArm = null;
   function confirmSeatExpand(zoneId, x, y) {
     const info = seatExpansionInfo(state, zoneId);
@@ -6214,10 +6682,16 @@ function initTycoonV2() {
         renderer.resetSmartCamera();
         renderHud();
         playChime("tap");
-        spawnToast(target.toFloor === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+        spawnToast(FLOOR_TOAST[target.toFloor] || FLOOR_TOAST[1], "star");
         return true;
       }
       return false;
+    }
+    if (target.kind === "rank-expand") {
+      return confirmRankExpand(target.zoneId, target.x, target.y) && expandRankZoneNow(target.zoneId);
+    }
+    if (target.kind === "rank-zone-build") {
+      return confirmRankZoneBuild(target.zoneId, target.x, target.y) && buildRankZoneNow(target.zoneId);
     }
     if (target.kind === "floor2-collect") {
       const res = collectFloor2Revenue(state, { bonus: true });
@@ -6553,7 +7027,7 @@ function initTycoonV2() {
 
     let hit = renderer.hitTest(e.clientX, e.clientY);
     if (!hit && upHit) hit = upHit;
-    if (!hit && state.activeFloor !== 2 && (state.customers || []).length > 0) {
+    if (!hit && !upstairs() && (state.customers || []).length > 0) {
       const rect = canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
@@ -6597,8 +7071,16 @@ function initTycoonV2() {
         renderer.resetSmartCamera();
         renderHud();
         playChime("tap");
-        spawnToast(hit.toFloor === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+        spawnToast(FLOOR_TOAST[hit.toFloor] || FLOOR_TOAST[1], "star");
       }
+      return;
+    }
+    if (hit?.kind === "rank-expand") {
+      if (confirmRankExpand(hit.zoneId, wx, wy)) expandRankZoneNow(hit.zoneId);
+      return;
+    }
+    if (hit?.kind === "rank-zone-build") {
+      if (confirmRankZoneBuild(hit.zoneId, wx, wy)) buildRankZoneNow(hit.zoneId);
       return;
     }
     if (hit?.kind === "floor2-collect") {
@@ -6673,7 +7155,7 @@ function initTycoonV2() {
       return;
     }
     // 놓인 가구를 누르면 바로 「옮기기·팔기」로 가는 칩을 띄운다 (뮤즈 오후 제보: 재배치 진입 경로가 안 보임)
-    if (state.activeFloor !== 2) {
+    if (!upstairs()) {
       const fPick = renderer.hitTest(e.clientX, e.clientY, true);
       const fEntry = (fPick?.uid && state.placedFurniture.find((f) => f.uid === fPick.uid))
         || findPlacedFurnitureAt(state, wx, wy, 0);
@@ -6690,13 +7172,13 @@ function initTycoonV2() {
   // Bind UI Buttons (수동 일시정지/배속 및 전체/확대 토글 제거 · 3단계 일일 루프 & 층간 이동 연결)
   document.getElementById("tv2-floor-btn")?.addEventListener("click", () => {
     if (decoration) return;
-    const to = state.activeFloor === 2 ? 1 : 2;
+    const to = nextFloor(state);
     if (switchFloor(state, to).ok) {
       renderer.resetSmartCamera();
       persistLocalSave(state);
       renderHud();
       playChime("tap");
-      spawnToast(to === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+      spawnToast(FLOOR_TOAST[to], "star");
     }
   });
   document.getElementById("tv2-open-shop-btn")?.addEventListener("click", () => {
@@ -7122,6 +7604,16 @@ function initTycoonV2() {
   }
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
+    {
+      version: "qa5j",
+      date: "2026-12-07",
+      title: "길 건너 경쟁 PC방이 보여요",
+      items: [
+        "[신규] 길 건너 경쟁 PC방이 3D 건물로 서 있어요. 커질수록 건물과 좌석이 늘어요",
+        "[신규] 경쟁 PC방을 누르면 경영 탭의 경쟁점 정보로 바로 가요",
+        "[개선] 길 건너에 주택·공원·주차장이 생겼어요",
+      ],
+    },
     {
       version: "qa5i",
       date: "2026-12-07",

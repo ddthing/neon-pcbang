@@ -21,7 +21,7 @@ import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, COUNTER_CHECKOUT_POINT, KIOSK_POINT,
   ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, bossSkin, hasAutoCheckout,
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, isFloor2Unlocked, STOVE_POINT,
-  activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel, SNACK_HALL,
+  activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel, SNACK_HALL, shopRankTier,
 } from "./tycoon-engine.mjs";
 import { floorOf, wallOf } from "./tycoon-interior.mjs";
 import { furnitureFootprint, furnitureRotation } from "./tycoon-pathfind.mjs";
@@ -34,9 +34,16 @@ import { rivalInfo } from "./tycoon-rival.mjs";
 import { titleDef, ownerNameBesideTitle } from "./tycoon-achievements.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
-  RANK_FURNITURE_BY_ID, RANK_FURNITURE_HEIGHT, RANK_ZONE_PALETTE, RANK_ZONE_PROPOSALS,
-  drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel,
+  RANK_FURNITURE_BY_ID, RANK_FURNITURE_HEIGHT, RANK_ZONE_PALETTE, RANK_ZONE_PROPOSALS, RANK_PALETTE,
+  RANK_FLOOR_PROPS, RANK_FLOOR_PROP_BY_ID, TEAM_GEAR_CATALOG, TEAM_GEAR_BY_ID,
+  drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel, drawRankFloorProp, drawArenaStands,
+  drawTeamGear, drawTeamBanner,
 } from "./tycoon-rank-art.mjs";
+import { TEAM_COLORS, TEAM_COLOR_BY_ID, teamPattern } from "./tycoon-esports.mjs";
+import {
+  RANK_FLOOR_ZONES, ARENA_STANDS, STAND_ROW_SEATS, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, isMatchLive,
+  rankFloorOccupancy, rankSeatCount, standSeatCount, standCrowd, rankExpandInfo, rankExpandLevel,
+} from "./tycoon-rank-floor.mjs";
 import {
   drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar,
 } from "./tycoon-cosmetic-parts.mjs";
@@ -709,6 +716,26 @@ const ZONE_ACCENT = {
   ...Object.fromEntries(RANK_ZONE_PROPOSALS.map((z) => [z.id, z.accent])),
 };
 const LOCKED_FLOOR = ["#ECE0D1", "#E5D7C6"];
+// 3층 프로층: 차분한 회보라 바닥 · 크림 칸막이 · 관람석 (왼쪽 단 로즈팀, 오른쪽 단 스카이팀 색)
+const F3_FLOOR = ["#D6DCEE", "#CDD4EA"];
+const F3_FENCE = "#F7F2FB";
+const F3_GATE_TILES = 3;
+// 관객이 앉는 순서: 단마다 가운데 통로 쪽부터 섞어서 (꽉 차지 않아도 고르게 보이게)
+// 3층 소품 자리 (월드 px): 스튜디오·아레나 사이 뒷벽, 계단과 관람석 사이 빈 바닥
+const F3_PROPS = [["trophy_wall", 344, 58, 0], ["photo_zone", 344, 340, 0], ["merch_display", 344, 430, 0]];
+/** 3층 왼쪽 아래 팬 라운지 (px, ry). 왼쪽 벽 = x 0, 소품 앞면이 매장 안쪽(+X)을 본다 */
+const F3_LOUNGE = [
+  ["signature_wall", 2.4, 352, Math.PI / 2],
+  ["fan_snack_bar", 30, 400, Math.PI / 2],
+  ["merch_stall", 30, 470, Math.PI / 2],
+  ["highlight_tv", 104, 506, 0],
+];
+const F3_STAND_ORDER = (() => {
+  const order = [];
+  for (let row = 0; row < 4; row++) for (const c of [3, 4, 1, 6, 2, 5, 0, 7]) order.push(row * 8 + c);
+  return order;
+})();
+const F3_SPECTATOR_AVATARS = ["010545", "7009a3", "100350", "800899", "942899", "500620", "200410"];
 // 구역 바닥 줄눈 (타일 사이 얇은 선 — 바닥색보다 한 톤 진하게)
 const ZONE_GROUT = {
   starter: "#D3DFC9", solo: "#EBCBD8", couple: "#C4E0D3", guild: "#D8CDEA", island: "#E8D9C6", vip: "#EDD9AE",
@@ -1025,6 +1052,30 @@ export function lookForAvatar(code, role = "customer", catBoss = false) {
     if (oldest !== undefined) LOOK_CACHE.delete(oldest);
   }
   LOOK_CACHE.set(key, look);
+  return look;
+}
+
+/** e스포츠 선수 → 손님 외형 + 팀 유니폼(팀 색 후드 · 헤드셋 · 우승 무늬). 직원 탭 초상화와 3층 아레나 경기에 쓴다 */
+const PLAYER_LOOK_CACHE = new Map();
+/** 이번 시즌 리그 상대 팀 색: 시즌·리그가 바뀌면 다른 팀, 우리 색과 겹치지 않는다 */
+export function opponentTeamColor(team) {
+  const pool = TEAM_COLORS.filter((c) => c.id !== team?.color);
+  const k = ((team?.season?.no || 1) * 3 + (team?.tier || 0)) % pool.length;
+  return pool[k] || TEAM_COLORS[0];
+}
+
+export function lookForPlayer(code, colorId, pattern = 0) {
+  const key = `${code}|${colorId}|${pattern}`;
+  const hit = PLAYER_LOOK_CACHE.get(key);
+  if (hit) return hit;
+  const c = TEAM_COLOR_BY_ID[colorId] || TEAM_COLORS[0];
+  const look = Object.freeze({
+    ...lookForAvatar(code, "customer"),
+    outfit: c.body, outfitStyle: "hoodie", outfitSub: c.sub, accent: c.trim, tie: c.trim,
+    hat: { kind: "headset", color: c.sub, band: c.trim }, pattern,
+  });
+  if (PLAYER_LOOK_CACHE.size >= 128) PLAYER_LOOK_CACHE.delete(PLAYER_LOOK_CACHE.keys().next().value);
+  PLAYER_LOOK_CACHE.set(key, look);
   return look;
 }
 
@@ -2511,7 +2562,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     const s = (1.16 - bounce * 0.7) * scale;
     b.add("plane", "shade", "#FFFFFF", x, 0.015, z, s, 1, s * 0.92);
   }
-  compose(_root, x, bounce, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw, 0, waddle);
+  compose(_root, x, bounce + (opts.y || 0), z, scale * bodySx, scale * bodySy, scale * bodySx, yaw, 0, waddle);
   b.parent = _root;
   const pick = opts.pick || null;
   const cosmeticParts = opts.cosmeticParts || look.cosmeticParts || null;
@@ -2980,6 +3031,151 @@ export function createRankZonePreview(canvas) {
           b.add("box", "std", spec.constTheme.strip, 0, 0.022, -hh + 0.14, spec.tileW - 0.5, 0.016, 0.14);
           b.add("box", "std", spec.constTheme.strip, 0, 0.022, hh - 0.14, spec.tileW - 0.5, 0.016, 0.14);
           drawRankZoneConstruction(b, spec.id, bounds, null);
+        }
+        b.parent = null;
+        b.end();
+        kit.gl.render(kit.scene, kit.cam);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(kit.glCanvas, 0, 0, canvas.width, canvas.height);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      previewUsers -= 1;
+      if (previewUsers <= 0 && PREVIEW) {
+        PREVIEW.batch.dispose();
+        PREVIEW.gl.renderLists.dispose();
+        PREVIEW.gl.dispose();
+        PREVIEW = null;
+        previewUsers = 0;
+        if (mainRendererUsers <= 0) disposeShared();
+      }
+    },
+  };
+}
+
+/**
+ * 3층 프로층 전용 소품(관람석 단 · 아레나 관람석 · 굿즈 진열대 · 트로피 벽 · 포토존) 3D 미리보기 렌더러.
+ */
+export function createRankFloorPropPreview(canvas) {
+  previewUsers += 1;
+  let alive = true;
+  const ctx = canvas.getContext("2d");
+  return {
+    render({ propId = "bleachers", night = false, yaw = 0.38, ry = 0, openRows = 4 } = {}) {
+      const spec = RANK_FLOOR_PROP_BY_ID.get(propId) || RANK_FLOOR_PROPS[0];
+      if (!alive || !ctx || !spec) return false;
+      try {
+        const kit = previewKit();
+        const w = Math.max(16, canvas.width), h = Math.max(16, canvas.height);
+        if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
+        const aspect = w / h;
+        const padW = Math.ceil(spec.w) + 2;
+        const padD = Math.ceil(spec.d) + 2;
+        const half = (Math.max(spec.w * 0.62, spec.d * 0.72, spec.height * 1.15) + 0.6) / Math.min(1, aspect);
+        kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+        kit.cam.position.set(0, 11.2, 17.5);
+        kit.cam.lookAt(0, spec.height * 0.42, 0);
+        kit.cam.updateProjectionMatrix();
+        if (night) syncNdsLighting(-0.35, 0.82, 0.52, "#E4DCFA", 0.56, 0.52, 0.58);
+        else syncNdsLighting(-0.42, 0.82, 0.5, "#FFFFFF", 0.58, 0.54, 0.7);
+        const b = kit.batch;
+        b.begin();
+        compose(_root, 0, 0, 0, 1, 1, 1, yaw);
+        b.parent = _root;
+        const tw = padW, td = padD;
+        for (let j = 0; j < td; j++) {
+          for (let i = 0; i < tw; i++) {
+            b.add("plane", "std", F3_FLOOR[(i + j) % 2], -tw / 2 + i + 0.5, 0.004, -td / 2 + j + 0.5, 0.97, 1, 0.97);
+          }
+        }
+        drawRankFloorProp(b, spec.id, 0, 0, ry, { night, openRows });
+        b.parent = null;
+        b.end();
+        kit.gl.render(kit.scene, kit.cam);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(kit.glCanvas, 0, 0, canvas.width, canvas.height);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      previewUsers -= 1;
+      if (previewUsers <= 0 && PREVIEW) {
+        PREVIEW.batch.dispose();
+        PREVIEW.gl.renderLists.dispose();
+        PREVIEW.gl.dispose();
+        PREVIEW = null;
+        previewUsers = 0;
+        if (mainRendererUsers <= 0) disposeShared();
+      }
+    },
+  };
+}
+
+/**
+ * e스포츠 팀 장비(키보드·마우스 / 게이밍 헤드셋 / 게이밍 의자 Lv.1~3) 및 우승 팀 깃발 3D 미리보기 렌더러.
+ */
+export function createTeamGearPreview(canvas) {
+  previewUsers += 1;
+  let alive = true;
+  const ctx = canvas.getContext("2d");
+  return {
+    render({ kind = "gear", gearId = "keyboard", level = 1, color = "lavender", banners = 0, night = false, yaw = 0.42, ry = 0 } = {}) {
+      if (!alive || !ctx) return false;
+      const colObj = typeof color === "string" ? (TEAM_COLOR_BY_ID[color] || TEAM_COLORS[0]) : (color || TEAM_COLORS[0]);
+      try {
+        const kit = previewKit();
+        const w = Math.max(16, canvas.width), h = Math.max(16, canvas.height);
+        if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
+        const aspect = w / h;
+
+        const isBanner = kind === "banner";
+        const spec = !isBanner ? (TEAM_GEAR_BY_ID.get(gearId) || TEAM_GEAR_CATALOG[0]) : null;
+        if (isBanner) {
+          const half = 1.9 / Math.min(1, aspect);
+          kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+          kit.cam.position.set(0, 5.2, 8.8);
+          kit.cam.lookAt(0, 1.32, 0);
+        } else if (spec.surface === "desk") {
+          const isKb = spec.id === "keyboard";
+          const half = (isKb ? 0.72 : 0.56) / Math.min(1, aspect);
+          kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+          kit.cam.position.set(0, isKb ? 1.85 : 1.55, isKb ? 2.15 : 2.65);
+          kit.cam.lookAt(0, isKb ? 0.06 : 0.34, 0);
+        } else {
+          const half = 1.15 / Math.min(1, aspect);
+          kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+          kit.cam.position.set(0, 3.8, 6.4);
+          kit.cam.lookAt(0, 0.72, 0);
+        }
+        kit.cam.updateProjectionMatrix();
+        if (night) syncNdsLighting(-0.35, 0.82, 0.52, "#E4DCFA", 0.56, 0.52, 0.58);
+        else syncNdsLighting(-0.42, 0.82, 0.5, "#FFFFFF", 0.58, 0.54, 0.7);
+
+        const b = kit.batch;
+        b.begin();
+        compose(_root, 0, 0, 0, 1, 1, 1, yaw);
+        b.parent = _root;
+        if (isBanner || spec.surface === "floor") {
+          for (let j = 0; j < 3; j++) {
+            for (let i = 0; i < 3; i++) {
+              b.add("plane", "std", F3_FLOOR[(i + j) % 2], -1.5 + i + 0.5, 0.004, -1.5 + j + 0.5, 0.97, 1, 0.97);
+            }
+          }
+          if (isBanner) drawTeamBanner(b, 0, 0, ry, { color: colObj, banners, night, y: 0 });
+          else drawTeamGear(b, spec.id, level, 0, 0, ry, { color: colObj, night, y: 0 });
+        } else {
+          const isKb = spec.id === "keyboard";
+          b.add("box", "std", PALETTE.woodWarm, 0, -0.05, 0, isKb ? 1.32 : 0.8, 0.1, isKb ? 0.78 : 0.8);
+          drawTeamGear(b, spec.id, level, 0, 0, ry, { color: colObj, night, y: 0 });
         }
         b.parent = null;
         b.end();
@@ -4513,16 +4709,223 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
+  /**
+   * 3층 움직이는 연출 (매 프레임, 상태는 읽기만): 방송 중 ON AIR 깜빡임 · 방송 없으면 꺼진 간판,
+   * 대회 중 전광판을 가로지르는 빛줄기와 관람객. 좌표는 제미나이 모델(drawRankZoneModel)과 같은 식.
+   */
+  function f3Motion(b, state, now, t) {
+    const st = RANK_FLOOR_ZONES[0], ar = RANK_FLOOR_ZONES[1];
+    if (isRankZoneActive(state, st.id)) {
+      const r = st.rect, cx = SX(r.x + r.w / 2), z0 = SZ(r.y);
+      const live = rankFloorOccupancy(state, st.id) > 0;
+      // 간판 글자판(제미나이: cx+2.8, 1.52, z0+0.52) 앞을 덮는다: 꺼짐 = 회색, 방송 중 = 0.6초마다 깜빡
+      if (!live) b.add("box", "std", "#C9C2D3", cx + 2.8, 1.52, z0 + 0.56, 1.88, 0.37, 0.02);
+      else if (Math.floor(now / 600) % 2) b.add("box", "std", "#E3B2C6", cx + 2.8, 1.52, z0 + 0.56, 1.88, 0.37, 0.02);
+    }
+    if (!isRankZoneActive(state, ar.id)) return;
+    const match = isMatchLive(state);
+    if (match) {
+      const r = ar.rect, x0 = SX(r.x), x1 = SX(r.x + r.w), cx = (x0 + x1) / 2, z0 = SZ(r.y);
+      const archW = Math.min((x1 - x0) - 2.8, 12.6), sw = archW - 0.8, archZ = z0 + 0.95;
+      const k = (now / 1600) % 1;
+      b.add("box", "glow", "#FFFFFF", cx - sw / 2 + 0.3 + k * (sw - 0.6), 2.75, archZ + 0.235, 0.5, 1.0, 0.02);
+    }
+    // 관객: 연 관람석 중 정해진 순서(F3_STAND_ORDER)로 앞에서부터 채운다. 대회 중엔 번갈아 들썩이며 응원
+    const open = standSeatCount(state);
+    const n = standCrowd(state);
+    let shown = 0;
+    for (let k = 0; k < F3_STAND_ORDER.length && shown < n; k++) {
+      const idx = F3_STAND_ORDER[k];
+      if (idx >= open) continue;
+      const p = ARENA_STANDS[idx];
+      const look = lookForAvatar(F3_SPECTATOR_AVATARS[idx % F3_SPECTATOR_AVATARS.length], "customer");
+      const cheer = match ? Math.max(0, Math.sin(t * 5 + idx * 1.7)) * 0.12 : 0;
+      addCharacter(b, look, SX(p.x), SZ(p.y), DIR_YAW.up, "sit", t + idx * 0.9, { scale: 0.85, blinkSeed: idx * 0.53 + 2, y: p.rowH + 0.14 + cheer });
+      shown += 1;
+    }
+  }
+
+  /** 스트리머 방송 부스 하나 (제미나이 drawRankZoneModel 스튜디오 포드와 같은 모양: 책상·듀얼 모니터·링라이트·붐마이크·게이밍 체어) */
+  function studioPod(b, px, pz) {
+    const C = RANK_PALETTE;
+    b.add("disc", "plush", "#E5DDF5", px, 0.025, pz + 0.35, 2.9, 0.02, 2.3);
+    b.add("plane", "shade", "#FFFFFF", px, 0.03, pz, 2.4, 1, 1.6);
+    b.add("box", "std", C.woodWarm, px, 0.765, pz - 0.3, 2.2, 0.09, 0.95);
+    for (const sx of [-0.96, 0.96]) b.add("box", "std", C.lavenderDeep, px + sx, 0.36, pz - 0.3, 0.1, 0.72, 0.84);
+    b.add("box", "std", C.plum, px - 0.38, 1.14, pz - 0.52, 0.88, 0.54, 0.06, 0.14);
+    b.add("box", "glow", C.sky, px - 0.38, 1.14, pz - 0.48, 0.78, 0.44, 0.02, 0.14);
+    b.add("box", "std", C.plum, px + 0.46, 1.14, pz - 0.52, 0.76, 0.5, 0.06, -0.22);
+    b.add("box", "glow", C.pink, px + 0.46, 1.14, pz - 0.48, 0.66, 0.4, 0.02, -0.22);
+    b.add("cyl", "std", C.plum, px + 0.02, 1.04, pz - 0.66, 0.05, 0.52, 0.05);
+    b.add("ring", "glow", C.white, px + 0.02, 1.56, pz - 0.64, 0.52, 0.52, 0.52);
+    b.add("cyl", "std", C.plum, px - 0.82, 1.02, pz - 0.35, 0.04, 0.48, 0.04, 0, 0, -0.45);
+    b.add("ball", "plush", C.lavender, px - 0.64, 1.24, pz - 0.28, 0.13, 0.13, 0.13);
+    b.add("cyl", "std", C.plum, px, 0.2, pz + 0.62, 0.12, 0.36, 0.12);
+    b.add("ball", "plush", C.pink, px, 0.46, pz + 0.62, 0.8, 0.24, 0.74);
+    b.add("box", "plush", C.pink, px, 0.9, pz + 0.94, 0.7, 0.84, 0.16);
+    b.add("ball", "plush", C.white, px, 1.2, pz + 0.9, 0.48, 0.2, 0.18);
+  }
+
+  /** 아레나 앞 계단식 관람석: 단마다 통로를 사이에 둔 긴 벤치 두 개, 뒤 단일수록 높다. 안 연 단은 바닥 표시만 */
+  /** 구역 낮은 칸막이 (왼쪽·오른쪽·앞, 앞 가운데는 입구 아치) — 뒤쪽은 제미나이 모델 뒷벽이 있어 비운다 */
+  function zoneFence(b, r, accent, night) {
+    const x0 = SX(r.x), x1 = SX(r.x + r.w), z0 = SZ(r.y), z1 = SZ(r.y + r.h), cx = (x0 + x1) / 2;
+    const H = 0.62, T = 0.16, gap = F3_GATE_TILES / 2;
+    const wall = (x, z, w, d) => {
+      b.add("box", "plush", F3_FENCE, x, H / 2, z, w, H, d);
+      b.add("box", "plush", accent, x, H + 0.04, z, w + 0.04, 0.08, d + 0.04);
+    };
+    wall(x0 + T / 2, (z0 + z1) / 2 + 0.6, T, (z1 - z0) - 1.2);
+    wall(x1 - T / 2, (z0 + z1) / 2 + 0.6, T, (z1 - z0) - 1.2);
+    const segW = (cx - gap) - x0;
+    wall(x0 + segW / 2, z1 - T / 2, segW, T);
+    wall(x1 - segW / 2, z1 - T / 2, segW, T);
+    // 입구 아치: 기둥 두 개 + 구역 색 들보 (밤에는 들보 아래 불빛)
+    for (const sx of [cx - gap, cx + gap]) {
+      b.add("box", "plush", F3_FENCE, sx, 1.15, z1 - T / 2, 0.3, 2.3, 0.3);
+      b.add("ball", "plush", accent, sx, 2.36, z1 - T / 2, 0.34, 0.2, 0.34);
+    }
+    b.add("box", "plush", accent, cx, 2.25, z1 - T / 2, gap * 2 + 0.3, 0.28, 0.34);
+    b.add("box", night ? "glow" : "std", night ? "#FFE6A8" : PALETTE.cream, cx, 2.08, z1 - T / 2 + 0.12, gap * 2 - 0.4, 0.06, 0.04);
+  }
+
+  /** 3층 등급 전용층: 제미나이 원본 모델(drawRankZoneModel)을 구역 판 위에 올린다 */
+  /**
+   * 아레나 왼쪽(우리 팀) 5석: 산 장비(키보드·헤드셋·의자, 제미나이 drawTeamGear)와 팀 깃발(drawTeamBanner, 우승 배너 수만큼 별).
+   * 좌표는 제미나이 아레나 모델과 같은 식: 책상 cx−3.1, 의자 cx−4.55, 자리 간격 stD×0.56/4.
+   */
+  function arenaTeamKit(b, state, bounds, night) {
+    const team = state.esports;
+    if (!team?.founded) return;
+    const color = TEAM_COLOR_BY_ID[team.color] || TEAM_COLORS[0];
+    const h = bounds.z1 - bounds.z0, stD = h * 0.66;
+    const deskX = bounds.cx - 3.1, chairX = bounds.cx - 4.55;
+    const gear = team.gear || {};
+    for (let i = 0; i < 5; i++) {
+      const sz = bounds.cz - stD * 0.28 + i * ((stD * 0.56) / 4);
+      drawTeamGear(b, "keyboard", gear.keyboard || 0, deskX - 0.22, sz, -Math.PI / 2, { color, night, y: 0.98 });
+      drawTeamGear(b, "headset", gear.headset || 0, deskX - 0.22, sz + (stD * 0.56) / 8, -Math.PI / 2, { color, night, y: 0.98 });
+      drawTeamGear(b, "chair", gear.chair || 0, chairX, sz, Math.PI / 2, { color, night, y: 0.22 });
+    }
+    drawTeamBanner(b, chairX, bounds.cz - stD * 0.44, 0, { color, banners: team.banners || 0, night, y: 0.22 });
+    // 오른쪽 = 이번 시즌 리그 상대(NPC). 색은 시즌·리그마다 바뀌고(우리 색은 피함), 장비는 리그 단계만큼
+    const opp = opponentTeamColor(team);
+    const oppLv = Math.min(3, (team.tier || 0) + 1);
+    const oDeskX = bounds.cx + 3.1, oChairX = bounds.cx + 4.55;
+    for (let i = 0; i < 5; i++) {
+      const sz = bounds.cz - stD * 0.28 + i * ((stD * 0.56) / 4);
+      drawTeamGear(b, "keyboard", oppLv, oDeskX + 0.22, sz, Math.PI / 2, { color: opp, night, y: 0.98 });
+      drawTeamGear(b, "chair", oppLv, oChairX, sz, -Math.PI / 2, { color: opp, night, y: 0.22 });
+    }
+    drawTeamBanner(b, oChairX, bounds.cz - stD * 0.44, 0, { color: opp, banners: 0, night, y: 0.22 });
+  }
+
+  /** 3층 바닥 안내 카펫: 계단 → 가운데 복도 → 스튜디오 입구 / 아레나 관람석 통로 (px 좌표, 소품·관람석을 피해 간다) */
+  const F3_RUNNERS = [[240, 452, 240, 312], [168, 312, 568, 312], [176, 312, 176, 290], [560, 312, 560, 306]];
+  function f3Runners(b, state) {
+    const W = 1.15;
+    const seg = (x0, y0, x1, y1) => {
+      const ax = SX(x0), az = SZ(y0), bx = SX(x1), bz = SZ(y1);
+      const vert = x0 === x1;
+      const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+      const len = Math.max(Math.abs(bx - ax), Math.abs(bz - az)) + W;
+      const [w, d] = vert ? [W, len] : [len, W];
+      b.add("box", "plush", "#E9CFDA", cx, 0.03, cz, w, 0.02, d);
+      // 금색 테두리 두 줄
+      if (vert) for (const s of [-1, 1]) b.add("box", "std", "#E7C77B", cx + s * (W / 2 - 0.08), 0.045, cz, 0.06, 0.012, d - 0.1);
+      else for (const s of [-1, 1]) b.add("box", "std", "#E7C77B", cx, 0.045, cz + s * (W / 2 - 0.08), w - 0.1, 0.012, 0.06);
+    };
+    for (const [x0, y0, x1, y1] of F3_RUNNERS) {
+      if (x1 === 176 && !isRankZoneBuilt(state, "streaming_studio")) continue;
+      if (x1 === 560 && y1 === 306 && !isRankZoneBuilt(state, "esports_arena")) continue;
+      seg(x0, y0, x1, y1);
+    }
+  }
+
+  function floor3Static(b, state, night) {
+    floorTiles(b, (px, py) => {
+      for (const z of RANK_FLOOR_ZONES) if (tileInside(px, py, z.rect)) return null;
+      return F3_FLOOR;
+    });
+    stairs(b, 1);
+    f3Runners(b, state);
+    for (const z of RANK_FLOOR_ZONES) {
+      const r = z.rect;
+      const x0 = SX(r.x), x1 = SX(r.x + r.w), z0 = SZ(r.y), z1 = SZ(r.y + r.h);
+      const bounds = { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2 };
+      const spec = RANK_ZONE_PALETTE[z.id];
+      if (isRankZoneBuilt(state, z.id)) {
+        zonePlate(b, r, ZONE_FLOOR[z.id], ZONE_GROUT[z.id]);
+        const inlay = 0.16, w = x1 - x0, h = z1 - z0;
+        b.add("box", "std", spec.accent, bounds.cx, 0.03, z0 + inlay / 2, w, 0.02, inlay);
+        b.add("box", "std", spec.accent, bounds.cx, 0.03, z1 - inlay / 2, w, 0.02, inlay);
+        b.add("box", "std", spec.accent, x0 + inlay / 2, 0.03, bounds.cz, inlay, 0.02, h - inlay * 2);
+        b.add("box", "std", spec.accent, x1 - inlay / 2, 0.03, bounds.cz, inlay, 0.02, h - inlay * 2);
+        // 스튜디오 부스는 증설 수만큼 직접 그린다 (제미나이 모델은 벽·소품만, 부스 모양은 studioPod 에 그대로 옮김)
+        const studio = z.id === "streaming_studio";
+        drawRankZoneModel(b, z.id, bounds, { night, decorOnly: studio });
+        if (studio) {
+          const open = rankSeatCount(state, z.id);
+          for (let i = 0; i < z.seats.length; i++) {
+            const sp = z.seats[i];
+            if (i < open) studioPod(b, bounds.cx + sp.dx, bounds.cz + sp.deskDz);
+            else b.add("disc", "plush", "#EAE4F4", bounds.cx + sp.dx, 0.02, bounds.cz + sp.deskDz + 0.35, 2.6, 0.02, 2.0);
+          }
+        }
+        if (z.id === "esports_arena") arenaTeamKit(b, state, bounds, night);
+        zoneFence(b, r, spec.accent, night);
+      } else {
+        const pick = { kind: "rank-zone-build", zoneId: z.id };
+        zonePlate(b, r, LOCKED_FLOOR, "#D9CAB8");
+        b.add("box", "std", spec.constTheme.tarp, bounds.cx, 0.012, bounds.cz, (x1 - x0) - 0.8, 0.02, (z1 - z0) - 0.8, 0, 0, 0, pick);
+        b.add("box", "std", spec.constTheme.strip, bounds.cx, 0.022, z0 + 0.14, (x1 - x0) - 0.5, 0.016, 0.14);
+        b.add("box", "std", spec.constTheme.strip, bounds.cx, 0.022, z1 - 0.14, (x1 - x0) - 0.5, 0.016, 0.14);
+        drawRankZoneConstruction(b, z.id, bounds, pick);
+      }
+    }
+    // 아레나 앞 계단식 관람석 (연 단만)
+    // (제미나이 모델 drawArenaStands: ARENA_STANDS 좌표와 1:1, 잠긴 단은 바닥 안내만)
+    if (isRankZoneBuilt(state, "esports_arena")) drawArenaStands(b, { openRows: standSeatCount(state) / STAND_ROW_SEATS, night });
+    // 빈 바닥이 휑하지 않게: 계단 옆 대기 라운지 · 자판기 · 화분
+    coffeeTable(b, SX(176), SZ(392), PALETTE.lavender);
+    sofa(b, SX(176), SZ(352), 2.6, PALETTE.lavender, 0);
+    sofa(b, SX(176), SZ(436), 2.6, PALETTE.pink, Math.PI);
+    vending(b, SX(772), SZ(420), -Math.PI / 2, PALETTE.lavender);
+    // 제미나이 3층 소품 (drawRankFloorProp, ry=0 은 화면 앞 +Z): 뒷벽 트로피 벽 · 가운데 포토존·굿즈 진열대 · 스튜디오 앞 팬석
+    for (const [id, x, y, ry] of F3_PROPS) drawRankFloorProp(b, id, SX(x), SZ(y), ry, { night });
+    if (isRankZoneBuilt(state, "streaming_studio")) drawRankFloorProp(b, "bleachers", SX(96), SZ(318), Math.PI, { night });
+    // 왼쪽 아래 팬 라운지 (제미나이 팬 라운지 소품): 왼쪽 벽을 따라 응원 간식 매대·굿즈 판매대, 앞쪽 하이라이트 TV, 벽에 선수 사인 벽
+    for (const [id, x, y, ry] of F3_LOUNGE) drawRankFloorProp(b, id, SX(x), SZ(y), ry, { night });
+    // 프로층 벽 장식: 뒷벽 깃발 줄·포스터·스폰서 현수막, 왼쪽 벽 네온 띠 (깃발 줄은 우리 팀 색부터)
+    const team = state.esports?.founded ? state.esports : null;
+    const teamCol = team ? (TEAM_COLOR_BY_ID[team.color] || TEAM_COLORS[0]) : null;
+    const flagCols = teamCol ? [teamCol.body, teamCol.trim, teamCol.sub] : undefined;
+    const backZ = SZ(BACK_WALL_Y) + 0.15, leftX = -25.0 + 0.15;
+    drawRankFloorProp(b, "pennant_string", SX(176), backZ, 0, { night, length: 8, colors: flagCols });
+    drawRankFloorProp(b, "tourney_poster", SX(286), backZ, 0, { night, variant: 0 });
+    drawRankFloorProp(b, "tourney_poster", SX(402), backZ, 0, { night, variant: 1 });
+    drawRankFloorProp(b, "sponsor_banner", SX(472), backZ, 0, { night, color: teamCol || undefined });
+    drawRankFloorProp(b, "pennant_string", SX(680), backZ, 0, { night, length: 6, colors: flagCols });
+    drawRankFloorProp(b, "neon_strip", leftX, SZ(430), Math.PI / 2, { night, length: 5 });
+    drawRankFloorProp(b, "tourney_poster", leftX, SZ(520), Math.PI / 2, { night, variant: 2 });
+    plant(b, SX(28), SZ(506), 1, true);
+    plant(b, SX(772), SZ(506), 1, true);
+    plant(b, SX(772), SZ(336), 0.9);
+    plant(b, SX(316), SZ(492), 0.85);
+  }
+
   function rebuildStatic(state, phase, unlockedSet, preview, movingUid) {
     staticBatch.begin();
     const b = staticBatch;
-    if (state.activeFloor === 2) {
+    if (state.activeFloor === 2 || state.activeFloor === 3) {
       exterior(b, phase, -WALL_H);
       // 2층 아래 1층 외벽 (지면에서 2층 바닥까지)
       b.add("box", "std", "#F3E7EE", 0, -WALL_H / 2 - 0.2, (SZ(BACK_WALL_Y) + 17.5) / 2, 51, WALL_H - 0.3, 17.5 - SZ(BACK_WALL_Y) + 1);
       b.add("box", "std", PALETTE.lavender, 0, -0.32, 18.05, 51.2, 0.2, 0.3);
-      floor2Static(b, state);
-      shellWalls(b, phase, null, wallOf(state));
+      if (state.activeFloor === 3) floor3Static(b, state, phase === "night");
+      else floor2Static(b, state);
+      // 3층은 별빛 벽지로 고정 (1·2층과 다른 층이라는 게 한눈에 보이게)
+      shellWalls(b, phase, null, state.activeFloor === 3 ? "stars" : wallOf(state));
     } else {
       exterior(b, phase, 0);
       rivalBuilding(b, state.rival, phase === "night", state.day || 1);
@@ -4741,7 +5144,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const hour = Math.floor(state.minutes / 60) % 24;
     const phase = hour >= 19 || hour < 6 ? "night" : hour >= 16 ? "dusk" : "day";
     const season = SEASONS[(state.seasonIndex || 0) % SEASONS.length].id;
-    const floor = state.activeFloor === 2 ? 2 : 1;
+    const floor = state.activeFloor === 2 || state.activeFloor === 3 ? state.activeFloor : 1;
     unlockedSet.clear();
     const uz = state.unlockedZones || ["starter"];
     for (let i = 0; i < uz.length; i++) unlockedSet.add(uz[i]);
@@ -4766,6 +5169,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const d = FLOOR2_FACILITIES[i];
         f2Key += `${d.id}${f2?.facilities?.[d.id] || 0}${state.gold >= facilityUpgradeCost(d, 0) ? "a" : ""}`;
       }
+    }
+    let f3Key = "";
+    if (floor === 3) {
+      for (let i = 0; i < RANK_FLOOR_ZONES.length; i++) {
+        const id = RANK_FLOOR_ZONES[i].id;
+        f3Key += `${isRankZoneBuilt(state, id) ? 1 : 0}${rankExpandLevel(state, id)}`;
+      }
+      const e = state.esports;
+      if (e?.founded) f3Key += `e${e.color}${e.gear?.keyboard || 0}${e.gear?.headset || 0}${e.gear?.chair || 0}b${e.banners || 0}t${e.tier || 0}s${e.season?.no || 0}`;
     }
     let furnKey = "";
     const pf = state.placedFurniture;
@@ -4794,7 +5206,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${floorKey}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${floorKey}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 배경 톤 (낮 / 노을 / 밤 / 정전 — 순흑 금지)
@@ -4973,6 +5385,25 @@ export function createTycoonRenderer(canvas, opts = {}) {
           }
         }
       });
+    } else if (floor === 3) {
+      // 3층 손님은 의자에 앉아 방송·경기 중 (자리 정보만 읽는다)
+      const f3 = state.floors?.[3];
+      // 대회 중이면 아레나 앞 5석은 우리 e스포츠 팀 선수(팀 유니폼)
+      const team = state.esports?.founded && state.esports.players.length >= 5 && isMatchLive(state) ? state.esports : null;
+      for (let zi = 0; zi < RANK_FLOOR_ZONES.length; zi++) {
+        const z = RANK_FLOOR_ZONES[zi];
+        const seats = f3?.seats?.[z.id];
+        if (!seats || !isRankZoneActive(state, z.id)) continue;
+        for (let i = 0; i < z.seats.length; i++) {
+          const occ = seats[i];
+          if (!occ || !(occ.left > 0)) continue;
+          const sp = z.seats[i];
+          const player = team && z.id === "esports_arena" && i < 5 ? team.players[i] : null;
+          const look = player ? lookForPlayer(player.avatar, team.color, teamPattern(team)) : lookForAvatar(occ.avatar || "300545", "customer");
+          addCharacter(b, look, SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, { scale: 0.9, blinkSeed: (i + 1) * 0.37 + zi, y: sp.seatY });
+        }
+      }
+      f3Motion(b, state, now, t);
     } else {
       for (const g of f2?.guests || []) {
         addCharacter(b, lookForAvatar(g.avatar || "300545", "customer"), SX(g.x), SZ(g.y), DIR_YAW[g.dir] ?? 0, g.wait > 0 ? "idle" : "walk", t + g.x * 0.01, { scale: 0.9, blinkSeed: (g.x || 1) * 0.17 });
@@ -5128,6 +5559,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         }
       }
       if (isFloor2Unlocked(state)) badge("stairs", "tv3-label is-gold", "<span>2F 계단</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 2 } });
+      else if (isRankFloorOpen(state)) badge("stairs", "tv3-label is-gold", "<span>3F 계단</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 3 } });
       if (state.counterQueue?.length > 0 && !hasAutoCheckout(state)) {
         const q = state.counterQueue.length;
         // 만족도가 깎이기 시작한(warnSec 초과) 손님이 있으면 말풍선으로 먼저 알린다
@@ -5139,6 +5571,45 @@ export function createTycoonRenderer(canvas, opts = {}) {
         drawBubbles(bubbles, now);
         drawOffscreenMarkers(bubbles);
         if (state.dayPhase === "prep" && !decorate) drawArcadeEdge();
+      }
+    } else if (floor === 3) {
+      badge("sign2", "tv3-sign", "<span>3F 프로층</span>", 0, 2.55, zb + 0.18);
+      badge("stairs", "tv3-label is-mint", "<span>1F PC방으로</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 1 } });
+      const tier = shopRankTier(state);
+      const tourney = isTournamentDay(state);
+      for (const z of RANK_FLOOR_ZONES) {
+        const r = z.rect;
+        const cx = SX(r.x + r.w / 2), cz = SZ(r.y + r.h / 2);
+        if (!isRankZoneBuilt(state, z.id)) {
+          if (tier < z.reqTier) {
+            badge(`f3:${z.id}`, "tv3-label", `${ico("lock")}<span>${esc(z.name)} · ${esc(z.rankName)} 등급에 열려요</span>`, cx, 1.7, cz);
+          } else {
+            badge(`f3:${z.id}`, `tv3-unlock${state.gold >= z.cost ? " is-afford" : ""}`, `${ico("hammer")}<b>${esc(z.name)}</b><em>${z.cost.toLocaleString("ko-KR")} G · ${z.seats.length}석</em>`, cx, 1.7, cz, { click: { kind: "rank-zone-build", zoneId: z.id } });
+          }
+          continue;
+        }
+        const n = rankFloorOccupancy(state, z.id);
+        const booths = rankSeatCount(state, z.id);
+        const live = z.id === "streaming_studio"
+          ? (n > 0 ? `방송 중 ${n}/${booths}` : "방송 쉬는 중")
+          : `${tourney ? "대회 날" : "팀 연습"} ${n}/${z.seats.length} · 관중 ${standCrowd(state)}/${standSeatCount(state)}`;
+        const paused = !isRankZoneActive(state, z.id);
+        badge(`f3:${z.id}`, `tv3-label${!paused && (tourney && z.id === "esports_arena") ? " is-gold" : ""}`, `<span>${esc(z.name)} · ${paused ? "등급이 내려가 쉬는 중" : live}</span>`, cx, 3.2, SZ(r.y + 8));
+        // 증설 배지: 다음에 열릴 자리 위 (영업 중에는 숨김, 1층 좌석 증설과 같은 규칙)
+        const info = rankExpandInfo(state, z.id);
+        if (!paused && info && !info.maxed && state.dayPhase !== "open") {
+          let bx, bz, by = 1.4;
+          if (z.id === "streaming_studio") {
+            // 다음 빈 부스 자리 바로 위 (구역 이름표와 겹치지 않게 낮게)
+            const sp = z.seats[booths];
+            bx = SX(sp.x); bz = SZ(sp.y) + 0.4; by = 0.8;
+          } else {
+            const p0 = ARENA_STANDS[standSeatCount(state)];
+            bx = SX(560); bz = SZ(p0.y);
+          }
+          const what = z.id === "streaming_studio" ? `+${info.step}부스` : `관람석 +${info.step}석`;
+          badge(`f3x:${z.id}`, `tv3-label ${state.gold >= info.cost ? "is-gold" : ""}`, `${ico("hammer")}<span>${what} ${info.cost.toLocaleString("ko-KR")}G</span>`, bx, by, bz, { click: { kind: "rank-expand", zoneId: z.id } });
+        }
       }
     } else {
       badge("sign2", "tv3-sign", "<span>2F 복합 놀이공간</span>", 0, 2.55, zb + 0.18);

@@ -1040,3 +1040,1482 @@ export function drawRankZoneModel(b, zoneId, bounds, { night = false, decorOnly 
   }
   return false;
 }
+
+// ── 3층 프로층 전용 소품 5종 + 아레나 증설형 계단식 관람석 모듈 ─────────────────
+export const RANK_FLOOR_PROPS = [
+  {
+    id: "bleachers",
+    name: "2단 관람석 단",
+    w: 6,
+    d: 2.8,
+    height: 1.9,
+    desc: "로즈·스카이 양팀 포인트가 들어간 2단 계단식 단독 관람 벤치",
+  },
+  {
+    id: "arena_stands",
+    name: "아레나 증설형 관람석",
+    w: 18.8,
+    d: 10.0,
+    height: 1.98,
+    desc: "아레나 앞 4단 32석 증설 구조(ARENA_STANDS)와 1:1 호환되는 계단식 관람석 모듈",
+  },
+  {
+    id: "merch_display",
+    name: "프로 굿즈 진열대",
+    w: 3.4,
+    d: 1.5,
+    height: 2.35,
+    desc: "양팀 유니폼 저지·마스코트 봉제인형·기념품이 진열된 유리 쇼케이스",
+  },
+  {
+    id: "trophy_wall",
+    name: "명예의 트로피 벽",
+    w: 4.4,
+    d: 1.0,
+    height: 2.85,
+    desc: "뒷벽용 2단 진열 선반과 우승 컵·방패·메달·크리스탈 트로피 7종",
+  },
+  {
+    id: "photo_zone",
+    name: "프로층 포토존",
+    w: 4.4,
+    d: 2.2,
+    height: 2.75,
+    desc: "파스텔 아치 배경판·후광 링·양쪽 소프트박스 스튜디오 조명 포토스팟",
+  },
+  {
+    id: "fan_snack_bar",
+    name: "응원 간식 매대",
+    w: 3.0,
+    d: 1.4,
+    height: 2.25,
+    desc: "치킨 박스·응원 에이드 컵·스트라이프 차양이 어우러진 프로층 팬 간식 매대",
+  },
+  {
+    id: "merch_stall",
+    name: "굿즈 판매대",
+    w: 2.5,
+    d: 1.3,
+    height: 2.15,
+    desc: "응원봉 거치대·팀 머플러 행거·포토카드 스탠드가 놓인 오픈형 팬 굿즈 판매대",
+  },
+  {
+    id: "signature_wall",
+    name: "선수 사인 벽",
+    w: 3.0,
+    d: 0.3,
+    height: 2.35,
+    desc: "프로 선수 사인 액자와 팬 하트·별 스티커가 붙은 벽 밀착형 슬림 사인 보드",
+  },
+  {
+    id: "highlight_tv",
+    name: "하이라이트 대형 TV 존",
+    w: 3.5,
+    d: 2.6,
+    height: 2.3,
+    desc: "경기 하이라이트 대형 스크린 스탠드와 앞쪽 폭신한 빈백 2개·라운지 러그",
+  },
+  {
+    id: "pennant_string",
+    name: "팀 깃발 줄",
+    w: 4.8,
+    d: 0.24,
+    height: 2.6,
+    desc: "파스텔 팀 컬러 삼각 깃발이 곡선 줄에 걸린 벽면 가랜드 (length·colors 인자 지원)",
+  },
+  {
+    id: "tourney_poster",
+    name: "대회 포스터 액자",
+    w: 1.24,
+    d: 0.22,
+    height: 2.64,
+    desc: "e스포츠 대회 그래픽 3종(챔피언 컵·라이벌 VS·별빛 파이널)을 담은 벽걸이 액자 (variant 0~2)",
+  },
+  {
+    id: "sponsor_banner",
+    name: "스폰서 현수막",
+    w: 4.2,
+    d: 0.22,
+    height: 2.6,
+    desc: "프로 리그 후원 심볼과 기하학 리본 패턴이 들어간 가로형 벽면 현수막 (width·color 인자 지원)",
+  },
+  {
+    id: "neon_strip",
+    name: "벽 네온 띠",
+    w: 4.4,
+    d: 0.16,
+    height: 2.58,
+    desc: "낮에는 파스텔 몰딩, 밤(night)에 부드럽게 발광하는 벽면 네온 라이트 바 (length·color 인자 지원)",
+  },
+];
+
+export const RANK_FLOOR_PROP_BY_ID = new Map(RANK_FLOOR_PROPS.map((p) => [p.id, p]));
+
+/**
+ * 로컬 좌표 (lx, y, lz) 를 중심 (cx, cz) 기준 Y축 회전 ry(Three.js "YXZ") 로 변환해 emit 하는 헬퍼.
+ */
+function makePropEmitter(b, cx, cz, ry = 0, pick = null, baseY = 0) {
+  const cos = Math.cos(ry);
+  const sin = Math.sin(ry);
+  const wx = (lx, lz) => cx + lx * cos + lz * sin;
+  const wz = (lx, lz) => cz - lx * sin + lz * cos;
+  const emit = (geo, mat, hex, lx, y, lz, sx, sy, sz, lry = 0, lrx = 0, lrz = 0) => {
+    b.add(geo, mat, hex, wx(lx, lz), baseY + y, wz(lx, lz), sx, sy, sz, ry + lry, lrx, lrz, pick);
+  };
+  const pbox = (hex, lx, lz, w, h, d, y0 = 0, lry = 0, mat = "std") => {
+    emit("box", mat, hex, lx, y0 + h / 2, lz, w, h, d, lry, 0, 0);
+  };
+  const pshade = (lx, lz, w, d = w, y = 0.015) => {
+    emit("plane", "shade", RANK_PALETTE.white, lx, y, lz, w, 1, d, 0, 0, 0);
+  };
+  return { emit, pbox, pshade, wx, wz };
+}
+
+/**
+ * 아레나 앞 계단식 관람석의 한쪽 단 (기본 4석 폭 7.8칸, ry=0 일 때 북쪽 -Z 아레나를 바라본다).
+ */
+export function drawArenaStandTier(
+  b,
+  cx,
+  cz,
+  {
+    width = 7.8,
+    rowH = 0,
+    row = 0,
+    side = "left",
+    team = side,
+    unlocked = true,
+    isTopRow = false,
+    night = false,
+    ry = 0,
+    pick = null,
+  } = {},
+) {
+  const C = RANK_PALETTE;
+  const { emit, pbox, pshade } = makePropEmitter(b, cx, cz, ry, pick);
+  const isLeft = side === "left";
+  const isRose = team === "left";
+  const col = isRose ? C.pink : C.sky;
+  const colDeep = isRose ? C.pinkDeep : C.skyDeep;
+
+  if (!unlocked) {
+    pbox("#E4DEEF", 0, 0, width, 0.022, 1.24, 0, 0, "plush");
+    pbox(isRose ? "#F6DCE7" : "#DCECF9", 0, 0.02, width - 0.56, 0.012, 0.22, 0.016, 0, "plush");
+    for (const sx of [-(width / 2 - 0.16), width / 2 - 0.16]) {
+      for (const sz of [-0.52, 0.52]) {
+        emit("cyl", "plush", C.lavender, sx, 0.04, sz, 0.12, 0.06, 0.12);
+      }
+    }
+    return;
+  }
+
+  const riserCol = "#E9E2F3";
+  const edgeCol = "#C9BCE3";
+
+  // 1) 계단 단상 & 앞 엣지 스텝 조명
+  if (rowH > 0) {
+    pbox(riserCol, 0, 0.25, width, rowH, 2.5, 0, 0, "plush");
+    pbox(edgeCol, 0, -0.97, width, 0.04, 0.1, rowH - 0.01, 0, "plush");
+    pbox(night ? "#FFF3CF" : C.cream, 0, -1.01, width - 0.36, 0.026, 0.04, rowH - 0.04, 0, night ? "glow" : "std");
+  } else {
+    pbox(riserCol, 0, 0.12, width, 0.05, 2.08, 0, 0, "plush");
+    pbox(edgeCol, 0, -0.9, width, 0.036, 0.09, 0.02, 0, "plush");
+    pbox(night ? "#FFF3CF" : C.cream, 0, -0.94, width - 0.36, 0.024, 0.04, 0.02, 0, night ? "glow" : "std");
+  }
+
+  // 2) 벤치 하부 프레임 & 부드러운 접지 그림자
+  pshade(0, 0.08, width - 0.1, 1.18, rowH + 0.018);
+  pbox(colDeep, 0, 0.04, width - 0.1, 0.34, 0.88, rowH + 0.03, 0, "plush");
+  pbox(C.cream, 0, -0.39, width - 0.28, 0.12, 0.04, rowH + 0.12, 0, "plush");
+
+  // 3) 4석 분할 퀼팅 좌석 쿠션 & 봉제 등받이 (ARENA_STANDS 2칸 간격에 맞춘다)
+  const seatStep = width >= 7.4 ? 2.0 : (width - 0.4) / 4;
+  const seatW = seatStep * 0.86;
+  for (let i = 0; i < 4; i++) {
+    const sx = (i - 1.5) * seatStep;
+    // 좌석 쿠션 상단 y = rowH + 0.45 (f3Motion 관객 착석 높이와 정확히 맞춤)
+    emit("box", "plush", C.cream, sx, rowH + 0.415, -0.02, seatW, 0.07, 0.82);
+    emit("box", "plush", col, sx, rowH + 0.39, -0.42, seatW - 0.1, 0.04, 0.04);
+    // 개별 봉제 등받이 + 상단 볼스터 + 허리 쿠션 패드
+    emit("box", "plush", col, sx, rowH + 0.67, 0.55, seatW, 0.44, 0.18);
+    emit("pill", "plush", col, sx, rowH + 0.9, 0.55, 0.24, seatW * 0.84, 0.24, 0, 0, Math.PI / 2);
+    emit("box", "plush", C.cream, sx, rowH + 0.66, 0.46, seatW * 0.66, 0.22, 0.04);
+  }
+
+  // 4) 양쪽 팔걸이 & 통로 쪽 금빛 스탠션 스텝 조명
+  for (const dir of [-1, 1]) {
+    const ex = dir * (width / 2 - 0.06);
+    pbox(colDeep, ex, 0.08, 0.16, 0.46, 0.92, rowH + 0.08, 0, "plush");
+    emit("pill", "plush", C.cream, ex, rowH + 0.56, 0.06, 0.2, 0.72, 0.2, 0, Math.PI / 2, 0);
+  }
+  const aisleX = isLeft ? width / 2 + 0.18 : -(width / 2 + 0.18);
+  emit("cyl", "std", C.gold, aisleX, rowH + 0.44, -0.4, 0.11, 0.84, 0.11);
+  emit("ball", night ? "glow" : "plush", night ? "#FFF3CF" : C.butter, aisleX, rowH + 0.9, -0.4, 0.18, 0.18, 0.18);
+
+  // 5) 맨 뒷줄(지금 연 가장 높은 단) 안전 난간 + 팀 응원 페넌트
+  if (isTopRow) {
+    for (const px of [-(width / 2 - 0.26), 0, width / 2 - 0.26]) {
+      emit("cyl", "std", C.plum, px, rowH + 0.46, 0.92, 0.09, 0.92, 0.09);
+    }
+    pbox(C.gold, 0, 0.92, width - 0.36, 0.09, 0.1, rowH + 0.88, 0, "plush");
+    const flagX = isLeft ? -(width / 2 - 0.18) : width / 2 - 0.18;
+    emit("cyl", "std", C.gold, flagX, rowH + 0.96, 0.92, 0.07, 1.56, 0.07);
+    emit("box", "plush", colDeep, flagX + (isLeft ? 0.24 : -0.24), rowH + 1.56, 0.92, 0.46, 0.32, 0.05);
+    emit("star", night ? "glow" : "plush", C.butter, flagX + (isLeft ? 0.24 : -0.24), rowH + 1.56, 0.96, 0.2, 0.2, 0.08);
+  }
+}
+
+/**
+ * 아레나 앞 4단 32석 계단식 관람석 전체 모듈 (floor3Static 의 arenaStands 와 1:1 드롭인 교체 호환).
+ */
+export function drawArenaStands(
+  b,
+  {
+    openRows = 1,
+    maxRows = 4,
+    cx = 10.0,
+    cz = 0,
+    rowZ = [4.0, 6.5, 9.0, 11.5],
+    halfOffset = 5.5,
+    width = 7.8,
+    rowStepH = 0.22,
+    night = false,
+    ry = 0,
+    sides = ["left", "right"],
+    pick = null,
+  } = {},
+) {
+  const C = RANK_PALETTE;
+  const rowsCount = Math.min(maxRows, rowZ.length);
+  const { emit, pbox, wx, wz } = makePropEmitter(b, cx, cz, ry, pick);
+  const aisleW = Math.max(1.2, halfOffset * 2 - width - 0.72);
+
+  for (let row = 0; row < rowsCount; row++) {
+    const lz = rowZ[row];
+    const rowH = row * rowStepH;
+    const unlocked = row < openRows;
+    const isTopRow = row === openRows - 1;
+
+    drawArenaStandTier(b, wx(-halfOffset, lz), wz(-halfOffset, lz), {
+      width,
+      rowH,
+      row,
+      side: "left",
+      team: sides[0],
+      unlocked,
+      isTopRow,
+      night,
+      ry,
+      pick,
+    });
+    drawArenaStandTier(b, wx(halfOffset, lz), wz(halfOffset, lz), {
+      width,
+      rowH,
+      row,
+      side: "right",
+      team: sides[1],
+      unlocked,
+      isTopRow,
+      night,
+      ry,
+      pick,
+    });
+
+    // 중앙 계단식 통로 카펫 (열린 단까지 계단 + 러너, 미해금은 바닥 안내)
+    if (unlocked) {
+      if (rowH > 0) {
+        pbox("#E9E2F3", 0, lz + 0.25, aisleW, rowH, 2.5, 0, 0, "plush");
+        pbox("#E9E2F3", 0, lz - 1.24, aisleW, Math.max(0.08, rowStepH * 0.52), 0.56, Math.max(0, rowH - rowStepH), 0, "plush");
+      } else {
+        pbox("#E9E2F3", 0, lz + 0.12, aisleW, 0.05, 2.08, 0, 0, "plush");
+      }
+      pbox(C.lavender, 0, lz + 0.08, aisleW - 0.36, 0.036, 2.34, rowH + (row === 0 ? 0.04 : 0), 0, "plush");
+      pbox(C.gold, 0, lz + 0.08, 0.24, 0.042, 2.34, rowH + (row === 0 ? 0.04 : 0), 0, "plush");
+      emit("box", night ? "glow" : "std", night ? "#FFF3CF" : C.cream, 0, rowH + 0.02, lz - 0.96, aisleW - 0.42, 0.024, 0.04);
+    } else {
+      pbox("#EAE4F4", 0, lz, aisleW - 0.36, 0.018, 1.24, 0, 0, "plush");
+    }
+  }
+}
+
+/**
+ * 3층 프로층 빈 바닥·뒷벽·팬 라운지·벽 장식 전용 소품 13종 통합 드로잉 (ry=0 은 정면 +Z 방향, 벽 장식 부착면은 -Z).
+ */
+export function drawRankFloorProp(b, id, cx, cz, ry = 0, opts = {}) {
+  const C = RANK_PALETTE;
+  const night = Boolean(opts.night);
+  const pick = opts.pick || null;
+  const baseY = Number.isFinite(opts.y) ? opts.y : 0;
+  const lit = night ? "glow" : "std";
+  const { emit, pbox, pshade } = makePropEmitter(b, cx, cz, ry, pick, baseY);
+
+  switch (id) {
+    // ── ① 2단 계단식 단독 관람석 소품 (폭 약 6칸) ───────────────────────
+    case "bleachers": {
+      pshade(0, 0.05, 6.1, 2.95);
+      // 1단 바닥 플랫폼 & 2단 계단식 단상
+      pbox("#E9E2F3", 0, 0.62, 5.88, 0.08, 1.36, 0, 0, "plush");
+      pbox("#E9E2F3", 0, -0.62, 5.88, 0.34, 1.32, 0, 0, "plush");
+      pbox("#C9BCE3", 0, 1.28, 5.88, 0.04, 0.08, 0.05, 0, "plush");
+      pbox("#C9BCE3", 0, 0.02, 5.88, 0.04, 0.08, 0.31, 0, "plush");
+      pbox(night ? "#FFF3CF" : C.cream, 0, 1.32, 5.5, 0.026, 0.04, 0.04, 0, lit);
+      pbox(night ? "#FFF3CF" : C.cream, 0, 0.06, 5.5, 0.026, 0.04, 0.3, 0, lit);
+
+      // 중앙 2단 계단 통로 (라벤더 카펫 + 금빛 계단 기둥)
+      pbox(C.lavender, 0, 0.62, 0.88, 0.036, 1.32, 0.08, 0, "plush");
+      pbox(C.lavender, 0, -0.62, 0.88, 0.036, 1.28, 0.34, 0, "plush");
+      pbox(C.gold, 0, 0.06, 0.88, 0.16, 0.24, 0.1, 0, "plush");
+      for (const sx of [-0.54, 0.54]) {
+        emit("cyl", "std", C.gold, sx, 0.48, 1.08, 0.09, 0.78, 0.09);
+        emit("ball", night ? "glow" : "plush", night ? "#FFF3CF" : C.butter, sx, 0.9, 1.08, 0.16, 0.16, 0.16);
+      }
+
+      // 좌(로즈)·우(스카이) 각 2단 벤치
+      for (let tier = 0; tier < 2; tier++) {
+        const y0 = tier === 0 ? 0.08 : 0.34;
+        const tz = tier === 0 ? 0.62 : -0.62;
+        for (const dir of [-1, 1]) {
+          const isLeft = dir < 0;
+          const bx = dir * 1.72;
+          const col = isLeft ? C.pink : C.sky;
+          const colDeep = isLeft ? C.pinkDeep : C.skyDeep;
+          pbox(colDeep, bx, tz + 0.04, 2.26, 0.3, 0.76, y0, 0, "plush");
+          for (const seatOff of [-0.54, 0.54]) {
+            const sx = bx + seatOff;
+            emit("box", "plush", C.cream, sx, y0 + 0.33, tz + 0.05, 0.98, 0.07, 0.72);
+            emit("box", "plush", col, sx, y0 + 0.56, tz - 0.34, 0.98, 0.4, 0.16);
+            emit("pill", "plush", col, sx, y0 + 0.77, tz - 0.34, 0.22, 0.84, 0.22, 0, 0, Math.PI / 2);
+            emit("box", "plush", C.cream, sx, y0 + 0.56, tz - 0.26, 0.66, 0.18, 0.04);
+          }
+          // 바깥쪽 팔걸이
+          const armX = dir * 2.86;
+          pbox(colDeep, armX, tz + 0.04, 0.14, 0.42, 0.82, y0 + 0.04, 0, "plush");
+          emit("pill", "plush", C.cream, armX, y0 + 0.48, tz + 0.04, 0.18, 0.66, 0.18, 0, Math.PI / 2, 0);
+        }
+      }
+
+      // 2단 뒷면 안전 난간 + 중앙 별 문장 + 양쪽 응원 페넌트 깃발
+      for (const px of [-2.76, -0.64, 0.64, 2.76]) {
+        emit("cyl", "std", C.plum, px, 0.76, -1.16, 0.09, 0.86, 0.09);
+      }
+      pbox(C.gold, 0, -1.16, 5.64, 0.09, 0.1, 1.14, 0, "plush");
+      pbox(C.plum, 0, -1.14, 0.92, 0.44, 0.08, 0.88, 0, "std");
+      emit("star", night ? "glow" : "plush", C.butter, 0, 1.1, -1.08, 0.34, 0.34, 0.12);
+      for (const dir of [-1, 1]) {
+        const fx = dir * 2.76;
+        const fcol = dir < 0 ? C.pinkDeep : C.skyDeep;
+        emit("cyl", "std", C.gold, fx, 1.24, -1.16, 0.07, 1.28, 0.07);
+        emit("box", "plush", fcol, fx - dir * 0.22, 1.72, -1.16, 0.42, 0.28, 0.05);
+        emit("star", night ? "glow" : "plush", C.butter, fx - dir * 0.22, 1.72, -1.12, 0.16, 0.16, 0.07);
+      }
+      return true;
+    }
+
+    // ── ② 아레나 증설형 1~4단 계단식 관람석 모듈 (기본 ry=0 정면 +Z) ──────
+    case "arena_stands": {
+      const openRows = Math.max(1, Math.min(4, Number(opts.openRows ?? 4)));
+      const maxRows = Math.max(openRows, Math.min(4, Number(opts.maxRows ?? 4)));
+      drawArenaStands(b, {
+        openRows,
+        maxRows,
+        cx,
+        cz,
+        rowZ: [-3.75, -1.25, 1.25, 3.75],
+        halfOffset: 5.5,
+        width: 7.8,
+        rowStepH: 0.22,
+        night,
+        ry: ry + Math.PI,
+        sides: ["right", "left"],
+        pick,
+      });
+      return true;
+    }
+
+    // ── ③ 프로 굿즈 진열대 (유리 장 · 봉제인형 · 양팀 저지) ──────────────
+    case "merch_display": {
+      pshade(0, 0.05, 3.6, 1.72);
+      // 하단 서랍장 & 굽도리
+      pbox(C.woodDeep, 0, 0, 3.24, 0.1, 1.28, 0, 0, "std");
+      pbox(C.cream, 0, 0, 3.16, 0.52, 1.22, 0.1, 0, "std");
+      pbox(C.lavender, 0, 0.62, 3.18, 0.06, 0.04, 0.14, 0, "plush");
+      for (const dx of [-0.78, 0.78]) {
+        pbox(C.wall, dx, 0.615, 1.32, 0.36, 0.05, 0.18, 0, "plush");
+        pbox(C.gold, dx, 0.65, 0.36, 0.06, 0.05, 0.34, 0, "plush");
+      }
+      // 원목 상판 & 양면 마감 뒷벽 보드 & 중앙 칸막이
+      pbox(C.woodWarm, 0, 0, 3.34, 0.09, 1.38, 0.62, 0, "std");
+      pbox(C.plum, 0, -0.57, 3.18, 1.36, 0.14, 0.71, 0, "std");
+      pbox(C.cream, 0, -0.65, 2.94, 1.18, 0.04, 0.8, 0, "plush");
+      pbox(C.wall, 0, -0.49, 2.94, 1.22, 0.04, 0.78, 0, "plush");
+      pbox(C.woodWarm, 0, -0.02, 0.1, 1.36, 1.18, 0.71, 0, "std");
+
+      // 왼쪽 베이: 양팀 유니폼 저지 2벌 (행거 봉 + 어깨 + 소매 + 팀 배지) + 접힌 의류
+      emit("cyl", "std", C.gold, -0.8, 1.88, -0.04, 0.06, 1.36, 0.06, 0, 0, Math.PI / 2);
+      for (const [jx, jcol, accent] of [[-1.12, C.pink, C.pinkDeep], [-0.46, C.sky, C.skyDeep]]) {
+        emit("cyl", "std", C.gold, jx, 1.82, -0.04, 0.045, 0.14, 0.045);
+        emit("box", "plush", jcol, jx, 1.52, -0.04, 0.48, 0.54, 0.14);
+        emit("box", "plush", jcol, jx - 0.26, 1.65, -0.04, 0.18, 0.2, 0.12, 0, 0, 0.42);
+        emit("box", "plush", jcol, jx + 0.26, 1.65, -0.04, 0.18, 0.2, 0.12, 0, 0, -0.42);
+        emit("box", "plush", C.cream, jx, 1.78, -0.03, 0.24, 0.08, 0.15);
+        emit("star", "plush", accent, jx, 1.54, 0.05, 0.2, 0.2, 0.07);
+      }
+      // 왼쪽 하단 접힌 굿즈 스택 + 머플러 타월
+      pbox(C.lavender, -1.08, 0.2, 0.56, 0.12, 0.42, 0.71, 0.08, "plush");
+      pbox(C.butter, -1.08, 0.2, 0.48, 0.11, 0.36, 0.83, -0.06, "plush");
+      pbox(C.pink, -0.48, 0.22, 0.44, 0.1, 0.38, 0.71, 0, "plush");
+      emit("ball", "plush", C.sky, -0.48, 0.88, 0.22, 0.28, 0.18, 0.28);
+
+      // 오른쪽 베이: 중간 선반 + 마스코트 봉제인형 3종(토끼·곰·고양이) + 패키지 굿즈
+      pbox(C.white, 0.8, -0.02, 1.42, 0.06, 1.08, 1.24, 0, "std");
+      // 상단 선반 토끼 인형
+      emit("ball", "plush", "#F7ECEE", 0.38, 1.44, 0.12, 0.28, 0.3, 0.24);
+      emit("ball", "plush", "#F7ECEE", 0.38, 1.69, 0.12, 0.3, 0.26, 0.24);
+      emit("pill", "plush", "#F7ECEE", 0.3, 1.89, 0.12, 0.09, 0.22, 0.09, 0, 0, 0.14);
+      emit("pill", "plush", "#F7ECEE", 0.46, 1.89, 0.12, 0.09, 0.22, 0.09, 0, 0, -0.14);
+      // 상단 선반 코코아 곰 인형
+      emit("ball", "plush", "#C4A68D", 0.8, 1.44, 0.18, 0.3, 0.3, 0.26);
+      emit("ball", "plush", "#C4A68D", 0.8, 1.69, 0.18, 0.32, 0.27, 0.26);
+      emit("ball", "plush", "#C4A68D", 0.69, 1.83, 0.18, 0.11, 0.11, 0.09);
+      emit("ball", "plush", "#C4A68D", 0.91, 1.83, 0.18, 0.11, 0.11, 0.09);
+      // 상단 선반 말차 고양이 인형
+      emit("ball", "plush", C.mint, 1.2, 1.43, 0.12, 0.27, 0.28, 0.24);
+      emit("ball", "plush", C.mint, 1.2, 1.67, 0.12, 0.29, 0.25, 0.24);
+      emit("earCat", "plush", C.mint, 1.11, 1.83, 0.12, 0.13, 0.16, 0.1, 0, 0, 0.2);
+      emit("earCat", "plush", C.mint, 1.29, 1.83, 0.12, 0.13, 0.16, 0.1, 0, 0, -0.2);
+      // 하단 선반 패키지 박스 + 아크릴 스탠드 + 기념 머그
+      pbox(C.peach, 0.42, 0.18, 0.36, 0.28, 0.34, 0.71, 0.1, "plush");
+      pbox(C.pinkDeep, 0.42, 0.18, 0.38, 0.06, 0.36, 0.98, 0.1, "plush");
+      emit("box", "glass", "#DFF3FB", 0.86, 0.98, 0.04, 0.3, 0.44, 0.06);
+      emit("star", "plush", C.butter, 0.86, 0.98, 0.07, 0.24, 0.24, 0.09);
+      emit("cyl", "plush", C.lavender, 1.24, 0.84, 0.18, 0.24, 0.24, 0.24);
+
+      // 투명 유리 쇼케이스 & 골드 프레임 기둥 & 상단 슬림 라벤더 캐노피
+      emit("box", "glass", "#E8F7FF", 0, 1.38, 0.02, 3.22, 1.36, 1.24);
+      for (const sx of [-1.6, 1.6]) {
+        for (const sz of [-0.6, 0.62]) {
+          emit("cyl", "std", C.gold, sx, 1.38, sz, 0.07, 1.38, 0.07);
+        }
+      }
+      pbox(C.lavenderDeep, 0, 0, 3.36, 0.14, 1.4, 2.06, 0, "std");
+      pbox(night ? "#FFF6DC" : C.cream, 0, 0.04, 3.04, 0.05, 0.16, 2.01, 0, "glow");
+      pbox(C.plum, 0, 0.6, 1.64, 0.26, 0.08, 2.1, 0, "std");
+      emit("star", "glow", C.butter, -0.56, 2.23, 0.65, 0.18, 0.18, 0.06);
+      pbox(C.pink, 0.08, 0.65, 0.44, 0.07, 0.03, 2.24, 0, "glow");
+      pbox(C.sky, 0.56, 0.65, 0.44, 0.07, 0.03, 2.24, 0, "glow");
+      return true;
+    }
+
+    // ── ④ 명예의 트로피 벽 (뒷벽용 2단 선반 + 트로피 7종) ────────────────
+    case "trophy_wall": {
+      pshade(0, 0.04, 4.5, 1.12);
+      // 하단 받침대 & 백월 패널 & 좌우 기둥
+      pbox(C.plum, 0, 0.04, 4.24, 0.48, 0.86, 0, 0, "std");
+      pbox(C.gold, 0, 0.04, 4.32, 0.07, 0.9, 0.46, 0, "plush");
+      pbox(C.gold, 0, 0.48, 0.72, 0.18, 0.04, 0.16, 0, "plush");
+      pbox(C.plum, 0, -0.34, 4.18, 2.06, 0.18, 0.48, 0, "std");
+      pbox("#EFE8F7", 0, -0.24, 3.74, 1.9, 0.06, 0.56, 0, "plush");
+      for (const sx of [-2.02, 2.02]) {
+        pbox(C.woodWarm, sx, -0.14, 0.24, 2.1, 0.34, 0.48, 0, "std");
+        pbox(C.gold, sx, -0.14, 0.3, 0.1, 0.4, 2.48, 0, "plush");
+      }
+      // 상단 처마 + 간접 조명 바 + 별 문장
+      pbox(C.plum, 0, -0.1, 4.34, 0.18, 0.56, 2.56, 0, "std");
+      pbox(C.gold, 0, -0.06, 4.4, 0.06, 0.58, 2.72, 0, "plush");
+      pbox("#FFF6DC", 0, -0.02, 3.56, 0.05, 0.12, 2.5, 0, "glow");
+      emit("star", "glow", C.butter, 0, 2.84, -0.06, 0.34, 0.34, 0.16);
+
+      // 2단 진열 선반 (상단 선반 y0=1.48, 하단 선반 y0=0.52)
+      pbox(C.woodWarm, 0, -0.02, 3.76, 0.08, 0.54, 1.48, 0, "std");
+      pbox(C.gold, 0, 0.26, 3.78, 0.05, 0.04, 1.5, 0, "plush");
+      pbox(C.woodWarm, 0, 0.04, 3.76, 0.08, 0.66, 0.52, 0, "std");
+
+      // 상단 선반 트로피 3종: 중앙 대형 우승 컵 · 좌 로즈 컵 · 우 스카이 컵
+      // 1) 중앙 대형 챔피언 컵 (lx = 0, top of shelf = 1.56)
+      emit("cyl", "std", C.plum, 0, 1.66, 0.02, 0.42, 0.18, 0.42);
+      emit("cyl", "plush", C.gold, 0, 1.84, 0.02, 0.16, 0.2, 0.16);
+      emit("cyl", "plush", C.butter, 0, 2.08, 0.02, 0.44, 0.34, 0.44);
+      emit("ring", "plush", C.gold, -0.26, 2.1, 0.02, 0.22, 0.22, 0.22);
+      emit("ring", "plush", C.gold, 0.26, 2.1, 0.02, 0.22, 0.22, 0.22);
+      emit("star", "glow", C.butter, 0, 2.34, 0.02, 0.26, 0.26, 0.12);
+      // 2) 좌측 로즈 컵 & 3) 우측 스카이 컵
+      for (const [tx, col] of [[-1.18, C.pinkDeep], [1.18, C.skyDeep]]) {
+        emit("cyl", "std", C.plum, tx, 1.63, 0.02, 0.3, 0.14, 0.3);
+        emit("cyl", "plush", col, tx, 1.86, 0.02, 0.28, 0.34, 0.28);
+        emit("ring", "plush", C.gold, tx - 0.18, 1.88, 0.02, 0.14, 0.14, 0.14);
+        emit("ring", "plush", C.gold, tx + 0.18, 1.88, 0.02, 0.14, 0.14, 0.14);
+        emit("disc", "plush", C.gold, tx, 2.04, 0.02, 0.32, 0.04, 0.32);
+      }
+
+      // 하단 선반 수상작 4종 (top of shelf = 0.60)
+      // 4) 황금 MVP 방패 명판 (lx = -1.28)
+      pbox(C.plum, -1.28, 0.04, 0.34, 0.1, 0.28, 0.6, 0, "std");
+      emit("box", "plush", C.gold, -1.28, 0.9, 0.06, 0.36, 0.42, 0.08, 0, -0.18, 0);
+      emit("heart", "plush", C.pink, -1.28, 0.92, 0.11, 0.18, 0.18, 0.06, 0, -0.18, 0);
+      // 5) 리본 메달 액자 (lx = -0.44)
+      emit("box", "std", C.cream, -0.44, 0.94, 0.02, 0.42, 0.56, 0.08, 0, -0.1, 0);
+      emit("box", "plush", C.lavender, -0.44, 1.06, 0.07, 0.12, 0.24, 0.03, 0, -0.1, 0);
+      emit("disc", "plush", C.butter, -0.44, 0.86, 0.08, 0.22, 0.05, 0.22, 0, Math.PI / 2 - 0.1, 0);
+      // 6) 유리 크리스탈 불꽃 트로피 (lx = +0.44)
+      emit("cyl", "std", C.plum, 0.44, 0.68, 0.06, 0.32, 0.14, 0.32);
+      emit("box", "glass", "#DFF6FF", 0.44, 0.98, 0.06, 0.26, 0.46, 0.26);
+      emit("flame", "glow", C.sky, 0.44, 0.98, 0.06, 0.18, 0.36, 0.18);
+      // 7) 미니 황금 별 트로피 (lx = +1.28)
+      emit("cyl", "std", C.plum, 1.28, 0.67, 0.06, 0.28, 0.12, 0.28);
+      emit("cyl", "plush", C.gold, 1.28, 0.86, 0.06, 0.12, 0.26, 0.12);
+      emit("star", "glow", C.butter, 1.28, 1.08, 0.06, 0.32, 0.32, 0.12);
+      return true;
+    }
+
+    // ── ⑤ 프로층 포토존 (배경판 + 후광 링 + 양쪽 스튜디오 조명) ────────────
+    case "photo_zone": {
+      pshade(0, 0.1, 4.5, 2.35);
+      // 앞쪽 포토 레드-로즈 카펫 & 스탠딩 포즈 별 마커
+      pbox("#EFA9BA", 0, 0.24, 3.84, 0.04, 1.66, 0, 0, "plush");
+      pbox(C.butter, 0, 0.24, 3.58, 0.045, 1.46, 0, 0, "plush");
+      pbox("#F8D6E0", 0, 0.24, 3.42, 0.05, 1.34, 0, 0, "plush");
+      for (const sx of [-0.62, 0.62]) {
+        emit("star", "plush", C.butter, sx, 0.06, 0.46, 0.28, 0.28, 0.08, 0, Math.PI / 2, 0);
+      }
+
+      // 뒤쪽 스텝앤리피트 아치형 배경판 (크림 프레임 + 아치 상부 채움 + 라벤더 무대 벽)
+      pbox(C.cream, 0, -0.58, 3.44, 2.24, 0.2, 0.04, 0, "std");
+      emit("cyl", "std", C.cream, 0, 2.26, -0.58, 3.42, 0.2, 0.96, 0, Math.PI / 2, 0);
+      emit("cyl", "plush", C.lavender, 0, 2.24, -0.49, 3.06, 0.06, 0.8, 0, Math.PI / 2, 0);
+      pbox(C.lavender, 0, -0.49, 3.12, 1.98, 0.05, 0.16, 0, "plush");
+      const patCols = [C.pink, C.sky, C.mint, C.butter];
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 4; c++) {
+          const px = -1.08 + c * 0.72;
+          const py = 0.56 + r * 0.64;
+          if (Math.abs(px) < 0.45 && Math.abs(py - 1.34) < 0.45) continue;
+          emit("box", "plush", patCols[(r + c) % 4], px, py, -0.45, 0.22, 0.14, 0.03, 0, 0, 0.2);
+        }
+      }
+
+      // 중앙 후광 링 + 하트·별 심볼 + 상단 아치 네온
+      emit("ring", "glow", "#FFF6DC", 0, 1.34, -0.4, 1.18, 1.18, 0.9);
+      emit("heart", "plush", C.pink, -0.24, 1.34, -0.36, 0.34, 0.34, 0.16);
+      emit("star", "plush", C.butter, 0.24, 1.34, -0.36, 0.34, 0.34, 0.16);
+      emit("arch", "plush", C.lavenderDeep, 0, 2.28, -0.56, 3.46, 0.96, 1.3);
+      emit("arch", "glow", "#FFF3CF", 0, 2.28, -0.46, 3.24, 0.86, 0.8);
+      emit("star", "glow", C.butter, 0, 2.74, -0.44, 0.36, 0.36, 0.16);
+
+      // 양쪽 배경 기둥 & 파스텔 풍선 클러스터
+      for (const dir of [-1, 1]) {
+        const bx = dir * 1.72;
+        pbox(C.cream, bx, -0.48, 0.36, 0.24, 0.36, 0.04, 0, "std");
+        emit("cyl", "std", C.gold, bx, 1.24, -0.48, 0.1, 1.98, 0.1);
+        emit("ball", "plush", dir < 0 ? C.pink : C.sky, bx, 2.34, -0.48, 0.34, 0.38, 0.34);
+        emit("ball", "plush", C.butter, bx - dir * 0.18, 2.2, -0.36, 0.26, 0.28, 0.26);
+        emit("ball", "plush", C.mint, bx + dir * 0.14, 2.46, -0.38, 0.24, 0.26, 0.24);
+      }
+
+      // 앞쪽 좌·우 스튜디오 소프트박스 조명 삼각대 (무대 안쪽 비스듬히 비추며 정면에서도 빛나는 면이 보이게)
+      for (const dir of [-1, 1]) {
+        const lx = dir * 1.82;
+        const lz = 0.56;
+        const aimRy = dir < 0 ? -1.04 : 1.04;
+        const nx = -Math.sin(aimRy);
+        const nz = -Math.cos(aimRy);
+        // 삼각대 다리 3개 + 수직 폴
+        for (let k = 0; k < 3; k++) {
+          const a = k * ((Math.PI * 2) / 3) + 0.4;
+          emit("cyl", "std", C.plum, lx + Math.sin(a) * 0.18, 0.34, lz + Math.cos(a) * 0.18, 0.045, 0.72, 0.045, -a, 0.38, 0);
+        }
+        emit("cyl", "std", C.plum, lx, 1.04, lz, 0.06, 1.18, 0.06);
+        // 소프트박스 헤드 & 발광 디퓨저
+        emit("box", "std", C.plum, lx, 1.66, lz, 0.52, 0.44, 0.26, aimRy, -0.12, 0);
+        emit("box", "glow", "#FFFDF8", lx + nx * 0.13, 1.64, lz + nz * 0.13, 0.42, 0.34, 0.05, aimRy, -0.12, 0);
+        // 바닥 업라이트 캔
+        const ux = dir * 1.04;
+        emit("cyl", "std", C.plum, ux, 0.14, -0.22, 0.24, 0.22, 0.24);
+        emit("disc", "glow", "#FFF3CF", ux, 0.26, -0.22, 0.18, 0.04, 0.18);
+      }
+      return true;
+    }
+
+    // ── ⑥ 응원 간식 매대 (치킨 박스 · 응원 에이드 · 스트라이프 차양) ──────
+    case "fan_snack_bar": {
+      pshade(0, 0.04, 3.25, 1.65);
+      // 하단 카운터 캐비닛 (정면 +Z 웨인스코팅 + 뒷면 마감)
+      pbox(C.woodDeep, 0, 0, 2.88, 0.08, 1.2, 0, 0, "std");
+      pbox(C.cream, 0, -0.02, 2.82, 0.74, 1.14, 0.08, 0, "std");
+      for (let i = 0; i < 5; i++) {
+        pbox(i % 2 === 0 ? C.peach : C.wall, (i - 2) * 0.52, 0.57, 0.44, 0.56, 0.03, 0.14, 0, "plush");
+      }
+      pbox(C.peach, 0, -0.6, 2.56, 0.54, 0.03, 0.14, 0, "plush");
+      // 정면 귀여운 스낵 심볼 명판 (글자 없이 도형 아이콘)
+      pbox(C.plum, 0, 0.59, 0.86, 0.34, 0.03, 0.28, 0, "std");
+      pbox(C.gold, 0, 0.605, 0.9, 0.04, 0.02, 0.6, 0, "plush");
+      emit("cyl", "plush", C.pinkDeep, -0.22, 0.44, 0.615, 0.14, 0.16, 0.04);
+      emit("star", lit, C.butter, 0, 0.45, 0.62, 0.18, 0.18, 0.04);
+      emit("cyl", "plush", C.mint, 0.22, 0.44, 0.615, 0.12, 0.16, 0.04);
+      // 원목 상판 & 전면 골드 엣지
+      pbox(C.woodWarm, 0, 0, 3.0, 0.1, 1.34, 0.82, 0, "std");
+      pbox(C.gold, 0, 0.68, 3.02, 0.04, 0.04, 0.85, 0, "plush");
+
+      // 좌측 구역: 치킨 박스 더미 + 오픈 치킨 박스 + 디핑 소스 + 보온 램프
+      pbox(C.peach, -1.1, -0.18, 0.44, 0.22, 0.38, 0.92, 0.08, "plush");
+      pbox(C.cream, -1.1, -0.18, 0.46, 0.05, 0.4, 1.12, 0.08, "plush");
+      pbox(C.pinkDeep, -1.1, -0.18, 0.47, 0.03, 0.1, 1.16, 0.08, "plush");
+      pbox(C.pink, -1.08, -0.18, 0.4, 0.2, 0.34, 1.17, -0.06, "plush");
+      pbox(C.butter, -1.08, -0.18, 0.42, 0.05, 0.36, 1.35, -0.06, "plush");
+
+      pbox(C.cream, -0.58, 0.14, 0.56, 0.2, 0.46, 0.92, 0, "std");
+      pbox(C.pinkDeep, -0.58, 0.36, 0.58, 0.05, 0.03, 1.07, 0, "plush");
+      emit("box", "plush", C.peach, -0.58, 1.18, -0.12, 0.56, 0.3, 0.04, 0, -0.45, 0);
+      for (const [cxp, czp, ccol] of [
+        [-0.7, 0.06, "#E6AF65"],
+        [-0.5, 0.08, "#D89C50"],
+        [-0.64, 0.22, "#E6AF65"],
+        [-0.46, 0.22, "#EBB971"],
+      ]) {
+        emit("ball", "plush", ccol, cxp, 1.14, czp, 0.16, 0.13, 0.16);
+        emit("pill", "plush", C.cream, cxp + 0.04, 1.2, czp + 0.02, 0.045, 0.09, 0.045, 0, 0, -0.55);
+      }
+      emit("cyl", "plush", C.butter, -0.94, 0.97, 0.34, 0.15, 0.1, 0.15);
+      emit("disc", "plush", "#F28B6B", -0.94, 1.025, 0.34, 0.12, 0.02, 0.12);
+      emit("cyl", "std", C.gold, -0.58, 1.24, -0.36, 0.06, 0.64, 0.06);
+      emit("dome", "std", C.pinkDeep, -0.58, 1.56, -0.06, 0.36, 0.2, 0.36, 0, 0.22, 0);
+      emit("ball", "glow", "#FFF3CF", -0.58, 1.5, -0.04, 0.16, 0.14, 0.16);
+
+      // 중앙 구역: 팝콘 스낵 버킷 + 소스 보틀 2종
+      emit("cyl", "plush", C.pink, 0.02, 1.08, 0.02, 0.34, 0.32, 0.34);
+      emit("cyl", "plush", C.cream, 0.02, 1.08, 0.02, 0.35, 0.09, 0.35);
+      for (const [pxp, pyp, pzp] of [[-0.06, 1.27, 0], [0.06, 1.29, 0.04], [0, 1.32, -0.04]]) {
+        emit("ball", "plush", "#FFF6DC", pxp + 0.02, pyp, pzp + 0.02, 0.13, 0.12, 0.13);
+      }
+      emit("cyl", "plush", "#F28B6B", 0.32, 1.04, 0.22, 0.1, 0.24, 0.1);
+      emit("cone", "plush", "#F28B6B", 0.32, 1.2, 0.22, 0.08, 0.09, 0.08);
+      emit("cyl", "plush", C.butter, 0.34, 1.04, -0.04, 0.1, 0.24, 0.1);
+      emit("cone", "plush", C.butter, 0.34, 1.2, -0.04, 0.08, 0.09, 0.08);
+
+      // 우측 구역: 유리 에이드 디스펜서 + 응원 에이드 컵 3잔
+      pbox(C.woodDeep, 0.98, -0.2, 0.48, 0.14, 0.44, 0.92, 0, "std");
+      emit("cyl", "glass", "#E6FAFF", 0.98, 1.28, -0.2, 0.4, 0.44, 0.4);
+      emit("cyl", "plush", C.mint, 0.98, 1.22, -0.2, 0.34, 0.32, 0.34);
+      emit("disc", "plush", C.butter, 0.98, 1.38, -0.14, 0.2, 0.03, 0.2, 0, 0.5, 0);
+      emit("cyl", "plush", C.gold, 0.98, 1.52, -0.2, 0.36, 0.06, 0.36);
+      emit("cyl", "std", C.gold, 0.98, 1.12, 0.03, 0.05, 0.1, 0.05, 0, Math.PI / 2, 0);
+
+      for (const [cxC, czC, cCol] of [
+        [0.62, 0.3, C.pink],
+        [0.92, 0.34, C.sky],
+        [1.22, 0.28, C.butter],
+      ]) {
+        emit("cyl", "glass", "#EFFAFF", cxC, 1.07, czC, 0.18, 0.3, 0.18);
+        emit("cyl", "plush", cCol, cxC, 1.04, czC, 0.15, 0.22, 0.15);
+        emit("dome", "glass", "#FFFFFF", cxC, 1.22, czC, 0.19, 0.11, 0.19);
+        emit("cyl", "plush", C.cream, cxC + 0.03, 1.34, czC, 0.035, 0.26, 0.035, 0, 0, -0.22);
+        emit("star", night ? "glow" : "plush", C.butter, cxC, 1.06, czC + 0.095, 0.1, 0.1, 0.04);
+      }
+
+      // 상단 기둥 + 스트라이프 캐노피 차양 + 야간 꼬마전구
+      for (const px of [-1.36, 1.36]) {
+        emit("cyl", "std", C.gold, px, 1.46, -0.52, 0.08, 1.08, 0.08);
+      }
+      pbox(C.plum, 0, -0.5, 2.86, 0.24, 0.12, 1.88, 0, "std");
+      emit("star", night ? "glow" : "plush", C.butter, 0, 2.2, -0.45, 0.26, 0.26, 0.09);
+      for (let s = 0; s < 7; s++) {
+        const sx = (s - 3) * 0.4;
+        emit("box", "plush", s % 2 === 0 ? C.peach : C.cream, sx, 1.9, 0.02, 0.4, 0.08, 1.12, 0, 0.24, 0);
+        emit("ball", "plush", s % 2 === 0 ? C.peach : C.cream, sx, 1.72, 0.56, 0.36, 0.18, 0.12);
+      }
+      for (const lx of [-1.42, 1.42]) {
+        emit("box", "std", C.pinkDeep, lx, 1.9, 0.02, 0.07, 0.1, 1.14, 0, 0.24, 0);
+      }
+      for (let i = 0; i < 5; i++) {
+        emit("ball", night ? "glow" : "plush", night ? "#FFF3CF" : C.cream, -1.0 + i * 0.5, 1.72, 0.44, 0.08, 0.08, 0.08);
+      }
+      return true;
+    }
+
+    // ── ⑦ 굿즈 판매대 (응원봉 · 팀 머플러 · 포토카드 오픈형 부스) ───────────
+    case "merch_stall": {
+      pshade(0, 0.04, 2.7, 1.5);
+      // 하단 카운터 & 전면 인셋 + 원목 상판
+      pbox(C.plum, 0, 0, 2.42, 0.08, 1.18, 0, 0, "std");
+      pbox(C.lavender, 0, 0, 2.34, 0.7, 1.12, 0.08, 0, "plush");
+      pbox(C.cream, 0, 0.56, 2.04, 0.5, 0.04, 0.16, 0, "std");
+      for (const [bx, bcol] of [[-0.6, C.pink], [0, C.butter], [0.6, C.sky]]) {
+        pbox(bcol, bx, 0.585, 0.46, 0.26, 0.02, 0.28, 0, "plush");
+      }
+      pbox(C.lavenderDeep, 0, -0.57, 2.04, 0.5, 0.03, 0.16, 0, "std");
+      pbox(C.woodWarm, 0, 0, 2.5, 0.08, 1.28, 0.78, 0, "std");
+
+      // 뒷면 페그보드 기둥 + 양면 마감 보드 + 상단 헤더 바
+      for (const px of [-1.14, 1.14]) {
+        pbox(C.woodDeep, px, -0.46, 0.12, 1.2, 0.14, 0.86, 0, "std");
+      }
+      pbox(C.lavenderDeep, 0, -0.48, 2.22, 1.08, 0.05, 0.9, 0, "std");
+      pbox(C.wall, 0, -0.43, 2.14, 1.0, 0.04, 0.94, 0, "plush");
+      pbox(C.plum, 0, -0.44, 2.46, 0.16, 0.18, 1.96, 0, "std");
+      pbox(C.gold, 0, -0.44, 2.5, 0.04, 0.2, 2.11, 0, "plush");
+      emit("box", lit, night ? "#FFF3CF" : C.cream, 0, 2.04, -0.34, 1.84, 0.06, 0.02);
+      emit("star", night ? "glow" : "plush", C.butter, 0, 2.04, -0.32, 0.22, 0.22, 0.06);
+
+      // 좌측 구역: 계단식 응원봉 거치대 + 응원봉 4종
+      pbox(C.cream, -0.7, 0.2, 0.66, 0.08, 0.24, 0.86, 0, "std");
+      pbox(C.lavender, -0.7, -0.06, 0.66, 0.18, 0.24, 0.86, 0, "std");
+      for (const [lxS, lzS, yBase, shape, sCol] of [
+        [-0.86, 0.2, 0.94, "heart", C.pink],
+        [-0.54, 0.2, 0.94, "star", C.sky],
+        [-0.86, -0.06, 1.04, "star", C.butter],
+        [-0.54, -0.06, 1.04, "ball", C.lavender],
+      ]) {
+        emit("cyl", "std", C.white, lxS, yBase + 0.16, lzS, 0.06, 0.32, 0.06);
+        emit("cyl", "plush", C.gold, lxS, yBase + 0.32, lzS, 0.085, 0.05, 0.085);
+        emit(shape, night ? "glow" : "plush", sCol, lxS, yBase + 0.44, lzS, 0.18, 0.18, 0.1);
+        emit("ring", "plush", C.cream, lxS, yBase + 0.44, lzS, 0.23, 0.23, 0.14);
+      }
+
+      // 우상단 구역: 골드 행거 봉 + 팀 머플러 3종 (줄무늬 + 술) & 우측 접힌 머플러 더미
+      emit("cyl", "std", C.gold, 0.56, 1.72, -0.32, 0.05, 1.02, 0.05, 0, 0, Math.PI / 2);
+      for (const [mx, mCol, sCol] of [
+        [0.24, C.pink, C.cream],
+        [0.56, C.sky, C.cream],
+        [0.88, C.lavender, C.butter],
+      ]) {
+        emit("cyl", "plush", mCol, mx, 1.72, -0.32, 0.09, 0.24, 0.09, 0, 0, Math.PI / 2);
+        pbox(mCol, mx, -0.3, 0.22, 0.54, 0.06, 1.18, 0, "plush");
+        pbox(sCol, mx, -0.265, 0.225, 0.1, 0.02, 1.28, 0, "plush");
+        for (const fx of [-0.07, 0, 0.07]) {
+          emit("pill", "plush", sCol, mx + fx, 1.13, -0.3, 0.035, 0.1, 0.035);
+        }
+      }
+      for (const [i, col] of [[0, C.sky], [1, C.pink], [2, C.butter]]) {
+        pbox(col, 0.88, -0.02, 0.48, 0.08, 0.34, 0.86 + i * 0.08, i * 0.06, "plush");
+      }
+
+      // 중앙 구역: 아크릴 포토카드 스탠드 (2줄 × 3장 = 6종) + 슬리브 트레이
+      pbox(C.plum, 0.08, 0.2, 0.74, 0.06, 0.38, 0.86, 0, "std");
+      emit("box", "glass", "#E8F6FF", 0.08, 1.1, 0.12, 0.72, 0.42, 0.04, 0, -0.32, 0);
+      const cardCols = [C.pink, C.sky, C.butter, C.mint, C.lavender, C.peach];
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 3; col++) {
+          const cxK = -0.14 + col * 0.22;
+          const cyK = 1.0 + row * 0.22;
+          const czK = 0.2 - row * 0.07;
+          const cardHex = cardCols[row * 3 + col];
+          emit("box", "plush", C.cream, cxK, cyK, czK, 0.16, 0.2, 0.025, 0, -0.32, 0);
+          emit("box", "plush", cardHex, cxK, cyK + 0.01, czK + 0.014, 0.12, 0.14, 0.012, 0, -0.32, 0);
+          emit("ball", "plush", C.white, cxK, cyK + 0.02, czK + 0.022, 0.065, 0.07, 0.016);
+        }
+      }
+      pbox(C.cream, 0.86, 0.36, 0.34, 0.06, 0.26, 0.86, 0, "std");
+      pbox(C.lavender, 0.86, 0.36, 0.2, 0.04, 0.16, 0.92, 0.12, "plush");
+      return true;
+    }
+
+    // ── ⑧ 선수 사인 벽 (벽 밀착 두께 0.3 · 사인 액자 · 하트/별 스티커) ───────
+    case "signature_wall": {
+      pshade(0, 0.01, 3.0, 0.28);
+      // 벽에 붙는 면(-Z = -0.15) ~ 앞쪽 펜 선반 끝(+Z <= +0.14), 전체 두께 0.30 이내 유지
+      pbox(C.plum, 0, -0.04, 2.94, 0.16, 0.22, 0, 0, "std");
+      pbox(C.woodDeep, 0, -0.07, 2.98, 2.06, 0.16, 0.16, 0, "std");
+      pbox("#F6EBDD", 0, -0.02, 2.74, 1.84, 0.06, 0.27, 0, "plush");
+      pbox(C.lavenderDeep, 0, -0.06, 2.98, 0.08, 0.18, 2.22, 0, "plush");
+      // 상단 갤러리 조명 바 & 중앙 별 장식
+      pbox(C.plum, 0, 0.01, 1.64, 0.06, 0.14, 2.27, 0, "std");
+      for (const lx of [-0.58, 0, 0.58]) {
+        emit("box", night ? "glow" : "std", night ? "#FFF6DC" : C.cream, lx, 2.26, 0.06, 0.24, 0.03, 0.05);
+      }
+      emit("star", night ? "glow" : "plush", C.butter, 0, 2.3, 0.085, 0.2, 0.2, 0.05);
+
+      // 선수 사인 액자 5종 (기하학 사인 선 스트로크 — 글자 없음)
+      const plaques = [
+        [-0.9, 1.72, C.gold, 0.54, 0.44],
+        [0, 1.76, C.pinkDeep, 0.64, 0.48],
+        [0.9, 1.72, C.skyDeep, 0.54, 0.44],
+        [-0.52, 1.02, C.lavenderDeep, 0.58, 0.44],
+        [0.52, 1.02, C.mintDeep, 0.58, 0.44],
+      ];
+      for (const [fx, fy, fCol, fw, fh] of plaques) {
+        emit("box", "std", fCol, fx, fy, 0.02, fw, fh, 0.035);
+        emit("box", "plush", C.white, fx, fy, 0.04, fw - 0.1, fh - 0.1, 0.015);
+        emit("box", "std", C.ink, fx - 0.06, fy + 0.04, 0.052, fw * 0.42, 0.024, 0.01, 0, 0, 0.16);
+        emit("box", "std", C.ink, fx + 0.02, fy - 0.02, 0.052, fw * 0.48, 0.022, 0.01, 0, 0, -0.14);
+        emit("box", "std", C.plum, fx + 0.04, fy - 0.09, 0.052, fw * 0.34, 0.018, 0.01, 0, 0, 0.08);
+        emit("ball", "plush", fCol, fx + fw * 0.26, fy - fh * 0.22, 0.054, 0.06, 0.06, 0.018);
+      }
+
+      // 팬 하트 스티커 · 별 스티커 · 메모지
+      for (const [hx, hy, hCol, rotZ] of [
+        [-1.16, 1.32, C.pink, 0.2],
+        [-1.02, 1.18, C.pinkDeep, -0.18],
+        [-0.36, 1.42, C.peach, 0.14],
+        [0.36, 1.4, C.lavender, -0.22],
+        [1.14, 1.32, C.pink, -0.15],
+        [1.04, 1.14, C.pinkDeep, 0.24],
+        [0, 0.72, C.pink, 0.08],
+      ]) {
+        emit("heart", "plush", hCol, hx, hy, 0.032, 0.16, 0.16, 0.035, 0, 0, rotZ);
+      }
+      for (const [sx, sy, sCol] of [
+        [-1.16, 0.72, C.butter],
+        [-0.4, 2.02, C.mint],
+        [0.42, 2.0, C.sky],
+        [1.14, 0.72, C.butter],
+      ]) {
+        emit("star", night ? "glow" : "plush", sCol, sx, sy, 0.032, 0.15, 0.15, 0.035);
+      }
+      for (const [nx, ny, nCol, rz] of [[-1.08, 0.94, C.butter, 0.12], [1.06, 0.92, C.mint, -0.12]]) {
+        emit("box", "plush", nCol, nx, ny, 0.025, 0.18, 0.18, 0.015, 0, 0, rz);
+      }
+
+      // 하단 슬림 마커 선반 & 사인펜 3종 (앞쪽 끝 z <= +0.135)
+      pbox(C.woodWarm, 0, 0.06, 1.24, 0.06, 0.14, 0.4, 0, "std");
+      pbox(C.gold, 0, 0.12, 1.24, 0.07, 0.02, 0.42, 0, "plush");
+      for (const [mx, mCol] of [[-0.3, C.pinkDeep], [0, C.skyDeep], [0.3, C.mintDeep]]) {
+        emit("pill", "plush", mCol, mx, 0.475, 0.06, 0.04, 0.18, 0.04, 0, 0, Math.PI / 2);
+      }
+      return true;
+    }
+
+    // ── ⑨ 하이라이트 대형 TV + 앞 빈백 2개 (폭 약 3.5) ───────────────────
+    case "highlight_tv": {
+      pshade(0, 0.12, 3.62, 2.52);
+      // 라운지 파스텔 러그
+      pbox("#E9DFF5", 0, 0.12, 3.44, 0.026, 2.32, 0, 0, "plush");
+      pbox(C.cream, 0, 0.12, 3.16, 0.03, 2.04, 0, 0, "plush");
+      for (const rx of [-1.62, 1.62]) {
+        pbox(rx < 0 ? C.pink : C.sky, rx, 0.12, 0.12, 0.034, 1.9, 0, 0, "plush");
+      }
+
+      // 뒤쪽 미디어 수납장 + 대형 하이라이트 TV (lz = -0.82, 정면 +Z)
+      pbox(C.woodDeep, 0, -0.82, 2.96, 0.08, 0.62, 0.02, 0, "std");
+      pbox(C.cream, 0, -0.82, 2.9, 0.34, 0.58, 0.1, 0, "std");
+      pbox(C.woodWarm, 0, -0.82, 3.04, 0.06, 0.66, 0.44, 0, "std");
+      for (const dx of [-0.82, 0.82]) {
+        pbox(C.wall, dx, -0.52, 0.96, 0.24, 0.03, 0.15, 0, "plush");
+        pbox(C.gold, dx, -0.5, 0.3, 0.04, 0.03, 0.25, 0, "plush");
+      }
+      pbox(C.plum, 0, -0.54, 0.56, 0.1, 0.34, 0.16, 0, "std");
+      emit("ball", "glow", C.mint, -0.18, 0.21, -0.36, 0.045, 0.045, 0.02);
+      emit("ball", "glow", C.pink, -0.09, 0.21, -0.36, 0.045, 0.045, 0.02);
+
+      for (const lx of [-0.72, 0.72]) {
+        pbox(C.plum, lx, -0.82, 0.14, 0.22, 0.26, 0.5, 0, "std");
+      }
+      pbox(C.plum, 0, -0.82, 3.28, 1.52, 0.14, 0.68, 0, "std");
+      // 뒷면 마감 패널 + 야간 백라이트 바
+      pbox(C.lavenderDeep, 0, -0.9, 2.76, 1.12, 0.03, 0.88, 0, "std");
+      emit("box", night ? "glow" : "std", night ? "#DFC4FF" : C.lavender, 0, 1.44, -0.92, 2.36, 0.08, 0.03);
+      // 상단 리플레이 캠 바 & 별 장식 (height ~2.30)
+      pbox(C.plum, 0, -0.81, 0.46, 0.07, 0.14, 2.2, 0, "std");
+      emit("star", night ? "glow" : "plush", C.butter, 0, 2.24, -0.73, 0.18, 0.18, 0.06);
+
+      // 하이라이트 TV 화면 (순수 기하학 경기 연출 그래픽)
+      pbox("#463C63", 0, -0.74, 3.06, 1.32, 0.03, 0.78, 0, "std");
+      emit("box", "plush", C.pink, -0.78, 1.44, -0.718, 1.18, 0.32, 0.02, 0, 0, 0.18);
+      emit("box", "plush", C.sky, 0.78, 1.44, -0.718, 1.18, 0.32, 0.02, 0, 0, -0.18);
+      emit("ring", night ? "glow" : "plush", "#FFF8E6", 0, 1.44, -0.715, 0.86, 0.86, 0.06);
+      emit("star", "glow", C.butter, 0, 1.44, -0.708, 0.56, 0.56, 0.05);
+      // 상단 스코어 HUD & 라이브 점, 하단 타임라인 바
+      emit("box", "plush", C.pinkDeep, -0.58, 1.94, -0.716, 0.9, 0.09, 0.02);
+      emit("box", "plush", C.skyDeep, 0.58, 1.94, -0.716, 0.9, 0.09, 0.02);
+      emit("box", "glow", C.butter, 0, 1.94, -0.712, 0.14, 0.14, 0.025, 0, 0, Math.PI / 4);
+      emit("ball", "glow", "#F48CA8", -1.28, 1.94, -0.712, 0.09, 0.09, 0.03);
+      emit("box", "std", C.cream, 0, 0.94, -0.716, 2.54, 0.06, 0.02);
+      emit("box", night ? "glow" : "plush", C.mint, -0.45, 0.94, -0.71, 1.56, 0.065, 0.025);
+      emit("ball", "glow", C.butter, 0.34, 0.94, -0.704, 0.11, 0.11, 0.03);
+
+      // 앞쪽 폭신한 빈백 2개 (TV 방향 -Z를 바라보며 비스듬히 안쪽을 향함)
+      for (const [bx, bCol, sCol, pCol, aim] of [
+        [-0.88, C.pink, C.pinkDeep, C.butter, -0.38],
+        [0.88, C.sky, C.skyDeep, C.lavender, 0.38],
+      ]) {
+        const bSin = Math.sin(aim);
+        const bCos = Math.cos(aim);
+        pshade(bx, 0.66, 1.24, 1.24);
+        emit("dome", "plush", bCol, bx, 0.24, 0.66, 1.04, 0.52, 1.04, aim);
+        emit("ball", "plush", sCol, bx, 0.26, 0.66, 0.98, 0.4, 0.98, aim);
+        // 등받이 볼스터 로브 (뒤쪽 +Z 방향으로 볼록하게)
+        emit("ball", "plush", bCol, bx + bSin * 0.2, 0.48, 0.66 + bCos * 0.2, 0.78, 0.62, 0.58, aim, -0.22, 0);
+        emit("ball", "plush", bCol, bx + bSin * 0.24, 0.78, 0.66 + bCos * 0.24, 0.24, 0.18, 0.24, aim);
+        // 좌석 크림 방석 & 미니 쿠션
+        emit("dome", "plush", C.cream, bx - bSin * 0.12, 0.34, 0.66 - bCos * 0.12, 0.66, 0.2, 0.6, aim);
+        emit("box", "plush", pCol, bx - bSin * 0.04, 0.46, 0.66 - bCos * 0.04, 0.36, 0.22, 0.14, aim, 0.35, 0.14);
+      }
+      // 빈백 사이 미니 푸프 트레이 + 팝콘 컵
+      emit("cyl", "plush", C.cream, 0, 0.11, 0.72, 0.42, 0.22, 0.42);
+      emit("disc", "plush", C.woodWarm, 0, 0.23, 0.72, 0.36, 0.03, 0.36);
+      emit("cyl", "plush", C.pink, 0, 0.32, 0.72, 0.15, 0.16, 0.15);
+      emit("ball", "plush", "#FFF6DC", 0, 0.42, 0.72, 0.14, 0.1, 0.14);
+      return true;
+    }
+
+    // ── ⑩ 프로층 벽 장식 1: 팀 깃발 줄 (length · colors 인자 지원, -Z 벽 부착) ──
+    case "pennant_string": {
+      const len = Math.max(1.6, Math.min(14, Number(opts.length) || 4.8));
+      const defaultCols = [C.pink, C.sky, C.butter, C.mint, C.lavender];
+      const rawCols = Array.isArray(opts.colors) && opts.colors.length ? opts.colors : defaultCols;
+      const cols = rawCols.map((c, idx) => normHex(c, defaultCols[idx % defaultCols.length]));
+      const span = len - 0.16;
+      const sag = Math.min(0.38, 0.16 + len * 0.024);
+      const cordY = (t) => 2.52 - sag * 4 * t * (1 - t);
+
+      // 양쪽 벽 고정 황동 못 (lz = -0.11 벽 밀착)
+      for (const px of [-span / 2, span / 2]) {
+        emit("cyl", "std", C.gold, px, 2.52, -0.05, 0.12, 0.12, 0.12, 0, Math.PI / 2, 0);
+        emit("ball", "plush", C.cream, px, 2.52, 0.04, 0.14, 0.14, 0.14);
+      }
+
+      // 포물선 줄 세그먼트
+      const segN = Math.max(8, Math.round(len * 2.2));
+      for (let i = 0; i < segN; i++) {
+        const t0 = i / segN;
+        const t1 = (i + 1) / segN;
+        const x0 = (t0 - 0.5) * span;
+        const x1 = (t1 - 0.5) * span;
+        const y0 = cordY(t0);
+        const y1 = cordY(t1);
+        const mx = (x0 + x1) / 2;
+        const my = (y0 + y1) / 2;
+        const segLen = Math.hypot(x1 - x0, y1 - y0) + 0.02;
+        const ang = Math.atan2(y1 - y0, x1 - x0);
+        emit("box", "std", C.cream, mx, my, 0.03, segLen, 0.035, 0.035, 0, 0, ang);
+      }
+
+      // 삼각 페넌트 깃발 + 꼬마전구
+      const flagCount = Math.max(3, Math.round(len / 0.56));
+      for (let i = 0; i < flagCount; i++) {
+        const t = (i + 0.5) / flagCount;
+        const fx = (t - 0.5) * span;
+        const fy = cordY(t);
+        const fCol = cols[i % cols.length];
+        emit("box", "plush", C.cream, fx, fy - 0.015, 0.04, 0.26, 0.045, 0.04);
+        emit("box", "plush", fCol, fx, fy - 0.1, 0.045, 0.24, 0.14, 0.035);
+        emit("cone", "plush", fCol, fx, fy - 0.29, 0.045, 0.26, 0.26, 0.04, 0, 0, Math.PI);
+        emit("star", "plush", C.cream, fx, fy - 0.14, 0.068, 0.11, 0.11, 0.02);
+      }
+      for (let i = 0; i <= flagCount; i++) {
+        const t = i / flagCount;
+        const bx = (t - 0.5) * span;
+        const by = cordY(t);
+        emit("ball", night ? "glow" : "plush", night ? "#FFF3CF" : C.cream, bx, by - 0.04, 0.06, 0.08, 0.09, 0.08);
+      }
+      return true;
+    }
+
+    // ── ⑪ 프로층 벽 장식 2: 대회 포스터 액자 (variant 0~2, -Z 벽 부착) ──────
+    case "tourney_poster": {
+      const variant = ((Math.floor(Number(opts.variant) || 0) % 3) + 3) % 3;
+      const frameCols = [C.gold, C.plum, C.lavenderDeep];
+      // 뒷면 클리트(-0.10) + 입체 프레임 + 크림 매트 + 상단 액자 조명
+      pbox(C.plum, 0, -0.07, 0.88, 0.14, 0.06, 2.26, 0, "std");
+      pbox(frameCols[variant], 0, -0.025, 1.24, 1.16, 0.07, 1.44, 0, "std");
+      pbox(C.cream, 0, 0.015, 1.08, 1.0, 0.02, 1.52, 0, "plush");
+      pbox(C.gold, 0, 0.02, 0.42, 0.05, 0.12, 2.59, 0, "std");
+      emit("box", lit, night ? "#FFF6DC" : C.cream, 0, 2.61, 0.07, 0.36, 0.035, 0.05);
+
+      if (variant === 0) {
+        // 0: 챔피언 컵 포스터
+        pbox("#736399", 0, 0.03, 0.92, 0.84, 0.02, 1.6, 0, "std");
+        emit("ring", night ? "glow" : "plush", "#FFF3CF", 0, 2.05, 0.05, 0.68, 0.68, 0.045);
+        emit("cyl", "std", C.plum, 0, 1.79, 0.054, 0.28, 0.08, 0.05);
+        emit("cyl", "plush", C.gold, 0, 1.89, 0.054, 0.1, 0.14, 0.045);
+        emit("box", "plush", C.butter, 0, 2.04, 0.055, 0.3, 0.22, 0.05);
+        emit("box", "plush", "#FFF8E6", -0.06, 2.05, 0.066, 0.06, 0.16, 0.03);
+        emit("ring", "plush", C.gold, -0.2, 2.05, 0.055, 0.14, 0.14, 0.035);
+        emit("ring", "plush", C.gold, 0.2, 2.05, 0.055, 0.14, 0.14, 0.035);
+        emit("star", night ? "glow" : "plush", C.butter, 0, 2.23, 0.062, 0.22, 0.22, 0.035);
+        emit("box", "plush", C.gold, 0, 1.69, 0.05, 0.66, 0.06, 0.025);
+      } else if (variant === 1) {
+        // 1: 라이벌 VS 대결 포스터
+        pbox(C.pinkDeep, -0.23, 0.03, 0.46, 0.84, 0.02, 1.6, 0, "plush");
+        pbox(C.skyDeep, 0.23, 0.03, 0.46, 0.84, 0.02, 1.6, 0, "plush");
+        emit("box", "plush", C.cream, 0, 2.02, 0.046, 0.12, 0.86, 0.02, 0, 0, -0.32);
+        emit("heart", "plush", C.cream, -0.25, 2.08, 0.05, 0.2, 0.2, 0.025);
+        emit("star", "plush", C.cream, 0.25, 2.08, 0.05, 0.2, 0.2, 0.025);
+        emit("star", night ? "glow" : "plush", C.butter, 0, 2.02, 0.06, 0.34, 0.34, 0.035);
+        emit("box", "plush", C.cream, -0.23, 1.72, 0.048, 0.28, 0.06, 0.02);
+        emit("box", "plush", C.cream, 0.23, 1.72, 0.048, 0.28, 0.06, 0.02);
+      } else {
+        // 2: 별빛 파이널 오로라 포스터
+        pbox("#63578C", 0, 0.03, 0.92, 0.84, 0.02, 1.6, 0, "std");
+        emit("arch", "plush", C.mint, 0, 1.9, 0.048, 0.76, 0.58, 0.045);
+        emit("arch", "plush", C.pink, 0, 1.98, 0.052, 0.58, 0.44, 0.045);
+        emit("ring", "plush", C.gold, -0.22, 2.24, 0.055, 0.24, 0.24, 0.035);
+        emit("star", night ? "glow" : "plush", C.butter, 0.14, 2.24, 0.06, 0.22, 0.22, 0.035);
+        emit("star", night ? "glow" : "plush", C.butter, -0.02, 2.04, 0.06, 0.17, 0.17, 0.035);
+        emit("star", night ? "glow" : "plush", C.cream, 0.24, 1.96, 0.06, 0.14, 0.14, 0.035);
+        emit("box", "plush", C.lavender, 0, 1.73, 0.05, 0.8, 0.12, 0.025);
+        emit("box", "plush", C.gold, 0, 1.68, 0.055, 0.64, 0.045, 0.025);
+      }
+      return true;
+    }
+
+    // ── ⑫ 프로층 벽 장식 3: 가로형 스폰서 현수막 (width · color 인자, -Z 벽) ──
+    case "sponsor_banner": {
+      const bw = Math.max(2.2, Math.min(8.0, Number(opts.width) || 4.2));
+      const cObj = typeof opts.color === "object" && opts.color ? opts.color : null;
+      const bodyCol = normHex(cObj ? cObj.body : opts.color, C.lavenderDeep);
+      const subCol = normHex(cObj?.sub, C.pinkDeep);
+      const trimCol = normHex(cObj?.trim, C.gold);
+
+      // 벽 브래킷(-0.11) + 상하 텐션 봉 + 금색 봉 끝 장식
+      for (const bx of [-bw * 0.36, bw * 0.36]) {
+        for (const by of [1.72, 2.54]) {
+          pbox(C.plum, bx, -0.075, 0.14, 0.1, 0.07, by - 0.05, 0, "std");
+        }
+      }
+      for (const ryRod of [1.72, 2.54]) {
+        emit("cyl", "std", C.plum, 0, ryRod, 0.01, 0.08, bw + 0.18, 0.08, 0, 0, Math.PI / 2);
+        for (const ex of [-(bw / 2 + 0.09), bw / 2 + 0.09]) {
+          emit("ball", "plush", trimCol, ex, ryRod, 0.01, 0.13, 0.13, 0.13);
+        }
+      }
+      emit("box", lit, night ? "#FFF6DC" : C.cream, 0, 2.59, 0.04, bw * 0.72, 0.04, 0.04);
+
+      // 가로 현수막 천 + 양쪽 팀 컬러 날개 + 상하 트림 라인
+      pbox(C.cream, 0, 0.01, bw, 0.76, 0.04, 1.75, 0, "plush");
+      const wingW = bw * 0.18;
+      pbox(bodyCol, -(bw / 2 - wingW / 2), 0.02, wingW, 0.76, 0.03, 1.75, 0, "plush");
+      pbox(subCol, bw / 2 - wingW / 2, 0.02, wingW, 0.76, 0.03, 1.75, 0, "plush");
+      pbox(trimCol, 0, 0.025, bw - 0.08, 0.05, 0.03, 2.43, 0, "plush");
+      pbox(trimCol, 0, 0.025, bw - 0.08, 0.05, 0.03, 1.78, 0, "plush");
+
+      // 스폰서 기하학 심볼 3종 (좌: 테크 링·다이아 / 중앙: 리그 방패·별 / 우: 에너지 하트·불꽃)
+      const lxLeft = -bw * 0.25;
+      emit("disc", "plush", C.skyDeep, lxLeft, 2.13, 0.04, 0.42, 0.03, 0.42, 0, Math.PI / 2, 0);
+      emit("ring", "plush", C.cream, lxLeft, 2.13, 0.055, 0.34, 0.34, 0.03);
+      emit("box", "plush", C.mint, lxLeft, 2.13, 0.056, 0.16, 0.16, 0.03, 0, 0, Math.PI / 4);
+
+      emit("box", "plush", trimCol, -0.44, 2.13, 0.042, 0.34, 0.08, 0.02, 0, 0, 0.18);
+      emit("box", "plush", trimCol, 0.44, 2.13, 0.042, 0.34, 0.08, 0.02, 0, 0, -0.18);
+      emit("box", "std", C.plum, 0, 2.13, 0.042, 0.44, 0.48, 0.03);
+      emit("box", "plush", bodyCol, 0, 2.13, 0.052, 0.34, 0.38, 0.02);
+      emit("star", night ? "glow" : "plush", C.butter, 0, 2.14, 0.062, 0.24, 0.24, 0.03);
+
+      const lxRight = bw * 0.25;
+      emit("disc", "plush", subCol, lxRight, 2.13, 0.04, 0.42, 0.03, 0.42, 0, Math.PI / 2, 0);
+      emit("ring", "plush", C.cream, lxRight, 2.13, 0.055, 0.34, 0.34, 0.03);
+      emit("heart", "plush", C.butter, lxRight, 2.12, 0.058, 0.22, 0.22, 0.03);
+      return true;
+    }
+
+    // ── ⑬ 프로층 벽 장식 4: 벽 네온 띠 (낮 매트 · 밤 발광, length·color 인자) ─
+    case "neon_strip": {
+      const len = Math.max(1.2, Math.min(12.0, Number(opts.length) || 4.4));
+      const primaryCol = normHex(opts.color, night ? "#DFC4FF" : C.lavender);
+      const subCol = normHex(opts.subColor, night ? "#FFB8DA" : C.pink);
+      const neonMat = night ? "glow" : "plush";
+
+      // 벽 부착 레일 (-0.08 ~ 0.00)
+      pbox(C.plum, 0, -0.04, len, 0.12, 0.08, 2.38, 0, "std");
+      pbox(C.plum, 0, -0.04, len * 0.74, 0.095, 0.07, 2.17, 0, "std");
+
+      // 상단 메인 네온 바 + 양 끝 캡
+      emit("box", neonMat, primaryCol, 0, 2.44, 0.025, len - 0.14, 0.095, 0.06);
+      for (const side of [-1, 1]) {
+        emit("ball", neonMat, primaryCol, side * (len / 2 - 0.07), 2.44, 0.025, 0.098, 0.098, 0.062);
+        pbox(C.gold, side * (len / 2 - 0.03), 0.01, 0.08, 0.15, 0.08, 2.365, 0, "std");
+      }
+
+      // 하단 보조 네온 바 + 캡
+      emit("box", neonMat, subCol, 0, 2.22, 0.022, len * 0.72, 0.07, 0.055);
+      for (const side of [-1, 1]) {
+        emit("ball", neonMat, subCol, side * (len * 0.36), 2.22, 0.022, 0.072, 0.072, 0.056);
+        pbox(C.gold, side * (len * 0.36 + 0.03), 0.01, 0.06, 0.115, 0.07, 2.16, 0, "std");
+      }
+
+      // 중앙 별 노드 & 쉐브론 포인트
+      emit("box", "std", C.plum, 0, 2.44, 0.042, 0.28, 0.28, 0.03, 0, 0, Math.PI / 4);
+      emit("star", neonMat, night ? "#FFF3CF" : C.butter, 0, 2.44, 0.058, 0.25, 0.25, 0.048);
+      for (const side of [-1, 1]) {
+        emit("box", neonMat, subCol, side * Math.min(len * 0.24, 0.96), 2.33, 0.035, 0.18, 0.048, 0.032, 0, 0, side * 0.45);
+      }
+      return true;
+    }
+
+    default:
+      return false;
+  }
+}
+
+// ── e스포츠 팀 장비 3종 (Lv.1~3) + 팀 우승 깃발·배너 3D 모델 ─────────────────
+export const TEAM_GEAR_CATALOG = [
+  {
+    id: "keyboard",
+    name: "키보드·마우스",
+    maxLevel: 3,
+    w: 0.96,
+    d: 0.46,
+    height: 0.2,
+    surface: "desk",
+    desc: "팀 컬러 데스크매트·커스텀 키보드·마우스 세트 (Lv.1~3)",
+  },
+  {
+    id: "headset",
+    name: "게이밍 헤드셋",
+    maxLevel: 3,
+    w: 0.44,
+    d: 0.44,
+    height: 0.72,
+    surface: "desk",
+    desc: "팀 컬러 게이밍 헤드셋과 전용 거치대 (Lv.1~3)",
+  },
+  {
+    id: "chair",
+    name: "게이밍 의자",
+    maxLevel: 3,
+    w: 1.05,
+    d: 1.05,
+    height: 1.52,
+    surface: "floor",
+    desc: "팀 컬러 프로 버킷 게이밍 체어 (Lv.1~3)",
+  },
+];
+
+export const TEAM_GEAR_BY_ID = new Map(TEAM_GEAR_CATALOG.map((g) => [g.id, g]));
+
+const DEFAULT_TEAM_COLOR = Object.freeze({ body: "#B9A6E0", sub: "#8F7BC0", trim: "#FFF3CF" });
+
+function normHex(hex, fallback) {
+  const s = String(hex || "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) && parseInt(s.slice(1), 16) > 0 ? s : fallback;
+}
+
+function normTeamColor(color) {
+  if (!color || typeof color !== "object") return DEFAULT_TEAM_COLOR;
+  return {
+    body: normHex(color.body, DEFAULT_TEAM_COLOR.body),
+    sub: normHex(color.sub, DEFAULT_TEAM_COLOR.sub),
+    trim: normHex(color.trim, DEFAULT_TEAM_COLOR.trim),
+  };
+}
+
+function isDarkHex(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return r * 0.299 + g * 0.587 + b * 0.114 < 130;
+}
+
+/**
+ * 3층 아레나 우리 팀 5석 책상 위·바닥 장비 모델 (gearId: keyboard / headset / chair, level: 1~3).
+ * ry=0 은 정면(+Z). 아레나 좌측 우리 팀(cx-3.1/+X 대면)은 책상 장비 ry=-Math.PI/2, 의자 ry=Math.PI/2 권장.
+ */
+export function drawTeamGear(
+  b,
+  gearId,
+  level,
+  cx,
+  cz,
+  ry = 0,
+  { color = null, night = false, y = 0, pick = null } = {},
+) {
+  const rawLv = Math.floor(Number(level) || 0);
+  if (rawLv < 1) return false;
+  const lv = Math.min(3, rawLv);
+  const C = RANK_PALETTE;
+  const tc = normTeamColor(color);
+  const baseY = Number.isFinite(Number(y)) ? Number(y) : 0;
+  const ledCol = isDarkHex(tc.trim) ? "#FFF3CF" : tc.trim;
+  const accentMat = night || lv >= 2 ? "glow" : "plush";
+  const { emit, pbox, pshade } = makePropEmitter(b, cx, cz, ry, pick, baseY);
+
+  switch (gearId) {
+    // ── ① 키보드·마우스 (책상 위 y=baseY 기준) ─────────────────────────────
+    case "keyboard": {
+      if (lv === 1) {
+        // Lv.1: 콤팩트 팀 매트 + 크림 텐키리스 키보드 + 둥근 마우스
+        pbox(tc.body, 0, 0.01, 0.88, 0.014, 0.4, 0, 0, "plush");
+        pbox(C.cream, -0.11, -0.02, 0.5, 0.036, 0.2, 0.014, 0, "std");
+        pbox(tc.sub, -0.31, -0.07, 0.05, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(C.white, -0.09, -0.07, 0.35, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(C.white, -0.11, -0.02, 0.44, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(C.white, -0.27, 0.03, 0.1, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(tc.trim, -0.11, 0.03, 0.18, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(C.white, 0.05, 0.03, 0.1, 0.02, 0.038, 0.05, 0, "plush");
+        emit("ball", "plush", tc.body, 0.28, 0.042, 0.01, 0.11, 0.055, 0.17);
+        emit("box", "std", C.plum, 0.28, 0.068, -0.03, 0.022, 0.022, 0.035);
+        return true;
+      }
+
+      // Lv.2~3: 대형 풀매트 + 커스텀 프레임 키보드 + 손목 받침대 + 무선 프로 마우스 + 충전 독
+      if (lv >= 3) {
+        pbox(ledCol, 0, 0.01, 0.99, 0.01, 0.48, 0, 0, "glow");
+      }
+      pbox(tc.sub, 0, 0.01, 0.95, 0.014, 0.45, 0.002, 0, "plush");
+      pbox(tc.body, 0, 0.01, 0.89, 0.018, 0.39, 0.004, 0, "plush");
+      pbox(tc.trim, -0.39, 0.01, 0.045, 0.02, 0.39, 0.004, 0, "plush");
+
+      // 커스텀 키보드 본체 & 측면 발광 엣지 바
+      const kbBody = lv >= 3 ? C.plum : tc.sub;
+      pbox(kbBody, -0.11, -0.03, 0.54, 0.044, 0.22, 0.02, 0, "std");
+      if (lv >= 3) {
+        pbox(C.gold, -0.11, -0.03, 0.556, 0.018, 0.232, 0.026, 0, "plush");
+        pbox(ledCol, -0.11, -0.145, 0.52, 0.02, 0.02, 0.03, 0, "glow");
+      }
+      pbox(ledCol, -0.386, -0.03, 0.022, 0.026, 0.19, 0.028, 0, "glow");
+      pbox(ledCol, 0.166, -0.03, 0.022, 0.026, 0.19, 0.028, 0, "glow");
+
+      // 키캡 & WASD/스페이스 포인트
+      pbox(tc.trim, -0.32, -0.085, 0.048, 0.024, 0.04, 0.064, 0, "plush");
+      pbox(C.white, -0.08, -0.085, 0.39, 0.024, 0.04, 0.064, 0, "plush");
+      pbox(C.white, -0.33, -0.03, 0.035, 0.024, 0.044, 0.064, 0, "plush");
+      pbox(tc.trim, -0.25, -0.03, 0.095, 0.026, 0.046, 0.064, 0, "plush");
+      pbox(C.white, -0.03, -0.03, 0.3, 0.024, 0.044, 0.064, 0, "plush");
+      pbox(C.white, -0.29, 0.025, 0.12, 0.024, 0.04, 0.064, 0, "plush");
+      pbox(tc.trim, -0.11, 0.025, 0.19, 0.026, 0.042, 0.064, 0, "plush");
+      pbox(C.white, 0.07, 0.025, 0.12, 0.024, 0.04, 0.064, 0, "plush");
+
+      // 폭신한 손목 받침대
+      emit("pill", "plush", tc.sub, -0.11, 0.04, 0.135, 0.085, 0.48, 0.085, 0, 0, Math.PI / 2);
+
+      // 무선 프로 마우스 & 충전 독
+      emit("ball", "plush", tc.body, 0.29, 0.052, 0.05, 0.125, 0.06, 0.185);
+      emit("box", "glow", ledCol, 0.29, 0.078, 0.085, 0.034, 0.014, 0.045);
+      emit("box", "std", C.plum, 0.29, 0.08, 0.0, 0.024, 0.022, 0.036);
+      pbox(C.plum, 0.29, -0.13, 0.1, 0.042, 0.085, 0.02, 0, "std");
+      pbox(ledCol, 0.29, -0.095, 0.07, 0.014, 0.02, 0.026, 0, "glow");
+
+      if (lv >= 3) {
+        // Lv.3 전용: 손목받침 황금 별 배지 + 코일 항공 케이블 + 미니 매크로 패드 + 독 후광 링
+        emit("star", "glow", C.butter, -0.11, 0.07, 0.135, 0.06, 0.06, 0.025);
+        for (let i = 0; i < 4; i++) {
+          emit("cyl", "plush", tc.trim, -0.21 + i * 0.04, 0.04, -0.185, 0.028, 0.034, 0.028, 0, 0, Math.PI / 2);
+        }
+        emit("cyl", "std", C.gold, -0.02, 0.04, -0.185, 0.034, 0.08, 0.034, 0, 0, Math.PI / 2);
+        pbox(C.plum, -0.425, 0.02, 0.09, 0.04, 0.145, 0.02, 0, "std");
+        const macCols = [C.pink, C.butter, C.mint, C.sky];
+        for (let i = 0; i < 4; i++) {
+          const mx = -0.445 + (i % 2) * 0.04;
+          const mz = -0.015 + Math.floor(i / 2) * 0.055;
+          pbox(macCols[i], mx, mz, 0.028, 0.02, 0.032, 0.06, 0, "glow");
+        }
+        emit("ring", "glow", ledCol, 0.29, 0.03, -0.13, 0.14, 0.14, 0.08, 0, Math.PI / 2);
+      }
+      return true;
+    }
+
+    // ── ② 게이밍 헤드셋 거치대 (책상 위 y=baseY 기준) ──────────────────────
+    case "headset": {
+      if (lv === 1) {
+        // Lv.1: 원형 받침 + 폴 + 기본 봉제 헤드셋
+        emit("disc", "std", tc.sub, 0, 0.025, 0, 0.28, 0.05, 0.28);
+        emit("cyl", "std", C.plum, 0, 0.28, -0.05, 0.042, 0.48, 0.042);
+        pbox(C.plum, 0, 0, 0.1, 0.04, 0.13, 0.5, 0, "std");
+        emit("arch", "plush", tc.body, 0, 0.41, 0.02, 0.32, 0.32, 0.34);
+        emit("arch", "plush", tc.trim, 0, 0.402, 0.02, 0.27, 0.27, 0.24);
+        for (const sx of [-1, 1]) {
+          emit("cyl", "plush", tc.body, sx * 0.16, 0.34, 0.02, 0.14, 0.072, 0.14, 0, 0, Math.PI / 2);
+          emit("cyl", "plush", C.cream, sx * 0.125, 0.34, 0.02, 0.12, 0.036, 0.12, 0, 0, Math.PI / 2);
+        }
+        emit("cyl", "std", C.plum, -0.16, 0.29, 0.085, 0.02, 0.14, 0.02, 0, 0.85, 0.2);
+        emit("ball", "plush", C.plum, -0.12, 0.26, 0.14, 0.04, 0.04, 0.04);
+        return true;
+      }
+
+      // Lv.2~3: 발광 RGB 스탠드 받침 + 이중 패드 헤드셋 + 발광 이어컵 링
+      const baseD = lv >= 3 ? 0.38 : 0.34;
+      emit("disc", "std", C.plum, 0, 0.026, 0, baseD, 0.052, baseD);
+      emit("ring", "glow", ledCol, 0, 0.054, 0, baseD - 0.02, baseD - 0.02, 0.18, 0, Math.PI / 2);
+      if (lv >= 3) {
+        emit("disc", "plush", C.gold, 0, 0.066, 0, 0.26, 0.03, 0.26);
+        for (const sx of [-0.11, 0.11]) {
+          emit("cyl", "std", C.gold, sx, 0.068, 0.11, 0.042, 0.034, 0.042);
+        }
+      }
+
+      // 스탠드 기둥 & 행거
+      emit("cyl", "std", C.plum, 0, 0.31, -0.055, 0.048, 0.52, 0.048);
+      emit("box", "plush", tc.sub, 0, 0.32, -0.055, 0.075, 0.36, 0.06);
+      pbox(tc.body, 0, -0.005, 0.12, 0.048, 0.14, 0.545, 0, "plush");
+
+      if (lv >= 3) {
+        // Lv.3: 투명 라이트 가이드 판 + 발광 스파인 + 상단 별 크라운
+        emit("box", "glass", "#DFF6FF", 0, 0.355, -0.078, 0.17, 0.59, 0.028);
+        emit("box", "glow", ledCol, 0, 0.355, -0.068, 0.032, 0.54, 0.024);
+        emit("cyl", "plush", C.gold, 0, 0.625, -0.068, 0.065, 0.055, 0.065);
+        emit("star", "glow", C.butter, 0, 0.68, -0.065, 0.125, 0.125, 0.05);
+      }
+
+      // 헤드셋 본체 & 발광 링 이어컵
+      emit("arch", "plush", tc.body, 0, 0.43, 0.02, 0.34, 0.34, 0.38);
+      emit("arch", "plush", tc.sub, 0, 0.436, 0.02, 0.36, 0.36, 0.22);
+      emit("arch", "plush", tc.trim, 0, 0.42, 0.02, 0.28, 0.28, 0.24);
+      for (const sx of [-1, 1]) {
+        const ex = sx * 0.175;
+        emit("cyl", "plush", lv >= 3 ? C.gold : tc.sub, ex, 0.35, 0.02, 0.155, 0.05, 0.155, 0, 0, Math.PI / 2);
+        emit("cyl", "plush", tc.body, sx * 0.165, 0.35, 0.02, 0.15, 0.078, 0.15, 0, 0, Math.PI / 2);
+        emit("cyl", "plush", C.cream, sx * 0.125, 0.35, 0.02, 0.13, 0.04, 0.13, 0, 0, Math.PI / 2);
+        emit("ring", "glow", ledCol, sx * 0.205, 0.35, 0.02, 0.12, 0.12, 0.08, Math.PI / 2, 0, 0);
+        if (lv >= 3) {
+          emit("ring", "glow", C.butter, sx * 0.212, 0.35, 0.02, 0.065, 0.065, 0.06, Math.PI / 2, 0, 0);
+          emit("earCat", "plush", tc.trim, sx * 0.105, 0.61, 0.02, 0.088, 0.105, 0.065, 0, 0, -sx * 0.28);
+        }
+      }
+      // 발광 붐 마이크
+      emit("cyl", "std", C.plum, -0.175, 0.295, 0.09, 0.022, 0.15, 0.022, 0, 0.85, 0.2);
+      emit("ball", "glow", ledCol, -0.13, 0.26, 0.15, 0.044, 0.044, 0.044);
+      return true;
+    }
+
+    // ── ③ 게이밍 의자 (바닥 y=baseY 기준, 정면 +Z) ──────────────────────────
+    case "chair": {
+      pshade(0, 0, 1.02, 1.02);
+      if (lv >= 3) {
+        emit("disc", "plush", tc.body, 0, 0.015, 0, 1.04, 0.024, 1.04);
+      }
+
+      // 5발 별 휠베이스 & 캐스터 바퀴
+      const baseCol = lv >= 3 ? C.gold : C.plum;
+      for (let k = 0; k < 5; k++) {
+        const a = k * ((Math.PI * 2) / 5);
+        const sa = Math.sin(a), ca = Math.cos(a);
+        emit("cyl", "std", baseCol, sa * 0.18, 0.09, ca * 0.18, 0.065, 0.36, 0.065, a, Math.PI / 2, 0);
+        emit("ball", "std", C.plum, sa * 0.35, 0.045, ca * 0.35, 0.085, 0.085, 0.085);
+        if (lv >= 2) {
+          emit("ball", lv >= 3 ? "glow" : "plush", lv >= 3 ? ledCol : tc.body, sa * 0.35, 0.052, ca * 0.35, 0.05, 0.05, 0.05);
+        }
+      }
+      emit("cyl", "std", C.plum, 0, 0.21, 0, 0.11, 0.26, 0.11);
+      if (lv >= 2) {
+        emit("cyl", "plush", C.gold, 0, 0.18, 0, 0.13, 0.06, 0.13);
+      }
+
+      // 좌판 시트 & 측면 버킷 날개
+      const seatW = lv === 1 ? 0.72 : lv === 2 ? 0.78 : 0.84;
+      const seatD = lv === 1 ? 0.68 : lv === 2 ? 0.72 : 0.76;
+      if (lv >= 3) {
+        pbox(C.gold, 0, 0.02, seatW + 0.04, 0.06, seatD + 0.04, 0.3, 0, "plush");
+      }
+      emit("box", "plush", tc.body, 0, 0.4, 0.02, seatW, 0.16, seatD);
+      emit("box", "plush", tc.sub, 0, 0.38, seatD * 0.47, seatW * 0.86, 0.1, 0.07);
+      if (lv >= 2) {
+        emit("box", "plush", C.cream, 0, 0.47, 0.03, seatW * 0.66, 0.05, seatD * 0.78);
+        for (const sx of [-1, 1]) {
+          emit("box", "plush", tc.sub, sx * (seatW * 0.46), 0.46, 0.04, 0.12, 0.14, seatD * 0.84);
+        }
+      }
+
+      // 좌·우 팔걸이
+      for (const sx of [-1, 1]) {
+        const ax = sx * (seatW * 0.56);
+        emit("cyl", "std", C.plum, ax, 0.48, 0.04, 0.075, 0.26, 0.075);
+        emit("box", "plush", lv === 1 ? tc.sub : tc.body, ax, 0.62, 0.05, 0.13, 0.07, 0.38);
+        if (lv >= 2) {
+          emit("box", "plush", C.cream, ax, 0.655, 0.05, 0.1, 0.035, 0.32);
+        }
+        if (lv >= 3) {
+          emit("box", "glow", ledCol, ax + sx * 0.068, 0.62, 0.05, 0.022, 0.03, 0.34);
+        }
+      }
+
+      // 레이싱 등받이 & 볼스터 & 쿠션
+      const backH = lv === 1 ? 0.76 : lv === 2 ? 0.92 : 1.02;
+      const backW = lv === 1 ? 0.6 : lv === 2 ? 0.68 : 0.72;
+      const backY = 0.45 + backH / 2;
+      const backZ = -0.3;
+      emit("box", "plush", tc.body, 0, backY, backZ, backW, backH, 0.16);
+      for (const sx of [-1, 1]) {
+        emit("box", "plush", tc.sub, sx * (backW * 0.48), backY - 0.02, backZ + 0.04, 0.13, backH * 0.88, 0.16);
+      }
+      emit("box", "plush", tc.trim, 0, backY + backH * 0.28, backZ + 0.08, backW * 0.7, 0.11, 0.04);
+
+      if (lv >= 2) {
+        // 허리 쿠션 & 목 베개 & 뒷면 방패 쉘
+        emit("pill", "plush", tc.trim, 0, 0.62, backZ + 0.12, 0.17, 0.36, 0.14, 0, 0, Math.PI / 2);
+        emit("pill", "plush", tc.trim, 0, 0.45 + backH - 0.14, backZ + 0.12, 0.15, 0.32, 0.13, 0, 0, Math.PI / 2);
+        emit("box", "std", tc.sub, 0, backY, backZ - 0.09, backW * 0.72, backH * 0.72, 0.04);
+      }
+
+      if (lv >= 3) {
+        // Lv.3: 등받이 발광 사이드 바 + 허리 별 배지 + 상단 황금 챔피언십 별 문장
+        for (const sx of [-1, 1]) {
+          emit("box", "glow", ledCol, sx * (backW * 0.58), backY, backZ + 0.04, 0.032, backH * 0.84, 0.05);
+        }
+        emit("star", accentMat, C.butter, 0, 0.62, backZ + 0.17, 0.12, 0.12, 0.05);
+        emit("box", "plush", C.gold, 0, backY + backH * 0.49, backZ, backW * 0.44, 0.08, 0.17);
+        emit("star", "glow", C.butter, 0, 0.45 + backH + 0.12, backZ + 0.02, 0.24, 0.24, 0.09);
+      }
+      return true;
+    }
+
+    default:
+      return false;
+  }
+}
+
+/**
+ * 3층 아레나 우리 팀 깃발·우승 배너 3D 모델 (ry=0 은 정면 +Z).
+ * color 는 TEAM_COLORS 항목 { body, sub, trim } 을 인자로 받으며, banners 개수만큼 우승 별이 붙는다.
+ */
+export function drawTeamBanner(
+  b,
+  cx,
+  cz,
+  ry = 0,
+  { color = null, banners = 0, night = false, y = 0, pick = null } = {},
+) {
+  const C = RANK_PALETTE;
+  const tc = normTeamColor(color);
+  const baseY = Number.isFinite(Number(y)) ? Number(y) : 0;
+  const stars = Math.min(10, Math.max(0, Math.floor(Number(banners) || 0)));
+  const { emit, pbox, pshade } = makePropEmitter(b, cx, cz, ry, pick, baseY);
+
+  // 1) 접지 그림자 & 2단 의전 받침대
+  pshade(0, 0, 1.24, 0.96);
+  emit("disc", "std", C.plum, 0, 0.08, 0, 0.92, 0.16, 0.92);
+  emit("disc", "plush", tc.sub, 0, 0.19, 0, 0.72, 0.08, 0.72);
+  emit("disc", "plush", C.gold, 0, 0.25, 0, 0.48, 0.05, 0.48);
+
+  // 야간/의전 앞쪽 미니 업라이트 2개
+  for (const sx of [-0.28, 0.28]) {
+    emit("cyl", "std", C.plum, sx, 0.21, 0.26, 0.12, 0.08, 0.12);
+    emit("disc", night ? "glow" : "plush", night ? "#FFF3CF" : C.cream, sx, 0.255, 0.26, 0.085, 0.025, 0.085);
+  }
+
+  // 2) 황금 깃대 & 가로대 & 상단 피니얼
+  emit("cyl", "std", C.gold, 0, 1.4, -0.08, 0.08, 2.38, 0.08);
+  emit("cyl", "std", C.gold, 0, 2.34, 0.01, 0.065, 1.12, 0.065, 0, 0, Math.PI / 2);
+  for (const sx of [-0.58, 0.58]) {
+    emit("ball", "plush", C.gold, sx, 2.34, 0.01, 0.13, 0.13, 0.13);
+    if (stars > 0) {
+      emit("cyl", "plush", C.butter, sx * 0.82, 2.18, 0.01, 0.055, 0.24, 0.055);
+      emit("ball", "glow", C.butter, sx * 0.82, 2.04, 0.01, 0.08, 0.08, 0.08);
+    }
+  }
+  if (stars > 0) {
+    emit("star", "glow", C.butter, 0, 2.72, -0.08, 0.3, 0.3, 0.12);
+  } else {
+    emit("ball", "plush", C.gold, 0, 2.66, -0.08, 0.18, 0.18, 0.18);
+  }
+
+  // 3) 드리워진 팀 깃발 천 & 양옆 테두리 & 중앙 엠블럼 방패
+  emit("box", "plush", tc.body, 0, 1.74, 0.02, 0.84, 1.14, 0.055);
+  emit("earCat", "plush", tc.body, 0, 1.0, 0.02, 0.8, 0.4, 0.12, 0, 0, Math.PI);
+  for (const sx of [-0.41, 0.41]) {
+    emit("box", "plush", tc.sub, sx, 1.74, 0.02, 0.08, 1.14, 0.065);
+  }
+  pbox(tc.trim, 0, 0.02, 0.88, 0.07, 0.07, 2.26, 0, "plush");
+
+  // 중앙 팀 엠블럼 (앞·뒤 양면에서 깔끔히 보이도록)
+  emit("disc", "plush", tc.sub, 0, 1.62, 0.04, 0.46, 0.065, 0.46, 0, Math.PI / 2);
+  emit("ring", "plush", C.gold, 0, 1.62, 0.058, 0.48, 0.48, 0.26);
+  emit("star", "plush", tc.trim, 0, 1.62, 0.072, 0.24, 0.24, 0.07);
+
+  // 4) 프로 리그 우승 배너 수만큼 황금 별 장식 (1~5개 첫 줄 아치, 6~10개 둘째 줄)
+  const row1 = Math.min(5, stars);
+  for (let i = 0; i < row1; i++) {
+    const off = i - (row1 - 1) / 2;
+    const sx = off * 0.165;
+    const archDy = row1 > 1 ? 0.03 * Math.cos((off / 2) * 1.1) : 0.02;
+    emit("star", "glow", C.butter, sx, 2.13 + archDy, 0.07, 0.16, 0.16, 0.06);
+  }
+  const row2 = Math.max(0, stars - 5);
+  for (let i = 0; i < row2; i++) {
+    const off = i - (row2 - 1) / 2;
+    const sx = off * 0.155;
+    emit("star", "glow", C.butter, sx, 1.94, 0.07, 0.145, 0.145, 0.06);
+  }
+
+  return true;
+}
+
+

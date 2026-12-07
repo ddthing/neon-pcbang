@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FURNITURE_CATALOG } from "../public/tycoon-engine.mjs";
+import { FURNITURE_CATALOG, WORLD_W, WORLD_H, TILE } from "../public/tycoon-engine.mjs";
 import { SHOP_RANKS } from "../public/tycoon-achievements.mjs";
+import { ARENA_STANDS, STAND_ROW_SEATS } from "../public/tycoon-rank-floor.mjs";
+import { ESPORTS, TEAM_COLORS } from "../public/tycoon-esports.mjs";
 import {
   RANK_PALETTE,
   RANK_FURNITURE_SETS,
@@ -11,9 +13,18 @@ import {
   RANK_FURNITURE_HEIGHT,
   RANK_ZONE_PROPOSALS,
   RANK_ZONE_PALETTE,
+  RANK_FLOOR_PROPS,
+  RANK_FLOOR_PROP_BY_ID,
+  TEAM_GEAR_CATALOG,
+  TEAM_GEAR_BY_ID,
   drawRankFurnitureModel,
   drawRankZoneConstruction,
   drawRankZoneModel,
+  drawArenaStandTier,
+  drawArenaStands,
+  drawRankFloorProp,
+  drawTeamGear,
+  drawTeamBanner,
 } from "../public/tycoon-rank-art.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -175,8 +186,316 @@ test("tycoon-rank-art.mjs follows STYLE_GUIDE & renderer rules and hooks exist c
   }
 
   assert.match(rendererSrc, /export function createRankZonePreview\(/);
+  assert.match(rendererSrc, /export function createRankFloorPropPreview\(/);
   assert.match(rendererSrc, /getFurnitureDef\(f\.itemId\)/);
   assert.match(rendererSrc, /drawRankFurnitureModel\(b, itemId, cx, cz, w, d, mat\)/);
   assert.match(rendererSrc, /drawRankZoneConstruction\(b, zone\.id/);
   assert.match(rendererSrc, /drawRankZoneModel\(b, zone\.id/);
 });
+
+test("3rd-floor props cover core arena/floor props, fan lounge 4, and pro wall decor 4 with valid metadata", () => {
+  const expectedIds = [
+    "bleachers",
+    "arena_stands",
+    "merch_display",
+    "trophy_wall",
+    "photo_zone",
+    "fan_snack_bar",
+    "merch_stall",
+    "signature_wall",
+    "highlight_tv",
+    "pennant_string",
+    "tourney_poster",
+    "sponsor_banner",
+    "neon_strip",
+  ];
+  assert.deepEqual(
+    RANK_FLOOR_PROPS.map((p) => p.id),
+    expectedIds,
+  );
+  assert.equal(RANK_FLOOR_PROP_BY_ID.size, expectedIds.length);
+  for (const prop of RANK_FLOOR_PROPS) {
+    assert.equal(RANK_FLOOR_PROP_BY_ID.get(prop.id), prop);
+    assert.ok(typeof prop.name === "string" && prop.name.trim().length > 0);
+    assert.ok(typeof prop.desc === "string" && prop.desc.trim().length > 0);
+    assert.ok(Number.isFinite(prop.w) && prop.w > 0);
+    assert.ok(Number.isFinite(prop.d) && prop.d > 0);
+    assert.ok(Number.isFinite(prop.height) && prop.height > 0.5 && prop.height <= 4);
+  }
+});
+
+test("drawRankFloorProp emits valid primitives across day/night and rotations, and ignores unknown ids", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+
+  const empty = makeMockBatch();
+  assert.equal(drawRankFloorProp(empty, "unknown_prop", 0, 0, 0), false);
+  assert.equal(empty.calls.length, 0);
+
+  for (const prop of RANK_FLOOR_PROPS) {
+    for (const night of [false, true]) {
+      for (const ry of [0, Math.PI / 2, Math.PI]) {
+        const b = makeMockBatch();
+        const pick = { kind: "prop", id: prop.id };
+        const handled = drawRankFloorProp(b, prop.id, 12, -5, ry, { night, pick, openRows: 2 });
+        assert.equal(handled, true, `${prop.id} must be handled`);
+        assertValidBatchCalls(b.calls, validGeos, validMats, `${prop.id}:night=${night}:ry=${ry}`);
+        assert.ok(b.calls.some((c) => c.pick === pick), `${prop.id} must propagate pick`);
+      }
+    }
+  }
+
+  // Rotation check: rotating bleachers (w=6, d=2.8) by +PI/2 around (4, -3) maps (x, z) -> (4 + z, -3 - x)
+  const b0 = makeMockBatch();
+  drawRankFloorProp(b0, "bleachers", 0, 0, 0);
+  const xs0 = b0.calls.map((c) => c.x), zs0 = b0.calls.map((c) => c.z);
+  const minX0 = Math.min(...xs0), maxX0 = Math.max(...xs0), minZ0 = Math.min(...zs0), maxZ0 = Math.max(...zs0);
+  const span0 = { x: maxX0 - minX0, z: maxZ0 - minZ0 };
+
+  const b90 = makeMockBatch();
+  drawRankFloorProp(b90, "bleachers", 4, -3, Math.PI / 2);
+  const xs90 = b90.calls.map((c) => c.x), zs90 = b90.calls.map((c) => c.z);
+  const minX90 = Math.min(...xs90), maxX90 = Math.max(...xs90), minZ90 = Math.min(...zs90), maxZ90 = Math.max(...zs90);
+  const span90 = { x: maxX90 - minX90, z: maxZ90 - minZ90 };
+
+  assert.ok(span0.x > span0.z, "at ry=0 bleachers is wider along X than Z");
+  assert.ok(span90.z > span90.x, "at ry=PI/2 bleachers is wider along Z than X");
+  assert.ok(Math.abs(span90.x - span0.z) < 1e-6 && Math.abs(span90.z - span0.x) < 1e-6);
+  assert.ok(Math.abs(minX90 - (4 + minZ0)) < 1e-6 && Math.abs(maxX90 - (4 + maxZ0)) < 1e-6);
+  assert.ok(Math.abs(minZ90 - (-3 - maxX0)) < 1e-6 && Math.abs(maxZ90 - (-3 - minX0)) < 1e-6);
+});
+
+test("drawArenaStands and drawArenaStandTier align 1:1 with ARENA_STANDS coordinates across openRows 1..4", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+  const sx = (x) => (x - WORLD_W / 2) / TILE;
+  const sz = (y) => (y - WORLD_H / 2) / TILE;
+
+  for (const openRows of [1, 2, 3, 4]) {
+    for (const night of [false, true]) {
+      const b = makeMockBatch();
+      drawArenaStands(b, { openRows, night });
+      assertValidBatchCalls(b.calls, validGeos, validMats, `drawArenaStands:open=${openRows}:night=${night}`);
+    }
+  }
+
+  // Verify each tier matches ARENA_STANDS left/right centers (4.5, 15.5) and row Zs (4.0, 6.5, 9.0, 11.5)
+  for (let row = 0; row < ARENA_STANDS.length / STAND_ROW_SEATS; row++) {
+    const rowSeats = ARENA_STANDS.slice(row * STAND_ROW_SEATS, (row + 1) * STAND_ROW_SEATS);
+    const leftSeats = rowSeats.slice(0, 4);
+    const rightSeats = rowSeats.slice(4);
+    const expectedRowZ = sz(rowSeats[0].y);
+    const expectedLeftCx = (sx(leftSeats[0].x) + sx(leftSeats[3].x)) / 2;
+    const expectedRightCx = (sx(rightSeats[0].x) + sx(rightSeats[3].x)) / 2;
+    assert.equal(expectedLeftCx, 4.5);
+    assert.equal(expectedRightCx, 15.5);
+
+    const b = makeMockBatch();
+    drawArenaStandTier(b, expectedLeftCx, expectedRowZ, {
+      row,
+      rowH: rowSeats[0].rowH,
+      side: "left",
+      unlocked: true,
+      isTopRow: row === 3,
+    });
+    assertValidBatchCalls(b.calls, validGeos, validMats, `tier:${row}`);
+    // Seat cushion top sits at rowH + 0.45 and spans all 4 left seats
+    const cushions = b.calls.filter((c) => c.geo === "box" && c.hex === RANK_PALETTE.cream && Math.abs(c.y - (rowSeats[0].rowH + 0.415)) < 1e-6);
+    assert.equal(cushions.length, 4);
+    for (let i = 0; i < 4; i++) {
+      assert.ok(Math.abs(cushions[i].x - sx(leftSeats[i].x)) < 1e-6, `row ${row} seat ${i} aligns with ARENA_STANDS`);
+      assert.ok(Math.abs(cushions[i].z - (expectedRowZ - 0.02)) < 1e-6);
+    }
+  }
+});
+
+test("TEAM_GEAR_CATALOG matches ESPORTS.gear IDs without circular imports, and renderer exposes createTeamGearPreview", () => {
+  const rankSrc = read("public/tycoon-rank-art.mjs");
+  const rendererSrc = read("public/tycoon-renderer.js");
+
+  assert.doesNotMatch(rankSrc, /tycoon-esports/, "tycoon-rank-art must receive team color via argument without importing tycoon-esports");
+  assert.match(rendererSrc, /export function createTeamGearPreview\(/);
+  assert.deepEqual(
+    TEAM_GEAR_CATALOG.map((g) => g.id),
+    ESPORTS.gear.map((g) => g.id),
+  );
+  assert.equal(TEAM_GEAR_BY_ID.size, 3);
+  for (const g of TEAM_GEAR_CATALOG) {
+    assert.equal(TEAM_GEAR_BY_ID.get(g.id), g);
+    assert.equal(g.maxLevel, 3);
+    assert.ok(g.w > 0 && g.d > 0 && g.height > 0);
+  }
+});
+
+test("drawTeamGear emits valid, escalating Lv.1~3 models across all 3 gear types, 6 team colors, rotations, and y offsets", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+
+  // Unknown id or level < 1 returns false without emitting
+  for (const [id, lv] of [["keyboard", 0], ["headset", -1], ["unknown_gear", 2]]) {
+    const empty = makeMockBatch();
+    assert.equal(drawTeamGear(empty, id, lv, 0, 0, 0), false);
+    assert.equal(empty.calls.length, 0);
+  }
+
+  for (const gear of TEAM_GEAR_CATALOG) {
+    const counts = [];
+    for (const lv of [1, 2, 3]) {
+      const b0 = makeMockBatch();
+      assert.equal(drawTeamGear(b0, gear.id, lv, 0, 0, 0, { color: TEAM_COLORS[0] }), true);
+      counts.push(b0.calls.length);
+      for (const tc of TEAM_COLORS) {
+        for (const night of [false, true]) {
+          for (const ry of [0, Math.PI / 2, -Math.PI / 2]) {
+            const b = makeMockBatch();
+            const pick = { kind: "team-gear", id: gear.id, lv };
+            const ok = drawTeamGear(b, gear.id, lv, 2.5, -1.5, ry, { color: tc, night, y: 0.98, pick });
+            assert.equal(ok, true);
+            assertValidBatchCalls(b.calls, validGeos, validMats, `${gear.id}:lv${lv}:${tc.id}:night=${night}`);
+            assert.ok(b.calls.some((c) => c.pick === pick));
+            assert.ok(b.calls.every((c) => c.y > 0.9), `${gear.id} respects baseY=0.98 offset`);
+          }
+        }
+      }
+    }
+    assert.ok(counts[0] < counts[1] && counts[1] < counts[2], `${gear.id} visual detail must escalate Lv.1 < Lv.2 < Lv.3 (${counts.join(" < ")})`);
+  }
+
+  // Rotation check on keyboard (-Math.PI / 2 rotates X width onto Z depth)
+  const kb0 = makeMockBatch();
+  drawTeamGear(kb0, "keyboard", 2, 0, 0, 0, { color: TEAM_COLORS[1] });
+  const spanX0 = Math.max(...kb0.calls.map((c) => c.x)) - Math.min(...kb0.calls.map((c) => c.x));
+  const spanZ0 = Math.max(...kb0.calls.map((c) => c.z)) - Math.min(...kb0.calls.map((c) => c.z));
+  const kb90 = makeMockBatch();
+  drawTeamGear(kb90, "keyboard", 2, 0, 0, -Math.PI / 2, { color: TEAM_COLORS[1] });
+  const spanX90 = Math.max(...kb90.calls.map((c) => c.x)) - Math.min(...kb90.calls.map((c) => c.x));
+  const spanZ90 = Math.max(...kb90.calls.map((c) => c.z)) - Math.min(...kb90.calls.map((c) => c.z));
+  assert.ok(spanX0 > spanZ0 && spanZ90 > spanX90);
+  assert.ok(Math.abs(spanX90 - spanZ0) < 1e-6 && Math.abs(spanZ90 - spanX0) < 1e-6);
+});
+
+test("drawTeamBanner renders team colors and scales victory stars by banners count", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+
+  // Fallback with missing/malformed color stays valid and non-black
+  const fallbackBatch = makeMockBatch();
+  assert.equal(drawTeamBanner(fallbackBatch, 0, 0, 0, { color: { body: "#000000", sub: "bad" }, banners: 1 }), true);
+  assertValidBatchCalls(fallbackBatch.calls, validGeos, validMats, "banner:fallback");
+
+  const starCounts = [];
+  for (const banners of [0, 1, 3, 5, 7]) {
+    const b = makeMockBatch();
+    assert.equal(drawTeamBanner(b, -4, 2, Math.PI / 4, { color: TEAM_COLORS[0], banners, night: true, y: 0.22 }), true);
+    assertValidBatchCalls(b.calls, validGeos, validMats, `banner:banners=${banners}`);
+    starCounts.push(b.calls.filter((c) => c.geo === "star").length);
+  }
+  assert.ok(starCounts[0] < starCounts[1] && starCounts[1] < starCounts[2] && starCounts[2] < starCounts[3] && starCounts[3] < starCounts[4]);
+
+  for (const tc of TEAM_COLORS) {
+    for (const night of [false, true]) {
+      const b = makeMockBatch();
+      assert.equal(drawTeamBanner(b, 0, 0, 0, { color: tc, banners: 3, night }), true);
+      assertValidBatchCalls(b.calls, validGeos, validMats, `banner:${tc.id}:night=${night}`);
+    }
+  }
+});
+
+test("3F fan lounge 4 & wall decor 4 enforce dimensions, -Z wall mounting, day/night glow, and options", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+
+  // 1) signature_wall: thickness <= 0.30 at ry=0, back at -Z; at ry=PI/2 back faces -X and front faces +X
+  const sw0 = makeMockBatch();
+  assert.equal(drawRankFloorProp(sw0, "signature_wall", 0, 0, 0, { night: true }), true);
+  assertValidBatchCalls(sw0.calls, validGeos, validMats, "signature_wall:ry0");
+  const swSolid0 = sw0.calls.filter((c) => c.mat !== "shade");
+  const minZ0 = Math.min(...swSolid0.map((c) => c.z - c.sz / 2));
+  const maxZ0 = Math.max(...swSolid0.map((c) => c.z + c.sz / 2));
+  assert.ok(minZ0 >= -0.16 && maxZ0 <= 0.16 && maxZ0 - minZ0 <= 0.31, `signature_wall depth bounds [${minZ0}, ${maxZ0}]`);
+  assert.ok(swSolid0.some((c) => c.z < 0), "signature_wall back board sits on -Z");
+  assert.ok(swSolid0.some((c) => c.z > 0.05), "signature_wall tray/plaques face +Z");
+
+  const sw90 = makeMockBatch();
+  assert.equal(drawRankFloorProp(sw90, "signature_wall", 0, 0, Math.PI / 2), true);
+  const swSolid90 = sw90.calls.filter((c) => c.mat !== "shade");
+  assert.ok(swSolid90.every((c) => c.x >= -0.16 && c.x <= 0.16));
+  assert.ok(swSolid90.some((c) => c.x < -0.05) && swSolid90.some((c) => c.x > 0.05));
+
+  // 2) Wall decor 4종: upper wall height [1.35..2.80], zero floor shade, opts.y shift, -Z -> -X rotation
+  const wallIds = ["pennant_string", "tourney_poster", "sponsor_banner", "neon_strip"];
+  for (const id of wallIds) {
+    const b0 = makeMockBatch();
+    assert.equal(drawRankFloorProp(b0, id, 0, 0, 0, { night: false }), true);
+    assertValidBatchCalls(b0.calls, validGeos, validMats, `${id}:wall`);
+    assert.equal(b0.calls.some((c) => c.mat === "shade"), false, `${id} must not cast floor shadow`);
+    const minY = Math.min(...b0.calls.map((c) => c.y));
+    const maxY = Math.max(...b0.calls.map((c) => c.y));
+    assert.ok(minY >= 1.35 && maxY <= 2.8, `${id} mounted in upper wall zone [${minY}, ${maxY}]`);
+    assert.ok(b0.calls.every((c) => c.z >= -0.16 && c.z <= 0.14), `${id} slim -Z wall depth`);
+
+    const bShift = makeMockBatch();
+    assert.equal(drawRankFloorProp(bShift, id, 0, 0, Math.PI / 2, { y: 0.4 }), true);
+    assert.ok(Math.min(...bShift.calls.map((c) => c.y)) >= minY + 0.39);
+    assert.ok(bShift.calls.every((c) => c.x >= -0.16 && c.x <= 0.14), `${id} ry=PI/2 mounts flush to -X wall`);
+  }
+
+  // 3) pennant_string: length & colors + pure black fallback
+  const psShort = makeMockBatch();
+  const psLong = makeMockBatch();
+  drawRankFloorProp(psShort, "pennant_string", 0, 0, 0, { length: 2.4 });
+  drawRankFloorProp(psLong, "pennant_string", 0, 0, 0, { length: 6.8, colors: ["#F4C2D7", "#B8E0D2"] });
+  assertValidBatchCalls(psShort.calls, validGeos, validMats, "pennant:short");
+  assertValidBatchCalls(psLong.calls, validGeos, validMats, "pennant:long");
+  const spanShort = Math.max(...psShort.calls.map((c) => c.x)) - Math.min(...psShort.calls.map((c) => c.x));
+  const spanLong = Math.max(...psLong.calls.map((c) => c.x)) - Math.min(...psLong.calls.map((c) => c.x));
+  assert.ok(spanLong > spanShort * 2 && psLong.calls.length > psShort.calls.length);
+  assert.ok(psLong.calls.some((c) => c.hex === "#F4C2D7") && psLong.calls.some((c) => c.hex === "#B8E0D2"));
+
+  const psSafe = makeMockBatch();
+  drawRankFloorProp(psSafe, "pennant_string", 0, 0, 0, { colors: ["#000000", "invalid"] });
+  assertValidBatchCalls(psSafe.calls, validGeos, validMats, "pennant:fallback");
+  assert.equal(psSafe.calls.some((c) => c.hex.toLowerCase() === "#000000"), false);
+
+  // 4) tourney_poster: variants 0, 1, 2 produce 3 distinct graphic signatures
+  const posterSigs = new Set();
+  for (const variant of [0, 1, 2]) {
+    const bp = makeMockBatch();
+    assert.equal(drawRankFloorProp(bp, "tourney_poster", 0, 0, 0, { variant, night: true }), true);
+    assertValidBatchCalls(bp.calls, validGeos, validMats, `poster:v${variant}`);
+    posterSigs.add(bp.calls.map((c) => `${c.geo}:${c.hex}`).join("|"));
+  }
+  assert.equal(posterSigs.size, 3);
+
+  // 5) sponsor_banner: width & color customization (hex or { body, sub, trim })
+  const sbNarrow = makeMockBatch();
+  const sbWide = makeMockBatch();
+  drawRankFloorProp(sbNarrow, "sponsor_banner", 0, 0, 0, { width: 2.8, color: "#95C3E2" });
+  drawRankFloorProp(sbWide, "sponsor_banner", 0, 0, 0, {
+    width: 5.6,
+    color: { body: "#B8E0D2", sub: "#E295B4", trim: "#F7D478" },
+  });
+  assertValidBatchCalls(sbNarrow.calls, validGeos, validMats, "sponsor:narrow");
+  assertValidBatchCalls(sbWide.calls, validGeos, validMats, "sponsor:wide");
+  const sbSpanN = Math.max(...sbNarrow.calls.map((c) => c.x)) - Math.min(...sbNarrow.calls.map((c) => c.x));
+  const sbSpanW = Math.max(...sbWide.calls.map((c) => c.x)) - Math.min(...sbWide.calls.map((c) => c.x));
+  assert.ok(sbSpanW > sbSpanN + 2.0);
+  assert.ok(sbNarrow.calls.some((c) => c.hex === "#95C3E2"));
+  assert.ok(sbWide.calls.some((c) => c.hex === "#B8E0D2") && sbWide.calls.some((c) => c.hex === "#E295B4"));
+
+  // 6) neon_strip: matte by day (0 glow calls), glowing at night, length widens span
+  const nsDay = makeMockBatch();
+  const nsNight = makeMockBatch();
+  drawRankFloorProp(nsDay, "neon_strip", 0, 0, 0, { night: false, length: 3.0 });
+  drawRankFloorProp(nsNight, "neon_strip", 0, 0, 0, { night: true, length: 6.2, color: "#95C3E2", subColor: "#B8E0D2" });
+  assertValidBatchCalls(nsDay.calls, validGeos, validMats, "neon_strip:day");
+  assertValidBatchCalls(nsNight.calls, validGeos, validMats, "neon_strip:night");
+  assert.equal(nsDay.calls.filter((c) => c.mat === "glow").length, 0);
+  assert.ok(nsNight.calls.filter((c) => c.mat === "glow").length >= 3);
+  const nsSpanDay = Math.max(...nsDay.calls.map((c) => c.x)) - Math.min(...nsDay.calls.map((c) => c.x));
+  const nsSpanNight = Math.max(...nsNight.calls.map((c) => c.x)) - Math.min(...nsNight.calls.map((c) => c.x));
+  assert.ok(nsSpanNight > nsSpanDay + 2.5);
+});
+
+
+

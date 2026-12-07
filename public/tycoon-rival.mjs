@@ -33,6 +33,7 @@ export const RIVAL = {
   mishap: { chance: 0.07, mult: 0.7, days: 2 },
   // 내 약점 노리기: 내 평균 요금이 이보다 비싸면 가격 전쟁을, 내 PC 등급이 같거나 높으면 PC 교체를 더 자주 고른다
   weakness: { priceAbove: 1.05, priceWeight: 1.6, tierWeight: 1.5 },
+  repGrowsWhenBehindOnly: true, // 12-07 후반 검토: 이기고 있는 경쟁점은 평판이 더 오르지 않는다
 };
 
 /**
@@ -299,7 +300,8 @@ export function rivalOvernight(state, rand = Math.random) {
   if (share >= RIVAL.counterShare && r.nextMoveDay > day + 1) r.nextMoveDay = day + 1;
   if (!active(r.promo, day)) r.promo = null;
   if (!active(r.match, day)) r.match = null;
-  r.rep = Math.min(3.2 + 0.3 * r.level, r.rep + 0.02);
+  // 경쟁점 평판은 밀릴 때만 올라간다 (이기고 있는 경쟁점은 안주). 예전엔 매일 올라가서 보통 플레이로는 2호점을 못 이겼다
+  if (!RIVAL.repGrowsWhenBehindOnly || share >= RIVAL.parShare) r.rep = Math.min(3.2 + 0.3 * r.level, r.rep + 0.02);
 
   if (r.pressure >= RIVAL.winDays) {
     r.status = "closed";

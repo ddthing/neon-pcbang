@@ -10,6 +10,7 @@ import {
   seatExpansionInfo, expandZoneSeats, RECIPES, serviceZonePcs, zoneServiceCost, maxGuests,
 } from "../public/tycoon-engine.mjs";
 import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
+import { RANK_FLOOR_ZONES, canBuildRankZone, buildRankZone, canExpandRankZone, expandRankZone } from "../public/tycoon-rank-floor.mjs";
 import { rivalInfo, canStartCampaign, startCampaign, campaignCost } from "../public/tycoon-rival.mjs";
 import { unlockPerk, equipPerk, hasPerk } from "../public/tycoon-achievements.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
@@ -156,7 +157,7 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
  *       "mid" = 보통 플레이 (75% 처리·5초 반응 + 알바 고용) — 실제 테스터 손놀림에 가깝다
  * 반환 rows: 날짜별 잔고·구역·평균 PC 등급·경쟁점 상태·점유율·우위 일수
  */
-export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false } = {}) {
+export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false, rankZones = false, rankAt = null, pcCap = 3 } = {}) {
   const full = play === "full";
   const mid = play === "mid"; // 보통 플레이: 75% 대응·5초 반응 (뮤즈 실측에 가까운 손놀림)
   const origRandom = Math.random;
@@ -204,7 +205,7 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
       const open = ZONES.filter((z) => s.unlockedZones.includes(z.id)).sort((a, b) => b.seats.length - a.seats.length);
       for (const z of open) {
         const tier = s.zonePcTier[z.id] || 1;
-        if (tier < 3 && s.gold >= pcUpgradeCost(z, tier) + buffer) upgradeZonePcs(s, z.id);
+        if (tier < Math.min(3, pcCap) && s.gold >= pcUpgradeCost(z, tier) + buffer) upgradeZonePcs(s, z.id); // pcCap: PC를 안 올리는 플레이(뮤즈 검수 가게)
       }
       // 장비 정비(장기 스케일링): 많이 낡은 구역부터 (완벽: 노후 50% / 절반: 80%)
       for (const z of open) {
@@ -214,6 +215,18 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
       if (expandSeats && !next) {
         const offers = open.map((z) => ({ z, info: seatExpansionInfo(s, z.id) })).filter((o) => o.info && !o.info.maxed).sort((a, b) => a.info.cost - b.info.cost);
         if (offers[0] && s.gold >= offers[0].info.cost + buffer) expandZoneSeats(s, offers[0].z.id);
+      }
+      // 측정용: 단골 조건을 못 채우는 시뮬이라 정해진 날에 등급을 강제로 올린다 (rankAt: { landmark: 40, national: 60 })
+      if (rankAt) {
+        for (const [id, d] of Object.entries(rankAt)) {
+          if (s.day >= d && !s.meta.shopRank.reached?.[id]) s.meta.shopRank = { id, reached: { ...s.meta.shopRank.reached, [id]: s.day } };
+        }
+      }
+      // 3층 등급 전용층 (옵션): 등급이 되면 스튜디오·아레나 짓기
+      if (rankZones && !next) {
+        for (const z of RANK_FLOOR_ZONES) if (canBuildRankZone(s, z.id).ok && s.gold >= z.cost + buffer) buildRankZone(s, z.id);
+        // 증설 (방송 부스 · 관람석): 여유가 있을 때 하루 한 칸씩
+        for (const z of RANK_FLOOR_ZONES) if (canExpandRankZone(s, z.id).ok && s.gold >= z.expand.cost + buffer) { expandRankZone(s, z.id); break; }
       }
       // 남는 골드로 경쟁점 상대 홍보 캠페인 (완벽: 여유 1,500G 이상 / 절반: 4,000G 이상일 때만)
       if (canStartCampaign(s).ok && s.gold >= campaignCost(s) + (full ? 1500 : 4000)) startCampaign(s);
@@ -229,6 +242,7 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         guests: out.summary.guests, lost: out.summary.lost, rent: out.summary.exp.rent,
         refund: Math.round(out.summary.repairRefundGold || 0), fullTurned: out.summary.fullTurned || 0,
         cap: maxGuests(s), seats, inc: out.summary.inc, exp: out.summary.exp,
+        f3: s.floors?.[3]?.lastEarned ?? null,
         sat7: (() => { const h = (s.econ?.history || []).slice(-7).filter((x) => x.sat != null); return h.length ? Math.round(h.reduce((a, x) => a + x.sat, 0) / h.length) : null; })(),
       });
       s.events.length = 0;
