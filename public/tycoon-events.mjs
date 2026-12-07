@@ -94,7 +94,7 @@ function zoneName(id) { return ZONES.find((z) => z.id === id)?.name || "매장";
 function zoneSeats(id) { return ZONES.find((z) => z.id === id)?.seats.length || 0; }
 
 export function freshEventsMeta() {
-  return { releaseSeason: -1, releaseUntil: 0, resolved: 0 };
+  return { releaseSeason: -1, releaseUntil: 0, resolved: 0, lastPowerDay: 0 };
 }
 
 const randHour = (rand, a, b) => (a + Math.floor(rand() * (b - a + 1))) * 60;
@@ -128,20 +128,23 @@ export function rollDailyEvent(state, rand = Math.random) {
   const summer = SEASONS[state.seasonIndex % SEASONS.length]?.id === "summer";
   const hired = hiredStaffIds(state);
   const c = E().chance;
+  // 회선 장애·정전은 한 번 겪으면 며칠 쉰다 (뮤즈 12-07: 4일 중 3일 정전 → 평점이 눌림). 빠진 만큼은 「아무 일 없는 날」
+  const powerRest = meta.lastPowerDay > 0 && state.day - meta.lastPowerDay <= (E().powerRestDays || 0);
   const table = [
     ["inspection", c.inspection, () => ({ at: 9 * 60 })],
     ["rude", c.rude, () => ({ at: randHour(rand, 11, 20) })],
-    ["outage", c.outage, () => ({ at: randHour(rand, 12, 19), minutes: outageMinutes(state) })],
+    ["outage", powerRest ? 0 : c.outage, () => ({ at: randHour(rand, 12, 19), minutes: outageMinutes(state) })],
     ...(bookingZone ? [["booking", c.booking, () => ({ at: 10 * 60, zoneId: bookingZone })]] : []),
     ...(summer ? [["heatwave", c.heatwave, () => ({ at: 9 * 60 })]] : []),
     ["patch_rush", c.patch_rush, () => ({ at: 10 * 60 })],
-    ["blackout", c.blackout, () => ({ at: randHour(rand, 13, 20) })],
+    ["blackout", powerRest ? 0 : c.blackout, () => ({ at: randHour(rand, 13, 20) })],
     ...(hired.length ? [["absent_staff", c.absent_staff, () => ({ at: 9 * 60, staffId: hired[Math.floor(rand() * hired.length)] })]] : []),
   ];
   let r = rand();
   for (const [id, p, mk] of table) {
     if (r < p) {
       state.event = { id, day: state.day, status: "scheduled", choice: null, seen: false, ...mk() };
+      if (id === "outage" || id === "blackout") meta.lastPowerDay = state.day;
       return state.event;
     }
     r -= p;

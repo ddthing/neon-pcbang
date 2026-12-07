@@ -7,7 +7,7 @@ import {
   createCleanState, stepSimulation, resolveSeatAction, completeDay, claimQuest,
   unlockZone, hireOrUpgradeStaff, placeFurniture, ZONES, STAFF_TYPES,
   resolveCounterCheckout, restoreBlackout, upgradeZonePcs, pcUpgradeCost,
-  seatExpansionInfo, expandZoneSeats, RECIPES, serviceZonePcs, zoneServiceCost,
+  seatExpansionInfo, expandZoneSeats, RECIPES, serviceZonePcs, zoneServiceCost, maxGuests,
 } from "../public/tycoon-engine.mjs";
 import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
 import { rivalInfo, canStartCampaign, startCampaign, campaignCost } from "../public/tycoon-rival.mjs";
@@ -153,10 +153,12 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
 /**
  * 장기 시뮬레이션 (v4 경쟁점·유행·PC 업그레이드 곡선 확인용).
  * play: "full" = 완벽 처리 + 확장 + PC 업그레이드 + 가격 전쟁 맞불 / "half" = 절반만 처리 + 보수적 투자 + 버티기
+ *       "mid" = 보통 플레이 (75% 처리·5초 반응 + 알바 고용) — 실제 테스터 손놀림에 가깝다
  * 반환 rows: 날짜별 잔고·구역·평균 PC 등급·경쟁점 상태·점유율·우위 일수
  */
 export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false } = {}) {
   const full = play === "full";
+  const mid = play === "mid"; // 보통 플레이: 75% 대응·5초 반응 (뮤즈 실측에 가까운 손놀림)
   const origRandom = Math.random;
   Math.random = mulberry32(seed);
   try {
@@ -175,9 +177,9 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
           const kind = ss.need || (ss.dirty && !ss.occupantId ? "clean" : null);
           if (!kind) continue;
           const key = `${id}:${kind}:${ss.occupantId || "-"}`;
-          if (!seen.has(key)) seen.set(key, { t, act: kind === "clean" || full || Math.random() < 0.5 });
+          if (!seen.has(key)) seen.set(key, { t, act: kind === "clean" || full || Math.random() < (mid ? 0.75 : 0.5) });
           const e = seen.get(key);
-          if (e.act && t - e.t >= (full ? 2 : 6)) { resolveSeatAction(s, id, { byStaff: false, now, cookQuality: full ? "perfect" : "good" }); seen.delete(key); }
+          if (e.act && t - e.t >= (full ? 2 : mid ? 5 : 6)) { resolveSeatAction(s, id, { byStaff: false, now, cookQuality: full ? "perfect" : "good" }); seen.delete(key); }
         }
         if (s.counterQueue?.length > 0) resolveCounterCheckout(s, { byStaff: false });
         if (s.blackout) restoreBlackout(s);
@@ -190,11 +192,15 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         s.events.length = 0;
       } while (!res.endOfDay);
 
+      const evId = s.event?.day === s.day && s.event.status !== "scheduled" ? s.event.id : null;
+      const dayRank = s.meta?.shopRank?.id;
       const out = completeDay(s);
       // 정산 뒤(다음 날 오픈 준비 시간) 투자: 다음 구역 확장 → 좌석이 많은 구역부터 PC 업그레이드
-      const buffer = full ? 400 : 900;
+      const buffer = full ? 400 : mid ? 600 : 900;
       const next = ZONES.find((z) => !s.unlockedZones.includes(z.id));
       if (next && s.gold >= next.cost + buffer) unlockZone(s, next.id);
+      // 보통 플레이는 손이 모자라니 돈이 모이면 알바를 한 명씩 들인다 (실제 테스터처럼)
+      if (mid) for (const st of STAFF_TYPES) if (!s.staffHired[st.id] && s.gold >= st.baseCost + buffer) { hireOrUpgradeStaff(s, st.id); break; }
       const open = ZONES.filter((z) => s.unlockedZones.includes(z.id)).sort((a, b) => b.seats.length - a.seats.length);
       for (const z of open) {
         const tier = s.zonePcTier[z.id] || 1;
@@ -219,7 +225,10 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         rival: info ? `${info.status}${info.level ? "#" + info.level : ""}` : "-",
         share: info?.status === "open" ? Math.round(info.share * 100) : null,
         pressure: info?.status === "open" ? info.pressure : null, beaten: info?.defeated || 0,
-        rank: s.meta?.shopRank?.id,
+        rank: s.meta?.shopRank?.id, dayRank, ev: evId,
+        guests: out.summary.guests, lost: out.summary.lost, rent: out.summary.exp.rent,
+        refund: Math.round(out.summary.repairRefundGold || 0), fullTurned: out.summary.fullTurned || 0,
+        cap: maxGuests(s), seats, inc: out.summary.inc, exp: out.summary.exp,
         sat7: (() => { const h = (s.econ?.history || []).slice(-7).filter((x) => x.sat != null); return h.length ? Math.round(h.reduce((a, x) => a + x.sat, 0) / h.length) : null; })(),
       });
       s.events.length = 0;
@@ -310,11 +319,11 @@ export function runNoiseScenario({ withPartitions, days = 5, seed = 7, dt = 0.1 
 const isMain =Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
 if (isMain) {
   const [policy = "all", days = "7", seed = "7"] = process.argv.slice(2);
-  if (policy === "long" || policy === "long-half") {
+  if (policy === "long" || policy === "long-half" || policy === "long-mid") {
     // node scripts/sim-balance.mjs long 40 7 [district]
     const district = process.argv[5] || "home";
-    const { rows } = runLong({ days: Number(days), seed: Number(seed), play: policy === "long" ? "full" : "half", district });
-    console.table(rows);
+    const { rows } = runLong({ days: Number(days), seed: Number(seed), play: policy === "long" ? "full" : policy === "long-mid" ? "mid" : "half", district });
+    console.table(rows.map(({ inc, exp, ...r }) => r));
     console.log(summarizeLong(rows));
     process.exit(0);
   }
