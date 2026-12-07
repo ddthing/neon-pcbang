@@ -7094,6 +7094,16 @@ function initTycoonV2() {
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
     {
+      version: "qa5j",
+      date: "2026-12-07",
+      title: "길 건너 경쟁 PC방이 보여요",
+      items: [
+        "[신규] 길 건너 경쟁 PC방이 3D 건물로 서 있어요. 커질수록 건물과 좌석이 늘어요",
+        "[신규] 경쟁 PC방을 누르면 경영 탭의 경쟁점 정보로 바로 가요",
+        "[개선] 길 건너에 주택·공원·주차장이 생겼어요",
+      ],
+    },
+    {
       version: "qa5i",
       date: "2026-12-07",
       title: "1인 부스 소음 · 경쟁점 성격",
