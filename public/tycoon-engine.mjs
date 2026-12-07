@@ -53,6 +53,7 @@ import {
 } from "./tycoon-floors.mjs";
 import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen } from "./tycoon-rank-floor.mjs";
 import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup } from "./tycoon-esports.mjs";
+import { taxAddDay, taxRollover, taxSeasonName } from "./tycoon-tax.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility,
@@ -3185,6 +3186,14 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   const absentNext = staffOvernight(state);
   const snackNight = snackOvernight(state);
   weeklyAddDay(state); // 오늘 장부를 이번 주 합계에 (주간 미션)
+  // 세금 신고 (축 11): 오늘 매출·순이익·지출 항목을 이번 시즌 기록에
+  {
+    const L = state.ledger || {};
+    taxAddDay(state, {
+      rev: Object.values(L.inc || {}).reduce((a, v) => a + (Number(v) || 0), 0),
+      net: summary.net || 0, wage: L.exp?.wage || 0, outsideLog: L.outsideLog,
+    });
+  }
 
   state.day += 1;
   // 장기 이벤트: 어제 끝난 기념일·방문 정산, 오늘 기념일 시작, 방문 예고 (인기도는 여기서 지급)
@@ -3202,6 +3211,13 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.speed = 1;
   for (const ss of Object.values(state.seatStates)) if (ss && !ss.occupantId) ss.dirty = false;
   state.ledger = freshLedger(state.gold);
+  // 세금: 기한 지난 정산서 자동 신고 → 새 시즌이면 정산서 (납부 기록은 오늘 장부에)
+  const tax = taxRollover(state, { rankTier: shopRankTier(state) });
+  if (tax.filed) {
+    const f = tax.filed;
+    award(state, { toast: f.paid + f.fee + f.penalty > 0 ? `세금 자동 신고 완료 · −${f.paid + f.fee + f.penalty}G${f.penalty ? " (가산세 포함)" : ""}` : "세금 자동 신고 완료 · 낼 세금 없음", icon: "stats" });
+  }
+  if (tax.billed) award(state, { toast: `${taxSeasonName(tax.billed)} 세금 정산서가 왔어요 · 3일 안에 신고 (경영 탭)`, icon: "stats" });
   state.quests = rollQuests(state.level, state.day, summary, questFeatures(state));
   // 주가 바뀌면 달성하고 못 받은 주간 미션 보상을 지급하고 새 주 미션을 뽑는다
   const weekly = weeklyRollover(state);
@@ -3216,7 +3232,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
-    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear,
+    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax,
   };
 }
 
