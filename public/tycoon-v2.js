@@ -10,7 +10,7 @@ import {
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
-  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
+  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, newYearBell, makeNewYearWish, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
   assignBossMove, assignBossTask, assignZoneClean, staffHandlingSeat, bossHoldsSeat, startBusinessDay, moveBossByVector, findNearestInteractable, findPlacedFurnitureAt,
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -66,6 +66,7 @@ import {
   MENU_PRICE_RANGE, menuPriceMult, setMenuPrice, menuSalesSummary,
 } from "./tycoon-snackbar.mjs";
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
+import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
@@ -1734,6 +1735,18 @@ function initTycoonV2() {
     // 배너에는 눈여겨볼 것만: 진행 중인 계절 시즌은 시작일에만, 단골 이야기는 오늘 볼 장면이 남았을 때만
     const list = longForecast().filter((f) => (isPrep || f.dday === 0)
       && (f.kind !== "season" || f.dday === 1 || f.started) && (f.kind !== "story" || f.dday > 0 || f.pending));
+    const ny = newYearBanner(state, Date.now());
+    if (ny) {
+      // 제야·새해 첫 주: 예고 배너 자리를 한 줄로 쓴다 (자정 직전에는 카운트다운)
+      const nyKey = `ny:${ny.kind}:${ny.strong}:${ny.text}`;
+      if (nyKey === lastOccasionKey) return;
+      lastOccasionKey = nyKey;
+      el.hidden = false;
+      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
+      el.classList.toggle("is-today", ny.kind === "countdown");
+      el.title = "눌러서 새해 행사 보기";
+      return;
+    }
     const key = `${isPrep}:${state.day}:${list.map((f) => `${f.kind}${f.key || f.id || ""}${f.dday}${f.sale || ""}${f.scene || ""}`).join("|")}`;
     if (key === lastOccasionKey) return;
     lastOccasionKey = key;
@@ -1815,7 +1828,9 @@ function initTycoonV2() {
       }
       wrap.append(card);
     }
-    if (!list.length) wrap.append(mk("p", "tv2-pl-note", "지금 예고된 기념일이나 방문이 없어요. 기념일은 3일 전부터 여기에 예고돼요."));
+    const nyCard = renderNewYearCard();
+    if (nyCard) wrap.prepend(nyCard);
+    if (!list.length && !nyCard) wrap.append(mk("p", "tv2-pl-note", "지금 예고된 기념일이나 방문이 없어요. 기념일은 3일 전부터 여기에 예고돼요."));
     const tHead = mk("h3", "tv2-section-title", "가게 연표");
     const tl = mk("ol", "tv2-occ-timeline");
     const rows = occasionTimeline(state);
@@ -1843,6 +1858,136 @@ function initTycoonV2() {
       shelf.append(card);
     }
     body.append(wrap, sHead, shelf, tHead, tl);
+  }
+
+  /** 제야·새해 첫 주 카드 (「기념일 · 방문 예고」 맨 위). 평소엔 null */
+  function renderNewYearCard() {
+    const n = state.newYear;
+    if (!n || (!n.eve && !n.week)) return null;
+    const card = mk("div", "tv2-item-card tv2-occ-card is-today");
+    const head = mk("div", "tv2-item-head");
+    const row = mk("div", "tv2-stat-row");
+    if (!n.week) {
+      head.append(mk("span", null, "제야의 종"), mk("span", "tv2-tag", "오늘 밤"));
+      row.innerHTML = statChip(n.bell ? "종소리를 들었어요" : `인기도 +${NEWYEAR.bellHearts}`, "is-up", "heart") + statChip(`${NEWYEAR.bellCount}번 타종`, "", "alarm");
+      card.append(head, row, mk("p", "tv2-pl-note", n.bell ? "새해 첫 손님을 기다리고 있어요. 내일부터 일주일은 새해 첫 주 행사가 열려요."
+        : "자정을 넘겨 영업하면 손님들과 함께 종소리를 들어요. 심야 영업을 안 해도 마감할 때 울리고, 못 들어도 새해 첫 주 선물은 그대로 받아요."));
+      return card;
+    }
+    const sheepYear = zodiacOf(n.year) === "양";
+    head.append(mk("span", null, `${n.year} ${zodiacOf(n.year)}의 해 · 새해 첫 주`), mk("span", "tv2-tag", "1월 7일까지"));
+    row.innerHTML = statChip("떡국 한정 판매", "", "bowl") + statChip("복주머니 · 양털 모자 지급", "is-up", "gift")
+      + (sheepYear ? statChip(`양 손님 하루 1번 · 인기도 +${NEWYEAR.sheepHearts}`, "is-up", "heart") : "");
+    card.append(head, row);
+    const notes = [];
+    if (n.firstGuest) notes.push(`${n.year}년 첫 손님은 ${n.firstGuest}님이었어요.`);
+    notes.push("복주머니와 양털 모자는 꾸미기 → 드레스룸에서 달 수 있어요.");
+    card.append(mk("p", "tv2-pl-note", notes.join(" ")));
+    // 새해 소원 한 줄 (안 써도 손해 없음)
+    const form = mk("div", "tv2-occ-actions tv2-ny-wish");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = NEWYEAR.wishMax;
+    input.value = n.wish || "";
+    input.placeholder = "새해 소원 한 줄";
+    input.setAttribute("aria-label", "새해 소원");
+    const save = mkBtn(n.wish ? "소원 고치기" : "소원 남기기", "tv2-btn", () => {
+      const r = makeNewYearWish(state, input.value);
+      if (!r.ok) { spawnToast("소원을 한 줄 적어 주세요", "chat"); return; }
+      playChime("heart");
+      spawnToast(r.first ? "새해 소원을 가게 연표에 남겼어요" : "새해 소원을 고쳤어요", "heart");
+      persistLocalSave(state); renderSheet();
+    });
+    form.append(input, save);
+    card.append(form);
+    return card;
+  }
+
+  /** 제야의 종 소리: 낮고 맑은 종을 times 번 (기존 효과음 음소거를 따른다). 배음을 겹치고 길게 울린다 */
+  function playBell(times, gap = 1.5) {
+    if (!sfxOn || navigator.userActivation?.hasBeenActive === false) return;
+    try {
+      if (!ensureAudio()) { audioCtx?.resume().catch(() => {}); return; }
+      const t0 = audioCtx.currentTime + 0.05;
+      const partials = [[1, 0.2], [1.005, 0.1], [2, 0.11], [2.76, 0.07], [4.07, 0.04], [5.4, 0.02]];
+      for (let i = 0; i < times; i++) {
+        const t = t0 + i * gap;
+        for (const [mult, vol] of partials) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(110 * mult, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + (mult > 2.5 ? 1.4 : 3.4));
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start(t);
+          osc.stop(t + 3.5);
+        }
+      }
+    } catch {}
+  }
+
+  /** 타종 연출: 화면 가운데 새해 숫자 + 33번 타종 자막(숫자가 빠르게 올라간다) + 종소리 + 손님 새해 인사 */
+  function showBell(ev) {
+    const layer = document.getElementById("tv2-fx-layer");
+    if (!layer) return;
+    layer.querySelector(".tv2-bell")?.remove();
+    const strikes = ev.short ? 2 : 5;
+    const ms = strikes * 1500 + 1500;
+    const el = mk("div", "tv2-bell");
+    el.setAttribute("role", "status");
+    const count = mk("b", null, "1");
+    const sub = mk("span", null, "");
+    sub.append("제야의 종 · ", count, ` / ${ev.count}번 타종`);
+    el.append(mk("small", null, "새해 복 많이 받으세요"), mk("strong", null, String(ev.year)), sub);
+    if (ev.hearts) el.append(mk("em", null, `인기도 +${ev.hearts}`));
+    el.style.setProperty("--bell-ms", `${ms}ms`);
+    el.addEventListener("click", () => el.remove());
+    layer.append(el);
+    playBell(strikes);
+    const started = performance.now();
+    const tick = () => {
+      if (!el.isConnected) return;
+      const k = Math.min(1, (performance.now() - started) / (ms - 1500));
+      count.textContent = String(Math.max(1, Math.round(k * ev.count)));
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    setTimeout(() => { if (el.isConnected) playChime("fanfare"); }, ms - 1400);
+    setTimeout(() => el.remove(), ms);
+    // 손님들의 새해 인사: 알림 한 줄씩
+    const start = Math.floor(Math.random() * NEWYEAR_GREETINGS.length);
+    for (let i = 0; i < (ev.short ? 1 : 3); i++) {
+      setTimeout(() => spawnToast(`새해 인사 · ${NEWYEAR_GREETINGS[(start + i) % NEWYEAR_GREETINGS.length]}`, "heart"), ms * 0.45 + i * 1600);
+    }
+  }
+
+  let nyTickAt = 0;
+  let nyBellUntil = 0; // 타종 연출이 끝나는 시각 (performance.now 기준)
+  let nySawEve = false; // 이 화면을 연 채로 12/31 저녁을 지나고 있는지 (실제 0시 타종용)
+  /** 실제 달력 행사: 단계 갱신 · 실제 0시 타종 · 쌓인 연출 재생 (일시정지·시트가 열려 있어도 돈다) */
+  function newYearTick(nowMs) {
+    if (nowMs - nyTickAt < 250) return;
+    nyTickAt = nowMs;
+    const wall = Date.now();
+    const n = syncNewYear(state, wall);
+    if (!n.eve && !n.week && !n.queue.length) return;
+    if (n.eve && !n.week) nySawEve = true;
+    else if (nySawEve && n.week && !n.realRung) { nySawEve = false; newYearBell(state, wall, { real: true }); }
+    const evs = drainNewYear(state);
+    for (const ev of evs) {
+      if (ev.kind === "bell") { showBell(ev); nyBellUntil = nowMs + (ev.short ? 2 : 5) * 1500 + 1700; }
+      else if (ev.kind === "gift" && ev.parts.length) {
+        // 타종 연출과 겹치면 종이 끝난 뒤에 보여 준다
+        const card = { kicker: `${ev.year} ${zodiacOf(ev.year)}의 해`, title: "새해 선물", lines: ["복주머니 · 양털 모자를 받았어요", "새해 첫 주에는 떡국을 팔 수 있어요"], chime: "fanfare" };
+        const wait = Math.max(0, nyBellUntil - nowMs, evs.some((e) => e.kind === "bell") ? 9200 : 0);
+        if (wait) setTimeout(() => showLegendTitle(card), wait); else showLegendTitle(card);
+      }
+    }
+    if (evs.length) { flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud(); if (activeTab === "occasions") renderSheet(); }
+    else if (n.eve) renderOccasionBanner(state.dayPhase !== "open"); // 카운트다운 숫자 갱신
   }
 
   /** 하루를 넘긴 뒤: 기념일 시작 축하 카드 · 방문 결과 · 방문 예고 알림 */
@@ -6066,7 +6211,7 @@ function initTycoonV2() {
       const key = isHat ? "headset" : "accessory";
       const baseItems = isHat ? AVATAR_WARDROBE.headsets : AVATAR_WARDROBE.accessories;
       const worn = equippedParts(state);
-      const tabParts = partsForSpecies(species).filter((p) => partTab(p) === dressroomCat);
+      const tabParts = partsForSpecies(species, state).filter((p) => partTab(p) === dressroomCat);
       const wornHere = worn.filter((id) => partTab(id) === dressroomCat);
       const baseSlotOf = (idx) => (isHat ? (idx ? "head" : null) : ACCESSORY_PART_SLOT[idx] || null);
       baseItems.forEach((h, idx) => {
@@ -8638,6 +8783,7 @@ function initTycoonV2() {
         showLedgerModal();
       }
     }
+    newYearTick(now);
     const nearestInteractable = (!paused && !cookSession && !activeNpc)
       ? findNearestInteractable(state)
       : null;

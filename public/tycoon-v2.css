@@ -3478,3 +3478,18 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-lab-row.is-done > b { color: #2f6b45; }
 .tv2-lab-note { font-size: 11px; color: var(--ink-muted); }
 .tv2-menu-limited.is-hidden { background: #fff; color: #23211f; box-shadow: inset 0 0 0 1px #23211f; }
+
+/* ── 제야의 종 · 신년 한정 (tycoon-newyear.mjs) ── */
+.tv2-bell { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px; min-width: 220px; padding: 18px 30px 16px; border-radius: var(--radius-card); background: var(--hud-surface-solid); border: 1px solid var(--hud-border-strong); box-shadow: var(--hud-shadow); pointer-events: auto; cursor: pointer; z-index: 6; animation: tv2-bell-in var(--bell-ms, 9s) ease forwards; }
+.tv2-bell small { font: 600 11px/1 var(--font-body); letter-spacing: 0.12em; color: var(--ink-muted); }
+.tv2-bell strong { font-family: var(--tv2-font-display); font-size: 44px; line-height: 1; color: #23211f; animation: tv2-bell-swing 1.5s ease-in-out infinite; transform-origin: 50% -30%; }
+.tv2-bell span { font-size: 12px; color: var(--ink-muted); }
+.tv2-bell span b { color: var(--ink-primary); font-variant-numeric: tabular-nums; }
+.tv2-bell em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--hud-good); }
+@keyframes tv2-bell-in { 0% { opacity: 0; transform: translate(-50%, -46%); } 5%, 92% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -54%); } }
+@keyframes tv2-bell-swing { 0%, 100% { transform: rotate(0deg); } 12% { transform: rotate(2.4deg); } 36% { transform: rotate(-1.6deg); } 60% { transform: rotate(0.8deg); } }
+@media (prefers-reduced-motion: reduce) { .tv2-bell strong { animation: none; } }
+.tv2-ny-wish { margin-top: 8px; }
+.tv2-ny-wish input { flex: 1 1 160px; min-width: 0; height: 36px; padding: 0 12px; border-radius: var(--radius-pill); border: 1px solid var(--hud-border-strong); background: var(--hud-surface-solid); color: var(--ink-primary); font: inherit; font-size: 13px; }
+.tv2-ny-wish input:focus-visible { outline: 2px solid #23211f; outline-offset: 1px; }
+.tv3-name.is-newyear { background: #23211f; border-color: #23211f; color: #fff; }

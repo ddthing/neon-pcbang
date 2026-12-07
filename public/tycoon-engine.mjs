@@ -41,6 +41,9 @@ import {
 import {
   STORY_FURNITURE, ensureStories, storiesRollover, storyGuestDue, markStoryGuestCame, chooseStory, storyPickWeight,
 } from "./tycoon-stories.mjs";
+import {
+  NEWYEAR, SHEEP_GUEST, ensureNewYear, syncNewYear, bellDue, ringBell, claimFirstGuest, sheepDue, markSheepCame, setWish,
+} from "./tycoon-newyear.mjs";
 import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -455,6 +458,14 @@ export const RECIPES = [
     desc: "모임 손님이 나눠 먹는 한 접시 가득 파티 플래터",
     cookMode: "sequence", cookIcon: "sparkle", cookHint: "치킨·감자·디저트 순서대로 담으세요!",
     cookSteps: [["mix", "치킨"], ["pudding", "감자"], ["berry", "디저트"]], cookTimeLimit: 8,
+  },
+  {
+    // 신년 한정 (제야의 종 행): 실제 달력 1/1~1/7 에만 연다. 해금비 없이 누구나 판다 (밤 영업을 못 한 가게도 따라잡게)
+    id: "newyear_tteokguk", name: "새해 떡국 (새해 첫 주 한정)", unlockCost: 0, basePrice: NEWYEAR.tteokgukPrice, baseExp: 26,
+    limited: { real: "newyear", label: "새해 첫 주" },
+    desc: "한 그릇 먹으면 한 살 더 먹는 뽀얀 국물 떡국",
+    cookMode: "sequence", cookIcon: "bowl", cookHint: "육수·떡·고명 순서대로 담으세요!",
+    cookSteps: [["mix", "육수"], ["pudding", "떡"], ["berry", "고명"]], cookTimeLimit: 8,
   },  // ── 숨은 레시피 (매점 확장 ③): 실험실(tycoon-lab.mjs)에서 재료 조합으로 발견. secret 이라 발견 전엔 안 보임 ──
   {
     id: "hidden_jjapaguri", name: "짜파구리 (숨은 레시피)", unlockCost: 0, basePrice: 52, baseExp: 22, secret: true, hidden: true,
@@ -597,7 +608,7 @@ export const TOWN_CHARACTERS = [
 ];
 /** 단골·방문자까지 포함해 id 로 주민을 찾는다 (예고형 방문자는 평소 손님 풀에는 없다) */
 export function townCharacter(id) {
-  return TOWN_CHARACTERS.find((t) => t.id === id) || VISITORS.find((v) => v.id === id) || null;
+  return TOWN_CHARACTERS.find((t) => t.id === id) || VISITORS.find((v) => v.id === id) || (id === SHEEP_GUEST.id ? SHEEP_GUEST : null);
 }
 setTownLookup(townCharacter);
 
@@ -615,6 +626,30 @@ export function advanceStory(state, choiceIdx) {
   award(state, { hearts: e.hearts, toast: `${e.storyTitle} 완결 · 인기도 +${e.hearts}`, icon: "heart" });
   ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `story:${e.storyId}`, t: `${e.storyTitle} · ${e.title}` });
   evaluateAchievements(state);
+  return res;
+}
+
+/**
+ * 제야의 종 타종 (실제 12/31 밤). 게임 속 자정·마감 정산(short)·실제 0시(real)에서 부른다.
+ * 인기도는 해마다 한 번만 주고 가게 연표에 남긴다. 칠 때가 아니면 null.
+ */
+export function newYearBell(state, now = Date.now(), opts = {}) {
+  syncNewYear(state, now);
+  const ev = ringBell(state, now, opts);
+  if (!ev) return null;
+  if (ev.first) {
+    award(state, { hearts: ev.hearts, toast: `제야의 종 · 인기도 +${ev.hearts}`, icon: "party" });
+    ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `newyear:${ev.year}:bell`, t: `${ev.year}년 제야의 종을 함께 들음` });
+  }
+  return ev;
+}
+
+/** 새해 소원 한 줄 남기기 (새해 첫 주). 처음 남길 때 가게 연표에 기록한다 */
+export function makeNewYearWish(state, text) {
+  const res = setWish(state, text);
+  if (res.ok && res.first) {
+    ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `newyear:${res.year}:wish`, t: `${res.year}년 새해 소원을 남김` });
+  }
   return res;
 }
 
@@ -803,6 +838,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
   ensureMarket(state);
   ensureOccasions(state, occasionCtx(state)); // 가게 기념일·예고형 방문 (tycoon-occasions.mjs)
   ensureStories(state); // 단골 연재 스토리 (tycoon-stories.mjs)
+  ensureNewYear(state); // 제야의 종 · 신년 한정 (tycoon-newyear.mjs)
   for (const id of state.meta.unlocks.recipes || []) if (!state.recipes[id]) state.recipes[id] = 1;
   return state;
 }
@@ -2159,7 +2195,11 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
       if (storyTown) markStoryGuestCame(state);
     }
   }
+  // 양의 해 새해 첫 주: 양 손님이 하루(실제 날짜) 1번 들른다
+  const sheep = !guest && !storyTown && !group && sheepDue(state);
+  if (sheep) markSheepCame(state);
   const { town, regular } = guest ? { town: guest, regular: false }
+    : sheep ? { town: SHEEP_GUEST, regular: false }
     : storyTown ? { town: storyTown, regular: (state.meta?.unlocks?.regulars || []).includes(storyTown.id) }
       : pickTownCharacter(state, prof.crowd);
   const uid = "cust-" + (++state.nextUid);
@@ -2180,6 +2220,7 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
     regular,
     ...(guest ? { visitor: true } : {}),
     ...(storyTown ? { story: true } : {}),
+    ...(sheep ? { sheep: true } : {}),
     group,
     crowd: crowd.id,
     game: game?.id || null,
@@ -2196,6 +2237,15 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
     needChecked: false,
     sat: clampSat(sat ?? BALANCE.sat.start),
   };
+  if (sheep) award(state, { hearts: NEWYEAR.sheepHearts, toast: `양의 해 손님 ${town.name} 방문 · 인기도 +${NEWYEAR.sheepHearts}`, icon: "heart" });
+  // 타종 뒤 첫 손님: 새해 첫 손님으로 기록하고, 동네 주민이면 단골이 된다
+  if (!guest && !sheep && !group && claimFirstGuest(state, town.name)) {
+    c.firstGuest = state.newYear.year;
+    const regs = state.meta?.unlocks?.regulars;
+    if (Array.isArray(regs) && TOWN_CHARACTERS.some((t) => t.id === town.id) && !regs.includes(town.id)) { regs.push(town.id); c.regular = true; }
+    award(state, { hearts: NEWYEAR.firstGuestHearts, toast: `${state.newYear.year}년 첫 손님 ${town.name} · 인기도 +${NEWYEAR.firstGuestHearts}`, icon: "heart" });
+    ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `newyear:${state.newYear.year}:first`, t: `${state.newYear.year}년 첫 손님 · ${town.name}` });
+  }
   if (sat == null) {
     bumpSat(state, c, "decor", decorSat);
     if (regular) bumpSat(state, c, "regular", BALANCE.sat.regularBonus);
@@ -2398,6 +2448,7 @@ function noteLost(state, customer = null) {
 }
 
 export function stepSimulation(state, dtSec, now = Date.now()) {
+  syncNewYear(state, now); // 실제 달력: 제야 · 새해 첫 주 (한정 파츠 지급 포함)
   if (state.closure) return { endOfDay: false };
   if (state.ledger && (state.ledger.minGold == null || state.gold < state.ledger.minGold)) {
     state.ledger.minGold = state.gold;
@@ -2434,7 +2485,10 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     state.speed = 0;
     return { endOfDay: true };
   }
-  if (state.minutes >= 24 * 60) state.ledger.nightRan = true;
+  if (state.minutes >= 24 * 60) {
+    state.ledger.nightRan = true;
+    if (bellDue(state)) newYearBell(state, now); // 제야의 종: 게임 속 자정을 넘기는 순간
+  }
 
   stepEvents(state);
   const fx = eventEffects(state);
@@ -3000,6 +3054,8 @@ export function computeDaySummary(state) {
 export function completeDay(state, { nextPhase = "open" } = {}) {
   ensureMeta(state);
   closeShop(state);
+  // 제야인데 심야 영업을 안 한 가게: 마감 정산 때 짧은 타종으로 대신한다
+  const newYear = bellDue(state) ? newYearBell(state, Date.now(), { short: true }) : null;
   const summary = computeDaySummary(state);
   for (const q of summary.quests) {
     const sq = state.quests.find((x) => x.id === q.id);
@@ -3079,7 +3135,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
-    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions,
+    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear,
   };
 }
 

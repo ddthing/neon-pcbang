@@ -279,6 +279,31 @@ export const COSMETIC_PARTS_CATALOG = [
     limited: false,
     desc: "팔 바깥까지 감싸는 포근한 아기 펭귄 뱃머리 장식 눈꽃 구명 튜브",
   },
+  // ── 신년 한정 2종 (제야의 종 행, 클로드 12-07): 팔지 않고 새해 첫 주(1/1~1/7)에 접속하면 받는다 ──
+  {
+    id: "cp_newyear_wool_hat",
+    name: "2027 양털 모자",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 0,
+    limited: true,
+    desc: "2027 양의 해 기념. 몽글몽글한 양털 뭉치에 작은 뿔이 달린 포근한 모자",
+  },
+  {
+    id: "cp_newyear_lucky_pouch",
+    name: "2027 복주머니",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "neck",
+    anchor: "body",
+    suggestedCost: 0,
+    limited: true,
+    desc: "2027 새해 기념. 금빛 끈으로 목에 건 통통한 다홍 복주머니",
+  },
 ];
 
 export const COSMETIC_PART_BY_ID = new Map(COSMETIC_PARTS_CATALOG.map((p) => [p.id, p]));
@@ -394,6 +419,16 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         b.add("earCat", "glass", C.white, bx + 0.09, by + 0.14, bzz, 0.18, 0.22, 0.06, 0, 0, -0.55);
         break;
       }
+      case "cp_newyear_lucky_pouch": {
+        // 금빛 목끈 + 가슴 앞 통통한 다홍 복주머니 (윗단 주름 · 금 매듭 · 술)
+        b.add("ring", "plush", C.gold, 0, bodyY + 0.23 * sb.sy, 0, 0.62 * sb.sx, 0.62 * sb.sz, 0.5, 0, Math.PI / 2);
+        b.add("ball", "plush", C.coral, 0, bodyY + 0.02 * sb.sy, fz + 0.14, 0.36, 0.34, 0.26);
+        b.add("cyl", "plush", C.pinkDeep, 0, bodyY + 0.2 * sb.sy, fz + 0.14, 0.24, 0.1, 0.18);
+        b.add("ball", "plush", C.gold, 0, bodyY + 0.15 * sb.sy, fz + 0.24, 0.1, 0.1, 0.08);
+        b.add("ball", "plush", C.butter, 0, bodyY + 0.02 * sb.sy, fz + 0.27, 0.12, 0.12, 0.05);
+        for (const s of [-1, 1]) b.add("pill", "plush", C.gold, s * 0.07, bodyY + 0.09 * sb.sy, fz + 0.25, 0.04, 0.14, 0.04, 0, 0, s * 0.5);
+        break;
+      }
       case "cp_cat_bell_collar": {
         // 고양이용 코랄 목줄 + 좌우 크게 뻗은 리본 날개 + 앞으로 돌출된 황금 방울
         b.add("ring", "plush", C.coral, 0, bodyY + 0.23 * sb.sy, 0, 0.64 * sb.sx, 0.64 * sb.sz, 0.68, 0, Math.PI / 2);
@@ -505,6 +540,22 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
         b.add("pill", "plush", C.coral, 0, y(1.94), -0.02, 0.13, 0.9, 0.09, spin, Math.PI / 2);
         b.add("pill", "plush", C.butter, 0, y(1.94), -0.02, 0.13, 0.9, 0.09, spin + Math.PI / 2, Math.PI / 2);
         b.add("ball", "plush", C.white, 0, y(1.96), -0.02, 0.15, 0.15, 0.15);
+        break;
+      }
+      case "cp_newyear_wool_hat": {
+        // 양털 뭉치 모자: 크림 돔 + 둘레 몽글 털 8개 + 정수리 털 + 양옆 작은 뿔
+        b.add("dome", "plush", C.cream, 0, y(1.46), -0.02, 0.98, 0.6, 0.96);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          b.add("ball", "plush", C.white, Math.sin(a) * 0.44, y(1.5), -0.02 + Math.cos(a) * 0.43, 0.3, 0.26, 0.3);
+        }
+        b.add("ball", "plush", C.white, 0, y(1.8), -0.02, 0.4, 0.3, 0.4);
+        b.add("ball", "plush", C.white, 0.16, y(1.72), 0.14, 0.26, 0.22, 0.26);
+        b.add("ball", "plush", C.white, -0.18, y(1.72), 0.1, 0.26, 0.22, 0.26);
+        for (const s of [-1, 1]) {
+          b.add("ring", "plush", C.woodWarm, s * 0.52, y(1.56), -0.04, 0.3, 0.3, 0.5, 0, 0, 0);
+          b.add("ball", "plush", C.woodDeep, s * 0.52, y(1.56), -0.04, 0.1, 0.1, 0.1);
+        }
         break;
       }
       case "cp_univ_star_shades": {

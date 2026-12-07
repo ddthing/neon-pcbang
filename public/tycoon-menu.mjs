@@ -11,6 +11,7 @@ import { calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
 export function limitedActive(state, def) {
   const lim = def?.limited;
   if (!lim) return true;
+  if (lim.real === "newyear") return Boolean(state?.newYear?.week); // 실제 달력 1/1~1/7 (tycoon-newyear.mjs)
   const cal = calendarEventsForDay(state);
   if (lim.event && !cal.active.includes(lim.event)) return false;
   return !lim.season || lim.season === cal.seasonId;
