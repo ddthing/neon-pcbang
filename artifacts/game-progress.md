@@ -2,6 +2,14 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+- **길건너 경쟁점(번개 PC존 등) 3D 컷어웨이 디오라마 에셋 제작 (`feat/rival-pcbang-3d-art`, 제미나이 → 클로드 인계)**:
+  - 새 모듈 `public/tycoon-rival-art.mjs` (NDS Soft Low-Poly Plushie 매트 셰이더 톤, 순수 데이터 + `Batch.add()` 헬퍼 · `THREE` 직접 참조 금지):
+    - `open` 상태: `-Z` 정면 유리 쇼윈도·출입문·줄무늬 차양 + `-X` 포스터·벽시계·무드바 + `+Z/+X` 낮은 컷어웨이 유리 난간으로 내부가 훤히 보이는 인형집 디오라마. 왼쪽 L자 카운터(POS·라면·음료)+투명 유리 음료 냉장고, 중앙 2열 PC섬(Lv.1 6석 / Lv.2 8석 / Lv.3+ 10석, 고사양/3티어 듀얼 모니터·RGB 본체·게이밍 의자), 우측 대기 벤치/키오스크, 옥상 양면 입체 조형 간판(번개/제로핑 링/황금 별 왕관 + 티어 별 배지), 성격 3종(`budget`·`tech`·`showman`)·프로모(`pricewar`·`opening`·`event`·`tourney`)·사고(`mishap` 먹구름·경고 콘) 연출 포함.
+    - `announced`(철골·안전 가림막·안전 콘·천 덮인 책상·설계도·미니 크레인)·`closed`(셔터·먼지 천·이사 박스·임대 현수막) 포함, 모든 파츠가 `STREET.rival` 경계 내부에 정렬.
+  - `public/tycoon-renderer.js` 읽기 전용 훅: `drawRivalBuildingModel` 연결, `RIVAL_PICK = { kind: "rival" }` 건물/캐릭터 전체 피킹 적용, `rivalLife`(영업 중 착석 손님 3~10명·카운터 직원·입구 방문객 / 공사 중 곰돌이 인부, 프레임당 할당 0), `rivalKey`에 `style`·`promo` 반영, HTML 배지 `.tv3-label.is-rival` 위치 상향, `createRivalPreview(canvas)` 내보내기 추가.
+  - 테스트·검증: `tests/tycoon-rival-art.test.mjs` 추가 및 `smoke-live-game.mjs`·`tycoon-v3-phase3.test.mjs` 등록. `node --test tests/*.test.mjs` 459/461 통과(실패 2건은 기존 Windows `URL.pathname` 선행 `/` 경로 문제인 `tycoon-beta-reset.test.mjs:300`·`tycoon-qa5c.test.mjs:64`; `node --check` 개별 통과). 헤드리스 크롬(`static-preview.mjs`) 실사로 Lv.1 낮/밤+가격전쟁/Lv.3+대회/공사/폐업 5장면, `createRivalPreview`, `hitTest` 3지점(`center`·`counter`·`sign` → `{ kind: "rival" }`), 콘솔 에러 0건 확인.
+  - 남은 일(클로드): `tycoon-v2.js`에서 `hit?.kind === "rival"` 클릭 시 경쟁점 상세 팝업/시트 바로 열기(`openSheet("stats")` 자동 스크롤 또는 전용 상세 모달 + 선택 사항 `createRivalPreview` 연결), 테스트 서버(`staging`) 반영 후 뮤즈 재검수.
+
 - **시트 반응형 정리 (12-07, 사용자 「알바 창 깨짐」)**: 원인 = `.tv2-item-card`가 단일 grid 열이라 긴 줄(시간표·버튼)이 열 폭을 밀어 카드 밖으로 넘침 → `grid-template-columns: minmax(0, 1fr)`. 알바 카드는 한 칸 360px 미만이면 1열. 등급 사다리 배지 줄바꿈·취소선 제거. 꾸미기 이름 2줄 허용, 토스트 줄바꿈(폰에서 화면 밖으로 나가던 것), 배치·경영 고정 탭 위로 글 비침 막음. 검사기 `scripts/dev/sheet-overflow-audit.cjs`: 360~1600px 7가지 폭 × 모든 탭에서 넘침 0건.
 
 - **등급 손님 보너스 상향 (12-07, 사용자 「자리 차게」 → 「돈 너무 빨리 쌓이면 안 됨」)**: 원인 = 손님 유입이 좌석 수와 무관해 구역을 늘릴수록 빈자리가 늘었음. `SHOP_RANKS` `spawnMult` 1.08/1.2/1.35/1.5 + 새 `capBonus` 2/5/9/14(`maxGuests`). 돈이 몰리지 않게 `SCALING.rentMult` [1,1,1.5,1.8,2.1], 명소 `rivalMult` 1.04→1.0(3호점 시험 통과용). 시뮬(full, 5시드, 50~70일): 하루 순이익 평균 269 → 약 650G, 폐업 0. 임대료 ×1.65 이상이면 승급 직후 폐업 나옴(×1.9는 5시드 중 2곳 폐업). 만석 손님은 `ledger.fullTurned` → 정산 진단 「자리를 늘릴 때예요」.
