@@ -2,6 +2,12 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+**▶ 12-07 제미나이: 컨텐츠 확장 축 3 보강 — 꾸미기 파츠 20종(공용 8·종족 전용 12) 3D 모델 (브랜치 `feat/gemini-content-art`)**
+- 새 모듈 `public/tycoon-cosmetic-parts.mjs` (`COSMETIC_PARTS_CATALOG` 20종, 모두 상시 판매 `limited: false`, 순수 데이터 + `Batch.add()` 헬퍼 · Three.js 직접 참조 금지).
+- 공용 8종(300~800G): `cp_univ_star_halo`·`cp_univ_propeller_cap`·`cp_univ_star_shades`·`cp_univ_monocle_chain`·`cp_univ_cloud_cape`·`cp_univ_star_backpack`·`cp_univ_angel_wings`·`cp_univ_plush_ribbon_back`.
+- 인기 종족 전용 12종(500~1,200G): 곰(`bear` 2종)·고양이(`cat` 2종)·다람쥐(`squirrel` 2종)·여우(내부 키 `tiger` 2종)·토끼(`bunny` 2종)·펭귄(`penguin` 2종). `isPartCompatibleWithSpecies`·`normalizeCosmeticPartIds`로 종족 검증/필터링.
+- `public/tycoon-renderer.js` 읽기 전용 훅: `addCharacter`에 몸·꼬리·머리(`earLagY` 이전)·귀(`earLagY` 내부) 파츠 렌더 연결, `createChibiPreview` `cosmeticParts` 옵션 + 상단 여백(`tallTop`) 확장, `render()` 사장님 `state.boss?.cosmeticParts || state.cosmeticParts` 읽기. 96×96 실루엣 구분 검증 + `tests/tycoon-cosmetic-parts.test.mjs` 추가(판매 로직은 클로드 인계).
+
 **▶ 12-07 제미나이: 컨텐츠 확장 축 1 — 가게 등급 5단계 전용 가구(20종)·상위 구역(2종) 3D 모델 (브랜치 `feat/gemini-content-art`)**
 - 새 모듈 `public/tycoon-rank-art.mjs` (NDS Soft Low-Poly Plushie 매트 셰이더 톤, Three.js 직접 참조 금지 · `Batch.add()` 순수 헬퍼).
 - 등급별 전용 가구 세트 5종 × 4점 = 20종 (`rk_<rankId>_*`, 기존 `FURNITURE_CATALOG`와 무충돌): `rank_alley`(골목길 레트로), `rank_town`(동네 아지트 우드), `rank_hotspot`(명소 포토스팟), `rank_landmark`(지역 대표 크리에이터), `rank_national`(전국구 플래그십 아레나).

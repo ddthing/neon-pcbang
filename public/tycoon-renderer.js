@@ -37,6 +37,9 @@ import {
   RANK_FURNITURE_BY_ID, RANK_FURNITURE_HEIGHT, RANK_ZONE_PALETTE, RANK_ZONE_PROPOSALS,
   drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel,
 } from "./tycoon-rank-art.mjs";
+import {
+  drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar,
+} from "./tycoon-cosmetic-parts.mjs";
 
 export const MAX_PIXEL_RATIO = 1.5;
 const FURNITURE_BY_ID = new Map(FURNITURE_CATALOG.map((item) => [item.id, item]));
@@ -2487,6 +2490,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   compose(_root, x, bounce, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw, 0, waddle);
   b.parent = _root;
   const pick = opts.pick || null;
+  const cosmeticParts = opts.cosmeticParts || look.cosmeticParts || null;
   const f = look.fur;
   const shoe = look.shoe || "#A592BE";
   const sb = SPECIES_BODY[look.species] || SPECIES_BODY.bunny;
@@ -2539,6 +2543,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     }
     b.add("pill", "plush", "#DB7A8C", 0.04 * sb.sx, bodyY + 0.04 * sb.sy, 0.33 * sb.sz, 0.07, 0.42 * sb.sy, 0.05, 0, -0.14, 0.38);
   }
+  if (cosmeticParts?.length) drawCosmeticPartsBody(b, cosmeticParts, look, bodyY, sb, t);
 
   // 2) 봉제 발 (앉은 자세 젤리 발바닥 패드 포함) & 팔 (옷소매 + 털색 벙어리장갑 손)
   const stepZ = walking ? Math.sin(walkPhase) * 0.17 : 0;
@@ -2575,6 +2580,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   // 3) 보들보들한 종별 꼬리 (걷기/대기 미세 흔들림)
   const tailWag = walking ? Math.sin(walkPhase) * 0.14 : Math.sin(t * 2.8) * 0.06;
   tailParts(b, look, bodyY, sb, tailWag);
+  if (cosmeticParts?.length) drawCosmeticPartsTail(b, cosmeticParts, look, bodyY, sb, tailWag, t);
 
   // 4) 1.5~2등신 큰 만두형 머리 + 2차 지연 모션 + 눈 깜빡임 + 대기 두리번거림
   const lagT = t - 0.085;
@@ -2590,11 +2596,13 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   compose(_root, x, bounce + headLagY * scale, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw + lookAround, 0, headRoll);
   b.add("head", faceMatFor(look, blinking), f, 0, headY, 0, 0.62, 0.62, 0.62, 0, 0, 0, pick);
   hairAndHatParts(b, look, t, headY - 1.06);
+  if (cosmeticParts?.length) drawCosmeticPartsHead(b, cosmeticParts, look, t, headY - 1.06);
 
   // 5) 동물 귀 (한 박자 더 늦은 2차 지연 모션)
   const earLagY = walking ? Math.sin((t - 0.14) * 22.0) * 0.025 : Math.sin((t - 0.14) * 2.6) * 0.008;
   compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale, z, scale, scale, scale, yaw + lookAround, 0, headRoll * 1.35);
   earParts(b, look);
+  if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);
   compose(_root, x, bounce, z, scale, scale, scale, yaw);
 
   // 6) 업무 도구: 빗자루(청소) / 쟁반(서빙)
@@ -2686,7 +2694,7 @@ export function createChibiPreview(canvas) {
   let alive = true;
   const ctx = canvas.getContext("2d");
   return {
-    render(code, { role = "customer", catBoss = false, dir = "down", pose = "idle", t = 0, framing = "full", look = null } = {}) {
+    render(code, { role = "customer", catBoss = false, dir = "down", pose = "idle", t = 0, framing = "full", look = null, cosmeticParts = null } = {}) {
       if (!alive || !ctx) return false;
       const resolvedLook = look || lookForAvatar(code, role, catBoss);
       const forcedFail = typeof location !== "undefined" && /[?&]force_webgl_fail=1\b/.test(location.search || "");
@@ -2697,8 +2705,9 @@ export function createChibiPreview(canvas) {
         if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
         const aspect = w / h;
         // 전신은 키 큰 모자·귀가 위로 잘리지 않게 여유를 둔다 (뮤즈 QA5 하: 드레스룸 미리보기 상단 잘림)
-        // 모자·긴 귀(토끼)는 머리 위로 더 솟으므로 위쪽 여백을 더 준다 (뮤즈 재검수 12-06: 토끼+마녀모자 귀 끝 잘림)
-        const tallTop = framing !== "bust" && (resolvedLook.hat || resolvedLook.species === "bunny") ? 0.14 : 0;
+        // 모자·긴 귀(토끼)·꾸미기 파츠(헤일로·왕관 등)는 머리 위로 더 솟으므로 위쪽 여백을 더 준다
+        const hasCosmetic = Boolean(cosmeticParts?.length || resolvedLook.cosmeticParts?.length);
+        const tallTop = framing !== "bust" && (resolvedLook.hat || resolvedLook.species === "bunny" || hasCosmetic) ? (hasCosmetic ? 0.24 : 0.14) : 0;
         const half = framing === "bust" ? 0.88 : 1.46 + tallTop;
         kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
         kit.cam.position.set(framing === "bust" ? 0.9 : 1.3, framing === "bust" ? 1.8 : 2.1 + tallTop, 6);
@@ -2707,7 +2716,7 @@ export function createChibiPreview(canvas) {
         syncNdsLighting(0.45, 0.78, 0.65, "#FFFFFF", 0.75, 0.71, 0.82);
         const b = kit.batch;
         b.begin();
-        addCharacter(b, resolvedLook, 0, 0, (DIR_YAW[dir] ?? 0) + (framing === "bust" ? 0.16 : 0.28), pose, t, { noShadow: framing === "bust" });
+        addCharacter(b, resolvedLook, 0, 0, (DIR_YAW[dir] ?? 0) + (framing === "bust" ? 0.16 : 0.28), pose, t, { noShadow: framing === "bust", cosmeticParts });
         b.end();
         kit.gl.render(kit.scene, kit.cam);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -4683,6 +4692,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("ring", "ghost", "#9ED4B1", SX(boss.x), 0.04, SZ(boss.y), 1.2, 1.2, 1.2, 0, Math.PI / 2);
     addCharacter(b, bossLook, SX(boss.x), SZ(boss.y), bossYaw, bossMoving ? "walk" : "idle", t, {
       tool: carrying ? "tray" : bossTool, swing: Boolean(bossTool), trayHex: "#F6C9A8", scale: 1.15, blinkSeed: 0.7,
+      cosmeticParts: state.boss?.cosmeticParts || state.cosmeticParts || null,
     });
     if (bossMoving && now - lastBossDust > 220) {
       lastBossDust = now;
