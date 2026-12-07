@@ -3780,6 +3780,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   const RIVAL_VISITOR_SPOTS_BY_LV = [rivalVisitorSpots(1), rivalVisitorSpots(2), rivalVisitorSpots(3)];
   const RIVAL_PATRON_LOOKS = ["212000", "100000", "011100", "023450", "0a0b0c", "300545", "112200", "220110", "310200", "130400"]
     .map((code) => lookForAvatar(code, "customer"));
+  const RIVAL_PATRON_DRAW_MAX = 10;
   const RIVAL_PATRON_OPTS = Array.from({ length: 30 }, (_, i) => Object.freeze({
     pick: RIVAL_PICK, scale: 0.84 * RS, noShadow: true, blinkSeed: 0.9 + i * 0.67,
   }));
@@ -3817,8 +3818,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const lvIdx = Math.min(2, Math.max(0, (Number(rv.level) || 1) - 1));
     const seats = RIVAL_SEATS_BY_LV[lvIdx];
     const guests = Math.min(seats.length, rivalGuestCount(rv, day));
-    for (let i = 0; i < guests; i++) {
-      const s = seats[i];
+    // 캐릭터 한 명이 삼각형 약 3,300개라 길 건너 손님은 최대 10명만 그린다 (켜진 모니터 자리에 고르게 나눠 앉힌다)
+    const drawn = Math.min(guests, RIVAL_PATRON_DRAW_MAX);
+    for (let i = 0; i < drawn; i++) {
+      const s = seats[Math.floor((i * guests) / drawn)];
       addCharacter(b, RIVAL_PATRON_LOOKS[i % RIVAL_PATRON_LOOKS.length], RIVAL_OX + s.dx * RS, RIVAL_OZ + s.dz * RS, s.yaw, "sit", t + i * 0.9, RIVAL_PATRON_OPTS[i % RIVAL_PATRON_OPTS.length]);
     }
     addCharacter(
