@@ -465,9 +465,9 @@ let CHIBI_CACHE_CANVAS = null;
 let CHIBI_CACHE_PREV = null;
 
 /** 아바타 코드+포즈별 3D 치비 스냅샷을 1회만 렌더하고 Data URL로 캐시한다. */
-function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128 } = {}) {
+function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null } = {}) {
   const safeCode = code || DEFAULT_AVATAR;
-  const key = `${safeCode}|${role}|${catBoss ? 1 : 0}|${dir}|${framing}|${w}x${h}`;
+  const key = `${safeCode}|${role}|${catBoss ? 1 : 0}|${dir}|${framing}|${w}x${h}|${(cosmeticParts || []).join(",")}`;
   const hit = CHIBI_URL_CACHE.get(key);
   if (hit) return hit;
   if (typeof document === "undefined") return "";
@@ -480,11 +480,14 @@ function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "do
     CHIBI_CACHE_CANVAS.width = w;
     CHIBI_CACHE_CANVAS.height = h;
   }
-  CHIBI_CACHE_PREV.render(safeCode, { role, catBoss, dir, pose: "idle", framing });
+  CHIBI_CACHE_PREV.render(safeCode, { role, catBoss, dir, pose: "idle", framing, cosmeticParts });
   const url = CHIBI_CACHE_CANVAS.toDataURL("image/png");
   CHIBI_URL_CACHE.set(key, url);
   return url;
 }
+
+/** 정면에서 잘 안 보여 뒷모습으로 미리보기하는 꾸미기 파츠 부위 */
+const PART_BACK_SLOTS = new Set(["back", "tail"]);
 
 const NEIGHBOR_SHOPS = [
   {
@@ -4741,7 +4744,7 @@ function initTycoonV2() {
     const grid = document.createElement("div");
     grid.className = "tv2-dr-grid"
       + (dressroomCat === "title" ? " is-titles" : "")
-      + (dressroomCat === "head" || dressroomCat === "outfit" ? " is-previews" : "");
+      + (dressroomCat === "head" || dressroomCat === "outfit" || dressroomCat === "parts" ? " is-previews" : "");
 
     const makeItem = ({ label, active, locked = false, lockReason = "", thumb, onClick }) => {
       const btn = document.createElement("button");
@@ -4934,9 +4937,23 @@ function initTycoonV2() {
       if (partPreviewId && !list.some((p) => p.id === partPreviewId)) partPreviewId = null;
       for (const part of list) {
         const owned = ownsPart(state, part.id);
+        // 썸네일도 그 파츠 하나만 입힌 3D 모습 (예전엔 「머리」·「등」 글자만 있어 미리보기가 안 보였다 · 사용자 피드백 12-07)
+        // 등·꼬리 파츠는 정면에서 거의 안 보이므로 뒷모습으로 찍는다
         const thumb = document.createElement("span");
-        thumb.className = "tv2-dr-thumb tv2-part-thumb";
-        thumb.textContent = PART_SLOT_LABEL[part.slot] || "파츠";
+        thumb.className = "tv2-dr-thumb is-3d tv2-part-thumb";
+        const url = getCachedChibiDataUrl(previewCode, {
+          role: "boss", catBoss: false, framing: "full", w: 96, h: 112,
+          dir: PART_BACK_SLOTS.has(part.slot) ? "up" : "down", cosmeticParts: [part.id],
+        });
+        if (url) {
+          const img = document.createElement("img");
+          img.className = "tv2-dr-preview-img";
+          img.src = url;
+          img.alt = "";
+          thumb.append(img);
+        } else {
+          thumb.textContent = PART_SLOT_LABEL[part.slot] || "파츠";
+        }
         grid.append(makeItem({
           label: `${part.name}${part.species ? " · 전용" : ""}`,
           active: partPreviewId ? partPreviewId === part.id : worn.includes(part.id),
@@ -4946,6 +4963,8 @@ function initTycoonV2() {
           onClick: () => {
             const keepScroll = body.scrollTop;
             partPreviewId = partPreviewId === part.id ? null : part.id;
+            // 큰 미리보기도 파츠가 보이는 쪽으로 돌린다 (등·꼬리 = 뒷모습)
+            if (partPreviewId) wardrobeDir = PART_BACK_SLOTS.has(part.slot) ? "up" : "down";
             renderSheet();
             body.scrollTop = keepScroll;
           },

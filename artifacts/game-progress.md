@@ -2,6 +2,10 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+**▶ 12-07 클로드: 꾸미기 파츠 미리보기 안 보임 수정 (사용자 피드백)**
+- 원인: 파츠 목록 썸네일이 「머리」·「등」 글자뿐이고, 목록을 내려 파츠를 누르면 큰 3D 미리보기는 화면 위로 스크롤돼 있어 안 보였다. 등·꼬리 파츠는 정면이라 큰 미리보기에서도 거의 안 보였다.
+- 수정(`tycoon-v2.js`): 파츠 썸네일을 그 파츠 하나만 입힌 3D 모습으로(의상 탭과 같은 `getCachedChibiDataUrl`, `cosmeticParts` 옵션·캐시 키 추가). 등·꼬리 파츠는 썸네일·큰 미리보기 모두 뒷모습.
+
 **▶ 12-07 제미나이: `[PC방] 건의함 — DB 저장 + ntfy 알림` 검수 수정 반영 및 테스트 서버 재배포 (브랜치 `feat/feedback-box` → `staging`, 뮤즈 재검수 대기)**
 - D1 마이그레이션 `drizzle/0018_feedback_box.sql`: `cafe_feedback`, `cafe_feedback_rate_limits`, `cafe_feedback_config` 3개 표 추가 (`cafe_early_testers` 등 기존 테이블 무변경).
 - 도배 방지·쿨다운(`lib/cafe-feedback.mjs`, `app/api/feedback/route.ts`, `public/tycoon-feedback.mjs`): 초대ID당 **60초 연속 전송 쿨다운**(1회) + 10분 최대 5회 + IP당 10분 10회, 429 응답 시 `Retry-After` 헤더와 남은 초(`약 N초 뒤`) 안내 반환.
