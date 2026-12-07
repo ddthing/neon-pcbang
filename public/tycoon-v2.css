@@ -3458,3 +3458,23 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv3-name.is-special { border: 2px solid #C9A24A; color: #7A5F1F; font-weight: 700; }
 .tv3-label.is-season { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; font-family: "MabinogiClassic", var(--font-body); font-size: 12px; color: #23211f; pointer-events: none; }
 .tv3-label.is-season span { display: inline-block; transform: translateY(50%) skewY(var(--tilt, 0deg)); transform-origin: 50% 50%; }
+
+/* 매점 확장 ③ 숨은 레시피 실험실 */
+.tv2-lab { display: grid; gap: 8px; margin-top: 10px; padding: 12px; border-radius: 16px; background: #fff; border: 1px solid var(--hud-line, rgba(35, 33, 31, 0.1)); }
+.tv2-lab-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.tv2-lab-head > span:last-child { margin-left: auto; font-size: 11px; color: var(--ink-muted); }
+.tv2-lab-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tv2-lab-slot { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 4px 6px; border-radius: 12px; border: 1.5px dashed rgba(35, 33, 31, 0.22); background: var(--hud-subtle-hover); color: var(--ink-muted); font: inherit; font-size: 12px; cursor: default; }
+.tv2-lab-slot.is-on { border-style: solid; border-color: #23211f; background: #fff; color: #23211f; cursor: pointer; }
+.tv2-lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tv2-lab-chip { cursor: pointer; font: inherit; font-size: 12px; }
+.tv2-lab-chip:disabled { opacity: 0.45; cursor: default; }
+.tv2-lab-msg { margin: 0; padding: 6px 10px; border-radius: 10px; background: var(--hud-subtle-hover); font-size: 12px; }
+.tv2-lab-msg.is-up { background: #e4f4ea; color: #2f6b45; }
+.tv2-lab-msg.is-key { background: #fff3d6; color: #7a5a12; }
+.tv2-lab-list { display: grid; gap: 4px; }
+.tv2-lab-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-muted); }
+.tv2-lab-row > b { color: #23211f; min-width: 64px; }
+.tv2-lab-row.is-done > b { color: #2f6b45; }
+.tv2-lab-note { font-size: 11px; color: var(--ink-muted); }
+.tv2-menu-limited.is-hidden { background: #fff; color: #23211f; box-shadow: inset 0 0 0 1px #23211f; }

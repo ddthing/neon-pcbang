@@ -38,6 +38,7 @@ import {
 } from "./tycoon-esports.mjs";
 import { josa } from "./tycoon-ko.mjs";
 import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
+import { LAB, LAB_INGREDIENTS, HIDDEN_RECIPES, isHiddenFound, labTriesLeft, canExperiment, runExperiment } from "./tycoon-lab.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
@@ -3168,6 +3169,7 @@ function initTycoonV2() {
             flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
           }
         });
+        if (rec.hidden) card.querySelector(".tv2-item-head")?.after(mk("small", "tv2-menu-limited is-hidden", "숨은 레시피"));
         if (rec.limited) {
           const tag = mk("small", "tv2-menu-limited", `${limitedLabel(rec)} · 지금 판매 중`);
           card.querySelector(".tv2-item-head")?.after(tag);
@@ -3188,7 +3190,7 @@ function initTycoonV2() {
         card.append(btn);
         grid.append(card);
       }
-      body.append(grid);
+      body.append(grid, labSection());
       if (laterMenus.length) {
         const box = mk("div", "tv2-menu-later");
         box.append(mk("strong", null, "다시 열리는 한정 메뉴"));
@@ -4893,6 +4895,79 @@ function initTycoonV2() {
     return box;
   }
   // 유저 배틀: 다른 가게 팀과 기록 대결 (판정은 서버, 하루 3번, 주간 순위)
+  // ── 매점 확장 ③ 숨은 레시피 실험실: 재료 2~3개(같은 재료 두 번 가능) → 실험 조리 ──
+  const labUi = { picks: [], msg: "", tone: "" };
+  function labSection() {
+    const box = mk("div", "tv2-lab");
+    const left = labTriesLeft(state);
+    const found = HIDDEN_RECIPES.filter((h) => isHiddenFound(state, h.id)).length;
+    const head = mk("div", "tv2-lab-head");
+    head.append(iconEl("sparkle", 1), mk("strong", null, "숨은 레시피 실험실"), mk("span", null, `발견 ${found}/${HIDDEN_RECIPES.length} · 오늘 ${left}/${LAB.perDay}번`));
+    box.append(head);
+    // 고른 재료 칸 (누르면 뺌)
+    const slots = mk("div", "tv2-lab-slots");
+    for (let i = 0; i < LAB.maxPick; i++) {
+      const id = labUi.picks[i];
+      const ing = LAB_INGREDIENTS.find((x) => x.id === id);
+      const b = mk("button", "tv2-lab-slot" + (ing ? " is-on" : ""));
+      b.type = "button";
+      if (ing) {
+        b.append(iconEl(ing.icon, 1), mk("span", null, ing.name));
+        b.addEventListener("click", () => { labUi.picks.splice(i, 1); renderSheet(); });
+      } else b.append(mk("span", null, i < LAB.minPick ? "재료" : "재료 (선택)"));
+      slots.append(b);
+    }
+    box.append(slots);
+    // 재료 칩 (누르면 빈 칸에 넣음)
+    const chips = mk("div", "tv2-lab-chips");
+    for (const ing of LAB_INGREDIENTS) {
+      const b = mk("button", "tv2-stat-chip tv2-fact tv2-lab-chip");
+      b.type = "button";
+      b.append(iconEl(ing.icon, 1), mk("span", null, ing.name));
+      b.disabled = labUi.picks.length >= LAB.maxPick;
+      b.addEventListener("click", () => { if (labUi.picks.length < LAB.maxPick) { labUi.picks.push(ing.id); labUi.msg = ""; renderSheet(); } });
+      chips.append(b);
+    }
+    box.append(chips);
+    const chk = canExperiment(state, labUi.picks);
+    const go = mk("button", "tv2-btn is-pink");
+    go.type = "button";
+    go.textContent = chk.reason === "tries" ? "오늘 실험은 끝! 내일 다시" : `실험 조리 (−${LAB.cost}G)`;
+    go.disabled = !chk.ok;
+    if (chk.reason === "gold") goldShort(go, LAB.cost);
+    go.addEventListener("click", () => {
+      const r = runExperiment(state, labUi.picks);
+      if (!r.ok) return;
+      const recName = (id) => (RECIPES.find((x) => x.id === id)?.name || id).replace(/ \(.*\)$/, "");
+      if (r.found) {
+        labUi.msg = `새 숨은 레시피 발견! 「${recName(r.found)}」 메뉴판에 올라갔어요`;
+        labUi.tone = "is-up";
+        playChime("level");
+        spawnToast(`숨은 레시피 「${recName(r.found)}」 발견!`, "gold");
+      } else {
+        labUi.msg = r.known ? `「${recName(r.known)}」은 이미 아는 레시피예요. 오늘의 실험작으로 팔려 +${r.refund}G`
+          : `오늘의 실험작으로 싸게 팔렸어요 +${r.refund}G${r.close ? " · 뭔가 거의 다 온 맛이에요!" : ""}`;
+        labUi.tone = r.close ? "is-key" : "";
+      }
+      labUi.picks = [];
+      persistLocalSave(state); renderHud(); renderSheet();
+    });
+    box.append(go);
+    if (labUi.msg) box.append(mk("p", `tv2-lab-msg ${labUi.tone}`, labUi.msg));
+    // 레시피 목록: 찾은 건 이름, 못 찾은 건 ??? + 힌트
+    const list = mk("div", "tv2-lab-list");
+    for (const h of HIDDEN_RECIPES) {
+      const done = isHiddenFound(state, h.id);
+      const row = mk("div", "tv2-lab-row" + (done ? " is-done" : ""));
+      const name = (RECIPES.find((x) => x.id === h.id)?.name || h.id).replace(/ \(.*\)$/, "");
+      row.append(iconEl(done ? "check" : "lock", 1), mk("b", null, done ? name : "???"), mk("span", null, done ? h.combo.map((c) => LAB_INGREDIENTS.find((x) => x.id === c)?.name).join(" + ") : `힌트: ${h.hint}`));
+      list.append(row);
+    }
+    box.append(list);
+    box.append(mk("small", "tv2-lab-note", `실패해도 「오늘의 실험작」으로 팔려 ${LAB.failRefund}G가 돌아와요 · 찾은 레시피는 새 가게에도 남아요`));
+    return box;
+  }
+
   const battleUi = { busy: false, list: null, result: null, err: "" };
   const BATTLE_ERR = {
     no_team: "서버에 아직 팀 저장이 없어요. 잠시 뒤 다시 눌러 주세요",
