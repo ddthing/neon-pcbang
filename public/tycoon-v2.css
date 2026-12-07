@@ -3337,6 +3337,13 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-battle-rank li.is-mine { background: rgba(35, 33, 31, 0.08); font-weight: 600; }
 .tv2-battle-rank li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv2-battle-rank li b { width: 1.4em; text-align: center; }
+.tv2-feast { margin: 6px 0; }
+.tv2-team-cup { display: inline-flex; align-items: center; gap: 4px; }
+.tv2-team-cup .tv2-esports-dot { width: 10px; height: 10px; }
+.tv2-feast .tv2-btn { margin-left: auto; min-height: 32px; padding: 4px 12px; }
+.tv2-stall-box { display: grid; gap: 6px; margin-top: 8px; min-width: 0; }
+.tv2-stall-grid .tv2-esp-tile small { font-size: 11px; opacity: 0.75; text-align: center; }
+.tv2-stall-grid .tv2-esp-tile.is-picked, .tv2-stall-grid .tv2-esp-tile.is-picked:disabled { outline: 2px solid #23211f; opacity: 1; color: #23211f; background: #fff; }
 .tv2-stove-btns.is-row { flex-direction: row; flex-wrap: wrap; width: 100%; }
 .tv2-stove-btns.is-row > * { flex: 1 1 0; min-width: 0; white-space: normal; }
 .tv2-esports-recruit.tv2-stove-camps { grid-template-columns: repeat(3, minmax(0, 1fr)); }

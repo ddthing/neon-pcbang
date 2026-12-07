@@ -25,6 +25,7 @@ import { facilityUpgradeCost, floor2LevelRequired, availableFloors, nextFloor, F
 import {
   RANK_FLOOR_ZONES, RANK_FLOOR_BY_ID, TOURNAMENT_EVERY, canBuildRankZone, buildRankZone, isRankZoneBuilt, isRankZoneActive,
   isRankFloorOpen, isTournamentDay, rankFloorSpawnMult, rankExpandInfo, expandRankZone, rankSeatCount, standSeatCount,
+  ARENA_STALLS, isStallOn, canUnlockStall, unlockStall,
 } from "./tycoon-rank-floor.mjs";
 import {
   ESPORTS, ensureEsports, isEsportsOpen, canFoundTeam, foundTeam, canRecruit, recruit, recruitCost, releasePlayer,
@@ -32,6 +33,7 @@ import {
   isStoveOpen, stoveDaysLeft, resignPlayer, letPlayerGo, canSignFreeAgent, signFreeAgent, faKindDef,
   campCost, canRunCamp, runCamp, campPower,
   acceptOffer, declineOffer, assignRetired, coachTrainBonus, casterIncome, applyBattleReward,
+  canBuyFeast, buyFeast,
   TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
 } from "./tycoon-esports.mjs";
 import { josa } from "./tycoon-ko.mjs";
@@ -3078,6 +3080,8 @@ function initTycoonV2() {
           });
           card.append(xb);
         }
+        // 아레나 매대 응원 메뉴: 조리 없이 경기 중 관객이 사 먹음 (재료비 빼면 거의 본전, 관객·굿즈 보너스)
+        if (built && !isStudio) card.append(stallGrid());
         eGrid.append(card);
       }
 
@@ -3141,6 +3145,16 @@ function initTycoonV2() {
         const price = Math.round(basePrice * (lv > 0 ? menuPriceMult(state, rec.id) : 1));
         const ingr = Math.round(basePrice * cogsRate(state, rec.id));
         card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p class="tv2-menu-price"><b>판매가 ${price}G</b><span>원가 ${ingr}G</span><span>마진 ${price - ingr}G</span>${lv ? "" : "<small>(Lv.1 기준)</small>"}</p><p>${rec.desc}</p><div class="tv2-stat-row">${statChip(`조리 ${modeLabels[rec.cookMode] || "기본"}`, "is-key", "pan")}${statChip("PERFECT 140%", "is-up", "sparkle")}${statChip("실패 60%", "is-down", "poof")}</div>`;
+        // 응원 에이드: 팀을 창단했으면 우리 팀 색 컵 (값은 그대로)
+        if (rec.id === "cheer_ade" && state.esports?.founded) {
+          const col = TEAM_COLORS.find((c) => c.id === state.esports.color) || TEAM_COLORS[0];
+          const tag = mk("span", "tv2-stat-chip tv2-fact tv2-team-cup");
+          const dot = mk("i", "tv2-esports-dot");
+          dot.style.background = col.body;
+          dot.style.borderColor = col.sub;
+          tag.append(dot, mk("span", null, `${col.name} 팀 컵`));
+          card.querySelector(".tv2-stat-row")?.append(tag);
+        }
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (lv > 0 ? " is-pink" : "");
@@ -4733,6 +4747,29 @@ function initTycoonV2() {
     requestAnimationFrame(() => paintChibi(cvs, p.avatar, { role: "customer", look, dir: "down", pose: "idle", framing: "bust" }, 52, 52));
     return row;
   }
+  function stallGrid() {
+    const wrap = mk("div", "tv2-stall-box");
+    wrap.append(mk("small", "tv2-battle-note", "아레나 매대 · 경기 중에만 자동 판매 · 재료비 70% · 경기 중 매대 알바비"));
+    const grid = mk("div", "tv2-esports-recruit tv2-stall-grid");
+    const lastStall = state.floors?.[3]?.lastStall || 0;
+    for (const st of ARENA_STALLS) {
+      const on = isStallOn(state, st.id);
+      const chk = canUnlockStall(state, st.id);
+      const b = mk("button", `tv2-btn tv2-esp-tile${on ? " is-picked" : ""}`);
+      b.type = "button";
+      b.disabled = on || !chk.ok;
+      const fx = st.crowd ? `관객 +${Math.round(st.crowd * 100)}%` : `굿즈 +${Math.round(st.merch * 100)}%`;
+      const need = !on && chk.reason === "expand" ? "관람석 증설 1회 필요" : !on && chk.reason === "team" ? "팀 창단 필요" : `관객당 +${st.rate}G/시간`;
+      b.append(iconEl(on ? "check" : st.icon, 1.1), mk("b", null, st.name), mk("small", null, fx), mk("small", null, need), mk("span", "tv2-esp-cost", on ? "판매 중" : `−${fmtG(st.cost)}`));
+      if (chk.reason === "gold") b.title = "골드가 부족해요";
+      b.addEventListener("click", () => { if (unlockStall(state, st.id).ok) { playChime("coin"); persistLocalSave(state); renderHud(); renderSheet(); } });
+      grid.append(b);
+    }
+    wrap.append(grid);
+    const lastWage = state.floors?.[3]?.lastStallWage || 0;
+    if (lastStall > 0) wrap.append(mk("small", "tv2-battle-note", `지난 경기 매대 매출 ${fmtG(lastStall)} · 재료비·알바비 빼면 ${fmtG(Math.round(lastStall * 0.3 - lastWage))}`));
+    return wrap;
+  }
   // 스토브리그 (시즌 종료 ~ 다음 리그 날): 재계약 · FA · 전지훈련 하나
   function stoveSection(e) {
     const box = mk("div", "tv2-stove");
@@ -5033,6 +5070,22 @@ function initTycoonV2() {
     season.append(mk("small", null, `3승 승격 · 1승 이하 강등`));
     card.append(season);
     if (isStoveOpen(state)) card.append(stoveSection(e));
+    // 이긴 날: 선수단 회식 쏘기 (다음 경기 전력 +2, 안 쏴도 손해 없음)
+    if (e.feast) {
+      const fb = mk("div", "tv2-battle-result is-win tv2-feast");
+      const chk = canBuyFeast(state);
+      const b = mk("button", "tv2-btn", `회식 쏘기 (−${fmtG(e.feast.cost)})`);
+      b.type = "button";
+      b.disabled = !chk.ok;
+      if (chk.reason === "gold") b.title = "골드가 부족해요";
+      b.addEventListener("click", () => { if (buyFeast(state).ok) { flushEvents(); playChime("level"); persistLocalSave(state); renderHud(); } after(true); });
+      fb.append(iconEl("party", 1), mk("b", null, "이겼어요! 선수단 회식"), mk("span", null, `다음 경기 전력 +${ESPORTS.feast.power}`), b);
+      card.append(fb);
+    } else if (e.feastBuff) {
+      const fb = mk("div", "tv2-battle-result tv2-feast");
+      fb.append(iconEl("check", 1), mk("span", null, `회식 효과: 다음 경기 전력 +${ESPORTS.feast.power}`));
+      card.append(fb);
+    }
     // ④ 다음 경기: D-day · 우리 전력 vs 상대 막대 · 이길 확률 · 상금
     const power = teamPower(state);
     const dtm = daysToMatch(state);

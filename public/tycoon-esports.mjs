@@ -49,6 +49,8 @@ export const ESPORTS = {
   bannerSpawn: 0.03,
   bannerSpawnMax: 0.12,
   winSpawn: 0.05,
+  // 선수단 회식 (12-07 사용자 확정, 매점 응원 메뉴): 이긴 날 사장님이 쏘는 선택지. 다음 경기 전력 +2, 안 쏴도 손해 없음
+  feast: { cost: [150, 250, 400], power: 2 },
   // 나이: 시즌마다 +1, 28세부터 시즌마다 (나이−27)×2 하락, 은퇴 나이 30~32
   age: {
     start: { scout: [21, 25], youth: [16, 18], talent: [18, 23], fa: [22, 26] },
@@ -157,6 +159,8 @@ export function ensureEsports(state) {
   e.stove = normStove(e.stove);
   e.coach = normStaff(e.coach);
   e.caster = normStaff(e.caster);
+  e.feast = e.feast && typeof e.feast === "object" ? { day: Number(e.feast.day) || 0, cost: Math.max(0, Number(e.feast.cost) || 0) } : null;
+  e.feastBuff = Boolean(e.feastBuff);
   e.campBuff = e.campBuff && typeof e.campBuff === "object" ? { season: Number(e.campBuff.season) || 0, power: Number(e.campBuff.power) || 0 } : null;
   return e;
 }
@@ -317,7 +321,7 @@ export function teamPower(state) {
   const e = state?.esports;
   if (!e?.founded || e.players.length < ESPORTS.roster) return 0;
   const avg = e.players.reduce((a, p) => a + p.skill, 0) / e.players.length;
-  return avg + gearPower(state) + campPower(state) + (isRankZoneBuilt(state, "esports_arena") ? ESPORTS.home.power : 0);
+  return avg + gearPower(state) + campPower(state) + (e.feastBuff ? ESPORTS.feast.power : 0) + (isRankZoneBuilt(state, "esports_arena") ? ESPORTS.home.power : 0);
 }
 
 export function winChance(power, opp) {
@@ -349,6 +353,9 @@ function playMatch(state, rng) {
   const opp = tier.opp + (rng() * 2 - 1) * ESPORTS.oppSpread;
   const oppName = pick(OPP_NAMES[e.tier], rng);
   const power = teamPower(state);
+  const fed = Boolean(e.feastBuff);
+  e.feastBuff = false; // 회식 사기는 이번 경기 한 번
+  e.feast = null;      // 안 쏜 회식 제안은 다음 경기 전에 사라진다
   let w = 0, l = 0;
   if (power > 0) {
     const p = winChance(power, opp);
@@ -365,6 +372,7 @@ function playMatch(state, rng) {
     if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + prize;
     e.lastWinDay = state.day;
     for (const pl of e.players) pl.wins += 1;
+    e.feast = { day: state.day, cost: feastCost(state) };
   }
   e.season.played += 1;
   if (win) e.season.wins += 1;
@@ -374,11 +382,11 @@ function playMatch(state, rng) {
     state.gold += cast;
     if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + cast;
   }
-  const rec = { day: state.day, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier };
+  const rec = { fed, day: state.day, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier };
   e.history.push(rec);
   e.history = e.history.slice(-8);
   e.lastMatchDay = state.day;
-  pushEvent(state, power <= 0 ? `리그 경기 부전패 (선수 ${e.players.length}/${ESPORTS.roster}명)` : win ? `리그 승리! ${oppName}에 ${w}:${l} · 상금 +${prize}G` : `리그 패배… ${oppName}에 ${w}:${l}`, win ? "level" : "info");
+  pushEvent(state, power <= 0 ? `리그 경기 부전패 (선수 ${e.players.length}/${ESPORTS.roster}명)` : win ? `리그 승리! ${oppName}에 ${w}:${l} · 상금 +${prize}G · 회식을 쏠 수 있어요` : `리그 패배… ${oppName}에 ${w}:${l}`, win ? "level" : "info");
   // 시즌 마감: 3승 이상 승격, 1승 이하 강등, 프로 리그 3승 이상은 우승 배너
   if (e.season.played >= ESPORTS.season) {
     const wins = e.season.wins;
@@ -699,4 +707,31 @@ export function applyBattleReward(state, reward) {
   state.gold += g;
   recordOutsideCash(state, "e스포츠 유저 배틀 상금", g);
   return g;
+}
+
+// ── 선수단 회식 ─────────────────────────────────────────────
+
+export function feastCost(state) {
+  const t = state?.esports?.tier || 0;
+  return ESPORTS.feast.cost[t] ?? ESPORTS.feast.cost[0];
+}
+
+export function canBuyFeast(state) {
+  const e = state?.esports;
+  if (!e?.founded || !e.feast) return { ok: false, reason: "none" };
+  if ((state.gold || 0) < e.feast.cost) return { ok: false, reason: "gold", cost: e.feast.cost };
+  return { ok: true, cost: e.feast.cost };
+}
+
+/** 회식 쏘기: 골드 − · 다음 경기 전력 + */
+export function buyFeast(state) {
+  const chk = canBuyFeast(state);
+  if (!chk.ok) return chk;
+  const e = state.esports;
+  state.gold -= chk.cost;
+  recordOutsideCash(state, "e스포츠 선수단 회식", -chk.cost);
+  e.feast = null;
+  e.feastBuff = true;
+  pushEvent(state, `선수단 회식! 다음 경기 전력 +${ESPORTS.feast.power}`, "level");
+  return { ok: true };
 }
