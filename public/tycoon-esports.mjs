@@ -14,9 +14,9 @@ export const ESPORTS = {
   roster: 5,
   season: 4, // 한 시즌 경기 수
   tiers: [
-    { id: "amateur", name: "아마추어 리그", opp: 40, prize: 400 },
-    { id: "semipro", name: "세미프로 리그", opp: 57, prize: 900 },
-    { id: "pro", name: "프로 리그", opp: 74, prize: 1800 },
+    { id: "amateur", name: "아마추어 리그", opp: 40, prize: 150 },
+    { id: "semipro", name: "세미프로 리그", opp: 57, prize: 550 },
+    { id: "pro", name: "프로 리그", opp: 74, prize: 1400 },
   ],
   oppSpread: 8,
   winScale: 6, // 전력 차 6이면 한 판 이길 확률 약 73%
