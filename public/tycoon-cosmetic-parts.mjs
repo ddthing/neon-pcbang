@@ -454,15 +454,12 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         break;
       }
       case "cp_national_taegeuk_flag": {
-        // 어깨 너머 작은 태극기: 나무 깃대 + 금 깃봉 + 흰 바탕 + 태극(위 다홍·아래 파랑) + 네 귀 괘
+        // 어깨 너머 작은 태극기: 나무 깃대 + 금 깃봉 + 태극기 천
         const px = 0.56 * sb.sx, py = bodyY + 0.5 * sb.sy, pz = bz - 0.1, sway = Math.sin(t * 3) * 0.05;
         b.add("cyl", "plush", C.woodDeep, px, py, pz, 0.05, 1.0, 0.05);
         b.add("ball", "plush", C.gold, px, py + 0.52, pz, 0.1, 0.1, 0.1);
-        const fx = px + 0.3, fy = py + 0.3;
-        b.add("box", "plush", C.white, fx, fy, pz, 0.54, 0.36, 0.04, sway);
-        b.add("ball", "plush", C.coral, fx, fy + 0.035, pz + 0.03, 0.17, 0.11, 0.03, sway);
-        b.add("ball", "plush", C.ice, fx, fy - 0.035, pz + 0.03, 0.17, 0.11, 0.03, sway);
-        for (const [dx, dy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) b.add("box", "plush", C.plum, fx + dx * 0.19, fy + dy * 0.11, pz + 0.03, 0.09, 0.04, 0.02, sway, 0, dx * dy * -0.6);
+        // 천은 규격대로 그린 태극기 텍스처 한 장 (렌더러 createTaegeukTexture)
+        b.add("plane", "flag", C.white, px + 0.33, py + 0.3, pz, 0.6, 1, 0.4, sway, Math.PI / 2);
         break;
       }
       case "cp_seol_hanbok": {

@@ -678,6 +678,54 @@ function createPawPadTexture() {
   texture.needsUpdate = true;
   return texture;
 }
+/**
+ * 태극기 텍스처 (국경일 게양대·손 태극기). 규격대로 그린다: 가로 3 : 세로 2, 태극 지름 = 세로의 1/2,
+ * 태극은 대각선(왼쪽 위 → 오른쪽 아래)을 따라 위 빨강·아래 파랑, 괘는 왼쪽 위 건 · 오른쪽 아래 곤 · 오른쪽 위 감 · 왼쪽 아래 리.
+ * 괘 길이 = 지름의 1/2, 두께 = 지름의 1/3(효 1/12, 사이 1/24), 태극과 괘 사이 = 지름의 1/4. 괘 색은 순흑 대신 차콜.
+ */
+function createTaegeukTexture() {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 768;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const D = 256, R = D / 2, th = Math.atan2(2, 3);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, 768, 512);
+  ctx.translate(384, 256);
+  ctx.save();
+  ctx.rotate(th);
+  ctx.fillStyle = "#CD2E3A";
+  ctx.beginPath(); ctx.arc(0, 0, R, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = "#0047A0";
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI); ctx.fill();
+  ctx.fillStyle = "#CD2E3A";
+  ctx.beginPath(); ctx.arc(-R / 2, 0, R / 2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#0047A0";
+  ctx.beginPath(); ctx.arc(R / 2, 0, R / 2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // 괘: [각도, 효 3개가 이어졌는지(태극에 가까운 쪽부터)]
+  const bar = D / 12, gap = D / 24, len = D / 2, dist = R + D / 4;
+  const trigrams = [[th + Math.PI, [1, 1, 1]], [th, [0, 0, 0]], [-th, [0, 1, 0]], [Math.PI - th, [1, 0, 1]]];
+  ctx.fillStyle = "#23211f";
+  for (const [ang, lines] of trigrams) {
+    ctx.save();
+    ctx.rotate(ang);
+    for (let i = 0; i < 3; i++) {
+      const x0 = dist + i * (bar + gap);
+      if (lines[i]) ctx.fillRect(x0, -len / 2, bar, len);
+      else { ctx.fillRect(x0, -len / 2, bar, (len - gap) / 2); ctx.fillRect(x0, gap / 2, bar, (len - gap) / 2); }
+    }
+    ctx.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
 function createShadowDiscTexture() {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
@@ -1384,6 +1432,7 @@ function shared() {
 
   const tex = {
     shadow: createShadowDiscTexture(),
+    taegeuk: createTaegeukTexture(),
     paw: createPawStitchTexture(),
     pawPad: createPawPadTexture(),
     body0: createBodyPatternTexture(0),
@@ -1440,6 +1489,8 @@ function shared() {
     ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }),
     // groundContact: 부드러운 원형 그라데이션 디스크 그림자 (하드 섀도우 대체)
     shade: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.shadow, transparent: true, opacity: 0.95, depthWrite: false }),
+    // 태극기 천 (국경일): 색이 틀어지지 않게 조명·톤매핑을 타지 않는다
+    flag: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.taegeuk, side: THREE.DoubleSide, toneMapped: false }),
   };
   // 표정 + 종족 얼굴 무늬(펭귄 흰 얼굴 · 곰·강아지 등 주둥이)를 함께 그린 표정 재질.
   // 예전엔 표정을 고르면 종족 무늬 없는 공용 표정 텍스처가 덮어 펭귄 흰 얼굴이 사라졌다 (사용자 피드백 2026-12-05)
@@ -2204,14 +2255,13 @@ function seasonThemeProps(b, themeId, night) {
     b.add("box", "plush", "#8FC9E6", x + 0.55, 0.26, z + 0.05, 0.7, 0.5, 0.5);
     b.add("box", "plush", PALETTE.cream, x + 0.55, 0.55, z + 0.05, 0.74, 0.1, 0.54);
   } else if (themeId === "national") {
-    // 국경일: 입구 옆 게양대에 태극기 (깃대 + 금 깃봉 + 흰 바탕 + 태극 + 네 귀 괘)
-    b.add("cyl", "plush", PALETTE.cream, x, 0.08, z, 0.5, 0.16, 0.5);
-    b.add("cyl", "plush", "#D9D4CC", x, 1.7, z, 0.07, 3.3, 0.07);
-    b.add("ball", "plush", "#E8BC5D", x, 3.4, z, 0.16, 0.16, 0.16);
-    b.add("box", "plush", "#FFFDF8", x + 0.7, 2.85, z, 1.26, 0.84, 0.05);
-    b.add("ball", "plush", "#E8707C", x + 0.7, 2.93, z + 0.04, 0.4, 0.26, 0.04);
-    b.add("ball", "plush", "#6FA8DC", x + 0.7, 2.77, z + 0.04, 0.4, 0.26, 0.04);
-    for (const [dx, dy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) b.add("box", "plush", "#4A4550", x + 0.7 + dx * 0.44, 2.85 + dy * 0.26, z + 0.04, 0.2, 0.08, 0.02, 0, 0, dx * dy * -0.6);
+    // 국경일: 입구 왼쪽 게양대에 큰 태극기 (규격대로 그린 텍스처 한 장 — createTaegeukTexture)
+    const fx = -4.4, fz = 19.3;
+    softShadow(b, fx, fz, 1.2, 1.0);
+    b.add("cyl", "plush", PALETTE.cream, fx, 0.1, fz, 0.7, 0.2, 0.7);
+    b.add("cyl", "plush", "#D9D4CC", fx, 2.75, fz, 0.09, 5.3, 0.09);
+    b.add("ball", "plush", "#E8BC5D", fx, 5.48, fz, 0.22, 0.22, 0.22);
+    b.add("plane", "flag", "#FFFFFF", fx + 1.42, 4.4, fz, 2.7, 1, 1.8, 0, Math.PI / 2);
   } else if (themeId === "daeboreum") {
     // 정월대보름: 입구 옆 보름달 등 + 부럼 바구니 (호두·땅콩)
     b.add("cyl", "plush", "#D9B78F", x - 0.3, 0.8, z, 0.08, 1.6, 0.08);
