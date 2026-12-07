@@ -36,7 +36,7 @@ import { BALANCE } from "./tycoon-balance.mjs";
 import {
   RANK_FURNITURE_BY_ID, RANK_FURNITURE_HEIGHT, RANK_ZONE_PALETTE, RANK_ZONE_PROPOSALS, RANK_PALETTE,
   RANK_FLOOR_PROPS, RANK_FLOOR_PROP_BY_ID,
-  drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel, drawRankFloorProp,
+  drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel, drawRankFloorProp, drawArenaStands,
 } from "./tycoon-rank-art.mjs";
 import {
   RANK_FLOOR_ZONES, ARENA_STANDS, STAND_ROW_SEATS, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, isMatchLive,
@@ -718,8 +718,9 @@ const LOCKED_FLOOR = ["#ECE0D1", "#E5D7C6"];
 const F3_FLOOR = ["#D6DCEE", "#CDD4EA"];
 const F3_FENCE = "#F7F2FB";
 const F3_GATE_TILES = 3;
-const F3_STAND = { riser: "#E9E2F3", edge: "#C9BCE3", left: "#F4C2D7", right: "#CFE6F5" };
 // 관객이 앉는 순서: 단마다 가운데 통로 쪽부터 섞어서 (꽉 차지 않아도 고르게 보이게)
+// 3층 소품 자리 (월드 px): 스튜디오·아레나 사이 뒷벽, 계단과 관람석 사이 빈 바닥
+const F3_PROPS = [["trophy_wall", 344, 58, 0], ["photo_zone", 344, 340, 0], ["merch_display", 344, 430, 0]];
 const F3_STAND_ORDER = (() => {
   const order = [];
   for (let row = 0; row < 4; row++) for (const c of [3, 4, 1, 6, 2, 5, 0, 7]) order.push(row * 8 + c);
@@ -4647,28 +4648,6 @@ export function createTycoonRenderer(canvas, opts = {}) {
   }
 
   /** 아레나 앞 계단식 관람석: 단마다 통로를 사이에 둔 긴 벤치 두 개, 뒤 단일수록 높다. 안 연 단은 바닥 표시만 */
-  function arenaStands(b, rows) {
-    for (let row = 0; row < ARENA_STANDS.length / STAND_ROW_SEATS; row++) {
-      const seats = ARENA_STANDS.slice(row * STAND_ROW_SEATS, (row + 1) * STAND_ROW_SEATS);
-      const cz = SZ(seats[0].y), h = seats[0].rowH;
-      for (const half of [seats.slice(0, 4), seats.slice(4)]) {
-        const x0 = SX(half[0].x) - 0.9, x1 = SX(half[half.length - 1].x) + 0.9, cx = (x0 + x1) / 2, w = x1 - x0;
-        if (row >= rows) {
-          b.add("box", "plush", "#E4DEEF", cx, 0.012, cz, w, 0.02, 1.2);
-          continue;
-        }
-        const col = half[0].x < 560 ? F3_STAND.left : F3_STAND.right;
-        if (h > 0) {
-          b.add("box", "plush", F3_STAND.riser, cx, h / 2, cz + 0.25, w, h, 2.5);
-          b.add("box", "plush", F3_STAND.edge, cx, h + 0.005, cz - 1.0, w, 0.03, 0.08);
-        }
-        b.add("box", "plush", col, cx, h + 0.2, cz, w, 0.4, 0.95);
-        b.add("box", "plush", PALETTE.cream, cx, h + 0.42, cz - 0.02, w - 0.2, 0.06, 0.8);
-        b.add("box", "plush", col, cx, h + 0.68, cz + 0.55, w, 0.5, 0.18);
-      }
-    }
-  }
-
   /** 구역 낮은 칸막이 (왼쪽·오른쪽·앞, 앞 가운데는 입구 아치) — 뒤쪽은 제미나이 모델 뒷벽이 있어 비운다 */
   function zoneFence(b, r, accent, night) {
     const x0 = SX(r.x), x1 = SX(r.x + r.w), z0 = SZ(r.y), z1 = SZ(r.y + r.h), cx = (x0 + x1) / 2;
@@ -4732,12 +4711,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
     }
     // 아레나 앞 계단식 관람석 (연 단만)
-    if (isRankZoneBuilt(state, "esports_arena")) arenaStands(b, standSeatCount(state) / STAND_ROW_SEATS);
-    // 빈 바닥이 휑하지 않게: 계단 옆 대기 라운지 · 아레나 관람 소파 · 자판기 · 화분
+    // (제미나이 모델 drawArenaStands: ARENA_STANDS 좌표와 1:1, 잠긴 단은 바닥 안내만)
+    if (isRankZoneBuilt(state, "esports_arena")) drawArenaStands(b, { openRows: standSeatCount(state) / STAND_ROW_SEATS, night });
+    // 빈 바닥이 휑하지 않게: 계단 옆 대기 라운지 · 자판기 · 화분
     coffeeTable(b, SX(176), SZ(392), PALETTE.lavender);
     sofa(b, SX(176), SZ(352), 2.6, PALETTE.lavender, 0);
     sofa(b, SX(176), SZ(436), 2.6, PALETTE.pink, Math.PI);
-    vending(b, SX(344), SZ(72), 0, PALETTE.lavender);
+    vending(b, SX(772), SZ(420), -Math.PI / 2, PALETTE.lavender);
+    // 제미나이 3층 소품 (drawRankFloorProp, ry=0 은 화면 앞 +Z): 뒷벽 트로피 벽 · 가운데 포토존·굿즈 진열대 · 스튜디오 앞 팬석
+    for (const [id, x, y, ry] of F3_PROPS) drawRankFloorProp(b, id, SX(x), SZ(y), ry, { night });
+    if (isRankZoneBuilt(state, "streaming_studio")) drawRankFloorProp(b, "bleachers", SX(96), SZ(318), Math.PI, { night });
     plant(b, SX(28), SZ(506), 1, true);
     plant(b, SX(772), SZ(506), 1, true);
     plant(b, SX(772), SZ(336), 0.9);

@@ -2,6 +2,7 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+- **3층 소품 배치 (12-07, 제미나이 `feat/f3-floor-props` a1fadcc 병합)**: 아레나 관람석을 제미나이 `drawArenaStands({ openRows, night })`로 교체(옛 `arenaStands` 삭제, 좌표 1:1이라 관객 착석 그대로). 소품 `drawRankFloorProp`: 트로피 벽(344,58 뒷벽, 원래 자판기 자리 → 자판기는 오른쪽 벽 772,420), 포토존(344,340), 굿즈 진열대(344,430), 스튜디오를 지으면 앞에 2단 팬석(96,318, ry=π). 자리는 `F3_PROPS`.
 - **명소 돈 속도 재조정 2차 + 강제 정전 쉼 (12-07, 뮤즈 재검수 「명소 +196G/일, 24일차 정전 → 27일차 재발」)**: ① 정전: 매일 뽑기는 3일 쉼을 지키고 있었음(24일차 정전 → 25~27일 2,000번 중 0번). 검수용 강제 발동(`triggerCrisisEvent`)이 `eventsMeta.lastPowerDay`를 안 남겨서 쉼이 시작되지 않았음 → 강제 정전·회선 장애도 기록. ② 돈 속도: 보통 플레이(`runLong` mid, 8시드 50일, 명소 날만, 영업 이익) PC를 올리면 384G/일, PC Lv.1 그대로면 156G/일(뮤즈 가게와 비슷, 차이는 거의 PC 요금 691 vs 1,312). `SCALING.feeMult` [1,1,1.15,1.18,1.22] → [1,1,1.25,1.28,1.32]. 결과: 보통 483G/일·폐업 0, 완벽 1,467G/일, PC Lv.1 고정은 183G/일·8곳 중 2곳 명소에서 폐업(사양 안내는 이미 있음, 안전망은 사용자 결정). 시뮬 옵션 `pcCap` 추가.
 - **3층 프로층 전용 소품 3D 모델 + 아레나 증설형 관람석 모듈 (12-07, 제미나이 `feat/f3-floor-props` → 클로드 인계)**:
   - `public/tycoon-rank-art.mjs`에 `STYLE_GUIDE` NDS 매트 파스텔·기존 `RANK_PALETTE` 기준으로 `RANK_FLOOR_PROPS`, `RANK_FLOOR_PROP_BY_ID`, `drawRankFloorProp(b, id, cx, cz, ry, opts)` 및 `drawArenaStandTier`·`drawArenaStands` 추가(`THREE` 직접 참조·엔진·본 씬 배치 미수정).

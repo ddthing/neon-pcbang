@@ -165,7 +165,10 @@ test("3층 화면: 렌더러가 제미나이 모델로 그리고, 손님은 의�
   // 12-07 「가는 길 말고 자리를 늘려」: 안내 러그 대신 방송 부스·관람석
   assert.doesNotMatch(src, /F3_RUG_PATH/);
   assert.match(src, /if \(i < open\) studioPod\(/);
-  assert.match(src, /arenaStands\(b, standSeatCount\(state\) \/ STAND_ROW_SEATS\)/);
+  // 제미나이 관람석 모델(12-07)로 교체 + 3층 소품 배치
+  assert.match(src, /drawArenaStands\(b, \{ openRows: standSeatCount\(state\) \/ STAND_ROW_SEATS, night \}\)/);
+  assert.match(src, /for \(const \[id, x, y, ry\] of F3_PROPS\) drawRankFloorProp\(/);
+  assert.match(src, /drawRankFloorProp\(b, "bleachers"/);
   assert.match(src, /state\.activeFloor === 3 \? "stars" : wallOf\(state\)/);
   assert.match(src, /return F3_FLOOR;/);
   assert.match(src, /f3Motion\(b, state, now, t\);/);
