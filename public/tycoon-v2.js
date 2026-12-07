@@ -4016,8 +4016,24 @@ function initTycoonV2() {
     const best = low.map((z) => ({ z, gain: Math.round(pcAvg * (weight(z) / total) * (M[1] / M[0] - 1)) })).sort((a, b) => b.gain - a.gain)[0];
     const cost = pcUpgradeCost(best.z, 1);
     const losing = hist.length >= 3 && hist.every((h) => (h.i || []).reduce((a, v) => a + v, 0) - (h.e || []).reduce((a, v) => a + v, 0) < 0);
-    const gainText = best.gain > 0 ? `하루 PC 요금 약 +${fmtG(best.gain)}` : "PC 요금이 25% 올라요";
-    return `${losing ? "3일째 적자예요! " : ""}PC Lv.1 구역이 ${low.length}곳 남아 있어요. 가게 등급이 오를수록 손님 눈높이도 올라서 Lv.1 PC로는 버티기 어려워요. ${best.z.name} 구역을 Lv.2로 올리면 ${gainText} (배치 탭 · ${fmtG(cost)}).`;
+    return { count: low.length, zone: best.z, gain: best.gain, cost, losing };
+  }
+  /** 경고 카드: 아이콘 · 구역 · Lv.1 → Lv.2 · +N G/일 · 비용 · 배치 탭 바로가기 */
+  function lowPcWarnEl(w) {
+    const box = mk("div", "tv2-brief-warn");
+    const top = mk("div", "tv2-warn-top");
+    top.append(iconEl("warn", 1), mk("b", null, w.losing ? "3일째 적자 · PC가 낡았어요" : `PC Lv.1 구역 ${w.count}곳`));
+    const row = mk("div", "tv2-warn-row");
+    const lv = mk("span", "tv2-warn-lv");
+    lv.append(mk("span", null, "Lv.1"), iconEl("arrow_r", 0.8), mk("b", null, "Lv.2"));
+    row.append(mk("span", "tv2-warn-zone", w.zone.name), lv, mk("b", "tv2-warn-gain", w.gain > 0 ? `+${fmtG(w.gain)}/일` : "요금 +25%"));
+    const go = mk("button", "tv2-btn", `올리기 ${fmtG(w.cost)}`);
+    go.type = "button";
+    go.addEventListener("click", () => openSheet("build"));
+    row.append(go);
+    box.append(top, row);
+    box.title = "가게 등급이 오를수록 손님 눈높이도 올라서 Lv.1 PC로는 버티기 어려워요";
+    return box;
   }
 
   function renderBriefing(body) {
@@ -4027,7 +4043,7 @@ function initTycoonV2() {
     body.append(mk("h3", "tv2-section-title", `오늘의 브리핑 · ${dist.name}`));
     const card = mk("div", "tv2-item-card tv2-brief");
     const pcWarn = lowPcWarning();
-    if (pcWarn) card.append(mk("p", "tv2-brief-warn", pcWarn));
+    if (pcWarn) card.append(lowPcWarnEl(pcWarn));
 
     // 달력·날씨: 방학·대회 시즌·비/눈 등 오늘 손님 흐름을 바꾸는 요인
     const cal = calendarNow(state);
@@ -4372,46 +4388,108 @@ function initTycoonV2() {
   function renderEsportsCard(body) {
     const card = mk("div", "tv2-item-card tv2-brief tv2-esports-card");
     body.append(card);
+    // 한눈에 보는 흐름: 창단 → 7일마다 경기 → 승격·우승 (글 대신 그림, 12-07 사용자 「시각화 더」)
+    const flow = () => {
+      const f = mk("div", "tv2-esp-flow");
+      for (const [ico, top, sub] of [["staff", `선수 ${ESPORTS.roster}명`, "영입·훈련"], ["joystick", "7일마다", "리그 경기"], ["crown", "3승 승격", "프로 우승 배너"]]) {
+        const st = mk("div", "tv2-esp-step");
+        st.append(iconEl(ico, 1.1), mk("b", null, top), mk("small", null, sub));
+        f.append(st);
+      }
+      return f;
+    };
     if (!isEsportsOpen(state)) {
-      card.append(mk("p", null, "가게 등급이 「지역 대표」가 되면 우리 가게 e스포츠 팀을 만들 수 있어요. 선수를 키워 리그에서 이기면 상금과 우승 배너(손님 증가)를 받아요."));
+      const lock = mk("div", "tv2-esp-lock");
+      lock.append(iconEl("lock", 1), mk("b", null, "가게 등급 「지역 대표」에 열려요"));
+      card.append(lock, flow());
       return;
     }
     const e = ensureEsports(state);
     if (!e.founded) {
-      card.append(mk("p", null, `선수 ${ESPORTS.roster}명으로 팀을 꾸려 7일마다 리그 경기를 치러요. 시즌(${ESPORTS.season}경기)마다 3승이면 승격, 1승 이하면 강등. 프로 리그에서 3승 이상이면 우승 배너가 걸리고 1층 손님이 늘어요.`));
       const can = canFoundTeam(state);
       const b = mk("button", "tv2-btn tv2-cta", `팀 창단 (−${fmtG(ESPORTS.foundCost)})`);
       b.type = "button";
       b.disabled = !can.ok;
       if (can.reason === "gold") b.title = "골드가 부족해요";
       b.addEventListener("click", () => { const r = foundTeam(state, Math.random, esportsPickColor); if (r.ok) { flushEvents(); playChime("level"); persistLocalSave(state); } after(r.ok); });
-      card.append(mk("h3", "tv2-section-title", "팀 유니폼 색"), esportsColorRow(esportsPickColor, (id) => { esportsPickColor = id; after(true); }), b);
+      card.append(flow(), mk("h3", "tv2-section-title", "팀 유니폼 색"), esportsColorRow(esportsPickColor, (id) => { esportsPickColor = id; after(true); }), b);
       return;
     }
     const tier = ESPORTS.tiers[e.tier];
-    const head = mk("div", "tv2-item-head");
-    head.append(mk("span", null, `${e.name} · ${tier.name}`), mk("span", null, `시즌 ${e.season.no} · ${e.season.wins}승 ${e.season.played - e.season.wins}패`));
+    const col = TEAM_COLORS.find((c) => c.id === e.color) || TEAM_COLORS[0];
+    // ① 팀 머리: 팀 색 엠블럼 · 이름 · 우승 배너 별
+    const head = mk("div", "tv2-esp-head");
+    const emb = mk("span", "tv2-esp-emblem", e.name.replace("길모퉁이 ", "").slice(0, 1));
+    emb.style.background = col.body;
+    emb.style.borderColor = col.sub;
+    const nm = mk("div", "tv2-esp-name");
+    nm.append(mk("b", null, e.name), mk("small", null, `시즌 ${e.season.no}`));
+    const stars = mk("span", "tv2-esp-banners");
+    for (let i = 0; i < Math.max(1, Math.min(5, e.banners)); i++) stars.append(iconEl("crown", 0.9));
+    stars.classList.toggle("is-empty", !e.banners);
+    stars.title = `우승 배너 ${e.banners}개`;
+    if (e.banners > 5) stars.append(mk("small", null, `×${e.banners}`));
+    head.append(emb, nm, stars);
     card.append(head);
-    const chips = mk("div", "tv2-stat-row");
+    // ② 리그 계단: 아마추어 → 세미프로 → 프로
+    const ladder = mk("div", "tv2-esp-ladder");
+    ESPORTS.tiers.forEach((t, i) => {
+      const step = mk("span", `tv2-esp-rung${i === e.tier ? " is-now" : i < e.tier ? " is-done" : ""}`, t.name.replace(" 리그", ""));
+      ladder.append(step);
+      if (i < ESPORTS.tiers.length - 1) ladder.append(iconEl("arrow_r", 0.8));
+    });
+    card.append(ladder);
+    // ③ 이번 시즌 4경기: 승(진한 점) · 패(빈 점) · 남은 경기(점선)
+    const season = mk("div", "tv2-esp-season");
+    const seasonGames = e.season.played ? e.history.slice(-e.season.played) : [];
+    for (let i = 0; i < ESPORTS.season; i++) {
+      const g = i < e.season.played ? seasonGames[i] : null;
+      season.append(mk("span", `tv2-esp-dot${g ? (g.win ? " is-win" : " is-loss") : ""}`, g ? (g.win ? "승" : "패") : `${i + 1}`));
+    }
+    season.append(mk("small", null, `3승 승격 · 1승 이하 강등`));
+    card.append(season);
+    // ④ 다음 경기: D-day · 우리 전력 vs 상대 막대 · 이길 확률 · 상금
     const power = teamPower(state);
     const dtm = daysToMatch(state);
-    chips.append(
-      mk("span", "tv2-stat-chip", `선수 ${e.players.length}/${ESPORTS.roster}`),
-      mk("span", "tv2-stat-chip", power > 0 ? `전력 ${Math.round(power)}${gearPower(state) ? ` (장비 +${gearPower(state)})` : ""} · 상대 약 ${tier.opp}` : "전력 —"),
-      mk("span", "tv2-stat-chip", `연봉 ${fmtG(esportsDailySalary(state))}/일`),
-      mk("span", "tv2-stat-chip", `우승 배너 ${e.banners}`),
-    );
-    card.append(chips);
+    const match = mk("div", "tv2-esp-match");
+    const dday = mk("span", "tv2-esp-dday", dtm === 0 ? "오늘" : `D-${dtm}`);
+    const vs = mk("div", "tv2-esp-vs");
+    const barRow = (label, v, cls) => {
+      const r = mk("div", "tv2-esp-bar-row");
+      const bar = mk("div", "tv2-esp-bar");
+      const fill = mk("i", cls);
+      fill.style.width = `${Math.max(2, Math.min(100, v))}%`;
+      if (cls === "is-us") fill.style.background = col.sub;
+      bar.append(fill);
+      r.append(mk("small", null, label), bar, mk("b", null, v > 0 ? String(Math.round(v)) : "—"));
+      return r;
+    };
+    vs.append(barRow("우리", power, "is-us"), barRow("상대", tier.opp, "is-them"));
+    const odds = mk("div", "tv2-esp-odds");
     const winPct = power > 0 ? Math.round(winChance(power, tier.opp) * 100) : 0;
-    card.append(mk("p", null, `${dtm === 0 ? "오늘 마감 때" : `${dtm}일 뒤`} 리그 경기 · 상금 ${fmtG(tier.prize)}${power > 0 ? ` · 한 판 이길 확률 약 ${winPct}%` : ` · 선수 ${ESPORTS.roster}명이 안 되면 부전패예요`}`));
+    odds.append(mk("b", null, power > 0 ? `${winPct}%` : "부전패"), mk("small", null, power > 0 ? "한 판 승률" : `선수 ${e.players.length}/${ESPORTS.roster}`));
+    match.append(dday, vs, odds);
+    card.append(match);
+    // ⑤ 칩: 상금 · 연봉 · 지난 경기 · 시너지 (켜짐/잠김)
+    const chips = mk("div", "tv2-esp-chips");
+    const chip = (ico, text, on = true, title = "") => {
+      const c = mk("span", `tv2-esp-chip${on ? "" : " is-off"}`);
+      c.append(iconEl(on ? ico : "lock", 0.85), mk("span", null, text));
+      if (title) c.title = title;
+      chips.append(c);
+    };
+    chip("gold", `상금 ${fmtG(tier.prize)}`);
+    chip("staff", `연봉 ${fmtG(esportsDailySalary(state))}/일`);
+    if (gearPower(state)) chip("wrench", `장비 +${gearPower(state)}`);
     const last = e.history.at(-1);
-    if (last) card.append(mk("p", null, `지난 경기: ${last.forfeit ? "부전패" : `${last.opp}에 ${last.w}:${last.l} ${last.win ? `승리 (+${fmtG(last.prize)})` : "패배"}`}${last.seasonEnd ? ` · ${last.seasonEnd}` : ""}`));
+    if (last) chip(last.win ? "check" : "warn", last.forfeit ? "지난 경기 부전패" : `지난 경기 ${last.w}:${last.l}${last.win ? ` +${fmtG(last.prize)}` : ""}`, true, last.seasonEnd || "");
     const spawn = Math.round((esportsSpawnMult(state) - 1) * 100);
-    const syn = [];
-    if (spawn > 0) syn.push(`1층 손님 +${spawn}%`);
-    syn.push(isRankZoneBuilt(state, "esports_arena") ? `아레나 홈경기 (전력 +${ESPORTS.home.power}, 상금 ×${ESPORTS.home.prize})` : "아레나를 지으면 홈경기 (전력·상금 보너스)");
-    syn.push(isRankZoneBuilt(state, "streaming_studio") ? `스튜디오 중계 (훈련 +${Math.round((ESPORTS.broadcast.train - 1) * 100)}%)` : "스튜디오를 지으면 중계 (훈련 속도 보너스)");
-    card.append(mk("p", "tv2-brief-note", syn.join(" · ")));
+    if (spawn > 0) chip("party", `1층 손님 +${spawn}%`);
+    const arena = isRankZoneBuilt(state, "esports_arena");
+    chip("crown", arena ? `홈경기 전력 +${ESPORTS.home.power}` : "홈경기 (아레나 필요)", arena, "아레나를 지으면 홈경기: 전력·상금 보너스");
+    const studio = isRankZoneBuilt(state, "streaming_studio");
+    chip("sparkle", studio ? `중계 훈련 +${Math.round((ESPORTS.broadcast.train - 1) * 100)}%` : "중계 (스튜디오 필요)", studio, "스튜디오를 지으면 중계: 훈련 속도 보너스");
+    card.append(chips);
     // 선수 명단
     const list = mk("div", "tv2-esports-roster");
     for (const p of e.players) {
@@ -4423,7 +4501,7 @@ function initTycoonV2() {
         esportsReleaseArm = { id: p.id, at: performance.now() };
         after(true);
       });
-      list.append(esportsPlayerRow(p, `${ESPORTS.origin[p.origin].label} · 실력 ${Math.round(p.skill)}/${Math.round(p.potential)} · 연봉 ${playerSalary(p)}G`, rb, lookForPlayer(p.avatar, e.color, teamPattern(e))));
+      list.append(esportsPlayerRow(p, `${ESPORTS.origin[p.origin].label} · 실력 ${Math.round(p.skill)} → ${Math.round(p.potential)} · ${playerSalary(p)}G/일`, rb, lookForPlayer(p.avatar, e.color, teamPattern(e))));
     }
     if (e.players.length) card.append(mk("h3", "tv2-section-title", `선수 명단 ${e.players.length}/${ESPORTS.roster}`), list);
     // 영입: 손님 숨은 재능 · 돈 스카우트 · 유스
@@ -4432,6 +4510,14 @@ function initTycoonV2() {
       const mkBuy = (kind, label, id = null) => {
         const chk = canRecruit(state, kind, id);
         const b = mk("button", "tv2-btn", `${label} (−${fmtG(recruitCost(state, kind))})`);
+        if (kind !== "talent") {
+          // 영입 타일: 아이콘 · 이름 · 특징 막대(지금 실력 / 성장) · 비용
+          b.textContent = "";
+          b.classList.add("tv2-esp-tile");
+          const [ico, name, now, grow] = kind === "scout" ? ["star", "스카우트", 4, 1] : ["sparkle", "유스", 1, 4];
+          const meter = (lab, n) => { const m = mk("span", "tv2-esp-meter"); m.append(mk("small", null, lab)); for (let k = 0; k < 4; k++) m.append(mk("i", k < n ? "is-on" : "")); return m; };
+          b.append(iconEl(ico, 1.1), mk("b", null, name), meter("실력", now), meter("성장", grow), mk("span", "tv2-esp-cost", `−${fmtG(recruitCost(state, kind))}`));
+        }
         b.type = "button";
         b.disabled = !chk.ok;
         if (chk.reason === "gold") b.title = "골드가 부족해요";
@@ -4452,8 +4538,9 @@ function initTycoonV2() {
     for (const g0 of ESPORTS.gear) {
       const g = gearInfo(state, g0.id);
       const row = mk("div", "tv2-esports-gear-row");
+      row.append(iconEl({ keyboard: "joystick", headset: "sound", chair: "owner" }[g.id] || "gear", 1.2));
       const info = mk("div", "tv2-esports-info");
-      info.append(mk("b", null, `${g.name} Lv.${g.level}/${g.max}`), mk("small", null, `팀 전력 +${g.level * ESPORTS.gearPower}`));
+      info.append(mk("b", null, g.name), mk("small", null, `전력 +${g.level * ESPORTS.gearPower}`));
       const pips = mk("div", "tv2-esports-pips");
       for (let k = 0; k < g.max; k++) pips.append(mk("i", k < g.level ? "is-on" : ""));
       info.append(pips);
