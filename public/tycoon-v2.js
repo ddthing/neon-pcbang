@@ -4209,7 +4209,7 @@ function initTycoonV2() {
     const ri = rivalInfo(state);
     if (!ri) return;
     body.append(mk("h3", "tv2-section-title", "길 건너 경쟁 PC방"));
-    const card = mk("div", "tv2-item-card tv2-brief");
+    const card = mk("div", "tv2-item-card tv2-brief tv2-rival-card");
     const daysTo = Math.max(0, (state.rival?.announceDay || 0) - state.day);
     if (ri.status === "none") {
       card.append(mk("p", null, daysTo > 0 ? `아직 이 골목엔 우리 가게뿐이에요. 장사가 잘된다는 소문이 나면 누군가 들어올지도… (${daysTo}일쯤 뒤)` : "길 건너 빈 건물에 누가 드나들기 시작했어요."));
@@ -6694,6 +6694,13 @@ function initTycoonV2() {
     }
     if (hit?.kind === "rival") {
       openSheet("stats");
+      // 길 건너 건물을 누르면 경영 탭의 경쟁점 카드로 바로 내려가서 한 번 깜빡인다
+      requestAnimationFrame(() => {
+        const card = document.querySelector("#tycoon-v2-root .tv2-rival-card");
+        if (!card) return;
+        (card.previousElementSibling || card).scrollIntoView({ block: "start", behavior: "auto" });
+        card.classList.add("is-flash");
+      });
       playChime("tap");
       return;
     }
