@@ -10,7 +10,7 @@ import {
   seatExpansionInfo, expandZoneSeats, RECIPES, serviceZonePcs, zoneServiceCost, maxGuests,
 } from "../public/tycoon-engine.mjs";
 import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
-import { RANK_FLOOR_ZONES, canBuildRankZone, buildRankZone } from "../public/tycoon-rank-floor.mjs";
+import { RANK_FLOOR_ZONES, canBuildRankZone, buildRankZone, canExpandRankZone, expandRankZone } from "../public/tycoon-rank-floor.mjs";
 import { rivalInfo, canStartCampaign, startCampaign, campaignCost } from "../public/tycoon-rival.mjs";
 import { unlockPerk, equipPerk, hasPerk } from "../public/tycoon-achievements.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
@@ -225,6 +225,8 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
       // 3층 등급 전용층 (옵션): 등급이 되면 스튜디오·아레나 짓기
       if (rankZones && !next) {
         for (const z of RANK_FLOOR_ZONES) if (canBuildRankZone(s, z.id).ok && s.gold >= z.cost + buffer) buildRankZone(s, z.id);
+        // 증설 (방송 부스 · 관람석): 여유가 있을 때 하루 한 칸씩
+        for (const z of RANK_FLOOR_ZONES) if (canExpandRankZone(s, z.id).ok && s.gold >= z.expand.cost + buffer) { expandRankZone(s, z.id); break; }
       }
       // 남는 골드로 경쟁점 상대 홍보 캠페인 (완벽: 여유 1,500G 이상 / 절반: 4,000G 이상일 때만)
       if (canStartCampaign(s).ok && s.gold >= campaignCost(s) + (full ? 1500 : 4000)) startCampaign(s);

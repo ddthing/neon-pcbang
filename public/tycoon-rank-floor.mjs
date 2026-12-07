@@ -11,12 +11,16 @@ import { recordOutsideCash } from "./tycoon-economy.mjs";
 const TILE = 16;
 const BASE_RATE = BALANCE.zoneHourlyRate.starter;
 
-/** 손님이 앉는 자리 (구역 가운데 기준 타일 좌표, 제미나이 모델의 의자 위치와 맞춤) */
+/**
+ * 손님이 앉는 자리 (구역 가운데 기준 타일 좌표). 스튜디오는 4열×2줄 = 8부스:
+ * 처음 4부스는 가운데 두 열, 증설하면 왼쪽 열 → 오른쪽 열 순서로 2부스씩 (부스 모델은 렌더러 studioPod).
+ */
 function studioSeats(w, h) {
+  const rows = [-h * 0.16, h * 0.18];
+  const cols = [[-1.8, 1.8], [-5.4], [5.4]];
   const out = [];
-  for (const dz of [-h * 0.16, h * 0.18]) {
-    for (const dx of [-w * 0.22, w * 0.22]) out.push({ dx, dz: dz + 0.62, dir: "up", seatY: 0.2 });
-  }
+  // 0~3 = 가운데 두 열, 4~5 = 왼쪽 열, 6~7 = 오른쪽 열
+  for (const group of cols) for (const dx of group) for (const dz of rows) out.push({ dx, dz: dz + 0.62, deskDz: dz, dir: "up", seatY: 0.2 });
   return out;
 }
 function arenaSeats(w, h) {
@@ -30,6 +34,19 @@ function arenaSeats(w, h) {
   return out;
 }
 
+/**
+ * 아레나 관람석: 아레나 앞 계단식 4단 (단마다 8석, 가운데 통로 x560). 앞단부터 연다.
+ * 월드 px 좌표. 단 높이는 rowH (뒤로 갈수록 높아짐), 관객은 아레나(위쪽)를 본다.
+ */
+export const ARENA_STANDS = (() => {
+  const xs = [424, 456, 488, 520, 600, 632, 664, 696];
+  const ys = [344, 384, 424, 464];
+  const out = [];
+  ys.forEach((y, row) => xs.forEach((x) => out.push({ x, y, row, rowH: row * 0.22 })));
+  return out;
+})();
+export const STAND_ROW_SEATS = 8;
+
 const RULES = {
   streaming_studio: {
     rect: { x: 48, y: 96, w: 256, h: 192 },
@@ -39,6 +56,8 @@ const RULES = {
     gapMin: 180,
     perk: "방송을 보고 1층 손님 +6%",
     spawnBoost: 0.06,
+    // 방송 부스 증설: 2부스씩 2번 (4 → 8부스)
+    expand: { label: "방송 부스", step: 2, max: 2, cost: 2000, upkeep: 80 },
   },
   esports_arena: {
     rect: { x: 384, y: 80, w: 352, h: 224 },
@@ -48,12 +67,15 @@ const RULES = {
     gapMin: 240,
     perk: "7일마다 대회 날: 저녁 10석 만석, 1층 손님 +12%",
     spawnBoost: 0.12,
+    // 관람석 증설: 한 단(8석)씩 3번 (8 → 32석). 관객은 입장료를 낸다
+    expand: { label: "관람석", step: STAND_ROW_SEATS, max: 3, cost: 1500, upkeep: 30 },
   },
 };
 
 export const RANK_FLOOR_ZONES = RANK_ZONE_PROPOSALS.map((p) => {
   const r = RULES[p.id];
-  const seats = (p.id === "esports_arena" ? arenaSeats : studioSeats)(p.tileW, p.tileH).slice(0, p.suggestedSeats);
+  // 스튜디오는 증설분까지 자리를 만들어 두고 baseSeats 만큼만 연다
+  const seats = p.id === "esports_arena" ? arenaSeats(p.tileW, p.tileH).slice(0, p.suggestedSeats) : studioSeats(p.tileW, p.tileH);
   return {
     id: p.id,
     name: p.name,
@@ -63,6 +85,8 @@ export const RANK_FLOOR_ZONES = RANK_ZONE_PROPOSALS.map((p) => {
     mult: p.hourlyMultProposal,
     hourly: Math.round(BASE_RATE * p.hourlyMultProposal),
     upkeep: r.upkeep,
+    baseSeats: p.suggestedSeats,
+    expand: r.expand,
     desc: p.desc,
     perk: r.perk,
     spawnBoost: r.spawnBoost,
@@ -85,6 +109,8 @@ export const RANK_FLOOR_MIN_TIER = Math.min(...RANK_FLOOR_ZONES.map((z) => z.req
 export const TOURNAMENT_EVERY = 7;
 const TOURNEY_FEE = 1.3;
 const MATCH_HOURS = [17, 23];
+/** 관객 한 명 시간당 입장료 (등급 요금 배율이 곱해짐) */
+export const STAND_TICKET = 3;
 
 const AVATARS = ["010545", "300545", "7009a3", "100350", "800899", "942899", "500620", "200410"];
 
@@ -93,7 +119,7 @@ function tierOf(state) {
 }
 
 export function freshRankFloor() {
-  return { built: {}, seats: {}, streamed: 0, matches: 0 };
+  return { built: {}, seats: {}, expand: {}, crowd: 0, streamed: 0, matches: 0 };
 }
 
 export function ensureRankFloor(state) {
@@ -112,6 +138,12 @@ export function ensureRankFloor(state) {
         : { avatar: null, left: 0, wait: Number.isFinite(s?.wait) ? s.wait : 0 };
     });
   }
+  if (!f3.expand || typeof f3.expand !== "object") f3.expand = {};
+  for (const z of RANK_FLOOR_ZONES) {
+    const lv = Math.floor(Number(f3.expand[z.id]) || 0);
+    f3.expand[z.id] = Math.max(0, Math.min(z.expand.max, lv));
+  }
+  f3.crowd = Math.max(0, Number(f3.crowd) || 0);
   f3.streamed = Number(f3.streamed) || 0;
   f3.matches = Number(f3.matches) || 0;
   return f3;
@@ -171,11 +203,74 @@ export function isMatchLive(state) {
   return isTournamentDay(state) && hour >= MATCH_HOURS[0] && hour < MATCH_HOURS[1];
 }
 
-/** 하루 유지비 (정산서 관리비에 더함) */
+export function rankExpandLevel(state, id) {
+  return Math.max(0, Math.floor(Number(state?.floors?.[3]?.expand?.[id]) || 0));
+}
+
+/** 지금 손님을 받는 부스 수 (스튜디오 4 + 증설 2씩, 아레나 선수석은 10 고정) */
+export function rankSeatCount(state, id) {
+  const z = RANK_FLOOR_BY_ID[id];
+  if (!z) return 0;
+  return id === "streaming_studio" ? Math.min(z.seats.length, z.baseSeats + rankExpandLevel(state, id) * z.expand.step) : z.seats.length;
+}
+
+/** 아레나 관람석 수 (기본 한 단 8석 + 증설) */
+export function standSeatCount(state) {
+  return Math.min(ARENA_STANDS.length, STAND_ROW_SEATS * (1 + rankExpandLevel(state, "esports_arena")));
+}
+
+export function rankExpandInfo(state, id) {
+  const z = RANK_FLOOR_BY_ID[id];
+  if (!z) return null;
+  const lv = rankExpandLevel(state, id);
+  return { ...z.expand, level: lv, maxed: lv >= z.expand.max, cost: z.expand.cost };
+}
+
+export function canExpandRankZone(state, id) {
+  const info = rankExpandInfo(state, id);
+  if (!info) return { ok: false, reason: "invalid" };
+  if (!isRankZoneActive(state, id)) return { ok: false, reason: "locked" };
+  if (info.maxed) return { ok: false, reason: "max" };
+  if (state.dayPhase === "open") return { ok: false, reason: "open" }; // 공사는 영업 준비 중에만
+  if ((state.gold || 0) < info.cost) return { ok: false, reason: "gold" };
+  return { ok: true };
+}
+
+/** 스튜디오 방송 부스 +2 · 아레나 관람석 +8 */
+export function expandRankZone(state, id) {
+  const chk = canExpandRankZone(state, id);
+  if (!chk.ok) return chk;
+  const z = RANK_FLOOR_BY_ID[id];
+  const f3 = ensureRankFloor(state);
+  state.gold -= z.expand.cost;
+  recordOutsideCash(state, `${z.name} ${z.expand.label} 증설`, -z.expand.cost);
+  f3.expand[id] = (f3.expand[id] || 0) + 1;
+  state.exp = (state.exp || 0) + 60;
+  if (!state.events) state.events = [];
+  const now = id === "streaming_studio" ? `${rankSeatCount(state, id)}부스` : `${standSeatCount(state)}석`;
+  state.events.push({
+    id: "ev-f3-exp-" + (++state.nextUid),
+    kind: "level", icon: "star",
+    x: z.rect.x + z.rect.w / 2, y: z.rect.y + z.rect.h,
+    text: `${z.expand.label} 증설! (${now})`, sound: "level", fx: "unlock",
+  });
+  return { ok: true, level: f3.expand[id], cost: z.expand.cost };
+}
+
+/** 하루 유지비 (정산서 관리비에 더함, 증설분 포함) */
 export function rankFloorDailyUpkeep(state) {
   let total = 0;
-  for (const z of RANK_FLOOR_ZONES) if (isRankZoneActive(state, z.id)) total += z.upkeep;
+  for (const z of RANK_FLOOR_ZONES) if (isRankZoneActive(state, z.id)) total += z.upkeep + rankExpandLevel(state, z.id) * z.expand.upkeep;
   return total;
+}
+
+/** 관객이 차는 비율 (대회 중 90%, 평소 저녁 30% · 오후 15% · 오전 5%) */
+function crowdShare(state, hour) {
+  if (isMatchLive(state)) return 0.9;
+  if (isTournamentDay(state)) return 0.35;
+  if (hour >= 18 || hour < 2) return 0.3;
+  if (hour >= 13) return 0.15;
+  return 0.05;
 }
 
 /** 1층 손님 유입 배율 (방송 중인 스트리머가 있으면 +6%, 대회 날 +12%) */
@@ -215,7 +310,7 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
     // 대회는 저녁 17~23시
     const zoneTourney = tourney && z.id === "esports_arena" && hour >= MATCH_HOURS[0] && hour < MATCH_HOURS[1];
     // 아레나 평일은 한 팀(5석)씩 연습, 대회 날은 10석 모두
-    const open = z.id === "esports_arena" && !zoneTourney ? 5 : seats.length;
+    const open = z.id === "esports_arena" ? (zoneTourney ? seats.length : 5) : rankSeatCount(state, z.id);
     const rate = z.hourly * feeMult * (zoneTourney ? TOURNEY_FEE : 1);
     const before = earned;
     for (let i = 0; i < seats.length; i++) {
@@ -238,6 +333,12 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
         s.wait = 0;
         if (z.id === "streaming_studio") f3.streamed += 1;
       }
+    }
+    // 아레나 관객: 관람석 수 × 시간대 비율로 서서히 차고 빠지며 입장료를 낸다
+    if (z.id === "esports_arena") {
+      const target = standSeatCount(state) * crowdShare(state, hour);
+      f3.crowd += (target - f3.crowd) * Math.min(1, gameMin * 0.08);
+      earned += f3.crowd * STAND_TICKET * feeMult * (gameMin / 60);
     }
     if (!f3.todayBy) f3.todayBy = {};
     f3.todayBy[z.id] = (f3.todayBy[z.id] || 0) + (earned - before);
@@ -266,10 +367,16 @@ export function closeRankFloor(state) {
   } else f3.lastEarned = (f3.lastEarned || 0) + today;
   f3.todayEarned = 0;
   f3.todayBy = {};
+  f3.crowd = 0;
   for (const id of Object.keys(f3.seats || {})) {
     for (const s of f3.seats[id]) { s.left = 0; s.avatar = null; s.wait = 0; }
   }
   return today;
+}
+
+/** 지금 관람석에 앉은 관객 수 */
+export function standCrowd(state) {
+  return Math.min(standSeatCount(state), Math.round(state?.floors?.[3]?.crowd || 0));
 }
 
 /** 지금 앉아 있는 3층 손님 수 */
