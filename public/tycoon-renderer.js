@@ -2130,7 +2130,7 @@ function activeSeasonTheme(state) {
 
 /** 입구 현수막 테마: 새해 첫 주(실제 달력)에는 계절 시즌 대신 새해 현수막을 건다 */
 function entranceTheme(state) {
-  return state.newYear?.week ? "newyear_week" : state.kdays?.active === "dongji" ? "dongji" : activeSeasonTheme(state);
+  return state.newYear?.week ? "newyear_week" : state.kdays?.active === "dongji" ? "dongji" : state.kdays?.active === "seol" ? "seol" : activeSeasonTheme(state);
 }
 
 /** 단골 연재 스토리 선물 3종 (tycoon-stories.mjs STORY_FURNITURE) */
@@ -2171,7 +2171,7 @@ function storyGift(b, itemId, cx, cz, M, P) {
  * 계절 시즌(축 10-4) 입구 장식: 입구 위 현수막(색만 교체) + 시즌 소품 1세트 (정적 배치).
  * exam_week 책 더미·연필꽂이 / monsoon_week 우산꽂이·물웅덩이 / heat_week 선풍기·아이스박스 / yearend_week 조명 줄·선물 상자
  */
-const SEASON_THEME_TONES = { newyear_week: "#ED8E96", dongji: "#C98A8A", exam_week: "#B8C7F5", monsoon_week: "#8FC9E6", heat_week: "#F7B7A3", yearend_week: "#F296A6" };
+const SEASON_THEME_TONES = { newyear_week: "#ED8E96", dongji: "#C98A8A", seol: "#E8A0B4", exam_week: "#B8C7F5", monsoon_week: "#8FC9E6", heat_week: "#F7B7A3", yearend_week: "#F296A6" };
 function seasonThemeProps(b, themeId, night) {
   const tone = SEASON_THEME_TONES[themeId];
   if (!tone) return;
@@ -2202,6 +2202,17 @@ function seasonThemeProps(b, themeId, night) {
     b.add("ball", "plush", "#C8EAF7", x - 0.3, 1.24, z + 0.04, 0.24, 0.24, 0.1);
     b.add("box", "plush", "#8FC9E6", x + 0.55, 0.26, z + 0.05, 0.7, 0.5, 0.5);
     b.add("box", "plush", PALETTE.cream, x + 0.55, 0.55, z + 0.05, 0.74, 0.1, 0.54);
+  } else if (themeId === "seol") {
+    // 설: 현수막 양끝 복주머니 + 입구 옆 방패연과 얼레
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", "#ED8E96", s * 1.86, 3.3, 17.86, 0.3, 0.3, 0.24);
+      b.add("cyl", "plush", "#E8BC5D", s * 1.86, 3.48, 17.86, 0.14, 0.08, 0.12);
+    }
+    b.add("box", "plush", "#FFF9EE", x, 0.72, z, 0.9, 1.1, 0.06, 0, -0.22);
+    b.add("box", "plush", "#ED8E96", x, 1.12, z + 0.02, 0.9, 0.22, 0.06, 0, -0.22);
+    b.add("box", "plush", "#8FC9E6", x, 0.3, z - 0.07, 0.9, 0.2, 0.06, 0, -0.22);
+    b.add("disc", "plush", "#E8BC5D", x, 0.74, z + 0.04, 0.26, 0.03, 0.26, 0, Math.PI / 2 - 0.22);
+    b.add("cyl", "plush", "#D9B78F", x + 0.75, 0.2, z + 0.1, 0.22, 0.34, 0.22, 0, 0, Math.PI / 2);
   } else if (themeId === "dongji") {
     // 동지: 입구 옆 팥죽 가마솥 (솥 + 팥죽 + 새알심 + 국자)
     b.add("cyl", "plush", "#6B5A80", x, 0.3, z, 0.9, 0.6, 0.9);
@@ -5844,7 +5855,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       // 계절 시즌 현수막 글자 (입구 아치 위 천 위치)
       const themeId = entranceTheme(state);
       if (themeId) {
-        const bannerText = themeId === "newyear_week" ? `${state.newYear.year} ${zodiacOf(state.newYear.year)}의 해` : themeId === "dongji" ? "동지 팥죽" : CALENDAR_EVENTS[themeId].title;
+        const bannerText = themeId === "newyear_week" ? `${state.newYear.year} ${zodiacOf(state.newYear.year)}의 해` : themeId === "dongji" ? "동지 팥죽" : themeId === "seol" ? "새해 복 많이" : CALENDAR_EVENTS[themeId].title;
         badge("season-banner", "tv3-label is-season", `<span>${esc(bannerText)}</span>`, 0, 3.72, 17.9, { optional: true });
         tiltBadge("season-banner", 3.72, 17.9);
       }

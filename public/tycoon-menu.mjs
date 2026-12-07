@@ -11,7 +11,7 @@ import { calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
 export function limitedActive(state, def) {
   const lim = def?.limited;
   if (!lim) return true;
-  if (lim.real === "newyear") return Boolean(state?.newYear?.week); // 실제 달력 1/1~1/7 (tycoon-newyear.mjs)
+  if (lim.real === "newyear") return Boolean(state?.newYear?.week) || state?.kdays?.active === "seol"; // 설 연휴에도 떡국 // 실제 달력 1/1~1/7 (tycoon-newyear.mjs)
   if (lim.real) return state?.kdays?.active === lim.real; // 실제 달력 날짜 이벤트 (tycoon-kdays.mjs)
   const cal = calendarEventsForDay(state);
   if (lim.event && !cal.active.includes(lim.event)) return false;
