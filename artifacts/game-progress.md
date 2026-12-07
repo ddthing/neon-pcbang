@@ -2,6 +2,11 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+**▶ 12-07 클로드: 꾸미기 파츠 판매·장착 연결 + 소음 길목 안내 (제미나이 866f437 병합)**
+- 새 모듈 `public/tycoon-cosmetic-shop.mjs`: 산 파츠 = `meta.unlocks.cosmetics`(업적 코스메틱과 같은 목록), 장착 = `meta.cosmeticParts`(부위당 1개). `buyCosmeticPart`(골드 차감·장부 「꾸미기 파츠」·바로 장착), `equip/unequipCosmeticPart`, `partsForSpecies`(공용 + 지금 종족 전용, 여우 = `tiger`). 사장님 기록이라 새 매장에도 유지, 저장·불러오기 확인.
+- 옷장 「꾸미기 파츠」 탭: 누르면 미리보기(안 산 것도), 카드에서 「사서 장착 (NG)」/「장착」/「장착 해제」. 렌더러는 `state.meta.cosmeticParts`도 읽는다(읽기 전용 한 줄).
+- 소음(뮤즈 재검수): 파티션 놓는 중 소음 길목(두 구역 중심을 잇는 선)을 바닥 노란 점선으로 그림, 길목 밖이면 고스트 노란색 + 「가까운 길목 N칸」 안내 + 놓은 뒤 경고 토스트. 구역 카드에 「내는 소음 · 허용 소음」 칩(해금 전에도). `tycoon-noise.mjs` `noisePathSegments`·`zoneNoiseProfile` 추가(계산식 그대로).
+
 **▶ 12-07 클로드: 축 1 등급 가구 판매 연결 (브랜치 `claude/clever-hawking-kgk5hc`, 제미나이 d86138f 병합)**
 - `tycoon-engine.mjs` `FURNITURE_CATALOG` 끝에 `RANK_FURNITURE_ITEMS` 20종을 합침 (가격 = `suggestedCost`, 데코 = `decor`, `reqRankTier` = 등급 단계). `shopRankTier(state)` 새로 내보냄. `isFurnitureUnlocked`가 지금 등급 단계 < `reqRankTier`면 잠금 → `placeFurniture`는 `reason: "locked"`.
 - 건설 탭: 잠긴 등급 가구는 숨기지 않고 흐린 카드 + 「가게 등급 「X」에서 열려요」 비활성 버튼. 카테고리 칩은 「데코」. 저장 스키마 변경 없음(배치 가구는 기존 `placedFurniture`).

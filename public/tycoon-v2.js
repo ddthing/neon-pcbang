@@ -1,6 +1,9 @@
 // 길모퉁이 PC방 타이쿤 v2 — Interactive Controller, Free-Pan Camera, Bottom Sheets, Cloud Save & Reset
 import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode, isCosmeticUnlocked } from "./tycoon-wardrobe.mjs";
 import {
+  PART_SLOT_LABEL, partPrice, partsForSpecies, ownsPart, equippedParts, withPart, equipCosmeticPart, unequipCosmeticPart, buyCosmeticPart,
+} from "./tycoon-cosmetic-shop.mjs";
+import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
@@ -649,6 +652,7 @@ function initTycoonV2() {
   let wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
   let wardrobeDir = "down";
   let dressroomCat = "outfit";
+  let partPreviewId = null; // 꾸미기 파츠 탭에서 눌러 본 파츠 (안 산 것도 미리보기)
   let audioCtx = null;
   let ledgerOpen = false;
   let cookSession = null;
@@ -4422,6 +4426,7 @@ function initTycoonV2() {
       { id: "expression", label: "표정" },
       { id: "headset", label: "모자" },
       { id: "accessory", label: "악세사리" },
+      { id: "parts", label: "꾸미기 파츠" },
       { id: "title", label: "칭호" },
     ];
     if (!DRESSROOM_CATS.some((c) => c.id === dressroomCat)) dressroomCat = "outfit";
@@ -4491,8 +4496,11 @@ function initTycoonV2() {
 
     const previewCode = encodeAvatarCode(wardrobeCfg);
     const previewDir = wardrobeDir;
+    const species = AVATAR_WARDROBE.skins[wardrobeCfg.skin % AVATAR_WARDROBE.skins.length]?.species || "human";
+    if (dressroomCat !== "parts") partPreviewId = null;
+    const previewParts = partPreviewId ? withPart(equippedParts(state), partPreviewId) : equippedParts(state);
     body.append(stage);
-    startIdleChibi(cvs, () => [previewCode, { role: "boss", catBoss: false, dir: previewDir, pose: "idle", framing: "full" }], 168, 196);
+    startIdleChibi(cvs, () => [previewCode, { role: "boss", catBoss: false, dir: previewDir, pose: "idle", framing: "full", cosmeticParts: previewParts }], 168, 196);
 
     const tabs = document.createElement("div");
     tabs.className = "tv2-dr-tabs";
@@ -4725,6 +4733,60 @@ function initTycoonV2() {
           onClick: () => { wardrobeCfg.accessory = idx; commitWardrobe(); },
         }));
       });
+    } else if (dressroomCat === "parts") {
+      // 꾸미기 파츠: 공용 + 지금 종족 전용. 누르면 미리보기, 아래 카드에서 구매·장착 (부위당 1개)
+      const worn = equippedParts(state);
+      const list = partsForSpecies(species);
+      if (partPreviewId && !list.some((p) => p.id === partPreviewId)) partPreviewId = null;
+      for (const part of list) {
+        const owned = ownsPart(state, part.id);
+        const thumb = document.createElement("span");
+        thumb.className = "tv2-dr-thumb tv2-part-thumb";
+        thumb.textContent = PART_SLOT_LABEL[part.slot] || "파츠";
+        grid.append(makeItem({
+          label: `${part.name}${part.species ? " · 전용" : ""}`,
+          active: partPreviewId ? partPreviewId === part.id : worn.includes(part.id),
+          locked: !owned,
+          lockReason: owned ? "" : `${partPrice(part).toLocaleString("ko-KR")}G에 살 수 있어요`,
+          thumb,
+          onClick: () => {
+            const keepScroll = body.scrollTop;
+            partPreviewId = partPreviewId === part.id ? null : part.id;
+            renderSheet();
+            body.scrollTop = keepScroll;
+          },
+        }));
+      }
+      const sel = list.find((p) => p.id === partPreviewId);
+      const card = document.createElement("div");
+      card.className = "tv2-item-card tv2-part-card";
+      if (!sel) {
+        card.append(mk("p", "tv2-pl-note", worn.length
+          ? `장착 중: ${worn.map((id) => list.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "다른 종족 전용 파츠(지금 종족에선 안 보여요)"}`
+          : "파츠를 눌러 미리 입어 보세요. 공용 파츠는 모든 종족, 「전용」은 지금 종족만 쓸 수 있어요."));
+      } else {
+        const owned = ownsPart(state, sel.id);
+        const wearing = worn.includes(sel.id);
+        const price = partPrice(sel);
+        const head = mk("div", "tv2-item-head");
+        head.append(mk("span", null, sel.name), mk("span", null, owned ? "보유" : `${price.toLocaleString("ko-KR")}G`));
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tv2-btn " + (owned ? "is-mint" : "is-pink");
+        btn.textContent = !owned ? `사서 장착 (${price.toLocaleString("ko-KR")}G)` : wearing ? "장착 해제" : "장착";
+        if (!owned) { btn.disabled = state.gold < price; goldShort(btn, price); }
+        btn.addEventListener("click", () => {
+          const r = !owned ? buyCosmeticPart(state, sel.id, species) : wearing ? unequipCosmeticPart(state, sel.id) : equipCosmeticPart(state, sel.id, species);
+          if (!r.ok) return;
+          if (!owned) spawnToast(`${sel.name} 구매 · 장착했어요`, "sparkle");
+          partPreviewId = null;
+          const keepScroll = body.scrollTop;
+          persistLocalSave(state); renderHud(); renderSheet();
+          body.scrollTop = keepScroll;
+        });
+        card.append(head, mk("p", null, `${PART_SLOT_LABEL[sel.slot] || ""} · ${sel.speciesLabel || "공용"} · ${sel.desc}`), btn);
+      }
+      body.append(card);
     } else if (dressroomCat === "title") {
       const tierNames = { normal: "일반", rare: "희귀", legendary: "전설" };
       const unlockedTitles = new Set(state.meta?.unlocks?.titles || []);

@@ -4692,7 +4692,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("ring", "ghost", "#9ED4B1", SX(boss.x), 0.04, SZ(boss.y), 1.2, 1.2, 1.2, 0, Math.PI / 2);
     addCharacter(b, bossLook, SX(boss.x), SZ(boss.y), bossYaw, bossMoving ? "walk" : "idle", t, {
       tool: carrying ? "tray" : bossTool, swing: Boolean(bossTool), trayHex: "#F6C9A8", scale: 1.15, blinkSeed: 0.7,
-      cosmeticParts: state.boss?.cosmeticParts || state.cosmeticParts || null,
+      cosmeticParts: state.boss?.cosmeticParts || state.meta?.cosmeticParts || state.cosmeticParts || null,
     });
     if (bossMoving && now - lastBossDust > 220) {
       lastBossDust = now;
