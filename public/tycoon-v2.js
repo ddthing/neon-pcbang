@@ -32,7 +32,7 @@ import {
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
-import { computeNoise, partitionPaths } from "./tycoon-noise.mjs";
+import { computeNoise, partitionPaths, noisePathSegments, zoneNoiseProfile } from "./tycoon-noise.mjs";
 import {
   featureUnlocked, setZonePrice, setPromo, buyNightLicense, setNightOps, zoneDemand, dayEndMinutes,
   MARKETING_ACTIONS, launchMarketing, ensureMarketing,
@@ -70,6 +70,14 @@ import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
 const TOTAL_SEAT_SLOTS = ZONES.reduce((count, zone) => count + zoneSeatSlots(zone).length, 0);
+/** 구역 카드 소음 칩: 내보내는 소음·견디는 소음 (해금 전에도 보이게 — 뮤즈 재검수 12-07: 1인 부스 허용 소음 수치가 안 보임) */
+function zoneNoiseChips(zoneId) {
+  const { emit, tol } = zoneNoiseProfile(zoneId);
+  const emitWord = emit <= 0 ? "조용함" : emit <= 2 ? "약함" : emit <= 4 ? "보통" : "시끄러움";
+  const tolWord = tol <= 2 ? "예민함" : tol <= 3 ? "보통" : "잘 견딤";
+  return `<div class="tv2-stat-row"><span class="tv2-stat-chip">내는 소음 ${emit} · ${emitWord}</span><span class="tv2-stat-chip">허용 소음 ${tol} · ${tolWord}</span></div>`;
+}
+
 const FURNITURE_ISSUES = {
   bounds: "배치 구역 밖", counter: "매점·주방 설비와 겹침", seat: "좌석과 겹침",
   "locked-zone": "구역 개방 후 배치할 수 있어요",
@@ -2105,6 +2113,28 @@ function initTycoonV2() {
     return { ...tile, def, rot, issue, valid: !issue };
   }
 
+  /** 파티션을 놓을 수 있는 소음 길목 칸 중 지금 칸에서 가장 가까운 곳 → { dist, label } | null */
+  let partitionSpotCache = null;
+  function nearestPartitionSpot(itemId, tile, rot, ignoreUid) {
+    const key = `${itemId}|${rot}|${ignoreUid}|${(state.unlockedZones || []).join(",")}|${(state.placedFurniture || []).map((f) => `${f.uid}@${f.tx},${f.ty},${f.rot}`).join(";")}`;
+    if (partitionSpotCache?.key !== key) {
+      const spots = [];
+      for (let ty = 0; ty < WORLD_H / TILE; ty++) {
+        for (let tx = 0; tx < WORLD_W / TILE; tx++) {
+          const paths = partitionPaths(state, itemId, tx, ty, rot);
+          if (paths.length && !furniturePlacementIssue(state, itemId, tx, ty, { rot, ignoreUid })) spots.push({ tx, ty, label: paths[0].label });
+        }
+      }
+      partitionSpotCache = { key, spots };
+    }
+    let best = null;
+    for (const sp of partitionSpotCache.spots) {
+      const dist = Math.abs(sp.tx - tile.tx) + Math.abs(sp.ty - tile.ty);
+      if (!best || dist < best.dist) best = { dist, label: sp.label };
+    }
+    return best;
+  }
+
   function finishDecorationChange() {
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
   }
@@ -2193,10 +2223,15 @@ function initTycoonV2() {
     }
     const def = FURNITURE_CATALOG.find((f) => f.id === itemId);
     // 방음 파티션: 소음은 두 구역 중심을 잇는 길목에 있어야 막힌다 → 지금 칸이 어느 길목인지 알려 준다
+    // (뮤즈 재검수 12-07: 통로 5곳에서 길목 문구가 한 번도 안 뜸 → 길목은 바닥 점선으로 보이고, 벗어나면 가까운 길목까지 칸 수를 알려 준다)
     const partitionHint = (d, t) => {
       if (!d?.absorb || !t) return "";
+      if (!noisePathSegments(state).length) return " · 지금 열린 구역 사이엔 소음 길목이 없어요";
       const paths = partitionPaths(state, d.id, t.tx, t.ty, rot);
-      if (!paths.length) return " · 소음 길목이 아니에요";
+      if (!paths.length) {
+        const near = nearestPartitionSpot(d.id, t, rot, uid);
+        return near ? ` · 소음 길목이 아니에요 — 노란 점선 위로 (가까운 길목 ${near.dist}칸, ${near.label})` : " · 소음 길목이 아니에요 — 노란 점선 위에 놓으세요";
+      }
       const names = paths.slice(0, 2).map((p) => p.label).join(", ");
       return ` · ${names} 소음 ${Math.round(d.absorb * 100)}% 차단`;
     };
@@ -2209,7 +2244,9 @@ function initTycoonV2() {
       button("회전", rotateFurnitureDraft);
       button("취소", () => selectFurniture());
       button(moving ? "이동 확정" : coupon ? "놓기 · 쿠폰 1장" : `놓기 · ${fmtG(def.cost)}`, () => {
+        const offPath = def.absorb && noisePathSegments(state).length && !partitionPaths(state, def.id, tile.tx, tile.ty, rot).length;
         const result = moving ? moveFurniture(state, uid, tile.tx, tile.ty, rot) : placeFurniture(state, itemId, tile.tx, tile.ty, { rot });
+        if (result.ok && offPath) spawnToast(`${def.name}: 소음 길목(노란 점선) 밖이라 소음을 막지 못해요. 옮기려면 눌러서 이동`, "warn");
         if (result.ok) { finishDecorationChange(); selectFurniture(); }
         else renderBuildBar();
       }, !draft?.valid || !affordable, true);
@@ -2381,7 +2418,7 @@ function initTycoonV2() {
         const tierNote = unlocked && tier < 3
           ? ` 업그레이드 시 요금 ×${BALANCE.pcTierFeeMult[tier]} · 고장률 ${Math.round(BALANCE.bluescreenChance[tier] * 100)}% · 전기·유지비 증가`
           : "";
-        card.innerHTML = `<div class="tv2-item-head"><span>${z.name} (${unlocked ? activeZoneSeats(state, z).length : z.seats.length}/${zoneSeatSlots(z).length}석)</span><span>${unlocked ? `PC Lv.${tier}` : z.cost + "G"}</span></div><p>${z.desc}${tierNote}</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${z.name} (${unlocked ? activeZoneSeats(state, z).length : z.seats.length}/${zoneSeatSlots(z).length}석)</span><span>${unlocked ? `PC Lv.${tier}` : z.cost + "G"}</span></div>${zoneNoiseChips(z.id)}<p>${z.desc}${tierNote}</p>`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (unlocked ? " is-mint" : "");

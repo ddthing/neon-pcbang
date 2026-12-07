@@ -26,7 +26,7 @@ import {
 import { floorOf, wallOf } from "./tycoon-interior.mjs";
 import { furnitureFootprint, furnitureRotation } from "./tycoon-pathfind.mjs";
 import { facilityUpgradeCost } from "./tycoon-floors.mjs";
-import { computeNoise } from "./tycoon-noise.mjs";
+import { computeNoise, noisePathSegments, partitionPaths } from "./tycoon-noise.mjs";
 import { iconSVG, hasIcon } from "./pixel-icons.mjs";
 import { eventEffects } from "./tycoon-events.mjs";
 import { topGripe, SAT_GRIPES } from "./tycoon-market.mjs";
@@ -4776,7 +4776,20 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const { def, tx, ty, rot, valid } = furnitureDraft;
         const { w, h } = furnitureFootprint(def, rot);
         const cx = SX((tx + w / 2) * TILE), cz = SZ((ty + h / 2) * TILE);
-        b.add("box", "ghost", valid ? "#84C99B" : "#EB7680", cx, 0.05, cz, w, 0.06, h);
+        // 방음 파티션: 소음 길목(두 구역 중심을 잇는 선)을 바닥 노란 점선으로 보여 준다 (뮤즈 재검수 12-07)
+        let offPath = false;
+        if (def.absorb) {
+          for (const seg of noisePathSegments(state)) {
+            const ax = SX(seg.a.x), az = SZ(seg.a.y), dx = SX(seg.b.x) - ax, dz = SZ(seg.b.y) - az;
+            const len = Math.hypot(dx, dz);
+            const ry = -Math.atan2(dz, dx);
+            for (let t = 0.3; t < len; t += 0.9) {
+              b.add("box", "std", "#E9B949", ax + (dx * t) / len, 0.06, az + (dz * t) / len, 0.55, 0.03, 0.2, ry);
+            }
+          }
+          offPath = valid && !partitionPaths(state, def.id, tx, ty, rot).length;
+        }
+        b.add("box", "ghost", !valid ? "#EB7680" : offPath ? "#F2D27A" : "#84C99B", cx, 0.05, cz, w, 0.06, h);
         // 놓일 칸 테두리: 진한 4변 (고스트가 옅어 어느 칸에 놓이는지 잘 안 보였다)
         const edge = valid ? "#2F6F59" : "#B44B52";
         b.add("box", "ghost", edge, cx, 0.09, cz - h / 2, w + 0.08, 0.04, 0.08);

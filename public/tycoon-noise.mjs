@@ -86,13 +86,13 @@ const ZONE_SHORT = { starter: "스타터", guild: "길드", couple: "커플존",
  * 소음은 두 구역 중심을 잇는 선분 위에 있는 파티션만 흡수한다. 시끄러운 쪽이 있는 짝만, 막는 양이 큰 순서.
  * → [{ from, to, label, absorb }]  (흡수 가구가 아니거나 길목이 아니면 빈 배열)
  */
-export function partitionPaths(state, itemId, tx, ty, rot = 0) {
-  const def = getFurnitureDef(itemId);
-  if (!def?.absorb) return [];
+/**
+ * 지금 열린 구역 사이의 소음 길목 선분 (두 구역 중심을 잇는 선). 꾸미기 모드에서 파티션 놓을 자리를 보여 줄 때 쓴다.
+ * → [{ from(시끄러운 쪽), to(조용한 쪽), label, weight, a:{x,y}, b:{x,y} }]  weight 큰 순
+ */
+export function noisePathSegments(state) {
   const cfg = N();
-  const { w, h } = furnitureFootprint(def, rot);
-  const r = { x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE };
-  const unlocked = ZONES.filter((z) => (state.unlockedZones || ["starter"]).includes(z.id));
+  const unlocked = ZONES.filter((z) => (state?.unlockedZones || ["starter"]).includes(z.id));
   const out = [];
   for (let i = 0; i < unlocked.length; i++) {
     for (let j = i + 1; j < unlocked.length; j++) {
@@ -100,17 +100,34 @@ export function partitionPaths(state, itemId, tx, ty, rot = 0) {
       const ea = cfg.emit[a.id] || 0, eb = cfg.emit[b.id] || 0;
       if (!ea && !eb) continue;
       const fall = Math.max(0, 1 - rectDistance(a.rect, b.rect) / cfg.falloffPx);
-      if (!fall || !segmentHitsRect(center(a.rect), center(b.rect), r)) continue;
+      if (!fall) continue;
       // 조용한 쪽(허용치가 낮은 쪽)을 "지키는" 구역으로 보여 준다
       const [quiet, loud] = (cfg.tol[a.id] || 3) <= (cfg.tol[b.id] || 3) ? [a, b] : [b, a];
       out.push({
-        from: loud.id, to: quiet.id, absorb: def.absorb,
+        from: loud.id, to: quiet.id,
         label: `${ZONE_SHORT[quiet.id] || quiet.id}·${ZONE_SHORT[loud.id] || loud.id} 사이`,
         weight: Math.max(ea, eb) * fall,
+        a: center(a.rect), b: center(b.rect),
       });
     }
   }
   return out.sort((x, y) => y.weight - x.weight);
+}
+
+export function partitionPaths(state, itemId, tx, ty, rot = 0) {
+  const def = getFurnitureDef(itemId);
+  if (!def?.absorb) return [];
+  const { w, h } = furnitureFootprint(def, rot);
+  const r = { x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE };
+  return noisePathSegments(state)
+    .filter((seg) => segmentHitsRect(seg.a, seg.b, r))
+    .map(({ from, to, label, weight }) => ({ from, to, label, weight, absorb: def.absorb }));
+}
+
+/** 구역의 소음 성질 (해금 전 카드에도 보여 준다) → { emit, tol } */
+export function zoneNoiseProfile(zoneId) {
+  const cfg = N();
+  return { emit: cfg.emit[zoneId] || 0, tol: cfg.tol[zoneId] || 3 };
 }
 
 /** 구역별 착석 손님 목록 */
