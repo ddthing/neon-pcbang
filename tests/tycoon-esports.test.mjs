@@ -272,7 +272,7 @@ test("나이·이적·은퇴: 시즌마다 한 살, 28세부터 하락, 은퇴�
   assert.ok(s.esports.players.every((p) => p.age >= 16 && p.age <= 25 && p.retireAge >= 30 && p.retireAge <= 32));
   a.age = 29; a.retireAge = 30; a.skill = 80; a.peak = 90; a.potential = 85;   // 이번 시즌 끝에 은퇴
   b.age = 28; b.retireAge = 32; b.skill = 70; b.potential = 80;                // 29세: 하락 (29−27)×2 = −4
-  c.age = 20; c.skill = 95; c.potential = 96;                                  // 상대(40)보다 훨씬 강함 → 이적 제안
+  c.age = 20; c.skill = 95; c.potential = 96; c.joinedDay = -60; // 두 시즌 넘게 뛴 선수만 제안                                  // 상대(40)보다 훨씬 강함 → 이적 제안
   s.day = 28;
   s.esports.season.played = 3;
   E.closeEsportsDay(s, fixed(0.99));
@@ -315,4 +315,21 @@ test("나이·이적·은퇴: 시즌마다 한 살, 28세부터 하락, 은퇴�
   s.esports.players[0] = { id: "old1", name: "old", skill: 40, potential: 60 };
   const m = ensureEsports(s).players[0];
   assert.ok(m.age >= 20 && m.age <= 24 && m.retireAge >= 30);
+});
+
+test("이적 제안은 두 시즌 넘게 뛴 선수만, 보내거나 방출한 선수의 제안·재계약은 지워진다", async () => {
+  const E = await import("../public/tycoon-esports.mjs");
+  const s = teamOf5();
+  for (const p of s.esports.players) { p.skill = 90; p.potential = 95; p.age = 20; }
+  s.esports.players[0].joinedDay = -60;
+  s.day = 28; s.esports.season.played = 3;
+  E.closeEsportsDay(s, fixed(0.1));
+  const st = s.esports.stove;
+  assert.deepEqual(st.offers.map((o) => o.id), [s.esports.players[0].id], "새로 온 선수는 제안 없음");
+  s.day = 29;
+  const id = s.esports.players[0].id;
+  st.resign.push({ id, from: 1, ask: 2, star: false });
+  assert.equal(E.letPlayerGo(s, id).ok, true);
+  assert.equal(s.esports.stove.offers.length, 0);
+  assert.ok(!s.esports.stove.resign.some((r) => r.id === id));
 });

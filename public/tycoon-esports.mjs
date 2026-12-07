@@ -57,7 +57,8 @@ export const ESPORTS = {
   },
   // 이적 제안: 리그 상대 전력 −3 이상인 선수에게. 이적료 = 스카우트비 × min(1.5, 0.7 + 상대보다 강한 만큼×0.03 + 22세 이하 0.2)
   //   (상한이 없으면 유스 250G를 한 시즌 키워 4,000G 넘게 파는 돈 복사가 됨 — 12-07 시뮬)
-  transfer: { minVsOpp: -3, base: 0.7, perPower: 0.03, youngAge: 22, youngBonus: 0.2, maxMult: 1.5, secondChance: 0.5 },
+  //   제안은 팀에 두 시즌(56일) 넘게 있던 선수에게만 (12-07 검수: 싸게 사서 한 시즌 만에 되파는 고리 차단)
+  transfer: { minVsOpp: -3, base: 0.7, perPower: 0.03, youngAge: 22, youngBonus: 0.2, maxMult: 1.5, secondChance: 0.5, minTenure: 56 },
   // 은퇴 선수의 두 번째 직업 (자리 하나씩)
   staff: {
     coach: { label: "코치", salary: 15, trainPerPeak: 1 / 300, trainMax: 0.3 },
@@ -250,6 +251,11 @@ export function releasePlayer(state, id) {
   const i = e?.players?.findIndex((p) => p.id === id) ?? -1;
   if (i < 0) return { ok: false };
   e.players.splice(i, 1);
+  // 스토브리그 중이면 그 선수에게 걸린 재계약·이적 제안도 지운다 (12-07 검수)
+  if (e.stove) {
+    e.stove.resign = (e.stove.resign || []).filter((r) => r.id !== id);
+    e.stove.offers = (e.stove.offers || []).filter((o) => o.id !== id);
+  }
   return { ok: true };
 }
 
@@ -431,7 +437,11 @@ function normStove(st) {
     fa: (Array.isArray(st.fa) ? st.fa : []).slice(0, 4).map((f) => ({ ...normPlayer(f), kind: String(f.kind || "value"), fee: Number(f.fee) || 0, team: f.team ? String(f.team) : "" })),
     camp: st.camp ? String(st.camp) : null,
     offers: (Array.isArray(st.offers) ? st.offers : []).slice(0, 2).map((o) => ({ id: String(o.id), fee: Number(o.fee) || 0, team: String(o.team || "") })),
-    retired: (Array.isArray(st.retired) ? st.retired : []).slice(0, ESPORTS.roster).map(normPlayer),
+    // 은퇴 선수는 화면·코치·해설에 필요한 값만 (저장 크기, 12-07 검수)
+    retired: (Array.isArray(st.retired) ? st.retired : []).slice(0, ESPORTS.roster).map((r) => {
+      const p = normPlayer(r);
+      return { id: p.id, name: p.name, avatar: p.avatar, age: p.age, peak: p.peak, skill: p.skill, potential: p.potential };
+    }),
   };
 }
 
@@ -518,13 +528,13 @@ export function openStove(state, rng = Math.random) {
   const T = ESPORTS.transfer;
   const opp = ESPORTS.tiers[t].opp;
   const offers = [];
-  const cands = e.players.filter((p) => p.skill >= opp + T.minVsOpp).sort((a, b) => b.skill - a.skill);
+  const cands = e.players.filter((p) => p.skill >= opp + T.minVsOpp && (state.day || 1) - p.joinedDay >= T.minTenure).sort((a, b) => b.skill - a.skill);
   cands.slice(0, 2).forEach((p, i) => {
     if (i === 1 && rng() >= T.secondChance) return;
     const mult = Math.min(T.maxMult, T.base + Math.max(0, p.skill - opp) * T.perPower + (p.age <= T.youngAge ? T.youngBonus : 0));
     offers.push({ id: p.id, fee: Math.round((base * mult) / 10) * 10, team: pick(OPP_NAMES[Math.min(OPP_NAMES.length - 1, t + 1)], rng) });
   });
-  e.stove = { season: e.season.no - 1, until: (state.day || 1) + TOURNAMENT_EVERY, resign, fa, camp: null, offers, retired };
+  e.stove = normStove({ season: e.season.no - 1, until: (state.day || 1) + TOURNAMENT_EVERY, resign, fa, camp: null, offers, retired });
   for (const o of offers) pushEvent(state, `${o.team}에서 ${e.players.find((p) => p.id === o.id)?.name} 선수 이적 제안 (${o.fee}G)`, "info");
   pushEvent(state, `스토브리그 시작! 다음 시즌 전까지 재계약·FA 영입·전지훈련을 정해요 (${TOURNAMENT_EVERY}일)`, "level");
   return e.stove;
