@@ -672,3 +672,21 @@ test("feedbackPreviewText trims to 40 chars with category, and feedbackAdminLink
   assert.equal(feedbackAdminLink("http://a.example", "1234abcd-0000"), "");
   assert.equal(feedbackAdminLink("https://a.example", "bad id<script>"), "");
 });
+
+test("form tokens are bound to their page: a token from the public invite page cannot submit the admin login form", async () => {
+  const db = makeSqliteDb();
+  applyAllMigrations(db);
+  const env = makeGateEnv(db);
+  const inviteHtml = await (await gate(new Request("https://example.test/invite"), env)).text();
+  const inviteCsrf = extractCsrf(inviteHtml, "/auth/redeem");
+  const cross = await gate(new Request("https://example.test/auth/admin-login", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ password: env.NEON_ADMIN_PASSWORD, csrf: inviteCsrf }),
+  }), env);
+  assert.equal(cross.status, 403);
+  assert.match(await cross.text(), /FORM_TOKEN/);
+  // 같은 페이지에서 받은 토큰은 그대로 통한다
+  const cookie = await loginAdmin(db, env);
+  assert.ok(cookie.includes("cafe_access=a_"));
+});

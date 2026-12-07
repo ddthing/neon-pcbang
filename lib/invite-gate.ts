@@ -54,9 +54,16 @@ function secureRandomHex() {
     (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
+// 양식 토큰은 쓰임새별로 묶는다: 공개 초대 페이지에서 받은 토큰을 관리자 요청에 쓸 수 없다.
+type FormPurpose = "invite" | "login" | "admin";
+const formPurposeOf = (path: string): FormPurpose =>
+  path === "/auth/redeem" ? "invite" : path === "/auth/admin-login" ? "login" : "admin";
+const formTokenHash = (purpose: FormPurpose, token: string) => digest("form:" + purpose + ":" + token);
+
 async function pageWithForm(
   db: DB, title: string, html: string, status = 200,
   render: (title: string, body: string, status: number) => Response = page,
+  purpose: FormPurpose = "admin",
 ) {
   const now = Date.now();
   const token = secureRandomHex();
@@ -64,7 +71,7 @@ async function pageWithForm(
   // A cross-origin attacker cannot read the HTML containing the token.
   await db.prepare("DELETE FROM invite_form_tokens WHERE expires_at <= ?").bind(now).run();
   await db.prepare("INSERT INTO invite_form_tokens (token_hash, expires_at) VALUES (?, ?)")
-    .bind(await digest(token), now + 30 * 60_000).run();
+    .bind(await formTokenHash(purpose, token), now + 30 * 60_000).run();
   const safeHtml = html.replace(/(<form\b[^>]*>)/gi,
     '$1<input type="hidden" name="csrf" value="' + token + '">');
   return render(title, safeHtml, status);
@@ -239,7 +246,7 @@ async function accessMode(db: DB): Promise<"invite" | "public"> {
   return mode;
 }
 type FormResult = { params: URLSearchParams; error?: never } | { params?: never; error: string };
-async function form(request: Request, db: DB): Promise<FormResult> {
+async function form(request: Request, db: DB, purpose: FormPurpose): Promise<FormResult> {
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/x-www-form-urlencoded")) {
     return { error: "CONTENT_TYPE" };
   }
@@ -249,7 +256,7 @@ async function form(request: Request, db: DB): Promise<FormResult> {
   const token = params.get("csrf") || "";
   if (!/^[a-f0-9]{64}$/.test(token)) return { error: "FORM_TOKEN" };
   const used = await db.prepare("DELETE FROM invite_form_tokens WHERE token_hash = ? AND expires_at > ?")
-    .bind(await digest(token), Date.now()).run();
+    .bind(await formTokenHash(purpose, token), Date.now()).run();
   if (!used.meta.changes) return { error: "FORM_TOKEN" };
   params.delete("csrf");
   return { params };
@@ -291,13 +298,13 @@ async function invitePage(db: DB, message = "", status = 200) {
         <button type="submit">입장하기 <span aria-hidden="true">→</span></button>
       </form>
       <p class="entry-note">코드가 없다면 초대해 준 분께 받아 주세요. 한 번 입장한 기기는 다음부터 바로 들어와요.</p>
-    </section>`, status, entryDocument);
+    </section>`, status, entryDocument, "invite");
 }
 async function adminLogin(db: DB, message = "") {
   return pageWithForm(db, "관리자 로그인", `<p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>관리자 로그인</h1>
   ${message ? `<p class="error">${esc(message)}</p>` : ""}
   <form method="post" action="/auth/admin-login"><label for="password">관리자 비밀번호</label><input type="password" id="password" name="password" maxlength="256" required autocomplete="current-password"><p style="margin-top:14px"><button>로그인</button></p></form>
-  <p><a href="/invite">초대코드 입력으로 돌아가기</a></p>`);
+  <p><a href="/invite">초대코드 입력으로 돌아가기</a></p>`, 200, page, "login");
 }
 async function currentSession(db: DB, request: Request, precomputed?: { token: string; hash: string }) {
   const token = precomputed ? precomputed.token : getCookie(request);
@@ -883,7 +890,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
     if (path === "/invite-admin.js") return admin ? null : new Response("Forbidden", { status: 403 });
     if (path.startsWith("/auth/")) {
       if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-      const parsed = await form(request, db);
+      const parsed = await form(request, db, formPurposeOf(path));
       if (!parsed.params) {
         if (path === "/auth/redeem") {
           return invitePage(db, "입장 요청을 확인하지 못했어요. 초대코드를 다시 입력해 주세요.", 403);
