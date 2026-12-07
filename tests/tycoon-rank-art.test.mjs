@@ -193,12 +193,27 @@ test("tycoon-rank-art.mjs follows STYLE_GUIDE & renderer rules and hooks exist c
   assert.match(rendererSrc, /drawRankZoneModel\(b, zone\.id/);
 });
 
-test("3rd-floor props cover bleachers, arena_stands, merch_display, trophy_wall, photo_zone with valid metadata", () => {
+test("3rd-floor props cover core arena/floor props, fan lounge 4, and pro wall decor 4 with valid metadata", () => {
+  const expectedIds = [
+    "bleachers",
+    "arena_stands",
+    "merch_display",
+    "trophy_wall",
+    "photo_zone",
+    "fan_snack_bar",
+    "merch_stall",
+    "signature_wall",
+    "highlight_tv",
+    "pennant_string",
+    "tourney_poster",
+    "sponsor_banner",
+    "neon_strip",
+  ];
   assert.deepEqual(
     RANK_FLOOR_PROPS.map((p) => p.id),
-    ["bleachers", "arena_stands", "merch_display", "trophy_wall", "photo_zone"],
+    expectedIds,
   );
-  assert.equal(RANK_FLOOR_PROP_BY_ID.size, 5);
+  assert.equal(RANK_FLOOR_PROP_BY_ID.size, expectedIds.length);
   for (const prop of RANK_FLOOR_PROPS) {
     assert.equal(RANK_FLOOR_PROP_BY_ID.get(prop.id), prop);
     assert.ok(typeof prop.name === "string" && prop.name.trim().length > 0);
@@ -385,5 +400,102 @@ test("drawTeamBanner renders team colors and scales victory stars by banners cou
     }
   }
 });
+
+test("3F fan lounge 4 & wall decor 4 enforce dimensions, -Z wall mounting, day/night glow, and options", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+
+  // 1) signature_wall: thickness <= 0.30 at ry=0, back at -Z; at ry=PI/2 back faces -X and front faces +X
+  const sw0 = makeMockBatch();
+  assert.equal(drawRankFloorProp(sw0, "signature_wall", 0, 0, 0, { night: true }), true);
+  assertValidBatchCalls(sw0.calls, validGeos, validMats, "signature_wall:ry0");
+  const swSolid0 = sw0.calls.filter((c) => c.mat !== "shade");
+  const minZ0 = Math.min(...swSolid0.map((c) => c.z - c.sz / 2));
+  const maxZ0 = Math.max(...swSolid0.map((c) => c.z + c.sz / 2));
+  assert.ok(minZ0 >= -0.16 && maxZ0 <= 0.16 && maxZ0 - minZ0 <= 0.31, `signature_wall depth bounds [${minZ0}, ${maxZ0}]`);
+  assert.ok(swSolid0.some((c) => c.z < 0), "signature_wall back board sits on -Z");
+  assert.ok(swSolid0.some((c) => c.z > 0.05), "signature_wall tray/plaques face +Z");
+
+  const sw90 = makeMockBatch();
+  assert.equal(drawRankFloorProp(sw90, "signature_wall", 0, 0, Math.PI / 2), true);
+  const swSolid90 = sw90.calls.filter((c) => c.mat !== "shade");
+  assert.ok(swSolid90.every((c) => c.x >= -0.16 && c.x <= 0.16));
+  assert.ok(swSolid90.some((c) => c.x < -0.05) && swSolid90.some((c) => c.x > 0.05));
+
+  // 2) Wall decor 4종: upper wall height [1.35..2.80], zero floor shade, opts.y shift, -Z -> -X rotation
+  const wallIds = ["pennant_string", "tourney_poster", "sponsor_banner", "neon_strip"];
+  for (const id of wallIds) {
+    const b0 = makeMockBatch();
+    assert.equal(drawRankFloorProp(b0, id, 0, 0, 0, { night: false }), true);
+    assertValidBatchCalls(b0.calls, validGeos, validMats, `${id}:wall`);
+    assert.equal(b0.calls.some((c) => c.mat === "shade"), false, `${id} must not cast floor shadow`);
+    const minY = Math.min(...b0.calls.map((c) => c.y));
+    const maxY = Math.max(...b0.calls.map((c) => c.y));
+    assert.ok(minY >= 1.35 && maxY <= 2.8, `${id} mounted in upper wall zone [${minY}, ${maxY}]`);
+    assert.ok(b0.calls.every((c) => c.z >= -0.16 && c.z <= 0.14), `${id} slim -Z wall depth`);
+
+    const bShift = makeMockBatch();
+    assert.equal(drawRankFloorProp(bShift, id, 0, 0, Math.PI / 2, { y: 0.4 }), true);
+    assert.ok(Math.min(...bShift.calls.map((c) => c.y)) >= minY + 0.39);
+    assert.ok(bShift.calls.every((c) => c.x >= -0.16 && c.x <= 0.14), `${id} ry=PI/2 mounts flush to -X wall`);
+  }
+
+  // 3) pennant_string: length & colors + pure black fallback
+  const psShort = makeMockBatch();
+  const psLong = makeMockBatch();
+  drawRankFloorProp(psShort, "pennant_string", 0, 0, 0, { length: 2.4 });
+  drawRankFloorProp(psLong, "pennant_string", 0, 0, 0, { length: 6.8, colors: ["#F4C2D7", "#B8E0D2"] });
+  assertValidBatchCalls(psShort.calls, validGeos, validMats, "pennant:short");
+  assertValidBatchCalls(psLong.calls, validGeos, validMats, "pennant:long");
+  const spanShort = Math.max(...psShort.calls.map((c) => c.x)) - Math.min(...psShort.calls.map((c) => c.x));
+  const spanLong = Math.max(...psLong.calls.map((c) => c.x)) - Math.min(...psLong.calls.map((c) => c.x));
+  assert.ok(spanLong > spanShort * 2 && psLong.calls.length > psShort.calls.length);
+  assert.ok(psLong.calls.some((c) => c.hex === "#F4C2D7") && psLong.calls.some((c) => c.hex === "#B8E0D2"));
+
+  const psSafe = makeMockBatch();
+  drawRankFloorProp(psSafe, "pennant_string", 0, 0, 0, { colors: ["#000000", "invalid"] });
+  assertValidBatchCalls(psSafe.calls, validGeos, validMats, "pennant:fallback");
+  assert.equal(psSafe.calls.some((c) => c.hex.toLowerCase() === "#000000"), false);
+
+  // 4) tourney_poster: variants 0, 1, 2 produce 3 distinct graphic signatures
+  const posterSigs = new Set();
+  for (const variant of [0, 1, 2]) {
+    const bp = makeMockBatch();
+    assert.equal(drawRankFloorProp(bp, "tourney_poster", 0, 0, 0, { variant, night: true }), true);
+    assertValidBatchCalls(bp.calls, validGeos, validMats, `poster:v${variant}`);
+    posterSigs.add(bp.calls.map((c) => `${c.geo}:${c.hex}`).join("|"));
+  }
+  assert.equal(posterSigs.size, 3);
+
+  // 5) sponsor_banner: width & color customization (hex or { body, sub, trim })
+  const sbNarrow = makeMockBatch();
+  const sbWide = makeMockBatch();
+  drawRankFloorProp(sbNarrow, "sponsor_banner", 0, 0, 0, { width: 2.8, color: "#95C3E2" });
+  drawRankFloorProp(sbWide, "sponsor_banner", 0, 0, 0, {
+    width: 5.6,
+    color: { body: "#B8E0D2", sub: "#E295B4", trim: "#F7D478" },
+  });
+  assertValidBatchCalls(sbNarrow.calls, validGeos, validMats, "sponsor:narrow");
+  assertValidBatchCalls(sbWide.calls, validGeos, validMats, "sponsor:wide");
+  const sbSpanN = Math.max(...sbNarrow.calls.map((c) => c.x)) - Math.min(...sbNarrow.calls.map((c) => c.x));
+  const sbSpanW = Math.max(...sbWide.calls.map((c) => c.x)) - Math.min(...sbWide.calls.map((c) => c.x));
+  assert.ok(sbSpanW > sbSpanN + 2.0);
+  assert.ok(sbNarrow.calls.some((c) => c.hex === "#95C3E2"));
+  assert.ok(sbWide.calls.some((c) => c.hex === "#B8E0D2") && sbWide.calls.some((c) => c.hex === "#E295B4"));
+
+  // 6) neon_strip: matte by day (0 glow calls), glowing at night, length widens span
+  const nsDay = makeMockBatch();
+  const nsNight = makeMockBatch();
+  drawRankFloorProp(nsDay, "neon_strip", 0, 0, 0, { night: false, length: 3.0 });
+  drawRankFloorProp(nsNight, "neon_strip", 0, 0, 0, { night: true, length: 6.2, color: "#95C3E2", subColor: "#B8E0D2" });
+  assertValidBatchCalls(nsDay.calls, validGeos, validMats, "neon_strip:day");
+  assertValidBatchCalls(nsNight.calls, validGeos, validMats, "neon_strip:night");
+  assert.equal(nsDay.calls.filter((c) => c.mat === "glow").length, 0);
+  assert.ok(nsNight.calls.filter((c) => c.mat === "glow").length >= 3);
+  const nsSpanDay = Math.max(...nsDay.calls.map((c) => c.x)) - Math.min(...nsDay.calls.map((c) => c.x));
+  const nsSpanNight = Math.max(...nsNight.calls.map((c) => c.x)) - Math.min(...nsNight.calls.map((c) => c.x));
+  assert.ok(nsSpanNight > nsSpanDay + 2.5);
+});
+
 
 
