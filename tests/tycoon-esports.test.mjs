@@ -117,3 +117,13 @@ test("e스포츠: 저장·불러오기에서 팀이 남고, 옛 저장도 빈 �
   completeDay(s, { nextPhase: "prep" });
   assert.equal(s.esports.history.length, 1);
 });
+
+test("e스포츠 화면: 경영 탭이 아니라 직원 탭 안 「e스포츠 팀」, 선수는 알바처럼 얼굴이 보인다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../app/cafe.html", import.meta.url), "utf8");
+  assert.match(html, /data-tab="staff" data-group="staff esports"/);
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /activeTab === "esports"\) \{\s+title\.textContent = "e스포츠 상주 팀";\s+renderEsportsCard\(body\);/);
+  assert.doesNotMatch(ui, /renderRivalCard\(body\);\s+renderEsportsCard\(body\);/, "경영 탭에서는 뺀다");
+  assert.match(ui, /paintChibi\(cvs, p\.avatar, \{ role: "customer"/);
+});

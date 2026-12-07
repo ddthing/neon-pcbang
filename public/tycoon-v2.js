@@ -1875,7 +1875,7 @@ function initTycoonV2() {
   }
 
   /** 하단 5탭 묶음: 한 탭 안의 화면은 시트 위 칩으로 오간다 */
-  const SUBTAB_LABEL = { build: "배치", stats: "경영", board: "이웃·랭킹", achv: "업적" };
+  const SUBTAB_LABEL = { build: "배치", stats: "경영", board: "이웃·랭킹", achv: "업적", staff: "알바", esports: "e스포츠 팀" };
   const tabGroupOf = (btn) => (btn?.dataset.group || "").split(" ").filter(Boolean);
   function sheetGroup(tabId) {
     const btn = [...document.querySelectorAll(".tv2-dock [data-group]")].find((t) => tabGroupOf(t).includes(tabId));
@@ -2970,6 +2970,9 @@ function initTycoonV2() {
       });
       body.append(managerLink, grid);
       for (const [cvs, typeId] of faces) paintChibi(cvs, state.avatar, { look: lookForStaff(typeId), dir: "down", pose: "idle", framing: "bust" }, 56, 56);
+    } else if (activeTab === "esports") {
+      title.textContent = "e스포츠 상주 팀";
+      renderEsportsCard(body);
     } else if (activeTab === "profile") {
       renderProfileTab(title, body);
     } else if (activeTab === "wardrobe") {
@@ -3185,7 +3188,6 @@ function initTycoonV2() {
       renderMarketingOps(body);
       renderPricingOps(body);
       renderRivalCard(body);
-      renderEsportsCard(body);
       body.append(mk("h3", "tv2-section-title", "오늘의 장부"), grid);
       renderTrendChart(body);
       body.append(histTitle, histBox, actionRow, loanInfo);
@@ -4283,8 +4285,28 @@ function initTycoonV2() {
 
   /** 경영 탭: e스포츠 상주 팀 (지역 대표부터 창단, 7일마다 리그 경기) */
   let esportsReleaseArm = null;
+  // 선수 얼굴: 알바 카드처럼 손님 아바타 흉상
+  function esportsPlayerRow(p, sub, btn) {
+    const row = mk("div", "tv2-esports-player");
+    const face = mk("span", "tv2-staff-face");
+    const cvs = document.createElement("canvas");
+    cvs.setAttribute("aria-hidden", "true");
+    face.append(cvs);
+    const info = mk("div", "tv2-esports-info");
+    info.append(mk("b", null, p.name), mk("small", null, sub));
+    const bar = mk("div", "tv2-esports-skill");
+    const fill = mk("i");
+    fill.style.width = `${Math.round(p.skill)}%`;
+    const pot = mk("i", "is-pot");
+    pot.style.width = `${Math.round(p.potential)}%`;
+    bar.append(pot, fill);
+    info.append(bar);
+    row.append(face, info);
+    if (btn) row.append(btn);
+    requestAnimationFrame(() => paintChibi(cvs, p.avatar, { role: "customer", dir: "down", pose: "idle", framing: "bust" }, 52, 52));
+    return row;
+  }
   function renderEsportsCard(body) {
-    body.append(mk("h3", "tv2-section-title", "e스포츠 상주 팀"));
     const card = mk("div", "tv2-item-card tv2-brief tv2-esports-card");
     body.append(card);
     if (!isEsportsOpen(state)) {
@@ -4330,8 +4352,6 @@ function initTycoonV2() {
     // 선수 명단
     const list = mk("div", "tv2-esports-roster");
     for (const p of e.players) {
-      const row = mk("div", "tv2-esports-player");
-      row.append(mk("span", null, `${p.name} · ${ESPORTS.origin[p.origin].label}`), mk("span", null, `실력 ${Math.round(p.skill)}/${Math.round(p.potential)} · 연봉 ${playerSalary(p)}G`));
       const armed = esportsReleaseArm?.id === p.id && performance.now() - esportsReleaseArm.at < 4000;
       const rb = mk("button", "tv2-chip", armed ? "한 번 더 누르면 방출" : "방출");
       rb.type = "button";
@@ -4340,25 +4360,28 @@ function initTycoonV2() {
         esportsReleaseArm = { id: p.id, at: performance.now() };
         after(true);
       });
-      row.append(rb);
-      list.append(row);
+      list.append(esportsPlayerRow(p, `${ESPORTS.origin[p.origin].label} · 실력 ${Math.round(p.skill)}/${Math.round(p.potential)} · 연봉 ${playerSalary(p)}G`, rb));
     }
-    if (e.players.length) card.append(list);
+    if (e.players.length) card.append(mk("h3", "tv2-section-title", `선수 명단 ${e.players.length}/${ESPORTS.roster}`), list);
     // 영입: 손님 숨은 재능 · 돈 스카우트 · 유스
     if (e.players.length < ESPORTS.roster) {
       const rec = mk("div", "tv2-esports-recruit");
-      const add = (kind, label, id = null) => {
+      const mkBuy = (kind, label, id = null) => {
         const chk = canRecruit(state, kind, id);
         const b = mk("button", "tv2-btn", `${label} (−${fmtG(recruitCost(state, kind))})`);
         b.type = "button";
         b.disabled = !chk.ok;
         if (chk.reason === "gold") b.title = "골드가 부족해요";
         b.addEventListener("click", () => { const r = recruit(state, kind, id); if (r.ok) { flushEvents(); playChime("coin"); persistLocalSave(state); } after(r.ok); });
-        rec.append(b);
+        return b;
       };
-      for (const t of e.talents.filter((x) => x.until >= state.day)) add("talent", `단골 ${t.name} 영입 · 실력 ${Math.round(t.skill)}/${Math.round(t.potential)} · ${Math.max(0, t.until - state.day) + 1}일`, t.id);
-      add("scout", "스카우트 (실력 높음)");
-      add("youth", "유스 (싸고 잘 큼)");
+      const talents = e.talents.filter((x) => x.until >= state.day);
+      if (talents.length) {
+        const tl = mk("div", "tv2-esports-roster");
+        for (const t of talents) tl.append(esportsPlayerRow(t, `단골 숨은 재능 · 실력 ${Math.round(t.skill)}/${Math.round(t.potential)} · ${Math.max(0, t.until - state.day) + 1}일 남음`, mkBuy("talent", "영입", t.id)));
+        card.append(mk("h3", "tv2-section-title", "숨은 재능 발견"), tl);
+      }
+      rec.append(mkBuy("scout", "스카우트 (실력 높음)"), mkBuy("youth", "유스 (싸고 잘 큼)"));
       card.append(rec);
     }
     card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 손님 중에 가끔 숨은 재능이 나타나요(3일 안에 영입). 연봉은 정산서 인건비에 들어가요.", { cls: "tv2-brief-note" }));

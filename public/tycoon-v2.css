@@ -3240,10 +3240,15 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-trend-legend .is-rev::before { background: var(--ink-primary); opacity: 0.72; }
 .tv2-trend-legend .is-loss::before { background: var(--hud-bad); }
 
-/* e스포츠 상주 팀 카드 (경영 탭) */
-.tv2-esports-roster { display: grid; gap: 4px; margin: 4px 0; min-width: 0; }
-.tv2-esports-player { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: 10px; background: rgba(35, 33, 31, 0.04); min-width: 0; }
-.tv2-esports-player > span:first-child { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.tv2-esports-player > span:nth-child(2) { font-size: 12px; opacity: 0.75; }
+/* e스포츠 상주 팀 (직원 탭 > e스포츠 팀) */
+.tv2-esports-roster { display: grid; gap: 6px; margin: 4px 0; min-width: 0; }
+.tv2-esports-player { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: rgba(35, 33, 31, 0.04); min-width: 0; }
+.tv2-esports-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tv2-esports-info b { font-weight: 600; overflow-wrap: anywhere; }
+.tv2-esports-info small { font-size: 12px; opacity: 0.75; overflow-wrap: anywhere; }
+.tv2-esports-skill { position: relative; height: 6px; border-radius: 999px; background: var(--hud-subtle-hover); overflow: hidden; }
+.tv2-esports-skill i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: #23211f; }
+.tv2-esports-skill i.is-pot { background: rgba(35, 33, 31, 0.18); }
+.tv2-esports-player > button { flex: none; }
 .tv2-esports-recruit { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; min-width: 0; }
 .tv2-esports-recruit .tv2-btn { flex: 1 1 160px; min-width: 0; white-space: normal; }
