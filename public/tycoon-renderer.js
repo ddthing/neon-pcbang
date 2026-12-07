@@ -1220,7 +1220,7 @@ function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
       if (k > 0) {
         const dx = nx - px, dy = y - py, dz = nz - pz;
         const len = Math.hypot(dx, dy, dz) || 1e-6;
-        const rad = 0.13 - 0.02 * k; // 0.11 → 0.05
+        const rad = 0.21 - 0.03 * k; // 0.18 → 0.09 (통통한 촉수)
         // 캡슐(세로축)을 마디 방향으로: YXZ 오일러 → ry = 수평 방향, rx = 수직에서 기운 각
         b.add("pill", "plush", TAXMAN_FUR, (px + nx) / 2, (py + y) / 2, (pz + nz) / 2,
           rad / 0.32, (len + rad * 1.6) / 1.08, rad / 0.32, Math.atan2(dx, dz), Math.acos(Math.max(-1, Math.min(1, dy / len))));
