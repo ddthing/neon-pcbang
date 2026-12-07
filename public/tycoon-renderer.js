@@ -1112,21 +1112,21 @@ export function lookForVisitor(code, visitorId) {
 // 신고 기간(정산서)엔 팔 8개가 동시에 바삐 움직이고, 수상한 제안 중이면 먹물병에서 먹물이 튀어 장부 숫자를 가린다.
 export const TAXMAN_PICK = Object.freeze({ kind: "taxman" });
 export const TAXMAN_SPOT = Object.freeze({ x: 5.5, z: 19.2 });
-const TAXMAN_FUR = "#EFA79C";
-const TAXMAN_SPOT_COL = "#F7CFC6";
-// 팔 각도(앞 = 0)·높이: 앞쪽 두 팔은 낮게(얼굴을 가리지 않게), 옆·뒤 팔은 높게 들어 정면에서도 8개가 보이게
+const TAXMAN_FUR = "#F7B7C0"; // 사탕 분홍(살색처럼 보이지 않게)
+const TAXMAN_SPOT_COL = "#FFD9DF";
+// 팔 각도(앞 = 0)·높이: 짧고 통통한 봉제 인형 팔. 앞 팔은 낮게(얼굴을 가리지 않게), 옆·뒤 팔만 살짝 들어 8개가 보이게
 const TAXMAN_ARMS = [
-  { a: -2.35, lift: 1.3, reach: 0.45, prop: "abacus" },
-  { a: -1.7, lift: 0.95, reach: 0.8, prop: "receipts" },
-  { a: -1.1, lift: 0.55, reach: 1, prop: "ink" },
-  { a: -0.5, lift: 0.18, reach: 1, prop: "ledger" },
-  { a: 0.5, lift: 0.18, reach: 1, prop: "calculator" },
-  { a: 1.1, lift: 0.95, reach: 1, prop: "pen" },
-  { a: 1.7, lift: 0.95, reach: 0.8, prop: "stamp" },
-  { a: 2.35, lift: 1.3, reach: 0.45, prop: "coffee" },
+  { a: -2.35, lift: 1.25, reach: 0.6, prop: "abacus" },
+  { a: -1.75, lift: 0.85, reach: 0.75, prop: "receipts" },
+  { a: -1.15, lift: 0.45, reach: 0.8, prop: "ink" },
+  { a: -0.5, lift: 0.12, reach: 0.7, prop: "ledger" },
+  { a: 0.5, lift: 0.12, reach: 0.7, prop: "calculator" },
+  { a: 1.15, lift: 0.55, reach: 0.8, prop: "pen" },
+  { a: 1.75, lift: 0.85, reach: 0.75, prop: "stamp" },
+  { a: 2.35, lift: 1.25, reach: 0.6, prop: "coffee" },
 ];
 const _armTip = [];
-const TENTACLE_SEG = 4;
+const TENTACLE_SEG = 3;
 function taxmanProp(b, kind, x, y, z, a, t, stained) {
   switch (kind) {
     case "calculator":
@@ -1186,19 +1186,16 @@ function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
   const S = 1.3;
   compose(_root, x, bob, z, S, S, S, 0, 0, 0);
   b.parent = _root;
-  // 몸통(만두형 머리 베이스 공유) + 치마처럼 퍼진 아래쪽 + 점무늬
-  b.add("ball", "plush", TAXMAN_FUR, 0, 0.32, 0, 0.98, 0.36, 0.94, 0, 0, 0, pick);
-  b.add("head", "face_cute", TAXMAN_FUR, 0, 0.84, 0, 0.78, 0.76, 0.74, 0, 0, 0, pick);
-  for (const [sx, sy, sz, r] of [[-0.36, 1.12, -0.2, 0.12], [0.32, 1.2, -0.26, 0.1], [0.42, 0.92, -0.3, 0.08], [-0.2, 1.36, -0.22, 0.07]]) {
-    b.add("ball", "plush", TAXMAN_SPOT_COL, sx, sy, sz, r, r * 0.6, r);
-  }
+  // 몸통: 큰 동그란 머리(2등신 인형) + 낮게 퍼진 아래쪽. 얼룩처럼 보이던 점무늬·빨판은 없앴다
+  b.add("ball", "plush", TAXMAN_FUR, 0, 0.28, 0, 0.86, 0.3, 0.82, 0, 0, 0, pick);
+  b.add("head", "face_cute", TAXMAN_FUR, 0, 0.84, 0, 0.84, 0.8, 0.8, 0, 0, 0, pick);
   // 전용 모자 1종: 남색 중절모 + 금색 띠 + 작은 깃(펜촉 모양)
   b.add("disc", "plush", "#3F4A6B", 0.04, 1.43, -0.04, 0.96, 0.05, 0.9, 0, -0.1, 0.06, pick);
   b.add("dome", "plush", "#3F4A6B", 0.04, 1.45, -0.06, 0.6, 0.4, 0.56, 0, -0.1, 0.06, pick);
   b.add("cyl", "plush", "#E8C46A", 0.04, 1.5, -0.06, 0.61, 0.08, 0.57, 0, -0.1, 0.06);
   b.add("cone", "plush", "#FBF6EA", 0.34, 1.62, -0.04, 0.07, 0.24, 0.07, 0, 0, -0.45);
   // 팔 8개: 몸통 아래에서 뻗어 나와 끝으로 갈수록 가늘어지고 끝이 살짝 말려 올라가는 촉수 (캡슐 4마디를 이어 붙임)
-  const speed = busy ? 7.5 : 1.6, amp = busy ? 1 : 0.35;
+  const speed = busy ? 3.6 : 1.4, amp = busy ? 0.7 : 0.3; // 바쁠 때도 꼼지락 정도로
   TAXMAN_ARMS.forEach((arm, i) => {
     const w = Math.sin(t * speed + i * 0.79);
     const lift = arm.lift + w * 0.1 * amp;
@@ -1206,21 +1203,21 @@ function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
     for (let k = 0; k <= TENTACLE_SEG; k++) {
       const s = k / TENTACLE_SEG;
       const a = arm.a + w * 0.14 * amp * s; // 끝으로 갈수록 더 흔들림
-      const r = 0.3 + 0.78 * s * arm.reach;
-      const y = 0.16 + lift * s * s + (k === TENTACLE_SEG ? 0.06 + Math.sin(t * speed * 1.3 + i) * 0.04 * amp : 0);
+      const r = 0.32 + 0.62 * s * arm.reach;
+      const y = 0.14 + lift * s * s + (k === TENTACLE_SEG ? 0.04 + Math.sin(t * speed * 1.3 + i) * 0.03 * amp : 0);
       const nx = Math.sin(a) * r, nz = Math.cos(a) * r;
       if (k > 0) {
         const dx = nx - px, dy = y - py, dz = nz - pz;
         const len = Math.hypot(dx, dy, dz) || 1e-6;
-        const rad = 0.21 - 0.03 * k; // 0.18 → 0.09 (통통한 촉수)
+        const rad = 0.22 - 0.03 * k; // 0.19 → 0.13 (짧고 통통한 봉제 팔)
         // 캡슐(세로축)을 마디 방향으로: YXZ 오일러 → ry = 수평 방향, rx = 수직에서 기운 각
         b.add("pill", "plush", TAXMAN_FUR, (px + nx) / 2, (py + y) / 2, (pz + nz) / 2,
           rad / 0.32, (len + rad * 1.6) / 1.08, rad / 0.32, Math.atan2(dx, dz), Math.acos(Math.max(-1, Math.min(1, dy / len))));
-        // 마디 아래쪽 빨판
-        if (k <= 2) b.add("ball", "plush", TAXMAN_SPOT_COL, (px + nx) / 2, (py + y) / 2 - rad * 0.7, (pz + nz) / 2, rad * 0.7, rad * 0.35, rad * 0.7);
       }
       px = nx; py = y; pz = nz;
     }
+    // 동그란 손끝(벙어리장갑처럼)
+    b.add("ball", "plush", TAXMAN_SPOT_COL, px, py, pz, 0.15, 0.13, 0.15);
     const a = arm.a + w * 0.14 * amp;
     _armTip[i] = [px + Math.sin(a) * 0.06, py + 0.1, pz + Math.cos(a) * 0.06, a];
     taxmanProp(b, arm.prop, _armTip[i][0], _armTip[i][1], _armTip[i][2], a, t + i, mood.stained || (mood.scheming && (t % 4) / 4 > 0.8));
