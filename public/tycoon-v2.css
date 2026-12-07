@@ -2325,14 +2325,24 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   color: #43326b;
 }
 .tv3-sign {
-  padding: 6px 16px;
-  background: var(--hud-active-bg);
-  border-color: var(--hud-active-bg);
-  color: var(--hud-active-ink);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  color: #6b5a80;
   font-family: var(--tv2-font-display);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.08em;
+  pointer-events: none;
+}
+.tv3-sign span {
+  display: inline-block;
+  transform: translateY(50%) skewY(var(--tilt, 0deg));
+  -webkit-text-stroke: 3px rgba(255, 253, 249, 0.82);
+  paint-order: stroke fill;
 }
 .tv3-label { padding: 3px 10px; font-size: 11px; color: var(--ink-muted); }
 .tv3-label.is-gold { color: var(--ink-primary); font-weight: 600; }

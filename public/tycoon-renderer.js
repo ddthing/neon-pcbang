@@ -3900,6 +3900,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
     return projectScene(SX(wx), h, SZ(wy));
   }
 
+  /** 벽면 글자 배지(간판·현수막)를 판이 화면에서 기운 각도만큼 같이 기울인다 (x 방향으로 놓인 판 기준). */
+  function tiltBadge(key, y, z) {
+    const b = badges.get(key);
+    if (!b) return;
+    const p0 = projectScene(-1, y, z), x0 = p0.sx, y0 = p0.sy;
+    const p1 = projectScene(1, y, z);
+    const tilt = Math.round(Math.atan2(p1.sy - y0, p1.sx - x0) * 1800 / Math.PI) / 10;
+    if (b.tilt !== tilt) { b.el.style.setProperty("--tilt", `${tilt}deg`); b.tilt = tilt; }
+  }
+
   // ── 배지 풀 (뷰포트·HUD 안전 영역 밖 배지는 깔끔하게 숨겨 잘림/겹침 방지) ────
   function badge(key, cls, html, x, y, z, { dy = 0, click = null, optional = false, bar = null } = {}, avoid = null) {
     if (badgesHidden) return null;
@@ -5748,16 +5758,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const zb = SZ(BACK_WALL_Y);
     if (floor === 1) {
       badge("sign", "tv3-sign", `<span>${esc(state.shopName || "길모퉁이 PC방")}</span>`, 0, 2.55, zb + 0.18, { optional: true });
+      tiltBadge("sign", 2.55, zb + 0.18);
       // 계절 시즌 현수막 글자 (입구 아치 위 천 위치)
       const themeId = activeSeasonTheme(state);
       if (themeId) {
-        // 현수막 천이 화면에서 기운 만큼 글자도 같이 기울인다 (아이소메트릭 벽면에 붙은 글자처럼 보이게)
-        const pa = projectScene(-1, 3.72, 17.9), ax = pa.sx, ay = pa.sy;
-        const pb = projectScene(1, 3.72, 17.9);
-        const tilt = Math.round(Math.atan2(pb.sy - ay, pb.sx - ax) * 1800 / Math.PI) / 10;
         badge("season-banner", "tv3-label is-season", `<span>${esc(CALENDAR_EVENTS[themeId].title)}</span>`, 0, 3.72, 17.9, { optional: true });
-        const sb = badges.get("season-banner");
-        if (sb && sb.tilt !== tilt) { sb.el.style.setProperty("--tilt", `${tilt}deg`); sb.tilt = tilt; }
+        tiltBadge("season-banner", 3.72, 17.9);
       }
       // 이웃 가게 이름표 · 매점/먹자리/셀프 코너 설명 이름표는 뺐다 (사용자 12-06: 불필요한 이름표가 정신없음).
       // 화면 글자는 누를 수 있거나 플레이에 필요한 것만 남긴다 — 가게 간판 · 오락기 입구 · 해금/증설 · 계단 · 소음/예약.
@@ -5808,6 +5814,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
     } else if (floor === 3) {
       badge("sign2", "tv3-sign", "<span>3F 프로층</span>", 0, 2.55, zb + 0.18);
+      tiltBadge("sign2", 2.55, zb + 0.18);
       badge("stairs", "tv3-label is-mint", "<span>1F PC방으로</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 1 } });
       const tier = shopRankTier(state);
       const tourney = isTournamentDay(state);
@@ -5847,6 +5854,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
     } else {
       badge("sign2", "tv3-sign", "<span>2F 복합 놀이공간</span>", 0, 2.55, zb + 0.18);
+      tiltBadge("sign2", 2.55, zb + 0.18);
       badge("stairs", "tv3-label is-mint", "<span>1F PC방으로</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 1 } });
       for (const def of FLOOR2_FACILITIES) {
         const lv = f2?.facilities?.[def.id] || 0;
