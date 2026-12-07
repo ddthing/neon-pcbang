@@ -119,7 +119,25 @@ export const F3_ECON = {
   merchBase: 0.25,     // 경기 중 관객 1명 시간당 굿즈: 기본 + 리그 단계마다 + 우승 배너마다(최대 4)
   merchTier: 2.5,
   merchBanner: 0.25,
+  stallCogs: 0.7,      // 아레나 매대 재료비 (매출의 70%)
+  // 매대 알바 인건비: 경기 중 매대 하나당 시간당 (관람석이 꽉 찬 32석 기준, 관람석 수에 비례).
+  // 12-07 실측: 관객 +%·굿즈 +%도 결국 돈이라 매대 순이익 +85G 위에 굿즈·입장료가 +200G 더 붙음 → 인건비로 되돌림
+  stallWage: 7.5,
 };
+
+/**
+ * 아레나 매대 응원 메뉴 (12-07 사용자 확정 「중장기 유저가 돈을 쓰는 컨텐츠, 너무 잘 벌면 안 됨」):
+ * 조리 없이 경기 중 3층 관객이 자동으로 사 먹는다. 재료비를 빼면 거의 본전이라 해금비는 사실상 소진처이고,
+ * 돌아오는 건 관객 수(경기 중)·굿즈 매출 같은 돈 말고의 보너스다. 평소엔 팔지 않는다(재료비만 나가는 함정 방지).
+ * rate = 경기 중 관객 1명·1시간 매출(G), crowd = 경기 중 관객 +비율
+ */
+export const ARENA_STALLS = [
+  { id: "popcorn", name: "팝콘", icon: "pudding", cost: 600, rate: 0.3, crowd: 0.05 },
+  { id: "hotdog", name: "응원 핫도그", icon: "drumstick", cost: 900, rate: 0.4, crowd: 0.05 },
+  { id: "nuggets", name: "너겟 박스", icon: "plate", cost: 1200, rate: 0.5, crowd: 0.05, needExpand: 1 },
+  { id: "team_drink", name: "팀 컬러 음료", icon: "tea", cost: 800, rate: 0.3, merch: 0.05, needTeam: true },
+];
+export const ARENA_STALL_BY_ID = Object.fromEntries(ARENA_STALLS.map((x) => [x.id, x]));
 const TOURNEY_FEE = F3_ECON.tourneyFee;
 const MATCH_HOURS = [17, 23];
 /** 관객 한 명 시간당 입장료 (등급 요금 배율이 곱해짐) */
@@ -157,6 +175,8 @@ export function ensureRankFloor(state) {
     f3.expand[z.id] = Math.max(0, Math.min(z.expand.max, lv));
   }
   f3.crowd = Math.max(0, Number(f3.crowd) || 0);
+  if (!f3.stalls || typeof f3.stalls !== "object") f3.stalls = {};
+  for (const st of ARENA_STALLS) f3.stalls[st.id] = Boolean(f3.stalls[st.id]);
   f3.streamed = Number(f3.streamed) || 0;
   f3.matches = Number(f3.matches) || 0;
   return f3;
@@ -349,16 +369,34 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
     }
     // 아레나 관객: 관람석 수 × 시간대 비율로 서서히 차고 빠지며 입장료를 낸다
     if (z.id === "esports_arena") {
-      const target = standSeatCount(state) * crowdShare(state, hour);
+      const live = isMatchLive(state);
+      const seatsN = standSeatCount(state);
+      const target = Math.min(seatsN, seatsN * crowdShare(state, hour) * (live ? 1 + stallCrowdBonus(state) : 1));
       f3.crowd += (target - f3.crowd) * Math.min(1, gameMin * 0.08);
       earned += f3.crowd * STAND_TICKET * feeMult * (gameMin / 60);
       // 관객 매출: 응원 간식(매점 매출)·우리 팀 굿즈(경기 중, 리그·우승이 높을수록)
-      const live = isMatchLive(state);
       const snack = f3.crowd * (live ? F3_ECON.snackMatch : F3_ECON.snack) * (gameMin / 60);
       const team = state.esports;
       const merch = live && team?.founded
-        ? f3.crowd * (F3_ECON.merchBase + (team.tier || 0) * F3_ECON.merchTier + Math.min(4, team.banners || 0) * F3_ECON.merchBanner) * (gameMin / 60)
+        ? f3.crowd * (F3_ECON.merchBase + (team.tier || 0) * F3_ECON.merchTier + Math.min(4, team.banners || 0) * F3_ECON.merchBanner) * (gameMin / 60) * (1 + stallMerchBonus(state))
         : 0;
+      // 아레나 매대: 경기 중에만, 매출은 매점 매출 · 재료비는 원가
+      const stallRev = live ? f3.crowd * stallRate(state) * (gameMin / 60) : 0;
+      const stallWage = live ? activeStalls(state).length * F3_ECON.stallWage * (seatsN / ARENA_STANDS.length) * (gameMin / 60) : 0;
+      if (stallWage > 0) {
+        state.gold -= stallWage;
+        if (state.ledger?.exp) state.ledger.exp.wage = (state.ledger.exp.wage || 0) + stallWage;
+        f3.todayStallWage = (f3.todayStallWage || 0) + stallWage;
+      }
+      if (stallRev > 0) {
+        const cogs = stallRev * F3_ECON.stallCogs;
+        state.gold += stallRev - cogs;
+        state.totalEarned = (state.totalEarned || 0) + stallRev;
+        if (state.meta?.stats) state.meta.stats.earned = (state.meta.stats.earned || 0) + stallRev;
+        if (state.ledger?.inc) state.ledger.inc.snack = (state.ledger.inc.snack || 0) + stallRev;
+        if (state.ledger?.exp) state.ledger.exp.cogs = (state.ledger.exp.cogs || 0) + cogs;
+        f3.todayStall = (f3.todayStall || 0) + stallRev;
+      }
       if (snack + merch > 0) {
         state.gold += snack + merch;
         state.totalEarned = (state.totalEarned || 0) + snack + merch;
@@ -397,11 +435,15 @@ export function closeRankFloor(state) {
     f3.lastBy = Object.fromEntries(Object.entries(f3.todayBy || {}).map(([k, v]) => [k, Math.round(v)]));
     f3.lastSnack = Math.round(f3.todaySnack || 0);
     f3.lastMerch = Math.round(f3.todayMerch || 0);
+    f3.lastStall = Math.round(f3.todayStall || 0);
+    f3.lastStallWage = Math.round(f3.todayStallWage || 0);
   } else f3.lastEarned = (f3.lastEarned || 0) + today;
   f3.todayEarned = 0;
   f3.todayBy = {};
   f3.todaySnack = 0;
   f3.todayMerch = 0;
+  f3.todayStall = 0;
+  f3.todayStallWage = 0;
   f3.crowd = 0;
   for (const id of Object.keys(f3.seats || {})) {
     for (const s of f3.seats[id]) { s.left = 0; s.avatar = null; s.wait = 0; }
@@ -420,4 +462,52 @@ export function rankFloorOccupancy(state, id) {
   let n = 0;
   for (const s of seats) if (s.left > 0) n += 1;
   return n;
+}
+
+// ── 아레나 매대 응원 메뉴 ──────────────────────────────────
+
+export function isStallOn(state, id) {
+  return Boolean(state?.floors?.[3]?.stalls?.[id]);
+}
+
+/** 해금했고 지금 조건(관람석 증설·팀 창단)도 맞는 매대 */
+function activeStalls(state) {
+  if (!isRankZoneActive(state, "esports_arena")) return [];
+  return ARENA_STALLS.filter((st) => isStallOn(state, st.id)
+    && (!st.needExpand || rankExpandLevel(state, "esports_arena") >= st.needExpand)
+    && (!st.needTeam || state.esports?.founded));
+}
+
+export function stallRate(state) {
+  return activeStalls(state).reduce((a, st) => a + st.rate, 0);
+}
+
+export function stallCrowdBonus(state) {
+  return activeStalls(state).reduce((a, st) => a + (st.crowd || 0), 0);
+}
+
+export function stallMerchBonus(state) {
+  return activeStalls(state).reduce((a, st) => a + (st.merch || 0), 0);
+}
+
+export function canUnlockStall(state, id) {
+  const st = ARENA_STALL_BY_ID[id];
+  if (!st) return { ok: false, reason: "invalid" };
+  if (!isRankZoneBuilt(state, "esports_arena")) return { ok: false, reason: "arena" };
+  if (isStallOn(state, id)) return { ok: false, reason: "already" };
+  if (st.needExpand && rankExpandLevel(state, "esports_arena") < st.needExpand) return { ok: false, reason: "expand" };
+  if (st.needTeam && !state.esports?.founded) return { ok: false, reason: "team" };
+  if ((state.gold || 0) < st.cost) return { ok: false, reason: "gold" };
+  return { ok: true, cost: st.cost };
+}
+
+export function unlockStall(state, id) {
+  const chk = canUnlockStall(state, id);
+  if (!chk.ok) return chk;
+  const st = ARENA_STALL_BY_ID[id];
+  const f3 = ensureRankFloor(state);
+  state.gold -= st.cost;
+  recordOutsideCash(state, `아레나 매대 ${st.name}`, -st.cost);
+  f3.stalls[id] = true;
+  return { ok: true };
 }
