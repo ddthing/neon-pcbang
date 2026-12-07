@@ -293,6 +293,18 @@ export const COSMETIC_PARTS_CATALOG = [
     desc: "2027 양의 해 기념. 몽글몽글한 양털 뭉치에 작은 뿔이 달린 포근한 모자",
   },
   {
+    id: "cp_seol_hanbok",
+    name: "설빔 저고리",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 0,
+    limited: true,
+    desc: "설 연휴 기념. 하얀 동정에 다홍 고름을 길게 늘어뜨린 고운 저고리",
+  },
+  {
     id: "cp_newyear_lucky_pouch",
     name: "2027 복주머니",
     scope: "universal",
@@ -427,6 +439,15 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         b.add("ball", "plush", C.gold, 0, bodyY + 0.15 * sb.sy, fz + 0.24, 0.1, 0.1, 0.08);
         b.add("ball", "plush", C.butter, 0, bodyY + 0.02 * sb.sy, fz + 0.27, 0.12, 0.12, 0.05);
         for (const s of [-1, 1]) b.add("pill", "plush", C.gold, s * 0.07, bodyY + 0.09 * sb.sy, fz + 0.25, 0.04, 0.14, 0.04, 0, 0, s * 0.5);
+        break;
+      }
+      case "cp_seol_hanbok": {
+        // 설빔 저고리: 분홍 깃 띠 + 하얀 동정 + 가슴 옆 다홍 고름 매듭과 길게 늘어진 두 가닥
+        b.add("ring", "plush", C.pinkDeep, 0, bodyY + 0.17 * sb.sy, 0, 0.7 * sb.sx, 0.7 * sb.sz, 0.9, 0, Math.PI / 2);
+        b.add("ring", "plush", C.white, 0, bodyY + 0.25 * sb.sy, 0, 0.6 * sb.sx, 0.6 * sb.sz, 0.5, 0, Math.PI / 2);
+        b.add("ball", "plush", C.coral, 0.12 * sb.sx, bodyY + 0.12 * sb.sy, fz + 0.12, 0.13, 0.12, 0.1);
+        b.add("pill", "plush", C.coral, 0.07 * sb.sx, bodyY - 0.08 * sb.sy, fz + 0.14, 0.07, 0.36, 0.05, 0, 0, 0.12);
+        b.add("pill", "plush", C.coral, 0.2 * sb.sx, bodyY - 0.03 * sb.sy, fz + 0.13, 0.07, 0.28, 0.05, 0, 0, -0.22);
         break;
       }
       case "cp_cat_bell_collar": {

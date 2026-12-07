@@ -10,7 +10,7 @@ import {
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
-  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, newYearBell, makeNewYearWish, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
+  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, newYearBell, makeNewYearWish, giveSebae, sebaeStaff, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
   assignBossMove, assignBossTask, assignZoneClean, staffHandlingSeat, bossHoldsSeat, startBusinessDay, moveBossByVector, findNearestInteractable, findPlacedFurnitureAt,
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -67,7 +67,7 @@ import {
 } from "./tycoon-snackbar.mjs";
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
-import { KDAYS, syncKdays, kdayBanner, dongjiBowls, dongjiWard } from "./tycoon-kdays.mjs";
+import { KDAYS, SEOL, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
@@ -1743,7 +1743,7 @@ function initTycoonV2() {
       if (nyKey === lastOccasionKey) return;
       lastOccasionKey = nyKey;
       el.hidden = false;
-      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
+      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : ny.kind === "seol" ? "party" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
       el.classList.toggle("is-today", ny.kind === "countdown");
       el.title = "눌러서 행사 보기";
       return;
@@ -1864,6 +1864,7 @@ function initTycoonV2() {
   /** 한국 특화 날짜 이벤트 카드 (동지 등). 평소엔 null */
   function renderKdayCard() {
     const k = state.kdays;
+    if (k?.active === "seol") return renderSeolCard();
     if (k?.active !== "dongji") return null;
     const D = KDAYS.dongji;
     const card = mk("div", "tv2-item-card tv2-occ-card is-today");
@@ -1873,6 +1874,38 @@ function initTycoonV2() {
     const pct = Math.round(dongjiWard(state) * 100);
     row.innerHTML = statChip(`오늘 팥죽 ${dongjiBowls(state)}그릇`, "", "bowl") + statChip(`PC 고장 -${pct}%`, pct ? "is-up" : "", "wrench");
     card.append(head, row, mk("p", "tv2-pl-note", `팥죽 1그릇마다 그날 PC 고장 확률이 ${Math.round(D.wardPerBowl * 100)}%씩 줄어요(하루 최대 ${Math.round(D.wardMax * 100)}%). 매점에서 바로 팔 수 있고, 안 팔아도 손해는 없어요.`));
+    return card;
+  }
+
+  /** 설 연휴 카드: 효과 요약 + 세뱃돈(선택, 연휴 중 1번) */
+  function renderSeolCard() {
+    const k = state.kdays;
+    const card = mk("div", "tv2-item-card tv2-occ-card is-today");
+    const head = mk("div", "tv2-item-head");
+    head.append(mk("span", null, k.seol.main ? "설날" : "설 연휴"), mk("span", "tv2-tag", k.until));
+    const row = mk("div", "tv2-stat-row");
+    row.innerHTML = statChip(`손님 +${Math.round((SEOL.spawnMult - 1) * 100)}%`, "is-up", "heart") + statChip("떡국 판매", "", "bowl")
+      + (k.seol.main ? statChip("가족 손님", "is-up", "star") : "");
+    const notes = [SEOL.desc, "설빔 저고리는 꾸미기 → 드레스룸에서 입을 수 있어요."];
+    if (k.seol.deokdam) notes.push(`덕담 — ${k.seol.deokdam}`);
+    card.append(head, row, mk("p", "tv2-pl-note", notes.join(" ")));
+    const staff = sebaeStaff(state);
+    const actions = mk("div", "tv2-occ-actions");
+    if (k.seol.sebae) actions.append(mk("small", null, "올해 세뱃돈을 줬어요. 알바들이 기운을 차렸어요."));
+    else if (!staff.length) actions.append(mk("small", null, "알바를 고용하면 세뱃돈을 줄 수 있어요."));
+    else if (sebaeDue(state)) {
+      const cost = staff.length * SEOL.sebaePerStaff;
+      const btn = mkBtn(`알바 ${staff.length}명에게 세뱃돈 (${cost}G)`, "tv2-btn", () => {
+        const r = giveSebae(state);
+        if (!r.ok) { spawnToast(r.reason === "gold" ? "골드가 모자라요" : "지금은 줄 수 없어요", "warn"); return; }
+        playChime("heart");
+        spawnToast(`세뱃돈 -${r.cost}G · 알바 ${r.count}명 피로 0`, "heart");
+        persistLocalSave(state); renderHud(); renderSheet();
+      });
+      btn.disabled = (state.gold || 0) < cost;
+      actions.append(btn, mk("small", null, "주면 모두 피로가 풀리고 오늘 결근이 없어져요. 안 줘도 손해는 없어요."));
+    }
+    card.append(actions);
     return card;
   }
 
@@ -1990,6 +2023,11 @@ function initTycoonV2() {
     const wall = Date.now();
     const n = syncNewYear(state, wall);
     if (syncKdays(state, wall).active) renderOccasionBanner(state.dayPhase !== "open"); // 팥죽 그릇 수에 따라 배너 숫자 갱신
+    const kevs = drainKdays(state);
+    for (const ev of kevs) {
+      if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare" });
+    }
+    if (kevs.length) { flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud(); if (activeTab === "occasions") renderSheet(); }
     if (!n.eve && !n.week && !n.queue.length) return;
     if (n.eve && !n.week) nySawEve = true;
     else if (nySawEve && n.week && !n.realRung) { nySawEve = false; newYearBell(state, wall, { real: true }); }

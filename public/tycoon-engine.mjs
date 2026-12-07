@@ -17,7 +17,7 @@ import {
   freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight, marketingEffects,
 } from "./tycoon-pricing.mjs";
 import {
-  freshStaffMgmt, isAbsent, onShift, staffSpeedMult, staffWorked, staffRest, staffOvernight, tipMult, wageFactor,
+  freshStaffMgmt, staffRecord, isAbsent, onShift, staffSpeedMult, staffWorked, staffRest, staffOvernight, tipMult, wageFactor,
   staffProficiency,
 } from "./tycoon-staffmgmt.mjs";
 import {
@@ -44,7 +44,7 @@ import {
 import {
   NEWYEAR, SHEEP_GUEST, ensureNewYear, syncNewYear, bellDue, ringBell, claimFirstGuest, sheepDue, markSheepCame, setWish,
 } from "./tycoon-newyear.mjs";
-import { KDAYS, ensureKdays, syncKdays, recordDongjiBowl, kdayBluescreenMult } from "./tycoon-kdays.mjs";
+import { KDAYS, SEOL, ensureKdays, syncKdays, recordDongjiBowl, kdayBluescreenMult, kdayEffects, seolMainDay, sebaeDue, markSebae, claimDeokdam } from "./tycoon-kdays.mjs";
 import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -654,6 +654,31 @@ export function newYearBell(state, now = Date.now(), opts = {}) {
 }
 
 /** 새해 소원 한 줄 남기기 (새해 첫 주). 처음 남길 때 가게 연표에 기록한다 */
+/** 설 세뱃돈: 고용 중인 알바 1명당 SEOL.sebaePerStaff. 주면 전원 피로 0 + 오늘 결근 취소. 안 줘도 벌칙 없음 */
+export function sebaeStaff(state) {
+  const roster = Array.isArray(state.staffRoster) && state.staffRoster.length
+    ? state.staffRoster.map((r) => r.mgmtKey || r.type)
+    : STAFF_TYPES.filter((t) => state.staffHired?.[t.id]).map((t) => t.id);
+  return [...new Set(roster)];
+}
+export function giveSebae(state) {
+  if (!sebaeDue(state)) return { ok: false, reason: "closed" };
+  const keys = sebaeStaff(state);
+  if (!keys.length) return { ok: false, reason: "no-staff" };
+  const cost = keys.length * SEOL.sebaePerStaff;
+  if ((state.gold || 0) < cost) return { ok: false, reason: "gold", cost };
+  state.gold -= cost;
+  recordOutsideCash(state, "설 세뱃돈", -cost);
+  for (const key of keys) {
+    const rec = staffRecord(state, key);
+    rec.fatigue = 0;
+    if (rec.offDay === state.day) rec.offDay = null;
+  }
+  markSebae(state);
+  ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `seol:${state.kdays.seol.year}:sebae`, t: `${state.kdays.seol.year}년 설 · 알바 ${keys.length}명에게 세뱃돈` });
+  return { ok: true, cost, count: keys.length };
+}
+
 export function makeNewYearWish(state, text) {
   const res = setWish(state, text);
   if (res.ok && res.first) {
@@ -2257,6 +2282,14 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
     award(state, { hearts: NEWYEAR.firstGuestHearts, toast: `${state.newYear.year}년 첫 손님 ${town.name} · 인기도 +${NEWYEAR.firstGuestHearts}`, icon: "heart" });
     ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `newyear:${state.newYear.year}:first`, t: `${state.newYear.year}년 첫 손님 · ${town.name}` });
   }
+  // 설 연휴: 처음 온 단골이 덕담을 남긴다 (연휴 중 1번)
+  if (regular && !guest && !group) {
+    const line = claimDeokdam(state, town.name);
+    if (line) {
+      award(state, { hearts: SEOL.deokdamHearts, toast: `${town.name}의 덕담 · 인기도 +${SEOL.deokdamHearts}`, icon: "heart" });
+      ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `seol:${state.kdays.seol.year}:deokdam`, t: `설 덕담 · ${town.name}` });
+    }
+  }
   if (sat == null) {
     bumpSat(state, c, "decor", decorSat);
     if (regular) bumpSat(state, c, "regular", BALANCE.sat.regularBonus);
@@ -2435,7 +2468,8 @@ const calOf = (fx) => fx?.calendarNow || NEUTRAL_CAL;
 function rollArrivalBoosted(state, fx) {
   const mk = marketingEffects(state).crowdMult || {};
   const cal = calOf(fx).crowdMult || {};
-  const boost = (id) => (mk[id] ?? 1) * (cal[id] ?? 1);
+  const kd = kdayEffects(state).crowdMult;
+  const boost = (id) => (mk[id] ?? 1) * (cal[id] ?? 1) * (kd[id] ?? 1);
   const maxBoost = Math.max(1, ...Object.keys(CROWDS).map(boost));
   const first = rollArrival(state);
   if (maxBoost <= 1 || Math.random() < boost(first.crowd) / maxBoost) return first;
@@ -2596,6 +2630,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
   // 칭호 「풀하우스」: 열어 둔 자리가 한 번이라도 전부 찬 날
   if (!state.ledger.fullHouse && unlockedSeats.length > 0 && state.customers.filter((c) => c.state === "sitting").length >= unlockedSeats.length) state.ledger.fullHouse = true;
   if (state.spawnCooldown <= 0 && activeGuests < cap) {
+    let familyExtra = 0;
     const freeSeats = unlockedSeats.filter((s) => {
       if (fx.reservedZone && s.zoneId === fx.reservedZone) return false;
       const ss = state.seatStates[s.id];
@@ -2610,6 +2645,19 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       for (let k = 0; k < freeSeats.length; k++) { r -= weights[k]; if (r <= 0) { pick = freeSeats[k]; break; } }
       spawnCustomerAt(state, pick, { profile });
       if (peak) state.ledger.peakGuests += 1;
+      // 설 당일: 가족끼리 같이 들어온다 (같은 구역 빈자리 1~2명). 유입 총량은 그대로 — 아래에서 다음 손님 간격을 인원만큼 늘린다
+      if (seolMainDay(state) && Math.random() < SEOL.familyChance) {
+        const room = Math.min(cap - activeGuests - 1, 1 + Math.floor(Math.random() * 2));
+        const near = freeSeats.filter((s) => s !== pick && s.zoneId === pick.zoneId).slice(0, Math.max(0, room));
+        for (const s of near) {
+          spawnCustomerAt(state, s, { profile });
+          const fam = state.customers[state.customers.length - 1];
+          if (fam) fam.family = true;
+          if (peak) state.ledger.peakGuests += 1;
+          familyExtra += 1;
+        }
+        if (near.length) { const first = state.customers[state.customers.length - 1 - near.length]; if (first) first.family = true; }
+      }
     } else if (unlockedSeats.some((s) => s.zoneId !== fx.reservedZone && state.seatStates[s.id]?.dirty && !state.seatStates[s.id]?.occupantId)) {
       // 자리는 있는데 치우지 않아 못 앉음 → 돌아간 손님
       state.ledger.lost += 1;
@@ -2621,8 +2669,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     }
     // 유입 간격 = 기본 간격 ÷ (시간대 × 상권 배율). 점심·하교·퇴근에 몰리고 오전·심야 전은 한산하다
     const base = BALANCE.spawn.offPeak / Math.max(0.2, partRate(state));
-    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state) * esportsSpawnMult(state) * occasionEffects(state).spawnMult);
-    state.spawnCooldown = Math.max(BALANCE.spawn.min, base - managerLv * BALANCE.spawn.managerCutPerLv) / Math.max(0.2, rate);
+    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state) * esportsSpawnMult(state) * occasionEffects(state).spawnMult * kdayEffects(state).spawnMult);
+    state.spawnCooldown = Math.max(BALANCE.spawn.min, base - managerLv * BALANCE.spawn.managerCutPerLv) / Math.max(0.2, rate) * (1 + familyExtra);
   }
 
   // 소음: 게임 1분마다 반영
