@@ -9,6 +9,9 @@ import {
   RIVAL_STYLE_ACCENTS,
   RIVAL_CLERK_SPOT,
   RIVAL_VISITOR_SPOTS,
+  rivalHalfWidth,
+  rivalClerkSpot,
+  rivalVisitorSpots,
   getRivalSeats,
   rivalGuestCount,
   drawRivalBuildingModel,
@@ -165,4 +168,31 @@ test("tycoon-rival-art.mjs follows STYLE_GUIDE & renderer hooks exist cleanly", 
   assert.match(rendererSrc, /RIVAL_PICK/);
   assert.match(rendererSrc, /function rivalLife\(/);
   assert.match(rendererSrc, /export function createRivalPreview\(/);
+});
+
+test("rival building grows with level and every seat/clerk/visitor spot stays inside that level's walls", () => {
+  const widths = [1, 2, 3].map((lv) => rivalHalfWidth(lv) * 2);
+  assert.ok(widths[0] < widths[1] && widths[1] < widths[2], "Lv.1 < Lv.2 < Lv.3");
+  assert.ok(widths[2] - widths[0] >= 3, "the size gap is big enough to notice");
+  assert.ok(widths[2] <= RIVAL_FOOTPRINT.w - 0.4, "largest building fits the lot");
+  assert.equal(rivalHalfWidth(9), rivalHalfWidth(3));
+  assert.equal(rivalHalfWidth(undefined), rivalHalfWidth(1));
+  for (const lv of [1, 2, 3]) {
+    const hw = rivalHalfWidth(lv);
+    const seats = getRivalSeats(lv);
+    for (const s of seats) assert.ok(Math.abs(s.dx) <= hw - 1.2, `Lv.${lv} seat ${s.id} inside walls`);
+    const clerk = rivalClerkSpot(lv);
+    assert.ok(clerk.dx > -hw + 0.6 && clerk.dx < Math.min(...seats.map((s) => s.dx)) - 1.5, `Lv.${lv} clerk behind the counter`);
+    const spots = rivalVisitorSpots(lv);
+    assert.equal(spots.length, RIVAL_VISITOR_SPOTS.length);
+    for (const sp of spots) {
+      assert.ok(Math.abs(sp.dx) <= hw - 0.8, `Lv.${lv} visitor inside walls`);
+      for (const s of seats) assert.ok(Math.hypot(sp.dx - s.dx, sp.dz - s.dz) > 0.7, `Lv.${lv} visitor not on a chair`);
+    }
+    // 그려진 조각이 전부 그 레벨 대지 안쪽에 있다 (간판·차양 포함)
+    const calls = [];
+    drawRivalBuildingModel({ add: (...a) => calls.push(a) }, { status: "open", level: lv, tier: 2, style: "showman", promo: { kind: "opening", until: 9 } }, { originX: 0, originZ: 0 });
+    for (const c of calls) assert.ok(Math.abs(c[3]) <= hw + 0.3, `Lv.${lv} piece at x=${c[3]} sticks out`);
+  }
+  assert.deepEqual(rivalClerkSpot(2), RIVAL_CLERK_SPOT);
 });
