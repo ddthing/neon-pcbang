@@ -3367,3 +3367,27 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 
 /* 장비 일괄 정비 버튼: 구역 카드 목록 위 한 줄 */
 .tv2-service-all { width: 100%; margin: 0 0 10px; white-space: normal; }
+
+/* ═════════ 축 10 장기 이벤트: 예고 배너 · 기념일/방문 시트 · 가게 연표 ═════════ */
+.tv2-occasion { top: calc(max(12px, env(safe-area-inset-top)) + 104px); }
+.tv2-occasion b { font-weight: 700; }
+.tv2-occasion span { overflow: hidden; text-overflow: ellipsis; }
+.tv2-occasion.is-today { background: #23211f; border-color: #23211f; color: #fff; }
+@media (max-width: 768px) {
+  .tv2-occasion { top: calc(max(10px, env(safe-area-inset-top)) + 146px); max-width: min(190px, calc(100vw - 222px)); }
+}
+.tv2-occ-list { display: grid; gap: 10px; margin-bottom: 14px; }
+.tv2-occ-card.is-today { border-color: #23211f; }
+.tv2-occ-card p { white-space: normal; }
+.tv2-occ-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tv2-occ-actions .tv2-btn { white-space: normal; }
+.tv2-occ-checks { margin: 6px 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.tv2-occ-checks li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 12.5px; }
+.tv2-occ-checks small { color: var(--ink-muted); font-size: 11.5px; }
+.tv2-occ-mark { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-pill); border: 1px solid var(--hud-border); color: var(--ink-muted); }
+.tv2-occ-checks li.is-ok .tv2-occ-mark { background: #23211f; border-color: #23211f; color: #fff; }
+.tv2-occ-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.tv2-occ-timeline > li { display: grid; grid-template-columns: 64px 1fr; gap: 4px 10px; padding: 8px 12px; border: 1px solid var(--hud-border); border-radius: 12px; font-size: 12.5px; }
+.tv2-occ-timeline b { font-weight: 700; color: var(--ink-muted); }
+.tv2-occ-notes { grid-column: 2; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12px; color: var(--ink-muted); }
+.tv2-occ-link { min-height: 28px; padding: 2px 10px; font-size: 12px; }

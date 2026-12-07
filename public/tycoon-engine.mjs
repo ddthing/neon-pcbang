@@ -35,6 +35,9 @@ import {
 } from "./tycoon-market.mjs";
 import { freshRival, rivalOvernight, rivalMatch, RIVAL, marketShare } from "./tycoon-rival.mjs";
 import { freshAdState, resetDailyAdBuffs } from "./tycoon-ads.mjs";
+import {
+  ANNIV_FURNITURE, VISITORS, ensureOccasions, occasionsRollover, occasionsOnOpen, occasionEffects, visitorDue, markVisitorCame,
+} from "./tycoon-occasions.mjs";
 import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -239,6 +242,8 @@ export const FURNITURE_CATALOG = [
   { id: "figure_case", name: "피규어 진열장", category: "prop", cost: 260, decor: 22, w: 1, h: 2, radiusTiles: 4, stats: ["반경 4칸", "게이머 만족 +6"], desc: "주변 학생·게이머 손님 만족도 +6" },
   { id: "cat_tower", name: "상주 고양이·캣타워", category: "prop", cost: 300, decor: 26, w: 2, h: 2, radiusTiles: 5, stats: ["반경 5칸", "만족 +3", "팁 +8%"], desc: "주변 만족도 +3 · 팁 확률 +8%" },
   { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "현재 계절 모습으로 바뀌며 제철 데코 +10" },
+  // ── 가게 기념일 한정 기념 액자 (tycoon-occasions.mjs · 기념일에 해금, 무료, 종류별 1개) ──
+  ...ANNIV_FURNITURE,
   // ── 가게 등급 전용 세트 (3D 원본 tycoon-rank-art.mjs · 해당 등급에 오르면 판매) ──
   ...RANK_FURNITURE_ITEMS.map((it) => ({
     id: it.id, name: it.name, category: it.category, cost: it.suggestedCost, decor: it.decor, w: it.w, h: it.h,
@@ -482,7 +487,21 @@ export const TOWN_CHARACTERS = [
   { id: "town:doyun", name: "도윤", role: "생쥐 복학생", persona: "budget_student", avatar: "401a01", lines: ["시험 기간이라 과제하러 매일 와요", "여기 키보드 타건감이 쫀득하네요"] },
   { id: "town:seoa", name: "서아", role: "고양이 스트리머", persona: "party_snacker", avatar: "125d27", lines: ["오늘 방송 텐션 미쳤다!", "아일랜드 구역 모니터 색감 찰떡이에요"] },
 ];
-setTownLookup((id) => TOWN_CHARACTERS.find((t) => t.id === id) || null);
+/** 단골·방문자까지 포함해 id 로 주민을 찾는다 (예고형 방문자는 평소 손님 풀에는 없다) */
+export function townCharacter(id) {
+  return TOWN_CHARACTERS.find((t) => t.id === id) || VISITORS.find((v) => v.id === id) || null;
+}
+setTownLookup(townCharacter);
+
+/** 장기 이벤트(기념일·예고형 방문) 판정에 쓰는 가게 현황 */
+export function occasionCtx(state) {
+  return {
+    rankTier: shopRankTier(state),
+    decor: computeDecorScore(state),
+    regulars: state.meta?.unlocks?.regulars || [],
+    guests: state.meta?.stats?.guests || 0,
+  };
+}
 
 const SEAT_MAP = new Map();
 for (const z of ZONES) {
@@ -657,6 +676,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
   };
   ensureMeta(state);
   ensureMarket(state);
+  ensureOccasions(state, occasionCtx(state)); // 가게 기념일·예고형 방문 (tycoon-occasions.mjs)
   for (const id of state.meta.unlocks.recipes || []) if (!state.recipes[id]) state.recipes[id] = 1;
   return state;
 }
@@ -703,6 +723,7 @@ export function startBusinessDay(state) {
   if (!state || state.closure || state.dayPhase === "closing") return { ok: false };
   state.dayPhase = "open";
   state.speed = 1;
+  occasionsOnOpen(state, occasionCtx(state)); // 방문 당일이면 준비 체크리스트 확정
   state.spawnCooldown = Math.min(state.spawnCooldown || 1.0, 1.0);
   return { ok: true, day: state.day };
 }
@@ -903,7 +924,8 @@ export function placeFurniture(state, itemId, tx, ty, { rot = 0 } = {}) {
   const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
   if (!item) return { ok: false, reason: "invalid" };
   if (!isFurnitureUnlocked(state, item)) return { ok: false, reason: "locked" };
-  const useCoupon = (state.meta?.coupons || 0) > 0;
+  if (item.limit && (state.placedFurniture || []).filter((f) => f.itemId === itemId).length >= item.limit) return { ok: false, reason: "limit" };
+  const useCoupon = item.cost > 0 && (state.meta?.coupons || 0) > 0; // 무료 기념품에는 쿠폰을 쓰지 않는다
   if (!useCoupon && state.gold < item.cost) return { ok: false, reason: "gold" };
   if (!canPlaceFurniture(state, itemId, tx, ty, { rot })) return { ok: false, reason: "blocked" };
   if (useCoupon) state.meta.coupons -= 1;
@@ -1973,11 +1995,11 @@ function pickTownCharacter(state, crowdId = null) {
     (state.customers || []).filter((c) => c.state === "entering" || c.state === "sitting").map((c) => c.townId),
   );
   const regs = state.meta?.unlocks?.regulars || [];
-  const chance = BALANCE.regularPickChance * (hasPerk(state, "ledgerbook") ? 1.25 : 1);
+  const chance = BALANCE.regularPickChance * (hasPerk(state, "ledgerbook") ? 1.25 : 1) * occasionEffects(state).regularMult;
   if (regs.length && Math.random() < chance) {
     const avail = regs.filter((id) => !present.has(id));
     if (avail.length) {
-      const t = TOWN_CHARACTERS.find((x) => x.id === avail[Math.floor(Math.random() * avail.length)]);
+      const t = townCharacter(avail[Math.floor(Math.random() * avail.length)]);
       if (t) return { town: t, regular: true };
     }
   }
@@ -1994,7 +2016,10 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
   const prof = profile || rollArrival(state);
   const crowd = CROWDS[prof.crowd] || CROWDS.univ;
   const game = gameDef(prof.game);
-  const { town, regular } = pickTownCharacter(state, prof.crowd);
+  // 예고형 방문 당일: 오후 첫 빈자리에 방문자가 앉는다 (단체 예약 자리는 제외)
+  const guest = group ? null : visitorDue(state);
+  if (guest) markVisitorCame(state);
+  const { town, regular } = guest ? { town: guest, regular: false } : pickTownCharacter(state, prof.crowd);
   const uid = "cust-" + (++state.nextUid);
   state.seatStates[seat.id] = { occupantId: uid, need: null, recipeId: null, vip: false, dirty: false, progress: 0 };
   const decorSat = Math.min(BALANCE.sat.decorMax, computeDecorScore(state) / BALANCE.sat.decorDiv);
@@ -2011,6 +2036,7 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
     avatar: town.avatar,
     lines: town.lines,
     regular,
+    ...(guest ? { visitor: true } : {}),
     group,
     crowd: crowd.id,
     game: game?.id || null,
@@ -2058,7 +2084,7 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
   const noiseMult = c.noiseHit ? (BALANCE.noise.complaintFeeMult ?? 1) : 1;
   const massageCount = furnitureNearSeat(state, seat, "massage_chair");
   const massageMult = 1 + Math.min(0.24, massageCount * 0.12);
-  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c) * noiseMult * (c.fitFee || 1) * massageMult * rankFeeMult(state));
+  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c) * occasionEffects(state).feeMult * noiseMult * (c.fitFee || 1) * massageMult * rankFeeMult(state));
   addWear(state, seat.zoneId);
   const pendingNeed = ss?.need || null;
   const peak = isPeakTime(state.minutes);
@@ -2386,7 +2412,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     }
     // 유입 간격 = 기본 간격 ÷ (시간대 × 상권 배율). 점심·하교·퇴근에 몰리고 오전·심야 전은 한산하다
     const base = BALANCE.spawn.offPeak / Math.max(0.2, partRate(state));
-    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state) * esportsSpawnMult(state));
+    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state) * esportsSpawnMult(state) * occasionEffects(state).spawnMult);
     state.spawnCooldown = Math.max(BALANCE.spawn.min, base - managerLv * BALANCE.spawn.managerCutPerLv) / Math.max(0.2, rate);
   }
 
@@ -2881,6 +2907,9 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   weeklyAddDay(state); // 오늘 장부를 이번 주 합계에 (주간 미션)
 
   state.day += 1;
+  // 장기 이벤트: 어제 끝난 기념일·방문 정산, 오늘 기념일 시작, 방문 예고 (인기도는 여기서 지급)
+  const occasions = occasionsRollover(state, occasionCtx(state), { regularName: (id) => townCharacter(id)?.name || "" });
+  for (const a of occasions.awards) award(state, { hearts: a.hearts, toast: a.text, icon: "party" });
   resetDailyAdBuffs(state);
   state.firedWageToday = 0;
   for (const [k, d] of Object.entries(state.staffFiredToday || {})) {
@@ -2906,7 +2935,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
-    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled,
+    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions,
   };
 }
 
