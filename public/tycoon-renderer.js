@@ -4276,8 +4276,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
         dy -= 34;
       }
       placed.push({ sx: p.sx, sy: p.sy + dy });
-      const click = bb.zoneId ? { kind: "zone-clean", zoneId: bb.zoneId }
-        : bb.seatId ? { kind: "seat-task", seatId: bb.seatId } : { kind: bb.kind };
+      // 알바가 맡은 말풍선은 누가 맡았는지(staff)를 같이 넘겨, 누르는 사이 알바가 일을 끝내도 안내가 뜨게 한다 (뮤즈 재검수 12-07)
+      const busy = bb.muted && bb.staff ? { staff: bb.staff } : null;
+      const click = bb.zoneId ? { kind: "zone-clean", zoneId: bb.zoneId, ...busy }
+        : bb.seatId ? { kind: "seat-task", seatId: bb.seatId, ...busy } : { kind: bb.kind };
       const bar = bb.sat !== null && (bb.kind === "order" || bb.kind === "vip" || bb.kind === "repair")
         ? { pct: Math.max(4, Math.round(bb.sat)), low: bb.sat < 40 ? 2 : bb.sat < 60 ? 1 : 0 } : null;
       badge(`bubble:${bb.seatId || bb.zoneId || bb.kind}`, `tv3-bubble is-${bb.kind}${bb.muted ? " is-muted" : ""}${bb.urgent ? " is-urgent" : ""}${i === nudgeAt ? " is-nudge" : ""}`, bubbleHtml(bb), SX(bb.wx), bb.h ?? 2.3, SZ(bb.wy), { dy, click, bar });
@@ -4543,7 +4545,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const barVal = fatigue >= 40 ? { pct: Math.round(fatigue), low: fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0 } : null;
         const statusTag = stf.targetSeatId ? `<em class="tv3-staff-act">이동 중</em>` : "";
         const numSuffix = idxInRole > 1 ? ` #${idxInRole}` : "";
-        badge(`name:${stf.id || stf.type}`, `tv3-name is-staff is-role-${stf.type}`, `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true, bar: barVal });
+        // 일하러 가는 알바의 이름표를 누르면 무엇을 하는 중인지 안내한다 (뮤즈 재검수 12-07: 알바 본인 말풍선 클릭 무반응)
+        const busyClick = stf.targetSeatId && STAFF_BUSY[stf.type] ? { kind: "staff-busy", staff: stf.type } : null;
+        badge(`name:${stf.id || stf.type}`, `tv3-name is-staff is-role-${stf.type}`, `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true, bar: barVal, click: busyClick });
       }
 
       streetLife(b, t, phase === "night" || blackout);

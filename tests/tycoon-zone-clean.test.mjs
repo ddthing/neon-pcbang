@@ -89,5 +89,20 @@ test("a new order mid-walk does not hijack the clean; an explicit order command 
 
 test("UI: the broom bubble starts a zone clean in the engine", () => {
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(ui, /hit\?\.kind === "zone-clean"\) \{\s*\/\/[^\n]*\n\s*const act = assignZoneClean\(state, hit\.zoneId\);\s*if \(act\.ok\)[^\n]*\n\s*else if \(act\.reason === "staff"\) staffBusyNotice/);
+  assert.match(ui, /hit\?\.kind === "zone-clean"\) \{\s*\/\/[^\n]*\n\s*const act = assignZoneClean\(state, hit\.zoneId\);\s*if \(act\.ok\)[^\n]*\n\s*else if \(act\.reason === "staff" \|\| hit\.staff\) staffBusyNotice/);
+});
+
+test("UI: clicking a staff-claimed bubble or busy staff name always shows the busy toast (뮤즈 재검수 12-07)", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  const r3 = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  // 말풍선 클릭 정보에 맡은 알바를 싣는다
+  assert.match(r3, /const busy = bb\.muted && bb\.staff \? \{ staff: bb\.staff \} : null;/);
+  assert.match(r3, /kind: "zone-clean", zoneId: bb\.zoneId, \.\.\.busy/);
+  // 일하러 가는 알바 이름표도 눌린다
+  assert.match(r3, /kind: "staff-busy", staff: stf\.type/);
+  assert.match(ui, /hit\?\.kind === "staff-busy"\) \{\s*staffBusyNotice\(hit\.staff, null\)/);
+  // 자리 위 글씨만이 아니라 토스트도 항상 띄운다
+  const fn = ui.slice(ui.indexOf("function staffBusyNotice"), ui.indexOf("function bossTaskOrNotice"));
+  assert.match(fn, /spawnToast\(`\$\{text\} · 사장님은 다른 일을 보셔도 돼요`/);
+  assert.doesNotMatch(fn, /else spawnToast/);
 });

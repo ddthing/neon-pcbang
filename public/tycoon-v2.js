@@ -5523,8 +5523,13 @@ function initTycoonV2() {
     const text = `${josa(name, "이/가")} ${note.verb}`;
     const s = seatId ? getSeatDef(seatId) : null;
     if (s) spawnFloat(s.x, s.y - 24, text, "gold", note.icon);
-    else spawnToast(`${text} · 사장님은 다른 일을 보셔도 돼요`, note.icon);
+    // 자리 위 글씨만으로는 놓치기 쉬워 토스트도 함께 띄운다 (뮤즈 재검수 12-07). 연타해도 1.2초에 한 번만
+    const nowMs = Date.now();
+    if (nowMs - lastStaffBusyToastAt < 1200) return;
+    lastStaffBusyToastAt = nowMs;
+    spawnToast(`${text} · 사장님은 다른 일을 보셔도 돼요`, note.icon);
   }
+  let lastStaffBusyToastAt = 0;
   function bossTaskOrNotice(task) {
     const act = assignBossTask(state, task);
     if (!act.ok && act.reason === "staff") staffBusyNotice(act.staff, task.seatId);
@@ -5975,7 +5980,11 @@ function initTycoonV2() {
       // 한 번 누르면 그 구역의 더러운 자리를 끝까지 차례로 치운다 (엔진 assignZoneClean)
       const act = assignZoneClean(state, hit.zoneId);
       if (act.ok) playChime("tap");
-      else if (act.reason === "staff") staffBusyNotice(act.staff, null);
+      else if (act.reason === "staff" || hit.staff) staffBusyNotice(act.staff || hit.staff, null);
+      return;
+    }
+    if (hit?.kind === "staff-busy") {
+      staffBusyNotice(hit.staff, null);
       return;
     }
     if (hit?.kind === "pan-to") {
@@ -6026,7 +6035,8 @@ function initTycoonV2() {
       if (kind) {
         const act = bossTaskOrNotice({ kind, seatId: hit.seatId });
         if (act.ok) playChime("tap");
-      }
+        else if (act.reason !== "staff" && hit.staff) staffBusyNotice(hit.staff, hit.seatId);
+      } else if (hit.staff) staffBusyNotice(hit.staff, hit.seatId);
       return;
     }
     if (hit?.kind === "rival") {
