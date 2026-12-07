@@ -5,6 +5,7 @@ import { createCleanState, completeDay, findNearestInteractable, STAIRS_POINT } 
 import {
   RANK_FLOOR_ZONES, RANK_FLOOR_BY_ID, ensureRankFloor, isRankFloorOpen, canBuildRankZone, buildRankZone,
   isRankZoneActive, stepRankFloor, rankFloorDailyUpkeep, rankFloorSpawnMult, isTournamentDay, closeRankFloor, TOURNAMENT_EVERY,
+  rankSeatCount, standSeatCount, rankExpandInfo, expandRankZone, STAND_TICKET, STAND_ROW_SEATS, ARENA_STANDS,
 } from "../public/tycoon-rank-floor.mjs";
 import { switchFloor, nextFloor, ensureFloors } from "../public/tycoon-floors.mjs";
 import { computeFixedCosts } from "../public/tycoon-economy.mjs";
@@ -20,7 +21,7 @@ test("3층: 제미나이 제안 수치(등급·좌석·비용·배율)를 그대
     const z = RANK_FLOOR_BY_ID[p.id];
     assert.equal(z.reqTier, p.rankTier);
     assert.equal(z.cost, p.suggestedCost);
-    assert.equal(z.seats.length, p.suggestedSeats);
+    assert.equal(z.baseSeats ?? z.seats.length, p.suggestedSeats, "처음 여는 자리 수는 제안값");
     assert.equal(z.mult, p.hourlyMultProposal);
     assert.equal(z.rect.w, p.tileW * 16);
     assert.equal(z.rect.h, p.tileH * 16);
@@ -83,7 +84,10 @@ test("3층: 손님이 앉으면 요금이 PC 매출로 들어오고, 유지비�
   const before = s.gold;
   stepRankFloor(s, 60, { rng: fixed(0.99) });
   const expect = 4 * RANK_FLOOR_BY_ID.streaming_studio.hourly + 5 * RANK_FLOOR_BY_ID.esports_arena.hourly;
-  assert.ok(Math.abs(s.gold - before - expect) < 1, `1시간 요금 ${expect}`);
+  const ticketMax = standSeatCount(s) * STAND_TICKET;
+  const got = s.gold - before;
+  assert.ok(got >= expect - 1 && got <= expect + ticketMax + 1, `1시간 요금 ${expect} + 관객 입장료(최대 ${ticketMax}) → ${got}`);
+  assert.ok(s.floors[3].crowd > 0, "저녁이면 관람석에 관객이 앉는다");
   assert.ok((s.ledger.inc.pc || 0) - pc0 > expect - 1);
   assert.ok(rankFloorSpawnMult(s) > 1.05, "방송 중이면 1층 손님 +6%");
   s.econ.openDay = 1; s.day = 3; // 개업 유예(첫 2일) 지난 날
@@ -153,16 +157,51 @@ test("3층: 저장·불러오기에서 지은 구역이 남는다", () => {
 test("3층 화면: 렌더러가 제미나이 모델로 그리고, 손님은 의자에 앉아 있다", () => {
   const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
   assert.match(src, /function floor3Static\(b, state, night\)/);
-  assert.match(src, /drawRankZoneModel\(b, z\.id, bounds, \{ night \}\)/);
+  assert.match(src, /drawRankZoneModel\(b, z\.id, bounds, \{ night, decorOnly: studio \}\)/);
   assert.match(src, /drawRankZoneConstruction\(b, z\.id, bounds, pick\)/);
   assert.match(src, /"sit", t \+ i \* 0\.6 \+ zi/);
   // 디자인 보강 (12-07 사용자 「둘 다 해 줘」): 칸막이·입구 아치·안내 러그·별빛 벽·전용 바닥·움직임
   assert.match(src, /zoneFence\(b, r, spec\.accent, night\)/);
-  assert.match(src, /for \(const \[x0, y0, x1, y1\] of F3_RUG_PATH\) rugStrip/);
+  // 12-07 「가는 길 말고 자리를 늘려」: 안내 러그 대신 방송 부스·관람석
+  assert.doesNotMatch(src, /F3_RUG_PATH/);
+  assert.match(src, /if \(i < open\) studioPod\(/);
+  assert.match(src, /arenaStands\(b, standSeatCount\(state\) \/ STAND_ROW_SEATS\)/);
   assert.match(src, /state\.activeFloor === 3 \? "stars" : wallOf\(state\)/);
   assert.match(src, /return F3_FLOOR;/);
   assert.match(src, /f3Motion\(b, state, now, t\);/);
-  assert.match(src, /isMatchLive\(state\)\) \{/);
+  assert.match(src, /const match = isMatchLive\(state\);/);
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(ui, /function confirmRankZoneBuild\(/, "3층 공사도 두 번 눌러야");
+  assert.match(ui, /function confirmRankExpand\(/, "증설도 두 번 눌러야");
+});
+
+test("3층 증설: 스튜디오 방송 부스 4→8, 아레나 관람석 8→32, 영업 중엔 안 되고 유지비가 붙는다", () => {
+  const s = createCleanState();
+  s.gold = 100_000;
+  rank(s, "national");
+  buildRankZone(s, "streaming_studio");
+  buildRankZone(s, "esports_arena");
+  assert.equal(rankSeatCount(s, "streaming_studio"), 4);
+  assert.equal(standSeatCount(s), STAND_ROW_SEATS);
+  assert.equal(ARENA_STANDS.length, 32);
+  const up0 = rankFloorDailyUpkeep(s);
+  s.dayPhase = "open";
+  assert.equal(expandRankZone(s, "streaming_studio").ok, false, "영업 중엔 공사 불가");
+  s.dayPhase = "prep";
+  for (let i = 0; i < 2; i++) assert.equal(expandRankZone(s, "streaming_studio").ok, true);
+  assert.equal(rankSeatCount(s, "streaming_studio"), 8);
+  assert.equal(rankExpandInfo(s, "streaming_studio").maxed, true);
+  assert.equal(expandRankZone(s, "streaming_studio").ok, false);
+  for (let i = 0; i < 3; i++) assert.equal(expandRankZone(s, "esports_arena").ok, true);
+  assert.equal(standSeatCount(s), 32);
+  const z = RANK_FLOOR_BY_ID;
+  assert.equal(rankFloorDailyUpkeep(s) - up0, 2 * z.streaming_studio.expand.upkeep + 3 * z.esports_arena.expand.upkeep);
+  // 8부스 모두 손님이 앉는다
+  s.day = 3; s.minutes = 19 * 60; s.dayPhase = "open";
+  stepRankFloor(s, 1, { rng: fixed(0) });
+  assert.equal(s.floors[3].seats.streaming_studio.filter((x) => x.left > 0).length, 8);
+  // 저장해도 증설은 남는다
+  const back = migrateSave(JSON.parse(serializeSave(s))).state;
+  assert.equal(rankSeatCount(back, "streaming_studio"), 8);
+  assert.equal(standSeatCount(back), 32);
 });
