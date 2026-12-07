@@ -681,3 +681,12 @@ export function assignRetired(state, id, role) {
   pushEvent(state, `${p.name}, 이제 우리 팀 ${ESPORTS.staff[role].label}!`, "level");
   return { ok: true };
 }
+
+/** 유저 배틀 상금 (판정은 서버 lib/cafe-esports-battle.mjs, 골드는 클라이언트 장부에) */
+export function applyBattleReward(state, reward) {
+  const g = Math.max(0, Math.min(1000, Math.round(Number(reward) || 0)));
+  if (!g) return 0;
+  state.gold += g;
+  recordOutsideCash(state, "e스포츠 유저 배틀 상금", g);
+  return g;
+}

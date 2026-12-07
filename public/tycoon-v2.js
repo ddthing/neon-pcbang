@@ -31,7 +31,7 @@ import {
   esportsDailySalary, playerSalary, teamPower, winChance, daysToMatch, esportsSpawnMult,
   isStoveOpen, stoveDaysLeft, resignPlayer, letPlayerGo, canSignFreeAgent, signFreeAgent, faKindDef,
   campCost, canRunCamp, runCamp, campPower,
-  acceptOffer, declineOffer, assignRetired, coachTrainBonus, casterIncome,
+  acceptOffer, declineOffer, assignRetired, coachTrainBonus, casterIncome, applyBattleReward,
   TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
 } from "./tycoon-esports.mjs";
 import { josa } from "./tycoon-ko.mjs";
@@ -4546,6 +4546,113 @@ function initTycoonV2() {
     box.append(mk("h3", "tv2-section-title", "전지훈련 (하나만)"), camps);
     return box;
   }
+  // 유저 배틀: 다른 가게 팀과 기록 대결 (판정은 서버, 하루 3번, 주간 순위)
+  const battleUi = { busy: false, list: null, result: null, err: "" };
+  const BATTLE_ERR = {
+    no_team: "서버에 아직 팀 저장이 없어요. 잠시 뒤 다시 눌러 주세요",
+    limit: "오늘 도전은 다 했어요. 내일 다시!",
+    gone: "그 팀이 사라졌어요. 다시 찾아 주세요",
+    again: "그 팀과는 오늘 이미 겨뤘어요",
+    rate_limit: "너무 자주 눌렀어요. 잠깐 뒤에 다시",
+  };
+  async function battleCall(payload) {
+    battleUi.busy = true; battleUi.err = ""; after(true);
+    await syncCloud("save"); // 서버는 마지막 저장 기준으로 판정한다
+    const r = await tycoonPost(payload);
+    battleUi.busy = false;
+    if (!r.ok) battleUi.err = BATTLE_ERR[r.data.error] || "서버에 연결되지 않았어요";
+    return r;
+  }
+  async function battleFind() {
+    const r = await battleCall({ action: "battle-list" });
+    if (r.ok) { battleUi.list = r.data; battleUi.result = null; }
+    after(true);
+  }
+  async function battleFight(ref) {
+    const r = await battleCall({ action: "battle-fight", ref });
+    if (r.ok) {
+      const d = r.data;
+      const got = applyBattleReward(state, d.reward);
+      battleUi.result = d;
+      if (battleUi.list) {
+        battleUi.list.left = d.left;
+        battleUi.list.rank = d.rank;
+        battleUi.list.opponents = battleUi.list.opponents.filter((o) => o.ref !== ref);
+      }
+      spawnToast(d.win ? `유저 배틀 승리! ${d.w}:${d.l}${got ? ` · +${fmtG(got)}` : ""}` : `유저 배틀 패배… ${d.w}:${d.l}`, d.win ? "crown" : "warn");
+      playChime(d.win ? "level" : "coin");
+      persistLocalSave(state);
+    } else if (r.data.error === "limit" && battleUi.list) battleUi.list.left = 0;
+    after(true);
+  }
+  function battleSection(e) {
+    const box = mk("div", "tv2-battle");
+    const top = mk("div", "tv2-stove-top");
+    top.append(iconEl("dice", 1), mk("b", null, "유저 배틀"));
+    const L = battleUi.list;
+    if (L) top.append(mk("span", "tv2-esp-dday", `오늘 ${L.left}/3`));
+    box.append(top);
+    if (e.players.length < ESPORTS.roster) {
+      box.append(mk("small", "tv2-battle-note", `선수 ${ESPORTS.roster}명이 되면 다른 가게 팀과 겨룰 수 있어요`));
+      return box;
+    }
+    const find = mk("button", "tv2-btn", battleUi.busy ? "찾는 중…" : L ? "상대 다시 찾기" : "상대 찾기");
+    find.type = "button";
+    find.disabled = battleUi.busy;
+    find.addEventListener("click", battleFind);
+    const res = battleUi.result;
+    if (res) {
+      const rb = mk("div", `tv2-battle-result${res.win ? " is-win" : ""}`);
+      rb.append(iconEl(res.win ? "crown" : "warn", 1), mk("b", null, `${res.win ? "승리" : "패배"} ${res.w}:${res.l}`), mk("span", null, `vs ${res.opp.team} (${res.opp.shop})`));
+      if (res.reward) rb.append(mk("span", "tv2-esp-cost", `+${fmtG(res.reward)}`));
+      box.append(rb);
+    }
+    if (battleUi.err) box.append(mk("small", "tv2-battle-err", battleUi.err));
+    if (L) {
+      const list = mk("div", "tv2-esports-roster");
+      if (!L.opponents.length) list.append(mk("small", "tv2-battle-note", "지금 겨룰 수 있는 팀이 없어요"));
+      for (const o of L.opponents) {
+        const row = mk("div", "tv2-esports-player tv2-battle-opp");
+        const dot = mk("span", "tv2-esp-emblem", (o.team || "?").replace("길모퉁이 ", "").slice(0, 1));
+        const col = TEAM_COLORS.find((c) => c.id === o.color) || TEAM_COLORS[0];
+        dot.style.background = col.body;
+        dot.style.borderColor = col.sub;
+        const info = mk("div", "tv2-esports-info");
+        info.append(mk("b", null, o.shop), mk("small", null, `${o.team} · ${o.tierName}${o.banners ? ` · 우승 ${o.banners}` : ""} · 전력 ${Math.round(o.power)}`));
+        const bar = mk("div", "tv2-esports-skill");
+        const fill = mk("i");
+        fill.style.width = `${o.chance}%`;
+        bar.append(fill);
+        info.append(bar);
+        const b = mk("button", "tv2-btn", `도전 · ${o.chance}%`);
+        b.type = "button";
+        b.disabled = battleUi.busy || L.left <= 0;
+        b.title = "막대 = 이길 확률";
+        b.addEventListener("click", () => battleFight(o.ref));
+        row.append(dot, info, b);
+        list.append(row);
+      }
+      box.append(mk("small", "tv2-battle-note", `우리 전력 ${Math.round(L.me.power)} (선수 평균 + 장비, 홈경기 없음)`), list);
+      // 이번 주 순위
+      const rk = L.rank || { top: [] };
+      if (rk.top.length) {
+        const ol = mk("ol", "tv2-battle-rank");
+        for (const r of rk.top.slice(0, 5)) {
+          const li = mk("li", r.isMine ? "is-mine" : "");
+          li.append(mk("b", null, `${r.rank}`), mk("span", null, `${r.shop} · ${r.team}`), mk("small", null, `${r.wins}승`));
+          ol.append(li);
+        }
+        if (rk.mine && rk.mine.rank > 5) {
+          const li = mk("li", "is-mine");
+          li.append(mk("b", null, `${rk.mine.rank}`), mk("span", null, `${rk.mine.shop} · ${rk.mine.team}`), mk("small", null, `${rk.mine.wins}승`));
+          ol.append(li);
+        }
+        box.append(mk("h3", "tv2-section-title", "이번 주 순위 (공격 승 + 방어 승)"), ol);
+      }
+    }
+    box.append(find);
+    return box;
+  }
   let esportsPickColor = "lavender"; // 창단 전에 고른 유니폼 색
   function esportsColorRow(cur, onPick) {
     const row = mk("div", "tv2-esports-colors");
@@ -4736,6 +4843,7 @@ function initTycoonV2() {
       gearBox.append(row);
     }
     card.append(mk("h3", "tv2-section-title", "팀 장비"), gearBox);
+    card.append(battleSection(e));
     card.append(mk("h3", "tv2-section-title", `팀 유니폼${e.banners ? " · 우승 무늬" : ""}`), esportsColorRow(e.color, (id) => { if (setTeamColor(state, id).ok) persistLocalSave(state); after(true); }));
     card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 손님 중에 가끔 숨은 재능이 나타나요(3일 안에 영입). 연봉은 계약할 때 정해지고 정산서 인건비에 들어가요. 시즌이 끝나면 다음 경기까지 스토브리그(재계약·FA·전지훈련·이적 제안)가 열려요. 선수는 시즌마다 한 살 먹고 28세부터 실력이 떨어지며, 30~32세에 은퇴해 코치나 해설로 남을 수 있어요.", { cls: "tv2-brief-note" }));
   }
