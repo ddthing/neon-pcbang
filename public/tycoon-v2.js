@@ -951,7 +951,7 @@ function initTycoonV2() {
     el.className = "tv2-levelup is-legend";
     el.setAttribute("role", "status");
     el.append(mk("small", null, "전설 칭호"), mk("strong", "tv2-levelup-num", name), mk("ul", null, ""));
-    el.querySelector("ul").append(mk("li", null, "꾸미기 › 칭호에서 달 수 있어요"));
+    el.querySelector("ul").append(mk("li", null, "꾸미기에서 달 수 있어요"));
     el.addEventListener("click", () => el.remove());
     el.style.setProperty("--levelup-ms", "5200ms");
     layer.append(el);
