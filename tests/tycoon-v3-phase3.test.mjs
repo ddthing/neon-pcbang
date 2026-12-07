@@ -70,7 +70,7 @@ test("no system emoji in the tycoon UI, engine, renderer, styles or the tycoon m
     "public/tycoon-v2.js", "public/tycoon-engine.mjs", "public/tycoon-renderer.js", "public/tycoon-v2.css",
     "public/tycoon-balance.mjs", "public/tycoon-economy.mjs", "public/tycoon-achievements.mjs", "public/tycoon-quests.mjs",
     "public/tycoon-save.mjs", "public/tycoon-noise.mjs", "public/tycoon-pricing.mjs", "public/tycoon-staffmgmt.mjs", "public/tycoon-menu.mjs", "public/tycoon-weekly.mjs",
-    "public/tycoon-snackbar.mjs", "public/tycoon-events.mjs", "public/tycoon-ko.mjs", "public/tycoon-pathfind.mjs", "public/tycoon-floors.mjs", "public/tycoon-rank-floor.mjs", "public/tycoon-esports.mjs", "public/tycoon-interior.mjs",
+    "public/tycoon-snackbar.mjs", "public/tycoon-events.mjs", "public/tycoon-occasions.mjs", "public/tycoon-stories.mjs", "public/tycoon-ko.mjs", "public/tycoon-pathfind.mjs", "public/tycoon-floors.mjs", "public/tycoon-rank-floor.mjs", "public/tycoon-esports.mjs", "public/tycoon-interior.mjs",
     "public/tycoon-wardrobe.mjs", "public/ui-icons.mjs", "public/pixel-icons.mjs", "public/tycoon-market.mjs", "public/tycoon-rival.mjs", "public/tycoon-rival-art.mjs", "public/tycoon-ads.mjs",
     "public/tycoon-guide.mjs", "public/tycoon-cloud.mjs", "public/tycoon-rank-art.mjs", "public/tycoon-cosmetic-parts.mjs", "public/tycoon-cosmetic-shop.mjs", "public/tycoon-scaling.mjs", "public/tycoon-feedback.mjs",
   ];

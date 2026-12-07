@@ -28,7 +28,8 @@ import { furnitureFootprint, furnitureRotation } from "./tycoon-pathfind.mjs";
 import { facilityUpgradeCost } from "./tycoon-floors.mjs";
 import { computeNoise, noisePathSegments, partitionPaths } from "./tycoon-noise.mjs";
 import { iconSVG, hasIcon } from "./pixel-icons.mjs";
-import { eventEffects } from "./tycoon-events.mjs";
+import { eventEffects, calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
+import { storyPending, storyDef, specialRegular } from "./tycoon-stories.mjs";
 import { topGripe, SAT_GRIPES } from "./tycoon-market.mjs";
 import { rivalInfo } from "./tycoon-rival.mjs";
 import { titleDef, ownerNameBesideTitle } from "./tycoon-achievements.mjs";
@@ -1079,6 +1080,59 @@ export function lookForPlayer(code, colorId, pattern = 0) {
   return look;
 }
 
+/**
+ * 예고형 방문자(유튜버·스트리머) 외형: 주민 얼굴에 방송용 후드와 고양이 귀 헤드셋(RGB)을 씌워 한눈에 구분되게 한다.
+ * 방문자 등급마다 후드 색이 다르다 (유튜버 민트 · 중견 스트리머 코랄 · 대형 스트리머 버터+플럼).
+ */
+const VISITOR_STYLE = {
+  "visitor:youtuber": { body: "#BFE6D2", sub: "#8CC29E", trim: "#FAF0E2", set: "#F4B5C8" },
+  "visitor:streamer": { body: "#F7B7A3", sub: "#E59D6C", trim: "#FAF0E2", set: "#A993D1" },
+  "visitor:star": { body: "#FBE7A8", sub: "#5B4A6F", trim: "#F296A6", set: "#5B4A6F" },
+};
+const VISITOR_LOOK_CACHE = new Map();
+export function lookForVisitor(code, visitorId) {
+  const key = `${code}|${visitorId}`;
+  const hit = VISITOR_LOOK_CACHE.get(key);
+  if (hit) return hit;
+  const v = VISITOR_STYLE[visitorId] || VISITOR_STYLE["visitor:youtuber"];
+  const look = Object.freeze({
+    ...lookForAvatar(code, "customer"),
+    outfit: v.body, outfitStyle: "hoodie", outfitSub: v.sub, accent: v.trim, tie: v.trim,
+    hat: { kind: "catphone", color: v.set, band: v.trim },
+  });
+  VISITOR_LOOK_CACHE.set(key, look);
+  return look;
+}
+
+/**
+ * 방문자 자리 옆 촬영 장비: 삼각대 카메라(녹화 불빛 깜빡임). 중견 이상은 링 조명, 대형은 붐 마이크까지.
+ * 프레임마다 동적 배치에 그리므로 공유 지오메트리만 쓴다 (새 객체 생성 없음).
+ */
+function visitorRig(b, visitorId, x, z, t) {
+  softShadow(b, x, z, 0.8, 0.8);
+  b.add("cyl", "std", PALETTE.plum, x - 0.16, 0.5, z + 0.1, 0.05, 1.02, 0.05, 0, 0, 0.16);
+  b.add("cyl", "std", PALETTE.plum, x + 0.16, 0.5, z + 0.1, 0.05, 1.02, 0.05, 0, 0, -0.16);
+  b.add("cyl", "std", PALETTE.plum, x, 0.5, z - 0.14, 0.05, 1.02, 0.05, 0, 0.2, 0);
+  b.add("box", "plush", "#6B5A80", x, 1.14, z, 0.42, 0.3, 0.34);
+  b.add("cyl", "std", PALETTE.plum, x, 1.14, z + 0.22, 0.2, 0.14, 0.2, 0, Math.PI / 2);
+  b.add("cyl", "glow", "#C8EAF7", x, 1.14, z + 0.3, 0.13, 0.03, 0.13, 0, Math.PI / 2);
+  if (Math.floor(t * 1.4) % 2 === 0) b.add("ball", "glow", "#F296A6", x + 0.15, 1.33, z + 0.05, 0.08, 0.08, 0.08);
+  if (visitorId !== "visitor:youtuber") {
+    const lx = x + 0.62;
+    softShadow(b, lx, z, 0.6, 0.6);
+    b.add("cyl", "std", PALETTE.plum, lx, 0.72, z, 0.05, 1.44, 0.05);
+    b.add("cyl", "std", PALETTE.plum, lx, 0.04, z, 0.36, 0.06, 0.36);
+    b.add("ring", "glow", "#FFF3D6", lx, 1.62, z, 0.62, 0.62, 0.62);
+  }
+  if (visitorId === "visitor:star") {
+    const mx = x - 0.6;
+    b.add("cyl", "std", PALETTE.plum, mx, 0.8, z, 0.05, 1.6, 0.05);
+    b.add("cyl", "std", PALETTE.plum, mx, 0.04, z, 0.32, 0.06, 0.32);
+    b.add("cyl", "std", PALETTE.plum, mx + 0.22, 1.62, z, 0.04, 0.6, 0.04, 0, 0, Math.PI / 2 - 0.25);
+    b.add("ball", "plush", "#D9CBEF", mx + 0.5, 1.7, z, 0.2, 0.32, 0.2, 0, 0, Math.PI / 2 - 0.25);
+  }
+}
+
 /** 알바 종류 → 3D 치비 외형 (직원 카드 초상화에도 사용) */
 export function lookForStaff(type) {
   const meta = STAFF_SPECIES[type] || STAFF_SPECIES.dog_manager;
@@ -1992,9 +2046,167 @@ function positionedFurniture(b, def, tx, ty, rot, mat = "std", pick = null, seas
   b.furnitureGhost = false;
 }
 
+/** 가게 기념일 한정 기념 액자 (tycoon-occasions.mjs ANNIV_FURNITURE): 원목 이젤 + 액자 + 리본. 종류별로 속지·리본 색만 다르다 */
+const ANNIV_FRAME_TONES = { open: ["#F4B5C8", "#F296A6"], guests: ["#BFE6D2", "#8CC29E"], regular: ["#FBE7A8", "#E8C46A"], national: ["#D9CBEF", "#A993D1"] };
+function annivFrame(b, itemId, cx, cz, M, P) {
+  const kind = Object.keys(ANNIV_FRAME_TONES).find((k) => itemId.startsWith(`anniv_${k}`)) || "open";
+  const [paper, ribbon] = ANNIV_FRAME_TONES[kind];
+  if (M === "std") softShadow(b, cx, cz, 0.9, 0.8);
+  // 이젤 다리 (앞 두 개는 살짝 벌어지고 뒤 하나가 받친다)
+  b.add("cyl", P, PALETTE.woodDeep, cx - 0.24, 0.5, cz + 0.06, 0.07, 1.0, 0.07, 0, 0, 0.1);
+  b.add("cyl", P, PALETTE.woodDeep, cx + 0.24, 0.5, cz + 0.06, 0.07, 1.0, 0.07, 0, 0, -0.1);
+  b.add("cyl", P, PALETTE.woodDeep, cx, 0.5, cz - 0.2, 0.07, 1.02, 0.07, 0, 0.3, 0);
+  b.add("box", P, PALETTE.woodWarm, cx, 0.5, cz + 0.12, 0.66, 0.06, 0.12);
+  // 액자: 원목 테두리 + 크림 여백 + 색 속지 + 각인 줄
+  b.add("box", P, PALETTE.woodWarm, cx, 0.94, cz + 0.1, 0.72, 0.82, 0.08, 0, -0.12, 0);
+  b.add("box", P, PALETTE.cream, cx, 0.94, cz + 0.145, 0.6, 0.7, 0.03, 0, -0.12, 0);
+  b.add("box", P, paper, cx, 1.0, cz + 0.165, 0.46, 0.4, 0.02, 0, -0.12, 0);
+  b.add("box", P, PALETTE.woodDeep, cx, 0.7, cz + 0.2, 0.36, 0.05, 0.02, 0, -0.12, 0);
+  // 리본 매듭
+  b.add("ball", P, ribbon, cx - 0.1, 1.38, cz + 0.08, 0.2, 0.14, 0.1);
+  b.add("ball", P, ribbon, cx + 0.1, 1.38, cz + 0.08, 0.2, 0.14, 0.1);
+  b.add("ball", P, paper, cx, 1.38, cz + 0.1, 0.1, 0.1, 0.1);
+}
+
+/** 기념일 당일 가게 앞 축하 소품: 입구 기둥 풍선 다발 · 축하 화환 · 기념 케이크 탁자 (정적 배치, 하루 한 번만 다시 그린다) */
+const PARTY_BALLOONS = ["#F4B5C8", "#FBE7A8", "#BFE6D2", "#D9CBEF", "#C8EAF7"];
+function anniversaryProps(b, night) {
+  // 풍선 다발 (입구 기둥 양옆)
+  for (const side of [-1, 1]) {
+    const bx = side * 2.35, bz = 18.35;
+    b.add("cyl", "std", PALETTE.plum, bx, 0.12, bz, 0.34, 0.24, 0.34); // 누름돌
+    for (let i = 0; i < 5; i++) {
+      const ox = (i - 2) * 0.2 * side, top = 2.5 + (i % 3) * 0.32 + (i === 2 ? 0.34 : 0);
+      b.add("cyl", "std", PALETTE.cream, bx + ox / 2, top / 2 + 0.1, bz, 0.025, top, 0.025, 0, 0, -ox / top);
+      b.add("ball", "plush", PARTY_BALLOONS[(i + (side > 0 ? 2 : 0)) % PARTY_BALLOONS.length], bx + ox, top + 0.3, bz + (i % 2) * 0.12, 0.46, 0.56, 0.46);
+    }
+  }
+  // 축하 화환 (입구 왼쪽): 삼각 받침 + 꽃 고리 + 리본
+  const wx = -4.7, wz = 18.75;
+  softShadow(b, wx, wz, 1.3, 0.9);
+  b.add("cyl", "std", PALETTE.woodDeep, wx - 0.32, 0.8, wz, 0.07, 1.62, 0.07, 0, 0, 0.16);
+  b.add("cyl", "std", PALETTE.woodDeep, wx + 0.32, 0.8, wz, 0.07, 1.62, 0.07, 0, 0, -0.16);
+  b.add("cyl", "std", PALETTE.woodDeep, wx, 0.8, wz - 0.28, 0.07, 1.64, 0.07, 0, 0.3, 0);
+  b.add("ring", "plush", "#8CC29E", wx, 1.82, wz + 0.04, 1.1, 1.1, 1.1);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    b.add("ball", "plush", PARTY_BALLOONS[i % 4], wx + Math.cos(a) * 0.55, 1.82 + Math.sin(a) * 0.55, wz + 0.12, 0.3, 0.3, 0.22);
+  }
+  b.add("box", "plush", PALETTE.cream, wx - 0.16, 0.98, wz + 0.1, 0.2, 0.9, 0.03, 0, 0, 0.12);
+  b.add("box", "plush", PALETTE.cream, wx + 0.16, 0.98, wz + 0.1, 0.2, 0.9, 0.03, 0, 0, -0.12);
+  // 기념 케이크 탁자 (화환 옆): 둥근 탁자 + 2단 케이크 + 초
+  const kx = -6.5, kz = 18.8;
+  softShadow(b, kx, kz, 1.25, 1.25);
+  b.add("cyl", "plush", PALETTE.woodWarm, kx, 0.36, kz, 0.2, 0.72, 0.2);
+  b.add("disc", "plush", PALETTE.cream, kx, 0.76, kz, 1.05, 0.08, 1.05);
+  b.add("cyl", "plush", "#FAF0E2", kx, 0.98, kz, 0.72, 0.36, 0.72);
+  b.add("cyl", "plush", "#F4B5C8", kx, 1.28, kz, 0.48, 0.26, 0.48);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    b.add("ball", "plush", "#F296A6", kx + Math.cos(a) * 0.3, 1.19, kz + Math.sin(a) * 0.3, 0.12, 0.1, 0.12);
+  }
+  b.add("cyl", "plush", PALETTE.butter, kx, 1.52, kz, 0.05, 0.22, 0.05);
+  b.add("ball", night ? "glow" : "plush", "#FFD98A", kx, 1.68, kz, 0.1, 0.14, 0.1);
+}
+
+/** 오늘 열린 계절 시즌 테마 id ("" = 없음). 날짜·계절·가게 등급이 바뀔 때만 다시 계산한다 */
+let seasonThemeKey = "", seasonThemeId = "";
+function activeSeasonTheme(state) {
+  const key = `${state.day}|${state.seasonIndex}|${state.meta?.shopRank?.id || ""}`;
+  if (key !== seasonThemeKey) {
+    seasonThemeKey = key;
+    seasonThemeId = calendarEventsForDay(state).active.find((id) => CALENDAR_EVENTS[id]?.theme) || "";
+  }
+  return seasonThemeId;
+}
+
+/** 단골 연재 스토리 선물 3종 (tycoon-stories.mjs STORY_FURNITURE) */
+function storyGift(b, itemId, cx, cz, M, P) {
+  if (M === "std") softShadow(b, cx, cz, 0.9, 0.9);
+  if (itemId === "story_coco_plant") {
+    // 응원 화분: 토분 + 둥근 잎 + 작은 응원 팻말
+    b.add("cyl", P, "#E8A58C", cx, 0.26, cz, 0.56, 0.52, 0.56);
+    b.add("cyl", P, "#D98F76", cx, 0.54, cz, 0.62, 0.08, 0.62);
+    b.add("ball", P, "#8CC29E", cx - 0.1, 0.92, cz, 0.6, 0.56, 0.6);
+    b.add("ball", P, "#A9D8B8", cx + 0.16, 1.16, cz - 0.04, 0.42, 0.4, 0.42);
+    b.add("cyl", P, PALETTE.woodDeep, cx + 0.26, 0.86, cz + 0.2, 0.04, 0.6, 0.04);
+    b.add("box", P, PALETTE.cream, cx + 0.26, 1.18, cz + 0.22, 0.34, 0.22, 0.03);
+    b.add("box", P, "#F296A6", cx + 0.26, 1.18, cz + 0.24, 0.2, 0.05, 0.02);
+  } else if (itemId === "story_jihoon_cab") {
+    // 데모 오락기: 작은 탁상 오락기 + 받침
+    b.add("box", P, PALETTE.woodWarm, cx, 0.3, cz, 0.7, 0.6, 0.6);
+    b.add("box", P, "#8FC9E6", cx, 0.92, cz, 0.6, 0.66, 0.5);
+    b.add("box", M === "std" ? "glow" : M, "#C8EAF7", cx, 1.0, cz + 0.26, 0.42, 0.32, 0.02, 0, -0.14, 0);
+    b.add("box", P, "#6FAFD0", cx, 0.7, cz + 0.3, 0.52, 0.06, 0.2);
+    b.add("ball", P, "#F296A6", cx - 0.12, 0.78, cz + 0.32, 0.1, 0.1, 0.1);
+    b.add("ball", P, PALETTE.butter, cx + 0.12, 0.76, cz + 0.32, 0.08, 0.06, 0.08);
+    b.add("box", P, PALETTE.butter, cx, 1.3, cz, 0.62, 0.1, 0.52);
+  } else {
+    // 사인 보드: 스탠드 + 크림 보드 + 사인 줄 + 고양이 귀
+    b.add("cyl", P, PALETTE.plum, cx, 0.04, cz, 0.5, 0.08, 0.5);
+    b.add("cyl", P, PALETTE.plum, cx, 0.5, cz, 0.07, 0.92, 0.07);
+    b.add("box", P, "#A993D1", cx, 1.14, cz, 0.84, 0.66, 0.08);
+    b.add("box", P, PALETTE.cream, cx, 1.14, cz + 0.045, 0.72, 0.54, 0.02);
+    b.add("box", P, "#F296A6", cx - 0.04, 1.2, cz + 0.06, 0.46, 0.05, 0.02, 0, 0, 0.16);
+    b.add("box", P, "#F296A6", cx + 0.06, 1.06, cz + 0.06, 0.34, 0.04, 0.02, 0, 0, -0.1);
+    b.add("earCat", P, "#A993D1", cx - 0.26, 1.56, cz, 0.22, 0.24, 0.1, 0, 0, 0.2);
+    b.add("earCat", P, "#A993D1", cx + 0.26, 1.56, cz, 0.22, 0.24, 0.1, 0, 0, -0.2);
+  }
+}
+
+/**
+ * 계절 시즌(축 10-4) 입구 장식: 입구 위 현수막(색만 교체) + 시즌 소품 1세트 (정적 배치).
+ * exam_week 책 더미·연필꽂이 / monsoon_week 우산꽂이·물웅덩이 / heat_week 선풍기·아이스박스 / yearend_week 조명 줄·선물 상자
+ */
+const SEASON_THEME_TONES = { exam_week: "#B8C7F5", monsoon_week: "#8FC9E6", heat_week: "#F7B7A3", yearend_week: "#F296A6" };
+function seasonThemeProps(b, themeId, night) {
+  const tone = SEASON_THEME_TONES[themeId];
+  if (!tone) return;
+  // 현수막: 입구 아치 위 천 + 양끝 매듭
+  b.add("box", "plush", tone, 0, 3.72, 17.8, 3.6, 0.62, 0.06);
+  b.add("box", "plush", PALETTE.cream, 0, 3.72, 17.8, 3.3, 0.4, 0.1);
+  b.add("ball", "plush", tone, -1.86, 3.72, 17.8, 0.2, 0.2, 0.2);
+  b.add("ball", "plush", tone, 1.86, 3.72, 17.8, 0.2, 0.2, 0.2);
+  const x = -8.6, z = 18.75; // 입구 왼쪽 (기념일 화환·케이크 자리 바깥)
+  softShadow(b, x, z, 1.5, 1.0);
+  if (themeId === "exam_week") {
+    for (let i = 0; i < 4; i++) b.add("box", "plush", ["#F4B5C8", "#BFE6D2", "#FBE7A8", "#D9CBEF"][i], x - 0.3 + (i % 2) * 0.06, 0.1 + i * 0.18, z, 0.7, 0.16, 0.5, i * 0.2);
+    b.add("cyl", "plush", PALETTE.cream, x + 0.5, 0.24, z + 0.1, 0.3, 0.48, 0.3);
+    for (let i = 0; i < 3; i++) b.add("cyl", "plush", ["#F296A6", "#8FC9E6", "#E8C46A"][i], x + 0.42 + i * 0.08, 0.6, z + 0.1, 0.05, 0.5, 0.05, 0, 0, (i - 1) * 0.14);
+  } else if (themeId === "monsoon_week") {
+    b.add("cyl", "plush", "#6B5A80", x, 0.34, z, 0.6, 0.68, 0.6);
+    for (let i = 0; i < 3; i++) {
+      const ox = (i - 1) * 0.16;
+      b.add("cyl", "plush", ["#F4B5C8", "#FBE7A8", "#8FC9E6"][i], x + ox, 0.86, z, 0.1, 0.9, 0.1, 0, 0, ox * 0.5);
+      b.add("ball", "plush", PALETTE.plum, x + ox * 1.3, 1.34, z, 0.1, 0.1, 0.1);
+    }
+    b.add("disc", "std", "#C8EAF7", x + 0.9, 0.03, z + 0.2, 0.8, 0.02, 0.5);
+    b.add("disc", "std", "#C8EAF7", x - 0.8, 0.03, z + 0.3, 0.5, 0.02, 0.36);
+  } else if (themeId === "heat_week") {
+    b.add("cyl", "plush", PALETTE.cream, x - 0.3, 0.06, z, 0.5, 0.1, 0.5);
+    b.add("cyl", "plush", PALETTE.cream, x - 0.3, 0.6, z, 0.08, 1.0, 0.08);
+    b.add("ring", "plush", "#8FC9E6", x - 0.3, 1.24, z + 0.02, 0.7, 0.7, 0.7);
+    b.add("ball", "plush", "#C8EAF7", x - 0.3, 1.24, z + 0.04, 0.24, 0.24, 0.1);
+    b.add("box", "plush", "#8FC9E6", x + 0.55, 0.26, z + 0.05, 0.7, 0.5, 0.5);
+    b.add("box", "plush", PALETTE.cream, x + 0.55, 0.55, z + 0.05, 0.74, 0.1, 0.54);
+  } else {
+    for (let i = 0; i < 9; i++) {
+      const t = i / 8;
+      b.add("ball", night ? "glow" : "plush", PARTY_BALLOONS[i % 5], -1.7 + t * 3.4, 3.26 - Math.sin(t * Math.PI) * 0.22, 17.9, 0.16, 0.16, 0.16);
+    }
+    b.add("box", "plush", "#F296A6", x - 0.3, 0.3, z, 0.6, 0.6, 0.6);
+    b.add("box", "plush", PALETTE.cream, x - 0.3, 0.3, z, 0.62, 0.62, 0.12);
+    b.add("box", "plush", "#8CC29E", x + 0.4, 0.2, z + 0.1, 0.42, 0.4, 0.42);
+    b.add("box", "plush", PALETTE.butter, x + 0.4, 0.2, z + 0.1, 0.44, 0.42, 0.1);
+    b.add("ball", "plush", PALETTE.butter, x - 0.3, 0.66, z, 0.18, 0.12, 0.18);
+  }
+}
+
 function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   const M = mat;
   const P = mat === "std" ? "plush" : mat;
+  if (itemId.startsWith("anniv_")) { annivFrame(b, itemId, cx, cz, M, P); return; }
+  if (itemId.startsWith("story_")) { storyGift(b, itemId, cx, cz, M, P); return; }
   switch (itemId) {
     case "bear_rug":
       b.add("disc", P, "#CFA484", cx, 0.02, cz, w * 0.8, 0.03, d * 0.75);
@@ -3688,6 +3900,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
     return projectScene(SX(wx), h, SZ(wy));
   }
 
+  /** 벽면 글자 배지(간판·현수막)를 판이 화면에서 기운 각도만큼 같이 기울인다 (x 방향으로 놓인 판 기준). */
+  function tiltBadge(key, y, z) {
+    const b = badges.get(key);
+    if (!b) return;
+    const p0 = projectScene(-1, y, z), x0 = p0.sx, y0 = p0.sy;
+    const p1 = projectScene(1, y, z);
+    const tilt = Math.round(Math.atan2(p1.sy - y0, p1.sx - x0) * 1800 / Math.PI) / 10;
+    if (b.tilt !== tilt) { b.el.style.setProperty("--tilt", `${tilt}deg`); b.tilt = tilt; }
+  }
+
   // ── 배지 풀 (뷰포트·HUD 안전 영역 밖 배지는 깔끔하게 숨겨 잘림/겹침 방지) ────
   function badge(key, cls, html, x, y, z, { dy = 0, click = null, optional = false, bar = null } = {}, avoid = null) {
     if (badgesHidden) return null;
@@ -3976,6 +4198,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   const RIVAL_VISITOR_SPOTS_BY_LV = [rivalVisitorSpots(1), rivalVisitorSpots(2), rivalVisitorSpots(3)];
   const RIVAL_PATRON_LOOKS = ["212000", "100000", "011100", "023450", "0a0b0c", "300545", "112200", "220110", "310200", "130400"]
     .map((code) => lookForAvatar(code, "customer"));
+  const RIVAL_PATRON_DRAW_MAX = 10;
   const RIVAL_PATRON_OPTS = Array.from({ length: 30 }, (_, i) => Object.freeze({
     pick: RIVAL_PICK, scale: 0.84 * RS, noShadow: true, blinkSeed: 0.9 + i * 0.67,
   }));
@@ -4013,8 +4236,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const lvIdx = Math.min(2, Math.max(0, (Number(rv.level) || 1) - 1));
     const seats = RIVAL_SEATS_BY_LV[lvIdx];
     const guests = Math.min(seats.length, rivalGuestCount(rv, day));
-    for (let i = 0; i < guests; i++) {
-      const s = seats[i];
+    // 캐릭터 한 명이 삼각형 약 3,300개라 길 건너 손님은 최대 10명만 그린다 (켜진 모니터 자리에 고르게 나눠 앉힌다)
+    const drawn = Math.min(guests, RIVAL_PATRON_DRAW_MAX);
+    for (let i = 0; i < drawn; i++) {
+      const s = seats[Math.floor((i * guests) / drawn)];
       addCharacter(b, RIVAL_PATRON_LOOKS[i % RIVAL_PATRON_LOOKS.length], RIVAL_OX + s.dx * RS, RIVAL_OZ + s.dz * RS, s.yaw, "sit", t + i * 0.9, RIVAL_PATRON_OPTS[i % RIVAL_PATRON_OPTS.length]);
     }
     addCharacter(
@@ -4925,6 +5150,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
       shellWalls(b, phase, null, state.activeFloor === 3 ? "stars" : wallOf(state));
     } else {
       exterior(b, phase, 0);
+      if (state.occasions?.anniv?.day === (state.day || 1)) anniversaryProps(b, phase === "night"); // 가게 기념일 당일 축하 소품
+      seasonThemeProps(b, activeSeasonTheme(state), phase === "night"); // 계절 시즌 현수막·소품
       rivalBuilding(b, state.rival, phase === "night", state.day || 1);
       // 매점 주방 바닥은 앞쪽 외벽까지 (그 아래 빈 띠 없음). 그림만 늘리고 엔진 COUNTER_BOX 는 그대로 — 뒤 작업대는 FIXED_OBSTACLES
       const cb = { ...COUNTER_BOX, h: SNACK_B_BOTTOM - COUNTER_BOX.y };
@@ -5203,7 +5430,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${floorKey}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${activeSeasonTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 배경 톤 (낮 / 노을 / 밤 / 정전 — 순흑 금지)
@@ -5357,11 +5584,19 @@ export function createTycoonRenderer(canvas, opts = {}) {
       streetLife(b, t, phase === "night" || blackout);
       rivalLife(b, state.rival, t, state.day || 1);
       (state.customers || []).forEach((c, idx) => {
-        const look = lookForAvatar(c.avatar, "customer");
+        const look = c.visitor ? lookForVisitor(c.avatar, c.townId) : lookForAvatar(c.avatar, "customer");
         const pick = { kind: "npc", data: c };
         if (c.state === "sitting" && SEAT_LAYOUT.has(c.seatId)) {
           const L = SEAT_LAYOUT.get(c.seatId);
           addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71 });
+          const storyNow = storyPending(state) && storyDef(state.stories.active.id).townId === c.townId;
+          if (storyNow) badge(`story:${c.id}`, "tv3-mood is-story", `${ico("chat")}<span>이야기</span>`, L.chair.x, 2.5, L.chair.z, { dy: Math.floor(now / 420) % 2 });
+          else if (c.regular && specialRegular(state, c.townId)) badge(`name:${c.id}`, "tv3-name is-special", `${ico("star")}<span>${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20, optional: true });
+          if (c.visitor) {
+            // 예고형 방문자: 이름표 + 자리 뒤 촬영 장비 (책상 반대쪽으로 1칸)
+            visitorRig(b, c.townId, L.chair.x - Math.sin(L.faceDesk) * 1.15, L.chair.z - Math.cos(L.faceDesk) * 1.15, t);
+            badge(`name:${c.id}`, "tv3-name is-visitor", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)} · 방송 중</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
+          }
           const ss = state.seatStates?.[c.seatId];
           if (!ss?.need) {
             const sat = c.sat ?? 70;
@@ -5376,6 +5611,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         } else {
           const moving = c.state !== "checkout_wait";
           addCharacter(b, look, SX(c.x), SZ(c.y), DIR_YAW[c.dir] ?? 0, moving ? "walk" : "idle", t + idx * 0.37, { pick, scale: 0.9, blinkSeed: idx * 0.89 });
+          if (c.visitor) badge(`name:${c.id}`, "tv3-name is-visitor", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, SX(c.x), 0, SZ(c.y), { dy: 20 });
           if (moving && now - lastNpcDust > 260) {
             lastNpcDust = now;
             spawnFx("dust", c.x, c.y);
@@ -5522,6 +5758,13 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const zb = SZ(BACK_WALL_Y);
     if (floor === 1) {
       badge("sign", "tv3-sign", `<span>${esc(state.shopName || "길모퉁이 PC방")}</span>`, 0, 2.55, zb + 0.18, { optional: true });
+      tiltBadge("sign", 2.55, zb + 0.18);
+      // 계절 시즌 현수막 글자 (입구 아치 위 천 위치)
+      const themeId = activeSeasonTheme(state);
+      if (themeId) {
+        badge("season-banner", "tv3-label is-season", `<span>${esc(CALENDAR_EVENTS[themeId].title)}</span>`, 0, 3.72, 17.9, { optional: true });
+        tiltBadge("season-banner", 3.72, 17.9);
+      }
       // 이웃 가게 이름표 · 매점/먹자리/셀프 코너 설명 이름표는 뺐다 (사용자 12-06: 불필요한 이름표가 정신없음).
       // 화면 글자는 누를 수 있거나 플레이에 필요한 것만 남긴다 — 가게 간판 · 오락기 입구 · 해금/증설 · 계단 · 소음/예약.
       badge("arcade", "tv3-label", `${ico("joystick")}<span>휴식 오락기</span>`, SX(235), 2.2, SZ(522), { optional: true, click: ARCADE_PICK });
@@ -5571,6 +5814,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
     } else if (floor === 3) {
       badge("sign2", "tv3-sign", "<span>3F 프로층</span>", 0, 2.55, zb + 0.18);
+      tiltBadge("sign2", 2.55, zb + 0.18);
       badge("stairs", "tv3-label is-mint", "<span>1F PC방으로</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 1 } });
       const tier = shopRankTier(state);
       const tourney = isTournamentDay(state);
@@ -5610,6 +5854,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
     } else {
       badge("sign2", "tv3-sign", "<span>2F 복합 놀이공간</span>", 0, 2.55, zb + 0.18);
+      tiltBadge("sign2", 2.55, zb + 0.18);
       badge("stairs", "tv3-label is-mint", "<span>1F PC방으로</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 1 } });
       for (const def of FLOOR2_FACILITIES) {
         const lv = f2?.facilities?.[def.id] || 0;
