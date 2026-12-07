@@ -1491,7 +1491,18 @@ function initTycoonV2() {
       const floorsOpen = availableFloors(state).length > 1;
       floorBtn.hidden = !floorsOpen;
       floorBtn.disabled = Boolean(decoration);
-      if (floorsOpen) floorBtn.textContent = FLOOR_LABEL[nextFloor(state)];
+      if (floorsOpen) {
+        // 좁은 화면은 "3F"처럼 층수만 (CSS 가 data-short 를 보여 준다) — 긴 이름이 배속 버튼을 덮던 문제
+        const label = FLOOR_LABEL[nextFloor(state)];
+        if (floorBtn.dataset.label !== label) {
+          floorBtn.dataset.label = label;
+          floorBtn.dataset.short = label.split(" ")[0];
+          floorBtn.setAttribute("aria-label", `${label}(으)로 이동`);
+          const span = document.createElement("span");
+          span.textContent = label;
+          floorBtn.replaceChildren(span);
+        }
+      }
     }
     const openBtn = document.getElementById("tv2-open-shop-btn");
     if (openBtn) {

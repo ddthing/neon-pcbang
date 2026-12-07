@@ -3373,3 +3373,23 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-esp-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
 .tv2-esp-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; background: rgba(35, 33, 31, 0.06); font-size: 12px; }
 .tv2-esp-chip.is-off { opacity: 0.5; }
+
+/* 좁은 화면에서 층 이동 버튼이 보일 때: 층수만 보여 주고 시계·배속을 조금 줄여 서로 덮지 않게 한다 */
+@media (max-width: 520px) {
+  #tv2-floor-btn[data-short] > span { display: none; }
+  #tv2-floor-btn[data-short]::after { content: attr(data-short); }
+  .tv2-ctrl-row #tv2-floor-btn { padding: 4px 8px; }
+  .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) .tv2-clock { font-size: 13.5px; }
+  .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) .tv2-clock .lp-icon { display: none; }
+  .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) .tv2-speed button { min-width: 22px; padding: 0 2px; }
+}
+@media (max-width: 340px) {
+  .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) { padding-left: 8px; }
+  .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) .tv2-clock { font-size: 12px; letter-spacing: -0.4px; }
+  .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) .tv2-speed { margin-left: 0; }
+  .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) .tv2-ctrl-row { gap: 2px; }
+  .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) .tv2-ctrl-row .tv2-btn { padding: 4px 6px; }
+}
+@media (max-width: 400px) {
+  .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) #tv2-view-btn { display: none; }
+}
