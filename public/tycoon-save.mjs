@@ -10,6 +10,7 @@ import { rollQuests, questDef, questFeatures, questAvailable } from "./tycoon-qu
 import { ensureFloors } from "./tycoon-floors.mjs";
 import { ensureEsports } from "./tycoon-esports.mjs";
 import { ensureOccasions } from "./tycoon-occasions.mjs";
+import { ensureStories } from "./tycoon-stories.mjs";
 import { ensureMarket } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 import { normalizeInterior } from "./tycoon-interior.mjs";
@@ -172,6 +173,9 @@ export function normalizeV3(raw) {
   // 장기 이벤트 (가게 기념일·예고형 방문, 이전 세이브에는 없음 → 지난 기념일은 지난 것으로 두고 오늘부터 기록)
   s.occasions = isObj(raw.occasions) ? raw.occasions : undefined;
   ensureOccasions(s, { guests: s.meta?.stats?.guests || 0, regulars: s.meta?.unlocks?.regulars || [], rankTier: ["alley", "town", "hotspot", "landmark", "national"].indexOf(s.meta?.shopRank?.id) });
+  // 단골 연재 스토리 (이전 세이브에는 없음)
+  s.stories = isObj(raw.stories) ? raw.stories : undefined;
+  ensureStories(s);
   // 바닥·벽지 (이전 세이브에는 없음 → 지금까지 보던 원목·파스텔·라벤더 벽 그대로)
   s.interior = normalizeInterior(raw.interior);
   // 좌석 증설 (이전 세이브에는 없음): 구역별 0 이상의 정수만
