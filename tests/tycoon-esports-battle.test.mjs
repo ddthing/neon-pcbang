@@ -5,8 +5,9 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { tycoonApi, memberHash, ensureTycoonTable } from "../lib/cafe-tycoon.mjs";
-import { BATTLE, teamSnapshot, playBattle, battleWeekKey, battleDayKey } from "../lib/cafe-esports-battle.mjs";
+import { BATTLE, BATTLE_SCHEMA, teamSnapshot, playBattle, battleWeekKey, battleDayKey } from "../lib/cafe-esports-battle.mjs";
 
+const tick = () => new Promise((r) => setTimeout(r, 0));
 function makeDb() {
   const sqlite = new DatabaseSync(":memory:");
   const db = {
@@ -16,9 +17,10 @@ function makeDb() {
         bind(...values) {
           const st = () => sqlite.prepare(sql);
           return {
-            async first() { return st().get(...values) ?? null; },
-            async all() { return { results: st().all(...values) }; },
-            async run() { const i = st().run(...values); return { success: true, meta: { changes: Number(i.changes) } }; },
+            // 한 틱씩 쉬어서 실제 D1처럼 요청이 서로 끼어들게 한다 (동시 요청 검사)
+            async first() { await tick(); return st().get(...values) ?? null; },
+            async all() { await tick(); return { results: st().all(...values) }; },
+            async run() { await tick(); const i = st().run(...values); return { success: true, meta: { changes: Number(i.changes) } }; },
           };
         },
       };
@@ -34,20 +36,20 @@ const call = async (db, member, body, now = NOW) => { const r = await tycoonApi(
 
 const team = (skill, extra = {}) => ({ esports: { founded: true, name: "길모퉁이 펭귄즈", color: "mint", tier: 1, gear: { keyboard: 2, headset: 1 }, players: Array.from({ length: 5 }, () => ({ skill })), ...extra } });
 
-async function addShop(db, shop, state) {
+async function addShop(db, shop, state, day = 80) {
   await ensureTycoonTable(db);
   const member = randomUUID();
   const id = await memberHash(member);
   await db.prepare(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, avatar, level, gold, hearts, day, season, reputation, total_earned, state_json, updated_at, save_version, equipped_title)
-    VALUES (?, ?, '사장', '000000', 10, 0, 30, 30, 'spring', 3, 1000, ?, ?, 3, '')`).bind(id, shop, JSON.stringify(state), NOW).run();
+    VALUES (?, ?, '비밀사장', '000000', 10, 0, 30, ?, 'spring', 3, 1000, ?, ?, 3, '')`).bind(id, shop, day, JSON.stringify(state), NOW).run();
   return member;
 }
 
 test("배틀 계산: 팀 전력 = 선수 평균 + 장비 단계 합, 5명 미만이면 대결 불가, 주·날짜 키는 KST", () => {
-  assert.equal(teamSnapshot(team(60)).power, 63);
-  assert.equal(teamSnapshot({ esports: { founded: true, players: [{ skill: 99 }] } }), null);
+  assert.equal(teamSnapshot(team(60), 80).power, 63);
+  assert.equal(teamSnapshot({ esports: { founded: true, players: [{ skill: 99 }] } }, 80), null);
   assert.equal(teamSnapshot("{broken"), null);
-  assert.equal(teamSnapshot(team(150)).power, 102, "실력은 99까지만");
+  assert.equal(teamSnapshot(team(150, { tier: 2 }), 80).power, 102, "실력은 99까지만");
   assert.equal(battleWeekKey(NOW), "2026-12-07", "월요일");
   assert.equal(battleWeekKey(Date.UTC(2026, 11, 6, 16, 0)), "2026-12-07", "일요일 밤 0시(KST) 지나면 새 주");
   assert.equal(battleDayKey(Date.UTC(2026, 11, 8, 15, 30)), "2026-12-09");
@@ -70,6 +72,7 @@ test("유저 배틀 API: 상대 목록(내 가게·5명 미만 제외, 기기 ID
   assert.ok(list.data.opponents.every((o) => /^[0-9a-f]{24}$/.test(o.ref) && o.shop.startsWith("상대")));
   assert.equal(list.data.opponents[0].shop, "상대4", "전력이 가까운 순");
   const raw = JSON.stringify(list.data);
+  assert.ok(!raw.includes("비밀사장"), "사장 이름은 내보내지 않는다");
   for (const m of [mine, ...opps]) { assert.ok(!raw.includes(m)); assert.ok(!raw.includes(await memberHash(m))); }
   // 대결
   const ref = list.data.opponents[0].ref;
@@ -89,6 +92,7 @@ test("유저 배틀 API: 상대 목록(내 가게·5명 미만 제외, 기기 ID
   // 다음 날이면 다시 3번
   assert.equal((await call(db, mine, { action: "battle-list" }, NOW + 86_400_000)).data.left, 3);
   assert.equal((await call(db, mine, { action: "battle-fight", ref: "zz" })).status, 400);
+  assert.equal((await call(db, mine, { action: "battle-fight", ref: "a".repeat(24) })).data.error, "gone", "보여 준 적 없는 ref");
 });
 
 test("주간 순위: 공격 승 + 방어 승, 다른 주는 따로", async () => {
@@ -139,4 +143,74 @@ test("유저 배틀 화면·상금: e스포츠 팀 카드에 배틀 칸, 상금�
   assert.match(ui, /card\.append\(battleSection\(e\)\);/);
   assert.match(ui, /await syncCloud\("save"\); \/\/ 서버는 마지막 저장 기준으로 판정한다/);
   assert.match(ui, /tycoonPost\(\{ action: "battle-fight", ref \}\)|battleCall\(\{ action: "battle-fight", ref \}\)/);
+});
+
+test("유저 배틀 보안: 동시에 10번 보내도 하루 3번·같은 상대 한 번만 기록된다", async () => {
+  const db = makeDb();
+  const mine = await addShop(db, "내 가게", team(70));
+  for (let i = 0; i < 5; i++) await addShop(db, `상대${i}`, team(60 + i));
+  const list = await call(db, mine, { action: "battle-list" });
+  const ref = list.data.opponents[0].ref;
+  const same = await Promise.all(Array.from({ length: 10 }, () => call(db, mine, { action: "battle-fight", ref })));
+  assert.equal(same.filter((r) => r.data.ok).length, 1, "같은 상대는 한 번");
+  const refs = list.data.opponents.map((o) => o.ref);
+  const l2 = await call(db, mine, { action: "battle-list" });
+  const many = await Promise.all([...l2.data.opponents, ...l2.data.opponents].map((o) => call(db, mine, { action: "battle-fight", ref: o.ref })));
+  assert.equal(many.filter((r) => r.data.ok).length, 2, "남은 2번만");
+  assert.equal(db.sqlite.prepare("SELECT COUNT(*) c FROM cafe_esports_battles").get().c, 3);
+  void refs;
+});
+
+test("유저 배틀 보안: 조작한 저장은 진행도만큼만 (실력 ≤ 잠재력, 리그 단계는 일차, 14일 전 가게는 제외)", () => {
+  const forged = team(99, { tier: 2, players: Array.from({ length: 5 }, () => ({ skill: 99, potential: 99 })) });
+  assert.equal(teamSnapshot(forged, 5), null, "14일 전 가게는 배틀에 안 나온다");
+  const d20 = teamSnapshot(forged, 20);
+  assert.equal(d20.tier, 0, "20일차에 프로 리그일 수 없다");
+  assert.equal(d20.power, BATTLE.tierSkillCap[0] + 3, "아마추어 상한 65 + 장비 3");
+  assert.equal(teamSnapshot(forged, 50).tier, 1);
+  assert.equal(teamSnapshot(forged, 80).power, 102);
+  const overPot = team(0, { players: Array.from({ length: 5 }, () => ({ skill: 90, potential: 40 })) });
+  assert.equal(teamSnapshot(overPot, 80).power, 43, "실력은 잠재력까지만");
+  const six = team(50, { players: Array.from({ length: 6 }, () => ({ skill: 50 })) });
+  assert.equal(teamSnapshot(six, 80), null, "선수 6명 저장은 무시");
+});
+
+test("주간 순위: 같은 공격자에게 여러 번 이긴 방어는 1승만 (부계정 방어 승 쌓기 방지)", async () => {
+  const db = makeDb();
+  const main = await addShop(db, "본계정", team(99, { tier: 2 }));
+  const alt = await addShop(db, "부계정", team(5));
+  for (let day = 0; day < 3; day++) {
+    const now = NOW + day * 86_400_000;
+    const l = await call(db, alt, { action: "battle-list" }, now);
+    await call(db, alt, { action: "battle-fight", ref: l.data.opponents.find((o) => o.shop === "본계정").ref }, now);
+  }
+  const r = (await call(db, main, { action: "battle-list" }, NOW + 2 * 86_400_000)).data.rank;
+  assert.equal(r.top.find((x) => x.shop === "본계정").wins, 1);
+});
+
+test("배틀 표 스키마: 0019 + 0020 마이그레이션 = 코드 스키마 (유일 색인·오늘 상대 표·저장 시각 색인)", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY, updated_at INTEGER)");
+  db.exec(readFileSync(new URL("../drizzle/0019_esports_battle.sql", import.meta.url), "utf8"));
+  db.exec("INSERT INTO cafe_esports_battles (day_key, week_key, attacker, defender, win, att_power, def_power, score, created_at) VALUES ('d','w','a','b',1,1,1,'2:0',1),('d','w','a','b',1,1,1,'2:0',2)");
+  db.exec(readFileSync(new URL("../drizzle/0020_esports_battle_guard.sql", import.meta.url), "utf8"));
+  assert.equal(db.prepare("SELECT COUNT(*) c FROM cafe_esports_battles").get().c, 1, "중복은 하나만 남기고 유일 색인");
+  const names = (t) => db.prepare(`SELECT name FROM sqlite_master WHERE type = ?`).all(t).map((r) => r.name).sort();
+  const migrated = [...names("table"), ...names("index")].filter((n) => !n.startsWith("sqlite_") && n !== "cafe_esports_battles_att");
+  const code = new DatabaseSync(":memory:");
+  code.exec("CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY, updated_at INTEGER)");
+  for (const sql of BATTLE_SCHEMA) code.exec(sql);
+  const n2 = (t) => code.prepare(`SELECT name FROM sqlite_master WHERE type = ?`).all(t).map((r) => r.name).sort();
+  assert.deepEqual([...n2("table"), ...n2("index")].filter((n) => !n.startsWith("sqlite_")), migrated);
+});
+
+test("유저 배틀 성능: 상대 후보는 최근 저장 200곳만 읽는다 (저장 시각 색인)", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY, shop_name TEXT, day INTEGER, state_json TEXT, updated_at INTEGER, save_version INTEGER)`);
+  for (const sql of BATTLE_SCHEMA) db.exec(sql);
+  const code = readFileSync(new URL("../lib/cafe-esports-battle.mjs", import.meta.url), "utf8");
+  const sql = code.match(/SELECT member_id, shop_name, day, state_json FROM \(([\s\S]*?)LIMIT \?`/)[0].replace(/`$/, "");
+  const plan = db.prepare("EXPLAIN QUERY PLAN " + sql).all(14, 200, "x", 5, 60).map((r) => r.detail).join(" | ");
+  assert.match(plan, /cafe_tycoon_saves_updated/);
+  assert.doesNotMatch(plan, /TEMP B-TREE/);
 });

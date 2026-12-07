@@ -4592,7 +4592,9 @@ function initTycoonV2() {
     after(true);
   }
   async function battleFight(ref) {
+    const forState = state; // 기다리는 사이 다른 가게를 불러오면 상금을 그 가게에 주지 않는다 (12-07 검수)
     const r = await battleCall({ action: "battle-fight", ref });
+    if (r.ok && forState !== state) { battleUi.list = null; battleUi.result = null; after(true); return; }
     if (r.ok) {
       const d = r.data;
       const got = applyBattleReward(state, d.reward);
@@ -4606,6 +4608,7 @@ function initTycoonV2() {
       playChime(d.win ? "level" : "coin");
       persistLocalSave(state);
     } else if (r.data.error === "limit" && battleUi.list) battleUi.list.left = 0;
+    else if (r.data.error === "gone" || r.data.error === "again") battleUi.list = null; // 목록이 낡음 → 다시 찾기
     after(true);
   }
   function battleSection(e) {
