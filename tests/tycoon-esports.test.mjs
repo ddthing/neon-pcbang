@@ -176,3 +176,19 @@ test("아레나 우리 팀 5석: 산 장비·팀 깃발을 그리고, 장비·�
   assert.match(src, /if \(z\.id === "esports_arena"\) arenaTeamKit\(b, state, bounds, night\);/);
   assert.match(src, /f3Key \+= `e\$\{e\.color\}/);
 });
+
+test("3층: 아레나 오른쪽 리그 상대 팀 장비·깃발(우리 색과 다름), 계단에서 스튜디오·아레나로 가는 카펫", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  assert.match(src, /export function opponentTeamColor\(team\)/);
+  assert.match(src, /drawTeamGear\(b, "chair", oppLv, oChairX, sz, -Math\.PI \/ 2/);
+  assert.match(src, /const F3_RUNNERS = \[/);
+  assert.match(src, /stairs\(b, 1\);\s+f3Runners\(b, state\);/);
+  // 상대 색 함수는 렌더러 모듈 밖에서도 같은 규칙: 우리 색과 겹치지 않는다
+  const { TEAM_COLORS } = await import("../public/tycoon-esports.mjs");
+  const fn = src.match(/export function opponentTeamColor\(team\) \{([\s\S]*?)\n\}/)[1];
+  const opponentTeamColor = new Function("TEAM_COLORS", "team", fn);
+  for (const c of TEAM_COLORS) for (let no = 1; no < 6; no++) for (let tier = 0; tier < 3; tier++) {
+    assert.notEqual(opponentTeamColor(TEAM_COLORS, { color: c.id, season: { no }, tier }).id, c.id);
+  }
+});
