@@ -35,7 +35,8 @@ import { titleDef, ownerNameBesideTitle } from "./tycoon-achievements.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
   RANK_FURNITURE_BY_ID, RANK_FURNITURE_HEIGHT, RANK_ZONE_PALETTE, RANK_ZONE_PROPOSALS, RANK_PALETTE,
-  drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel,
+  RANK_FLOOR_PROPS, RANK_FLOOR_PROP_BY_ID,
+  drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel, drawRankFloorProp,
 } from "./tycoon-rank-art.mjs";
 import {
   RANK_FLOOR_ZONES, ARENA_STANDS, STAND_ROW_SEATS, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, isMatchLive,
@@ -2997,6 +2998,68 @@ export function createRankZonePreview(canvas) {
           b.add("box", "std", spec.constTheme.strip, 0, 0.022, hh - 0.14, spec.tileW - 0.5, 0.016, 0.14);
           drawRankZoneConstruction(b, spec.id, bounds, null);
         }
+        b.parent = null;
+        b.end();
+        kit.gl.render(kit.scene, kit.cam);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(kit.glCanvas, 0, 0, canvas.width, canvas.height);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      previewUsers -= 1;
+      if (previewUsers <= 0 && PREVIEW) {
+        PREVIEW.batch.dispose();
+        PREVIEW.gl.renderLists.dispose();
+        PREVIEW.gl.dispose();
+        PREVIEW = null;
+        previewUsers = 0;
+        if (mainRendererUsers <= 0) disposeShared();
+      }
+    },
+  };
+}
+
+/**
+ * 3층 프로층 전용 소품(관람석 단 · 아레나 관람석 · 굿즈 진열대 · 트로피 벽 · 포토존) 3D 미리보기 렌더러.
+ */
+export function createRankFloorPropPreview(canvas) {
+  previewUsers += 1;
+  let alive = true;
+  const ctx = canvas.getContext("2d");
+  return {
+    render({ propId = "bleachers", night = false, yaw = 0.38, ry = 0, openRows = 4 } = {}) {
+      const spec = RANK_FLOOR_PROP_BY_ID.get(propId) || RANK_FLOOR_PROPS[0];
+      if (!alive || !ctx || !spec) return false;
+      try {
+        const kit = previewKit();
+        const w = Math.max(16, canvas.width), h = Math.max(16, canvas.height);
+        if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
+        const aspect = w / h;
+        const padW = Math.ceil(spec.w) + 2;
+        const padD = Math.ceil(spec.d) + 2;
+        const half = (Math.max(spec.w * 0.62, spec.d * 0.72, spec.height * 1.15) + 0.6) / Math.min(1, aspect);
+        kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+        kit.cam.position.set(0, 11.2, 17.5);
+        kit.cam.lookAt(0, spec.height * 0.42, 0);
+        kit.cam.updateProjectionMatrix();
+        if (night) syncNdsLighting(-0.35, 0.82, 0.52, "#E4DCFA", 0.56, 0.52, 0.58);
+        else syncNdsLighting(-0.42, 0.82, 0.5, "#FFFFFF", 0.58, 0.54, 0.7);
+        const b = kit.batch;
+        b.begin();
+        compose(_root, 0, 0, 0, 1, 1, 1, yaw);
+        b.parent = _root;
+        const tw = padW, td = padD;
+        for (let j = 0; j < td; j++) {
+          for (let i = 0; i < tw; i++) {
+            b.add("plane", "std", F3_FLOOR[(i + j) % 2], -tw / 2 + i + 0.5, 0.004, -td / 2 + j + 0.5, 0.97, 1, 0.97);
+          }
+        }
+        drawRankFloorProp(b, spec.id, 0, 0, ry, { night, openRows });
         b.parent = null;
         b.end();
         kit.gl.render(kit.scene, kit.cam);
