@@ -32,7 +32,7 @@ import {
 import {
   ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
   shopRankSummary, shopRankBonus, ownerNameBesideTitle, SHOP_RANKS,
-  grantEarlyTester, EARLY_TESTER_TITLE, grantSeasonAwards,
+  grantEarlyTester, grantBetaGraduate, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
@@ -906,8 +906,12 @@ function initTycoonV2() {
    */
   let pendingLevelUp = 0;
   const levelUpBlocked = () => { try { return Boolean(state.closure || noticeOpen || ledgerOpen); } catch { return Boolean(state.closure); } };
+  const pendingLegendTitles = [];
   function flushPendingLevelUp() {
-    if (!pendingLevelUp || levelUpBlocked()) return;
+    if (levelUpBlocked()) return;
+    // 정산서·공지에 가려 못 띄운 전설 칭호 축하부터 (하루 마감 때 받는 칭호가 많다)
+    if (pendingLegendTitles.length && !document.querySelector("#tv2-fx-layer .tv2-levelup")) { showLegendTitle(pendingLegendTitles.shift()); return; }
+    if (!pendingLevelUp) return;
     const lv = pendingLevelUp;
     pendingLevelUp = 0;
     showLevelUp(lv);
@@ -943,7 +947,7 @@ function initTycoonV2() {
 
   /** 전설 칭호 획득 축하 (일반·희귀는 토스트만). 레벨업 카드 모양을 금색 테두리로 재사용 */
   function showLegendTitle(name) {
-    if (levelUpBlocked()) return;
+    if (levelUpBlocked()) { if (!pendingLegendTitles.includes(name)) pendingLegendTitles.push(name); return; }
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
     layer.querySelector(".tv2-levelup")?.remove();
@@ -7366,6 +7370,11 @@ function initTycoonV2() {
           if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
           renderHud();
           spawnToast(`베타에 함께해 주셔서 고마워요! 「${EARLY_TESTER_TITLE}」 칭호를 받았어요`, "party");
+        }
+        if (data.betaGraduate === true && grantBetaGraduate(state)) {
+          if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
+          renderHud();
+          spawnToast("정식 오픈까지 함께해 주셔서 고마워요! 「베타 졸업생」 칭호를 받았어요", "party");
         }
       }
       // 개업 카드가 아직 떠 있으면 이 기기에는 가게가 없는 것

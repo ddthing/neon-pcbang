@@ -36,7 +36,7 @@ export function freshLedger(openingGold = null) {
     manual: 0,
     // Phase 2
     noiseComplaints: 0, noiseByZone: {},
-    nightInc: 0, nightRan: false, fullTurned: 0,
+    nightInc: 0, nightRan: false, fullTurned: 0, fullHouse: false, breakdowns: 0,
     stockouts: 0,
     minGold: null,
     satWhy: {}, // v4: 만족도 원인별 하루 합계
@@ -411,7 +411,7 @@ export function previewBooks(state, closeQuests = []) {
     avgSat, cogsRatio, manual: L.manual, perfect: L.perfect,
     peakGuests: L.peakGuests, peakNeglect: L.peakNeglect,
     noiseComplaints: L.noiseComplaints || 0, noiseByZone: { ...(L.noiseByZone || {}) },
-    nightInc: L.nightInc || 0, nightRan: Boolean(L.nightRan), fullTurned: L.fullTurned || 0, stockouts: L.stockouts || 0,
+    nightInc: L.nightInc || 0, nightRan: Boolean(L.nightRan), fullTurned: L.fullTurned || 0, fullHouse: Boolean(L.fullHouse), breakdowns: L.breakdowns || 0, stockouts: L.stockouts || 0,
     missed: missedSummary(state), satLoss: satLossSummary(L),
     maxPcTier: Math.max(1, ...(state.unlockedZones || []).map((id) => state.zonePcTier?.[id] || 1)),
     quests: closeQuests,
