@@ -5638,8 +5638,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const pick = { kind: "npc", data: c };
         if (c.state === "sitting" && SEAT_LAYOUT.has(c.seatId)) {
           const L = SEAT_LAYOUT.get(c.seatId);
-          // 제야의 종: 타종 순간 손님들이 자리에서 일어나 함께 새해를 맞는다
-          if (cheering) addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk + Math.PI, "idle", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71, y: Math.abs(Math.sin(t * 5.5 + idx * 1.3)) * 0.22 });
+          // 제야의 종: 타종 순간 손님들이 자리에서 들썩이며 함께 새해를 맞는다
+          // (모니터를 본 채 앉은 자세 그대로 자리에서 들썩인다 — 돌아서거나 의자 위에 서면 의자를 뚫는다)
+          if (cheering) addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71, y: Math.abs(Math.sin(t * 5.5 + idx * 1.3)) * 0.3 });
           else addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71 });
           if (c.sheep) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           else if (c.firstGuest) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${c.firstGuest}년 첫 손님 ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
