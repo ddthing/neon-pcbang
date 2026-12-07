@@ -4950,9 +4950,24 @@ function initTycoonV2() {
         const active = !partPreviewId && current && (idx !== 0 || !wornHere.length);
         if (current && locked) lockBannerMsg = `${h.name} — ${lockReason}`;
         const thumb = document.createElement("span");
-        thumb.className = "tv2-dr-thumb";
         const isNone = isHat ? !h.kind : !h.id;
-        thumb.append(iconEl(isNone ? "none_slot" : isHat ? (HEADSET_ICONS[h.kind] || "hat_beret") : (ACCESSORY_ICONS[h.id] || "sparkle"), 1.1));
+        // 모자·악세사리도 의상·파츠처럼 그것 하나만 걸친 3D 썸네일 (예전엔 아이콘이었다 · 사용자 피드백 12-07)
+        const thumbUrl = isNone ? "" : getCachedChibiDataUrl(
+          encodeAvatarCode({ ...wardrobeCfg, headset: isHat ? idx : 0, accessory: isHat ? 0 : idx }),
+          // 얼굴 악세사리(안경 등)는 전신이면 너무 작아 상반신으로 당겨 찍는다
+          { role: "boss", catBoss: false, framing: baseSlotOf(idx) === "face" ? "bust" : "full", w: 96, h: 112, dir: PART_BACK_SLOTS.has(baseSlotOf(idx)) ? "up" : "down", cosmeticParts: [] },
+        );
+        if (thumbUrl) {
+          thumb.className = "tv2-dr-thumb is-3d";
+          const img = document.createElement("img");
+          img.className = "tv2-dr-preview-img";
+          img.src = thumbUrl;
+          img.alt = "";
+          thumb.append(img);
+        } else {
+          thumb.className = "tv2-dr-thumb";
+          thumb.append(iconEl(isNone ? "none_slot" : isHat ? (HEADSET_ICONS[h.kind] || "hat_beret") : (ACCESSORY_ICONS[h.id] || "sparkle"), 1.1));
+        }
         grid.append(makeItem({
           label: isNone ? "해제" : h.name,
           active,
