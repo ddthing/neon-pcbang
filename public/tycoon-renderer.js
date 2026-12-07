@@ -4773,6 +4773,26 @@ export function createTycoonRenderer(canvas, opts = {}) {
   }
 
   /** 3층 등급 전용층: 제미나이 원본 모델(drawRankZoneModel)을 구역 판 위에 올린다 */
+  /**
+   * 아레나 왼쪽(우리 팀) 5석: 산 장비(키보드·헤드셋·의자, 제미나이 drawTeamGear)와 팀 깃발(drawTeamBanner, 우승 배너 수만큼 별).
+   * 좌표는 제미나이 아레나 모델과 같은 식: 책상 cx−3.1, 의자 cx−4.55, 자리 간격 stD×0.56/4.
+   */
+  function arenaTeamKit(b, state, bounds, night) {
+    const team = state.esports;
+    if (!team?.founded) return;
+    const color = TEAM_COLOR_BY_ID[team.color] || TEAM_COLORS[0];
+    const h = bounds.z1 - bounds.z0, stD = h * 0.66;
+    const deskX = bounds.cx - 3.1, chairX = bounds.cx - 4.55;
+    const gear = team.gear || {};
+    for (let i = 0; i < 5; i++) {
+      const sz = bounds.cz - stD * 0.28 + i * ((stD * 0.56) / 4);
+      drawTeamGear(b, "keyboard", gear.keyboard || 0, deskX - 0.22, sz, -Math.PI / 2, { color, night, y: 0.98 });
+      drawTeamGear(b, "headset", gear.headset || 0, deskX - 0.22, sz + (stD * 0.56) / 8, -Math.PI / 2, { color, night, y: 0.98 });
+      drawTeamGear(b, "chair", gear.chair || 0, chairX, sz, Math.PI / 2, { color, night, y: 0.22 });
+    }
+    drawTeamBanner(b, chairX, bounds.cz - stD * 0.44, 0, { color, banners: team.banners || 0, night, y: 0.22 });
+  }
+
   function floor3Static(b, state, night) {
     floorTiles(b, (px, py) => {
       for (const z of RANK_FLOOR_ZONES) if (tileInside(px, py, z.rect)) return null;
@@ -4802,6 +4822,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
             else b.add("disc", "plush", "#EAE4F4", bounds.cx + sp.dx, 0.02, bounds.cz + sp.deskDz + 0.35, 2.6, 0.02, 2.0);
           }
         }
+        if (z.id === "esports_arena") arenaTeamKit(b, state, bounds, night);
         zoneFence(b, r, spec.accent, night);
       } else {
         const pick = { kind: "rank-zone-build", zoneId: z.id };
@@ -5091,6 +5112,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const id = RANK_FLOOR_ZONES[i].id;
         f3Key += `${isRankZoneBuilt(state, id) ? 1 : 0}${rankExpandLevel(state, id)}`;
       }
+      const e = state.esports;
+      if (e?.founded) f3Key += `e${e.color}${e.gear?.keyboard || 0}${e.gear?.headset || 0}${e.gear?.chair || 0}b${e.banners || 0}`;
     }
     let furnKey = "";
     const pf = state.placedFurniture;

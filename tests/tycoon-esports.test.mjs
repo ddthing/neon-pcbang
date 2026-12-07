@@ -166,3 +166,13 @@ test("화면 시각화: 브리핑·등급·경쟁점·구역·메뉴·알바 설
   assert.match(ui, /tv2-share-tick/);
   assert.match(ui, /function splitDescStats\(desc\)/);
 });
+
+test("아레나 우리 팀 5석: 산 장비·팀 깃발을 그리고, 장비·색·배너가 바뀌면 다시 그린다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  assert.match(src, /function arenaTeamKit\(b, state, bounds, night\)/);
+  assert.match(src, /drawTeamGear\(b, "chair", gear\.chair \|\| 0, chairX, sz, Math\.PI \/ 2/);
+  assert.match(src, /drawTeamBanner\(b, chairX, bounds\.cz - stD \* 0\.44, 0, \{ color, banners: team\.banners/);
+  assert.match(src, /if \(z\.id === "esports_arena"\) arenaTeamKit\(b, state, bounds, night\);/);
+  assert.match(src, /f3Key \+= `e\$\{e\.color\}/);
+});
