@@ -100,7 +100,9 @@ test("달력 명명 이벤트: 계절별 이름, 7일 달력, 시작일 표시",
 
 test("명예의 전당: 0G 제외·상위 3 시상대·4위 아래 접기·내 순위·동명 가게 구분", () => {
   const ui = read("public/tycoon-v2.js");
-  assert.match(ui, /const ranked = cloudRankings\.filter\(\(rk\) => Number\(rk\.total_earned\) > 0\)/);
+  // 12-07 시즌제: 이번 시즌/누적 중 고른 목록에서 매출 0G를 뺀다
+  assert.match(ui, /const ranked = \(seasonMode \? cloudSeason\.rankings : cloudRankings\)\.filter\(\(rk\) => earnedOf\(rk\) > 0\)/);
+  assert.match(ui, /const earnedOf = \(rk\) => Number\(seasonMode \? rk\.season_earned : rk\.total_earned\) \|\| 0;/);
   assert.match(ui, /nameCount\[rk\.shop_name\] > 1 \?/);
   assert.match(ui, /tv2-rank-more/);
   assert.match(ui, /if \(myIdx >= 3\) rBox\.append\(mk\("p", "tv2-rank-mine-head", "내 순위"\)/);

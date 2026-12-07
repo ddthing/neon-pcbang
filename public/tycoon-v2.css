@@ -3072,6 +3072,8 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   background: #fffdf9; color: #23211f;
   box-shadow: 0 1px 3px rgba(35, 33, 31, 0.16), 0 0 0 1px rgba(35, 33, 31, 0.04);
 }
+/* 명예의 전당 이번 시즌 / 누적 전환: 카드 안이라 붙지 않는다 */
+.tv2-subtabs.tv2-rank-view { position: static; margin: 0 0 8px; box-shadow: none; }
 /* 가게 탭 맨 위 실행 버튼 두 개: 반반 폭, 칩보다 크게 */
 .tv2-build-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tv2-build-top .tv2-btn { width: 100%; min-height: 40px; font-weight: 600; }

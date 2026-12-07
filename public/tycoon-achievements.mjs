@@ -40,8 +40,42 @@ export const TITLES = [
   { id: "길모퉁이 재벌", name: "길모퉁이 재벌", tier: "legendary", desc: "누적 매출 100,000G를 이룬 전설" },
 ];
 
+// 시즌 칭호: 「2026년 12월 시즌 1위 / TOP 3 / TOP 10」 (서버 cafe_season_results 가 준 순위로만 받는다)
+const SEASON_TITLE_RE = /^(\d{4})년 (\d{1,2})월 시즌 (1위|TOP 3|TOP 10)$/;
+export function seasonTitleName(seasonKey, rank) {
+  const m = /^(\d{4})-(\d{2})$/.exec(seasonKey || "");
+  if (!m || !(rank >= 1 && rank <= 10)) return null;
+  return `${m[1]}년 ${Number(m[2])}월 시즌 ${rank === 1 ? "1위" : rank <= 3 ? "TOP 3" : "TOP 10"}`;
+}
+
 export function titleDef(id) {
-  return TITLES.find((t) => t.id === id) || (id ? { id, name: id, tier: "normal", desc: "" } : null);
+  const fixed = TITLES.find((t) => t.id === id);
+  if (fixed) return fixed;
+  const sm = SEASON_TITLE_RE.exec(id || "");
+  if (sm) {
+    const tier = sm[3] === "1위" ? "legendary" : sm[3] === "TOP 3" ? "rare" : "normal";
+    return { id, name: id, tier, desc: `${sm[1]}년 ${sm[2]}월 시즌 매출 랭킹 ${sm[3]}에 오른 사장님` };
+  }
+  return id ? { id, name: id, tier: "normal", desc: "" } : null;
+}
+
+/**
+ * 서버가 알려 준 지난 시즌 순위로 시즌 칭호를 준다. 새로 받은 것만 돌려준다.
+ * awards: [{ season: "2026-12", rank: 1, title }]
+ */
+export function grantSeasonAwards(state, awards) {
+  if (!state || !Array.isArray(awards)) return [];
+  const meta = ensureMeta(state);
+  if (!meta.seasonAwards || typeof meta.seasonAwards !== "object") meta.seasonAwards = {};
+  const fresh = [];
+  for (const a of awards) {
+    const title = seasonTitleName(a?.season, Number(a?.rank));
+    if (!title || meta.seasonAwards[a.season]) continue;
+    meta.seasonAwards[a.season] = Number(a.rank);
+    if (!meta.unlocks.titles.includes(title)) meta.unlocks.titles.push(title);
+    fresh.push({ season: a.season, rank: Number(a.rank), title });
+  }
+  return fresh;
 }
 
 /**

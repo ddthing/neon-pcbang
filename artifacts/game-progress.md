@@ -2,6 +2,11 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
 
+**▶ 12-07 클로드: 컨텐츠 확장 축 2 — 시즌제 랭킹 (테스트 서버 먼저)**
+- 서버(`lib/cafe-tycoon.mjs`, `drizzle/0017_season_rank.sql`): 매월 1일 0시(KST) 시즌 교체. 시즌 매출 = `total_earned - season_base`. 시즌이 바뀐 뒤 첫 요청(`ensureSeason`)이 지난 시즌 순위를 `cafe_season_results`에 굳히고 기준점을 다시 잡는다(시즌제 배포 전 매출은 첫 시즌에 세지 않음). 새 매장으로 누적이 기준점 아래로 내려가면 기준점 0.
+- 응답 `season: { key, endsAt, rankings(season_earned), awards }`(GET·load·rankings). 상위 10위는 「2026년 12월 시즌 1위 / TOP 3 / TOP 10」 칭호 — 클라 `grantSeasonAwards`(한 번만, 등급 legendary/rare/normal), 서버는 실제 순위가 없는 매장이 시즌 칭호를 달면 랭킹에서 지운다.
+- 화면: 명예의 전당에 「이번 시즌 / 누적 매출」 전환(기본 이번 시즌, 남은 날 표시), 칭호 첫 지급 토스트. 테스트 399/399 (`tests/tycoon-season-rank.test.mjs`).
+
 **▶ 12-07 클로드: 컨텐츠 확장 축 1 — 가게 등급 5단계 (노션 「[PC방] 컨텐츠 확장 계획」)**
 - `SHOP_RANKS`(`tycoon-achievements.mjs`): 골목 가게 → **동네 가게(신규, tier1)** → 동네 명소 → 지역 대표 → **전국구(신규, tier4)**. 동네 가게 = 영업 5일·Lv.3·누적 매출 3,000G·만족도 65, 전국구 = 영업 80일·6구역·누적 매출 200,000G·만족도 85·단골 3명·경쟁점 2승(칭호 「전국구 사장님」, 유입 +15%·인기도 +3/일). 기존 두 등급 조건은 그대로.
 - 승급 알림에 다음 등급 이름을 바로 붙이고(목표 공백 금지), 첫 시작 안내 `shop_rank` 목표도 5단계로. 소음 밸런스 시뮬(`runNoiseScenario`)은 승급 날이 두 경우에서 갈리지 않게 등급을 지역 대표로 고정.

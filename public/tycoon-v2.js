@@ -26,7 +26,7 @@ import {
 import {
   ACHIEVEMENTS, PERKS, TITLES, titleDef, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
   shopRankSummary, ownerNameBesideTitle,
-  grantEarlyTester, EARLY_TESTER_TITLE,
+  grantEarlyTester, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
@@ -644,6 +644,21 @@ function initTycoonV2() {
   let cookSession = null;
   let cookSessionSeq = 0;
   let cloudRankings = [];
+  // 시즌제 랭킹 (서버 season: { key, endsAt, rankings, awards }) — 명예의 전당 기본 화면은 이번 시즌
+  let cloudSeason = null;
+  let rankView = "season";
+  /** 서버가 알려 준 지난 시즌 순위로 시즌 칭호 지급 (처음 받을 때만 알림) */
+  function takeSeason(season) {
+    if (!season || typeof season !== "object" || !Array.isArray(season.rankings)) return;
+    cloudSeason = season;
+    if (rootEl?.classList.contains("is-pregame")) return;
+    const fresh = grantSeasonAwards(state, season.awards);
+    if (!fresh.length) return;
+    persistLocalSave(state);
+    renderHud();
+    const best = fresh.reduce((a, b) => (b.rank < a.rank ? b : a));
+    spawnToast(`지난 시즌 ${best.rank}위! 「${best.title}」 칭호를 받았어요 · 옷장에서 달 수 있어요`, "crown");
+  }
   let lastRankingFetch = 0;
   let rankingFetchInFlight = null;
   /** 랭킹 행이 내 가게인지: 서버가 준 isMine(우선) 또는 store_id/이름으로 판단한다. */
@@ -662,6 +677,7 @@ function initTycoonV2() {
       if (ok && Array.isArray(data.rankings)) {
         lastRankingFetch = Date.now();
         cloudRankings = data.rankings;
+        takeSeason(data.season);
         if (activeTab === "stats" || activeTab === "board") renderSheet();
       }
       return cloudRankings;
@@ -1275,6 +1291,7 @@ function initTycoonV2() {
       const data = await res.json().catch(() => null);
       if (res.ok && data) {
         if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
+        if (data.season) takeSeason(data.season);
         if (Number.isFinite(data.resetAt) && (!Number.isFinite(knownServerResetAt) || data.resetAt > knownServerResetAt)) {
           knownServerResetAt = data.resetAt;
           writeServerResetAt(knownServerResetAt);
@@ -2791,7 +2808,7 @@ function initTycoonV2() {
 
       const rTitle = document.createElement("h3");
       rTitle.className = "tv2-section-title";
-      rTitle.textContent = "v3 시즌 매출 명예의 전당";
+      rTitle.textContent = "매출 명예의 전당";
       const rBox = document.createElement("div");
       rBox.className = "tv2-item-card";
       const myTitle = state.equippedTitle ? titleDef(state.equippedTitle) : null;
@@ -2807,7 +2824,25 @@ function initTycoonV2() {
       }
       // 명예의 전당 정리 (사용자 제보 12-05): 시즌 매출 0G 매장은 빼고, 상위 3곳은 시상대, 4위 아래는 접고 내 순위만 늘 보이게.
       // 같은 이름 가게는 사장님 이름을 붙여 구분한다.
-      const ranked = cloudRankings.filter((rk) => Number(rk.total_earned) > 0);
+      // 이번 시즌(매월 1일 0시 교체, 상위 10위 시즌 칭호) / 누적 매출 전환
+      const seasonMode = rankView === "season" && cloudSeason;
+      const earnedOf = (rk) => Number(seasonMode ? rk.season_earned : rk.total_earned) || 0;
+      if (cloudSeason) {
+        const seg = mk("div", "tv2-subtabs tv2-rank-view");
+        for (const [id, label] of [["season", "이번 시즌"], ["total", "누적 매출"]]) {
+          const b = mk("button", "tv2-btn" + (rankView === id ? " is-mint" : ""), label);
+          b.type = "button";
+          b.addEventListener("click", () => { if (rankView !== id) { rankView = id; renderSheet(); } });
+          seg.append(b);
+        }
+        rBox.append(seg);
+        if (seasonMode) {
+          const [y, m] = String(cloudSeason.key).split("-");
+          const left = Math.max(0, Math.ceil((cloudSeason.endsAt - Date.now()) / 86_400_000));
+          rBox.append(mk("p", "tv2-pl-note", `${y}년 ${Number(m)}월 시즌 · ${left}일 남음 · 상위 10위는 시즌 칭호를 받아요`));
+        }
+      }
+      const ranked = (seasonMode ? cloudSeason.rankings : cloudRankings).filter((rk) => earnedOf(rk) > 0);
       const nameCount = {};
       for (const rk of ranked) nameCount[rk.shop_name] = (nameCount[rk.shop_name] || 0) + 1;
       const shopLabel = (rk) => (nameCount[rk.shop_name] > 1 ? `${rk.shop_name} · ${ownerNameBesideTitle(rk.owner_name, "") || "사장님"}` : rk.shop_name);
@@ -2823,7 +2858,7 @@ function initTycoonV2() {
           tag.textContent = rkTitle.name;
           p.append(tag);
         }
-        p.append(mk("small", "tv2-rank-tail", `Lv.${rk.level} · ${Number(rk.total_earned).toLocaleString("ko-KR")}G`));
+        p.append(mk("small", "tv2-rank-tail", `Lv.${rk.level} · ${earnedOf(rk).toLocaleString("ko-KR")}G`));
         if (isMe) {
           p.classList.add("is-me");
           p.append(mk("span", "tv2-rank-me", "내 가게"));
@@ -2841,14 +2876,14 @@ function initTycoonV2() {
           img.alt = "";
           img.src = getCachedChibiDataUrl(rk.avatar || DEFAULT_AVATAR, { role: "boss", catBoss: false, framing: "bust", w: 168, h: 168 }) || ""; // 상반신 확대 (뮤즈 재검수 12-06: 캐릭터가 작아 안 보임)
           const step = mk("div", "tv2-podium-step");
-          step.append(mk("b", null, String(i + 1)), mk("span", null, shopLabel(rk)), mk("small", null, `${Number(rk.total_earned).toLocaleString("ko-KR")}G`));
+          step.append(mk("b", null, String(i + 1)), mk("span", null, shopLabel(rk)), mk("small", null, `${earnedOf(rk).toLocaleString("ko-KR")}G`));
           col.append(img, step);
           podium.append(col);
         }
         rBox.append(podium);
         const myIdx = ranked.findIndex((rk) => isMyRankRow(rk));
         if (myIdx >= 3) rBox.append(mk("p", "tv2-rank-mine-head", "내 순위"), rankLine(ranked[myIdx], myIdx));
-        else if (myIdx < 0) rBox.append(mk("p", "tv2-pl-note", "내 가게는 시즌 매출이 생기면 영업 정산 때 순위에 올라가요."));
+        else if (myIdx < 0) rBox.append(mk("p", "tv2-pl-note", seasonMode ? "내 가게는 이번 시즌 10위 밖이에요. 영업 정산 때마다 순위가 갱신돼요." : "내 가게는 매출이 생기면 영업 정산 때 순위에 올라가요."));
         if (ranked.length > 3) {
           const more = document.createElement("details");
           more.className = "tv2-rank-more";
@@ -2857,7 +2892,7 @@ function initTycoonV2() {
           rBox.append(more);
         }
       } else {
-        rBox.append(mk("p", null, "영업 정산 시 자동으로 서버 랭킹에 등록됩니다! (v3 개편 이후 매출 기준)"));
+        rBox.append(mk("p", null, seasonMode ? "이번 시즌 기록이 아직 없어요. 영업 정산을 마치면 순위에 올라가요!" : "영업 정산 시 자동으로 서버 랭킹에 등록됩니다! (v3 개편 이후 매출 기준)"));
       }
 
       renderBriefing(body);
@@ -6807,6 +6842,7 @@ function initTycoonV2() {
       if (decision === "adopt") adoptCloudSave(data.save);
       else if (decision === "mark") { cloudAt = data.save.updated_at; writeCloudAt(cloudAt); }
       else if (decision === "newer") markCloudNewer();
+      takeSeason(data.season); // 저장을 받아 온 뒤에 시즌 칭호를 얹는다
     });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
