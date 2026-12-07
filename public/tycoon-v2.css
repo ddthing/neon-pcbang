@@ -3297,6 +3297,17 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-esports-recruit:has(.tv2-esp-tile) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tv2-esports-recruit .tv2-esp-tile { display: flex !important; flex-direction: column; align-items: center; gap: 3px; padding: 8px 6px !important; border-radius: 14px !important; min-height: 0; }
 .tv2-esp-cost { font-weight: 700; margin-top: 2px; }
+/* 스토브리그 (시즌 사이) */
+.tv2-stove { margin: 8px 0; padding: 10px; border-radius: 14px; background: rgba(169, 207, 242, 0.16); border: 1px solid rgba(110, 159, 208, 0.3); min-width: 0; }
+.tv2-stove-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.tv2-stove-top > b { font-size: 15px; }
+.tv2-stove-steps { display: flex; flex-wrap: wrap; gap: 5px; margin-left: auto; }
+.tv2-esp-chip.is-done { background: rgba(35, 33, 31, 0.12); font-weight: 600; }
+.tv2-stove-btns { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.tv2-stove-btns .tv2-btn, .tv2-stove-btns .tv2-chip { min-height: 30px; padding: 3px 12px; }
+.tv2-esports-recruit.tv2-stove-camps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tv2-stove-camps .tv2-esp-tile small { font-size: 11px; opacity: 0.75; text-align: center; }
+.tv2-stove-camps .tv2-esp-tile.is-picked, .tv2-stove-camps .tv2-esp-tile.is-picked:disabled { outline: 2px solid #23211f; opacity: 1; filter: none; color: #23211f; background: #fff; }
 .tv2-esp-meter { display: flex; align-items: center; gap: 3px; font-size: 11px; }
 .tv2-esp-meter small { width: 28px; opacity: 0.65; }
 .tv2-esp-meter i { width: 14px; height: 5px; border-radius: 999px; background: var(--hud-subtle-hover); }

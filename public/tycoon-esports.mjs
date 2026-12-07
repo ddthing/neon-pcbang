@@ -5,7 +5,9 @@
 // - 7일마다 리그 경기(3판 2선승) → 4경기가 한 시즌: 3승 이상 승격, 1승 이하 강등, 프로 리그 3승 이상이면 우승 배너
 // - 시너지: 아레나를 지으면 홈경기(전력 +3·상금 ×1.25), 스튜디오를 지으면 중계(훈련 +30%·상금 ×1.1),
 //   우승 배너마다 1층 손님 +3%(최대 +12%), 이긴 다음 날 손님 +5%
-// 이적·은퇴 뒤 코치·해설, 유저 배틀, 스토브리그는 다음 차수.
+// 2단계(12-07): 스토브리그 — 시즌이 끝나면 다음 리그 날까지 재계약 · FA 시장 · 전지훈련(하나).
+//   연봉은 계약할 때 정해진다(p.salary). 많이 큰 선수는 재계약 때 연봉을 올려 달라고 한다.
+// 이적·은퇴 뒤 코치·해설, 유저 배틀은 다음 차수.
 import { isRankFloorOpen, isRankZoneBuilt, TOURNAMENT_EVERY } from "./tycoon-rank-floor.mjs";
 import { recordOutsideCash } from "./tycoon-economy.mjs";
 
@@ -28,6 +30,7 @@ export const ESPORTS = {
     talent: { label: "손님 숨은 재능", grow: 1.3 },
     scout: { label: "스카우트", grow: 1.0 },
     youth: { label: "유스", grow: 1.6 },
+    fa: { label: "FA", grow: 1.0 },
   },
   scoutCost: [1200, 1800, 2600],
   youthCost: 250,
@@ -44,6 +47,22 @@ export const ESPORTS = {
   bannerSpawn: 0.03,
   bannerSpawnMax: 0.12,
   winSpawn: 0.05,
+  // 스토브리그: 시즌 종료 ~ 다음 리그 날(7일)
+  stove: {
+    minRaise: 3,       // 연봉이 이만큼 안 오르면 조용히 자동 재계약
+    starGrowth: 0.3,   // 지난 계약보다 실력이 30% 넘게 크면 「많이 큰 선수」
+    starPremium: 1.15, // 많이 큰 선수는 연봉 15% 더 요구
+    fa: [
+      { kind: "veteran", label: "베테랑", fee: 0.8, salary: 1.2 }, // 지금 강함 · 거의 안 큼 · 연봉 비쌈
+      { kind: "prospect", label: "유망주", fee: 0.6, salary: 1.0 }, // 약하지만 잠재력 높음
+      { kind: "value", label: "알짜", fee: 0.4, salary: 1.0 },      // 리그 평균보다 조금 약함 · 쌈
+    ],
+    camps: [
+      { id: "skill", name: "실력 캠프", icon: "bolt", cost: [600, 1000, 1600], skillGain: 0.2 },
+      { id: "synergy", name: "호흡 캠프", icon: "heart", cost: [600, 1000, 1600], power: 2 },
+      { id: "stamina", name: "체력 캠프", icon: "fire", cost: [600, 1000, 1600], potential: 4 },
+    ],
+  },
 };
 
 /** 팀 유니폼 색 (창단할 때 고르고, 언제든 바꿀 수 있다). 파스텔 + 단일 강조 규칙 */
@@ -84,7 +103,15 @@ const normPlayer = (p) => ({
   origin: ESPORTS.origin[p.origin] ? p.origin : "scout",
   skill: clamp(Number(p.skill) || 20, 1, 99), potential: clamp(Number(p.potential) || 50, 1, 99),
   joinedDay: Number(p.joinedDay) || 1, wins: Number(p.wins) || 0,
+  // 계약 연봉 (옛 저장: 지금 실력 기준) · 계약할 때 실력
+  salary: Math.max(1, Math.round(Number(p.salary) || salaryFor(clamp(Number(p.skill) || 20, 1, 99)))),
+  signedSkill: clamp(Number(p.signedSkill) || Number(p.skill) || 20, 1, 99),
 });
+
+/** 실력에 맞는 연봉 (계약할 때 기준) */
+export function salaryFor(skill) {
+  return Math.round(ESPORTS.salary.base + skill * ESPORTS.salary.perSkill);
+}
 
 export function ensureEsports(state) {
   let e = state.esports;
@@ -103,6 +130,8 @@ export function ensureEsports(state) {
   if (!TEAM_COLOR_BY_ID[e.color]) e.color = "lavender";
   if (!e.gear || typeof e.gear !== "object") e.gear = {};
   for (const g of ESPORTS.gear) e.gear[g.id] = clamp(Math.floor(Number(e.gear[g.id]) || 0), 0, g.costs.length);
+  e.stove = normStove(e.stove);
+  e.campBuff = e.campBuff && typeof e.campBuff === "object" ? { season: Number(e.campBuff.season) || 0, power: Number(e.campBuff.power) || 0 } : null;
   return e;
 }
 
@@ -241,11 +270,11 @@ export function gearPower(state) {
 export function esportsDailySalary(state) {
   const e = state?.esports;
   if (!e?.founded) return 0;
-  return e.players.reduce((a, p) => a + Math.round(ESPORTS.salary.base + p.skill * ESPORTS.salary.perSkill), 0);
+  return e.players.reduce((a, p) => a + playerSalary(p), 0);
 }
 
 export function playerSalary(p) {
-  return Math.round(ESPORTS.salary.base + p.skill * ESPORTS.salary.perSkill);
+  return p.salary || salaryFor(p.skill);
 }
 
 /** 팀 전력: 선수 평균 실력 + 장비 (+ 아레나 홈경기) */
@@ -253,7 +282,7 @@ export function teamPower(state) {
   const e = state?.esports;
   if (!e?.founded || e.players.length < ESPORTS.roster) return 0;
   const avg = e.players.reduce((a, p) => a + p.skill, 0) / e.players.length;
-  return avg + gearPower(state) + (isRankZoneBuilt(state, "esports_arena") ? ESPORTS.home.power : 0);
+  return avg + gearPower(state) + campPower(state) + (isRankZoneBuilt(state, "esports_arena") ? ESPORTS.home.power : 0);
 }
 
 export function winChance(power, opp) {
@@ -319,6 +348,7 @@ function playMatch(state, rng) {
     rec.seasonEnd = note;
     e.season = { no: e.season.no + 1, played: 0, wins: 0 };
     pushEvent(state, note, "level");
+    openStove(state, rng);
   }
   return rec;
 }
@@ -347,8 +377,168 @@ export function closeEsportsDay(state, rng = Math.random) {
       pushEvent(state, `단골 ${t.name} 손님에게 숨은 재능이! e스포츠 팀에 데려올 수 있어요 (${ESPORTS.talentDays}일)`, "info");
     }
   }
-  if (isLeagueDay(state)) return playMatch(state, rng);
+  if (isLeagueDay(state)) {
+    closeStove(state); // 새 시즌 첫 경기 전에 스토브리그를 닫는다 (안 고른 재계약은 자동 재계약)
+    return playMatch(state, rng);
+  }
   return null;
+}
+
+// ── 스토브리그 ─────────────────────────────────────────────
+
+function normStove(st) {
+  if (!st || typeof st !== "object") return null;
+  return {
+    season: Number(st.season) || 0,
+    until: Number(st.until) || 0,
+    resign: (Array.isArray(st.resign) ? st.resign : []).map((r) => ({ id: String(r.id), from: Number(r.from) || 0, ask: Number(r.ask) || 0, star: Boolean(r.star) })),
+    fa: (Array.isArray(st.fa) ? st.fa : []).slice(0, 3).map((f) => ({ ...normPlayer(f), kind: String(f.kind || "value"), fee: Number(f.fee) || 0 })),
+    camp: st.camp ? String(st.camp) : null,
+  };
+}
+
+/** 스토브리그 중인가 (시즌이 끝난 뒤 ~ 다음 리그 날 마감 전) */
+export function isStoveOpen(state) {
+  const st = state?.esports?.stove;
+  return Boolean(state?.esports?.founded && st && (state.day || 1) <= st.until);
+}
+
+export function stoveDaysLeft(state) {
+  const st = state?.esports?.stove;
+  return st ? Math.max(0, st.until - (state.day || 1)) : 0;
+}
+
+/** 시즌이 끝날 때: 재계약 명단 · FA 3명 */
+export function openStove(state, rng = Math.random) {
+  const e = ensureEsports(state);
+  const S = ESPORTS.stove;
+  const resign = [];
+  for (const p of e.players) {
+    const fair = salaryFor(p.skill);
+    if (fair - p.salary < S.minRaise) { p.salary = Math.max(p.salary, fair); p.signedSkill = p.skill; continue; }
+    const star = p.skill >= p.signedSkill * (1 + S.starGrowth);
+    resign.push({ id: p.id, from: p.salary, ask: Math.round(fair * (star ? S.starPremium : 1)), star });
+  }
+  const t = e.tier;
+  const base = scoutCost(state);
+  const fa = S.fa.map((def) => {
+    let skill, potential;
+    if (def.kind === "veteran") { skill = 50 + t * 10 + range(0, 8, rng); potential = skill + range(0, 3, rng); }
+    else if (def.kind === "prospect") { skill = range(30, 42, rng) + t * 6; potential = range(80, 95, rng); }
+    else { const opp = ESPORTS.tiers[t].opp; skill = opp - range(4, 10, rng); potential = skill + range(6, 12, rng); }
+    skill = clamp(skill, 1, 99);
+    const p = normPlayer({ id: `p${e.nextId++}`, name: `${pick(NICKS, rng)}${range(1, 99, rng)}`, avatar: pick(AVATARS, rng), origin: "fa", skill, potential: clamp(Math.max(skill, potential), 1, 99), joinedDay: state.day || 1 });
+    p.salary = Math.round(salaryFor(p.skill) * def.salary);
+    return { ...p, kind: def.kind, fee: Math.round((base * def.fee) / 10) * 10 };
+  });
+  e.stove = { season: e.season.no - 1, until: (state.day || 1) + TOURNAMENT_EVERY, resign, fa, camp: null };
+  pushEvent(state, `스토브리그 시작! 다음 시즌 전까지 재계약·FA 영입·전지훈련을 정해요 (${TOURNAMENT_EVERY}일)`, "level");
+  return e.stove;
+}
+
+/** 다음 시즌 첫 경기 직전: 남은 재계약은 요구 연봉으로 자동 재계약 */
+export function closeStove(state) {
+  const e = state.esports;
+  if (!e?.stove) return;
+  for (const r of e.stove.resign) {
+    const p = e.players.find((x) => x.id === r.id);
+    if (p) { p.salary = r.ask; p.signedSkill = p.skill; }
+  }
+  e.stove = null;
+}
+
+export function faKindDef(kind) {
+  return ESPORTS.stove.fa.find((f) => f.kind === kind) || ESPORTS.stove.fa[2];
+}
+
+/** 재계약: 요구 연봉으로 남긴다 */
+export function resignPlayer(state, id) {
+  const e = state.esports;
+  if (!isStoveOpen(state)) return { ok: false, reason: "closed" };
+  const i = e.stove.resign.findIndex((r) => r.id === id);
+  const p = e.players.find((x) => x.id === id);
+  if (i < 0 || !p) return { ok: false, reason: "invalid" };
+  p.salary = e.stove.resign[i].ask;
+  p.signedSkill = p.skill;
+  e.stove.resign.splice(i, 1);
+  pushEvent(state, `${p.name} 선수 재계약 (연봉 ${p.salary}G/일)`, "info");
+  return { ok: true };
+}
+
+/** 재계약 안 함: 팀을 떠난다 */
+export function letPlayerGo(state, id) {
+  const e = state.esports;
+  if (!isStoveOpen(state)) return { ok: false, reason: "closed" };
+  const i = e.stove.resign.findIndex((r) => r.id === id);
+  if (i < 0) return { ok: false, reason: "invalid" };
+  e.stove.resign.splice(i, 1);
+  const p = e.players.find((x) => x.id === id);
+  releasePlayer(state, id);
+  if (p) pushEvent(state, `${p.name} 선수와 계약을 끝냈어요`, "info");
+  return { ok: true };
+}
+
+export function canSignFreeAgent(state, id) {
+  const e = state.esports;
+  if (!isStoveOpen(state)) return { ok: false, reason: "closed" };
+  const f = e.stove.fa.find((x) => x.id === id);
+  if (!f) return { ok: false, reason: "gone" };
+  if (e.players.length >= ESPORTS.roster) return { ok: false, reason: "full", cost: f.fee };
+  if ((state.gold || 0) < f.fee) return { ok: false, reason: "gold", cost: f.fee };
+  return { ok: true, cost: f.fee };
+}
+
+export function signFreeAgent(state, id) {
+  const chk = canSignFreeAgent(state, id);
+  if (!chk.ok) return chk;
+  const e = state.esports;
+  const i = e.stove.fa.findIndex((x) => x.id === id);
+  const { kind, fee, ...rest } = e.stove.fa[i];
+  e.stove.fa.splice(i, 1);
+  const p = normPlayer({ ...rest, joinedDay: state.day || 1 });
+  state.gold -= fee;
+  recordOutsideCash(state, "e스포츠 FA 영입", -fee);
+  e.players.push(p);
+  pushEvent(state, `FA ${p.name} 선수 영입! (실력 ${Math.round(p.skill)} · 연봉 ${p.salary}G/일)`, "level");
+  return { ok: true, player: p };
+}
+
+export function campCost(state, id) {
+  const c = ESPORTS.stove.camps.find((x) => x.id === id);
+  return c ? c.cost[ensureEsports(state).tier] || c.cost[0] : 0;
+}
+
+export function canRunCamp(state, id) {
+  const e = state.esports;
+  if (!isStoveOpen(state)) return { ok: false, reason: "closed" };
+  if (!ESPORTS.stove.camps.some((c) => c.id === id)) return { ok: false, reason: "invalid" };
+  if (e.stove.camp) return { ok: false, reason: "done" };
+  if (!e.players.length) return { ok: false, reason: "team" };
+  const cost = campCost(state, id);
+  if ((state.gold || 0) < cost) return { ok: false, reason: "gold", cost };
+  return { ok: true, cost };
+}
+
+/** 전지훈련 (스토브리그마다 하나) */
+export function runCamp(state, id) {
+  const chk = canRunCamp(state, id);
+  if (!chk.ok) return chk;
+  const e = state.esports;
+  const c = ESPORTS.stove.camps.find((x) => x.id === id);
+  state.gold -= chk.cost;
+  recordOutsideCash(state, "e스포츠 전지훈련", -chk.cost);
+  if (c.skillGain) for (const p of e.players) p.skill = clamp(p.skill + (p.potential - p.skill) * c.skillGain, 1, p.potential);
+  if (c.potential) for (const p of e.players) p.potential = clamp(p.potential + c.potential, 1, 99);
+  if (c.power) e.campBuff = { season: e.season.no, power: c.power };
+  e.stove.camp = id;
+  pushEvent(state, `${c.name} 다녀왔어요!`, "level");
+  return { ok: true };
+}
+
+/** 호흡 캠프: 그 시즌 동안만 팀 전력 + */
+export function campPower(state) {
+  const e = state?.esports;
+  return e?.campBuff && e.campBuff.season === e.season?.no ? e.campBuff.power : 0;
 }
 
 // 단골 이름·아바타는 엔진 TOWN_CHARACTERS 에 있다 (순환 import 를 피해 state 에 붙은 조회만 쓴다)

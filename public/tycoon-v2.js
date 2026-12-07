@@ -29,6 +29,8 @@ import {
 import {
   ESPORTS, ensureEsports, isEsportsOpen, canFoundTeam, foundTeam, canRecruit, recruit, recruitCost, releasePlayer,
   esportsDailySalary, playerSalary, teamPower, winChance, daysToMatch, esportsSpawnMult,
+  isStoveOpen, stoveDaysLeft, resignPlayer, letPlayerGo, canSignFreeAgent, signFreeAgent, faKindDef,
+  campCost, canRunCamp, runCamp, campPower,
   TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
 } from "./tycoon-esports.mjs";
 import { josa } from "./tycoon-ko.mjs";
@@ -4433,6 +4435,74 @@ function initTycoonV2() {
     requestAnimationFrame(() => paintChibi(cvs, p.avatar, { role: "customer", look, dir: "down", pose: "idle", framing: "bust" }, 52, 52));
     return row;
   }
+  // 스토브리그 (시즌 종료 ~ 다음 리그 날): 재계약 · FA · 전지훈련 하나
+  function stoveSection(e) {
+    const box = mk("div", "tv2-stove");
+    const left = stoveDaysLeft(state);
+    const top = mk("div", "tv2-stove-top");
+    top.append(iconEl("ice", 1), mk("b", null, "스토브리그"), mk("span", "tv2-esp-dday", left === 0 ? "오늘 마감" : `D-${left}`));
+    const steps = mk("div", "tv2-stove-steps");
+    const st = e.stove;
+    for (const [ico, label, done] of [["staff", "재계약", !st.resign.length], ["store", "FA 영입", false], ["fire", "전지훈련", Boolean(st.camp)]]) {
+      const c = mk("span", `tv2-esp-chip${done ? " is-done" : ""}`);
+      c.append(iconEl(done ? "check" : ico, 0.85), mk("span", null, label));
+      steps.append(c);
+    }
+    top.append(steps);
+    box.append(top);
+    const look = (p) => lookForPlayer(p.avatar, e.color, teamPattern(e));
+    const done = (r, chime = "coin") => { if (r.ok) { flushEvents(); playChime(chime); persistLocalSave(state); } after(r.ok); };
+    // ① 재계약: 연봉 지금 → 요구 (많이 큰 선수는 +15%)
+    if (st.resign.length) {
+      const list = mk("div", "tv2-esports-roster");
+      for (const r of st.resign) {
+        const p = e.players.find((x) => x.id === r.id);
+        if (!p) continue;
+        const btns = mk("div", "tv2-stove-btns");
+        const yes = mk("button", "tv2-btn", "재계약");
+        yes.type = "button";
+        yes.addEventListener("click", () => done(resignPlayer(state, p.id)));
+        const no = mk("button", "tv2-chip", "보내기");
+        no.type = "button";
+        no.addEventListener("click", () => done(letPlayerGo(state, p.id), "level"));
+        btns.append(yes, no);
+        list.append(esportsPlayerRow(p, `연봉 ${r.from} → ${r.ask}G/일${r.star ? " · 많이 컸어요(+15%)" : ""}`, btns, look(p)));
+      }
+      box.append(mk("h3", "tv2-section-title", "재계약 (안 고르면 자동 재계약)"), list);
+    }
+    // ② FA 시장: 베테랑 · 유망주 · 알짜
+    if (st.fa.length) {
+      const list = mk("div", "tv2-esports-roster");
+      for (const f of st.fa) {
+        const chk = canSignFreeAgent(state, f.id);
+        const b = mk("button", "tv2-btn", `영입 (−${fmtG(f.fee)})`);
+        b.type = "button";
+        b.disabled = !chk.ok;
+        if (chk.reason === "gold") b.title = "골드가 부족해요";
+        if (chk.reason === "full") b.title = "명단이 꽉 찼어요 (재계약에서 보내거나 방출)";
+        b.addEventListener("click", () => done(signFreeAgent(state, f.id), "level"));
+        list.append(esportsPlayerRow(f, `${faKindDef(f.kind).label} · 실력 ${Math.round(f.skill)} → ${Math.round(f.potential)} · ${f.salary}G/일`, b, look(f)));
+      }
+      box.append(mk("h3", "tv2-section-title", `FA 시장${e.players.length >= ESPORTS.roster ? " · 명단 꽉 참" : ""}`), list);
+    }
+    // ③ 전지훈련: 셋 중 하나
+    const camps = mk("div", "tv2-esports-recruit tv2-stove-camps");
+    const effect = { skill: ["실력 바로 ↑", "성장의 20%"], synergy: [`전력 +${ESPORTS.stove.camps[1].power}`, "다음 시즌 내내"], stamina: [`잠재력 +${ESPORTS.stove.camps[2].potential}`, "성장 한계 ↑"] };
+    for (const c of ESPORTS.stove.camps) {
+      const chk = canRunCamp(state, c.id);
+      const picked = st.camp === c.id;
+      const b = mk("button", `tv2-btn tv2-esp-tile${picked ? " is-picked" : ""}`);
+      b.type = "button";
+      b.disabled = !chk.ok;
+      if (chk.reason === "gold") b.title = "골드가 부족해요";
+      const [a, sub] = effect[c.id];
+      b.append(iconEl(picked ? "check" : c.icon, 1.1), mk("b", null, c.name), mk("small", null, a), mk("small", null, sub), mk("span", "tv2-esp-cost", picked ? "다녀옴" : st.camp ? "—" : `−${fmtG(campCost(state, c.id))}`));
+      b.addEventListener("click", () => done(runCamp(state, c.id), "level"));
+      camps.append(b);
+    }
+    box.append(mk("h3", "tv2-section-title", "전지훈련 (하나만)"), camps);
+    return box;
+  }
   let esportsPickColor = "lavender"; // 창단 전에 고른 유니폼 색
   function esportsColorRow(cur, onPick) {
     const row = mk("div", "tv2-esports-colors");
@@ -4512,6 +4582,7 @@ function initTycoonV2() {
     }
     season.append(mk("small", null, `3승 승격 · 1승 이하 강등`));
     card.append(season);
+    if (isStoveOpen(state)) card.append(stoveSection(e));
     // ④ 다음 경기: D-day · 우리 전력 vs 상대 막대 · 이길 확률 · 상금
     const power = teamPower(state);
     const dtm = daysToMatch(state);
@@ -4545,6 +4616,7 @@ function initTycoonV2() {
     chip("gold", `상금 ${fmtG(tier.prize)}`);
     chip("staff", `연봉 ${fmtG(esportsDailySalary(state))}/일`);
     if (gearPower(state)) chip("wrench", `장비 +${gearPower(state)}`);
+    if (campPower(state)) chip("heart", `호흡 캠프 +${campPower(state)}`);
     const last = e.history.at(-1);
     if (last) chip(last.win ? "check" : "warn", last.forfeit ? "지난 경기 부전패" : `지난 경기 ${last.w}:${last.l}${last.win ? ` +${fmtG(last.prize)}` : ""}`, true, last.seasonEnd || "");
     const spawn = Math.round((esportsSpawnMult(state) - 1) * 100);
@@ -4619,7 +4691,7 @@ function initTycoonV2() {
     }
     card.append(mk("h3", "tv2-section-title", "팀 장비"), gearBox);
     card.append(mk("h3", "tv2-section-title", `팀 유니폼${e.banners ? " · 우승 무늬" : ""}`), esportsColorRow(e.color, (id) => { if (setTeamColor(state, id).ok) persistLocalSave(state); after(true); }));
-    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 손님 중에 가끔 숨은 재능이 나타나요(3일 안에 영입). 연봉은 정산서 인건비에 들어가요.", { cls: "tv2-brief-note" }));
+    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 손님 중에 가끔 숨은 재능이 나타나요(3일 안에 영입). 연봉은 계약할 때 정해지고 정산서 인건비에 들어가요. 시즌이 끝나면 다음 경기까지 스토브리그(재계약·FA·전지훈련)가 열려요.", { cls: "tv2-brief-note" }));
   }
 
   /** 배치 탭 구역 카드: 전용석 지정 */
