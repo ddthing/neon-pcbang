@@ -100,6 +100,24 @@ function zoneNoiseChips(zoneId) {
   return `<div class="tv2-stat-row"><span class="tv2-stat-chip">내는 소음 ${emit} · ${emitWord}</span><span class="tv2-stat-chip">허용 소음 ${tol} · ${tolWord}</span></div>`;
 }
 
+/** 숫자 칩 (글 설명 대신 그림·수치로 — 사용자 피드백 12-07: 줄글이 많다). cls: is-up / is-down / is-key */
+function statChip(text, cls = "", icon = "") {
+  return `<span class="tv2-stat-chip tv2-fact ${cls}">${icon ? iconSVG(icon, 1) : ""}${text}</span>`;
+}
+/** "설명 (시간당 10G · 임대료 160G/일)" → [설명, ["시간당 10G", "임대료 160G/일"]] */
+function splitDescStats(desc) {
+  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(String(desc || ""));
+  return m ? [m[1], m[2].split(/\s*·\s*/).filter(Boolean)] : [String(desc || ""), []];
+}
+
+/** 알바 카드: 설명 한 줄 + 효과·일급 칩. 「a · b · c」 꼴 설명은 통째로 칩이 된다 */
+function staffFactsHTML(st) {
+  const listy = !/[.!]/.test(st.desc) && st.desc.includes(" · ");
+  const perks = listy ? st.desc.split(/\s*·\s*/).map((x) => statChip(x, "is-up")).join("") : "";
+  const extra = st.id === "dog_manager" ? "" : statChip("2번째 +50%", "is-down") + statChip("3번째 +100%", "is-down");
+  return `${listy ? "" : `<p>${st.desc}</p>`}<div class="tv2-stat-row">${perks}${statChip(`일급 ${st.wage}G`, "", "gold")}${extra}</div>`;
+}
+
 const FURNITURE_ISSUES = {
   bounds: "배치 구역 밖", counter: "매점·주방 설비와 겹침", seat: "좌석과 겹침",
   "locked-zone": "구역 개방 후 배치할 수 있어요",
@@ -2549,10 +2567,13 @@ function initTycoonV2() {
         const upgCost = pcUpgradeCost(z, tier);
         const card = document.createElement("div");
         card.className = "tv2-item-card";
-        const tierNote = unlocked && tier < 3
-          ? ` 업그레이드 시 요금 ×${BALANCE.pcTierFeeMult[tier]} · 고장률 ${Math.round(BALANCE.bluescreenChance[tier] * 100)}% · 전기·유지비 증가`
+        const [zDesc, zStats] = splitDescStats(z.desc);
+        const zoneFacts = zStats.map((x) => statChip(x, "", /임대료/.test(x) ? "store" : /시간당/.test(x) ? "gold" : "")).join("");
+        // 다음 PC 단계: Lv.1 → Lv.2 요금·고장률 비교 (글 대신 화살표 칩)
+        const tierFacts = unlocked && tier < 3
+          ? `<div class="tv2-stat-row tv2-tier-next"><b>Lv.${tier} → Lv.${tier + 1}</b>${statChip(`요금 ×${BALANCE.pcTierFeeMult[tier]}`, "is-up", "gold")}${statChip(`고장 ${Math.round(BALANCE.bluescreenChance[tier] * 100)}%`, "is-down", "wrench")}${statChip("전기·유지비 ↑", "is-down", "bolt")}</div>`
           : "";
-        card.innerHTML = `<div class="tv2-item-head"><span>${z.name} (${unlocked ? activeZoneSeats(state, z).length : z.seats.length}/${zoneSeatSlots(z).length}석)</span><span>${unlocked ? `PC Lv.${tier}` : z.cost + "G"}</span></div>${zoneNoiseChips(z.id)}<p>${z.desc}${tierNote}</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${z.name} (${unlocked ? activeZoneSeats(state, z).length : z.seats.length}/${zoneSeatSlots(z).length}석)</span><span>${unlocked ? `PC Lv.${tier}` : z.cost + "G"}</span></div><p>${zDesc}</p><div class="tv2-stat-row">${zoneFacts}</div>${zoneNoiseChips(z.id)}${tierFacts}`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (unlocked ? " is-mint" : "");
@@ -2850,7 +2871,7 @@ function initTycoonV2() {
         // 판매가는 가격 조정 배율까지 반영, 원가는 기본가 기준 (엔진과 같은 규칙)
         const price = Math.round(basePrice * (lv > 0 ? menuPriceMult(state, rec.id) : 1));
         const ingr = Math.round(basePrice * cogsRate(state, rec.id));
-        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p class="tv2-menu-price"><b>판매가 ${price}G</b><span>원가 ${ingr}G</span><span>마진 ${price - ingr}G</span>${lv ? "" : "<small>(Lv.1 기준)</small>"}</p><p>${rec.desc} (${modeLabels[rec.cookMode] || "조리"} · PERFECT 140% · 실패 60%)</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p class="tv2-menu-price"><b>판매가 ${price}G</b><span>원가 ${ingr}G</span><span>마진 ${price - ingr}G</span>${lv ? "" : "<small>(Lv.1 기준)</small>"}</p><p>${rec.desc}</p><div class="tv2-stat-row">${statChip(`조리 ${modeLabels[rec.cookMode] || "기본"}`, "is-key", "pan")}${statChip("PERFECT 140%", "is-up", "sparkle")}${statChip("실패 60%", "is-down", "poof")}</div>`;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (lv > 0 ? " is-pink" : "");
@@ -2901,7 +2922,7 @@ function initTycoonV2() {
         card.className = "tv2-item-card";
         card.dataset.staff = st.id;
         const capText = st.id === "dog_manager" ? "최대 1명 고정" : `정원 ${roster.length}/${cap}명 · 구역 확장 시↑`;
-        card.innerHTML = `<div class="tv2-staff-row"><span class="tv2-staff-face"><canvas aria-hidden="true"></canvas></span><div class="tv2-item-head"><span>${st.name} (${st.role})</span><span>${capText}</span></div></div><p>${st.desc} (기본 일급 ${st.wage}G · 추가 고용 시 +50%/+100%)</p>`;
+        card.innerHTML = `<div class="tv2-staff-row"><span class="tv2-staff-face"><canvas aria-hidden="true"></canvas></span><div class="tv2-item-head"><span>${st.name} (${st.role})</span><span>${capText}</span></div></div>${staffFactsHTML(st)}`;
         faces.push([card.querySelector("canvas"), st.id]);
 
         roster.forEach((entry, rankIdx) => {
@@ -3997,6 +4018,22 @@ function initTycoonV2() {
   const signed = (n) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
   const PART_SHORT = { morning: "오전", lunch: "점심", afternoon: "오후", school: "하교", evening: "퇴근", late: "심야 전", night: "심야" };
   const CROWD_SHORT = { student: "학생", univ: "대학생", worker: "직장인", owl: "밤샘" };
+  /** 요일·달력 효과(fx)를 ▲▼ 칩으로: 「학생 ▲20%」 「직장인 ▼10%」 (사용자 피드백 12-07: 줄글 대신 그림) */
+  const fxPct = (label, m) => {
+    const p = Math.round(((m || 1) - 1) * 100);
+    return p ? whyChip(`${label} ${p > 0 ? "▲" : "▼"}${Math.abs(p)}%`, p > 0 ? "is-up" : "is-down") : null;
+  };
+  const fxChips = (fx = {}) => [
+    fxPct("손님", fx.spawnMult),
+    ...Object.entries(fx.crowdMult || {}).map(([id, m]) => fxPct(CROWD_SHORT[id] || id, m)),
+    fxPct("체류", fx.stayMult), fxPct("음료", fx.drinkMult), fxPct("면류", fx.noodleMult),
+  ].filter(Boolean);
+  /** 작은 이름표 + 칩 줄 */
+  const labeledRow = (label, chips, cls = "") => {
+    const row = mk("div", `tv2-brief-row tv2-labeled ${cls}`.trim());
+    row.append(mk("small", "tv2-row-label", label), ...chips);
+    return row;
+  };
 
   /** 경영 탭 맨 위: 유행 차트 · 시간대별 손님 흐름 · 오늘 놓친 손님 · 만족도 원인 */
   /**
@@ -4091,10 +4128,17 @@ function initTycoonV2() {
     }
     const next = week.find((d) => d.offset > 0 && d.starts.length);
     const todayWd = weekdayOf(state.day);
-    card.append(strip, mk("p", "tv2-brief-note", `오늘은 ${todayWd.short}요일 「${todayWd.title}」. ${todayWd.desc}`));
+    const wdRow = labeledRow(`${todayWd.short}요일`, [whyChip(todayWd.title, "is-key"), ...fxChips(todayWd.fx)]);
+    wdRow.title = todayWd.desc;
+    card.append(strip, wdRow);
     if (next) {
       const ev = next.events.find((e) => next.starts.includes(e.id));
-      if (ev) card.append(mk("p", "tv2-brief-note", `D-${next.offset} ${ev.name} — ${CALENDAR_EVENTS[ev.id]?.desc || ""}`));
+      if (ev) {
+        const def = CALENDAR_EVENTS[ev.id];
+        const evRow = labeledRow(`D-${next.offset}`, [whyChip(ev.name, "is-key"), ...fxChips(def?.fx)], "is-soon");
+        evRow.title = def?.desc || "";
+        card.append(evRow);
+      }
     }
 
     const chart = mk("div", "tv2-brief-row");
@@ -4137,7 +4181,7 @@ function initTycoonV2() {
       col.append(well, mk("small", null, `${p.from}시`), mk("small", null, PART_SHORT[p.id]), mk("small", "is-crowd", CROWD_SHORT[top[0]] || CROWDS[top[0]].label));
       flow.append(col);
     });
-    card.append(mk("p", "tv2-brief-note", `손님 흐름: ${dist.desc}`), flow);
+    card.append(infoNote("district-flow", "시간대별 손님", dist.desc, { cls: "tv2-brief-note" }), flow);
 
     const miss = missedSummary(state);
     if (miss.total) {
@@ -4174,13 +4218,13 @@ function initTycoonV2() {
     if (r.bonus.heartsPerDay) perks.push(`매일 인기도 +${r.bonus.heartsPerDay}`);
     const sc = scalingSummary(state);
     if (sc.feePct) perks.push(`요금 +${sc.feePct}%`);
-    if (perks.length) card.append(mk("p", "tv2-brief-note", `등급 혜택: ${perks.join(" · ")}`));
+    if (perks.length) card.append(labeledRow("혜택", perks.map((x) => whyChip(x, "is-up"))));
     // 장기 스케일링: 이름난 가게일수록 커지는 압박 (사용자 승인 12-07) — 숨기지 않고 보여 준다
     if (sc.expectSat || sc.wears) {
       const press = [`손님 기대치 ${sc.expectSat}`, `임대료 +${sc.rentPct}%`];
       if (sc.rivalPct) press.push(`경쟁점 매력 +${sc.rivalPct}%`);
-      if (sc.wears) press.push("장비가 낡아요 (구역 카드에서 정비)");
-      card.append(mk("p", "tv2-brief-note", `등급 압박: ${press.join(" · ")}`));
+      if (sc.wears) press.push("장비 노후 → 구역 카드에서 정비");
+      card.append(labeledRow("압박", press.map((x) => whyChip(x, "is-down"))));
     }
     // 5단계 전체 사다리: 지난 등급 ✓, 지금 등급, 다음 등급과 그 위까지 조건 요약 (뮤즈 검수 12-07: 전체 목록이 안 보임)
     const reqShort = (q) => q.id === "earned" ? `매출 ${q.goal.toLocaleString("ko-KR")}G`
@@ -4202,7 +4246,7 @@ function initTycoonV2() {
     }
     card.append(ladder);
     if (r.next) {
-      card.append(mk("p", "tv2-brief-note", `다음 「${r.next.name}」 · 보상 ${r.next.rewardLabel}`));
+      card.append(labeledRow("다음", [mk("em", `tv2-rank-badge is-tier${r.tier + 1}`, r.next.name), ...String(r.next.rewardLabel).split(/\s*·\s*/).map((x) => whyChip(x, "is-key"))]));
       const list = mk("div", "tv2-rank-reqs");
       for (const q of r.reqs) {
         const row = mk("div", "tv2-rank-req" + (q.met ? " is-met" : ""));
@@ -4229,14 +4273,17 @@ function initTycoonV2() {
     body.append(mk("h3", "tv2-section-title", "마케팅"));
     const mkt = ensureMarketing(state);
     const active = mkt.active && state.day >= mkt.active.startDay && state.day < mkt.active.untilDay ? mkt.active : null;
-    const crowdText = (bonus) => Object.entries(bonus).map(([id, m]) => `${CROWD_SHORT[id] || id} +${Math.round((m - 1) * 100)}%`).join(", ");
     const list = mk("div", "tv2-ops-list");
     for (const a of Object.values(MARKETING_ACTIONS)) {
       const isOn = active?.id === a.id;
       const cdUntil = mkt.cooldownUntil?.[a.id] || 0;
       const cooling = !isOn && state.day < cdUntil;
       const line = mk("div", "tv2-ops-line" + (isOn ? " is-on" : ""));
-      line.append(mk("span", null, `${a.name} · 손님 +${Math.round((a.spawnBoost - 1) * 100)}% (${crowdText(a.crowdBonus)}) · ${a.durationDays}일`));
+      const facts = mk("div", "tv2-ops-facts");
+      facts.append(mk("b", null, a.name), whyChip(`손님 ▲${Math.round((a.spawnBoost - 1) * 100)}%`, "is-up"),
+        ...Object.entries(a.crowdBonus).map(([id, m]) => whyChip(`${CROWD_SHORT[id] || id} ▲${Math.round((m - 1) * 100)}%`, "")),
+        whyChip(`${a.durationDays}일`, ""));
+      line.append(facts);
       const label = isOn ? `진행 중 · ${active.untilDay - state.day}일 남음`
         : cooling ? `재사용 ${cdUntil}일차부터` : `${a.cost}G 집행`;
       line.append(goldShort(mkBtn(label, isOn ? "is-mint" : "", () => after(launchMarketing(state, a.id).ok), isOn || cooling || Boolean(active) || state.gold < a.cost), a.cost));
@@ -4301,12 +4348,28 @@ function initTycoonV2() {
     body.append(mk("h3", "tv2-section-title", "길 건너 경쟁 PC방"));
     const card = mk("div", "tv2-item-card tv2-brief tv2-rival-card");
     const daysTo = Math.max(0, (state.rival?.announceDay || 0) - state.day);
+    // 글 대신: 상태 아이콘 줄 · 점유율 막대(손님 안 뺏기는 선·폐업 쌓이는 선) · 우위 칸 (사용자 피드백 12-07)
+    const statusRow = (icon, label, chips) => {
+      const row = mk("div", "tv2-rival-status");
+      row.append(iconEl(icon, 1.4), mk("b", null, label));
+      const chipRow = mk("div", "tv2-brief-row");
+      chipRow.append(...chips);
+      row.append(chipRow);
+      return row;
+    };
     if (ri.status === "none") {
-      card.append(mk("p", null, daysTo > 0 ? `아직 이 골목엔 우리 가게뿐이에요. 장사가 잘된다는 소문이 나면 누군가 들어올지도… (${daysTo}일쯤 뒤)` : "길 건너 빈 건물에 누가 드나들기 시작했어요."));
+      card.append(statusRow("store", "골목 독점", [daysTo > 0 ? whyChip(`경쟁점 소문 D-${daysTo}`, "") : whyChip("길 건너 공사 기미", "is-down")]));
     } else if (ri.status === "announced") {
-      card.append(mk("p", null, `'${ri.name}'${ri.styleName ? `(${ri.styleName})` : ""} 공사 중이에요. ${ri.daysToOpen}일 뒤 문을 열어요. PC Lv.${ri.tier} · 요금 ×${ri.price.toFixed(2)}.${ri.styleDesc ? ` ${ri.styleDesc}.` : ""} 미리 평점과 PC 사양을 올려 두세요.`));
+      const chips = [whyChip(`개업 D-${ri.daysToOpen}`, "is-down"), whyChip(`PC Lv.${ri.tier}`, ""), whyChip(`요금 ×${ri.price.toFixed(2)}`, "")];
+      if (ri.styleName) chips.unshift(whyChip(ri.styleName, "is-key"));
+      card.append(statusRow("hammer", `'${ri.name}' 공사 중`, chips));
+      card.append(labeledRow("미리", [whyChip("평점 ▲", "is-key"), whyChip("PC 사양 ▲", "is-key")]));
+      if (ri.styleDesc) card.lastChild.title = ri.styleDesc;
     } else if (ri.status === "closed") {
-      card.append(mk("p", null, `경쟁점 ${ri.defeated}곳을 이겼어요! 골목 독점 중이라 손님 +${Math.round((RIVAL.monopolyMult - 1) * 100)}%. ${daysTo}일쯤 뒤 더 큰 체인점이 들어온다는 소문이 있어요.`));
+      card.append(statusRow("crown", `경쟁점 ${ri.defeated}곳 격파`, [
+        whyChip(`독점 손님 ▲${Math.round((RIVAL.monopolyMult - 1) * 100)}%`, "is-up"),
+        whyChip(`다음 체인점 D-${daysTo}`, "is-down"),
+      ]));
     } else {
       const pct = Math.round(ri.share * 100);
       const head = mk("div", "tv2-item-head");
@@ -4315,15 +4378,36 @@ function initTycoonV2() {
       const fill = mk("i");
       fill.style.width = `${pct}%`;
       bar.append(fill);
+      // 기준선: 이 선을 넘으면 손님을 안 뺏김 / 우위가 하루 +1
+      const ticks = RIVAL.parShare === RIVAL.winShare ? [[RIVAL.winShare, "is-win", "안 뺏김 · 우위 +1"]]
+        : [[RIVAL.parShare, "is-par", "안 뺏김"], [RIVAL.winShare, "is-win", "우위 +1"]];
+      for (const [v, cls, label] of ticks) {
+        const tick = mk("span", `tv2-share-tick ${cls}`);
+        tick.style.left = `${Math.round(v * 100)}%`;
+        tick.title = `${Math.round(v * 100)}% ${label}`;
+        tick.append(mk("small", null, `${Math.round(v * 100)}%`));
+        bar.append(tick);
+      }
       const lost = Math.round((1 - ri.spawnMult) * 100);
-      const lines = [
-        lost > 0 ? `지금 손님 ${lost}%를 뺏기고 있어요. 점유율이 ${Math.round(RIVAL.parShare * 100)}% 넘으면 안 뺏겨요.` : "지금은 손님을 뺏기지 않고 있어요.",
-        `우위 ${Number(ri.pressure).toFixed(1)}/${ri.winDays}. 하루가 지날 때마다 점유율만큼 쌓여요 (${Math.round(RIVAL.winShare * 100)}% 이상 +1, ${Math.round(((RIVAL.winShare + RIVAL.loseShare) / 2) * 100)}% +0.5, ${Math.round(RIVAL.loseShare * 100)}% 밑이면 깎임). ${ri.winDays}이 차면 경쟁점이 폐업해요.`,
-        `오늘 이 점유율이면 우위 ${ri.dailyPressure >= 0 ? "+" : ""}${ri.dailyPressure.toFixed(1)}${ri.share >= RIVAL.counterShare ? " · 크게 밀린 경쟁점이 곧 반격해 와요" : ""}`,
-      ];
-      if (ri.styleDesc) lines.push(`경쟁점 성격: ${ri.styleDesc}. 우리 요금이 비싸면 가격 전쟁을, 우리 PC가 좋으면 PC 교체를 더 자주 걸어와요.`);
-      if (ri.promo) lines.push(`경쟁점 움직임: ${ri.promo}`);
-      if (ri.match) lines.push(ri.match === "price" ? "내 대응: 맞불 할인 중" : "내 대응: 서비스 쿠폰 배포 중");
+      // 우위 칸: winDays 칸이 다 차면 경쟁점 폐업
+      const pips = mk("div", "tv2-rival-pips");
+      pips.setAttribute("aria-label", `우위 ${Number(ri.pressure).toFixed(1)}/${ri.winDays}`);
+      for (let i = 0; i < ri.winDays; i++) {
+        const f = Math.max(0, Math.min(1, ri.pressure - i));
+        const pip = mk("i", f >= 1 ? "is-full" : f > 0 ? "is-half" : "");
+        pips.append(pip);
+      }
+      const pressRow = labeledRow("우위", [pips, whyChip(`오늘 ${ri.dailyPressure >= 0 ? "+" : ""}${ri.dailyPressure.toFixed(1)}`, ri.dailyPressure > 0 ? "is-up" : ri.dailyPressure < 0 ? "is-down" : ""), whyChip(`${ri.winDays}칸 → 폐업`, "")]);
+      const now = [lost > 0 ? whyChip(`손님 −${lost}% 뺏김`, "is-down") : whyChip("손님 안 뺏김", "is-up")];
+      if (ri.share >= RIVAL.counterShare) now.push(whyChip("곧 반격", "is-down"));
+      if (ri.promo) {
+        const [pHead, ...pTip] = ri.promo.split(" · ");
+        const pc = whyChip(pHead, "is-down");
+        if (pTip.length) pc.title = pTip.join(" · ");
+        now.push(pc);
+      }
+      if (ri.match) now.push(whyChip(ri.match === "price" ? "맞불 할인 중" : "서비스 쿠폰 중", "is-key"));
+      const nowRow = labeledRow("지금", now);
       // 홍보 캠페인: 남는 골드를 점유율로 바꾸는 직접 수단
       const C = RIVAL.campaign;
       const can = ri.canCampaign;
@@ -4340,8 +4424,9 @@ function initTycoonV2() {
         if (res.ok) { playChime("coin"); spawnToast(`홍보 캠페인 시작! ${C.days}일간 우리 가게 매력 +${Math.round((C.boost - 1) * 100)}%`, "party"); }
         after(res.ok);
       });
-      card.append(head, bar, ...lines.map((x) => mk("p", null, x)), camp,
-        infoNote("rival-share", "", "점유율은 평점 × 요금 × PC 사양으로 정해져요. 평점·PC·요금으로 안 밀리면 홍보 캠페인으로 며칠 몰아붙이세요 (경쟁점 레벨이 높을수록 비싸요).", { cls: "tv2-brief-note" }));
+      const rules = `점유율은 평점 × 요금 × PC 사양으로 정해져요. ${Math.round(RIVAL.parShare * 100)}%를 넘으면 손님을 안 뺏기고, 하루마다 ${Math.round(RIVAL.winShare * 100)}% 이상 +1, ${Math.round(((RIVAL.winShare + RIVAL.loseShare) / 2) * 100)}% +0.5, ${Math.round(RIVAL.loseShare * 100)}% 밑이면 우위가 깎여요. ${ri.winDays}칸이 차면 경쟁점이 폐업해요.${ri.styleDesc ? ` 경쟁점 성격: ${ri.styleDesc}. 우리 요금이 비싸면 가격 전쟁을, 우리 PC가 좋으면 PC 교체를 더 자주 걸어와요.` : ""} 밀리면 홍보 캠페인으로 며칠 몰아붙이세요 (경쟁점 레벨이 높을수록 비싸요).`;
+      card.append(head, bar, nowRow, pressRow, camp,
+        infoNote("rival-share", "", rules, { cls: "tv2-brief-note" }));
     }
     body.append(card);
   }
@@ -4814,8 +4899,12 @@ function initTycoonV2() {
       // 가게 등급 요금 보너스까지 넣은 실제 시간당 요금 (뮤즈 검수 12-07: 요금 +5%가 안 보임)
       const rankFee = rankFeeMult(state);
       const rate = Math.round(BALANCE.zoneHourlyRate[z.id] * m * rankFee * 10) / 10;
-      const feeTag = rankFee > 1 ? ` (등급 +${Math.round((rankFee - 1) * 100)}%)` : "";
-      line.append(mk("span", null, `${z.name} · 시간당 ${rate}G${feeTag} · 손님 유입 ×${zoneDemand(state, z.id).toFixed(2)}`));
+      const facts = mk("div", "tv2-ops-facts");
+      const dem = zoneDemand(state, z.id);
+      facts.append(mk("b", null, z.name), whyChip(`${rate}G/시간`, "is-key"));
+      if (rankFee > 1) facts.append(whyChip(`등급 ▲${Math.round((rankFee - 1) * 100)}%`, "is-up"));
+      facts.append(whyChip(`유입 ×${dem.toFixed(2)}`, dem < 0.98 ? "is-down" : dem > 1.02 ? "is-up" : ""));
+      line.append(facts);
       const btns = mk("div", "tv2-ops-btns");
       btns.append(
         mkBtn("−", "", () => after(setZonePrice(state, z.id, m - BALANCE.pricing.multStep).ok), m <= BALANCE.pricing.multMin),

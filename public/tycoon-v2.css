@@ -2620,8 +2620,33 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-flow small { font-size: 10px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv2-flow small.is-crowd { opacity: 0.8; }
 .tv2-flow .is-now small { color: var(--ink-primary); font-weight: 600; }
-.tv2-share { height: 8px; border-radius: var(--radius-pill); background: var(--hud-subtle-hover); overflow: hidden; }
-.tv2-share i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--ink-primary); }
+.tv2-share { position: relative; height: 8px; border-radius: var(--radius-pill); background: var(--hud-subtle-hover); }
+.tv2-share i { display: block; height: 100%; max-width: 100%; border-radius: var(--radius-pill); background: var(--ink-primary); }
+.tv2-rival-card .tv2-share { margin-bottom: 14px; }
+.tv2-share-tick { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background: var(--hud-good); }
+.tv2-share-tick.is-par { background: var(--ink-muted); }
+.tv2-share-tick small { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); font-size: 9.5px; color: var(--ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 글 대신 칩: 작은 이름표 + 칩 줄 (사용자 피드백 12-07) */
+.tv2-labeled { align-items: center; }
+.tv2-row-label { min-width: 34px; font-size: 10.5px; font-weight: 700; color: var(--ink-muted); }
+.tv2-labeled.is-soon .tv2-row-label { color: var(--ink-primary); }
+.tv2-labeled .tv2-rank-badge { font-size: 11px; }
+.tv2-rival-status { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.tv2-rival-status b { font-size: 13px; }
+.tv2-rival-pips { display: inline-flex; gap: 3px; }
+.tv2-rival-pips i { width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid var(--ink-primary); background: transparent; }
+.tv2-rival-pips i.is-full { background: var(--ink-primary); }
+.tv2-rival-pips i.is-half { background: linear-gradient(90deg, var(--ink-primary) 50%, transparent 50%); }
+.tv2-ops-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; flex: 1 1 200px; }
+.tv2-ops-facts > b { margin-right: 2px; font-size: 12.5px; }
+.tv2-stat-chip.tv2-fact { gap: 3px; background: var(--hud-subtle); color: var(--ink-muted); font-weight: 600; }
+.tv2-stat-chip.tv2-fact svg { width: 13px; height: 13px; flex: none; }
+.tv2-stat-chip.tv2-fact.is-key { color: var(--ink-primary); }
+.tv2-stat-chip.tv2-fact.is-up { background: var(--hud-good-soft); border-color: rgba(47, 111, 89, 0.2); color: var(--hud-good); }
+.tv2-stat-chip.tv2-fact.is-down { background: var(--hud-bad-soft); border-color: rgba(180, 75, 82, 0.22); color: var(--hud-bad); }
+.tv2-tier-next { align-items: center; }
+.tv2-tier-next > b { font-size: 10.5px; color: var(--ink-primary); margin-right: 2px; }
 
 .tv2-theme-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
 .tv2-theme-row small { width: 100%; font-size: 11px; line-height: 1.45; color: var(--ink-muted); }
