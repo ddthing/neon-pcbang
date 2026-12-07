@@ -2689,6 +2689,9 @@ function drawFallbackChibi2d(ctx, w, h, look) {
  * 작은 2D 캔버스에 3D 봉제인형 치비를 그린다. render(아바타코드, { role, catBoss, dir, pose, t, framing })
  * WebGL 미리보기가 실패해도 2D 폴백 치비를 그려 빈 화면을 방지한다.
  */
+const BUST_FRAME = Object.freeze({ half: 0.88, camX: 0.9, camY: 1.8, lookY: 1.15, yaw: 0.16 });
+const BODY_FRAME = Object.freeze({ half: 0.72, camX: 0.9, camY: 1.1, lookY: 0.5, yaw: 0.28 });
+
 export function createChibiPreview(canvas) {
   previewUsers += 1;
   let alive = true;
@@ -2707,16 +2710,18 @@ export function createChibiPreview(canvas) {
         // 전신은 키 큰 모자·귀가 위로 잘리지 않게 여유를 둔다 (뮤즈 QA5 하: 드레스룸 미리보기 상단 잘림)
         // 모자·긴 귀(토끼)·꾸미기 파츠(헤일로·왕관 등)는 머리 위로 더 솟으므로 위쪽 여백을 더 준다
         const hasCosmetic = Boolean(cosmeticParts?.length || resolvedLook.cosmeticParts?.length);
-        const tallTop = framing !== "bust" && (resolvedLook.hat || resolvedLook.species === "bunny" || hasCosmetic) ? (hasCosmetic ? 0.24 : 0.14) : 0;
-        const half = framing === "bust" ? 0.88 : 1.46 + tallTop;
+        // "body" = 몸통·손 확대 (드레스룸 작은 악세사리 썸네일: 목도리·마이크·텀블러 등)
+        const zoom = framing === "bust" ? BUST_FRAME : framing === "body" ? BODY_FRAME : null;
+        const tallTop = !zoom && (resolvedLook.hat || resolvedLook.species === "bunny" || hasCosmetic) ? (hasCosmetic ? 0.24 : 0.14) : 0;
+        const half = zoom ? zoom.half : 1.46 + tallTop;
         kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
-        kit.cam.position.set(framing === "bust" ? 0.9 : 1.3, framing === "bust" ? 1.8 : 2.1 + tallTop, 6);
-        kit.cam.lookAt(0, framing === "bust" ? 1.15 : 1.1 + tallTop, 0);
+        kit.cam.position.set(zoom ? zoom.camX : 1.3, zoom ? zoom.camY : 2.1 + tallTop, 6);
+        kit.cam.lookAt(0, zoom ? zoom.lookY : 1.1 + tallTop, 0);
         kit.cam.updateProjectionMatrix();
         syncNdsLighting(0.45, 0.78, 0.65, "#FFFFFF", 0.75, 0.71, 0.82);
         const b = kit.batch;
         b.begin();
-        addCharacter(b, resolvedLook, 0, 0, (DIR_YAW[dir] ?? 0) + (framing === "bust" ? 0.16 : 0.28), pose, t, { noShadow: framing === "bust", cosmeticParts });
+        addCharacter(b, resolvedLook, 0, 0, (DIR_YAW[dir] ?? 0) + (zoom ? zoom.yaw : 0.28), pose, t, { noShadow: Boolean(zoom), cosmeticParts });
         b.end();
         kit.gl.render(kit.scene, kit.cam);
         ctx.clearRect(0, 0, canvas.width, canvas.height);

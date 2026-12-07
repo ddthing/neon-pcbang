@@ -489,6 +489,17 @@ function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "do
 
 /** 정면에서 잘 안 보여 뒷모습으로 미리보기하는 꾸미기 파츠 부위 */
 const PART_BACK_SLOTS = new Set(["back", "tail"]);
+/** 손에 드는 악세사리 번호 (마이크·텀블러): 자리 없이 몸통 확대로 찍는다 */
+const HAND_ACCESSORIES = new Set([7, 9]);
+/**
+ * 드레스룸 썸네일 구도: 작은 것은 확대해서 잘 보이게 (사용자 피드백 12-07).
+ * 얼굴(안경 등) = 상반신, 목·몸·손(목도리·앞치마·마이크·텀블러 등) = 몸통 확대, 나머지 = 전신
+ */
+function thumbFraming(slot, accessoryIdx = -1) {
+  if (slot === "face") return "bust";
+  if (slot === "neck" || slot === "body" || HAND_ACCESSORIES.has(accessoryIdx)) return "body";
+  return "full";
+}
 
 const NEIGHBOR_SHOPS = [
   {
@@ -4954,8 +4965,7 @@ function initTycoonV2() {
         // 모자·악세사리도 의상·파츠처럼 그것 하나만 걸친 3D 썸네일 (예전엔 아이콘이었다 · 사용자 피드백 12-07)
         const thumbUrl = isNone ? "" : getCachedChibiDataUrl(
           encodeAvatarCode({ ...wardrobeCfg, headset: isHat ? idx : 0, accessory: isHat ? 0 : idx }),
-          // 얼굴 악세사리(안경 등)는 전신이면 너무 작아 상반신으로 당겨 찍는다
-          { role: "boss", catBoss: false, framing: baseSlotOf(idx) === "face" ? "bust" : "full", w: 96, h: 112, dir: PART_BACK_SLOTS.has(baseSlotOf(idx)) ? "up" : "down", cosmeticParts: [] },
+          { role: "boss", catBoss: false, framing: isHat ? "full" : thumbFraming(baseSlotOf(idx), idx), w: 96, h: 112, dir: PART_BACK_SLOTS.has(baseSlotOf(idx)) ? "up" : "down", cosmeticParts: [] },
         );
         if (thumbUrl) {
           thumb.className = "tv2-dr-thumb is-3d";
@@ -4993,7 +5003,7 @@ function initTycoonV2() {
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d tv2-part-thumb";
         const url = getCachedChibiDataUrl(encodeAvatarCode(wardrobeWithoutConflict(wardrobeCfg, part)), {
-          role: "boss", catBoss: false, framing: "full", w: 96, h: 112,
+          role: "boss", catBoss: false, framing: thumbFraming(part.slot), w: 96, h: 112,
           dir: PART_BACK_SLOTS.has(part.slot) ? "up" : "down", cosmeticParts: [part.id],
         });
         if (url) {

@@ -89,7 +89,7 @@ export function buyCosmeticPart(state, id, species) {
 
 /** 기존 악세사리(아바타 코드 6번째 칸) 번호 → 파츠와 겹치는 자리. 없는 번호(마이크·텀블러 등 손에 드는 것)는 안 겹친다 */
 export const ACCESSORY_PART_SLOT = Object.freeze({
-  1: "face", 2: "face", 3: "neck", 4: "neck", 5: "body", 6: "back", 8: "back",
+  1: "face", 2: "face", 3: "neck", 4: "neck", 5: "back", 6: "back", 8: "back",
   10: "back", 11: "face", 12: "face", 13: "body", 14: "face", 15: "body",
 });
 
