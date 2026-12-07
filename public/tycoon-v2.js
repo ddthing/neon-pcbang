@@ -2845,10 +2845,12 @@ function initTycoonV2() {
       const modeLabels = { timing: "불조절", pour: "붓기", sequence: "3콤보" };
       renderSnackOps(body);
       body.append(infoNote("snack-rev", "실제 매출 ≠ 판매가 × 개수", "조리 PERFECT 140% · 실패 60%, VIP·단골·세트 배율, 알바 자동 서빙 75%가 붙어요. 건별 금액은 서빙할 때 뜨는 「판매 +nG」로 확인하세요."));
+      const laterMenus = [];
       for (const rec of RECIPES) {
-        // 한정 메뉴는 기간 밖에도 카드를 보여 주고(다음에 언제 열리는지), 비밀 레시피만 숨긴다
+        // 쉬는 중인 한정 메뉴는 카드 대신 아래 「다시 열리는 한정 메뉴」 줄로 모은다. 비밀 레시피만 숨긴다
         const limitedOff = Boolean(rec.limited) && !limitedActive(state, rec);
-        if (!limitedOff && !isRecipeAvailable(state, rec)) continue;
+        if (limitedOff) { laterMenus.push(rec); continue; }
+        if (!isRecipeAvailable(state, rec)) continue;
         const lv = state.recipes[rec.id] || 0;
         const cost = recipeUpgradeCost(rec, lv);
         const card = document.createElement("div");
@@ -2879,12 +2881,8 @@ function initTycoonV2() {
             flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
           }
         });
-        if (limitedOff) {
-          btn.disabled = true;
-          btn.textContent = `${limitedLabel(rec).replace(/ 한정$/, "")}에 다시 열려요`;
-        }
         if (rec.limited) {
-          const tag = mk("small", `tv2-menu-limited${limitedOff ? " is-off" : ""}`, limitedOff ? `${limitedLabel(rec)} · 지금은 쉬는 중` : `${limitedLabel(rec)} · 지금 판매 중`);
+          const tag = mk("small", "tv2-menu-limited", `${limitedLabel(rec)} · 지금 판매 중`);
           card.querySelector(".tv2-item-head")?.after(tag);
         }
         // 메뉴 숙련도: 누적 판매로 ★ 단계가 오르고, ★2부터 단골이 알아보는 맛
@@ -2904,6 +2902,20 @@ function initTycoonV2() {
         grid.append(card);
       }
       body.append(grid);
+      if (laterMenus.length) {
+        const box = mk("div", "tv2-menu-later");
+        box.append(mk("strong", null, "다시 열리는 한정 메뉴"));
+        const row = mk("div", "tv2-menu-later-row");
+        for (const rec of laterMenus) {
+          const lv = state.recipes[rec.id] || 0;
+          const chip = mk("span", "tv2-stat-chip tv2-fact");
+          chip.innerHTML = `${iconSVG(rec.cookIcon || "bowl", 1)}`;
+          chip.append(mk("span", null, `${rec.name.replace(/ \(.*\)$/, "")} · ${limitedLabel(rec).replace(/ 한정$/, "")}${lv ? ` · Lv.${lv}` : ""}`));
+          row.append(chip);
+        }
+        box.append(row);
+        body.append(box);
+      }
     } else if (activeTab === "staff") {
       setIconLabel(title, "staff", "아르바이트 채용", 1);
       ensureStaffRoster(state);

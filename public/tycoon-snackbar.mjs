@@ -14,6 +14,10 @@ export const RECIPE_CATEGORY = {
   iced_tea: "drink", eolbaksa: "drink", ashatchu: "drink", energy_drink: "drink", iced_americano: "drink",
   bungeoppang: "dessert", seasonal_special: "dessert", winter_hotteok: "dessert",
   summer_bingsu: "dessert", winter_odeng: "noodle", cheer_chicken: "noodle", cheer_ade: "drink",
+  spring_strawberry_latte: "drink", spring_egg_sandwich: "dessert",
+  summer_bibim_ramen: "noodle", summer_watermelon: "dessert",
+  autumn_goguma: "dessert", autumn_hoppang: "dessert",
+  rain_kimchijeon: "noodle", heat_naengmyeon: "noodle", heat_sikhye: "drink",
 };
 export const CATEGORY_LABELS = { noodle: "면·밥", drink: "음료", dessert: "디저트 (당일 폐기)" };
 

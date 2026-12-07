@@ -367,6 +367,70 @@ export const RECIPES = [
     cookMode: "pour", cookIcon: "tea", cookHint: "두 번째 층 황금 라인에 맞춰 떼세요!",
     cookSpeed: 0.66, perfectRange: [71, 84], goodRange: [55, 92],
   },
+  // ── 계절 한정 메뉴 (매점 확장 ②): 그 계절(7일) 내내, 비·무더위 메뉴는 그 날씨인 날에만 ──
+  {
+    id: "spring_strawberry_latte", name: "딸기라떼 (봄 한정)", unlockCost: 600, basePrice: 44, baseExp: 19,
+    limited: { season: "spring", label: "봄" },
+    desc: "벚꽃 철에 찾는 분홍빛 딸기 우유",
+    cookMode: "pour", cookIcon: "berry", cookHint: "딸기청 위로 우유를 황금 라인에 맞춰 떼세요!",
+    cookSpeed: 0.62, perfectRange: [71, 84], goodRange: [55, 92],
+  },
+  {
+    id: "spring_egg_sandwich", name: "달걀 샌드위치 (봄 한정)", unlockCost: 620, basePrice: 46, baseExp: 20,
+    limited: { season: "spring", label: "봄" },
+    desc: "나들이 가방에 넣어 가는 폭신한 에그 샌드",
+    cookMode: "sequence", cookIcon: "plate", cookHint: "빵·달걀·자르기 순서대로 톡톡!",
+    cookSteps: [["plate", "식빵"], ["pudding", "달걀"], ["mix", "반 자르기"]], cookTimeLimit: 8,
+  },
+  {
+    id: "summer_bibim_ramen", name: "비빔 컵라면 (여름 한정)", unlockCost: 660, basePrice: 48, baseExp: 21,
+    limited: { season: "summer", label: "여름" },
+    desc: "찬물에 헹궈 새콤달콤하게 비비는 여름 라면",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "면이 꼬들해지는 순간에 물을 버리세요!",
+    cookSpeed: 0.9, perfectRange: [39, 61], goodRange: [27, 73],
+  },
+  {
+    id: "summer_watermelon", name: "수박화채 컵 (여름 한정)", unlockCost: 680, basePrice: 52, baseExp: 22,
+    limited: { season: "summer", label: "여름" },
+    desc: "얼음 동동 사이다에 수박을 띄운 컵 화채",
+    cookMode: "sequence", cookIcon: "ice", cookHint: "얼음·수박·사이다 순서대로 담으세요!",
+    cookSteps: [["ice", "얼음"], ["berry", "수박"], ["drop", "사이다"]], cookTimeLimit: 8,
+  },
+  {
+    id: "autumn_goguma", name: "군고구마 (가을 한정)", unlockCost: 580, basePrice: 42, baseExp: 18,
+    limited: { season: "autumn", label: "가을" },
+    desc: "호호 불어 먹는 달달한 군고구마",
+    cookMode: "timing", cookIcon: "fire", cookHint: "껍질이 노릇해지는 순간에 꺼내세요!",
+    cookSpeed: 0.85, perfectRange: [40, 60], goodRange: [28, 72],
+  },
+  {
+    id: "autumn_hoppang", name: "호빵 (가을 한정)", unlockCost: 560, basePrice: 40, baseExp: 18,
+    limited: { season: "autumn", label: "가을" },
+    desc: "찜기에서 막 꺼낸 단팥·야채 호빵",
+    cookMode: "timing", cookIcon: "pudding", cookHint: "김이 폴폴 오르는 순간에 꺼내세요!",
+    cookSpeed: 0.85, perfectRange: [40, 60], goodRange: [28, 72],
+  },
+  {
+    id: "rain_kimchijeon", name: "김치전 (비 오는 날 한정)", unlockCost: 720, basePrice: 54, baseExp: 23,
+    limited: { event: "rainy_day", label: "비 오는 날" },
+    desc: "빗소리 들리는 날 꼭 생각나는 바삭한 김치전",
+    cookMode: "timing", cookIcon: "pan", cookHint: "가장자리가 바삭해지는 순간에 뒤집으세요!",
+    cookSpeed: 0.95, perfectRange: [40, 60], goodRange: [28, 72],
+  },
+  {
+    id: "heat_naengmyeon", name: "물냉면 컵 (무더위 날 한정)", unlockCost: 760, basePrice: 56, baseExp: 24,
+    limited: { event: "hot_day", label: "무더위 날" },
+    desc: "살얼음 동동 뜬 육수에 말아 주는 컵 냉면",
+    cookMode: "pour", cookIcon: "ice", cookHint: "살얼음 육수를 황금 라인에 맞춰 떼세요!",
+    cookSpeed: 0.64, perfectRange: [72, 84], goodRange: [56, 92],
+  },
+  {
+    id: "heat_sikhye", name: "식혜 (무더위 날 한정)", unlockCost: 600, basePrice: 42, baseExp: 19,
+    limited: { event: "hot_day", label: "무더위 날" },
+    desc: "밥알 동동, 시원하게 들이켜는 살얼음 식혜",
+    cookMode: "pour", cookIcon: "tea", cookHint: "식혜를 황금 라인에 맞춰 떼세요!",
+    cookSpeed: 0.6, perfectRange: [70, 84], goodRange: [54, 92],
+  },
 ];
 
 export function isRecipeAvailable(state, def) {
