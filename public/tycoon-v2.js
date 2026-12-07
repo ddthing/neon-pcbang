@@ -1147,7 +1147,6 @@ function initTycoonV2() {
     if (!guideEl) {
       guideEl = document.createElement("aside");
       guideEl.className = "tv2-card tv2-guide";
-      guideEl.setAttribute("role", "status");
       guideEl.setAttribute("aria-live", "polite");
       document.getElementById("tycoon-v2-root")?.append(guideEl);
     }
@@ -1897,6 +1896,8 @@ function initTycoonV2() {
     openSheet(btn.dataset.tab);
   }
 
+  let sheetOpener = null;
+  const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   function openSheet(tabId) {
     furnChipClose?.();
     exitBuildMode();
@@ -1919,10 +1920,12 @@ function initTycoonV2() {
         renderHud();
       }
     }
+    const wasOpen = Boolean(activeTab);
+    if (!wasOpen) sheetOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     activeTab = tabId;
     document.getElementById("tv2-sheet-settings").hidden = tabId === "settings";
     document.querySelectorAll("[data-tab]").forEach((t) => {
-      t.setAttribute("aria-selected", String(t.dataset.tab === tabId || tabGroupOf(t).includes(tabId)));
+      t.setAttribute("aria-pressed", String(t.dataset.tab === tabId || tabGroupOf(t).includes(tabId)));
     });
     const sheet = document.getElementById("tv2-sheet");
     if (sheet) {
@@ -1936,13 +1939,33 @@ function initTycoonV2() {
     // 탭을 바꿔 열 때는 항상 맨 위에서 시작
     const sheetBody = document.getElementById("tv2-sheet-body");
     if (sheetBody) sheetBody.scrollTop = 0;
+    // 키보드·스크린리더: 새로 열 때 포커스를 시트로 옮긴다 (탭만 바꿀 때는 누른 버튼에 그대로 둔다)
+    if (!wasOpen && sheet && !sheet.contains(document.activeElement)) sheet.focus({ preventScroll: true });
+  }
+
+  /** 시트가 열려 있는 동안 Tab 은 시트와 하단 메뉴 안에서만 돈다 (뒤쪽 화면으로 새지 않게) */
+  function trapSheetFocus(e) {
+    if (e.key !== "Tab" || !activeTab) return;
+    const sheet = document.getElementById("tv2-sheet");
+    if (!sheet || sheet.hidden) return;
+    const dock = document.querySelector(".tv2-dock");
+    const list = [...sheet.querySelectorAll(FOCUSABLE), ...(dock ? dock.querySelectorAll(FOCUSABLE) : [])].filter((el) => el.offsetParent !== null);
+    if (!list.length) { e.preventDefault(); sheet.focus({ preventScroll: true }); return; }
+    const first = list[0], last = list[list.length - 1], cur = document.activeElement;
+    const inside = sheet.contains(cur) || Boolean(dock?.contains(cur));
+    if (e.shiftKey && (cur === first || cur === sheet || !inside)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (cur === last || !inside)) { e.preventDefault(); first.focus(); }
   }
 
   function closeSheet() {
     idleChibi?.stop();
+    const opener = sheetOpener;
+    sheetOpener = null;
+    // 시트 안에 있던 포커스는 연 버튼으로 돌려준다
+    if (opener?.isConnected && document.getElementById("tv2-sheet")?.contains(document.activeElement)) opener.focus({ preventScroll: true });
     activeTab = null;
     lastSheetView = "";
-    document.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-selected", "false"));
+    document.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-pressed", "false"));
     idleChibi?.stop();
     const sheet = document.getElementById("tv2-sheet");
     if (sheet) {
@@ -4850,7 +4873,8 @@ function initTycoonV2() {
 
     const tabs = document.createElement("div");
     tabs.className = "tv2-dr-tabs";
-    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", "꾸미기 종류");
     for (const c of DRESSROOM_CATS) {
       const ch = document.createElement("button");
       ch.type = "button";
@@ -6855,6 +6879,7 @@ function initTycoonV2() {
   });
   document.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => onDockTab(t)));
   document.getElementById("tv2-sheet-close")?.addEventListener("click", closeSheet);
+  document.addEventListener("keydown", trapSheetFocus);
 
   document.getElementById("tv2-dlg-close")?.addEventListener("click", closeDialogue);
   document.getElementById("tv2-peak")?.addEventListener("click", () => { openSheet("stats"); playChime("tap"); });

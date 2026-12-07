@@ -4,7 +4,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
-import { tycoonApi, memberHash, RANKING_SQL, RATE_LIMITS } from "../lib/cafe-tycoon.mjs";
+import { tycoonApi, memberHash, RANKING_SQL, RATE_LIMITS, clampRankProgress, RANK_GUARD } from "../lib/cafe-tycoon.mjs";
+import { TITLE_IDS } from "../lib/tycoon-title-ids.mjs";
+import { clientIpKey, readTextCapped, applySecurityHeaders as applyHeaders } from "../lib/security-headers.mjs";
+import { ARCADE_SUBMIT_MAX } from "../lib/cafe-arcade.mjs";
+import { LINK as LINK_CFG } from "../lib/cafe-tycoon.mjs";
+import { TITLES, TITLE_LADDER } from "../public/tycoon-achievements.mjs";
 import { pvpArena } from "../lib/cafe-pvp.mjs";
 import { arcadeLeaderboard } from "../lib/cafe-arcade.mjs";
 import { gate, clearUserInviteSession } from "../lib/invite-gate.ts";
@@ -131,7 +136,7 @@ test("tycoonApi ranking privacy, storeId spoof isolation, save response strippin
   const memberB = randomUUID();
 
   const stateA = createCleanState({ shopName: "A가게", ownerName: "알파" });
-  stateA.equippedTitle = "VIP";
+  stateA.equippedTitle = "라면 마스터";
   stateA.totalEarned = 8000;
   const jsonA = serializeSave(stateA);
   const storeIdA = JSON.parse(jsonA).storeId;
@@ -182,7 +187,7 @@ test("tycoonApi ranking privacy, storeId spoof isolation, save response strippin
   const rankA = await postTycoon(db, { member: memberA, action: "rankings" }, { now: 2200, ip: "1.1.1.1" });
   assert.equal(rankA.status, 200);
   assert.equal(rankA.body.rankings[0].isMine, true);
-  assert.equal(rankA.body.rankings[0].equipped_title, "VIP");
+  assert.equal(rankA.body.rankings[0].equipped_title, "라면 마스터");
   assert.equal(rankA.body.rankings[1].isMine, false);
 
   const loadB = await postTycoon(db, { member: memberB, action: "load" }, { now: 2300, ip: "2.2.2.2" });
@@ -213,7 +218,7 @@ test("tycoonApi enforces economy sanity caps against inflated totals/levels/days
     stateJson: JSON.stringify({ version: 3, day: 1, level: 1, totalEarned: 999_999_999 }),
   }, { now: 1000, ip: "3.3.3.3" });
   assert.equal(day1.status, 200);
-  assert.equal(day1.body.saved.totalEarned, 50_000);
+  assert.equal(day1.body.saved.totalEarned, 20_000); // 1일차 첫 저장: 하루치 상한
 
   // Mismatched top-level payload trying to exceed stateJson values
   const mismatch = await postTycoon(db, {
@@ -605,4 +610,124 @@ test("boot CSS bundle minimized, lazy arcade style loader ordered properly, and 
   const z3 = zonesWithPartitions(st);
   assert.notEqual(z3, z2);
   assert.ok(z3.size >= 1);
+});
+
+test("ranking guard: a fresh store cannot jump to day 99999 with huge earnings, and progress is bounded by real elapsed time", async () => {
+  const { sqlite, db } = makeSqliteDb();
+  applyMigrations(sqlite);
+  const member = randomUUID();
+  const t0 = 1_800_000_000_000;
+  const save = (over, now) => postTycoon(db, {
+    member, action: "save", shopName: "뻥튀기", ownerName: "테스트", level: 5, ...over,
+    stateJson: JSON.stringify({ version: 3, level: 5, day: over.day, totalEarned: over.totalEarned, equippedTitle: over.title ?? "" }),
+  }, { now, ip: "9.9.9.9" });
+
+  // 첫 저장에 99999일차·9억 G → 첫 저장 허용치(30일 남짓)까지만
+  const first = await save({ day: 99_999, totalEarned: 999_999_999 }, t0);
+  assert.equal(first.status, 200);
+  assert.ok(first.body.saved.day <= 2 + RANK_GUARD.firstSaveDays, `day ${first.body.saved.day}`);
+  assert.ok(first.body.saved.totalEarned <= (first.body.saved.day + 1) * RANK_GUARD.earnPerDayMax);
+
+  // 10초 뒤 다시 크게 부풀려도 흐른 시간만큼(하루 남짓)만 오른다
+  const second = await save({ day: 99_999, totalEarned: 999_999_999 }, t0 + 10_000);
+  assert.ok(second.body.saved.day <= first.body.saved.day + 2);
+  assert.ok(second.body.saved.totalEarned <= first.body.saved.totalEarned + 3 * RANK_GUARD.earnPerDayMax);
+
+  // 정상 진행(196초에 하루, 하루 3,000G)은 그대로 통과한다
+  const legit = randomUUID();
+  let now = t0;
+  for (let day = 1; day <= 6; day++) {
+    const r = await postTycoon(db, { member: legit, action: "save", shopName: "정직", ownerName: "테스트", level: 2, day, totalEarned: day * 3000,
+      stateJson: JSON.stringify({ version: 3, level: 2, day, totalEarned: day * 3000 }) }, { now, ip: "8.8.8.8" });
+    assert.equal(r.body.saved.day, day);
+    assert.equal(r.body.saved.totalEarned, day * 3000);
+    now += 196_000;
+  }
+  sqlite.close();
+});
+
+test("ranking guard: clampRankProgress treats a lower total as a new store and never returns more than time allows", () => {
+  const prev = { day: 40, total_earned: 120_000, updated_at: 1_000_000 };
+  // 3배속 하루(약 65초) 뒤 41일차 +5,000G: 통과
+  assert.deepEqual(clampRankProgress({ day: 41, totalEarned: 125_000 }, prev, 1_000_000 + 65_000), { day: 41, totalEarned: 125_000 });
+  // 같은 시각에 1,000일 점프: 잘림
+  const jump = clampRankProgress({ day: 1040, totalEarned: 90_000_000 }, prev, 1_000_000 + 1000);
+  assert.ok(jump.day <= 42 && jump.totalEarned <= 120_000 + 3 * RANK_GUARD.earnPerDayMax);
+  // 새 매장(누적이 줄어듦): 1일차·0G 기준으로 다시
+  const fresh = clampRankProgress({ day: 1, totalEarned: 119_999 }, prev, 1_000_000 + 1000);
+  assert.equal(fresh.day, 1);
+  assert.ok(fresh.totalEarned <= RANK_GUARD.earnPerDayMax);
+  // 오프라인으로 하루(실시간) 놀다 온 저장은 그만큼 허용
+  const offline = clampRankProgress({ day: 300, totalEarned: 900_000 }, prev, 1_000_000 + 86_400_000);
+  assert.deepEqual(offline, { day: 300, totalEarned: 900_000 });
+});
+
+test("ranking guard: only real game titles reach the ranking board, and the server list matches the game's", async () => {
+  assert.deepEqual([...TITLE_IDS].sort(), [...new Set([...TITLES.map((t) => t.id), ...TITLE_LADDER.map((t) => t.id)])].sort());
+  const { sqlite, db } = makeSqliteDb();
+  applyMigrations(sqlite);
+  const titleOf = async (title, raw = null) => {
+    const member = randomUUID();
+    const stateJson = raw ?? JSON.stringify({ version: 3, level: 1, day: 1, totalEarned: 0, equippedTitle: title });
+    const r = await postTycoon(db, { member, action: "save", shopName: "칭호", ownerName: "테스트", level: 1, day: 1, totalEarned: 0, stateJson }, { now: 5000, ip: `7.7.7.${Math.floor(Math.random() * 200)}` });
+    assert.equal(r.status, 200);
+    return sqlite.prepare("SELECT equipped_title AS t FROM cafe_tycoon_saves WHERE member_id = ?").get(await memberHash(member)).t;
+  };
+  assert.equal(await titleOf("라면 마스터"), "라면 마스터");
+  assert.equal(await titleOf("운영자"), "");
+  assert.equal(await titleOf("2026년 12월 시즌 1위!"), "");
+  // 정식 전환 전에는 베타 졸업생을 달 수 없다
+  assert.equal(await titleOf("베타 졸업생"), "");
+  // \\u 이스케이프로 얼리 테스터 검사를 피해 가던 경로 (명단에 없는 기기)
+  const escaped = `{"version":3,"level":1,"day":1,"totalEarned":0,"equippedTitle":"\\uc5bc\\ub9ac \\ud14c\\uc2a4\\ud130"}`;
+  assert.equal(JSON.parse(escaped).equippedTitle, "얼리 테스터");
+  assert.equal(await titleOf(null, escaped), "");
+  sqlite.close();
+});
+
+test("hardening 2: IPv6 addresses are limited per /64, HSTS is set, oversized bodies are refused before reading", async () => {
+  const ipOf = (ip) => clientIpKey(new Request("https://x.test/", { headers: { "CF-Connecting-IP": ip } }));
+  assert.equal(ipOf("203.0.113.9"), "203.0.113.9");
+  assert.equal(ipOf("2001:db8:12:34:aaaa:bbbb:cccc:dddd"), ipOf("2001:0db8:0012:0034::1"));
+  assert.notEqual(ipOf("2001:db8:12:34::1"), ipOf("2001:db8:12:35::1"));
+  assert.equal(ipOf("2001:db8::1"), ipOf("2001:db8:0:0:ffff::2"));
+  assert.equal(clientIpKey(new Request("https://x.test/")), "unknown");
+
+  const withHeaders = applyHeaders(new Response("ok"));
+  assert.match(withHeaders.headers.get("Strict-Transport-Security") || "", /max-age=\d{7,}/);
+
+  let read = false;
+  const big = { headers: new Headers({ "Content-Length": "999999" }), text: async () => { read = true; return ""; } };
+  assert.equal(await readTextCapped(big, 2048), null);
+  assert.equal(read, false, "body is not read when Content-Length is already too large");
+  assert.equal(await readTextCapped(new Request("https://x.test/", { method: "POST", body: "x".repeat(3000) }), 2048), null);
+  assert.equal(await readTextCapped(new Request("https://x.test/", { method: "POST", body: "{}" }), 2048), "{}");
+});
+
+test("hardening 2: arcade score submits are rate limited per address, listing is not", async () => {
+  const { sqlite, db } = makeSqliteDb();
+  applyMigrations(sqlite);
+  const call = (body, ip) => arcadeLeaderboard(new Request("https://motoongpc.com/api/arcade", {
+    method: "POST", headers: { "CF-Connecting-IP": ip, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }), db, 50_000);
+  let last = 200;
+  for (let i = 0; i < ARCADE_SUBMIT_MAX + 1; i++) last = (await call({ game: "tetris", action: "submit", member: randomUUID(), score: 10 + i }, "2001:db8:1:2::" + (i + 1).toString(16))).status;
+  assert.equal(last, 429, "the same /64 cannot keep submitting with fresh device ids");
+  assert.equal((await call({ game: "tetris", action: "list" }, "2001:db8:1:2::1")).status, 200);
+  assert.equal((await call({ game: "tetris", action: "submit", member: randomUUID(), score: 5 }, "198.51.100.7")).status, 200);
+  const rows = sqlite.prepare("SELECT COUNT(*) AS n FROM cafe_leaderboard").get().n;
+  assert.equal(rows, ARCADE_SUBMIT_MAX + 1);
+  sqlite.close();
+});
+
+test("hardening 2: device-link guessing hits a global ceiling even when every guess comes from a new address", async () => {
+  const { sqlite, db } = makeSqliteDb();
+  applyMigrations(sqlite);
+  let blockedAt = -1;
+  for (let i = 0; i < LINK_CFG.globalMaxFails + 5; i++) {
+    const r = await postTycoon(db, { member: randomUUID(), action: "link-use", code: "ABCDEF".replace("A", "23456789"[i % 8]) }, { now: 9000 + i, ip: `10.${(i >> 8) & 255}.${i & 255}.9` });
+    if (r.body.error === "blocked") { blockedAt = i; break; }
+  }
+  assert.ok(blockedAt >= LINK_CFG.globalMaxFails - 1 && blockedAt <= LINK_CFG.globalMaxFails + 1, `blocked at ${blockedAt}`);
+  sqlite.close();
 });

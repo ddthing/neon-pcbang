@@ -8,6 +8,7 @@ import {
   sendFeedbackArrivalNotifications,
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
+import { clientIpKey } from "./security-headers.mjs";
 import {
   FEEDBACK_STATUSES,
   feedbackCategoryLabel,
@@ -53,9 +54,16 @@ function secureRandomHex() {
     (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
+// 양식 토큰은 쓰임새별로 묶는다: 공개 초대 페이지에서 받은 토큰을 관리자 요청에 쓸 수 없다.
+type FormPurpose = "invite" | "login" | "admin";
+const formPurposeOf = (path: string): FormPurpose =>
+  path === "/auth/redeem" ? "invite" : path === "/auth/admin-login" ? "login" : "admin";
+const formTokenHash = (purpose: FormPurpose, token: string) => digest("form:" + purpose + ":" + token);
+
 async function pageWithForm(
   db: DB, title: string, html: string, status = 200,
   render: (title: string, body: string, status: number) => Response = page,
+  purpose: FormPurpose = "admin",
 ) {
   const now = Date.now();
   const token = secureRandomHex();
@@ -63,7 +71,7 @@ async function pageWithForm(
   // A cross-origin attacker cannot read the HTML containing the token.
   await db.prepare("DELETE FROM invite_form_tokens WHERE expires_at <= ?").bind(now).run();
   await db.prepare("INSERT INTO invite_form_tokens (token_hash, expires_at) VALUES (?, ?)")
-    .bind(await digest(token), now + 30 * 60_000).run();
+    .bind(await formTokenHash(purpose, token), now + 30 * 60_000).run();
   const safeHtml = html.replace(/(<form\b[^>]*>)/gi,
     '$1<input type="hidden" name="csrf" value="' + token + '">');
   return render(title, safeHtml, status);
@@ -238,7 +246,7 @@ async function accessMode(db: DB): Promise<"invite" | "public"> {
   return mode;
 }
 type FormResult = { params: URLSearchParams; error?: never } | { params?: never; error: string };
-async function form(request: Request, db: DB): Promise<FormResult> {
+async function form(request: Request, db: DB, purpose: FormPurpose): Promise<FormResult> {
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/x-www-form-urlencoded")) {
     return { error: "CONTENT_TYPE" };
   }
@@ -248,7 +256,7 @@ async function form(request: Request, db: DB): Promise<FormResult> {
   const token = params.get("csrf") || "";
   if (!/^[a-f0-9]{64}$/.test(token)) return { error: "FORM_TOKEN" };
   const used = await db.prepare("DELETE FROM invite_form_tokens WHERE token_hash = ? AND expires_at > ?")
-    .bind(await digest(token), Date.now()).run();
+    .bind(await formTokenHash(purpose, token), Date.now()).run();
   if (!used.meta.changes) return { error: "FORM_TOKEN" };
   params.delete("csrf");
   return { params };
@@ -290,13 +298,13 @@ async function invitePage(db: DB, message = "", status = 200) {
         <button type="submit">입장하기 <span aria-hidden="true">→</span></button>
       </form>
       <p class="entry-note">코드가 없다면 초대해 준 분께 받아 주세요. 한 번 입장한 기기는 다음부터 바로 들어와요.</p>
-    </section>`, status, entryDocument);
+    </section>`, status, entryDocument, "invite");
 }
 async function adminLogin(db: DB, message = "") {
   return pageWithForm(db, "관리자 로그인", `<p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>관리자 로그인</h1>
   ${message ? `<p class="error">${esc(message)}</p>` : ""}
   <form method="post" action="/auth/admin-login"><label for="password">관리자 비밀번호</label><input type="password" id="password" name="password" maxlength="256" required autocomplete="current-password"><p style="margin-top:14px"><button>로그인</button></p></form>
-  <p><a href="/invite">초대코드 입력으로 돌아가기</a></p>`);
+  <p><a href="/invite">초대코드 입력으로 돌아가기</a></p>`, 200, page, "login");
 }
 async function currentSession(db: DB, request: Request, precomputed?: { token: string; hash: string }) {
   const token = precomputed ? precomputed.token : getCookie(request);
@@ -535,7 +543,7 @@ function renderFeedbackSection(
       : "";
     const isQuota429 = !nInfo.sent && (Number(nInfo.status) === 429 || Number(nInfo.code) === 42908);
     const quotaWarn = isQuota429
-      ? `<p class="fb-ntfy-warn"><strong>왜 안 왔나요?</strong> <code>ntfy.sh</code> 무료 공용 서버는 IP당 하루 250건으로 제한되어, Cloudflare Workers 공유 발신 IP의 일일 한도(<code>42908</code>)가 먼저 소진되면 알림이 거절됩니다.<br>해결: ① 아래에 유료 ntfy 토큰 또는 개인 ntfy 서버(<code>https://...</code>)를 입력하거나, ② 무료 <strong>텔레그램 도착 알림</strong>(봇 토큰 + 채팅 ID)을 연결해 주세요. (어느 방식이든 건의 본문·이메일은 보내지 않고 도착 여부만 알립니다.)</p>`
+      ? `<p class="fb-ntfy-warn"><strong>왜 안 왔나요?</strong> <code>ntfy.sh</code> 무료 공용 서버는 IP당 하루 250건으로 제한되어, Cloudflare Workers 공유 발신 IP의 일일 한도(<code>42908</code>)가 먼저 소진되면 알림이 거절됩니다.<br>해결: ① 아래에 유료 ntfy 토큰 또는 개인 ntfy 서버(<code>https://...</code>)를 입력하거나, ② 무료 <strong>텔레그램 도착 알림</strong>(봇 토큰 + 채팅 ID)을 연결해 주세요. (어느 방식이든 알림에는 분류와 건의 앞 40자 미리보기만 실리고, 가게 이름·기기 정보·이메일은 보내지 않습니다.)</p>`
       : "";
     diagHtml = `<div class="fb-ntfy-diag"><strong>최근 알림 진단</strong> (${fbEsc(kindText)} · ${fbEsc(atText)})<br><strong>ntfy</strong>: ${fbEsc(nStatus)}${tLine}</div>${quotaWarn}`;
   }
@@ -764,7 +772,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
 }
 
 async function rateLimit(db: DB, request: Request, success: boolean, scope = "admin-login", limit = 5) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ip = clientIpKey(request);
   const key = await digest(scope + ":" + ip);
   if (success) {
     await db.prepare("DELETE FROM invite_login_attempts WHERE id = ?").bind(key).run();
@@ -782,7 +790,7 @@ async function rateLimit(db: DB, request: Request, success: boolean, scope = "ad
   return (record?.count ?? 0) >= limit;
 }
 async function blockedLogin(db: DB, request: Request, scope = "admin-login", limit = 5) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ip = clientIpKey(request);
   const key = await digest(scope + ":" + ip);
   const record = await db.prepare("SELECT count, reset_at FROM invite_login_attempts WHERE id = ?")
     .bind(key).first<{ count: number; reset_at: number }>();
@@ -882,7 +890,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
     if (path === "/invite-admin.js") return admin ? null : new Response("Forbidden", { status: 403 });
     if (path.startsWith("/auth/")) {
       if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-      const parsed = await form(request, db);
+      const parsed = await form(request, db, formPurposeOf(path));
       if (!parsed.params) {
         if (path === "/auth/redeem") {
           return invitePage(db, "입장 요청을 확인하지 못했어요. 초대코드를 다시 입력해 주세요.", 403);

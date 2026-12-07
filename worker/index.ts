@@ -7,7 +7,19 @@ import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 export { applySecurityHeaders, MAIN_HTML_CSP };
 
 const worker = {
+  // 처리 중 예외가 나도 보안 헤더가 붙은 응답을 돌려준다 (플랫폼 기본 오류 화면에는 헤더가 없다)
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    try {
+      return await serve(request, env, ctx);
+    } catch (err) {
+      console.error("Worker error", err instanceof Error ? err.message : "err");
+      return applySecurityHeaders(new Response("Server error", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } }));
+    }
+  },
+};
+
+async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+  {
     const access = await gate(request, env);
     if (access) return applySecurityHeaders(access);
     // When Worker-first static asset routing is enabled, explicitly forward assets.
@@ -69,7 +81,7 @@ const worker = {
     }
     const isHtml = (response.headers.get("Content-Type") || "").toLowerCase().includes("text/html");
     return applySecurityHeaders(response, { isHtml });
-  },
-};
+  }
+}
 
 export default worker;

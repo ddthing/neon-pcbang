@@ -35,7 +35,7 @@
   <title>길모퉁이 PC방 타이쿤 · 코지 로우폴리 3D 경영 게임</title>
 </head>
 <body class="cafe-fullscreen tycoon-v2-mode">
-  <div id="tycoon-v2-root" class="is-pregame">
+  <div id="tycoon-v2-root" class="is-pregame" role="main">
     <canvas id="tycoon-v2-canvas" aria-label="길모퉁이 PC방 타이쿤 게임 화면"></canvas>
     <div class="tv2-fx-layer" id="tv2-fx-layer" aria-hidden="true"></div>
     <div class="tv2-card tv2-webgl-fallback" id="tv2-webgl-fallback" role="alert" hidden>
@@ -124,14 +124,14 @@
 
     <nav class="tv2-card tv2-dock" aria-label="타이쿤 핵심 관리 메뉴">
       <!-- 하단 5탭 (뮤즈 4차 검수 · 사용자 승인 12-06): 가게(배치·경영) · 매점 · 직원 · 꾸미기 · 게시판(이웃·랭킹·업적) -->
-      <button class="tv2-tab" type="button" data-tab="build" data-group="build stats" aria-selected="false"><i class="lp-icon" data-icon="build" data-s="1"></i><span>가게</span></button>
-      <button class="tv2-tab" type="button" data-tab="menu" data-group="menu" aria-selected="false"><i class="lp-icon" data-icon="menu" data-s="1"></i><span>매점</span></button>
-      <button class="tv2-tab" type="button" data-tab="staff" data-group="staff" aria-selected="false"><i class="lp-icon" data-icon="staff" data-s="1"></i><span>직원</span></button>
-      <button class="tv2-tab" type="button" data-tab="wardrobe" data-group="wardrobe" aria-selected="false"><i class="lp-icon" data-icon="wardrobe" data-s="1"></i><span>꾸미기</span></button>
-      <button class="tv2-tab" type="button" data-tab="board" data-group="board achv" aria-selected="false"><i class="lp-icon" data-icon="achv" data-s="1"></i><span>게시판</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
+      <button class="tv2-tab" type="button" data-tab="build" data-group="build stats" aria-pressed="false"><i class="lp-icon" data-icon="build" data-s="1"></i><span>가게</span></button>
+      <button class="tv2-tab" type="button" data-tab="menu" data-group="menu" aria-pressed="false"><i class="lp-icon" data-icon="menu" data-s="1"></i><span>매점</span></button>
+      <button class="tv2-tab" type="button" data-tab="staff" data-group="staff" aria-pressed="false"><i class="lp-icon" data-icon="staff" data-s="1"></i><span>직원</span></button>
+      <button class="tv2-tab" type="button" data-tab="wardrobe" data-group="wardrobe" aria-pressed="false"><i class="lp-icon" data-icon="wardrobe" data-s="1"></i><span>꾸미기</span></button>
+      <button class="tv2-tab" type="button" data-tab="board" data-group="board achv" aria-pressed="false"><i class="lp-icon" data-icon="achv" data-s="1"></i><span>게시판</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
     </nav>
 
-    <section class="tv2-card tv2-sheet" id="tv2-sheet" hidden>
+    <section class="tv2-card tv2-sheet" id="tv2-sheet" role="dialog" aria-labelledby="tv2-sheet-title" tabindex="-1" hidden>
       <div class="tv2-sheet-head">
         <h2 id="tv2-sheet-title">관리</h2>
         <div class="tv2-sheet-actions">
