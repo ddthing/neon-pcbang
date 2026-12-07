@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCleanState, serviceZonePcs, zoneServiceCost, upgradeZonePcs} from "../public/tycoon-engine.mjs";
-import { rollDailyEvent } from "../public/tycoon-events.mjs";
+import { rollDailyEvent, triggerCrisisEvent } from "../public/tycoon-events.mjs";
 import { runLong } from "../scripts/sim-balance.mjs";
 import { computeFixedCosts } from "../public/tycoon-economy.mjs";
 import { SCALING, rankTierOf, addWear, wearRatio, wearBluescreenMult, isFreshGear, rankFeeMult, scalingSummary } from "../public/tycoon-scaling.mjs";
@@ -71,6 +71,21 @@ test("회선 장애·정전은 한 번 겪으면 사흘은 다시 오지 않는�
   s.day = 14;
   rollDailyEvent(s, () => hit);
   assert.equal(s.event?.id, "blackout");
+});
+
+test("강제로 낸 정전도 3일 쉼을 시작한다 (뮤즈 12-07: 24일차 정전 → 27일차 재발)", () => {
+  const s = atRank("hotspot");
+  s.day = 24;
+  s.eventsMeta.lastPowerDay = 0;
+  assert.equal(triggerCrisisEvent(s, "blackout").ok, true);
+  assert.equal(s.eventsMeta.lastPowerDay, 24);
+  for (const day of [25, 26, 27]) {
+    s.day = day;
+    for (let r = 0; r < 1; r += 0.01) {
+      rollDailyEvent(s, () => r);
+      assert.ok(!["blackout", "outage"].includes(s.event?.id), `day ${day} r ${r}`);
+    }
+  }
 });
 
 test("보통 플레이(75% 대응 + 알바)도 동네 명소에서 문 닫지 않고 흑자를 낸다", () => {

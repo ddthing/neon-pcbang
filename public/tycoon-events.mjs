@@ -167,6 +167,11 @@ export function triggerCrisisEvent(state, id, opts = {}) {
   if (id === "blackout") {
     state.blackout = true;
   }
+  // 강제로 낸 정전·회선 장애도 「며칠 쉼」을 시작한다 (뮤즈 12-07: 24일차 정전 뒤 27일차 재발)
+  if (id === "outage" || id === "blackout") {
+    const meta = state.eventsMeta || (state.eventsMeta = freshEventsMeta());
+    meta.lastPowerDay = state.day;
+  }
   state.event = {
     id,
     day: state.day,

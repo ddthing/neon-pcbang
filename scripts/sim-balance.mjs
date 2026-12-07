@@ -157,7 +157,7 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
  *       "mid" = 보통 플레이 (75% 처리·5초 반응 + 알바 고용) — 실제 테스터 손놀림에 가깝다
  * 반환 rows: 날짜별 잔고·구역·평균 PC 등급·경쟁점 상태·점유율·우위 일수
  */
-export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false, rankZones = false, rankAt = null } = {}) {
+export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false, rankZones = false, rankAt = null, pcCap = 3 } = {}) {
   const full = play === "full";
   const mid = play === "mid"; // 보통 플레이: 75% 대응·5초 반응 (뮤즈 실측에 가까운 손놀림)
   const origRandom = Math.random;
@@ -205,7 +205,7 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
       const open = ZONES.filter((z) => s.unlockedZones.includes(z.id)).sort((a, b) => b.seats.length - a.seats.length);
       for (const z of open) {
         const tier = s.zonePcTier[z.id] || 1;
-        if (tier < 3 && s.gold >= pcUpgradeCost(z, tier) + buffer) upgradeZonePcs(s, z.id);
+        if (tier < Math.min(3, pcCap) && s.gold >= pcUpgradeCost(z, tier) + buffer) upgradeZonePcs(s, z.id); // pcCap: PC를 안 올리는 플레이(뮤즈 검수 가게)
       }
       // 장비 정비(장기 스케일링): 많이 낡은 구역부터 (완벽: 노후 50% / 절반: 80%)
       for (const z of open) {
