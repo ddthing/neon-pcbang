@@ -6,15 +6,21 @@ import { DatabaseSync } from "node:sqlite";
 
 import { gate, feedbackInviteSession, normalizeInviteCode } from "../lib/invite-gate.ts";
 import {
+  FEEDBACK_COOLDOWN_SEC,
   FEEDBACK_NTFY_ARRIVAL_TEXT,
+  FEEDBACK_NTFY_TEST_TEXT,
   ensureFeedbackTable,
   feedbackMemberHash,
   listFeedbackForAdmin,
   parseDeviceInfo,
+  readLastNotifyResult,
   resolveNtfyConfig,
   rotateNtfyTopic,
+  saveNotifySettings,
+  sendFeedbackArrivalNotifications,
   submitFeedbackApi,
   updateFeedbackStatus,
+  validatePublicHttpsUrl,
 } from "../lib/cafe-feedback.mjs";
 import {
   FEEDBACK_CATEGORIES,
@@ -332,7 +338,7 @@ test("POST feedback ignores spoofed client fields, attaches server metadata, and
       fetchImpl: async () => {
         throw new Error("ntfy offline");
       },
-      now: 1700000001000,
+      now: 1700000065000,
     },
   );
   assert.equal(out2.status, 201);
@@ -340,14 +346,42 @@ test("POST feedback ignores spoofed client fields, attaches server metadata, and
   assert.equal(out2.body.notified, false);
 });
 
-test("feedback submission enforces server-side rate limits", async () => {
+test("feedback submission enforces 60s consecutive cooldown and 10m burst rate limits", async () => {
   const db = makeSqliteDb();
   applyAllMigrations(db);
   const env = { DB: db };
   const session = { sessionId: "s", role: "user", inviteId: "inv-spam-check" };
   const okFetch = async () => new Response("ok", { status: 200 });
 
-  for (let i = 0; i < 5; i++) {
+  assert.equal(FEEDBACK_COOLDOWN_SEC, 60);
+  const first = await submitFeedbackApi(
+    new Request("https://example.test/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.5" },
+      body: JSON.stringify({ category: "other", content: "첫 번째 정상 건의 메시지입니다." }),
+    }),
+    env,
+    { session, fetchImpl: okFetch, now: 1700000000000 },
+  );
+  assert.equal(first.status, 201);
+
+  // Consecutive submission within 60s must be blocked immediately
+  const immediateSecond = await submitFeedbackApi(
+    new Request("https://example.test/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.5" },
+      body: JSON.stringify({ category: "other", content: "10초 뒤 연속 전송 도배 테스트" }),
+    }),
+    env,
+    { session, fetchImpl: okFetch, now: 1700000010000 },
+  );
+  assert.equal(immediateSecond.status, 429);
+  assert.equal(immediateSecond.body.error, "rate_limited");
+  assert.equal(immediateSecond.body.retryAfterSec, 50);
+  assert.ok(feedbackErrorText("rate_limited", immediateSecond.body.retryAfterSec).includes("50초"));
+
+  // Spaced (>60s) submissions succeed up to 5 within 10 minutes, then 6th is blocked
+  for (let i = 1; i < 5; i++) {
     const r = await submitFeedbackApi(
       new Request("https://example.test/api/feedback", {
         method: "POST",
@@ -355,24 +389,25 @@ test("feedback submission enforces server-side rate limits", async () => {
         body: JSON.stringify({ category: "other", content: `정상 건의 메시지 번호 ${i + 1}` }),
       }),
       env,
-      { session, fetchImpl: okFetch, now: 1700000000000 + i * 1000 },
+      { session, fetchImpl: okFetch, now: 1700000000000 + i * 65_000 },
     );
     assert.equal(r.status, 201);
   }
-  const blocked = await submitFeedbackApi(
+  const sixthBlocked = await submitFeedbackApi(
     new Request("https://example.test/api/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.5" },
-      body: JSON.stringify({ category: "other", content: "여섯 번째 도배 요청 테스트" }),
+      body: JSON.stringify({ category: "other", content: "10분 내 여섯 번째 요청 테스트" }),
     }),
     env,
-    { session, fetchImpl: okFetch, now: 1700000010000 },
+    { session, fetchImpl: okFetch, now: 1700000000000 + 5 * 65_000 },
   );
-  assert.equal(blocked.status, 429);
-  assert.equal(blocked.body.error, "rate_limited");
+  assert.equal(sixthBlocked.status, 429);
+  assert.equal(sixthBlocked.body.error, "rate_limited");
+  assert.ok(Number(sixthBlocked.body.retryAfterSec) > 0);
 });
 
-test("/admin displays escaped feedback list, status filters, collapsed ntfy panel, and enforces CSRF on actions", async () => {
+test("/admin displays escaped feedback list, topic copy, 42908 diagnostics, and enforces CSRF on actions", async () => {
   const db = makeSqliteDb();
   applyAllMigrations(db);
   const env = makeGateEnv(db);
@@ -404,10 +439,23 @@ test("/admin displays escaped feedback list, status filters, collapsed ntfy pane
       }),
     }),
     { ...env, NEON_BUILD_VERSION: "qa5j (deadbeef)" },
-    { session: userSession, fetchImpl: async () => new Response("ok", { status: 200 }), now: 1700000000000 },
+    {
+      session: userSession,
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({ code: 42908, http: 429, error: "limit reached: daily message quota reached" }),
+          { status: 429, headers: { "Content-Type": "application/json" } },
+        ),
+      now: 1700000000000,
+    },
   );
   assert.equal(submitRes.status, 201);
+  assert.equal(submitRes.body.notified, false);
   const fbId = submitRes.body.id;
+
+  const diag = await readLastNotifyResult(db);
+  assert.equal(diag?.ntfy?.status, 429);
+  assert.equal(diag?.ntfy?.code, 42908);
 
   const adminRes = await gate(
     new Request("https://example.test/admin", { headers: { Cookie: adminCookie } }),
@@ -420,7 +468,9 @@ test("/admin displays escaped feedback list, status filters, collapsed ntfy pane
   assert.ok(!html.includes("<img src=x onerror=alert(1)>"));
   assert.ok(html.includes("달빛PC방 · Lv.4 (동네 가게)"));
   assert.ok(html.includes("qa5j (deadbeef)"));
+  assert.ok(html.includes('data-copy="ntfy-topic-name"'));
   assert.ok(html.includes('data-copy="ntfy-subscribe-url"'));
+  assert.ok(html.includes("code 42908"));
   assert.match(html, /<details class="fb-ntfy">\s*<summary>ntfy 도착 알림 설정<\/summary>/);
 
   // Missing CSRF must be rejected
@@ -449,13 +499,43 @@ test("/admin displays escaped feedback list, status filters, collapsed ntfy pane
   assert.equal(afterList.items.length, 1);
   assert.equal(afterList.items[0].status, "applied");
 
-  // Filter empty view
+  // Filter empty view + fresh CSRF token
   const receivedRes = await gate(
     new Request("https://example.test/admin?fbStatus=received", { headers: { Cookie: adminCookie } }),
     env,
   );
   const receivedHtml = await receivedRes.text();
   assert.ok(receivedHtml.includes("아직 접수된 건의가 없어요."));
+
+  // Save ntfy token & Telegram config via CSRF-protected POST; secret tokens must not echo in HTML
+  const cfgCsrf = extractCsrf(receivedHtml, "/auth/feedback-ntfy-config");
+  const cfgOk = await gate(
+    new Request("https://example.test/auth/feedback-ntfy-config", {
+      method: "POST",
+      headers: { Cookie: adminCookie, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        fbStatus: "all",
+        ntfyBaseUrl: "https://ntfy.example.com",
+        ntfyToken: "tk_secret_ntfy_token_999",
+        tgBotToken: "12345678:AABBCCDDEEFFGGHHIIJJKKLLMMNNOOPP",
+        tgChatId: "-100987654321",
+        csrf: cfgCsrf,
+      }),
+    }),
+    env,
+  );
+  assert.equal(cfgOk.status, 303);
+  assert.match(cfgOk.headers.get("location") || "", /fbMsg=ntfy_saved/);
+
+  const afterCfgHtml = await (
+    await gate(new Request("https://example.test/admin", { headers: { Cookie: adminCookie } }), env)
+  ).text();
+  assert.ok(afterCfgHtml.includes("https://ntfy.example.com"));
+  assert.ok(afterCfgHtml.includes("(저장됨)"));
+  assert.ok(afterCfgHtml.includes("(연결됨)"));
+  assert.equal(afterCfgHtml.includes("tk_secret_ntfy_token_999"), false);
+  assert.equal(afterCfgHtml.includes("12345678:AABBCCDDEEFFGGHHIIJJKKLLMMNNOOPP"), false);
+  assert.equal(afterCfgHtml.includes("-100987654321"), false);
 
   // Topic rotate requires CSRF and changes topic
   const beforeCfg = await resolveNtfyConfig(db, env);
@@ -469,7 +549,7 @@ test("/admin displays escaped feedback list, status filters, collapsed ntfy pane
   );
   assert.equal(rotateNoCsrf.status, 403);
 
-  const rotateCsrf = extractCsrf(receivedHtml, "/auth/feedback-ntfy-rotate");
+  const rotateCsrf = extractCsrf(afterCfgHtml, "/auth/feedback-ntfy-rotate");
   const rotateOk = await gate(
     new Request("https://example.test/auth/feedback-ntfy-rotate", {
       method: "POST",
@@ -482,6 +562,60 @@ test("/admin displays escaped feedback list, status filters, collapsed ntfy pane
   const afterCfg = await resolveNtfyConfig(db, env);
   assert.notEqual(afterCfg.topic, beforeCfg.topic);
   assert.match(afterCfg.topic, /^gilmotungi-fb-[0-9a-f]{40}$/);
+});
+
+test("validatePublicHttpsUrl rejects SSRF/local URLs and sendFeedbackArrivalNotifications dispatches token + Telegram arrival-only", async () => {
+  assert.equal(validatePublicHttpsUrl("http://ntfy.sh").ok, false);
+  assert.equal(validatePublicHttpsUrl("https://127.0.0.1/ntfy").ok, false);
+  assert.equal(validatePublicHttpsUrl("https://localhost:8080").ok, false);
+  assert.equal(validatePublicHttpsUrl("https://192.168.1.5").ok, false);
+  assert.equal(validatePublicHttpsUrl("https://169.254.169.254").ok, false);
+  assert.equal(validatePublicHttpsUrl("https://[::1]/ntfy").ok, false);
+  assert.deepEqual(validatePublicHttpsUrl("https://ntfy.myhost.example/"), {
+    ok: true,
+    value: "https://ntfy.myhost.example",
+  });
+
+  const db = makeSqliteDb();
+  await ensureFeedbackTable(db);
+  const saved = await saveNotifySettings(db, {}, {
+    ntfyBaseUrl: "https://ntfy.myhost.example",
+    ntfyToken: "tk_custom_bearer_1234",
+    tgBotToken: "98765432:ZZYYXXWWVVUUTTSSRRQQPPOONNMMLLKK",
+    tgChatId: "123456789",
+  });
+  assert.equal(saved.ok, true);
+
+  const calls = [];
+  const res = await sendFeedbackArrivalNotifications(
+    db,
+    {},
+    {
+      isTest: true,
+      fetchImpl: async (url, init) => {
+        calls.push({ url: String(url), headers: init.headers, body: init.body });
+        if (String(url).includes("ntfy.myhost.example")) {
+          return new Response(JSON.stringify({ code: 42908, error: "quota" }), { status: 429 });
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      },
+      now: 1700000000000,
+    },
+  );
+  assert.equal(res.ntfy.sent, false);
+  assert.equal(res.ntfy.code, 42908);
+  assert.equal(res.telegram.configured, true);
+  assert.equal(res.telegram.sent, true);
+  assert.equal(res.sent, true);
+
+  const ntfyCall = calls.find((c) => c.url.includes("ntfy.myhost.example"));
+  assert.equal(ntfyCall.headers.Authorization, "Bearer tk_custom_bearer_1234");
+  assert.equal(ntfyCall.body, FEEDBACK_NTFY_TEST_TEXT);
+
+  const tgCall = calls.find((c) => c.url.includes("api.telegram.org/bot"));
+  assert.ok(tgCall);
+  assert.equal(JSON.parse(tgCall.body).text, FEEDBACK_NTFY_TEST_TEXT);
+  assert.equal(JSON.parse(tgCall.body).chat_id, "123456789");
 });
 
 test("rotateNtfyTopic, ensureFeedbackTable, updateFeedbackStatus, and parseDeviceInfo handle edge cases", async () => {
@@ -515,5 +649,7 @@ test("feedback sources stay free of email/Gmail sending, emojis, THREE, and pure
   const uiSrc = fs.readFileSync(path.join(ROOT, "public/tycoon-v2.js"), "utf8");
   assert.ok(uiSrc.includes('activeTab === "feedback"'));
   assert.ok(uiSrc.includes('fetch("./api/feedback"'));
+  assert.ok(uiSrc.includes('buildFeedbackEntryCard("settings")'));
+  assert.ok(uiSrc.includes('buildFeedbackEntryCard("board")'));
   assert.ok(uiSrc.includes("건의함 · 버그·건의 보내기"));
 });

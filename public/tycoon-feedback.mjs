@@ -66,6 +66,13 @@ export function validateFeedbackDraft(draft) {
   return { ok: true, category, content };
 }
 
-export function feedbackErrorText(code) {
-  return FEEDBACK_ERROR_TEXT[String(code || "")] || FEEDBACK_ERROR_TEXT.unknown;
+export function feedbackErrorText(code, retryAfterSec = 0) {
+  const key = String(code || "");
+  if (key === "rate_limited") {
+    const wait = Number(retryAfterSec);
+    if (Number.isFinite(wait) && wait > 0) {
+      return `잠시 후 다시 보내 주세요. (약 ${Math.ceil(wait)}초 뒤 다시 보낼 수 있어요)`;
+    }
+  }
+  return FEEDBACK_ERROR_TEXT[key] || FEEDBACK_ERROR_TEXT.unknown;
 }

@@ -115,7 +115,7 @@ async function submitFeedbackPost(category, content, memberToken) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const code = data?.error || (res.status === 401 ? "invite_required" : res.status === 429 ? "rate_limited" : "unknown");
-      return { ok: false, error: feedbackErrorText(code) };
+      return { ok: false, error: feedbackErrorText(code, data?.retryAfterSec) };
     }
     return { ok: true, id: data?.id || "" };
   } catch {
@@ -1911,6 +1911,26 @@ function initTycoonV2() {
     renderHud();
   }
 
+  function buildFeedbackEntryCard(backTab) {
+    const fbEntry = mk("div", "tv2-fb-entry");
+    const fbCopy = mk("div", "tv2-fb-entry-copy");
+    fbCopy.append(
+      mk("strong", null, "건의함"),
+      mk("small", null, "버그 제보나 바라는 기능을 가볍게 남겨 주세요."),
+    );
+    const fbOpenBtn = mkBtn("건의 보내기", "is-mint", () => {
+      feedbackUi.backTab = backTab;
+      feedbackUi.error = "";
+      feedbackUi.done = false;
+      activeTab = null;
+      openSheet("feedback");
+    });
+    fbOpenBtn.setAttribute("aria-label", "건의함 · 버그·건의 보내기");
+    setIconLabel(fbOpenBtn, "chat", "건의 보내기");
+    fbEntry.append(fbCopy, fbOpenBtn);
+    return fbEntry;
+  }
+
   function enterBuildMode(itemId = null) {
     if (state.activeFloor === 2 || canvas.hidden) return;
     furnChipClose?.();
@@ -3430,22 +3450,7 @@ function initTycoonV2() {
       if (activeTab === "board") body.replaceChildren(vTitle, vWrap, rTitle, rBox);
       else body.append(...(legacyBox ? [legacyBox] : []), sTitle, sRow);
       if (activeTab === "board") {
-        const fbEntry = mk("div", "tv2-fb-entry");
-        const fbCopy = mk("div", "tv2-fb-entry-copy");
-        fbCopy.append(
-          mk("strong", null, "건의함"),
-          mk("small", null, "버그 제보나 바라는 기능을 가볍게 남겨 주세요."),
-        );
-        const fbOpenBtn = mkBtn("건의 보내기", "", () => {
-          feedbackUi.backTab = "board";
-          feedbackUi.error = "";
-          feedbackUi.done = false;
-          activeTab = null;
-          openSheet("feedback");
-        });
-        setIconLabel(fbOpenBtn, "chat", "건의 보내기");
-        fbEntry.append(fbCopy, fbOpenBtn);
-        body.append(fbEntry);
+        body.append(buildFeedbackEntryCard("board"));
       }
     } else if (activeTab === "achv") {
       renderAchievementsTab(title, body);
@@ -3516,7 +3521,7 @@ function initTycoonV2() {
       const rankName = shopRankSummary(state)?.name || "골목 가게";
       autoBox.append(
         mk("span", null, `자동 첨부 정보: ${state.shopName || "내 PC방"} · Lv.${state.level || 1} (${rankName}) · 현재 기기/빌드`),
-        mk("span", null, "초대코드로 인증한 사장님만 보낼 수 있어요."),
+        mk("span", null, "초대코드로 인증한 사장님만 보낼 수 있어요. (1분에 1회 · 10분 최대 5회)"),
       );
 
       wrap.append(intro, catTitle, catRow, field, autoBox);
@@ -3652,24 +3657,15 @@ function initTycoonV2() {
       const foot = document.createElement("footer");
       foot.className = "tv2-settings-foot";
       foot.append(licLink);
-      const feedbackBtn = document.createElement("button");
-      feedbackBtn.type = "button";
-      feedbackBtn.className = "tv2-btn";
-      setIconLabel(feedbackBtn, "chat", "건의함 · 버그·건의 보내기");
-      feedbackBtn.addEventListener("click", () => {
-        feedbackUi.backTab = "settings";
-        feedbackUi.error = "";
-        feedbackUi.done = false;
-        activeTab = null;
-        openSheet("feedback");
-      });
+      const feedbackTitle = mk("h3", "tv2-section-title", "건의함");
+      const feedbackCard = buildFeedbackEntryCard("settings");
       const patchBtn = mkBtn("패치노트 보기", "", () => {
         closeSheet();
         // 패치노트만 닫히고 설정 화면으로 돌아오게 한다
         openPatchNotesModal({ force: true, returnTo: "settings" });
       });
       const resetCamera = mkBtn("카메라 기본 위치", "", () => { renderer.resetSmartCamera(); closeSheet(); });
-      body.append(sfxBtn, bgmBtn, relaxBtn, feedbackBtn, ...renderLinkSection(), keyTitle, keyNote, resetCamera, patchBtn,
+      body.append(sfxBtn, bgmBtn, relaxBtn, feedbackTitle, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, patchBtn,
         mk("h3", "tv2-section-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);

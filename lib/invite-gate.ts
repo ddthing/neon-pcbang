@@ -1,9 +1,11 @@
 // Beta invitation gate and administrator-controlled public launch mode.
 import {
   listFeedbackForAdmin,
+  readLastNotifyResult,
   resolveNtfyConfig,
   rotateNtfyTopic,
-  sendNtfyArrival,
+  saveNotifySettings,
+  sendFeedbackArrivalNotifications,
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
 import {
@@ -19,6 +21,9 @@ type GateEnv = {
   NEON_INVITE_VAULT_KEY?: string;
   NEON_NTFY_TOPIC?: string;
   NEON_NTFY_BASE_URL?: string;
+  NEON_NTFY_TOKEN?: string;
+  NEON_FEEDBACK_TG_TOKEN?: string;
+  NEON_FEEDBACK_TG_CHAT_ID?: string;
 };
 const cookieName = "cafe_access";
 // The admission record never expires. The browser cookie lasts a year and is renewed on each visit.
@@ -140,8 +145,18 @@ function page(title: string, body: string, status = 200, adminTools = false) {
   .fb-ntfy-body{margin-top:10px;display:grid;gap:10px}
   .fb-ntfy-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .fb-ntfy .code-reveal input{font-size:13px;letter-spacing:.02em}
+  .fb-copy-label{display:block;margin:0 0 6px;font-size:12px;font-weight:700;color:#23211f}
+  .fb-ntfy-diag{margin:0;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #e5e0d8;font-size:12.5px;line-height:1.5;color:#23211f}
+  .fb-ntfy-warn{margin:0;padding:10px 12px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b55;color:#78350f;font-size:12.5px;line-height:1.55}
+  .fb-ntfy-config{margin-top:4px;padding-top:12px;border-top:1px solid #e5e0d8;display:grid;gap:8px}
+  .fb-ntfy-config h3{margin:0;font-size:13.5px;font-weight:700;color:#23211f}
+  .fb-ntfy-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .fb-field{display:grid;gap:4px;font-size:12px;color:#57534e}
+  .fb-field input{width:100%;min-height:36px;padding:6px 10px;border:1px solid #d4cfc7;border-radius:10px;background:#fff;color:#23211f;font:inherit}
+  .fb-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#57534e;cursor:pointer}
+  .fb-check input{width:auto;min-height:0;margin:0}
   .fb-empty{margin:8px 0;color:#66605a;font-size:14px}
-  @media(max-width:640px){body{padding:10px}.stats{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:20px}.admin-fields{grid-template-columns:1fr 1fr}.admin-fields>div:first-child{grid-column:1 / -1}}
+  @media(max-width:640px){body{padding:10px}.stats{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:20px}.admin-fields{grid-template-columns:1fr 1fr}.admin-fields>div:first-child{grid-column:1 / -1}.fb-ntfy-grid{grid-template-columns:1fr}}
   </style>${adminTools ? '<script defer src="/invite-admin.js"></script>' : ""}</head><body><main${adminTools ? ' class="admin"' : ""}>${body}</main></body></html>`, status,
     "style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net" + (adminTools ? "; script-src 'self'" : ""));
 }
@@ -404,16 +419,31 @@ const feedbackKstFmt = new Intl.DateTimeFormat("ko-KR", {
 
 function feedbackNoticeText(code: string) {
   if (code === "status_updated") return "건의 상태를 변경했어요.";
+  if (code === "both_sent") return "ntfy와 텔레그램 테스트 도착 알림을 모두 보냈어요.";
   if (code === "ntfy_sent") return "ntfy 테스트 도착 알림을 보냈어요.";
-  if (code === "ntfy_failed") return "ntfy 테스트 전송에 실패했어요. ntfy 서버 상태를 확인해 주세요.";
-  if (code === "ntfy_rotated") return "새 ntfy 토픽을 발급했어요. 아래 새 구독 주소를 다시 등록해 주세요.";
+  if (code === "tg_only_sent") return "ntfy 전송은 실패했지만 텔레그램 테스트 도착 알림은 정상 전송됐어요.";
+  if (code === "ntfy_quota") return "ntfy.sh 공용 서버 일일 한도(42908)로 전송이 막혔어요. 아래 '최근 알림 진단' 안내를 확인해 주세요.";
+  if (code === "ntfy_failed") return "알림 테스트 전송에 실패했어요. 아래 '최근 알림 진단'에서 응답 코드를 확인해 주세요.";
+  if (code === "ntfy_rotated") return "새 ntfy 토픽을 발급했어요. 앱/웹에 새 토픽 이름을 다시 구독해 주세요.";
+  if (code === "ntfy_saved") return "알림 전송 설정을 저장했어요.";
+  if (code === "invalid_ntfy_url") return "ntfy 서버 주소는 공개 https:// 주소만 저장할 수 있어요.";
+  if (code === "invalid_ntfy_token") return "ntfy 토큰 형식을 확인해 주세요. (공백 없는 4~256자)";
+  if (code === "invalid_telegram") return "텔레그램 봇 토큰과 숫자 채팅 ID를 모두 바르게 입력해 주세요.";
   if (code === "error") return "건의함 요청을 처리하지 못했어요.";
   return "";
 }
 
+type FeedbackNotifySummary = {
+  at?: number;
+  isTest?: boolean;
+  ntfy?: { sent?: boolean; status?: number; code?: number; error?: string };
+  telegram?: { configured?: boolean; sent?: boolean; status?: number; error?: string };
+} | null;
+
 function renderFeedbackSection(
   feedbackData: Awaited<ReturnType<typeof listFeedbackForAdmin>>,
   ntfyCfg: Awaited<ReturnType<typeof resolveNtfyConfig>>,
+  lastNotify: FeedbackNotifySummary,
   noticeCode: string,
   openNtfy: boolean,
 ) {
@@ -490,6 +520,25 @@ function renderFeedbackSection(
       ? `<p class="muted">환경 변수 NEON_NTFY_TOPIC으로 고정된 토픽을 사용 중입니다.</p>`
       : "";
 
+  let diagHtml = "";
+  if (lastNotify && lastNotify.at) {
+    const atText = `${feedbackKstFmt.format(Number(lastNotify.at))} KST`;
+    const kindText = lastNotify.isTest ? "테스트 발송" : "건의 도착 발송";
+    const nInfo = lastNotify.ntfy || {};
+    const nStatus = nInfo.sent
+      ? `성공 (HTTP ${Number(nInfo.status || 200)})`
+      : `실패 (HTTP ${Number(nInfo.status || 0)}${nInfo.code ? ` · code ${Number(nInfo.code)}` : ""}${nInfo.error ? ` · ${nInfo.error}` : ""})`;
+    const tInfo = lastNotify.telegram || {};
+    const tLine = tInfo.configured
+      ? `<br><strong>텔레그램 보조 알림</strong>: ${tInfo.sent ? `성공 (HTTP ${Number(tInfo.status || 200)})` : `실패 (HTTP ${Number(tInfo.status || 0)}${tInfo.error ? ` · ${tInfo.error}` : ""})`}`
+      : "";
+    const isQuota429 = !nInfo.sent && (Number(nInfo.status) === 429 || Number(nInfo.code) === 42908);
+    const quotaWarn = isQuota429
+      ? `<p class="fb-ntfy-warn"><strong>왜 안 왔나요?</strong> <code>ntfy.sh</code> 무료 공용 서버는 IP당 하루 250건으로 제한되어, Cloudflare Workers 공유 발신 IP의 일일 한도(<code>42908</code>)가 먼저 소진되면 알림이 거절됩니다.<br>해결: ① 아래에 유료 ntfy 토큰 또는 개인 ntfy 서버(<code>https://...</code>)를 입력하거나, ② 무료 <strong>텔레그램 도착 알림</strong>(봇 토큰 + 채팅 ID)을 연결해 주세요. (어느 방식이든 건의 본문·이메일은 보내지 않고 도착 여부만 알립니다.)</p>`
+      : "";
+    diagHtml = `<div class="fb-ntfy-diag"><strong>최근 알림 진단</strong> (${fbEsc(kindText)} · ${fbEsc(atText)})<br><strong>ntfy</strong>: ${fbEsc(nStatus)}${tLine}</div>${quotaWarn}`;
+  }
+
   return `<section id="feedback-list">
     <h2>건의함 (${Number(feedbackData.counts.all || 0)})</h2>
     <p class="muted">초대코드로 입장한 사장님들이 보낸 버그·건의 목록입니다. 서버가 가게·빌드·기기 정보를 자동으로 기록합니다.</p>
@@ -499,14 +548,26 @@ function renderFeedbackSection(
     <details class="fb-ntfy"${openNtfy ? " open" : ""}>
       <summary>ntfy 도착 알림 설정</summary>
       <div class="fb-ntfy-body">
-        <p class="muted">개인정보와 건의 본문을 보호하기 위해 ntfy에는 <strong>새 건의 도착 알림</strong>만 전송되며 내용은 /admin에서만 확인합니다.</p>
+        <p class="muted">개인정보와 건의 본문을 보호하기 위해 외부 알림에는 <strong>새 건의 도착 알림</strong>만 전송되며 내용은 /admin에서만 확인합니다.</p>
         <div class="code-reveal">
+          <span class="fb-copy-label">1) 휴대폰 ntfy 앱 '+' 구독용 토픽 이름</span>
+          <div class="row">
+            <input id="ntfy-topic-name" type="text" readonly value="${fbEsc(ntfyCfg.topic)}" aria-label="ntfy 토픽 이름">
+            <button type="button" class="quiet" data-copy="ntfy-topic-name">토픽 이름 복사</button>
+          </div>
+          <p class="copy-status muted" role="status"></p>
+          <p class="muted">ntfy 앱에서 <code>+</code>를 눌러 구독할 때는 전체 주소가 아니라 위 <strong>토픽 이름</strong>만 붙여 넣으세요.</p>
+        </div>
+        <div class="code-reveal">
+          <span class="fb-copy-label">2) 전체 구독 주소 (웹·셀프호스팅용)</span>
           <div class="row">
             <input id="ntfy-subscribe-url" type="text" readonly value="${fbEsc(ntfyCfg.subscribeUrl)}" aria-label="ntfy 구독 주소">
             <button type="button" class="quiet" data-copy="ntfy-subscribe-url">구독 주소 복사</button>
+            <a class="button quiet" href="${fbEsc(ntfyCfg.subscribeUrl)}" target="_blank" rel="noopener noreferrer">웹에서 열기</a>
           </div>
           <p class="copy-status muted" role="status"></p>
         </div>
+        ${diagHtml}
         ${envNotice}
         <div class="fb-ntfy-actions">
           <form method="post" action="/auth/feedback-ntfy-test">
@@ -518,6 +579,33 @@ function renderFeedbackSection(
             <button type="submit" class="quiet">토픽 재발급</button>
           </form>
         </div>
+        <form method="post" action="/auth/feedback-ntfy-config" class="fb-ntfy-config">
+          <input type="hidden" name="fbStatus" value="${fbEsc(feedbackData.statusFilter)}">
+          <h3>전송 서버·토큰 및 텔레그램 보조 알림 설정 (선택)</h3>
+          <div class="fb-ntfy-grid">
+            <label class="fb-field">
+              <span>개인/유료 ntfy 서버 주소 (비우면 ntfy.sh)</span>
+              <input type="url" name="ntfyBaseUrl" maxlength="256" value="${fbEsc(ntfyCfg.baseUrlSource === "db" ? ntfyCfg.baseUrl : "")}" placeholder="https://ntfy.sh (기본값)">
+            </label>
+            <label class="fb-field">
+              <span>ntfy 액세스 토큰 ${ntfyCfg.hasNtfyToken ? "(저장됨)" : "(미설정)"}</span>
+              <input type="password" name="ntfyToken" maxlength="256" autocomplete="new-password" placeholder="${ntfyCfg.hasNtfyToken ? "새 토큰 입력 시 교체 (현재 저장됨)" : "tk_... (선택)"}">
+            </label>
+            <label class="fb-field">
+              <span>텔레그램 봇 토큰 ${ntfyCfg.hasTelegram ? "(연결됨)" : "(선택 · 무료)"}</span>
+              <input type="password" name="tgBotToken" maxlength="128" autocomplete="new-password" placeholder="${ntfyCfg.hasTelegram ? "새 토큰 입력 시 교체 (현재 연결됨)" : "123456:ABC... (도착 알림 전용)"}">
+            </label>
+            <label class="fb-field">
+              <span>텔레그램 채팅 ID ${ntfyCfg.hasTelegram ? "(저장됨)" : "(선택)"}</span>
+              <input type="text" name="tgChatId" maxlength="32" placeholder="${ntfyCfg.hasTelegram ? "새 ID 입력 시 교체 (현재 연결됨)" : "-100... 또는 숫자 채팅 ID"}">
+            </label>
+          </div>
+          <div class="fb-ntfy-actions">
+            ${ntfyCfg.hasNtfyToken ? `<label class="fb-check"><input type="checkbox" name="clearNtfyToken" value="1"> 저장된 ntfy 토큰 삭제</label>` : ""}
+            ${ntfyCfg.hasTelegram ? `<label class="fb-check"><input type="checkbox" name="clearTelegram" value="1"> 텔레그램 연결 해제</label>` : ""}
+            <button type="submit" class="quiet">알림 설정 저장</button>
+          </div>
+        </form>
       </div>
     </details>
   </section>`;
@@ -528,9 +616,10 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   const fbStatusParam = url.searchParams.get("fbStatus") || "all";
   const fbMsgParam = url.searchParams.get("fbMsg") || "";
   const fbOpenNtfy = url.searchParams.get("openNtfy") === "1";
-  const [feedbackData, ntfyCfg] = await Promise.all([
+  const [feedbackData, ntfyCfg, lastNotify] = await Promise.all([
     listFeedbackForAdmin(db, { status: fbStatusParam, limit: 60 }),
     resolveNtfyConfig(db, env),
+    readLastNotifyResult(db),
   ]);
   const canIssue = vaultConfigured(secret);
   const mode = await accessMode(db);
@@ -660,7 +749,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
         <button type="submit">발급 목록 전체 삭제</button>
       </form>
     </div></details>` : ""}</section>
-  ${renderFeedbackSection(feedbackData, ntfyCfg, fbMsgParam, fbOpenNtfy)}
+  ${renderFeedbackSection(feedbackData, ntfyCfg, lastNotify, fbMsgParam, fbOpenNtfy)}
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"
     ? `<p class="hint">정식 공개로 바꾸면 누구나 초대코드 없이 들어올 수 있어요.</p>
@@ -937,13 +1026,28 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
           return backToFeedback(res.ok ? "status_updated" : "error");
         }
         if (path === "/auth/feedback-ntfy-test") {
-          const cfg = await resolveNtfyConfig(db, env);
-          const sent = await sendNtfyArrival({ baseUrl: cfg.baseUrl, topic: cfg.topic, isTest: true });
-          return backToFeedback(sent.sent ? "ntfy_sent" : "ntfy_failed", true);
+          const notify = await sendFeedbackArrivalNotifications(db, env, { isTest: true });
+          let msg = "ntfy_failed";
+          if (notify.ntfy.sent && notify.telegram.sent) msg = "both_sent";
+          else if (notify.ntfy.sent) msg = "ntfy_sent";
+          else if (notify.telegram.sent) msg = "tg_only_sent";
+          else if (notify.ntfy.status === 429 || notify.ntfy.code === 42908) msg = "ntfy_quota";
+          return backToFeedback(msg, true);
         }
         if (path === "/auth/feedback-ntfy-rotate") {
           await rotateNtfyTopic(db, env);
           return backToFeedback("ntfy_rotated", true);
+        }
+        if (path === "/auth/feedback-ntfy-config") {
+          const res = await saveNotifySettings(db, env, {
+            ntfyBaseUrl: String(input.get("ntfyBaseUrl") || ""),
+            ntfyToken: String(input.get("ntfyToken") || ""),
+            clearNtfyToken: input.get("clearNtfyToken") === "1",
+            tgBotToken: String(input.get("tgBotToken") || ""),
+            tgChatId: String(input.get("tgChatId") || ""),
+            clearTelegram: input.get("clearTelegram") === "1",
+          });
+          return backToFeedback(res.ok ? "ntfy_saved" : ("error" in res && res.error ? res.error : "error"), true);
         }
       }
       return new Response("Not Found", { status: 404 });

@@ -9,6 +9,9 @@ type EnvWithDB = {
   ASSETS?: { fetch: (input: RequestInfo | URL) => Promise<Response> };
   NEON_NTFY_TOPIC?: string;
   NEON_NTFY_BASE_URL?: string;
+  NEON_NTFY_TOKEN?: string;
+  NEON_FEEDBACK_TG_TOKEN?: string;
+  NEON_FEEDBACK_TG_CHAT_ID?: string;
   NEON_BUILD_VERSION?: string;
 };
 
@@ -23,8 +26,13 @@ export async function POST(request: Request) {
   const cfEnv = env as unknown as EnvWithDB;
   const session = await feedbackInviteSession(cfEnv.DB, request);
   const res = await submitFeedbackApi(request, cfEnv, { session });
+  const headers: Record<string, string> = { "Cache-Control": "no-store" };
+  const retryAfter = Number((res.body as { retryAfterSec?: number })?.retryAfterSec || 0);
+  if (res.status === 429 && retryAfter > 0) {
+    headers["Retry-After"] = String(Math.ceil(retryAfter));
+  }
   return Response.json(res.body, {
     status: res.status,
-    headers: { "Cache-Control": "no-store" },
+    headers,
   });
 }
