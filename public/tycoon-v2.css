@@ -2691,6 +2691,18 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   font-size: 12.5px;
   max-width: calc(100vw - 24px);
 }
+/* 폰: 알약 모양이 세 줄로 부풀던 것을 카드형 두 줄(안내 / 버튼 둘)로 */
+@media (max-width: 560px) {
+  .tv2-update-banner {
+    width: calc(100vw - 24px);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-radius: 16px;
+    padding: 10px 12px;
+  }
+  .tv2-update-banner > span { grid-column: 1 / -1; text-align: center; font-weight: 600; }
+  .tv2-update-banner .tv2-btn { width: 100%; }
+}
 .tv2-patch-list { display: grid; gap: 10px; max-height: 48vh; overflow-y: auto; }
 .tv2-patch-item { padding: 10px 12px; border-radius: var(--radius-card); background: var(--bg-canvas); border: 1px solid var(--hud-border); display: grid; gap: 4px; }
 .tv2-patch-item header { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--ink-primary); }

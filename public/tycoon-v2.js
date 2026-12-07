@@ -7343,6 +7343,9 @@ function initTycoonV2() {
     if (!localSaveFrozen && !rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
     if (!e.persisted) clearInterval(versionPollId);
   });
+  // 모바일: 뒤로·앞으로 캐시에서 되살아나거나(iOS 사파리) 앱 전환으로 돌아올 때 visibilitychange 가 안 오는 경우가 있어 같이 확인한다
+  window.addEventListener("pageshow", (e) => { if (e.persisted) { lastVersionCheck = 0; checkAppVersion(); } });
+  window.addEventListener("focus", () => checkAppVersion());
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       if (!localSaveFrozen && !rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
