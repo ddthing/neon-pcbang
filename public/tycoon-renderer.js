@@ -1108,6 +1108,130 @@ export function lookForVisitor(code, visitorId) {
  * 방문자 자리 옆 촬영 장비: 삼각대 카메라(녹화 불빛 깜빡임). 중견 이상은 링 조명, 대형은 붐 마이크까지.
  * 프레임마다 동적 배치에 그리므로 공유 지오메트리만 쓴다 (새 객체 생성 없음).
  */
+// ── 축 11 문어 세무사 (NPC 전용 종족): 만두형 몸통 + 전용 중절모 + 팔 8개가 소품 8종을 하나씩 든 실루엣 ──
+// 신고 기간(정산서)엔 팔 8개가 동시에 바삐 움직이고, 수상한 제안 중이면 먹물병에서 먹물이 튀어 장부 숫자를 가린다.
+export const TAXMAN_PICK = Object.freeze({ kind: "taxman" });
+export const TAXMAN_SPOT = Object.freeze({ x: 5.5, z: 19.2 });
+const TAXMAN_FUR = "#EFA79C";
+const TAXMAN_SPOT_COL = "#F7CFC6";
+// 팔 각도(앞 = 0)·높이: 앞쪽 두 팔은 낮게(얼굴을 가리지 않게), 옆·뒤 팔은 높게 들어 정면에서도 8개가 보이게
+const TAXMAN_ARMS = [
+  { a: -2.35, lift: 1.3, reach: 0.45, prop: "abacus" },
+  { a: -1.7, lift: 0.95, reach: 0.8, prop: "receipts" },
+  { a: -1.1, lift: 0.55, reach: 1, prop: "ink" },
+  { a: -0.5, lift: 0.18, reach: 1, prop: "ledger" },
+  { a: 0.5, lift: 0.18, reach: 1, prop: "calculator" },
+  { a: 1.1, lift: 0.95, reach: 1, prop: "pen" },
+  { a: 1.7, lift: 0.95, reach: 0.8, prop: "stamp" },
+  { a: 2.35, lift: 1.3, reach: 0.45, prop: "coffee" },
+];
+const _armTip = [];
+function taxmanProp(b, kind, x, y, z, a, t, stained) {
+  switch (kind) {
+    case "calculator":
+      b.add("box", "plush", "#F3EBDD", x, y, z, 0.26, 0.06, 0.3, a, -0.5);
+      b.add("box", "glow", "#A9D6C2", x, y + 0.05, z - 0.04, 0.18, 0.02, 0.08, a, -0.5);
+      for (let k = 0; k < 3; k++) b.add("box", "plush", "#C9BBD8", x - 0.06 + k * 0.06, y + 0.04, z + 0.06, 0.04, 0.02, 0.04, a, -0.5);
+      break;
+    case "stamp":
+      b.add("cyl", "plush", "#7A4B4B", x, y - 0.06, z, 0.16, 0.06, 0.16);
+      b.add("cyl", "plush", "#D9706E", x, y + 0.05, z, 0.07, 0.16, 0.07);
+      b.add("ball", "plush", "#D9706E", x, y + 0.15, z, 0.12, 0.1, 0.12);
+      break;
+    case "pen":
+      b.add("cyl", "plush", "#3F4A6B", x, y + 0.06, z, 0.04, 0.34, 0.04, a, 0, 0.55);
+      b.add("cone", "plush", "#E8C46A", x + 0.15, y - 0.03, z, 0.04, 0.07, 0.04, a, 0, 0.55 + Math.PI);
+      break;
+    case "ledger":
+      b.add("box", "plush", "#6FA08A", x, y, z, 0.36, 0.07, 0.27, a, -0.35);
+      b.add("box", "plush", "#FBF6EA", x, y + 0.045, z, 0.32, 0.03, 0.23, a, -0.35);
+      if (stained) {
+        // 먹물에 가려진 숫자
+        b.add("ball", "plush", "#3A3550", x - 0.05, y + 0.07, z - 0.02, 0.16, 0.03, 0.12, a);
+        b.add("ball", "plush", "#3A3550", x + 0.07, y + 0.07, z + 0.04, 0.09, 0.03, 0.08, a);
+      }
+      break;
+    case "ink":
+      b.add("ball", "plush", "#3A3550", x, y, z, 0.19, 0.2, 0.19);
+      b.add("cyl", "plush", "#3A3550", x, y + 0.12, z, 0.08, 0.08, 0.08);
+      b.add("cyl", "plush", "#E8C46A", x, y + 0.17, z, 0.09, 0.03, 0.09);
+      break;
+    case "abacus":
+      b.add("box", "plush", PALETTE.woodDeep, x, y, z, 0.34, 0.24, 0.04, a);
+      b.add("box", "plush", "#F3EBDD", x, y, z, 0.28, 0.18, 0.02, a);
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) {
+        const slide = Math.sin(t * 3 + r * 1.7) * 0.03;
+        b.add("ball", "plush", ["#D9706E", "#8FC9E6", "#E8C46A"][r], x + Math.cos(a) * (-0.08 + k * 0.06 + slide), y - 0.06 + r * 0.06, z - Math.sin(a) * (-0.08 + k * 0.06 + slide), 0.05, 0.05, 0.05);
+      }
+      break;
+    case "receipts":
+      for (let k = 0; k < 3; k++) b.add("box", "plush", k % 2 ? "#FBF6EA" : "#F1E8D6", x, y - 0.05 + k * 0.045, z, 0.2, 0.035, 0.28, a + (k - 1) * 0.25);
+      b.add("box", "plush", "#D9706E", x, y + 0.01, z, 0.21, 0.13, 0.03, a);
+      break;
+    case "coffee":
+      b.add("cyl", "plush", "#F3EBDD", x, y, z, 0.15, 0.17, 0.15);
+      b.add("cyl", "plush", "#7A5640", x, y + 0.085, z, 0.12, 0.01, 0.12);
+      b.add("ring", "plush", "#F3EBDD", x + 0.09, y, z, 0.1, 0.1, 0.1, 0, Math.PI / 2);
+      if (Math.floor(t * 1.2) % 2 === 0) b.add("ball", "glow", "#FFFFFF", x, y + 0.2, z, 0.05, 0.08, 0.05);
+      break;
+  }
+}
+/** mood: { busy: 신고 기간, scheming: 수상한 제안 중, stained: 줄여 적음 } */
+function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
+  const busy = Boolean(mood.busy);
+  b.parent = null;
+  softShadow(b, x, z, 1.7, 1.4);
+  const bob = Math.sin(t * (busy ? 3.2 : 1.8)) * 0.03;
+  const S = 1.3;
+  compose(_root, x, bob, z, S, S, S, 0, 0, 0);
+  b.parent = _root;
+  // 몸통(만두형 머리 베이스 공유) + 치마처럼 퍼진 아래쪽 + 점무늬
+  b.add("ball", "plush", TAXMAN_FUR, 0, 0.32, 0, 0.98, 0.36, 0.94, 0, 0, 0, pick);
+  b.add("head", "face_cute", TAXMAN_FUR, 0, 0.84, 0, 0.78, 0.76, 0.74, 0, 0, 0, pick);
+  for (const [sx, sy, sz, r] of [[-0.36, 1.12, -0.2, 0.12], [0.32, 1.2, -0.26, 0.1], [0.42, 0.92, -0.3, 0.08], [-0.2, 1.36, -0.22, 0.07]]) {
+    b.add("ball", "plush", TAXMAN_SPOT_COL, sx, sy, sz, r, r * 0.6, r);
+  }
+  // 전용 모자 1종: 남색 중절모 + 금색 띠 + 작은 깃(펜촉 모양)
+  b.add("disc", "plush", "#3F4A6B", 0.04, 1.43, -0.04, 0.96, 0.05, 0.9, 0, -0.1, 0.06, pick);
+  b.add("dome", "plush", "#3F4A6B", 0.04, 1.45, -0.06, 0.6, 0.4, 0.56, 0, -0.1, 0.06, pick);
+  b.add("cyl", "plush", "#E8C46A", 0.04, 1.5, -0.06, 0.61, 0.08, 0.57, 0, -0.1, 0.06);
+  b.add("cone", "plush", "#FBF6EA", 0.34, 1.62, -0.04, 0.07, 0.24, 0.07, 0, 0, -0.45);
+  // 팔 8개: 뿌리 → 끝으로 가늘어지는 공 3마디, 신고 기간엔 다 같이 빠르게
+  const speed = busy ? 7.5 : 1.6, amp = busy ? 1 : 0.35;
+  TAXMAN_ARMS.forEach((arm, i) => {
+    const w = Math.sin(t * speed + i * 0.79);
+    const a = arm.a + w * 0.08 * amp;
+    const lift = arm.lift + w * 0.1 * amp;
+    const sinA = Math.sin(a), cosA = Math.cos(a);
+    let tx = 0, ty = 0, tz = 0;
+    for (let k = 1; k <= 3; k++) {
+      const s = k / 3;
+      const r = 0.42 + 0.58 * s * arm.reach;
+      const y = 0.26 + lift * s * s + (k === 3 ? Math.sin(t * speed * 1.3 + i) * 0.04 * amp : 0);
+      const size = 0.3 - k * 0.045;
+      tx = sinA * r; ty = y; tz = cosA * r;
+      b.add("ball", "plush", TAXMAN_FUR, tx, ty, tz, size, size * 0.9, size);
+    }
+    _armTip[i] = [tx + sinA * 0.08, ty + 0.12, tz + cosA * 0.08, a];
+    taxmanProp(b, arm.prop, _armTip[i][0], _armTip[i][1], _armTip[i][2], a, t + i, mood.stained || (mood.scheming && (t % 4) / 4 > 0.8));
+  });
+  // 먹물 연출: 4초마다 먹물병 → 장부로 먹물 세 방울
+  if (mood.scheming) {
+    const p = (t % 4) / 4;
+    if (p > 0.55 && p < 0.85) {
+      const from = _armTip[TAXMAN_ARMS.findIndex((m) => m.prop === "ink")];
+      const to = _armTip[TAXMAN_ARMS.findIndex((m) => m.prop === "ledger")];
+      for (let d = 0; d < 3; d++) {
+        const q = Math.min(1, (p - 0.55) / 0.3 + d * 0.12);
+        const fx = from[0] + (to[0] - from[0]) * q, fz = from[2] + (to[2] - from[2]) * q;
+        const fy = from[1] + (to[1] - from[1]) * q + Math.sin(q * Math.PI) * 0.25;
+        b.add("ball", "plush", "#3A3550", fx, fy, fz, 0.07 - d * 0.015, 0.07 - d * 0.015, 0.07 - d * 0.015);
+      }
+    }
+  }
+  b.parent = null;
+}
+
 function visitorRig(b, visitorId, x, z, t) {
   softShadow(b, x, z, 0.8, 0.8);
   b.add("cyl", "std", PALETTE.plum, x - 0.16, 0.5, z + 0.1, 0.05, 1.02, 0.05, 0, 0, 0.16);
@@ -5583,6 +5707,13 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
       streetLife(b, t, phase === "night" || blackout);
       rivalLife(b, state.rival, t, state.day || 1);
+      // 문어 세무사: 고용하면 상주, 아니면 신고 기간에만 방문 (동네 명소부터)
+      const tx = state.tax;
+      if (tx && (tx.hired || (tx.bill && shopRankTier(state) >= 2))) {
+        const scheming = Boolean(tx.bill?.offer && !tx.bill.evaded);
+        addTaxman(b, TAXMAN_SPOT.x, TAXMAN_SPOT.z, t, { busy: Boolean(tx.bill), scheming, stained: Boolean(tx.bill?.evaded) });
+        badge("taxman", `tv3-name is-taxman${tx.bill ? " is-busy" : ""}`, `${ico("stats")}<span>문어 세무사${tx.bill ? (scheming ? " · 수상한 제안" : " · 신고 기간") : ""}</span>`, TAXMAN_SPOT.x, 0, TAXMAN_SPOT.z, { dy: 20, click: TAXMAN_PICK });
+      }
       (state.customers || []).forEach((c, idx) => {
         const look = c.visitor ? lookForVisitor(c.avatar, c.townId) : lookForAvatar(c.avatar, "customer");
         const pick = { kind: "npc", data: c };

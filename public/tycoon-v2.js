@@ -7911,6 +7911,19 @@ function initTycoonV2() {
       } else if (hit.staff) staffBusyNotice(hit.staff, hit.seatId);
       return;
     }
+    if (hit?.kind === "taxman") {
+      // 문어 세무사를 누르면 경영 탭 세금 카드를 펼쳐서 보여 준다
+      taxUi.open = true;
+      openSheet("stats");
+      requestAnimationFrame(() => {
+        const card = document.querySelector("#tycoon-v2-root .tv2-tax");
+        if (!card) return;
+        (card.previousElementSibling || card).scrollIntoView({ block: "start", behavior: "auto" });
+        card.classList.add("is-flash");
+      });
+      playChime("tap");
+      return;
+    }
     if (hit?.kind === "rival") {
       openSheet("stats");
       // 길 건너 건물을 누르면 경영 탭의 경쟁점 카드로 바로 내려가서 한 번 깜빡인다

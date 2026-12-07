@@ -3505,3 +3505,5 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-tax-offer small { color: var(--ink-muted); }
 .tv2-tax-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tv2-tax-note { font-size: 11px; color: var(--ink-muted); }
+.tv3-name.is-taxman { cursor: pointer; }
+.tv3-name.is-taxman.is-busy { background: #23211f; border-color: #23211f; color: #fff; font-weight: 700; }
