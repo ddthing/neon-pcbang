@@ -18,9 +18,14 @@ import {
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue, restoreBlackout,
   expandZoneSeats, seatExpansionInfo, activeZoneSeats, zoneSeatSlots, getSeatDef,
   buyBackupLine, buyNeighborSnack, equipTitle, calendarNow,
+  shopRankTier,
 } from "./tycoon-engine.mjs";
 import { furnitureRotation } from "./tycoon-pathfind.mjs";
-import { facilityUpgradeCost, floor2LevelRequired } from "./tycoon-floors.mjs";
+import { facilityUpgradeCost, floor2LevelRequired, availableFloors, nextFloor, FLOOR_LABEL } from "./tycoon-floors.mjs";
+import {
+  RANK_FLOOR_ZONES, RANK_FLOOR_BY_ID, TOURNAMENT_EVERY, canBuildRankZone, buildRankZone, isRankZoneBuilt, isRankZoneActive,
+  isRankFloorOpen, isTournamentDay, rankFloorSpawnMult,
+} from "./tycoon-rank-floor.mjs";
 import { josa } from "./tycoon-ko.mjs";
 import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
@@ -699,6 +704,9 @@ function initTycoonV2() {
   let activeTab = null;
   let decoration = null;
   let activeNpc = null;
+  // 1층이 아닌 층(2층 놀이공간·3층 프로층)에서는 1층 전용 기능(꾸미기·가구 배치·손님 말풍선)을 쉰다
+  const upstairs = () => (state.activeFloor || 1) !== 1;
+  const FLOOR_TOAST = { 1: "1층 PC방", 2: "2층 복합 놀이공간", 3: "3층 프로층" };
   let wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
   let wardrobeDir = "down";
   let dressroomCat = "outfit";
@@ -1121,8 +1129,8 @@ function initTycoonV2() {
       }
       flushEvents(); persistLocalSave(state); renderHud();
     }
-    const showFinishBanner = Boolean(state.guide?.finished && !state.guide?.skipped && Date.now() < guideFinishUntil && !decoration && state.activeFloor !== 2);
-    const focus = (decoration || state.activeFloor === 2) ? null : guideFocus(state, { ledgerOpen });
+    const showFinishBanner = Boolean(state.guide?.finished && !state.guide?.skipped && Date.now() < guideFinishUntil && !decoration && !upstairs());
+    const focus = (decoration || upstairs()) ? null : guideFocus(state, { ledgerOpen });
     guideNudge = focus && (focus.target === "order" || focus.target === "clean") ? focus.target : null;
     document.getElementById("tv2-ledger-next")?.classList.toggle("is-nudge", focus?.target === "ledger");
     document.querySelector('.tv2-dock [data-tab="build"]')?.classList.toggle("is-nudge", focus?.target === "decor" && activeTab !== "build");
@@ -1450,10 +1458,10 @@ function initTycoonV2() {
     }
     const floorBtn = document.getElementById("tv2-floor-btn");
     if (floorBtn) {
-      const f2Ready = isFloor2Unlocked(state);
-      floorBtn.hidden = !f2Ready;
+      const floorsOpen = availableFloors(state).length > 1;
+      floorBtn.hidden = !floorsOpen;
       floorBtn.disabled = Boolean(decoration);
-      if (f2Ready) floorBtn.textContent = state.activeFloor === 2 ? "1F PC방" : "2F 놀이공간";
+      if (floorsOpen) floorBtn.textContent = FLOOR_LABEL[nextFloor(state)];
     }
     const openBtn = document.getElementById("tv2-open-shop-btn");
     if (openBtn) {
@@ -1552,7 +1560,7 @@ function initTycoonV2() {
   function renderTaskbar() {
     const bar = document.getElementById("tv2-taskbar");
     if (!bar) return;
-    if (state.dayPhase === "prep" || state.closure || decoration || activeTab || state.activeFloor === 2) {
+    if (state.dayPhase === "prep" || state.closure || decoration || activeTab || upstairs()) {
       bar.hidden = true;
       return;
     }
@@ -1966,7 +1974,7 @@ function initTycoonV2() {
   }
 
   function enterBuildMode(itemId = null) {
-    if (state.activeFloor === 2 || canvas.hidden) return;
+    if (upstairs() || canvas.hidden) return;
     furnChipClose?.();
     if (!decoration) {
       decoration = { restoreCamera: renderer.saveCamera() };
@@ -2169,7 +2177,7 @@ function initTycoonV2() {
       placeBtn.disabled = true;
     } else {
       placeBtn.textContent = coupons ? "쿠폰으로 무료 배치" : "바닥에 배치하기";
-      placeBtn.disabled = (!coupons && state.gold < item.cost) || state.activeFloor === 2;
+      placeBtn.disabled = (!coupons && state.gold < item.cost) || upstairs();
     }
 
     const closeModal = () => {
@@ -2460,7 +2468,7 @@ function initTycoonV2() {
       btn.type = "button";
       btn.className = "tv2-btn is-pink";
       btn.textContent = current ? "사용 중 · 보기" : "미리보기";
-      btn.disabled = state.activeFloor === 2;
+      btn.disabled = upstairs();
       btn.addEventListener("click", onPreview);
       c.append(btn);
       return c;
@@ -2629,7 +2637,7 @@ function initTycoonV2() {
           btn.disabled = !coupons && state.gold < item.cost;
           goldShort(btn, item.cost);
         }
-        btn.disabled ||= state.activeFloor === 2;
+        btn.disabled ||= upstairs();
         btn.addEventListener("click", () => enterBuildMode(item.id));
         card.append(btn);
         fGrid.append(card);
@@ -2637,7 +2645,7 @@ function initTycoonV2() {
       // 자동화 업그레이드 & 2층 복합 놀이공간 확장 섹션
       const eHead = document.createElement("h3");
       eHead.className = "tv2-section-title";
-      eHead.textContent = "자동화 설비 · 2층 복합 놀이공간 확장";
+      eHead.textContent = "자동화 설비 · 위층 확장";
       const eGrid = document.createElement("div");
       eGrid.className = "tv2-grid";
 
@@ -2695,6 +2703,42 @@ function initTycoonV2() {
       f2Card.append(f2Btn);
       eGrid.append(f2Card);
 
+      // 3) 3층 프로층: 지역 대표에 스튜디오, 전국구에 아레나 (제미나이 3D 모델)
+      const rankTier = shopRankTier(state);
+      for (const z of RANK_FLOOR_ZONES) {
+        const built = isRankZoneBuilt(state, z.id);
+        const active = isRankZoneActive(state, z.id);
+        const card = document.createElement("div");
+        card.className = "tv2-item-card";
+        const tag = built ? (active ? "운영 중" : "쉬는 중") : rankTier < z.reqTier ? `${z.rankName} 등급` : `${z.cost.toLocaleString("ko-KR")}G`;
+        const last = state.floors?.[3]?.lastBy?.[z.id];
+        const tourneyNote = z.id === "esports_arena" && built
+          ? (isTournamentDay(state) ? " · 오늘 대회 날" : ` · 대회까지 ${TOURNAMENT_EVERY - ((state.day || 1) % TOURNAMENT_EVERY)}일`)
+          : "";
+        card.innerHTML = `<div class="tv2-item-head"><span>3층 ${z.name} (${z.seats.length}석)</span><span>${tag}</span></div>`
+          + `<div class="tv2-stat-row"><span class="tv2-stat-chip">시간당 ${z.hourly}G</span><span class="tv2-stat-chip">유지비 ${z.upkeep}G/일</span>${built && last != null ? `<span class="tv2-stat-chip">어제 ${last.toLocaleString("ko-KR")}G</span>` : ""}</div>`
+          + `<p>${z.perk}${tourneyNote}</p>`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tv2-btn is-lavender";
+        if (built || rankTier >= z.reqTier) {
+          btn.textContent = state.activeFloor === 3 ? "3층 보는 중" : built ? "3층 프로층 가기" : "3층에서 공사하기";
+          btn.disabled = state.activeFloor === 3 || Boolean(decoration);
+          btn.addEventListener("click", () => {
+            if (!switchFloor(state, 3).ok) return;
+            renderer.resetSmartCamera();
+            closeSheet();
+            renderHud();
+            spawnToast(FLOOR_TOAST[3], "star");
+          });
+        } else {
+          btn.textContent = `${z.rankName} 등급에 열려요`;
+          btn.disabled = true;
+        }
+        card.append(btn);
+        eGrid.append(card);
+      }
+
       // 2층 해금 시 4종 시설 업그레이드 카드 표시
       if (f2Open) {
         const f2Data = state.floors?.[2]?.facilities || {};
@@ -2720,7 +2764,7 @@ function initTycoonV2() {
         }
       }
 
-      const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), state.activeFloor === 2);
+      const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), upstairs());
       decoBtn.dataset.guide = "decor";
       const adEntryBtn = mkBtn("광고 보고 혜택", "", () => { activeTab = null; openSheet("ads"); });
       setIconLabel(decoBtn, "build", "꾸미기");
@@ -3925,6 +3969,8 @@ function initTycoonV2() {
     // 가게 등급 보너스와 경쟁점에 뺏기는 손님을 따로 보여 준다 (뮤즈 검수 12-07: 등급 +5%가 체감 안 됨)
     const rankSpawn = shopRankBonus(state).spawnMult || 1;
     if (rankSpawn > 1) calRow.append(whyChip(`가게 등급 덕에 손님 +${Math.round((rankSpawn - 1) * 100)}%`, "is-up"));
+    const f3Spawn = rankFloorSpawnMult(state);
+    if (f3Spawn > 1.001) calRow.append(whyChip(`3층 ${isTournamentDay(state) ? "대회" : "방송"} 보고 온 손님 +${Math.round((f3Spawn - 1) * 100)}%`, "is-up"));
     const rivalCut = Math.round((1 - rivalSpawnMult(state)) * 100);
     if (rivalCut >= 3) calRow.append(whyChip(`옆 가게에 뺏긴 손님 −${rivalCut}%`, "is-down"));
     else if (rivalCut <= -3) calRow.append(whyChip(`옆 가게가 문 닫아 손님 +${-rivalCut}%`, "is-up"));
@@ -6135,6 +6181,33 @@ function initTycoonV2() {
     return false;
   }
 
+  // 3층 등급 전용 구역도 같은 규칙: 영업 준비 중에만, 두 번 눌러야 짓는다
+  let rankZoneArm = null;
+  function confirmRankZoneBuild(zoneId, x, y) {
+    const z = RANK_FLOOR_BY_ID[zoneId];
+    if (!z) return false;
+    const chk = canBuildRankZone(state, zoneId);
+    if (chk.reason === "rank") { spawnFloat(x, y, `${z.rankName} 등급이 되면 지을 수 있어요`, "gold", "lock"); return false; }
+    if (!chk.ok && chk.reason !== "gold") return false;
+    if (state.dayPhase === "open") {
+      spawnFloat(x, y, "공사는 영업 준비 시간에 할 수 있어요", "gold", "lock");
+      return false;
+    }
+    const now = performance.now();
+    if (rankZoneArm?.zoneId === zoneId && now - rankZoneArm.at < 4000) { rankZoneArm = null; return true; }
+    if (state.gold < z.cost) { rankZoneArm = null; spawnFloat(x, y, "골드가 부족해요!", "heart"); return false; }
+    rankZoneArm = { zoneId, at: now };
+    const msg = `한 번 더 누르면 ${z.name} 공사 (${z.cost.toLocaleString("ko-KR")}G)`;
+    spawnFloat(x, y, msg, "gold", "lock");
+    spawnToast(msg, "lock");
+    return false;
+  }
+  function buildRankZoneNow(zoneId) {
+    const res = buildRankZone(state, zoneId);
+    if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); playChime("level"); }
+    return res.ok;
+  }
+
   let seatExpandArm = null;
   function confirmSeatExpand(zoneId, x, y) {
     const info = seatExpansionInfo(state, zoneId);
@@ -6186,10 +6259,13 @@ function initTycoonV2() {
         renderer.resetSmartCamera();
         renderHud();
         playChime("tap");
-        spawnToast(target.toFloor === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+        spawnToast(FLOOR_TOAST[target.toFloor] || FLOOR_TOAST[1], "star");
         return true;
       }
       return false;
+    }
+    if (target.kind === "rank-zone-build") {
+      return confirmRankZoneBuild(target.zoneId, target.x, target.y) && buildRankZoneNow(target.zoneId);
     }
     if (target.kind === "floor2-collect") {
       const res = collectFloor2Revenue(state, { bonus: true });
@@ -6525,7 +6601,7 @@ function initTycoonV2() {
 
     let hit = renderer.hitTest(e.clientX, e.clientY);
     if (!hit && upHit) hit = upHit;
-    if (!hit && state.activeFloor !== 2 && (state.customers || []).length > 0) {
+    if (!hit && !upstairs() && (state.customers || []).length > 0) {
       const rect = canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
@@ -6569,8 +6645,12 @@ function initTycoonV2() {
         renderer.resetSmartCamera();
         renderHud();
         playChime("tap");
-        spawnToast(hit.toFloor === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+        spawnToast(FLOOR_TOAST[hit.toFloor] || FLOOR_TOAST[1], "star");
       }
+      return;
+    }
+    if (hit?.kind === "rank-zone-build") {
+      if (confirmRankZoneBuild(hit.zoneId, wx, wy)) buildRankZoneNow(hit.zoneId);
       return;
     }
     if (hit?.kind === "floor2-collect") {
@@ -6638,7 +6718,7 @@ function initTycoonV2() {
       return;
     }
     // 놓인 가구를 누르면 바로 「옮기기·팔기」로 가는 칩을 띄운다 (뮤즈 오후 제보: 재배치 진입 경로가 안 보임)
-    if (state.activeFloor !== 2) {
+    if (!upstairs()) {
       const fPick = renderer.hitTest(e.clientX, e.clientY, true);
       const fEntry = (fPick?.uid && state.placedFurniture.find((f) => f.uid === fPick.uid))
         || findPlacedFurnitureAt(state, wx, wy, 0);
@@ -6655,13 +6735,13 @@ function initTycoonV2() {
   // Bind UI Buttons (수동 일시정지/배속 및 전체/확대 토글 제거 · 3단계 일일 루프 & 층간 이동 연결)
   document.getElementById("tv2-floor-btn")?.addEventListener("click", () => {
     if (decoration) return;
-    const to = state.activeFloor === 2 ? 1 : 2;
+    const to = nextFloor(state);
     if (switchFloor(state, to).ok) {
       renderer.resetSmartCamera();
       persistLocalSave(state);
       renderHud();
       playChime("tap");
-      spawnToast(to === 2 ? "2층 복합 놀이공간" : "1층 PC방", "star");
+      spawnToast(FLOOR_TOAST[to], "star");
     }
   });
   document.getElementById("tv2-open-shop-btn")?.addEventListener("click", () => {

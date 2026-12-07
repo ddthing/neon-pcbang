@@ -21,7 +21,7 @@ import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, COUNTER_CHECKOUT_POINT, KIOSK_POINT,
   ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, bossSkin, hasAutoCheckout,
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, isFloor2Unlocked, STOVE_POINT,
-  activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel, SNACK_HALL,
+  activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel, SNACK_HALL, shopRankTier,
 } from "./tycoon-engine.mjs";
 import { floorOf, wallOf } from "./tycoon-interior.mjs";
 import { furnitureFootprint, furnitureRotation } from "./tycoon-pathfind.mjs";
@@ -37,6 +37,7 @@ import {
   RANK_FURNITURE_BY_ID, RANK_FURNITURE_HEIGHT, RANK_ZONE_PALETTE, RANK_ZONE_PROPOSALS,
   drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel,
 } from "./tycoon-rank-art.mjs";
+import { RANK_FLOOR_ZONES, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, rankFloorOccupancy } from "./tycoon-rank-floor.mjs";
 import {
   drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar,
 } from "./tycoon-cosmetic-parts.mjs";
@@ -2494,7 +2495,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     const s = (1.16 - bounce * 0.7) * scale;
     b.add("plane", "shade", "#FFFFFF", x, 0.015, z, s, 1, s * 0.92);
   }
-  compose(_root, x, bounce, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw, 0, waddle);
+  compose(_root, x, bounce + (opts.y || 0), z, scale * bodySx, scale * bodySy, scale * bodySx, yaw, 0, waddle);
   b.parent = _root;
   const pick = opts.pick || null;
   const cosmeticParts = opts.cosmeticParts || look.cosmeticParts || null;
@@ -4355,15 +4356,58 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
+  /** 3층 등급 전용층: 제미나이 원본 모델(drawRankZoneModel)을 구역 판 위에 올린다 */
+  function floor3Static(b, state, night) {
+    floorTiles(b, (px, py) => {
+      for (const z of RANK_FLOOR_ZONES) if (tileInside(px, py, z.rect)) return null;
+      return ["#EFE9F4", "#E8E1EF"];
+    });
+    stairs(b, 1);
+    for (const z of RANK_FLOOR_ZONES) {
+      const r = z.rect;
+      const x0 = SX(r.x), x1 = SX(r.x + r.w), z0 = SZ(r.y), z1 = SZ(r.y + r.h);
+      const bounds = { x0, x1, z0, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2 };
+      const spec = RANK_ZONE_PALETTE[z.id];
+      if (isRankZoneBuilt(state, z.id)) {
+        zonePlate(b, r, ZONE_FLOOR[z.id], ZONE_GROUT[z.id]);
+        const inlay = 0.16, w = x1 - x0, h = z1 - z0;
+        b.add("box", "std", spec.accent, bounds.cx, 0.03, z0 + inlay / 2, w, 0.02, inlay);
+        b.add("box", "std", spec.accent, bounds.cx, 0.03, z1 - inlay / 2, w, 0.02, inlay);
+        b.add("box", "std", spec.accent, x0 + inlay / 2, 0.03, bounds.cz, inlay, 0.02, h - inlay * 2);
+        b.add("box", "std", spec.accent, x1 - inlay / 2, 0.03, bounds.cz, inlay, 0.02, h - inlay * 2);
+        drawRankZoneModel(b, z.id, bounds, { night });
+      } else {
+        const pick = { kind: "rank-zone-build", zoneId: z.id };
+        zonePlate(b, r, LOCKED_FLOOR, "#D9CAB8");
+        b.add("box", "std", spec.constTheme.tarp, bounds.cx, 0.012, bounds.cz, (x1 - x0) - 0.8, 0.02, (z1 - z0) - 0.8, 0, 0, 0, pick);
+        b.add("box", "std", spec.constTheme.strip, bounds.cx, 0.022, z0 + 0.14, (x1 - x0) - 0.5, 0.016, 0.14);
+        b.add("box", "std", spec.constTheme.strip, bounds.cx, 0.022, z1 - 0.14, (x1 - x0) - 0.5, 0.016, 0.14);
+        drawRankZoneConstruction(b, z.id, bounds, pick);
+      }
+    }
+    // 빈 바닥이 휑하지 않게: 계단 옆 대기 라운지 · 아레나 관람 소파 · 자판기 · 화분
+    coffeeTable(b, SX(176), SZ(392), PALETTE.lavender);
+    sofa(b, SX(176), SZ(352), 2.6, PALETTE.lavender, 0);
+    sofa(b, SX(176), SZ(436), 2.6, PALETTE.pink, Math.PI);
+    sofa(b, SX(500), SZ(356), 2.8, PALETTE.butter, Math.PI);
+    sofa(b, SX(620), SZ(356), 2.8, PALETTE.sky || PALETTE.mint, Math.PI);
+    vending(b, SX(344), SZ(72), 0, PALETTE.lavender);
+    plant(b, SX(28), SZ(506), 1, true);
+    plant(b, SX(772), SZ(506), 1, true);
+    plant(b, SX(772), SZ(336), 0.9);
+    plant(b, SX(316), SZ(492), 0.85);
+  }
+
   function rebuildStatic(state, phase, unlockedSet, preview, movingUid) {
     staticBatch.begin();
     const b = staticBatch;
-    if (state.activeFloor === 2) {
+    if (state.activeFloor === 2 || state.activeFloor === 3) {
       exterior(b, phase, -WALL_H);
       // 2층 아래 1층 외벽 (지면에서 2층 바닥까지)
       b.add("box", "std", "#F3E7EE", 0, -WALL_H / 2 - 0.2, (SZ(BACK_WALL_Y) + 17.5) / 2, 51, WALL_H - 0.3, 17.5 - SZ(BACK_WALL_Y) + 1);
       b.add("box", "std", PALETTE.lavender, 0, -0.32, 18.05, 51.2, 0.2, 0.3);
-      floor2Static(b, state);
+      if (state.activeFloor === 3) floor3Static(b, state, phase === "night");
+      else floor2Static(b, state);
       shellWalls(b, phase, null, wallOf(state));
     } else {
       exterior(b, phase, 0);
@@ -4583,7 +4627,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const hour = Math.floor(state.minutes / 60) % 24;
     const phase = hour >= 19 || hour < 6 ? "night" : hour >= 16 ? "dusk" : "day";
     const season = SEASONS[(state.seasonIndex || 0) % SEASONS.length].id;
-    const floor = state.activeFloor === 2 ? 2 : 1;
+    const floor = state.activeFloor === 2 || state.activeFloor === 3 ? state.activeFloor : 1;
     unlockedSet.clear();
     const uz = state.unlockedZones || ["starter"];
     for (let i = 0; i < uz.length; i++) unlockedSet.add(uz[i]);
@@ -4608,6 +4652,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const d = FLOOR2_FACILITIES[i];
         f2Key += `${d.id}${f2?.facilities?.[d.id] || 0}${state.gold >= facilityUpgradeCost(d, 0) ? "a" : ""}`;
       }
+    }
+    let f3Key = "";
+    if (floor === 3) {
+      for (let i = 0; i < RANK_FLOOR_ZONES.length; i++) f3Key += isRankZoneBuilt(state, RANK_FLOOR_ZONES[i].id) ? "1" : "0";
     }
     let furnKey = "";
     const pf = state.placedFurniture;
@@ -4636,7 +4684,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${floorKey}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${wallOf(state)}:${floorKey}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 배경 톤 (낮 / 노을 / 밤 / 정전 — 순흑 금지)
@@ -4814,6 +4862,20 @@ export function createTycoonRenderer(canvas, opts = {}) {
           }
         }
       });
+    } else if (floor === 3) {
+      // 3층 손님은 의자에 앉아 방송·경기 중 (자리 정보만 읽는다)
+      const f3 = state.floors?.[3];
+      for (let zi = 0; zi < RANK_FLOOR_ZONES.length; zi++) {
+        const z = RANK_FLOOR_ZONES[zi];
+        const seats = f3?.seats?.[z.id];
+        if (!seats || !isRankZoneActive(state, z.id)) continue;
+        for (let i = 0; i < z.seats.length; i++) {
+          const occ = seats[i];
+          if (!occ || !(occ.left > 0)) continue;
+          const sp = z.seats[i];
+          addCharacter(b, lookForAvatar(occ.avatar || "300545", "customer"), SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, { scale: 0.9, blinkSeed: (i + 1) * 0.37 + zi, y: sp.seatY });
+        }
+      }
     } else {
       for (const g of f2?.guests || []) {
         addCharacter(b, lookForAvatar(g.avatar || "300545", "customer"), SX(g.x), SZ(g.y), DIR_YAW[g.dir] ?? 0, g.wait > 0 ? "idle" : "walk", t + g.x * 0.01, { scale: 0.9, blinkSeed: (g.x || 1) * 0.17 });
@@ -4966,6 +5028,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         }
       }
       if (isFloor2Unlocked(state)) badge("stairs", "tv3-label is-gold", "<span>2F 계단</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 2 } });
+      else if (isRankFloorOpen(state)) badge("stairs", "tv3-label is-gold", "<span>3F 계단</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 3 } });
       if (state.counterQueue?.length > 0 && !hasAutoCheckout(state)) {
         const q = state.counterQueue.length;
         // 만족도가 깎이기 시작한(warnSec 초과) 손님이 있으면 말풍선으로 먼저 알린다
@@ -4977,6 +5040,27 @@ export function createTycoonRenderer(canvas, opts = {}) {
         drawBubbles(bubbles, now);
         drawOffscreenMarkers(bubbles);
         if (state.dayPhase === "prep" && !decorate) drawArcadeEdge();
+      }
+    } else if (floor === 3) {
+      badge("sign2", "tv3-sign", "<span>3F 프로층</span>", 0, 2.55, zb + 0.18);
+      badge("stairs", "tv3-label is-mint", "<span>1F PC방으로</span>", SX(STAIRS_POINT.x), 1.9, SZ(STAIRS_POINT.y), { click: { kind: "stairs", toFloor: 1 } });
+      const tier = shopRankTier(state);
+      const tourney = isTournamentDay(state);
+      for (const z of RANK_FLOOR_ZONES) {
+        const r = z.rect;
+        const cx = SX(r.x + r.w / 2), cz = SZ(r.y + r.h / 2);
+        if (!isRankZoneBuilt(state, z.id)) {
+          if (tier < z.reqTier) {
+            badge(`f3:${z.id}`, "tv3-label", `${ico("lock")}<span>${esc(z.name)} · ${esc(z.rankName)} 등급에 열려요</span>`, cx, 1.7, cz);
+          } else {
+            badge(`f3:${z.id}`, `tv3-unlock${state.gold >= z.cost ? " is-afford" : ""}`, `${ico("hammer")}<b>${esc(z.name)}</b><em>${z.cost.toLocaleString("ko-KR")} G · ${z.seats.length}석</em>`, cx, 1.7, cz, { click: { kind: "rank-zone-build", zoneId: z.id } });
+          }
+          continue;
+        }
+        const n = rankFloorOccupancy(state, z.id);
+        const live = z.id === "streaming_studio" ? (n > 0 ? `방송 중 ${n}/${z.seats.length}` : "방송 쉬는 중") : (tourney ? `대회 날 ${n}/${z.seats.length}` : `팀 연습 ${n}/${z.seats.length}`);
+        const paused = !isRankZoneActive(state, z.id);
+        badge(`f3:${z.id}`, `tv3-label${!paused && (tourney && z.id === "esports_arena") ? " is-gold" : ""}`, `<span>${esc(z.name)} · ${paused ? "등급이 내려가 쉬는 중" : live}</span>`, cx, 3.2, SZ(r.y + 8));
       }
     } else {
       badge("sign2", "tv3-sign", "<span>2F 복합 놀이공간</span>", 0, 2.55, zb + 0.18);

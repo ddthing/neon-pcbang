@@ -10,6 +10,7 @@ import {
   seatExpansionInfo, expandZoneSeats, RECIPES, serviceZonePcs, zoneServiceCost,
 } from "../public/tycoon-engine.mjs";
 import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
+import { RANK_FLOOR_ZONES, canBuildRankZone, buildRankZone } from "../public/tycoon-rank-floor.mjs";
 import { rivalInfo, canStartCampaign, startCampaign, campaignCost } from "../public/tycoon-rival.mjs";
 import { unlockPerk, equipPerk, hasPerk } from "../public/tycoon-achievements.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
@@ -155,7 +156,7 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
  * play: "full" = 완벽 처리 + 확장 + PC 업그레이드 + 가격 전쟁 맞불 / "half" = 절반만 처리 + 보수적 투자 + 버티기
  * 반환 rows: 날짜별 잔고·구역·평균 PC 등급·경쟁점 상태·점유율·우위 일수
  */
-export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false } = {}) {
+export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false, rankZones = false, rankAt = null } = {}) {
   const full = play === "full";
   const origRandom = Math.random;
   Math.random = mulberry32(seed);
@@ -209,6 +210,16 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         const offers = open.map((z) => ({ z, info: seatExpansionInfo(s, z.id) })).filter((o) => o.info && !o.info.maxed).sort((a, b) => a.info.cost - b.info.cost);
         if (offers[0] && s.gold >= offers[0].info.cost + buffer) expandZoneSeats(s, offers[0].z.id);
       }
+      // 측정용: 단골 조건을 못 채우는 시뮬이라 정해진 날에 등급을 강제로 올린다 (rankAt: { landmark: 40, national: 60 })
+      if (rankAt) {
+        for (const [id, d] of Object.entries(rankAt)) {
+          if (s.day >= d && !s.meta.shopRank.reached?.[id]) s.meta.shopRank = { id, reached: { ...s.meta.shopRank.reached, [id]: s.day } };
+        }
+      }
+      // 3층 등급 전용층 (옵션): 등급이 되면 스튜디오·아레나 짓기
+      if (rankZones && !next) {
+        for (const z of RANK_FLOOR_ZONES) if (canBuildRankZone(s, z.id).ok && s.gold >= z.cost + buffer) buildRankZone(s, z.id);
+      }
       // 남는 골드로 경쟁점 상대 홍보 캠페인 (완벽: 여유 1,500G 이상 / 절반: 4,000G 이상일 때만)
       if (canStartCampaign(s).ok && s.gold >= campaignCost(s) + (full ? 1500 : 4000)) startCampaign(s);
       const info = rivalInfo(s);
@@ -220,6 +231,7 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         share: info?.status === "open" ? Math.round(info.share * 100) : null,
         pressure: info?.status === "open" ? info.pressure : null, beaten: info?.defeated || 0,
         rank: s.meta?.shopRank?.id,
+        f3: s.floors?.[3]?.lastEarned ?? null,
         sat7: (() => { const h = (s.econ?.history || []).slice(-7).filter((x) => x.sat != null); return h.length ? Math.round(h.reduce((a, x) => a + x.sat, 0) / h.length) : null; })(),
       });
       s.events.length = 0;

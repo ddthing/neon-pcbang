@@ -390,7 +390,7 @@ export function serializeSave(state) {
       customers: (state.customers || []).map(({ lines, path, why, ...c }) => ({ ...c, why: roundMap(why) })),
       ledger: state.ledger ? { ...state.ledger, satWhy: roundMap(state.ledger.satWhy) } : state.ledger,
       staffEntities: (state.staffEntities || []).map(({ path, ...st }) => st),
-      floors: state.floors ? { 2: { ...state.floors[2], guests: [] } } : state.floors,
+      floors: state.floors ? { 2: { ...state.floors[2], guests: [] }, ...(state.floors[3] ? { 3: state.floors[3] } : {}) } : state.floors,
       econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
     });
   };
