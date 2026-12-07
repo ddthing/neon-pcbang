@@ -2450,22 +2450,38 @@ function earParts(b, look) {
       b.add("earCat", "plush", f, 0, 1.56, -0.18, 0.26, 0.34, 0.32, 0, -0.45, 0);
       break;
     case "sheep": {
-      // 양: 머리 위·뒤를 덮는 몽글 양털 뭉치(실루엣 식별자) + 옆으로 처진 귀 + 작은 뿔
+      // 양: 얼굴만 남기고 머리 전체를 덮는 풍성한 양털(실루엣 식별자) + 옆으로 처진 귀 + 작은 뿔
       const wool = "#FFF9EE";
-      for (let i = 0; i < 7; i++) {
-        const a = -1.2 + (i / 6) * 2.4;
-        b.add("ball", "plush", wool, Math.sin(a) * 0.4, 1.42 + Math.cos(a) * 0.16, -0.02, 0.36, 0.32, 0.4);
+      // 뒤통수·정수리를 통째로 덮는 큰 덩어리
+      b.add("ball", "plush", wool, 0, 1.3, -0.2, 1.02, 0.98, 0.86);
+      b.add("ball", "plush", wool, 0, 1.6, -0.04, 0.86, 0.6, 0.84);
+      // 이마 위 앞머리 털 (얼굴 윗선을 따라 5개)
+      for (let i = 0; i < 5; i++) {
+        const a = (i - 2) * 0.42;
+        b.add("ball", "plush", wool, Math.sin(a) * 0.4, 1.5 + Math.cos(a) * 0.06, 0.3 * Math.cos(a), 0.34, 0.3, 0.3);
       }
-      b.add("ball", "plush", wool, 0, 1.66, 0.02, 0.44, 0.34, 0.44);
-      b.add("ball", "plush", wool, 0, 1.3, -0.34, 0.6, 0.56, 0.4);
-      b.add("ball", "plush", wool, -0.16, 1.5, 0.22, 0.26, 0.2, 0.22);
-      b.add("ball", "plush", wool, 0.16, 1.5, 0.22, 0.26, 0.2, 0.22);
-      b.add("pill", "plush", f, -0.6, 1.16, 0, 0.2, 0.36, 0.16, 0, 0, -1.1);
-      b.add("pill", "plush", f, 0.6, 1.16, 0, 0.2, 0.36, 0.16, 0, 0, 1.1);
-      b.add("pill", "plush", "#F5C6D4", -0.6, 1.15, 0.05, 0.1, 0.22, 0.06, 0, 0, -1.1);
-      b.add("pill", "plush", "#F5C6D4", 0.6, 1.15, 0.05, 0.1, 0.22, 0.06, 0, 0, 1.1);
-      b.add("ring", "plush", "#D9B78F", -0.44, 1.5, -0.06, 0.24, 0.24, 0.5);
-      b.add("ring", "plush", "#D9B78F", 0.44, 1.5, -0.06, 0.24, 0.24, 0.5);
+      // 정수리 몽글 털 (두 겹 고리 + 꼭대기)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        b.add("ball", "plush", wool, Math.sin(a) * 0.36, 1.72, -0.04 + Math.cos(a) * 0.34, 0.36, 0.32, 0.36);
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.3;
+        b.add("ball", "plush", wool, Math.sin(a) * 0.18, 1.9, -0.04 + Math.cos(a) * 0.18, 0.32, 0.3, 0.32);
+      }
+      b.add("ball", "plush", wool, 0, 2.0, -0.04, 0.3, 0.26, 0.3);
+      // 옆·뒤 둘레 털 (볼 옆에서 뒤통수까지)
+      for (let i = 0; i < 9; i++) {
+        const a = 0.95 + (i / 8) * (Math.PI * 2 - 1.9);
+        b.add("ball", "plush", wool, Math.sin(a) * 0.5, 1.22 + (i % 2) * 0.16, -0.06 + Math.cos(a) * 0.46, 0.38, 0.36, 0.38);
+      }
+      // 처진 귀 (털 밖으로 나온다) + 뿔
+      b.add("pill", "plush", f, -0.66, 1.2, 0.08, 0.2, 0.38, 0.16, 0, 0, -1.15);
+      b.add("pill", "plush", f, 0.66, 1.2, 0.08, 0.2, 0.38, 0.16, 0, 0, 1.15);
+      b.add("pill", "plush", "#F5C6D4", -0.66, 1.19, 0.13, 0.1, 0.24, 0.06, 0, 0, -1.15);
+      b.add("pill", "plush", "#F5C6D4", 0.66, 1.19, 0.13, 0.1, 0.24, 0.06, 0, 0, 1.15);
+      b.add("ring", "plush", "#D9B78F", -0.5, 1.62, 0.04, 0.26, 0.26, 0.6);
+      b.add("ring", "plush", "#D9B78F", 0.5, 1.62, 0.04, 0.26, 0.26, 0.6);
       break;
     }
     default:
@@ -2775,8 +2791,13 @@ function tailParts(b, look, bodyY, sb, tailWag) {
       break;
     case "sheep":
       // 양: 등 뒤 양털 뭉치 + 동그란 꼬리
-      b.add("ball", "plush", "#FFF9EE", 0, bodyY + 0.08, tz + 0.04, 0.5, 0.44, 0.3);
-      b.add("ball", "plush", "#FFF9EE", 0, bodyY - 0.1, tz - 0.06, 0.26, 0.24, 0.26, tailWag);
+      // 몸통을 한 바퀴 두르는 양털 (목 둘레 + 허리 둘레) + 동그란 꼬리
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        b.add("ball", "plush", "#FFF9EE", Math.sin(a) * 0.3, bodyY + 0.2, Math.cos(a) * 0.3, 0.3, 0.24, 0.3);
+        b.add("ball", "plush", "#FFF9EE", Math.sin(a + 0.4) * 0.34, bodyY - 0.02, Math.cos(a + 0.4) * 0.34, 0.32, 0.28, 0.32);
+      }
+      b.add("ball", "plush", "#FFF9EE", 0, bodyY - 0.1, tz - 0.08, 0.28, 0.26, 0.28, tailWag);
       break;
     case "squirrel":
       b.add("ball", "plush", f, 0, bodyY + 0.14, tz - 0.11, 0.40, 0.58, 0.36, tailWag, -0.3);

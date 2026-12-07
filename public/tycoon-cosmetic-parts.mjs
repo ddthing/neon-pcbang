@@ -543,18 +543,25 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
         break;
       }
       case "cp_newyear_wool_hat": {
-        // 양털 뭉치 모자: 크림 돔 + 둘레 몽글 털 8개 + 정수리 털 + 양옆 작은 뿔
-        b.add("dome", "plush", C.cream, 0, y(1.46), -0.02, 0.98, 0.6, 0.96);
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2;
-          b.add("ball", "plush", C.white, Math.sin(a) * 0.44, y(1.5), -0.02 + Math.cos(a) * 0.43, 0.3, 0.26, 0.3);
+        // 양털 뭉치 모자: 귀까지 푹 덮는 풍성한 털 뭉치(긴 귀가 삐져나오지 않게 위로 높다) + 양옆 작은 뿔
+        b.add("dome", "plush", C.cream, 0, y(1.44), -0.02, 1.04, 0.7, 1.02);
+        b.add("ball", "plush", C.white, 0, y(1.78), -0.04, 0.9, 0.76, 0.86);
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          b.add("ball", "plush", C.white, Math.sin(a) * 0.46, y(1.5), -0.02 + Math.cos(a) * 0.45, 0.34, 0.3, 0.34);
         }
-        b.add("ball", "plush", C.white, 0, y(1.8), -0.02, 0.4, 0.3, 0.4);
-        b.add("ball", "plush", C.white, 0.16, y(1.72), 0.14, 0.26, 0.22, 0.26);
-        b.add("ball", "plush", C.white, -0.18, y(1.72), 0.1, 0.26, 0.22, 0.26);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.3;
+          b.add("ball", "plush", C.white, Math.sin(a) * 0.36, y(1.78), -0.04 + Math.cos(a) * 0.34, 0.36, 0.34, 0.36);
+        }
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          b.add("ball", "plush", C.white, Math.sin(a) * 0.22, y(2.02), -0.04 + Math.cos(a) * 0.2, 0.34, 0.32, 0.34);
+        }
+        b.add("ball", "plush", C.white, 0, y(2.16), -0.04, 0.36, 0.3, 0.36);
         for (const s of [-1, 1]) {
-          b.add("ring", "plush", C.woodWarm, s * 0.52, y(1.56), -0.04, 0.3, 0.3, 0.5, 0, 0, 0);
-          b.add("ball", "plush", C.woodDeep, s * 0.52, y(1.56), -0.04, 0.1, 0.1, 0.1);
+          b.add("ring", "plush", C.woodWarm, s * 0.58, y(1.56), 0, 0.3, 0.3, 0.6);
+          b.add("ball", "plush", C.woodDeep, s * 0.58, y(1.56), 0, 0.1, 0.1, 0.1);
         }
         break;
       }
