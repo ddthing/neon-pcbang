@@ -3,7 +3,7 @@
 - **지금 이어서 할 작업 (인계)**: `artifacts/game-progress.md` 맨 위 「▶ 다음 작업자 인계」를 먼저 읽는다. **기기 연결 코드(폰·PC 이어하기)는 구현·운영 배포 완료(2026-12-03). 계획과 구현 결과는 `docs/device-link-plan.md`(8장).** 회원가입은 하지 않는다. 이전 업그레이드 계획(화면 정리 → 꾸미기 모드 → 첫 시작 안내, 모두 배포 완료)은 `docs/tycoon-next-upgrades.md`. 새 작업은 `main`에서 새 브랜치를 따서 하고, main 병합 = 운영 배포이므로 사용자 확인 후.
 
 - **3D 그래픽 및 UI 작업 시 반드시 루트의 `STYLE_GUIDE.md`를 읽고 따를 것.** (3D: NDS Soft Low-Poly Plushie 매트 셰이더·1.5~2등신 SD 비율·256×256 2D 얼굴 텍스처·부드러운 원형 바닥 그림자 / UI: 모던 미니멀 플로팅 HUD·뉴트럴 95% + 차콜 `#23211f` 단일 강조·반투명 플로팅 필 독 · 타이포그래피는 본문/수치 `Noto Sans KR` + 포인트 `MabinogiClassic`(마비옛체) 영구 고정).
-- **배포 규칙**: 브랜치에서 작업하고, 테스트가 전부 통과·검증되기 전에는 main에 push하지 않는다(main push = 운영 배포). `artifacts/game-progress.md`를 최신 상태로 유지한다.
+- **배포 규칙**: 브랜치에서 작업하고, 테스트가 전부 통과·검증되기 전에는 main에 push하지 않는다(main push = 운영 배포). 운영 전에 확인할 것은 `staging` 브랜치에 올리면 테스트 서버(워커·D1 `neon-pcbang-staging`, workers.dev 주소, 운영 데이터와 분리)에 배포된다(`.github/workflows/deploy-staging.yml`). 테스트 서버는 마지막으로 올린 브랜치 하나만 보여 주니 동시에 올리지 않는다. `artifacts/game-progress.md`를 최신 상태로 유지한다.
 
 - **타이쿤 게임 화면은 Three.js 코지 파스텔 로우폴리 3D 아이소메트릭 디오라마다** (`public/tycoon-renderer.js`). 2D 픽셀 렌더러와 그 에셋, 숨겨져 있던 옛 카페 UI(걷기 월드·좌석 맵·매점·배달·채팅·날씨)와 픽셀 파이프라인 문서·스크립트는 제거됐다. 남은 옛 카페 코드는 매장 입구 왼쪽 오락기 코너(렌더러 `ARCADE_PICK`) → 「사장님 휴식 오락기」 시트(`tycoon-v2.js` `ARCADE_GAMES`)가 `window.cafeOpenGame(id)`로 여는 미니게임 셸(`public/app.js` 지연 로더, `cafe-lucian.js` 게임 옵션 UI, `lucian-motion.js` 창 열기·알림, 각 미니게임 모듈)뿐이다. 옛 손님용 PC 바탕화면·게임 런처·바탕화면 설정·책상 꾸미기·집중 모드·매점 대화상자와 `wallpaper.js`는 삭제됐다. `/renewal-slice` 프로토타입 페이지는 `worker/index.ts`가 서빙하므로 남아 있다.
   - 렌더러는 `state`를 읽기만 한다. 경제·매점·직원·옷장·미션·업적·존 해금 로직(`tycoon-engine.mjs` 등)과 저장 스키마는 렌더러 작업에서 건드리지 않는다.
