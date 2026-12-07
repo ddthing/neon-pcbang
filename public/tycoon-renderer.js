@@ -37,7 +37,7 @@ import {
   RANK_FURNITURE_BY_ID, RANK_FURNITURE_HEIGHT, RANK_ZONE_PALETTE, RANK_ZONE_PROPOSALS,
   drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel,
 } from "./tycoon-rank-art.mjs";
-import { RANK_FLOOR_ZONES, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, rankFloorOccupancy } from "./tycoon-rank-floor.mjs";
+import { RANK_FLOOR_ZONES, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, isMatchLive, rankFloorOccupancy } from "./tycoon-rank-floor.mjs";
 import {
   drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar,
 } from "./tycoon-cosmetic-parts.mjs";
@@ -707,6 +707,19 @@ const ZONE_ACCENT = {
   ...Object.fromEntries(RANK_ZONE_PROPOSALS.map((z) => [z.id, z.accent])),
 };
 const LOCKED_FLOOR = ["#ECE0D1", "#E5D7C6"];
+// 3층 프로층: 차분한 회보라 바닥 · 라벤더 안내 러그 · 크림 칸막이
+const F3_FLOOR = ["#D6DCEE", "#CDD4EA"];
+const F3_RUG = { fill: "#DCD2EE", edge: "#C3B6E0" };
+const F3_FENCE = "#F7F2FB";
+const F3_GATE_TILES = 3;
+// 계단(240,468) → 가로 통로(y 312~336) → 스튜디오 입구(x176) · 아레나 입구(x560)
+const F3_RUG_PATH = [[224, 336, 256, 452], [160, 312, 576, 336], [160, 288, 192, 312], [544, 304, 576, 312]];
+// 대회 때 관람객: 아레나 앞 소파 2개(2명씩 앉음) + 러그 위 서서 응원
+const F3_SPECTATORS = [
+  { x: 489, y: 356, sit: true }, { x: 511, y: 356, sit: true }, { x: 609, y: 356, sit: true }, { x: 631, y: 356, sit: true },
+  { x: 456, y: 326 }, { x: 600, y: 324 }, { x: 664, y: 326 },
+];
+const F3_SPECTATOR_AVATARS = ["010545", "7009a3", "100350", "800899", "942899", "500620", "200410"];
 // 구역 바닥 줄눈 (타일 사이 얇은 선 — 바닥색보다 한 톤 진하게)
 const ZONE_GROUT = {
   starter: "#D3DFC9", solo: "#EBCBD8", couple: "#C4E0D3", guild: "#D8CDEA", island: "#E8D9C6", vip: "#EDD9AE",
@@ -4356,11 +4369,68 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
   }
 
+  /**
+   * 3층 움직이는 연출 (매 프레임, 상태는 읽기만): 방송 중 ON AIR 깜빡임 · 방송 없으면 꺼진 간판,
+   * 대회 중 전광판을 가로지르는 빛줄기와 관람객. 좌표는 제미나이 모델(drawRankZoneModel)과 같은 식.
+   */
+  function f3Motion(b, state, now, t) {
+    const st = RANK_FLOOR_ZONES[0], ar = RANK_FLOOR_ZONES[1];
+    if (isRankZoneActive(state, st.id)) {
+      const r = st.rect, cx = SX(r.x + r.w / 2), z0 = SZ(r.y);
+      const live = rankFloorOccupancy(state, st.id) > 0;
+      // 간판 글자판(제미나이: cx+2.8, 1.52, z0+0.52) 앞을 덮는다: 꺼짐 = 회색, 방송 중 = 0.6초마다 깜빡
+      if (!live) b.add("box", "std", "#C9C2D3", cx + 2.8, 1.52, z0 + 0.56, 1.88, 0.37, 0.02);
+      else if (Math.floor(now / 600) % 2) b.add("box", "std", "#E3B2C6", cx + 2.8, 1.52, z0 + 0.56, 1.88, 0.37, 0.02);
+    }
+    if (isRankZoneActive(state, ar.id) && isMatchLive(state)) {
+      const r = ar.rect, x0 = SX(r.x), x1 = SX(r.x + r.w), cx = (x0 + x1) / 2, z0 = SZ(r.y);
+      const archW = Math.min((x1 - x0) - 2.8, 12.6), sw = archW - 0.8, archZ = z0 + 0.95;
+      const k = (now / 1600) % 1;
+      b.add("box", "glow", "#FFFFFF", cx - sw / 2 + 0.3 + k * (sw - 0.6), 2.75, archZ + 0.235, 0.5, 1.0, 0.02);
+      for (let i = 0; i < F3_SPECTATORS.length; i++) {
+        const p = F3_SPECTATORS[i];
+        const look = lookForAvatar(F3_SPECTATOR_AVATARS[i % F3_SPECTATOR_AVATARS.length], "customer");
+        // 서 있는 관람객은 번갈아 콩콩 뛰며 응원
+        const hop = p.sit ? 0.05 : Math.max(0, Math.sin(t * 5 + i * 1.7)) * 0.18;
+        addCharacter(b, look, SX(p.x), SZ(p.y), DIR_YAW.up, p.sit ? "sit" : "idle", t + i * 0.9, { scale: 0.85, blinkSeed: i * 0.53 + 2, y: hop });
+      }
+    }
+  }
+
+  /** 3층 안내 러그 한 줄 (월드 px 사각형, 테두리 한 톤 진하게) */
+  function rugStrip(b, x0, y0, x1, y1) {
+    const cx = SX((x0 + x1) / 2), cz = SZ((y0 + y1) / 2), w = (x1 - x0) / TILE, h = (y1 - y0) / TILE;
+    b.add("box", "plush", F3_RUG.edge, cx, 0.012, cz, w, 0.02, h);
+    b.add("box", "plush", F3_RUG.fill, cx, 0.02, cz, w - 0.24, 0.02, h - 0.24);
+  }
+
+  /** 구역 낮은 칸막이 (왼쪽·오른쪽·앞, 앞 가운데는 입구 아치) — 뒤쪽은 제미나이 모델 뒷벽이 있어 비운다 */
+  function zoneFence(b, r, accent, night) {
+    const x0 = SX(r.x), x1 = SX(r.x + r.w), z0 = SZ(r.y), z1 = SZ(r.y + r.h), cx = (x0 + x1) / 2;
+    const H = 0.62, T = 0.16, gap = F3_GATE_TILES / 2;
+    const wall = (x, z, w, d) => {
+      b.add("box", "plush", F3_FENCE, x, H / 2, z, w, H, d);
+      b.add("box", "plush", accent, x, H + 0.04, z, w + 0.04, 0.08, d + 0.04);
+    };
+    wall(x0 + T / 2, (z0 + z1) / 2 + 0.6, T, (z1 - z0) - 1.2);
+    wall(x1 - T / 2, (z0 + z1) / 2 + 0.6, T, (z1 - z0) - 1.2);
+    const segW = (cx - gap) - x0;
+    wall(x0 + segW / 2, z1 - T / 2, segW, T);
+    wall(x1 - segW / 2, z1 - T / 2, segW, T);
+    // 입구 아치: 기둥 두 개 + 구역 색 들보 (밤에는 들보 아래 불빛)
+    for (const sx of [cx - gap, cx + gap]) {
+      b.add("box", "plush", F3_FENCE, sx, 1.15, z1 - T / 2, 0.3, 2.3, 0.3);
+      b.add("ball", "plush", accent, sx, 2.36, z1 - T / 2, 0.34, 0.2, 0.34);
+    }
+    b.add("box", "plush", accent, cx, 2.25, z1 - T / 2, gap * 2 + 0.3, 0.28, 0.34);
+    b.add("box", night ? "glow" : "std", night ? "#FFE6A8" : PALETTE.cream, cx, 2.08, z1 - T / 2 + 0.12, gap * 2 - 0.4, 0.06, 0.04);
+  }
+
   /** 3층 등급 전용층: 제미나이 원본 모델(drawRankZoneModel)을 구역 판 위에 올린다 */
   function floor3Static(b, state, night) {
     floorTiles(b, (px, py) => {
       for (const z of RANK_FLOOR_ZONES) if (tileInside(px, py, z.rect)) return null;
-      return ["#EFE9F4", "#E8E1EF"];
+      return F3_FLOOR;
     });
     stairs(b, 1);
     for (const z of RANK_FLOOR_ZONES) {
@@ -4376,6 +4446,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         b.add("box", "std", spec.accent, x0 + inlay / 2, 0.03, bounds.cz, inlay, 0.02, h - inlay * 2);
         b.add("box", "std", spec.accent, x1 - inlay / 2, 0.03, bounds.cz, inlay, 0.02, h - inlay * 2);
         drawRankZoneModel(b, z.id, bounds, { night });
+        zoneFence(b, r, spec.accent, night);
       } else {
         const pick = { kind: "rank-zone-build", zoneId: z.id };
         zonePlate(b, r, LOCKED_FLOOR, "#D9CAB8");
@@ -4385,6 +4456,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
         drawRankZoneConstruction(b, z.id, bounds, pick);
       }
     }
+    // 계단에서 두 구역 입구까지 이어지는 안내 러그
+    for (const [x0, y0, x1, y1] of F3_RUG_PATH) rugStrip(b, x0, y0, x1, y1);
     // 빈 바닥이 휑하지 않게: 계단 옆 대기 라운지 · 아레나 관람 소파 · 자판기 · 화분
     coffeeTable(b, SX(176), SZ(392), PALETTE.lavender);
     sofa(b, SX(176), SZ(352), 2.6, PALETTE.lavender, 0);
@@ -4408,7 +4481,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
       b.add("box", "std", PALETTE.lavender, 0, -0.32, 18.05, 51.2, 0.2, 0.3);
       if (state.activeFloor === 3) floor3Static(b, state, phase === "night");
       else floor2Static(b, state);
-      shellWalls(b, phase, null, wallOf(state));
+      // 3층은 별빛 벽지로 고정 (1·2층과 다른 층이라는 게 한눈에 보이게)
+      shellWalls(b, phase, null, state.activeFloor === 3 ? "stars" : wallOf(state));
     } else {
       exterior(b, phase, 0);
       rivalBuilding(b, state.rival, phase === "night", state.day || 1);
@@ -4876,6 +4950,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
           addCharacter(b, lookForAvatar(occ.avatar || "300545", "customer"), SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, { scale: 0.9, blinkSeed: (i + 1) * 0.37 + zi, y: sp.seatY });
         }
       }
+      f3Motion(b, state, now, t);
     } else {
       for (const g of f2?.guests || []) {
         addCharacter(b, lookForAvatar(g.avatar || "300545", "customer"), SX(g.x), SZ(g.y), DIR_YAW[g.dir] ?? 0, g.wait > 0 ? "idle" : "walk", t + g.x * 0.01, { scale: 0.9, blinkSeed: (g.x || 1) * 0.17 });

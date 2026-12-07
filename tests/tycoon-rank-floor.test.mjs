@@ -119,6 +119,22 @@ test("3층: 7일마다 대회 날 저녁에는 아레나 10석이 다 차고 1�
   assert.equal(s.floors[3].matches, 1, "같은 날 두 번 닫아도 대회는 한 번");
 });
 
+test("3층: 대회는 대회 날 17~23시에만 열린다 (관람객·전광판 연출 기준)", async () => {
+  const { isMatchLive } = await import("../public/tycoon-rank-floor.mjs");
+  const s = createCleanState();
+  s.gold = 50_000;
+  rank(s, "national");
+  buildRankZone(s, "esports_arena");
+  s.day = TOURNAMENT_EVERY;
+  for (const [h, live] of [[16, false], [17, true], [22, true], [23, false]]) {
+    s.minutes = h * 60;
+    assert.equal(isMatchLive(s), live, `${h}시`);
+  }
+  s.day = TOURNAMENT_EVERY + 1;
+  s.minutes = 18 * 60;
+  assert.equal(isMatchLive(s), false, "대회 날이 아니면 없음");
+});
+
 test("3층: 저장·불러오기에서 지은 구역이 남는다", () => {
   const s = createCleanState();
   s.gold = 50_000;
@@ -140,6 +156,13 @@ test("3층 화면: 렌더러가 제미나이 모델로 그리고, 손님은 의�
   assert.match(src, /drawRankZoneModel\(b, z\.id, bounds, \{ night \}\)/);
   assert.match(src, /drawRankZoneConstruction\(b, z\.id, bounds, pick\)/);
   assert.match(src, /"sit", t \+ i \* 0\.6 \+ zi/);
+  // 디자인 보강 (12-07 사용자 「둘 다 해 줘」): 칸막이·입구 아치·안내 러그·별빛 벽·전용 바닥·움직임
+  assert.match(src, /zoneFence\(b, r, spec\.accent, night\)/);
+  assert.match(src, /for \(const \[x0, y0, x1, y1\] of F3_RUG_PATH\) rugStrip/);
+  assert.match(src, /state\.activeFloor === 3 \? "stars" : wallOf\(state\)/);
+  assert.match(src, /return F3_FLOOR;/);
+  assert.match(src, /f3Motion\(b, state, now, t\);/);
+  assert.match(src, /isMatchLive\(state\)\) \{/);
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(ui, /function confirmRankZoneBuild\(/, "3층 공사도 두 번 눌러야");
 });
