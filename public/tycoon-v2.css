@@ -3521,5 +3521,10 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-tax-offer small { color: var(--ink-muted); }
 .tv2-tax-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .tv2-tax-note { font-size: 11px; color: var(--ink-muted); }
-.tv3-name.is-taxman { cursor: pointer; }
-.tv3-name.is-taxman.is-busy { background: #23211f; border-color: #23211f; color: #fff; font-weight: 700; }
+/* 문어 세무사 이름표: 알바 이름표처럼 몸 색(코랄) 파스텔 알약 */
+.tv3-name.is-taxman {
+  cursor: pointer;
+  background: rgba(252, 226, 220, 0.94);
+  border-color: rgba(196, 104, 92, 0.32);
+  color: #6b2f28;
+}

@@ -1134,6 +1134,7 @@ const TAXMAN_ARMS = [
   { a: 2.35, lift: 1.3, reach: 0.45, prop: "coffee" },
 ];
 const _armTip = [];
+const TENTACLE_SEG = 4;
 function taxmanProp(b, kind, x, y, z, a, t, stained) {
   switch (kind) {
     case "calculator":
@@ -1204,23 +1205,32 @@ function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
   b.add("dome", "plush", "#3F4A6B", 0.04, 1.45, -0.06, 0.6, 0.4, 0.56, 0, -0.1, 0.06, pick);
   b.add("cyl", "plush", "#E8C46A", 0.04, 1.5, -0.06, 0.61, 0.08, 0.57, 0, -0.1, 0.06);
   b.add("cone", "plush", "#FBF6EA", 0.34, 1.62, -0.04, 0.07, 0.24, 0.07, 0, 0, -0.45);
-  // 팔 8개: 뿌리 → 끝으로 가늘어지는 공 3마디, 신고 기간엔 다 같이 빠르게
+  // 팔 8개: 몸통 아래에서 뻗어 나와 끝으로 갈수록 가늘어지고 끝이 살짝 말려 올라가는 촉수 (캡슐 4마디를 이어 붙임)
   const speed = busy ? 7.5 : 1.6, amp = busy ? 1 : 0.35;
   TAXMAN_ARMS.forEach((arm, i) => {
     const w = Math.sin(t * speed + i * 0.79);
-    const a = arm.a + w * 0.08 * amp;
     const lift = arm.lift + w * 0.1 * amp;
-    const sinA = Math.sin(a), cosA = Math.cos(a);
-    let tx = 0, ty = 0, tz = 0;
-    for (let k = 1; k <= 3; k++) {
-      const s = k / 3;
-      const r = 0.42 + 0.58 * s * arm.reach;
-      const y = 0.26 + lift * s * s + (k === 3 ? Math.sin(t * speed * 1.3 + i) * 0.04 * amp : 0);
-      const size = 0.3 - k * 0.045;
-      tx = sinA * r; ty = y; tz = cosA * r;
-      b.add("ball", "plush", TAXMAN_FUR, tx, ty, tz, size, size * 0.9, size);
+    let px = 0, py = 0, pz = 0;
+    for (let k = 0; k <= TENTACLE_SEG; k++) {
+      const s = k / TENTACLE_SEG;
+      const a = arm.a + w * 0.14 * amp * s; // 끝으로 갈수록 더 흔들림
+      const r = 0.3 + 0.78 * s * arm.reach;
+      const y = 0.16 + lift * s * s + (k === TENTACLE_SEG ? 0.06 + Math.sin(t * speed * 1.3 + i) * 0.04 * amp : 0);
+      const nx = Math.sin(a) * r, nz = Math.cos(a) * r;
+      if (k > 0) {
+        const dx = nx - px, dy = y - py, dz = nz - pz;
+        const len = Math.hypot(dx, dy, dz) || 1e-6;
+        const rad = 0.13 - 0.02 * k; // 0.11 → 0.05
+        // 캡슐(세로축)을 마디 방향으로: YXZ 오일러 → ry = 수평 방향, rx = 수직에서 기운 각
+        b.add("pill", "plush", TAXMAN_FUR, (px + nx) / 2, (py + y) / 2, (pz + nz) / 2,
+          rad / 0.32, (len + rad * 1.6) / 1.08, rad / 0.32, Math.atan2(dx, dz), Math.acos(Math.max(-1, Math.min(1, dy / len))));
+        // 마디 아래쪽 빨판
+        if (k <= 2) b.add("ball", "plush", TAXMAN_SPOT_COL, (px + nx) / 2, (py + y) / 2 - rad * 0.7, (pz + nz) / 2, rad * 0.7, rad * 0.35, rad * 0.7);
+      }
+      px = nx; py = y; pz = nz;
     }
-    _armTip[i] = [tx + sinA * 0.08, ty + 0.12, tz + cosA * 0.08, a];
+    const a = arm.a + w * 0.14 * amp;
+    _armTip[i] = [px + Math.sin(a) * 0.06, py + 0.1, pz + Math.cos(a) * 0.06, a];
     taxmanProp(b, arm.prop, _armTip[i][0], _armTip[i][1], _armTip[i][2], a, t + i, mood.stained || (mood.scheming && (t % 4) / 4 > 0.8));
   });
   // 먹물 연출: 4초마다 먹물병 → 장부로 먹물 세 방울
@@ -5805,7 +5815,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       if (tx && (tx.hired || (tx.bill && shopRankTier(state) >= 2))) {
         const scheming = Boolean(tx.bill?.offer && !tx.bill.evaded);
         addTaxman(b, TAXMAN_SPOT.x, TAXMAN_SPOT.z, t, { busy: Boolean(tx.bill), scheming, stained: Boolean(tx.bill?.evaded) });
-        badge("taxman", `tv3-name is-taxman${tx.bill ? " is-busy" : ""}`, `${ico("stats")}<span>문어 세무사${tx.bill ? (scheming ? " · 수상한 제안" : " · 신고 기간") : ""}</span>`, TAXMAN_SPOT.x, 0, TAXMAN_SPOT.z, { dy: 20, click: TAXMAN_PICK });
+        badge("taxman", "tv3-name is-staff is-taxman", `${ico("stats")}<span>문어 세무사${tx.bill ? (scheming ? " · 수상한 제안" : " · 신고 기간") : ""}</span>`, TAXMAN_SPOT.x, 0, TAXMAN_SPOT.z, { dy: 20, click: TAXMAN_PICK });
       }
       const cheering = (state.newYear?.cheerUntil || 0) > Date.now();
       (state.customers || []).forEach((c, idx) => {
