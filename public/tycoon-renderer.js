@@ -1050,6 +1050,13 @@ export function lookForAvatar(code, role = "customer", catBoss = false) {
 
 /** e스포츠 선수 → 손님 외형 + 팀 유니폼(팀 색 후드 · 헤드셋 · 우승 무늬). 직원 탭 초상화와 3층 아레나 경기에 쓴다 */
 const PLAYER_LOOK_CACHE = new Map();
+/** 이번 시즌 리그 상대 팀 색: 시즌·리그가 바뀌면 다른 팀, 우리 색과 겹치지 않는다 */
+export function opponentTeamColor(team) {
+  const pool = TEAM_COLORS.filter((c) => c.id !== team?.color);
+  const k = ((team?.season?.no || 1) * 3 + (team?.tier || 0)) % pool.length;
+  return pool[k] || TEAM_COLORS[0];
+}
+
 export function lookForPlayer(code, colorId, pattern = 0) {
   const key = `${code}|${colorId}|${pattern}`;
   const hit = PLAYER_LOOK_CACHE.get(key);
@@ -4794,6 +4801,38 @@ export function createTycoonRenderer(canvas, opts = {}) {
       drawTeamGear(b, "chair", gear.chair || 0, chairX, sz, Math.PI / 2, { color, night, y: 0.22 });
     }
     drawTeamBanner(b, chairX, bounds.cz - stD * 0.44, 0, { color, banners: team.banners || 0, night, y: 0.22 });
+    // 오른쪽 = 이번 시즌 리그 상대(NPC). 색은 시즌·리그마다 바뀌고(우리 색은 피함), 장비는 리그 단계만큼
+    const opp = opponentTeamColor(team);
+    const oppLv = Math.min(3, (team.tier || 0) + 1);
+    const oDeskX = bounds.cx + 3.1, oChairX = bounds.cx + 4.55;
+    for (let i = 0; i < 5; i++) {
+      const sz = bounds.cz - stD * 0.28 + i * ((stD * 0.56) / 4);
+      drawTeamGear(b, "keyboard", oppLv, oDeskX + 0.22, sz, Math.PI / 2, { color: opp, night, y: 0.98 });
+      drawTeamGear(b, "chair", oppLv, oChairX, sz, -Math.PI / 2, { color: opp, night, y: 0.22 });
+    }
+    drawTeamBanner(b, oChairX, bounds.cz - stD * 0.44, 0, { color: opp, banners: 0, night, y: 0.22 });
+  }
+
+  /** 3층 바닥 안내 카펫: 계단 → 가운데 복도 → 스튜디오 입구 / 아레나 관람석 통로 (px 좌표, 소품·관람석을 피해 간다) */
+  const F3_RUNNERS = [[240, 452, 240, 312], [168, 312, 568, 312], [176, 312, 176, 290], [560, 312, 560, 306]];
+  function f3Runners(b, state) {
+    const W = 1.15;
+    const seg = (x0, y0, x1, y1) => {
+      const ax = SX(x0), az = SZ(y0), bx = SX(x1), bz = SZ(y1);
+      const vert = x0 === x1;
+      const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+      const len = Math.max(Math.abs(bx - ax), Math.abs(bz - az)) + W;
+      const [w, d] = vert ? [W, len] : [len, W];
+      b.add("box", "plush", "#E9CFDA", cx, 0.03, cz, w, 0.02, d);
+      // 금색 테두리 두 줄
+      if (vert) for (const s of [-1, 1]) b.add("box", "std", "#E7C77B", cx + s * (W / 2 - 0.08), 0.045, cz, 0.06, 0.012, d - 0.1);
+      else for (const s of [-1, 1]) b.add("box", "std", "#E7C77B", cx, 0.045, cz + s * (W / 2 - 0.08), w - 0.1, 0.012, 0.06);
+    };
+    for (const [x0, y0, x1, y1] of F3_RUNNERS) {
+      if (x1 === 176 && !isRankZoneBuilt(state, "streaming_studio")) continue;
+      if (x1 === 560 && y1 === 306 && !isRankZoneBuilt(state, "esports_arena")) continue;
+      seg(x0, y0, x1, y1);
+    }
   }
 
   function floor3Static(b, state, night) {
@@ -4802,6 +4841,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       return F3_FLOOR;
     });
     stairs(b, 1);
+    f3Runners(b, state);
     for (const z of RANK_FLOOR_ZONES) {
       const r = z.rect;
       const x0 = SX(r.x), x1 = SX(r.x + r.w), z0 = SZ(r.y), z1 = SZ(r.y + r.h);
@@ -5116,7 +5156,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         f3Key += `${isRankZoneBuilt(state, id) ? 1 : 0}${rankExpandLevel(state, id)}`;
       }
       const e = state.esports;
-      if (e?.founded) f3Key += `e${e.color}${e.gear?.keyboard || 0}${e.gear?.headset || 0}${e.gear?.chair || 0}b${e.banners || 0}`;
+      if (e?.founded) f3Key += `e${e.color}${e.gear?.keyboard || 0}${e.gear?.headset || 0}${e.gear?.chair || 0}b${e.banners || 0}t${e.tier || 0}s${e.season?.no || 0}`;
     }
     let furnKey = "";
     const pf = state.placedFurniture;

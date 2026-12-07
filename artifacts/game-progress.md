@@ -2,6 +2,7 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+- **3층 채우기 1차 (12-07, 사용자 「3층 다 꾸민게 저거야?」→「다 해 줘」)**: ① 아레나 오른쪽 = 이번 시즌 리그 상대 팀(`opponentTeamColor`: 시즌·리그마다 다른 색, 우리 색 제외) — 리그 단계만큼의 키보드·게이밍 의자와 깃발. ② 바닥 안내 카펫 `F3_RUNNERS`(`f3Runners`): 계단(240,452) → 가운데 복도 y312 → 스튜디오 입구(176) / 아레나 관람석 통로(560), 지은 구역 쪽만. ③ 왼쪽 아래 팬 라운지 소품 4종·프로층 벽 장식은 새 3D 모델이라 노션 제미나이 행 「3층 팬 라운지 소품 + 프로층 벽 장식 3D 모델」로 맡김 → 돌아오면 클로드가 배치.
 - **나머지 화면도 줄글 → 칩·그림 (12-07, 사용자 「다른 화면도 같은 방식으로」)**: `tycoon-v2.js`만(엔진·수치 그대로). 브리핑: 요일·D-n 행사 문장 → 「화요일 [학원 휴강일] 학생 ▲20% 직장인 ▼10%」 칩 줄(`fxChips`·`labeledRow`, 설명은 마우스 올리면), 손님 흐름 설명은 ⓘ. 가게 등급: 혜택·압박·다음 보상 → 초록/빨강 칩. 경쟁점: 상태 아이콘 줄, 점유율 막대에 기준선(60%), 우위 6칸 칸채움, 「지금」 칩, 규칙 문단은 ⓘ. 마케팅·요금 줄: 이름 + 칩. 구역 카드: 설명 괄호 속 시간당·임대료 → 아이콘 칩, 「Lv.1 → Lv.2 요금 ×·고장 %·전기↑」 칩. 메뉴: 조리 방식·PERFECT·실패 칩. 알바: 일급·2번째 +50%·3번째 +100% 칩(강아지 매니저는 효과 칩). 헬퍼 `statChip`·`splitDescStats`·`staffFactsHTML`. 가구·업적 설명(꾸밈 글)은 그대로.
 - **e스포츠 팀 장비 3종(Lv.1~3)·팀 깃발 3D 모델 (12-07, 제미나이 `feat/esports-team-gear` → 클로드 인계)**:
   - `origin/staging`(`82771dd`) 분기. `public/tycoon-rank-art.mjs`에 `STYLE_GUIDE` NDS 매트 파스텔 기준으로 `TEAM_GEAR_CATALOG`·`TEAM_GEAR_BY_ID`·`drawTeamGear(b, gearId, level, cx, cz, ry, { color, night, y, pick })`·`drawTeamBanner(b, cx, cz, ry, { color, banners, night, y, pick })` 추가(`tycoon-esports.mjs` 미import, `color`는 `TEAM_COLORS`의 `{ body, sub, trim }` 인자 수신, 엔진·본 씬 미수정).
