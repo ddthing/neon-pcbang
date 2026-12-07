@@ -867,7 +867,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   gap: 4px;
 }
 .tv2-dock .tv2-tab { justify-content: center; }
-.tv2-dock:has([aria-selected="true"]) { z-index: calc(var(--z-modal-backdrop) + 1); }
+.tv2-dock:has(:is([aria-selected="true"], [aria-pressed="true"])) { z-index: calc(var(--z-modal-backdrop) + 1); }
 .tv2-tab {
   position: relative;
   display: inline-flex;
@@ -3239,3 +3239,10 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-fb-submit { width: 100%; min-height: 40px; font-weight: 700; }
 .tv2-trend-legend .is-rev::before { background: var(--ink-primary); opacity: 0.72; }
 .tv2-trend-legend .is-loss::before { background: var(--hud-bad); }
+
+/* ═════════ 접근성: 작은 버튼의 누르는 영역 넓히기 (보이는 크기는 그대로, 손가락이 닿는 범위만 44px 안팎으로) ═════════ */
+:is(.tv2-mini-btn, .tv2-info-btn, .tv2-guide-skip) { position: relative; }
+:is(.tv2-mini-btn, .tv2-info-btn, .tv2-guide-skip)::after { content: ""; position: absolute; inset: -6px; border-radius: inherit; }
+.tv2-info-btn::after { inset: -12px; }
+.tv2-guide-skip::after { inset: -8px -4px; }
+.tv2-sheet:focus { outline: none; }
