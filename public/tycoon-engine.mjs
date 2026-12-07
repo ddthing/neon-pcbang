@@ -1294,6 +1294,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     state.ledger.cleaned += 1;
     state.stats.cleaned += 1;
     state.meta.stats.cleaned += 1;
+    if (!byStaff) state.meta.stats.bossCleaned = (state.meta.stats.bossCleaned || 0) + 1; // 칭호 「청소부 사장·청소왕」은 사장님 손으로 치운 것만
     award(state, { hearts: 3, exp: 14, x: seat.x, y: seat.y - 20, text: "청소 완료", icon: "broom", sound: "clean", fx: "clean", auto: byStaff });
     moveBoss(14);
     return { ok: true, kind: "clean", gold: 0 };
@@ -2335,6 +2336,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
   // Spawn customers at entrance (요금 탄력성으로 좌석 선택 가중, 단체 예약석은 제외)
   state.spawnCooldown -= effDt;
   const activeGuests = state.customers.filter((c) => c.state === "entering" || c.state === "sitting").length;
+  // 칭호 「풀하우스」: 열어 둔 자리가 한 번이라도 전부 찬 날
+  if (!state.ledger.fullHouse && unlockedSeats.length > 0 && state.customers.filter((c) => c.state === "sitting").length >= unlockedSeats.length) state.ledger.fullHouse = true;
   if (state.spawnCooldown <= 0 && activeGuests < cap) {
     const freeSeats = unlockedSeats.filter((s) => {
       if (fx.reservedZone && s.zoneId === fx.reservedZone) return false;
@@ -2483,6 +2486,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             }
           } else if (roll < orderChance + pRepair) {
             ss.need = "repair";
+            state.ledger.breakdowns = (state.ledger.breakdowns || 0) + 1;
             ss.repairLockedBy = null;
             addEvent(state, { kind: "fx", fx: "alert", x: seat.x, y: seat.y - 44 });
           }
@@ -2826,6 +2830,9 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   if (state.rival?.status === "open" && !state.rival.disabled && marketShare(state) >= 0.6) m.leadDays = (m.leadDays || 0) + 1;
   if ((summary.guests || 0) >= 10 && (summary.lost || 0) === 0) m.noLossDays = (m.noLossDays || 0) + 1;
   if (summary.nightRan) m.nightDays = (m.nightDays || 0) + 1;
+  if (summary.fullHouse) m.fullHouseDays = (m.fullHouseDays || 0) + 1;
+  const crisisToday = ["blackout", "outage"].includes(state.event?.id) && state.event.day === state.day && state.event.status !== "scheduled";
+  if ((summary.guests || 0) >= 10 && !summary.breakdowns && !crisisToday) m.safeDays = (m.safeDays || 0) + 1;
   if (state.event?.id === "blackout" && state.event.day === state.day && state.event.status !== "scheduled" && summary.net > 0) m.blackoutWins = (m.blackoutWins || 0) + 1;
   const econ = state.econ;
   econ.recoveredFast = false;

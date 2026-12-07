@@ -94,7 +94,7 @@ function zoneName(id) { return ZONES.find((z) => z.id === id)?.name || "매장";
 function zoneSeats(id) { return ZONES.find((z) => z.id === id)?.seats.length || 0; }
 
 export function freshEventsMeta() {
-  return { releaseSeason: -1, releaseUntil: 0, resolved: 0 };
+  return { releaseSeason: -1, releaseUntil: 0, resolved: 0, lastPowerDay: 0 };
 }
 
 const randHour = (rand, a, b) => (a + Math.floor(rand() * (b - a + 1))) * 60;
@@ -128,20 +128,23 @@ export function rollDailyEvent(state, rand = Math.random) {
   const summer = SEASONS[state.seasonIndex % SEASONS.length]?.id === "summer";
   const hired = hiredStaffIds(state);
   const c = E().chance;
+  // 회선 장애·정전은 한 번 겪으면 며칠 쉰다 (뮤즈 12-07: 4일 중 3일 정전 → 평점이 눌림). 빠진 만큼은 「아무 일 없는 날」
+  const powerRest = meta.lastPowerDay > 0 && state.day - meta.lastPowerDay <= (E().powerRestDays || 0);
   const table = [
     ["inspection", c.inspection, () => ({ at: 9 * 60 })],
     ["rude", c.rude, () => ({ at: randHour(rand, 11, 20) })],
-    ["outage", c.outage, () => ({ at: randHour(rand, 12, 19), minutes: outageMinutes(state) })],
+    ["outage", powerRest ? 0 : c.outage, () => ({ at: randHour(rand, 12, 19), minutes: outageMinutes(state) })],
     ...(bookingZone ? [["booking", c.booking, () => ({ at: 10 * 60, zoneId: bookingZone })]] : []),
     ...(summer ? [["heatwave", c.heatwave, () => ({ at: 9 * 60 })]] : []),
     ["patch_rush", c.patch_rush, () => ({ at: 10 * 60 })],
-    ["blackout", c.blackout, () => ({ at: randHour(rand, 13, 20) })],
+    ["blackout", powerRest ? 0 : c.blackout, () => ({ at: randHour(rand, 13, 20) })],
     ...(hired.length ? [["absent_staff", c.absent_staff, () => ({ at: 9 * 60, staffId: hired[Math.floor(rand() * hired.length)] })]] : []),
   ];
   let r = rand();
   for (const [id, p, mk] of table) {
     if (r < p) {
       state.event = { id, day: state.day, status: "scheduled", choice: null, seen: false, ...mk() };
+      if (id === "outage" || id === "blackout") meta.lastPowerDay = state.day;
       return state.event;
     }
     r -= p;
@@ -178,10 +181,16 @@ export function triggerCrisisEvent(state, id, opts = {}) {
   return { ok: true, event: state.event };
 }
 
+// 칭호 「진상 킬러」: 진상 손님을 환불·퇴장·타이르기로 풀어낸 횟수 (못 본 척·타이르기 실패는 안 센다)
+function noteRudeSolved(state) {
+  if (state.meta?.stats) state.meta.stats.rudeSolved = (state.meta.stats.rudeSolved || 0) + 1;
+}
+
 /** 배전반(두꺼비집) 물리 복구 -> 정전 해제 */
 export function restoreBlackout(state) {
   if (!state.blackout) return { ok: false };
   state.blackout = false;
+  if (state.meta?.stats) state.meta.stats.blackoutFixed = (state.meta.stats.blackoutFixed || 0) + 1; // 칭호 「정전 극복자」
   const bonusHearts = E().blackout.rewardHearts || 6;
   state.hearts += bonusHearts;
   if (state.event?.id === "blackout" && state.event.day === state.day && state.event.status !== "done") {
@@ -435,13 +444,16 @@ export function chooseEvent(state, choiceId, rand = Math.random) {
     if (choiceId === "refund") {
       state.gold -= R.refund; L.exp.event += R.refund; L.paidLive += R.refund;
       done(state, ev, "refunded");
+      noteRudeSolved(state);
     } else if (choiceId === "evict") {
+      noteRudeSolved(state); // 퇴장 처리 안에서 칭호를 판정하므로 먼저 센다
       evictZoneCustomers(state, ev.zoneId);
       done(state, ev, "evicted");
     } else if (choiceId === "warn") {
       const calm = rand() < 0.5;
       if (!calm) bumpSat(state, ev.zoneId, R.warnFailSat);
       done(state, ev, calm ? "calmed" : "riot");
+      if (calm) noteRudeSolved(state);
     } else {
       bumpSat(state, ev.zoneId, R.ignoreSat);
       done(state, ev, "ignored");
