@@ -8,15 +8,57 @@ const S = () => BALANCE.staff;
 
 export const SHIFTS = {
   full: { label: "풀타임", desc: "영업 내내 (심야 포함)" },
-  am: { label: "오전", desc: "09:00–16:00" },
-  pm: { label: "오후", desc: "16:00–마감 (심야 포함)" },
+  am: { label: "오전", desc: "09:00–16:00", legacy: true },
+  pm: { label: "오후", desc: "16:00–마감 (심야 포함)", legacy: true },
   peak: { label: "피크", desc: "12:00-14:00 · 19:00-22:00" },
+  day: { label: "주간 전담", desc: "09:00–19:00" },
+  night: { label: "심야 전담", desc: "22:00–마감 (심야 수당 ×1.5)" },
+  custom: { label: "직접 편성", desc: "시간대 막대를 눌러 근무 블록을 고르세요", hidden: true },
 };
+
+// ── 근무 블록 (축 4) ─────────────────────────────────────
+// 하루를 시간대(브리핑과 같은 DAY_PARTS)로 나누고, 알바마다 일하는 블록을 고른다.
+// tycoon-market 의 DAY_PARTS 와 같은 경계 (순환 import 를 피하려고 시각만 여기 둔다).
+export const SHIFT_BLOCKS = [
+  { id: "morning", from: 9, to: 12, name: "오전" },
+  { id: "lunch", from: 12, to: 14, name: "점심" },
+  { id: "afternoon", from: 14, to: 16, name: "오후" },
+  { id: "school", from: 16, to: 19, name: "하교" },
+  { id: "evening", from: 19, to: 22, name: "퇴근" },
+  { id: "late", from: 22, to: 24, name: "심야 전" },
+  { id: "night", from: 24, to: 30, name: "심야", needsNight: true },
+];
+const ALL_BLOCKS = SHIFT_BLOCKS.map((b) => b.id);
+/** 프리셋 → 근무 블록 */
+export const SHIFT_PRESET_BLOCKS = {
+  full: ALL_BLOCKS,
+  am: ["morning", "lunch", "afternoon"],
+  pm: ["school", "evening", "late", "night"],
+  peak: ["lunch", "evening"],
+  day: ["morning", "lunch", "afternoon", "school"],
+  night: ["late", "night"],
+};
+/** 22시 이후 근무 시간당 일급 가산 (심야 수당) */
+export const NIGHT_WAGE_MULT = 1.5;
+/** 연속 근무가 이 시간(분)을 넘으면 피로가 더 빨리 쌓인다 */
+export const LONG_SHIFT_MINUTES = 8 * 60;
+export const LONG_SHIFT_FATIGUE_MULT = 1.2;
+const DAY_HOURS = 15; // 09~24시: 일급 1.0 기준 시간
+
+function blockAt(minutes) {
+  const h = minutes / 60;
+  return SHIFT_BLOCKS.find((b) => h >= b.from && h < b.to) || SHIFT_BLOCKS[0];
+}
+
+function nightOpen(state) {
+  return !!(state?.pricing?.night && state?.licenses?.night);
+}
 
 /** 피크 교대 근무 구간(분). 점심 12~14시, 저녁 19~22시. */
 export const PEAK_WINDOWS = [[12 * 60, 14 * 60], [19 * 60, 22 * 60]];
 
-/** BALANCE.staff.shiftWage 에 없는 교대의 일급 배율 (balance 파일은 공용이라 여기 둔다) */
+/** BALANCE.staff.shiftWage 에 없는 교대의 일급 배율 (balance 파일은 공용이라 여기 둔다).
+ *  day·night·custom 은 블록 시간 비례 + 심야 수당으로 계산한다 (blockWageFactor). */
 const EXTRA_SHIFT_WAGE = { peak: 0.75 };
 
 export function isPeakMinute(m) {
@@ -100,29 +142,81 @@ export function isAbsent(state, typeId) {
   return staffRecord(state, typeId).offDay === state.day;
 }
 
+/** 이 알바가 일하는 블록 id 목록 (프리셋이면 프리셋 블록, 직접 편성이면 rec.blocks) */
+export function shiftBlocks(state, typeId) {
+  const rec = staffRecord(state, typeId);
+  if (rec.shift === "custom") {
+    const list = Array.isArray(rec.blocks) ? rec.blocks.filter((id) => ALL_BLOCKS.includes(id)) : [];
+    return list.length ? list : ALL_BLOCKS.slice();
+  }
+  return (SHIFT_PRESET_BLOCKS[rec.shift] || ALL_BLOCKS).slice();
+}
+
 export function onShift(state, typeId) {
   if (isAbsent(state, typeId)) return false;
-  const shift = staffRecord(state, typeId).shift;
-  const m = state.minutes;
-  if (shift === "am") return m < 16 * 60;
-  if (shift === "pm") return m >= 16 * 60;
-  if (shift === "peak") return isPeakMinute(m);
-  return true;
+  return shiftBlocks(state, typeId).includes(blockAt(state.minutes).id);
+}
+
+/** 블록 근무 시간과 심야 수당으로 낸 일급 배율 (09~24시 15시간 = 1.0) */
+export function blockWageFactor(state, blocks) {
+  let units = 0;
+  for (const b of SHIFT_BLOCKS) {
+    if (!blocks.includes(b.id)) continue;
+    if (b.needsNight && !nightOpen(state)) continue;
+    const hours = b.to - b.from;
+    units += hours * (b.from >= 22 ? NIGHT_WAGE_MULT : 1);
+  }
+  return Math.round((units / DAY_HOURS) * 100) / 100;
 }
 
 /** 오늘 일급 배율 (교대 · 결근) */
 export function wageFactor(state, typeId) {
   if (isAbsent(state, typeId)) return 0;
   const shift = staffRecord(state, typeId).shift;
-  return S().shiftWage[shift] ?? EXTRA_SHIFT_WAGE[shift] ?? 1;
+  const fixed = S().shiftWage[shift] ?? EXTRA_SHIFT_WAGE[shift];
+  if (fixed != null) return fixed;
+  if (shift === "full" || !SHIFTS[shift]) return 1;
+  return blockWageFactor(state, shiftBlocks(state, typeId));
+}
+
+/** 지금까지 쉬지 않고 이어서 일한 분 (현재 블록까지, 근무 중이 아니면 0) */
+export function continuousWorkMinutes(state, typeId) {
+  if (!onShift(state, typeId)) return 0;
+  const blocks = shiftBlocks(state, typeId);
+  const m = state.minutes;
+  let start = blockAt(m).from * 60;
+  for (let i = SHIFT_BLOCKS.findIndex((b) => b.id === blockAt(m).id) - 1; i >= 0; i -= 1) {
+    if (!blocks.includes(SHIFT_BLOCKS[i].id)) break;
+    start = SHIFT_BLOCKS[i].from * 60;
+  }
+  return Math.max(0, m - start);
 }
 
 export function setShift(state, typeId, shift) {
   if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) return { ok: false, reason: "level" };
   if (!SHIFTS[shift]) return { ok: false };
   if (!resolveHiredLv(state, typeId)) return { ok: false, reason: "hire" };
-  staffRecord(state, typeId).shift = shift;
+  const rec = staffRecord(state, typeId);
+  if (shift === "custom") rec.blocks = shiftBlocks(state, typeId);
+  rec.shift = shift;
   return { ok: true };
+}
+
+/** 시간대 막대에서 블록 하나를 켜고 끈다. 최소 한 블록은 남긴다. */
+export function toggleShiftBlock(state, typeId, blockId) {
+  if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) return { ok: false, reason: "level" };
+  if (!ALL_BLOCKS.includes(blockId)) return { ok: false };
+  if (!resolveHiredLv(state, typeId)) return { ok: false, reason: "hire" };
+  const rec = staffRecord(state, typeId);
+  const cur = shiftBlocks(state, typeId);
+  const next = cur.includes(blockId) ? cur.filter((id) => id !== blockId) : [...cur, blockId];
+  if (!next.length) return { ok: false, reason: "empty" };
+  const ordered = ALL_BLOCKS.filter((id) => next.includes(id));
+  const preset = Object.keys(SHIFT_PRESET_BLOCKS).find((k) => !SHIFTS[k]?.legacy
+    && SHIFT_PRESET_BLOCKS[k].length === ordered.length && SHIFT_PRESET_BLOCKS[k].every((id, i) => id === ordered[i]));
+  rec.shift = preset || "custom";
+  if (preset) delete rec.blocks; else rec.blocks = ordered;
+  return { ok: true, shift: rec.shift };
 }
 
 export function trainCost(state, typeId) {
@@ -163,6 +257,8 @@ export function staffWorked(state, typeId, rand = Math.random) {
   if (hasPerk(state, "kind")) gain *= S().kindPerkMult;
   if (rec.trait === "stamina") gain *= S().staminaTraitMult;
   gain *= PROFICIENCY_LEVELS[rec.lv].fatigueMult;
+  // 연속 근무 8시간이 넘으면 피로가 더 빨리 쌓인다 (교대 편성 · 추가 고용 동기)
+  if (continuousWorkMinutes(state, typeId) >= LONG_SHIFT_MINUTES) gain *= LONG_SHIFT_FATIGUE_MULT;
   const mistake = rec.fatigue >= S().mistakeAt && rec.trait !== "careful" && rand() < S().mistakeChance;
   rec.fatigue = Math.min(100, rec.fatigue + gain);
   rec.xp += 1;

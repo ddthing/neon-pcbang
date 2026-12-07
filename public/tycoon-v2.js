@@ -36,7 +36,7 @@ import {
   MARKETING_ACTIONS, launchMarketing, ensureMarketing,
 } from "./tycoon-pricing.mjs";
 import {
-  SHIFTS, TRAITS, staffRecord, isAbsent, setShift, trainStaff, trainCost, staffProficiency,
+  SHIFTS, SHIFT_BLOCKS, NIGHT_WAGE_MULT, shiftBlocks, toggleShiftBlock, wageFactor as staffWageFactor, TRAITS, staffRecord, isAbsent, setShift, trainStaff, trainCost, staffProficiency,
 } from "./tycoon-staffmgmt.mjs";
 import {
   CATEGORY_LABELS, SET_MENUS, snackOpsUnlocked, setStockMode, buyStock, stockServings, toggleSet,
@@ -3999,13 +3999,45 @@ function initTycoonV2() {
     }
     const shifts = mk("div", "tv2-ops-btns");
     for (const [id, def] of Object.entries(SHIFTS)) {
-      // 피크 교대 배율은 tycoon-staffmgmt 안에 있으므로 BALANCE 에 없으면 0.75 (staffmgmt EXTRA_SHIFT_WAGE 와 같은 값)
-      const b = mk("button", "tv2-chip", `${def.label} ×${BALANCE.staff.shiftWage[id] ?? (id === "peak" ? 0.75 : 1)}`);
+      if (def.hidden || (def.legacy && rec.shift !== id)) continue;
+      const b = mk("button", "tv2-chip", def.label);
       b.type = "button";
       b.title = def.desc;
       b.setAttribute("aria-pressed", String(rec.shift === id));
       b.addEventListener("click", () => after(setShift(state, st.id, id).ok));
       shifts.append(b);
+    }
+    // 근무 시간표: 시간대 블록 막대 (폭 = 시간, 누르면 켜고 끔 → 직접 편성)
+    const nightOn = !!(state.pricing?.night && state.licenses?.night);
+    const mine = shiftBlocks(state, st.id);
+    const nowBlock = SHIFT_BLOCKS.find((b) => state.minutes / 60 >= b.from && state.minutes / 60 < b.to)?.id;
+    const line = mk("div", "tv2-shift-line");
+    line.setAttribute("role", "group");
+    line.setAttribute("aria-label", "근무 시간표");
+    for (const blk of SHIFT_BLOCKS) {
+      if (blk.needsNight && !nightOn) continue;
+      const on = mine.includes(blk.id);
+      const seg = mk("button", `tv2-shift-seg${blk.from >= 22 ? " is-night" : ""}${blk.id === nowBlock ? " is-now" : ""}`, blk.name);
+      seg.type = "button";
+      seg.style.flexGrow = String(blk.to - blk.from);
+      seg.title = `${blk.name} ${blk.from}:00–${blk.to}:00${blk.from >= 22 ? ` · 심야 수당 ×${NIGHT_WAGE_MULT}` : ""} · 눌러서 ${on ? "빼기" : "넣기"}`;
+      seg.setAttribute("aria-pressed", String(on));
+      seg.addEventListener("click", () => after(toggleShiftBlock(state, st.id, blk.id).ok));
+      line.append(seg);
+    }
+    const wf = staffWageFactor(state, st.id);
+    const hasNightBlock = mine.some((id) => SHIFT_BLOCKS.find((b) => b.id === id)?.from >= 22 && (id !== "night" || nightOn));
+    const shiftLabel = SHIFTS[rec.shift]?.label || "직접 편성";
+    const shiftNote = `${shiftLabel} · 일급 ×${wf}${hasNightBlock && !["full", "pm"].includes(rec.shift) ? " (심야 수당 포함)" : ""}${absent ? " · 오늘 결근" : ""}`;
+    // 같은 역할 알바들이 비워 둔 시간대 (추가 고용·교대 편성 힌트)
+    const myType = (state.staffRoster || []).find((r) => (r.mgmtKey || r.type) === st.id)?.type || st.id;
+    const sameType = (state.staffRoster || []).filter((r) => r.type === myType);
+    let gapNote = "";
+    if (sameType.length) {
+      const covered = new Set();
+      for (const r of sameType) for (const id of shiftBlocks(state, r.mgmtKey || r.type)) covered.add(id);
+      const gaps = SHIFT_BLOCKS.filter((b) => (!b.needsNight || nightOn) && !covered.has(b.id)).map((b) => b.name);
+      if (gaps.length) gapNote = `빈 시간대: ${gaps.join(" · ")}`;
     }
     const cost = trainCost(state, st.id);
     const train = mk("div", "tv2-ops-btns");
@@ -4019,7 +4051,9 @@ function initTycoonV2() {
       b.addEventListener("click", () => after(trainStaff(state, st.id, id).ok));
       train.append(b);
     }
-    card.append(mk("small", "tv2-ops-status", "근무 교대 (일급 배율)"), shifts, mk("small", "tv2-ops-status", `교육 ${cost}G · 내일 결근`), train);
+    card.append(mk("small", "tv2-ops-status", "근무 시간표 · 8시간 넘게 이어서 일하면 피로가 빨리 쌓여요"), shifts, line, mk("small", "tv2-ops-status", shiftNote));
+    if (gapNote) card.append(mk("small", "tv2-ops-status tv2-shift-gap", gapNote));
+    card.append(mk("small", "tv2-ops-status", `교육 ${cost}G · 내일 결근`), train);
   }
 
   /** 경영 탭: 요금제 · 프로모션 · 심야 영업 · 백업 회선 */
