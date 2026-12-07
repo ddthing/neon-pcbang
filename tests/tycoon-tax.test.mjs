@@ -168,3 +168,20 @@ test("tax UI: one card in the stats tab, banner line while a bill is open", () =
   assert.match(src, /kind: "tax", title: `세금 신고/);
   assert.match(src, /문어 세무사 고용/);
 });
+
+test("tax phase 2: octopus taxman model (8 arms, 8 props, hat, ink) and click to the tax card", () => {
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  const arms = src.match(/const TAXMAN_ARMS = \[([\s\S]*?)\];/)[1];
+  const props = [...arms.matchAll(/prop: "(\w+)"/g)].map((m) => m[1]);
+  assert.equal(props.length, 8);
+  assert.deepEqual([...props].sort(), ["abacus", "calculator", "coffee", "ink", "ledger", "pen", "receipts", "stamp"]);
+  for (const p of props) assert.match(src, new RegExp(`case "${p}":`));
+  assert.match(src, /function addTaxman\(b, x, z, t, mood/);
+  assert.match(src, /mood\.scheming/); // 먹물 연출
+  assert.match(src, /tx\.hired \|\| \(tx\.bill && shopRankTier\(state\) >= 2\)/); // 고용 = 상주, 아니면 신고 기간 방문
+  // 프레임 루프 안에서 새 THREE 객체를 만들지 않는다 (addTaxman 은 Batch 부품만 쓴다)
+  const body = src.slice(src.indexOf("function addTaxman("), src.indexOf("function visitorRig("));
+  assert.doesNotMatch(body, /new THREE\./);
+  const v2 = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(v2, /hit\?\.kind === "taxman"/);
+});
