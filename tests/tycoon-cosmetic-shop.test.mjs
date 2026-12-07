@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCleanState } from "../public/tycoon-engine.mjs";
 import {
-  partsForSpecies, buyCosmeticPart, equipCosmeticPart, unequipCosmeticPart, equippedParts, ownsPart, partPrice,
+  partsForSpecies, hiddenSpeciesPartCount, buyCosmeticPart, equipCosmeticPart, unequipCosmeticPart, equippedParts, ownsPart, partPrice,
 } from "../public/tycoon-cosmetic-shop.mjs";
 import { COSMETIC_PARTS_CATALOG } from "../public/tycoon-cosmetic-parts.mjs";
 
@@ -50,4 +50,12 @@ test("산 파츠와 장착 파츠는 저장·불러오기 뒤에도 남는다", 
   const back = migrateSave(JSON.parse(serializeSave(s))).state;
   assert.ok(ownsPart(back, "cp_univ_cloud_cape"));
   assert.deepEqual(equippedParts(back), ["cp_univ_cloud_cape"]);
+});
+
+test("보이는 파츠 + 다른 종족 전용(숨김) = 한정판 뺀 전체 (뮤즈 검수 12-07)", () => {
+  const total = COSMETIC_PARTS_CATALOG.filter((p) => !p.limited).length;
+  for (const sp of ["human", "bunny", "tiger"]) {
+    assert.equal(partsForSpecies(sp).length + hiddenSpeciesPartCount(sp), total, sp);
+  }
+  assert.ok(hiddenSpeciesPartCount("bunny") > 0);
 });

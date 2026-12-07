@@ -220,6 +220,7 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         share: info?.status === "open" ? Math.round(info.share * 100) : null,
         pressure: info?.status === "open" ? info.pressure : null, beaten: info?.defeated || 0,
         rank: s.meta?.shopRank?.id,
+        sat7: (() => { const h = (s.econ?.history || []).slice(-7).filter((x) => x.sat != null); return h.length ? Math.round(h.reduce((a, x) => a + x.sat, 0) / h.length) : null; })(),
       });
       s.events.length = 0;
       if (out.closure) { rows.push({ day: "폐업", gold: s.gold }); break; }

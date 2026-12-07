@@ -29,9 +29,12 @@ const worker = {
       }
       if (assetResponse.status === 200) {
         const longLived = pathname.startsWith("/vendor/three/") || pathname.startsWith("/fonts/");
+        // 게임 코드(js·mjs·css)는 주소에 버전이 없어, 배포 직후 옛 파일이 최대 하루까지 쓰일 수 있었다
+        // (뮤즈 검수 12-07: 고친 클릭 안내가 테스트 서버에서 안 보임). 매번 확인하고 안 바뀌었으면 304로 가볍게 받는다.
+        const gameCode = !longLived && /\.(?:m?js|css)$/i.test(pathname);
         const cacheControl = longLived
           ? "private, max-age=604800, stale-while-revalidate=2592000"
-          : "private, max-age=600, stale-while-revalidate=86400";
+          : gameCode ? "private, no-cache" : "private, max-age=600, stale-while-revalidate=86400";
         return applySecurityHeaders(assetResponse, { cacheControl });
       }
       return applySecurityHeaders(assetResponse);

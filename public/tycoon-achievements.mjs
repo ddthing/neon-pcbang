@@ -402,7 +402,7 @@ export const SHOP_RANKS = [
     id: "town", name: "동네 가게", tier: 1, desc: "동네 사람들이 이름을 알기 시작한 PC방",
     reqs: [
       { id: "earned", label: "누적 매출", goal: 3000, value: earnedTotal },
-      { id: "sat", label: SAT_LABEL, goal: 65, value: (s) => recentAvgSat(s, 7) },
+      { id: "sat", label: SAT_LABEL, goal: 60, value: (s) => recentAvgSat(s, 7) },
       { id: "regulars", label: REG_LABEL, goal: 1, value: regularCount },
     ],
     reward: { type: "perk" },
@@ -412,7 +412,7 @@ export const SHOP_RANKS = [
     id: "hotspot", name: "동네 명소", tier: 2, desc: "동네 사람들이 약속 장소로 고르는 PC방",
     reqs: [
       { id: "earned", label: "누적 매출", goal: 15000, value: earnedTotal },
-      { id: "sat", label: SAT_LABEL, goal: 70, value: (s) => recentAvgSat(s, 7) },
+      { id: "sat", label: SAT_LABEL, goal: 66, value: (s) => recentAvgSat(s, 7) },
       { id: "regulars", label: REG_LABEL, goal: 2, value: regularCount },
       { id: "zones", label: "운영 구역", goal: 3, value: zonesOpen },
     ],
@@ -423,7 +423,7 @@ export const SHOP_RANKS = [
     id: "landmark", name: "지역 대표", tier: 3, desc: "옆 동네에서도 찾아오는 이 지역 대표 PC방",
     reqs: [
       { id: "earned", label: "누적 매출", goal: 50000, value: earnedTotal },
-      { id: "sat", label: SAT_LABEL, goal: 80, value: (s) => recentAvgSat(s, 7) },
+      { id: "sat", label: SAT_LABEL, goal: 72, value: (s) => recentAvgSat(s, 7) },
       { id: "regulars", label: REG_LABEL, goal: 3, value: regularCount },
       { id: "zones", label: "운영 구역", goal: 5, value: zonesOpen },
       { id: "rivals", label: "경쟁점 승리", goal: 1, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },
@@ -435,7 +435,7 @@ export const SHOP_RANKS = [
     id: "national", name: "전국구", tier: 4, desc: "전국에서 원정 오는 이름난 PC방",
     reqs: [
       { id: "earned", label: "누적 매출", goal: 200000, value: earnedTotal },
-      { id: "sat", label: SAT_LABEL, goal: 85, value: (s) => recentAvgSat(s, 7) },
+      { id: "sat", label: SAT_LABEL, goal: 76, value: (s) => recentAvgSat(s, 7) },
       { id: "regulars", label: REG_LABEL, goal: 5, value: regularCount },
       { id: "zones", label: "운영 구역", goal: 6, value: zonesOpen },
       { id: "rivals", label: "경쟁점 승리", goal: 2, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },

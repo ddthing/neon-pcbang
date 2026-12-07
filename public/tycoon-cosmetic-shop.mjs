@@ -18,6 +18,11 @@ export function partsForSpecies(species) {
   return [...list.filter((p) => !p.species), ...list.filter((p) => p.species)];
 }
 
+/** 다른 종족 전용이라 지금 목록에 안 보이는 파츠 수 (뮤즈 검수 12-07: 10개만 보이는 이유 안내) */
+export function hiddenSpeciesPartCount(species) {
+  return COSMETIC_PARTS_CATALOG.filter((p) => !p.limited && p.species && !isPartCompatibleWithSpecies(p, species)).length;
+}
+
 export function ownsPart(state, id) {
   return Boolean(COSMETIC_PART_BY_ID.get(id) && state?.meta?.unlocks?.cosmetics?.includes(id));
 }
