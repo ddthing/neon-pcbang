@@ -3393,3 +3393,6 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 @media (max-width: 400px) {
   .tv2-hud-right:has(#tv2-floor-btn:not([hidden])) #tv2-view-btn { display: none; }
 }
+
+/* 장비 일괄 정비 버튼: 구역 카드 목록 위 한 줄 */
+.tv2-service-all { width: 100%; margin: 0 0 10px; white-space: normal; }

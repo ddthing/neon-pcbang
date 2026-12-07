@@ -8,7 +8,7 @@ import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
-  upgradeZonePcs, serviceZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
+  upgradeZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
@@ -1866,6 +1866,40 @@ function initTycoonV2() {
     ], actions);
   }
 
+  // 장비 일괄 정비 (유저 의견 12-08): 정비할 구역만 모아 합계를 보여 주고 한 번에 처리한다
+  function serviceAllRow() {
+    const anyWear = ZONES.some((z) => state.unlockedZones.includes(z.id) && wearRatio(state, z.id) > 0);
+    if (!scalingSummary(state).wears && !anyWear) return [];
+    const plan = serviceAllPlan(state);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tv2-btn tv2-service-all";
+    if (!plan.zones.length) {
+      btn.textContent = "장비 일괄 정비 · 지금은 정비할 구역이 없어요";
+      btn.disabled = true;
+    } else {
+      btn.textContent = `장비 일괄 정비 · ${plan.zones.length}개 구역 (${fmtG(plan.total)})`;
+      btn.disabled = state.gold < plan.total;
+      goldShort(btn, plan.total);
+      btn.addEventListener("click", confirmServiceAll);
+    }
+    return [btn];
+  }
+  function confirmServiceAll() {
+    const plan = serviceAllPlan(state);
+    if (!plan.zones.length || state.gold < plan.total) { renderSheet(); return; }
+    showNotice("장비를 한 번에 정비할까요?", [
+      ...plan.zones.map((z) => `${z.name} · ${wearLabel(wearRatio(state, z.id))} ${Math.round(wearRatio(state, z.id) * 100)}% · ${fmtG(z.cost)}`),
+      `합계 ${fmtG(plan.total)} · 정비 후 잔고 ${fmtG(state.gold - plan.total)}`,
+    ], [
+      { label: "취소" },
+      { label: `${plan.zones.length}개 구역 정비`, cls: "is-mint", onClick: () => {
+        if (!serviceAllZonePcs(state).ok) { renderSheet(); return; }
+        flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
+      } },
+    ]);
+  }
+
   function confirmLoan() {
     if (!canTakeLoan(state)) return;
     const L = BALANCE.loan;
@@ -2863,7 +2897,7 @@ function initTycoonV2() {
       topBuildRow.append(decoBtn, adEntryBtn);
       body.append(topBuildRow, buildCategoryChips(renderSheet));
       if (showCat("facility")) {
-        body.append(zHead, zNote, zGrid, eHead, eGrid);
+        body.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
         renderNoisePanel(body);
       }
       if (showCat("finish")) renderInteriorShop(body);
