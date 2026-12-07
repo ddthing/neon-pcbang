@@ -2,6 +2,12 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+- **3층 프로층 전용 소품 3D 모델 + 아레나 증설형 관람석 모듈 (12-07, 제미나이 `feat/f3-floor-props` → 클로드 인계)**:
+  - `public/tycoon-rank-art.mjs`에 `STYLE_GUIDE` NDS 매트 파스텔·기존 `RANK_PALETTE` 기준으로 `RANK_FLOOR_PROPS`, `RANK_FLOOR_PROP_BY_ID`, `drawRankFloorProp(b, id, cx, cz, ry, opts)` 및 `drawArenaStandTier`·`drawArenaStands` 추가(`THREE` 직접 참조·엔진·본 씬 배치 미수정).
+  - 소품 5종(기본 `ry = 0`은 정면 `+Z`, 아레나 방향 `-Z` 배치는 `ry = Math.PI`): ① `bleachers`(폭 6×2.8, 2단 단독 관람 벤치·중앙 계단·팀 깃발) ② `arena_stands`(18.8×10.0, 1~4단 32석 증설 모듈) ③ `merch_display`(3.4×1.5, 유리 장·로즈/스카이 저지 2벌·봉제인형 3종) ④ `trophy_wall`(4.4×1.0, 뒷벽 2단 선반·트로피 7종) ⑤ `photo_zone`(4.4×2.2, 아치 배경판·후광 링·소프트박스 조명 2개).
+  - 아레나 증설 교체용 `drawArenaStands(b, { openRows, night })`는 `tycoon-rank-floor.mjs`의 `ARENA_STANDS` 좌·우 중심(`4.5`, `15.5`)·단별 Z(`4.0, 6.5, 9.0, 11.5`)·착석 높이(`rowH + 0.45`)와 1:1 호환되어 `floor3Static`의 `arenaStands`를 1줄로 대체 가능.
+  - `public/tycoon-renderer.js`에는 `createRankFloorPropPreview(canvas)`만 추가. `tests/tycoon-rank-art.test.mjs` 7개 포함 전체 `node --test tests/*.test.mjs` **481/481 통과**, 헤드리스 Chrome SwiftShader WebGL(`createRankFloorPropPreview`) 낮/밤/회전 14장면 실사 확인(콘솔 에러 0건).
+  - 남은 일(클로드): `floor3Static` 끝 소품 자리에 `drawRankFloorProp` 배치(필요 시 `arenaStands` → `drawArenaStands` 교체) 및 `staging` 배포 후 뮤즈 검수.
 - **3층 증설: 방송 부스·관람석 (12-07, 사용자 「가는 길 말고 스트리머 손님을 더 받고 관객 의자도 늘려」, 커밋 808e958, staging 배포)**: 안내 러그(`F3_RUG_PATH`)와 아레나 앞 소파는 뺐다. 스튜디오는 부스 자리 8곳(기본 4, +2부스 ×2, 2,000G·유지 +80G), 아레나는 앞마당 관람석 4단 32석(기본 8, +8석 ×3, 1,500G·유지 +30G). 관객은 `f3.crowd`로 시간당 3G 입장료를 낸다(대회 저녁 90%, 대회 날 35%, 평일 저녁 30%). 증설은 준비 시간에만, 두 번 눌러 확정(`confirmRankExpand`, 3층 배지와 배치 탭 카드 버튼). 회수는 부스 약 15일, 관람석 약 27일. 시뮬(5시드 90일) 마지막 20일 순이익 2,033 → 2,140, 폐업 0. 제미나이 「관람석 단」 모델이 오면 `arenaStands`를 바꾸면 된다.
 - **3층 프로층 디자인 보강 (12-07, 사용자 「3층 디자인 아까 그게 다임?」 → 「둘 다 해 줘」)**: 렌더러만(상태는 읽기만). 지은 구역에 낮은 칸막이(좌·우·앞, 뒤는 제미나이 모델 뒷벽) + 앞 가운데 입구 아치(`zoneFence`). (안내 러그는 12-07 증설 때 제거.) 3층 벽은 별빛 벽지 고정, 바닥은 회보라 `F3_FLOOR`(따뜻한 조명 때문에 옅은 회색은 분홍으로 보여서 주기색을 진하게). 움직임(`f3Motion`, 매 프레임): 방송 중이면 ON AIR 간판 0.6초 깜빡, 방송 없으면 꺼진 회색, 대회 중(`isMatchLive`: 대회 날 17~23시)에는 전광판을 가로지르는 빛줄기 + 관람객 7명(아레나 앞 소파 4명 앉음·러그 위 3명 콩콩 응원). 새 소품 모델(관람석 단·굿즈 진열대·트로피 벽·포토존)은 노션 새 행으로 제미나이에게 넘김 → 받으면 `floor3Static` 끝 소품 자리에 배치.
 
