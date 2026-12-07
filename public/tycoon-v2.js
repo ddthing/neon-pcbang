@@ -31,13 +31,13 @@ import {
 } from "./tycoon-economy.mjs";
 import {
   ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
-  shopRankSummary, ownerNameBesideTitle, SHOP_RANKS,
+  shopRankSummary, shopRankBonus, ownerNameBesideTitle, SHOP_RANKS,
   grantEarlyTester, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
 import { computeNoise, partitionPaths, noisePathSegments, zoneNoiseProfile } from "./tycoon-noise.mjs";
-import { scalingSummary, wearRatio, wearLabel, canService, wearBluescreenMult } from "./tycoon-scaling.mjs";
+import { scalingSummary, wearRatio, wearLabel, canService, wearBluescreenMult, rankFeeMult } from "./tycoon-scaling.mjs";
 import {
   featureUnlocked, setZonePrice, setPromo, buyNightLicense, setNightOps, zoneDemand, dayEndMinutes,
   MARKETING_ACTIONS, launchMarketing, ensureMarketing,
@@ -59,7 +59,7 @@ import {
   GAMES, CROWDS, DISTRICTS, DAY_PARTS, FIT, TREND, SAT_REASONS, gameDef, dayPartAt, districtOf, partRate, crowdWeights,
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList, activeTrendShift,
 } from "./tycoon-market.mjs";
-import { RIVAL, rivalInfo, startCampaign } from "./tycoon-rival.mjs";
+import { RIVAL, rivalInfo, startCampaign, rivalSpawnMult } from "./tycoon-rival.mjs";
 import {
   AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
 } from "./tycoon-ads.mjs";
@@ -3922,6 +3922,12 @@ function initTycoonV2() {
       if (Math.abs(p) >= 3) calRow.append(whyChip(`${label} ${p > 0 ? "+" : "−"}${Math.abs(p)}%`, p > 0 ? "is-up" : "is-down"));
     };
     pctChip("손님", cal.spawnMult);
+    // 가게 등급 보너스와 경쟁점에 뺏기는 손님을 따로 보여 준다 (뮤즈 검수 12-07: 등급 +5%가 체감 안 됨)
+    const rankSpawn = shopRankBonus(state).spawnMult || 1;
+    if (rankSpawn > 1) calRow.append(whyChip(`가게 등급 덕에 손님 +${Math.round((rankSpawn - 1) * 100)}%`, "is-up"));
+    const rivalCut = Math.round((1 - rivalSpawnMult(state)) * 100);
+    if (rivalCut >= 3) calRow.append(whyChip(`옆 가게에 뺏긴 손님 −${rivalCut}%`, "is-down"));
+    else if (rivalCut <= -3) calRow.append(whyChip(`옆 가게가 문 닫아 손님 +${-rivalCut}%`, "is-up"));
     pctChip("체류", cal.stayMult);
     pctChip("면류 주문", cal.noodleMult);
     pctChip("음료 주문", cal.drinkMult);
@@ -4452,8 +4458,11 @@ function initTycoonV2() {
       if (!state.unlockedZones.includes(z.id)) continue;
       const m = state.pricing.mult[z.id] || 1;
       const line = mk("div", "tv2-ops-line");
-      const rate = Math.round(BALANCE.zoneHourlyRate[z.id] * m * 10) / 10;
-      line.append(mk("span", null, `${z.name} · 시간당 ${rate}G · 손님 유입 ×${zoneDemand(state, z.id).toFixed(2)}`));
+      // 가게 등급 요금 보너스까지 넣은 실제 시간당 요금 (뮤즈 검수 12-07: 요금 +5%가 안 보임)
+      const rankFee = rankFeeMult(state);
+      const rate = Math.round(BALANCE.zoneHourlyRate[z.id] * m * rankFee * 10) / 10;
+      const feeTag = rankFee > 1 ? ` (등급 +${Math.round((rankFee - 1) * 100)}%)` : "";
+      line.append(mk("span", null, `${z.name} · 시간당 ${rate}G${feeTag} · 손님 유입 ×${zoneDemand(state, z.id).toFixed(2)}`));
       const btns = mk("div", "tv2-ops-btns");
       btns.append(
         mkBtn("−", "", () => after(setZonePrice(state, z.id, m - BALANCE.pricing.multStep).ok), m <= BALANCE.pricing.multMin),
