@@ -2965,6 +2965,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 
 /* 드레스룸: 잠긴 코스메틱을 눌러 보는 중 (장착 아님) */
 .tv2-dr-item.is-preview { border-style: dashed; border-color: var(--ink-muted); box-shadow: none; }
+.tv2-dr-price { font-size: 10px; font-weight: 700; color: var(--ink-muted); line-height: 1; }
 .tv2-dr-preview-tag { position: absolute; top: 4px; left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 9.5px; font-weight: 700; background: var(--hud-surface-solid); color: var(--ink-muted); border: 1px solid var(--hud-border); }
 .tv2-btn-reason { font-size: 0.85em; font-weight: 600; opacity: 0.85; }
 .tv2-input.is-invalid { border-color: var(--hud-bad); }

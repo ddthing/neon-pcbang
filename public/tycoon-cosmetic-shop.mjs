@@ -19,8 +19,9 @@ export function partsForSpecies(species) {
 }
 
 /** 다른 종족 전용이라 지금 목록에 안 보이는 파츠 수 (뮤즈 검수 12-07: 10개만 보이는 이유 안내) */
-export function hiddenSpeciesPartCount(species) {
-  return COSMETIC_PARTS_CATALOG.filter((p) => !p.limited && p.species && !isPartCompatibleWithSpecies(p, species)).length;
+export function hiddenSpeciesPartCount(species, tab = null) {
+  return COSMETIC_PARTS_CATALOG.filter((p) => !p.limited && p.species && !isPartCompatibleWithSpecies(p, species)
+    && (!tab || (p.slot === "head" ? "headset" : "accessory") === tab)).length;
 }
 
 export function ownsPart(state, id) {
@@ -82,4 +83,44 @@ export function buyCosmeticPart(state, id, species) {
   state.meta.unlocks.cosmetics.push(id);
   setEquipped(state, withPart(equippedParts(state), id));
   return { ok: true, price };
+}
+
+// ── 드레스룸 탭 통합 (12-07 사용자 요청): 파츠는 「모자」·「악세사리」 탭에 섞이고, 같은 자리는 하나만 낀다 ──
+
+/** 기존 악세사리(아바타 코드 6번째 칸) 번호 → 파츠와 겹치는 자리. 없는 번호(마이크·텀블러 등 손에 드는 것)는 안 겹친다 */
+export const ACCESSORY_PART_SLOT = Object.freeze({
+  1: "face", 2: "face", 3: "neck", 4: "neck", 5: "body", 6: "back", 8: "back",
+  10: "back", 11: "face", 12: "face", 13: "body", 14: "face", 15: "body",
+});
+
+/** 파츠가 들어갈 드레스룸 탭: 머리 → 모자, 나머지(얼굴·목·등·몸·귀·꼬리) → 악세사리 */
+export function partTab(partOrId) {
+  const part = typeof partOrId === "string" ? COSMETIC_PART_BY_ID.get(partOrId) : partOrId;
+  return part?.slot === "head" ? "headset" : "accessory";
+}
+
+/** 이 자리에 낀 파츠를 뺀다 (모자·악세사리를 고를 때) */
+export function clearPartsInSlot(state, slot) {
+  if (!slot) return;
+  setEquipped(state, equippedParts(state).filter((id) => COSMETIC_PART_BY_ID.get(id)?.slot !== slot));
+}
+
+/**
+ * 파츠를 끼면 같은 자리의 모자·악세사리를 벗긴 아바타 설정을 돌려준다 (원본은 건드리지 않음).
+ * 머리 파츠는 모자와, 얼굴·목·등·몸 파츠는 같은 자리 악세사리와 겹치므로 그쪽을 벗긴다.
+ */
+export function wardrobeWithoutConflict(cfg, partOrId) {
+  const part = typeof partOrId === "string" ? COSMETIC_PART_BY_ID.get(partOrId) : partOrId;
+  const out = { ...cfg };
+  if (!part) return out;
+  if (part.slot === "head") out.headset = 0;
+  if (ACCESSORY_PART_SLOT[out.accessory || 0] === part.slot) out.accessory = 0;
+  return out;
+}
+
+/** 낀 파츠와 겹치는 모자·악세사리를 벗긴 설정 (예전 저장처럼 둘 다 끼고 있으면 파츠를 우선) */
+export function resolveWardrobeConflicts(cfg, partIds) {
+  let out = { ...cfg };
+  for (const id of partIds || []) out = wardrobeWithoutConflict(out, id);
+  return out;
 }

@@ -59,3 +59,24 @@ test("보이는 파츠 + 다른 종족 전용(숨김) = 한정판 뺀 전체 (�
   }
   assert.ok(hiddenSpeciesPartCount("bunny") > 0);
 });
+
+test("드레스룸 통합: 파츠 탭 배정과 같은 자리 하나만 끼기", async () => {
+  const { partTab, wardrobeWithoutConflict, resolveWardrobeConflicts, clearPartsInSlot, ACCESSORY_PART_SLOT } = await import("../public/tycoon-cosmetic-shop.mjs");
+  assert.equal(partTab("cp_bear_honey_pot_hat"), "headset");
+  assert.equal(partTab("cp_univ_star_shades"), "accessory");
+  assert.equal(partTab("cp_univ_cloud_cape"), "accessory");
+  // 머리 파츠 → 모자 벗김, 얼굴 파츠 → 얼굴 악세사리(동글 안경) 벗김, 등 파츠는 안경을 그대로 둔다
+  const cfg = { headset: 11, accessory: 1 };
+  assert.deepEqual(wardrobeWithoutConflict(cfg, "cp_bear_honey_pot_hat"), { headset: 0, accessory: 1 });
+  assert.deepEqual(wardrobeWithoutConflict(cfg, "cp_univ_star_shades"), { headset: 11, accessory: 0 });
+  assert.deepEqual(wardrobeWithoutConflict(cfg, "cp_univ_star_backpack"), { headset: 11, accessory: 1 });
+  assert.deepEqual(cfg, { headset: 11, accessory: 1 }, "원본은 그대로");
+  assert.deepEqual(resolveWardrobeConflicts(cfg, ["cp_bear_honey_pot_hat", "cp_univ_star_shades"]), { headset: 0, accessory: 0 });
+  assert.equal(ACCESSORY_PART_SLOT[7], undefined, "마이크는 어떤 파츠와도 안 겹친다");
+  // 모자·악세사리를 고르면 같은 자리 파츠만 빠진다
+  const state = { meta: { unlocks: { cosmetics: ["cp_bear_honey_pot_hat", "cp_univ_star_shades"] }, cosmeticParts: ["cp_bear_honey_pot_hat", "cp_univ_star_shades"] } };
+  clearPartsInSlot(state, "head");
+  assert.deepEqual(state.meta.cosmeticParts, ["cp_univ_star_shades"]);
+  clearPartsInSlot(state, null);
+  assert.deepEqual(state.meta.cosmeticParts, ["cp_univ_star_shades"]);
+});
