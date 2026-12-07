@@ -857,6 +857,43 @@ function initTycoonV2() {
     392.0, 0, 440.0, 0, 493.88, 0, 587.33, 0,
   ];
   const BGM_STEP_SEC = 60 / 78 / 2;
+  /**
+   * 상황별 배경음 변주 (같은 합성 방식, 마디가 바뀔 때 자연스럽게 교체):
+   *  - party: 가게 기념일 당일 — 조금 빠르고 통통 튀는 축하 변주 (C – F – G – C)
+   *  - live : 예고형 방문 당일 영업 중 — 방송 오프닝 느낌의 경쾌한 변주 (Am – F – C – G)
+   */
+  const BGM_THEMES = {
+    base: { chords: BGM_CHORDS, melody: BGM_MELODY, step: BGM_STEP_SEC, wave: "triangle" },
+    party: {
+      chords: [[130.81, 196.0, 261.63, 329.63], [87.31, 174.61, 220.0, 261.63], [98.0, 146.83, 246.94, 293.66], [130.81, 196.0, 261.63, 329.63]],
+      melody: [
+        523.25, 659.25, 783.99, 0, 659.25, 783.99, 1046.5, 0,
+        880.0, 0, 698.46, 880.0, 0, 698.46, 587.33, 0,
+        587.33, 783.99, 987.77, 0, 783.99, 0, 587.33, 659.25,
+        783.99, 0, 659.25, 523.25, 0, 659.25, 783.99, 1046.5,
+      ],
+      step: 60 / 96 / 2, wave: "triangle",
+    },
+    live: {
+      chords: [[110.0, 164.81, 261.63, 329.63], [87.31, 174.61, 220.0, 261.63], [130.81, 196.0, 261.63, 329.63], [98.0, 146.83, 246.94, 293.66]],
+      melody: [
+        659.25, 659.25, 0, 783.99, 0, 659.25, 587.33, 0,
+        523.25, 0, 587.33, 659.25, 0, 0, 440.0, 523.25,
+        659.25, 0, 783.99, 0, 880.0, 783.99, 659.25, 0,
+        587.33, 0, 493.88, 587.33, 0, 783.99, 0, 0,
+      ],
+      step: 60 / 104 / 2, wave: "square",
+    },
+  };
+  let bgmTheme = BGM_THEMES.base;
+  function pickBgmTheme() {
+    try {
+      const o = state.occasions;
+      if (o?.visit && o.visit.day === state.day && state.dayPhase === "open") return BGM_THEMES.live;
+      if (o?.anniv && o.anniv.day === state.day) return BGM_THEMES.party;
+    } catch {}
+    return BGM_THEMES.base;
+  }
   function bgmNote(freq, t, dur, vol, type = "sine") {
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
@@ -873,15 +910,17 @@ function initTycoonV2() {
   function bgmTick() {
     if (!audioCtx || !bgm.out) return;
     while (bgm.next < audioCtx.currentTime + 0.25) {
-      const i = bgm.step % BGM_MELODY.length;
-      const chord = BGM_CHORDS[Math.floor(i / 8) % BGM_CHORDS.length];
+      if (bgm.step % 8 === 0) bgmTheme = pickBgmTheme(); // 마디 경계에서만 곡을 바꾼다
+      const T = bgmTheme;
+      const i = bgm.step % T.melody.length;
+      const chord = T.chords[Math.floor(i / 8) % T.chords.length];
       if (i % 8 === 0) {
-        bgmNote(chord[0], bgm.next, BGM_STEP_SEC * 8, 0.22, "triangle");
-        for (const f of chord.slice(1)) bgmNote(f, bgm.next, BGM_STEP_SEC * 7.5, 0.07);
+        bgmNote(chord[0], bgm.next, T.step * 8, 0.22, "triangle");
+        for (const f of chord.slice(1)) bgmNote(f, bgm.next, T.step * 7.5, 0.07);
       }
-      if (BGM_MELODY[i]) bgmNote(BGM_MELODY[i], bgm.next, BGM_STEP_SEC * 1.6, 0.09, "triangle");
+      if (T.melody[i]) bgmNote(T.melody[i], bgm.next, T.step * 1.6, T.wave === "square" ? 0.035 : 0.09, T.wave);
       bgm.step += 1;
-      bgm.next += BGM_STEP_SEC;
+      bgm.next += T.step;
     }
   }
   function startBgm() {

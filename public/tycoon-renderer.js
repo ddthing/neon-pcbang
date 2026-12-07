@@ -1079,6 +1079,59 @@ export function lookForPlayer(code, colorId, pattern = 0) {
   return look;
 }
 
+/**
+ * 예고형 방문자(유튜버·스트리머) 외형: 주민 얼굴에 방송용 후드와 고양이 귀 헤드셋(RGB)을 씌워 한눈에 구분되게 한다.
+ * 방문자 등급마다 후드 색이 다르다 (유튜버 민트 · 중견 스트리머 코랄 · 대형 스트리머 버터+플럼).
+ */
+const VISITOR_STYLE = {
+  "visitor:youtuber": { body: "#BFE6D2", sub: "#8CC29E", trim: "#FAF0E2", set: "#F4B5C8" },
+  "visitor:streamer": { body: "#F7B7A3", sub: "#E59D6C", trim: "#FAF0E2", set: "#A993D1" },
+  "visitor:star": { body: "#FBE7A8", sub: "#5B4A6F", trim: "#F296A6", set: "#5B4A6F" },
+};
+const VISITOR_LOOK_CACHE = new Map();
+export function lookForVisitor(code, visitorId) {
+  const key = `${code}|${visitorId}`;
+  const hit = VISITOR_LOOK_CACHE.get(key);
+  if (hit) return hit;
+  const v = VISITOR_STYLE[visitorId] || VISITOR_STYLE["visitor:youtuber"];
+  const look = Object.freeze({
+    ...lookForAvatar(code, "customer"),
+    outfit: v.body, outfitStyle: "hoodie", outfitSub: v.sub, accent: v.trim, tie: v.trim,
+    hat: { kind: "catphone", color: v.set, band: v.trim },
+  });
+  VISITOR_LOOK_CACHE.set(key, look);
+  return look;
+}
+
+/**
+ * 방문자 자리 옆 촬영 장비: 삼각대 카메라(녹화 불빛 깜빡임). 중견 이상은 링 조명, 대형은 붐 마이크까지.
+ * 프레임마다 동적 배치에 그리므로 공유 지오메트리만 쓴다 (새 객체 생성 없음).
+ */
+function visitorRig(b, visitorId, x, z, t) {
+  softShadow(b, x, z, 0.8, 0.8);
+  b.add("cyl", "std", PALETTE.plum, x - 0.16, 0.5, z + 0.1, 0.05, 1.02, 0.05, 0, 0, 0.16);
+  b.add("cyl", "std", PALETTE.plum, x + 0.16, 0.5, z + 0.1, 0.05, 1.02, 0.05, 0, 0, -0.16);
+  b.add("cyl", "std", PALETTE.plum, x, 0.5, z - 0.14, 0.05, 1.02, 0.05, 0, 0.2, 0);
+  b.add("box", "plush", "#6B5A80", x, 1.14, z, 0.42, 0.3, 0.34);
+  b.add("cyl", "std", PALETTE.plum, x, 1.14, z + 0.22, 0.2, 0.14, 0.2, 0, Math.PI / 2);
+  b.add("cyl", "glow", "#C8EAF7", x, 1.14, z + 0.3, 0.13, 0.03, 0.13, 0, Math.PI / 2);
+  if (Math.floor(t * 1.4) % 2 === 0) b.add("ball", "glow", "#F296A6", x + 0.15, 1.33, z + 0.05, 0.08, 0.08, 0.08);
+  if (visitorId !== "visitor:youtuber") {
+    const lx = x + 0.62;
+    softShadow(b, lx, z, 0.6, 0.6);
+    b.add("cyl", "std", PALETTE.plum, lx, 0.72, z, 0.05, 1.44, 0.05);
+    b.add("cyl", "std", PALETTE.plum, lx, 0.04, z, 0.36, 0.06, 0.36);
+    b.add("ring", "glow", "#FFF3D6", lx, 1.62, z, 0.62, 0.62, 0.62);
+  }
+  if (visitorId === "visitor:star") {
+    const mx = x - 0.6;
+    b.add("cyl", "std", PALETTE.plum, mx, 0.8, z, 0.05, 1.6, 0.05);
+    b.add("cyl", "std", PALETTE.plum, mx, 0.04, z, 0.32, 0.06, 0.32);
+    b.add("cyl", "std", PALETTE.plum, mx + 0.22, 1.62, z, 0.04, 0.6, 0.04, 0, 0, Math.PI / 2 - 0.25);
+    b.add("ball", "plush", "#D9CBEF", mx + 0.5, 1.7, z, 0.2, 0.32, 0.2, 0, 0, Math.PI / 2 - 0.25);
+  }
+}
+
 /** 알바 종류 → 3D 치비 외형 (직원 카드 초상화에도 사용) */
 export function lookForStaff(type) {
   const meta = STAFF_SPECIES[type] || STAFF_SPECIES.dog_manager;
@@ -5425,11 +5478,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
       streetLife(b, t, phase === "night" || blackout);
       rivalLife(b, state.rival, t, state.day || 1);
       (state.customers || []).forEach((c, idx) => {
-        const look = lookForAvatar(c.avatar, "customer");
+        const look = c.visitor ? lookForVisitor(c.avatar, c.townId) : lookForAvatar(c.avatar, "customer");
         const pick = { kind: "npc", data: c };
         if (c.state === "sitting" && SEAT_LAYOUT.has(c.seatId)) {
           const L = SEAT_LAYOUT.get(c.seatId);
           addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71 });
+          if (c.visitor) {
+            // 예고형 방문자: 이름표 + 자리 뒤 촬영 장비 (책상 반대쪽으로 1칸)
+            visitorRig(b, c.townId, L.chair.x - Math.sin(L.faceDesk) * 1.15, L.chair.z - Math.cos(L.faceDesk) * 1.15, t);
+            badge(`name:${c.id}`, "tv3-name is-visitor", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)} · 방송 중</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
+          }
           const ss = state.seatStates?.[c.seatId];
           if (!ss?.need) {
             const sat = c.sat ?? 70;
@@ -5444,6 +5502,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         } else {
           const moving = c.state !== "checkout_wait";
           addCharacter(b, look, SX(c.x), SZ(c.y), DIR_YAW[c.dir] ?? 0, moving ? "walk" : "idle", t + idx * 0.37, { pick, scale: 0.9, blinkSeed: idx * 0.89 });
+          if (c.visitor) badge(`name:${c.id}`, "tv3-name is-visitor", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, SX(c.x), 0, SZ(c.y), { dy: 20 });
           if (moving && now - lastNpcDust > 260) {
             lastNpcDust = now;
             spawnFx("dust", c.x, c.y);
