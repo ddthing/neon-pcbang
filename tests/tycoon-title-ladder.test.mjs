@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { TITLE_LADDER, TITLES, titleDef, titleLadderProgress, evaluateTitleLadder, evaluateAchievements, grantSeasonAwards, grantBetaGraduate, ensureMeta, HIDDEN_TITLE_DESC } from "../public/tycoon-achievements.mjs";
-import { createCleanState, resolveSeatAction, getUnlockedSeats, restoreBlackout } from "../public/tycoon-engine.mjs";
+import { createCleanState, resolveSeatAction, getUnlockedSeats, restoreBlackout, TOWN_CHARACTERS } from "../public/tycoon-engine.mjs";
 import { triggerCrisisEvent, chooseEvent } from "../public/tycoon-events.mjs";
 import { serializeSave, migrateSave } from "../public/tycoon-save.mjs";
 
@@ -20,12 +20,17 @@ test("칭호 사다리: 7계열 일반·희귀·전설이 모두 있고 TITLES �
 });
 
 // 노션 「칭호 사다리 확장 (E-6 보강)」 수치 대조표의 확정안 (2026-12-07 사용자 확정)
+// 같은 날 사용자 추가 결정: 동네 명물 30 → 14(주민 전원, 30명은 주민이 14명뿐이라 불가), 풀하우스 만석 5일 → 1일
+test("칭호 사다리: 동네 명물 목표는 동네 주민 수와 같다 (달성 가능)", () => {
+  assert.equal(TITLE_LADDER.find((t) => t.id === "동네 명물").goal, TOWN_CHARACTERS.length);
+});
+
 test("칭호 사다리: 24종 목표 수치가 확정안과 같다", () => {
   const goals = Object.fromEntries(TITLE_LADDER.map((t) => [t.id, t.goal]));
   assert.deepEqual(goals, {
     "흑자 장인": 7, "동네 부자": 100000, "백만장자 사장": 1000000,
     "청소부 사장": 100, "서빙왕": 1000, "청소왕": 500, "라면 장인": 5000,
-    "풀하우스": 5, "단골 부자": 10, "동네 명물": 30,
+    "풀하우스": 1, "단골 부자": 10, "동네 명물": 14,
     "옆집 울리기": 1, "상권 깡패": 10, "상권 제패자": 30,
     "무사고 사장": 7, "존버 사장": 1, "불사조": 1,
     "야행성 사장": 3, "밤샘 장인": 50, "정전 극복자": 5, "무대출의 왕": 1, "진상 킬러": 30,
