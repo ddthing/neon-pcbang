@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS cafe_device_links (
    - 누르면 시트 안에 코드를 크게 보여주고, 남은 시간 카운트다운과 「복사」 버튼을 둔다.
    - 안내 문구: 「이 코드를 다른 기기에 입력하면 이 가게를 함께 쓸 수 있어요. 10분 동안 한 번만 쓸 수 있어요.」
 2. **코드 입력**: 두 곳에서 연다.
-   - 개업 카드(`#tv2-ob-open`이 있는 온보딩 카드)에 작은 링크 「다른 기기에서 하던 가게가 있어요」.
+   - 개업 카드(`#tv2-ob-open`이 있는 온보딩 카드)에 작은 링크 「(선택) 내 다른 폰·PC에서 하던 가게 불러오기」.
    - 설정 시트의 「코드로 이어하기」.
 3. **덮어쓰기 확인**: 기기 B에 이미 가게가 있으면 덮어쓰기 전에 확인을 받는다.
    - 문구: 「지금 이 기기의 ○○ PC방(Lv.N, D일차)은 사라지고 △△ PC방으로 바뀌어요.」
@@ -133,7 +133,7 @@ CREATE TABLE IF NOT EXISTS cafe_device_links (
 **만든 것**
 - 서버 `lib/cafe-tycoon.mjs`: GET은 랭킹만 돌려준다(`?member=` 무시). POST `action`: `load`(저장 불러오기) · `peek`(저장 시각만) · `link-create` · `link-use` · 기존 `save`/`reset`. 테이블 `cafe_device_links`, `cafe_device_link_attempts`는 `ensureTycoonTable`에서 지연 생성(마이그레이션 파일 없음).
 - 순수 로직 `public/tycoon-cloud.mjs`: `parseCloudSave`, `cloudDecision`(adopt/newer/mark/none), 코드 입력 정리·표시, 오류 문구.
-- 화면 `public/tycoon-v2.js`: `tycoonPost`, `adoptCloudSave`, `renderCloudChip`, `peekCloud`, `renderLinkSection`(설정 시트), 개업 카드의 「다른 기기에서 하던 가게가 있어요」(`#tv2-ob-link*`).
+- 화면 `public/tycoon-v2.js`: `tycoonPost`, `adoptCloudSave`, `renderCloudChip`, `peekCloud`, `renderLinkSection`(설정 시트), 개업 카드의 「(선택) 내 다른 폰·PC에서 하던 가게 불러오기」(`#tv2-ob-link*`).
 - 테스트 `tests/tycoon-device-link.test.mjs` 9개.
 
 **계획과 달라진 점 (이유)**
