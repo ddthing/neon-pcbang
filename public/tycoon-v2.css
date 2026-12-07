@@ -3136,6 +3136,9 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-part-thumb { font-size: 11px; font-weight: 700; color: var(--ink-muted); display: grid; place-items: center; }
 .tv2-part-card { margin-bottom: 10px; }
 .tv2-part-card p { white-space: normal; }
+.tv2-part-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tv2-part-row .tv2-pl-note { margin: 0; }
+.tv2-part-row .tv2-tag { flex: none; }
 
 /* ═════════ 건의함 시트 · 게시판 진입 ═════════ */
 .tv2-fb-entry {

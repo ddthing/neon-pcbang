@@ -4974,11 +4974,18 @@ function initTycoonV2() {
       const card = document.createElement("div");
       card.className = "tv2-item-card tv2-part-card";
       if (!sel) {
-        card.append(mk("p", "tv2-pl-note", worn.length
-          ? `장착 중: ${worn.map((id) => list.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "다른 종족 전용 파츠(지금 종족에선 안 보여요)"}`
-          : "파츠를 눌러 미리 입어 보세요. 공용 파츠는 모든 종족, 「전용」은 지금 종족만 쓸 수 있어요."));
+        // 설명문 대신 한 줄 + 숫자 태그 (사용자 피드백 12-07: 글 설명이 너무 많다)
+        const row = mk("div", "tv2-part-row");
+        row.append(mk("p", "tv2-pl-note", worn.length
+          ? `장착 중: ${worn.map((id) => list.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "다른 종족 전용"}`
+          : "눌러서 미리 입어 보기"));
         const hidden = hiddenSpeciesPartCount(species);
-        if (hidden) card.append(mk("p", "tv2-pl-note", `다른 동물 전용 파츠 ${hidden}개는 종족을 바꾸면 보여요.`));
+        if (hidden) {
+          const tag = mk("span", "tv2-tag", `다른 종족 전용 +${hidden}`);
+          tag.title = "종족을 바꾸면 그 종족 전용 파츠가 보여요";
+          row.append(tag);
+        }
+        card.append(row);
       } else {
         const owned = ownsPart(state, sel.id);
         const wearing = worn.includes(sel.id);
