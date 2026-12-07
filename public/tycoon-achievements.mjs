@@ -61,9 +61,9 @@ export const TITLE_LADDER = [
   { id: "청소왕", line: "work", tier: "rare", goal: 500, desc: "사장님이 직접 자리 500번 치우기 (알바 청소 제외)", value: (s) => st(s, "bossCleaned") },
   { id: "라면 장인", line: "work", tier: "legendary", goal: 5000, desc: "메뉴 하나만 5,000개 팔기", value: bestMenuSold },
   // 손님
-  { id: "풀하우스", line: "guest", tier: "normal", goal: 5, desc: "모든 자리가 꽉 찬 날 5일", value: (s) => st(s, "fullHouseDays") },
+  { id: "풀하우스", line: "guest", tier: "normal", goal: 1, desc: "모든 자리가 꽉 찬 날 하루", value: (s) => st(s, "fullHouseDays") },
   { id: "단골 부자", line: "guest", tier: "rare", goal: 10, desc: "단골 10명 만들기", value: (s) => regularCount(s) },
-  { id: "동네 명물", line: "guest", tier: "legendary", goal: 30, desc: "단골 30명 만들기", value: (s) => regularCount(s) },
+  { id: "동네 명물", line: "guest", tier: "legendary", goal: 14, desc: "동네 주민 14명 모두 단골로", value: (s) => regularCount(s) },
   // 경쟁 (우위 1승 = 옆 가게보다 손님을 더 끈 하루, 점유율 60% 이상)
   { id: "옆집 울리기", line: "rival", tier: "normal", goal: 1, desc: "옆 가게를 이긴 날 1일 (점유율 60% 이상)", value: (s) => st(s, "leadDays") },
   { id: "상권 깡패", line: "rival", tier: "rare", goal: 10, desc: "옆 가게를 이긴 날 10일 (점유율 60% 이상)", value: (s) => st(s, "leadDays") },
