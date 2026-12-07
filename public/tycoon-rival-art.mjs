@@ -2,16 +2,21 @@
 // STYLE_GUIDE.md (NDS Soft Low-Poly Plushie 매트 셰이더 · 코지 파스텔 · 순흑/PBR/flatShading 금지) 준수.
 // 순수 데이터 + Batch.add() 드로잉 헬퍼만 포함하며 Three.js 객체를 직접 생성하지 않는다.
 
+// 길 건너 대지 (씬 단위, Lv.3 최대 크기 기준). x·z 는 대지 한가운데.
 export const RIVAL_FOOTPRINT = Object.freeze({
   x: -4.4,
-  z: 36,
-  w: 15,
-  d: 6,
-  x0: -11.9,
-  x1: 3.1,
+  z: 41.9,
+  w: 18.2,
+  d: 17.8,
+  x0: -13.5,
+  x1: 4.7,
   z0: 33,
-  z1: 39,
+  z1: 50.8,
 });
+/** 디오라마 전체 배율: 예전엔 손님이 0.84배 미니어처였다. 1.2배로 키워 본 매장과 같은 사람 크기로 맞춘다 */
+export const RIVAL_SCALE = 1.2;
+/** 건물 원점(첫 PC섬 한가운데)의 씬 좌표. 도로 쪽 벽은 여기서 고정되고 레벨이 오르면 안쪽(+Z)으로 깊어진다 */
+export const RIVAL_ORIGIN = Object.freeze({ x: -4.4, z: 36.78 });
 
 export const RIVAL_ART_PALETTE = Object.freeze({
   cream: "#FFF8F0",
@@ -124,7 +129,7 @@ const GAME_GLOWS = Object.freeze([
   "#FFE1B8",
 ]);
 
-// 레벨이 오를수록 건물 폭이 커진다 (Lv.1 동네 가게 10.3 → Lv.2 12.5 → Lv.3 대형 14.5). 깊이는 5.5 고정.
+// 레벨이 오를수록 건물이 넓고 깊어진다: 폭 10.3 → 12.5 → 14.5, PC섬(2열 묶음) 2 → 3 → 3줄 = 12 · 24 · 30석.
 // RIVAL_FOOTPRINT 는 가장 큰 Lv.3 기준 대지이고, 왼쪽 카운터·오른쪽 입구는 각 벽에 붙어서 같이 움직인다.
 const BASE_HALF_W = 6.25;
 const HALF_W = Object.freeze({ 1: 5.15, 2: 6.25, 3: 7.25 });
@@ -141,6 +146,14 @@ const COLUMN_XS = Object.freeze({
   3: Object.freeze([-2.4, -0.7, 1.0, 2.7, 4.4]),
 });
 const BAY_W = Object.freeze({ 1: 1.72, 2: 1.54, 3: 1.54 });
+const ISLANDS = Object.freeze({ 1: 2, 2: 3, 3: 3 });
+const ISLAND_PITCH = 4.4;
+const BASE_DEPTH = 5.5;
+
+/** 레벨별 건물 깊이 (씬 단위, 배율 적용 전) */
+export function rivalDepth(level = 1) {
+  return BASE_DEPTH + (ISLANDS[clampLevel(level)] - 1) * ISLAND_PITCH;
+}
 
 // Lv.2 기준 자리. 다른 레벨은 rivalClerkSpot / rivalVisitorSpots 로 벽에 맞춰 옮긴 값을 쓴다.
 export const RIVAL_CLERK_SPOT = Object.freeze({
@@ -176,33 +189,16 @@ export function getRivalSeats(level = 1) {
   const lv = Math.min(3, Math.max(1, Number(level) || 1));
   const cols = COLUMN_XS[lv];
   const seats = [];
-  // 뒷줄: 카메라(+Z)를 향해 앉아 봉제 얼굴이 정면으로 보인다
-  for (let i = 0; i < cols.length; i++) {
-    seats.push({
-      id: `rv_b${i}`,
-      row: 0,
-      col: i,
-      dx: cols[i],
-      dz: -1.55,
-      deskDx: cols[i],
-      deskDz: -0.58,
-      dirZ: -1,
-      yaw: 0,
-    });
-  }
-  // 앞줄: 중앙 파티션을 향해 앉는다
-  for (let i = 0; i < cols.length; i++) {
-    seats.push({
-      id: `rv_f${i}`,
-      row: 1,
-      col: i,
-      dx: cols[i],
-      dz: 1.45,
-      deskDx: cols[i],
-      deskDz: 0.48,
-      dirZ: 1,
-      yaw: Math.PI,
-    });
+  for (let k = 0; k < ISLANDS[lv]; k++) {
+    const kz = k * ISLAND_PITCH;
+    // 뒷줄: 카메라(+Z)를 향해 앉아 봉제 얼굴이 정면으로 보인다
+    for (let i = 0; i < cols.length; i++) {
+      seats.push({ id: `rv${k}_b${i}`, island: k, row: 0, col: i, dx: cols[i], dz: kz - 1.55, deskDx: cols[i], deskDz: kz - 0.58, dirZ: -1, yaw: 0 });
+    }
+    // 앞줄: 중앙 파티션을 향해 앉는다
+    for (let i = 0; i < cols.length; i++) {
+      seats.push({ id: `rv${k}_f${i}`, island: k, row: 1, col: i, dx: cols[i], dz: kz + 1.45, deskDx: cols[i], deskDz: kz + 0.48, dirZ: 1, yaw: Math.PI });
+    }
   }
   return seats;
 }
@@ -213,12 +209,10 @@ export function rivalGuestCount(rv, day = 1) {
   const maxSeats = getRivalSeats(rv.level).length;
   const promo = rv.promo && rv.promo.until >= day ? rv.promo.kind : null;
   if (promo === "mishap") return Math.min(2, maxSeats);
-  const tier = Math.max(1, Number(rv.tier) || 1);
-  const base = Math.min(maxSeats, 3 + (Math.max(1, Number(rv.level) || 1) - 1) * 2 + (tier - 1));
-  if (promo === "pricewar" || promo === "event" || promo === "tourney" || promo === "opening") {
-    return Math.min(maxSeats, base + 2);
-  }
-  return base;
+  const tier = Math.min(3, Math.max(1, Number(rv.tier) || 1));
+  // 평소엔 좌석의 45~65%, 행사 중엔 20%p 더 찬다
+  const busy = promo === "pricewar" || promo === "event" || promo === "tourney" || promo === "opening" ? 0.2 : 0;
+  return Math.min(maxSeats, Math.round(maxSeats * (0.45 + (tier - 1) * 0.1 + busy)));
 }
 
 function themeFor(level = 1) {
@@ -299,89 +293,93 @@ function drawConstruction(b, rv, ox, oz, pick) {
   const P = RIVAL_ART_PALETTE;
   const theme = themeFor(rv.level || 1);
   const k = rivalHalfWidth(rv.level) / BASE_HALF_W; // 지어질 건물 폭에 맞춘 가로 비율
+  const kz = rivalDepth(rv.level) / BASE_DEPTH; // 깊이 비율
+  const zc = oz + (rivalDepth(rv.level) - BASE_DEPTH) / 2;
   // 콘크리트 기초판 + 타프 안전 띠 (바닥면 y = 0.0)
-  b.add("box", "std", "#EAE3D7", ox, -0.09, oz, 12.2 * k, 0.18, 5.4, 0, 0, 0, pick);
-  b.add("box", "std", P.butter, ox, 0.015, oz - 2.62, 12.2 * k, 0.03, 0.16, 0, 0, 0, pick);
-  b.add("box", "std", P.butter, ox, 0.015, oz + 2.62, 12.2 * k, 0.03, 0.16, 0, 0, 0, pick);
+  b.add("box", "std", "#EAE3D7", ox, -0.09, zc, 12.2 * k, 0.18, 5.4 * kz, 0, 0, 0, pick);
+  b.add("box", "std", P.butter, ox, 0.015, zc - 2.62 * kz, 12.2 * k, 0.03, 0.16, 0, 0, 0, pick);
+  b.add("box", "std", P.butter, ox, 0.015, zc + 2.62 * kz, 12.2 * k, 0.03, 0.16, 0, 0, 0, pick);
 
   // 모서리 철골 기둥 + 상단 들보 (-Z/-X 쪽을 높게, +Z/+X 쪽은 낮게 열어 내부가 보인다)
   for (const [dx, dz, h] of [[-5.9, -2.55, 3.2], [5.9, -2.55, 3.2], [-5.9, 2.55, 1.2], [5.9, 2.55, 1.2]]) {
-    b.add("box", "std", "#C9BFAE", ox + dx * k, h / 2, oz + dz, 0.24, h, 0.24, 0, 0, 0, pick);
+    b.add("box", "std", "#C9BFAE", ox + dx * k, h / 2, zc + dz * kz, 0.24, h, 0.24, 0, 0, 0, pick);
   }
-  b.add("box", "std", "#C9BFAE", ox, 3.15, oz - 2.55, 12.0 * k, 0.2, 0.22, 0, 0, 0, pick);
-  b.add("box", "std", "#C9BFAE", ox - 5.9 * k, 1.15, oz, 0.2, 0.18, 5.2, 0, 0, 0, pick);
+  b.add("box", "std", "#C9BFAE", ox, 3.15, zc - 2.55 * kz, 12.0 * k, 0.2, 0.22, 0, 0, 0, pick);
+  b.add("box", "std", "#C9BFAE", ox - 5.9 * k, 1.15, zc, 0.2, 0.18, 5.2 * kz, 0, 0, 0, pick);
 
   // 줄무늬 공사 안전 가림막 (-Z 길 쪽 + 낮은 +Z 안전 콘)
-  b.add("box", "std", "#F3E6D6", ox - 0.8 * k, 1.1, oz - 2.55, 9.8 * k, 2.2, 0.1, 0, 0, 0, pick);
+  b.add("box", "std", "#F3E6D6", ox - 0.8 * k, 1.1, zc - 2.55 * kz, 9.8 * k, 2.2, 0.1, 0, 0, 0, pick);
   for (let i = 0; i < 6; i++) {
-    b.add("box", "std", i % 2 ? P.butter : "#E8B768", ox + (-4.8 + i * 1.6) * k, 1.3, oz - 2.48, 0.9, 0.22, 0.04, 0, 0, 0.45, pick);
+    b.add("box", "std", i % 2 ? P.butter : "#E8B768", ox + (-4.8 + i * 1.6) * k, 1.3, zc - 2.48 * kz, 0.9, 0.22, 0.04, 0, 0, 0.45, pick);
   }
   for (let i = 0; i < 5; i++) {
     const cx = ox + (-4.8 + i * 2.4) * k;
-    b.add("cone", "plush", i % 2 ? P.coral : P.butter, cx, 0.28, oz + 2.45, 0.38, 0.56, 0.38, 0, 0, 0, pick);
-    b.add("cyl", "std", P.cream, cx, 0.03, oz + 2.45, 0.44, 0.06, 0.44, 0, 0, 0, pick);
+    b.add("cone", "plush", i % 2 ? P.coral : P.butter, cx, 0.28, zc + 2.45 * kz, 0.38, 0.56, 0.38, 0, 0, 0, pick);
+    b.add("cyl", "std", P.cream, cx, 0.03, zc + 2.45 * kz, 0.44, 0.06, 0.44, 0, 0, 0, pick);
   }
 
   // 내부 자재: 천 덮인 PC 책상 더미 · 나무 상자 · 설계도 거치대 · 노란 미니 크레인
   for (const dx of [-1.8, 0.4, 2.4]) {
-    b.add("box", "std", P.woodWarm, ox + dx, 0.35, oz - 0.4, 1.4, 0.7, 0.85, 0, 0, 0, pick);
-    b.add("box", "plush", theme.wall, ox + dx, 0.73, oz - 0.4, 1.5, 0.14, 0.94, 0, 0, 0, pick);
+    b.add("box", "std", P.woodWarm, ox + dx, 0.35, zc - 0.4 * kz, 1.4, 0.7, 0.85, 0, 0, 0, pick);
+    b.add("box", "plush", theme.wall, ox + dx, 0.73, zc - 0.4 * kz, 1.5, 0.14, 0.94, 0, 0, 0, pick);
   }
   for (let i = 0; i < 3; i++) {
     const bx = ox - 4.6 * k + (i % 2) * 0.72;
-    const bz = oz + 0.8 - Math.floor(i / 2) * 0.65;
+    const bz = zc + 0.8 * kz - Math.floor(i / 2) * 0.65;
     b.add("box", "std", P.woodDeep, bx, 0.29, bz, 0.64, 0.58, 0.64, 0.18 * i, 0, 0, pick);
     b.add("box", "std", P.woodWarm, bx, 0.6, bz, 0.58, 0.05, 0.58, 0.18 * i, 0, 0, pick);
   }
   // 설계도 스탠드
-  b.add("box", "std", P.woodDeep, ox + 4.3 * k, 0.6, oz + 0.6, 0.1, 1.2, 0.1, 0, 0, 0, pick);
-  b.add("box", "std", P.sky, ox + 4.3 * k, 1.1, oz + 0.6, 1.1, 0.06, 0.8, 0, -0.35, 0, pick);
-  b.add("box", "std", P.white, ox + 4.3 * k, 1.14, oz + 0.58, 0.9, 0.02, 0.6, 0, -0.35, 0, pick);
+  b.add("box", "std", P.woodDeep, ox + 4.3 * k, 0.6, zc + 0.6 * kz, 0.1, 1.2, 0.1, 0, 0, 0, pick);
+  b.add("box", "std", P.sky, ox + 4.3 * k, 1.1, zc + 0.6 * kz, 1.1, 0.06, 0.8, 0, -0.35, 0, pick);
+  b.add("box", "std", P.white, ox + 4.3 * k, 1.14, zc + 0.58 * kz, 0.9, 0.02, 0.6, 0, -0.35, 0, pick);
 
   // 미니 크레인 팔
-  b.add("box", "std", P.butter, ox + 4.8 * k, 2.65, oz - 2.35, 0.28, 3.6, 0.28, 0, 0, 0, pick);
-  b.add("box", "std", P.butter, ox + 2.1 * k + 0.3, 4.35, oz - 2.35, 5.4 * k, 0.24, 0.24, 0, 0, 0, pick);
-  b.add("cyl", "std", P.plum, ox + 0.6, 3.8, oz - 2.35, 0.04, 1.0, 0.04, 0, 0, 0, pick);
-  b.add("box", "std", P.woodWarm, ox + 0.6, 3.2, oz - 2.35, 0.75, 0.36, 0.55, 0, 0, 0, pick);
+  b.add("box", "std", P.butter, ox + 4.8 * k, 2.65, zc - 2.35 * kz, 0.28, 3.6, 0.28, 0, 0, 0, pick);
+  b.add("box", "std", P.butter, ox + 2.1 * k + 0.3, 4.35, zc - 2.35 * kz, 5.4 * k, 0.24, 0.24, 0, 0, 0, pick);
+  b.add("cyl", "std", P.plum, ox + 0.6, 3.8, zc - 2.35 * kz, 0.04, 1.0, 0.04, 0, 0, 0, pick);
+  b.add("box", "std", P.woodWarm, ox + 0.6, 3.2, zc - 2.35 * kz, 0.75, 0.36, 0.55, 0, 0, 0, pick);
 }
 
 function drawClosed(b, rv, ox, oz, pick) {
   const P = RIVAL_ART_PALETTE;
   const theme = themeFor(rv.level || 1);
   const k = rivalHalfWidth(rv.level) / BASE_HALF_W;
+  const kz = rivalDepth(rv.level) / BASE_DEPTH; // 깊이 비율
+  const zc = oz + (rivalDepth(rv.level) - BASE_DEPTH) / 2;
   const wallH = 3.1 + Math.min(2, Math.max(0, (rv.level || 1) - 1)) * 0.3;
 
   // 바닥 슬래브 + 먼지 천 덮인 PC 더미 + 이사 박스 (바닥면 y = 0.0)
-  b.add("box", "std", "#CFC8C0", ox, -0.1, oz, 12.4 * k, 0.2, 5.5, 0, 0, 0, pick);
-  b.add("box", "std", "#DFD8D0", ox, 0.005, oz, 12.0 * k, 0.01, 5.1, 0, 0, 0, pick);
+  b.add("box", "std", "#CFC8C0", ox, -0.1, zc, 12.4 * k, 0.2, 5.5 * kz, 0, 0, 0, pick);
+  b.add("box", "std", "#DFD8D0", ox, 0.005, zc, 12.0 * k, 0.01, 5.1 * kz, 0, 0, 0, pick);
 
   // 뒷벽(-Z) · 왼쪽 벽(-X) · 낮은 컷어웨이 앞/오른쪽 벽
-  b.add("box", "std", theme.wall, ox, wallH / 2, oz - 2.6, 12.4 * k, wallH, 0.28, 0, 0, 0, pick);
-  b.add("box", "std", theme.trim, ox, wallH + 0.06, oz - 2.6, 12.6 * k, 0.14, 0.36, 0, 0, 0, pick);
-  b.add("box", "std", theme.wall, ox - 6.08 * k, wallH / 2, oz, 0.28, wallH, 5.4, 0, 0, 0, pick);
-  b.add("box", "std", theme.trim, ox - 6.08 * k, wallH + 0.06, oz, 0.36, 0.14, 5.55, 0, 0, 0, pick);
-  b.add("box", "std", theme.wall, ox, 0.22, oz + 2.6, 12.4 * k, 0.44, 0.22, 0, 0, 0, pick);
-  b.add("box", "std", theme.wall, ox + 6.08 * k, 0.22, oz, 0.22, 0.44, 5.4, 0, 0, 0, pick);
+  b.add("box", "std", theme.wall, ox, wallH / 2, zc - 2.6 * kz, 12.4 * k, wallH, 0.28, 0, 0, 0, pick);
+  b.add("box", "std", theme.trim, ox, wallH + 0.06, zc - 2.6 * kz, 12.6 * k, 0.14, 0.36, 0, 0, 0, pick);
+  b.add("box", "std", theme.wall, ox - 6.08 * k, wallH / 2, zc, 0.28, wallH, 5.4 * kz, 0, 0, 0, pick);
+  b.add("box", "std", theme.trim, ox - 6.08 * k, wallH + 0.06, zc, 0.36, 0.14, 5.55 * kz, 0, 0, 0, pick);
+  b.add("box", "std", theme.wall, ox, 0.22, zc + 2.6 * kz, 12.4 * k, 0.44, 0.22, 0, 0, 0, pick);
+  b.add("box", "std", theme.wall, ox + 6.08 * k, 0.22, zc, 0.22, 0.44, 5.4 * kz, 0, 0, 0, pick);
 
   // 닫힌 파스텔 셔터 (-Z 정면)
-  b.add("box", "std", P.shutter, ox, 1.18, oz - 2.42, 11.2 * k, 2.35, 0.1, 0, 0, 0, pick);
+  b.add("box", "std", P.shutter, ox, 1.18, zc - 2.42 * kz, 11.2 * k, 2.35, 0.1, 0, 0, 0, pick);
   for (let i = 0; i < 8; i++) {
-    b.add("box", "std", P.shutterRib, ox, 0.2 + i * 0.27, oz - 2.35, 11.1 * k, 0.04, 0.04, 0, 0, 0, pick);
+    b.add("box", "std", P.shutterRib, ox, 0.2 + i * 0.27, zc - 2.35 * kz, 11.1 * k, 0.04, 0.04, 0, 0, 0, pick);
   }
 
   // 내부 천 덮인 책상 + 이사 박스
   for (const dx of [-2.2, 0.2, 2.6]) {
-    b.add("box", "std", "#E5DDD3", ox + dx * k, 0.39, oz - 0.1, 1.6, 0.78, 1.2, 0, 0, 0, pick);
+    b.add("box", "std", "#E5DDD3", ox + dx * k, 0.39, zc - 0.1 * kz, 1.6, 0.78, 1.2, 0, 0, 0, pick);
   }
   for (const [bx, bz] of [[-4.5, 0.6], [-3.8, 1.2], [4.5, 0.9]]) {
-    b.add("box", "std", P.woodWarm, ox + bx * k, 0.26, oz + bz, 0.66, 0.52, 0.62, 0.2, 0, 0, pick);
+    b.add("box", "std", P.woodWarm, ox + bx * k, 0.26, zc + bz * kz, 0.66, 0.52, 0.62, 0.2, 0, 0, pick);
   }
 
   // 옥상 "임대" 느낌 붉은/크림 현수막 프레임 (빈 상자 대신 줄무늬 띠)
-  b.add("box", "std", P.woodDeep, ox, wallH + 0.64, oz - 2.52, 4.4, 0.96, 0.18, 0, 0, 0, pick);
-  b.add("box", "std", P.white, ox, wallH + 0.64, oz - 2.52, 4.0, 0.72, 0.22, 0, 0, 0, pick);
-  b.add("box", "std", P.coral, ox, wallH + 0.84, oz - 2.52, 3.8, 0.16, 0.24, 0, 0, 0, pick);
-  b.add("box", "std", P.coral, ox, wallH + 0.44, oz - 2.52, 3.8, 0.14, 0.24, 0, 0, 0, pick);
+  b.add("box", "std", P.woodDeep, ox, wallH + 0.64, zc - 2.52 * kz, 4.4, 0.96, 0.18, 0, 0, 0, pick);
+  b.add("box", "std", P.white, ox, wallH + 0.64, zc - 2.52 * kz, 4.0, 0.72, 0.22, 0, 0, 0, pick);
+  b.add("box", "std", P.coral, ox, wallH + 0.84, zc - 2.52 * kz, 3.8, 0.16, 0.24, 0, 0, 0, pick);
+  b.add("box", "std", P.coral, ox, wallH + 0.44, zc - 2.52 * kz, 3.8, 0.14, 0.24, 0, 0, 0, pick);
 }
 
 /**
@@ -392,8 +390,8 @@ export function drawRivalBuildingModel(b, rv, {
   night = false,
   day = 1,
   pick = null,
-  originX = RIVAL_FOOTPRINT.x,
-  originZ = RIVAL_FOOTPRINT.z,
+  originX = RIVAL_ORIGIN.x,
+  originZ = RIVAL_ORIGIN.z,
 } = {}) {
   if (!rv || rv.disabled || rv.status === "none") return false;
   if (rv.status === "announced") {
@@ -420,6 +418,9 @@ export function drawRivalBuildingModel(b, rv, {
   const HW = HALF_W[level];
   const W = HW * 2;
   const sh = BASE_HALF_W - HW;
+  const islands = ISLANDS[level];
+  const ext = (islands - 1) * ISLAND_PITCH; // 첫 섬 뒤로(+Z) 늘어난 깊이
+  const zc = oz + ext / 2; // 건물 한가운데 z
   const lx = ox + sh; // 왼쪽 벽에 붙는 소품의 기준 x
   const rx = ox - sh; // 오른쪽 벽·입구에 붙는 소품의 기준 x
   const cols = COLUMN_XS[level];
@@ -428,10 +429,11 @@ export function drawRivalBuildingModel(b, rv, {
   const spineW = cols[cols.length - 1] - cols[0] + bayW;
 
   // 1) 바닥 슬래브 + 체크 타일 바닥 + 중앙 러그 + 입구 매트 (바닥면 y = 0.0 — 본 매장과 동일 높이)
-  b.add("box", "std", theme.trim, ox, -0.1, oz, W, 0.2, 5.5, 0, 0, 0, pick);
-  b.add("plane", "std", theme.grout, ox, 0.004, oz, W - 0.4, 1, 5.1, 0, 0, 0, pick);
+  b.add("box", "std", theme.trim, ox, -0.1, zc, W, 0.2, 5.5 + ext, 0, 0, 0, pick);
+  b.add("plane", "std", theme.grout, ox, 0.004, zc, W - 0.4, 1, 5.1 + ext, 0, 0, 0, pick);
   const tileN = Math.floor(W - 0.4);
-  for (let r = 0; r < 5; r++) {
+  const tileR = Math.floor(5.1 + ext);
+  for (let r = 0; r < tileR; r++) {
     for (let c = 0; c < tileN; c++) {
       b.add(
         "plane",
@@ -439,7 +441,7 @@ export function drawRivalBuildingModel(b, rv, {
         (r + c) % 2 ? theme.floorB : theme.floorA,
         ox - (tileN - 1) / 2 + c,
         0.008,
-        oz - 2.0 + r,
+        zc - (tileR - 1) / 2 + r,
         0.96,
         1,
         0.96,
@@ -451,7 +453,7 @@ export function drawRivalBuildingModel(b, rv, {
     }
   }
   // 중앙 PC존 러그 + 입구 매트
-  b.add("box", "plush", theme.carpet, spineX, 0.015, oz, spineW + 0.96, 0.014, 3.6, 0, 0, 0, pick);
+  for (let k = 0; k < islands; k++) b.add("box", "plush", theme.carpet, spineX, 0.015, oz + k * ISLAND_PITCH, spineW + 0.96, 0.014, 3.6, 0, 0, 0, pick);
   b.add("box", "plush", theme.accent, rx + 4.85, 0.018, oz - 2.05, 1.3, 0.02, 0.72, 0, 0, 0, pick);
 
   // 2) 컷어웨이 껍질: 뒷벽(-Z)·왼쪽 벽(-X)은 높게, 앞벽(+Z)·오른쪽 벽(+X)은 낮게 열어 내부가 훤히 보이게
@@ -495,27 +497,29 @@ export function drawRivalBuildingModel(b, rv, {
   }
 
   // -X 왼쪽 벽 (높게 + 안쪽 포스터·선반·시계·LED 띠)
-  b.add("box", "std", theme.wall, lx - 6.08, wallH / 2, oz, 0.28, wallH, 5.4, 0, 0, 0, pick);
-  b.add("box", "std", theme.wain, lx - 5.92, 0.4, oz, 0.04, 0.78, 5.0, 0, 0, 0, pick);
-  b.add("box", "std", P.cream, lx - 5.92, 0.82, oz, 0.06, 0.06, 5.0, 0, 0, 0, pick);
-  b.add("box", "std", theme.trim, lx - 6.08, wallH + 0.06, oz, 0.38, 0.14, 5.56, 0, 0, 0, pick);
+  b.add("box", "std", theme.wall, lx - 6.08, wallH / 2, zc, 0.28, wallH, 5.4 + ext, 0, 0, 0, pick);
+  b.add("box", "std", theme.wain, lx - 5.92, 0.4, zc, 0.04, 0.78, 5.0 + ext, 0, 0, 0, pick);
+  b.add("box", "std", P.cream, lx - 5.92, 0.82, zc, 0.06, 0.06, 5.0 + ext, 0, 0, 0, pick);
+  b.add("box", "std", theme.trim, lx - 6.08, wallH + 0.06, zc, 0.38, 0.14, 5.56 + ext, 0, 0, 0, pick);
   // 왼쪽 벽 게임 포스터 2장 + 벽시계 + LED 무드바
-  for (const [pz, bgCol, orbCol] of [[-1.35, P.pink, P.butter], [1.35, P.lavender, P.mint]]) {
+  const posters = [];
+  for (let k = 0; k < islands; k++) posters.push([k * ISLAND_PITCH - 1.35, k % 2 ? P.sky : P.pink, P.butter], [k * ISLAND_PITCH + 1.35, k % 2 ? P.butter : P.lavender, P.mint]);
+  for (const [pz, bgCol, orbCol] of posters) {
     b.add("box", "std", P.woodDeep, lx - 5.9, 1.72, oz + pz, 0.05, 1.1, 1.45, 0, 0, 0, pick);
     b.add("box", litMat, mishap ? "#B5AEC2" : bgCol, lx - 5.87, 1.72, oz + pz, 0.03, 0.92, 1.25, 0, 0, 0, pick);
     b.add("ball", "plush", orbCol, lx - 5.84, 1.78, oz + pz, 0.06, 0.42, 0.42, 0, 0, 0, pick);
   }
   b.add("cyl", "std", P.white, lx - 5.9, 1.9, oz, 0.52, 0.06, 0.52, 0, 0, Math.PI / 2, pick);
   b.add("ring", "std", theme.trim, lx - 5.86, 1.9, oz, 0.56, 0.56, 0.3, 0, Math.PI / 2, 0, pick);
-  b.add("box", litMat, mishap ? "#A49BB2" : styleAcc.glow, lx - 5.88, 2.58, oz, 0.04, 0.07, 4.4, 0, 0, 0, pick);
+  b.add("box", litMat, mishap ? "#A49BB2" : styleAcc.glow, lx - 5.88, 2.58, zc, 0.04, 0.07, 4.4 + ext, 0, 0, 0, pick);
 
   // +Z 앞 벽 · +X 오른쪽 벽: 낮은 컷어웨이 턱 + 슬림 유리 난간
-  b.add("box", "std", theme.wall, ox, 0.19, oz + 2.6, W, 0.38, 0.22, 0, 0, 0, pick);
-  b.add("box", "std", theme.trim, ox, 0.4, oz + 2.6, W + 0.1, 0.07, 0.26, 0, 0, 0, pick);
-  b.add("box", "glass", P.glass, ox, 0.55, oz + 2.6, W - 0.4, 0.24, 0.04, 0, 0, 0, pick);
-  b.add("box", "std", theme.wall, rx + 6.08, 0.19, oz, 0.22, 0.38, 5.4, 0, 0, 0, pick);
-  b.add("box", "std", theme.trim, rx + 6.08, 0.4, oz, 0.26, 0.07, 5.5, 0, 0, 0, pick);
-  b.add("box", "glass", P.glass, rx + 6.08, 0.55, oz, 0.04, 0.24, 5.1, 0, 0, 0, pick);
+  b.add("box", "std", theme.wall, ox, 0.19, oz + 2.6 + ext, W, 0.38, 0.22, 0, 0, 0, pick);
+  b.add("box", "std", theme.trim, ox, 0.4, oz + 2.6 + ext, W + 0.1, 0.07, 0.26, 0, 0, 0, pick);
+  b.add("box", "glass", P.glass, ox, 0.55, oz + 2.6 + ext, W - 0.4, 0.24, 0.04, 0, 0, 0, pick);
+  b.add("box", "std", theme.wall, rx + 6.08, 0.19, zc, 0.22, 0.38, 5.4 + ext, 0, 0, 0, pick);
+  b.add("box", "std", theme.trim, rx + 6.08, 0.4, zc, 0.26, 0.07, 5.5 + ext, 0, 0, 0, pick);
+  b.add("box", "glass", P.glass, rx + 6.08, 0.55, zc, 0.04, 0.24, 5.1 + ext, 0, 0, 0, pick);
 
   // 3) 왼쪽 카운터 · 음료 냉장고 · 스낵 진열
   const cntX = lx - 4.05;
@@ -547,14 +551,18 @@ export function drawRivalBuildingModel(b, rv, {
       b.add("cyl", litMat, [P.pink, P.mint, P.butter, P.sky][k], frX - 0.27 + k * 0.18, sy + 0.14, frZ + 0.08, 0.11, 0.22, 0.11, 0, 0, 0, pick);
     }
   }
-  addPlant(b, lx - 5.42, oz + 2.0, 0.9, pick);
+  addPlant(b, lx - 5.42, oz + 2.0 + ext, 0.9, pick);
+  addPlant(b, rx + 5.55, oz + 2.0 + ext, 0.9, pick);
 
   // 4) PC 게임 좌석 2열 (중앙 칸막이 + 모니터 + 키보드 + 본체 + 봉제 게이밍 의자)
   const seats = getRivalSeats(level);
-  b.add("box", "std", theme.trim, spineX, 0.5, oz - 0.05, spineW, 0.98, 0.08, 0, 0, 0, pick);
-  b.add("box", "std", P.cream, spineX, 1.02, oz - 0.05, spineW + 0.08, 0.06, 0.12, 0, 0, 0, pick);
-  if (styleKey === "tech" || level >= 2) {
-    b.add("box", litMat, mishap ? "#A49BB2" : styleAcc.glow, spineX, 1.07, oz - 0.05, spineW - 0.2, 0.04, 0.05, 0, 0, 0, pick);
+  for (let k = 0; k < islands; k++) {
+    const sz = oz + k * ISLAND_PITCH - 0.05;
+    b.add("box", "std", theme.trim, spineX, 0.5, sz, spineW, 0.98, 0.08, 0, 0, 0, pick);
+    b.add("box", "std", P.cream, spineX, 1.02, sz, spineW + 0.08, 0.06, 0.12, 0, 0, 0, pick);
+    if (styleKey === "tech" || level >= 2) {
+      b.add("box", litMat, mishap ? "#A49BB2" : styleAcc.glow, spineX, 1.07, sz, spineW - 0.2, 0.04, 0.05, 0, 0, 0, pick);
+    }
   }
 
   const guests = rivalGuestCount(rv, day);
