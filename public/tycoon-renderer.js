@@ -2296,6 +2296,13 @@ function hairAndHatParts(b, look, t = 0, dy = 0) {
       b.add("pill", "plush", "#E6C265", s * 0.35, y(1.08), faceZ - 0.18, 0.034, 0.36, 0.034, 0, Math.PI / 2, s * 0.18);
     }
     b.add("pill", "plush", "#E6C265", 0, y(1.09), faceZ + 0.012, 0.04, 0.11, 0.04, 0, 0, Math.PI / 2);
+  } else if (look.accessory === 11) {
+    // 사탕 홍조 스파클: 볼에 진한 사탕빛 홍조 + 반짝이 별 (12-07, 그리는 코드가 없어 안 보이던 것)
+    for (const s of [-1, 1]) {
+      b.add("ball", "glow", "#F59BB4", s * 0.3, y(0.97), faceZ - 0.035, 0.15, 0.085, 0.05);
+      b.add("star", "glow", "#FFE6A3", s * 0.43, y(1.2), faceZ - 0.08, 0.13, 0.13, 0.05, 0, 0, s * 0.3);
+    }
+    b.add("star", "glow", "#FFF6D8", 0.47, y(1.02), faceZ - 0.1, 0.08, 0.08, 0.04);
   } else if (look.accessory === 14) {
     const visorCol = ["#F4A9C4", "#9ED9C5", "#B8C7F5"][Math.floor(Math.max(0, t) * 1.8) % 3];
     b.add("box", "plush", "#5A4F6B", 0, y(1.1), faceZ + 0.01, 0.56, 0.16, 0.06);
@@ -2517,16 +2524,38 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   }
   // 목도리 · 나비넥타이 · 배낭 · 요정 날개 소품
   if (look.accessory === 3) {
-    b.add("ring", "plush", PALETTE.pink, 0, bodyY + 0.23 * sb.sy, 0, 0.59 * sb.sx, 0.59 * sb.sz, 0.56, 0, Math.PI / 2);
-    b.add("pill", "plush", PALETTE.pink, 0.18 * sb.sx, bodyY + 0.08 * sb.sy, 0.31 * sb.sz, 0.16, 0.28, 0.12, 0, -0.15, 0.15);
+    // 포근 겨울 목도리: 분홍 옷·토끼 위에서도 보이게 벽돌빛 니트 + 크림 줄무늬 (12-07)
+    b.add("ring", "plush", "#C9705F", 0, bodyY + 0.23 * sb.sy, 0, 0.62 * sb.sx, 0.62 * sb.sz, 0.66, 0, Math.PI / 2);
+    b.add("ring", "plush", PALETTE.cream, 0, bodyY + 0.23 * sb.sy, 0, 0.635 * sb.sx, 0.635 * sb.sz, 0.18, 0, Math.PI / 2);
+    b.add("pill", "plush", "#C9705F", 0.18 * sb.sx, bodyY + 0.05 * sb.sy, 0.33 * sb.sz, 0.17, 0.32, 0.12, 0, -0.15, 0.15);
+    b.add("box", "plush", PALETTE.cream, 0.2 * sb.sx, bodyY - 0.1 * sb.sy, 0.35 * sb.sz, 0.15, 0.05, 0.1, 0, -0.15, 0.15);
   } else if (look.accessory === 4 || look.isBoss) {
-    const bow = look.isBoss ? PALETTE.pink : (look.tie || PALETTE.butter);
-    b.add("ball", "plush", bow, -0.09, bodyY + 0.19 * sb.sy, 0.32 * sb.sz, 0.14, 0.1, 0.08, 0, 0, 0.2);
-    b.add("ball", "plush", bow, 0.09, bodyY + 0.19 * sb.sy, 0.32 * sb.sz, 0.14, 0.1, 0.08, 0, 0, -0.2);
-    b.add("ball", "plush", PALETTE.cream, 0, bodyY + 0.19 * sb.sy, 0.34 * sb.sz, 0.08, 0.08, 0.07);
+    // 나비넥타이를 고르면 사장님 기본 분홍 리본보다 크고 의상 포인트 색으로 (12-07: 장착해도 차이가 없던 것)
+    const chosen = look.accessory === 4;
+    const bow = chosen ? (look.tie || PALETTE.butter) : PALETTE.pink;
+    const k = chosen ? 1.35 : 1;
+    b.add("ball", "plush", bow, -0.09 * k, bodyY + 0.19 * sb.sy, 0.32 * sb.sz, 0.14 * k, 0.1 * k, 0.08, 0, 0, 0.2);
+    b.add("ball", "plush", bow, 0.09 * k, bodyY + 0.19 * sb.sy, 0.32 * sb.sz, 0.14 * k, 0.1 * k, 0.08, 0, 0, -0.2);
+    b.add("ball", "plush", chosen ? "#5A4F6B" : PALETTE.cream, 0, bodyY + 0.19 * sb.sy, 0.34 * sb.sz, 0.08, 0.08, 0.07);
   }
-  if (look.accessory === 5 || look.accessory === 6) {
+  if (look.accessory === 5) {
+    // 피크닉 가방·카메라: 등엔 버들 바구니 가방, 가슴엔 끈에 매단 카메라 (12-07: 배낭과 똑같던 것)
+    b.add("box", "plush", "#E3B878", 0, bodyY + 0.0, -0.37 * sb.sz, 0.36, 0.3, 0.2);
+    b.add("box", "plush", "#C99A5B", 0, bodyY + 0.1, -0.38 * sb.sz, 0.38, 0.05, 0.22);
+    b.add("ring", "plush", "#7C6A8A", 0, bodyY + 0.22 * sb.sy, 0, 0.6 * sb.sx, 0.6 * sb.sz, 0.12, 0, Math.PI / 2);
+    b.add("box", "plush", "#5A4F6B", 0.1 * sb.sx, bodyY - 0.04 * sb.sy, 0.37 * sb.sz, 0.24, 0.16, 0.1, 0, -0.14);
+    b.add("cyl", "plush", "#D9DFEA", 0.1 * sb.sx, bodyY - 0.045 * sb.sy, 0.43 * sb.sz, 0.11, 0.06, 0.11, Math.PI / 2 - 0.14);
+    b.add("ball", "glow", "#FFFDF8", 0.06 * sb.sx, bodyY + 0.02 * sb.sy, 0.42 * sb.sz, 0.03, 0.03, 0.02);
+  } else if (look.accessory === 6) {
     b.add("ball", "plush", "#D8A888", 0, bodyY + 0.02, -0.37 * sb.sz, 0.36, 0.38, 0.22);
+  } else if (look.accessory === 8) {
+    // 뱀파이어 망토: 등을 덮는 보라 망토 + 붉은 안감 세운 깃 (호박 바구니는 손에 든다)
+    b.add("ball", "plush", "#4A3E59", 0, bodyY - 0.02, -0.33 * sb.sz, 0.74 * sb.sx, 0.6 * sb.sy, 0.16);
+    b.add("ball", "plush", "#9C4257", 0, bodyY + 0.02, -0.3 * sb.sz, 0.6 * sb.sx, 0.48 * sb.sy, 0.1);
+    for (const s of [-1, 1]) {
+      b.add("earCat", "plush", "#9C4257", s * 0.3 * sb.sx, bodyY + 0.36 * sb.sy, 0.02, 0.28, 0.34, 0.07, -0.15, s * 0.5, -s * 0.45);
+      b.add("pill", "plush", "#4A3E59", s * 0.36 * sb.sx, bodyY + 0.02 * sb.sy, 0.04, 0.1, 0.42 * sb.sy, 0.1, 0, 0, s * 0.12);
+    }
   } else if (look.accessory === 10) {
     b.add("ball", "plush", "#E8F4FA", -0.34 * sb.sx, bodyY + 0.14, -0.33 * sb.sz, 0.3, 0.22, 0.08, 0.35, 0, 0.3);
     b.add("ball", "plush", "#E8F4FA", 0.34 * sb.sx, bodyY + 0.14, -0.33 * sb.sz, 0.3, 0.22, 0.08, -0.35, 0, -0.3);
@@ -2575,6 +2604,27 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     const ex = sx + Math.sin(tilt) * half, ey = sy - Math.cos(tilt) * half * Math.cos(sw), ez = az + Math.sin(sw) * half;
     const sitLift = sitting ? 0.06 : 0;
     b.add("hand", "paw", f, ex, ey - 0.04 + sitLift, ez + 0.02 + (sitting ? 0.1 : 0), 0.19, 0.19, 0.19, 0, sw * 0.6, tilt * 0.5);
+    // 손에 드는 악세사리 (업무 도구를 들고 있으면 생략): 오른손 마이크, 왼손 텀블러·호박 바구니 (12-07, 그리는 코드가 없어 안 보이던 것)
+    if (!opts.tool) {
+      const hx = ex, hy = ey - 0.04 + sitLift, hz = ez + 0.1 + (sitting ? 0.1 : 0);
+      if (side > 0 && look.accessory === 7) {
+        b.add("pill", "plush", "#4A3E59", hx, hy + 0.08, hz, 0.09, 0.34, 0.09, 0.25);
+        b.add("ring", "plush", "#F29BB5", hx, hy + 0.24, hz + 0.05, 0.17, 0.17, 0.4, Math.PI / 2 + 0.25);
+        b.add("ball", "plush", "#DCD6E6", hx, hy + 0.33, hz + 0.08, 0.24, 0.24, 0.24);
+        b.add("ball", "glow", "#FFFDF8", hx - 0.06, hy + 0.38, hz + 0.16, 0.06, 0.06, 0.04);
+      } else if (side < 0 && look.accessory === 9) {
+        b.add("cyl", "plush", "#E39A72", hx, hy + 0.1, hz + 0.04, 0.21, 0.36, 0.21);
+        b.add("cyl", "plush", PALETTE.cream, hx, hy + 0.07, hz + 0.04, 0.22, 0.12, 0.22);
+        b.add("cyl", "plush", "#7A5E4E", hx, hy + 0.31, hz + 0.04, 0.18, 0.07, 0.18);
+        b.add("ball", "glow", "#FFFDF8", hx, hy + 0.42, hz + 0.04, 0.07, 0.11, 0.07);
+      } else if (side < 0 && look.accessory === 8) {
+        b.add("pill", "plush", "#5A4F6B", hx, hy + 0.06, hz, 0.03, 0.18, 0.03, 0, 0, Math.PI / 2);
+        b.add("ball", "plush", "#EDA672", hx, hy - 0.12, hz, 0.28, 0.22, 0.28);
+        b.add("ball", "plush", "#D98A55", hx, hy - 0.12, hz, 0.18, 0.23, 0.3);
+        b.add("pill", "plush", "#8CB37A", hx, hy + 0.0, hz, 0.04, 0.08, 0.04);
+        b.add("ball", "plush", "#4A3E59", hx, hy - 0.1, hz + 0.14, 0.05, 0.04, 0.02);
+      }
+    }
   }
 
   // 3) 보들보들한 종별 꼬리 (걷기/대기 미세 흔들림)

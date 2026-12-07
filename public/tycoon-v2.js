@@ -493,11 +493,11 @@ const PART_BACK_SLOTS = new Set(["back", "tail"]);
 const HAND_ACCESSORIES = new Set([7, 9]);
 /**
  * 드레스룸 썸네일 구도: 작은 것은 확대해서 잘 보이게 (사용자 피드백 12-07).
- * 얼굴(안경 등) = 상반신, 목·몸·손(목도리·앞치마·마이크·텀블러 등) = 몸통 확대, 나머지 = 전신
+ * 얼굴(안경 등) = 상반신, 목·몸·등·손(목도리·앞치마·배낭·마이크 등) = 몸통 확대, 나머지(모자·귀·꼬리) = 전신
  */
 function thumbFraming(slot, accessoryIdx = -1) {
   if (slot === "face") return "bust";
-  if (slot === "neck" || slot === "body" || HAND_ACCESSORIES.has(accessoryIdx)) return "body";
+  if (slot === "neck" || slot === "body" || slot === "back" || HAND_ACCESSORIES.has(accessoryIdx)) return "body";
   return "full";
 }
 
