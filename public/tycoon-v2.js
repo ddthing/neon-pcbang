@@ -18,6 +18,7 @@ import {
 import { furnitureRotation } from "./tycoon-pathfind.mjs";
 import { facilityUpgradeCost, floor2LevelRequired } from "./tycoon-floors.mjs";
 import { josa } from "./tycoon-ko.mjs";
+import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
   INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, graceFactors,
@@ -2555,7 +2556,9 @@ function initTycoonV2() {
       renderSnackOps(body);
       body.append(mk("p", "tv2-pl-note tv2-snack-rev-note", "매점 매출은 판매가 그대로가 아니에요: 조리 PERFECT 140% · 실패 60%, VIP·단골·세트 배율, 알바 자동 서빙 75%가 붙어 「판매가 × 개수」와 다를 수 있어요. 건별 금액은 서빙할 때 뜨는 「판매 +nG」로 확인하세요."));
       for (const rec of RECIPES) {
-        if (!isRecipeAvailable(state, rec)) continue;
+        // 한정 메뉴는 기간 밖에도 카드를 보여 주고(다음에 언제 열리는지), 비밀 레시피만 숨긴다
+        const limitedOff = Boolean(rec.limited) && !limitedActive(state, rec);
+        if (!limitedOff && !isRecipeAvailable(state, rec)) continue;
         const lv = state.recipes[rec.id] || 0;
         const cost = recipeUpgradeCost(rec, lv);
         const card = document.createElement("div");
@@ -2576,6 +2579,27 @@ function initTycoonV2() {
             flushEvents(); persistLocalSave(state); renderHud(); renderSheet();
           }
         });
+        if (limitedOff) {
+          btn.disabled = true;
+          btn.textContent = `${limitedLabel(rec).replace(/ 한정$/, "")}에 다시 열려요`;
+        }
+        if (rec.limited) {
+          const tag = mk("small", `tv2-menu-limited${limitedOff ? " is-off" : ""}`, limitedOff ? `${limitedLabel(rec)} · 지금은 쉬는 중` : `${limitedLabel(rec)} · 지금 판매 중`);
+          card.querySelector(".tv2-item-head")?.after(tag);
+        }
+        // 메뉴 숙련도: 누적 판매로 ★ 단계가 오르고, ★2부터 단골이 알아보는 맛
+        if (lv > 0) {
+          const ms = menuMastery(state, rec.id);
+          const msBar = mk("div", "tv2-progress tv2-prof");
+          const msFill = mk("i");
+          msFill.style.width = `${ms.progressPct}%`;
+          msBar.append(msFill);
+          const msText = ms.nextQty === null
+            ? `메뉴 숙련도 ★${ms.lv} ${ms.label} · 누적 ${ms.qty}개`
+            : `메뉴 숙련도 ★${ms.lv} ${ms.label} · 누적 ${ms.qty}/${ms.nextQty}개`;
+          const msPerk = ms.lv > 0 ? ` · 주문 +${Math.round(MASTERY_ORDER_PER_LV * ms.lv * 100)}%${ms.lv >= MASTERY_REGULAR_LV ? " · 단골 만족 +" + MASTERY_REGULAR_SAT : ""}` : "";
+          card.append(mk("small", "tv2-menu-mastery", msText + msPerk), msBar);
+        }
         card.append(btn);
         grid.append(card);
       }
@@ -4051,8 +4075,8 @@ function initTycoonV2() {
       b.addEventListener("click", () => after(trainStaff(state, st.id, id).ok));
       train.append(b);
     }
-    card.append(mk("small", "tv2-ops-status", "근무 시간표 · 8시간 넘게 이어서 일하면 피로가 빨리 쌓여요"), shifts, line, mk("small", "tv2-ops-status", shiftNote));
-    if (gapNote) card.append(mk("small", "tv2-ops-status tv2-shift-gap", gapNote));
+    card.append(mk("small", "tv2-ops-status", "근무 시간표 · 8시간 넘게 이어서 일하면 피로가 빨리 쌓여요"), shifts, line, mk("small", "tv2-shift-note", shiftNote));
+    if (gapNote) card.append(mk("small", "tv2-shift-note tv2-shift-gap", gapNote));
     card.append(mk("small", "tv2-ops-status", `교육 ${cost}G · 내일 결근`), train);
   }
 

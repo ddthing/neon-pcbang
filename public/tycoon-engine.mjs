@@ -22,6 +22,7 @@ import {
   freshSnack, orderCost, recipeWeight, setFollowUp, rollTrends, snackOvernight, RECIPE_CATEGORY,
   menuPriceMult, menuWalkoutChance, recordMenuSale,
 } from "./tycoon-snackbar.mjs";
+import { limitedActive, recordMenuMastery, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT, menuMastery } from "./tycoon-menu.mjs";
 import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects, restoreBlackout, calendarEffects } from "./tycoon-events.mjs";
 import { getNavGrid, findPath, isWalkablePixel, furnitureFootprint, furnitureRotation, blocksFurnitureWalk } from "./tycoon-pathfind.mjs";
 import {
@@ -320,10 +321,40 @@ export const RECIPES = [
     cookMode: "pour", cookIcon: "coffee", cookHint: "얼음 컵 황금 라인에 맞춰 떼세요!",
     cookSpeed: 0.58, perfectRange: [70, 84], goodRange: [54, 92],
   },
+  // ── 기간 한정 메뉴 (축 3): 달력 이벤트가 열린 날에만 주문·강화 (tycoon-menu.mjs) ──
+  {
+    id: "summer_bingsu", name: "팥빙수 (여름방학 한정)", unlockCost: 700, basePrice: 58, baseExp: 24,
+    limited: { event: "vacation", season: "summer" },
+    desc: "방학 맞은 학생들이 줄 서는 여름 한정 빙수",
+    cookMode: "sequence", cookIcon: "sparkle", cookHint: "얼음·팥·토핑 순서대로 톡톡 쌓으세요!",
+    cookSteps: [["mix", "얼음"], ["pudding", "팥"], ["berry", "토핑"]], cookTimeLimit: 8,
+  },
+  {
+    id: "winter_odeng", name: "어묵탕 (겨울방학 한정)", unlockCost: 640, basePrice: 52, baseExp: 22,
+    limited: { event: "vacation", season: "winter" },
+    desc: "겨울방학 밤샘 손님 몸 녹이는 뜨끈한 국물",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "국물이 끓어오르는 순간에 멈추세요!",
+    cookSpeed: 0.9, perfectRange: [39, 61], goodRange: [27, 73],
+  },
+  {
+    id: "cheer_chicken", name: "응원 치킨 박스 (대회 시즌 한정)", unlockCost: 980, basePrice: 66, baseExp: 28,
+    limited: { event: "esports_season" },
+    desc: "대회 중계 보며 나눠 먹는 순살 치킨 박스",
+    cookMode: "timing", cookIcon: "drumstick", cookHint: "바삭하게 튀겨지는 순간에 멈추세요!",
+    cookSpeed: 1.05, perfectRange: [40, 60], goodRange: [28, 72],
+  },
+  {
+    id: "cheer_ade", name: "응원 에이드 (대회 시즌 한정)", unlockCost: 560, basePrice: 40, baseExp: 18,
+    limited: { event: "esports_season" },
+    desc: "팀 컬러로 층층이 따르는 응원 에이드",
+    cookMode: "pour", cookIcon: "tea", cookHint: "두 번째 층 황금 라인에 맞춰 떼세요!",
+    cookSpeed: 0.66, perfectRange: [71, 84], goodRange: [55, 92],
+  },
 ];
 
 export function isRecipeAvailable(state, def) {
-  return !def.secret || Boolean(state.meta?.unlocks?.recipes?.includes(def.id));
+  if (def.secret && !state.meta?.unlocks?.recipes?.includes(def.id)) return false;
+  return limitedActive(state, def);
 }
 
 export function getCookingSpec(recipeId) {
@@ -1183,6 +1214,12 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     award(state, { toast: saleToast, gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: autoPriceMult < 1 ? `셀프 +${gold}G` : byStaff ? `+${gold}G` : `${qualityPrefix}+${gold}G${comboSuffix}`, icon: byStaff ? "bowl" : ({ perfect: "sparkle", good: "check", miss: "poof" })[qDef.id], sound: qDef.sound, fx: "coin", auto: byStaff });
     payLive(state, "cogs", cogs);
     recordMenuSale(state, rec.id, gold, { bySet: wasSet });
+    // 메뉴 숙련도 (축 3): 누적 판매로 단계가 오르고, 잘 키운 메뉴는 단골이 알아본다
+    const mastery = recordMenuMastery(state, rec.id);
+    if (mastery.leveledUp) {
+      award(state, { toast: `${rec.name} 메뉴 숙련도 ★${mastery.lv} 「${mastery.label}」!`, hearts: 3 + mastery.lv, x: seat.x, y: seat.y - 40, text: `★${mastery.lv} ${mastery.label}`, icon: "star", sound: "level" });
+    }
+    if (cust?.regular && menuMastery(state, rec.id).lv >= MASTERY_REGULAR_LV) bumpSat(state, cust, "mastery", MASTERY_REGULAR_SAT);
     if (cust) {
       recordQuestActivity(state, "serve", { customer: cust, recipeId: rec.id });
       if (cust.regularRequest?.id === "menu" && cust.regularRequest.recipeId === rec.id) {
@@ -2280,7 +2317,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
   }
 
   const kioskCut = (state.placedFurniture || []).some((f) => f.itemId === "self_kiosk") ? 0.8 : 1;
-  const ownedRecipes = Object.keys(state.recipes).filter((k) => state.recipes[k] > 0);
+  const ownedRecipes = Object.keys(state.recipes).filter((k) => state.recipes[k] > 0
+    && isRecipeAvailable(state, RECIPES.find((r) => r.id === k) || RECIPES[0]));
 
   // Step every customer AI
   for (let i = state.customers.length - 1; i >= 0; i--) {

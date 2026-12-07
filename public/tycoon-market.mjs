@@ -5,6 +5,7 @@ import { ZONES, RECIPES, getSeatDef, isRecipeAvailable } from "./tycoon-engine.m
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import { computeNoise } from "./tycoon-noise.mjs";
+import { pickRegularMenu } from "./tycoon-menu.mjs";
 
 /**
  * 게임 장르. minTier = 쾌적하게 돌리는 데 필요한 PC 등급.
@@ -372,7 +373,7 @@ export function rollRegularRequest(state, customer, rand = Math.random) {
     request.zoneId = zone.id;
     request.title = `${zone.name}에 앉고 싶어요`;
   } else if (def.id === "menu") {
-    const recipe = pick(recipes);
+    const recipe = recipes.find((r) => r.id === pickRegularMenu(state, recipes.map((x) => x.id), rand)) || pick(recipes);
     request.recipeId = recipe.id;
     request.title = `먹고 싶은 메뉴 · ${recipe.name}`;
   }
@@ -416,7 +417,7 @@ export const SAT_REASONS = {
   decor: "인테리어", regular: "단골", spec: "PC 사양", theme: "전용석", trend: "유행 게임",
   noise: "소음", order: "주문 대기", repair: "고장 방치", cook: "음식", set: "세트 메뉴",
   outage: "회선·정전", checkout: "계산 대기", event: "소란", coupon: "서비스 쿠폰",
-  price: "매점 가격", regularRequest: "단골 특별 요청", noiseComplaint: "소음 민원",
+  price: "매점 가격", regularRequest: "단골 특별 요청", noiseComplaint: "소음 민원", mastery: "단골이 아는 맛",
 };
 /** 손님 머리 위에 띄우는 한마디 (가장 큰 불만) */
 export const SAT_GRIPES = {

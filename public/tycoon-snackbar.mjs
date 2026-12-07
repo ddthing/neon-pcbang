@@ -2,6 +2,7 @@
 import { BALANCE } from "./tycoon-balance.mjs";
 import { RECIPES } from "./tycoon-engine.mjs";
 import { cogsRate, freshLedger } from "./tycoon-economy.mjs";
+import { masteryOrderMult, LIMITED_ORDER_WEIGHT } from "./tycoon-menu.mjs";
 
 const K = () => BALANCE.snack;
 
@@ -12,6 +13,7 @@ export const RECIPE_CATEGORY = {
   cup_ramen: "noodle", jjagyechi: "noodle", chicken_mayo: "noodle", night_ramen: "noodle",
   iced_tea: "drink", eolbaksa: "drink", ashatchu: "drink", energy_drink: "drink", iced_americano: "drink",
   bungeoppang: "dessert", seasonal_special: "dessert", winter_hotteok: "dessert",
+  summer_bingsu: "dessert", winter_odeng: "noodle", cheer_chicken: "noodle", cheer_ade: "drink",
 };
 export const CATEGORY_LABELS = { noodle: "면·밥", drink: "음료", dessert: "디저트 (당일 폐기)" };
 
@@ -176,6 +178,8 @@ export function recipeWeight(state, recipeId, { heatwave = false, budgetSnacks =
   if (recipeId === "winter_hotteok" && seasonIdx === 3) w *= 1.35;
   if (recipeId === "energy_drink" && (state.minutes || 0) >= 19 * 60) w *= 1.35;
   if (recipeId === "iced_americano" && (state.minutes || 0) >= 10 * 60 && (state.minutes || 0) < 17 * 60) w *= 1.3;
+  if (RECIPES.find((r) => r.id === recipeId)?.limited) w *= LIMITED_ORDER_WEIGHT;
+  w *= masteryOrderMult(state, recipeId);
   return w;
 }
 

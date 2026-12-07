@@ -46,7 +46,7 @@ try {
         "omok-rules.mjs", "merge.js", "merge-board.js", "sudoku-board.js", "tetris.js", "tycoons.js", "acidrain.js", "game.js",
         "tycoon-engine.mjs", "tycoon-renderer.js", "vendor/three/three.min.js", "tycoon-v2.js", "tycoon-v2.css",
         "tycoon-balance.mjs", "tycoon-economy.mjs", "tycoon-achievements.mjs", "tycoon-quests.mjs", "tycoon-save.mjs",
-        "tycoon-noise.mjs", "tycoon-pricing.mjs", "tycoon-staffmgmt.mjs", "tycoon-snackbar.mjs", "tycoon-events.mjs",
+        "tycoon-noise.mjs", "tycoon-pricing.mjs", "tycoon-staffmgmt.mjs", "tycoon-snackbar.mjs", "tycoon-events.mjs", "tycoon-menu.mjs",
         "tycoon-ko.mjs", "tycoon-pathfind.mjs", "tycoon-floors.mjs", "tycoon-interior.mjs", "tycoon-market.mjs", "tycoon-rival.mjs", "tycoon-guide.mjs", "tycoon-cloud.mjs", "tycoon-ads.mjs",
         "ui-icons.mjs", "pixel-icons.mjs",
       ].map(async (path) => {
