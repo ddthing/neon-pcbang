@@ -33,7 +33,7 @@ import {
   rollArrival, seatAffinity, seatFit, partRate, marketOvernight, bumpSat,
   rollRegularRequest, resolveRegularRequest, triggerSuddenTrendShift,
 } from "./tycoon-market.mjs";
-import { freshRival, rivalOvernight, rivalMatch, RIVAL } from "./tycoon-rival.mjs";
+import { freshRival, rivalOvernight, rivalMatch, RIVAL, marketShare } from "./tycoon-rival.mjs";
 import { freshAdState, resetDailyAdBuffs } from "./tycoon-ads.mjs";
 import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
@@ -2807,6 +2807,12 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   if (summary.peakGuests >= 5 && summary.peakNeglect === 0) m.cleanPeakDays += 1;
   const quietZones = ["solo", "guild"].every((z) => state.unlockedZones.includes(z));
   if (quietZones && summary.guests >= 15 && summary.noiseComplaints === 0) m.quietDays += 1;
+  // 칭호 사다리 (TITLE_LADDER) 판정용 하루 기록
+  m.bestDayGuests = Math.max(m.bestDayGuests || 0, summary.guests || 0);
+  if (state.rival?.status === "open" && !state.rival.disabled && marketShare(state) >= 0.6) m.leadDays = (m.leadDays || 0) + 1;
+  if ((summary.guests || 0) >= 10 && (summary.lost || 0) === 0) m.noLossDays = (m.noLossDays || 0) + 1;
+  if (summary.nightRan) m.nightDays = (m.nightDays || 0) + 1;
+  if (state.event?.id === "blackout" && state.event.day === state.day && state.event.status !== "scheduled" && summary.net > 0) m.blackoutWins = (m.blackoutWins || 0) + 1;
   const econ = state.econ;
   econ.recoveredFast = false;
   if (econ.negSinceDay != null && state.gold >= 0) {

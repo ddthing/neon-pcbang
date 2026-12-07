@@ -2,6 +2,8 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+- **칭호 사다리 확장 (12-07, 노션 「칭호 사다리 확장」)**: `tycoon-achievements.mjs` `TITLE_LADDER` 24종 (7계열: 돈·일·손님·경쟁·생존·패턴·시즌). 일반=며칠·희귀=몇 주·전설=시즌 단위. 칭호만 주고 특성·골드 없음. 판정은 `evaluateAchievements` 끝에서 `evaluateTitleLadder`(retro 는 조용히). 하루 기록 5종(`bestDayGuests·leadDays·noLossDays·nightDays·blackoutWins`)은 `completeDay`. 전설만 금테 축하 카드(`showLegendTitle`). 드레스룸 칭호 칸에 조건·진행도(숨은 전설 2종은 「잠김」·조건 비공개). 수치는 원본 문서(로컬 E-6 보강)를 못 봐서 임의로 정함 → 사용자 확인 필요. 기존 칭호는 그대로 둠(길모퉁이 재벌·라면 마스터 등).
+
 **▶ 12-07 클로드: 드레스룸 「꾸미기 파츠」 탭을 「모자」·「악세사리」로 통합 (사용자 요청)**
 - 머리 파츠 → 모자 탭, 얼굴·목·등·몸·귀·꼬리 파츠 → 악세사리 탭 뒤쪽(안 산 건 가격 표시). 저장은 그대로(`state.meta.cosmeticParts`).
 - 같은 자리는 하나만(`tycoon-cosmetic-shop.mjs` `ACCESSORY_PART_SLOT`·`wardrobeWithoutConflict`·`clearPartsInSlot`): 머리 파츠를 끼면 모자, 얼굴·목·등·몸 파츠를 끼면 같은 자리 악세사리를 벗기고, 반대로 모자·악세사리를 고르면 같은 자리 파츠를 뺀다. 「해제」는 그 탭의 파츠까지. 랜덤 코디도 같은 규칙. 통합 전엔 마녀모자+꿀단지 모자가 겹쳐 그려졌다(화면 확인).

@@ -30,7 +30,7 @@ import {
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
-  ACHIEVEMENTS, PERKS, TITLES, titleDef, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
+  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
   shopRankSummary, ownerNameBesideTitle, SHOP_RANKS,
   grantEarlyTester, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
@@ -941,6 +941,24 @@ function initTycoonV2() {
     }
   }
 
+  /** 전설 칭호 획득 축하 (일반·희귀는 토스트만). 레벨업 카드 모양을 금색 테두리로 재사용 */
+  function showLegendTitle(name) {
+    if (levelUpBlocked()) return;
+    const layer = document.getElementById("tv2-fx-layer");
+    if (!layer) return;
+    layer.querySelector(".tv2-levelup")?.remove();
+    const el = document.createElement("div");
+    el.className = "tv2-levelup is-legend";
+    el.setAttribute("role", "status");
+    el.append(mk("small", null, "전설 칭호"), mk("strong", "tv2-levelup-num", name), mk("ul", null, ""));
+    el.querySelector("ul").append(mk("li", null, "꾸미기 › 칭호에서 달 수 있어요"));
+    el.addEventListener("click", () => el.remove());
+    el.style.setProperty("--levelup-ms", "5200ms");
+    layer.append(el);
+    setTimeout(() => el.remove(), 5200);
+    if (state.boss) renderer.spawnFx("unlock", state.boss.x, state.boss.y);
+  }
+
   /** 화면 상단 중앙 토스트 (레벨업·업적·안내 — 최대 2개 스택으로 겹침 방지) */
   function spawnToast(text, icon = "sparkle") {
     const layer = document.getElementById("tv2-fx-layer");
@@ -1200,6 +1218,7 @@ function initTycoonV2() {
       }
       if (ev.kind === "achv") {
         spawnToast(ev.text, "achv");
+        if (ev.legendTitle) showLegendTitle(ev.legendTitle);
         renderAchvBadge();
         if (activeTab === "achv") renderSheet();
       } else if (ev.auto) {
@@ -5105,8 +5124,11 @@ function initTycoonV2() {
         tag.className = `tv3-title-tag is-${td.tier}`;
         tag.textContent = tierNames[td.tier] || "일반";
         const label = mk("strong", null, td.name);
-        const stTxt = mk("small", null, equipped ? "장착 중" : owned ? "장착하기" : "잠김");
+        const ladder = !owned ? titleLadderProgress(state, td.id) : null;
+        const lockTxt = ladder && !td.hidden ? `${ladder.cur.toLocaleString("ko-KR")}/${ladder.goal.toLocaleString("ko-KR")}` : "잠김";
+        const stTxt = mk("small", null, equipped ? "장착 중" : owned ? "장착하기" : lockTxt);
         btn.append(tag, label, stTxt);
+        if (ladder) btn.append(mk("span", "tv2-title-cond", td.desc));
         if (owned) {
           btn.addEventListener("click", () => {
             const keepScroll = body.scrollTop;
