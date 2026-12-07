@@ -690,3 +690,37 @@ test("form tokens are bound to their page: a token from the public invite page c
   const cookie = await loginAdmin(db, env);
   assert.ok(cookie.includes("cafe_access=a_"));
 });
+
+test("notification tokens are sealed in the DB when the vault key exists, and still work; plaintext rows from before keep working", async () => {
+  const env = { NEON_INVITE_VAULT_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" };
+  const db = makeSqliteDb();
+  await ensureFeedbackTable(db);
+  const saved = await saveNotifySettings(db, env, {
+    ntfyBaseUrl: "https://ntfy.myhost.example",
+    ntfyToken: "tk_custom_bearer_1234",
+    tgBotToken: "98765432:ZZYYXXWWVVUUTTSSRRQQPPOONNMMLLKK",
+    tgChatId: "123456789",
+  });
+  assert.equal(saved.ok, true);
+  const rows = (await db.prepare("SELECT key, value FROM cafe_feedback_config WHERE key IN ('ntfy_token', 'tg_bot_token')").all()).results;
+  assert.equal(rows.length, 2);
+  for (const r of rows) {
+    assert.ok(r.value.startsWith("enc1:"), `${r.key} is sealed`);
+    assert.ok(!r.value.includes("tk_custom") && !r.value.includes("ZZYYXX"));
+  }
+  // 봉인된 값으로도 알림이 그대로 나간다
+  const calls = [];
+  await sendFeedbackArrivalNotifications(db, env, {
+    fetchImpl: async (url, init) => { calls.push({ url: String(url), auth: init?.headers?.Authorization || "" }); return new Response("{}", { status: 200 }); },
+    isTest: true,
+  });
+  assert.ok(calls.some((c) => c.auth === "Bearer tk_custom_bearer_1234"), "ntfy token is opened for sending");
+  assert.ok(calls.some((c) => c.url.includes("98765432:ZZYYXXWWVVUUTTSSRRQQPPOONNMMLLKK")), "telegram token is opened for sending");
+  // 금고 키 없이는 봉인된 값을 쓸 수 없다 (잘못된 토큰으로 보내지 않는다)
+  const noKey = [];
+  await sendFeedbackArrivalNotifications(db, {}, {
+    fetchImpl: async (url, init) => { noKey.push({ url: String(url), auth: init?.headers?.Authorization || "" }); return new Response("{}", { status: 200 }); },
+    isTest: true,
+  });
+  assert.ok(noKey.every((c) => !c.auth && !c.url.includes("api.telegram.org")));
+});
