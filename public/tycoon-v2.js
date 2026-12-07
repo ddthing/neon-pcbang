@@ -3630,7 +3630,7 @@ function initTycoonV2() {
     body.append(card);
   }
 
-  /** 경영 탭: 가게 장기 등급 (골목 가게 → 동네 명소 → 지역 대표) */
+  /** 경영 탭: 가게 장기 등급 (골목 가게 → 동네 가게 → 동네 명소 → 지역 대표 → 전국구) */
   function renderShopRankCard(body) {
     const r = shopRankSummary(state);
     body.append(mk("h3", "tv2-section-title", "가게 등급"));
@@ -3648,7 +3648,7 @@ function initTycoonV2() {
       for (const q of r.reqs) {
         const row = mk("div", "tv2-rank-req" + (q.met ? " is-met" : ""));
         const valueText = q.id === "dominance" ? (q.met ? "달성" : "미달성")
-          : q.id === "net" ? `${fmtG(q.value)} / ${fmtG(q.goal)}`
+          : q.id === "net" || q.id === "earned" ? `${fmtG(q.value)} / ${fmtG(q.goal)}`
             : q.id === "sat" ? `${Math.round(q.value)}% / ${q.goal}%` : `${q.value} / ${q.goal}`;
         row.append(mk("span", null, `${q.met ? "✓ " : ""}${q.label}`), mk("b", null, valueText));
         const bar = mk("div", "tv2-progress");
@@ -3660,7 +3660,7 @@ function initTycoonV2() {
       }
       card.append(list);
     } else {
-      card.append(mk("p", "tv2-brief-note", "최고 등급이에요! 지역을 대표하는 PC방이 됐어요."));
+      card.append(mk("p", "tv2-brief-note", "최고 등급이에요! 전국에서 찾아오는 PC방이 됐어요."));
     }
     body.append(card);
   }

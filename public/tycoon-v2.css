@@ -1912,7 +1912,10 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   font-size: 14px;
 }
 .tv2-rank-badge.is-tier1 { background: var(--hud-good-soft); border-color: rgba(47, 111, 89, 0.2); }
-.tv2-rank-badge.is-tier2 { background: var(--ink-primary); border-color: var(--ink-primary); color: #fffdf9; }
+.tv2-rank-badge.is-tier2 { background: var(--hud-good-soft); border-color: rgba(47, 111, 89, 0.45); font-weight: 800; }
+.tv2-rank-badge.is-tier3,
+.tv2-rank-badge.is-tier4 { background: var(--ink-primary); border-color: var(--ink-primary); color: #fffdf9; }
+.tv2-rank-badge.is-tier4 { box-shadow: 0 0 0 2px rgba(35, 33, 31, 0.18); }
 .tv2-rank-reqs { display: grid; gap: 6px; }
 .tv2-rank-req {
   display: grid;

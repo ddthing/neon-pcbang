@@ -232,13 +232,15 @@ function history(days, { net = 400, sat = 85 } = {}) {
   return Array.from({ length: days }, (_, i) => ({ d: i + 1, i: [], e: [], net, sat, g: 20, l: 0 }));
 }
 
-test("shop rank: three tiers alley -> hotspot -> landmark", () => {
-  assert.deepEqual(SHOP_RANKS.map((r) => r.id), ["alley", "hotspot", "landmark"]);
-  assert.deepEqual(SHOP_RANKS.map((r) => r.name), ["골목 가게", "동네 명소", "지역 대표"]);
+test("shop rank: five tiers alley -> town -> hotspot -> landmark -> national", () => {
+  assert.deepEqual(SHOP_RANKS.map((r) => r.id), ["alley", "town", "hotspot", "landmark", "national"]);
+  assert.deepEqual(SHOP_RANKS.map((r) => r.name), ["골목 가게", "동네 가게", "동네 명소", "지역 대표", "전국구"]);
+  assert.deepEqual(SHOP_RANKS.map((r) => r.tier), [0, 1, 2, 3, 4]);
   assert.ok(TITLES.some((t) => t.id === "지역 대표 사장님"));
+  assert.ok(TITLES.some((t) => t.id === "전국구 사장님"));
   const s = createCleanState();
   assert.equal(shopRankSummary(s).id, "alley");
-  assert.equal(shopRankSummary(s).next.id, "hotspot");
+  assert.equal(shopRankSummary(s).next.id, "town");
   assert.deepEqual(evaluateShopRank(s), []);
   assert.equal(s.meta.shopRank.id, "alley");
 });
@@ -248,11 +250,13 @@ test("shop rank: promotes one tier when all hotspot conditions met, with perk re
   s.day = 14;
   s.level = 5;
   s.unlockedZones = ZONES.slice(0, 3).map((z) => z.id);
-  s.econ.history = history(7, { net: 300, sat: 72 });
-  const pts = s.meta.perks.points;
-  // 한 조건만 모자라면 승급 없음
+  s.meta.stats.earned = 5000;
+  const pts0 = s.meta.perks.points;
+  // 한 조건만 모자라면 동네 명소 승급 없음 (동네 가게까지만)
   s.econ.history = history(7, { net: 200, sat: 72 }); // 7 × 200 = 1400 < 1500
-  assert.deepEqual(evaluateShopRank(s), []);
+  assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["town"]);
+  assert.equal(s.meta.perks.points, pts0 + 1);
+  const pts = s.meta.perks.points;
   const sum = shopRankSummary(s);
   assert.equal(sum.reqs.find((r) => r.id === "net").met, false);
   assert.ok(sum.progressPct < 100);
@@ -278,16 +282,17 @@ test("shop rank: landmark needs rival win or 50,000G, and never demotes", () => 
   s.econ.history = history(7, { net: 600, sat: 85 });
   s.meta.stats.rivalsBeaten = 0;
   s.meta.stats.earned = 10_000;
-  assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["hotspot"]);
+  assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["town", "hotspot"]);
   assert.equal(shopRankSummary(s).reqs.find((r) => r.id === "dominance").met, false);
 
   s.meta.stats.rivalsBeaten = 1;
   assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["landmark"]);
   assert.ok(s.meta.unlocks.titles.includes("지역 대표 사장님"));
   const sum = shopRankSummary(s);
-  assert.equal(sum.maxed, true);
-  assert.equal(sum.next, null);
-  assert.equal(sum.progressPct, 100);
+  assert.equal(sum.maxed, false);
+  assert.equal(sum.next.id, "national");
+  // 승급 안내에 다음 등급 이름이 바로 붙는다 (해금 직후 목표 공백 금지)
+  assert.match(s.events.find((e) => e.id === "ev-shoprank-landmark").text, /다음 「전국구」/);
 
   // 실적이 떨어져도 강등 없음
   s.econ.history = history(7, { net: -500, sat: 30 });
@@ -300,7 +305,31 @@ test("shop rank: landmark needs rival win or 50,000G, and never demotes", () => 
   t.unlockedZones = ZONES.slice(0, 5).map((z) => z.id);
   t.econ.history = history(7, { net: 600, sat: 85 });
   t.meta.stats.earned = 50_000;
-  assert.deepEqual(evaluateShopRank(t).map((r) => r.id), ["hotspot", "landmark"]);
+  assert.deepEqual(evaluateShopRank(t).map((r) => r.id), ["town", "hotspot", "landmark"]);
+});
+
+test("shop rank: national mixes earnings, rating, regulars and rival wins", () => {
+  const s = createCleanState();
+  s.day = 80; s.level = 16;
+  s.unlockedZones = ZONES.map((z) => z.id);
+  s.econ.history = history(7, { net: 900, sat: 88 });
+  s.meta.stats.earned = 200_000;
+  s.meta.stats.rivalsBeaten = 2;
+  s.meta.unlocks.regulars = ["town:minji", "town:coco"];
+  assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["town", "hotspot", "landmark"]);
+  const sum = shopRankSummary(s);
+  assert.equal(sum.next.id, "national");
+  assert.deepEqual(sum.reqs.filter((r) => !r.met).map((r) => r.id), ["regulars"]);
+
+  s.meta.unlocks.regulars.push("town:mochi");
+  assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["national"]);
+  assert.ok(s.meta.unlocks.titles.includes("전국구 사장님"));
+  assert.equal(shopRankBonus(s).spawnMult, 1.15);
+  assert.match(s.events.find((e) => e.id === "ev-shoprank-national").text, /최고 등급/);
+  const top = shopRankSummary(s);
+  assert.equal(top.maxed, true);
+  assert.equal(top.next, null);
+  assert.equal(top.progressPct, 100);
 });
 
 test("shop rank: old saves without meta.shopRank or with broken values are safe", () => {

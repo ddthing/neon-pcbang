@@ -261,6 +261,8 @@ export function runNoiseScenario({ withPartitions, days = 5, seed = 7, dt = 0.1 
     s.zonePcTier.solo = 3;
     s.gold = 50_000;
     s.rival.disabled = true; // 경쟁점 변수를 빼고 소음만 비교
+    // 가게 등급 승급 날이 두 경우에서 달라지면 손님 유입이 갈린다 → 승급이 더 없는 등급으로 고정 (전국구는 영업 80일 필요)
+    s.meta.shopRank = { id: "landmark", reached: { landmark: s.day } };
     for (let i = 0; i < 3; i++) hireOrUpgradeStaff(s, "dog_manager"); // 바쁜 후반 매장 (동시 손님 +3)
     if (withPartitions) {
       for (const [tx, ty] of PARTITION_SPOTS) {

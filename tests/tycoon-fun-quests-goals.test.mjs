@@ -112,6 +112,8 @@ test("advanced shops get rival, rank, or recurring operating goals without mutat
   state.rival.defeated = 1;
   assert.equal(nextMilestoneGoal(state).id, "shop_rank");
   state.meta.shopRank.id = "landmark";
+  assert.equal(nextMilestoneGoal(state).title, "전국구로 승급하기");
+  state.meta.shopRank.id = "national";
   const before = structuredClone(state);
   assert.equal(nextMilestoneGoal(state).id, "operating_week");
   assert.deepEqual(state, before);

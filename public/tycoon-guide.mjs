@@ -202,10 +202,14 @@ export const MID_TERM_MILESTONES = Object.freeze([
   { id: "shop_rank", actionTarget: "stats", read: (state) => {
     const rank = state.meta?.shopRank;
     const id = typeof rank === "string" ? rank : rank?.id;
-    if (id !== "alley" && id !== "hotspot") return null;
-    const current = id === "alley" ? 1 : 2;
+    // 다음 등급 이름 (골목 가게 → 동네 가게 → 동네 명소 → 지역 대표 → 전국구)
+    const ORDER = ["alley", "town", "hotspot", "landmark", "national"];
+    const NAMES = { town: "동네 가게", hotspot: "동네 명소", landmark: "지역 대표", national: "전국구" };
+    const at = ORDER.indexOf(id || "alley");
+    if (at < 0 || at >= ORDER.length - 1) return null;
+    const current = at + 1;
     return {
-      title: current === 1 ? "동네 명소로 승급하기" : "지역 대표로 승급하기",
+      title: `${NAMES[ORDER[at + 1]]}로 승급하기`, // 네 이름 모두 받침 없음
       hint: "경영에서 가게 등급과 남은 승급 조건을 확인하세요.", current, target: current + 1,
     };
   } },
