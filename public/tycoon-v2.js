@@ -62,6 +62,7 @@ import {
   CATEGORY_LABELS, SET_MENUS, snackOpsUnlocked, setStockMode, buyStock, stockServings, toggleSet,
   MENU_PRICE_RANGE, menuPriceMult, setMenuPrice, menuSalesSummary,
 } from "./tycoon-snackbar.mjs";
+import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
 import {
@@ -825,6 +826,9 @@ function initTycoonV2() {
         day: [[440, 0.07], [554.37, 0.07], [659.25, 0.12]],
         tap: [[783.99, 0.04], [1046.5, 0.05]],
         miss: [[311.13, 0.07], [233.08, 0.11]],
+        // 장기 이벤트: 예고 알림(짧은 두 음) · 축하 팡파레 (기존 효과음 음소거를 그대로 따른다)
+        notice: [[880, 0.06], [1174.66, 0.1]],
+        fanfare: [[523.25, 0.07], [659.25, 0.07], [783.99, 0.07], [1046.5, 0.08], [783.99, 0.05], [1046.5, 0.18]],
       };
       let t = audioCtx.currentTime;
       for (const [f, d] of (seqs[kind] || seqs.coin)) {
@@ -856,6 +860,43 @@ function initTycoonV2() {
     392.0, 0, 440.0, 0, 493.88, 0, 587.33, 0,
   ];
   const BGM_STEP_SEC = 60 / 78 / 2;
+  /**
+   * 상황별 배경음 변주 (같은 합성 방식, 마디가 바뀔 때 자연스럽게 교체):
+   *  - party: 가게 기념일 당일 — 조금 빠르고 통통 튀는 축하 변주 (C – F – G – C)
+   *  - live : 예고형 방문 당일 영업 중 — 방송 오프닝 느낌의 경쾌한 변주 (Am – F – C – G)
+   */
+  const BGM_THEMES = {
+    base: { chords: BGM_CHORDS, melody: BGM_MELODY, step: BGM_STEP_SEC, wave: "triangle" },
+    party: {
+      chords: [[130.81, 196.0, 261.63, 329.63], [87.31, 174.61, 220.0, 261.63], [98.0, 146.83, 246.94, 293.66], [130.81, 196.0, 261.63, 329.63]],
+      melody: [
+        523.25, 659.25, 783.99, 0, 659.25, 783.99, 1046.5, 0,
+        880.0, 0, 698.46, 880.0, 0, 698.46, 587.33, 0,
+        587.33, 783.99, 987.77, 0, 783.99, 0, 587.33, 659.25,
+        783.99, 0, 659.25, 523.25, 0, 659.25, 783.99, 1046.5,
+      ],
+      step: 60 / 96 / 2, wave: "triangle",
+    },
+    live: {
+      chords: [[110.0, 164.81, 261.63, 329.63], [87.31, 174.61, 220.0, 261.63], [130.81, 196.0, 261.63, 329.63], [98.0, 146.83, 246.94, 293.66]],
+      melody: [
+        659.25, 659.25, 0, 783.99, 0, 659.25, 587.33, 0,
+        523.25, 0, 587.33, 659.25, 0, 0, 440.0, 523.25,
+        659.25, 0, 783.99, 0, 880.0, 783.99, 659.25, 0,
+        587.33, 0, 493.88, 587.33, 0, 783.99, 0, 0,
+      ],
+      step: 60 / 104 / 2, wave: "square",
+    },
+  };
+  let bgmTheme = BGM_THEMES.base;
+  function pickBgmTheme() {
+    try {
+      const o = state.occasions;
+      if (o?.visit && o.visit.day === state.day && state.dayPhase === "open") return BGM_THEMES.live;
+      if (o?.anniv && o.anniv.day === state.day) return BGM_THEMES.party;
+    } catch {}
+    return BGM_THEMES.base;
+  }
   function bgmNote(freq, t, dur, vol, type = "sine") {
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
@@ -872,15 +913,17 @@ function initTycoonV2() {
   function bgmTick() {
     if (!audioCtx || !bgm.out) return;
     while (bgm.next < audioCtx.currentTime + 0.25) {
-      const i = bgm.step % BGM_MELODY.length;
-      const chord = BGM_CHORDS[Math.floor(i / 8) % BGM_CHORDS.length];
+      if (bgm.step % 8 === 0) bgmTheme = pickBgmTheme(); // 마디 경계에서만 곡을 바꾼다
+      const T = bgmTheme;
+      const i = bgm.step % T.melody.length;
+      const chord = T.chords[Math.floor(i / 8) % T.chords.length];
       if (i % 8 === 0) {
-        bgmNote(chord[0], bgm.next, BGM_STEP_SEC * 8, 0.22, "triangle");
-        for (const f of chord.slice(1)) bgmNote(f, bgm.next, BGM_STEP_SEC * 7.5, 0.07);
+        bgmNote(chord[0], bgm.next, T.step * 8, 0.22, "triangle");
+        for (const f of chord.slice(1)) bgmNote(f, bgm.next, T.step * 7.5, 0.07);
       }
-      if (BGM_MELODY[i]) bgmNote(BGM_MELODY[i], bgm.next, BGM_STEP_SEC * 1.6, 0.09, "triangle");
+      if (T.melody[i]) bgmNote(T.melody[i], bgm.next, T.step * 1.6, T.wave === "square" ? 0.035 : 0.09, T.wave);
       bgm.step += 1;
-      bgm.next += BGM_STEP_SEC;
+      bgm.next += T.step;
     }
   }
   function startBgm() {
@@ -982,6 +1025,8 @@ function initTycoonV2() {
 
   /** 전설 칭호 획득 축하 (일반·희귀는 토스트만). 레벨업 카드 모양을 금색 테두리로 재사용 */
   function showLegendTitle(name) {
+    // name 이 객체면 같은 카드 틀을 쓰는 다른 축하 (가게 기념일 등): { kicker, title, lines, chime }
+    const card = typeof name === "string" ? { kicker: "전설 칭호", title: name, lines: ["꾸미기에서 달 수 있어요"] } : name;
     if (levelUpBlocked()) { if (!pendingLegendTitles.includes(name)) pendingLegendTitles.push(name); return; }
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
@@ -989,8 +1034,9 @@ function initTycoonV2() {
     const el = document.createElement("div");
     el.className = "tv2-levelup is-legend";
     el.setAttribute("role", "status");
-    el.append(mk("small", null, "전설 칭호"), mk("strong", "tv2-levelup-num", name), mk("ul", null, ""));
-    el.querySelector("ul").append(mk("li", null, "꾸미기에서 달 수 있어요"));
+    el.append(mk("small", null, card.kicker), mk("strong", "tv2-levelup-num", card.title), mk("ul", null, ""));
+    for (const line of card.lines || []) el.querySelector("ul").append(mk("li", null, line));
+    if (card.chime) playChime(card.chime);
     el.addEventListener("click", () => el.remove());
     el.style.setProperty("--levelup-ms", "5200ms");
     layer.append(el);
@@ -1518,6 +1564,7 @@ function initTycoonV2() {
       openBtn.classList.toggle("is-nudge", isPrep && !(state.meta?.stats?.days > 0) && state.day <= 1);
     }
     renderDayPartPill(isPrep);
+    renderOccasionBanner(isPrep);
     renderSpeedPill();
     renderTaskbar();
     if (activeNpc) renderDlgWhy(activeNpc);
@@ -1656,6 +1703,124 @@ function initTycoonV2() {
     const sub = [`${wd.short}요일 ${wd.title}`, named, hot ? `${rel ? "신작" : "유행"} ${hot.name} (PC Lv.${hot.minTier})` : "", weather].filter(Boolean).join(" · ");
     pill.replaceChildren(iconEl(isPrep ? "star" : part.peak ? "fire" : part.id === "late" || part.id === "night" ? "moon" : "staff", 1), mk("span", null, main), mk("small", null, sub));
     pill.title = "눌러서 오늘의 브리핑 보기";
+  }
+
+  /**
+   * 이벤트 예고 배너 (준비 화면 상단, 시간대 필 아래): 오늘 기념일·다가오는 기념일·예고형 방문.
+   * 영업 중에는 오늘 진행 중인 것만 짧게 보인다. 누르면 「기념일 · 방문」 시트.
+   */
+  let lastOccasionKey = "";
+  function renderOccasionBanner(isPrep) {
+    const el = document.getElementById("tv2-occasion");
+    if (!el) return;
+    const list = occasionForecast(state).filter((f) => isPrep || f.dday === 0);
+    const key = `${isPrep}:${state.day}:${list.map((f) => `${f.kind}${f.key || f.id || ""}${f.dday}${f.sale || ""}`).join("|")}`;
+    if (key === lastOccasionKey) return;
+    lastOccasionKey = key;
+    el.hidden = !list.length;
+    if (!list.length) return;
+    const top = list.find((f) => f.kind !== "buff") || list[0];
+    const when = top.kind === "buff" ? `${top.left}일 남음` : top.dday === 0 ? "오늘" : `D-${top.dday}`;
+    const more = list.length > 1 ? ` 외 ${list.length - 1}` : "";
+    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
+    el.classList.toggle("is-today", top.dday === 0 && top.kind !== "buff");
+    el.title = "눌러서 기념일 · 방문 예고 보기";
+  }
+
+  /** 「기념일 · 방문」 시트: 예고 카드(보상·체크리스트·기념 세일 선택) + 가게 연표 */
+  function renderOccasionSheet(title, body) {
+    title.textContent = "기념일 · 방문 예고";
+    const list = occasionForecast(state);
+    const wrap = mk("div", "tv2-occ-list");
+    for (const f of list) {
+      const card = mk("div", "tv2-item-card tv2-occ-card" + (f.dday === 0 ? " is-today" : ""));
+      const when = f.kind === "buff" ? `${f.left}일 남음` : f.dday === 0 ? "오늘" : `D-${f.dday}`;
+      const head = mk("div", "tv2-item-head");
+      head.append(mk("span", null, f.title), mk("span", "tv2-tag", when));
+      card.append(head);
+      if (f.kind === "anniv") {
+        const def = anniversaryDef(f.key);
+        const row = mk("div", "tv2-stat-row");
+        row.innerHTML = statChip(`인기도 +${def.hearts}`, "is-up", "heart") + statChip("기념 액자 1개", "", "hammer") + statChip(`당일 단골 방문 ${OCCASIONS.regularMult}배`, "", "staff");
+        card.append(row);
+        if (f.dday === 0) {
+          card.append(mk("p", "tv2-pl-note", "기념 액자는 꾸미기 → 가구에서 무료로 놓을 수 있어요."));
+          if (f.sale == null) {
+            const act = mk("div", "tv2-occ-actions");
+            const pick = (on) => () => {
+              if (!chooseAnnivSale(state, on).ok) return;
+              playChime(on ? "coin" : "tap");
+              spawnToast(on ? "기념 세일을 열었어요. 오늘 하루 요금 −20% · 손님 +25%" : "오늘은 평소대로 영업해요", "party");
+              persistLocalSave(state); lastOccasionKey = ""; renderHud(); renderSheet();
+            };
+            act.append(
+              mkBtn(`기념 세일 열기 (요금 −${Math.round((1 - OCCASIONS.sale.feeMult) * 100)}% · 손님 +${Math.round((OCCASIONS.sale.spawnMult - 1) * 100)}%)`, "is-mint", pick(true)),
+              mkBtn("평소대로", "", pick(false)),
+            );
+            card.append(mk("p", "tv2-pl-note", "기념 세일은 오늘 한 번만 고를 수 있어요. 고르지 않으면 평소대로예요."), act);
+          } else {
+            card.append(mk("p", "tv2-pl-note", f.sale === "on" ? "기념 세일 진행 중 · 오늘 하루 요금 −20% · 손님 +25%" : "오늘은 평소 요금으로 영업해요."));
+          }
+        } else {
+          card.append(mk("p", "tv2-pl-note", "당일이 되면 자동으로 열려요. 준비할 것은 없어요."));
+        }
+      } else if (f.kind === "visit") {
+        const checks = visitChecklist(state, { decor: computeDecorScore(state) });
+        const done = checks.filter((c) => c.ok).length;
+        const V = OCCASIONS.visit;
+        const ul = mk("ul", "tv2-occ-checks");
+        for (const c of checks) {
+          const li = mk("li", c.ok ? "is-ok" : "");
+          li.append(mk("i", "tv2-occ-mark", c.ok ? "완료" : "준비"), mk("span", null, c.label), mk("small", null, c.value));
+          ul.append(li);
+        }
+        const row = mk("div", "tv2-stat-row");
+        row.innerHTML = statChip(`지금 준비 ${done}/3`, done === 3 ? "is-up" : "", "quest") + statChip(`방송 뒤 ${V.buffDays}일 손님 +${Math.round(V.buff[done] * 100)}%`, "is-up", "staff");
+        card.append(ul, row, mk("p", "tv2-pl-note", `${f.name}님이 ${f.dday === 0 ? "오늘 오후" : `${f.dday}일 뒤`}에 와서 방송해요. 준비한 만큼 인기도와 손님이 늘고, 준비가 부족해도 불이익은 없어요. 세 가지를 모두 채우면 단골이 돼요.`));
+      } else {
+        card.append(mk("p", "tv2-pl-note", "지난 방송을 보고 찾아오는 손님이 늘었어요."));
+      }
+      wrap.append(card);
+    }
+    if (!list.length) wrap.append(mk("p", "tv2-pl-note", "지금 예고된 기념일이나 방문이 없어요. 기념일은 3일 전부터 여기에 예고돼요."));
+    const tHead = mk("h3", "tv2-section-title", "가게 연표");
+    const tl = mk("ol", "tv2-occ-timeline");
+    const rows = occasionTimeline(state);
+    for (const e of rows) {
+      const li = mk("li");
+      li.append(mk("b", null, `${e.d}일차`), mk("span", null, e.t));
+      if (e.notes?.length) {
+        const notes = mk("ul", "tv2-occ-notes");
+        for (const n of e.notes) notes.append(mk("li", null, n));
+        li.append(notes);
+      }
+      tl.append(li);
+    }
+    if (!rows.length) tl.append(mk("li", null, "아직 기록이 없어요. 기념일과 방문이 여기에 날짜와 함께 남아요."));
+    body.append(wrap, tHead, tl);
+  }
+
+  /** 하루를 넘긴 뒤: 기념일 시작 축하 카드 · 방문 결과 · 방문 예고 알림 */
+  function announceOccasions(oc) {
+    if (!oc) return;
+    for (const st of oc.started || []) {
+      showLegendTitle({ kicker: "가게 기념일", title: st.title, lines: [`인기도 +${st.hearts}`, "기념 액자를 받았어요", "오늘은 단골이 더 자주 와요"], chime: "fanfare" });
+    }
+    for (const en of oc.ended || []) {
+      if (en.kind === "visit") {
+        showLegendTitle({
+          kicker: `${en.role} 방문 결과`, title: `준비 ${en.score}/3`,
+          lines: [`인기도 +${en.hearts}`, `${en.buffDays}일 동안 손님 +${en.buffPct}%`, ...(en.joined ? [`${en.name}님이 단골이 됐어요`] : [])], chime: "fanfare",
+        });
+      } else if (en.kind === "anniv" && en.notes?.length) {
+        spawnToast(`방명록 · ${en.notes[0]}`, "heart");
+      }
+    }
+    for (const an of oc.announced || []) {
+      spawnToast(`${OCCASIONS.noticeDays}일 뒤 ${an.role} ${an.name}님이 방문해요. 준비 체크리스트를 확인해 보세요`, "star");
+      playChime("notice");
+    }
+    lastOccasionKey = "";
   }
 
   let questRenderKey = "";
@@ -2275,8 +2440,9 @@ function initTycoonV2() {
       placeBtn.textContent = src ? `업적 보상 · ${src.cat === "hidden" ? "???" : src.title}` : "업적 보상";
       placeBtn.disabled = true;
     } else {
-      placeBtn.textContent = coupons ? "쿠폰으로 무료 배치" : "바닥에 배치하기";
-      placeBtn.disabled = (!coupons && state.gold < item.cost) || upstairs();
+      const full = item.limit && state.placedFurniture.filter((f) => f.itemId === item.id).length >= item.limit;
+      placeBtn.textContent = full ? "이미 놓았어요" : !item.cost ? "바닥에 배치하기 (무료)" : coupons ? "쿠폰으로 무료 배치" : "바닥에 배치하기";
+      placeBtn.disabled = full || (item.cost > 0 && !coupons && state.gold < item.cost) || upstairs();
     }
 
     const closeModal = () => {
@@ -2438,12 +2604,12 @@ function initTycoonV2() {
     if (action === "place" || action === "move") {
       const moving = action === "move";
       const draft = furnitureDraft(tile);
-      const coupon = state.meta?.coupons > 0;
+      const coupon = def.cost > 0 && state.meta?.coupons > 0;
       const affordable = moving || coupon || state.gold >= def.cost;
       label.textContent = `${def.name} · ${rot * 90}° · ${!affordable ? "골드 부족" : !draft ? "놓을 칸 선택" : draft.issue ? FURNITURE_ISSUES[draft.issue] || "놓을 수 없는 자리" : "배치 가능"}${draft && !draft.issue ? partitionHint(def, tile) : ""}`;
       button("회전", rotateFurnitureDraft);
       button("취소", () => selectFurniture());
-      button(moving ? "이동 확정" : coupon ? "놓기 · 쿠폰 1장" : `놓기 · ${fmtG(def.cost)}`, () => {
+      button(moving ? "이동 확정" : coupon ? "놓기 · 쿠폰 1장" : def.cost ? `놓기 · ${fmtG(def.cost)}` : "놓기 · 무료", () => {
         const offPath = def.absorb && noisePathSegments(state).length && !partitionPaths(state, def.id, tile.tx, tile.ty, rot).length;
         const result = moving ? moveFurniture(state, uid, tile.tx, tile.ty, rot) : placeFurniture(state, itemId, tile.tx, tile.ty, { rot });
         if (result.ok && offPath) spawnToast(`${def.name}: 소음 길목(노란 점선) 밖이라 소음을 막지 못해요. 옮기려면 눌러서 이동`, "warn");
@@ -2699,6 +2865,7 @@ function initTycoonV2() {
       for (const item of FURNITURE_CATALOG) {
         if (!showCat(furnitureCategory(item))) continue;
         const unlockedItem = isFurnitureUnlocked(state, item);
+        if (item.anniv && !unlockedItem) continue; // 기념 액자는 기념일에 받은 것만 보인다
         const card = document.createElement("div");
         card.className = "tv2-item-card" + (item.reward ? " tv2-achv-card" + (unlockedItem ? "" : " is-hidden") : "");
         const chipsHtml = Array.isArray(item.stats) && item.stats.length
@@ -2707,7 +2874,7 @@ function initTycoonV2() {
         // 이미 산 가구인지 보이게 보유 수량 표시 (뮤즈 오후 제보: 산 가구도 재구매 버튼만 켜져 보임)
         const owned = state.placedFurniture.filter((f) => f.itemId === item.id).length;
         const ownedHtml = owned ? ` <span class="tv2-owned-tag">보유 ${owned}개</span>` : "";
-        card.innerHTML = `<div class="tv2-item-head"><span>${item.name}${ownedHtml}</span><span>${item.cost}G</span></div>${chipsHtml}<p>${item.desc} (+데코 ${item.decor})</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${item.name}${ownedHtml}</span><span>${item.cost ? `${item.cost}G` : "무료"}</span></div>${chipsHtml}<p>${item.desc} (+데코 ${item.decor})</p>`;
         const thumbBtn = document.createElement("button");
         thumbBtn.type = "button";
         thumbBtn.className = "tv2-furn-thumb";
@@ -2734,6 +2901,11 @@ function initTycoonV2() {
           const src = ACHIEVEMENTS.find((a) => a.reward?.id === item.id || a.reward?.also?.id === item.id);
           btn.textContent = src ? `업적 보상 · ${src.cat === "hidden" ? "???" : src.title}` : "업적 보상";
           btn.disabled = true;
+        } else if (item.limit && owned >= item.limit) {
+          btn.textContent = "이미 놓았어요 (꾸미기 모드에서 옮길 수 있어요)";
+          btn.disabled = true;
+        } else if (!item.cost) {
+          btn.textContent = "바닥에 배치하기 (무료)";
         } else {
           btn.textContent = coupons ? "쿠폰으로 무료 배치" : owned ? "하나 더 배치하기" : "바닥에 배치하기";
           btn.disabled = !coupons && state.gold < item.cost;
@@ -3065,6 +3237,8 @@ function initTycoonV2() {
       });
       body.append(managerLink, grid);
       for (const [cvs, typeId] of faces) paintChibi(cvs, state.avatar, { look: lookForStaff(typeId), dir: "down", pose: "idle", framing: "bust" }, 56, 56);
+    } else if (activeTab === "occasions") {
+      renderOccasionSheet(title, body);
     } else if (activeTab === "esports") {
       title.textContent = "e스포츠 상주 팀";
       renderEsportsCard(body);
@@ -4181,6 +4355,13 @@ function initTycoonV2() {
     const wdRow = labeledRow(`${todayWd.short}요일`, [whyChip(todayWd.title, "is-key"), ...fxChips(todayWd.fx)]);
     wdRow.title = todayWd.desc;
     card.append(strip, wdRow);
+    {
+      // 가게 기념일·예고형 방문 (축 10): 예고가 있으면 칩으로, 없어도 가게 연표로 가는 버튼은 둔다
+      const occ = occasionForecast(state);
+      const chips = occ.map((f) => whyChip(`${f.kind === "buff" ? `${f.left}일 남음` : f.dday === 0 ? "오늘" : `D-${f.dday}`} ${f.title}`, f.dday === 0 ? "is-key" : ""));
+      const link = mkBtn("기념일 · 가게 연표", "tv2-occ-link", () => { openSheet("occasions"); playChime("tap"); });
+      card.append(labeledRow("기념일", [...chips, link]));
+    }
     if (next) {
       const ev = next.events.find((e) => next.starts.includes(e.id));
       if (ev) {
@@ -7507,6 +7688,7 @@ function initTycoonV2() {
 
   document.getElementById("tv2-dlg-close")?.addEventListener("click", closeDialogue);
   document.getElementById("tv2-peak")?.addEventListener("click", () => { openSheet("stats"); playChime("tap"); });
+  document.getElementById("tv2-occasion")?.addEventListener("click", () => { openSheet("occasions"); playChime("tap"); });
   document.getElementById("tv2-dlg-hearts")?.addEventListener("click", () => {
     if (!activeNpc) return;
     const f = state.friendships[activeNpc.townId] || { hearts: 1, talkedDay: 0, giftedDay: 0 };
@@ -7585,6 +7767,7 @@ function initTycoonV2() {
       const names = (res.absentNext || []).map((id) => STAFF_TYPES.find((s) => s.id === id)?.name).filter(Boolean);
       if (names.length) spawnFloat(400, 220, `과로로 오늘 결근: ${names.join(", ")}`, "heart");
       if (res.wastedUnits) spawnFloat(400, 250, `디저트 재고 ${res.wastedUnits}개 폐기`, "heart");
+      announceOccasions(res.occasions);
       const shiftGame = gameDef(res.trendShift?.game);
       if (shiftGame) spawnFloat(400, 280, `깜짝 유행! 오늘만 ${shiftGame.name} 손님이 몰려요`, "level");
       if (res.trendChanged) {
