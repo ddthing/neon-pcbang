@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCleanState, serviceZonePcs, zoneServiceCost, upgradeZonePcs } from "../public/tycoon-engine.mjs";
+import { createCleanState, serviceZonePcs, zoneServiceCost, upgradeZonePcs} from "../public/tycoon-engine.mjs";
+import { rollDailyEvent } from "../public/tycoon-events.mjs";
+import { runLong } from "../scripts/sim-balance.mjs";
 import { computeFixedCosts } from "../public/tycoon-economy.mjs";
 import { SCALING, rankTierOf, addWear, wearRatio, wearBluescreenMult, isFreshGear, rankFeeMult, scalingSummary } from "../public/tycoon-scaling.mjs";
 import { rivalAttraction, ensureRival } from "../public/tycoon-rival.mjs";
@@ -28,7 +30,7 @@ test("등급이 오르면 임대료·경쟁점 매력·요금이 함께 오른�
 
 test("장비는 쓸수록 낡아 고장이 잦아지고, 정비하면 새것이 된다 (정비비는 장부에)", () => {
   const s = atRank("hotspot");
-  for (let i = 0; i < 200; i++) addWear(s, "starter");
+  for (let i = 0; i < 400; i++) addWear(s, "starter");
   assert.equal(wearRatio(s, "starter"), 1);
   assert.equal(wearBluescreenMult(s, "starter"), SCALING.wear.bsMaxMult);
   s.gold = 5000;
@@ -52,4 +54,32 @@ test("노후도는 저장·불러오기 뒤에도 남는다", () => {
   for (let i = 0; i < 30; i++) addWear(s, "starter");
   const back = migrateSave(JSON.parse(serializeSave(s))).state;
   assert.equal(wearRatio(back, "starter"), wearRatio(s, "starter"));
+});
+
+// ── 12-07 뮤즈 재검수(명소 구간) 반영 ─────────────────────
+test("회선 장애·정전은 한 번 겪으면 사흘은 다시 오지 않는다", () => {
+  const s = atRank("hotspot");
+  s.day = 10;
+  let hit = null;
+  for (let r = 0; r < 1 && hit == null; r += 0.005) { rollDailyEvent(s, () => r); if (s.event?.id === "blackout") hit = r; else s.eventsMeta.lastPowerDay = 0; }
+  assert.notEqual(hit, null);
+  for (const day of [11, 12, 13]) {
+    s.day = day;
+    rollDailyEvent(s, () => hit);
+    assert.ok(!["blackout", "outage"].includes(s.event?.id), `day ${day}`);
+  }
+  s.day = 14;
+  rollDailyEvent(s, () => hit);
+  assert.equal(s.event?.id, "blackout");
+});
+
+test("보통 플레이(75% 대응 + 알바)도 동네 명소에서 문 닫지 않고 흑자를 낸다", () => {
+  for (const seed of [3, 41]) { // 임대료 ×1.5 때 명소 승급 뒤 폐업하던 시드
+    const { rows } = runLong({ days: 45, seed, play: "mid" });
+    assert.ok(!rows.some((r) => r.day === "폐업"), `seed ${seed} 폐업`);
+    const hot = rows.filter((r) => r.dayRank === "hotspot");
+    assert.ok(hot.length >= 5, `seed ${seed} 명소 ${hot.length}일`);
+    const op = hot.reduce((a, r) => a + r.net + (r.exp.event > 1000 ? r.exp.event : 0), 0) / hot.length;
+    assert.ok(op >= 250, `seed ${seed} 명소 영업 이익 ${Math.round(op)}G/일`);
+  }
 });
