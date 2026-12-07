@@ -7,7 +7,7 @@ import {
 import { COSMETIC_PARTS_CATALOG } from "../public/tycoon-cosmetic-parts.mjs";
 
 test("종족마다 공용 8종 + 자기 종족 전용만 판다 (여우 내부 키는 tiger)", () => {
-  const universal = COSMETIC_PARTS_CATALOG.filter((p) => !p.species).length;
+  const universal = COSMETIC_PARTS_CATALOG.filter((p) => !p.species && !p.limited).length; // 한정 파츠는 팔지 않는다
   assert.equal(partsForSpecies("human").length, universal);
   const fox = partsForSpecies("tiger");
   assert.ok(fox.some((p) => p.id === "cp_fox_spirit_mask"));

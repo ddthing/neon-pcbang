@@ -56,9 +56,9 @@ function assertValidCalls(calls, validGeos, validMats, label) {
 }
 
 test("cosmetic catalog defines 8 universal (300-800G) and 12 non-limited species parts (500-1200G)", () => {
-  assert.equal(COSMETIC_PARTS_CATALOG.length, 20);
-  assert.equal(COSMETIC_PART_BY_ID.size, 20);
-  assert.equal(COSMETIC_UNIVERSAL_PARTS.length, 8);
+  assert.equal(COSMETIC_PARTS_CATALOG.length, 22); // 상시 20 + 신년 한정 2
+  assert.equal(COSMETIC_PART_BY_ID.size, 22);
+  assert.equal(COSMETIC_UNIVERSAL_PARTS.filter((p) => !p.limited).length, 8);
   assert.equal(COSMETIC_SPECIES_PARTS.length, 12);
 
   const validSpecies = new Set(AVATAR_WARDROBE.skins.map((s) => s.species));
@@ -71,7 +71,7 @@ test("cosmetic catalog defines 8 universal (300-800G) and 12 non-limited species
     assert.ok(!seenIds.has(p.id), `duplicate id ${p.id}`);
     seenIds.add(p.id);
     assert.equal(COSMETIC_PART_BY_ID.get(p.id), p);
-    assert.equal(p.limited, false, `${p.id} must not be limited`);
+    assert.equal(p.limited, p.id.startsWith("cp_newyear_"), `${p.id} limited only for new-year gifts`);
     assert.ok(validSlots.has(p.slot), `${p.id} invalid slot ${p.slot}`);
     assert.ok(validAnchors.has(p.anchor), `${p.id} invalid anchor ${p.anchor}`);
     assert.ok(p.name && p.desc);
@@ -79,7 +79,8 @@ test("cosmetic catalog defines 8 universal (300-800G) and 12 non-limited species
     if (p.scope === "universal") {
       assert.equal(p.species, null);
       assert.equal(p.speciesLabel, "공용");
-      assert.ok(p.suggestedCost >= 300 && p.suggestedCost <= 800, `${p.id} universal price out of range: ${p.suggestedCost}`);
+      if (p.limited) assert.equal(p.suggestedCost, 0, `${p.id} limited gifts are not sold`);
+      else assert.ok(p.suggestedCost >= 300 && p.suggestedCost <= 800, `${p.id} universal price out of range: ${p.suggestedCost}`);
     } else {
       assert.equal(p.scope, "species");
       assert.ok(validSpecies.has(p.species), `${p.id} unknown species ${p.species}`);

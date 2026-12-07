@@ -12,9 +12,10 @@ export function partPrice(partOrId) {
   return part ? Math.max(0, Math.round(Number(part.suggestedCost) || 0)) : 0;
 }
 
-/** 이 종족이 쓸 수 있는 파츠 (공용 먼저, 그다음 종족 전용). 한정 파츠는 팔지 않는다 */
-export function partsForSpecies(species) {
-  const list = COSMETIC_PARTS_CATALOG.filter((p) => !p.limited && isPartCompatibleWithSpecies(p, species));
+/** 이 종족이 쓸 수 있는 파츠 (공용 먼저, 그다음 종족 전용). 한정 파츠는 팔지 않는다 (state 를 주면 받은 한정 파츠 포함) */
+export function partsForSpecies(species, state = null) {
+  // 한정 파츠(신년 등)는 받은 것만 목록에 보인다
+  const list = COSMETIC_PARTS_CATALOG.filter((p) => (!p.limited || (state && ownsPart(state, p.id))) && isPartCompatibleWithSpecies(p, species));
   return [...list.filter((p) => !p.species), ...list.filter((p) => p.species)];
 }
 

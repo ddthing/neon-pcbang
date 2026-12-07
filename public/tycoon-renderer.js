@@ -30,6 +30,7 @@ import { computeNoise, noisePathSegments, partitionPaths } from "./tycoon-noise.
 import { iconSVG, hasIcon } from "./pixel-icons.mjs";
 import { eventEffects, calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
 import { storyPending, storyDef, specialRegular } from "./tycoon-stories.mjs";
+import { zodiacOf } from "./tycoon-newyear.mjs";
 import { topGripe, SAT_GRIPES } from "./tycoon-market.mjs";
 import { rivalInfo } from "./tycoon-rival.mjs";
 import { titleDef, ownerNameBesideTitle } from "./tycoon-achievements.mjs";
@@ -984,6 +985,7 @@ const CUSTOMER_FALLBACK = ["bear", "cat", "squirrel"];
 const FUR = {
   bunny: "#F7ECEE", cat: "#F2ECE1", bear: "#C4A68D", squirrel: "#BF9374", dog: "#E6DECB", mouse: "#CDD7E2",
   tiger: "#E8AA7B", giraffe: "#ECD494", penguin: "#626B80", dolphin: "#B7CFE0", human: "#F5D7C4",
+  sheep: "#EAD3C0", // 양(신년 한정 방문 손님 전용 — 플레이어·주민 종족이 아니다)
 };
 const EAR_INNER = {
   bunny: "#F5C6D4", cat: "#F5C6D4", bear: "#E6D3BE", squirrel: "#E6D3BE", dog: "#BFA288", mouse: "#F2C8D4",
@@ -1103,6 +1105,12 @@ export function lookForVisitor(code, visitorId) {
   VISITOR_LOOK_CACHE.set(key, look);
   return look;
 }
+
+/** 양의 해 한정 방문 손님: 살구빛 얼굴 + 크림 양털 옷 + 다홍 목도리 (양털 뭉치·뿔·처진 귀는 earParts/tail 에서) */
+const SHEEP_LOOK = Object.freeze({
+  species: "sheep", fur: FUR.sheep, outfit: "#FFF7EB", outfitStyle: "hoodie", outfitSub: "#F3E6D2", accent: "#ED8E96", tie: "#ED8E96",
+  hat: null, hair: null, hairStyle: 0, accessory: 0, pattern: 0, expression: 0, isBoss: false,
+});
 
 /**
  * 방문자 자리 옆 촬영 장비: 삼각대 카메라(녹화 불빛 깜빡임). 중견 이상은 링 조명, 대형은 붐 마이크까지.
@@ -2120,6 +2128,11 @@ function activeSeasonTheme(state) {
   return seasonThemeId;
 }
 
+/** 입구 현수막 테마: 새해 첫 주(실제 달력)에는 계절 시즌 대신 새해 현수막을 건다 */
+function entranceTheme(state) {
+  return state.newYear?.week ? "newyear_week" : activeSeasonTheme(state);
+}
+
 /** 단골 연재 스토리 선물 3종 (tycoon-stories.mjs STORY_FURNITURE) */
 function storyGift(b, itemId, cx, cz, M, P) {
   if (M === "std") softShadow(b, cx, cz, 0.9, 0.9);
@@ -2158,7 +2171,7 @@ function storyGift(b, itemId, cx, cz, M, P) {
  * 계절 시즌(축 10-4) 입구 장식: 입구 위 현수막(색만 교체) + 시즌 소품 1세트 (정적 배치).
  * exam_week 책 더미·연필꽂이 / monsoon_week 우산꽂이·물웅덩이 / heat_week 선풍기·아이스박스 / yearend_week 조명 줄·선물 상자
  */
-const SEASON_THEME_TONES = { exam_week: "#B8C7F5", monsoon_week: "#8FC9E6", heat_week: "#F7B7A3", yearend_week: "#F296A6" };
+const SEASON_THEME_TONES = { newyear_week: "#ED8E96", exam_week: "#B8C7F5", monsoon_week: "#8FC9E6", heat_week: "#F7B7A3", yearend_week: "#F296A6" };
 function seasonThemeProps(b, themeId, night) {
   const tone = SEASON_THEME_TONES[themeId];
   if (!tone) return;
@@ -2189,6 +2202,18 @@ function seasonThemeProps(b, themeId, night) {
     b.add("ball", "plush", "#C8EAF7", x - 0.3, 1.24, z + 0.04, 0.24, 0.24, 0.1);
     b.add("box", "plush", "#8FC9E6", x + 0.55, 0.26, z + 0.05, 0.7, 0.5, 0.5);
     b.add("box", "plush", PALETTE.cream, x + 0.55, 0.55, z + 0.05, 0.74, 0.1, 0.54);
+  } else if (themeId === "newyear_week") {
+    // 새해: 현수막 양끝 복주머니 + 입구 옆 양털 뭉치 인형과 금빛 종
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", "#ED8E96", s * 1.86, 3.3, 17.86, 0.3, 0.3, 0.24);
+      b.add("cyl", "plush", "#E8BC5D", s * 1.86, 3.48, 17.86, 0.14, 0.08, 0.12);
+    }
+    b.add("ball", "plush", "#FFF9EE", x - 0.3, 0.36, z, 0.72, 0.62, 0.66);
+    for (let i = 0; i < 5; i++) b.add("ball", "plush", "#FFF9EE", x - 0.3 + Math.sin(i * 1.26) * 0.3, 0.52 + Math.cos(i * 1.26) * 0.18, z + 0.1, 0.34, 0.3, 0.34);
+    b.add("ball", "plush", "#EAD3C0", x - 0.3, 0.5, z + 0.34, 0.3, 0.28, 0.2);
+    b.add("dome", night ? "glow" : "plush", "#E8BC5D", x + 0.5, 0.2, z + 0.1, 0.5, 0.5, 0.5);
+    b.add("ball", "plush", "#C9A24A", x + 0.5, 0.48, z + 0.1, 0.12, 0.12, 0.12);
+    b.add("disc", "plush", "#C9A24A", x + 0.5, 0.2, z + 0.1, 0.56, 0.05, 0.56);
   } else {
     for (let i = 0; i < 9; i++) {
       const t = i / 8;
@@ -2424,6 +2449,41 @@ function earParts(b, look) {
     case "dolphin":
       b.add("earCat", "plush", f, 0, 1.56, -0.18, 0.26, 0.34, 0.32, 0, -0.45, 0);
       break;
+    case "sheep": {
+      // 양: 얼굴만 남기고 머리 전체를 덮는 풍성한 양털(실루엣 식별자) + 옆으로 처진 귀 + 작은 뿔
+      const wool = "#FFF9EE";
+      // 뒤통수·정수리를 통째로 덮는 큰 덩어리
+      b.add("ball", "plush", wool, 0, 1.3, -0.2, 1.02, 0.98, 0.86);
+      b.add("ball", "plush", wool, 0, 1.6, -0.04, 0.86, 0.6, 0.84);
+      // 이마 위 앞머리 털 (얼굴 윗선을 따라 5개)
+      for (let i = 0; i < 5; i++) {
+        const a = (i - 2) * 0.42;
+        b.add("ball", "plush", wool, Math.sin(a) * 0.4, 1.5 + Math.cos(a) * 0.06, 0.3 * Math.cos(a), 0.34, 0.3, 0.3);
+      }
+      // 정수리 몽글 털 (두 겹 고리 + 꼭대기)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        b.add("ball", "plush", wool, Math.sin(a) * 0.36, 1.72, -0.04 + Math.cos(a) * 0.34, 0.36, 0.32, 0.36);
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.3;
+        b.add("ball", "plush", wool, Math.sin(a) * 0.18, 1.9, -0.04 + Math.cos(a) * 0.18, 0.32, 0.3, 0.32);
+      }
+      b.add("ball", "plush", wool, 0, 2.0, -0.04, 0.3, 0.26, 0.3);
+      // 옆·뒤 둘레 털 (볼 옆에서 뒤통수까지)
+      for (let i = 0; i < 9; i++) {
+        const a = 0.95 + (i / 8) * (Math.PI * 2 - 1.9);
+        b.add("ball", "plush", wool, Math.sin(a) * 0.5, 1.22 + (i % 2) * 0.16, -0.06 + Math.cos(a) * 0.46, 0.38, 0.36, 0.38);
+      }
+      // 처진 귀 (털 밖으로 나온다) + 뿔
+      b.add("pill", "plush", f, -0.66, 1.2, 0.08, 0.2, 0.38, 0.16, 0, 0, -1.15);
+      b.add("pill", "plush", f, 0.66, 1.2, 0.08, 0.2, 0.38, 0.16, 0, 0, 1.15);
+      b.add("pill", "plush", "#F5C6D4", -0.66, 1.19, 0.13, 0.1, 0.24, 0.06, 0, 0, -1.15);
+      b.add("pill", "plush", "#F5C6D4", 0.66, 1.19, 0.13, 0.1, 0.24, 0.06, 0, 0, 1.15);
+      b.add("ring", "plush", "#D9B78F", -0.5, 1.62, 0.04, 0.26, 0.26, 0.6);
+      b.add("ring", "plush", "#D9B78F", 0.5, 1.62, 0.04, 0.26, 0.26, 0.6);
+      break;
+    }
     default:
       break;
   }
@@ -2728,6 +2788,16 @@ function tailParts(b, look, bodyY, sb, tailWag) {
     case "bunny":
     case "bear":
       b.add("ball", "plush", look.species === "bunny" ? PALETTE.white : f, 0, bodyY - 0.09, tz - 0.02, 0.24, 0.23, 0.24, tailWag);
+      break;
+    case "sheep":
+      // 양: 등 뒤 양털 뭉치 + 동그란 꼬리
+      // 몸통을 한 바퀴 두르는 양털 (목 둘레 + 허리 둘레) + 동그란 꼬리
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        b.add("ball", "plush", "#FFF9EE", Math.sin(a) * 0.3, bodyY + 0.2, Math.cos(a) * 0.3, 0.3, 0.24, 0.3);
+        b.add("ball", "plush", "#FFF9EE", Math.sin(a + 0.4) * 0.34, bodyY - 0.02, Math.cos(a + 0.4) * 0.34, 0.32, 0.28, 0.32);
+      }
+      b.add("ball", "plush", "#FFF9EE", 0, bodyY - 0.1, tz - 0.08, 0.28, 0.26, 0.28, tailWag);
       break;
     case "squirrel":
       b.add("ball", "plush", f, 0, bodyY + 0.14, tz - 0.11, 0.40, 0.58, 0.36, tailWag, -0.3);
@@ -5151,7 +5221,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     } else {
       exterior(b, phase, 0);
       if (state.occasions?.anniv?.day === (state.day || 1)) anniversaryProps(b, phase === "night"); // 가게 기념일 당일 축하 소품
-      seasonThemeProps(b, activeSeasonTheme(state), phase === "night"); // 계절 시즌 현수막·소품
+      seasonThemeProps(b, entranceTheme(state), phase === "night"); // 계절 시즌(또는 새해 첫 주) 현수막·소품
       rivalBuilding(b, state.rival, phase === "night", state.day || 1);
       // 매점 주방 바닥은 앞쪽 외벽까지 (그 아래 빈 띠 없음). 그림만 늘리고 엔진 COUNTER_BOX 는 그대로 — 뒤 작업대는 FIXED_OBSTACLES
       const cb = { ...COUNTER_BOX, h: SNACK_B_BOTTOM - COUNTER_BOX.y };
@@ -5430,7 +5500,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${activeSeasonTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 배경 톤 (낮 / 노을 / 밤 / 정전 — 순흑 금지)
@@ -5583,12 +5653,18 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
       streetLife(b, t, phase === "night" || blackout);
       rivalLife(b, state.rival, t, state.day || 1);
+      const cheering = (state.newYear?.cheerUntil || 0) > Date.now();
       (state.customers || []).forEach((c, idx) => {
-        const look = c.visitor ? lookForVisitor(c.avatar, c.townId) : lookForAvatar(c.avatar, "customer");
+        const look = c.sheep ? SHEEP_LOOK : c.visitor ? lookForVisitor(c.avatar, c.townId) : lookForAvatar(c.avatar, "customer");
         const pick = { kind: "npc", data: c };
         if (c.state === "sitting" && SEAT_LAYOUT.has(c.seatId)) {
           const L = SEAT_LAYOUT.get(c.seatId);
-          addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71 });
+          // 제야의 종: 타종 순간 손님들이 자리에서 들썩이며 함께 새해를 맞는다
+          // (모니터를 본 채 앉은 자세 그대로 자리에서 들썩인다 — 돌아서거나 의자 위에 서면 의자를 뚫는다)
+          if (cheering) addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71, y: Math.abs(Math.sin(t * 5.5 + idx * 1.3)) * 0.3 });
+          else addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71 });
+          if (c.sheep) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
+          else if (c.firstGuest) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${c.firstGuest}년 첫 손님 ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           const storyNow = storyPending(state) && storyDef(state.stories.active.id).townId === c.townId;
           if (storyNow) badge(`story:${c.id}`, "tv3-mood is-story", `${ico("chat")}<span>이야기</span>`, L.chair.x, 2.5, L.chair.z, { dy: Math.floor(now / 420) % 2 });
           else if (c.regular && specialRegular(state, c.townId)) badge(`name:${c.id}`, "tv3-name is-special", `${ico("star")}<span>${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20, optional: true });
@@ -5760,9 +5836,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
       badge("sign", "tv3-sign", `<span>${esc(state.shopName || "길모퉁이 PC방")}</span>`, 0, 2.55, zb + 0.18, { optional: true });
       tiltBadge("sign", 2.55, zb + 0.18);
       // 계절 시즌 현수막 글자 (입구 아치 위 천 위치)
-      const themeId = activeSeasonTheme(state);
+      const themeId = entranceTheme(state);
       if (themeId) {
-        badge("season-banner", "tv3-label is-season", `<span>${esc(CALENDAR_EVENTS[themeId].title)}</span>`, 0, 3.72, 17.9, { optional: true });
+        const bannerText = themeId === "newyear_week" ? `${state.newYear.year} ${zodiacOf(state.newYear.year)}의 해` : CALENDAR_EVENTS[themeId].title;
+        badge("season-banner", "tv3-label is-season", `<span>${esc(bannerText)}</span>`, 0, 3.72, 17.9, { optional: true });
         tiltBadge("season-banner", 3.72, 17.9);
       }
       // 이웃 가게 이름표 · 매점/먹자리/셀프 코너 설명 이름표는 뺐다 (사용자 12-06: 불필요한 이름표가 정신없음).
