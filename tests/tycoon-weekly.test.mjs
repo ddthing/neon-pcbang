@@ -96,5 +96,5 @@ test("quest panel lists weekly missions; briefing shows the weekday", () => {
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(src, /이번 주 미션 · \$\{weekly\.daysLeft\}일 남음/);
   assert.match(src, /claimWeeklyQuest\(state, q\.id\)/);
-  assert.match(src, /오늘은 \$\{todayWd\.short\}요일/);
+  assert.match(src, /labeledRow\(`\$\{todayWd\.short\}요일`, \[whyChip\(todayWd\.title, "is-key"\), ...fxChips\(todayWd\.fx\)\]\)/);
 });

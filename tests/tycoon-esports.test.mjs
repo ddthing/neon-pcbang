@@ -154,3 +154,15 @@ test("e스포츠 장비·유니폼: 장비 단계마다 전력 +1, 유니폼 색
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(ui, /function lowPcWarning\(\)/);
 });
+
+test("화면 시각화: 브리핑·등급·경쟁점·구역·메뉴·알바 설명이 줄글 대신 칩", async () => {
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.doesNotMatch(ui, /업그레이드 시 요금 ×/);
+  assert.doesNotMatch(ui, /추가 고용 시 \+50%\/\+100%\)<\/p>/);
+  assert.doesNotMatch(ui, /`등급 혜택: /);
+  assert.doesNotMatch(ui, /`손님 흐름: \$\{dist\.desc\}`/);
+  assert.match(ui, /tv2-rival-pips/);
+  assert.match(ui, /tv2-share-tick/);
+  assert.match(ui, /function splitDescStats\(desc\)/);
+});
