@@ -2750,8 +2750,10 @@ function initTycoonV2() {
         const isStudio = z.id === "streaming_studio";
         const sizeText = isStudio ? `${built ? rankSeatCount(state, z.id) : z.baseSeats}/${z.seats.length}부스` : `${z.seats.length}석 · 관람석 ${built ? standSeatCount(state) : STAND_ROW_SEATS_UI}석`;
         const upkeepNow = z.upkeep + (xinfo?.level || 0) * z.expand.upkeep;
+        // 관객 매출 (응원 간식 = 매점 매출, 우리 팀 굿즈 = 기타): 대회 날에 몰린다
+        const sideSales = (state.floors?.[3]?.lastSnack || 0) + (state.floors?.[3]?.lastMerch || 0);
         card.innerHTML = `<div class="tv2-item-head"><span>3층 ${z.name} (${sizeText})</span><span>${tag}</span></div>`
-          + `<div class="tv2-stat-row"><span class="tv2-stat-chip">시간당 ${z.hourly}G</span>${isStudio ? "" : `<span class="tv2-stat-chip">관객 입장료</span>`}<span class="tv2-stat-chip">유지비 ${upkeepNow}G/일</span>${built && last != null ? `<span class="tv2-stat-chip">어제 ${last.toLocaleString("ko-KR")}G</span>` : ""}</div>`
+          + `<div class="tv2-stat-row"><span class="tv2-stat-chip">시간당 ${z.hourly}G</span>${isStudio ? "" : `<span class="tv2-stat-chip">관객 입장료·간식·굿즈</span>`}<span class="tv2-stat-chip">유지비 ${upkeepNow}G/일</span>${built && last != null ? `<span class="tv2-stat-chip">어제 ${last.toLocaleString("ko-KR")}G</span>` : ""}${built && !isStudio && sideSales > 0 ? `<span class="tv2-stat-chip">어제 간식·굿즈 ${sideSales.toLocaleString("ko-KR")}G</span>` : ""}</div>`
           + `<p>${z.perk}${tourneyNote}</p>`;
         const btn = document.createElement("button");
         btn.type = "button";

@@ -61,14 +61,14 @@ const RULES = {
   },
   esports_arena: {
     rect: { x: 384, y: 80, w: 352, h: 224 },
-    upkeep: 700,
+    upkeep: 450,
     // 평일은 팀 연습(5석만), 7일마다 대회 날 저녁(17~23시)에 10석이 꽉 찬다
     stayMin: [120, 180],
     gapMin: 240,
     perk: "7일마다 대회 날: 저녁 10석 만석, 1층 손님 +12%",
     spawnBoost: 0.12,
     // 관람석 증설: 한 단(8석)씩 3번 (8 → 32석). 관객은 입장료를 낸다
-    expand: { label: "관람석", step: STAND_ROW_SEATS, max: 3, cost: 1500, upkeep: 30 },
+    expand: { label: "관람석", step: STAND_ROW_SEATS, max: 3, cost: 1500, upkeep: 110 },
   },
 };
 
@@ -107,7 +107,20 @@ export const RANK_FLOOR_ZONES = RANK_ZONE_PROPOSALS.map((p) => {
 export const RANK_FLOOR_BY_ID = Object.fromEntries(RANK_FLOOR_ZONES.map((z) => [z.id, z]));
 export const RANK_FLOOR_MIN_TIER = Math.min(...RANK_FLOOR_ZONES.map((z) => z.reqTier));
 export const TOURNAMENT_EVERY = 7;
-const TOURNEY_FEE = 1.3;
+/**
+ * 3층 밸런스 (사용자 확정 12-07 「평소엔 돈이 나가고 대회 날 크게 버는 층」, 장기전 남는 돈 소진처):
+ * 평일 연습석은 대관료 절반, 대회 날 선수석은 낮게 받고, 대회 날 돈은 관객(입장료·응원 간식·굿즈)에서 나온다.
+ */
+export const F3_ECON = {
+  practiceFee: 0.35,   // 평일 아레나 연습석 요금 배율
+  tourneyFee: 0.3,     // 대회 선수석 요금 배율
+  snack: 0.5,         // 관객 1명 시간당 응원 간식 (평소)
+  snackMatch: 2,      // 경기 중
+  merchBase: 0.25,     // 경기 중 관객 1명 시간당 굿즈: 기본 + 리그 단계마다 + 우승 배너마다(최대 4)
+  merchTier: 2.5,
+  merchBanner: 0.25,
+};
+const TOURNEY_FEE = F3_ECON.tourneyFee;
 const MATCH_HOURS = [17, 23];
 /** 관객 한 명 시간당 입장료 (등급 요금 배율이 곱해짐) */
 export const STAND_TICKET = 3;
@@ -311,7 +324,7 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
     const zoneTourney = tourney && z.id === "esports_arena" && hour >= MATCH_HOURS[0] && hour < MATCH_HOURS[1];
     // 아레나 평일은 한 팀(5석)씩 연습, 대회 날은 10석 모두
     const open = z.id === "esports_arena" ? (zoneTourney ? seats.length : 5) : rankSeatCount(state, z.id);
-    const rate = z.hourly * feeMult * (zoneTourney ? TOURNEY_FEE : 1);
+    const rate = z.hourly * feeMult * (zoneTourney ? TOURNEY_FEE : z.id === "esports_arena" ? F3_ECON.practiceFee : 1);
     const before = earned;
     for (let i = 0; i < seats.length; i++) {
       const s = seats[i];
@@ -339,6 +352,24 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
       const target = standSeatCount(state) * crowdShare(state, hour);
       f3.crowd += (target - f3.crowd) * Math.min(1, gameMin * 0.08);
       earned += f3.crowd * STAND_TICKET * feeMult * (gameMin / 60);
+      // 관객 매출: 응원 간식(매점 매출)·우리 팀 굿즈(경기 중, 리그·우승이 높을수록)
+      const live = isMatchLive(state);
+      const snack = f3.crowd * (live ? F3_ECON.snackMatch : F3_ECON.snack) * (gameMin / 60);
+      const team = state.esports;
+      const merch = live && team?.founded
+        ? f3.crowd * (F3_ECON.merchBase + (team.tier || 0) * F3_ECON.merchTier + Math.min(4, team.banners || 0) * F3_ECON.merchBanner) * (gameMin / 60)
+        : 0;
+      if (snack + merch > 0) {
+        state.gold += snack + merch;
+        state.totalEarned = (state.totalEarned || 0) + snack + merch;
+        if (state.meta?.stats) state.meta.stats.earned = (state.meta.stats.earned || 0) + snack + merch;
+        if (state.ledger?.inc) {
+          state.ledger.inc.snack = (state.ledger.inc.snack || 0) + snack;
+          state.ledger.inc.other = (state.ledger.inc.other || 0) + merch;
+        }
+        f3.todaySnack = (f3.todaySnack || 0) + snack;
+        f3.todayMerch = (f3.todayMerch || 0) + merch;
+      }
     }
     if (!f3.todayBy) f3.todayBy = {};
     f3.todayBy[z.id] = (f3.todayBy[z.id] || 0) + (earned - before);
@@ -364,9 +395,13 @@ export function closeRankFloor(state) {
     if (isTournamentDay(state)) f3.matches = (f3.matches || 0) + 1;
     f3.lastEarned = today;
     f3.lastBy = Object.fromEntries(Object.entries(f3.todayBy || {}).map(([k, v]) => [k, Math.round(v)]));
+    f3.lastSnack = Math.round(f3.todaySnack || 0);
+    f3.lastMerch = Math.round(f3.todayMerch || 0);
   } else f3.lastEarned = (f3.lastEarned || 0) + today;
   f3.todayEarned = 0;
   f3.todayBy = {};
+  f3.todaySnack = 0;
+  f3.todayMerch = 0;
   f3.crowd = 0;
   for (const id of Object.keys(f3.seats || {})) {
     for (const s of f3.seats[id]) { s.left = 0; s.avatar = null; s.wait = 0; }

@@ -5,7 +5,7 @@ import { createCleanState, completeDay, findNearestInteractable, STAIRS_POINT } 
 import {
   RANK_FLOOR_ZONES, RANK_FLOOR_BY_ID, ensureRankFloor, isRankFloorOpen, canBuildRankZone, buildRankZone,
   isRankZoneActive, stepRankFloor, rankFloorDailyUpkeep, rankFloorSpawnMult, isTournamentDay, closeRankFloor, TOURNAMENT_EVERY,
-  rankSeatCount, standSeatCount, rankExpandInfo, expandRankZone, STAND_TICKET, STAND_ROW_SEATS, ARENA_STANDS,
+  rankSeatCount, standSeatCount, rankExpandInfo, expandRankZone, STAND_TICKET, F3_ECON, STAND_ROW_SEATS, ARENA_STANDS,
 } from "../public/tycoon-rank-floor.mjs";
 import { switchFloor, nextFloor, ensureFloors } from "../public/tycoon-floors.mjs";
 import { computeFixedCosts } from "../public/tycoon-economy.mjs";
@@ -83,12 +83,14 @@ test("3층: 손님이 앉으면 요금이 PC 매출로 들어오고, 유지비�
   assert.equal(f3.seats.esports_arena.filter((x) => x.left > 0).length, 5, "평일 아레나는 한 팀(5석)만");
   const before = s.gold;
   stepRankFloor(s, 60, { rng: fixed(0.99) });
-  const expect = 4 * RANK_FLOOR_BY_ID.streaming_studio.hourly + 5 * RANK_FLOOR_BY_ID.esports_arena.hourly;
-  const ticketMax = standSeatCount(s) * STAND_TICKET;
+  // 평일 아레나는 연습석이라 대관료 F3_ECON.practiceFee 배, 관객은 입장료 + 응원 간식
+  const expect = 4 * RANK_FLOOR_BY_ID.streaming_studio.hourly + 5 * RANK_FLOOR_BY_ID.esports_arena.hourly * F3_ECON.practiceFee;
+  const ticketMax = standSeatCount(s) * (STAND_TICKET + F3_ECON.snack);
   const got = s.gold - before;
   assert.ok(got >= expect - 1 && got <= expect + ticketMax + 1, `1시간 요금 ${expect} + 관객 입장료(최대 ${ticketMax}) → ${got}`);
   assert.ok(s.floors[3].crowd > 0, "저녁이면 관람석에 관객이 앉는다");
   assert.ok((s.ledger.inc.pc || 0) - pc0 > expect - 1);
+  assert.ok((s.ledger.inc.snack || 0) > 0, "관객 응원 간식은 매점 매출");
   assert.ok(rankFloorSpawnMult(s) > 1.05, "방송 중이면 1층 손님 +6%");
   s.econ.openDay = 1; s.day = 3; // 개업 유예(첫 2일) 지난 날
   const base = computeFixedCosts(s).maint;
@@ -207,4 +209,37 @@ test("3층 증설: 스튜디오 방송 부스 4→8, 아레나 관람석 8→32,
   const back = migrateSave(JSON.parse(serializeSave(s))).state;
   assert.equal(rankSeatCount(back, "streaming_studio"), 8);
   assert.equal(standSeatCount(back), 32);
+});
+
+test("3층 밸런스: 평일엔 돈이 나가고 대회 날 크게 번다, 팀이 강할수록 주간 이익이 크다 (12-07 사용자 확정)", async () => {
+  const E = await import("../public/tycoon-esports.mjs");
+  let seed = 991;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const week = (tier, off) => {
+    const s = createCleanState(); s.gold = 1e7; rank(s, "national"); s.dayPhase = "prep";
+    buildRankZone(s, "streaming_studio"); buildRankZone(s, "esports_arena");
+    for (let k = 0; k < 6; k++) { expandRankZone(s, "streaming_studio"); expandRankZone(s, "esports_arena"); }
+    E.foundTeam(s, rng, "mint");
+    for (let i = 0; i < 5; i++) E.recruit(s, "scout", null, rng);
+    const wd = [], md = [];
+    for (let d = 1; d <= 28; d++) {
+      s.esports.tier = tier;
+      const pw = E.ESPORTS.tiers[tier].opp + off - E.gearPower(s) - 3;
+      for (const p of s.esports.players) { p.skill = pw; p.potential = pw; }
+      s.day = d; s.dayPhase = "open";
+      let e = 0; const o0 = s.ledger.inc.other || 0, n0 = s.ledger.inc.snack || 0;
+      for (let m = 600; m < 1440; m += 5) { s.minutes = m; e += stepRankFloor(s, 5, { rng }); }
+      closeRankFloor(s); E.closeEsportsDay(s, rng);
+      const net = e + (s.ledger.inc.snack - n0) + (s.ledger.inc.other - o0) - rankFloorDailyUpkeep(s) - E.esportsDailySalary(s);
+      (d % 7 === 0 ? md : wd).push(net);
+    }
+    const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    return { wd: avg(wd), md: avg(md), wk: avg(wd) * 6 + avg(md) };
+  };
+  const ama = week(0, 0), pro = week(2, 8);
+  assert.ok(ama.wd < -50 && ama.wd > -400, `평일 소모 ${Math.round(ama.wd)}`);
+  assert.ok(pro.wd < -50 && pro.wd > -400, `평일 소모 ${Math.round(pro.wd)}`);
+  assert.ok(pro.md > 2000 && pro.md < 4500, `프로 대회 날 ${Math.round(pro.md)}`);
+  assert.ok(pro.wk > ama.wk + 600, `팀이 강할수록 주간 이익 ${Math.round(ama.wk)} → ${Math.round(pro.wk)}`);
+  assert.ok(pro.wk < 3000, "3층이 돈의 중심이 되지 않게");
 });
