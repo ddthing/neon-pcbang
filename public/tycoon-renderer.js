@@ -723,6 +723,13 @@ const F3_GATE_TILES = 3;
 // 관객이 앉는 순서: 단마다 가운데 통로 쪽부터 섞어서 (꽉 차지 않아도 고르게 보이게)
 // 3층 소품 자리 (월드 px): 스튜디오·아레나 사이 뒷벽, 계단과 관람석 사이 빈 바닥
 const F3_PROPS = [["trophy_wall", 344, 58, 0], ["photo_zone", 344, 340, 0], ["merch_display", 344, 430, 0]];
+/** 3층 왼쪽 아래 팬 라운지 (px, ry). 왼쪽 벽 = x 0, 소품 앞면이 매장 안쪽(+X)을 본다 */
+const F3_LOUNGE = [
+  ["signature_wall", 2.4, 352, Math.PI / 2],
+  ["fan_snack_bar", 30, 400, Math.PI / 2],
+  ["merch_stall", 30, 470, Math.PI / 2],
+  ["highlight_tv", 104, 506, 0],
+];
 const F3_STAND_ORDER = (() => {
   const order = [];
   for (let row = 0; row < 4; row++) for (const c of [3, 4, 1, 6, 2, 5, 0, 7]) order.push(row * 8 + c);
@@ -4884,6 +4891,20 @@ export function createTycoonRenderer(canvas, opts = {}) {
     // 제미나이 3층 소품 (drawRankFloorProp, ry=0 은 화면 앞 +Z): 뒷벽 트로피 벽 · 가운데 포토존·굿즈 진열대 · 스튜디오 앞 팬석
     for (const [id, x, y, ry] of F3_PROPS) drawRankFloorProp(b, id, SX(x), SZ(y), ry, { night });
     if (isRankZoneBuilt(state, "streaming_studio")) drawRankFloorProp(b, "bleachers", SX(96), SZ(318), Math.PI, { night });
+    // 왼쪽 아래 팬 라운지 (제미나이 팬 라운지 소품): 왼쪽 벽을 따라 응원 간식 매대·굿즈 판매대, 앞쪽 하이라이트 TV, 벽에 선수 사인 벽
+    for (const [id, x, y, ry] of F3_LOUNGE) drawRankFloorProp(b, id, SX(x), SZ(y), ry, { night });
+    // 프로층 벽 장식: 뒷벽 깃발 줄·포스터·스폰서 현수막, 왼쪽 벽 네온 띠 (깃발 줄은 우리 팀 색부터)
+    const team = state.esports?.founded ? state.esports : null;
+    const teamCol = team ? (TEAM_COLOR_BY_ID[team.color] || TEAM_COLORS[0]) : null;
+    const flagCols = teamCol ? [teamCol.body, teamCol.trim, teamCol.sub] : undefined;
+    const backZ = SZ(BACK_WALL_Y) + 0.15, leftX = -25.0 + 0.15;
+    drawRankFloorProp(b, "pennant_string", SX(176), backZ, 0, { night, length: 8, colors: flagCols });
+    drawRankFloorProp(b, "tourney_poster", SX(286), backZ, 0, { night, variant: 0 });
+    drawRankFloorProp(b, "tourney_poster", SX(402), backZ, 0, { night, variant: 1 });
+    drawRankFloorProp(b, "sponsor_banner", SX(472), backZ, 0, { night, color: teamCol || undefined });
+    drawRankFloorProp(b, "pennant_string", SX(680), backZ, 0, { night, length: 6, colors: flagCols });
+    drawRankFloorProp(b, "neon_strip", leftX, SZ(430), Math.PI / 2, { night, length: 5 });
+    drawRankFloorProp(b, "tourney_poster", leftX, SZ(520), Math.PI / 2, { night, variant: 2 });
     plant(b, SX(28), SZ(506), 1, true);
     plant(b, SX(772), SZ(506), 1, true);
     plant(b, SX(772), SZ(336), 0.9);

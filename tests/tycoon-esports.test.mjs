@@ -192,3 +192,11 @@ test("3층: 아레나 오른쪽 리그 상대 팀 장비·깃발(우리 색과 �
     assert.notEqual(opponentTeamColor(TEAM_COLORS, { color: c.id, season: { no }, tier }).id, c.id);
   }
 });
+
+test("3층 팬 라운지·벽 장식: 제미나이 소품을 왼쪽 아래와 벽에 놓는다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  for (const id of ["signature_wall", "fan_snack_bar", "merch_stall", "highlight_tv"]) assert.match(src, new RegExp(`\\["${id}", `));
+  for (const id of ["pennant_string", "tourney_poster", "sponsor_banner", "neon_strip"]) assert.match(src, new RegExp(`drawRankFloorProp\\(b, "${id}"`));
+  assert.match(src, /for \(const \[id, x, y, ry\] of F3_LOUNGE\) drawRankFloorProp/);
+});
