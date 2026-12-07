@@ -84,6 +84,7 @@ export const RANK_FLOOR_BY_ID = Object.fromEntries(RANK_FLOOR_ZONES.map((z) => [
 export const RANK_FLOOR_MIN_TIER = Math.min(...RANK_FLOOR_ZONES.map((z) => z.reqTier));
 export const TOURNAMENT_EVERY = 7;
 const TOURNEY_FEE = 1.3;
+const MATCH_HOURS = [17, 23];
 
 const AVATARS = ["010545", "300545", "7009a3", "100350", "800899", "942899", "500620", "200410"];
 
@@ -164,6 +165,12 @@ export function isTournamentDay(state) {
   return isRankZoneActive(state, "esports_arena") && (state.day || 1) % TOURNAMENT_EVERY === 0;
 }
 
+/** 대회가 지금 열리고 있는가 (대회 날 17~23시) */
+export function isMatchLive(state) {
+  const hour = Math.floor((state?.minutes || 0) / 60) % 24;
+  return isTournamentDay(state) && hour >= MATCH_HOURS[0] && hour < MATCH_HOURS[1];
+}
+
 /** 하루 유지비 (정산서 관리비에 더함) */
 export function rankFloorDailyUpkeep(state) {
   let total = 0;
@@ -206,7 +213,7 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
     if (!isRankZoneActive(state, z.id)) continue;
     const seats = f3.seats[z.id];
     // 대회는 저녁 17~23시
-    const zoneTourney = tourney && z.id === "esports_arena" && hour >= 17 && hour < 23;
+    const zoneTourney = tourney && z.id === "esports_arena" && hour >= MATCH_HOURS[0] && hour < MATCH_HOURS[1];
     // 아레나 평일은 한 팀(5석)씩 연습, 대회 날은 10석 모두
     const open = z.id === "esports_arena" && !zoneTourney ? 5 : seats.length;
     const rate = z.hourly * feeMult * (zoneTourney ? TOURNEY_FEE : 1);
