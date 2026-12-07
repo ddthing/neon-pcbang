@@ -67,6 +67,7 @@ import {
 } from "./tycoon-snackbar.mjs";
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
+import { KDAYS, syncKdays, kdayBanner, dongjiBowls, dongjiWard } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
@@ -1735,16 +1736,16 @@ function initTycoonV2() {
     // 배너에는 눈여겨볼 것만: 진행 중인 계절 시즌은 시작일에만, 단골 이야기는 오늘 볼 장면이 남았을 때만
     const list = longForecast().filter((f) => (isPrep || f.dday === 0)
       && (f.kind !== "season" || f.dday === 1 || f.started) && (f.kind !== "story" || f.dday > 0 || f.pending));
-    const ny = newYearBanner(state, Date.now());
+    const ny = newYearBanner(state, Date.now()) || kdayBanner(state);
     if (ny) {
       // 제야·새해 첫 주: 예고 배너 자리를 한 줄로 쓴다 (자정 직전에는 카운트다운)
       const nyKey = `ny:${ny.kind}:${ny.strong}:${ny.text}`;
       if (nyKey === lastOccasionKey) return;
       lastOccasionKey = nyKey;
       el.hidden = false;
-      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
+      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
       el.classList.toggle("is-today", ny.kind === "countdown");
-      el.title = "눌러서 새해 행사 보기";
+      el.title = "눌러서 행사 보기";
       return;
     }
     const key = `${isPrep}:${state.day}:${list.map((f) => `${f.kind}${f.key || f.id || ""}${f.dday}${f.sale || ""}${f.scene || ""}`).join("|")}`;
@@ -1828,7 +1829,7 @@ function initTycoonV2() {
       }
       wrap.append(card);
     }
-    const nyCard = renderNewYearCard();
+    const nyCard = renderNewYearCard() || renderKdayCard();
     if (nyCard) wrap.prepend(nyCard);
     if (!list.length && !nyCard) wrap.append(mk("p", "tv2-pl-note", "지금 예고된 기념일이나 방문이 없어요. 기념일은 3일 전부터 여기에 예고돼요."));
     const tHead = mk("h3", "tv2-section-title", "가게 연표");
@@ -1858,6 +1859,21 @@ function initTycoonV2() {
       shelf.append(card);
     }
     body.append(wrap, sHead, shelf, tHead, tl);
+  }
+
+  /** 한국 특화 날짜 이벤트 카드 (동지 등). 평소엔 null */
+  function renderKdayCard() {
+    const k = state.kdays;
+    if (k?.active !== "dongji") return null;
+    const D = KDAYS.dongji;
+    const card = mk("div", "tv2-item-card tv2-occ-card is-today");
+    const head = mk("div", "tv2-item-head");
+    head.append(mk("span", null, "동지 · 팥죽"), mk("span", "tv2-tag", k.until));
+    const row = mk("div", "tv2-stat-row");
+    const pct = Math.round(dongjiWard(state) * 100);
+    row.innerHTML = statChip(`오늘 팥죽 ${dongjiBowls(state)}그릇`, "", "bowl") + statChip(`PC 고장 -${pct}%`, pct ? "is-up" : "", "wrench");
+    card.append(head, row, mk("p", "tv2-pl-note", `팥죽 1그릇마다 그날 PC 고장 확률이 ${Math.round(D.wardPerBowl * 100)}%씩 줄어요(하루 최대 ${Math.round(D.wardMax * 100)}%). 매점에서 바로 팔 수 있고, 안 팔아도 손해는 없어요.`));
+    return card;
   }
 
   /** 제야·새해 첫 주 카드 (「기념일 · 방문 예고」 맨 위). 평소엔 null */
@@ -1973,6 +1989,7 @@ function initTycoonV2() {
     nyTickAt = nowMs;
     const wall = Date.now();
     const n = syncNewYear(state, wall);
+    if (syncKdays(state, wall).active) renderOccasionBanner(state.dayPhase !== "open"); // 팥죽 그릇 수에 따라 배너 숫자 갱신
     if (!n.eve && !n.week && !n.queue.length) return;
     if (n.eve && !n.week) nySawEve = true;
     else if (nySawEve && n.week && !n.realRung) { nySawEve = false; newYearBell(state, wall, { real: true }); }

@@ -18,7 +18,7 @@ export const RECIPE_CATEGORY = {
   summer_bibim_ramen: "noodle",
   autumn_goguma: "dessert", autumn_hoppang: "dessert",
   heat_naengmyeon: "noodle", heat_sikhye: "drink",
-  exam_toast: "noodle", monsoon_jeon: "noodle", heat_hwachae: "drink", yearend_platter: "noodle", newyear_tteokguk: "noodle",
+  exam_toast: "noodle", monsoon_jeon: "noodle", heat_hwachae: "drink", yearend_platter: "noodle", newyear_tteokguk: "noodle", dongji_patjuk: "noodle",
   hidden_jjapaguri: "noodle", hidden_cheese_bomb: "noodle", hidden_buldak_coolpis: "noodle", hidden_egg_ramen: "noodle",
 };
 export const CATEGORY_LABELS = { noodle: "면·밥", drink: "음료", dessert: "디저트 (당일 폐기)" };

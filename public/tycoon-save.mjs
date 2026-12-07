@@ -12,6 +12,7 @@ import { ensureEsports } from "./tycoon-esports.mjs";
 import { ensureOccasions } from "./tycoon-occasions.mjs";
 import { ensureStories } from "./tycoon-stories.mjs";
 import { ensureNewYear } from "./tycoon-newyear.mjs";
+import { ensureKdays } from "./tycoon-kdays.mjs";
 import { ensureMarket } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 import { normalizeInterior } from "./tycoon-interior.mjs";
@@ -180,6 +181,8 @@ export function normalizeV3(raw) {
   // 제야의 종 · 신년 한정 (실제 달력 연동, 이전 세이브에는 없음)
   s.newYear = isObj(raw.newYear) ? raw.newYear : undefined;
   ensureNewYear(s);
+  s.kdays = isObj(raw.kdays) ? raw.kdays : undefined;
+  ensureKdays(s);
   // 숨은 레시피 실험실 하루 횟수 (이전 세이브에는 없음 → tycoon-lab.mjs 가 처음 쓸 때 채움)
   s.lab = isObj(raw.lab) ? { day: raw.lab.day | 0, tries: raw.lab.tries | 0 } : undefined;
   // 바닥·벽지 (이전 세이브에는 없음 → 지금까지 보던 원목·파스텔·라벤더 벽 그대로)
