@@ -1001,6 +1001,25 @@ export function serviceZonePcs(state, zoneId) {
   return { ok: true, cost };
 }
 
+/** 일괄 정비 미리보기: 정비할 수 있는 구역과 구역별 비용·합계 (정비할 게 없는 구역은 뺀다) */
+export function serviceAllPlan(state) {
+  const zones = [];
+  for (const z of ZONES) {
+    if (!state.unlockedZones.includes(z.id) || !canService(state, z.id)) continue;
+    zones.push({ id: z.id, name: z.name, cost: zoneServiceCost(state, z.id) });
+  }
+  return { zones, total: zones.reduce((a, z) => a + z.cost, 0) };
+}
+
+/** 전 구역 장비를 한 번에 정비한다. 합계를 못 내면 하나도 하지 않는다 */
+export function serviceAllZonePcs(state) {
+  const plan = serviceAllPlan(state);
+  if (!plan.zones.length) return { ok: false, reason: "fresh" };
+  if (state.gold < plan.total) return { ok: false, reason: "gold", total: plan.total };
+  for (const z of plan.zones) serviceZonePcs(state, z.id);
+  return { ok: true, total: plan.total, count: plan.zones.length };
+}
+
 export function unlockOrUpgradeRecipe(state, recipeId) {
   const def = RECIPES.find((r) => r.id === recipeId);
   if (!def) return { ok: false };
