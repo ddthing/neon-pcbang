@@ -5750,7 +5750,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
       badge("sign", "tv3-sign", `<span>${esc(state.shopName || "길모퉁이 PC방")}</span>`, 0, 2.55, zb + 0.18, { optional: true });
       // 계절 시즌 현수막 글자 (입구 아치 위 천 위치)
       const themeId = activeSeasonTheme(state);
-      if (themeId) badge("season-banner", "tv3-label is-season", `<span>${esc(CALENDAR_EVENTS[themeId].title)}</span>`, 0, 3.72, 17.9, { optional: true });
+      if (themeId) {
+        // 현수막 천이 화면에서 기운 만큼 글자도 같이 기울인다 (아이소메트릭 벽면에 붙은 글자처럼 보이게)
+        const pa = projectScene(-1, 3.72, 17.9), ax = pa.sx, ay = pa.sy;
+        const pb = projectScene(1, 3.72, 17.9);
+        const tilt = Math.round(Math.atan2(pb.sy - ay, pb.sx - ax) * 1800 / Math.PI) / 10;
+        badge("season-banner", "tv3-label is-season", `<span>${esc(CALENDAR_EVENTS[themeId].title)}</span>`, 0, 3.72, 17.9, { optional: true });
+        const sb = badges.get("season-banner");
+        if (sb && sb.tilt !== tilt) { sb.el.style.setProperty("--tilt", `${tilt}deg`); sb.tilt = tilt; }
+      }
       // 이웃 가게 이름표 · 매점/먹자리/셀프 코너 설명 이름표는 뺐다 (사용자 12-06: 불필요한 이름표가 정신없음).
       // 화면 글자는 누를 수 있거나 플레이에 필요한 것만 남긴다 — 가게 간판 · 오락기 입구 · 해금/증설 · 계단 · 소음/예약.
       badge("arcade", "tv3-label", `${ico("joystick")}<span>휴식 오락기</span>`, SX(235), 2.2, SZ(522), { optional: true, click: ARCADE_PICK });
