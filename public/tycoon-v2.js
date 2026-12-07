@@ -10,7 +10,7 @@ import {
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
-  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, newYearBell, makeNewYearWish, giveSebae, sebaeStaff, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
+  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, newYearBell, makeNewYearWish, crackBureom, giveSebae, sebaeStaff, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
   assignBossMove, assignBossTask, assignZoneClean, staffHandlingSeat, bossHoldsSeat, startBusinessDay, moveBossByVector, findNearestInteractable, findPlacedFurnitureAt,
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -67,7 +67,7 @@ import {
 } from "./tycoon-snackbar.mjs";
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
-import { KDAYS, SEOL, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue } from "./tycoon-kdays.mjs";
+import { KDAYS, SEOL, BOREUM, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
@@ -1743,7 +1743,7 @@ function initTycoonV2() {
       if (nyKey === lastOccasionKey) return;
       lastOccasionKey = nyKey;
       el.hidden = false;
-      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : ny.kind === "seol" ? "party" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
+      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : ny.kind === "seol" ? "party" : ny.kind === "daeboreum" ? "moon" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
       el.classList.toggle("is-today", ny.kind === "countdown");
       el.title = "눌러서 행사 보기";
       return;
@@ -1865,6 +1865,7 @@ function initTycoonV2() {
   function renderKdayCard() {
     const k = state.kdays;
     if (k?.active === "seol") return renderSeolCard();
+    if (k?.active === "daeboreum") return renderBoreumCard();
     if (k?.active !== "dongji") return null;
     const D = KDAYS.dongji;
     const card = mk("div", "tv2-item-card tv2-occ-card is-today");
@@ -1874,6 +1875,52 @@ function initTycoonV2() {
     const pct = Math.round(dongjiWard(state) * 100);
     row.innerHTML = statChip(`오늘 팥죽 ${dongjiBowls(state)}그릇`, "", "bowl") + statChip(`PC 고장 -${pct}%`, pct ? "is-up" : "", "wrench");
     card.append(head, row, mk("p", "tv2-pl-note", `팥죽 1그릇마다 그날 PC 고장 확률이 ${Math.round(D.wardPerBowl * 100)}%씩 줄어요(하루 최대 ${Math.round(D.wardMax * 100)}%). 매점에서 바로 팔 수 있고, 안 팔아도 손해는 없어요.`));
+    return card;
+  }
+
+  /** 호두 깨지는 짧은 "딱" 소리 (합성) */
+  function playCrack() {
+    if (!sfxOn || navigator.userActivation?.hasBeenActive === false) return;
+    try {
+      if (!ensureAudio()) { audioCtx?.resume().catch(() => {}); return; }
+      const t0 = audioCtx.currentTime + 0.02;
+      for (const [dt, f, vol] of [[0, 1900, 0.22], [0.012, 900, 0.16], [0.09, 1400, 0.08]]) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(f, t0 + dt);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.35, t0 + dt + 0.05);
+        g.gain.setValueAtTime(vol, t0 + dt);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.07);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(t0 + dt);
+        osc.stop(t0 + dt + 0.09);
+      }
+    } catch { /* 소리 없이 진행 */ }
+  }
+
+  /** 정월대보름 카드: 부럼 깨기(1번) + 오곡밥 안내 */
+  function renderBoreumCard() {
+    const k = state.kdays;
+    const pct = Math.round(BOREUM.crackWard * 100);
+    const card = mk("div", "tv2-item-card tv2-occ-card is-today");
+    const head = mk("div", "tv2-item-head");
+    head.append(mk("span", null, "정월대보름"), mk("span", "tv2-tag", k.until));
+    const row = mk("div", "tv2-stat-row");
+    row.innerHTML = statChip("오곡밥 판매", "", "bowl") + statChip(`PC 고장 -${k.boreum.cracked ? pct : 0}%`, k.boreum.cracked ? "is-up" : "", "wrench");
+    card.append(head, row, mk("p", "tv2-pl-note", BOREUM.desc));
+    const actions = mk("div", "tv2-occ-actions");
+    if (crackDue(state)) {
+      actions.append(mkBtn("부럼 깨기", "tv2-btn", () => {
+        const r = crackBureom(state);
+        if (!r.ok) return;
+        playCrack();
+        spawnToast(`딱! 올 한 해 탈 없이 · PC 고장 -${pct}%`, "heart");
+        flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud(); renderSheet();
+      }), mk("small", null, `한 번 깨면 인기도 +${BOREUM.crackHearts}, 오늘 PC 고장이 ${pct}% 줄어요.`));
+    } else actions.append(mk("small", null, "부럼을 깼어요. 올 한 해 탈 없이 지내요."));
+    card.append(actions);
     return card;
   }
 

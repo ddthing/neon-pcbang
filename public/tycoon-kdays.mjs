@@ -1,6 +1,7 @@
 // 한국 특화 날짜 이벤트 (축 10 보강). 게임 속 날짜가 아니라 실제 달력(기기 현지 시각)에 맞추고, 해마다 같은 날짜에 다시 열린다.
 // 전부 자동 연출형: 챙기지 않아도 손해가 없고 챙기면 보너스만 붙는다. 제야의 종·신년은 tycoon-newyear.mjs.
 //   · 동지(12/21~12/23): 팥죽 한정 메뉴. 팥죽을 팔 때마다 그날(게임 하루) PC 고장 확률이 조금 줄어든다 (액운 방지).
+//   · 정월대보름(음력 1/15 하루 = 설 14일 뒤): 오곡밥 한정 메뉴, 부럼 깨기 1번(인기도 + 그날 PC 고장 소폭 감소).
 //   · 설 연휴(음력 1/1 앞뒤 하루 + 일요일이 끼면 대체 하루): 손님 유입 소폭 증가, 설 당일은 가족 단위 입장,
 //     떡국 재판매, 한복 저고리 파츠 지급, 알바 세뱃돈(선택), 단골 덕담 1번. 추석은 날짜 표만 미리 둔다.
 // 수치는 사용자 확정(2026-12-07). 순수 ESM (브라우저·Node 테스트 공용, 시스템 이모지 금지). 엔진과 서로 import 하지 않는다.
@@ -25,6 +26,15 @@ export const SEOL = {
   deokdamHearts: 30, // 단골 덕담
   part: "cp_seol_hanbok",
   desc: "연휴엔 손님이 조금 더 오고, 설 당일엔 가족끼리 와요. 세뱃돈은 안 줘도 괜찮아요.",
+};
+
+/** 정월대보름 수치 (사용자 확정 2026-12-07). 음력 1/15 = 설 14일 뒤 하루 */
+export const BOREUM = {
+  id: "daeboreum", title: "정월대보름",
+  recipeId: "boreum_ogokbap", price: 58,
+  crackHearts: 30, // 부럼 깨기 (그날 1번)
+  crackWard: 0.1, //  부럼을 깨면 그날(실제 하루) PC 고장 확률 -10%
+  desc: "부럼을 깨면 오늘 PC 고장이 조금 줄어요. 안 깨도 손해는 없어요.",
 };
 
 /** 음력 명절의 양력 날짜 (월, 일). 표에 없는 해는 열리지 않는다 — 해마다 표를 이어 붙인다 */
@@ -61,12 +71,22 @@ export function seolPhase(now = Date.now()) {
   return { year: d.getFullYear(), main: today === h.main, until: `${end.getMonth() + 1}월 ${end.getDate()}일까지` };
 }
 
+/** 실제 시각이 정월대보름(설 14일 뒤)이면 그 해, 아니면 0 */
+export function boreumYear(now = Date.now()) {
+  const d = new Date(now);
+  const md = LUNAR_DATES.seol[d.getFullYear()];
+  if (!md) return 0;
+  const b = new Date(d.getFullYear(), md[0] - 1, md[1] + 14);
+  return b.getMonth() === d.getMonth() && b.getDate() === d.getDate() ? d.getFullYear() : 0;
+}
+
 /** 실제 시각에 열려 있는 날짜 이벤트 id ("" = 없음) */
 export function kdayActive(now = Date.now()) {
   const d = new Date(now);
   const m = d.getMonth() + 1, day = d.getDate();
   for (const k of Object.values(KDAYS)) if (m === k.month && day >= k.fromDay && day <= k.toDay) return k.id;
   if (seolPhase(now)) return "seol";
+  if (boreumYear(now)) return "daeboreum";
   return "";
 }
 
@@ -74,7 +94,7 @@ const freshSeol = (year = null) => ({ year, main: false, gifted: false, sebae: f
 
 export function ensureKdays(state) {
   const k = state.kdays;
-  if (!k || typeof k !== "object" || Array.isArray(k)) state.kdays = { active: "", until: "", wardDay: 0, bowls: 0, seol: freshSeol(), queue: [] };
+  if (!k || typeof k !== "object" || Array.isArray(k)) state.kdays = { active: "", until: "", wardDay: 0, bowls: 0, seol: freshSeol(), boreum: { year: null, cracked: false }, queue: [] };
   else {
     if (typeof k.active !== "string") k.active = "";
     if (typeof k.until !== "string") k.until = "";
@@ -86,12 +106,14 @@ export function ensureKdays(state) {
       for (const key of Object.keys(f)) if (key !== "year" && typeof k.seol[key] !== typeof f[key]) k.seol[key] = f[key];
       if (!Number.isFinite(k.seol.year)) k.seol.year = null;
     }
+    if (!k.boreum || typeof k.boreum !== "object" || Array.isArray(k.boreum)) k.boreum = { year: null, cracked: false };
+    else { k.boreum.cracked = k.boreum.cracked === true; if (!Number.isFinite(k.boreum.year)) k.boreum.year = null; }
     if (!Array.isArray(k.queue)) k.queue = [];
   }
   return state.kdays;
 }
 
-let cacheKey = -1, cacheId = "", cacheUntil = "", cacheSeol = null;
+let cacheKey = -1, cacheId = "", cacheUntil = "", cacheSeol = null, cacheBoreum = 0;
 /** 실제 시각에 맞춰 열린 이벤트를 갱신한다 (엔진이 매 틱 부른다 — 분 단위로만 다시 계산) */
 export function syncKdays(state, now = Date.now()) {
   const k = ensureKdays(state);
@@ -101,7 +123,8 @@ export function syncKdays(state, now = Date.now()) {
     cacheId = kdayActive(now);
     const def = KDAYS[cacheId];
     cacheSeol = cacheId === "seol" ? seolPhase(now) : null;
-    cacheUntil = def ? `${def.month}월 ${def.toDay}일까지` : cacheSeol ? cacheSeol.until : "";
+    cacheBoreum = cacheId === "daeboreum" ? boreumYear(now) : 0;
+    cacheUntil = def ? `${def.month}월 ${def.toDay}일까지` : cacheSeol ? cacheSeol.until : cacheBoreum ? "오늘 하루" : "";
   }
   k.active = cacheId;
   k.until = cacheUntil;
@@ -116,6 +139,7 @@ export function syncKdays(state, now = Date.now()) {
       k.queue.push({ kind: "seol-gift", year: k.seol.year, parts: got ? [SEOL.part] : [] });
     }
   } else if (k.seol.main) k.seol.main = false;
+  if (cacheBoreum && k.boreum.year !== cacheBoreum) k.boreum = { year: cacheBoreum, cracked: false }; // 해마다 부럼을 새로
   return k;
 }
 
@@ -190,9 +214,23 @@ export function dongjiWard(state) {
   return Math.min(D.wardMax, dongjiBowls(state) * D.wardPerBowl);
 }
 
+/** 오늘 부럼을 깰 수 있는지 (정월대보름, 1번) */
+export function crackDue(state) {
+  const k = state?.kdays;
+  return Boolean(k && k.active === "daeboreum" && !k.boreum.cracked);
+}
+export function markCracked(state) {
+  state.kdays.boreum.cracked = true;
+}
+/** 부럼 효과: 정월대보름에 부럼을 깼으면 그날 PC 고장 감소율 */
+export function boreumWard(state) {
+  const k = state?.kdays;
+  return k && k.active === "daeboreum" && k.boreum?.cracked ? BOREUM.crackWard : 0;
+}
+
 /** PC 고장 확률에 곱하는 배율 (평소 1) */
 export function kdayBluescreenMult(state) {
-  return 1 - dongjiWard(state);
+  return 1 - dongjiWard(state) - boreumWard(state);
 }
 
 /** 상단 배너 한 줄. 평소엔 null */
@@ -203,6 +241,7 @@ export function kdayBanner(state) {
     const pct = Math.round(dongjiWard(state) * 100);
     return { kind: "dongji", strong: "동지", text: pct ? `팥죽 · PC 고장 -${pct}%` : "팥죽 한정 판매" };
   }
+  if (k.active === "daeboreum") return { kind: "daeboreum", strong: "정월대보름", text: k.boreum.cracked ? `오곡밥 · PC 고장 -${Math.round(BOREUM.crackWard * 100)}%` : "부럼 깨기 · 오곡밥 판매" };
   if (k.active === "seol") return { kind: "seol", strong: k.seol.main ? "설날" : "설 연휴", text: k.seol.main ? "가족 손님이 와요 · 떡국 판매" : "손님이 조금 더 와요 · 떡국 판매" };
   return null;
 }

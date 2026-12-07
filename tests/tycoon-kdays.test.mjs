@@ -145,3 +145,34 @@ test("seol: the first regular of the holiday leaves one deokdam (+30) and it nev
   assert.deepEqual([ev.kind, ev.hearts, SEOL.deokdamHearts], ["deokdam", 30, 30]);
   assert.ok(s.kdays.seol.deokdam.startsWith("모카: "));
 });
+
+// ── 정월대보름 (수치 사용자 확정 2026-12-07) ──
+test("daeboreum: one real day 14 days after seol; ogokbap 58G; cracking once gives +30 and -10% PC trouble that day only", async () => {
+  const { BOREUM, boreumYear, boreumWard, crackDue } = await import("../public/tycoon-kdays.mjs");
+  const { crackBureom } = await import("../public/tycoon-engine.mjs");
+  assert.equal(kdayActive(at(2027, 2, 19, 23)), "");
+  assert.equal(kdayActive(at(2027, 2, 20)), "daeboreum");
+  assert.equal(kdayActive(at(2027, 2, 21, 0)), "");
+  assert.deepEqual([boreumYear(at(2028, 2, 9)), boreumYear(at(2029, 2, 27)), boreumYear(at(2026, 3, 3))], [2028, 2029, 0]);
+  const rice = RECIPES.find((r) => r.id === "boreum_ogokbap");
+  assert.deepEqual([rice.basePrice, rice.unlockCost, BOREUM.price], [58, 0, 58]);
+  const s = createCleanState();
+  syncKdays(s, at(2027, 2, 19));
+  assert.equal(limitedActive(s, rice), false);
+  assert.equal(crackBureom(s).ok, false);
+  syncKdays(s, at(2027, 2, 20));
+  assert.equal(limitedActive(s, rice), true);
+  assert.equal(kdayBluescreenMult(s), 1); // 안 깨도 손해 없음
+  assert.equal(kdayBanner(s).text, "부럼 깨기 · 오곡밥 판매");
+  const hearts = s.hearts || 0;
+  assert.equal(crackDue(s), true);
+  assert.deepEqual([crackBureom(s).ok, (s.hearts || 0) - hearts], [true, 30]);
+  assert.equal(crackBureom(s).ok, false); // 그날 1번
+  assert.equal(Math.round(kdayBluescreenMult(s) * 100), 90);
+  const back = normalizeV3(JSON.parse(JSON.stringify(s)));
+  assert.equal(back.kdays.boreum.cracked, true);
+  syncKdays(back, at(2027, 2, 21));
+  assert.deepEqual([boreumWard(back), kdayBluescreenMult(back)], [0, 1]); // 다음 날엔 효과 없음
+  syncKdays(back, at(2028, 2, 9));
+  assert.equal(crackDue(back), true); // 다음 해 다시
+});

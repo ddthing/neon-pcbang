@@ -44,7 +44,7 @@ import {
 import {
   NEWYEAR, SHEEP_GUEST, ensureNewYear, syncNewYear, bellDue, ringBell, claimFirstGuest, sheepDue, markSheepCame, setWish,
 } from "./tycoon-newyear.mjs";
-import { KDAYS, SEOL, ensureKdays, syncKdays, recordDongjiBowl, kdayBluescreenMult, kdayEffects, seolMainDay, sebaeDue, markSebae, claimDeokdam } from "./tycoon-kdays.mjs";
+import { KDAYS, SEOL, BOREUM, crackDue, markCracked, ensureKdays, syncKdays, recordDongjiBowl, kdayBluescreenMult, kdayEffects, seolMainDay, sebaeDue, markSebae, claimDeokdam } from "./tycoon-kdays.mjs";
 import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -461,6 +461,14 @@ export const RECIPES = [
     cookSteps: [["mix", "치킨"], ["pudding", "감자"], ["berry", "디저트"]], cookTimeLimit: 8,
   },
   {
+    // 정월대보름 한정: 실제 달력 음력 1/15 하루 (tycoon-kdays.mjs)
+    id: "boreum_ogokbap", name: "오곡밥 (대보름 한정)", unlockCost: 0, basePrice: BOREUM.price, baseExp: 24,
+    limited: { real: "daeboreum", label: "정월대보름" },
+    desc: "다섯 가지 곡식으로 지은 찰진 오곡밥에 나물 한 접시",
+    cookMode: "sequence", cookIcon: "bowl", cookHint: "오곡밥·나물·김 순서대로 담으세요!",
+    cookSteps: [["mix", "오곡밥"], ["berry", "나물"], ["pudding", "김"]], cookTimeLimit: 8,
+  },
+  {
     // 동지 한정 (한국 특화 날짜 이벤트): 실제 달력 12/21~12/23 에만 연다. 팔 때마다 그날 PC 고장 확률이 줄어든다 (tycoon-kdays.mjs)
     id: "dongji_patjuk", name: "동지 팥죽 (동지 한정)", unlockCost: 0, basePrice: KDAYS.dongji.price, baseExp: 24,
     limited: { real: "dongji", label: "동지" },
@@ -654,6 +662,15 @@ export function newYearBell(state, now = Date.now(), opts = {}) {
 }
 
 /** 새해 소원 한 줄 남기기 (새해 첫 주). 처음 남길 때 가게 연표에 기록한다 */
+/** 정월대보름 부럼 깨기: 그날 1번, 인기도 + 그날 PC 고장 감소. 안 깨도 벌칙 없음 */
+export function crackBureom(state) {
+  if (!crackDue(state)) return { ok: false, reason: "closed" };
+  markCracked(state);
+  award(state, { hearts: BOREUM.crackHearts, toast: `부럼 깨기 · 인기도 +${BOREUM.crackHearts}`, icon: "heart" });
+  ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `boreum:${state.kdays.boreum.year}:crack`, t: `${state.kdays.boreum.year}년 정월대보름 · 부럼을 깸` });
+  return { ok: true, hearts: BOREUM.crackHearts };
+}
+
 /** 설 세뱃돈: 고용 중인 알바 1명당 SEOL.sebaePerStaff. 주면 전원 피로 0 + 오늘 결근 취소. 안 줘도 벌칙 없음 */
 export function sebaeStaff(state) {
   const roster = Array.isArray(state.staffRoster) && state.staffRoster.length
