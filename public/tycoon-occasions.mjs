@@ -4,14 +4,14 @@
  * 공통 원칙(10-0): 벌칙 없이 보너스만 · 최소 하루 전 예고 · 자동 참여(선택지는 하루 한 번) · 동시에 최대 2개(기념일 1 + 방문 1).
  * 이 모듈은 엔진을 import 하지 않는다. 가게 등급·꾸미기 점수처럼 엔진이 아는 값은 ctx 로 받는다.
  *   ctx = { rankTier, decor, regulars: string[], guests }
- * 수치는 사용자 확정값(2026-12-07). `provisional` 표시가 붙은 값만 임시(확정 대기)다.
+ * 수치는 전부 사용자 확정값(2026-12-07).
  */
 
 export const OCCASIONS = {
   noticeDays: 3, // 날짜가 정해진 기념일·방문은 3일 전부터 예고
   sale: { feeMult: 0.8, spawnMult: 1.25 }, // 기념 세일(당일 선택): 요금 −20%, 손님 +25%
   regularMult: 2, // 기념일 당일 단골이 올 확률 2배
-  frameDecor: 12, // provisional: 기념 액자 꾸미기 점수
+  frameDecor: 12, // 기념 액자 꾸미기 점수
   open: [
     { days: 30, hearts: 100 },
     { days: 100, hearts: 300 },
@@ -23,7 +23,7 @@ export const OCCASIONS = {
     { n: 5000, hearts: 500 },
     { n: 10000, hearts: 1000 },
   ],
-  // provisional: 첫 단골 1주년·전국구 기념일 인기도는 개업 100일/365일과 같은 값으로 임시 적용
+  // 첫 단골 1주년·전국구 기념일 인기도는 개업 100일/365일과 같은 값
   regular: [{ days: 365, hearts: 1000 }],
   national: [
     { days: 100, hearts: 300 },
@@ -40,7 +40,7 @@ export const OCCASIONS = {
   },
 };
 
-/** 방문자 풀. decorGoal 은 provisional (업적 「인테리어 장인」이 300점) */
+/** 방문자 풀. decorGoal = 꾸미기 점수 기준 (참고: 업적 「인테리어 장인」이 300점) */
 export const VISITORS = [
   { id: "visitor:youtuber", tier: 2, name: "단비", role: "동네 유튜버", kind: "동네 유튜버", persona: "party_snacker", avatar: "125d27", heartsMult: 0.5, decorGoal: 150,
     lines: ["구독자 여러분, 오늘은 동네 PC방 탐방!", "여기 분위기 영상에 잘 담기겠다~"] },
