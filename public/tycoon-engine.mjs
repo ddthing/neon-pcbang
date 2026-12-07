@@ -44,6 +44,7 @@ import {
 import {
   NEWYEAR, SHEEP_GUEST, ensureNewYear, syncNewYear, bellDue, ringBell, claimFirstGuest, sheepDue, markSheepCame, setWish,
 } from "./tycoon-newyear.mjs";
+import { KDAYS, ensureKdays, syncKdays, recordDongjiBowl, kdayBluescreenMult } from "./tycoon-kdays.mjs";
 import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -460,6 +461,14 @@ export const RECIPES = [
     cookSteps: [["mix", "치킨"], ["pudding", "감자"], ["berry", "디저트"]], cookTimeLimit: 8,
   },
   {
+    // 동지 한정 (한국 특화 날짜 이벤트): 실제 달력 12/21~12/23 에만 연다. 팔 때마다 그날 PC 고장 확률이 줄어든다 (tycoon-kdays.mjs)
+    id: "dongji_patjuk", name: "동지 팥죽 (동지 한정)", unlockCost: 0, basePrice: KDAYS.dongji.price, baseExp: 24,
+    limited: { real: "dongji", label: "동지" },
+    desc: "새알심 동동 띄운 따끈한 팥죽. 한 그릇 팔 때마다 그날 PC 고장이 조금 줄어요",
+    cookMode: "sequence", cookIcon: "bowl", cookHint: "팥물·새알심·고명 순서대로 담으세요!",
+    cookSteps: [["mix", "팥물"], ["pudding", "새알심"], ["berry", "고명"]], cookTimeLimit: 8,
+  },
+  {
     // 신년 한정 (제야의 종 행): 실제 달력 1/1~1/7 에만 연다. 해금비 없이 누구나 판다 (밤 영업을 못 한 가게도 따라잡게)
     id: "newyear_tteokguk", name: "새해 떡국 (새해 첫 주 한정)", unlockCost: 0, basePrice: NEWYEAR.tteokgukPrice, baseExp: 26,
     limited: { real: "newyear", label: "새해 첫 주" },
@@ -839,6 +848,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
   ensureOccasions(state, occasionCtx(state)); // 가게 기념일·예고형 방문 (tycoon-occasions.mjs)
   ensureStories(state); // 단골 연재 스토리 (tycoon-stories.mjs)
   ensureNewYear(state); // 제야의 종 · 신년 한정 (tycoon-newyear.mjs)
+  ensureKdays(state); // 한국 특화 날짜 이벤트 (tycoon-kdays.mjs)
   for (const id of state.meta.unlocks.recipes || []) if (!state.recipes[id]) state.recipes[id] = 1;
   return state;
 }
@@ -1460,6 +1470,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     payLive(state, "cogs", cogs);
     recordMenuSale(state, rec.id, gold, { bySet: wasSet });
     // 메뉴 숙련도 (축 3): 누적 판매로 단계가 오르고, 잘 키운 메뉴는 단골이 알아본다
+    recordDongjiBowl(state, rec.id); // 동지 팥죽: 액운 방지 (그날 PC 고장 확률 감소)
     const mastery = recordMenuMastery(state, rec.id);
     if (mastery.leveledUp) {
       award(state, { toast: `${rec.name} 메뉴 숙련도 ★${mastery.lv} 「${mastery.label}」!`, hearts: 3 + mastery.lv, x: seat.x, y: seat.y - 40, text: `★${mastery.lv} ${mastery.label}`, icon: "star", sound: "level" });
@@ -2449,6 +2460,7 @@ function noteLost(state, customer = null) {
 
 export function stepSimulation(state, dtSec, now = Date.now()) {
   syncNewYear(state, now); // 실제 달력: 제야 · 새해 첫 주 (한정 파츠 지급 포함)
+  syncKdays(state, now); // 실제 달력: 한국 특화 날짜 이벤트 (동지 등)
   if (state.closure) return { endOfDay: false };
   if (state.ledger && (state.ledger.minGold == null || state.gold < state.ledger.minGold)) {
     state.ledger.minGold = state.gold;
@@ -2708,7 +2720,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
           const pDef = CUSTOMER_PERSONAS[c.persona] || null;
           const cDef = CROWDS[c.crowd] || null;
           const orderChance = Math.min(0.8, BALANCE.orderChance * (pDef?.orderMult || 1) * (cDef?.order || 1) * (gameDef(c.game)?.order || 1) * BALANCE.market.orderNorm);
-          const pRepair = bluescreenChance(state, seat.zoneId) * fx.bluescreenMult * calOf(fx).bluescreenMult * (c.bsMult || 1);
+          const pRepair = bluescreenChance(state, seat.zoneId) * fx.bluescreenMult * calOf(fx).bluescreenMult * (c.bsMult || 1) * kdayBluescreenMult(state);
           if (roll < orderChance) {
             // 단골의 "먹고 싶은 메뉴" 요청이 있으면 그 메뉴를 시킨다
             const wanted = c.regularRequest?.status === "pending" && c.regularRequest.id === "menu" ? c.regularRequest.recipeId : null;
