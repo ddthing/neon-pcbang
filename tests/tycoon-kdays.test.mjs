@@ -176,3 +176,25 @@ test("daeboreum: one real day 14 days after seol; ogokbap 58G; cracking once giv
   syncKdays(back, at(2028, 2, 9));
   assert.equal(crackDue(back), true); // 다음 해 다시
 });
+
+// ── 삼일절·광복절 (기념·장식만) ──
+test("national days: 3/1 and 8/15 only decorate (flag part gift once), never change inflow, prices or PC trouble; no memorial days", async () => {
+  const { NATIONAL, NATIONAL_PART, kdayEffects, drainKdays } = await import("../public/tycoon-kdays.mjs");
+  assert.deepEqual(Object.keys(NATIONAL), ["samil", "gwangbok"]);
+  assert.equal(kdayActive(at(2027, 3, 1)), "samil");
+  assert.equal(kdayActive(at(2027, 8, 15)), "gwangbok");
+  assert.equal(kdayActive(at(2027, 6, 6)), ""); // 현충일은 이벤트 없음
+  assert.equal(kdayActive(at(2027, 3, 2, 0)), "");
+  const s = createCleanState();
+  s.meta.unlocks.cosmetics = s.meta.unlocks.cosmetics || [];
+  syncKdays(s, at(2027, 3, 1));
+  assert.deepEqual([kdayEffects(s).spawnMult, kdayBluescreenMult(s), Object.keys(kdayEffects(s).crowdMult).length], [1, 1, 0]);
+  assert.ok(RECIPES.filter((r) => r.limited?.real).every((r) => !limitedActive(s, r))); // 한정 메뉴·매출 연결 없음
+  assert.deepEqual(kdayBanner(s), { kind: "national", strong: "삼일절", text: "태극기를 달았어요" });
+  assert.ok(s.meta.unlocks.cosmetics.includes(NATIONAL_PART));
+  assert.deepEqual(drainKdays(s).map((e) => e.kind), ["national-gift"]);
+  syncKdays(s, at(2027, 8, 15));
+  assert.equal(kdayBanner(s).strong, "광복절");
+  assert.equal(drainKdays(s).length, 0); // 이미 받은 파츠는 다시 알리지 않는다
+  assert.equal(s.meta.unlocks.cosmetics.filter((x) => x === NATIONAL_PART).length, 1);
+});

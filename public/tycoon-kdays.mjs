@@ -2,6 +2,7 @@
 // 전부 자동 연출형: 챙기지 않아도 손해가 없고 챙기면 보너스만 붙는다. 제야의 종·신년은 tycoon-newyear.mjs.
 //   · 동지(12/21~12/23): 팥죽 한정 메뉴. 팥죽을 팔 때마다 그날(게임 하루) PC 고장 확률이 조금 줄어든다 (액운 방지).
 //   · 정월대보름(음력 1/15 하루 = 설 14일 뒤): 오곡밥 한정 메뉴, 부럼 깨기 1번(인기도 + 그날 PC 고장 소폭 감소).
+//   · 삼일절(3/1)·광복절(8/15): 입구에 태극기 게양 + 태극기 장식 파츠 지급. 기념·장식만 (효과 없음).
 //   · 설 연휴(음력 1/1 앞뒤 하루 + 일요일이 끼면 대체 하루): 손님 유입 소폭 증가, 설 당일은 가족 단위 입장,
 //     떡국 재판매, 한복 저고리 파츠 지급, 알바 세뱃돈(선택), 단골 덕담 1번. 추석은 날짜 표만 미리 둔다.
 // 수치는 사용자 확정(2026-12-07). 순수 ESM (브라우저·Node 테스트 공용, 시스템 이모지 금지). 엔진과 서로 import 하지 않는다.
@@ -36,6 +37,13 @@ export const BOREUM = {
   crackWard: 0.1, //  부럼을 깨면 그날(실제 하루) PC 고장 확률 -10%
   desc: "부럼을 깨면 오늘 PC 고장이 조금 줄어요. 안 깨도 손해는 없어요.",
 };
+
+/** 국경일 (기념·장식만 — 할인·매출·유입 효과 없음). 현충일 같은 추모일은 넣지 않는다 */
+export const NATIONAL = {
+  samil: { id: "samil", title: "삼일절", month: 3, day: 1 },
+  gwangbok: { id: "gwangbok", title: "광복절", month: 8, day: 15 },
+};
+export const NATIONAL_PART = "cp_national_taegeuk_flag";
 
 /** 음력 명절의 양력 날짜 (월, 일). 표에 없는 해는 열리지 않는다 — 해마다 표를 이어 붙인다 */
 export const LUNAR_DATES = {
@@ -85,6 +93,7 @@ export function kdayActive(now = Date.now()) {
   const d = new Date(now);
   const m = d.getMonth() + 1, day = d.getDate();
   for (const k of Object.values(KDAYS)) if (m === k.month && day >= k.fromDay && day <= k.toDay) return k.id;
+  for (const n of Object.values(NATIONAL)) if (m === n.month && day === n.day) return n.id;
   if (seolPhase(now)) return "seol";
   if (boreumYear(now)) return "daeboreum";
   return "";
@@ -124,7 +133,7 @@ export function syncKdays(state, now = Date.now()) {
     const def = KDAYS[cacheId];
     cacheSeol = cacheId === "seol" ? seolPhase(now) : null;
     cacheBoreum = cacheId === "daeboreum" ? boreumYear(now) : 0;
-    cacheUntil = def ? `${def.month}월 ${def.toDay}일까지` : cacheSeol ? cacheSeol.until : cacheBoreum ? "오늘 하루" : "";
+    cacheUntil = def ? `${def.month}월 ${def.toDay}일까지` : cacheSeol ? cacheSeol.until : cacheBoreum || NATIONAL[cacheId] ? "오늘 하루" : "";
   }
   k.active = cacheId;
   k.until = cacheUntil;
@@ -139,6 +148,14 @@ export function syncKdays(state, now = Date.now()) {
       k.queue.push({ kind: "seol-gift", year: k.seol.year, parts: got ? [SEOL.part] : [] });
     }
   } else if (k.seol.main) k.seol.main = false;
+  if (NATIONAL[cacheId]) {
+    // 국경일: 태극기 장식 파츠를 한 번 받는다 (이미 있으면 조용히 넘어간다)
+    const owned = state.meta?.unlocks?.cosmetics;
+    if (Array.isArray(owned) && !owned.includes(NATIONAL_PART)) {
+      owned.push(NATIONAL_PART);
+      k.queue.push({ kind: "national-gift", id: cacheId, title: NATIONAL[cacheId].title, parts: [NATIONAL_PART] });
+    }
+  }
   if (cacheBoreum && k.boreum.year !== cacheBoreum) k.boreum = { year: cacheBoreum, cracked: false }; // 해마다 부럼을 새로
   return k;
 }
@@ -241,6 +258,7 @@ export function kdayBanner(state) {
     const pct = Math.round(dongjiWard(state) * 100);
     return { kind: "dongji", strong: "동지", text: pct ? `팥죽 · PC 고장 -${pct}%` : "팥죽 한정 판매" };
   }
+  if (NATIONAL[k.active]) return { kind: "national", strong: NATIONAL[k.active].title, text: "태극기를 달았어요" };
   if (k.active === "daeboreum") return { kind: "daeboreum", strong: "정월대보름", text: k.boreum.cracked ? `오곡밥 · PC 고장 -${Math.round(BOREUM.crackWard * 100)}%` : "부럼 깨기 · 오곡밥 판매" };
   if (k.active === "seol") return { kind: "seol", strong: k.seol.main ? "설날" : "설 연휴", text: k.seol.main ? "가족 손님이 와요 · 떡국 판매" : "손님이 조금 더 와요 · 떡국 판매" };
   return null;

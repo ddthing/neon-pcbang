@@ -67,7 +67,7 @@ import {
 } from "./tycoon-snackbar.mjs";
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
-import { KDAYS, SEOL, BOREUM, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue } from "./tycoon-kdays.mjs";
+import { KDAYS, SEOL, BOREUM, NATIONAL, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
@@ -1743,7 +1743,7 @@ function initTycoonV2() {
       if (nyKey === lastOccasionKey) return;
       lastOccasionKey = nyKey;
       el.hidden = false;
-      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : ny.kind === "seol" ? "party" : ny.kind === "daeboreum" ? "moon" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
+      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : ny.kind === "seol" ? "party" : ny.kind === "national" ? "star" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
       el.classList.toggle("is-today", ny.kind === "countdown");
       el.title = "눌러서 행사 보기";
       return;
@@ -1866,6 +1866,14 @@ function initTycoonV2() {
     const k = state.kdays;
     if (k?.active === "seol") return renderSeolCard();
     if (k?.active === "daeboreum") return renderBoreumCard();
+    if (NATIONAL[k?.active]) {
+      // 국경일: 기념 안내만 (효과·버튼 없음)
+      const nc = mk("div", "tv2-item-card tv2-occ-card is-today");
+      const nh = mk("div", "tv2-item-head");
+      nh.append(mk("span", null, NATIONAL[k.active].title), mk("span", "tv2-tag", k.until));
+      nc.append(nh, mk("p", "tv2-pl-note", "가게 입구에 태극기를 달았어요. 손 태극기는 꾸미기 → 드레스룸에서 달 수 있어요."));
+      return nc;
+    }
     if (k?.active !== "dongji") return null;
     const D = KDAYS.dongji;
     const card = mk("div", "tv2-item-card tv2-occ-card is-today");
@@ -2072,7 +2080,8 @@ function initTycoonV2() {
     if (syncKdays(state, wall).active) renderOccasionBanner(state.dayPhase !== "open"); // 팥죽 그릇 수에 따라 배너 숫자 갱신
     const kevs = drainKdays(state);
     for (const ev of kevs) {
-      if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare" });
+      if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart" });
+      else if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare" });
     }
     if (kevs.length) { flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud(); if (activeTab === "occasions") renderSheet(); }
     if (!n.eve && !n.week && !n.queue.length) return;

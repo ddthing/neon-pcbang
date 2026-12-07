@@ -293,6 +293,18 @@ export const COSMETIC_PARTS_CATALOG = [
     desc: "2027 양의 해 기념. 몽글몽글한 양털 뭉치에 작은 뿔이 달린 포근한 모자",
   },
   {
+    id: "cp_national_taegeuk_flag",
+    name: "손 태극기",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "back",
+    anchor: "body",
+    suggestedCost: 0,
+    limited: true,
+    desc: "삼일절·광복절 기념. 어깨 너머로 살랑이는 작은 태극기",
+  },
+  {
     id: "cp_seol_hanbok",
     name: "설빔 저고리",
     scope: "universal",
@@ -439,6 +451,18 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         b.add("ball", "plush", C.gold, 0, bodyY + 0.15 * sb.sy, fz + 0.24, 0.1, 0.1, 0.08);
         b.add("ball", "plush", C.butter, 0, bodyY + 0.02 * sb.sy, fz + 0.27, 0.12, 0.12, 0.05);
         for (const s of [-1, 1]) b.add("pill", "plush", C.gold, s * 0.07, bodyY + 0.09 * sb.sy, fz + 0.25, 0.04, 0.14, 0.04, 0, 0, s * 0.5);
+        break;
+      }
+      case "cp_national_taegeuk_flag": {
+        // 어깨 너머 작은 태극기: 나무 깃대 + 금 깃봉 + 흰 바탕 + 태극(위 다홍·아래 파랑) + 네 귀 괘
+        const px = 0.56 * sb.sx, py = bodyY + 0.5 * sb.sy, pz = bz - 0.1, sway = Math.sin(t * 3) * 0.05;
+        b.add("cyl", "plush", C.woodDeep, px, py, pz, 0.05, 1.0, 0.05);
+        b.add("ball", "plush", C.gold, px, py + 0.52, pz, 0.1, 0.1, 0.1);
+        const fx = px + 0.3, fy = py + 0.3;
+        b.add("box", "plush", C.white, fx, fy, pz, 0.54, 0.36, 0.04, sway);
+        b.add("ball", "plush", C.coral, fx, fy + 0.035, pz + 0.03, 0.17, 0.11, 0.03, sway);
+        b.add("ball", "plush", C.ice, fx, fy - 0.035, pz + 0.03, 0.17, 0.11, 0.03, sway);
+        for (const [dx, dy] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) b.add("box", "plush", C.plum, fx + dx * 0.19, fy + dy * 0.11, pz + 0.03, 0.09, 0.04, 0.02, sway, 0, dx * dy * -0.6);
         break;
       }
       case "cp_seol_hanbok": {
