@@ -3,7 +3,8 @@
 import { calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
 
 // ── 기간 한정 메뉴 ─────────────────────────────────────────
-// RECIPES 의 limited: { event, season? } — 그 달력 이벤트(계절)가 열린 날에만 주문·강화할 수 있다.
+// RECIPES 의 limited: { event?, season?, label? } — 그 달력 이벤트(날씨 포함)·계절이 열린 날에만 주문·강화할 수 있다.
+// event 없이 season 만 있으면 그 계절 내내 연다. label 이 있으면 이름표에 그대로 쓴다.
 // 한 번 해금한 레벨은 남아서, 다음 시즌에 다시 열리면 그대로 판다.
 
 /** 지금 열려 있는 한정 메뉴인지 */
@@ -11,7 +12,7 @@ export function limitedActive(state, def) {
   const lim = def?.limited;
   if (!lim) return true;
   const cal = calendarEventsForDay(state);
-  if (!cal.active.includes(lim.event)) return false;
+  if (lim.event && !cal.active.includes(lim.event)) return false;
   return !lim.season || lim.season === cal.seasonId;
 }
 
@@ -19,6 +20,7 @@ export function limitedActive(state, def) {
 export function limitedLabel(def) {
   const lim = def?.limited;
   if (!lim) return "";
+  if (lim.label) return `${lim.label} 한정`;
   const ev = CALENDAR_EVENTS[lim.event];
   const name = (lim.season && (ev?.short?.[lim.season] || ev?.names?.[lim.season])) || ev?.title || "기간";
   return `${name} 한정`;
