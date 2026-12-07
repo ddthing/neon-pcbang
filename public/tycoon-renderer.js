@@ -40,6 +40,9 @@ import {
 import {
   drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar,
 } from "./tycoon-cosmetic-parts.mjs";
+import {
+  RIVAL_FOOTPRINT, getRivalSeats, RIVAL_CLERK_SPOT, RIVAL_VISITOR_SPOTS, rivalGuestCount, drawRivalBuildingModel,
+} from "./tycoon-rival-art.mjs";
 
 export const MAX_PIXEL_RATIO = 1.5;
 const FURNITURE_BY_ID = new Map(FURNITURE_CATALOG.map((item) => [item.id, item]));
@@ -2990,6 +2993,75 @@ export function createRankZonePreview(canvas) {
   };
 }
 
+/**
+ * 길 건너 경쟁 PC방(번개 PC존 등) 3D 컷어웨이 미리보기 렌더러.
+ */
+const PREVIEW_RIVAL_LOOKS = ["212000", "100000", "011100", "023450", "0a0b0c", "300545", "112200", "220110", "310200", "130400"]
+  .map((c) => lookForAvatar(c, "customer"));
+const PREVIEW_RIVAL_CLERK = lookForStaff("dog_manager");
+const PREVIEW_RIVAL_SIT_OPT = Object.freeze({ scale: 0.84, noShadow: true, blinkSeed: 1.1 });
+const PREVIEW_RIVAL_STAND_OPT = Object.freeze({ scale: 0.86, blinkSeed: 2.3 });
+
+export function createRivalPreview(canvas) {
+  previewUsers += 1;
+  let alive = true;
+  const ctx = canvas.getContext("2d");
+  return {
+    render({ level = 1, tier = 1, style = "budget", status = "open", promo = null, night = false, yaw = 0.16 } = {}) {
+      if (!alive || !ctx) return false;
+      try {
+        const kit = previewKit();
+        const w = Math.max(16, canvas.width), h = Math.max(16, canvas.height);
+        if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
+        const aspect = w / h;
+        const half = 7.4 / Math.min(1, aspect);
+        kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+        kit.cam.position.set(11.5, 11.4, 13.5);
+        kit.cam.lookAt(0, 1.0, 0);
+        kit.cam.updateProjectionMatrix();
+        if (night) syncNdsLighting(-0.35, 0.82, 0.52, "#E4DCFA", 0.56, 0.52, 0.58);
+        else syncNdsLighting(-0.42, 0.82, 0.5, "#FFFFFF", 0.58, 0.54, 0.7);
+        const b = kit.batch;
+        b.begin();
+        compose(_root, 0, 0, 0, 1, 1, 1, yaw);
+        b.parent = _root;
+        const mockRv = { status, level, tier, style, promo: promo ? { kind: promo, until: 99 } : null };
+        drawRivalBuildingModel(b, mockRv, { night, day: 1, originX: 0, originZ: 0 });
+        if (status === "open") {
+          const seats = getRivalSeats(level);
+          const guests = rivalGuestCount(mockRv, 1);
+          for (let i = 0; i < guests; i++) {
+            const s = seats[i];
+            addCharacter(b, PREVIEW_RIVAL_LOOKS[i % PREVIEW_RIVAL_LOOKS.length], s.dx, s.dz, s.yaw, "sit", i * 0.8, PREVIEW_RIVAL_SIT_OPT);
+          }
+          addCharacter(b, PREVIEW_RIVAL_CLERK, RIVAL_CLERK_SPOT.dx, RIVAL_CLERK_SPOT.dz, RIVAL_CLERK_SPOT.yaw, "idle", 0.4, PREVIEW_RIVAL_STAND_OPT);
+        }
+        b.parent = null;
+        b.end();
+        kit.gl.render(kit.scene, kit.cam);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(kit.glCanvas, 0, 0, canvas.width, canvas.height);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      previewUsers -= 1;
+      if (previewUsers <= 0 && PREVIEW) {
+        PREVIEW.batch.dispose();
+        PREVIEW.gl.renderLists.dispose();
+        PREVIEW.gl.dispose();
+        PREVIEW = null;
+        previewUsers = 0;
+        if (mainRendererUsers <= 0) disposeShared();
+      }
+    },
+  };
+}
+
 const FURN_THUMB_CACHE = new Map();
 let FURN_THUMB_CANVAS = null;
 let FURN_THUMB_PREV = null;
@@ -3623,74 +3695,77 @@ export function createTycoonRenderer(canvas, opts = {}) {
   }
 
   /**
-   * 길 건너(앞 차도 건너편) 경쟁 PC방. 상태: announced = 공사 가림막 · open = 영업(레벨별 외관, PC 등급만큼 창 조명, 행사 배너)
-   * · closed = 셔터 + 「임대」. 배지(.tv3-label.is-rival)가 같은 자리 위에 뜬다.
+   * 길 건너(앞 차도 건너편) 경쟁 PC방. 상태: announced = 공사 현장 · open = 컷어웨이 디오라마(좌석·카운터·입체 간판·행사/사고 연출)
+   * · closed = 셔터 + 「임대」. 배지(.tv3-label.is-rival)가 같은 자리 위에 뜨고, 건물 어디를 눌러도 { kind: "rival" } 로 잡힌다.
    */
   const seatGuest = new Map(); // 프레임마다 재사용 (seatId → 앉은 손님)
-  const RIVAL_LOOK = [
-    { wall: "#DCE6F5", trim: "#9DB3D6", sign: "#7F9CCB" }, // 1호점: 하늘빛 동네 PC방
-    { wall: "#E3F1EA", trim: "#97C7B3", sign: "#5FA88B" }, // 2호점: 민트 체인
-    { wall: "#ECE3F7", trim: "#B49AD8", sign: "#8B6CC0" }, // 3호점+: 라일락 대형 라운지
-  ];
   const RIVAL_X = -4.4, RIVAL_Z = 36;
+  const RIVAL_PICK = Object.freeze({ kind: "rival" });
+  const RIVAL_SEATS_BY_LV = [getRivalSeats(1), getRivalSeats(2), getRivalSeats(3)];
+  const RIVAL_PATRON_LOOKS = ["212000", "100000", "011100", "023450", "0a0b0c", "300545", "112200", "220110", "310200", "130400"]
+    .map((code) => lookForAvatar(code, "customer"));
+  const RIVAL_PATRON_OPTS = RIVAL_PATRON_LOOKS.map((_, i) => Object.freeze({
+    pick: RIVAL_PICK, scale: 0.84, noShadow: true, blinkSeed: 0.9 + i * 0.67,
+  }));
+  const RIVAL_CLERK_LOOKS = [
+    lookForStaff("dog_manager"),
+    lookForStaff("cat_server"),
+    lookForStaff("tech_squirrel"),
+  ];
+  const RIVAL_CLERK_OPT = Object.freeze({ pick: RIVAL_PICK, scale: 0.86, blinkSeed: 2.1 });
+  const RIVAL_WORKER_LOOK = lookForStaff("bear_cleaner");
+  const RIVAL_WORKER_OPT = Object.freeze({ pick: RIVAL_PICK, scale: 0.86, blinkSeed: 4.3 });
+  const RIVAL_VISITOR_OPTS = [
+    Object.freeze({ pick: RIVAL_PICK, scale: 0.82, blinkSeed: 1.5 }),
+    Object.freeze({ pick: RIVAL_PICK, scale: 0.82, blinkSeed: 3.1 }),
+  ];
+
   function rivalBuilding(b, rv, night, day) {
     if (!rv || rv.disabled || rv.status === "none") return;
-    // 건너편 보도는 exterior() 의 STREET.walks.far 가 늘 그린다
-    const x = RIVAL_X, z = RIVAL_Z, w = 13, d = 6, front = z - d / 2;
-    softShadow(b, x, z, w + 1.5, d + 1.5);
+    softShadow(b, RIVAL_X, RIVAL_Z, RIVAL_FOOTPRINT.w + 1.0, RIVAL_FOOTPRINT.d + 1.0);
+    drawRivalBuildingModel(b, rv, { night, day, pick: RIVAL_PICK, originX: RIVAL_X, originZ: RIVAL_Z });
+  }
+
+  function rivalLife(b, rv, t, day) {
+    if (!rv || rv.disabled || rv.status === "none") return;
     if (rv.status === "announced") {
-      // 공사 중: 철골 + 가림막 + 크레인 팔
-      for (const [dx, dz] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) b.add("box", "std", "#C9BFAE", x + dx, 2.2, z + dz, 0.3, 4.4, 0.3);
-      b.add("box", "std", "#C9BFAE", x, 4.3, z, w + 0.3, 0.25, d + 0.3);
-      b.add("box", "std", "#F3E6D6", x, 1.2, front - 0.05, w, 2.4, 0.08);
-      for (let i = 0; i < 6; i++) b.add("box", "std", i % 2 ? PALETTE.butter : "#E8C66A", x - w / 2 + 1 + i * 2.2, 2.5, front - 0.1, 1.6, 0.22, 0.05, 0, 0, 0.5);
-      b.add("box", "std", PALETTE.butter, x + w / 2 - 1, 6.2, z, 0.3, 4, 0.3);
-      b.add("box", "std", PALETTE.butter, x + 1, 8.1, z, 9, 0.3, 0.3);
+      addCharacter(b, RIVAL_WORKER_LOOK, RIVAL_X + 3.4, RIVAL_Z + 0.7, -Math.PI * 0.45, "idle", t + 0.5, RIVAL_WORKER_OPT);
       return;
     }
-    const look = RIVAL_LOOK[Math.min(RIVAL_LOOK.length - 1, Math.max(0, (rv.level || 1) - 1))];
-    const h = 3.6 + Math.min(2, (rv.level || 1) - 1) * 0.9;
-    b.add("box", "std", look.wall, x, h / 2, z, w, h, d);
-    b.add("box", "std", look.trim, x, h + 0.1, z, w + 0.4, 0.2, d + 0.4);
-    b.add("box", "std", look.trim, x, 0.15, front - 0.02, w, 0.3, 0.06);
-    if (rv.status === "closed") {
-      // 폐업: 셔터 + 임대 현수막
-      b.add("box", "std", "#CFC8C0", x, 1.25, front - 0.05, w - 1, 2.3, 0.06);
-      for (let i = 0; i < 9; i++) b.add("box", "std", "#BDB5AC", x, 0.3 + i * 0.25, front - 0.09, w - 1.1, 0.03, 0.02);
-      b.add("box", "std", PALETTE.white, x, h - 0.8, front - 0.06, 4.2, 0.9, 0.05);
-      return;
+    if (rv.status === "closed") return;
+    if (rv.status !== "open") return;
+    const lvIdx = Math.min(2, Math.max(0, (Number(rv.level) || 1) - 1));
+    const seats = RIVAL_SEATS_BY_LV[lvIdx];
+    const guests = Math.min(seats.length, rivalGuestCount(rv, day));
+    for (let i = 0; i < guests; i++) {
+      const s = seats[i];
+      addCharacter(b, RIVAL_PATRON_LOOKS[i % RIVAL_PATRON_LOOKS.length], RIVAL_X + s.dx, RIVAL_Z + s.dz, s.yaw, "sit", t + i * 0.9, RIVAL_PATRON_OPTS[i]);
     }
-    // 영업 중: 유리 정면 + 안쪽 모니터 줄 (PC 등급이 높을수록 더 밝고 많다) + 간판
-    b.add("box", "glass", "#E8F3FF", x, 1.25, front - 0.04, w - 1, 2.0, 0.05);
-    const screens = 3 + (rv.tier || 1) * 2;
-    for (let i = 0; i < screens; i++) {
-      const sx = x - (w - 2) / 2 + (i + 0.5) * ((w - 2) / screens);
-      b.add("box", "glow", night ? "#BFD8FF" : "#DDE9FA", sx, 1.15, front + 0.35, 0.7, 0.42, 0.04);
-      b.add("box", "std", look.trim, sx, 0.62, front + 0.45, 0.9, 0.06, 0.5);
-    }
-    b.add("box", "std", look.sign, x, h - 0.55, front - 0.08, w - 3, 0.8, 0.12);
-    b.add("box", night ? "glow" : "std", night ? "#FFF1D6" : PALETTE.white, x, h - 0.55, front - 0.15, w - 3.6, 0.5, 0.03);
-    // 카메라 쪽(+x·+z)에서 보이는 면: 옆창 줄 + 옥상 입간판(카메라를 향함) — 정면이 매장 쪽이라 뒤에서 봐도 PC방으로 읽히게
-    const lit = night ? "glow" : "std";
-    for (let i = 0; i < 3; i++) {
-      b.add("box", lit, night ? "#CFE0FF" : "#DDE9FA", x + w / 2 + 0.03, 1.3, z - d / 2 + 1.2 + i * 1.8, 0.05, 1.1, 1.2);
-      b.add("box", lit, night ? "#CFE0FF" : "#DDE9FA", x - w / 2 + 1.6 + i * 4.4, 1.3, z + d / 2 + 0.03, 2.6, 1.1, 0.05);
-    }
-    const yaw = Math.PI / 4; // 아이소 카메라 방위
-    b.add("box", "std", look.trim, x + 2.5, h + 0.55, z + 0.5, 0.18, 1.1, 0.18);
-    b.add("box", "std", look.trim, x - 2.5, h + 0.55, z + 0.5, 0.18, 1.1, 0.18);
-    b.add("box", "std", look.sign, x, h + 1.45, z + 0.5, 6.6, 1.5, 0.22, yaw);
-    b.add("box", lit, night ? "#FFF1D6" : PALETTE.white, x + 0.08, h + 1.45, z + 0.58, 6.0, 0.95, 0.04, yaw);
-    for (let k = 0; k < (rv.tier || 1); k++) b.add("ball", "glow", "#FFE3A8", x - 2.4 + k * 0.7, h + 2.45, z + 0.5, 0.28, 0.28, 0.28);
-    if (rv.tier >= 3) b.add("box", "glow", "#FFE3A8", x, h + 0.25, z, 3, 0.3, 0.2);
-    // 행사 중: 풍선 + 배너 (가격 전쟁 = 붉은 배너, 경품 = 풍선 기둥, 개업 할인 = 화환)
+    addCharacter(
+      b,
+      RIVAL_CLERK_LOOKS[lvIdx],
+      RIVAL_X + RIVAL_CLERK_SPOT.dx,
+      RIVAL_Z + RIVAL_CLERK_SPOT.dz,
+      RIVAL_CLERK_SPOT.yaw,
+      "idle",
+      t + 1.2,
+      RIVAL_CLERK_OPT,
+    );
     const promo = rv.promo && rv.promo.until >= day ? rv.promo.kind : null;
-    if (promo === "pricewar") b.add("box", "std", "#F28B80", x, 2.6, front - 0.12, w - 2, 0.5, 0.04);
-    if (promo === "event" || promo === "opening") {
-      for (const side of [-1, 1]) {
-        const bx = x + side * (w / 2 + 0.6);
-        b.add("cyl", "std", PALETTE.white, bx, 1.2, front, 0.05, 2.4, 0.05);
-        for (let k = 0; k < 3; k++) b.add("ball", "plush", [PALETTE.pink, PALETTE.butter, PALETTE.mint][k], bx + (k - 1) * 0.3, 2.6 + (k % 2) * 0.3, front, 0.42, 0.5, 0.42);
+    if (promo !== "mishap") {
+      const visCount = promo === "event" || promo === "opening" || promo === "pricewar" || promo === "tourney" ? 2 : 1;
+      for (let k = 0; k < visCount; k++) {
+        const sp = RIVAL_VISITOR_SPOTS[k];
+        addCharacter(
+          b,
+          RIVAL_PATRON_LOOKS[(7 + k * 2 + lvIdx) % RIVAL_PATRON_LOOKS.length],
+          RIVAL_X + sp.dx,
+          RIVAL_Z + sp.dz,
+          sp.yaw,
+          "idle",
+          t + 2.4 + k * 1.1,
+          RIVAL_VISITOR_OPTS[k],
+        );
       }
     }
   }
@@ -4622,7 +4697,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     for (let i = 0; i < ZONES.length; i++) floorKey += `,${fl?.[ZONES[i].id] || ""}`;
     const rv = state.rival;
     const rivalPromo = rv?.promo && rv.promo.until >= (state.day || 1) ? rv.promo.kind : "";
-    const rivalKey = rv && !rv.disabled ? `${rv.status}${rv.level}${rv.tier}${rivalPromo}` : "";
+    const rivalKey = rv && !rv.disabled ? `${rv.status}|${rv.level}|${rv.tier}|${rv.style || ""}|${rivalPromo}` : "";
     // 길 건너 경쟁점이 생기면 그쪽까지 팬할 수 있게 카메라 범위를 넓힌다 (기본 화면 맞춤은 매장 기준 유지)
     setFrontZ(floor === 1 && rv && !rv.disabled && rv.status !== "none" ? RIVAL_Z + 4 : 18);
     if (floor === 1) {
@@ -4788,6 +4863,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
 
       streetLife(b, t, phase === "night" || blackout);
+      rivalLife(b, state.rival, t, state.day || 1);
       (state.customers || []).forEach((c, idx) => {
         const look = lookForAvatar(c.avatar, "customer");
         const pick = { kind: "npc", data: c };
@@ -4946,7 +5022,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
           : ri.status === "announced" ? `<span>길 건너 · ${esc(ri.name)}</span><em>공사 중 D-${ri.daysToOpen}</em>`
           : `<span>길 건너 · ${esc(ri.name)}</span><em>내 점유율 ${Math.round(ri.share * 100)}%</em>`;
       }
-      if (rivalHtml) badge("rival", "tv3-label is-rival", rivalHtml, RIVAL_X, 6.4, RIVAL_Z - 3, { click: { kind: "rival" } });
+      if (rivalHtml) {
+        const rvSignY = 6.35 + Math.min(2, Math.max(0, (rv?.level || 1) - 1)) * 0.32;
+        badge("rival", "tv3-label is-rival", rivalHtml, RIVAL_X, rvSignY, RIVAL_Z - 2.52, { click: RIVAL_PICK });
+      }
       // 구역 구매 카드는 영업 준비·마감 때만 (사용자 제보 12-06: 영업 중 서빙하다 잘못 눌러 돈이 나감)
       for (const zone of state.dayPhase === "open" ? [] : ZONES) {
         if (unlockedSet.has(zone.id)) continue;
