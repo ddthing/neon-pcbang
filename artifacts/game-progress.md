@@ -2,6 +2,12 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
 
+**▶ 12-07 클로드: 축 1 등급 가구 판매 연결 (브랜치 `claude/clever-hawking-kgk5hc`, 제미나이 d86138f 병합)**
+- `tycoon-engine.mjs` `FURNITURE_CATALOG` 끝에 `RANK_FURNITURE_ITEMS` 20종을 합침 (가격 = `suggestedCost`, 데코 = `decor`, `reqRankTier` = 등급 단계). `shopRankTier(state)` 새로 내보냄. `isFurnitureUnlocked`가 지금 등급 단계 < `reqRankTier`면 잠금 → `placeFurniture`는 `reason: "locked"`.
+- 건설 탭: 잠긴 등급 가구는 숨기지 않고 흐린 카드 + 「가게 등급 「X」에서 열려요」 비활성 버튼. 카테고리 칩은 「데코」. 저장 스키마 변경 없음(배치 가구는 기존 `placedFurniture`).
+- 상위 구역 2종(`streaming_studio`·`esports_arena`)은 **미연결 — 사용자 결정 대기**: 1층은 6구역으로 꽉 찼고 2층은 놀이시설 전용이라, 좌석이 있는 구역을 넣으려면 층별 손님 이동·좌석 시스템이 새로 필요(대수술). 3D 모델·바닥 팔레트는 렌더러에 들어가 있어 `ZONES`에 같은 id로 넣으면 바로 그려진다.
+- 테스트 `tests/tycoon-rank-furniture.test.mjs` 추가, `tycoon-rank-art.test.mjs` 충돌 검사를 기본 가구 기준으로 조정. 전체 427/427.
+
 **▶ 12-07 제미나이: 컨텐츠 확장 축 1 — 가게 등급 5단계 전용 가구(20종)·상위 구역(2종) 3D 모델 (브랜치 `feat/gemini-content-art`)**
 - 새 모듈 `public/tycoon-rank-art.mjs` (NDS Soft Low-Poly Plushie 매트 셰이더 톤, Three.js 직접 참조 금지 · `Batch.add()` 순수 헬퍼).
 - 등급별 전용 가구 세트 5종 × 4점 = 20종 (`rk_<rankId>_*`, 기존 `FURNITURE_CATALOG`와 무충돌): `rank_alley`(골목길 레트로), `rank_town`(동네 아지트 우드), `rank_hotspot`(명소 포토스팟), `rank_landmark`(지역 대표 크리에이터), `rank_national`(전국구 플래그십 아레나).

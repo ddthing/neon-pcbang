@@ -61,7 +61,8 @@ test("rank furniture sets cover all 5 SHOP_RANKS with 4 unique non-colliding ite
   assert.equal(RANK_FURNITURE_ITEMS.length, 20);
   assert.equal(RANK_FURNITURE_BY_ID.size, 20);
 
-  const catalogIds = new Set(FURNITURE_CATALOG.map((f) => f.id));
+  // 엔진 카탈로그에 합쳐진 뒤(클로드 연결)에는 기본 가구와만 겹치지 않으면 된다
+  const catalogIds = new Set(FURNITURE_CATALOG.filter((f) => f.reqRankTier == null).map((f) => f.id));
   const seenIds = new Set();
 
   RANK_FURNITURE_SETS.forEach((set, idx) => {

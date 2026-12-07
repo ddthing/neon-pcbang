@@ -7,8 +7,9 @@ import {
 } from "./tycoon-economy.mjs";
 export { cogsRate };
 import {
-  freshMeta, ensureMeta, hasPerk, evaluateAchievements, evaluateShopRank, shopRankBonus,
+  freshMeta, ensureMeta, hasPerk, evaluateAchievements, evaluateShopRank, shopRankBonus, shopRankDef,
 } from "./tycoon-achievements.mjs";
+import { RANK_FURNITURE_ITEMS } from "./tycoon-rank-art.mjs";
 import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity } from "./tycoon-quests.mjs";
 import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
 import {
@@ -235,11 +236,23 @@ export const FURNITURE_CATALOG = [
   { id: "figure_case", name: "피규어 진열장", category: "prop", cost: 260, decor: 22, w: 1, h: 2, radiusTiles: 4, stats: ["반경 4칸", "게이머 만족 +6"], desc: "주변 학생·게이머 손님 만족도 +6" },
   { id: "cat_tower", name: "상주 고양이·캣타워", category: "prop", cost: 300, decor: 26, w: 2, h: 2, radiusTiles: 5, stats: ["반경 5칸", "만족 +3", "팁 +8%"], desc: "주변 만족도 +3 · 팁 확률 +8%" },
   { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "현재 계절 모습으로 바뀌며 제철 데코 +10" },
+  // ── 가게 등급 전용 세트 (3D 원본 tycoon-rank-art.mjs · 해당 등급에 오르면 판매) ──
+  ...RANK_FURNITURE_ITEMS.map((it) => ({
+    id: it.id, name: it.name, category: it.category, cost: it.suggestedCost, decor: it.decor, w: it.w, h: it.h,
+    reqRankTier: it.rankTier, rankId: it.rankId, setId: it.setId, setName: it.setName,
+    stats: [it.setName], desc: it.desc,
+  })),
 ];
+
+/** 지금 가게 등급 단계 (골목 0 ~ 전국구 4) */
+export function shopRankTier(state) {
+  return shopRankDef(state?.meta?.shopRank?.id).tier || 0;
+}
 
 export function isFurnitureUnlocked(state, itemOrId) {
   const def = typeof itemOrId === "string" ? FURNITURE_CATALOG.find((f) => f.id === itemOrId) : itemOrId;
   if (!def) return false;
+  if (def.reqRankTier != null && shopRankTier(state) < def.reqRankTier) return false;
   return !def.reward || Boolean(state.meta?.unlocks?.furniture?.includes(def.id));
 }
 

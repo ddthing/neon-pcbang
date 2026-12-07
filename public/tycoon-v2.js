@@ -2275,7 +2275,7 @@ function initTycoonV2() {
     partition2: "facility", white_noise: "facility", charger_station: "facility", air_purifier: "facility", self_ramen: "facility", vending: "facility",
     plant_pot: "decor", floor_lamp: "decor", garland_set: "decor", neon_sign: "decor", season_prop: "decor", golden_ladle: "decor",
   };
-  function furnitureCategory(def) { return FURN_CAT[def.id] || (def.category === "rug" ? "decor" : "furniture"); }
+  function furnitureCategory(def) { return FURN_CAT[def.id] || (def.reqRankTier != null || def.category === "rug" ? "decor" : "furniture"); }
   const BUILD_CAT_KEY = "tv2.buildCategory";
   let buildCategory = (() => { try { const v = localStorage.getItem(BUILD_CAT_KEY); return BUILD_CATS.some(([id]) => id === v) ? v : "all"; } catch { return "all"; } })();
   function setBuildCategory(id) {
@@ -2465,7 +2465,12 @@ function initTycoonV2() {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn is-pink";
-        if (!unlockedItem) {
+        if (!unlockedItem && item.reqRankTier != null) {
+          const rk = SHOP_RANKS.find((r) => r.tier === item.reqRankTier);
+          btn.textContent = `가게 등급 「${rk?.name || "상위"}」에서 열려요`;
+          btn.disabled = true;
+          card.classList.add("tv2-rank-locked");
+        } else if (!unlockedItem) {
           const src = ACHIEVEMENTS.find((a) => a.reward?.id === item.id || a.reward?.also?.id === item.id);
           btn.textContent = src ? `업적 보상 · ${src.cat === "hidden" ? "???" : src.title}` : "업적 보상";
           btn.disabled = true;
