@@ -26,6 +26,10 @@ import {
   RANK_FLOOR_ZONES, RANK_FLOOR_BY_ID, TOURNAMENT_EVERY, canBuildRankZone, buildRankZone, isRankZoneBuilt, isRankZoneActive,
   isRankFloorOpen, isTournamentDay, rankFloorSpawnMult, rankExpandInfo, expandRankZone, rankSeatCount, standSeatCount,
 } from "./tycoon-rank-floor.mjs";
+import {
+  ESPORTS, ensureEsports, isEsportsOpen, canFoundTeam, foundTeam, canRecruit, recruit, recruitCost, releasePlayer,
+  esportsDailySalary, playerSalary, teamPower, winChance, daysToMatch, esportsSpawnMult,
+} from "./tycoon-esports.mjs";
 import { josa } from "./tycoon-ko.mjs";
 import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
@@ -3181,6 +3185,7 @@ function initTycoonV2() {
       renderMarketingOps(body);
       renderPricingOps(body);
       renderRivalCard(body);
+      renderEsportsCard(body);
       body.append(mk("h3", "tv2-section-title", "오늘의 장부"), grid);
       renderTrendChart(body);
       body.append(histTitle, histBox, actionRow, loanInfo);
@@ -4274,6 +4279,89 @@ function initTycoonV2() {
         infoNote("rival-share", "", "점유율은 평점 × 요금 × PC 사양으로 정해져요. 평점·PC·요금으로 안 밀리면 홍보 캠페인으로 며칠 몰아붙이세요 (경쟁점 레벨이 높을수록 비싸요).", { cls: "tv2-brief-note" }));
     }
     body.append(card);
+  }
+
+  /** 경영 탭: e스포츠 상주 팀 (지역 대표부터 창단, 7일마다 리그 경기) */
+  let esportsReleaseArm = null;
+  function renderEsportsCard(body) {
+    body.append(mk("h3", "tv2-section-title", "e스포츠 상주 팀"));
+    const card = mk("div", "tv2-item-card tv2-brief tv2-esports-card");
+    body.append(card);
+    if (!isEsportsOpen(state)) {
+      card.append(mk("p", null, "가게 등급이 「지역 대표」가 되면 우리 가게 e스포츠 팀을 만들 수 있어요. 선수를 키워 리그에서 이기면 상금과 우승 배너(손님 증가)를 받아요."));
+      return;
+    }
+    const e = ensureEsports(state);
+    if (!e.founded) {
+      card.append(mk("p", null, `선수 ${ESPORTS.roster}명으로 팀을 꾸려 7일마다 리그 경기를 치러요. 시즌(${ESPORTS.season}경기)마다 3승이면 승격, 1승 이하면 강등. 프로 리그에서 3승 이상이면 우승 배너가 걸리고 1층 손님이 늘어요.`));
+      const can = canFoundTeam(state);
+      const b = mk("button", "tv2-btn tv2-cta", `팀 창단 (−${fmtG(ESPORTS.foundCost)})`);
+      b.type = "button";
+      b.disabled = !can.ok;
+      if (can.reason === "gold") b.title = "골드가 부족해요";
+      b.addEventListener("click", () => { const r = foundTeam(state); if (r.ok) { flushEvents(); playChime("level"); persistLocalSave(state); } after(r.ok); });
+      card.append(b);
+      return;
+    }
+    const tier = ESPORTS.tiers[e.tier];
+    const head = mk("div", "tv2-item-head");
+    head.append(mk("span", null, `${e.name} · ${tier.name}`), mk("span", null, `시즌 ${e.season.no} · ${e.season.wins}승 ${e.season.played - e.season.wins}패`));
+    card.append(head);
+    const chips = mk("div", "tv2-stat-row");
+    const power = teamPower(state);
+    const dtm = daysToMatch(state);
+    chips.append(
+      mk("span", "tv2-stat-chip", `선수 ${e.players.length}/${ESPORTS.roster}`),
+      mk("span", "tv2-stat-chip", power > 0 ? `전력 ${Math.round(power)} · 상대 약 ${tier.opp}` : "전력 —"),
+      mk("span", "tv2-stat-chip", `연봉 ${fmtG(esportsDailySalary(state))}/일`),
+      mk("span", "tv2-stat-chip", `우승 배너 ${e.banners}`),
+    );
+    card.append(chips);
+    const winPct = power > 0 ? Math.round(winChance(power, tier.opp) * 100) : 0;
+    card.append(mk("p", null, `${dtm === 0 ? "오늘 마감 때" : `${dtm}일 뒤`} 리그 경기 · 상금 ${fmtG(tier.prize)}${power > 0 ? ` · 한 판 이길 확률 약 ${winPct}%` : ` · 선수 ${ESPORTS.roster}명이 안 되면 부전패예요`}`));
+    const last = e.history.at(-1);
+    if (last) card.append(mk("p", null, `지난 경기: ${last.forfeit ? "부전패" : `${last.opp}에 ${last.w}:${last.l} ${last.win ? `승리 (+${fmtG(last.prize)})` : "패배"}`}${last.seasonEnd ? ` · ${last.seasonEnd}` : ""}`));
+    const spawn = Math.round((esportsSpawnMult(state) - 1) * 100);
+    const syn = [];
+    if (spawn > 0) syn.push(`1층 손님 +${spawn}%`);
+    syn.push(isRankZoneBuilt(state, "esports_arena") ? `아레나 홈경기 (전력 +${ESPORTS.home.power}, 상금 ×${ESPORTS.home.prize})` : "아레나를 지으면 홈경기 (전력·상금 보너스)");
+    syn.push(isRankZoneBuilt(state, "streaming_studio") ? `스튜디오 중계 (훈련 +${Math.round((ESPORTS.broadcast.train - 1) * 100)}%)` : "스튜디오를 지으면 중계 (훈련 속도 보너스)");
+    card.append(mk("p", "tv2-brief-note", syn.join(" · ")));
+    // 선수 명단
+    const list = mk("div", "tv2-esports-roster");
+    for (const p of e.players) {
+      const row = mk("div", "tv2-esports-player");
+      row.append(mk("span", null, `${p.name} · ${ESPORTS.origin[p.origin].label}`), mk("span", null, `실력 ${Math.round(p.skill)}/${Math.round(p.potential)} · 연봉 ${playerSalary(p)}G`));
+      const armed = esportsReleaseArm?.id === p.id && performance.now() - esportsReleaseArm.at < 4000;
+      const rb = mk("button", "tv2-chip", armed ? "한 번 더 누르면 방출" : "방출");
+      rb.type = "button";
+      rb.addEventListener("click", () => {
+        if (esportsReleaseArm?.id === p.id && performance.now() - esportsReleaseArm.at < 4000) { esportsReleaseArm = null; releasePlayer(state, p.id); persistLocalSave(state); after(true); return; }
+        esportsReleaseArm = { id: p.id, at: performance.now() };
+        after(true);
+      });
+      row.append(rb);
+      list.append(row);
+    }
+    if (e.players.length) card.append(list);
+    // 영입: 손님 숨은 재능 · 돈 스카우트 · 유스
+    if (e.players.length < ESPORTS.roster) {
+      const rec = mk("div", "tv2-esports-recruit");
+      const add = (kind, label, id = null) => {
+        const chk = canRecruit(state, kind, id);
+        const b = mk("button", "tv2-btn", `${label} (−${fmtG(recruitCost(state, kind))})`);
+        b.type = "button";
+        b.disabled = !chk.ok;
+        if (chk.reason === "gold") b.title = "골드가 부족해요";
+        b.addEventListener("click", () => { const r = recruit(state, kind, id); if (r.ok) { flushEvents(); playChime("coin"); persistLocalSave(state); } after(r.ok); });
+        rec.append(b);
+      };
+      for (const t of e.talents.filter((x) => x.until >= state.day)) add("talent", `단골 ${t.name} 영입 · 실력 ${Math.round(t.skill)}/${Math.round(t.potential)} · ${Math.max(0, t.until - state.day) + 1}일`, t.id);
+      add("scout", "스카우트 (실력 높음)");
+      add("youth", "유스 (싸고 잘 큼)");
+      card.append(rec);
+    }
+    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 손님 중에 가끔 숨은 재능이 나타나요(3일 안에 영입). 연봉은 정산서 인건비에 들어가요.", { cls: "tv2-brief-note" }));
   }
 
   /** 배치 탭 구역 카드: 전용석 지정 */

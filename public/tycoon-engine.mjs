@@ -42,6 +42,7 @@ import {
   upgradeFloor2Facility, switchFloor, collectFloor2Revenue, stepFloor2,
 } from "./tycoon-floors.mjs";
 import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen } from "./tycoon-rank-floor.mjs";
+import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup } from "./tycoon-esports.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility,
@@ -481,6 +482,7 @@ export const TOWN_CHARACTERS = [
   { id: "town:doyun", name: "도윤", role: "생쥐 복학생", persona: "budget_student", avatar: "401a01", lines: ["시험 기간이라 과제하러 매일 와요", "여기 키보드 타건감이 쫀득하네요"] },
   { id: "town:seoa", name: "서아", role: "고양이 스트리머", persona: "party_snacker", avatar: "125d27", lines: ["오늘 방송 텐션 미쳤다!", "아일랜드 구역 모니터 색감 찰떡이에요"] },
 ];
+setTownLookup((id) => TOWN_CHARACTERS.find((t) => t.id === id) || null);
 
 const SEAT_MAP = new Map();
 for (const z of ZONES) {
@@ -636,6 +638,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     snack: freshSnack(),
     event: null,
     eventsMeta: freshEventsMeta(),
+    esports: freshEsports(),
     noiseAcc: 0,
     // Phase C: 수동 정산 → 키오스크 자동화, 정전, 2층 복합 놀이공간
     upgrades: { autoKiosk: false },
@@ -2364,7 +2367,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     }
     // 유입 간격 = 기본 간격 ÷ (시간대 × 상권 배율). 점심·하교·퇴근에 몰리고 오전·심야 전은 한산하다
     const base = BALANCE.spawn.offPeak / Math.max(0.2, partRate(state));
-    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state));
+    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state) * esportsSpawnMult(state));
     state.spawnCooldown = Math.max(BALANCE.spawn.min, base - managerLv * BALANCE.spawn.managerCutPerLv) / Math.max(0.2, rate);
   }
 
@@ -2768,6 +2771,7 @@ export function closeShop(state) {
     collectFloor2Revenue(state, { bonus: false });
   }
   closeRankFloor(state);
+  closeEsportsDay(state); // e스포츠 팀: 훈련·손님 재능·대회 날 리그 경기
   if (state.boss) {
     state.boss.task = null;
     state.boss.carryingRecipeId = null;

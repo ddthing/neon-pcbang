@@ -3239,3 +3239,11 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-fb-submit { width: 100%; min-height: 40px; font-weight: 700; }
 .tv2-trend-legend .is-rev::before { background: var(--ink-primary); opacity: 0.72; }
 .tv2-trend-legend .is-loss::before { background: var(--hud-bad); }
+
+/* e스포츠 상주 팀 카드 (경영 탭) */
+.tv2-esports-roster { display: grid; gap: 4px; margin: 4px 0; min-width: 0; }
+.tv2-esports-player { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px; border-radius: 10px; background: rgba(35, 33, 31, 0.04); min-width: 0; }
+.tv2-esports-player > span:first-child { font-weight: 600; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.tv2-esports-player > span:nth-child(2) { font-size: 12px; opacity: 0.75; }
+.tv2-esports-recruit { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; min-width: 0; }
+.tv2-esports-recruit .tv2-btn { flex: 1 1 160px; min-width: 0; white-space: normal; }

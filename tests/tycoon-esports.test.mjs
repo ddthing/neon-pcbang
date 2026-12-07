@@ -1,0 +1,119 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCleanState, completeDay } from "../public/tycoon-engine.mjs";
+import {
+  ESPORTS, ensureEsports, isEsportsOpen, canFoundTeam, foundTeam, canRecruit, recruit, releasePlayer,
+  esportsDailySalary, teamPower, closeEsportsDay, isLeagueDay, esportsSpawnMult, winChance,
+} from "../public/tycoon-esports.mjs";
+import { computeFixedCosts } from "../public/tycoon-economy.mjs";
+import { migrateSave, serializeSave } from "../public/tycoon-save.mjs";
+
+const rank = (s, id) => { s.meta.shopRank = { id, reached: { [id]: s.day || 1 } }; };
+let seed = 1;
+const rng = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const fixed = (v) => () => v;
+
+const teamOf5 = () => {
+  const s = createCleanState();
+  s.gold = 50_000;
+  rank(s, "landmark");
+  foundTeam(s, rng);
+  for (let i = 0; i < 5; i++) recruit(s, i < 2 ? "youth" : "scout", null, rng);
+  return s;
+};
+
+test("e스포츠: 지역 대표부터 창단, 선수는 5명까지, 영입·방출", () => {
+  const s = createCleanState();
+  s.gold = 50_000;
+  rank(s, "hotspot");
+  assert.equal(isEsportsOpen(s), false);
+  assert.equal(canFoundTeam(s).reason, "rank");
+  rank(s, "landmark");
+  const g0 = s.gold;
+  assert.equal(foundTeam(s, rng).ok, true);
+  assert.equal(s.gold, g0 - ESPORTS.foundCost);
+  assert.equal(canFoundTeam(s).reason, "already");
+  for (let i = 0; i < 5; i++) assert.equal(recruit(s, "youth", null, rng).ok, true);
+  assert.equal(canRecruit(s, "scout").reason, "full");
+  const id = s.esports.players[0].id;
+  assert.equal(releasePlayer(s, id).ok, true);
+  assert.equal(s.esports.players.length, 4);
+  assert.equal(teamPower(s), 0, "5명이 안 되면 전력 0 (부전패)");
+});
+
+test("e스포츠: 연봉은 정산 인건비에 잡히고, 매일 훈련으로 잠재력까지 자란다", () => {
+  const s = teamOf5();
+  s.econ.openDay = 1; s.day = 3;
+  const sal = esportsDailySalary(s);
+  assert.ok(sal > 0);
+  const withTeam = computeFixedCosts(s).wage;
+  s.esports.founded = false;
+  assert.equal(Math.round(withTeam - computeFixedCosts(s).wage), Math.round(sal * computeFixedCosts(s).grace.fixed) || sal);
+  s.esports.founded = true;
+  const before = s.esports.players.map((p) => p.skill);
+  s.day = 4;
+  closeEsportsDay(s, fixed(0.99));
+  closeEsportsDay(s, fixed(0.99)); // 같은 날 두 번 불러도 한 번만
+  s.esports.players.forEach((p, i) => {
+    assert.ok(p.skill > before[i] && p.skill <= p.potential);
+  });
+  const once = s.esports.players.map((p) => p.skill);
+  for (let d = 5; d < 200; d++) { s.day = d; closeEsportsDay(s, fixed(0.99)); }
+  s.esports.players.forEach((p, i) => assert.ok(p.skill >= once[i] && p.skill <= p.potential + 1e-9));
+});
+
+test("e스포츠: 7일마다 리그 경기, 4경기 시즌 성적으로 승강·프로 우승 배너", () => {
+  const s = teamOf5();
+  s.day = 7;
+  assert.equal(isLeagueDay(s), true);
+  for (const p of s.esports.players) { p.skill = 99; p.potential = 99; }
+  const gold = s.gold;
+  const rec = closeEsportsDay(s, fixed(0.01));
+  assert.equal(rec.win, true);
+  assert.equal(rec.w, 2);
+  assert.ok(s.gold > gold, "상금");
+  assert.ok(esportsSpawnMult(s) === 1, "이긴 당일은 아직");
+  s.day = 8;
+  assert.ok(esportsSpawnMult(s) > 1.04, "이긴 다음 날 손님 +5%");
+  // 한 시즌 전승 → 세미프로 승격 (배너는 프로에서만)
+  for (const d of [14, 21, 28]) { s.day = d; closeEsportsDay(s, fixed(0.01)); }
+  assert.equal(s.esports.tier, 1);
+  assert.equal(s.esports.banners, 0);
+  for (const d of [35, 42, 49, 56]) { s.day = d; closeEsportsDay(s, fixed(0.01)); }
+  assert.equal(s.esports.tier, 2);
+  for (const d of [63, 70, 77, 84]) { s.day = d; closeEsportsDay(s, fixed(0.01)); }
+  assert.equal(s.esports.banners, 1, "프로 리그 3승 이상 → 우승 배너");
+  // 전패 시즌 → 강등
+  for (const p of s.esports.players) p.skill = 1;
+  for (const d of [91, 98, 105, 112]) { s.day = d; closeEsportsDay(s, fixed(0.99)); }
+  assert.equal(s.esports.tier, 1);
+  assert.ok(winChance(80, 74) > 0.5 && winChance(60, 74) < 0.2);
+});
+
+test("e스포츠: 단골 중에 숨은 재능이 나타나 3일 안에 영입할 수 있다", () => {
+  const s = teamOf5();
+  releasePlayer(s, s.esports.players[0].id);
+  s.meta.unlocks.regulars = ["town:minji"];
+  s.day = 5;
+  closeEsportsDay(s, fixed(0.01));
+  assert.equal(s.esports.talents.length, 1);
+  assert.equal(s.esports.talents[0].name, "민지");
+  assert.equal(recruit(s, "talent", s.esports.talents[0].id, rng).ok, true);
+  assert.equal(s.esports.players.at(-1).origin, "talent");
+  assert.equal(s.esports.talents.length, 0);
+});
+
+test("e스포츠: 저장·불러오기에서 팀이 남고, 옛 저장도 빈 팀으로 채워진다", () => {
+  const s = teamOf5();
+  const back = migrateSave(JSON.parse(serializeSave(s))).state;
+  assert.equal(back.esports.founded, true);
+  assert.equal(back.esports.players.length, 5);
+  const old = JSON.parse(serializeSave(createCleanState()));
+  delete old.esports;
+  const m = migrateSave(old).state;
+  assert.equal(ensureEsports(m).founded, false);
+  // 정산 흐름에서도 깨지지 않는다
+  s.day = 7;
+  completeDay(s, { nextPhase: "prep" });
+  assert.equal(s.esports.history.length, 1);
+});
