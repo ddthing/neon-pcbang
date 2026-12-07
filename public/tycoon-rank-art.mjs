@@ -1090,13 +1090,13 @@ export const RANK_FLOOR_PROP_BY_ID = new Map(RANK_FLOOR_PROPS.map((p) => [p.id, 
 /**
  * 로컬 좌표 (lx, y, lz) 를 중심 (cx, cz) 기준 Y축 회전 ry(Three.js "YXZ") 로 변환해 emit 하는 헬퍼.
  */
-function makePropEmitter(b, cx, cz, ry = 0, pick = null) {
+function makePropEmitter(b, cx, cz, ry = 0, pick = null, baseY = 0) {
   const cos = Math.cos(ry);
   const sin = Math.sin(ry);
   const wx = (lx, lz) => cx + lx * cos + lz * sin;
   const wz = (lx, lz) => cz - lx * sin + lz * cos;
   const emit = (geo, mat, hex, lx, y, lz, sx, sy, sz, lry = 0, lrx = 0, lrz = 0) => {
-    b.add(geo, mat, hex, wx(lx, lz), y, wz(lx, lz), sx, sy, sz, ry + lry, lrx, lrz, pick);
+    b.add(geo, mat, hex, wx(lx, lz), baseY + y, wz(lx, lz), sx, sy, sz, ry + lry, lrx, lrz, pick);
   };
   const pbox = (hex, lx, lz, w, h, d, y0 = 0, lry = 0, mat = "std") => {
     emit("box", mat, hex, lx, y0 + h / 2, lz, w, h, d, lry, 0, 0);
@@ -1574,4 +1574,388 @@ export function drawRankFloorProp(b, id, cx, cz, ry = 0, opts = {}) {
       return false;
   }
 }
+
+// ── e스포츠 팀 장비 3종 (Lv.1~3) + 팀 우승 깃발·배너 3D 모델 ─────────────────
+export const TEAM_GEAR_CATALOG = [
+  {
+    id: "keyboard",
+    name: "키보드·마우스",
+    maxLevel: 3,
+    w: 0.96,
+    d: 0.46,
+    height: 0.2,
+    surface: "desk",
+    desc: "팀 컬러 데스크매트·커스텀 키보드·마우스 세트 (Lv.1~3)",
+  },
+  {
+    id: "headset",
+    name: "게이밍 헤드셋",
+    maxLevel: 3,
+    w: 0.44,
+    d: 0.44,
+    height: 0.72,
+    surface: "desk",
+    desc: "팀 컬러 게이밍 헤드셋과 전용 거치대 (Lv.1~3)",
+  },
+  {
+    id: "chair",
+    name: "게이밍 의자",
+    maxLevel: 3,
+    w: 1.05,
+    d: 1.05,
+    height: 1.52,
+    surface: "floor",
+    desc: "팀 컬러 프로 버킷 게이밍 체어 (Lv.1~3)",
+  },
+];
+
+export const TEAM_GEAR_BY_ID = new Map(TEAM_GEAR_CATALOG.map((g) => [g.id, g]));
+
+const DEFAULT_TEAM_COLOR = Object.freeze({ body: "#B9A6E0", sub: "#8F7BC0", trim: "#FFF3CF" });
+
+function normHex(hex, fallback) {
+  const s = String(hex || "").trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) && parseInt(s.slice(1), 16) > 0 ? s : fallback;
+}
+
+function normTeamColor(color) {
+  if (!color || typeof color !== "object") return DEFAULT_TEAM_COLOR;
+  return {
+    body: normHex(color.body, DEFAULT_TEAM_COLOR.body),
+    sub: normHex(color.sub, DEFAULT_TEAM_COLOR.sub),
+    trim: normHex(color.trim, DEFAULT_TEAM_COLOR.trim),
+  };
+}
+
+function isDarkHex(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return r * 0.299 + g * 0.587 + b * 0.114 < 130;
+}
+
+/**
+ * 3층 아레나 우리 팀 5석 책상 위·바닥 장비 모델 (gearId: keyboard / headset / chair, level: 1~3).
+ * ry=0 은 정면(+Z). 아레나 좌측 우리 팀(cx-3.1/+X 대면)은 책상 장비 ry=-Math.PI/2, 의자 ry=Math.PI/2 권장.
+ */
+export function drawTeamGear(
+  b,
+  gearId,
+  level,
+  cx,
+  cz,
+  ry = 0,
+  { color = null, night = false, y = 0, pick = null } = {},
+) {
+  const rawLv = Math.floor(Number(level) || 0);
+  if (rawLv < 1) return false;
+  const lv = Math.min(3, rawLv);
+  const C = RANK_PALETTE;
+  const tc = normTeamColor(color);
+  const baseY = Number.isFinite(Number(y)) ? Number(y) : 0;
+  const ledCol = isDarkHex(tc.trim) ? "#FFF3CF" : tc.trim;
+  const accentMat = night || lv >= 2 ? "glow" : "plush";
+  const { emit, pbox, pshade } = makePropEmitter(b, cx, cz, ry, pick, baseY);
+
+  switch (gearId) {
+    // ── ① 키보드·마우스 (책상 위 y=baseY 기준) ─────────────────────────────
+    case "keyboard": {
+      if (lv === 1) {
+        // Lv.1: 콤팩트 팀 매트 + 크림 텐키리스 키보드 + 둥근 마우스
+        pbox(tc.body, 0, 0.01, 0.88, 0.014, 0.4, 0, 0, "plush");
+        pbox(C.cream, -0.11, -0.02, 0.5, 0.036, 0.2, 0.014, 0, "std");
+        pbox(tc.sub, -0.31, -0.07, 0.05, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(C.white, -0.09, -0.07, 0.35, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(C.white, -0.11, -0.02, 0.44, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(C.white, -0.27, 0.03, 0.1, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(tc.trim, -0.11, 0.03, 0.18, 0.02, 0.038, 0.05, 0, "plush");
+        pbox(C.white, 0.05, 0.03, 0.1, 0.02, 0.038, 0.05, 0, "plush");
+        emit("ball", "plush", tc.body, 0.28, 0.042, 0.01, 0.11, 0.055, 0.17);
+        emit("box", "std", C.plum, 0.28, 0.068, -0.03, 0.022, 0.022, 0.035);
+        return true;
+      }
+
+      // Lv.2~3: 대형 풀매트 + 커스텀 프레임 키보드 + 손목 받침대 + 무선 프로 마우스 + 충전 독
+      if (lv >= 3) {
+        pbox(ledCol, 0, 0.01, 0.99, 0.01, 0.48, 0, 0, "glow");
+      }
+      pbox(tc.sub, 0, 0.01, 0.95, 0.014, 0.45, 0.002, 0, "plush");
+      pbox(tc.body, 0, 0.01, 0.89, 0.018, 0.39, 0.004, 0, "plush");
+      pbox(tc.trim, -0.39, 0.01, 0.045, 0.02, 0.39, 0.004, 0, "plush");
+
+      // 커스텀 키보드 본체 & 측면 발광 엣지 바
+      const kbBody = lv >= 3 ? C.plum : tc.sub;
+      pbox(kbBody, -0.11, -0.03, 0.54, 0.044, 0.22, 0.02, 0, "std");
+      if (lv >= 3) {
+        pbox(C.gold, -0.11, -0.03, 0.556, 0.018, 0.232, 0.026, 0, "plush");
+        pbox(ledCol, -0.11, -0.145, 0.52, 0.02, 0.02, 0.03, 0, "glow");
+      }
+      pbox(ledCol, -0.386, -0.03, 0.022, 0.026, 0.19, 0.028, 0, "glow");
+      pbox(ledCol, 0.166, -0.03, 0.022, 0.026, 0.19, 0.028, 0, "glow");
+
+      // 키캡 & WASD/스페이스 포인트
+      pbox(tc.trim, -0.32, -0.085, 0.048, 0.024, 0.04, 0.064, 0, "plush");
+      pbox(C.white, -0.08, -0.085, 0.39, 0.024, 0.04, 0.064, 0, "plush");
+      pbox(C.white, -0.33, -0.03, 0.035, 0.024, 0.044, 0.064, 0, "plush");
+      pbox(tc.trim, -0.25, -0.03, 0.095, 0.026, 0.046, 0.064, 0, "plush");
+      pbox(C.white, -0.03, -0.03, 0.3, 0.024, 0.044, 0.064, 0, "plush");
+      pbox(C.white, -0.29, 0.025, 0.12, 0.024, 0.04, 0.064, 0, "plush");
+      pbox(tc.trim, -0.11, 0.025, 0.19, 0.026, 0.042, 0.064, 0, "plush");
+      pbox(C.white, 0.07, 0.025, 0.12, 0.024, 0.04, 0.064, 0, "plush");
+
+      // 폭신한 손목 받침대
+      emit("pill", "plush", tc.sub, -0.11, 0.04, 0.135, 0.085, 0.48, 0.085, 0, 0, Math.PI / 2);
+
+      // 무선 프로 마우스 & 충전 독
+      emit("ball", "plush", tc.body, 0.29, 0.052, 0.05, 0.125, 0.06, 0.185);
+      emit("box", "glow", ledCol, 0.29, 0.078, 0.085, 0.034, 0.014, 0.045);
+      emit("box", "std", C.plum, 0.29, 0.08, 0.0, 0.024, 0.022, 0.036);
+      pbox(C.plum, 0.29, -0.13, 0.1, 0.042, 0.085, 0.02, 0, "std");
+      pbox(ledCol, 0.29, -0.095, 0.07, 0.014, 0.02, 0.026, 0, "glow");
+
+      if (lv >= 3) {
+        // Lv.3 전용: 손목받침 황금 별 배지 + 코일 항공 케이블 + 미니 매크로 패드 + 독 후광 링
+        emit("star", "glow", C.butter, -0.11, 0.07, 0.135, 0.06, 0.06, 0.025);
+        for (let i = 0; i < 4; i++) {
+          emit("cyl", "plush", tc.trim, -0.21 + i * 0.04, 0.04, -0.185, 0.028, 0.034, 0.028, 0, 0, Math.PI / 2);
+        }
+        emit("cyl", "std", C.gold, -0.02, 0.04, -0.185, 0.034, 0.08, 0.034, 0, 0, Math.PI / 2);
+        pbox(C.plum, -0.425, 0.02, 0.09, 0.04, 0.145, 0.02, 0, "std");
+        const macCols = [C.pink, C.butter, C.mint, C.sky];
+        for (let i = 0; i < 4; i++) {
+          const mx = -0.445 + (i % 2) * 0.04;
+          const mz = -0.015 + Math.floor(i / 2) * 0.055;
+          pbox(macCols[i], mx, mz, 0.028, 0.02, 0.032, 0.06, 0, "glow");
+        }
+        emit("ring", "glow", ledCol, 0.29, 0.03, -0.13, 0.14, 0.14, 0.08, 0, Math.PI / 2);
+      }
+      return true;
+    }
+
+    // ── ② 게이밍 헤드셋 거치대 (책상 위 y=baseY 기준) ──────────────────────
+    case "headset": {
+      if (lv === 1) {
+        // Lv.1: 원형 받침 + 폴 + 기본 봉제 헤드셋
+        emit("disc", "std", tc.sub, 0, 0.025, 0, 0.28, 0.05, 0.28);
+        emit("cyl", "std", C.plum, 0, 0.28, -0.05, 0.042, 0.48, 0.042);
+        pbox(C.plum, 0, 0, 0.1, 0.04, 0.13, 0.5, 0, "std");
+        emit("arch", "plush", tc.body, 0, 0.41, 0.02, 0.32, 0.32, 0.34);
+        emit("arch", "plush", tc.trim, 0, 0.402, 0.02, 0.27, 0.27, 0.24);
+        for (const sx of [-1, 1]) {
+          emit("cyl", "plush", tc.body, sx * 0.16, 0.34, 0.02, 0.14, 0.072, 0.14, 0, 0, Math.PI / 2);
+          emit("cyl", "plush", C.cream, sx * 0.125, 0.34, 0.02, 0.12, 0.036, 0.12, 0, 0, Math.PI / 2);
+        }
+        emit("cyl", "std", C.plum, -0.16, 0.29, 0.085, 0.02, 0.14, 0.02, 0, 0.85, 0.2);
+        emit("ball", "plush", C.plum, -0.12, 0.26, 0.14, 0.04, 0.04, 0.04);
+        return true;
+      }
+
+      // Lv.2~3: 발광 RGB 스탠드 받침 + 이중 패드 헤드셋 + 발광 이어컵 링
+      const baseD = lv >= 3 ? 0.38 : 0.34;
+      emit("disc", "std", C.plum, 0, 0.026, 0, baseD, 0.052, baseD);
+      emit("ring", "glow", ledCol, 0, 0.054, 0, baseD - 0.02, baseD - 0.02, 0.18, 0, Math.PI / 2);
+      if (lv >= 3) {
+        emit("disc", "plush", C.gold, 0, 0.066, 0, 0.26, 0.03, 0.26);
+        for (const sx of [-0.11, 0.11]) {
+          emit("cyl", "std", C.gold, sx, 0.068, 0.11, 0.042, 0.034, 0.042);
+        }
+      }
+
+      // 스탠드 기둥 & 행거
+      emit("cyl", "std", C.plum, 0, 0.31, -0.055, 0.048, 0.52, 0.048);
+      emit("box", "plush", tc.sub, 0, 0.32, -0.055, 0.075, 0.36, 0.06);
+      pbox(tc.body, 0, -0.005, 0.12, 0.048, 0.14, 0.545, 0, "plush");
+
+      if (lv >= 3) {
+        // Lv.3: 투명 라이트 가이드 판 + 발광 스파인 + 상단 별 크라운
+        emit("box", "glass", "#DFF6FF", 0, 0.355, -0.078, 0.17, 0.59, 0.028);
+        emit("box", "glow", ledCol, 0, 0.355, -0.068, 0.032, 0.54, 0.024);
+        emit("cyl", "plush", C.gold, 0, 0.625, -0.068, 0.065, 0.055, 0.065);
+        emit("star", "glow", C.butter, 0, 0.68, -0.065, 0.125, 0.125, 0.05);
+      }
+
+      // 헤드셋 본체 & 발광 링 이어컵
+      emit("arch", "plush", tc.body, 0, 0.43, 0.02, 0.34, 0.34, 0.38);
+      emit("arch", "plush", tc.sub, 0, 0.436, 0.02, 0.36, 0.36, 0.22);
+      emit("arch", "plush", tc.trim, 0, 0.42, 0.02, 0.28, 0.28, 0.24);
+      for (const sx of [-1, 1]) {
+        const ex = sx * 0.175;
+        emit("cyl", "plush", lv >= 3 ? C.gold : tc.sub, ex, 0.35, 0.02, 0.155, 0.05, 0.155, 0, 0, Math.PI / 2);
+        emit("cyl", "plush", tc.body, sx * 0.165, 0.35, 0.02, 0.15, 0.078, 0.15, 0, 0, Math.PI / 2);
+        emit("cyl", "plush", C.cream, sx * 0.125, 0.35, 0.02, 0.13, 0.04, 0.13, 0, 0, Math.PI / 2);
+        emit("ring", "glow", ledCol, sx * 0.205, 0.35, 0.02, 0.12, 0.12, 0.08, Math.PI / 2, 0, 0);
+        if (lv >= 3) {
+          emit("ring", "glow", C.butter, sx * 0.212, 0.35, 0.02, 0.065, 0.065, 0.06, Math.PI / 2, 0, 0);
+          emit("earCat", "plush", tc.trim, sx * 0.105, 0.61, 0.02, 0.088, 0.105, 0.065, 0, 0, -sx * 0.28);
+        }
+      }
+      // 발광 붐 마이크
+      emit("cyl", "std", C.plum, -0.175, 0.295, 0.09, 0.022, 0.15, 0.022, 0, 0.85, 0.2);
+      emit("ball", "glow", ledCol, -0.13, 0.26, 0.15, 0.044, 0.044, 0.044);
+      return true;
+    }
+
+    // ── ③ 게이밍 의자 (바닥 y=baseY 기준, 정면 +Z) ──────────────────────────
+    case "chair": {
+      pshade(0, 0, 1.02, 1.02);
+      if (lv >= 3) {
+        emit("disc", "plush", tc.body, 0, 0.015, 0, 1.04, 0.024, 1.04);
+      }
+
+      // 5발 별 휠베이스 & 캐스터 바퀴
+      const baseCol = lv >= 3 ? C.gold : C.plum;
+      for (let k = 0; k < 5; k++) {
+        const a = k * ((Math.PI * 2) / 5);
+        const sa = Math.sin(a), ca = Math.cos(a);
+        emit("cyl", "std", baseCol, sa * 0.18, 0.09, ca * 0.18, 0.065, 0.36, 0.065, a, Math.PI / 2, 0);
+        emit("ball", "std", C.plum, sa * 0.35, 0.045, ca * 0.35, 0.085, 0.085, 0.085);
+        if (lv >= 2) {
+          emit("ball", lv >= 3 ? "glow" : "plush", lv >= 3 ? ledCol : tc.body, sa * 0.35, 0.052, ca * 0.35, 0.05, 0.05, 0.05);
+        }
+      }
+      emit("cyl", "std", C.plum, 0, 0.21, 0, 0.11, 0.26, 0.11);
+      if (lv >= 2) {
+        emit("cyl", "plush", C.gold, 0, 0.18, 0, 0.13, 0.06, 0.13);
+      }
+
+      // 좌판 시트 & 측면 버킷 날개
+      const seatW = lv === 1 ? 0.72 : lv === 2 ? 0.78 : 0.84;
+      const seatD = lv === 1 ? 0.68 : lv === 2 ? 0.72 : 0.76;
+      if (lv >= 3) {
+        pbox(C.gold, 0, 0.02, seatW + 0.04, 0.06, seatD + 0.04, 0.3, 0, "plush");
+      }
+      emit("box", "plush", tc.body, 0, 0.4, 0.02, seatW, 0.16, seatD);
+      emit("box", "plush", tc.sub, 0, 0.38, seatD * 0.47, seatW * 0.86, 0.1, 0.07);
+      if (lv >= 2) {
+        emit("box", "plush", C.cream, 0, 0.47, 0.03, seatW * 0.66, 0.05, seatD * 0.78);
+        for (const sx of [-1, 1]) {
+          emit("box", "plush", tc.sub, sx * (seatW * 0.46), 0.46, 0.04, 0.12, 0.14, seatD * 0.84);
+        }
+      }
+
+      // 좌·우 팔걸이
+      for (const sx of [-1, 1]) {
+        const ax = sx * (seatW * 0.56);
+        emit("cyl", "std", C.plum, ax, 0.48, 0.04, 0.075, 0.26, 0.075);
+        emit("box", "plush", lv === 1 ? tc.sub : tc.body, ax, 0.62, 0.05, 0.13, 0.07, 0.38);
+        if (lv >= 2) {
+          emit("box", "plush", C.cream, ax, 0.655, 0.05, 0.1, 0.035, 0.32);
+        }
+        if (lv >= 3) {
+          emit("box", "glow", ledCol, ax + sx * 0.068, 0.62, 0.05, 0.022, 0.03, 0.34);
+        }
+      }
+
+      // 레이싱 등받이 & 볼스터 & 쿠션
+      const backH = lv === 1 ? 0.76 : lv === 2 ? 0.92 : 1.02;
+      const backW = lv === 1 ? 0.6 : lv === 2 ? 0.68 : 0.72;
+      const backY = 0.45 + backH / 2;
+      const backZ = -0.3;
+      emit("box", "plush", tc.body, 0, backY, backZ, backW, backH, 0.16);
+      for (const sx of [-1, 1]) {
+        emit("box", "plush", tc.sub, sx * (backW * 0.48), backY - 0.02, backZ + 0.04, 0.13, backH * 0.88, 0.16);
+      }
+      emit("box", "plush", tc.trim, 0, backY + backH * 0.28, backZ + 0.08, backW * 0.7, 0.11, 0.04);
+
+      if (lv >= 2) {
+        // 허리 쿠션 & 목 베개 & 뒷면 방패 쉘
+        emit("pill", "plush", tc.trim, 0, 0.62, backZ + 0.12, 0.17, 0.36, 0.14, 0, 0, Math.PI / 2);
+        emit("pill", "plush", tc.trim, 0, 0.45 + backH - 0.14, backZ + 0.12, 0.15, 0.32, 0.13, 0, 0, Math.PI / 2);
+        emit("box", "std", tc.sub, 0, backY, backZ - 0.09, backW * 0.72, backH * 0.72, 0.04);
+      }
+
+      if (lv >= 3) {
+        // Lv.3: 등받이 발광 사이드 바 + 허리 별 배지 + 상단 황금 챔피언십 별 문장
+        for (const sx of [-1, 1]) {
+          emit("box", "glow", ledCol, sx * (backW * 0.58), backY, backZ + 0.04, 0.032, backH * 0.84, 0.05);
+        }
+        emit("star", accentMat, C.butter, 0, 0.62, backZ + 0.17, 0.12, 0.12, 0.05);
+        emit("box", "plush", C.gold, 0, backY + backH * 0.49, backZ, backW * 0.44, 0.08, 0.17);
+        emit("star", "glow", C.butter, 0, 0.45 + backH + 0.12, backZ + 0.02, 0.24, 0.24, 0.09);
+      }
+      return true;
+    }
+
+    default:
+      return false;
+  }
+}
+
+/**
+ * 3층 아레나 우리 팀 깃발·우승 배너 3D 모델 (ry=0 은 정면 +Z).
+ * color 는 TEAM_COLORS 항목 { body, sub, trim } 을 인자로 받으며, banners 개수만큼 우승 별이 붙는다.
+ */
+export function drawTeamBanner(
+  b,
+  cx,
+  cz,
+  ry = 0,
+  { color = null, banners = 0, night = false, y = 0, pick = null } = {},
+) {
+  const C = RANK_PALETTE;
+  const tc = normTeamColor(color);
+  const baseY = Number.isFinite(Number(y)) ? Number(y) : 0;
+  const stars = Math.min(10, Math.max(0, Math.floor(Number(banners) || 0)));
+  const { emit, pbox, pshade } = makePropEmitter(b, cx, cz, ry, pick, baseY);
+
+  // 1) 접지 그림자 & 2단 의전 받침대
+  pshade(0, 0, 1.24, 0.96);
+  emit("disc", "std", C.plum, 0, 0.08, 0, 0.92, 0.16, 0.92);
+  emit("disc", "plush", tc.sub, 0, 0.19, 0, 0.72, 0.08, 0.72);
+  emit("disc", "plush", C.gold, 0, 0.25, 0, 0.48, 0.05, 0.48);
+
+  // 야간/의전 앞쪽 미니 업라이트 2개
+  for (const sx of [-0.28, 0.28]) {
+    emit("cyl", "std", C.plum, sx, 0.21, 0.26, 0.12, 0.08, 0.12);
+    emit("disc", night ? "glow" : "plush", night ? "#FFF3CF" : C.cream, sx, 0.255, 0.26, 0.085, 0.025, 0.085);
+  }
+
+  // 2) 황금 깃대 & 가로대 & 상단 피니얼
+  emit("cyl", "std", C.gold, 0, 1.4, -0.08, 0.08, 2.38, 0.08);
+  emit("cyl", "std", C.gold, 0, 2.34, 0.01, 0.065, 1.12, 0.065, 0, 0, Math.PI / 2);
+  for (const sx of [-0.58, 0.58]) {
+    emit("ball", "plush", C.gold, sx, 2.34, 0.01, 0.13, 0.13, 0.13);
+    if (stars > 0) {
+      emit("cyl", "plush", C.butter, sx * 0.82, 2.18, 0.01, 0.055, 0.24, 0.055);
+      emit("ball", "glow", C.butter, sx * 0.82, 2.04, 0.01, 0.08, 0.08, 0.08);
+    }
+  }
+  if (stars > 0) {
+    emit("star", "glow", C.butter, 0, 2.72, -0.08, 0.3, 0.3, 0.12);
+  } else {
+    emit("ball", "plush", C.gold, 0, 2.66, -0.08, 0.18, 0.18, 0.18);
+  }
+
+  // 3) 드리워진 팀 깃발 천 & 양옆 테두리 & 중앙 엠블럼 방패
+  emit("box", "plush", tc.body, 0, 1.74, 0.02, 0.84, 1.14, 0.055);
+  emit("earCat", "plush", tc.body, 0, 1.0, 0.02, 0.8, 0.4, 0.12, 0, 0, Math.PI);
+  for (const sx of [-0.41, 0.41]) {
+    emit("box", "plush", tc.sub, sx, 1.74, 0.02, 0.08, 1.14, 0.065);
+  }
+  pbox(tc.trim, 0, 0.02, 0.88, 0.07, 0.07, 2.26, 0, "plush");
+
+  // 중앙 팀 엠블럼 (앞·뒤 양면에서 깔끔히 보이도록)
+  emit("disc", "plush", tc.sub, 0, 1.62, 0.04, 0.46, 0.065, 0.46, 0, Math.PI / 2);
+  emit("ring", "plush", C.gold, 0, 1.62, 0.058, 0.48, 0.48, 0.26);
+  emit("star", "plush", tc.trim, 0, 1.62, 0.072, 0.24, 0.24, 0.07);
+
+  // 4) 프로 리그 우승 배너 수만큼 황금 별 장식 (1~5개 첫 줄 아치, 6~10개 둘째 줄)
+  const row1 = Math.min(5, stars);
+  for (let i = 0; i < row1; i++) {
+    const off = i - (row1 - 1) / 2;
+    const sx = off * 0.165;
+    const archDy = row1 > 1 ? 0.03 * Math.cos((off / 2) * 1.1) : 0.02;
+    emit("star", "glow", C.butter, sx, 2.13 + archDy, 0.07, 0.16, 0.16, 0.06);
+  }
+  const row2 = Math.max(0, stars - 5);
+  for (let i = 0; i < row2; i++) {
+    const off = i - (row2 - 1) / 2;
+    const sx = off * 0.155;
+    emit("star", "glow", C.butter, sx, 1.94, 0.07, 0.145, 0.145, 0.06);
+  }
+
+  return true;
+}
+
 

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { FURNITURE_CATALOG, WORLD_W, WORLD_H, TILE } from "../public/tycoon-engine.mjs";
 import { SHOP_RANKS } from "../public/tycoon-achievements.mjs";
 import { ARENA_STANDS, STAND_ROW_SEATS } from "../public/tycoon-rank-floor.mjs";
+import { ESPORTS, TEAM_COLORS } from "../public/tycoon-esports.mjs";
 import {
   RANK_PALETTE,
   RANK_FURNITURE_SETS,
@@ -14,12 +15,16 @@ import {
   RANK_ZONE_PALETTE,
   RANK_FLOOR_PROPS,
   RANK_FLOOR_PROP_BY_ID,
+  TEAM_GEAR_CATALOG,
+  TEAM_GEAR_BY_ID,
   drawRankFurnitureModel,
   drawRankZoneConstruction,
   drawRankZoneModel,
   drawArenaStandTier,
   drawArenaStands,
   drawRankFloorProp,
+  drawTeamGear,
+  drawTeamBanner,
 } from "../public/tycoon-rank-art.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -288,4 +293,97 @@ test("drawArenaStands and drawArenaStandTier align 1:1 with ARENA_STANDS coordin
     }
   }
 });
+
+test("TEAM_GEAR_CATALOG matches ESPORTS.gear IDs without circular imports, and renderer exposes createTeamGearPreview", () => {
+  const rankSrc = read("public/tycoon-rank-art.mjs");
+  const rendererSrc = read("public/tycoon-renderer.js");
+
+  assert.doesNotMatch(rankSrc, /tycoon-esports/, "tycoon-rank-art must receive team color via argument without importing tycoon-esports");
+  assert.match(rendererSrc, /export function createTeamGearPreview\(/);
+  assert.deepEqual(
+    TEAM_GEAR_CATALOG.map((g) => g.id),
+    ESPORTS.gear.map((g) => g.id),
+  );
+  assert.equal(TEAM_GEAR_BY_ID.size, 3);
+  for (const g of TEAM_GEAR_CATALOG) {
+    assert.equal(TEAM_GEAR_BY_ID.get(g.id), g);
+    assert.equal(g.maxLevel, 3);
+    assert.ok(g.w > 0 && g.d > 0 && g.height > 0);
+  }
+});
+
+test("drawTeamGear emits valid, escalating Lv.1~3 models across all 3 gear types, 6 team colors, rotations, and y offsets", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+
+  // Unknown id or level < 1 returns false without emitting
+  for (const [id, lv] of [["keyboard", 0], ["headset", -1], ["unknown_gear", 2]]) {
+    const empty = makeMockBatch();
+    assert.equal(drawTeamGear(empty, id, lv, 0, 0, 0), false);
+    assert.equal(empty.calls.length, 0);
+  }
+
+  for (const gear of TEAM_GEAR_CATALOG) {
+    const counts = [];
+    for (const lv of [1, 2, 3]) {
+      const b0 = makeMockBatch();
+      assert.equal(drawTeamGear(b0, gear.id, lv, 0, 0, 0, { color: TEAM_COLORS[0] }), true);
+      counts.push(b0.calls.length);
+      for (const tc of TEAM_COLORS) {
+        for (const night of [false, true]) {
+          for (const ry of [0, Math.PI / 2, -Math.PI / 2]) {
+            const b = makeMockBatch();
+            const pick = { kind: "team-gear", id: gear.id, lv };
+            const ok = drawTeamGear(b, gear.id, lv, 2.5, -1.5, ry, { color: tc, night, y: 0.98, pick });
+            assert.equal(ok, true);
+            assertValidBatchCalls(b.calls, validGeos, validMats, `${gear.id}:lv${lv}:${tc.id}:night=${night}`);
+            assert.ok(b.calls.some((c) => c.pick === pick));
+            assert.ok(b.calls.every((c) => c.y > 0.9), `${gear.id} respects baseY=0.98 offset`);
+          }
+        }
+      }
+    }
+    assert.ok(counts[0] < counts[1] && counts[1] < counts[2], `${gear.id} visual detail must escalate Lv.1 < Lv.2 < Lv.3 (${counts.join(" < ")})`);
+  }
+
+  // Rotation check on keyboard (-Math.PI / 2 rotates X width onto Z depth)
+  const kb0 = makeMockBatch();
+  drawTeamGear(kb0, "keyboard", 2, 0, 0, 0, { color: TEAM_COLORS[1] });
+  const spanX0 = Math.max(...kb0.calls.map((c) => c.x)) - Math.min(...kb0.calls.map((c) => c.x));
+  const spanZ0 = Math.max(...kb0.calls.map((c) => c.z)) - Math.min(...kb0.calls.map((c) => c.z));
+  const kb90 = makeMockBatch();
+  drawTeamGear(kb90, "keyboard", 2, 0, 0, -Math.PI / 2, { color: TEAM_COLORS[1] });
+  const spanX90 = Math.max(...kb90.calls.map((c) => c.x)) - Math.min(...kb90.calls.map((c) => c.x));
+  const spanZ90 = Math.max(...kb90.calls.map((c) => c.z)) - Math.min(...kb90.calls.map((c) => c.z));
+  assert.ok(spanX0 > spanZ0 && spanZ90 > spanX90);
+  assert.ok(Math.abs(spanX90 - spanZ0) < 1e-6 && Math.abs(spanZ90 - spanX0) < 1e-6);
+});
+
+test("drawTeamBanner renders team colors and scales victory stars by banners count", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+
+  // Fallback with missing/malformed color stays valid and non-black
+  const fallbackBatch = makeMockBatch();
+  assert.equal(drawTeamBanner(fallbackBatch, 0, 0, 0, { color: { body: "#000000", sub: "bad" }, banners: 1 }), true);
+  assertValidBatchCalls(fallbackBatch.calls, validGeos, validMats, "banner:fallback");
+
+  const starCounts = [];
+  for (const banners of [0, 1, 3, 5, 7]) {
+    const b = makeMockBatch();
+    assert.equal(drawTeamBanner(b, -4, 2, Math.PI / 4, { color: TEAM_COLORS[0], banners, night: true, y: 0.22 }), true);
+    assertValidBatchCalls(b.calls, validGeos, validMats, `banner:banners=${banners}`);
+    starCounts.push(b.calls.filter((c) => c.geo === "star").length);
+  }
+  assert.ok(starCounts[0] < starCounts[1] && starCounts[1] < starCounts[2] && starCounts[2] < starCounts[3] && starCounts[3] < starCounts[4]);
+
+  for (const tc of TEAM_COLORS) {
+    for (const night of [false, true]) {
+      const b = makeMockBatch();
+      assert.equal(drawTeamBanner(b, 0, 0, 0, { color: tc, banners: 3, night }), true);
+      assertValidBatchCalls(b.calls, validGeos, validMats, `banner:${tc.id}:night=${night}`);
+    }
+  }
+});
+
 
