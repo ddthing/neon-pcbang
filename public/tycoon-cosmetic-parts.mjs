@@ -293,6 +293,18 @@ export const COSMETIC_PARTS_CATALOG = [
     desc: "2027 양의 해 기념. 몽글몽글한 양털 뭉치에 작은 뿔이 달린 포근한 모자",
   },
   {
+    id: "cp_national_taegeuk_flag",
+    name: "손 태극기",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "back",
+    anchor: "body",
+    suggestedCost: 0,
+    limited: true,
+    desc: "삼일절·광복절 기념. 어깨 너머로 살랑이는 작은 태극기",
+  },
+  {
     id: "cp_seol_hanbok",
     name: "설빔 저고리",
     scope: "universal",
@@ -439,6 +451,15 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         b.add("ball", "plush", C.gold, 0, bodyY + 0.15 * sb.sy, fz + 0.24, 0.1, 0.1, 0.08);
         b.add("ball", "plush", C.butter, 0, bodyY + 0.02 * sb.sy, fz + 0.27, 0.12, 0.12, 0.05);
         for (const s of [-1, 1]) b.add("pill", "plush", C.gold, s * 0.07, bodyY + 0.09 * sb.sy, fz + 0.25, 0.04, 0.14, 0.04, 0, 0, s * 0.5);
+        break;
+      }
+      case "cp_national_taegeuk_flag": {
+        // 어깨 너머 작은 태극기: 나무 깃대 + 금 깃봉 + 태극기 천
+        const px = 0.56 * sb.sx, py = bodyY + 0.5 * sb.sy, pz = bz - 0.1, sway = Math.sin(t * 3) * 0.05;
+        b.add("cyl", "plush", C.woodDeep, px, py, pz, 0.05, 1.0, 0.05);
+        b.add("ball", "plush", C.gold, px, py + 0.52, pz, 0.1, 0.1, 0.1);
+        // 천은 규격대로 그린 태극기 텍스처 한 장 (렌더러 createTaegeukTexture)
+        b.add("plane", "flag", C.white, px + 0.33, py + 0.3, pz, 0.6, 1, 0.4, sway, Math.PI / 2);
         break;
       }
       case "cp_seol_hanbok": {
