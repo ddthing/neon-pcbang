@@ -3,6 +3,7 @@
 // 며칠 연속 우위를 지키면 경쟁점이 폐업하고, 얼마 뒤 더 센 체인점이 들어온다.
 import { ZONES, computeReputation, activeZoneSeats } from "./tycoon-engine.mjs";
 import { ensureMeta } from "./tycoon-achievements.mjs";
+import { rankRivalMult } from "./tycoon-scaling.mjs";
 
 export const RIVAL = {
   announceAfterDays: 7,   // 개업 n일 뒤 입점 예고
@@ -194,7 +195,8 @@ export function rivalAttraction(state) {
     else if (r.promo.kind === "tourney") boost = myTournamentToday(state) ? 1 : RIVAL.tourney.boost;
     else if (r.promo.kind === "mishap") boost = RIVAL.mishap.mult;
   }
-  return (r.rep / 3) * Math.pow(1 / price, RIVAL.priceElasticity) * (0.85 + 0.15 * r.tier) * boost;
+  // 장기 스케일링: 내 가게 등급이 오를수록 경쟁점도 본격적으로 덤빈다
+  return (r.rep / 3) * Math.pow(1 / price, RIVAL.priceElasticity) * (0.85 + 0.15 * r.tier) * boost * rankRivalMult(state);
 }
 
 /** 골목 점유율 0..1 (경쟁점이 없으면 1) */

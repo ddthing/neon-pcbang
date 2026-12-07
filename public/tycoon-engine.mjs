@@ -10,6 +10,7 @@ import {
   freshMeta, ensureMeta, hasPerk, evaluateAchievements, evaluateShopRank, shopRankBonus, shopRankDef,
 } from "./tycoon-achievements.mjs";
 import { RANK_FURNITURE_ITEMS } from "./tycoon-rank-art.mjs";
+import { SCALING, rankExpectSat, rankFeeMult, addWear, wearBluescreenMult, isFreshGear, serviceCost, canService, resetWear } from "./tycoon-scaling.mjs";
 import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity } from "./tycoon-quests.mjs";
 import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
 import {
@@ -602,6 +603,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     comboUntil: 0,
     unlockedZones: ["starter"],
     zonePcTier: { starter: 1, solo: 1, couple: 1, guild: 1, island: 1, vip: 1 },
+    pcWear: {}, // 장기 스케일링: 구역별 장비 노후도 (tycoon-scaling.mjs)
     seatExpansions: {}, // zoneId -> 산 증설 횟수 (1회 = 2석)
     interior: freshInterior(), // 바닥재(구역별)·벽지 — 새 매장은 기본 흰 타일·흰 벽
     recipes: { cup_ramen: 1, iced_tea: 1 },
@@ -782,7 +784,7 @@ function bluescreenChance(state, zoneId) {
   let p = BALANCE.bluescreenChance[tier - 1];
   const cooled = (state.placedFurniture || []).some((f) => f.itemId === "pro_cooler" && zoneAtTile(f.tx, f.ty) === zoneId);
   if (cooled) p *= 0.6;
-  return p;
+  return p * wearBluescreenMult(state, zoneId); // 장기 스케일링: 낡은 장비일수록 자주 고장
 }
 
 function addEvent(state, ev) {
@@ -969,8 +971,28 @@ export function upgradeZonePcs(state, zoneId) {
   state.gold -= cost;
   recordOutsideCash(state, "PC 업그레이드", -cost);
   state.zonePcTier[zoneId] = tier + 1;
+  resetWear(state, zoneId); // 새 PC = 새 장비
   award(state, { hearts: 8, exp: 35, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `${zone.name} PC Lv.${tier + 1}!`, icon: "star", sound: "level" });
   return { ok: true, tier: tier + 1 };
+}
+
+/** 장기 스케일링: 낡은 구역 장비 정비 (노후도 0 · 「새로 정비한 장비」 만족 보너스) */
+export function zoneServiceCost(state, zoneId) {
+  const zone = getZoneDef(zoneId);
+  return zone ? serviceCost(state, zoneId, activeZoneSeats(state, zone).length) : 0;
+}
+
+export function serviceZonePcs(state, zoneId) {
+  if (!state.unlockedZones.includes(zoneId)) return { ok: false, reason: "locked" };
+  if (!canService(state, zoneId)) return { ok: false, reason: "fresh" };
+  const cost = zoneServiceCost(state, zoneId);
+  if (state.gold < cost) return { ok: false, reason: "gold" };
+  const zone = getZoneDef(zoneId);
+  state.gold -= cost;
+  recordOutsideCash(state, "장비 정비", -cost);
+  resetWear(state, zoneId);
+  award(state, { hearts: 2, exp: 10, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `${zone.name} 장비 정비 완료`, icon: "wrench", sound: "coin" });
+  return { ok: true, cost };
 }
 
 export function unlockOrUpgradeRecipe(state, recipeId) {
@@ -1977,6 +1999,10 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
   if (sat == null) {
     bumpSat(state, c, "decor", decorSat);
     if (regular) bumpSat(state, c, "regular", BALANCE.sat.regularBonus);
+    // 장기 스케일링: 이름난 가게일수록 기대치가 높고, 갓 정비한 장비는 반긴다
+    const expect = rankExpectSat(state);
+    if (expect) bumpSat(state, c, "expect", expect);
+    if (isFreshGear(state, seat.zoneId)) bumpSat(state, c, "fresh", SCALING.wear.freshSat);
   }
   if (rivalMatch(state, "coupon")) bumpSat(state, c, "coupon", RIVAL.priceWar.couponSat);
   if (regular) rollRegularRequest(state, c);
@@ -2001,7 +2027,8 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
   const noiseMult = c.noiseHit ? (BALANCE.noise.complaintFeeMult ?? 1) : 1;
   const massageCount = furnitureNearSeat(state, seat, "massage_chair");
   const massageMult = 1 + Math.min(0.24, massageCount * 0.12);
-  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c) * noiseMult * (c.fitFee || 1) * massageMult);
+  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c) * noiseMult * (c.fitFee || 1) * massageMult * rankFeeMult(state));
+  addWear(state, seat.zoneId);
   const pendingNeed = ss?.need || null;
   const peak = isPeakTime(state.minutes);
   let fee = fullFee;

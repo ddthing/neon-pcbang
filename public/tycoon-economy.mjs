@@ -7,6 +7,7 @@ import { wageFactor } from "./tycoon-staffmgmt.mjs";
 import { floor2DailyUpkeep } from "./tycoon-floors.mjs";
 import { districtOf, missedSummary, satLossSummary, gameDef } from "./tycoon-market.mjs";
 import { menuSalesSummary } from "./tycoon-snackbar.mjs";
+import { rankRentMult } from "./tycoon-scaling.mjs";
 
 export const INCOME_KEYS = ["pc", "snack", "floor2", "tip", "quest", "other"];
 export const EXPENSE_KEYS = ["rent", "power", "maint", "wage", "cogs", "event", "interest", "loan"];
@@ -143,6 +144,7 @@ export function computeFixedCosts(state) {
     maint += BALANCE.furnitureUpkeep[f.itemId] || 0;
     powerBase += BALANCE.furniturePower[f.itemId] || 0;
   }
+  rent *= rankRentMult(state); // 장기 스케일링: 이름난 가게일수록 임대료가 오른다
   maint += floor2DailyUpkeep(state);
   if (state.event?.id === "heatwave" && state.event.day === state.day) powerBase *= BALANCE.events.heatwave.powerMult;
 

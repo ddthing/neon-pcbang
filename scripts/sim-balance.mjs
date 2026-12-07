@@ -7,13 +7,14 @@ import {
   createCleanState, stepSimulation, resolveSeatAction, completeDay, claimQuest,
   unlockZone, hireOrUpgradeStaff, placeFurniture, ZONES, STAFF_TYPES,
   resolveCounterCheckout, restoreBlackout, upgradeZonePcs, pcUpgradeCost,
-  seatExpansionInfo, expandZoneSeats, RECIPES,
+  seatExpansionInfo, expandZoneSeats, RECIPES, serviceZonePcs, zoneServiceCost,
 } from "../public/tycoon-engine.mjs";
 import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
 import { rivalInfo, canStartCampaign, startCampaign, campaignCost } from "../public/tycoon-rival.mjs";
 import { unlockPerk, equipPerk, hasPerk } from "../public/tycoon-achievements.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
 import { takeLoan, canTakeLoan } from "../public/tycoon-economy.mjs";
+import { wearRatio } from "../public/tycoon-scaling.mjs";
 import { pathToFileURL } from "node:url";
 
 export function mulberry32(seed) {
@@ -199,6 +200,10 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         const tier = s.zonePcTier[z.id] || 1;
         if (tier < 3 && s.gold >= pcUpgradeCost(z, tier) + buffer) upgradeZonePcs(s, z.id);
       }
+      // 장비 정비(장기 스케일링): 많이 낡은 구역부터 (완벽: 노후 50% / 절반: 80%)
+      for (const z of open) {
+        if (wearRatio(s, z.id) >= (full ? 0.5 : 0.8) && s.gold >= zoneServiceCost(s, z.id) + buffer) serviceZonePcs(s, z.id);
+      }
       // 좌석 증설 (옵션): 구역을 다 연 뒤, 싼 것부터 하루 1번
       if (expandSeats && !next) {
         const offers = open.map((z) => ({ z, info: seatExpansionInfo(s, z.id) })).filter((o) => o.info && !o.info.maxed).sort((a, b) => a.info.cost - b.info.cost);
@@ -214,6 +219,7 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         rival: info ? `${info.status}${info.level ? "#" + info.level : ""}` : "-",
         share: info?.status === "open" ? Math.round(info.share * 100) : null,
         pressure: info?.status === "open" ? info.pressure : null, beaten: info?.defeated || 0,
+        rank: s.meta?.shopRank?.id,
       });
       s.events.length = 0;
       if (out.closure) { rows.push({ day: "폐업", gold: s.gold }); break; }
@@ -283,6 +289,7 @@ export function runNoiseScenario({ withPartitions, days = 5, seed = 7, dt = 0.1 
         }
         for (const c of s.customers) if (c.seatId.startsWith("so-") && c.state === "sitting" && c.elapsed > c.stayDuration * 0.95) satSolo.push(c.sat);
         s.events.length = 0;
+        s.pcWear = {}; // 장비 노후도(장기 스케일링)도 고정 — 두 경우의 고장 난수 흐름이 갈리지 않게
       } while (!res.endOfDay);
       if (s.event) s.event = null; // 이벤트 변수를 빼고 소음만 비교
       const out = completeDay(s);

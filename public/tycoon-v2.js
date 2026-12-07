@@ -7,7 +7,7 @@ import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
-  upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
+  upgradeZonePcs, serviceZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
@@ -36,6 +36,7 @@ import {
 import { listQuests } from "./tycoon-quests.mjs";
 import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
 import { computeNoise, partitionPaths, noisePathSegments, zoneNoiseProfile } from "./tycoon-noise.mjs";
+import { scalingSummary, wearRatio, wearLabel, canService, wearBluescreenMult } from "./tycoon-scaling.mjs";
 import {
   featureUnlocked, setZonePrice, setPromo, buyNightLicense, setNightOps, zoneDemand, dayEndMinutes,
   MARKETING_ACTIONS, launchMarketing, ensureMarketing,
@@ -2449,6 +2450,26 @@ function initTycoonV2() {
           btn.disabled = true;
         }
         card.append(btn);
+        // 장기 스케일링: 장비 노후도 + 정비 (등급 1단계부터 낡는다)
+        if (unlocked && (scalingSummary(state).wears || wearRatio(state, z.id) > 0)) {
+          const wr = wearRatio(state, z.id);
+          const wb = document.createElement("button");
+          wb.type = "button";
+          wb.className = "tv2-btn";
+          const cost = zoneServiceCost(state, z.id);
+          if (!canService(state, z.id)) {
+            wb.textContent = `장비 상태: ${wearLabel(wr)} (${Math.round(wr * 100)}%) · 새 장비 손님 만족 +2`;
+            wb.disabled = true;
+          } else {
+            wb.textContent = `장비 정비 (${fmtG(cost)}) · 지금 ${wearLabel(wr)} ${Math.round(wr * 100)}% · 고장 ×${wearBluescreenMult(state, z.id).toFixed(1)}`;
+            wb.disabled = state.gold < cost;
+            goldShort(wb, cost);
+            wb.addEventListener("click", () => {
+              if (serviceZonePcs(state, z.id).ok) { flushEvents(); persistLocalSave(state); renderHud(); renderSheet(); }
+            });
+          }
+          card.append(wb);
+        }
         if (unlocked) {
           const info = seatExpansionInfo(state, z.id);
           if (info && info.max > 0) {
@@ -3779,7 +3800,15 @@ function initTycoonV2() {
     const perks = [];
     if (r.bonus.spawnMult > 1) perks.push(`손님 유입 +${Math.round((r.bonus.spawnMult - 1) * 100)}%`);
     if (r.bonus.heartsPerDay) perks.push(`매일 인기도 +${r.bonus.heartsPerDay}`);
+    const sc = scalingSummary(state);
+    if (sc.feePct) perks.push(`요금 +${sc.feePct}%`);
     if (perks.length) card.append(mk("p", "tv2-brief-note", `등급 혜택: ${perks.join(" · ")}`));
+    // 장기 스케일링: 이름난 가게일수록 커지는 압박 (사용자 승인 12-07) — 숨기지 않고 보여 준다
+    if (sc.expectSat || sc.wears) {
+      const press = [`손님 기대치 ${sc.expectSat}`, `임대료 +${sc.rentPct}%`, `경쟁점 매력 +${sc.rivalPct}%`];
+      if (sc.wears) press.push("장비가 낡아요 (구역 카드에서 정비)");
+      card.append(mk("p", "tv2-brief-note", `등급 압박: ${press.join(" · ")}`));
+    }
     // 5단계 전체 사다리: 지난 등급 ✓, 지금 등급, 다음 등급과 그 위까지 조건 요약 (뮤즈 검수 12-07: 전체 목록이 안 보임)
     const reqShort = (q) => q.id === "earned" ? `매출 ${q.goal.toLocaleString("ko-KR")}G`
       : q.id === "sat" ? `평점 ${q.goal}%` : q.id === "regulars" ? `단골 ${q.goal}명`

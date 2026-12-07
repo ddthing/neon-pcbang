@@ -174,6 +174,14 @@ export function normalizeV3(raw) {
       if (n > 0 && n < 20) s.seatExpansions[k] = n;
     }
   }
+  // 장비 노후도 (이전 세이브에는 없음 → 새 장비): 구역별 0 이상 숫자만
+  s.pcWear = {};
+  if (isObj(raw.pcWear)) {
+    for (const [k, v] of Object.entries(raw.pcWear)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0) s.pcWear[k] = Math.min(1000, Math.round(n * 100) / 100);
+    }
+  }
   // 첫날 안내: 개업 카드로 연 새 매장에만 있다. 없으면 없는 그대로 (기존 세이브엔 안내가 안 뜬다)
   const guide = normalizeGuide(raw.guide);
   if (guide) s.guide = guide;

@@ -418,6 +418,7 @@ export const SAT_REASONS = {
   noise: "소음", order: "주문 대기", repair: "고장 방치", cook: "음식", set: "세트 메뉴",
   outage: "회선·정전", checkout: "계산 대기", event: "소란", coupon: "서비스 쿠폰",
   price: "매점 가격", regularRequest: "단골 특별 요청", noiseComplaint: "소음 민원", mastery: "단골이 아는 맛",
+  expect: "높아진 기대치", fresh: "새로 정비한 장비",
 };
 /** 손님 머리 위에 띄우는 한마디 (가장 큰 불만) */
 export const SAT_GRIPES = {
