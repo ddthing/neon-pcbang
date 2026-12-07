@@ -58,7 +58,7 @@ test("e스포츠: 연봉은 정산 인건비에 잡히고, 매일 훈련으로 �
     assert.ok(p.skill > before[i] && p.skill <= p.potential);
   });
   const once = s.esports.players.map((p) => p.skill);
-  for (let d = 5; d < 200; d++) { s.day = d; closeEsportsDay(s, fixed(0.99)); }
+  for (let d = 5; d < 28; d++) { s.day = d; closeEsportsDay(s, fixed(0.99)); } // 시즌 끝(나이 하락) 전까지
   s.esports.players.forEach((p, i) => assert.ok(p.skill >= once[i] && p.skill <= p.potential + 1e-9));
 });
 
@@ -221,7 +221,7 @@ test("스토브리그: 시즌이 끝나면 다음 리그 날까지 재계약·FA
   const r = st.resign.find((x) => x.id === youth.id);
   assert.ok(r && r.star && r.ask > r.from, "많이 큰 유스는 연봉 인상 요구(+15%)");
   assert.equal(r.ask, Math.round(E.salaryFor(youth.skill) * E.ESPORTS.stove.starPremium));
-  assert.deepEqual(st.fa.map((f) => f.kind), ["veteran", "prospect", "value"]);
+  assert.deepEqual(st.fa.map((f) => f.kind), ["veteran", "prospect", "value", "transfer"]);
   // 명단이 꽉 차면 FA 못 데려옴 → 보내고 영입
   assert.equal(E.canSignFreeAgent(s, st.fa[0].id).reason, "full");
   assert.equal(E.letPlayerGo(s, youth.id).ok, true);
@@ -237,7 +237,7 @@ test("스토브리그: 시즌이 끝나면 다음 리그 날까지 재계약·FA
   assert.equal(E.canRunCamp(s, "skill").reason, "done");
   // 저장·불러오기에도 스토브리그가 남는다
   const back = migrateSave(JSON.parse(serializeSave(s))).state;
-  assert.equal(ensureEsports(back).stove.fa.length, 2);
+  assert.equal(ensureEsports(back).stove.fa.length, 3);
   assert.equal(back.esports.stove.camp, "synergy");
   // 다음 리그 날: 남은 재계약은 자동, 스토브리그 닫히고 경기
   const pending = s.esports.stove.resign.map((x) => [x.id, x.ask]);
@@ -263,4 +263,56 @@ test("스토브리그: 옛 저장 선수는 지금 실력 기준 연봉으로 �
   assert.equal(e.players[0].salary, E.salaryFor(50));
   assert.equal(e.players[0].signedSkill, 50);
   assert.equal(e.stove, null);
+});
+
+test("나이·이적·은퇴: 시즌마다 한 살, 28세부터 하락, 은퇴하면 코치·해설, 잘하는 선수엔 이적 제안", async () => {
+  const E = await import("../public/tycoon-esports.mjs");
+  const s = teamOf5();
+  let [a, b, c] = s.esports.players;
+  assert.ok(s.esports.players.every((p) => p.age >= 16 && p.age <= 25 && p.retireAge >= 30 && p.retireAge <= 32));
+  a.age = 29; a.retireAge = 30; a.skill = 80; a.peak = 90; a.potential = 85;   // 이번 시즌 끝에 은퇴
+  b.age = 28; b.retireAge = 32; b.skill = 70; b.potential = 80;                // 29세: 하락 (29−27)×2 = −4
+  c.age = 20; c.skill = 95; c.potential = 96;                                  // 상대(40)보다 훨씬 강함 → 이적 제안
+  s.day = 28;
+  s.esports.season.played = 3;
+  E.closeEsportsDay(s, fixed(0.99));
+  const st = s.esports.stove;
+  const byId = (id) => s.esports.players.find((p) => p.id === id);
+  b = byId(b.id); c = byId(c.id);
+  assert.equal(s.esports.players.length, 4, "은퇴한 선수는 명단에서 빠진다");
+  assert.equal(st.retired[0].id, a.id);
+  assert.equal(b.age, 29);
+  assert.ok(Math.abs(b.skill - (70 + 0 - 4)) < 3 && b.potential === b.skill, "하락기엔 실력이 줄고 더 안 큰다");
+  assert.ok(st.offers.some((o) => o.id === c.id), "잘하는 어린 선수에게 이적 제안");
+  // 해설로 남기면 다음 경기부터 중계 수입, 연봉에 해설 몫
+  const sal0 = E.esportsDailySalary(s);
+  assert.equal(E.assignRetired(s, a.id, "caster").ok, true);
+  assert.equal(s.esports.caster.peak, 90);
+  assert.equal(E.esportsDailySalary(s), sal0 + E.ESPORTS.staff.caster.salary);
+  assert.equal(E.casterIncome(s), 80 + 90 * 2);
+  // 이적 수락: 이적료 들어오고 선수는 떠남
+  const o = st.offers.find((x) => x.id === c.id);
+  const g0 = s.gold;
+  assert.equal(E.acceptOffer(s, c.id).ok, true);
+  assert.equal(s.gold, g0 + o.fee);
+  assert.ok(!s.esports.players.some((p) => p.id === c.id));
+  assert.ok(!st.resign.some((r) => r.id === c.id));
+  // 코치: 훈련 속도 + (최대 30%)
+  s.esports.coach = { name: "x", avatar: "010545", peak: 75, since: 1 };
+  assert.equal(E.coachTrainBonus(s), 0.25);
+  s.esports.coach.peak = 99;
+  assert.equal(E.coachTrainBonus(s), 0.3);
+  // 저장·불러오기
+  const back = migrateSave(JSON.parse(serializeSave(s))).state;
+  assert.equal(ensureEsports(back).caster.name, a.name);
+  assert.equal(back.esports.coach.peak, 99);
+  // 다음 경기: 선수 5명 채우고 중계 수입 받기
+  E.signFreeAgent(s, st.fa[0].id); E.signFreeAgent(s, st.fa[1].id);
+  s.day = 35;
+  const rec = E.closeEsportsDay(s, fixed(0.99));
+  assert.equal(rec.cast, 260);
+  // 옛 저장 선수도 나이가 생긴다
+  s.esports.players[0] = { id: "old1", name: "old", skill: 40, potential: 60 };
+  const m = ensureEsports(s).players[0];
+  assert.ok(m.age >= 20 && m.age <= 24 && m.retireAge >= 30);
 });

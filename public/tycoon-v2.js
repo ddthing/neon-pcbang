@@ -31,6 +31,7 @@ import {
   esportsDailySalary, playerSalary, teamPower, winChance, daysToMatch, esportsSpawnMult,
   isStoveOpen, stoveDaysLeft, resignPlayer, letPlayerGo, canSignFreeAgent, signFreeAgent, faKindDef,
   campCost, canRunCamp, runCamp, campPower,
+  acceptOffer, declineOffer, assignRetired, coachTrainBonus, casterIncome,
   TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
 } from "./tycoon-esports.mjs";
 import { josa } from "./tycoon-ko.mjs";
@@ -4443,7 +4444,10 @@ function initTycoonV2() {
     top.append(iconEl("ice", 1), mk("b", null, "스토브리그"), mk("span", "tv2-esp-dday", left === 0 ? "오늘 마감" : `D-${left}`));
     const steps = mk("div", "tv2-stove-steps");
     const st = e.stove;
-    for (const [ico, label, done] of [["staff", "재계약", !st.resign.length], ["store", "FA 영입", false], ["fire", "전지훈련", Boolean(st.camp)]]) {
+    const stepList = [["staff", "재계약", !st.resign.length], ["store", "FA 영입", false], ["fire", "전지훈련", Boolean(st.camp)]];
+    if (st.offers.length) stepList.unshift(["gold", "이적 제안", false]);
+    if (st.retired.length) stepList.unshift(["crown", "은퇴", false]);
+    for (const [ico, label, done] of stepList) {
       const c = mk("span", `tv2-esp-chip${done ? " is-done" : ""}`);
       c.append(iconEl(done ? "check" : ico, 0.85), mk("span", null, label));
       steps.append(c);
@@ -4452,6 +4456,45 @@ function initTycoonV2() {
     box.append(top);
     const look = (p) => lookForPlayer(p.avatar, e.color, teamPattern(e));
     const done = (r, chime = "coin") => { if (r.ok) { flushEvents(); playChime(chime); persistLocalSave(state); } after(r.ok); };
+    // ⓪ 은퇴: 코치(훈련 ↑) · 해설(경기마다 중계 수입) · 작별
+    if (st.retired.length) {
+      const list = mk("div", "tv2-esports-roster");
+      const coachB = (peak) => Math.round(Math.min(ESPORTS.staff.coach.trainMax, peak * ESPORTS.staff.coach.trainPerPeak) * 100);
+      const castG = (peak) => Math.round(ESPORTS.staff.caster.base + peak * ESPORTS.staff.caster.perPeak);
+      for (const r of st.retired) {
+        const btns = mk("div", "tv2-stove-btns is-row");
+        for (const [role, label] of [["coach", `코치 · 훈련 +${coachB(r.peak)}%`], ["caster", `해설 · 경기마다 +${castG(r.peak)}G`], ["farewell", "작별"]]) {
+          const b = mk("button", role === "farewell" ? "tv2-chip" : "tv2-btn", label);
+          b.type = "button";
+          if (role !== "farewell" && e[role]) b.title = `지금 ${ESPORTS.staff[role].label} ${e[role].name}와 바뀌어요`;
+          b.addEventListener("click", () => done(assignRetired(state, r.id, role), role === "farewell" ? "coin" : "level"));
+          btns.append(b);
+        }
+        const row = esportsPlayerRow(r, `${r.age}세 은퇴 · 최고 실력 ${Math.round(r.peak)}`, null, look(r));
+        row.classList.add("is-wrap");
+        row.append(btns); // 버튼 셋은 아래 한 줄 (폰에서 이름 칸이 눌리지 않게)
+        list.append(row);
+      }
+      box.append(mk("h3", "tv2-section-title", "은퇴 (안 고르면 작별)"), list);
+    }
+    // ⓪ 이적 제안: 이적료 받고 보내기
+    if (st.offers.length) {
+      const list = mk("div", "tv2-esports-roster");
+      for (const o of st.offers) {
+        const p = e.players.find((x) => x.id === o.id);
+        if (!p) continue;
+        const btns = mk("div", "tv2-stove-btns");
+        const yes = mk("button", "tv2-btn", `보내기 (+${fmtG(o.fee)})`);
+        yes.type = "button";
+        yes.addEventListener("click", () => done(acceptOffer(state, o.id)));
+        const no = mk("button", "tv2-chip", "남기기");
+        no.type = "button";
+        no.addEventListener("click", () => done(declineOffer(state, o.id), "coin"));
+        btns.append(yes, no);
+        list.append(esportsPlayerRow(p, `${o.team}의 제안 · ${p.age}세 · 실력 ${Math.round(p.skill)}`, btns, look(p)));
+      }
+      box.append(mk("h3", "tv2-section-title", "이적 제안"), list);
+    }
     // ① 재계약: 연봉 지금 → 요구 (많이 큰 선수는 +15%)
     if (st.resign.length) {
       const list = mk("div", "tv2-esports-roster");
@@ -4481,7 +4524,7 @@ function initTycoonV2() {
         if (chk.reason === "gold") b.title = "골드가 부족해요";
         if (chk.reason === "full") b.title = "명단이 꽉 찼어요 (재계약에서 보내거나 방출)";
         b.addEventListener("click", () => done(signFreeAgent(state, f.id), "level"));
-        list.append(esportsPlayerRow(f, `${faKindDef(f.kind).label} · 실력 ${Math.round(f.skill)} → ${Math.round(f.potential)} · ${f.salary}G/일`, b, look(f)));
+        list.append(esportsPlayerRow(f, `${faKindDef(f.kind).label}${f.team ? `(${f.team})` : ""} · ${f.age}세 · 실력 ${Math.round(f.skill)} → ${Math.round(f.potential)} · ${f.salary}G/일`, b, look(f)));
       }
       box.append(mk("h3", "tv2-section-title", `FA 시장${e.players.length >= ESPORTS.roster ? " · 명단 꽉 참" : ""}`), list);
     }
@@ -4617,6 +4660,8 @@ function initTycoonV2() {
     chip("staff", `연봉 ${fmtG(esportsDailySalary(state))}/일`);
     if (gearPower(state)) chip("wrench", `장비 +${gearPower(state)}`);
     if (campPower(state)) chip("heart", `호흡 캠프 +${campPower(state)}`);
+    if (e.coach) chip("owner", `코치 ${e.coach.name} · 훈련 +${Math.round(coachTrainBonus(state) * 100)}%`, true, `연봉 ${ESPORTS.staff.coach.salary}G/일`);
+    if (e.caster) chip("sound", `해설 ${e.caster.name} · 경기마다 +${fmtG(casterIncome(state))}`, true, `연봉 ${ESPORTS.staff.caster.salary}G/일`);
     const last = e.history.at(-1);
     if (last) chip(last.win ? "check" : "warn", last.forfeit ? "지난 경기 부전패" : `지난 경기 ${last.w}:${last.l}${last.win ? ` +${fmtG(last.prize)}` : ""}`, true, last.seasonEnd || "");
     const spawn = Math.round((esportsSpawnMult(state) - 1) * 100);
@@ -4637,7 +4682,8 @@ function initTycoonV2() {
         esportsReleaseArm = { id: p.id, at: performance.now() };
         after(true);
       });
-      list.append(esportsPlayerRow(p, `${ESPORTS.origin[p.origin].label} · 실력 ${Math.round(p.skill)} → ${Math.round(p.potential)} · ${playerSalary(p)}G/일`, rb, lookForPlayer(p.avatar, e.color, teamPattern(e))));
+      const ageTag = p.age >= p.retireAge - 1 ? " · 은퇴 임박" : p.age >= ESPORTS.age.decline ? " · 하락기" : "";
+      list.append(esportsPlayerRow(p, `${ESPORTS.origin[p.origin].label} · ${p.age}세${ageTag} · 실력 ${Math.round(p.skill)} → ${Math.round(p.potential)} · ${playerSalary(p)}G/일`, rb, lookForPlayer(p.avatar, e.color, teamPattern(e))));
     }
     if (e.players.length) card.append(mk("h3", "tv2-section-title", `선수 명단 ${e.players.length}/${ESPORTS.roster}`), list);
     // 영입: 손님 숨은 재능 · 돈 스카우트 · 유스
@@ -4691,7 +4737,7 @@ function initTycoonV2() {
     }
     card.append(mk("h3", "tv2-section-title", "팀 장비"), gearBox);
     card.append(mk("h3", "tv2-section-title", `팀 유니폼${e.banners ? " · 우승 무늬" : ""}`), esportsColorRow(e.color, (id) => { if (setTeamColor(state, id).ok) persistLocalSave(state); after(true); }));
-    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 손님 중에 가끔 숨은 재능이 나타나요(3일 안에 영입). 연봉은 계약할 때 정해지고 정산서 인건비에 들어가요. 시즌이 끝나면 다음 경기까지 스토브리그(재계약·FA·전지훈련)가 열려요.", { cls: "tv2-brief-note" }));
+    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 손님 중에 가끔 숨은 재능이 나타나요(3일 안에 영입). 연봉은 계약할 때 정해지고 정산서 인건비에 들어가요. 시즌이 끝나면 다음 경기까지 스토브리그(재계약·FA·전지훈련·이적 제안)가 열려요. 선수는 시즌마다 한 살 먹고 28세부터 실력이 떨어지며, 30~32세에 은퇴해 코치나 해설로 남을 수 있어요.", { cls: "tv2-brief-note" }));
   }
 
   /** 배치 탭 구역 카드: 전용석 지정 */
