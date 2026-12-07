@@ -8,6 +8,7 @@ import { ensureMarketing } from "./tycoon-pricing.mjs";
 import { staffRecord } from "./tycoon-staffmgmt.mjs";
 import { rollQuests, questDef, questFeatures, questAvailable } from "./tycoon-quests.mjs";
 import { ensureFloors } from "./tycoon-floors.mjs";
+import { ensureEsports } from "./tycoon-esports.mjs";
 import { ensureMarket } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 import { normalizeInterior } from "./tycoon-interior.mjs";
@@ -164,6 +165,9 @@ export function normalizeV3(raw) {
   s.rival = isObj(raw.rival) ? raw.rival : freshRival(s.day || 1);
   ensureRival(s);
   s.relaxed = Boolean(raw.relaxed);
+  // e스포츠 팀 (12-07, 이전 세이브에는 없음)
+  s.esports = isObj(raw.esports) ? raw.esports : undefined;
+  ensureEsports(s);
   // 바닥·벽지 (이전 세이브에는 없음 → 지금까지 보던 원목·파스텔·라벤더 벽 그대로)
   s.interior = normalizeInterior(raw.interior);
   // 좌석 증설 (이전 세이브에는 없음): 구역별 0 이상의 정수만

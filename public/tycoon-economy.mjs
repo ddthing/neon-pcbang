@@ -6,6 +6,7 @@ import { hasPerk } from "./tycoon-achievements.mjs";
 import { wageFactor } from "./tycoon-staffmgmt.mjs";
 import { floor2DailyUpkeep } from "./tycoon-floors.mjs";
 import { rankFloorDailyUpkeep } from "./tycoon-rank-floor.mjs";
+import { esportsDailySalary } from "./tycoon-esports.mjs";
 import { districtOf, missedSummary, satLossSummary, gameDef } from "./tycoon-market.mjs";
 import { menuSalesSummary } from "./tycoon-snackbar.mjs";
 import { rankRentMult } from "./tycoon-scaling.mjs";
@@ -164,6 +165,7 @@ export function computeFixedCosts(state) {
     }
   }
   if (state.ledger?.nightRan) wage *= 1 + BALANCE.night.wageAllowance;
+  wage += esportsDailySalary(state); // e스포츠 선수 연봉
 
   const d = districtOf(state);
   const rentFactors = [];
