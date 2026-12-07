@@ -1,0 +1,170 @@
+// 축 11 세금 신고 1차 (사용자 확정 12-07)
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createCleanState, completeDay } from "../public/tycoon-engine.mjs";
+import { normalizeV3 } from "../public/tycoon-save.mjs";
+import {
+  TAX, taxRate, ensureTax, taxAddDay, taxRollover, billAmount, fileTax, toggleDeduction,
+  acceptEvasion, declineEvasion, hireOctopus, canHireOctopus, taxSummary,
+} from "../public/tycoon-tax.mjs";
+
+/** day 1~7 을 하루 매출 rev·순이익 net 으로 채우고 8일차로 넘겨 정산서를 받는다 */
+function season(s, { rev = 3000, net = 1000, wage = 0, log = [], rankTier = 0 } = {}) {
+  const start = s.day;
+  for (let i = 0; i < 7; i++) {
+    taxAddDay(s, { rev, net: Array.isArray(net) ? net[i] : net, wage, outsideLog: log });
+    s.day += 1;
+    taxRollover(s, { rankTier, rand: () => 0.99 });
+  }
+  assert.equal(s.day, start + 7);
+  return s.tax.bill;
+}
+const fresh = (gold = 50_000) => { const s = createCleanState(); s.gold = gold; s.day = 1; return s; };
+
+test("tax: confirmed numbers", () => {
+  assert.deepEqual(TAX.brackets.map(([c, r]) => [c, r]), [[10_000, 0], [20_000, 0.06], [30_000, 0.10], [Infinity, 0.15]]);
+  assert.equal(TAX.fileDays, 3);
+  assert.deepEqual({ ...TAX.books }, { profitDays: 6, refund: 0.1 });
+  assert.equal(TAX.deduct, 0.05);
+  assert.deepEqual({ ...TAX.loyal }, { seasons: 4, refund: 0.1 });
+  assert.deepEqual({ ...TAX.evade }, { cut: 0.5, risk: 0.2, penalty: 3 });
+  assert.deepEqual({ ...TAX.octopus }, { minRankTier: 2, hire: 3000, fee: 150 });
+  assert.equal(taxRate(9_999), 0);
+  assert.equal(taxRate(10_000), 0.06);
+  assert.equal(taxRate(25_000), 0.10);
+  assert.equal(taxRate(31_000), 0.15);
+});
+
+test("tax: bill at season change, rate by revenue, tax only on profit", () => {
+  const s = fresh();
+  const b = season(s, { rev: 3000, net: 1000 }); // 매출 21,000 → 10%, 순이익 7,000
+  assert.equal(b.rate, 0.10);
+  assert.equal(b.net, 7000);
+  assert.equal(b.books, true); // 7일 흑자
+  const a = billAmount(s);
+  assert.equal(a.base, 700);
+  assert.equal(a.books, 70);
+  assert.equal(a.due, 630);
+  assert.equal(b.dueDay, 10);
+  // 적자 시즌은 0원
+  const s2 = fresh();
+  season(s2, { rev: 3000, net: -200 });
+  assert.equal(billAmount(s2).due, 0);
+  // 작은 가게(매출 1만 미만)는 0%
+  const s3 = fresh();
+  season(s3, { rev: 1000, net: 500 });
+  assert.equal(billAmount(s3).due, 0);
+});
+
+test("tax: books refund needs 6 profit days, deductions only for things spent on", () => {
+  const s = fresh();
+  const b = season(s, { rev: 3000, net: [2000, 2000, 2000, 2000, 2000, -100, -100], wage: 50, log: [{ label: "PC 업그레이드", amt: -500 }] });
+  assert.equal(b.books, false);
+  assert.deepEqual(b.eligible, { invest: true, wage: true, decor: false });
+  assert.equal(toggleDeduction(s, "decor").ok, false);
+  toggleDeduction(s, "invest"); toggleDeduction(s, "wage");
+  const a = billAmount(s); // 순이익 9,800 × 10% = 980, 공제 2칸 10% = 98
+  assert.equal(a.base, 980);
+  assert.equal(a.deduct, 98);
+  assert.equal(a.due, 882);
+  const gold = s.gold;
+  const r = fileTax(s);
+  assert.equal(r.paid, 882);
+  assert.equal(s.gold, gold - 882);
+  assert.equal(s.tax.bill, null);
+  assert.ok(s.ledger.outsideLog.some((x) => x.label === "세금 납부" && x.amt === -882));
+});
+
+test("tax: auto-filed at the end of day 3 without deductions", () => {
+  const s = fresh();
+  season(s, { rev: 3000, net: 1000, wage: 10 });
+  const gold = s.gold;
+  for (let i = 0; i < 2; i++) { s.day += 1; assert.equal(taxRollover(s).filed, null); }
+  s.day += 1; // 11일차: 기한(10일) 지남
+  const out = taxRollover(s);
+  assert.equal(out.filed.auto, true);
+  assert.equal(out.filed.deduct, 0);
+  assert.equal(s.gold, gold - 630);
+});
+
+test("tax: never pushes the shop into debt (pays only what's in the till)", () => {
+  const s = fresh(100);
+  season(s, { rev: 3000, net: 1000 });
+  const r = fileTax(s);
+  assert.equal(r.paid, 100);
+  assert.equal(r.waived, 530);
+  assert.equal(s.gold, 0);
+});
+
+test("tax: loyal refund after 4 honest seasons, evasion resets it", () => {
+  const s = fresh();
+  let paid = 0;
+  for (let k = 0; k < 4; k++) { season(s, { rev: 3000, net: 1000 }); const r = fileTax(s); paid += r.paid; if (k < 3) assert.equal(r.loyal, 0); else assert.equal(r.loyal, Math.round(paid * 0.1)); }
+  const s2 = fresh();
+  season(s2, { rev: 3000, net: 1000, rankTier: 2 }); fileTax(s2);
+  season(s2, { rev: 3000, net: 1000, rankTier: 2 }); acceptEvasion(s2); fileTax(s2, { rand: () => 0.99 });
+  assert.equal(s2.tax.streak, 0);
+});
+
+test("tax: octopus offer (from 동네 명소), evasion halves tax, risk stacks, caught = 3x", () => {
+  const s = fresh();
+  const b0 = season(s, { rev: 3000, net: 1000, rankTier: 0 });
+  assert.equal(b0.offer, false);
+  fileTax(s);
+  const b = season(s, { rev: 3000, net: 1000, rankTier: 2 });
+  assert.equal(b.offer, true);
+  assert.ok(acceptEvasion(s).ok);
+  const a = billAmount(s);
+  assert.equal(a.evaded, 315);
+  assert.equal(a.due, 315);
+  const r = fileTax(s, { rand: () => 0 }); // 이번 신고에서는 아직 판정 안 함 (위험 0이었음)
+  assert.equal(r.penalty, 0);
+  assert.equal(s.tax.risk, 0.2);
+  assert.equal(s.tax.evadedSum, 315);
+  // 다음 신고: 거절해도 지난 탈세는 위험 20%로 판정
+  season(s, { rev: 3000, net: 1000, rankTier: 2 });
+  assert.ok(declineEvasion(s).ok);
+  assert.equal(s.tax.bill.offer, false);
+  const gold = s.gold;
+  const r2 = fileTax(s, { rand: () => 0.1 });
+  assert.equal(r2.penalty, 945);
+  assert.equal(s.gold, gold - 630 - 945);
+  assert.equal(s.tax.risk, 0);
+  // 거절만 한 가게는 아무 일 없음
+  const s2 = fresh();
+  season(s2, { rev: 3000, net: 1000, rankTier: 2 }); declineEvasion(s2);
+  assert.equal(fileTax(s2, { rand: () => 0 }).penalty, 0);
+});
+
+test("tax: octopus hire takes deductions automatically and charges a fee", () => {
+  const s = fresh();
+  assert.equal(canHireOctopus(s, 1).reason, "rank");
+  assert.ok(hireOctopus(s, 2).ok);
+  assert.equal(s.gold, 47_000);
+  season(s, { rev: 3000, net: 1000, wage: 10, log: [{ label: "가구 배치", amt: -100 }], rankTier: 2 });
+  const a = billAmount(s);
+  assert.equal(a.picks, 2);
+  const r = fileTax(s, { auto: true });
+  assert.equal(r.fee, 150);
+  assert.equal(r.deduct, 70);
+});
+
+test("tax: wired into completeDay and survives a save round-trip", () => {
+  const s = createCleanState();
+  s.gold = 10_000;
+  for (let i = 0; i < 7; i++) completeDay(s);
+  assert.equal(s.day, 8);
+  assert.ok(s.tax.bill, "bill on day 8");
+  assert.equal(s.tax.bill.days, 7);
+  const back = normalizeV3(JSON.parse(JSON.stringify(s)));
+  assert.equal(back.tax.bill.dueDay, 10);
+  assert.equal(taxSummary(back).kind, "bill");
+});
+
+test("tax UI: one card in the stats tab, banner line while a bill is open", () => {
+  const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(src, /renderRivalCard\(body\);\s*renderTaxCard\(body\);/);
+  assert.match(src, /kind: "tax", title: `세금 신고/);
+  assert.match(src, /문어 세무사 고용/);
+});
