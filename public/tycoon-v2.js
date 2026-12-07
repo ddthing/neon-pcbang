@@ -1734,8 +1734,6 @@ function initTycoonV2() {
     const el = document.getElementById("tv2-occasion");
     if (!el) return;
     // 배너에는 눈여겨볼 것만: 진행 중인 계절 시즌은 시작일에만, 단골 이야기는 오늘 볼 장면이 남았을 때만
-    const list = longForecast().filter((f) => (isPrep || f.dday === 0)
-      && (f.kind !== "season" || f.dday === 1 || f.started) && (f.kind !== "story" || f.dday > 0 || f.pending));
     const ny = newYearBanner(state, Date.now()) || kdayBanner(state);
     if (ny) {
       // 제야·새해 첫 주: 예고 배너 자리를 한 줄로 쓴다 (자정 직전에는 카운트다운)
@@ -1748,6 +1746,9 @@ function initTycoonV2() {
       el.title = "눌러서 행사 보기";
       return;
     }
+    // 날짜 이벤트 배너가 없을 때만 예고 목록을 만든다 (이벤트 기간에는 이 함수가 1초에 4번 불린다)
+    const list = longForecast().filter((f) => (isPrep || f.dday === 0)
+      && (f.kind !== "season" || f.dday === 1 || f.started) && (f.kind !== "story" || f.dday > 0 || f.pending));
     const key = `${isPrep}:${state.day}:${list.map((f) => `${f.kind}${f.key || f.id || ""}${f.dday}${f.sale || ""}${f.scene || ""}`).join("|")}`;
     if (key === lastOccasionKey) return;
     lastOccasionKey = key;

@@ -2472,11 +2472,15 @@ function calendarNorm() {
   return calNorm;
 }
 /** 정규화한 오늘의 달력 효과 (엔진 전용) */
+let calNowRaw = null, calNowOut = null;
 export function calendarNow(state) {
   const raw = calendarEffects(state);
+  if (raw === calNowRaw) return calNowOut; // 같은 날이면 다시 계산하지 않는다 (읽기 전용)
   const norm = calendarNorm();
   const out = { ...raw };
   for (const k of CAL_KEYS) out[k] = raw[k] / norm[k];
+  calNowRaw = raw;
+  calNowOut = out;
   return out;
 }
 const calOf = (fx) => fx?.calendarNow || NEUTRAL_CAL;
