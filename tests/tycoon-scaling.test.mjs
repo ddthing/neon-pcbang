@@ -98,3 +98,14 @@ test("보통 플레이(75% 대응 + 알바)도 동네 명소에서 문 닫지 �
     assert.ok(op >= 250, `seed ${seed} 명소 영업 이익 ${Math.round(op)}G/일`);
   }
 });
+
+test("후반 빠듯함 완화 (12-07): 임대료 1.2/1.3배, 경쟁점 매력 1.03/1.05배, 이기고 있는 경쟁점은 평판이 더 오르지 않는다", async () => {
+  const { SCALING } = await import("../public/tycoon-scaling.mjs");
+  const { RIVAL } = await import("../public/tycoon-rival.mjs");
+  assert.deepEqual(SCALING.rentMult, [1, 1, 1.1, 1.2, 1.3]);
+  assert.deepEqual(SCALING.rivalMult, [1, 1, 1.0, 1.03, 1.05]);
+  assert.equal(RIVAL.repGrowsWhenBehindOnly, true);
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../public/tycoon-rival.mjs", import.meta.url), "utf8");
+  assert.match(src, /if \(!RIVAL\.repGrowsWhenBehindOnly \|\| share >= RIVAL\.parShare\) r\.rep = /);
+});
