@@ -497,7 +497,7 @@ export const SHOP_RANKS = [
       { id: "zones", label: "운영 구역", goal: 3, value: zonesOpen },
     ],
     reward: { type: "perk" },
-    bonus: { spawnMult: 1.4, capBonus: 5, heartsPerDay: 1 },
+    bonus: { spawnMult: 1.2, capBonus: 5, heartsPerDay: 1 },
   },
   {
     id: "landmark", name: "지역 대표", tier: 3, desc: "옆 동네에서도 찾아오는 이 지역 대표 PC방",
@@ -509,7 +509,7 @@ export const SHOP_RANKS = [
       { id: "rivals", label: "경쟁점 승리", goal: 1, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },
     ],
     reward: { type: "perk", also: { type: "title", id: "지역 대표 사장님" } },
-    bonus: { spawnMult: 1.7, capBonus: 9, heartsPerDay: 2 },
+    bonus: { spawnMult: 1.35, capBonus: 9, heartsPerDay: 2 },
   },
   {
     id: "national", name: "전국구", tier: 4, desc: "전국에서 원정 오는 이름난 PC방",
@@ -521,7 +521,7 @@ export const SHOP_RANKS = [
       { id: "rivals", label: "경쟁점 승리", goal: 2, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },
     ],
     reward: { type: "perk", also: { type: "title", id: "전국구 사장님" } },
-    bonus: { spawnMult: 2.0, capBonus: 14, heartsPerDay: 3 },
+    bonus: { spawnMult: 1.5, capBonus: 14, heartsPerDay: 3 },
   },
 ];
 

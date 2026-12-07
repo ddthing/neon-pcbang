@@ -4037,7 +4037,8 @@ function initTycoonV2() {
     if (perks.length) card.append(mk("p", "tv2-brief-note", `등급 혜택: ${perks.join(" · ")}`));
     // 장기 스케일링: 이름난 가게일수록 커지는 압박 (사용자 승인 12-07) — 숨기지 않고 보여 준다
     if (sc.expectSat || sc.wears) {
-      const press = [`손님 기대치 ${sc.expectSat}`, `임대료 +${sc.rentPct}%`, `경쟁점 매력 +${sc.rivalPct}%`];
+      const press = [`손님 기대치 ${sc.expectSat}`, `임대료 +${sc.rentPct}%`];
+      if (sc.rivalPct) press.push(`경쟁점 매력 +${sc.rivalPct}%`);
       if (sc.wears) press.push("장비가 낡아요 (구역 카드에서 정비)");
       card.append(mk("p", "tv2-brief-note", `등급 압박: ${press.join(" · ")}`));
     }
