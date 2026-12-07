@@ -106,3 +106,10 @@ test("UI: clicking a staff-claimed bubble or busy staff name always shows the bu
   assert.match(fn, /spawnToast\(`\$\{text\} · 사장님은 다른 일을 보셔도 돼요`/);
   assert.doesNotMatch(fn, /else spawnToast/);
 });
+
+test("muted (staff-handled) seat bubble always answers with the busy toast before trying a boss task", () => {
+  const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  const seatTask = src.slice(src.indexOf('if (hit?.kind === "seat-task")'));
+  assert.ok(seatTask.indexOf("if (hit.staff) { staffBusyNotice(hit.staff, hit.seatId); return; }") < seatTask.indexOf("triggerOrderFlow(hit.seatId)"));
+  assert.match(src, /const res = bossTaskOrNotice\(\{ kind: "cook_order", seatId \}\);/);
+});

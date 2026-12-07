@@ -381,8 +381,18 @@ const recentAvgSat = (s, days = 7) => {
 };
 const recentNet = (s, days = 7) => recentHistory(s, days).reduce((a, x) => a + (x.net || 0), 0);
 const earnedTotal = (s) => s.meta?.stats?.earned || 0;
-const regularCount = (s) => (s.meta?.unlocks?.regulars || []).length;
+/** 단골 손님 수: 단골로 해금된 주민 + 친밀도 3 이상인 주민 (중복 없이) */
+export const REGULAR_FRIEND_HEARTS = 3;
+const regularCount = (s) => {
+  const ids = new Set(s.meta?.unlocks?.regulars || []);
+  for (const [id, f] of Object.entries(s.friendships || {})) if ((f?.hearts || 0) >= REGULAR_FRIEND_HEARTS) ids.add(id);
+  return ids.size;
+};
 
+// 승급 조건 = 누적 매출 + 평점 유지(최근 7일 평균 만족도) + 단골 수 (컨텐츠 확장 계획 축 1: 한 수치만 올려서는 안 끝나게).
+// 상위 등급은 운영 구역·경쟁점 승리가 더해진다.
+const SAT_LABEL = "평점 (최근 7일 평균 만족도)";
+const REG_LABEL = "단골 손님 (친밀도 3 이상 주민 포함)";
 export const SHOP_RANKS = [
   {
     id: "alley", name: "골목 가게", tier: 0, desc: "막 문을 연 골목 모퉁이 PC방",
@@ -391,10 +401,9 @@ export const SHOP_RANKS = [
   {
     id: "town", name: "동네 가게", tier: 1, desc: "동네 사람들이 이름을 알기 시작한 PC방",
     reqs: [
-      { id: "days", label: "영업일", goal: 5, value: (s) => s.day || 1 },
-      { id: "level", label: "가게 레벨", goal: 3, value: (s) => s.level || 1 },
       { id: "earned", label: "누적 매출", goal: 3000, value: earnedTotal },
-      { id: "sat", label: "최근 7일 평균 만족도", goal: 65, value: (s) => recentAvgSat(s, 7) },
+      { id: "sat", label: SAT_LABEL, goal: 65, value: (s) => recentAvgSat(s, 7) },
+      { id: "regulars", label: REG_LABEL, goal: 1, value: regularCount },
     ],
     reward: { type: "perk" },
     bonus: { spawnMult: 1.03, heartsPerDay: 0 },
@@ -402,11 +411,10 @@ export const SHOP_RANKS = [
   {
     id: "hotspot", name: "동네 명소", tier: 2, desc: "동네 사람들이 약속 장소로 고르는 PC방",
     reqs: [
-      { id: "days", label: "영업일", goal: 14, value: (s) => s.day || 1 },
-      { id: "level", label: "가게 레벨", goal: 5, value: (s) => s.level || 1 },
+      { id: "earned", label: "누적 매출", goal: 15000, value: earnedTotal },
+      { id: "sat", label: SAT_LABEL, goal: 70, value: (s) => recentAvgSat(s, 7) },
+      { id: "regulars", label: REG_LABEL, goal: 2, value: regularCount },
       { id: "zones", label: "운영 구역", goal: 3, value: zonesOpen },
-      { id: "sat", label: "최근 7일 평균 만족도", goal: 70, value: (s) => recentAvgSat(s, 7) },
-      { id: "net", label: "최근 7일 순이익", goal: 1500, value: (s) => recentNet(s, 7) },
     ],
     reward: { type: "perk" },
     bonus: { spawnMult: 1.05, heartsPerDay: 1 },
@@ -414,13 +422,11 @@ export const SHOP_RANKS = [
   {
     id: "landmark", name: "지역 대표", tier: 3, desc: "옆 동네에서도 찾아오는 이 지역 대표 PC방",
     reqs: [
-      { id: "days", label: "영업일", goal: 40, value: (s) => s.day || 1 },
-      { id: "level", label: "가게 레벨", goal: 9, value: (s) => s.level || 1 },
+      { id: "earned", label: "누적 매출", goal: 50000, value: earnedTotal },
+      { id: "sat", label: SAT_LABEL, goal: 80, value: (s) => recentAvgSat(s, 7) },
+      { id: "regulars", label: REG_LABEL, goal: 3, value: regularCount },
       { id: "zones", label: "운영 구역", goal: 5, value: zonesOpen },
-      { id: "sat", label: "최근 7일 평균 만족도", goal: 80, value: (s) => recentAvgSat(s, 7) },
-      // 경쟁점 1곳 이상 이기기 또는 누적 매출 50,000G 중 하나
-      { id: "dominance", label: "경쟁점 승리 또는 누적 매출 50,000G", goal: 1,
-        value: (s) => ((s.meta?.stats?.rivalsBeaten || 0) >= 1 || (s.meta?.stats?.earned || 0) >= 50000 ? 1 : 0) },
+      { id: "rivals", label: "경쟁점 승리", goal: 1, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },
     ],
     reward: { type: "perk", also: { type: "title", id: "지역 대표 사장님" } },
     bonus: { spawnMult: 1.1, heartsPerDay: 2 },
@@ -428,11 +434,10 @@ export const SHOP_RANKS = [
   {
     id: "national", name: "전국구", tier: 4, desc: "전국에서 원정 오는 이름난 PC방",
     reqs: [
-      { id: "days", label: "영업일", goal: 80, value: (s) => s.day || 1 },
-      { id: "zones", label: "운영 구역", goal: 6, value: zonesOpen },
       { id: "earned", label: "누적 매출", goal: 200000, value: earnedTotal },
-      { id: "sat", label: "최근 7일 평균 만족도", goal: 85, value: (s) => recentAvgSat(s, 7) },
-      { id: "regulars", label: "단골 손님", goal: 3, value: regularCount },
+      { id: "sat", label: SAT_LABEL, goal: 85, value: (s) => recentAvgSat(s, 7) },
+      { id: "regulars", label: REG_LABEL, goal: 5, value: regularCount },
+      { id: "zones", label: "운영 구역", goal: 6, value: zonesOpen },
       { id: "rivals", label: "경쟁점 승리", goal: 2, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },
     ],
     reward: { type: "perk", also: { type: "title", id: "전국구 사장님" } },

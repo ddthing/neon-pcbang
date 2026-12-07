@@ -113,7 +113,8 @@ test("completeDay: fixes tomorrow's targets, evaluates shop rank, returns rankUp
   s.unlockedZones = ZONES.slice(0, 3).map((z) => z.id);
   s.econ.history = Array.from({ length: 7 }, (_, i) => ({ d: i + 7, i: [300, 50, 0, 0, 0, 0], e: [0, 0, 0, 0, 0, 0, 0, 0], net: 400, sat: 80, g: 20, l: 0 }));
   s.gold = 5000;
-  s.meta.stats.earned = 5000;
+  s.meta.stats.earned = 15_000;
+  s.friendships = { "town:minji": { hearts: 3 }, "town:mochi": { hearts: 4 } };
   const res = completeDay(s, { nextPhase: "prep" });
   assert.equal(res.closure, false);
   assert.deepEqual(res.rankUps.map((r) => r.id), ["town", "hotspot"]);

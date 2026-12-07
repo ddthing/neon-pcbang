@@ -1886,6 +1886,13 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 }
 .tv2-ops-line.is-warn { background: var(--hud-bad-soft); border-color: rgba(180, 75, 82, 0.22); }
 .tv2-ops-line b { font-size: 12px; }
+.tv2-rank-ladder { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.tv2-rank-ladder li { display: grid; grid-template-columns: 6.2em 1fr auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 10px; font-size: 11px; color: var(--ink-muted); }
+.tv2-rank-ladder li > span { word-break: keep-all; }
+.tv2-rank-ladder li > small { font-size: 10px; font-weight: 700; }
+.tv2-rank-ladder li.is-now { background: var(--hud-subtle-hover); color: var(--ink-primary); }
+.tv2-rank-ladder li.is-next { outline: 1px dashed rgba(35, 33, 31, 0.3); }
+.tv2-rank-ladder li.is-done > span { text-decoration: line-through; opacity: 0.7; }
 .tv2-weekly { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--hud-subtle-hover); display: grid; gap: 4px; }
 .tv2-weekly-head { font-size: 11px; color: var(--ink-muted); }
 .tv2-weekly-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }

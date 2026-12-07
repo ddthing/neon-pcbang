@@ -251,25 +251,26 @@ test("shop rank: five tiers alley -> town -> hotspot -> landmark -> national", (
 
 test("shop rank: promotes one tier when all hotspot conditions met, with perk reward", () => {
   const s = createCleanState();
-  s.day = 14;
-  s.level = 5;
   s.unlockedZones = ZONES.slice(0, 3).map((z) => z.id);
-  s.meta.stats.earned = 5000;
+  s.meta.stats.earned = 15_000;
+  s.econ.history = history(7, { sat: 72 });
+  s.friendships = { "town:minji": { hearts: 3 } };
   const pts0 = s.meta.perks.points;
-  // 한 조건만 모자라면 동네 명소 승급 없음 (동네 가게까지만)
-  s.econ.history = history(7, { net: 200, sat: 72 }); // 7 × 200 = 1400 < 1500
+  // 단골이 1명뿐이면 동네 명소(단골 2) 승급 없음 — 동네 가게까지만
   assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["town"]);
   assert.equal(s.meta.perks.points, pts0 + 1);
   const pts = s.meta.perks.points;
   const sum = shopRankSummary(s);
-  assert.equal(sum.reqs.find((r) => r.id === "net").met, false);
+  assert.equal(sum.reqs.find((r) => r.id === "regulars").met, false);
   assert.ok(sum.progressPct < 100);
 
-  s.econ.history = history(7, { net: 300, sat: 72 });
+  // 친밀도 2는 단골로 치지 않는다, 3이 되면 단골
+  s.friendships["town:mochi"] = { hearts: 2 };
+  assert.deepEqual(evaluateShopRank(s), []);
+  s.friendships["town:mochi"].hearts = 3;
   const up = evaluateShopRank(s);
   assert.deepEqual(up.map((r) => r.id), ["hotspot"]);
   assert.equal(s.meta.shopRank.id, "hotspot");
-  assert.equal(s.meta.shopRank.reached.hotspot, 14);
   assert.equal(s.meta.perks.points, pts + 1);
   assert.ok(s.events.some((e) => e.id === "ev-shoprank-hotspot"));
   assert.equal(shopRankBonus(s).spawnMult, 1.05);
@@ -278,16 +279,28 @@ test("shop rank: promotes one tier when all hotspot conditions met, with perk re
   assert.equal(s.meta.perks.points, pts + 1);
 });
 
-test("shop rank: landmark needs rival win or 50,000G, and never demotes", () => {
+test("shop rank: every tier needs earnings + rating + regulars (one number alone never promotes)", () => {
+  for (const r of SHOP_RANKS.slice(1)) {
+    const ids = r.reqs.map((q) => q.id);
+    for (const need of ["earned", "sat", "regulars"]) assert.ok(ids.includes(need), `${r.id} ${need}`);
+  }
   const s = createCleanState();
-  s.day = 40;
-  s.level = 9;
+  s.meta.stats.earned = 1_000_000;
+  s.econ.history = history(7, { sat: 99 });
+  s.unlockedZones = ZONES.map((z) => z.id);
+  s.meta.stats.rivalsBeaten = 9;
+  assert.deepEqual(evaluateShopRank(s), [], "no regulars → no promotion");
+});
+
+test("shop rank: landmark needs a rival win, and never demotes", () => {
+  const s = createCleanState();
   s.unlockedZones = ZONES.slice(0, 5).map((z) => z.id);
-  s.econ.history = history(7, { net: 600, sat: 85 });
+  s.econ.history = history(7, { sat: 85 });
+  s.meta.stats.earned = 60_000;
+  s.meta.unlocks.regulars = ["town:minji", "town:coco", "town:mochi"];
   s.meta.stats.rivalsBeaten = 0;
-  s.meta.stats.earned = 10_000;
   assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["town", "hotspot"]);
-  assert.equal(shopRankSummary(s).reqs.find((r) => r.id === "dominance").met, false);
+  assert.equal(shopRankSummary(s).reqs.find((r) => r.id === "rivals").met, false);
 
   s.meta.stats.rivalsBeaten = 1;
   assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["landmark"]);
@@ -302,30 +315,23 @@ test("shop rank: landmark needs rival win or 50,000G, and never demotes", () => 
   s.econ.history = history(7, { net: -500, sat: 30 });
   assert.deepEqual(evaluateShopRank(s), []);
   assert.equal(s.meta.shopRank.id, "landmark");
-
-  // 누적 매출 경로로도 지역 대표 가능 (한 번에 두 단계 승급)
-  const t = createCleanState();
-  t.day = 40; t.level = 9;
-  t.unlockedZones = ZONES.slice(0, 5).map((z) => z.id);
-  t.econ.history = history(7, { net: 600, sat: 85 });
-  t.meta.stats.earned = 50_000;
-  assert.deepEqual(evaluateShopRank(t).map((r) => r.id), ["town", "hotspot", "landmark"]);
 });
 
-test("shop rank: national mixes earnings, rating, regulars and rival wins", () => {
+test("shop rank: national mixes earnings, rating, regulars, zones and rival wins", () => {
   const s = createCleanState();
-  s.day = 80; s.level = 16;
   s.unlockedZones = ZONES.map((z) => z.id);
   s.econ.history = history(7, { net: 900, sat: 88 });
   s.meta.stats.earned = 200_000;
   s.meta.stats.rivalsBeaten = 2;
-  s.meta.unlocks.regulars = ["town:minji", "town:coco"];
+  s.meta.unlocks.regulars = ["town:minji", "town:coco", "town:mochi"];
+  s.friendships = { "town:minji": { hearts: 5 } }; // 이미 단골인 주민은 두 번 세지 않는다
   assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["town", "hotspot", "landmark"]);
   const sum = shopRankSummary(s);
   assert.equal(sum.next.id, "national");
   assert.deepEqual(sum.reqs.filter((r) => !r.met).map((r) => r.id), ["regulars"]);
 
-  s.meta.unlocks.regulars.push("town:mochi");
+  s.friendships["town:ruby"] = { hearts: 3 };
+  s.friendships["town:yujin"] = { hearts: 4 };
   assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["national"]);
   assert.ok(s.meta.unlocks.titles.includes("전국구 사장님"));
   assert.equal(shopRankBonus(s).spawnMult, 1.15);

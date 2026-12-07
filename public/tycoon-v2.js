@@ -27,7 +27,7 @@ import {
 } from "./tycoon-economy.mjs";
 import {
   ACHIEVEMENTS, PERKS, TITLES, titleDef, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
-  shopRankSummary, ownerNameBesideTitle,
+  shopRankSummary, ownerNameBesideTitle, SHOP_RANKS,
   grantEarlyTester, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
@@ -3734,6 +3734,25 @@ function initTycoonV2() {
     if (r.bonus.spawnMult > 1) perks.push(`손님 유입 +${Math.round((r.bonus.spawnMult - 1) * 100)}%`);
     if (r.bonus.heartsPerDay) perks.push(`매일 인기도 +${r.bonus.heartsPerDay}`);
     if (perks.length) card.append(mk("p", "tv2-brief-note", `등급 혜택: ${perks.join(" · ")}`));
+    // 5단계 전체 사다리: 지난 등급 ✓, 지금 등급, 다음 등급과 그 위까지 조건 요약 (뮤즈 검수 12-07: 전체 목록이 안 보임)
+    const reqShort = (q) => q.id === "earned" ? `매출 ${q.goal.toLocaleString("ko-KR")}G`
+      : q.id === "sat" ? `평점 ${q.goal}%` : q.id === "regulars" ? `단골 ${q.goal}명`
+        : q.id === "zones" ? `구역 ${q.goal}개` : q.id === "rivals" ? `경쟁점 ${q.goal}승` : `${q.label} ${q.goal}`;
+    const ladder = mk("ol", "tv2-rank-ladder");
+    for (const def of SHOP_RANKS) {
+      const state_ = def.tier < r.tier ? "is-done" : def.tier === r.tier ? "is-now" : def.tier === r.tier + 1 ? "is-next" : "";
+      const li = mk("li", state_);
+      const tag = def.tier < r.tier ? "달성" : def.tier === r.tier ? "지금" : def.tier === r.tier + 1 ? "다음" : "";
+      li.append(mk("em", `tv2-rank-badge is-tier${def.tier}`, def.name));
+      li.append(mk("span", null, def.reqs.length ? def.reqs.map(reqShort).join(" · ") : "시작 등급"));
+      if (tag) li.append(mk("small", null, tag));
+      const extra = [];
+      if (def.bonus.spawnMult > 1) extra.push(`유입 +${Math.round((def.bonus.spawnMult - 1) * 100)}%`);
+      if (def.reward) extra.push(rewardLabel(def.reward));
+      if (extra.length) li.title = extra.join(" · ");
+      ladder.append(li);
+    }
+    card.append(ladder);
     if (r.next) {
       card.append(mk("p", "tv2-brief-note", `다음 등급 「${r.next.name}」 · 보상 ${r.next.rewardLabel} · 조건을 모두 채우면 정산 때 승급해요.`));
       const list = mk("div", "tv2-rank-reqs");
@@ -5671,7 +5690,7 @@ function initTycoonV2() {
     if (Math.hypot(KITCHEN_ANCHOR.x - state.boss.x, KITCHEN_ANCHOR.y - state.boss.y) <= 44) {
       return startCookingMinigame(seatId);
     }
-    const res = assignBossTask(state, { kind: "cook_order", seatId });
+    const res = bossTaskOrNotice({ kind: "cook_order", seatId });
     if (res.ok) playChime("tap");
     return res.ok;
   }
@@ -6153,8 +6172,14 @@ function initTycoonV2() {
     }
     if (hit?.kind === "seat-task") {
       const ss = state.seatStates[hit.seatId];
+      // 알바가 맡은(점선) 말풍선은 사장님 작업을 시도하지 않고 바로 안내한다 (뮤즈 재검수 12-07: 서빙 중 말풍선 무반응)
+      if (hit.staff) { staffBusyNotice(hit.staff, hit.seatId); return; }
       if (ss?.need === "order") {
-        triggerOrderFlow(hit.seatId);
+        if (!triggerOrderFlow(hit.seatId)) {
+          const busy = staffHandlingSeat(state, hit.seatId, "order")
+            || ((state.staffEntities || []).some((e) => e.type === "cat_server" && e.targetSeatId === hit.seatId) ? "cat_server" : null);
+          if (busy) staffBusyNotice(busy, hit.seatId);
+        }
         return;
       }
       const kind = ss?.need === "repair" ? "repair" : (ss?.dirty && !ss?.occupantId ? "clean" : null);
