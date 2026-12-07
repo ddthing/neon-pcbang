@@ -69,7 +69,7 @@ test("no system emoji in the tycoon UI, engine, renderer, styles or the tycoon m
   const files = [
     "public/tycoon-v2.js", "public/tycoon-engine.mjs", "public/tycoon-renderer.js", "public/tycoon-v2.css",
     "public/tycoon-balance.mjs", "public/tycoon-economy.mjs", "public/tycoon-achievements.mjs", "public/tycoon-quests.mjs",
-    "public/tycoon-save.mjs", "public/tycoon-noise.mjs", "public/tycoon-pricing.mjs", "public/tycoon-staffmgmt.mjs", "public/tycoon-menu.mjs",
+    "public/tycoon-save.mjs", "public/tycoon-noise.mjs", "public/tycoon-pricing.mjs", "public/tycoon-staffmgmt.mjs", "public/tycoon-menu.mjs", "public/tycoon-weekly.mjs",
     "public/tycoon-snackbar.mjs", "public/tycoon-events.mjs", "public/tycoon-ko.mjs", "public/tycoon-pathfind.mjs", "public/tycoon-floors.mjs", "public/tycoon-interior.mjs",
     "public/tycoon-wardrobe.mjs", "public/ui-icons.mjs", "public/pixel-icons.mjs", "public/tycoon-market.mjs", "public/tycoon-rival.mjs", "public/tycoon-ads.mjs",
     "public/tycoon-guide.mjs", "public/tycoon-cloud.mjs",

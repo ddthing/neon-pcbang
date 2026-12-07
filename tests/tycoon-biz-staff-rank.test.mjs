@@ -15,6 +15,7 @@ import {
   SHOP_RANKS, TITLES, ensureShopRank, evaluateShopRank, shopRankSummary, shopRankBonus,
 } from "../public/tycoon-achievements.mjs";
 import { ICONS } from "../public/ui-icons.mjs";
+import { weekdayOf } from "../public/tycoon-weekly.mjs";
 
 const root = new URL("../", import.meta.url);
 
@@ -187,9 +188,12 @@ test("calendar: effects multiply season bonus, events and weather", () => {
   assert.equal(fx.weather, "snowy_day");
   assert.equal(fx.spawnMult, Math.round(1.15 * 0.85 * 1000) / 1000);
   assert.equal(fx.stayMult, Math.round(1.1 * 1.1 * 1.25 * 1000) / 1000);
-  assert.equal(fx.noodleMult, Math.round(1.15 * 1.6 * 1000) / 1000);
+  // 요일 이벤트(축 5)는 손님층·메뉴 배율만 바꾼다
+  const wd = weekdayOf(snowDay).fx;
+  assert.equal(fx.noodleMult, Math.round(1.15 * 1.6 * (wd.noodleMult ?? 1) * 1000) / 1000);
   assert.equal(fx.powerMult, 1.15);
-  assert.equal(fx.crowdMult.student, 1.4);
+  assert.equal(fx.crowdMult.student, Math.round(1.4 * (wd.crowdMult?.student ?? 1) * 1000) / 1000);
+  assert.equal(fx.weekday, weekdayOf(snowDay).id);
   assert.deepEqual(fx.labels, fx.active.map((id) => CALENDAR_EVENTS[id].title));
   // 계산이 안전한 범위 안에 있다
   for (let day = 1; day <= 100; day++) {

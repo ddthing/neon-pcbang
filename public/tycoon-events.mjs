@@ -5,6 +5,7 @@ import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES, SEASONS, STAFF_TYPES, spawnCustomerAt, evictZoneCustomers, activeZoneSeats, zoneSeatSlots } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { staffRecord } from "./tycoon-staffmgmt.mjs";
+import { weekdayOf } from "./tycoon-weekly.mjs";
 import { startRelease, activeRelease, gameDef, bumpSat as bumpSatWhy } from "./tycoon-market.mjs";
 import { RIVAL, respondPriceWar, rivalNewsText } from "./tycoon-rival.mjs";
 
@@ -291,6 +292,7 @@ export function calendarEventsForDay(state) {
     seasonId,
     dayInSeason,
     seasonBonus: { id: seasonId, ...(SEASON_CALENDAR_BONUS[seasonId] || { label: "", fx: {} }) },
+    weekday: weekdayOf(day).id,
     weather,
     active,
   };
@@ -332,7 +334,7 @@ export function calendarAhead(state, n = 7) {
     const named = cal.active.filter((id) => CALENDAR_EVENTS[id]?.kind === "season");
     if (k >= 0) {
       out.push({
-        day, offset: k, seasonId: cal.seasonId, weather: cal.weather,
+        day, offset: k, seasonId: cal.seasonId, weather: cal.weather, weekday: weekdayOf(day),
         events: named.map((id) => ({ id, name: calendarEventName(id, cal.seasonId), short: calendarEventName(id, cal.seasonId, { short: true }), icon: CALENDAR_EVENTS[id].icon })),
         starts: named.filter((id) => !prev || !prev.includes(id)),
       });
@@ -348,6 +350,8 @@ export function calendarEffects(state) {
   const fx = NEUTRAL_FX();
   mergeFx(fx, cal.seasonBonus.fx || {});
   for (const id of cal.active) mergeFx(fx, CALENDAR_EVENTS[id].fx);
+  const wd = weekdayOf(cal.day);
+  mergeFx(fx, wd.fx); // 요일 이벤트 (축 5)
   for (const k of ["spawnMult", "stayMult", "drinkMult", "noodleMult", "powerMult", "bluescreenMult"]) fx[k] = round3(fx[k]);
   for (const k of Object.keys(fx.crowdMult)) fx.crowdMult[k] = round3(fx.crowdMult[k]);
   return {
@@ -356,6 +360,7 @@ export function calendarEffects(state) {
     seasonId: cal.seasonId,
     active: cal.active,
     labels: cal.active.map((id) => CALENDAR_EVENTS[id].title),
+    weekday: wd.id,
   };
 }
 

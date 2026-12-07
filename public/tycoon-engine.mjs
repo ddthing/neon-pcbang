@@ -22,6 +22,7 @@ import {
   freshSnack, orderCost, recipeWeight, setFollowUp, rollTrends, snackOvernight, RECIPE_CATEGORY,
   menuPriceMult, menuWalkoutChance, recordMenuSale,
 } from "./tycoon-snackbar.mjs";
+import { ensureWeekly, takeWeekly, weeklyAddDay, weeklyRollover } from "./tycoon-weekly.mjs";
 import { limitedActive, recordMenuMastery, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT, menuMastery } from "./tycoon-menu.mjs";
 import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects, restoreBlackout, calendarEffects } from "./tycoon-events.mjs";
 import { getNavGrid, findPath, isWalkablePixel, furnitureFootprint, furnitureRotation, blocksFurnitureWalk } from "./tycoon-pathfind.mjs";
@@ -1271,6 +1272,14 @@ export function claimQuest(state, questId) {
   q.claimed = true;
   award(state, { gold: def.gold, hearts: def.hearts, exp: def.exp, inc: "quest", x: 160, y: 120, text: `미션 완료! +${def.gold}G`, icon: "quest", sound: "level" });
   return { ok: true };
+}
+
+/** 주간 미션 보상 수령 (축 5) */
+export function claimWeeklyQuest(state, id) {
+  const r = takeWeekly(state, id);
+  if (!r) return { ok: false };
+  award(state, { gold: r.gold, hearts: r.hearts, exp: r.exp, inc: "quest", x: 160, y: 120, toast: `주간 미션 완료! ${r.title} +${r.gold}G`, text: `주간 미션 +${r.gold}G`, icon: "quest", sound: "level" });
+  return { ok: true, ...r };
 }
 
 /** 실제 날짜 기준 출석 (게임 일차와 무관). dateStr: "YYYY-MM-DD" */
@@ -2779,6 +2788,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
 
   const absentNext = staffOvernight(state);
   const snackNight = snackOvernight(state);
+  weeklyAddDay(state); // 오늘 장부를 이번 주 합계에 (주간 미션)
 
   state.day += 1;
   resetDailyAdBuffs(state);
@@ -2793,6 +2803,11 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   for (const ss of Object.values(state.seatStates)) if (ss && !ss.occupantId) ss.dirty = false;
   state.ledger = freshLedger(state.gold);
   state.quests = rollQuests(state.level, state.day, summary, questFeatures(state));
+  // 주가 바뀌면 달성하고 못 받은 주간 미션 보상을 지급하고 새 주 미션을 뽑는다
+  const weekly = weeklyRollover(state);
+  for (const p of weekly.paid) {
+    award(state, { gold: p.gold, hearts: p.hearts, exp: p.exp, inc: "quest", toast: `지난주 미션 보상 · ${p.title} +${p.gold}G`, icon: "quest" });
+  }
   rollTrends(state);
   const marketNight = marketOvernight(state);
   const trendShift = triggerSuddenTrendShift(state); // 주 중반(4~6일차) 하루짜리 돌발 유행
@@ -2801,7 +2816,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
-    rankUps, trendShift,
+    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled,
   };
 }
 

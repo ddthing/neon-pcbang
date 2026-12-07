@@ -1886,6 +1886,13 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 }
 .tv2-ops-line.is-warn { background: var(--hud-bad-soft); border-color: rgba(180, 75, 82, 0.22); }
 .tv2-ops-line b { font-size: 12px; }
+.tv2-weekly { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--hud-subtle-hover); display: grid; gap: 4px; }
+.tv2-weekly-head { font-size: 11px; color: var(--ink-muted); }
+.tv2-weekly-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
+.tv2-weekly-item > span { min-width: 0; word-break: keep-all; }
+.tv2-weekly-item > small { flex-shrink: 0; font-size: 11px; color: var(--ink-muted); }
+.tv2-weekly-item.is-done > span { color: var(--ink-muted); }
+.tv2-weekly-item .tv2-btn { min-height: 28px; padding: 2px 10px; font-size: 11px; flex-shrink: 0; }
 .tv2-menu-limited { display: inline-block; width: fit-content; align-self: flex-start; justify-self: start; margin: 2px 0 4px; padding: 2px 8px; border-radius: 999px; background: #23211f; color: #fff; font-size: 11px; }
 .tv2-menu-limited.is-off { background: var(--hud-subtle-hover); color: var(--ink-muted); }
 .tv2-shift-line { display: flex; gap: 2px; margin: 6px 0 2px; border-radius: 10px; overflow: hidden; }

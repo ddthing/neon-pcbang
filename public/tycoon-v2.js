@@ -4,7 +4,7 @@ import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
-  upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimAttendance,
+  upgradeZonePcs, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
@@ -18,6 +18,7 @@ import {
 import { furnitureRotation } from "./tycoon-pathfind.mjs";
 import { facilityUpgradeCost, floor2LevelRequired } from "./tycoon-floors.mjs";
 import { josa } from "./tycoon-ko.mjs";
+import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
@@ -1521,7 +1522,8 @@ function initTycoonV2() {
     const main = isPrep ? `${dist.name} · 오픈 준비` : `${part.name} · ${CROWDS[top[0]].label}`;
     const weather = weatherId && weatherId !== "sunny_day" ? CALENDAR_EVENTS[weatherId]?.title : "";
     const named = calendarAhead(state, 1)[0]?.events.map((e) => e.name).join(" · ") || "";
-    const sub = [named, hot ? `${rel ? "신작" : "유행"} ${hot.name} (PC Lv.${hot.minTier})` : "", weather].filter(Boolean).join(" · ");
+    const wd = weekdayOf(state.day);
+    const sub = [`${wd.short}요일 ${wd.title}`, named, hot ? `${rel ? "신작" : "유행"} ${hot.name} (PC Lv.${hot.minTier})` : "", weather].filter(Boolean).join(" · ");
     pill.replaceChildren(iconEl(isPrep ? "star" : part.peak ? "fire" : part.id === "late" || part.id === "night" ? "moon" : "staff", 1), mk("span", null, main), mk("small", null, sub));
     pill.title = "눌러서 오늘의 브리핑 보기";
   }
@@ -1538,7 +1540,9 @@ function initTycoonV2() {
     // 중기 목표: 첫날 안내가 끝난 뒤에도 "다음에 뭘 하지?"가 비지 않게 한 줄로 보여 준다
     const goal = guideActive(state) ? null : nextMilestoneGoal(state);
     const goalKey = goal ? [goal.id, goal.current, goal.target] : null;
-    const key = JSON.stringify([state.day, collapsed, goalKey, quests.map(({ id, title, goal, progress, claimed }) => [id, title, goal, progress, claimed])]);
+    const weekly = listWeekly(state);
+    const weeklyKey = weekly.quests.map((q) => [q.id, q.progress, q.claimed]);
+    const key = JSON.stringify([state.day, collapsed, goalKey, weeklyKey, quests.map(({ id, title, goal, progress, claimed }) => [id, title, goal, progress, claimed])]);
     if (key === questRenderKey) return;
     questRenderKey = key;
     title.textContent = collapsed ? `오늘의 미션 (${done}/${quests.length})` : "오늘의 미션";
@@ -1575,6 +1579,34 @@ function initTycoonV2() {
       row.append(meta);
       list.append(row);
     }
+    const el = (tag, cls, text) => {
+      const n = document.createElement(tag);
+      if (cls) n.className = cls;
+      if (text != null) n.textContent = text;
+      return n;
+    };
+    // 주간 미션 (축 5): 이번 주 누적 목표. 다음 주로 넘어갈 때 달성분은 자동 지급
+    const wk = el("div", "tv2-weekly");
+    wk.append(el("small", "tv2-weekly-head", `이번 주 미션 · ${weekly.daysLeft}일 남음`));
+    for (const q of weekly.quests) {
+      const row = el("div", "tv2-weekly-item" + (q.claimed ? " is-done" : ""));
+      const pct = Math.round((q.progress / q.goal) * 100);
+      row.append(el("span", null, `${q.claimed ? "✓ " : ""}${q.title.replace(/^이번 주 /, "")} ${q.goal.toLocaleString("ko-KR")}${q.unit}`));
+      if (q.ready) {
+        const btn = el("button", "tv2-btn is-mint", `+${q.gold}G 받기`);
+        btn.type = "button";
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          claimWeeklyQuest(state, q.id);
+          flushEvents(); persistLocalSave(state); renderHud(); renderQuests();
+        });
+        row.append(btn);
+      } else {
+        row.append(el("small", null, q.claimed ? "완료!" : `${pct}% · +${q.gold}G`));
+      }
+      wk.append(row);
+    }
+    list.append(wk);
     if (goal) {
       const row = document.createElement("button");
       row.type = "button";
@@ -3612,13 +3644,14 @@ function initTycoonV2() {
     strip.setAttribute("aria-label", "이번 주 달력");
     for (const d of week) {
       const cell = mk("div", "tv2-cal-day" + (d.offset === 0 ? " is-today" : "") + (d.events.length ? " is-event" : ""));
-      cell.append(mk("small", null, d.offset === 0 ? "오늘" : `${d.day}일`), iconEl(CALENDAR_EVENTS[d.weather]?.icon || "spring", 1));
+      cell.append(mk("small", null, `${d.weekday?.short || ""} ${d.offset === 0 ? "오늘" : `${d.day}일`}`.trim()), iconEl(CALENDAR_EVENTS[d.weather]?.icon || "spring", 1));
       if (d.events.length) cell.append(mk("b", null, d.events[0].short));
-      cell.title = [CALENDAR_EVENTS[d.weather]?.title, ...d.events.map((e) => e.name)].filter(Boolean).join(" · ");
+      cell.title = [d.weekday?.title, CALENDAR_EVENTS[d.weather]?.title, ...d.events.map((e) => e.name)].filter(Boolean).join(" · ");
       strip.append(cell);
     }
     const next = week.find((d) => d.offset > 0 && d.starts.length);
-    card.append(strip);
+    const todayWd = weekdayOf(state.day);
+    card.append(strip, mk("p", "tv2-brief-note", `오늘은 ${todayWd.short}요일 「${todayWd.title}」 — ${todayWd.desc}`));
     if (next) {
       const ev = next.events.find((e) => next.starts.includes(e.id));
       if (ev) card.append(mk("p", "tv2-brief-note", `D-${next.offset} ${ev.name} — ${CALENDAR_EVENTS[ev.id]?.desc || ""}`));
