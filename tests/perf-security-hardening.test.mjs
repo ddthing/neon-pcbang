@@ -6,6 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 
 import { tycoonApi, memberHash, RANKING_SQL, RATE_LIMITS, clampRankProgress, RANK_GUARD } from "../lib/cafe-tycoon.mjs";
 import { TITLE_IDS } from "../lib/tycoon-title-ids.mjs";
+import { clientIpKey, readTextCapped, applySecurityHeaders as applyHeaders } from "../lib/security-headers.mjs";
+import { ARCADE_SUBMIT_MAX } from "../lib/cafe-arcade.mjs";
+import { LINK as LINK_CFG } from "../lib/cafe-tycoon.mjs";
 import { TITLES, TITLE_LADDER } from "../public/tycoon-achievements.mjs";
 import { pvpArena } from "../lib/cafe-pvp.mjs";
 import { arcadeLeaderboard } from "../lib/cafe-arcade.mjs";
@@ -679,5 +682,52 @@ test("ranking guard: only real game titles reach the ranking board, and the serv
   const escaped = `{"version":3,"level":1,"day":1,"totalEarned":0,"equippedTitle":"\\uc5bc\\ub9ac \\ud14c\\uc2a4\\ud130"}`;
   assert.equal(JSON.parse(escaped).equippedTitle, "얼리 테스터");
   assert.equal(await titleOf(null, escaped), "");
+  sqlite.close();
+});
+
+test("hardening 2: IPv6 addresses are limited per /64, HSTS is set, oversized bodies are refused before reading", async () => {
+  const ipOf = (ip) => clientIpKey(new Request("https://x.test/", { headers: { "CF-Connecting-IP": ip } }));
+  assert.equal(ipOf("203.0.113.9"), "203.0.113.9");
+  assert.equal(ipOf("2001:db8:12:34:aaaa:bbbb:cccc:dddd"), ipOf("2001:0db8:0012:0034::1"));
+  assert.notEqual(ipOf("2001:db8:12:34::1"), ipOf("2001:db8:12:35::1"));
+  assert.equal(ipOf("2001:db8::1"), ipOf("2001:db8:0:0:ffff::2"));
+  assert.equal(clientIpKey(new Request("https://x.test/")), "unknown");
+
+  const withHeaders = applyHeaders(new Response("ok"));
+  assert.match(withHeaders.headers.get("Strict-Transport-Security") || "", /max-age=\d{7,}/);
+
+  let read = false;
+  const big = { headers: new Headers({ "Content-Length": "999999" }), text: async () => { read = true; return ""; } };
+  assert.equal(await readTextCapped(big, 2048), null);
+  assert.equal(read, false, "body is not read when Content-Length is already too large");
+  assert.equal(await readTextCapped(new Request("https://x.test/", { method: "POST", body: "x".repeat(3000) }), 2048), null);
+  assert.equal(await readTextCapped(new Request("https://x.test/", { method: "POST", body: "{}" }), 2048), "{}");
+});
+
+test("hardening 2: arcade score submits are rate limited per address, listing is not", async () => {
+  const { sqlite, db } = makeSqliteDb();
+  applyMigrations(sqlite);
+  const call = (body, ip) => arcadeLeaderboard(new Request("https://motoongpc.com/api/arcade", {
+    method: "POST", headers: { "CF-Connecting-IP": ip, "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }), db, 50_000);
+  let last = 200;
+  for (let i = 0; i < ARCADE_SUBMIT_MAX + 1; i++) last = (await call({ game: "tetris", action: "submit", member: randomUUID(), score: 10 + i }, "2001:db8:1:2::" + (i + 1).toString(16))).status;
+  assert.equal(last, 429, "the same /64 cannot keep submitting with fresh device ids");
+  assert.equal((await call({ game: "tetris", action: "list" }, "2001:db8:1:2::1")).status, 200);
+  assert.equal((await call({ game: "tetris", action: "submit", member: randomUUID(), score: 5 }, "198.51.100.7")).status, 200);
+  const rows = sqlite.prepare("SELECT COUNT(*) AS n FROM cafe_leaderboard").get().n;
+  assert.equal(rows, ARCADE_SUBMIT_MAX + 1);
+  sqlite.close();
+});
+
+test("hardening 2: device-link guessing hits a global ceiling even when every guess comes from a new address", async () => {
+  const { sqlite, db } = makeSqliteDb();
+  applyMigrations(sqlite);
+  let blockedAt = -1;
+  for (let i = 0; i < LINK_CFG.globalMaxFails + 5; i++) {
+    const r = await postTycoon(db, { member: randomUUID(), action: "link-use", code: "ABCDEF".replace("A", "23456789"[i % 8]) }, { now: 9000 + i, ip: `10.${(i >> 8) & 255}.${i & 255}.9` });
+    if (r.body.error === "blocked") { blockedAt = i; break; }
+  }
+  assert.ok(blockedAt >= LINK_CFG.globalMaxFails - 1 && blockedAt <= LINK_CFG.globalMaxFails + 1, `blocked at ${blockedAt}`);
   sqlite.close();
 });

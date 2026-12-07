@@ -8,6 +8,7 @@ import {
   sendFeedbackArrivalNotifications,
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
+import { clientIpKey } from "./security-headers.mjs";
 import {
   FEEDBACK_STATUSES,
   feedbackCategoryLabel,
@@ -535,7 +536,7 @@ function renderFeedbackSection(
       : "";
     const isQuota429 = !nInfo.sent && (Number(nInfo.status) === 429 || Number(nInfo.code) === 42908);
     const quotaWarn = isQuota429
-      ? `<p class="fb-ntfy-warn"><strong>왜 안 왔나요?</strong> <code>ntfy.sh</code> 무료 공용 서버는 IP당 하루 250건으로 제한되어, Cloudflare Workers 공유 발신 IP의 일일 한도(<code>42908</code>)가 먼저 소진되면 알림이 거절됩니다.<br>해결: ① 아래에 유료 ntfy 토큰 또는 개인 ntfy 서버(<code>https://...</code>)를 입력하거나, ② 무료 <strong>텔레그램 도착 알림</strong>(봇 토큰 + 채팅 ID)을 연결해 주세요. (어느 방식이든 건의 본문·이메일은 보내지 않고 도착 여부만 알립니다.)</p>`
+      ? `<p class="fb-ntfy-warn"><strong>왜 안 왔나요?</strong> <code>ntfy.sh</code> 무료 공용 서버는 IP당 하루 250건으로 제한되어, Cloudflare Workers 공유 발신 IP의 일일 한도(<code>42908</code>)가 먼저 소진되면 알림이 거절됩니다.<br>해결: ① 아래에 유료 ntfy 토큰 또는 개인 ntfy 서버(<code>https://...</code>)를 입력하거나, ② 무료 <strong>텔레그램 도착 알림</strong>(봇 토큰 + 채팅 ID)을 연결해 주세요. (어느 방식이든 알림에는 분류와 건의 앞 40자 미리보기만 실리고, 가게 이름·기기 정보·이메일은 보내지 않습니다.)</p>`
       : "";
     diagHtml = `<div class="fb-ntfy-diag"><strong>최근 알림 진단</strong> (${fbEsc(kindText)} · ${fbEsc(atText)})<br><strong>ntfy</strong>: ${fbEsc(nStatus)}${tLine}</div>${quotaWarn}`;
   }
@@ -764,7 +765,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
 }
 
 async function rateLimit(db: DB, request: Request, success: boolean, scope = "admin-login", limit = 5) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ip = clientIpKey(request);
   const key = await digest(scope + ":" + ip);
   if (success) {
     await db.prepare("DELETE FROM invite_login_attempts WHERE id = ?").bind(key).run();
@@ -782,7 +783,7 @@ async function rateLimit(db: DB, request: Request, success: boolean, scope = "ad
   return (record?.count ?? 0) >= limit;
 }
 async function blockedLogin(db: DB, request: Request, scope = "admin-login", limit = 5) {
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ip = clientIpKey(request);
   const key = await digest(scope + ":" + ip);
   const record = await db.prepare("SELECT count, reset_at FROM invite_login_attempts WHERE id = ?")
     .bind(key).first<{ count: number; reset_at: number }>();
