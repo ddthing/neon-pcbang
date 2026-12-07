@@ -41,7 +41,7 @@ import {
   drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar,
 } from "./tycoon-cosmetic-parts.mjs";
 import {
-  getRivalSeats, rivalClerkSpot, rivalVisitorSpots, rivalHalfWidth, rivalGuestCount, drawRivalBuildingModel,
+  getRivalSeats, rivalClerkSpot, rivalVisitorSpots, rivalHalfWidth, rivalDepth, rivalGuestCount, drawRivalBuildingModel, RIVAL_SCALE, RIVAL_ORIGIN,
 } from "./tycoon-rival-art.mjs";
 
 export const MAX_PIXEL_RATIO = 1.5;
@@ -851,14 +851,14 @@ export const STREET = Object.freeze({
     { id: "apt4", kind: "apt", x0: -50, x1: -40, z0: -14, z1: 12, face: "+x", h: 7.6, floors: 4, wall: "#F6E6D6" },
     { id: "apt5", kind: "apt", x0: -50, x1: -40, z0: -39, z1: -16, face: "+x", h: 6.4, floors: 3, wall: "#E6DDF3" },
     // 길 건너 동네: 경쟁 PC방 양옆 주택 + 뒤쪽 주택가 (예전엔 빈 잔디밭이었다). 차도·경쟁점을 가리지 않게 낮게 짓는다
-    { id: "farHouse1", kind: "house", x0: -24, x1: -15.5, z0: 34.5, z1: 41, face: "+z", h: 4.2, floors: 2, wall: "#FBE7C9" },
-    { id: "farHouse2", kind: "house", x0: -37, x1: -27.5, z0: 34.5, z1: 41, face: "+z", h: 4.4, floors: 2, wall: "#DDEBF7" },
-    { id: "farHouse3", kind: "house", x0: -33, x1: -24, z0: 46, z1: 53, face: "+z", h: 4.4, floors: 2, wall: "#F3E3EC" },
-    { id: "farApt1", kind: "apt", x0: -20, x1: -6, z0: 46, z1: 54, face: "+z", h: 5.6, floors: 3, wall: "#E6DDF3" },
-    { id: "farHouse4", kind: "house", x0: -3, x1: 6, z0: 46, z1: 53, face: "+z", h: 4.2, floors: 2, wall: "#D2EEDF" },
-    { id: "farApt2", kind: "apt", x0: 9, x1: 23, z0: 46, z1: 54, face: "+z", h: 5.4, floors: 3, wall: "#FBDCCB" },
+    { id: "farHouse1", kind: "house", x0: -25, x1: -16.5, z0: 34.5, z1: 41, face: "+z", h: 4.2, floors: 2, wall: "#FBE7C9" },
+    { id: "farHouse2", kind: "house", x0: -38, x1: -28.5, z0: 34.5, z1: 41, face: "+z", h: 4.4, floors: 2, wall: "#DDEBF7" },
+    { id: "farHouse3", kind: "house", x0: -27, x1: -17.5, z0: 44.5, z1: 51, face: "+z", h: 4.4, floors: 2, wall: "#F3E3EC" },
+    { id: "farApt1", kind: "apt", x0: -22, x1: -8, z0: 56.5, z1: 64, face: "+z", h: 5.6, floors: 3, wall: "#E6DDF3" },
+    { id: "farHouse4", kind: "house", x0: -5, x1: 4, z0: 56.5, z1: 63, face: "+z", h: 4.2, floors: 2, wall: "#D2EEDF" },
+    { id: "farApt2", kind: "apt", x0: 8.5, x1: 22.5, z0: 44.5, z1: 52, face: "+z", h: 5.4, floors: 3, wall: "#FBDCCB" },
   ],
-  rival: { x0: -11.9, x1: 3.1, z0: 33, z1: 39 }, // 길 건너 경쟁 PC방 자리 (RIVAL_X ± 7.5 = Lv.3 최대 폭, RIVAL_Z ± 3)
+  rival: { x0: -13.5, x1: 4.7, z0: 33, z1: 50.8 }, // 길 건너 경쟁 PC방 대지 (Lv.3 최대 크기 17.4 × 17.2 + 여유)
 });
 
 // ── 월드 px <-> 3D 씬 좌표 (1 타일 = 1 유닛, 원점 = 월드 중앙) ───────────────
@@ -1779,8 +1779,9 @@ const SHOP_LOOK = {
  */
 /** 길 건너 동네 나무 자리 (공원 · 주택 사이 · 뒷길 · 주택가 뒤 숲) */
 const FAR_TREES = Object.freeze([
-  [8, 39.6], [13.6, 39.4], [15.9, 34.4], [25, 39.5], [-13.6, 40.4], [-25.8, 37], [-39.5, 38], [-38, 45.5],
-  [-22, 44.2], [-4.5, 44.2], [7.5, 44.2], [24.6, 44.6], [-36, 50], [-22, 56.5], [-8, 57], [6, 56], [20, 57], [-34, 57.5], [30, 50], [45, 36], [51, 41], [44.5, 46], [53, 35], [49, 52],
+  [8.6, 39.8], [14.6, 39.6], [16.9, 34.4], [25, 39.5], [-15.2, 44.6], [-26.8, 37], [-40.5, 38], [-39, 45.5],
+  [-30, 47], [7, 55], [24.6, 53.6], [-36, 52], [-27, 58], [-30, 66], [6.5, 60], [14, 58.5], [22, 60], [-12, 67], [2, 66.5], [30, 50],
+  [45, 36], [51, 41], [44.5, 46], [53, 35], [49, 52],
 ].map((p) => Object.freeze(p)));
 
 function streetShop(b, y0, night, s) {
@@ -3715,43 +3716,48 @@ export function createTycoonRenderer(canvas, opts = {}) {
    */
   function farSide(b, y0, night) {
     const flat = (x0, x1, z0, z1, hex, y = 0.012) => b.add("plane", "std", hex, (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, x1 - x0, 1, z1 - z0);
-    // 뒷길 (주택가 앞 보행로) + 경쟁점 양옆 샛길
-    flat(-40, 25.5, 42, 44.6, "#EFE6DC");
-    for (let x = -39; x <= 25; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.02, 43.3, 0.06, 0.02, 2.5);
-    flat(-14.6, -12.6, 32.9, 42, "#EFE6DC");
-    flat(3.8, 5.4, 32.9, 42, "#EFE6DC");
+    const R = STREET.rival;
+    // 경쟁점 대지: 건물이 작을 때 남는 자리는 타일 깔린 앞마당 (레벨이 오르면 건물이 채운다)
+    flat(R.x0, R.x1, R.z0, R.z1, "#EDE4DA", 0.006);
+    for (let x = R.x0 + 1.3; x < R.x1; x += 2.6) b.add("box", "std", "#E2D6CA", x, y0 + 0.012, (R.z0 + R.z1) / 2, 0.06, 0.02, R.z1 - R.z0);
+    // 뒷길 (대지 뒤 보행로) + 대지 양옆 샛길
+    flat(-41, 25.5, 52.4, 55, "#EFE6DC");
+    for (let x = -40; x <= 25; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.02, 53.7, 0.06, 0.02, 2.5);
+    flat(-16, -14, 32.9, 52.4, "#EFE6DC");
+    flat(5.2, 6.8, 32.9, 52.4, "#EFE6DC");
     // 쌈지공원 (경쟁점 오른쪽): 흙길 원 + 연못 + 벤치 + 꽃밭
-    flat(6, 15.4, 33.6, 41.4, "#DCEBD2");
-    b.add("disc", "plush", "#EADCC8", 10.7, y0 + 0.02, 37.5, 5.6, 0.03, 5.6);
-    b.add("disc", "plush", "#F6EEE2", 10.7, y0 + 0.06, 37.5, 3.3, 0.12, 3.3);
-    b.add("disc", "glass", "#BFE6F5", 10.7, y0 + 0.13, 37.5, 2.8, 0.03, 2.8);
-    b.add("ball", "plush", PALETTE.cream, 10.7, y0 + 0.3, 37.5, 0.7, 0.5, 0.7);
-    b.add("ball", "plush", PALETTE.white, 10.7, y0 + 0.62, 37.5, 0.36, 0.3, 0.36);
-    for (const [x, z, yaw] of [[7.4, 37.5, Math.PI / 2], [14, 37.5, Math.PI / 2], [10.7, 40.6, 0]]) {
-      softShadow(b, x, z, 1.9, 1.9, y0 + 0.02);
-      b.add("box", "std", PALETTE.woodWarm, x, y0 + 0.42, z, 1.6, 0.1, 0.5, yaw);
-      b.add("box", "std", PALETTE.woodDeep, x, y0 + 0.2, z, 1.3, 0.36, 0.3, yaw);
+    const px = 11.8, pz = 37.5;
+    flat(7.2, 16.4, 33.6, 41.4, "#DCEBD2");
+    b.add("disc", "plush", "#EADCC8", px, y0 + 0.02, pz, 5.6, 0.03, 5.6);
+    b.add("disc", "plush", "#F6EEE2", px, y0 + 0.06, pz, 3.3, 0.12, 3.3);
+    b.add("disc", "glass", "#BFE6F5", px, y0 + 0.13, pz, 2.8, 0.03, 2.8);
+    b.add("ball", "plush", PALETTE.cream, px, y0 + 0.3, pz, 0.7, 0.5, 0.7);
+    b.add("ball", "plush", PALETTE.white, px, y0 + 0.62, pz, 0.36, 0.3, 0.36);
+    for (const [dx, dz, yaw] of [[-3.3, 0, Math.PI / 2], [3.3, 0, Math.PI / 2], [0, 3.1, 0]]) {
+      softShadow(b, px + dx, pz + dz, 1.9, 1.9, y0 + 0.02);
+      b.add("box", "std", PALETTE.woodWarm, px + dx, y0 + 0.42, pz + dz, 1.6, 0.1, 0.5, yaw);
+      b.add("box", "std", PALETTE.woodDeep, px + dx, y0 + 0.2, pz + dz, 1.3, 0.36, 0.3, yaw);
     }
-    for (const [x, z, hex] of [[7.2, 34.6, PALETTE.pink], [8.1, 34.3, PALETTE.butter], [13.4, 34.4, PALETTE.lavender], [14.3, 34.8, PALETTE.pink],
-      [7.3, 40.4, PALETTE.butter], [14.2, 40.5, PALETTE.lavender]]) {
-      b.add("disc", "plush", "#C9A98A", x, y0 + 0.06, z, 1.0, 0.1, 1.0);
-      b.add("ball", "plush", hex, x, y0 + 0.3, z, 0.46, 0.4, 0.46);
+    for (const [dx, dz, hex] of [[-3.5, -2.9, PALETTE.pink], [-2.6, -3.2, PALETTE.butter], [2.7, -3.1, PALETTE.lavender], [3.6, -2.7, PALETTE.pink],
+      [-3.4, 2.9, PALETTE.butter], [3.5, 3.0, PALETTE.lavender]]) {
+      b.add("disc", "plush", "#C9A98A", px + dx, y0 + 0.06, pz + dz, 1.0, 0.1, 1.0);
+      b.add("ball", "plush", hex, px + dx, y0 + 0.3, pz + dz, 0.46, 0.4, 0.46);
     }
     // 주차장 (공원 오른쪽): 옅은 아스팔트 + 주차선 + 세워 둔 차 두 대
-    flat(16.6, 24.6, 33.6, 41.2, "#CFC8D8");
-    for (let i = 0; i <= 3; i++) b.add("box", "std", PALETTE.white, 17.2 + i * 2.3, y0 + 0.02, 36, 0.1, 0.02, 3.6);
-    car(b, 18.35, 36.2, 0, "#BFE6F5", false);
-    car(b, 22.95, 36.2, Math.PI, PALETTE.butter, false);
-    // 생울타리: 공원·주차장·주택 마당 둘레
-    for (let i = 0; i < 12; i++) b.add("bush", "plush", i % 2 ? PALETTE.leaf : PALETTE.leafDeep, 6.4 + i * 1.65, y0 + 0.42, 41.6, 1.3, 0.84, 1.1, i);
-    for (let i = 0; i < 15; i++) b.add("bush", "plush", i % 2 ? PALETTE.leafDeep : PALETTE.leaf, -37.4 + i * 1.6, y0 + 0.42, 33.6, 1.3, 0.84, 1.0, i);
-    // 주택 마당 우편함 · 화분
-    for (const [x, hex] of [[-19.8, PALETTE.coral], [-32.2, PALETTE.lavender]]) {
-      b.add("cyl", "std", "#8E84A4", x, y0 + 0.5, 41.7, 0.08, 1.0, 0.08);
-      b.add("box", "plush", hex, x, y0 + 1.08, 41.7, 0.5, 0.36, 0.36);
+    flat(17.6, 24.8, 33.6, 41.2, "#CFC8D8");
+    for (let i = 0; i <= 3; i++) b.add("box", "std", PALETTE.white, 18.0 + i * 2.2, y0 + 0.02, 36, 0.1, 0.02, 3.6);
+    car(b, 19.1, 36.2, 0, "#BFE6F5", false);
+    car(b, 23.5, 36.2, Math.PI, PALETTE.butter, false);
+    // 생울타리: 공원·주차장 뒤 · 주택 마당 앞
+    for (let i = 0; i < 11; i++) b.add("bush", "plush", i % 2 ? PALETTE.leaf : PALETTE.leafDeep, 7.6 + i * 1.65, y0 + 0.42, 42, 1.3, 0.84, 1.1, i);
+    for (let i = 0; i < 14; i++) b.add("bush", "plush", i % 2 ? PALETTE.leafDeep : PALETTE.leaf, -38.4 + i * 1.6, y0 + 0.42, 33.6, 1.3, 0.84, 1.0, i);
+    // 주택 마당 우편함
+    for (const [x, z, hex] of [[-20.8, 41.7, PALETTE.coral], [-33.2, 41.7, PALETTE.lavender], [-22.2, 51.7, PALETTE.butter]]) {
+      b.add("cyl", "std", "#8E84A4", x, y0 + 0.5, z, 0.08, 1.0, 0.08);
+      b.add("box", "plush", hex, x, y0 + 1.08, z, 0.5, 0.36, 0.36);
     }
-    // 가로등 (뒷길 · 공원)
-    for (const [x, z] of [[-26, 42.4], [-13.6, 42.4], [4.6, 42.4], [16, 42.4], [10.7, 33.9]]) {
+    // 가로등 (뒷길 · 샛길 · 공원)
+    for (const [x, z] of [[-27, 52.8], [-15, 52.8], [6, 52.8], [17, 52.8], [6, 43], [-15, 42], [px, 33.9]]) {
       softShadow(b, x, z, 0.9, 0.9, y0 + 0.015);
       b.add("cyl", "plush", "#8E84A4", x, y0 + 1.5, z, 0.14, 3.0, 0.14);
       b.add("disc", "plush", "#B5A8CC", x, y0 + 0.08, z, 0.42, 0.16, 0.42);
@@ -3765,39 +3771,45 @@ export function createTycoonRenderer(canvas, opts = {}) {
    * · closed = 셔터 + 「임대」. 배지(.tv3-label.is-rival)가 같은 자리 위에 뜨고, 건물 어디를 눌러도 { kind: "rival" } 로 잡힌다.
    */
   const seatGuest = new Map(); // 프레임마다 재사용 (seatId → 앉은 손님)
-  const RIVAL_X = -4.4, RIVAL_Z = 36;
+  const RIVAL_X = -4.4, RIVAL_Z = 41.9; // 대지 한가운데 (STREET.rival 중심)
+  const RIVAL_OX = RIVAL_ORIGIN.x, RIVAL_OZ = RIVAL_ORIGIN.z, RS = RIVAL_SCALE; // 건물 원점 · 배율
+  const _rivalRoot = compose(new THREE.Matrix4(), RIVAL_OX, 0, RIVAL_OZ, RS, RS, RS);
   const RIVAL_PICK = Object.freeze({ kind: "rival" });
   const RIVAL_SEATS_BY_LV = [getRivalSeats(1), getRivalSeats(2), getRivalSeats(3)];
   const RIVAL_CLERK_SPOTS = [rivalClerkSpot(1), rivalClerkSpot(2), rivalClerkSpot(3)];
   const RIVAL_VISITOR_SPOTS_BY_LV = [rivalVisitorSpots(1), rivalVisitorSpots(2), rivalVisitorSpots(3)];
   const RIVAL_PATRON_LOOKS = ["212000", "100000", "011100", "023450", "0a0b0c", "300545", "112200", "220110", "310200", "130400"]
     .map((code) => lookForAvatar(code, "customer"));
-  const RIVAL_PATRON_OPTS = RIVAL_PATRON_LOOKS.map((_, i) => Object.freeze({
-    pick: RIVAL_PICK, scale: 0.84, noShadow: true, blinkSeed: 0.9 + i * 0.67,
+  const RIVAL_PATRON_OPTS = Array.from({ length: 30 }, (_, i) => Object.freeze({
+    pick: RIVAL_PICK, scale: 0.84 * RS, noShadow: true, blinkSeed: 0.9 + i * 0.67,
   }));
   const RIVAL_CLERK_LOOKS = [
     lookForStaff("dog_manager"),
     lookForStaff("cat_server"),
     lookForStaff("tech_squirrel"),
   ];
-  const RIVAL_CLERK_OPT = Object.freeze({ pick: RIVAL_PICK, scale: 0.86, blinkSeed: 2.1 });
+  const RIVAL_CLERK_OPT = Object.freeze({ pick: RIVAL_PICK, scale: 0.86 * RS, blinkSeed: 2.1 });
   const RIVAL_WORKER_LOOK = lookForStaff("bear_cleaner");
-  const RIVAL_WORKER_OPT = Object.freeze({ pick: RIVAL_PICK, scale: 0.86, blinkSeed: 4.3 });
+  const RIVAL_WORKER_OPT = Object.freeze({ pick: RIVAL_PICK, scale: 0.86 * RS, blinkSeed: 4.3 });
   const RIVAL_VISITOR_OPTS = [
-    Object.freeze({ pick: RIVAL_PICK, scale: 0.82, blinkSeed: 1.5 }),
-    Object.freeze({ pick: RIVAL_PICK, scale: 0.82, blinkSeed: 3.1 }),
+    Object.freeze({ pick: RIVAL_PICK, scale: 0.82 * RS, blinkSeed: 1.5 }),
+    Object.freeze({ pick: RIVAL_PICK, scale: 0.82 * RS, blinkSeed: 3.1 }),
   ];
 
   function rivalBuilding(b, rv, night, day) {
     if (!rv || rv.disabled || rv.status === "none") return;
-    softShadow(b, RIVAL_X, RIVAL_Z, rivalHalfWidth(rv.level) * 2 + 1.5, 7);
-    drawRivalBuildingModel(b, rv, { night, day, pick: RIVAL_PICK, originX: RIVAL_X, originZ: RIVAL_Z });
+    const dep = rivalDepth(rv.level);
+    softShadow(b, RIVAL_OX, RIVAL_OZ + (dep - 5.5) / 2 * RS, (rivalHalfWidth(rv.level) * 2 + 1.5) * RS, (dep + 1.5) * RS);
+    // 디오라마는 원점 기준으로 그리고 통째로 RIVAL_SCALE 배 (사람 크기를 본 매장과 맞춘다)
+    b.parent = _rivalRoot;
+    drawRivalBuildingModel(b, rv, { night, day, pick: RIVAL_PICK, originX: 0, originZ: 0 });
+    b.parent = null;
   }
 
   function rivalLife(b, rv, t, day) {
     if (!rv || rv.disabled || rv.status === "none") return;
     if (rv.status === "announced") {
-      addCharacter(b, RIVAL_WORKER_LOOK, RIVAL_X + 3.4, RIVAL_Z + 0.7, -Math.PI * 0.45, "idle", t + 0.5, RIVAL_WORKER_OPT);
+      addCharacter(b, RIVAL_WORKER_LOOK, RIVAL_OX + 3.4 * RS, RIVAL_OZ + 0.7 * RS, -Math.PI * 0.45, "idle", t + 0.5, RIVAL_WORKER_OPT);
       return;
     }
     if (rv.status === "closed") return;
@@ -3807,13 +3819,13 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const guests = Math.min(seats.length, rivalGuestCount(rv, day));
     for (let i = 0; i < guests; i++) {
       const s = seats[i];
-      addCharacter(b, RIVAL_PATRON_LOOKS[i % RIVAL_PATRON_LOOKS.length], RIVAL_X + s.dx, RIVAL_Z + s.dz, s.yaw, "sit", t + i * 0.9, RIVAL_PATRON_OPTS[i]);
+      addCharacter(b, RIVAL_PATRON_LOOKS[i % RIVAL_PATRON_LOOKS.length], RIVAL_OX + s.dx * RS, RIVAL_OZ + s.dz * RS, s.yaw, "sit", t + i * 0.9, RIVAL_PATRON_OPTS[i % RIVAL_PATRON_OPTS.length]);
     }
     addCharacter(
       b,
       RIVAL_CLERK_LOOKS[lvIdx],
-      RIVAL_X + RIVAL_CLERK_SPOTS[lvIdx].dx,
-      RIVAL_Z + RIVAL_CLERK_SPOTS[lvIdx].dz,
+      RIVAL_OX + RIVAL_CLERK_SPOTS[lvIdx].dx * RS,
+      RIVAL_OZ + RIVAL_CLERK_SPOTS[lvIdx].dz * RS,
       RIVAL_CLERK_SPOTS[lvIdx].yaw,
       "idle",
       t + 1.2,
@@ -3827,8 +3839,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
         addCharacter(
           b,
           RIVAL_PATRON_LOOKS[(7 + k * 2 + lvIdx) % RIVAL_PATRON_LOOKS.length],
-          RIVAL_X + sp.dx,
-          RIVAL_Z + sp.dz,
+          RIVAL_OX + sp.dx * RS,
+          RIVAL_OZ + sp.dz * RS,
           sp.yaw,
           "idle",
           t + 2.4 + k * 1.1,
@@ -4767,7 +4779,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const rivalPromo = rv?.promo && rv.promo.until >= (state.day || 1) ? rv.promo.kind : "";
     const rivalKey = rv && !rv.disabled ? `${rv.status}|${rv.level}|${rv.tier}|${rv.style || ""}|${rivalPromo}` : "";
     // 길 건너 경쟁점이 생기면 그쪽까지 팬할 수 있게 카메라 범위를 넓힌다 (기본 화면 맞춤은 매장 기준 유지)
-    setFrontZ(floor === 1 && rv && !rv.disabled && rv.status !== "none" ? RIVAL_Z + 4 : 18);
+    setFrontZ(floor === 1 && rv && !rv.disabled && rv.status !== "none" ? STREET.rival.z1 + 1 : 18);
     if (floor === 1) {
       // 로비 중심부(키오스크·카운터·입구) + 연 구역들
       let x0 = 340, y0 = 205, x1 = 660, y1 = 548;
@@ -5091,8 +5103,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
           : `<span>길 건너 · ${esc(ri.name)}</span><em>내 점유율 ${Math.round(ri.share * 100)}%</em>`;
       }
       if (rivalHtml) {
-        const rvSignY = 6.35 + Math.min(2, Math.max(0, (rv?.level || 1) - 1)) * 0.32;
-        badge("rival", "tv3-label is-rival", rivalHtml, RIVAL_X, rvSignY, RIVAL_Z - 2.52, { click: RIVAL_PICK });
+        const rvSignY = (6.35 + Math.min(2, Math.max(0, (rv?.level || 1) - 1)) * 0.32) * RS;
+        badge("rival", "tv3-label is-rival", rivalHtml, RIVAL_OX, rvSignY, RIVAL_OZ - 2.52 * RS, { click: RIVAL_PICK });
       }
       // 구역 구매 카드는 영업 준비·마감 때만 (사용자 제보 12-06: 영업 중 서빙하다 잘못 눌러 돈이 나감)
       for (const zone of state.dayPhase === "open" ? [] : ZONES) {

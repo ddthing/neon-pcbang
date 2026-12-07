@@ -10,6 +10,9 @@ import {
   RIVAL_CLERK_SPOT,
   RIVAL_VISITOR_SPOTS,
   rivalHalfWidth,
+  rivalDepth,
+  RIVAL_SCALE,
+  RIVAL_ORIGIN,
   rivalClerkSpot,
   rivalVisitorSpots,
   getRivalSeats,
@@ -64,11 +67,11 @@ test("rival footprint aligns with STREET.rival and seat/clerk/visitor slots stay
   assert.equal(RIVAL_THEMES.length, 3);
   assert.deepEqual(Object.keys(RIVAL_STYLE_ACCENTS).sort(), ["budget", "showman", "tech"]);
 
-  assert.deepEqual([getRivalSeats(1).length, getRivalSeats(2).length, getRivalSeats(3).length], [6, 8, 10]);
+  assert.deepEqual([getRivalSeats(1).length, getRivalSeats(2).length, getRivalSeats(3).length], [12, 24, 30]);
   for (const lv of [1, 2, 3]) {
     for (const s of getRivalSeats(lv)) {
       assert.ok(Math.abs(s.dx) <= RIVAL_FOOTPRINT.w / 2 - 0.8);
-      assert.ok(Math.abs(s.dz) <= RIVAL_FOOTPRINT.d / 2 - 0.8);
+      assert.ok(s.dz >= -2 && s.dz <= rivalDepth(lv) - 2.75 - 0.8);
       assert.ok(Number.isFinite(s.yaw));
     }
   }
@@ -86,7 +89,7 @@ test("rivalGuestCount scales by level/tier/promo and drops on mishap", () => {
   const lv3Max = rivalGuestCount({ status: "open", level: 3, tier: 3 }, 5);
   const mishap = rivalGuestCount({ status: "open", level: 3, tier: 3, promo: { kind: "mishap", until: 10 } }, 5);
   assert.ok(lv1Base >= 3 && lv1Base <= 6);
-  assert.ok(lv3Max > lv1Base && lv3Max <= 10);
+  assert.ok(lv3Max > lv1Base && lv3Max <= 30);
   assert.equal(mishap, 2);
 });
 
@@ -174,7 +177,12 @@ test("rival building grows with level and every seat/clerk/visitor spot stays in
   const widths = [1, 2, 3].map((lv) => rivalHalfWidth(lv) * 2);
   assert.ok(widths[0] < widths[1] && widths[1] < widths[2], "Lv.1 < Lv.2 < Lv.3");
   assert.ok(widths[2] - widths[0] >= 3, "the size gap is big enough to notice");
-  assert.ok(widths[2] <= RIVAL_FOOTPRINT.w - 0.4, "largest building fits the lot");
+  assert.ok(widths[2] * RIVAL_SCALE <= RIVAL_FOOTPRINT.w - 0.4, "largest building fits the lot");
+  assert.ok(rivalDepth(1) < rivalDepth(2) && rivalDepth(2) <= rivalDepth(3), "deeper with level");
+  // 배율을 곱한 실제 크기가 대지 안에 들어가고, 도로 쪽 벽은 길 건너 보도 바로 뒤에 선다
+  assert.ok(RIVAL_ORIGIN.z - 3.0 * RIVAL_SCALE >= RIVAL_FOOTPRINT.z0);
+  assert.ok(RIVAL_ORIGIN.z + (rivalDepth(3) - 2.75) * RIVAL_SCALE <= RIVAL_FOOTPRINT.z1);
+  assert.ok(widths[0] * RIVAL_SCALE >= 12 && rivalDepth(1) * RIVAL_SCALE >= 11, "even the smallest rival is a real shop, not a kiosk");
   assert.equal(rivalHalfWidth(9), rivalHalfWidth(3));
   assert.equal(rivalHalfWidth(undefined), rivalHalfWidth(1));
   for (const lv of [1, 2, 3]) {
