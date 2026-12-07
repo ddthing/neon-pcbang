@@ -1,7 +1,7 @@
 // 길모퉁이 PC방 타이쿤 v2 — Interactive Controller, Free-Pan Camera, Bottom Sheets, Cloud Save & Reset
 import { AVATAR_WARDROBE, normalizeAvatarCode, encodeAvatarCode, isCosmeticUnlocked } from "./tycoon-wardrobe.mjs";
 import {
-  PART_SLOT_LABEL, partPrice, partsForSpecies, ownsPart, equippedParts, withPart, equipCosmeticPart, unequipCosmeticPart, buyCosmeticPart,
+  PART_SLOT_LABEL, partPrice, partsForSpecies, hiddenSpeciesPartCount, ownsPart, equippedParts, withPart, equipCosmeticPart, unequipCosmeticPart, buyCosmeticPart,
 } from "./tycoon-cosmetic-shop.mjs";
 import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
@@ -4793,6 +4793,8 @@ function initTycoonV2() {
         card.append(mk("p", "tv2-pl-note", worn.length
           ? `장착 중: ${worn.map((id) => list.find((p) => p.id === id)?.name).filter(Boolean).join(", ") || "다른 종족 전용 파츠(지금 종족에선 안 보여요)"}`
           : "파츠를 눌러 미리 입어 보세요. 공용 파츠는 모든 종족, 「전용」은 지금 종족만 쓸 수 있어요."));
+        const hidden = hiddenSpeciesPartCount(species);
+        if (hidden) card.append(mk("p", "tv2-pl-note", `다른 동물 전용 파츠 ${hidden}개는 종족을 바꾸면 보여요.`));
       } else {
         const owned = ownsPart(state, sel.id);
         const wearing = worn.includes(sel.id);

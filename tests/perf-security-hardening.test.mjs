@@ -529,6 +529,8 @@ test("security headers helper sets CSP, X-Frame-Options, nosniff, and worker wir
   assert.match(workerTs, /applySecurityHeaders/);
   assert.match(workerTs, /private, max-age=604800/);
   assert.match(workerTs, /private, max-age=600/);
+  // 게임 코드는 배포 직후 옛 파일이 쓰이지 않도록 매번 확인한다 (뮤즈 검수 12-07)
+  assert.match(workerTs, /gameCode \? "private, no-cache"/);
   assert.doesNotMatch(workerTs, /public, max-age=/);
 });
 
