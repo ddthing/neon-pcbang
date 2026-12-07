@@ -1,6 +1,12 @@
 # 길모퉁이 PC방 타이쿤 — 진행 기록
 
-## ▶ 다음 작업자 인계 (최신 · 2026-12-06)
+## ▶ 다음 작업자 인계 (최신 · 2026-12-07)
+
+**▶ 12-07 제미나이: 컨텐츠 확장 축 1 — 가게 등급 5단계 전용 가구(20종)·상위 구역(2종) 3D 모델 (브랜치 `feat/gemini-content-art`)**
+- 새 모듈 `public/tycoon-rank-art.mjs` (NDS Soft Low-Poly Plushie 매트 셰이더 톤, Three.js 직접 참조 금지 · `Batch.add()` 순수 헬퍼).
+- 등급별 전용 가구 세트 5종 × 4점 = 20종 (`rk_<rankId>_*`, 기존 `FURNITURE_CATALOG`와 무충돌): `rank_alley`(골목길 레트로), `rank_town`(동네 아지트 우드), `rank_hotspot`(명소 포토스팟), `rank_landmark`(지역 대표 크리에이터), `rank_national`(전국구 플래그십 아레나).
+- 상위 등급 신규 구역 외형 제안·모델 2종 (`RANK_ZONE_PROPOSALS`): `streaming_studio`(지역 대표 · `16×12`, 4석 제안) 및 `esports_arena`(전국구 · `22×14`, 10석 5v5 무대 제안). 해금/미해금 공사 중 모델 모두 지원.
+- `public/tycoon-renderer.js` 확장: 공용 봉제 지오메트리 4종(`star`·`heart`·`dome`·`flame`) `shared()` 등록, `getFurnitureDef`/`drawRankFurnitureModel`/`drawRankZoneModel`/`drawRankZoneConstruction` 읽기 전용 연결, `createRankZonePreview` 내보내기 추가. 엔진·저장 스키마 미변경(해금·판매 연결은 클로드 인계). 테스트 `tests/tycoon-rank-art.test.mjs` 추가.
 
 **▶ 12-07 클로드: 컨텐츠 확장 축 5 — 요일 이벤트 + 주간 미션 (테스트 서버 먼저)**
 - 새 모듈 `public/tycoon-weekly.mjs`. 한 주 = 게임 7일(1일차 = 월요일, 계절 주기와 같음).

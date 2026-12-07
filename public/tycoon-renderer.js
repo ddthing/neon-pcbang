@@ -33,9 +33,14 @@ import { topGripe, SAT_GRIPES } from "./tycoon-market.mjs";
 import { rivalInfo } from "./tycoon-rival.mjs";
 import { titleDef, ownerNameBesideTitle } from "./tycoon-achievements.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
+import {
+  RANK_FURNITURE_BY_ID, RANK_FURNITURE_HEIGHT, RANK_ZONE_PALETTE, RANK_ZONE_PROPOSALS,
+  drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel,
+} from "./tycoon-rank-art.mjs";
 
 export const MAX_PIXEL_RATIO = 1.5;
 const FURNITURE_BY_ID = new Map(FURNITURE_CATALOG.map((item) => [item.id, item]));
+const getFurnitureDef = (id) => FURNITURE_BY_ID.get(id) || RANK_FURNITURE_BY_ID.get(id);
 
 // ── 아트 디렉션 팔레트 (순흑·형광 원색 금지 · NDS 파스텔 봉제인형 표준) ────────
 export const PALETTE = {
@@ -686,20 +691,33 @@ const ZONE_FLOOR = {
   guild: ["#EFE8F8", "#E7DEF3"],
   island: ["#FAF2E8", "#F3E9DC"],
   vip: ["#FCF2D9", "#F7E9C8"],
+  ...Object.fromEntries(RANK_ZONE_PROPOSALS.map((z) => [z.id, z.floorPair])),
 };
 // 의자 밑 러그 (구역 바닥보다 한 톤 밝은 파스텔)
-const ZONE_RUG = { starter: "#D3EBD8", solo: "#F9DCE7", couple: "#D3EEE2", guild: "#E6DCF4", island: "#E9E0F7", vip: "#FBEDC9" };
-const ZONE_ACCENT = { starter: PALETTE.mint, solo: PALETTE.pink, couple: PALETTE.mint, guild: PALETTE.lavender, island: PALETTE.lavender, vip: PALETTE.butter };
+const ZONE_RUG = {
+  starter: "#D3EBD8", solo: "#F9DCE7", couple: "#D3EEE2", guild: "#E6DCF4", island: "#E9E0F7", vip: "#FBEDC9",
+  ...Object.fromEntries(RANK_ZONE_PROPOSALS.map((z) => [z.id, z.rug])),
+};
+const ZONE_ACCENT = {
+  starter: PALETTE.mint, solo: PALETTE.pink, couple: PALETTE.mint, guild: PALETTE.lavender, island: PALETTE.lavender, vip: PALETTE.butter,
+  ...Object.fromEntries(RANK_ZONE_PROPOSALS.map((z) => [z.id, z.accent])),
+};
 const LOCKED_FLOOR = ["#ECE0D1", "#E5D7C6"];
 // 구역 바닥 줄눈 (타일 사이 얇은 선 — 바닥색보다 한 톤 진하게)
-const ZONE_GROUT = { starter: "#D3DFC9", solo: "#EBCBD8", couple: "#C4E0D3", guild: "#D8CDEA", island: "#E8D9C6", vip: "#EDD9AE" };
+const ZONE_GROUT = {
+  starter: "#D3DFC9", solo: "#EBCBD8", couple: "#C4E0D3", guild: "#D8CDEA", island: "#E8D9C6", vip: "#EDD9AE",
+  ...Object.fromEntries(RANK_ZONE_PROPOSALS.map((z) => [z.id, z.grout])),
+};
 // 매점 주방 바닥: 흰·연분홍 체크 타일 (홀 나무 바닥과 구분)
 const KITCHEN_FLOOR = ["#FFFFFF", "#F4E3EE"];
 
 // ── 바닥재·벽지 모양 (tycoon-interior.mjs 의 FLOOR_STYLES / WALL_STYLES 와 같은 id) ──────────
 // 구역마다 다른 색은 pastel(구역 체크)·carpet(구역 카펫)만. 나머지 재질은 어디에 깔아도 같은 색.
 const LOBBY_PASTEL = { a: PALETTE.woodWarm, b: "#EBD5BE", grout: PALETTE.woodDeep };
-const ZONE_CARPET = { lobby: "#E7D3C8", starter: "#C4E0C9", solo: "#F3CBD9", couple: "#BFE3D3", guild: "#D6C9EE", island: "#E2D3F1", vip: "#F4DCA6" };
+const ZONE_CARPET = {
+  lobby: "#E7D3C8", starter: "#C4E0C9", solo: "#F3CBD9", couple: "#BFE3D3", guild: "#D6C9EE", island: "#E2D3F1", vip: "#F4DCA6",
+  ...Object.fromEntries(RANK_ZONE_PROPOSALS.map((z) => [z.id, z.rug])),
+};
 const FLOOR_LOOK = {
   plain: { a: "#F4F2EF", b: "#EDEAE6", grout: "#D9D4CE" },
   concrete: { slabs: ["#E3E0DB", "#E1DED9", "#E5E2DD"], grout: "#D3CEC7" },
@@ -1136,6 +1154,74 @@ function createPlushTailCurveGeometry(seg = 8) {
   return geo;
 }
 
+/** 몽글몽글한 5각 별 봉제인형 셰이프 (정면 +Z, 위 꼭짓점 +Y) */
+function createPlushStarGeometry(seg = 20) {
+  const geo = new THREE.SphereGeometry(0.5, seg, 8);
+  geo.rotateX(Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const r = Math.hypot(x, y) / 0.5;
+    if (r > 1e-4) {
+      const phi = Math.atan2(x, y);
+      const sr = r * (0.34 + 0.16 * Math.cos(5 * phi));
+      pos.setXYZ(i, sr * Math.sin(phi), sr * Math.cos(phi), z * 0.38);
+    } else {
+      pos.setXYZ(i, 0, 0, z * 0.38);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** 통통한 봉제 하트 셰이프 (정면 +Z, 윗볼록 +Y, 끝점 -Y) */
+function createPlushHeartGeometry(seg = 20) {
+  const geo = new THREE.SphereGeometry(0.5, seg, 8);
+  geo.rotateX(Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const r = Math.hypot(x, y) / 0.5;
+    if (r > 1e-4) {
+      const phi = Math.atan2(x, y);
+      const hx = (16 * Math.pow(Math.sin(phi), 3)) / 33;
+      const hy = (13 * Math.cos(phi) - 5 * Math.cos(2 * phi) - 2 * Math.cos(3 * phi) - Math.cos(4 * phi)) / 32 + 0.08;
+      pos.setXYZ(i, r * hx, r * hy + (1 - r) * 0.03, z * 0.4);
+    } else {
+      pos.setXYZ(i, 0, 0.03, z * 0.4);
+    }
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** 반구형 부드러운 돔 캡 (아랫면 납작, 윗면 포근한 반구) */
+function createPlushDomeGeometry(seg = 10) {
+  const geo = new THREE.SphereGeometry(0.5, seg, Math.max(6, Math.round(seg * 0.8)));
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    pos.setXYZ(i, x, y >= 0 ? y : y * 0.12, z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** 도깨비불·물방울형 끝이 둥글게 휘어진 봉제 불꽃 셰이프 */
+function createPlushFlameGeometry(seg = 10) {
+  const geo = new THREE.SphereGeometry(0.5, seg, 10);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const u = Math.max(0, Math.min(1, y + 0.5));
+    const taper = (1 - u * 0.78) * (0.85 + 0.25 * Math.sin(u * Math.PI));
+    const sway = Math.sin(u * Math.PI * 1.35) * 0.14 * u;
+    pos.setXYZ(i, x * taper + sway, y * 1.18, z * taper);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // ── 모듈 레벨 공유 리소스 (재사용 · dispose 시 해제 후 다음 생성 때 재구성) ──
 let SHARED = null;
 function shared() {
@@ -1156,6 +1242,10 @@ function shared() {
     foot: createPlushFootGeometry(10),
     hand: createPlushHandGeometry(8),
     tailCurve: createPlushTailCurveGeometry(8),
+    star: createPlushStarGeometry(20),
+    heart: createPlushHeartGeometry(20),
+    dome: createPlushDomeGeometry(10),
+    flame: createPlushFlameGeometry(10),
     sole: new THREE.CircleGeometry(0.5, 12),
     earCat: createPlushEarGeometry(8),
     bush: createPlushBushGeometry(10),
@@ -1983,6 +2073,7 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
       break;
     }
     default:
+      if (drawRankFurnitureModel(b, itemId, cx, cz, w, d, mat)) break;
       boxAt(b, PALETTE.lavender, cx, cz, w * 0.8, 0.6, d * 0.8, 0, 0, null, M);
   }
 }
@@ -2650,6 +2741,7 @@ const FURNITURE_HEIGHT = {
   season_prop: 1.55, bookshelf: 1.65, arcade_cab: 1.65, cat_tower: 1.65, neon_sign: 1.7,
   figure_case: 1.72, partition: 1.72, partition2: 1.72, sound_panel: 1.72, vending: 1.75,
   self_kiosk: 1.85, garland_set: 1.9, floor_lamp: 2.0,
+  ...RANK_FURNITURE_HEIGHT,
 };
 
 function drawFallbackFurniture2d(ctx, w, h, def) {
@@ -2667,7 +2759,7 @@ function drawFallbackFurniture2d(ctx, w, h, def) {
 }
 
 /**
- * 작은 2D 캔버스에 배치 가구(FURNITURE_CATALOG)의 로우폴리 3D 미리보기를 그린다.
+ * 작은 2D 캔버스에 배치 가구(FURNITURE_CATALOG 및 등급 전용 가구)의 로우폴리 3D 미리보기를 그린다.
  * withBoss=true 이면 왼쪽에 사장님 치비를 세워 1:1 크기 비교를 보여 준다.
  */
 export function createFurniturePreview(canvas) {
@@ -2685,7 +2777,7 @@ export function createFurniturePreview(canvas) {
       catBoss = false,
       bossLook = null,
     } = {}) {
-      const def = FURNITURE_BY_ID.get(itemId);
+      const def = getFurnitureDef(itemId);
       if (!alive || !ctx || !def) return false;
       const forcedFail = typeof location !== "undefined" && /[?&]force_webgl_fail=1\b/.test(location.search || "");
       const itemH = FURNITURE_HEIGHT[def.id] || 1.35;
@@ -2740,6 +2832,81 @@ export function createFurniturePreview(canvas) {
         return true;
       } catch {
         drawFallbackFurniture2d(ctx, canvas.width, canvas.height, def);
+        return false;
+      }
+    },
+    dispose() {
+      if (!alive) return;
+      alive = false;
+      previewUsers -= 1;
+      if (previewUsers <= 0 && PREVIEW) {
+        PREVIEW.batch.dispose();
+        PREVIEW.gl.renderLists.dispose();
+        PREVIEW.gl.dispose();
+        PREVIEW = null;
+        previewUsers = 0;
+        if (mainRendererUsers <= 0) disposeShared();
+      }
+    },
+  };
+}
+
+/**
+ * 상위 등급 신규 구역(스트리머 스튜디오존 · 전국구 e스포츠 아레나) 3D 시안 미리보기 렌더러.
+ */
+export function createRankZonePreview(canvas) {
+  previewUsers += 1;
+  let alive = true;
+  const ctx = canvas.getContext("2d");
+  return {
+    render({ zoneId = "streaming_studio", unlocked = true, night = false, yaw = 0.22, decorOnly = false } = {}) {
+      const spec = RANK_ZONE_PALETTE[zoneId] || RANK_ZONE_PROPOSALS[0];
+      if (!alive || !ctx || !spec) return false;
+      try {
+        const kit = previewKit();
+        const w = Math.max(16, canvas.width), h = Math.max(16, canvas.height);
+        if (kit.glCanvas.width !== w || kit.glCanvas.height !== h) kit.gl.setSize(w, h, false);
+        const aspect = w / h;
+        const hw = spec.tileW / 2, hh = spec.tileH / 2;
+        const span = Math.max(spec.tileW, spec.tileH);
+        const half = (span * 0.56) / Math.min(1, aspect);
+        kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
+        kit.cam.position.set(8.5, 11.5, 14.5);
+        kit.cam.lookAt(0, 0.9, 0);
+        kit.cam.updateProjectionMatrix();
+        if (night) syncNdsLighting(-0.35, 0.82, 0.52, "#E4DCFA", 0.56, 0.52, 0.58);
+        else syncNdsLighting(-0.42, 0.82, 0.5, "#FFFFFF", 0.58, 0.54, 0.7);
+        const b = kit.batch;
+        b.begin();
+        compose(_root, 0, 0, 0, 1, 1, 1, yaw);
+        b.parent = _root;
+        const bounds = { x0: -hw, x1: hw, z0: -hh, z1: hh, cx: 0, cz: 0 };
+        if (unlocked) {
+          b.add("plane", "std", spec.grout, 0, 0.002, 0, spec.tileW, 1, spec.tileH);
+          for (let j = 0; j < spec.tileH; j++) {
+            for (let i = 0; i < spec.tileW; i++) {
+              b.add("plane", "std", spec.floorPair[(i + j) % 2], -hw + i + 0.5, 0.006, -hh + j + 0.5, 0.97, 1, 0.97);
+            }
+          }
+          const inlay = 0.16;
+          b.add("box", "std", spec.accent, 0, 0.03, -hh + inlay / 2, spec.tileW, 0.02, inlay);
+          b.add("box", "std", spec.accent, 0, 0.03, hh - inlay / 2, spec.tileW, 0.02, inlay);
+          b.add("box", "std", spec.accent, -hw + inlay / 2, 0.03, 0, inlay, 0.02, spec.tileH - inlay * 2);
+          b.add("box", "std", spec.accent, hw - inlay / 2, 0.03, 0, inlay, 0.02, spec.tileH - inlay * 2);
+          drawRankZoneModel(b, spec.id, bounds, { night, decorOnly });
+        } else {
+          b.add("box", "std", spec.constTheme.tarp, 0, 0.012, 0, spec.tileW - 0.8, 0.02, spec.tileH - 0.8);
+          b.add("box", "std", spec.constTheme.strip, 0, 0.022, -hh + 0.14, spec.tileW - 0.5, 0.016, 0.14);
+          b.add("box", "std", spec.constTheme.strip, 0, 0.022, hh - 0.14, spec.tileW - 0.5, 0.016, 0.14);
+          drawRankZoneConstruction(b, spec.id, bounds, null);
+        }
+        b.parent = null;
+        b.end();
+        kit.gl.render(kit.scene, kit.cam);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(kit.glCanvas, 0, 0, canvas.width, canvas.height);
+        return true;
+      } catch {
         return false;
       }
     },
@@ -3533,6 +3700,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     solo: { tarp: "#DCEBF7", strip: "#8CB4DB", deck: "#B3D1ED" },
     island: { tarp: "#DCEFE5", strip: "#7FB99D", deck: "#A8D6BF" },
     vip: { tarp: "#F5EBD6", strip: "#D9B46F", deck: "#ECD39D" },
+    ...Object.fromEntries(RANK_ZONE_PROPOSALS.map((z) => [z.id, z.constTheme])),
   };
   function constructionZone(b, zone, pick) {
     const { x, y, w, h } = zone.rect;
@@ -3576,6 +3744,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
       b.add("cyl", "plush", "#E7A0AC", cx - 0.9, 0.24, z1 - 1.5, 0.44, 1.5, 0.44, Math.PI / 2, 0, 0, pick);
       b.add("box", "glass", "#EDF7FF", cx + 1.0, 0.75, z1 - 1.7, 0.75, 1.5, 0.75, 0, 0, 0, pick);
       b.add("ball", "plush", PALETTE.butter, cx + 1.0, 0.82, z1 - 1.7, 0.36, 0.42, 0.36, 0, 0, 0, pick);
+    } else if (RANK_ZONE_PALETTE[zone.id]) {
+      drawRankZoneConstruction(b, zone.id, { x0, x1, z0, z1, cx, cz }, pick);
     }
     // 사다리 · 톱질 받침대 · 포장된 PC 박스
     const lx = x1 - 2.2, lz = z0 + 2.2;
@@ -3790,6 +3960,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
         b.add("disc", "std", "#D9A57A", SX(120), 0.02, SZ(520), 2.2, 0.03, 1.2);
       } else if (zone.id === "island") {
         b.add("box", "std", PALETTE.lavender, SX(402), 0.4, SZ(128), 16, 0.06, 0.3);
+      } else if (RANK_ZONE_PALETTE[zone.id]) {
+        drawRankZoneModel(b, zone.id, { x0, x1, z0, z1, cx, cz }, { night, decorOnly: true });
       }
 
       // 구역 모서리 화분 · 휴지통 (책상·의자와 겹치지 않는 모서리에만)
@@ -4056,7 +4228,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   function placedFurniture(b, state, movingUid, seasonIdx = 0) {
     for (const f of state.placedFurniture || []) {
       if (f.uid === movingUid) continue;
-      const def = FURNITURE_BY_ID.get(f.itemId);
+      const def = getFurnitureDef(f.itemId);
       if (!def) continue;
       positionedFurniture(b, def, f.tx, f.ty, f.rot, "std", { kind: "furniture", uid: f.uid }, seasonIdx);
     }
@@ -4590,7 +4762,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       for (let ty = 4; ty <= GRID_ROWS - 2; ty++) b.add("box", "ghost", "#5F5866", 0, 0.04, SZ(ty * TILE), GRID_COLS - 4, 0.01, 0.05);
       for (const f of state.placedFurniture || []) {
         if (f.uid === movingFurnitureUid) continue;
-        const def = FURNITURE_BY_ID.get(f.itemId);
+        const def = getFurnitureDef(f.itemId);
         if (!def) continue;
         const { w, h } = furnitureFootprint(def, f.rot);
         const sel = f.uid === selectedFurnitureUid;
