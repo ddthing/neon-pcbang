@@ -455,6 +455,30 @@ export const RECIPES = [
     desc: "모임 손님이 나눠 먹는 한 접시 가득 파티 플래터",
     cookMode: "sequence", cookIcon: "sparkle", cookHint: "치킨·감자·디저트 순서대로 담으세요!",
     cookSteps: [["mix", "치킨"], ["pudding", "감자"], ["berry", "디저트"]], cookTimeLimit: 8,
+  },  // ── 숨은 레시피 (매점 확장 ③): 실험실(tycoon-lab.mjs)에서 재료 조합으로 발견. secret 이라 발견 전엔 안 보임 ──
+  {
+    id: "hidden_jjapaguri", name: "짜파구리 (숨은 레시피)", unlockCost: 0, basePrice: 52, baseExp: 22, secret: true, hidden: true,
+    desc: "짜장 라면과 매운 라면을 섞은 전설의 조합",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "두 면이 꼬들해지는 순간에 멈추세요!",
+    cookSpeed: 0.9, perfectRange: [39, 61], goodRange: [27, 73],
+  },
+  {
+    id: "hidden_cheese_bomb", name: "치즈 폭탄 라면 (숨은 레시피)", unlockCost: 0, basePrice: 50, baseExp: 21, secret: true, hidden: true,
+    desc: "치즈 두 장이 녹아내리는 꾸덕한 라면",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "치즈가 막 녹는 순간에 멈추세요!",
+    cookSpeed: 0.9, perfectRange: [39, 61], goodRange: [27, 73],
+  },
+  {
+    id: "hidden_buldak_coolpis", name: "불닭 쿨피스 세트 (숨은 레시피)", unlockCost: 0, basePrice: 56, baseExp: 24, secret: true, hidden: true,
+    desc: "매운 라면에 새콤한 유산균 음료를 곁들인 세트",
+    cookMode: "pour", cookIcon: "tea", cookHint: "유산균 음료를 황금 라인에 맞춰 떼세요!",
+    cookSpeed: 0.64, perfectRange: [71, 84], goodRange: [55, 92],
+  },
+  {
+    id: "hidden_egg_ramen", name: "계란 라면 정식 (숨은 레시피)", unlockCost: 0, basePrice: 48, baseExp: 20, secret: true, hidden: true,
+    desc: "삶은 계란과 김가루를 올린 든든한 한 상",
+    cookMode: "sequence", cookIcon: "bowl", cookHint: "라면·계란·김가루 순서대로 올리세요!",
+    cookSteps: [["bowl", "라면"], ["pudding", "계란"], ["sparkle", "김가루"]], cookTimeLimit: 8,
   },
 ];
 

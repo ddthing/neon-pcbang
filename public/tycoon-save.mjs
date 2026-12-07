@@ -176,6 +176,8 @@ export function normalizeV3(raw) {
   // 단골 연재 스토리 (이전 세이브에는 없음)
   s.stories = isObj(raw.stories) ? raw.stories : undefined;
   ensureStories(s);
+  // 숨은 레시피 실험실 하루 횟수 (이전 세이브에는 없음 → tycoon-lab.mjs 가 처음 쓸 때 채움)
+  s.lab = isObj(raw.lab) ? { day: raw.lab.day | 0, tries: raw.lab.tries | 0 } : undefined;
   // 바닥·벽지 (이전 세이브에는 없음 → 지금까지 보던 원목·파스텔·라벤더 벽 그대로)
   s.interior = normalizeInterior(raw.interior);
   // 좌석 증설 (이전 세이브에는 없음): 구역별 0 이상의 정수만
