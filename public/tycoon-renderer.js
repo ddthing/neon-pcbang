@@ -490,6 +490,14 @@ export function createCuteFaceTexture(opts = {}) {
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
+  // topTint: 머리 위쪽에서 눈 위까지 은은하게 짙어지는 그라데이션 (문어 세무사 전용, 머리 둘레 전체)
+  if (opts.topTint) {
+    const g = ctx.createLinearGradient(0, 0, 0, 108);
+    g.addColorStop(0, `rgba(${opts.topTint}, 0.8)`);
+    g.addColorStop(1, `rgba(${opts.topTint}, 0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 108);
+  }
   drawCuteFace(ctx, 256, 256, opts);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -1113,7 +1121,8 @@ export function lookForVisitor(code, visitorId) {
 export const TAXMAN_PICK = Object.freeze({ kind: "taxman" });
 export const TAXMAN_SPOT = Object.freeze({ x: 5.5, z: 19.2 });
 const TAXMAN_FUR = "#F7B7C0"; // 사탕 분홍(살색처럼 보이지 않게)
-const TAXMAN_SPOT_COL = "#FFD9DF";
+// 다리 그라데이션: 뿌리(몸 색) → 끝(크림 복숭아). 마디마다 한 단계씩 밝아진다 (마디 3 + 손끝 1)
+const TAXMAN_LEG_COLS = ["#F7B7C0", "#F9C4C6", "#FCD3CD", "#FFE3D6"];
 // 팔 각도(앞 = 0)·높이: 짧고 통통한 봉제 인형 팔. 앞 팔은 낮게(얼굴을 가리지 않게), 옆·뒤 팔만 살짝 들어 8개가 보이게
 const TAXMAN_ARMS = [
   { a: -2.35, lift: 1.25, reach: 0.6, prop: "abacus" },
@@ -1188,7 +1197,7 @@ function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
   b.parent = _root;
   // 몸통: 큰 동그란 머리(2등신 인형) + 낮게 퍼진 아래쪽. 얼룩처럼 보이던 점무늬·빨판은 없앴다
   b.add("ball", "plush", TAXMAN_FUR, 0, 0.28, 0, 0.86, 0.3, 0.82, 0, 0, 0, pick);
-  b.add("head", "face_cute", TAXMAN_FUR, 0, 0.84, 0, 0.84, 0.8, 0.8, 0, 0, 0, pick);
+  b.add("head", "face_octo", TAXMAN_FUR, 0, 0.84, 0, 0.84, 0.8, 0.8, 0, 0, 0, pick);
   // 전용 모자 1종: 남색 중절모 + 금색 띠 + 작은 깃(펜촉 모양)
   b.add("disc", "plush", "#3F4A6B", 0.04, 1.43, -0.04, 0.96, 0.05, 0.9, 0, -0.1, 0.06, pick);
   b.add("dome", "plush", "#3F4A6B", 0.04, 1.45, -0.06, 0.6, 0.4, 0.56, 0, -0.1, 0.06, pick);
@@ -1211,13 +1220,13 @@ function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
         const len = Math.hypot(dx, dy, dz) || 1e-6;
         const rad = 0.22 - 0.03 * k; // 0.19 → 0.13 (짧고 통통한 봉제 팔)
         // 캡슐(세로축)을 마디 방향으로: YXZ 오일러 → ry = 수평 방향, rx = 수직에서 기운 각
-        b.add("pill", "plush", TAXMAN_FUR, (px + nx) / 2, (py + y) / 2, (pz + nz) / 2,
+        b.add("pill", "plush", TAXMAN_LEG_COLS[k - 1], (px + nx) / 2, (py + y) / 2, (pz + nz) / 2,
           rad / 0.32, (len + rad * 1.6) / 1.08, rad / 0.32, Math.atan2(dx, dz), Math.acos(Math.max(-1, Math.min(1, dy / len))));
       }
       px = nx; py = y; pz = nz;
     }
     // 동그란 손끝(벙어리장갑처럼)
-    b.add("ball", "plush", TAXMAN_SPOT_COL, px, py, pz, 0.15, 0.13, 0.15);
+    b.add("ball", "plush", TAXMAN_LEG_COLS[3], px, py, pz, 0.15, 0.13, 0.15);
     const a = arm.a + w * 0.14 * amp;
     _armTip[i] = [px + Math.sin(a) * 0.06, py + 0.1, pz + Math.cos(a) * 0.06, a];
     taxmanProp(b, arm.prop, _armTip[i][0], _armTip[i][1], _armTip[i][2], a, t + i, mood.stained || (mood.scheming && (t % 4) / 4 > 0.8));
@@ -1528,6 +1537,7 @@ function shared() {
     faceSleepy: createCuteFaceTexture({ lineColor: "#4a4339", noseColor: "#e69da8", blushRgba: "242, 166, 179", expression: "sleepy" }),
     faceWink: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "wink" }),
     faceStarry: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64, style: "boss", expression: "starry" }),
+    faceOcto: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 140, 168", blushAlpha: 0.6, style: "cute", topTint: "236, 138, 164" }),
     faceSurprised: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "surprised" }),
   };
 
@@ -1557,6 +1567,7 @@ function shared() {
     face_sleepy: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSleepy, rimStrength: 0.075 }),
     face_wink: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceWink, rimStrength: 0.085 }),
     face_starry: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceStarry, rimStrength: 0.085 }),
+    face_octo: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceOcto, rimStrength: 0.08 }),
     face_surprised: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSurprised, rimStrength: 0.075 }),
     glow: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
     glass: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }),
