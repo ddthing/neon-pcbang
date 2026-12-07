@@ -31,7 +31,7 @@ import { iconSVG, hasIcon } from "./pixel-icons.mjs";
 import { eventEffects, calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
 import { storyPending, storyDef, specialRegular } from "./tycoon-stories.mjs";
 import { zodiacOf } from "./tycoon-newyear.mjs";
-import { topGripe, SAT_GRIPES } from "./tycoon-market.mjs";
+import { topGripe, SAT_GRIPES, gameDef } from "./tycoon-market.mjs";
 import { rivalInfo } from "./tycoon-rival.mjs";
 import { titleDef, ownerNameBesideTitle } from "./tycoon-achievements.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
@@ -82,14 +82,26 @@ export const PALETTE = {
  * HUD 범례(경영 탭 브리핑)도 같은 값을 쓴다.
  */
 export const GAME_SCREEN = {
-  aos: { screen: "#F6CBD3", ui: "#E58E9E" },   // 협곡 결투 — 로즈
-  fps: { screen: "#F8DDB4", ui: "#E0A55C" },   // 총성 작전 — 앰버
-  mmo: { screen: "#CFE6C0", ui: "#86BC7A" },   // 모험가 연대기 — 숲 초록
-  kart: { screen: "#C3E3F6", ui: "#6FB3DF" },  // 질주 카트 — 하늘
-  block: { screen: "#DDEFC0", ui: "#A3C96A" }, // 블록 마을 — 라임
-  open: { screen: "#D9CDF6", ui: "#9C84DC" },  // 네온 시티 2099 — 바이올렛
-  study: { screen: "#F6F3EA", ui: "#B9B2A4" }, // 인강·과제 — 종이 흰색
+  aos: { screen: "#F6CBD3", ui: "#E58E9E" },    // 협곡의 전설 — 로즈
+  fps: { screen: "#F8DDB4", ui: "#E0A55C" },    // 오버가드 — 앰버
+  tac: { screen: "#F3C9C2", ui: "#D9786A" },    // 발로 포인트 — 코랄 레드
+  br: { screen: "#F9E7A6", ui: "#E2BC45" },     // 치킨 대소동 — 치킨 노랑
+  arpg: { screen: "#D9CDF6", ui: "#9C84DC" },   // 던전 격투가 — 바이올렛
+  mmo: { screen: "#F8D3B8", ui: "#E79A68" },    // 단풍 이야기 — 단풍 주황
+  rts: { screen: "#C9D3EE", ui: "#7F93CB" },    // 스타 배틀 — 남청
+  soccer: { screen: "#CFE6C0", ui: "#86BC7A" }, // 킥오프 온라인 — 잔디 초록
+  kart: { screen: "#C3E3F6", ui: "#6FB3DF" },   // 질주 카트 — 하늘
+  study: { screen: "#F6F3EA", ui: "#B9B2A4" },  // 인강·과제 — 종이 흰색
 };
+
+/** 축 12: 모니터 뒷면 색 — 게임 대표 색을 베젤 색 쪽으로 반쯤 섞어 은은하게 (아이콘 대신 색으로만 구분) */
+const mixHex = (a, b, t) => {
+  const p = (h, i) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return "#" + [0, 1, 2].map((i) => Math.round(p(a, i) * (1 - t) + p(b, i) * t).toString(16).padStart(2, "0")).join("");
+};
+export const GAME_BACK = Object.freeze(Object.fromEntries(Object.entries(GAME_SCREEN).map(([id, c]) => [id, mixHex(c.ui, "#8E7FA6", 0.45)])));
+/** 축 12: 손님이 앉을 때 모니터 모서리에 게임 아이콘을 잠깐만 (상시 표시 금지, 토글 없음) */
+export const SIT_ICON_MS = 2500;
 
 /** STYLE_GUIDE.md §2 공식 파스텔 봉제인형 컬러 프리셋 */
 export const NDS_PALETTE = {
@@ -4496,6 +4508,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
    * · closed = 셔터 + 「임대」. 배지(.tv3-label.is-rival)가 같은 자리 위에 뜨고, 건물 어디를 눌러도 { kind: "rival" } 로 잡힌다.
    */
   const seatGuest = new Map(); // 프레임마다 재사용 (seatId → 앉은 손님)
+  const seatSitAt = new Map(); // seatId → { id, at } 손님이 앉은 시각 (새 손님이 앉을 때만 갱신)
+  let sitBoot = -1; // 화면을 처음 그릴 때 이미 앉아 있던 손님에겐 아이콘을 띄우지 않는다
   const RIVAL_X = -4.4, RIVAL_Z = 41.9; // 대지 한가운데 (STREET.rival 중심)
   const RIVAL_OX = RIVAL_ORIGIN.x, RIVAL_OZ = RIVAL_ORIGIN.z, RS = RIVAL_SCALE; // 건물 원점 · 배율
   const _rivalRoot = compose(new THREE.Matrix4(), RIVAL_OX, 0, RIVAL_OZ, RS, RS, RS);
@@ -5800,6 +5814,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
           else if (ss?.occupantId) screen = ["#BFE6F5", "#CFF2E4", "#F9D9E6", "#FFF0C2"][(s.id.charCodeAt(3) + Math.floor(now / 900)) % 4];
           else if (phase === "night") screen = "#8C86B8";
           b.add("box", "glow", screen, L.screen.x, 1.16, L.screen.z, 0.86, 0.5, 0.02, L.faceSeat, 0, 0, L.pick);
+          if (gameCol) {
+            // 모니터 뒷면: 게임별로 은은하게 다른 색 (카메라 쪽에서 보이는 면)
+            b.add("box", "std", GAME_BACK[guest.game], L.monitor.x - L.dirX * 0.045, 1.16, L.monitor.z - L.dirZ * 0.045, 0.86, 0.5, 0.02, L.faceSeat);
+            let sit = seatSitAt.get(s.id);
+            if (sitBoot < 0) sitBoot = now;
+            if (!sit || sit.id !== guest.id) { sit = { id: guest.id, at: now - sitBoot < 800 ? now - SIT_ICON_MS : now }; seatSitAt.set(s.id, sit); }
+            const g = gameDef(guest.game);
+            if (g && now - sit.at < SIT_ICON_MS) {
+              badge(`sitg:${s.id}`, "tv3-label is-game-pop", `${ico(g.icon)}<span>${g.name}</span>`, L.monitor.x + L.rx * 0.38, 1.5, L.monitor.z + L.rz * 0.38, { optional: true });
+            }
+          }
           if (gameCol && !blackout && ss?.need !== "repair") {
             // 화면 속 게임 UI 띠 (장르 강조색) — 같은 색 손님끼리 모여 있으면 전용석 구성이 한눈에 보인다
             b.add("box", "glow", gameCol.ui, L.screen.x + L.dirX * 0.004, 0.98, L.screen.z + L.dirZ * 0.004, 0.78, 0.08, 0.02, L.faceSeat);

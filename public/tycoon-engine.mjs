@@ -31,7 +31,7 @@ import { getNavGrid, findPath, isWalkablePixel, furnitureFootprint, furnitureRot
 import {
   CROWDS, TOWN_CROWD, CURFEW_MINUTES, gameDef, dayPartAt, districtOf, freshMarket, ensureMarket,
   rollArrival, seatAffinity, seatFit, partRate, marketOvernight, bumpSat,
-  rollRegularRequest, resolveRegularRequest, triggerSuddenTrendShift,
+  rollRegularRequest, resolveRegularRequest, triggerSuddenTrendShift, recordGuestGame,
 } from "./tycoon-market.mjs";
 import { freshRival, rivalOvernight, rivalMatch, RIVAL, marketShare } from "./tycoon-rival.mjs";
 import { freshAdState, resetDailyAdBuffs } from "./tycoon-ads.mjs";
@@ -2331,6 +2331,7 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
   const L = state.ledger;
   // 끝까지 들어주지 못한 단골 요청은 퇴장 때 미달로 판정
   if (c.regularRequest?.status === "pending") resolveRegularRequest(state, c, seat, false);
+  recordGuestGame(state, c); // 축 12: 단골 도감 주력 게임
   const tier = Math.max(1, Math.min(3, state.zonePcTier[seat.zoneId] || 1));
   // 회선 장애·정전 중이던 시간은 과금하지 않음
   const billedSec = Math.max(0, (usedSec ?? c.stayDuration) - (c.outageSec || 0));

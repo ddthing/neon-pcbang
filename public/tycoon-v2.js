@@ -73,7 +73,7 @@ import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
 import { KDAYS, SEOL, BOREUM, NATIONAL, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
-import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
+import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent, releaseNotice } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
 import {
   CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, shouldResetLocalForServer, effectiveResetAt,
@@ -81,7 +81,7 @@ import {
 } from "./tycoon-cloud.mjs";
 import {
   GAMES, CROWDS, DISTRICTS, DAY_PARTS, FIT, TREND, SAT_REASONS, gameDef, dayPartAt, districtOf, partRate, crowdWeights,
-  activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList, activeTrendShift,
+  activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList, activeTrendShift, mainGameOf, playingNow, LEAGUE_GAME,
 } from "./tycoon-market.mjs";
 import { RIVAL, rivalInfo, startCampaign, rivalSpawnMult } from "./tycoon-rival.mjs";
 import {
@@ -1127,7 +1127,7 @@ function initTycoonV2() {
       id: "noise", icon: "sound", tab: "build",
       when: (s) => (s.customers || []).some((c) => (c.why?.noise || 0) <= -5),
       title: "「시끄러워!」 소음 불만",
-      text: () => "시끄러운 게임(협곡 결투·총성 작전) 손님 옆에선 조용한 게임 손님이 괴로워해요. 구역 사이에 방음 파티션을 두거나 구역 전용석으로 손님을 나눠 보세요.",
+      text: () => "시끄러운 게임(협곡의 전설·오버가드·치킨 대소동) 손님 옆에선 조용한 게임 손님이 괴로워해요. 구역 사이에 방음 파티션을 두거나 구역 전용석으로 손님을 나눠 보세요.",
     },
     {
       id: "theme", icon: "pin", phase: "prep", tab: "build",
@@ -1732,6 +1732,9 @@ function initTycoonV2() {
         else if (d.starts.includes(ev.id)) list.push({ kind: "season", id: ev.id, title: `계절 시즌 · ${ev.name}`, dday: 1, desc: def.desc });
       }
     }
+    // 신작 출시 예고 (축 12, 2일 전부터)
+    const rn = releaseNotice(state);
+    if (rn) { const g = gameDef(rn.game); list.push({ kind: "release", key: rn.game, title: `신작 출시 · ${g.name} (PC Lv.${g.minTier})`, dday: rn.dday }); }
     // 세금 신고 기간이면 배너 한 줄 (눌러서 열린 시트에서 경영 탭으로)
     const tx = taxSummary(state);
     if (tx.kind === "bill") list.push({ kind: "tax", title: `세금 신고 · ${tx.daysLeft}일 안에`, dday: 0, due: tx.due });
@@ -1763,7 +1766,7 @@ function initTycoonV2() {
     const top = list.find((f) => f.kind !== "buff") || list[0];
     const when = top.kind === "buff" ? `${top.left}일 남음` : top.dday === 0 ? "오늘" : `D-${top.dday}`;
     const more = list.length > 1 ? ` 외 ${list.length - 1}` : "";
-    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : top.kind === "tax" ? "stats" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
+    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : top.kind === "tax" ? "stats" : top.kind === "release" ? "joystick" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
     el.classList.toggle("is-today", top.dday === 0 && top.kind !== "buff");
     el.title = "눌러서 기념일 · 방문 예고 보기";
   }
@@ -3305,7 +3308,7 @@ function initTycoonV2() {
         const tag = built ? (active ? "운영 중" : "쉬는 중") : rankTier < z.reqTier ? `${z.rankName} 등급` : `${z.cost.toLocaleString("ko-KR")}G`;
         const last = state.floors?.[3]?.lastBy?.[z.id];
         const tourneyNote = z.id === "esports_arena" && built
-          ? (isTournamentDay(state) ? " · 오늘 대회 날" : ` · 대회까지 ${TOURNAMENT_EVERY - ((state.day || 1) % TOURNAMENT_EVERY)}일`)
+          ? (isTournamentDay(state) ? ` · 오늘 ${gameDef(LEAGUE_GAME).name} 대회 날` : ` · ${gameDef(LEAGUE_GAME).name} 대회까지 ${TOURNAMENT_EVERY - ((state.day || 1) % TOURNAMENT_EVERY)}일`)
           : "";
         const xinfo = rankExpandInfo(state, z.id);
         const isStudio = z.id === "streaming_studio";
@@ -3796,6 +3799,7 @@ function initTycoonV2() {
       }
 
       renderBriefing(body);
+      renderPlayingCard(body);
       renderShopRankCard(body);
       renderMarketingOps(body);
       renderPricingOps(body);
@@ -4920,6 +4924,39 @@ function initTycoonV2() {
   /** 경영 탭: 길 건너 경쟁 PC방 현황 */
   // ── 축 11 세금 신고: 경영 탭 카드 1장 (평소 한 줄, 누르면 상세) ──
   const taxUi = { open: false };
+  /** 축 12: 지금 하는 게임 집계 카드 (평소 한 줄, 누르면 게임별 인원·사양·유행) */
+  const playingUi = { open: false };
+  function renderPlayingCard(body) {
+    const list = playingNow(state.customers);
+    const t = state.market?.trend || {};
+    const rel = activeRelease(state);
+    const rn = releaseNotice(state);
+    const card = mk("div", "tv2-item-card tv2-tax tv2-playing");
+    const head = mk("button", "tv2-tax-head");
+    head.type = "button";
+    const summary = list.length ? `지금 ${list.slice(0, 2).map((x) => `${x.name} ${x.count}명`).join(" · ")}${list.length > 2 ? ` 외 ${list.length - 2}종` : ""}` : "지금 게임하는 손님이 없어요";
+    head.append(iconEl("joystick", 1), mk("strong", null, "인기 게임"), mk("span", null, summary), mk("i", "tv2-tax-caret", playingUi.open ? "−" : "+"));
+    head.addEventListener("click", () => { playingUi.open = !playingUi.open; renderSheet(); });
+    card.append(head);
+    if (playingUi.open) {
+      const rows = mk("div", "tv2-tax-rows");
+      const counts = new Map(list.map((x) => [x.id, x.count]));
+      const order = [...GAMES].sort((a, b) => (counts.get(b.id) || 0) - (counts.get(a.id) || 0));
+      for (const g of order) {
+        const tag = rel?.game === g.id ? " · 신작" : t.hot === g.id ? " · 유행" : t.rising === g.id ? " · 뜨는 중" : t.cold === g.id ? " · 한물감" : rn?.game === g.id ? ` · D-${rn.dday} 출시` : "";
+        const r = mk("div", "tv2-tax-row");
+        const sw = mk("i", "tv2-playing-sw");
+        sw.style.background = GAME_SCREEN[g.id]?.ui || "#bbb";
+        const name = mk("span", null);
+        name.append(sw, document.createTextNode(`${g.name} · ${g.genre} · PC Lv.${g.minTier}${tag}`));
+        r.append(name, mk("b", null, `${counts.get(g.id) || 0}명`));
+        rows.append(r);
+      }
+      card.append(rows);
+    }
+    body.append(card);
+  }
+
   function renderTaxCard(body) {
     const t = ensureTax(state);
     const sum = taxSummary(state);
@@ -5555,7 +5592,7 @@ function initTycoonV2() {
     const power = teamPower(state);
     const dtm = daysToMatch(state);
     const match = mk("div", "tv2-esp-match");
-    const dday = mk("span", "tv2-esp-dday", dtm === 0 ? "오늘" : `D-${dtm}`);
+    const dday = mk("span", "tv2-esp-dday", `${dtm === 0 ? "오늘" : `D-${dtm}`} · ${gameDef(LEAGUE_GAME).name}`);
     const vs = mk("div", "tv2-esp-vs");
     const barRow = (label, v, cls) => {
       const r = mk("div", "tv2-esp-bar-row");
@@ -6760,7 +6797,8 @@ function initTycoonV2() {
     const dlgPortrait = () => paintChibi(document.getElementById("tv2-dlg-portrait"), c.avatar, { role: "customer", dir: "down", pose: "idle", framing: "bust" }, 84, 84);
     document.getElementById("tv2-dlg-name").textContent = c.name;
     const pDef = CUSTOMER_PERSONAS[c.persona];
-    document.getElementById("tv2-dlg-role").textContent = pDef ? `${c.role} · ${pDef.label}` : c.role;
+    const mg = mainGameOf(state, c.townId); // 축 12: 단골 주력 게임 별명
+    document.getElementById("tv2-dlg-role").textContent = [c.role, pDef?.label, mg?.title].filter(Boolean).join(" · ");
     lastWhyKey = "";
     renderDlgWhy(c);
     const heartsEl = document.getElementById("tv2-dlg-hearts");

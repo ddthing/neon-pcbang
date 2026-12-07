@@ -78,14 +78,14 @@ test("market: guests arrive for a game; unplayable ones walk past and are counte
 test("market: seat fit — spec gap hurts and breaks more, dedicated seats pay more", () => {
   const s = createCleanState();
   s.level = 5;
-  const low = seatFit(s, "starter", "open"); // Lv.3 게임을 Lv.1 PC에서
+  const low = seatFit(s, "starter", "br"); // Lv.3 게임을 Lv.1 PC에서
   assert.equal(low.specGap, 2);
   assert.deepEqual(low.sat.find(([k]) => k === "spec"), ["spec", FIT.specSatPerGap * 2]);
   assert.ok(low.bluescreen > 1);
   assert.equal(low.fee, 1, "no premium when the game lags");
 
   s.zonePcTier.starter = 3;
-  const ok = seatFit(s, "starter", "open");
+  const ok = seatFit(s, "starter", "br");
   assert.equal(ok.specGap, 0);
   assert.ok(ok.fee > 1 && ok.sat.some(([k, v]) => k === "spec" && v > 0));
 
@@ -145,11 +145,11 @@ test("market: every satisfaction change is recorded with its reason", () => {
 test("market: loud games raise a zone's noise, quiet-game guests feel it more", () => {
   const mk = (game) => ({ game });
   assert.ok(zoneEmitMult([mk("aos"), mk("fps")]) > 1.1);
-  assert.ok(zoneEmitMult([mk("study"), mk("open")]) < 0.7);
+  assert.ok(zoneEmitMult([mk("study"), mk("tac")]) < 0.7);
   assert.equal(zoneEmitMult([mk(null), mk(undefined)]), 1, "guests without a game keep the zone baseline");
   assert.equal(zoneEmitMult([]), 1);
-  assert.ok(noiseSensitivity(mk("study")) > noiseSensitivity(mk("block")));
-  assert.ok(noiseSensitivity(mk("block")) > noiseSensitivity(mk("aos")));
+  assert.ok(noiseSensitivity(mk("study")) > noiseSensitivity(mk("soccer")));
+  assert.ok(noiseSensitivity(mk("soccer")) > noiseSensitivity(mk("aos")));
 });
 
 test("market: students go home at 10pm and pay for what they used", () => {
@@ -289,7 +289,7 @@ test("builds: play-style perks trade one thing for another", () => {
   const origRandom = Math.random;
   Math.random = () => 0.5;
   try {
-    const p = { crowd: "univ", game: "block" };
+    const p = { crowd: "univ", game: "soccer" };
     const a = spawnCustomerAt(base, starterSeat(), { profile: p });
     const b = spawnCustomerAt(turn, starterSeat(), { profile: p });
     // 박리다매 체류 배율은 BALANCE 에서 읽는다 (0.7 → 0.8 로 조정됨, 2026-12-02 특성 밸런스)

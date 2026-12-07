@@ -6,7 +6,7 @@ import { ZONES, SEASONS, STAFF_TYPES, shopRankTier, spawnCustomerAt, evictZoneCu
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { staffRecord } from "./tycoon-staffmgmt.mjs";
 import { weekdayOf } from "./tycoon-weekly.mjs";
-import { startRelease, activeRelease, gameDef, bumpSat as bumpSatWhy } from "./tycoon-market.mjs";
+import { startRelease, activeRelease, gameDef, pickReleaseGame, bumpSat as bumpSatWhy } from "./tycoon-market.mjs";
 import { RIVAL, respondPriceWar, rivalNewsText } from "./tycoon-rival.mjs";
 
 const E = () => BALANCE.events;
@@ -97,6 +97,19 @@ export function freshEventsMeta() {
   return { releaseSeason: -1, releaseUntil: 0, resolved: 0, lastPowerDay: 0 };
 }
 
+export const RELEASE_NOTICE_DAYS = 2;
+const weekIdx = (d) => Math.floor((Math.max(1, d) - 1) / 7);
+/** day 이후(당일 포함) 가장 가까운 신작 출시일 = 계절 둘째 날 */
+export function nextReleaseDay(day) {
+  return day + ((((1 - (day - 1)) % 7) + 7) % 7);
+}
+/** 예고된 신작 { day, game, dday } 또는 null (출시 당일 이후엔 null) */
+export function releaseNotice(state) {
+  const n = state.eventsMeta?.releaseNext;
+  if (!n || !gameDef(n.game) || n.day <= state.day) return null;
+  return { ...n, dday: n.day - state.day };
+}
+
 const randHour = (rand, a, b) => (a + Math.floor(rand() * (b - a + 1))) * 60;
 
 function outageMinutes(state) {
@@ -115,11 +128,22 @@ export function rollDailyEvent(state, rand = Math.random) {
   state.event = null;
   state.blackout = false;
   const meta = state.eventsMeta || (state.eventsMeta = freshEventsMeta());
+  // 신작 출시 예고 (축 12, 사용자 확정 2일 전): 출시일 이틀 전부터 준비 화면 배너 한 줄. 게임은 예고 때 미리 뽑아 둔다
+  const rd = nextReleaseDay(state.day);
+  const ahead = rd - state.day;
+  if (ahead > 0 && ahead <= RELEASE_NOTICE_DAYS && rd >= E().fromDay && meta.releaseNext?.day !== rd) {
+    const t = state.market?.trend;
+    // 출시일이 다음 주면 그 주 유행 = 이번 주 상승세
+    const hot = weekIdx(rd) === weekIdx(state.day) ? t?.hot : t?.rising;
+    meta.releaseNext = { day: rd, game: pickReleaseGame(state, rand, hot) };
+  }
   // 신작 출시: 각 계절 둘째 날, 계절당 1회
   if ((state.day - 1) % 7 === 1 && meta.releaseSeason !== state.day && state.day >= E().fromDay) {
     meta.releaseSeason = state.day;
     meta.releaseUntil = state.day + E().release.days - 1;
-    startRelease(state, meta.releaseUntil, rand); // 유행 차트에 신작을 올린다
+    const planned = meta.releaseNext?.day === state.day ? meta.releaseNext.game : null;
+    startRelease(state, meta.releaseUntil, rand, planned); // 유행 차트에 신작을 올린다 (예고한 그 게임)
+    meta.releaseNext = null;
   }
   if (state.day < E().fromDay) return null;
 

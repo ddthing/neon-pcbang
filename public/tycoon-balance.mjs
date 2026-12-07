@@ -171,7 +171,7 @@ export const BALANCE = Object.freeze({
 
   // ══════════ v4: 게임·손님층·상권·경쟁점 ══════════
   /** 손님층·게임 배율을 얹어도 기본 상권(주택가) 평균이 v3 와 같도록 맞추는 보정값 */
-  market: { stayNorm: 1.0, orderNorm: 1.0 },
+  market: { stayNorm: 1.0, orderNorm: 0.93 },
   /** 플레이 방식을 바꾸는 특성 (얻는 것과 잃는 것이 함께 있다) */
   // 30일 누적 순이익(시드 5개, scripts/sim-balance.mjs runLong perk) 기준 특성 없음 대비:
   // 라면 맛집 완벽 +13%·절반 −8% · 박리다매 +16%·−2% · 프리미엄 −3%·+9% · e스포츠 +8%·+5%

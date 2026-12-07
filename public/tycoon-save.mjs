@@ -14,7 +14,7 @@ import { ensureStories } from "./tycoon-stories.mjs";
 import { ensureNewYear } from "./tycoon-newyear.mjs";
 import { ensureKdays } from "./tycoon-kdays.mjs";
 import { ensureTax } from "./tycoon-tax.mjs";
-import { ensureMarket } from "./tycoon-market.mjs";
+import { ensureMarket, migrateGameId } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 import { normalizeInterior } from "./tycoon-interior.mjs";
 import { normalizeGuide } from "./tycoon-guide.mjs";
@@ -277,6 +277,7 @@ export function hydrateCustomers(s) {
   for (const c of s.customers || []) {
     if (!Array.isArray(c.lines)) c.lines = TOWN_CHARACTERS.find((t) => t.id === c.townId)?.lines || [];
     if (typeof c.sat !== "number") c.sat = 70;
+    if (c.game) c.game = migrateGameId(c.game); // 축 12 이전 게임 id
   }
 }
 

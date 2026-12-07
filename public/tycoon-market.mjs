@@ -13,27 +13,77 @@ import { pickRegularMenu } from "./tycoon-menu.mjs";
  * quiet = 조용해야 함(소음에 예민)
  */
 export const GAMES = [
-  { id: "aos", name: "협곡 결투", genre: "AOS", icon: "crown", minTier: 1, stay: 1.0, order: 1.0, fee: 1.0, loud: true, zones: ["guild", "island", "starter"] },
-  { id: "fps", name: "총성 작전", genre: "FPS", icon: "bolt", minTier: 2, stay: 0.95, order: 0.9, fee: 1.05, loud: true, zones: ["guild", "island", "vip"] },
-  { id: "mmo", name: "모험가 연대기", genre: "MMORPG", icon: "star", minTier: 2, stay: 1.3, order: 1.25, fee: 1.05, zones: ["solo", "couple", "vip"] },
-  { id: "kart", name: "질주 카트", genre: "레이싱", icon: "fire", minTier: 1, stay: 0.75, order: 0.9, fee: 1.0, zones: ["couple", "starter"] },
-  { id: "block", name: "블록 마을", genre: "샌드박스", icon: "build", minTier: 1, stay: 1.0, order: 1.1, fee: 1.0, zones: ["starter", "couple", "island"] },
-  { id: "open", name: "네온 시티 2099", genre: "오픈월드", icon: "moon", minTier: 3, stay: 1.2, order: 1.0, fee: 1.15, quiet: true, tip: 1.4, zones: ["solo", "vip"] },
+  // 축 12 연상 인기게임 9종 (12-08 사용자 확정) + 인강·과제. 실제 게임명·로고 없이 「이름 + 장르 + 대표 색」으로만 구분한다.
+  { id: "aos", name: "협곡의 전설", genre: "MOBA", icon: "crown", minTier: 1, stay: 1.0, order: 1.0, fee: 1.0, loud: true, zones: ["guild", "island", "starter"] },
+  { id: "fps", name: "오버가드", genre: "영웅 FPS", icon: "bolt", minTier: 2, stay: 0.95, order: 0.9, fee: 1.05, loud: true, zones: ["guild", "island", "vip"] },
+  { id: "tac", name: "발로 포인트", genre: "전술 FPS", icon: "eye", minTier: 2, stay: 1.0, order: 0.9, fee: 1.05, quiet: true, zones: ["solo", "vip", "guild"] },
+  { id: "br", name: "치킨 대소동", genre: "배틀로얄", icon: "drumstick", minTier: 3, stay: 1.1, order: 1.1, fee: 1.15, tip: 1.3, loud: true, zones: ["island", "vip"] },
+  { id: "arpg", name: "던전 격투가", genre: "액션 RPG", icon: "hammer", minTier: 2, stay: 1.25, order: 1.2, fee: 1.05, zones: ["solo", "island", "vip"] },
+  { id: "mmo", name: "단풍 이야기", genre: "2D RPG", icon: "autumn", minTier: 1, stay: 1.3, order: 1.0, fee: 1.0, zones: ["solo", "couple"] },
+  { id: "rts", name: "스타 배틀", genre: "RTS", icon: "star", minTier: 1, stay: 1.0, order: 1.0, fee: 1.0, quiet: true, zones: ["solo", "starter"] },
+  { id: "soccer", name: "킥오프 온라인", genre: "축구", icon: "party", minTier: 1, stay: 0.8, order: 1.0, fee: 1.0, zones: ["starter", "couple", "island"] },
+  { id: "kart", name: "질주 카트", genre: "레이싱", icon: "ff", minTier: 1, stay: 0.75, order: 0.9, fee: 1.0, zones: ["couple", "starter"] },
   { id: "study", name: "인강·과제", genre: "스터디", icon: "quest", minTier: 1, stay: 1.15, order: 0.8, fee: 1.0, quiet: true, zones: ["solo", "starter"] },
 ];
+/** 축 12: 아레나 대회·e스포츠 리그의 기본 종목 */
+export const LEAGUE_GAME = "aos";
+
+/** 단골 도감: 가장 많이 한 게임에 붙는 별명 (3번 이상 와서 같은 게임을 2번 이상 했을 때) */
+export const GAME_MASTER = Object.freeze({
+  aos: "협곡 장인", fps: "오버가드 영웅", tac: "발로 명사수", br: "치킨 사냥꾼", arpg: "던전 고수",
+  mmo: "단풍 고인물", rts: "스타 원로", soccer: "킥오프 감독", kart: "카트 레이서", study: "인강 모범생",
+});
+export const MAIN_GAME = Object.freeze({ minVisits: 3, minPlays: 2 });
+
+/** 퇴장할 때 그 주민이 한 게임을 센다 (state.friendships[townId].games — 이미 저장되는 칸) */
+export function recordGuestGame(state, c) {
+  if (!c?.townId || !gameDef(c.game)) return;
+  const fs = state.friendships || (state.friendships = {});
+  const f = fs[c.townId] || (fs[c.townId] = { hearts: 1, talkedDay: 0, giftedDay: 0 });
+  const g = f.games && typeof f.games === "object" ? f.games : (f.games = {});
+  g[c.game] = Math.min(999, (g[c.game] || 0) + 1);
+}
+
+/** 주민의 주력 게임 { game, title } 또는 null */
+export function mainGameOf(state, townId) {
+  const g = state.friendships?.[townId]?.games;
+  if (!g) return null;
+  let best = null, total = 0;
+  for (const [id, n] of Object.entries(g)) {
+    const gid = migrateGameId(id);
+    if (!gameDef(gid)) continue;
+    total += n;
+    if (!best || n > best.n) best = { id: gid, n };
+  }
+  if (!best || total < MAIN_GAME.minVisits || best.n < MAIN_GAME.minPlays) return null;
+  return { game: best.id, title: GAME_MASTER[best.id] };
+}
+
+/** 지금 매장에서 게임별로 몇 명이 하고 있는지 (많은 순) */
+export function playingNow(customers) {
+  const n = new Map();
+  for (const c of customers || []) if (c.state === "sitting" && gameDef(c.game)) n.set(c.game, (n.get(c.game) || 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([id, count]) => ({ id, count, name: gameDef(id).name }));
+}
+
+/** 축 12 이전 저장의 게임 id → 지금 게임 (블록 마을 → 킥오프 온라인, 네온 시티 2099 → 치킨 대소동) */
+export const LEGACY_GAME = Object.freeze({ block: "soccer", open: "br" });
+export const migrateGameId = (id) => (id && LEGACY_GAME[id]) || id;
 const GAME_MAP = new Map(GAMES.map((g) => [g.id, g]));
 export const gameDef = (id) => GAME_MAP.get(id) || null;
 
 /** 손님층. games = 장르 선호 가중치 */
 export const CROWDS = {
+  // 게임 9종으로 바뀌어도 저사양(Lv.1) 게임 비중은 축 12 전과 비슷하게 (학생 약 75% · 대학생 55% · 직장인 48% · 밤샘 32%)
+  // → PC 업그레이드 압박과 경쟁점 밸런스(tests/tycoon-v4-followups 50일 시뮬)를 그대로 둔다
   student: { id: "student", label: "하교한 학생", stay: 0.9, order: 1.1, tip: 0.6, budget: true, curfew: true,
-    games: { aos: 3, block: 3, kart: 2, fps: 1.5, mmo: 0.5, open: 0.3, study: 0.6 } },
+    games: { aos: 3, soccer: 2.5, kart: 2, fps: 1.5, br: 1, tac: 0.8, arpg: 0.8, mmo: 0.6, rts: 0.2, study: 0.6 } },
   univ: { id: "univ", label: "대학생", stay: 1.1, order: 1.0, tip: 0.9, budget: true,
-    games: { aos: 2.5, fps: 2, mmo: 1.5, study: 2, kart: 1, block: 0.6, open: 1 } },
+    games: { aos: 2.5, tac: 2, fps: 1.5, soccer: 1, br: 1.2, arpg: 1, mmo: 0.5, kart: 1, rts: 0.4, study: 2 } },
   worker: { id: "worker", label: "직장인", stay: 0.85, order: 1.1, tip: 1.5,
-    games: { fps: 2.5, aos: 2, open: 1.5, kart: 1, mmo: 1, block: 0.3, study: 0.3 } },
+    games: { fps: 2.5, rts: 2, br: 1.5, aos: 1.5, tac: 1.2, arpg: 1, mmo: 0.8, soccer: 0.6, kart: 0.6, study: 0.3 } },
   owl: { id: "owl", label: "밤샘 게이머", stay: 1.35, order: 1.25, tip: 1.1,
-    games: { mmo: 3, open: 2.5, fps: 1.5, aos: 1.5, kart: 0.3, block: 0.3, study: 0.5 } },
+    games: { arpg: 3, br: 2.5, mmo: 1.5, fps: 1.5, tac: 1.5, aos: 1.2, rts: 0.5, soccer: 0.2, kart: 0.2, study: 0.4 } },
 };
 
 /** 주민 캐릭터가 어느 손님층으로 주로 오는지 (없으면 아무 층) */
@@ -112,8 +162,25 @@ export function ensureMarket(state) {
   const base = freshMarket(state?.market?.district);
   const m = state.market || {};
   state.market = { ...base, ...m, zoneTheme: { ...(m.zoneTheme || {}) }, missed: { ...(m.missed || {}) } };
+  migrateMarketGames(state.market);
   if (!state.market.trend) rollTrend(state);
   return state.market;
+}
+
+/** 축 12 이전 저장: 유행 차트·전용석·놓친 손님·급변의 옛 게임 id 를 바꾼다 (없는 id 면 그대로 두지 않고 지운다) */
+function migrateMarketGames(m) {
+  const fix = (id) => { const n = migrateGameId(id); return gameDef(n) ? n : null; };
+  const t = m.trend;
+  if (t) {
+    for (const k of ["hot", "rising", "cold"]) if (t[k] != null) t[k] = fix(t[k]) || GAMES[0].id;
+    if (t.release?.game) t.release = fix(t.release.game) ? { ...t.release, game: fix(t.release.game) } : null;
+  }
+  for (const [z, g] of Object.entries(m.zoneTheme)) { const n = fix(g); if (n) m.zoneTheme[z] = n; else delete m.zoneTheme[z]; }
+  for (const [g, n] of Object.entries(m.missed)) {
+    const id = fix(g);
+    if (id !== g) { delete m.missed[g]; if (id) m.missed[id] = (m.missed[id] || 0) + n; }
+  }
+  if (m.trendShift?.game) { const n = fix(m.trendShift.game); m.trendShift = n ? { ...m.trendShift, game: n } : null; }
 }
 
 const weekOf = (day) => Math.floor((Math.max(1, day) - 1) / TREND.weekDays);
@@ -141,12 +208,17 @@ export function rollTrend(state, rand = Math.random) {
 }
 
 /** 신작 출시 이벤트와 연결: 고사양 신작이 며칠간 차트를 휩쓴다 */
-export function startRelease(state, untilDay, rand = Math.random) {
+export function startRelease(state, untilDay, rand = Math.random, gameId = null) {
   const m = ensureMarket(state);
-  const pool = GAMES.filter((g) => g.minTier >= 2 && g.id !== m.trend.hot);
-  const game = pool[Math.floor(rand() * pool.length)] || GAMES[1];
+  const game = gameDef(gameId) || gameDef(pickReleaseGame(state, rand, m.trend.hot));
   m.trend.release = { game: game.id, until: untilDay };
   return game;
+}
+
+/** 신작으로 나올 게임: 고사양(Lv.2 이상) 중 그 주 유행 게임이 아닌 것 (예고할 때 미리 뽑아 둔다) */
+export function pickReleaseGame(state, rand = Math.random, hotId = null) {
+  const pool = GAMES.filter((g) => g.minTier >= 2 && g.id !== hotId);
+  return (pool[Math.floor(rand() * pool.length)] || GAMES[1]).id;
 }
 
 export function activeRelease(state) {

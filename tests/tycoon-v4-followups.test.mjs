@@ -119,17 +119,17 @@ test("fair opening: a game two tiers above the shop always turns away; in the op
     s.econ.openDay = 1; s.day = 1;
     return s;
   };
-  // Lv.3 게임(오픈월드) 손님은 Lv.1 매장에선 판정 난수와 상관없이 항상 돌아간다 → 놓친 손님으로만 집계
+  // Lv.3 게임(치킨 대소동) 손님은 Lv.1 매장에선 판정 난수와 상관없이 항상 돌아간다 → 놓친 손님으로만 집계
   const s = pickGame();
   for (let i = 0; i < 200; i++) rollArrival(s, Math.random);
-  assert.ok(s.market.missed.open > 0, "some Lv.3 guests showed up and were counted as missed");
+  assert.ok(s.market.missed.br > 0, "some Lv.3 guests showed up and were counted as missed");
   assert.equal(FIT.openingDays, 2);
   assert.ok(FIT.openingTurnAway > FIT.turnAwayChance);
   // 첫날 앉는 손님 중 Lv.3 게임 손님은 없다
   const seated = [];
   for (let i = 0; i < 300; i++) seated.push(rollArrival(pickGame(), Math.random).game);
-  assert.ok(!seated.includes("open"), "no Lv.3-game guest sits in a Lv.1 shop");
-  assert.ok(G.some((g) => g.id === "open" && g.minTier === 3));
+  assert.ok(!seated.includes("br"), "no Lv.3-game guest sits in a Lv.1 shop");
+  assert.ok(G.some((g) => g.id === "br" && g.minTier === 3));
 });
 
 test("first-time hints: each new v4 system explains itself once, saved in meta.hints", () => {
