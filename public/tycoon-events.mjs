@@ -2,7 +2,7 @@
 // 단체 예약, 진상 손님, 회선 장애, 폭염, 위생 점검, 신작 출시 + 고난도 위기 3종(알바 무단결근, 대규모 패치 러시, 정전 배전반).
 // 하루 최대 1개(신작 출시는 별도). 선택 시간 안에 고르지 않으면 기본값으로 처리.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { ZONES, SEASONS, STAFF_TYPES, spawnCustomerAt, evictZoneCustomers, activeZoneSeats, zoneSeatSlots } from "./tycoon-engine.mjs";
+import { ZONES, SEASONS, STAFF_TYPES, shopRankTier, spawnCustomerAt, evictZoneCustomers, activeZoneSeats, zoneSeatSlots } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { staffRecord } from "./tycoon-staffmgmt.mjs";
 import { weekdayOf } from "./tycoon-weekly.mjs";
@@ -221,7 +221,7 @@ export function restoreBlackout(state) {
 // 효과 키: spawnMult(손님 유입), stayMult(체류), drinkMult(음료 선호), noodleMult(면류 선호),
 // powerMult(전기세), bluescreenMult(고장), crowdMult(손님층별 유입 배율)
 const NEUTRAL_FX = () => ({
-  spawnMult: 1, stayMult: 1, drinkMult: 1, noodleMult: 1, powerMult: 1, bluescreenMult: 1, crowdMult: {},
+  spawnMult: 1, stayMult: 1, drinkMult: 1, noodleMult: 1, powerMult: 1, bluescreenMult: 1, crowdMult: {}, zoneFee: {},
 });
 
 export const CALENDAR_EVENTS = {
@@ -239,6 +239,31 @@ export const CALENDAR_EVENTS = {
     names: { spring: "봄 길모퉁이 리그", autumn: "가을 지역 e스포츠 대회" },
     short: { spring: "봄 리그", autumn: "가을 대회" },
     fx: { spawnMult: 1.1, stayMult: 1.15, powerMult: 1.05, bluescreenMult: 1.1, drinkMult: 1.15, crowdMult: { univ: 1.2, owl: 1.15 } },
+  },
+  // ── 축 10-4 계절 시즌 (동네 명소부터 · 전부 보너스 · 계절 안의 3~4일 구간) ──
+  exam_week: {
+    kind: "season", theme: true, minRankTier: 2, title: "시험 기간", icon: "quest",
+    desc: "대학생이 몰리고 조용한 1인 부스가 인기예요.",
+    seasons: ["spring", "autumn"], toDayInSeason: 2,
+    fx: { crowdMult: { univ: 1.25 }, zoneFee: { solo: 1.1 } },
+  },
+  monsoon_week: {
+    kind: "season", theme: true, minRankTier: 2, title: "장마 주간", icon: "drop",
+    desc: "비를 피해 들어온 손님이 오래 머물고 라면을 찾아요.",
+    seasons: ["summer"], toDayInSeason: 2,
+    fx: { stayMult: 1.15, noodleMult: 1.3 },
+  },
+  heat_week: {
+    kind: "season", theme: true, minRankTier: 2, title: "폭염 주간", icon: "summer",
+    desc: "시원한 가게로 손님이 모이고 음료가 잘 팔려요.",
+    seasons: ["summer"], fromDayInSeason: 3,
+    fx: { spawnMult: 1.05, drinkMult: 1.3 },
+  },
+  yearend_week: {
+    kind: "season", theme: true, minRankTier: 2, title: "연말 시즌", icon: "party",
+    desc: "모임 손님이 늘고 커플존·길드존이 인기예요.",
+    seasons: ["winter"], fromDayInSeason: 3,
+    fx: { spawnMult: 1.1, crowdMult: { worker: 1.25 }, zoneFee: { couple: 1.1, guild: 1.1 } },
   },
   sunny_day: { kind: "weather", title: "맑음", icon: "spring", desc: "평범하게 맑은 날.", fx: {} },
   hot_day: {
@@ -298,6 +323,9 @@ export function calendarEventsForDay(state) {
     if (def.kind !== "season") continue;
     if (!def.seasons.includes(seasonId)) continue;
     if (def.fromDayInSeason != null && dayInSeason < def.fromDayInSeason) continue;
+    if (def.toDayInSeason != null && dayInSeason > def.toDayInSeason) continue;
+    // 계절 시즌 테마는 가게 등급이 올라야 열린다 (등급 정보가 없는 가상 날짜 = 장기 평균 계산에서는 빠져서 순수 보너스가 된다)
+    if (def.minRankTier != null && (!state?.meta || shopRankTier(state) < def.minRankTier)) continue;
     active.push(id);
   }
   active.push(weather);
@@ -318,6 +346,9 @@ function mergeFx(into, fx) {
   }
   for (const [crowd, m] of Object.entries(fx.crowdMult || {})) {
     into.crowdMult[crowd] = (into.crowdMult[crowd] ?? 1) * m;
+  }
+  for (const [zone, m] of Object.entries(fx.zoneFee || {})) {
+    into.zoneFee[zone] = (into.zoneFee[zone] ?? 1) * m;
   }
 }
 
@@ -344,7 +375,7 @@ export function calendarAhead(state, n = 7) {
     const day = day0 + k;
     if (day < 1) continue;
     const seasonIndex = si0 + Math.floor((day - 1) / 7) - week0;
-    const cal = calendarEventsForDay({ day, seasonIndex });
+    const cal = calendarEventsForDay({ day, seasonIndex, meta: state?.meta });
     const named = cal.active.filter((id) => CALENDAR_EVENTS[id]?.kind === "season");
     if (k >= 0) {
       out.push({

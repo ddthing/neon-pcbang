@@ -22,7 +22,7 @@ function at(seasonIndex, dayInSeason = 0) {
 
 test("limited menus: every limited recipe has a category and a real calendar event", () => {
   const limited = RECIPES.filter((r) => r.limited);
-  assert.equal(limited.length, 4);
+  assert.equal(limited.length, 8); // 방학·대회 4종 + 계절 시즌 4종 (축 10-4)
   for (const r of limited) {
     assert.ok(RECIPE_CATEGORY[r.id], `${r.id} category`);
     assert.ok(limitedLabel(r).endsWith("한정"), r.id);

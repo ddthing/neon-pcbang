@@ -3392,3 +3392,20 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-occ-notes { grid-column: 2; margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12px; color: var(--ink-muted); }
 .tv2-occ-link { min-height: 28px; padding: 2px 10px; font-size: 12px; }
 .tv3-name.is-visitor { background: #23211f; border-color: #23211f; color: #fff; font-weight: 700; }
+
+/* ═════════ 축 10 2차: 단골 연재 스토리 · 계절 시즌 ═════════ */
+.tv2-dlg-story { display: grid; gap: 6px; margin-top: 8px; }
+.tv2-dlg-story[hidden] { display: none; }
+.tv2-dlg-story-tag { font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+.tv2-dlg-story .tv2-btn { white-space: normal; text-align: left; justify-content: flex-start; min-height: 36px; }
+.tv2-dialogue.is-special { border: 2px solid #C9A24A; box-shadow: var(--hud-shadow), 0 0 0 4px rgba(201, 162, 74, 0.18); }
+.tv2-story-shelf { display: grid; gap: 8px; margin-bottom: 14px; }
+.tv2-story-card { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--hud-border); border-radius: 12px; font-size: 12.5px; }
+.tv2-story-card p { margin: 0; color: var(--ink-primary); white-space: normal; }
+.tv2-story-card small { color: var(--ink-muted); }
+.tv2-story-card .tv2-tag { justify-self: start; }
+.tv2-story-card.is-gold { border: 2px solid #C9A24A; box-shadow: 0 0 0 3px rgba(201, 162, 74, 0.15); }
+.tv2-story-card.is-locked { color: var(--ink-muted); }
+.tv3-mood.is-story { background: #23211f; border-color: #23211f; color: #fff; font-weight: 700; padding: 3px 9px; font-size: 11px; }
+.tv3-name.is-special { border: 2px solid #C9A24A; color: #7A5F1F; font-weight: 700; }
+.tv3-label.is-season { background: transparent; border: 0; box-shadow: none; padding: 0; font-family: "MabinogiClassic", var(--font-body); font-size: 12px; color: #23211f; pointer-events: none; }

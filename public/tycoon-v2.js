@@ -10,7 +10,7 @@ import {
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
-  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
+  talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
   assignBossMove, assignBossTask, assignZoneClean, staffHandlingSeat, bossHoldsSeat, startBusinessDay, moveBossByVector, findNearestInteractable, findPlacedFurnitureAt,
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -59,6 +59,7 @@ import {
   CATEGORY_LABELS, SET_MENUS, snackOpsUnlocked, setStockMode, buyStock, stockServings, toggleSet,
   MENU_PRICE_RANGE, menuPriceMult, setMenuPrice, menuSalesSummary,
 } from "./tycoon-snackbar.mjs";
+import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
@@ -1707,11 +1708,27 @@ function initTycoonV2() {
    * 영업 중에는 오늘 진행 중인 것만 짧게 보인다. 누르면 「기념일 · 방문」 시트.
    */
   let lastOccasionKey = "";
+  /** 기념일·방문 + 단골 이야기 + 계절 시즌을 한 목록으로 (가까운 순). 계절 시즌은 진행 중(dday 0)·내일 시작(dday 1)만 */
+  function longForecast() {
+    const list = [...occasionForecast(state), ...storyForecast(state)];
+    const ahead = calendarAhead(state, 2);
+    for (const d of ahead) {
+      for (const ev of d.events) {
+        const def = CALENDAR_EVENTS[ev.id];
+        if (!def?.theme) continue;
+        if (d.offset === 0) list.push({ kind: "season", id: ev.id, title: `계절 시즌 · ${ev.name}`, dday: 0, started: d.starts.includes(ev.id), desc: def.desc });
+        else if (d.starts.includes(ev.id)) list.push({ kind: "season", id: ev.id, title: `계절 시즌 · ${ev.name}`, dday: 1, desc: def.desc });
+      }
+    }
+    return list.sort((a, b) => a.dday - b.dday);
+  }
   function renderOccasionBanner(isPrep) {
     const el = document.getElementById("tv2-occasion");
     if (!el) return;
-    const list = occasionForecast(state).filter((f) => isPrep || f.dday === 0);
-    const key = `${isPrep}:${state.day}:${list.map((f) => `${f.kind}${f.key || f.id || ""}${f.dday}${f.sale || ""}`).join("|")}`;
+    // 배너에는 눈여겨볼 것만: 진행 중인 계절 시즌은 시작일에만, 단골 이야기는 오늘 볼 장면이 남았을 때만
+    const list = longForecast().filter((f) => (isPrep || f.dday === 0)
+      && (f.kind !== "season" || f.dday === 1 || f.started) && (f.kind !== "story" || f.dday > 0 || f.pending));
+    const key = `${isPrep}:${state.day}:${list.map((f) => `${f.kind}${f.key || f.id || ""}${f.dday}${f.sale || ""}${f.scene || ""}`).join("|")}`;
     if (key === lastOccasionKey) return;
     lastOccasionKey = key;
     el.hidden = !list.length;
@@ -1719,7 +1736,7 @@ function initTycoonV2() {
     const top = list.find((f) => f.kind !== "buff") || list[0];
     const when = top.kind === "buff" ? `${top.left}일 남음` : top.dday === 0 ? "오늘" : `D-${top.dday}`;
     const more = list.length > 1 ? ` 외 ${list.length - 1}` : "";
-    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
+    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
     el.classList.toggle("is-today", top.dday === 0 && top.kind !== "buff");
     el.title = "눌러서 기념일 · 방문 예고 보기";
   }
@@ -1727,7 +1744,7 @@ function initTycoonV2() {
   /** 「기념일 · 방문」 시트: 예고 카드(보상·체크리스트·기념 세일 선택) + 가게 연표 */
   function renderOccasionSheet(title, body) {
     title.textContent = "기념일 · 방문 예고";
-    const list = occasionForecast(state);
+    const list = longForecast();
     const wrap = mk("div", "tv2-occ-list");
     for (const f of list) {
       const card = mk("div", "tv2-item-card tv2-occ-card" + (f.dday === 0 ? " is-today" : ""));
@@ -1774,6 +1791,19 @@ function initTycoonV2() {
         const row = mk("div", "tv2-stat-row");
         row.innerHTML = statChip(`지금 준비 ${done}/3`, done === 3 ? "is-up" : "", "quest") + statChip(`방송 뒤 ${V.buffDays}일 손님 +${Math.round(V.buff[done] * 100)}%`, "is-up", "staff");
         card.append(ul, row, mk("p", "tv2-pl-note", `${f.name}님이 ${f.dday === 0 ? "오늘 오후" : `${f.dday}일 뒤`}에 와서 방송해요. 준비한 만큼 인기도와 손님이 늘고, 준비가 부족해도 불이익은 없어요. 세 가지를 모두 채우면 단골이 돼요.`));
+      } else if (f.kind === "story") {
+        const who = townCharacter(f.townId);
+        const row = mk("div", "tv2-stat-row");
+        row.innerHTML = statChip(`${f.scene}/${f.total} 장면`, "", "chat") + statChip(`완결 인기도 +${STORY.hearts}`, "is-up", "heart") + statChip("특별 단골 등록", "", "star");
+        card.append(row, mk("p", "tv2-pl-note", f.dday > 0 ? `${f.intro} 내일부터 ${who?.name || "단골"}님이 찾아와요.`
+          : f.pending ? `오늘 ${who?.name || "단골"}님이 오면 눌러서 이야기를 들어 보세요. 못 봐도 다음 날 이어져요.`
+            : "오늘 장면은 봤어요. 다음 장면은 내일 이어져요."));
+      } else if (f.kind === "season") {
+        const def = CALENDAR_EVENTS[f.id];
+        const row = mk("div", "tv2-stat-row");
+        row.append(...fxChips(def?.fx));
+        const menu = RECIPES.find((r) => r.limited?.event === f.id);
+        card.append(row, mk("p", "tv2-pl-note", `${f.desc}${menu ? ` 한정 메뉴: ${menu.name.replace(/ \(.*\)$/, "")}.` : ""}${f.dday > 0 ? " 내일부터 시작해요." : ""}`));
       } else {
         card.append(mk("p", "tv2-pl-note", "지난 방송을 보고 찾아오는 손님이 늘었어요."));
       }
@@ -1794,7 +1824,19 @@ function initTycoonV2() {
       tl.append(li);
     }
     if (!rows.length) tl.append(mk("li", null, "아직 기록이 없어요. 기념일과 방문이 여기에 날짜와 함께 남아요."));
-    body.append(wrap, tHead, tl);
+    // 단골 이야기 책장: 완결한 편은 금테(특별 단골), 아직 안 열린 편은 ???
+    const sHead = mk("h3", "tv2-section-title", "단골 이야기");
+    const shelf = mk("div", "tv2-story-shelf");
+    for (const it of storyShelf(state)) {
+      const who = townCharacter(it.townId);
+      const card = mk("div", "tv2-story-card" + (it.status === "done" ? " is-gold" : it.status === "locked" ? " is-locked" : ""));
+      card.append(mk("b", null, it.title));
+      if (it.status === "done") card.append(mk("span", "tv2-tag", `특별 단골 · ${it.endTitle}`), mk("p", null, it.text), mk("small", null, `${who?.name || ""} · ${it.day}일차 완결`));
+      else if (it.status === "active") card.append(mk("span", "tv2-tag", `진행 중 ${it.scene}/${it.total}`), mk("p", null, `${who?.name || "단골"}님의 이야기가 이어지고 있어요.`));
+      else card.append(mk("p", null, "아직 열리지 않은 이야기예요."));
+      shelf.append(card);
+    }
+    body.append(wrap, sHead, shelf, tHead, tl);
   }
 
   /** 하루를 넘긴 뒤: 기념일 시작 축하 카드 · 방문 결과 · 방문 예고 알림 */
@@ -1812,6 +1854,11 @@ function initTycoonV2() {
       } else if (en.kind === "anniv" && en.notes?.length) {
         spawnToast(`방명록 · ${en.notes[0]}`, "heart");
       }
+    }
+    for (const st of oc.stories || []) {
+      const who = townCharacter(st.townId);
+      spawnToast(`내일부터 단골 이야기 「${st.title}」 · ${who?.name || "단골"}님이 찾아와요`, "chat");
+      playChime("notice");
     }
     for (const an of oc.announced || []) {
       spawnToast(`${OCCASIONS.noticeDays}일 뒤 ${an.role} ${an.name}님이 방문해요. 준비 체크리스트를 확인해 보세요`, "star");
@@ -4248,6 +4295,7 @@ function initTycoonV2() {
     fxPct("손님", fx.spawnMult),
     ...Object.entries(fx.crowdMult || {}).map(([id, m]) => fxPct(CROWD_SHORT[id] || id, m)),
     fxPct("체류", fx.stayMult), fxPct("음료", fx.drinkMult), fxPct("면류", fx.noodleMult),
+    ...Object.entries(fx.zoneFee || {}).map(([id, m]) => fxPct(`${ZONES.find((z) => z.id === id)?.name || id} 요금`, m)),
   ].filter(Boolean);
   /** 작은 이름표 + 칩 줄 */
   const labeledRow = (label, chips, cls = "") => {
@@ -5920,6 +5968,41 @@ function initTycoonV2() {
     "\"사장님 최고! 평생 길모퉁이 PC방 단골할게요!\"",
   ];
 
+  /** 단골 연재 스토리: 오늘의 장면이 있으면 대화창 본문을 장면 대사 + 선택지 2개로 바꾼다 */
+  function renderDlgStory(c) {
+    const textEl = document.getElementById("tv2-dlg-text");
+    let box = document.getElementById("tv2-dlg-story");
+    if (!box) {
+      box = mk("div", "tv2-dlg-story");
+      box.id = "tv2-dlg-story";
+      textEl.after(box);
+    }
+    const sc = storyScene(state, c.townId);
+    box.hidden = !sc;
+    box.replaceChildren();
+    const sp = specialRegular(state, c.townId);
+    document.getElementById("tv2-dialogue")?.classList.toggle("is-special", Boolean(sp));
+    if (sp) document.getElementById("tv2-dlg-role").textContent = `특별 단골 · ${sp.title}`;
+    if (!sc) return;
+    textEl.textContent = `"${sc.text}"`;
+    box.append(mk("small", "tv2-dlg-story-tag", `${sc.title} · ${sc.index + 1}/${sc.total}`));
+    sc.choices.forEach((label, i) => {
+      box.append(mkBtn(label, i === 0 ? "is-mint" : "", () => {
+        const res = advanceStory(state, i);
+        if (!res.ok) return;
+        playChime("tap");
+        c._reply = `"${res.reply}"`;
+        flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud();
+        if (res.ending) {
+          const e = res.ending;
+          closeDialogue();
+          showNotice(`${e.storyTitle} · ${e.title}`, [e.text, `인기도 +${e.hearts} · ${c.name}님이 특별 단골이 됐어요.${e.kind === "stay" ? " 앞으로 더 자주 찾아와요." : ` 선물 「${e.giftName}」은 가게 → 가구에서 무료로 놓을 수 있어요.`}`], [{ label: "확인", cls: "is-mint" }]);
+          playChime("fanfare");
+        } else showNpcDialogue(c);
+      }));
+    });
+  }
+
   function showNpcDialogue(c) {
     if (activeTab) closeSheet();
     activeNpc = c;
@@ -5937,6 +6020,7 @@ function initTycoonV2() {
     heartsEl.replaceChildren(...Array.from({ length: 5 }, (_, i) => iconEl(i < f.hearts ? "heart" : "heart_empty", 1)));
     heartsEl.setAttribute("aria-label", `친밀도 ${Math.min(5, f.hearts)}/5, 눌러서 손님 반응 보기`);
     document.getElementById("tv2-dlg-text").textContent = c._reply || `${c.lines?.[0] || "안녕하세요!"} (${season.name})`;
+    renderDlgStory(c);
     const talkBtn = document.getElementById("tv2-dlg-talk");
     if (talkBtn) {
       const talkedToday = f.talkedDay >= state.day;

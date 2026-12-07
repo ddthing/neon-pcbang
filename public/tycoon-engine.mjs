@@ -38,6 +38,9 @@ import { freshAdState, resetDailyAdBuffs } from "./tycoon-ads.mjs";
 import {
   ANNIV_FURNITURE, VISITORS, ensureOccasions, occasionsRollover, occasionsOnOpen, occasionEffects, visitorDue, markVisitorCame,
 } from "./tycoon-occasions.mjs";
+import {
+  STORY_FURNITURE, ensureStories, storiesRollover, storyGuestDue, markStoryGuestCame, chooseStory, storyPickWeight,
+} from "./tycoon-stories.mjs";
 import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -244,6 +247,8 @@ export const FURNITURE_CATALOG = [
   { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "현재 계절 모습으로 바뀌며 제철 데코 +10" },
   // ── 가게 기념일 한정 기념 액자 (tycoon-occasions.mjs · 기념일에 해금, 무료, 종류별 1개) ──
   ...ANNIV_FURNITURE,
+  // ── 단골 연재 스토리 선물 (tycoon-stories.mjs · 떠나는 결말에서 해금, 무료, 1개) ──
+  ...STORY_FURNITURE,
   // ── 가게 등급 전용 세트 (3D 원본 tycoon-rank-art.mjs · 해당 등급에 오르면 판매) ──
   ...RANK_FURNITURE_ITEMS.map((it) => ({
     id: it.id, name: it.name, category: it.category, cost: it.suggestedCost, decor: it.decor, w: it.w, h: it.h,
@@ -372,6 +377,35 @@ export const RECIPES = [
     cookMode: "pour", cookIcon: "tea", cookHint: "두 번째 층 황금 라인에 맞춰 떼세요!",
     cookSpeed: 0.66, perfectRange: [71, 84], goodRange: [55, 92],
   },
+  // ── 계절 시즌 한정 메뉴 (축 10-4 · 기존 한정 메뉴와 같은 가격대) ──
+  {
+    id: "exam_toast", name: "합격 기원 토스트 (시험 기간 한정)", unlockCost: 600, basePrice: 48, baseExp: 20,
+    limited: { event: "exam_week" },
+    desc: "밤샘 공부하는 손님이 찾는 든든한 계란 토스트",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "빵이 노릇해지는 순간에 멈추세요!",
+    cookSpeed: 0.95, perfectRange: [40, 60], goodRange: [28, 72],
+  },
+  {
+    id: "monsoon_jeon", name: "김치전 (장마 한정)", unlockCost: 680, basePrice: 54, baseExp: 22,
+    limited: { event: "monsoon_week" },
+    desc: "빗소리 들으며 먹는 바삭한 김치전",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "가장자리가 바삭해지는 순간에 뒤집으세요!",
+    cookSpeed: 1.0, perfectRange: [40, 60], goodRange: [28, 72],
+  },
+  {
+    id: "heat_hwachae", name: "수박 화채 (폭염 한정)", unlockCost: 620, basePrice: 46, baseExp: 20,
+    limited: { event: "heat_week" },
+    desc: "더위를 한 번에 식히는 얼음 동동 수박 화채",
+    cookMode: "pour", cookIcon: "tea", cookHint: "사이다를 황금 라인까지 따르세요!",
+    cookSpeed: 0.64, perfectRange: [70, 84], goodRange: [54, 92],
+  },
+  {
+    id: "yearend_platter", name: "연말 파티 플래터 (연말 한정)", unlockCost: 900, basePrice: 64, baseExp: 28,
+    limited: { event: "yearend_week" },
+    desc: "모임 손님이 나눠 먹는 한 접시 가득 파티 플래터",
+    cookMode: "sequence", cookIcon: "sparkle", cookHint: "치킨·감자·디저트 순서대로 담으세요!",
+    cookSteps: [["mix", "치킨"], ["pudding", "감자"], ["berry", "디저트"]], cookTimeLimit: 8,
+  },
 ];
 
 export function isRecipeAvailable(state, def) {
@@ -492,6 +526,23 @@ export function townCharacter(id) {
   return TOWN_CHARACTERS.find((t) => t.id === id) || VISITORS.find((v) => v.id === id) || null;
 }
 setTownLookup(townCharacter);
+
+/**
+ * 단골 연재 스토리 선택지 고르기. 결말이면 인기도·특별 단골 등록·선물 가구 해금·가게 연표 기록까지 처리한다.
+ */
+export function advanceStory(state, choiceIdx) {
+  const res = chooseStory(state, choiceIdx);
+  if (!res.ok || !res.ending) return res;
+  const e = res.ending;
+  ensureMeta(state);
+  const regs = state.meta.unlocks.regulars;
+  if (!regs.includes(e.townId)) regs.push(e.townId);
+  if (e.gift && !state.meta.unlocks.furniture.includes(e.gift)) state.meta.unlocks.furniture.push(e.gift);
+  award(state, { hearts: e.hearts, toast: `${e.storyTitle} 완결 · 인기도 +${e.hearts}`, icon: "heart" });
+  ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `story:${e.storyId}`, t: `${e.storyTitle} · ${e.title}` });
+  evaluateAchievements(state);
+  return res;
+}
 
 /** 장기 이벤트(기념일·예고형 방문) 판정에 쓰는 가게 현황 */
 export function occasionCtx(state) {
@@ -677,6 +728,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
   ensureMeta(state);
   ensureMarket(state);
   ensureOccasions(state, occasionCtx(state)); // 가게 기념일·예고형 방문 (tycoon-occasions.mjs)
+  ensureStories(state); // 단골 연재 스토리 (tycoon-stories.mjs)
   for (const id of state.meta.unlocks.recipes || []) if (!state.recipes[id]) state.recipes[id] = 1;
   return state;
 }
@@ -1999,7 +2051,12 @@ function pickTownCharacter(state, crowdId = null) {
   if (regs.length && Math.random() < chance) {
     const avail = regs.filter((id) => !present.has(id));
     if (avail.length) {
-      const t = townCharacter(avail[Math.floor(Math.random() * avail.length)]);
+      // 머무는 결말의 특별 단골은 더 자주 온다 (가중 추첨)
+      let total = 0;
+      for (const id of avail) total += storyPickWeight(state, id);
+      let r = Math.random() * total, pick = avail[avail.length - 1];
+      for (const id of avail) { r -= storyPickWeight(state, id); if (r < 0) { pick = id; break; } }
+      const t = townCharacter(pick);
       if (t) return { town: t, regular: true };
     }
   }
@@ -2019,7 +2076,18 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
   // 예고형 방문 당일: 오후 첫 빈자리에 방문자가 앉는다 (단체 예약 자리는 제외)
   const guest = group ? null : visitorDue(state);
   if (guest) markVisitorCame(state);
-  const { town, regular } = guest ? { town: guest, regular: false } : pickTownCharacter(state, prof.crowd);
+  // 단골 연재 스토리: 오늘 장면이 남아 있으면 주인공이 오전에 온다 (이미 가게에 있으면 다음 손님 때 다시 본다)
+  let storyTown = null;
+  if (!guest && !group) {
+    const sid = storyGuestDue(state);
+    if (sid && !(state.customers || []).some((x) => x.townId === sid)) {
+      storyTown = townCharacter(sid);
+      if (storyTown) markStoryGuestCame(state);
+    }
+  }
+  const { town, regular } = guest ? { town: guest, regular: false }
+    : storyTown ? { town: storyTown, regular: (state.meta?.unlocks?.regulars || []).includes(storyTown.id) }
+      : pickTownCharacter(state, prof.crowd);
   const uid = "cust-" + (++state.nextUid);
   state.seatStates[seat.id] = { occupantId: uid, need: null, recipeId: null, vip: false, dirty: false, progress: 0 };
   const decorSat = Math.min(BALANCE.sat.decorMax, computeDecorScore(state) / BALANCE.sat.decorDiv);
@@ -2037,6 +2105,7 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
     lines: town.lines,
     regular,
     ...(guest ? { visitor: true } : {}),
+    ...(storyTown ? { story: true } : {}),
     group,
     crowd: crowd.id,
     game: game?.id || null,
@@ -2084,7 +2153,7 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
   const noiseMult = c.noiseHit ? (BALANCE.noise.complaintFeeMult ?? 1) : 1;
   const massageCount = furnitureNearSeat(state, seat, "massage_chair");
   const massageMult = 1 + Math.min(0.24, massageCount * 0.12);
-  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c) * occasionEffects(state).feeMult * noiseMult * (c.fitFee || 1) * massageMult * rankFeeMult(state));
+  const fullFee = Math.round(rate * hours * BALANCE.pcTierFeeMult[tier - 1] * feeMult(state, seat.zoneId, c) * occasionEffects(state).feeMult * (calendarNow(state).zoneFee?.[seat.zoneId] || 1) * noiseMult * (c.fitFee || 1) * massageMult * rankFeeMult(state));
   addWear(state, seat.zoneId);
   const pendingNeed = ss?.need || null;
   const peak = isPeakTime(state.minutes);
@@ -2910,6 +2979,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   // 장기 이벤트: 어제 끝난 기념일·방문 정산, 오늘 기념일 시작, 방문 예고 (인기도는 여기서 지급)
   const occasions = occasionsRollover(state, occasionCtx(state), { regularName: (id) => townCharacter(id)?.name || "" });
   for (const a of occasions.awards) award(state, { hearts: a.hearts, toast: a.text, icon: "party" });
+  occasions.stories = storiesRollover(state, occasionCtx(state)).announced; // 단골 연재 스토리 예고
   resetDailyAdBuffs(state);
   state.firedWageToday = 0;
   for (const [k, d] of Object.entries(state.staffFiredToday || {})) {
