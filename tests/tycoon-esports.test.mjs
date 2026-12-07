@@ -200,3 +200,67 @@ test("3층 팬 라운지·벽 장식: 제미나이 소품을 왼쪽 아래와 �
   for (const id of ["pennant_string", "tourney_poster", "sponsor_banner", "neon_strip"]) assert.match(src, new RegExp(`drawRankFloorProp\\(b, "${id}"`));
   assert.match(src, /for \(const \[id, x, y, ry\] of F3_LOUNGE\) drawRankFloorProp/);
 });
+
+test("스토브리그: 시즌이 끝나면 다음 리그 날까지 재계약·FA·전지훈련(하나), 연봉은 계약 때 고정", async () => {
+  const E = await import("../public/tycoon-esports.mjs");
+  const s = teamOf5();
+  const youth = s.esports.players[0];
+  const sal0 = youth.salary;
+  // 시즌 중에는 실력이 커도 연봉이 그대로 (계약 연봉)
+  for (let d = 2; d < 28; d++) { s.day = d; E.closeEsportsDay(s, fixed(0.99)); }
+  assert.ok(youth.skill > youth.signedSkill + 10, "유스는 한 시즌에 많이 큰다");
+  assert.equal(youth.salary, sal0);
+  assert.equal(E.isStoveOpen(s), false);
+  s.day = 28;
+  E.closeEsportsDay(s, fixed(0.99)); // 4번째 경기 → 시즌 종료
+  assert.equal(s.esports.season.no, 2);
+  s.day = 29;
+  assert.equal(E.isStoveOpen(s), true);
+  assert.equal(E.stoveDaysLeft(s), 6);
+  const st = s.esports.stove;
+  const r = st.resign.find((x) => x.id === youth.id);
+  assert.ok(r && r.star && r.ask > r.from, "많이 큰 유스는 연봉 인상 요구(+15%)");
+  assert.equal(r.ask, Math.round(E.salaryFor(youth.skill) * E.ESPORTS.stove.starPremium));
+  assert.deepEqual(st.fa.map((f) => f.kind), ["veteran", "prospect", "value"]);
+  // 명단이 꽉 차면 FA 못 데려옴 → 보내고 영입
+  assert.equal(E.canSignFreeAgent(s, st.fa[0].id).reason, "full");
+  assert.equal(E.letPlayerGo(s, youth.id).ok, true);
+  assert.equal(s.esports.players.length, 4);
+  const g0 = s.gold, fee = st.fa[0].fee;
+  assert.equal(E.signFreeAgent(s, st.fa[0].id).ok, true);
+  assert.equal(s.gold, g0 - fee);
+  assert.equal(s.esports.players.at(-1).origin, "fa");
+  // 전지훈련은 하나만
+  const p0 = E.teamPower(s);
+  assert.equal(E.runCamp(s, "synergy").ok, true);
+  assert.equal(E.teamPower(s), p0 + 2);
+  assert.equal(E.canRunCamp(s, "skill").reason, "done");
+  // 저장·불러오기에도 스토브리그가 남는다
+  const back = migrateSave(JSON.parse(serializeSave(s))).state;
+  assert.equal(ensureEsports(back).stove.fa.length, 2);
+  assert.equal(back.esports.stove.camp, "synergy");
+  // 다음 리그 날: 남은 재계약은 자동, 스토브리그 닫히고 경기
+  const pending = s.esports.stove.resign.map((x) => [x.id, x.ask]);
+  s.day = 35;
+  const rec = E.closeEsportsDay(s, fixed(0.99));
+  assert.ok(rec, "새 시즌 첫 경기");
+  assert.equal(s.esports.stove, null);
+  for (const [id, ask] of pending) assert.equal(s.esports.players.find((p) => p.id === id).salary, ask);
+  assert.equal(E.campPower(s), 2, "호흡 캠프는 그 시즌 동안");
+  for (const d of [42, 49, 56]) { s.day = d; E.closeEsportsDay(s, fixed(0.99)); }
+  assert.equal(E.campPower(s), 0, "다음 시즌엔 사라짐");
+  // 화면
+  const { readFileSync } = await import("node:fs");
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /if \(isStoveOpen\(state\)\) card\.append\(stoveSection\(e\)\);/);
+});
+
+test("스토브리그: 옛 저장 선수는 지금 실력 기준 연봉으로 계약된다", async () => {
+  const E = await import("../public/tycoon-esports.mjs");
+  const s = createCleanState();
+  s.esports = { founded: true, players: [{ id: "p1", name: "a", skill: 50, potential: 70 }] };
+  const e = E.ensureEsports(s);
+  assert.equal(e.players[0].salary, E.salaryFor(50));
+  assert.equal(e.players[0].signedSkill, 50);
+  assert.equal(e.stove, null);
+});
