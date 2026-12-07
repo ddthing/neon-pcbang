@@ -38,6 +38,10 @@ import {
 } from "./tycoon-esports.mjs";
 import { josa } from "./tycoon-ko.mjs";
 import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
+import {
+  TAX, TAX_DEDUCTIONS, ensureTax, taxSummary, billAmount, taxSeasonName, toggleDeduction, acceptEvasion, declineEvasion,
+  canHireOctopus, hireOctopus, fileTax,
+} from "./tycoon-tax.mjs";
 import { LAB, LAB_INGREDIENTS, HIDDEN_RECIPES, isHiddenFound, labTriesLeft, canExperiment, runExperiment } from "./tycoon-lab.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
@@ -1728,6 +1732,9 @@ function initTycoonV2() {
         else if (d.starts.includes(ev.id)) list.push({ kind: "season", id: ev.id, title: `계절 시즌 · ${ev.name}`, dday: 1, desc: def.desc });
       }
     }
+    // 세금 신고 기간이면 배너 한 줄 (눌러서 열린 시트에서 경영 탭으로)
+    const tx = taxSummary(state);
+    if (tx.kind === "bill") list.push({ kind: "tax", title: `세금 신고 · ${tx.daysLeft}일 안에`, dday: 0, due: tx.due });
     return list.sort((a, b) => a.dday - b.dday);
   }
   function renderOccasionBanner(isPrep) {
@@ -1756,7 +1763,7 @@ function initTycoonV2() {
     const top = list.find((f) => f.kind !== "buff") || list[0];
     const when = top.kind === "buff" ? `${top.left}일 남음` : top.dday === 0 ? "오늘" : `D-${top.dday}`;
     const more = list.length > 1 ? ` 외 ${list.length - 1}` : "";
-    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
+    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : top.kind === "tax" ? "stats" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
     el.classList.toggle("is-today", top.dday === 0 && top.kind !== "buff");
     el.title = "눌러서 기념일 · 방문 예고 보기";
   }
@@ -1818,6 +1825,11 @@ function initTycoonV2() {
         card.append(row, mk("p", "tv2-pl-note", f.dday > 0 ? `${f.intro} 내일부터 ${who?.name || "단골"}님이 찾아와요.`
           : f.pending ? `오늘 ${who?.name || "단골"}님이 오면 눌러서 이야기를 들어 보세요. 못 봐도 다음 날 이어져요.`
             : "오늘 장면은 봤어요. 다음 장면은 내일 이어져요."));
+      } else if (f.kind === "tax") {
+        const go = mk("button", "tv2-btn is-pink", `경영 탭에서 신고하기 (낼 세금 ${fmtG(f.due)})`);
+        go.type = "button";
+        go.addEventListener("click", () => { activeTab = null; openSheet("stats"); });
+        card.append(mk("p", "tv2-pl-note", "안 해도 기한 날 마감 때 자동 신고돼요. 직접 하면 공제를 챙길 수 있어요."), go);
       } else if (f.kind === "season") {
         const def = CALENDAR_EVENTS[f.id];
         const row = mk("div", "tv2-stat-row");
@@ -3694,6 +3706,7 @@ function initTycoonV2() {
       renderMarketingOps(body);
       renderPricingOps(body);
       renderRivalCard(body);
+      renderTaxCard(body);
       body.append(mk("h3", "tv2-section-title", "오늘의 장부"), grid);
       renderTrendChart(body);
       body.append(histTitle, histBox, actionRow, loanInfo);
@@ -4811,6 +4824,107 @@ function initTycoonV2() {
   }
 
   /** 경영 탭: 길 건너 경쟁 PC방 현황 */
+  // ── 축 11 세금 신고: 경영 탭 카드 1장 (평소 한 줄, 누르면 상세) ──
+  const taxUi = { open: false };
+  function renderTaxCard(body) {
+    const t = ensureTax(state);
+    const sum = taxSummary(state);
+    const tier = shopRankTier(state);
+    const pct = (r) => `${Math.round(r * 100)}%`;
+    const card = mk("div", "tv2-item-card tv2-tax" + (sum.kind === "bill" ? " is-due" : ""));
+    const head = mk("button", "tv2-tax-head");
+    head.type = "button";
+    head.append(iconEl("stats", 1), mk("strong", null, "세금 신고"),
+      mk("span", null, sum.kind === "bill"
+        ? `${taxSeasonName(sum.bill)} 정산서 · 낼 세금 ${fmtG(sum.due)} · ${sum.daysLeft}일 안에`
+        : `다음 정산서 D-${sum.daysToBill} · 지금까지 예상 ${fmtG(sum.estimate)}`),
+      mk("i", "tv2-tax-caret", taxUi.open || sum.kind === "bill" ? "−" : "+"));
+    head.addEventListener("click", () => { taxUi.open = !taxUi.open; renderSheet(); });
+    card.append(head);
+    if (!(taxUi.open || sum.kind === "bill")) { body.append(card); return; }
+    const done = () => { flushEvents(); persistLocalSave(state); renderHud(); renderSheet(); };
+    if (sum.kind === "bill") {
+      const b = sum.bill, a = sum.amount;
+      const rows = mk("div", "tv2-tax-rows");
+      const line = (k, v, cls = "") => { const r = mk("div", `tv2-tax-row ${cls}`); r.append(mk("span", null, k), mk("b", null, v)); rows.append(r); };
+      line(`시즌 매출 ${fmtG(b.rev)} → 세율`, pct(b.rate));
+      line("시즌 순이익 (이익에만 매김)", fmtG(Math.max(0, b.net)));
+      line("세금", fmtG(a.base));
+      if (a.deduct) line(`공제 ${a.picks}칸`, `−${fmtG(a.deduct)}`, "is-up");
+      if (a.books) line(`장부 정리 환급 (흑자 ${TAX.books.profitDays}일 이상)`, `−${fmtG(a.books)}`, "is-up");
+      if (a.evaded) line("줄여 적은 매출", `−${fmtG(a.evaded)}`, "is-warn");
+      line("낼 세금", fmtG(a.due), "is-total");
+      card.append(rows);
+      if (a.base > 0) {
+        card.append(mk("p", "tv2-tax-sub", t.hired ? "문어 세무사가 공제를 다 챙겨요" : `직접 신고: 이번 시즌에 쓴 항목을 눌러 공제 (칸마다 −${pct(TAX.deduct)})`));
+        const chips = mk("div", "tv2-tax-chips");
+        for (const d of TAX_DEDUCTIONS) {
+          const ok = b.eligible[d.id];
+          const on = ok && (b.picked[d.id] || t.hired);
+          const c = mk("button", "tv2-stat-chip tv2-fact tv2-tax-chip" + (on ? " is-on" : ""));
+          c.type = "button";
+          c.disabled = !ok || t.hired;
+          c.title = ok ? d.desc : "이번 시즌엔 해당 없음";
+          c.append(iconEl(on ? "check" : ok ? "pin" : "lock", 1), mk("span", null, d.name));
+          c.addEventListener("click", () => { toggleDeduction(state, d.id); renderSheet(); });
+          chips.append(c);
+        }
+        card.append(chips);
+      }
+      if (b.offer && !b.evaded) {
+        const off = mk("div", "tv2-tax-offer");
+        off.append(mk("p", null, `문어 세무사: "매출을 살짝 줄여 적으면 ${fmtG(Math.round((a.due) * TAX.evade.cut))} 아낄 수 있는데... 어때요?"`),
+          mk("small", null, `받으면 적발 위험 +${pct(TAX.evade.risk)}(쌓임) · 걸리면 아낀 돈의 ${TAX.evade.penalty}배 · 거절하면 아무 일 없어요`));
+        const row = mk("div", "tv2-tax-btns");
+        const yes = mk("button", "tv2-btn", "줄여 적기");
+        yes.type = "button";
+        yes.addEventListener("click", () => { acceptEvasion(state); playChime("tap"); renderSheet(); });
+        const no = mk("button", "tv2-btn is-mint", "정직하게 신고");
+        no.type = "button";
+        no.addEventListener("click", () => { declineEvasion(state); playChime("tap"); renderSheet(); });
+        row.append(no, yes);
+        off.append(row);
+        card.append(off);
+      } else if (b.evaded) {
+        card.append(mk("p", "tv2-tax-sub is-warn", `줄여 적었어요 · 적발 위험 ${pct(Math.min(1, t.risk + TAX.evade.risk))}로 올라가요`));
+      }
+      const go = mk("button", "tv2-btn is-pink", `지금 신고하기 (−${fmtG(a.due + (t.hired && a.base > 0 ? TAX.octopus.fee : 0))})`);
+      go.type = "button";
+      go.addEventListener("click", () => {
+        const r = fileTax(state);
+        if (!r) return;
+        playChime(r.penalty ? "miss" : "coin");
+        spawnToast(r.penalty ? `세무 조사 적발! 가산세 −${fmtG(r.penalty)}` : r.loyal ? `성실 납세 4시즌! 환급 +${fmtG(r.loyal)}` : `세금 신고 완료 −${fmtG(r.paid + r.fee)}`, r.penalty ? "warn" : "stats");
+        taxUi.open = false;
+        done();
+      });
+      card.append(go, mk("small", "tv2-tax-note", `안 하면 ${sum.daysLeft}일째 마감 때 자동 신고돼요 (공제 없이)`));
+    } else {
+      const c = sum.cur;
+      const rows = mk("div", "tv2-tax-rows");
+      const line = (k, v) => { const r = mk("div", "tv2-tax-row"); r.append(mk("span", null, k), mk("b", null, v)); rows.append(r); };
+      line(`이번 시즌 매출 (${c.days}일)`, fmtG(c.rev));
+      line("이번 시즌 순이익", fmtG(c.net));
+      line("지금 세율", pct(sum.rate));
+      line("성실 납세", `${t.streak % TAX.loyal.seasons}/${TAX.loyal.seasons}시즌`);
+      card.append(rows, mk("small", "tv2-tax-note", `세율: 시즌 매출 1만G 미만 0% · 2만G 미만 6% · 3만G 미만 10% · 그 이상 15%. 적자 시즌은 0원`));
+      if (t.last) card.append(mk("small", "tv2-tax-note", `지난 신고: ${taxSeasonName(t.last)} ${fmtG(t.last.paid + t.last.fee + t.last.penalty)}${t.last.auto ? " (자동)" : ""}${t.last.penalty ? " · 가산세 포함" : ""}`));
+    }
+    // 문어 세무사 고용 (동네 명소부터)
+    if (!t.hired && tier >= TAX.octopus.minRankTier) {
+      const chk = canHireOctopus(state, tier);
+      const hire = mk("button", "tv2-btn", `문어 세무사 고용 (−${fmtG(TAX.octopus.hire)} · 신고마다 ${TAX.octopus.fee}G)`);
+      hire.type = "button";
+      hire.disabled = !chk.ok;
+      if (chk.reason === "gold") goldShort(hire, TAX.octopus.hire);
+      hire.addEventListener("click", () => { if (hireOctopus(state, tier).ok) { playChime("level"); done(); } });
+      card.append(hire);
+    } else if (t.hired) {
+      card.append(mk("small", "tv2-tax-note", `문어 세무사 상주 중 · 공제 자동 · 신고마다 ${TAX.octopus.fee}G`));
+    }
+    body.append(card);
+  }
+
   function renderRivalCard(body) {
     const ri = rivalInfo(state);
     if (!ri) return;
