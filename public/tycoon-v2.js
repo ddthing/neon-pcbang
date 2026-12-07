@@ -5345,10 +5345,18 @@ function initTycoonV2() {
     gone: "그 팀이 사라졌어요. 다시 찾아 주세요",
     again: "그 팀과는 오늘 이미 겨뤘어요",
     rate_limit: "너무 자주 눌렀어요. 잠깐 뒤에 다시",
+    new_shop: "서버에 처음 저장한 지 3일이 지나면 유저 배틀에 나갈 수 있어요",
+    cloud_newer: "다른 기기 저장이 더 최신이에요. 위 안내에서 가게를 먼저 골라 주세요",
   };
   async function battleCall(payload) {
     battleUi.busy = true; battleUi.err = ""; after(true);
     await syncCloud("save"); // 서버는 마지막 저장 기준으로 판정한다
+    // 다른 기기 저장이 더 최신이면 이 기기 팀이 서버에 안 올라가 예전 팀으로 판정된다 → 가게를 고르기 전엔 도전하지 않는다
+    if (cloudNewer) {
+      battleUi.busy = false;
+      battleUi.err = BATTLE_ERR.cloud_newer;
+      return { ok: false, status: 409, data: { error: "cloud_newer" } };
+    }
     const r = await tycoonPost(payload);
     battleUi.busy = false;
     if (!r.ok) battleUi.err = BATTLE_ERR[r.data.error] || "서버에 연결되지 않았어요";

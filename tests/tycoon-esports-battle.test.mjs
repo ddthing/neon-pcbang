@@ -206,11 +206,42 @@ test("배틀 표 스키마: 0019 + 0020 마이그레이션 = 코드 스키마 (�
 
 test("유저 배틀 성능: 상대 후보는 최근 저장 200곳만 읽는다 (저장 시각 색인)", () => {
   const db = new DatabaseSync(":memory:");
-  db.exec(`CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY, shop_name TEXT, day INTEGER, state_json TEXT, updated_at INTEGER, save_version INTEGER)`);
+  db.exec(`CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY, shop_name TEXT, day INTEGER, state_json TEXT, updated_at INTEGER, save_version INTEGER, first_saved_at INTEGER NOT NULL DEFAULT 0)`);
   for (const sql of BATTLE_SCHEMA) db.exec(sql);
   const code = readFileSync(new URL("../lib/cafe-esports-battle.mjs", import.meta.url), "utf8");
   const sql = code.match(/SELECT member_id, shop_name, day, state_json FROM \(([\s\S]*?)LIMIT \?`/)[0].replace(/`$/, "");
-  const plan = db.prepare("EXPLAIN QUERY PLAN " + sql).all(14, 200, "x", 5, 60).map((r) => r.detail).join(" | ");
+  const plan = db.prepare("EXPLAIN QUERY PLAN " + sql).all(14, 0, 200, "x", 5, 60).map((r) => r.detail).join(" | ");
   assert.match(plan, /cafe_tycoon_saves_updated/);
   assert.doesNotMatch(plan, /TEMP B-TREE/);
+});
+
+test("유저 배틀 부계정 차단: 서버 첫 저장 3일 미만 가게는 도전 못 하고 상대 후보에도 안 나온다 (기존 가게는 통과)", async () => {
+  const db = makeDb();
+  const old = await addShop(db, "오래된 가게", team(60));
+  const fresh = await addShop(db, "새 부계정", team(60));
+  const idFresh = await memberHash(fresh);
+  await db.prepare(`UPDATE cafe_tycoon_saves SET first_saved_at = ? WHERE member_id = ?`).bind(NOW - 86_400_000, idFresh).run();
+  const blocked = await call(db, fresh, { action: "battle-list" });
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.data.error, "new_shop");
+  const list = await call(db, old, { action: "battle-list" });
+  assert.equal(list.status, 200);
+  assert.ok(!list.data.opponents.some((o) => o.shop === "새 부계정"), "새 가게는 상대 후보에서 빠진다");
+  // 3일이 지나면 둘 다 풀린다
+  const later = NOW + 2 * 86_400_000 + 1000;
+  assert.equal((await call(db, fresh, { action: "battle-list" }, later)).status, 200);
+  assert.ok((await call(db, old, { action: "battle-list" }, later + 1)).data.opponents.some((o) => o.shop === "새 부계정"));
+});
+
+test("유저 배틀 부계정 차단: 첫 저장 시각은 처음 저장할 때만 적히고 이후 저장에선 그대로", async () => {
+  const code = readFileSync(new URL("../lib/cafe-tycoon.mjs", import.meta.url), "utf8");
+  const upsert = code.slice(code.indexOf("INSERT INTO cafe_tycoon_saves ("), code.indexOf(".run();", code.indexOf("INSERT INTO cafe_tycoon_saves (")));
+  assert.match(upsert, /season_key, season_base, first_saved_at/);
+  const onConflict = upsert.slice(upsert.indexOf("ON CONFLICT"));
+  assert.doesNotMatch(onConflict, /first_saved_at\s*=/, "덮어쓰지 않는다");
+  const mig = readFileSync(new URL("../drizzle/0021_battle_first_saved.sql", import.meta.url), "utf8");
+  assert.match(mig, /ADD COLUMN first_saved_at INTEGER NOT NULL DEFAULT 0/);
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /new_shop:/);
+  assert.match(ui, /if \(cloudNewer\) \{[\s\S]{0,200}cloud_newer/, "다른 기기 저장이 더 최신이면 배틀을 막는다");
 });
