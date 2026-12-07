@@ -83,7 +83,7 @@ test("season ranking counts only this season's earnings and rolls over with save
   const jan = await post(db, { member: A, action: "load" }, JAN);
   assert.equal(jan.season.key, "2027-01");
   assert.deepEqual(jan.season.rankings, []);
-  assert.deepEqual(jan.season.awards, [{ season: "2026-12", rank: 1, title: "2026년 12월 시즌 1위" }]);
+  assert.deepEqual(jan.season.awards, [{ season: "2026-12", rank: 1, total: 2, title: "2026년 12월 시즌 1위" }]);
   const rows = sqlite.prepare("SELECT member_id, earned, rank FROM cafe_season_results ORDER BY rank").all();
   assert.deepEqual(rows.map((r) => [r.earned, r.rank]), [[3000, 1], [500, 2]]);
   // 두 번 불러도 결과는 그대로
@@ -93,7 +93,7 @@ test("season ranking counts only this season's earnings and rolls over with save
   await save(db, A, 3500, JAN + 2000);
   const jan2 = await post(db, { member: B, action: "rankings" }, JAN + 3000);
   assert.deepEqual(jan2.season.rankings.map((r) => [r.shop_name, r.season_earned]), [["에이가게", 500]]);
-  assert.deepEqual(jan2.season.awards, [{ season: "2026-12", rank: 2, title: "2026년 12월 시즌 TOP 3" }]);
+  assert.deepEqual(jan2.season.awards, [{ season: "2026-12", rank: 2, total: 2, title: "2026년 12월 시즌 TOP 3" }]);
 });
 
 test("season titles reach the ranking only for the shop that earned them, and new stores restart the base", async () => {

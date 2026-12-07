@@ -5,6 +5,7 @@ import { ZONES, STAFF_TYPES, STAFF_MULTI_MULT, FURNITURE_CATALOG, activeZoneSeat
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { wageFactor } from "./tycoon-staffmgmt.mjs";
 import { floor2DailyUpkeep } from "./tycoon-floors.mjs";
+import { rankFloorDailyUpkeep } from "./tycoon-rank-floor.mjs";
 import { districtOf, missedSummary, satLossSummary, gameDef } from "./tycoon-market.mjs";
 import { menuSalesSummary } from "./tycoon-snackbar.mjs";
 import { rankRentMult } from "./tycoon-scaling.mjs";
@@ -16,7 +17,7 @@ export const INCOME_LABELS = {
   pc: "PC 요금", snack: "매점 매출", floor2: "2층 놀이공간", tip: "팁", quest: "미션·출석", other: "이벤트·기타",
 };
 export const EXPENSE_LABELS = {
-  rent: "임대료", power: "전기세", maint: "유지비 (PC·방음·2층)", wage: "알바 일급",
+  rent: "임대료", power: "전기세", maint: "유지비 (PC·방음·위층)", wage: "알바 일급",
   cogs: "매점 원가", event: "이벤트 비용", interest: "마이너스 이자", loan: "대출 상환",
 };
 
@@ -36,7 +37,7 @@ export function freshLedger(openingGold = null) {
     manual: 0,
     // Phase 2
     noiseComplaints: 0, noiseByZone: {},
-    nightInc: 0, nightRan: false, fullTurned: 0,
+    nightInc: 0, nightRan: false, fullTurned: 0, fullHouse: false, breakdowns: 0,
     stockouts: 0,
     minGold: null,
     satWhy: {}, // v4: 만족도 원인별 하루 합계
@@ -146,6 +147,7 @@ export function computeFixedCosts(state) {
   }
   rent *= rankRentMult(state); // 장기 스케일링: 이름난 가게일수록 임대료가 오른다
   maint += floor2DailyUpkeep(state);
+  maint += rankFloorDailyUpkeep(state);
   if (state.event?.id === "heatwave" && state.event.day === state.day) powerBase *= BALANCE.events.heatwave.powerMult;
 
   // 일급: 로스터 다중 고용 누진 배율(1.0 / 1.5 / 2.0) · 교대 · 결근 · 당일 해고자 일급 보전 · 심야 영업 수당
@@ -411,7 +413,7 @@ export function previewBooks(state, closeQuests = []) {
     avgSat, cogsRatio, manual: L.manual, perfect: L.perfect,
     peakGuests: L.peakGuests, peakNeglect: L.peakNeglect,
     noiseComplaints: L.noiseComplaints || 0, noiseByZone: { ...(L.noiseByZone || {}) },
-    nightInc: L.nightInc || 0, nightRan: Boolean(L.nightRan), fullTurned: L.fullTurned || 0, stockouts: L.stockouts || 0,
+    nightInc: L.nightInc || 0, nightRan: Boolean(L.nightRan), fullTurned: L.fullTurned || 0, fullHouse: Boolean(L.fullHouse), breakdowns: L.breakdowns || 0, stockouts: L.stockouts || 0,
     missed: missedSummary(state), satLoss: satLossSummary(L),
     maxPcTier: Math.max(1, ...(state.unlockedZones || []).map((id) => state.zonePcTier?.[id] || 1)),
     quests: closeQuests,

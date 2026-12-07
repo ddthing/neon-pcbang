@@ -45,41 +45,47 @@ export const TITLES = [
 // 판정은 evaluateAchievements 가 같이 한다. hidden = 얻기 전에는 이름만 보이고 조건은 「비공개」.
 // 수치는 여기 한 곳에서만 고친다.
 const st = (s, k) => s.meta?.stats?.[k] || 0;
+const rankTier = (s) => shopRankDef(s.meta?.shopRank?.id).tier || 0;
+// 잔고 −400G 이하를 찍은 적이 있다 (히든 업적 「벼랑 끝」을 이미 받았으면 그것도 인정)
+const hitRockBottom = (s) => (s.econ?.lowestGold ?? 0) <= -400 || Boolean(s.meta?.achv?.done?.["H-02"]);
+const bestMenuSold = (s) => Math.max(0, ...Object.values(s.meta?.menuMastery || {}).map((v) => Math.floor(Number(v) || 0)));
+// 조건·수치 = 노션 「칭호 사다리 확장 (E-6 보강)」 수치 대조표의 확정안 (12-07 사용자 확정). 임의로 바꾸지 않는다.
 export const TITLE_LADDER = [
   // 돈
-  { id: "흑자 장인", line: "money", tier: "normal", goal: 3, desc: "사흘 내리 흑자 내기", value: (s) => s.econ?.profitStreak || 0 },
-  { id: "동네 부자", line: "money", tier: "rare", goal: 30000, desc: "매출 3만 G 모으기", value: (s) => st(s, "earned") },
-  { id: "백만장자 사장", line: "money", tier: "legendary", goal: 500000, desc: "매출 50만 G 모으기", value: (s) => st(s, "earned") },
+  { id: "흑자 장인", line: "money", tier: "normal", goal: 7, desc: "7일 내리 흑자 내기", value: (s) => s.econ?.profitStreak || 0 },
+  { id: "동네 부자", line: "money", tier: "rare", goal: 100000, desc: "누적 매출 10만 G", value: (s) => st(s, "earned") },
+  { id: "백만장자 사장", line: "money", tier: "legendary", goal: 1000000, desc: "누적 매출 100만 G", value: (s) => st(s, "earned") },
   // 일
-  { id: "청소부 사장", line: "work", tier: "normal", goal: 100, desc: "자리 100번 치우기", value: (s) => st(s, "cleaned") },
+  { id: "청소부 사장", line: "work", tier: "normal", goal: 100, desc: "사장님이 직접 자리 100번 치우기 (알바 청소 제외)", value: (s) => st(s, "bossCleaned") },
   { id: "서빙왕", line: "work", tier: "rare", goal: 1000, desc: "주문 1,000번 갖다주기", value: (s) => st(s, "served") },
-  { id: "청소왕", line: "work", tier: "rare", goal: 1000, desc: "자리 1,000번 치우기", value: (s) => st(s, "cleaned") },
-  { id: "라면 장인", line: "work", tier: "legendary", goal: 5000, desc: "주문 5,000번 갖다주기", value: (s) => st(s, "served") },
+  { id: "청소왕", line: "work", tier: "rare", goal: 500, desc: "사장님이 직접 자리 500번 치우기 (알바 청소 제외)", value: (s) => st(s, "bossCleaned") },
+  { id: "라면 장인", line: "work", tier: "legendary", goal: 5000, desc: "메뉴 하나만 5,000개 팔기", value: bestMenuSold },
   // 손님
-  { id: "풀하우스", line: "guest", tier: "normal", goal: 30, desc: "하루에 손님 30명 받기", value: (s) => st(s, "bestDayGuests") },
-  { id: "단골 부자", line: "guest", tier: "rare", goal: 4, desc: "단골 4명 만들기", value: (s) => regularCount(s) },
-  { id: "동네 명물", line: "guest", tier: "legendary", goal: 5000, desc: "손님 5,000명 받기", value: (s) => st(s, "guests") },
-  // 경쟁
-  { id: "옆집 울리기", line: "rival", tier: "normal", goal: 3, desc: "옆 가게를 이긴 날 3일 (점유율 60% 이상)", value: (s) => st(s, "leadDays") },
-  { id: "상권 깡패", line: "rival", tier: "rare", goal: 14, desc: "옆 가게를 이긴 날 14일 (점유율 60% 이상)", value: (s) => st(s, "leadDays") },
-  { id: "상권 제패자", line: "rival", tier: "legendary", goal: 5, desc: "경쟁 PC방 5곳 문 닫게 하기", value: (s) => st(s, "rivalsBeaten") },
+  { id: "풀하우스", line: "guest", tier: "normal", goal: 1, desc: "모든 자리가 꽉 찬 날 하루", value: (s) => st(s, "fullHouseDays") },
+  { id: "단골 부자", line: "guest", tier: "rare", goal: 10, desc: "단골 10명 만들기", value: (s) => regularCount(s) },
+  { id: "동네 명물", line: "guest", tier: "legendary", goal: 14, desc: "동네 주민 14명 모두 단골로", value: (s) => regularCount(s) },
+  // 경쟁 (우위 1승 = 옆 가게보다 손님을 더 끈 하루, 점유율 60% 이상)
+  { id: "옆집 울리기", line: "rival", tier: "normal", goal: 1, desc: "옆 가게를 이긴 날 1일 (점유율 60% 이상)", value: (s) => st(s, "leadDays") },
+  { id: "상권 깡패", line: "rival", tier: "rare", goal: 10, desc: "옆 가게를 이긴 날 10일 (점유율 60% 이상)", value: (s) => st(s, "leadDays") },
+  { id: "상권 제패자", line: "rival", tier: "legendary", goal: 30, desc: "옆 가게를 이긴 날 30일 (점유율 60% 이상)", value: (s) => st(s, "leadDays") },
   // 생존
-  { id: "무사고 사장", line: "survive", tier: "normal", goal: 3, desc: "손님을 한 명도 안 놓친 날 3일 (10명 이상 받은 날)", value: (s) => st(s, "noLossDays") },
-  { id: "존버 사장", line: "survive", tier: "rare", goal: 50, desc: "한 가게로 50일 버티기", value: (s) => s.day || 0 },
-  { id: "불사조", line: "survive", tier: "legendary", goal: 100, desc: "벼랑 끝에서 살아나 100일 버티기",
-    value: (s) => (s.meta?.achv?.done?.["H-02"] ? s.day || 0 : 0) },
-  // 패턴·숨은
+  { id: "무사고 사장", line: "survive", tier: "normal", goal: 7, desc: "고장도 사고도 없이 영업한 날 7일", value: (s) => st(s, "safeDays") },
+  { id: "존버 사장", line: "survive", tier: "rare", goal: 1, desc: "잔고 −400G 아래로 떨어졌다가 다시 일어서기",
+    value: (s) => (hitRockBottom(s) && ((s.gold || 0) >= 0 || s.meta?.achv?.done?.["H-02"]) ? 1 : 0) },
+  { id: "불사조", line: "survive", tier: "legendary", goal: 1, desc: "잔고 −400G 아래로 떨어졌던 가게를 전국구로 키우기",
+    value: (s) => (hitRockBottom(s) && rankTier(s) >= 4 ? 1 : 0) },
+  // 패턴·숨은 (야행성 사장은 기존 판정 그대로 둔다)
   { id: "야행성 사장", line: "pattern", tier: "normal", goal: 3, desc: "자정 넘겨 영업한 날 3일", value: (s) => st(s, "nightDays") },
-  { id: "밤샘 장인", line: "pattern", tier: "rare", goal: 20, desc: "자정 넘겨 영업한 날 20일", value: (s) => st(s, "nightDays") },
-  { id: "정전 극복자", line: "pattern", tier: "rare", goal: 3, desc: "정전 난 날 흑자 내기 3번", value: (s) => st(s, "blackoutWins") },
-  { id: "무대출의 왕", line: "pattern", tier: "legendary", hidden: true, goal: 1, desc: "대출 없이 지역 대표까지 키우기",
-    value: (s) => (!s.econ?.loanUsed && (shopRankDef(s.meta?.shopRank?.id).tier || 0) >= 3 ? 1 : 0) },
-  { id: "진상 킬러", line: "pattern", tier: "legendary", hidden: true, goal: 50, desc: "진상 손님 50명 내보내기", value: (s) => st(s, "strictEvicts") },
-  // 시즌·기념 (시즌 칭호는 grantSeasonAwards, 베타 졸업생은 얼리 테스터 + 영업 30일)
-  { id: "시즌 입상자", line: "season", tier: "rare", goal: 1, desc: "시즌 랭킹 10위 안에 들기", value: (s) => Object.keys(s.meta?.seasonAwards || {}).length },
+  { id: "밤샘 장인", line: "pattern", tier: "rare", goal: 50, desc: "자정 넘겨 영업한 날 50일", value: (s) => st(s, "nightDays") },
+  { id: "정전 극복자", line: "pattern", tier: "rare", goal: 5, desc: "정전 5번 복구하기", value: (s) => st(s, "blackoutFixed") },
+  { id: "무대출의 왕", line: "pattern", tier: "legendary", hidden: true, goal: 1, desc: "대출 없이 전국구까지 키우기",
+    value: (s) => (!s.econ?.loanUsed && rankTier(s) >= 4 ? 1 : 0) },
+  { id: "진상 킬러", line: "pattern", tier: "legendary", hidden: true, goal: 30, desc: "진상 손님 30번 해결하기", value: (s) => st(s, "rudeSolved") },
+  // 시즌·기념 (시즌 칭호는 grantSeasonAwards, 베타 졸업생은 정식 전환 때 서버가 알려 주면 grantBetaGraduate)
+  { id: "시즌 입상자", line: "season", tier: "rare", goal: 1, desc: "시즌 랭킹 상위 10% 안에 들기", value: (s) => Object.keys(s.meta?.seasonTop || {}).length },
   { id: "시즌 챔피언", line: "season", tier: "legendary", goal: 1, desc: "시즌 랭킹 1위 하기",
     value: (s) => Object.values(s.meta?.seasonAwards || {}).filter((r) => Number(r) === 1).length },
-  { id: "베타 졸업생", line: "season", tier: "normal", goal: 30, desc: "얼리 테스터로 30일 영업하기", value: (s) => (s.meta?.earlyTester === true ? st(s, "days") : 0) },
+  { id: "베타 졸업생", line: "season", tier: "normal", goal: 1, desc: "정식 오픈 때 베타 참여 사장님 모두에게", value: (s) => (s.meta?.betaGraduate === true ? 1 : 0) },
 ];
 export const HIDDEN_TITLE_DESC = "조건은 비밀";
 for (const t of TITLE_LADDER) {
@@ -143,15 +149,23 @@ export function grantSeasonAwards(state, awards) {
   if (!state || !Array.isArray(awards)) return [];
   const meta = ensureMeta(state);
   if (!meta.seasonAwards || typeof meta.seasonAwards !== "object") meta.seasonAwards = {};
+  if (!meta.seasonTop || typeof meta.seasonTop !== "object") meta.seasonTop = {};
   const fresh = [];
+  let topFresh = false;
   for (const a of awards) {
-    const title = seasonTitleName(a?.season, Number(a?.rank));
+    const rank = Number(a?.rank), total = Number(a?.total);
+    // 상위 10% (참가 매장 수는 서버가 알려 준다. 10곳 미만이어도 1위는 든다)
+    if (/^\d{4}-\d{2}$/.test(a?.season || "") && rank >= 1 && total >= rank && rank <= Math.max(1, Math.ceil(total * 0.1)) && !meta.seasonTop[a.season]) {
+      meta.seasonTop[a.season] = rank;
+      topFresh = true;
+    }
+    const title = seasonTitleName(a?.season, rank);
     if (!title || meta.seasonAwards[a.season]) continue;
-    meta.seasonAwards[a.season] = Number(a.rank);
+    meta.seasonAwards[a.season] = rank;
     if (!meta.unlocks.titles.includes(title)) meta.unlocks.titles.push(title);
-    fresh.push({ season: a.season, rank: Number(a.rank), title });
+    fresh.push({ season: a.season, rank, title });
   }
-  if (fresh.length) evaluateTitleLadder(state);
+  if (fresh.length || topFresh) evaluateTitleLadder(state);
   return fresh;
 }
 
@@ -173,6 +187,16 @@ export const EARLY_TESTER_TITLE = "얼리 테스터";
  * 베타(초대 코드) 기간에 들어온 사장님 표시. 서버가 확인해 줄 때만 부른다.
  * 처음 받으면 true. 기본 칭호를 달고 있었으면 얼리 테스터로 바꿔 단다.
  */
+/** 정식 전환 뒤 서버가 베타 참여자라고 확인해 준 매장에 「베타 졸업생」을 준다. 처음 받으면 true */
+export function grantBetaGraduate(state) {
+  if (!state) return false;
+  const meta = ensureMeta(state);
+  if (meta.earlyTester !== true || meta.betaGraduate === true) return false;
+  meta.betaGraduate = true;
+  evaluateTitleLadder(state, { quiet: true });
+  return true;
+}
+
 export function grantEarlyTester(state) {
   if (!state) return false;
   const meta = ensureMeta(state);
@@ -199,6 +223,7 @@ export function freshMeta() {
       rivalsBeaten: 0,
       // 칭호 사다리용 (12-07)
       bestDayGuests: 0, leadDays: 0, noLossDays: 0, nightDays: 0, blackoutWins: 0,
+      bossCleaned: 0, fullHouseDays: 0, safeDays: 0, blackoutFixed: 0, rudeSolved: 0,
     },
     attendance: { lastDate: "", streak: 0 },
     coupons: 0,

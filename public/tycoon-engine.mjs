@@ -41,6 +41,7 @@ import {
   freshFloors, ensureFloors, isFloor2Unlocked, canUnlockFloor2, unlockFloor2,
   upgradeFloor2Facility, switchFloor, collectFloor2Revenue, stepFloor2,
 } from "./tycoon-floors.mjs";
+import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen } from "./tycoon-rank-floor.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility,
@@ -1293,6 +1294,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     state.ledger.cleaned += 1;
     state.stats.cleaned += 1;
     state.meta.stats.cleaned += 1;
+    if (!byStaff) state.meta.stats.bossCleaned = (state.meta.stats.bossCleaned || 0) + 1; // 칭호 「청소부 사장·청소왕」은 사장님 손으로 치운 것만
     award(state, { hearts: 3, exp: 14, x: seat.x, y: seat.y - 20, text: "청소 완료", icon: "broom", sound: "clean", fx: "clean", auto: byStaff });
     moveBoss(14);
     return { ok: true, kind: "clean", gold: 0 };
@@ -1570,7 +1572,7 @@ export function assignBossMove(state, tx, ty) {
   if (state.boss.task?.kind === "repair") releaseRepairLock(state, "boss");
   state.boss.task = null;
   state.boss.carryingRecipeId = null;
-  if (state.activeFloor === 2) {
+  if ((state.activeFloor || 1) !== 1) {
     const gx = Math.max(24, Math.min(WORLD_W - 24, tx));
     const gy = Math.max(64, Math.min(WORLD_H - 24, ty));
     state.boss.path = [{ x: gx, y: gy }];
@@ -1731,7 +1733,7 @@ export function assignZoneClean(state, zoneId) {
  */
 function stepBossClean(state, bossReached, now) {
   const task = state.boss.task;
-  if (task?.kind !== "clean" || state.activeFloor === 2) return;
+  if (task?.kind !== "clean" || (state.activeFloor || 1) !== 1) return;
   const seat = getSeatDef(task.seatId);
   const ss = state.seatStates?.[task.seatId];
   const next = () => {
@@ -1771,7 +1773,7 @@ export function moveBossByVector(state, vx, vy, dtSec, speed = BOSS_KEY_SPEED) {
 
   const clampX = (x) => Math.max(20, Math.min(WORLD_W - 20, x));
   const clampY = (y) => Math.max(52, Math.min(WORLD_H - 20, y));
-  const grid = state.activeFloor === 2 ? null : getStateNavGrid(state);
+  const grid = (state.activeFloor || 1) !== 1 ? null : getStateNavGrid(state);
   const canAt = (x, y) => (grid ? isWalkablePixel(grid, x, y) : true);
 
   const curX = state.boss.x;
@@ -1811,6 +1813,11 @@ export function findNearestInteractable(state, maxDist = 68) {
   const bx = state.boss.x;
   const by = state.boss.y;
 
+  // 3층 등급 전용층: 계단만 (구역은 「경영」 카드나 공사 배지로 짓는다)
+  if (state.activeFloor === 3) {
+    const sd = Math.hypot(STAIRS_POINT.x - bx, STAIRS_POINT.y - by);
+    return sd <= maxDist ? { kind: "stairs", toFloor: 1, x: STAIRS_POINT.x, y: STAIRS_POINT.y, dist: sd } : null;
+  }
   // 2층 복합 놀이공간 상호작용
   if (state.activeFloor === 2) {
     const f2 = ensureFloors(state);
@@ -1915,11 +1922,11 @@ export function findNearestInteractable(state, maxDist = 68) {
   }
   if (bestNpc) return bestNpc;
 
-  // 2.5순위: 2층 계단 포털
-  if (isFloor2Unlocked(state)) {
+  // 2.5순위: 위층 계단 포털 (2층이 열렸으면 2층, 아니면 3층 등급 전용층)
+  if (isFloor2Unlocked(state) || isRankFloorOpen(state)) {
     const sd = Math.hypot(STAIRS_POINT.x - bx, STAIRS_POINT.y - by);
     if (sd <= maxDist) {
-      return { kind: "stairs", toFloor: 2, x: STAIRS_POINT.x, y: STAIRS_POINT.y, dist: sd };
+      return { kind: "stairs", toFloor: isFloor2Unlocked(state) ? 2 : 3, x: STAIRS_POINT.x, y: STAIRS_POINT.y, dist: sd };
     }
   }
 
@@ -2245,9 +2252,11 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
 
   // 2층 복합 놀이공간 수익/손님 시뮬레이션
   stepFloor2(state, effDt, gameMin);
+  // 3층 등급 전용층 (스튜디오·아레나) 손님·요금
+  stepRankFloor(state, gameMin, { feeMult: rankFeeMult(state) });
 
   // Boss assigned task auto-resolves on arrival (clean / repair / cook_order / deliver_order / checkout / fusebox)
-  if (state.boss.task && state.activeFloor !== 2) {
+  if (state.boss.task && (state.activeFloor || 1) === 1) {
     const { kind, seatId, cookQuality } = state.boss.task;
     if (kind === "checkout") {
       if (!(state.counterQueue?.length > 0)) {
@@ -2327,6 +2336,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
   // Spawn customers at entrance (요금 탄력성으로 좌석 선택 가중, 단체 예약석은 제외)
   state.spawnCooldown -= effDt;
   const activeGuests = state.customers.filter((c) => c.state === "entering" || c.state === "sitting").length;
+  // 칭호 「풀하우스」: 열어 둔 자리가 한 번이라도 전부 찬 날
+  if (!state.ledger.fullHouse && unlockedSeats.length > 0 && state.customers.filter((c) => c.state === "sitting").length >= unlockedSeats.length) state.ledger.fullHouse = true;
   if (state.spawnCooldown <= 0 && activeGuests < cap) {
     const freeSeats = unlockedSeats.filter((s) => {
       if (fx.reservedZone && s.zoneId === fx.reservedZone) return false;
@@ -2353,7 +2364,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     }
     // 유입 간격 = 기본 간격 ÷ (시간대 × 상권 배율). 점심·하교·퇴근에 몰리고 오전·심야 전은 한산하다
     const base = BALANCE.spawn.offPeak / Math.max(0.2, partRate(state));
-    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1));
+    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state));
     state.spawnCooldown = Math.max(BALANCE.spawn.min, base - managerLv * BALANCE.spawn.managerCutPerLv) / Math.max(0.2, rate);
   }
 
@@ -2475,6 +2486,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             }
           } else if (roll < orderChance + pRepair) {
             ss.need = "repair";
+            state.ledger.breakdowns = (state.ledger.breakdowns || 0) + 1;
             ss.repairLockedBy = null;
             addEvent(state, { kind: "fx", fx: "alert", x: seat.x, y: seat.y - 44 });
           }
@@ -2755,6 +2767,7 @@ export function closeShop(state) {
   if (state.floors?.[2]?.unlocked && (state.floors[2].pendingGold || 0) >= 1) {
     collectFloor2Revenue(state, { bonus: false });
   }
+  closeRankFloor(state);
   if (state.boss) {
     state.boss.task = null;
     state.boss.carryingRecipeId = null;
@@ -2817,6 +2830,9 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   if (state.rival?.status === "open" && !state.rival.disabled && marketShare(state) >= 0.6) m.leadDays = (m.leadDays || 0) + 1;
   if ((summary.guests || 0) >= 10 && (summary.lost || 0) === 0) m.noLossDays = (m.noLossDays || 0) + 1;
   if (summary.nightRan) m.nightDays = (m.nightDays || 0) + 1;
+  if (summary.fullHouse) m.fullHouseDays = (m.fullHouseDays || 0) + 1;
+  const crisisToday = ["blackout", "outage"].includes(state.event?.id) && state.event.day === state.day && state.event.status !== "scheduled";
+  if ((summary.guests || 0) >= 10 && !summary.breakdowns && !crisisToday) m.safeDays = (m.safeDays || 0) + 1;
   if (state.event?.id === "blackout" && state.event.day === state.day && state.event.status !== "scheduled" && summary.net > 0) m.blackoutWins = (m.blackoutWins || 0) + 1;
   const econ = state.econ;
   econ.recoveredFast = false;

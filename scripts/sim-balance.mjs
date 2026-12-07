@@ -7,9 +7,10 @@ import {
   createCleanState, stepSimulation, resolveSeatAction, completeDay, claimQuest,
   unlockZone, hireOrUpgradeStaff, placeFurniture, ZONES, STAFF_TYPES,
   resolveCounterCheckout, restoreBlackout, upgradeZonePcs, pcUpgradeCost,
-  seatExpansionInfo, expandZoneSeats, RECIPES, serviceZonePcs, zoneServiceCost,
+  seatExpansionInfo, expandZoneSeats, RECIPES, serviceZonePcs, zoneServiceCost, maxGuests,
 } from "../public/tycoon-engine.mjs";
 import { EVENT_DEFS, chooseEvent } from "../public/tycoon-events.mjs";
+import { RANK_FLOOR_ZONES, canBuildRankZone, buildRankZone, canExpandRankZone, expandRankZone } from "../public/tycoon-rank-floor.mjs";
 import { rivalInfo, canStartCampaign, startCampaign, campaignCost } from "../public/tycoon-rival.mjs";
 import { unlockPerk, equipPerk, hasPerk } from "../public/tycoon-achievements.mjs";
 import { listQuests } from "../public/tycoon-quests.mjs";
@@ -153,10 +154,12 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
 /**
  * 장기 시뮬레이션 (v4 경쟁점·유행·PC 업그레이드 곡선 확인용).
  * play: "full" = 완벽 처리 + 확장 + PC 업그레이드 + 가격 전쟁 맞불 / "half" = 절반만 처리 + 보수적 투자 + 버티기
+ *       "mid" = 보통 플레이 (75% 처리·5초 반응 + 알바 고용) — 실제 테스터 손놀림에 가깝다
  * 반환 rows: 날짜별 잔고·구역·평균 PC 등급·경쟁점 상태·점유율·우위 일수
  */
-export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false } = {}) {
+export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false, rankZones = false, rankAt = null } = {}) {
   const full = play === "full";
+  const mid = play === "mid"; // 보통 플레이: 75% 대응·5초 반응 (뮤즈 실측에 가까운 손놀림)
   const origRandom = Math.random;
   Math.random = mulberry32(seed);
   try {
@@ -175,9 +178,9 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
           const kind = ss.need || (ss.dirty && !ss.occupantId ? "clean" : null);
           if (!kind) continue;
           const key = `${id}:${kind}:${ss.occupantId || "-"}`;
-          if (!seen.has(key)) seen.set(key, { t, act: kind === "clean" || full || Math.random() < 0.5 });
+          if (!seen.has(key)) seen.set(key, { t, act: kind === "clean" || full || Math.random() < (mid ? 0.75 : 0.5) });
           const e = seen.get(key);
-          if (e.act && t - e.t >= (full ? 2 : 6)) { resolveSeatAction(s, id, { byStaff: false, now, cookQuality: full ? "perfect" : "good" }); seen.delete(key); }
+          if (e.act && t - e.t >= (full ? 2 : mid ? 5 : 6)) { resolveSeatAction(s, id, { byStaff: false, now, cookQuality: full ? "perfect" : "good" }); seen.delete(key); }
         }
         if (s.counterQueue?.length > 0) resolveCounterCheckout(s, { byStaff: false });
         if (s.blackout) restoreBlackout(s);
@@ -190,11 +193,15 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         s.events.length = 0;
       } while (!res.endOfDay);
 
+      const evId = s.event?.day === s.day && s.event.status !== "scheduled" ? s.event.id : null;
+      const dayRank = s.meta?.shopRank?.id;
       const out = completeDay(s);
       // 정산 뒤(다음 날 오픈 준비 시간) 투자: 다음 구역 확장 → 좌석이 많은 구역부터 PC 업그레이드
-      const buffer = full ? 400 : 900;
+      const buffer = full ? 400 : mid ? 600 : 900;
       const next = ZONES.find((z) => !s.unlockedZones.includes(z.id));
       if (next && s.gold >= next.cost + buffer) unlockZone(s, next.id);
+      // 보통 플레이는 손이 모자라니 돈이 모이면 알바를 한 명씩 들인다 (실제 테스터처럼)
+      if (mid) for (const st of STAFF_TYPES) if (!s.staffHired[st.id] && s.gold >= st.baseCost + buffer) { hireOrUpgradeStaff(s, st.id); break; }
       const open = ZONES.filter((z) => s.unlockedZones.includes(z.id)).sort((a, b) => b.seats.length - a.seats.length);
       for (const z of open) {
         const tier = s.zonePcTier[z.id] || 1;
@@ -209,6 +216,18 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         const offers = open.map((z) => ({ z, info: seatExpansionInfo(s, z.id) })).filter((o) => o.info && !o.info.maxed).sort((a, b) => a.info.cost - b.info.cost);
         if (offers[0] && s.gold >= offers[0].info.cost + buffer) expandZoneSeats(s, offers[0].z.id);
       }
+      // 측정용: 단골 조건을 못 채우는 시뮬이라 정해진 날에 등급을 강제로 올린다 (rankAt: { landmark: 40, national: 60 })
+      if (rankAt) {
+        for (const [id, d] of Object.entries(rankAt)) {
+          if (s.day >= d && !s.meta.shopRank.reached?.[id]) s.meta.shopRank = { id, reached: { ...s.meta.shopRank.reached, [id]: s.day } };
+        }
+      }
+      // 3층 등급 전용층 (옵션): 등급이 되면 스튜디오·아레나 짓기
+      if (rankZones && !next) {
+        for (const z of RANK_FLOOR_ZONES) if (canBuildRankZone(s, z.id).ok && s.gold >= z.cost + buffer) buildRankZone(s, z.id);
+        // 증설 (방송 부스 · 관람석): 여유가 있을 때 하루 한 칸씩
+        for (const z of RANK_FLOOR_ZONES) if (canExpandRankZone(s, z.id).ok && s.gold >= z.expand.cost + buffer) { expandRankZone(s, z.id); break; }
+      }
       // 남는 골드로 경쟁점 상대 홍보 캠페인 (완벽: 여유 1,500G 이상 / 절반: 4,000G 이상일 때만)
       if (canStartCampaign(s).ok && s.gold >= campaignCost(s) + (full ? 1500 : 4000)) startCampaign(s);
       const info = rivalInfo(s);
@@ -219,7 +238,11 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         rival: info ? `${info.status}${info.level ? "#" + info.level : ""}` : "-",
         share: info?.status === "open" ? Math.round(info.share * 100) : null,
         pressure: info?.status === "open" ? info.pressure : null, beaten: info?.defeated || 0,
-        rank: s.meta?.shopRank?.id,
+        rank: s.meta?.shopRank?.id, dayRank, ev: evId,
+        guests: out.summary.guests, lost: out.summary.lost, rent: out.summary.exp.rent,
+        refund: Math.round(out.summary.repairRefundGold || 0), fullTurned: out.summary.fullTurned || 0,
+        cap: maxGuests(s), seats, inc: out.summary.inc, exp: out.summary.exp,
+        f3: s.floors?.[3]?.lastEarned ?? null,
         sat7: (() => { const h = (s.econ?.history || []).slice(-7).filter((x) => x.sat != null); return h.length ? Math.round(h.reduce((a, x) => a + x.sat, 0) / h.length) : null; })(),
       });
       s.events.length = 0;
@@ -310,11 +333,11 @@ export function runNoiseScenario({ withPartitions, days = 5, seed = 7, dt = 0.1 
 const isMain =Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url;
 if (isMain) {
   const [policy = "all", days = "7", seed = "7"] = process.argv.slice(2);
-  if (policy === "long" || policy === "long-half") {
+  if (policy === "long" || policy === "long-half" || policy === "long-mid") {
     // node scripts/sim-balance.mjs long 40 7 [district]
     const district = process.argv[5] || "home";
-    const { rows } = runLong({ days: Number(days), seed: Number(seed), play: policy === "long" ? "full" : "half", district });
-    console.table(rows);
+    const { rows } = runLong({ days: Number(days), seed: Number(seed), play: policy === "long" ? "full" : policy === "long-mid" ? "mid" : "half", district });
+    console.table(rows.map(({ inc, exp, ...r }) => r));
     console.log(summarizeLong(rows));
     process.exit(0);
   }

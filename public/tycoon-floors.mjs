@@ -3,6 +3,7 @@
 
 import { BALANCE } from "./tycoon-balance.mjs";
 import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { isRankFloorOpen, ensureRankFloor } from "./tycoon-rank-floor.mjs";
 
 export const STAIRS_POINT = { x: 240, y: 468 };
 export const FUSEBOX_POINT = { x: 600, y: 62 };
@@ -97,8 +98,10 @@ export function ensureFloors(state) {
   if (typeof f2.pendingGold !== "number" || !Number.isFinite(f2.pendingGold)) f2.pendingGold = 0;
   if (typeof f2.revenueAcc !== "number" || !Number.isFinite(f2.revenueAcc)) f2.revenueAcc = 0;
   if (!Array.isArray(f2.guests)) f2.guests = [];
-  if (state.activeFloor !== 1 && state.activeFloor !== 2) state.activeFloor = 1;
+  if (state.activeFloor !== 1 && state.activeFloor !== 2 && state.activeFloor !== 3) state.activeFloor = 1;
   if (state.activeFloor === 2 && !f2.unlocked) state.activeFloor = 1;
+  ensureRankFloor(state);
+  if (state.activeFloor === 3 && !isRankFloorOpen(state)) state.activeFloor = 1;
   return f2;
 }
 
@@ -186,11 +189,29 @@ export function upgradeFloor2Facility(state, facilityId) {
   return { ok: true, level: lv + 1, cost };
 }
 
-/** 1층 <-> 2층 이동 */
+/** 갈 수 있는 층 목록 (1층은 항상, 2층은 개방 후, 3층은 지역 대표 이상) */
+export function availableFloors(state) {
+  const out = [1];
+  if (isFloor2Unlocked(state)) out.push(2);
+  if (isRankFloorOpen(state)) out.push(3);
+  return out;
+}
+
+/** 층 버튼: 지금 층 다음으로 갈 수 있는 층 */
+export function nextFloor(state) {
+  const list = availableFloors(state);
+  const i = list.indexOf(state.activeFloor || 1);
+  return list[(i + 1) % list.length];
+}
+
+export const FLOOR_LABEL = { 1: "1F PC방", 2: "2F 놀이공간", 3: "3F 프로층" };
+
+/** 층 이동 (1층 PC방 · 2층 놀이공간 · 3층 등급 전용층) */
 export function switchFloor(state, targetFloor) {
   const f2 = ensureFloors(state);
-  const next = targetFloor === 2 ? 2 : 1;
+  const next = targetFloor === 2 || targetFloor === 3 ? targetFloor : 1;
   if (next === 2 && !f2.unlocked) return { ok: false, reason: "locked" };
+  if (next === 3 && !isRankFloorOpen(state)) return { ok: false, reason: "locked" };
   state.activeFloor = next;
   if (state.boss) {
     state.boss.x = STAIRS_POINT.x + 26;
