@@ -382,6 +382,12 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-float.is-toast {
   position: relative;
   transform: none;
+  /* 긴 안내도 폰 화면 밖으로 나가지 않게 줄바꿈 */
+  white-space: normal;
+  max-width: min(560px, calc(100vw - 24px));
+  text-align: center;
+  word-break: keep-all;
+  border-radius: 16px;
   background: rgba(35, 33, 31, 0.92);
   border: 1px solid rgba(255, 253, 249, 0.14);
   /* 표시 시간은 JS 가 글자 수로 정해 --toast-ms 로 넘긴다 (예전엔 1.7초에 투명해져 판매·레벨업 토스트를 놓침) */
@@ -757,8 +763,8 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-theme-summary small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 모니터 색 범례 (경영 탭 브리핑) */
-.tv2-game-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 4px 10px; margin-top: 4px; }
-.tv2-game-legend span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv2-game-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 10px; margin-top: 4px; }
+.tv2-game-legend span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--ink-muted); word-break: keep-all; }
 .tv2-game-legend i { flex: 0 0 auto; width: 18px; height: 12px; border-radius: 3px; border: 1px solid var(--hud-border-strong); }
 
 /* ═════════ 새 시스템 첫 안내 · 코치 카드 (독 바로 위, 한 번에 하나) ═════════ */
@@ -981,13 +987,15 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   gap: 8px;
 }
 .tv2-grid.is-staff {
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  /* 알바 카드는 시간표·버튼이 많아 한 칸이 360px 미만이면 한 줄에 하나만 */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
 }
 .tv2-grid.is-visit {
   grid-template-columns: 1fr;
 }
 .tv2-item-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* 긴 줄이 카드 폭을 밀어내지 않게 (12-07 알바 창 깨짐) */
   align-content: start;
   gap: 6px;
   min-width: 0;
@@ -1227,6 +1235,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-dr-item .tv2-dr-lock svg { width: 12px; height: 12px; }
 .tv2-dr-thumb {
   width: 46px;
+  box-sizing: border-box;
   height: 36px;
   border-radius: 10px;
   border: 1px solid var(--hud-border-strong);
@@ -1254,14 +1263,17 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   background: radial-gradient(ellipse 56% 18% at 50% 86%, rgba(35, 33, 31, 0.1), transparent 72%), #faf8f4;
 }
 .tv2-dr-preview-img { display: block; width: 100%; height: 100%; object-fit: contain; }
-.tv2-dr-thumb canvas { display: block; width: 46px; height: 36px; object-fit: cover; }
+.tv2-dr-thumb canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
 .tv2-dr-thumb .lp-icon svg { width: 22px; height: 22px; }
 .tv2-dr-label {
-  display: block;
+  display: -webkit-box;
   width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   line-height: 1.25;
 }
 @media (max-width: 560px) {
@@ -1280,7 +1292,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   background: var(--bg-canvas);
   overflow: hidden;
 }
-.tv2-staff-face canvas { display: block; width: 52px; height: 52px; }
+.tv2-staff-face canvas { display: block; width: 100%; height: 100%; }
 .tv2-staff-row .tv2-item-head { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 3px; }
 
 /* 오픈소스 라이선스 (설정 맨 아래 작은 링크 → 별도 시트) */
@@ -1889,12 +1901,14 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 .tv2-ops-line.is-warn { background: var(--hud-bad-soft); border-color: rgba(180, 75, 82, 0.22); }
 .tv2-ops-line b { font-size: 12px; }
 .tv2-rank-ladder { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
-.tv2-rank-ladder li { display: grid; grid-template-columns: 6.2em 1fr auto; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 10px; font-size: 11px; color: var(--ink-muted); }
+.tv2-rank-ladder li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; font-size: 11px; color: var(--ink-muted); }
 .tv2-rank-ladder li > span { word-break: keep-all; }
 .tv2-rank-ladder li > small { font-size: 10px; font-weight: 700; }
 .tv2-rank-ladder li.is-now { background: var(--hud-subtle-hover); color: var(--ink-primary); }
 .tv2-rank-ladder li.is-next { outline: 1px dashed rgba(35, 33, 31, 0.3); }
-.tv2-rank-ladder li.is-done > span { text-decoration: line-through; opacity: 0.7; }
+.tv2-rank-ladder li.is-done > span { opacity: 0.55; }
+.tv2-rank-ladder .tv2-rank-badge { justify-self: start; padding: 3px 9px; font-size: 12px; white-space: nowrap; }
+.tv2-rank-ladder li.is-done .tv2-rank-badge { opacity: 0.6; }
 .tv2-weekly { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--hud-subtle-hover); display: grid; gap: 4px; }
 .tv2-weekly-head { font-size: 11px; color: var(--ink-muted); }
 .tv2-weekly-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
@@ -2717,6 +2731,7 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 }
 .tv2-staff-inst-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
@@ -3087,12 +3102,13 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
 /* 하단 탭 안 화면 전환(배치·경영 / 이웃·랭킹·업적)은 세그먼트 — 아래 필터 칩(검정 알약)과 모양을 구분한다.
    트랙 자체가 불투명이라 스크롤해도 뒤 내용이 비치지 않는다 (예전 반투명 띠가 밝게 겹쳐 보였음) */
 .tv2-subtabs {
-  position: sticky; top: 0; z-index: 3;
+  position: sticky; top: -14px; z-index: 3;
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px;
   margin: -4px 0 2px; padding: 3px;
   border-radius: var(--radius-pill);
   background: #ECE7E0;
-  box-shadow: 0 6px 10px -8px rgba(35, 33, 31, 0.25);
+  /* 두 번째 그림자 = 고정된 탭 위 빈틈을 시트 배경으로 덮어 아래 글이 비치지 않게 */
+  box-shadow: 0 6px 10px -8px rgba(35, 33, 31, 0.25), 0 -12px 0 4px var(--hud-surface-solid);
 }
 .tv2-subtabs .tv2-btn,
 .tv2-subtabs .tv2-btn.is-mint {
