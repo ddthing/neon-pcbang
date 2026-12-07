@@ -476,7 +476,7 @@ const REG_LABEL = "단골 손님 (친밀도 3 이상 주민 포함)";
 export const SHOP_RANKS = [
   {
     id: "alley", name: "골목 가게", tier: 0, desc: "막 문을 연 골목 모퉁이 PC방",
-    reqs: [], reward: null, bonus: { spawnMult: 1, heartsPerDay: 0 },
+    reqs: [], reward: null, bonus: { spawnMult: 1, capBonus: 0, heartsPerDay: 0 },
   },
   {
     id: "town", name: "동네 가게", tier: 1, desc: "동네 사람들이 이름을 알기 시작한 PC방",
@@ -486,7 +486,7 @@ export const SHOP_RANKS = [
       { id: "regulars", label: REG_LABEL, goal: 1, value: regularCount },
     ],
     reward: { type: "perk" },
-    bonus: { spawnMult: 1.03, heartsPerDay: 0 },
+    bonus: { spawnMult: 1.08, capBonus: 2, heartsPerDay: 0 },
   },
   {
     id: "hotspot", name: "동네 명소", tier: 2, desc: "동네 사람들이 약속 장소로 고르는 PC방",
@@ -497,7 +497,7 @@ export const SHOP_RANKS = [
       { id: "zones", label: "운영 구역", goal: 3, value: zonesOpen },
     ],
     reward: { type: "perk" },
-    bonus: { spawnMult: 1.05, heartsPerDay: 1 },
+    bonus: { spawnMult: 1.4, capBonus: 5, heartsPerDay: 1 },
   },
   {
     id: "landmark", name: "지역 대표", tier: 3, desc: "옆 동네에서도 찾아오는 이 지역 대표 PC방",
@@ -509,7 +509,7 @@ export const SHOP_RANKS = [
       { id: "rivals", label: "경쟁점 승리", goal: 1, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },
     ],
     reward: { type: "perk", also: { type: "title", id: "지역 대표 사장님" } },
-    bonus: { spawnMult: 1.1, heartsPerDay: 2 },
+    bonus: { spawnMult: 1.7, capBonus: 9, heartsPerDay: 2 },
   },
   {
     id: "national", name: "전국구", tier: 4, desc: "전국에서 원정 오는 이름난 PC방",
@@ -521,7 +521,7 @@ export const SHOP_RANKS = [
       { id: "rivals", label: "경쟁점 승리", goal: 2, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },
     ],
     reward: { type: "perk", also: { type: "title", id: "전국구 사장님" } },
-    bonus: { spawnMult: 1.15, heartsPerDay: 3 },
+    bonus: { spawnMult: 2.0, capBonus: 14, heartsPerDay: 3 },
   },
 ];
 

@@ -273,7 +273,7 @@ test("shop rank: promotes one tier when all hotspot conditions met, with perk re
   assert.equal(s.meta.shopRank.id, "hotspot");
   assert.equal(s.meta.perks.points, pts + 1);
   assert.ok(s.events.some((e) => e.id === "ev-shoprank-hotspot"));
-  assert.equal(shopRankBonus(s).spawnMult, 1.05);
+  assert.equal(shopRankBonus(s).spawnMult, 1.4);
   // 다시 평가해도 중복 보상 없음
   assert.deepEqual(evaluateShopRank(s), []);
   assert.equal(s.meta.perks.points, pts + 1);
@@ -334,7 +334,7 @@ test("shop rank: national mixes earnings, rating, regulars, zones and rival wins
   s.friendships["town:yujin"] = { hearts: 4 };
   assert.deepEqual(evaluateShopRank(s).map((r) => r.id), ["national"]);
   assert.ok(s.meta.unlocks.titles.includes("전국구 사장님"));
-  assert.equal(shopRankBonus(s).spawnMult, 1.15);
+  assert.equal(shopRankBonus(s).spawnMult, 2.0);
   assert.match(s.events.find((e) => e.id === "ev-shoprank-national").text, /최고 등급/);
   const top = shopRankSummary(s);
   assert.equal(top.maxed, true);

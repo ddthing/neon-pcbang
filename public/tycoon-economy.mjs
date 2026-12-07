@@ -36,7 +36,7 @@ export function freshLedger(openingGold = null) {
     manual: 0,
     // Phase 2
     noiseComplaints: 0, noiseByZone: {},
-    nightInc: 0, nightRan: false,
+    nightInc: 0, nightRan: false, fullTurned: 0,
     stockouts: 0,
     minGold: null,
     satWhy: {}, // v4: 만족도 원인별 하루 합계
@@ -329,6 +329,7 @@ function diagnose(s) {
       ? `계산을 기다리다 만족도가 ${Math.abs(worstWhy.delta)}점 깎였어요. 카운터를 자주 비우거나 키오스크를 들여 보세요`
       : `계산을 기다리다 만족도가 ${Math.abs(worstWhy.delta)}점 깎였어요. 손님이 나가기 전에 카운터를 비워 주세요`);
   }
+  if (s.fullTurned >= 3) out.push(`자리가 꽉 차서 그냥 돌아간 손님 ${s.fullTurned}명. 자리를 늘릴 때예요`);
   if (s.stockouts > 0) out.push(`재료가 떨어져 급하게 ${s.stockouts}번 채웠어요 (원가 55%). 아침에 넉넉히 사 두세요`);
   if (s.inc.snack >= 100 && s.cogsRatio > 0.42) out.push(`매점 원가율이 ${Math.round(s.cogsRatio * 100)}%예요. 비싼 메뉴 레시피를 올려 보세요`);
   if (s.incTotal > 0 && s.exp.wage > s.incTotal * 0.35) out.push("인건비가 매출의 35%를 넘었어요. 일에 비해 알바가 많은 것 같아요");
@@ -410,7 +411,7 @@ export function previewBooks(state, closeQuests = []) {
     avgSat, cogsRatio, manual: L.manual, perfect: L.perfect,
     peakGuests: L.peakGuests, peakNeglect: L.peakNeglect,
     noiseComplaints: L.noiseComplaints || 0, noiseByZone: { ...(L.noiseByZone || {}) },
-    nightInc: L.nightInc || 0, nightRan: Boolean(L.nightRan), stockouts: L.stockouts || 0,
+    nightInc: L.nightInc || 0, nightRan: Boolean(L.nightRan), fullTurned: L.fullTurned || 0, stockouts: L.stockouts || 0,
     missed: missedSummary(state), satLoss: satLossSummary(L),
     maxPcTier: Math.max(1, ...(state.unlockedZones || []).map((id) => state.zonePcTier?.[id] || 1)),
     quests: closeQuests,

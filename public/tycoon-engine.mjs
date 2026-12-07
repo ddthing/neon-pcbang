@@ -771,7 +771,9 @@ export function maxGuests(state) {
   const managerLv = state.staffHired?.dog_manager || 0;
   const rep = computeReputation(state);
   const expand = totalSeatExpansions(state) * BALANCE.seatExpansion.capPerStep;
-  return Math.min(seats, 3 + Math.floor(state.level / 3) + managerLv + Math.max(0, Math.floor(rep - 2)) + expand);
+  // 가게 등급이 오를수록 한꺼번에 받을 수 있는 손님이 늘어 자리가 찬다 (장기 스케일링 「손님 증가 = 용량 압박」)
+  const rankCap = shopRankBonus(state).capBonus || 0;
+  return Math.min(seats, 3 + Math.floor(state.level / 3) + managerLv + Math.max(0, Math.floor(rep - 2)) + expand + rankCap);
 }
 
 function zoneAtTile(tx, ty) {
@@ -2345,6 +2347,9 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       state.ledger.lost += 1;
       state.ledger.lostBy.dirty += 1;
       noteLost(state);
+    } else {
+      // 자리가 꽉 차서 그냥 돌아간 손님 (벌칙 없음, 좌석 증설 신호로만 보여 준다)
+      state.ledger.fullTurned = (state.ledger.fullTurned || 0) + 1;
     }
     // 유입 간격 = 기본 간격 ÷ (시간대 × 상권 배율). 점심·하교·퇴근에 몰리고 오전·심야 전은 한산하다
     const base = BALANCE.spawn.offPeak / Math.max(0.2, partRate(state));
