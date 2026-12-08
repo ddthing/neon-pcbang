@@ -4123,4 +4123,130 @@ export const FURNITURE_MODELS = {
     b.add("box", M, "#DDD4C8", cx + w * 0.3, 0.48, fz + 0.82, w * 0.34, 0.96, 0.36);
     b.add("box", M, "#8E97A8", cx + w * 0.3, 1.04, fz + 0.82, w * 0.38, 0.28, 0.44);
   },
+
+  // ── 16차: 새 이웃 건물 4종 — 빵집·교회·약국·서점 (클로드, 2026-12-08) ──
+  town_bakery(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const h = o.h || 4.6;
+    const fz = cz + d / 2;
+    const wall = o.wall || K.PALETTE.cream;
+    const lit = (n) => !!(o.night && (n * 7 + (o.seed || 0)) % 3 !== 0);
+    // 2층 몸체 · 평지붕 · 화덕 굴뚝
+    b.add("box", M, wall, cx, h / 2, cz, w, h, d);
+    b.add("box", M, K.PALETTE.cream, cx, h + 0.14, cz, w + 0.3, 0.28, d + 0.3);
+    b.add("cyl", M, "#C99A7C", cx + w * 0.3, h + 0.85, cz - d * 0.2, 0.8, 1.4, 0.8);
+    b.add("cyl", M, K.PALETTE.cream, cx + w * 0.3, h + 1.6, cz - d * 0.2, 0.95, 0.26, 0.95);
+    // 1층 진열창(빵이 보이는 선반) · 문
+    b.add("box", lit(1) ? G : M, lit(1) ? "#FFE3A8" : "#C9D8E8", cx - w * 0.12, 1.2, fz - 0.05, w * 0.56, 1.45, 0.26);
+    b.add("box", M, K.PALETTE.woodWarm, cx - w * 0.12, 0.72, fz + 0.06, w * 0.56, 0.26, 0.4);
+    for (let i = -1; i <= 1; i++) b.add("ball", P, i ? "#E2B07A" : "#D99A62", cx - w * 0.12 + i * w * 0.16, 0.98, fz + 0.1, 0.8, 0.42, 0.45);
+    b.add("box", M, K.PALETTE.woodDeep, cx + w * 0.3, 1.05, fz - 0.05, 1.25, 2.1, 0.26);
+    // 갈색·크림 4칸 줄무늬 차양
+    for (let i = 0; i < 4; i++) b.add("box", P, i % 2 ? K.PALETTE.cream : "#C98F6A", cx + (i - 1.5) * (w * 0.23), 2.3, fz + 0.5, w * 0.23, 0.3, 1.05, 0, 0.2, 0);
+    // 상징: 정면 큰 식빵(바게트) 간판 + 칼집 3줄
+    b.add("pill", P, "#E2B07A", cx, h - 0.8, fz + 0.22, 0.95, w * 0.5, 0.5, 0, 0, Math.PI / 2);
+    for (let i = -1; i <= 1; i++) b.add("box", M, "#F6E2C0", cx + i * w * 0.12, h - 0.62, fz + 0.42, 0.3, 0.26, 0.26, 0, 0, 0.5);
+    // 2층 옆 창 + 가게 앞 작은 칠판 입간판
+    b.add("box", lit(2) ? G : M, lit(2) ? "#FFE3A8" : "#C9D8E8", cx + (o.side || 1) * (w / 2 - 0.05), h - 0.85, cz, 0.26, 0.85, d * 0.5);
+    b.add("box", M, "#6F7F78", cx + w * 0.12, 0.55, fz + 0.75, 0.75, 1.0, 0.26, 0, -0.18, 0);
+  },
+
+  town_church(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const h = o.h || 5;
+    const fz = cz + d / 2;
+    const wall = o.wall || "#FBF7F1";
+    const roof = "#A9A3C9";
+    const lit = (n) => !!(o.night && (n * 7 + (o.seed || 0)) % 3 !== 0);
+    // 예배당 몸체 · 기단 · 박공지붕
+    b.add("box", M, "#E6DDD5", cx, 0.2, cz - 0.6, w * 0.8 + 0.3, 0.4, d - 0.9);
+    b.add("box", M, wall, cx, h / 2, cz - 0.6, w * 0.8, h, d - 1.2);
+    b.add("box", M, roof, cx - w * 0.21, h + 0.95, cz - 0.6, w * 0.5, 0.32, d - 0.7, 0, 0, 0.62);
+    b.add("box", M, "#9790BD", cx + w * 0.21, h + 0.95, cz - 0.6, w * 0.5, 0.32, d - 0.7, 0, 0, -0.62);
+    // 정면 탑: 몸통 · 처마 · 뾰족 지붕 · 꼭대기 장식
+    const tw = Math.min(3.2, w * 0.3), th = h + 3.2;
+    b.add("box", M, wall, cx, th / 2, fz - tw / 2, tw, th, tw);
+    b.add("box", M, K.PALETTE.cream, cx, th + 0.12, fz - tw / 2, tw + 0.3, 0.26, tw + 0.3);
+    b.add("cone", M, roof, cx, th + 1.55, fz - tw / 2, tw * 0.95, 2.7, tw * 0.95);
+    b.add("box", M, "#E2C58C", cx, th + 3.25, fz - tw / 2, 0.26, 1.0, 0.26);
+    b.add("box", M, "#E2C58C", cx, th + 3.4, fz - tw / 2, 0.7, 0.26, 0.26);
+    // 탑 정면: 둥근 장미창 · 아치 문 · 종탑 창
+    b.add("disc", lit(1) ? G : M, lit(1) ? "#FFD9A8" : "#C9B8E6", cx, h + 0.6, fz + 0.02, 1.3, 0.26, 1.3, 0, Math.PI / 2, 0);
+    b.add("arch", M, K.PALETTE.cream, cx, 2.25, fz + 0.06, 1.8, 1.0, 0.3);
+    b.add("box", M, K.PALETTE.woodDeep, cx, 1.05, fz + 0.02, 1.45, 2.1, 0.26);
+    b.add("box", M, "#8E84A4", cx, th - 0.9, fz + 0.02, 0.9, 1.1, 0.26);
+    // 몸체 정면 양옆 아치 창 + 옆면 긴 창
+    for (const sx of [-1, 1]) {
+      b.add("arch", M, K.PALETTE.cream, cx + sx * w * 0.27, 2.75, fz - 1.15, 1.2, 0.8, 0.3);
+      b.add("box", lit(2 + sx) ? G : M, lit(2 + sx) ? "#FFE3A8" : "#C9D8E8", cx + sx * w * 0.27, 1.9, fz - 1.18, 0.95, 1.8, 0.26);
+    }
+    b.add("box", lit(4) ? G : M, lit(4) ? "#FFE3A8" : "#C9D8E8", cx + (o.side || 1) * (w * 0.4 - 0.05), 2.4, cz - 1, 0.26, 2.0, d * 0.45);
+    // 앞마당 화단 2개
+    for (const sx of [-1, 1]) b.add("bush", P, K.PALETTE.leaf, cx + sx * w * 0.3, 0.45, fz + 0.6, 1.6, 0.8, 0.9);
+  },
+
+  town_pharmacy(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const h = o.h || 6;
+    const fz = cz + d / 2;
+    const wall = o.wall || K.PALETTE.cream;
+    const lit = (n) => !!(o.night && (n * 7 + (o.seed || 0)) % 3 !== 0);
+    // 3층 상가 몸체 · 지붕 몰딩 · 옥상 난간 띠
+    b.add("box", M, wall, cx, h / 2, cz, w, h, d);
+    b.add("box", M, K.PALETTE.cream, cx, h + 0.14, cz, w + 0.3, 0.28, d + 0.3);
+    b.add("box", M, K.PALETTE.cream, cx, h + 0.55, fz - 0.2, w, 0.55, 0.3);
+    // 1층 약국: 민트 띠 · 넓은 유리창 · 자동문
+    b.add("box", M, "#9FD8BE", cx, 2.5, fz + 0.06, w * 0.96, 0.6, 0.3);
+    b.add("box", o.night ? G : M, o.night ? "#E8FFF2" : "#C9E2DA", cx - w * 0.1, 1.15, fz - 0.03, w * 0.6, 1.65, 0.26);
+    b.add("box", M, "#B7DCCB", cx + w * 0.33, 1.05, fz - 0.03, 1.4, 2.1, 0.26);
+    // 상징: 모서리 돌출 십자 간판 (기둥 팔 + 흰 판 + 초록 십자)
+    const sx = cx + w * 0.44, sz = fz + 0.75;
+    b.add("box", M, "#8E84A4", sx, 3.5, fz + 0.3, 0.26, 0.26, 0.9);
+    b.add("box", M, K.PALETTE.white, sx, 3.5, sz, 0.3, 1.5, 1.5);
+    b.add("box", o.night ? G : M, "#3FB37F", sx, 3.5, sz, 0.36, 1.05, 0.34);
+    b.add("box", o.night ? G : M, "#3FB37F", sx, 3.5, sz, 0.36, 0.34, 1.05);
+    // 2·3층 창 띠 + 화분 창턱
+    for (let f = 0; f < 2; f++) {
+      const wy = 3.5 + f * 1.55;
+      b.add("box", M, K.PALETTE.cream, cx - w * 0.06, wy, fz - 0.06, w * 0.72, 0.95, 0.26);
+      b.add("box", lit(2 + f) ? G : M, lit(2 + f) ? "#FFE3A8" : "#C9D8E8", cx - w * 0.06, wy, fz - 0.02, w * 0.66, 0.72, 0.26);
+    }
+    b.add("bush", P, K.PALETTE.pink, cx - w * 0.06, 3.08, fz + 0.2, w * 0.5, 0.3, 0.3);
+    // 가게 앞 화분 + 옆면 창 2줄
+    b.add("cyl", M, "#D9A57A", cx - w * 0.42, 0.3, fz + 0.55, 0.6, 0.6, 0.6);
+    b.add("bush", P, K.PALETTE.leafDeep, cx - w * 0.42, 0.85, fz + 0.55, 0.85, 0.8, 0.85);
+    b.add("box", lit(4) ? G : M, lit(4) ? "#FFE3A8" : "#C9D8E8", cx + (o.side || 1) * (w / 2 - 0.05), 3.5, cz, 0.26, 0.8, d * 0.5);
+    b.add("box", lit(5) ? G : M, lit(5) ? "#FFE3A8" : "#C9D8E8", cx + (o.side || 1) * (w / 2 - 0.05), 5.05, cz, 0.26, 0.8, d * 0.5);
+  },
+
+  town_bookstore(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const h = o.h || 4.4;
+    const fz = cz + d / 2;
+    const wall = o.wall || "#DDE8E4";
+    const roof = "#7FA39A";
+    const lit = (n) => !!(o.night && (n * 7 + (o.seed || 0)) % 3 !== 0);
+    // 2층 몸체 · 기단 · 짙은 청록 박공지붕 + 다락 둥근 창
+    b.add("box", M, wall, cx, h / 2, cz, w, h, d);
+    b.add("box", M, "#E6DDD5", cx, 0.2, cz, w + 0.25, 0.4, d + 0.25);
+    b.add("box", M, roof, cx, h + 0.82, cz + d * 0.24, w + 0.5, 0.3, d * 0.58, 0, 0.42, 0);
+    b.add("box", M, "#718F87", cx, h + 0.82, cz - d * 0.24, w + 0.5, 0.3, d * 0.58, 0, -0.42, 0);
+    b.add("box", M, K.PALETTE.cream, cx, h + 1.5, cz, w + 0.6, 0.3, 0.42);
+    // 1층 나무 정면 · 진열창 · 문 · 청록 차양
+    b.add("box", M, "#B58A68", cx, 1.3, fz - 0.06, w * 0.96, 2.4, 0.28);
+    b.add("box", lit(1) ? G : M, lit(1) ? "#FFE3A8" : "#C9D8E8", cx - w * 0.14, 1.25, fz, w * 0.5, 1.5, 0.26);
+    b.add("box", M, K.PALETTE.woodDeep, cx + w * 0.3, 1.05, fz, 1.25, 2.0, 0.26);
+    b.add("box", P, roof, cx - w * 0.14, 2.3, fz + 0.45, w * 0.58, 0.28, 0.95, 0, 0.22, 0);
+    // 상징: 2층 정면 펼친 책 간판 (두 쪽을 V자로 + 책등 띠)
+    b.add("box", M, K.PALETTE.white, cx - 0.85, h - 1.0, fz + 0.25, 1.7, 1.15, 0.26, -0.3, 0, 0);
+    b.add("box", M, K.PALETTE.white, cx + 0.85, h - 1.0, fz + 0.25, 1.7, 1.15, 0.26, 0.3, 0, 0);
+    b.add("box", M, "#C98F6A", cx, h - 1.0, fz + 0.12, 0.3, 1.25, 0.3);
+    // 2층 창 2개
+    for (const sx of [-1, 1]) b.add("box", lit(2 + sx) ? G : M, lit(2 + sx) ? "#FFE3A8" : "#C9D8E8", cx + sx * w * 0.32, h - 1.0, fz - 0.02, w * 0.18, 0.9, 0.26);
+    // 가게 앞 책 수레 (상자 + 색 책 더미 2)
+    b.add("box", M, K.PALETTE.woodWarm, cx - w * 0.3, 0.45, fz + 0.7, 1.5, 0.6, 0.8);
+    b.add("box", M, "#E8A4A4", cx - w * 0.3 - 0.35, 0.88, fz + 0.7, 0.6, 0.26, 0.6);
+    b.add("box", M, "#A8C6E8", cx - w * 0.3 + 0.35, 0.88, fz + 0.7, 0.6, 0.3, 0.6);
+    b.add("box", lit(4) ? G : M, lit(4) ? "#FFE3A8" : "#C9D8E8", cx + (o.side || 1) * (w / 2 - 0.05), h - 1.0, cz, 0.26, 0.85, d * 0.45);
+  },
 };

@@ -1141,6 +1141,7 @@ export const STREET = Object.freeze({
     { id: "apt2", kind: "villa", x0: -5, x1: 8.5, z0: -43, z1: -33, face: "+z", h: 6.6, floors: 3, wall: "#E4EAF6" },
     { id: "apt3", kind: "rooftop", x0: 12.5, x1: 25, z0: -43, z1: -33, face: "+z", h: 7.4, floors: 4, wall: "#EEF0DC" },
     { id: "hanok2", kind: "hanok", x0: -43, x1: -32, z0: -41.5, z1: -34, face: "+z", h: 3.4, floors: 1, wall: "#F7F1E8" },
+    { id: "bookstore", kind: "bookstore", x0: -58, x1: -47, z0: -42.5, z1: -34, face: "+z", h: 4.4, floors: 2, wall: "#DDE8E4" },
     { id: "apt4", kind: "villa", x0: -56, x1: -46, z0: 0, z1: 14, face: "+x", h: 7.6, floors: 4, wall: "#F6E6D6" },
     { id: "apt5", kind: "brick", x0: -57, x1: -46, z0: -24, z1: -4, face: "+x", h: 6.4, floors: 3, wall: "#E6DDF3" },
     // 길 건너 동네: 경쟁 PC방 양옆 주택 + 뒤쪽 주택가 (예전엔 빈 잔디밭이었다). 차도·경쟁점을 가리지 않게 낮게 짓는다
@@ -1149,6 +1150,10 @@ export const STREET = Object.freeze({
     { id: "farHouse3", kind: "house", x0: -27, x1: -17.5, z0: 44.5, z1: 51, face: "+z", h: 4.4, floors: 2, wall: "#F3E3EC" },
     { id: "farApt1", kind: "post", x0: -22, x1: -8, z0: 56.5, z1: 64, face: "+z", h: 4.4, floors: 2, wall: "#E6DDF3" },
     { id: "farHouse4", kind: "hanok", x0: -5, x1: 4, z0: 56.5, z1: 63, face: "+z", h: 3.2, floors: 1, wall: "#D2EEDF" },
+    { id: "farPharmacy", kind: "pharmacy", x0: -41, x1: -29.5, z0: 44, z1: 51, face: "+z", h: 6, floors: 3, wall: "#F3EEE4" },
+    { id: "farBakery", kind: "bakery", x0: 8.5, x1: 18.5, z0: 56.5, z1: 63.5, face: "+z", h: 4.6, floors: 2, wall: "#FBE3D0" },
+    // 두 차도 건너 모퉁이: 뾰족탑 교회 (이 동네 랜드마크)
+    { id: "church", kind: "church", x0: 43.5, x1: 55.5, z0: 35, z1: 47, face: "+z", h: 5, floors: 1, wall: "#FBF7F1" },
     { id: "farApt2", kind: "rooftop", x0: 8.5, x1: 22.5, z0: 44.5, z1: 52, face: "+z", h: 5.4, floors: 3, wall: "#FBDCCB" },
   ],
   rival: { x0: -13.5, x1: 4.7, z0: 33, z1: 50.8 }, // 길 건너 경쟁 PC방 대지 (Lv.3 최대 크기 17.4 × 17.2 + 여유)
@@ -2384,9 +2389,9 @@ const SHOP_LOOK = {
  */
 /** 길 건너 동네 나무 자리 (공원 · 주택 사이 · 뒷길 · 주택가 뒤 숲) */
 const FAR_TREES = Object.freeze([
-  [8.6, 39.8], [14.6, 39.6], [16.9, 34.4], [25, 39.5], [-15.2, 44.6], [-26.8, 37], [-40.5, 38], [-39, 45.5],
-  [-30, 47], [7, 55], [24.6, 53.6], [-36, 52], [-27, 58], [-30, 66], [6.5, 60], [14, 58.5], [22, 60], [-12, 67], [2, 66.5], [30, 50],
-  [45, 36], [51, 41], [44.5, 46], [53, 35], [49, 52],
+  [8.6, 39.8], [14.6, 39.6], [16.9, 34.4], [25, 39.5], [-15.2, 44.6], [-26.8, 37], [-40.5, 38], [-43.5, 46],
+  [-28, 45], [7, 55], [24.6, 53.6], [-36, 57], [-27, 58], [-30, 66], [6.5, 60], [14, 67], [21.5, 60], [-12, 67], [2, 66.5], [30, 50],
+  [58.5, 36], [59, 45], [44.5, 50.5], [53, 51.5], [49, 55],
 ].map((p) => Object.freeze(p)));
 
 function streetShop(b, y0, night, s) {
@@ -2535,7 +2540,7 @@ function townLegacyModel(kind) {
   });
 }
 // 새 건물 종류가 제미나이 모델을 받기 전까지 빌려 쓰는 옛 업종 틀
-const TOWN_LEGACY_KIND = { bathhouse: "apt", villa: "apt", rooftop: "apt", officetel: "apt", brick: "house", hanok: "house", post: "apt" };
+const TOWN_LEGACY_KIND = { bathhouse: "apt", villa: "apt", rooftop: "apt", officetel: "apt", brick: "house", hanok: "house", post: "apt", bakery: "apt", church: "house", pharmacy: "apt", bookstore: "house" };
 /** 이웃 건물 한 채: 대지(STREET.lots) 가운데에 놓고 +x 정면이면 90° 돌린다 */
 function drawTownLot(b, s, y0, night) {
   const fz = s.face === "+z";
@@ -3324,6 +3329,10 @@ const FIXTURE_MODELS = {
   town_brick: { fn: townLegacyModel("brick"), w: 23, d: 10 },
   town_post: { fn: townLegacyModel("post"), w: 14, d: 7.5 },
   town_hanok: { fn: townLegacyModel("hanok"), w: 9, d: 6.5 },
+  town_bakery: { fn: townLegacyModel("bakery"), w: 10, d: 7 },
+  town_church: { fn: townLegacyModel("church"), w: 12, d: 12 },
+  town_pharmacy: { fn: townLegacyModel("pharmacy"), w: 11.5, d: 7 },
+  town_bookstore: { fn: townLegacyModel("bookstore"), w: 11, d: 8.5 },
   wall_frame: { fn: wallFrameModel, w: 1.3, d: 0.3 },
   wall_trophy: { fn: wallTrophyModel, w: 2.0, d: 0.5 },
   wall_clock: { fn: wallClockModel, w: 0.84, d: 0.3 },
@@ -3415,6 +3424,10 @@ export const PREVIEW_FIXTURES = Object.freeze({
   town_brick: Object.freeze({ id: "town_brick", name: "이웃 건물 — 붉은 벽돌 다가구", w: 23, h: 10, desc: "매장 둘레 배경 건물" }),
   town_post: Object.freeze({ id: "town_post", name: "이웃 건물 — 우체국", w: 14, h: 8, desc: "매장 둘레 배경 건물" }),
   town_hanok: Object.freeze({ id: "town_hanok", name: "이웃 건물 — 한옥 단층집", w: 9, h: 6, desc: "매장 둘레 배경 건물" }),
+  town_bakery: Object.freeze({ id: "town_bakery", name: "이웃 건물 — 동네 빵집", w: 10, h: 7, desc: "매장 둘레 배경 건물" }),
+  town_church: Object.freeze({ id: "town_church", name: "이웃 건물 — 작은 교회", w: 12, h: 12, desc: "매장 둘레 배경 건물" }),
+  town_pharmacy: Object.freeze({ id: "town_pharmacy", name: "이웃 건물 — 약국 (3층 상가)", w: 11, h: 7, desc: "매장 둘레 배경 건물" }),
+  town_bookstore: Object.freeze({ id: "town_bookstore", name: "이웃 건물 — 동네 서점", w: 11, h: 8, desc: "매장 둘레 배경 건물" }),
 });
 let FIXTURE_PREVIEW_OPTS = { tier: 1 };
 export function setFixturePreviewOptions(o) { FIXTURE_PREVIEW_OPTS = { ...(o || {}) }; }
@@ -4270,7 +4283,7 @@ export function createChibiPreview(canvas) {
 }
 
 const FURNITURE_HEIGHT = {
-  town_flower: 5, town_mart: 4, town_snack: 5, town_laundry: 6, town_cafe: 5, town_academy: 6.4, town_house: 5, town_bathhouse: 7, town_villa: 7, town_rooftop: 7.5, town_brick: 6.8, town_post: 4.8, town_hanok: 3.6,
+  town_flower: 5, town_mart: 4, town_snack: 5, town_laundry: 6, town_cafe: 5, town_academy: 6.4, town_house: 5, town_bathhouse: 7, town_villa: 7, town_rooftop: 7.5, town_brick: 6.8, town_post: 4.8, town_hanok: 3.6, town_bakery: 5, town_church: 11.5, town_pharmacy: 6.6, town_bookstore: 5.8,
   pc_seat: 1.55, snack_pickup: 1.45, snack_pos: 2.85, snack_cookline: 1.45, snack_backbench: 1.9, snack_fridge: 1.95,
   snack_shelf: 1.5, snack_microwave: 1.56, snack_water: 2.0, snack_sign: 1.1, snack_return: 1.9, snack_bar: 1.3, snack_table: 1.15,
   build_crate: 0.62, build_cone: 0.67, build_fence: 0.9, lounge_sofa: 0.9, lounge_table: 0.6,
