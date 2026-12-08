@@ -265,6 +265,14 @@ export function hasPerk(state, id) {
   return Boolean(state?.perksEquipped?.includes(id) && state.meta?.perks?.unlocked?.includes(id));
 }
 
+/** 지금 포인트로 열 수 있는 특성 수 (숨은 특성·이미 연 특성 제외) — 업적 탭 빨간 배지 기준 */
+export function unlockablePerkCount(state) {
+  const p = state?.meta?.perks;
+  if (!p || (p.points || 0) < 1) return 0;
+  const left = PERKS.filter((d) => !d.hidden && !p.unlocked?.includes(d.id)).length;
+  return Math.min(p.points, left);
+}
+
 export function unlockPerk(state, id) {
   const def = PERKS.find((p) => p.id === id);
   const p = state.meta.perks;

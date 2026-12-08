@@ -53,7 +53,7 @@ import {
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
-  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
+  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, unlockablePerkCount, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
   shopRankSummary, shopRankBonus, ownerNameBesideTitle, SHOP_RANKS,
   grantEarlyTester, grantBetaGraduate, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
@@ -2308,11 +2308,11 @@ function initTycoonV2() {
     }
   }
 
-  /** 업적 탭 배지: 쓰지 않은 특성 포인트 수 */
+  /** 업적 탭 배지: 지금 열 수 있는 특성 수 (포인트가 남아도 열 특성이 없으면 끈다 — 12-08 사용자 제보) */
   function renderAchvBadge() {
     const badge = document.getElementById("tv2-achv-badge");
     if (!badge) return;
-    const pts = state.meta?.perks?.points || 0;
+    const pts = unlockablePerkCount(state);
     badge.hidden = pts <= 0;
     badge.textContent = String(pts);
   }
