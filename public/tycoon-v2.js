@@ -4,7 +4,7 @@ import {
   PART_SLOT_LABEL, partPrice, partsForSpecies, hiddenSpeciesPartCount, ownsPart, equippedParts, withPart, equipCosmeticPart, unequipCosmeticPart, buyCosmeticPart,
   ACCESSORY_PART_SLOT, partTab, clearPartsInSlot, wardrobeWithoutConflict, resolveWardrobeConflicts,
 } from "./tycoon-cosmetic-shop.mjs";
-import { SHOP_RENAME, SHOP_RENAME_ERROR_TEXT, shopRenameCost, renameShop } from "./tycoon-shop-rename.mjs";
+import { SHOP_RENAME, SHOP_RENAME_ERROR_TEXT, shopRenameCost, shopRenameCostAt, shopRenameCount, renameShop } from "./tycoon-shop-rename.mjs";
 import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
@@ -6965,8 +6965,8 @@ function initTycoonV2() {
     input.autocomplete = "off";
     input.setAttribute("aria-label", "새 가게 이름");
     const note = mk("p", "tv2-pl-note", cost === 0
-      ? `첫 변경은 무료예요. 두 번째부터는 바꿀 때마다 ${fmtG(SHOP_RENAME.cost)}씩 들어요 · ${SHOP_RENAME.maxLen}자까지`
-      : `변경 비용 ${fmtG(cost)} · 보유 ${fmtG(state.gold)} · ${SHOP_RENAME.maxLen}자까지 · 간판과 랭킹에 바로 반영돼요`);
+      ? `첫 변경은 무료예요. 그다음부터는 ${SHOP_RENAME.steps.slice(1).map((g) => fmtG(g)).join(" → ")}로 올라요 · ${SHOP_RENAME.maxLen}자까지`
+      : `변경 비용 ${fmtG(cost)} · 보유 ${fmtG(state.gold)} · 다음 변경은 ${fmtG(shopRenameCostAt(shopRenameCount(state) + 1))} · ${SHOP_RENAME.maxLen}자까지`);
     const submit = () => {
       const r = renameShop(state, input.value);
       if (!r.ok) { spawnToast(SHOP_RENAME_ERROR_TEXT[r.reason] || "바꿀 수 없어요", "warn"); return; }

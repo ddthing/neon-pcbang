@@ -5,7 +5,7 @@ import { createCleanState, closeStoreVoluntarily } from "../public/tycoon-engine
 import { serializeSave, migrateSave } from "../public/tycoon-save.mjs";
 import { SHOP_RENAME, checkShopName, renameShop, shopRenameCost } from "../public/tycoon-shop-rename.mjs";
 
-test("가게 이름 바꾸기: 첫 변경은 무료, 두 번째부터 500G", () => {
+test("가게 이름 바꾸기: 첫 변경은 무료, 두 번째 500G, 세 번째 1,000G (계단식)", () => {
   const s = createCleanState();
   s.shopName = "모퉁이 PC방";
   s.gold = 600;
@@ -14,16 +14,16 @@ test("가게 이름 바꾸기: 첫 변경은 무료, 두 번째부터 500G", () 
   assert.deepEqual(first, { ok: true, name: "새 간판", cost: 0 });
   assert.equal(s.shopName, "새 간판");
   assert.equal(s.gold, 600);
-  assert.equal(shopRenameCost(s), SHOP_RENAME.cost);
-  assert.equal(SHOP_RENAME.cost, 500);
+  assert.equal(shopRenameCost(s), 500);
+  assert.deepEqual([...SHOP_RENAME.steps], [0, 500, 1000, 2000]);
   const second = renameShop(s, "두 번째 간판");
   assert.equal(second.ok, true);
   assert.equal(second.cost, 500);
   assert.equal(s.gold, 100);
   assert.ok(s.ledger.outsideLog.some((x) => x.label === "가게 이름 변경" && x.amt === -500), "장부 밖 지출로 남는다");
-  // 골드가 모자라면 이름도 골드도 그대로
+  // 다음은 1,000G — 골드가 모자라면 이름도 골드도 그대로
   const poor = renameShop(s, "세 번째");
-  assert.deepEqual(poor, { ok: false, reason: "gold", cost: 500 });
+  assert.deepEqual(poor, { ok: false, reason: "gold", cost: 1000 });
   assert.equal(s.shopName, "두 번째 간판");
   assert.equal(s.gold, 100);
 });
@@ -64,4 +64,13 @@ test("가게 이름 바꾸기: 사장님 정보 카드의 버튼으로만 열리
   assert.match(js, /setIconLabel\(renameBtn, "store", "가게 이름 바꾸기"\)/);
   assert.match(js, /if \(shopRenameOpen\) body\.append\(shopRenameBox\(\)\)/);
   assert.ok(!/openSheet\("rename/.test(js));
+});
+
+test("가게 이름 바꾸기: 네 번째부터는 2,000G에서 멈춘다", async () => {
+  const { shopRenameCostAt } = await import("../public/tycoon-shop-rename.mjs");
+  assert.deepEqual([0, 1, 2, 3, 4, 10].map(shopRenameCostAt), [0, 500, 1000, 2000, 2000, 2000]);
+  const s = createCleanState();
+  s.shopName = "a"; s.gold = 10_000;
+  for (const n of ["b", "c", "d", "e", "f"]) renameShop(s, n);
+  assert.equal(s.gold, 10_000 - (500 + 1000 + 2000 + 2000));
 });

@@ -4,9 +4,10 @@
 import { recordOutsideCash } from "./tycoon-economy.mjs";
 
 export const SHOP_RENAME = Object.freeze({
-  // 가격: 보통 플레이 시뮬(sim-balance long-mid 60일, 시드 7·11) 중반(20~40일차) 보유 골드 650~1,550G,
-  // 하루 순이익 수백 G, 꾸미기 파츠 320~1,180G 사이 → 중반 하루치 벌이 정도인 500G.
-  cost: 500,
+  // 가격(12-08 사용자 확정: 계단식): 무료 → 500 → 1,000 → 2,000G, 그 뒤로는 2,000G.
+  // 첫 유료 500G = 보통 플레이 시뮬(sim-balance long-mid 60일, 시드 7·11) 중반(20~40일차) 보유 골드 650~1,550G,
+  // 꾸미기 파츠 320~1,180G 사이의 하루치 벌이. 자주 바꿀수록 올라 후반에 쌓인 G를 흡수한다.
+  steps: Object.freeze([0, 500, 1000, 2000]),
   maxLen: 14,
 });
 
@@ -19,9 +20,15 @@ export function shopRenameCount(state) {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
+/** n번째(0부터) 변경 가격 */
+export function shopRenameCostAt(n) {
+  const steps = SHOP_RENAME.steps;
+  return steps[Math.min(Math.max(0, n), steps.length - 1)];
+}
+
 /** 다음 변경 가격 (첫 변경은 0) */
 export function shopRenameCost(state) {
-  return shopRenameCount(state) === 0 ? 0 : SHOP_RENAME.cost;
+  return shopRenameCostAt(shopRenameCount(state));
 }
 
 /** 이름 검사: { ok, name } 또는 { ok: false, reason: empty|chars|long|same } */
