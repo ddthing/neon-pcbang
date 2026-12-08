@@ -240,7 +240,9 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
     }
 
     // 5) 구역 빛: 사각 구역 안은 고르게, 밖으로 2.2칸에 걸쳐 옅어진다. 겹치는 곳은 두 빛 색이 섞인다
-    if (uZoneLightStrength > 0.001) {
+    // 구역 빛은 전부 매장 안에 있다: 매장 밖(+ 번짐 2.2칸) 픽셀은 반복문을 건너뛴다 (이웃 동네가 화면 절반이라 큰 절약)
+    vec2 zOut = max(uStoreBounds.xy - vWorldPos.xz, vWorldPos.xz - uStoreBounds.zw);
+    if (uZoneLightStrength > 0.001 && max(zOut.x, zOut.y) < 2.2) {
       vec3 zl = vec3(0.0);
       float zw = 0.0;
       for (int i = 0; i < ZL_MAX; i++) {
