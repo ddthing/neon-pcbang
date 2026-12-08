@@ -12,11 +12,11 @@ export const AD_LIMITS = {
 
 export const AD_REWARDS = [
   { id: "guest_boost", name: "손님 유입 부스트", desc: "오늘 영업 손님 유입 +20%", icon: "sparkle", maxPerDay: 1 },
-  { id: "instant_clean", name: "매장 즉시 청소", desc: "현재 더러운 모든 좌석을 즉시 정리", icon: "broom", maxPerDay: 2 },
+  { id: "instant_clean", name: "매장 즉시 청소", desc: "지금 지저분한 자리를 한 번에 치워요", icon: "broom", maxPerDay: 2 },
   { id: "interest_waiver", name: "이자 감면권", desc: "오늘 마이너스 이자 최대 50G 면제", icon: "gold", maxPerDay: 1, ledgerOnly: true },
   { id: "wage_waiver", name: "알바 급여 지원", desc: "오늘 인건비 최대 150G 절감", icon: "staff", maxPerDay: 1, ledgerOnly: true },
   { id: "cook_boost", name: "조리 집중 버프", desc: "오늘 직접 조리 PERFECT · GOOD 판정 확대", icon: "bowl", maxPerDay: 1 },
-  { id: "cosmetic_box", name: "깜짝 코스메틱 상자", desc: "미해금 악세사리 1종(모두 보유 시 칭호) 획득", icon: "gift", maxPerDay: 1 },
+  { id: "cosmetic_box", name: "깜짝 코스메틱 상자", desc: "아직 없는 액세서리 하나를 받아요. 다 모았다면 칭호를 줘요", icon: "gift", maxPerDay: 1 },
 ];
 
 export function adRewardDef(id) {
@@ -119,19 +119,19 @@ export function applyAdReward(state, rewardId, now = Date.now(), opts = {}) {
   switch (rewardId) {
     case "guest_boost":
       ads.buffs.guestBoostDay = state.day;
-      detail = "오늘 손님 유입 속도 +20% 적용";
+      detail = "오늘은 손님이 20% 더 빨리 들어와요";
       break;
     case "cook_boost":
       ads.buffs.cookBoostDay = state.day;
-      detail = "오늘 조리 판정 PERFECT · GOOD 구간 확대 적용";
+      detail = "오늘은 조리 PERFECT · GOOD 구간이 넓어져요";
       break;
     case "interest_waiver":
       ads.buffs.interestWaiverDay = state.day;
-      detail = `오늘 마이너스 이자 최대 ${AD_LIMITS.interestWaiverCap}G 감면`;
+      detail = `오늘 마이너스 이자를 최대 ${AD_LIMITS.interestWaiverCap}G까지 깎아 줘요`;
       break;
     case "wage_waiver":
       ads.buffs.wageWaiverDay = state.day;
-      detail = `오늘 알바 급여 최대 ${AD_LIMITS.wageWaiverCap}G 지원`;
+      detail = `오늘 알바 급여를 최대 ${AD_LIMITS.wageWaiverCap}G까지 대신 내 줘요`;
       break;
     case "instant_clean": {
       let cleaned = 0;
@@ -143,7 +143,7 @@ export function applyAdReward(state, rewardId, now = Date.now(), opts = {}) {
         }
       }
       rewardData = { cleaned };
-      detail = cleaned > 0 ? `더러운 좌석 ${cleaned}곳 즉시 청소 완료` : "모든 좌석이 이미 깨끗하게 정돈되어 있어요";
+      detail = cleaned > 0 ? `지저분한 자리 ${cleaned}곳을 싹 치웠어요` : "치울 자리가 없어요. 이미 다 깨끗해요";
       break;
     }
     case "cosmetic_box": {
@@ -157,15 +157,15 @@ export function applyAdReward(state, rewardId, now = Date.now(), opts = {}) {
           state.meta.unlocks.cosmetics.push(lockedAcc.cosmeticId);
         }
         rewardData = { cosmeticId: lockedAcc.cosmeticId };
-        detail = `새 코스메틱 '${lockedAcc.name}' 해금!`;
+        detail = `새 코스메틱이 생겼어요: '${lockedAcc.name}'`;
       } else if (!state.meta.unlocks.titles.includes("럭키 박스 오너")) {
         state.meta.unlocks.titles.push("럭키 박스 오너");
         rewardData = { titleId: "럭키 박스 오너" };
-        detail = "새 칭호 '럭키 박스 오너' 해금!";
+        detail = "새 칭호 '럭키 박스 오너'를 얻었어요";
       } else {
         state.hearts = (state.hearts || 0) + 10;
         rewardData = { hearts: 10 };
-        detail = "모든 코스메틱 보유 중 · 인기도 +10 지급!";
+        detail = "코스메틱을 다 모아서 인기도 +10을 받았어요";
       }
       break;
     }

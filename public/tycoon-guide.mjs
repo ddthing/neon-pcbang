@@ -101,7 +101,7 @@ export function updateGuide(state) {
   }
   if (GUIDE_STEPS.every((s) => g.done[s.id])) {
     g.finished = true;
-    pushEvent(state, { kind: "heart", icon: "party", x: 400, y: 170, text: "첫날 안내 완료!", sound: "level" });
+    pushEvent(state, { kind: "heart", icon: "party", x: 400, y: 170, text: "첫날 안내를 다 마쳤어요", sound: "level" });
   }
   return fresh;
 }
@@ -131,7 +131,7 @@ export function guideFocus(state, { ledgerOpen = false } = {}) {
   if (state.dayPhase === "open" || g.done.settle) {
     const task = state.boss?.task;
     if (!g.done.order) {
-      if (task?.kind === "cook_order") return { step: { ...step("order"), hint: "조리가 시작됐어요. 게이지를 맞춰 음식을 완성해 주세요!" }, target: null, doneCount, total };
+      if (task?.kind === "cook_order") return { step: { ...step("order"), hint: "조리가 시작됐어요. 게이지를 맞춰 음식을 완성해 보세요." }, target: null, doneCount, total };
       if (task?.kind === "deliver_order") return { step: { ...step("order"), hint: "완성된 음식을 들고 손님 자리로 가고 있어요." }, target: null, doneCount, total };
       if (hasOrder(state)) return pick("order", "order");
     }
@@ -184,7 +184,7 @@ export const MID_TERM_MILESTONES = Object.freeze([
     const target = floor2LevelRequired();
     const current = state.level || 1;
     if (current >= target || isFloor2Unlocked(state)) return null;
-    return { title: `매장 Lv.${target} 달성`, hint: "손님을 응대하고 미션을 달성하면 2층을 열 수 있어요.", current, target };
+    return { title: `매장 Lv.${target} 달성`, hint: "손님을 받고 미션을 깨다 보면 2층을 열 수 있어요.", current, target };
   } },
   { id: "floor2_open", actionTarget: "build", read: (state) => isFloor2Unlocked(state) ? null
     : goldGoal(state, "2층 복합 놀이공간 열기", `배치에서 2층을 열려면 ${FLOOR2_UNLOCK_COST}G가 필요해요.`, FLOOR2_UNLOCK_COST) },
@@ -210,7 +210,7 @@ export const MID_TERM_MILESTONES = Object.freeze([
     const current = at + 1;
     return {
       title: `${NAMES[ORDER[at + 1]]}로 승급하기`, // 네 이름 모두 받침 없음
-      hint: "경영에서 가게 등급과 남은 승급 조건을 확인하세요.", current, target: current + 1,
+      hint: "경영 탭에서 가게 등급과 남은 승급 조건을 볼 수 있어요.", current, target: current + 1,
     };
   } },
   { id: "operating_week", actionTarget: "stats", read: (state) => ({

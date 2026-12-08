@@ -25,11 +25,11 @@ export const FEEDBACK_ERROR_TEXT = Object.freeze({
   invitation_required: "초대코드로 입장한 손님만 건의를 보낼 수 있어요.",
   invalid_category: "분류(버그/건의/기타)를 골라 주세요.",
   empty_content: "건의 내용을 5자 이상 적어 주세요.",
-  too_short: "조금만 더 자세히 적어 주세요. (5자 이상)",
+  too_short: "5자 이상, 조금만 더 자세히 적어 주세요.",
   too_long: "건의 내용은 1,000자 이하로 적어 주세요.",
-  rate_limited: "잠시 후 다시 보내 주세요. (요청이 너무 잦아요)",
-  db_unavailable: "서버 저장소가 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요.",
-  network_error: "네트워크가 고르지 못해 전송하지 못했어요. 잠시 후 다시 시도해 주세요.",
+  rate_limited: "너무 자주 보냈어요. 잠시 후 다시 보내 주세요.",
+  db_unavailable: "서버가 아직 준비 중이에요. 잠시 후 다시 시도해 주세요.",
+  network_error: "인터넷 연결이 불안정해서 못 보냈어요. 잠시 후 다시 시도해 주세요.",
   unknown: "건의를 보내지 못했어요. 잠시 후 다시 시도해 주세요.",
 });
 
@@ -71,7 +71,7 @@ export function feedbackErrorText(code, retryAfterSec = 0) {
   if (key === "rate_limited") {
     const wait = Number(retryAfterSec);
     if (Number.isFinite(wait) && wait > 0) {
-      return `잠시 후 다시 보내 주세요. (약 ${Math.ceil(wait)}초 뒤 다시 보낼 수 있어요)`;
+      return `너무 자주 보냈어요. 약 ${Math.ceil(wait)}초 뒤에 다시 보낼 수 있어요.`;
     }
   }
   return FEEDBACK_ERROR_TEXT[key] || FEEDBACK_ERROR_TEXT.unknown;

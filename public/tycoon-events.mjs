@@ -34,7 +34,7 @@ export const EVENT_DEFS = {
   },
   outage: {
     title: "인터넷 회선 장애",
-    text: (ev) => `${ev.minutes}분 동안 PC 요금을 받을 수 없어요. 손님 만족도가 떨어지는 중!`,
+    text: (ev) => `${ev.minutes}분 동안 PC 요금을 받을 수 없어요. 그동안 손님 만족도가 계속 떨어져요.`,
     choices: [["apology", `사과 쿠폰 돌리기 (−${BALANCE.events.outage.apology}G)`], ["none", "그냥 기다리기"]], fallback: "none",
   },
   heatwave: { title: "폭염 경보", text: () => "오늘은 전기세가 1.4배, 시원한 음료 주문이 2배로 늘어요.", choices: [], fallback: null },
@@ -70,21 +70,21 @@ export const EVENT_DEFS = {
   },
   // ── Phase C 고난도 위기 이벤트 3종 ──────────────────────
   absent_staff: {
-    title: "위기! 알바 무단결근",
+    title: "알바 무단결근",
     decideWindowMin: 210,
-    text: (ev) => `${staffName(ev.staffId)} 직원이 연락 두절로 출근하지 않았어요! 오늘 직접 땜빵하거나 대타를 불러야 해요.`,
-    choices: [["manual", "사장이 직접 땜빵 (일급 절약)"], ["sub", `급구 대타 호출 (−${BALANCE.events.absent_staff.subCost}G)`]],
+    text: (ev) => `${staffName(ev.staffId)} 직원이 연락도 없이 안 나왔어요. 오늘은 직접 메우거나 대타를 불러야 해요.`,
+    choices: [["manual", "사장이 직접 땜빵"], ["sub", `급구 대타 호출 (−${BALANCE.events.absent_staff.subCost}G)`]],
     fallback: "manual",
   },
   patch_rush: {
-    title: "위기! 대규모 패치 러시",
-    text: () => "인기 게임 대규모 패치로 손님이 1.8배 몰려요! 대신 PC 발열·블루스크린 확률이 2.2배 급증합니다.",
-    choices: [["push", "열나도 풀가동 (돈 더 벌기)"], ["cool", `임시 쿨링팬 임대 (−${BALANCE.events.patch_rush.coolCost}G · 발열 완화)`]],
+    title: "대규모 패치 러시",
+    text: () => "인기 게임 대규모 패치 날이라 손님이 1.8배 몰려요. 대신 PC가 달아올라서 블루스크린이 2.2배 잦아져요.",
+    choices: [["push", "열나도 풀가동"], ["cool", `임시 쿨링팬 빌리기 (−${BALANCE.events.patch_rush.coolCost}G)`]],
     fallback: "push",
   },
   blackout: {
-    title: "위기! 매장 정전 발생",
-    text: () => "갑자기 전기가 나갔어요! 상단 우측 벽면의 배전반(두꺼비집)까지 직접 이동해 복구해야 합니다.",
+    title: "매장 정전",
+    text: () => "갑자기 전기가 나갔어요. 오른쪽 위 벽에 있는 두꺼비집까지 가서 직접 올려야 해요.",
     choices: [],
     fallback: null,
   },
@@ -233,7 +233,7 @@ export function restoreBlackout(state) {
     icon: "bolt",
     x: state.boss?.x || 600,
     y: (state.boss?.y || 62) - 16,
-    text: `전력 복구 완료! 인기도 +${bonusHearts}`,
+    text: `전기가 다시 들어왔어요 · 인기도 +${bonusHearts}`,
     sound: "level",
     fx: "clean",
   });
@@ -258,7 +258,7 @@ export const CALENDAR_EVENTS = {
   },
   esports_season: {
     kind: "season", title: "지역 e스포츠 대회 시즌", icon: "joystick",
-    desc: "대회 주간! 손님이 오래 머물고 PC가 쉴 틈이 없어요.",
+    desc: "대회 주간이라 손님이 오래 머물고 PC가 쉴 틈이 없어요.",
     seasons: ["spring", "autumn"], fromDayInSeason: 4,
     names: { spring: "봄 길모퉁이 리그", autumn: "가을 지역 e스포츠 대회" },
     short: { spring: "봄 리그", autumn: "가을 대회" },
@@ -299,7 +299,7 @@ export const CALENDAR_EVENTS = {
     fx: { spawnMult: 0.9, stayMult: 1.2, noodleMult: 1.5, drinkMult: 0.9 },
   },
   snowy_day: {
-    kind: "weather", title: "눈", icon: "winter", desc: "추워서 손님이 적지만 오래 머물고 따뜻한 면류가 인기. 난방비 증가.",
+    kind: "weather", title: "눈", icon: "winter", desc: "추워서 손님은 적어도 한번 오면 오래 있어요. 따뜻한 면이 잘 나가고 난방비가 더 들어요.",
     fx: { spawnMult: 0.85, stayMult: 1.25, noodleMult: 1.6, drinkMult: 0.85, powerMult: 1.15 },
   },
 };
@@ -638,20 +638,20 @@ export function stepEvents(state, rand = Math.random) {
 export const EVENT_RESULT_TEXT = {
   declined: "예약을 거절했어요.",
   refunded: "환불해 드리고 조용히 마무리됐어요.",
-  evicted: "원격 강제종료로 소란 구역을 단호하게 정리했어요!",
+  evicted: "원격으로 강제종료해서 소란을 정리했어요.",
   calmed: "경고가 먹혔어요. 매장이 다시 조용해졌어요.",
   riot: "경고했더니 더 소란스러워져 주변 손님 만족도가 크게 떨어졌어요.",
   ignored: "무시했더니 주변 손님들이 불편해했어요.",
   restored: "회선이 복구됐어요.",
   passed: "위생 점검 통과! 인기도가 올랐어요.",
   success: "단체 손님 입장! 예약 보너스를 받았어요.",
-  failed: "예약석이 비어 있지 않아 단체 손님이 돌아갔어요. 인기도 하락.",
-  manual_cover: "알바 없이 오늘 하루 직접 뛰기로 했어요! (일급 절약)",
-  sub_hired: "급구 대타 알바가 합류했어요!",
-  blackout_fixed: "배전반을 복구해 매장 전력이 돌아왔어요!",
-  rival_match: "맞불 할인 시작! 가격 전쟁이 끝날 때까지 PC 요금을 덜 받는 대신 손님과 점유율을 지켜요.",
+  failed: "예약석이 비어 있지 않아 단체 손님이 돌아갔어요. 인기도가 떨어졌어요.",
+  manual_cover: "오늘은 알바 없이 직접 뛰어요. 일급은 아꼈어요.",
+  sub_hired: "급하게 부른 대타 알바가 왔어요.",
+  blackout_fixed: "두꺼비집을 올려서 전기가 다시 들어왔어요.",
+  rival_match: "맞불 할인 시작. 가격 전쟁이 끝날 때까지 요금을 덜 받고 손님을 지켜요.",
   rival_coupon: "서비스 쿠폰을 돌렸어요. 가격 전쟁 동안 손님이 덜 빠지고 만족도가 조금 올라요.",
-  rival_hold: "가격은 그대로! 평점과 PC 사양으로 버팁니다. 손님이 조금 줄 수 있어요.",
+  rival_hold: "가격은 그대로 두고 평점과 PC 사양으로 버텨요. 손님이 조금 빠질 수 있어요.",
 };
 
 export function eventResultText(ev) {

@@ -220,15 +220,15 @@ export const ZONES = [
 
 export const FURNITURE_CATALOG = [
   { id: "bear_rug", name: "곰돌이 러그", category: "rug", cost: 60, decor: 8, w: 2, h: 2, desc: "바닥 아무 곳에나 놓을 수 있는 포근한 곰돌이 러그" },
-  { id: "heart_rug", name: "하트 러그", category: "rug", cost: 75, decor: 10, w: 2, h: 2, desc: "사랑스러운 베이비 핑크 하트 러그" },
+  { id: "heart_rug", name: "하트 러그", category: "rug", cost: 75, decor: 10, w: 2, h: 2, desc: "베이비 핑크색 하트 러그" },
   { id: "star_rug", name: "별빛 러그", category: "rug", cost: 85, decor: 12, w: 2, h: 2, desc: "버터 옐로우 반짝 별 러그" },
   { id: "paw_trail", name: "고양이 발바닥 데코", category: "rug", cost: 40, decor: 5, w: 1, h: 1, desc: "복도에 놓으면 귀여운 발자국 타일" },
-  { id: "plant_pot", name: "몬스테라 화분", category: "prop", cost: 55, decor: 7, w: 1, h: 2, desc: "매장 공기를 상쾌하게 해주는 화분" },
+  { id: "plant_pot", name: "몬스테라 화분", category: "prop", cost: 55, decor: 7, w: 1, h: 2, desc: "매장 공기를 상쾌하게 해 주는 화분" },
   { id: "floor_lamp", name: "달빛 플로어 램프", category: "prop", cost: 90, decor: 11, w: 1, h: 2, desc: "밤·노을 시간대에 따스한 불빛을 밝혀요" },
   { id: "bookshelf", name: "원목 만화 책장", category: "prop", cost: 130, decor: 15, w: 2, h: 2, desc: "만화책과 공략집이 꽂힌 우드 책장" },
-  { id: "arcade_cab", name: "레트로 오락기", category: "prop", cost: 180, decor: 20, w: 1, h: 2, desc: "손님 대기 지루함을 줄이고 팁 확률 상승!" },
-  { id: "vending", name: "파스텔 자판기", category: "prop", cost: 160, decor: 18, w: 1, h: 2, desc: "음료 자판기 배치 시 매점 인기도 보너스" },
-  { id: "garland_set", name: "파스텔 가랜드 전구", category: "rug", cost: 110, decor: 14, w: 2, h: 1, desc: "매장 상단에 알록달록 가랜드와 야간 꼬마전구 장식" },
+  { id: "arcade_cab", name: "레트로 오락기", category: "prop", cost: 180, decor: 20, w: 1, h: 2, desc: "기다리는 손님이 덜 지루해하고 팁도 잘 나와요" },
+  { id: "vending", name: "파스텔 자판기", category: "prop", cost: 160, decor: 18, w: 1, h: 2, desc: "매점 인기도가 올라가는 음료 자판기" },
+  { id: "garland_set", name: "파스텔 가랜드 전구", category: "rug", cost: 110, decor: 14, w: 2, h: 1, desc: "천장에 거는 알록달록 가랜드. 밤엔 꼬마전구가 켜져요" },
   // ── 업적 보상 기능성 가구 (meta.unlocks.furniture 에 있어야 배치 가능) ──
   { id: "induction", name: "업소용 인덕션", category: "prop", cost: 220, decor: 4, w: 1, h: 1, reward: true, desc: "불조절·붓기 조리의 GOOD 구간이 넓어져요 (+6)" },
   { id: "golden_ladle", name: "황금 국자", category: "prop", cost: 150, decor: 6, w: 1, h: 1, reward: true, desc: "PERFECT 구간 +4, 3콤보 제한시간 +0.4초" },
@@ -242,14 +242,14 @@ export const FURNITURE_CATALOG = [
   { id: "partition2", name: "방음 파티션 II", category: "prop", cost: 260, decor: 4, w: 1, h: 2, absorb: 0.65, radiusTiles: 3, reward: true, stats: ["소음흡수 65%", "유지 6G"], desc: "소음 65% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
   { id: "white_noise", name: "화이트노이즈 기계", category: "prop", cost: 120, decor: 2, w: 1, h: 1, radiusTiles: 4, stats: ["소음허용 +1", "전기 6G"], desc: "놓인 구역의 소음 허용치 +1 · 전기 +6G/일" },
   // ── D-2 기능성 아이템 & D-1 인테리어 소품 ──
-  { id: "charger_station", name: "충전기 대여함", category: "prop", cost: 120, decor: 5, w: 1, h: 1, stats: ["대여 +5G", "유지 0G"], desc: "퇴장 손님 35%가 대여 이용 (+5G 패시브 수익)" },
+  { id: "charger_station", name: "충전기 대여함", category: "prop", cost: 120, decor: 5, w: 1, h: 1, stats: ["대여 +5G", "유지 0G"], desc: "나가는 손님 35%가 충전기를 빌려 가요 (+5G)" },
   { id: "air_purifier", name: "공기청정기", category: "prop", cost: 180, decor: 8, w: 1, h: 1, radiusTiles: 4, stats: ["반경 4칸", "오염 −35%", "전기 4G"], desc: "주변 좌석 오염 속도 35% 감소" },
-  { id: "self_ramen", name: "셀프 라면 조리기", category: "prop", cost: 340, decor: 6, w: 1, h: 2, stats: ["라면 자동", "가격 0.75×", "유지 6G"], desc: "컵라면 8초 대기 시 자동 서빙 (0.75배 수익)" },
+  { id: "self_ramen", name: "셀프 라면 조리기", category: "prop", cost: 340, decor: 6, w: 1, h: 2, stats: ["라면 자동", "가격 0.75×", "유지 6G"], desc: "컵라면 주문이 8초 밀리면 알아서 끓여 내요 (수익 0.75배)" },
   { id: "massage_chair", name: "안마의자석", category: "prop", cost: 420, decor: 14, w: 2, h: 2, radiusTiles: 3, stats: ["반경 3칸", "요금 +12%", "만족 +4"], desc: "주변 좌석 요금 +12%(최대 +24%) · 만족도 +4" },
   { id: "neon_sign", name: "RGB 네온 간판", category: "prop", cost: 220, decor: 18, w: 2, h: 1, stats: ["데코 +18", "야간유입 +10%", "전기 5G"], desc: "18시 이후 손님 유입 +10% (최대 +20%)" },
   { id: "figure_case", name: "피규어 진열장", category: "prop", cost: 260, decor: 22, w: 1, h: 2, radiusTiles: 4, stats: ["반경 4칸", "게이머 만족 +6"], desc: "주변 학생·게이머 손님 만족도 +6" },
   { id: "cat_tower", name: "상주 고양이·캣타워", category: "prop", cost: 300, decor: 26, w: 2, h: 2, radiusTiles: 5, stats: ["반경 5칸", "만족 +3", "팁 +8%"], desc: "주변 만족도 +3 · 팁 확률 +8%" },
-  { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "현재 계절 모습으로 바뀌며 제철 데코 +10" },
+  { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "계절마다 모습이 바뀌고 제철 데코 +10" },
   // ── 가게 기념일 한정 기념 액자 (tycoon-occasions.mjs · 기념일에 해금, 무료, 종류별 1개) ──
   ...ANNIV_FURNITURE,
   // ── 단골 연재 스토리 선물 (tycoon-stories.mjs · 떠나는 결말에서 해금, 무료, 1개) ──
@@ -284,73 +284,73 @@ export const RECIPES = [
   {
     id: "cup_ramen", name: "김치 컵라면", unlockCost: 0, basePrice: 24, baseExp: 12,
     desc: "PC방 영원한 스테디셀러",
-    cookMode: "timing", cookIcon: "bowl", cookHint: "황금 불조절 구간에 딱 맞춰 멈추세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "황금 불조절 구간에 딱 맞춰 멈추세요",
     cookSpeed: 0.85, perfectRange: [39, 61], goodRange: [26, 74],
   },
   {
     id: "iced_tea", name: "복숭아 아이스티", unlockCost: 0, basePrice: 22, baseExp: 10,
     desc: "얼음을 넣은 달콤한 복숭아 아이스티",
-    cookMode: "pour", cookIcon: "tea", cookHint: "꾹 눌러서 황금 눈금선에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "tea", cookHint: "꾹 누르고 있다가 황금 눈금선에서 떼요",
     cookSpeed: 0.58, perfectRange: [70, 84], goodRange: [54, 92],
   },
   {
     id: "jjagyechi", name: "짜계치 (짜파+계란+치즈)", unlockCost: 280, basePrice: 40, baseExp: 18,
     desc: "황금 레시피 고단가 시그니처 메뉴",
-    cookMode: "timing", cookIcon: "pan", cookHint: "반숙 계란 황금 타이밍에 멈추세요!",
+    cookMode: "timing", cookIcon: "pan", cookHint: "반숙은 타이밍이 생명. 황금 구간에서 멈춰요",
     cookSpeed: 0.95, perfectRange: [39, 61], goodRange: [27, 73],
   },
   {
     id: "bungeoppang", name: "슈크림 붕어빵", unlockCost: 440, basePrice: 44, baseExp: 20,
     desc: "바삭하고 달콤한 힐링 간식",
-    cookMode: "sequence", cookIcon: "fish", cookHint: "표시된 3단계를 순서대로 톡톡 탭하세요!",
+    cookMode: "sequence", cookIcon: "fish", cookHint: "표시된 3단계를 순서대로 톡톡 누르세요",
     cookSteps: [["mix", "반죽"], ["pudding", "슈크림"], ["fire", "뒤집기"]], cookTimeLimit: 8,
   },
   {
     id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 680, basePrice: 56, baseExp: 24,
-    desc: "든든한 한 끼로 높은 수익!",
-    cookMode: "timing", cookIcon: "drumstick", cookHint: "바삭한 치킨 황금 불조절에 멈추세요!",
+    desc: "든든한 한 끼, 남는 것도 많아요",
+    cookMode: "timing", cookIcon: "drumstick", cookHint: "치킨이 바삭해지는 황금 구간에서 멈춰 주세요",
     cookSpeed: 1.0, perfectRange: [39, 61], goodRange: [28, 72],
   },
   {
     id: "eolbaksa", name: "얼박사 (에너지 콤보)", unlockCost: 860, basePrice: 52, baseExp: 22,
     desc: "밤샘 게이머들이 찾는 필수 드링크",
-    cookMode: "pour", cookIcon: "bolt", cookHint: "얼음+박카스+사이다 황금 비율에 떼세요!",
+    cookMode: "pour", cookIcon: "bolt", cookHint: "얼음+박카스+사이다, 황금 비율에서 손을 떼요",
     cookSpeed: 0.65, perfectRange: [72, 84], goodRange: [56, 92],
   },
   {
     id: "ashatchu", name: "아샷추 얼음가득", unlockCost: 1050, basePrice: 54, baseExp: 24,
-    desc: "고정 팬층이 두터운 스페셜 음료",
-    cookMode: "pour", cookIcon: "coffee", cookHint: "에스프레소 샷 황금 라인에 맞춰 떼세요!",
+    desc: "한번 맛들이면 계속 찾게 되는 음료",
+    cookMode: "pour", cookIcon: "coffee", cookHint: "에스프레소 샷이 황금 라인에 닿으면 떼세요",
     cookSpeed: 0.68, perfectRange: [73, 85], goodRange: [58, 92],
   },
   {
     id: "seasonal_special", name: "계절 한정 스페셜", unlockCost: 1450, basePrice: 80, baseExp: 32,
-    desc: "계절마다 바뀌는 스페셜 메뉴 (최고 수익!)",
-    cookMode: "sequence", cookIcon: "sparkle", cookHint: "스페셜 토핑 3단계를 순서대로 완성하세요!",
+    desc: "계절마다 바뀌는 메뉴. 매점에서 제일 많이 남아요",
+    cookMode: "sequence", cookIcon: "sparkle", cookHint: "토핑 3단계를 순서대로 올려 완성해요",
     cookSteps: [["plate", "접시"], ["berry", "제철토핑"], ["sparkle", "마무리"]], cookTimeLimit: 8,
   },
   {
     id: "night_ramen", name: "야식 라면 (비밀 레시피)", unlockCost: 0, basePrice: 46, baseExp: 20, secret: true,
     desc: "히든 업적으로만 얻는 심야 한정 비밀 레시피",
-    cookMode: "timing", cookIcon: "bowl", cookHint: "새벽 감성 황금 불조절에 멈추세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "새벽 감성 그대로, 황금 불조절에서 멈추기",
     cookSpeed: 0.90, perfectRange: [39, 61], goodRange: [27, 73],
   },
   {
     id: "winter_hotteok", name: "겨울 호떡·붕어빵", unlockCost: 360, basePrice: 38, baseExp: 17,
-    desc: "따끈한 겨울 길거리 간식 콤보 (겨울 주문율↑)",
-    cookMode: "sequence", cookIcon: "fish", cookHint: "3단계 순서를 눌러 따끈하게 구워 내세요!",
+    desc: "겨울이면 주문이 더 들어오는 길거리 간식 콤보",
+    cookMode: "sequence", cookIcon: "fish", cookHint: "3단계를 순서대로 눌러 따끈하게 구워 내요",
     cookSteps: [["mix", "반죽"], ["pudding", "꿀소"], ["fire", "굽기"]], cookTimeLimit: 8,
   },
   {
     id: "energy_drink", name: "에너지드링크", unlockCost: 180, basePrice: 28, baseExp: 13,
     desc: "심야·게이머 손님이 즐겨 찾는 각성 드링크",
-    cookMode: "pour", cookIcon: "bolt", cookHint: "황금 눈금선에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "bolt", cookHint: "황금 눈금선에서 떼면 돼요",
     cookSpeed: 0.60, perfectRange: [70, 84], goodRange: [54, 92],
   },
   {
     id: "iced_americano", name: "아이스 아메리카노", unlockCost: 150, basePrice: 26, baseExp: 12,
-    desc: "낮 시간대 대학생·직장인 필수 시원한 아아",
-    cookMode: "pour", cookIcon: "coffee", cookHint: "얼음 컵 황금 라인에 맞춰 떼세요!",
+    desc: "낮에 대학생·직장인이 꼭 찾는 아아",
+    cookMode: "pour", cookIcon: "coffee", cookHint: "얼음 컵이 황금 라인까지 차면 떼세요",
     cookSpeed: 0.58, perfectRange: [70, 84], goodRange: [54, 92],
   },
   // ── 기간 한정 메뉴 (축 3): 달력 이벤트가 열린 날에만 주문·강화 (tycoon-menu.mjs) ──
@@ -358,28 +358,28 @@ export const RECIPES = [
     id: "summer_bingsu", name: "팥빙수 (여름방학 한정)", unlockCost: 700, basePrice: 58, baseExp: 24,
     limited: { event: "vacation", season: "summer" },
     desc: "방학 맞은 학생들이 줄 서는 여름 한정 빙수",
-    cookMode: "sequence", cookIcon: "sparkle", cookHint: "얼음·팥·토핑 순서대로 톡톡 쌓으세요!",
+    cookMode: "sequence", cookIcon: "sparkle", cookHint: "얼음, 팥, 토핑 순서로 톡톡 쌓아요",
     cookSteps: [["mix", "얼음"], ["pudding", "팥"], ["berry", "토핑"]], cookTimeLimit: 8,
   },
   {
     id: "winter_odeng", name: "어묵탕 (겨울방학 한정)", unlockCost: 640, basePrice: 52, baseExp: 22,
     limited: { event: "vacation", season: "winter" },
     desc: "겨울방학 밤샘 손님 몸 녹이는 뜨끈한 국물",
-    cookMode: "timing", cookIcon: "bowl", cookHint: "국물이 끓어오르는 순간에 멈추세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "국물이 막 끓어오를 때 멈춰요",
     cookSpeed: 0.9, perfectRange: [39, 61], goodRange: [27, 73],
   },
   {
     id: "cheer_chicken", name: "응원 치킨 박스 (대회 시즌 한정)", unlockCost: 980, basePrice: 66, baseExp: 28,
     limited: { event: "esports_season" },
     desc: "대회 중계 보며 나눠 먹는 순살 치킨 박스",
-    cookMode: "timing", cookIcon: "drumstick", cookHint: "바삭하게 튀겨지는 순간에 멈추세요!",
+    cookMode: "timing", cookIcon: "drumstick", cookHint: "바삭하게 튀겨지는 순간을 노려요",
     cookSpeed: 1.05, perfectRange: [40, 60], goodRange: [28, 72],
   },
   {
     id: "cheer_ade", name: "응원 에이드 (대회 시즌 한정)", unlockCost: 560, basePrice: 40, baseExp: 18,
     limited: { event: "esports_season" },
     desc: "팀 컬러로 층층이 따르는 응원 에이드",
-    cookMode: "pour", cookIcon: "tea", cookHint: "두 번째 층 황금 라인에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "tea", cookHint: "두 번째 층이 황금 라인에 오면 떼세요",
     cookSpeed: 0.66, perfectRange: [71, 84], goodRange: [55, 92],
   },
   // ── 계절 한정 메뉴 (매점 확장 ②): 그 계절(7일) 내내. 물냉면·식혜는 축 10 폭염 주간(동네 명소부터)에만 ──
@@ -387,49 +387,49 @@ export const RECIPES = [
     id: "spring_strawberry_latte", name: "딸기라떼 (봄 한정)", unlockCost: 600, basePrice: 44, baseExp: 19,
     limited: { season: "spring", label: "봄" },
     desc: "벚꽃 철에 찾는 분홍빛 딸기 우유",
-    cookMode: "pour", cookIcon: "berry", cookHint: "딸기청 위로 우유를 황금 라인에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "berry", cookHint: "딸기청 위로 우유를 붓다가 황금 라인에서 떼요",
     cookSpeed: 0.62, perfectRange: [71, 84], goodRange: [55, 92],
   },
   {
     id: "spring_egg_sandwich", name: "달걀 샌드위치 (봄 한정)", unlockCost: 620, basePrice: 46, baseExp: 20,
     limited: { season: "spring", label: "봄" },
     desc: "나들이 가방에 넣어 가는 폭신한 에그 샌드",
-    cookMode: "sequence", cookIcon: "plate", cookHint: "빵·달걀·자르기 순서대로 톡톡!",
+    cookMode: "sequence", cookIcon: "plate", cookHint: "빵, 달걀, 자르기 순서로 톡톡",
     cookSteps: [["plate", "식빵"], ["pudding", "달걀"], ["mix", "반 자르기"]], cookTimeLimit: 8,
   },
   {
     id: "summer_bibim_ramen", name: "비빔 컵라면 (여름 한정)", unlockCost: 660, basePrice: 48, baseExp: 21,
     limited: { season: "summer", label: "여름" },
     desc: "찬물에 헹궈 새콤달콤하게 비비는 여름 라면",
-    cookMode: "timing", cookIcon: "bowl", cookHint: "면이 꼬들해지는 순간에 물을 버리세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "면이 꼬들해질 때 물을 버려요",
     cookSpeed: 0.9, perfectRange: [39, 61], goodRange: [27, 73],
   },
   {
     id: "autumn_goguma", name: "군고구마 (가을 한정)", unlockCost: 580, basePrice: 42, baseExp: 18,
     limited: { season: "autumn", label: "가을" },
     desc: "호호 불어 먹는 달달한 군고구마",
-    cookMode: "timing", cookIcon: "fire", cookHint: "껍질이 노릇해지는 순간에 꺼내세요!",
+    cookMode: "timing", cookIcon: "fire", cookHint: "껍질이 노릇해지면 바로 꺼내세요",
     cookSpeed: 0.85, perfectRange: [40, 60], goodRange: [28, 72],
   },
   {
     id: "autumn_hoppang", name: "호빵 (가을 한정)", unlockCost: 560, basePrice: 40, baseExp: 18,
     limited: { season: "autumn", label: "가을" },
     desc: "찜기에서 막 꺼낸 단팥·야채 호빵",
-    cookMode: "timing", cookIcon: "pudding", cookHint: "김이 폴폴 오르는 순간에 꺼내세요!",
+    cookMode: "timing", cookIcon: "pudding", cookHint: "김이 폴폴 오를 때 꺼내요",
     cookSpeed: 0.85, perfectRange: [40, 60], goodRange: [28, 72],
   },
   {
     id: "heat_naengmyeon", name: "물냉면 컵 (폭염 한정)", unlockCost: 760, basePrice: 56, baseExp: 24,
     limited: { event: "heat_week" },
     desc: "살얼음 동동 뜬 육수에 말아 주는 컵 냉면",
-    cookMode: "pour", cookIcon: "ice", cookHint: "살얼음 육수를 황금 라인에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "ice", cookHint: "살얼음 육수가 황금 라인에 닿으면 떼세요",
     cookSpeed: 0.64, perfectRange: [72, 84], goodRange: [56, 92],
   },
   {
     id: "heat_sikhye", name: "식혜 (폭염 한정)", unlockCost: 600, basePrice: 42, baseExp: 19,
     limited: { event: "heat_week" },
     desc: "밥알 동동, 시원하게 들이켜는 살얼음 식혜",
-    cookMode: "pour", cookIcon: "tea", cookHint: "식혜를 황금 라인에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "tea", cookHint: "식혜가 황금 라인까지 차면 떼요",
     cookSpeed: 0.6, perfectRange: [70, 84], goodRange: [54, 92],
   },
   // ── 계절 시즌 한정 메뉴 (축 10-4 · 기존 한정 메뉴와 같은 가격대) ──
@@ -437,28 +437,28 @@ export const RECIPES = [
     id: "exam_toast", name: "합격 기원 토스트 (시험 기간 한정)", unlockCost: 600, basePrice: 48, baseExp: 20,
     limited: { event: "exam_week" },
     desc: "밤샘 공부하는 손님이 찾는 든든한 계란 토스트",
-    cookMode: "timing", cookIcon: "bowl", cookHint: "빵이 노릇해지는 순간에 멈추세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "빵이 노릇해질 때 멈춰 주세요",
     cookSpeed: 0.95, perfectRange: [40, 60], goodRange: [28, 72],
   },
   {
     id: "monsoon_jeon", name: "김치전 (장마 한정)", unlockCost: 680, basePrice: 54, baseExp: 22,
     limited: { event: "monsoon_week" },
     desc: "빗소리 들으며 먹는 바삭한 김치전",
-    cookMode: "timing", cookIcon: "bowl", cookHint: "가장자리가 바삭해지는 순간에 뒤집으세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "가장자리가 바삭해지면 뒤집어요",
     cookSpeed: 1.0, perfectRange: [40, 60], goodRange: [28, 72],
   },
   {
     id: "heat_hwachae", name: "수박 화채 (폭염 한정)", unlockCost: 620, basePrice: 46, baseExp: 20,
     limited: { event: "heat_week" },
     desc: "더위를 한 번에 식히는 얼음 동동 수박 화채",
-    cookMode: "pour", cookIcon: "tea", cookHint: "사이다를 황금 라인까지 따르세요!",
+    cookMode: "pour", cookIcon: "tea", cookHint: "사이다를 황금 라인까지 따라요",
     cookSpeed: 0.64, perfectRange: [70, 84], goodRange: [54, 92],
   },
   {
     id: "yearend_platter", name: "연말 파티 플래터 (연말 한정)", unlockCost: 900, basePrice: 64, baseExp: 28,
     limited: { event: "yearend_week" },
     desc: "모임 손님이 나눠 먹는 한 접시 가득 파티 플래터",
-    cookMode: "sequence", cookIcon: "sparkle", cookHint: "치킨·감자·디저트 순서대로 담으세요!",
+    cookMode: "sequence", cookIcon: "sparkle", cookHint: "치킨, 감자, 디저트 순서로 담아요",
     cookSteps: [["mix", "치킨"], ["pudding", "감자"], ["berry", "디저트"]], cookTimeLimit: 8,
   },
   {
@@ -466,7 +466,7 @@ export const RECIPES = [
     id: "boreum_ogokbap", name: "오곡밥 (대보름 한정)", unlockCost: 0, basePrice: BOREUM.price, baseExp: 24,
     limited: { real: "daeboreum", label: "정월대보름" },
     desc: "다섯 가지 곡식으로 지은 찰진 오곡밥에 나물 한 접시",
-    cookMode: "sequence", cookIcon: "bowl", cookHint: "오곡밥·나물·김 순서대로 담으세요!",
+    cookMode: "sequence", cookIcon: "bowl", cookHint: "오곡밥, 나물, 김 순서로 담으세요",
     cookSteps: [["mix", "오곡밥"], ["berry", "나물"], ["pudding", "김"]], cookTimeLimit: 8,
   },
   {
@@ -474,7 +474,7 @@ export const RECIPES = [
     id: "dongji_patjuk", name: "동지 팥죽 (동지 한정)", unlockCost: 0, basePrice: KDAYS.dongji.price, baseExp: 24,
     limited: { real: "dongji", label: "동지" },
     desc: "새알심 동동 띄운 따끈한 팥죽. 한 그릇 팔 때마다 그날 PC 고장이 조금 줄어요",
-    cookMode: "sequence", cookIcon: "bowl", cookHint: "팥물·새알심·고명 순서대로 담으세요!",
+    cookMode: "sequence", cookIcon: "bowl", cookHint: "팥물, 새알심, 고명 순서로 담아 주세요",
     cookSteps: [["mix", "팥물"], ["pudding", "새알심"], ["berry", "고명"]], cookTimeLimit: 8,
   },
   {
@@ -482,31 +482,31 @@ export const RECIPES = [
     id: "newyear_tteokguk", name: "새해 떡국 (새해 첫 주 한정)", unlockCost: 0, basePrice: NEWYEAR.tteokgukPrice, baseExp: 26,
     limited: { real: "newyear", label: "새해 첫 주" },
     desc: "한 그릇 먹으면 한 살 더 먹는 뽀얀 국물 떡국",
-    cookMode: "sequence", cookIcon: "bowl", cookHint: "육수·떡·고명 순서대로 담으세요!",
+    cookMode: "sequence", cookIcon: "bowl", cookHint: "육수, 떡, 고명 순서로 담아요",
     cookSteps: [["mix", "육수"], ["pudding", "떡"], ["berry", "고명"]], cookTimeLimit: 8,
   },  // ── 숨은 레시피 (매점 확장 ③): 실험실(tycoon-lab.mjs)에서 재료 조합으로 발견. secret 이라 발견 전엔 안 보임 ──
   {
     id: "hidden_jjapaguri", name: "짜파구리 (숨은 레시피)", unlockCost: 0, basePrice: 52, baseExp: 22, secret: true, hidden: true,
     desc: "짜장 라면과 매운 라면을 섞은 전설의 조합",
-    cookMode: "timing", cookIcon: "bowl", cookHint: "두 면이 꼬들해지는 순간에 멈추세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "두 면이 다 꼬들해지는 순간 멈추기",
     cookSpeed: 0.9, perfectRange: [39, 61], goodRange: [27, 73],
   },
   {
     id: "hidden_cheese_bomb", name: "치즈 폭탄 라면 (숨은 레시피)", unlockCost: 0, basePrice: 50, baseExp: 21, secret: true, hidden: true,
     desc: "치즈 두 장이 녹아내리는 꾸덕한 라면",
-    cookMode: "timing", cookIcon: "bowl", cookHint: "치즈가 막 녹는 순간에 멈추세요!",
+    cookMode: "timing", cookIcon: "bowl", cookHint: "치즈가 막 녹을 때 멈춰요",
     cookSpeed: 0.9, perfectRange: [39, 61], goodRange: [27, 73],
   },
   {
     id: "hidden_buldak_coolpis", name: "불닭 쿨피스 세트 (숨은 레시피)", unlockCost: 0, basePrice: 56, baseExp: 24, secret: true, hidden: true,
     desc: "매운 라면에 새콤한 유산균 음료를 곁들인 세트",
-    cookMode: "pour", cookIcon: "tea", cookHint: "유산균 음료를 황금 라인에 맞춰 떼세요!",
+    cookMode: "pour", cookIcon: "tea", cookHint: "유산균 음료가 황금 라인에 닿으면 떼세요",
     cookSpeed: 0.64, perfectRange: [71, 84], goodRange: [55, 92],
   },
   {
     id: "hidden_egg_ramen", name: "계란 라면 정식 (숨은 레시피)", unlockCost: 0, basePrice: 48, baseExp: 20, secret: true, hidden: true,
     desc: "삶은 계란과 김가루를 올린 든든한 한 상",
-    cookMode: "sequence", cookIcon: "bowl", cookHint: "라면·계란·김가루 순서대로 올리세요!",
+    cookMode: "sequence", cookIcon: "bowl", cookHint: "라면, 계란, 김가루 순서로 올려요",
     cookSteps: [["bowl", "라면"], ["pudding", "계란"], ["sparkle", "김가루"]], cookTimeLimit: 8,
   },
 ];
@@ -573,9 +573,9 @@ export function recipeSellPrice(def, lv) {
 export const STAFF_MULTI_MULT = [1.0, 1.5, 2.0];
 
 export const STAFF_TYPES = [
-  { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: BALANCE.hireCost.cat_server, stepCost: BALANCE.hireStepCost.cat_server, maxLv: 3, wage: BALANCE.wage.cat_server, speed: 92, desc: "직접 걸어다니며 손님 주문을 서빙해요!" },
-  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: BALANCE.hireCost.bear_cleaner, stepCost: BALANCE.hireStepCost.bear_cleaner, maxLv: 3, wage: BALANCE.wage.bear_cleaner, speed: 92, desc: "빈 좌석의 쓰레기를 찾아가 반짝 청소해요!" },
-  { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: BALANCE.hireCost.tech_squirrel, stepCost: BALANCE.hireStepCost.tech_squirrel, maxLv: 3, wage: BALANCE.wage.tech_squirrel, speed: 92, desc: "고장난 블루스크린 PC를 빠르게 수리해요!" },
+  { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: BALANCE.hireCost.cat_server, stepCost: BALANCE.hireStepCost.cat_server, maxLv: 3, wage: BALANCE.wage.cat_server, speed: 92, desc: "직접 돌아다니며 주문을 날라요" },
+  { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: BALANCE.hireCost.bear_cleaner, stepCost: BALANCE.hireStepCost.bear_cleaner, maxLv: 3, wage: BALANCE.wage.bear_cleaner, speed: 92, desc: "손님이 떠난 자리를 찾아가 깨끗이 치워요" },
+  { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: BALANCE.hireCost.tech_squirrel, stepCost: BALANCE.hireStepCost.tech_squirrel, maxLv: 3, wage: BALANCE.wage.tech_squirrel, speed: 92, desc: "블루스크린 뜬 PC를 금방 고쳐요" },
   { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: BALANCE.hireCost.dog_manager, stepCost: BALANCE.hireStepCost.dog_manager, maxLv: 3, wage: BALANCE.wage.dog_manager, speed: 88, desc: "동시 손님 +1/Lv · 손님 유입 가속 · 팁 +20%/Lv" },
 ];
 
@@ -609,20 +609,20 @@ export const CUSTOMER_PERSONAS = {
 };
 
 export const TOWN_CHARACTERS = [
-  { id: "town:minji", name: "민지", role: "봄소풍 학생", persona: "budget_student", avatar: "010545", lines: ["오늘 여기 PC 너무 부드러운데요?", "인테리어 진짜 포근해요!"] },
-  { id: "town:ruby", name: "루비", role: "토끼 단골", persona: "pro_gamer", avatar: "300545", lines: ["1인 집중 부스 완전 내 취향~", "하트 러그 위가 제일 포근해!"] },
-  { id: "town:coco", name: "코코", role: "밤샘 게이머", persona: "budget_student", avatar: "7009a3", lines: ["짜계치 냄새 때문에 또 왔어요!", "여기 의자가 진짜 푹신하네"] },
-  { id: "town:mochi", name: "모찌", role: "잠옷 아가씨", persona: "budget_student", avatar: "100350", lines: ["잠옷 입고 와도 편한 동네 PC방~", "고양이 알바생 너무 귀여워요!"] },
-  { id: "town:bambi", name: "밤비", role: "캠핑 마니아", persona: "party_snacker", avatar: "800899", lines: ["따뜻한 커피 한 잔 부탁해요", "5인 길드전 여기서 해야겠어요!"] },
-  { id: "town:jihoon", name: "지훈", role: "펭귄 프로그래머", persona: "pro_gamer", avatar: "942899", lines: ["코딩하다 막혀서 게임하러 왔어요", "모니터 색감이 너무 좋네요!"] },
-  { id: "town:yujin", name: "유진", role: "돌고래 서퍼", persona: "pro_gamer", avatar: "a126d2", lines: ["여름 바캉스 튜브 어때요?", "얼박사 한 잔이면 승급전 각!"] },
-  { id: "town:siwoo", name: "시우", role: "여우 셰프", persona: "party_snacker", avatar: "635b60", lines: ["오픈키친 라면 퀄리티 실화냐!", "6인 아일랜드에서 팟 구해요~"] },
-  { id: "town:taeyang", name: "태양", role: "기린 산타", persona: "party_snacker", avatar: "553fc3", lines: ["사장님 센스가 날마다 좋아지네요!", "VIP 라운지 분위기 최고예요"] },
-  { id: "town:yerin", name: "예린", role: "할로윈 곰돌이", persona: "party_snacker", avatar: "234eb8", lines: ["우리 길드 다 여기로 모이기로 했어요!", "단풍잎/벚꽃 뷰가 너무 예쁘다~"] },
-  { id: "town:haru", name: "하루", role: "강아지 알바생", persona: "budget_student", avatar: "712a40", lines: ["오늘도 컵라면 국물 최고!", "여기 자리 편해서 매일 와요"] },
-  { id: "town:sora", name: "소라", role: "토끼 일러레", persona: "pro_gamer", avatar: "364d34", lines: ["1인석에서 그림 그리다 게임해요!", "복숭아 아이스티 한 잔 리필할래요"] },
-  { id: "town:doyun", name: "도윤", role: "생쥐 복학생", persona: "budget_student", avatar: "401a01", lines: ["시험 기간이라 과제하러 매일 와요", "여기 키보드 타건감이 쫀득하네요"] },
-  { id: "town:seoa", name: "서아", role: "고양이 스트리머", persona: "party_snacker", avatar: "125d27", lines: ["오늘 방송 텐션 미쳤다!", "아일랜드 구역 모니터 색감 찰떡이에요"] },
+  { id: "town:minji", name: "민지", role: "봄소풍 학생", persona: "budget_student", avatar: "010545", lines: ["오늘 PC 왜 이렇게 잘 돌아가요?", "여기 인테리어 진짜 아늑하다"] },
+  { id: "town:ruby", name: "루비", role: "토끼 단골", persona: "pro_gamer", avatar: "300545", lines: ["1인 집중 부스 완전 내 취향~", "하트 러그 자리가 젤 좋아"] },
+  { id: "town:coco", name: "코코", role: "밤샘 게이머", persona: "budget_student", avatar: "7009a3", lines: ["짜계치 냄새 땜에 또 옴", "여기 의자가 진짜 푹신하네"] },
+  { id: "town:mochi", name: "모찌", role: "잠옷 아가씨", persona: "budget_student", avatar: "100350", lines: ["잠옷 입고 와도 편한 동네 PC방~", "고양이 알바 너무 귀엽잖아"] },
+  { id: "town:bambi", name: "밤비", role: "캠핑 마니아", persona: "party_snacker", avatar: "800899", lines: ["사장님, 따뜻한 커피 하나요", "길드전은 여기서 해야겠다"] },
+  { id: "town:jihoon", name: "지훈", role: "펭귄 프로그래머", persona: "pro_gamer", avatar: "942899", lines: ["코딩 막혀서 머리 식히러 왔어요", "모니터 색감 미쳤네"] },
+  { id: "town:yujin", name: "유진", role: "돌고래 서퍼", persona: "pro_gamer", avatar: "a126d2", lines: ["바캉스는 무슨, PC방이 최고지", "얼박사 한 잔이면 승급전 각!"] },
+  { id: "town:siwoo", name: "시우", role: "여우 셰프", persona: "party_snacker", avatar: "635b60", lines: ["여기 라면 퀄리티 실화냐", "아일랜드석에서 팟 구함~"] },
+  { id: "town:taeyang", name: "태양", role: "기린 산타", persona: "party_snacker", avatar: "553fc3", lines: ["올 때마다 가게가 좋아지네요", "VIP 라운지 분위기 장난 아니다"] },
+  { id: "town:yerin", name: "예린", role: "할로윈 곰돌이", persona: "party_snacker", avatar: "234eb8", lines: ["우리 길드 정모 여기서 하기로 함", "창밖 풍경 너무 예쁘다~"] },
+  { id: "town:haru", name: "하루", role: "강아지 알바생", persona: "budget_student", avatar: "712a40", lines: ["컵라면은 역시 여기 국물이지", "여기 자리 편해서 매일 와요"] },
+  { id: "town:sora", name: "소라", role: "토끼 일러레", persona: "pro_gamer", avatar: "364d34", lines: ["그림 그리다가 한 판만 하려고요", "아이스티 한 잔 더요"] },
+  { id: "town:doyun", name: "도윤", role: "생쥐 복학생", persona: "budget_student", avatar: "401a01", lines: ["시험 기간인데… 과제만 하고 갈 거예요", "여기 키보드 타건감이 쫀득하네요"] },
+  { id: "town:seoa", name: "서아", role: "고양이 스트리머", persona: "party_snacker", avatar: "125d27", lines: ["오늘 방송 텐션 미쳤다!", "아일랜드석 모니터 방송용으로 딱이네"] },
 ];
 /** 단골·방문자까지 포함해 id 로 주민을 찾는다 (예고형 방문자는 평소 손님 풀에는 없다) */
 export function townCharacter(id) {
@@ -1234,7 +1234,7 @@ export function serviceZonePcs(state, zoneId) {
   state.gold -= cost;
   recordOutsideCash(state, "장비 정비", -cost);
   resetWear(state, zoneId);
-  award(state, { hearts: 2, exp: 10, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `${zone.name} 장비 정비 완료`, icon: "wrench", sound: "coin" });
+  award(state, { hearts: 2, exp: 10, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `${zone.name} 장비를 손봤어요`, icon: "wrench", sound: "coin" });
   return { ok: true, cost };
 }
 
@@ -1569,7 +1569,7 @@ export function claimQuest(state, questId) {
   if (!q || !def || q.claimed || def.kind !== "count") return { ok: false };
   if ((def.read(state.ledger) || 0) < (q.goal ?? def.goal)) return { ok: false };
   q.claimed = true;
-  award(state, { gold: def.gold, hearts: def.hearts, exp: def.exp, inc: "quest", x: 160, y: 120, text: `미션 완료! +${def.gold}G`, icon: "quest", sound: "level" });
+  award(state, { gold: def.gold, hearts: def.hearts, exp: def.exp, inc: "quest", x: 160, y: 120, text: `미션 달성 +${def.gold}G`, icon: "quest", sound: "level" });
   return { ok: true };
 }
 
@@ -1577,7 +1577,7 @@ export function claimQuest(state, questId) {
 export function claimWeeklyQuest(state, id) {
   const r = takeWeekly(state, id);
   if (!r) return { ok: false };
-  award(state, { gold: r.gold, hearts: r.hearts, exp: r.exp, inc: "quest", x: 160, y: 120, toast: `주간 미션 완료! ${r.title} +${r.gold}G`, text: `주간 미션 +${r.gold}G`, icon: "quest", sound: "level" });
+  award(state, { gold: r.gold, hearts: r.hearts, exp: r.exp, inc: "quest", x: 160, y: 120, toast: `주간 미션 달성 · ${r.title} +${r.gold}G`, text: `주간 미션 +${r.gold}G`, icon: "quest", sound: "level" });
   return { ok: true, ...r };
 }
 
@@ -1602,7 +1602,7 @@ export function talkToNpc(state, townId) {
   if (f.talkedDay < state.day) {
     f.talkedDay = state.day;
     f.hearts = Math.min(5, f.hearts + 1);
-    award(state, { hearts: 4, exp: 14, x: state.boss.x, y: state.boss.y - 24, text: "친밀도 UP!", icon: "heart", sound: "heart", fx: "heart" });
+    award(state, { hearts: 4, exp: 14, x: state.boss.x, y: state.boss.y - 24, text: "더 친해졌어요", icon: "heart", sound: "heart", fx: "heart" });
     evaluateAchievements(state);
     return { ok: true, firstToday: true, hearts: f.hearts };
   }
@@ -1724,7 +1724,7 @@ export function buyAutoKiosk(state) {
     exp: 35,
     x: KIOSK_POINT.x,
     y: KIOSK_POINT.y - 24,
-    text: "무인 키오스크 설치! (자동 정산 ON)",
+    text: "무인 키오스크를 들였어요. 이제 계산은 알아서 돼요",
     icon: "star",
     sound: "level",
     fx: "unlock",
@@ -2705,7 +2705,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     const esc = noiseEscalation(state, { gameMin: state.noiseAcc, noise, apply: true });
     if (esc.targets.length) {
       state.ledger.noiseEscalations = (state.ledger.noiseEscalations || 0) + 1;
-      addEvent(state, { kind: "level", icon: "warn", x: WORLD_W / 2, y: 200, text: "소음 민원이 옆 구역까지 번졌어요!", sound: "tap" });
+      addEvent(state, { kind: "level", icon: "warn", x: WORLD_W / 2, y: 200, text: "소음 민원이 옆 구역까지 번졌어요", sound: "tap" });
     }
     state.noiseAcc = 0;
   }
@@ -3219,7 +3219,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
     const f = tax.filed;
     award(state, { toast: f.paid + f.fee + f.penalty > 0 ? `세금 자동 신고 완료 · −${f.paid + f.fee + f.penalty}G${f.penalty ? " (가산세 포함)" : ""}` : "세금 자동 신고 완료 · 낼 세금 없음", icon: "stats" });
   }
-  if (tax.billed) award(state, { toast: `${taxSeasonName(tax.billed)} 세금 정산서가 왔어요 · 3일 안에 신고 (경영 탭)`, icon: "stats" });
+  if (tax.billed) award(state, { toast: `${taxSeasonName(tax.billed)} 세금 정산서가 왔어요. 3일 안에 경영 탭에서 신고하세요`, icon: "stats" });
   state.quests = rollQuests(state.level, state.day, summary, questFeatures(state));
   // 주가 바뀌면 달성하고 못 받은 주간 미션 보상을 지급하고 새 주 미션을 뽑는다
   const weekly = weeklyRollover(state);

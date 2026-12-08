@@ -28,7 +28,7 @@ export const FLOOR2_FACILITIES = [
     accent: "#f4c2d7",
     floorColor: "#fdeef4",
     rect: { x: 40, y: 74, w: 320, h: 176 },
-    desc: "알록달록 파스텔 캡슐 뽑기 머신 (인기도 보너스 + 꾸준한 동전 수익)",
+    desc: "알록달록 파스텔 캡슐 뽑기 머신. 인기도도 오르고 동전이 꾸준히 쌓여요",
   },
   {
     id: "claw",
@@ -58,7 +58,7 @@ export const FLOOR2_FACILITIES = [
     accent: "#ffe082",
     floorColor: "#fdf6df",
     rect: { x: 40, y: 296, w: 320, h: 176 },
-    desc: "추억의 리듬·격투 오락기 라인업 (높은 회전율 & 수익)",
+    desc: "추억의 리듬·격투 오락기. 회전이 빨라 수익이 좋아요",
   },
   {
     id: "karaoke",
@@ -73,7 +73,7 @@ export const FLOOR2_FACILITIES = [
     accent: "#e2d6f5",
     floorColor: "#f2ecfa",
     rect: { x: 440, y: 296, w: 320, h: 176 },
-    desc: "2층 최고 수익! 반짝이는 미러볼 코인노래방 부스",
+    desc: "미러볼이 도는 코인노래방 부스. 2층에서 제일 잘 벌어요",
   },
 ];
 
