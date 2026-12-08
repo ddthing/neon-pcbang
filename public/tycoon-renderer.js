@@ -954,9 +954,11 @@ const FLOOR_LOOK = {
   oak_wide: { planks: ["#EAD9C3", "#E7D5BE", "#ECDCC7", "#E5D2BA"], grout: "#CDB698" },
   greige_tile: { a: "#DED8D0", b: "#DBD5CD", grout: "#CBC4BB" },
   wood: { planks: ["#E9C9A4", "#E2BD95", "#EDD2B0", "#DDB58C"], grout: "#BC9470" },
-  herringbone: { slats: ["#D9AE84", "#E4BE96", "#CFA176"], grout: "#B48B66" },
+  // 12-08: 어둡고 네모 무늬로 읽히던 것 → 밝은 꿀색, 열마다 방향이 바뀌는 V자 줄
+  herringbone: { slats: ["#E9C9A0", "#E3BE91", "#EDD2AE"], grout: "#CDA77F" },
   terrazzo: { a: "#F4F0EA", b: "#F1ECE5", grout: "#DCD3C9", chips: ["#E8A7B5", "#9CC4E2", "#B9DDC6", "#F2D48A", "#C9B8E8"] },
-  marble: { slabs: ["#FBFAF8", "#F4F1EE", "#F8F3F2"], grout: "#D8D2D6", vein: "#D6CEDB" },
+  // 12-08: 무료 흰 타일과 구분이 안 되던 것 → 웜 화이트 판 + 또렷한 결 + 금색 줄눈(판 이음매)
+  marble: { slabs: ["#FBF7F3", "#F5EEEB", "#F9F2EF"], grout: "#DCC28A", vein: "#D3C6D5", vein2: "#E6DCE5" },
   // 프리미엄 (축 13): 색이 아니라 입체·조명 반응이 다르다
   rgb_tile: { a: "#6E6788", b: "#686182", grout: "#4F4966", hi: "#7F7899", led: ["#8FE6F2", "#F6A6D6"], ledDay: "#A49CC6" },
   checker_plate: { slabs: ["#D3CDC5", "#CBC5BD", "#D8D2CB"], grout: "#ABA59D", speck: ["#B8B1A9", "#E4DFD8"], rivet: "#9C9790" },
@@ -976,9 +978,16 @@ const fhash = (a, b, c = 0) => (((a * 73856093) ^ (b * 19349663) ^ (c * 83492791
 function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
   const cx = x0 + w / 2, cz = z0 + h / 2;
   switch (style) {
-    case "carpet":
-      b.add("plane", "std", P.a, cx, y, cz, w + 0.002, 1, h + 0.002);
+    case "carpet": {
+      // 카펫 타일: 칸마다 결 방향이 달라 음영이 번갈아 보이고(바둑판으로 돌려 까는 카펫 타일), 고운 보풀 점 3개
+      b.add("plane", "std", (i + j) % 2 ? mixHex(P.a, "#6B5560", 0.06) : P.a, cx, y, cz, w + 0.002, 1, h + 0.002);
+      const fleck = mixHex(P.a, "#6B5560", 0.16);
+      for (let k = 0; k < 3; k++) {
+        const hsh = fhash(i, j, k + 11);
+        b.add("plane", "std", fleck, x0 + w * (0.12 + ((hsh % 64) / 64) * 0.76), y + 0.001, z0 + h * (0.12 + (((hsh >> 6) % 64) / 64) * 0.76), 0.05, 1, 0.05);
+      }
       return;
+    }
     case "wood":
     case "oak_wide": {
       // 반 칸 폭 널빤지 두 줄 · 줄마다 이음매를 한 칸씩 엇갈린다
@@ -994,7 +1003,7 @@ function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
     case "herringbone":
       for (let a = 0; a < 2; a++) {
         for (let c = 0; c < 2; c++) {
-          const ry = ((a + c + i + j) % 2 ? 1 : -1) * Math.PI / 4;
+          const ry = ((a + i * 2) % 2 ? 1 : -1) * Math.PI / 4; // 열(반 칸)마다 방향이 바뀌어 위아래로 V자 줄이 생긴다
           b.add("plane", "std", P.slats[fhash(i, j, a * 2 + c) % 3], x0 + w * (a + 0.5) / 2, y, z0 + h * (c + 0.5) / 2, 0.6 * Math.min(1, w * 1.2), 1, 0.19, ry);
         }
       }
@@ -1016,7 +1025,12 @@ function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
       const gz0 = j % 2 === 0 ? 0.012 : 0, gz1 = j % 2 === 1 ? 0.012 : 0;
       b.add("plane", "std", P.slabs[fhash(i >> 1, j >> 1) % 3], x0 + gx0 + (w - gx0 - gx1) / 2, y, z0 + gz0 + (h - gz0 - gz1) / 2, w - gx0 - gx1, 1, h - gz0 - gz1);
       const v = fhash(i, j, 7);
-      if (P.vein && v % 3 === 0) b.add("plane", "std", P.vein, cx, y + 0.001, cz, 0.035, 1, 0.85 * Math.min(w, h), (v % 6) * Math.PI / 6);
+      if (P.vein2) {
+        // 대리석: 판(2×2칸)마다 같은 방향으로 흐르는 굵은 결 + 칸마다 가는 결
+        const slabA = (fhash(i >> 1, j >> 1, 5) % 4) * 0.35 + 0.5;
+        if (v % 3 === 0) b.add("plane", "std", P.vein, cx, y + 0.001, cz, 0.04, 1, 1.35 * Math.min(w, h), slabA);
+        else if (v % 3 === 1) b.add("plane", "std", P.vein2, cx, y + 0.0012, cz, 0.025, 1, 1.2 * Math.min(w, h), slabA + 0.25);
+      } else if (P.vein && v % 3 === 0) b.add("plane", "std", P.vein, cx, y + 0.001, cz, 0.035, 1, 0.85 * Math.min(w, h), (v % 6) * Math.PI / 6);
       return;
     }
     case "rgb_tile": {
@@ -1055,7 +1069,7 @@ function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
 /** 벽지: 윗벽 색 · 웨인스코팅(하부 패널) · 줄눈 · 무늬 */
 const WALL_LOOK = {
   plain: { wall: "#F5F3F0", wain: "#EDEAE6", seam: "#E0DBD5" },
-  pastel: { wall: PALETTE.wall, wain: "#F1E6F0", seam: "#E6D6E8" },
+  pastel: { wall: "#F0E8F6", wain: "#F1E1EC", seam: "#E2D2E6" }, // 「라벤더 페인트」인데 크림색이던 것 → 연보라 (12-08)
   greige: { wall: "#E9E4DD", wain: "#E2DCD4", seam: "#D7D0C7" },
   white_wood: { wall: "#F7F5F1", wain: "#F7F5F1", seam: "#F7F5F1" },
   microcement: { wall: "#DDD9D3", wain: "#D4CFC8", seam: "#C8C2BA" },
