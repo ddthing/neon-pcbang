@@ -56,7 +56,7 @@ function draw() {
   $("#err").textContent = err;
   $("#err").hidden = !err;
   const def = items.find((x) => x.id === current);
-  $("#meta").textContent = `${def.name} · ${def.id} · ${def.id === "pc_seat" ? "책상 2×1.5칸 + 앞쪽 의자" : /^(snack|build|lounge|f2|wall|shop)_/.test(def.id) ? "매장 고정 소품" : `바닥 ${def.w}×${def.h}칸`}`;
+  $("#meta").textContent = `${def.name} · ${def.id} · ${def.id === "pc_seat" ? "책상 2×1.5칸 + 앞쪽 의자" : /^town_/.test(def.id) ? "매장 둘레 배경 건물" : /^(snack|build|lounge|f2|wall|shop)_/.test(def.id) ? "매장 고정 소품" : `바닥 ${def.w}×${def.h}칸`}`;
   for (const el of document.querySelectorAll("#list button")) {
     el.setAttribute("aria-pressed", String(el.dataset.id === current));
     el.classList.toggle("has-new", typeof models[el.dataset.id] === "function");

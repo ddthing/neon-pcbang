@@ -109,7 +109,7 @@ test("3D renderer: street layout — no building sits on a road, sidewalk, alley
   assert.ok(Math.abs((STREET.rival.x0 + STREET.rival.x1) / 2 - Number(m[1])) < 1e-9);
   assert.ok(Math.abs((STREET.rival.z0 + STREET.rival.z1) / 2 - Number(m[2])) < 1e-9);
   // 이웃 건물은 STREET.lots 로만 그린다 (손으로 넣은 좌표 상자 금지)
-  assert.match(src, /for \(const s of STREET\.lots\) streetShop\(b, y0, night, s\)/);
+  assert.match(src, /for \(const s of STREET\.lots\) drawTownLot\(b, s, y0, night\)/);
   assert.ok(!/const blocks = \[/.test(src));
   assert.ok(new Set(STREET.lots.map((l) => l.kind)).size >= 6, "neighbours are different kinds of shops");
 });

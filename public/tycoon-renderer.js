@@ -1128,18 +1128,18 @@ export const STREET = Object.freeze({
     { id: "cafe", kind: "cafe", x0: -38, x1: -30, z0: -17, z1: -1.5, face: "+x", h: 4.6, floors: 2, wall: "#EBD7F2" },
     { id: "academy", kind: "academy", x0: -38, x1: -30, z0: 0, z1: 16, face: "+x", h: 6, floors: 3, wall: "#D2EEDF" },
     // 두 번째 줄: 상가 뒤 주택가 (모바일 세로 화면 위쪽이 빈 잔디로 남지 않게)
-    { id: "apt1", kind: "apt", x0: -26, x1: -6, z0: -39, z1: -29, face: "+z", h: 8, floors: 4, wall: "#F3E3EC" },
-    { id: "apt2", kind: "apt", x0: -4, x1: 11, z0: -39, z1: -29, face: "+z", h: 6.6, floors: 3, wall: "#E4EAF6" },
-    { id: "apt3", kind: "apt", x0: 13, x1: 25.5, z0: -39, z1: -29, face: "+z", h: 7.4, floors: 4, wall: "#EEF0DC" },
-    { id: "apt4", kind: "apt", x0: -50, x1: -40, z0: -14, z1: 12, face: "+x", h: 7.6, floors: 4, wall: "#F6E6D6" },
-    { id: "apt5", kind: "apt", x0: -50, x1: -40, z0: -39, z1: -16, face: "+x", h: 6.4, floors: 3, wall: "#E6DDF3" },
+    { id: "apt1", kind: "bathhouse", x0: -26, x1: -6, z0: -39, z1: -29, face: "+z", h: 6, floors: 3, wall: "#F3E3EC" },
+    { id: "apt2", kind: "villa", x0: -4, x1: 11, z0: -39, z1: -29, face: "+z", h: 6.6, floors: 3, wall: "#E4EAF6" },
+    { id: "apt3", kind: "rooftop", x0: 13, x1: 25.5, z0: -39, z1: -29, face: "+z", h: 7.4, floors: 4, wall: "#EEF0DC" },
+    { id: "apt4", kind: "villa", x0: -50, x1: -40, z0: -14, z1: 12, face: "+x", h: 7.6, floors: 4, wall: "#F6E6D6" },
+    { id: "apt5", kind: "brick", x0: -50, x1: -40, z0: -39, z1: -16, face: "+x", h: 6.4, floors: 3, wall: "#E6DDF3" },
     // 길 건너 동네: 경쟁 PC방 양옆 주택 + 뒤쪽 주택가 (예전엔 빈 잔디밭이었다). 차도·경쟁점을 가리지 않게 낮게 짓는다
     { id: "farHouse1", kind: "house", x0: -25, x1: -16.5, z0: 34.5, z1: 41, face: "+z", h: 4.2, floors: 2, wall: "#FBE7C9" },
-    { id: "farHouse2", kind: "house", x0: -38, x1: -28.5, z0: 34.5, z1: 41, face: "+z", h: 4.4, floors: 2, wall: "#DDEBF7" },
+    { id: "farHouse2", kind: "brick", x0: -38, x1: -28.5, z0: 34.5, z1: 41, face: "+z", h: 4.4, floors: 2, wall: "#DDEBF7" },
     { id: "farHouse3", kind: "house", x0: -27, x1: -17.5, z0: 44.5, z1: 51, face: "+z", h: 4.4, floors: 2, wall: "#F3E3EC" },
-    { id: "farApt1", kind: "apt", x0: -22, x1: -8, z0: 56.5, z1: 64, face: "+z", h: 5.6, floors: 3, wall: "#E6DDF3" },
-    { id: "farHouse4", kind: "house", x0: -5, x1: 4, z0: 56.5, z1: 63, face: "+z", h: 4.2, floors: 2, wall: "#D2EEDF" },
-    { id: "farApt2", kind: "apt", x0: 8.5, x1: 22.5, z0: 44.5, z1: 52, face: "+z", h: 5.4, floors: 3, wall: "#FBDCCB" },
+    { id: "farApt1", kind: "post", x0: -22, x1: -8, z0: 56.5, z1: 64, face: "+z", h: 4.4, floors: 2, wall: "#E6DDF3" },
+    { id: "farHouse4", kind: "hanok", x0: -5, x1: 4, z0: 56.5, z1: 63, face: "+z", h: 3.2, floors: 1, wall: "#D2EEDF" },
+    { id: "farApt2", kind: "rooftop", x0: 8.5, x1: 22.5, z0: 44.5, z1: 52, face: "+z", h: 5.4, floors: 3, wall: "#FBDCCB" },
   ],
   rival: { x0: -13.5, x1: 4.7, z0: 33, z1: 50.8 }, // 길 건너 경쟁 PC방 대지 (Lv.3 최대 크기 17.4 × 17.2 + 여유)
 });
@@ -2390,7 +2390,8 @@ function streetShop(b, y0, night, s) {
     : b.add(geo, mat, hex, s.x1 + v, y0 + y, cz - u, su, sy, sv, Math.PI / 2));
   const look = SHOP_LOOK[s.kind] || SHOP_LOOK.house;
   const h = s.h;
-  const lit = (i) => night && (i * 7 + Math.round(cx + cz)) % 3 !== 0;
+  const seed = s.seed ?? Math.round(cx + cz);
+  const lit = (i) => night && (i * 7 + seed) % 3 !== 0;
   // 몸체 · 처마 몰딩 · 바닥 띠
   add("box", "std", s.wall, 0, h / 2, -D / 2, W, h, D);
   add("box", "std", PALETTE.cream, 0, h + 0.09, -D / 2, W + 0.34, 0.18, D + 0.34);
@@ -2466,7 +2467,7 @@ function streetShop(b, y0, night, s) {
     }
   }
   // 카메라에 보이는 옆면 창 (+z 정면은 +x 옆면, +x 정면은 +z 옆면)
-  const sideU = fz ? W / 2 + 0.02 : -W / 2 - 0.02;
+  const sideU = s.side ? s.side * (W / 2 + 0.02) : fz ? W / 2 + 0.02 : -W / 2 - 0.02;
   for (let f = 0; f < (s.floors || 1); f++) {
     const wy = f === 0 ? 1.3 : 3.3 + (f - 0.5) * ((h - 3.3) / Math.max(1, (s.floors || 1) - 1));
     for (let v = -1.5; v > -D + 1; v -= 2.6) {
@@ -2514,6 +2515,25 @@ function streetShop(b, y0, night, s) {
     add("cyl", "std", PALETTE.white, -W * 0.3, h + 0.66, -D + 1.6, 0.95, 0.95, 0.95);
     add("cone", "std", look.trim, -W * 0.3, h + 1.24, -D + 1.6, 1.04, 0.24, 1.04);
   }
+}
+
+/** 이웃 건물 기본 모델 (15차 제미나이 의뢰 대상): 로컬 원점 = 대지 가운데, 정면 = +Z. 옛 streetShop 을 그대로 부른다 */
+function townLegacyModel(kind) {
+  return (b, cx, cz, w, d, M, P, K, season, o = {}) => streetShop(b, 0, !!o.night, {
+    id: o.id || kind, kind: TOWN_LEGACY_KIND[kind] || kind, face: "+z", side: o.side || 1, seed: o.seed,
+    x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2, h: o.h || 4.6, floors: o.floors || 2, wall: o.wall || "#F3E3EC",
+  });
+}
+// 새 건물 종류가 제미나이 모델을 받기 전까지 빌려 쓰는 옛 업종 틀
+const TOWN_LEGACY_KIND = { bathhouse: "apt", villa: "apt", rooftop: "apt", officetel: "apt", brick: "house", hanok: "house", post: "apt" };
+/** 이웃 건물 한 채: 대지(STREET.lots) 가운데에 놓고 +x 정면이면 90° 돌린다 */
+function drawTownLot(b, s, y0, night) {
+  const fz = s.face === "+z";
+  const W = fz ? s.x1 - s.x0 : s.z1 - s.z0, D = fz ? s.z1 - s.z0 : s.x1 - s.x0;
+  compose(_root, (s.x0 + s.x1) / 2, y0, (s.z0 + s.z1) / 2, 1, 1, 1, fz ? 0 : Math.PI / 2);
+  b.parent = _root;
+  fixtureFn(`town_${s.kind}`)(b, 0, 0, W, D, "std", "plush", FURNITURE_KIT, 0, { id: s.id, h: s.h, floors: s.floors, wall: s.wall, night, side: fz ? 1 : -1, seed: Math.round((s.x0 + s.x1) / 2 + (s.z0 + s.z1) / 2) });
+  b.parent = null;
 }
 
 function trafficCone(b, x, z) {
@@ -3280,6 +3300,20 @@ const FIXTURE_MODELS = {
   f2_karaoke: { fn: f2KaraokeModel, w: 2.2, d: 1.8 },
   f2_backdrop: { fn: f2BackdropModel, w: 19.8, d: 0.6 },
   f2_sign: { fn: f2SignModel, w: 2.4, d: 0.16 },
+  // 15차: 매장 둘레 이웃 건물 (w·d 는 대표 대지 크기, 게임은 대지마다 실제 크기를 넘긴다)
+  town_flower: { fn: townLegacyModel("flower"), w: 12, d: 8.5 },
+  town_mart: { fn: townLegacyModel("mart"), w: 12.5, d: 8.5 },
+  town_snack: { fn: townLegacyModel("snack"), w: 10.5, d: 8.5 },
+  town_laundry: { fn: townLegacyModel("laundry"), w: 10.5, d: 8.5 },
+  town_cafe: { fn: townLegacyModel("cafe"), w: 15.5, d: 8 },
+  town_academy: { fn: townLegacyModel("academy"), w: 16, d: 8 },
+  town_house: { fn: townLegacyModel("house"), w: 8.5, d: 6.5 },
+  town_bathhouse: { fn: townLegacyModel("bathhouse"), w: 20, d: 10 },
+  town_villa: { fn: townLegacyModel("villa"), w: 15, d: 10 },
+  town_rooftop: { fn: townLegacyModel("rooftop"), w: 12.5, d: 10 },
+  town_brick: { fn: townLegacyModel("brick"), w: 23, d: 10 },
+  town_post: { fn: townLegacyModel("post"), w: 14, d: 7.5 },
+  town_hanok: { fn: townLegacyModel("hanok"), w: 9, d: 6.5 },
   wall_frame: { fn: wallFrameModel, w: 1.3, d: 0.3 },
   wall_trophy: { fn: wallTrophyModel, w: 2.0, d: 0.5 },
   wall_clock: { fn: wallClockModel, w: 0.84, d: 0.3 },
@@ -3311,6 +3345,11 @@ function f2PreviewOptions(itemId) {
 }
 
 /** 작업대용: 벽 장식은 게임 속 대표 값으로 (액자 = 뒷벽 두 번째 액자, 계단 = 1층에서 2층으로) */
+/** 작업대용: 이웃 건물은 그 종류의 첫 대지 값으로 (낮, 옆면은 +X) */
+function townPreviewOptions(itemId) {
+  const s = STREET.lots.find((l) => `town_${l.kind}` === itemId);
+  return s ? { id: s.id, h: s.h, floors: s.floors, wall: s.wall, night: false, side: 1, seed: 0 } : { night: false, side: 1, seed: 0 };
+}
 const WALL_PREVIEW_OPTS = {
   wall_frame: { h: 1.6, bg: PALETTE.butter, accent: PALETTE.lavender, glow: false },
   shop_stairs: { toFloor: 2 },
@@ -3353,7 +3392,19 @@ export const PREVIEW_FIXTURES = Object.freeze({
   shop_entrance: Object.freeze({ id: "shop_entrance", name: "가게 입구 아치", w: 7, h: 2, desc: "앞벽 출입문 아치·매트·화분" }),
   shop_pc_sign: Object.freeze({ id: "shop_pc_sign", name: "입구 옆 돌출형 PC 간판", w: 1, h: 2, desc: "길에서 「PC방」으로 읽히는 세로 간판" }),
   shop_stairs: Object.freeze({ id: "shop_stairs", name: "층 계단", w: 3, h: 2, desc: "1층과 2·3층을 잇는 계단" }),
-  shop_fusebox: Object.freeze({ id: "shop_fusebox", name: "뒷벽 배전반", w: 1, h: 1, desc: "정전 때 사장님이 가서 고치는 곳" }),
+  shop_fusebox: Object.freeze({ id: "shop_fusebox", name: "뒷벽 배전반", w: 1, h: 1, desc: "정전 때 사장님이 가서 고치는 곳" }),  town_flower: Object.freeze({ id: "town_flower", name: "이웃 건물 — 꽃집 (1층 가게 + 2층 주택)", w: 12, h: 8, desc: "매장 둘레 배경 건물" }),
+  town_mart: Object.freeze({ id: "town_mart", name: "이웃 건물 — 동네 편의점", w: 12, h: 8, desc: "매장 둘레 배경 건물" }),
+  town_snack: Object.freeze({ id: "town_snack", name: "이웃 건물 — 골목 분식집", w: 10, h: 8, desc: "매장 둘레 배경 건물" }),
+  town_laundry: Object.freeze({ id: "town_laundry", name: "이웃 건물 — 세탁소 (3층 건물)", w: 10, h: 8, desc: "매장 둘레 배경 건물" }),
+  town_cafe: Object.freeze({ id: "town_cafe", name: "이웃 건물 — 동네 카페", w: 16, h: 8, desc: "매장 둘레 배경 건물" }),
+  town_academy: Object.freeze({ id: "town_academy", name: "이웃 건물 — 학원 건물", w: 16, h: 8, desc: "매장 둘레 배경 건물" }),
+  town_house: Object.freeze({ id: "town_house", name: "이웃 건물 — 2층 단독주택", w: 8, h: 6, desc: "매장 둘레 배경 건물" }),
+  town_bathhouse: Object.freeze({ id: "town_bathhouse", name: "이웃 건물 — 동네 목욕탕", w: 20, h: 10, desc: "매장 둘레 배경 건물" }),
+  town_villa: Object.freeze({ id: "town_villa", name: "이웃 건물 — 필로티 빌라", w: 15, h: 10, desc: "매장 둘레 배경 건물" }),
+  town_rooftop: Object.freeze({ id: "town_rooftop", name: "이웃 건물 — 옥탑방 다세대", w: 12, h: 10, desc: "매장 둘레 배경 건물" }),
+  town_brick: Object.freeze({ id: "town_brick", name: "이웃 건물 — 붉은 벽돌 다가구", w: 23, h: 10, desc: "매장 둘레 배경 건물" }),
+  town_post: Object.freeze({ id: "town_post", name: "이웃 건물 — 우체국", w: 14, h: 8, desc: "매장 둘레 배경 건물" }),
+  town_hanok: Object.freeze({ id: "town_hanok", name: "이웃 건물 — 한옥 단층집", w: 9, h: 6, desc: "매장 둘레 배경 건물" }),
 });
 let FIXTURE_PREVIEW_OPTS = { tier: 1 };
 export function setFixturePreviewOptions(o) { FIXTURE_PREVIEW_OPTS = { ...(o || {}) }; }
@@ -3381,7 +3432,7 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   const P = mat === "std" ? "plush" : mat;
   const F = FIXTURE_MODELS[itemId];
   if (F) {
-    const o = itemId === "pc_seat" ? { ...PREVIEW_SEAT_DEFAULTS, ...FIXTURE_PREVIEW_OPTS } : itemId === "build_fence" ? { i: 0, end: true } : itemId.startsWith("f2_") ? f2PreviewOptions(itemId) : WALL_PREVIEW_OPTS[itemId] || { phase: "day" };
+    const o = itemId === "pc_seat" ? { ...PREVIEW_SEAT_DEFAULTS, ...FIXTURE_PREVIEW_OPTS } : itemId === "build_fence" ? { i: 0, end: true } : itemId.startsWith("f2_") ? f2PreviewOptions(itemId) : itemId.startsWith("town_") ? townPreviewOptions(itemId) : WALL_PREVIEW_OPTS[itemId] || { phase: "day" };
     fixtureFn(itemId)(b, cx, cz + (F.dz || 0), F.w, F.d, M, P, FURNITURE_KIT, seasonIdx, o);
     return;
   }
@@ -4209,6 +4260,7 @@ export function createChibiPreview(canvas) {
 }
 
 const FURNITURE_HEIGHT = {
+  town_flower: 5, town_mart: 4, town_snack: 5, town_laundry: 6, town_cafe: 5, town_academy: 6.4, town_house: 5, town_bathhouse: 7, town_villa: 7, town_rooftop: 7.5, town_brick: 6.8, town_post: 4.8, town_hanok: 3.6,
   pc_seat: 1.55, snack_pickup: 1.45, snack_pos: 2.85, snack_cookline: 1.45, snack_backbench: 1.9, snack_fridge: 1.95,
   snack_shelf: 1.5, snack_microwave: 1.56, snack_water: 2.0, snack_sign: 1.1, snack_return: 1.9, snack_bar: 1.3, snack_table: 1.15,
   build_crate: 0.62, build_cone: 0.67, build_fence: 0.9, lounge_sofa: 0.9, lounge_table: 0.6,
@@ -4289,11 +4341,14 @@ export function createFurniturePreview(canvas) {
           b.end();
         } else {
           const span = Math.max(def.w, def.h, itemH * 0.94);
-          const half = Math.max(0.68, span * (isFlat ? 0.52 : 0.54));
+          const half = Math.max(0.68, span * (isFlat ? 0.52 : span > 6 ? 0.8 : 0.54));
           const lookY = isFlat ? 0.08 : itemH * 0.46;
           const camElev = isFlat ? half * 1.95 : half * 1.35;
           kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;
-          kit.cam.position.set(1.35, lookY + camElev, 5.6);
+          // 큰 것(이웃 건물 등)은 카메라를 물려 앞이 잘리지 않게 (직교 카메라라 크기는 그대로)
+          const far = span > 6 ? span / 4 : 1;
+          kit.cam.far = 50 * far;
+          kit.cam.position.set(1.35 * far, lookY + camElev * far, 5.6 * far);
           kit.cam.lookAt(0, lookY, 0);
           kit.cam.updateProjectionMatrix();
           syncNdsLighting(0.45, 0.78, 0.65, "#FFFFFF", 0.75, 0.71, 0.82);
@@ -5338,7 +5393,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("cyl", "std", PALETTE.mint, 30.7, y0 + 2.6, 15.5, 0.5, 0.06, 0.5, 0, Math.PI / 2);
     farSide(b, y0, night);
     // 골목 너머 상가 (뒤·왼쪽) — 정면이 카메라 쪽을 향하는 1층 가게 + 위층
-    for (const s of STREET.lots) streetShop(b, y0, night, s);
+    for (const s of STREET.lots) drawTownLot(b, s, y0, night);
   }
 
   /**

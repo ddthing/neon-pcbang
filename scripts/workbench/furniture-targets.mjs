@@ -66,7 +66,7 @@ export const TARGET_IDS = [
   "anniv_open100", "anniv_guests1000", "anniv_regular365", "anniv_national365", "dex_menu", "dex_title", "story_coco_plant", "story_jihoon_cab", "story_seoa_sign",
   "f2_gacha", "f2_claw", "f2_arcade", "f2_karaoke", "f2_backdrop", "f2_sign",
   "wall_frame", "wall_trophy", "wall_clock", "wall_window", "wall_garland", "wall_signboard",
-  "shop_entrance", "shop_pc_sign", "wall_shelf", "wall_case", "shop_stairs", "shop_fusebox",
+  "shop_entrance", "shop_pc_sign", "wall_shelf", "wall_case", "shop_stairs", "shop_fusebox",  "town_flower", "town_mart", "town_snack", "town_laundry", "town_cafe", "town_academy", "town_house", "town_bathhouse", "town_villa", "town_rooftop", "town_brick", "town_post", "town_hanok",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -84,10 +84,24 @@ export const ROUNDS = [
   { no: 12, title: "2층 놀이 시설", ids: ["f2_gacha", "f2_claw", "f2_arcade", "f2_karaoke", "f2_backdrop", "f2_sign"] },
   { no: 13, title: "매장 뒷벽 장식", ids: ["wall_frame", "wall_trophy", "wall_clock", "wall_window", "wall_garland", "wall_signboard"] },
   { no: 14, title: "입구·왼쪽 벽·계단·배전반", ids: ["shop_entrance", "shop_pc_sign", "wall_shelf", "wall_case", "shop_stairs", "shop_fusebox"] },
+  { no: 15, title: "매장 둘레 이웃 건물", ids: ["town_flower", "town_mart", "town_snack", "town_laundry", "town_cafe", "town_academy", "town_house", "town_bathhouse", "town_villa", "town_rooftop", "town_brick", "town_post", "town_hanok"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
 export const FIXTURES = {
+  town_flower: { name: "꽃집 (1층 가게 + 2층 주택)", size: "12×8.5", height: "4.8 + 지붕", desc: "뒷골목 너머. 1층 꽃 가게(진열창·차양·꽃 화분), 2층 집", fn: "streetShop" },
+  town_mart: { name: "동네 편의점", size: "12.5×8.5", height: "3.7 + 지붕", desc: "뒷골목 너머 단층 편의점. 넓은 유리창 + 띠 간판", fn: "streetShop" },
+  town_snack: { name: "골목 분식집", size: "10.5×8.5", height: "4.6 + 지붕", desc: "뒷골목 너머. 1층 분식집(차양·김 나는 솥 느낌), 2층 집", fn: "streetShop" },
+  town_laundry: { name: "세탁소 (3층 건물)", size: "10.5×8.5", height: "5.6 + 지붕", desc: "뒷골목 너머. 1층 세탁소(둥근 세탁기 창 아이콘), 위 2층 집", fn: "streetShop" },
+  town_cafe: { name: "동네 카페", size: "15.5×8", height: "4.6 + 지붕", desc: "왼쪽 골목 너머. 1층 카페(야외 테이블), 옥상 테라스 파라솔", fn: "streetShop" },
+  town_academy: { name: "학원 건물", size: "16×8", height: "6 + 지붕", desc: "왼쪽 골목 너머 3층 상가. 층마다 색 띠 간판(글자 없이)", fn: "streetShop" },
+  town_house: { name: "2층 단독주택", size: "8~9.5×6.5~8", height: "4.2~4.8 + 지붕", desc: "박공지붕 주택 (3채)", fn: "streetShop" },
+  town_bathhouse: { name: "동네 목욕탕", size: "20×10", height: "6 + 굴뚝", desc: "상가 뒤 둘째 줄. 높은 굴뚝 + 김 무늬(♨) 아이콘이 상징", fn: "streetShop" },
+  town_villa: { name: "필로티 빌라", size: "15×10 / 26×10", height: "6.6~7.6", desc: "1층은 기둥만 서 있는 주차장(필로티), 위층 주거 (2채)", fn: "streetShop" },
+  town_rooftop: { name: "옥탑방 다세대", size: "12.5×10 / 14×7.5", height: "5.4~7.4 + 옥탑", desc: "옥상에 작은 옥탑방 + 물탱크 + 빨래줄 (2채)", fn: "streetShop" },
+  town_brick: { name: "붉은 벽돌 다가구", size: "23×10 / 9.5×6.5", height: "4.4~6.4", desc: "연한 벽돌색 벽 + 흰 줄눈 띠 + 아치 창 (2채)", fn: "streetShop" },
+  town_post: { name: "우체국", size: "14×7.5", height: "4.4", desc: "길 건너 2층 공공건물. 코랄 띠 + 앞 우체통", fn: "streetShop" },
+  town_hanok: { name: "한옥 단층집", size: "9×6.5", height: "3.2 + 기와지붕", desc: "길 건너. 곡선 기와지붕 + 나무 기둥 + 낮은 담", fn: "streetShop" },
   pc_seat: { name: "PC 자리 (책상·모니터·본체·키보드·게이밍 의자)", size: "책상 2×1.5 (세로 좌석은 2×1.25 · 길드는 1.5×0.9) + 앞쪽 의자", height: 1.5, desc: "매장에서 제일 많이 보이는 손님 자리. 구역색·PC 등급색으로 바뀜", fn: "pcSeatModel" },
   snack_pickup: { name: "매점 픽업 카운터 (홀을 보는 긴 카운터 + 위 소품)", size: "10×0.9", height: 1.4, desc: "손님이 음식을 받아 가는 곳. 위에 쟁반·호출벨·라면·음료·메뉴 스탠드", fn: "snackPickupModel" },
   snack_pos: { name: "매점 POS 계산대 + 세로 요금판", size: "1.12×1.12 (요금판은 뒤로 0.44)", height: 2.8, desc: "정산하는 곳. 화면은 줄 선 손님 쪽(서쪽 -X)", fn: "snackPosModel" },
