@@ -742,8 +742,8 @@ export const CHARACTER_MODELS = {
       b.add("pill", "plush", gold, s * 0.36 * sb.sx, bodyY + 0.2 * sb.sy, 0, 0.16, 0.28 * sb.sx, 0.18, 0, 0, s * 1.45);
       b.add("ball", "plush", gold, s * 0.07 * sb.sx, bodyY - 0.08 * sb.sy, fz + 0.04, 0.1, 0.1, 0.08);
     }
-    b.add("pill", "plush", "#DB7A8C", 0.02 * sb.sx, bodyY + 0.0 * sb.sy, fz + 0.05, 0.13, 0.58 * sb.sy, 0.1, 0, -0.12, 0.55);
-    b.add("pill", "plush", "#DB7A8C", 0.02 * sb.sx, bodyY + 0.0 * sb.sy, -fz - 0.05, 0.13, 0.58 * sb.sy, 0.1, 0, 0.12, -0.55);
+    // 어깨띠: 곧은 막대 2개는 둥근 몸을 못 따라가 밑단·옆구리로 뚫고 나와(사용자 12-08) 몸을 비스듬히 한 바퀴 감는 고리 하나로
+    b.add("ring", "plush", "#DB7A8C", 0, bodyY + 0.02 * sb.sy, 0, 0.73 * sb.sz, 0.7 * sb.sx, 0.36, Math.PI / 2, Math.PI / 2 - 0.6, 0); // ry 90° 후 rx 로 기울여 고리 면이 앞뒤로 비스듬히
     b.add("star", "plush", K.PALETTE.butter, -0.16 * sb.sx, bodyY + 0.05 * sb.sy, fz + 0.06, 0.17, 0.17, 0.1);
   },
 
