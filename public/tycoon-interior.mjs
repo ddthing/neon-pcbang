@@ -21,9 +21,9 @@ export const FLOOR_STYLES = [
   { id: "terrazzo", name: "테라조 타일", price: 2500, decor: 30, desc: "알록달록 조각이 박힌 돌 타일" },
   { id: "marble", name: "대리석", price: 4000, decor: 40, desc: "결이 흐르는 큰 대리석 판" },
   // 프리미엄 (축 13, 12-08 사용자 확정: 1차 3종 · 가격 B). 색만 다른 게 아니라 입체·조명 반응이 다르다
-  { id: "rgb_tile", name: "RGB 게이밍 블랙 타일", price: 2500, decor: 34, premium: "rgb", desc: "라벤더 슬레이트 타일 · 네온 줄이 밤에 빛나요" },
+  { id: "rgb_tile", name: "RGB 게이밍 네온 타일", price: 2500, decor: 34, premium: "rgb", desc: "라벤더 슬레이트 타일 · 네온 줄이 밤에 빛나요" },
   { id: "checker_plate", name: "로프트 콘크리트", price: 2500, decor: 34, premium: "industrial", desc: "큰 콘크리트 판 모서리에 리벳이 박힌 로프트 바닥" },
-  { id: "daecheong", name: "먹색 대청마루", price: 2500, decor: 34, premium: "hanok", desc: "꿀색 마루널 사이로 귀틀이 지나가는 한옥 마루" },
+  { id: "daecheong", name: "꿀색 대청마루", price: 2500, decor: 34, premium: "hanok", desc: "꿀색 마루널 사이로 귀틀이 지나가는 한옥 마루" },
 ];
 
 /** 벽지 (매장 전체 한 번에). */
