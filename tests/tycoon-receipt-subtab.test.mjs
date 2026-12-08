@@ -77,3 +77,12 @@ test("순이익 막대 차트: 0선 위아래·평균 점선, 훑기·누르기�
   assert.match(css, /\.tv2-hchart-avg \{[^}]*dashed/);
   assert.doesNotMatch(css, /tv2-hchart[^{]*\{[^}]*animation/);
 });
+
+test("설정 스위치: 켜면 소리 크기가 펼쳐지고, 시트를 다시 그리지 않고 그 줄만 바뀐다 (#023)", () => {
+  assert.match(ui, /uxui-prompt\/#023/);
+  assert.match(ui, /const switchRow = \(\{ icon, label, desc, on, toggle, sub \}\) =>/);
+  assert.match(ui, /head\.setAttribute\("role", "switch"\)/);
+  assert.match(ui, /setList\.append\(sfxRow, bgmRow, fxRow, relaxRow\)/);
+  assert.match(css, /\.tv2-set-row\.is-on \.tv2-set-fold \{ grid-template-rows: 1fr; \}/);
+  assert.match(css, /html\.tv2-reduce-fx \.tv2-set-fold/);
+});

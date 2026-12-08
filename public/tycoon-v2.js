@@ -4980,33 +4980,6 @@ function initTycoonV2() {
       body.append(back, credits);
     } else if (activeTab === "settings") {
       setIconLabel(title, "gear", "게임 설정", 1);
-      const sfxBtn = document.createElement("button");
-      sfxBtn.type = "button";
-      sfxBtn.className = "tv2-btn" + (sfxOn ? " is-mint" : "");
-      setIconLabel(sfxBtn, sfxOn ? "sound" : "mute", sfxOn ? "효과음 켜짐 · 누르면 꺼요" : "효과음 꺼짐 · 누르면 켜요");
-      sfxBtn.addEventListener("click", () => {
-        sfxOn = !sfxOn;
-        try { localStorage.setItem(SFX_KEY, sfxOn ? "1" : "0"); } catch {}
-        renderSheet();
-      });
-      const bgmBtn = document.createElement("button");
-      bgmBtn.type = "button";
-      bgmBtn.className = "tv2-btn" + (bgmOn ? " is-mint" : "");
-      setIconLabel(bgmBtn, bgmOn ? "sound" : "mute", bgmOn ? "배경 음악 켜짐 · 누르면 꺼요" : "배경 음악 꺼짐 · 누르면 켜요");
-      bgmBtn.addEventListener("click", () => {
-        bgmOn = !bgmOn;
-        try { localStorage.setItem(BGM_KEY, bgmOn ? "1" : "0"); } catch {}
-        if (bgmOn) startBgm(); else stopBgm();
-        renderSheet();
-      });
-      const relaxBtn = document.createElement("button");
-      relaxBtn.type = "button";
-      relaxBtn.className = "tv2-btn" + (state.relaxed ? " is-mint" : "");
-      setIconLabel(relaxBtn, "tea", state.relaxed ? "느긋 모드 켜짐: 문 닫을 일 없고 옆 가게가 손님을 덜 뺏어요. 누르면 꺼요" : "느긋 모드 꺼짐: 빚이 한도에 닿으면 문 닫아요. 누르면 켜요");
-      relaxBtn.addEventListener("click", () => {
-        state.relaxed = !state.relaxed;
-        persistLocalSave(state); renderHud(); renderSheet();
-      });
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
       closeBtn.className = "tv2-btn";
@@ -5079,22 +5052,85 @@ function initTycoonV2() {
         row.append(mk("span", null, label), input, val);
         return row;
       };
-      const volBox = mk("div", "tv2-vol");
-      volBox.append(
-        volRow("효과음", "sfxVol", (v) => { audioPrefs = { ...audioPrefs, sfxVol: v }; saveAudioPrefs(); }),
-        volRow("배경 음악", "bgmVol", setBgmVolume),
-      );
-      const fxBtn = document.createElement("button");
-      fxBtn.type = "button";
-      fxBtn.className = "tv2-btn" + (audioPrefs.reduceFx ? " is-mint" : "");
-      setIconLabel(fxBtn, "sparkle", audioPrefs.reduceFx ? "흔들림·번쩍임 줄이기 켜짐 · 누르면 꺼요" : "흔들림·번쩍임 줄이기 꺼짐 · 누르면 켜요");
-      fxBtn.addEventListener("click", () => {
-        audioPrefs = { ...audioPrefs, reduceFx: !audioPrefs.reduceFx };
-        saveAudioPrefs();
-        document.documentElement.classList.toggle("tv2-reduce-fx", audioPrefs.reduceFx);
-        renderSheet();
+      // 펼쳐지는 설정 스위치 (Lucian UX/UI Prompt #023 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#023)
+      // 켜면 그 아래 세부 옵션(소리 크기)이 0.25초 한 번 펼쳐지고, 꺼진 줄의 아이콘은 회색으로 가라앉는다.
+      // 시트를 다시 그리지 않고 그 줄만 바꿔서 펼침이 끊기지 않는다. 「모두 끄기」 차례 꺼짐은 넣지 않는다
+      const switchRow = ({ icon, label, desc, on, toggle, sub }) => {
+        const row = mk("div", "tv2-set-row" + (on ? " is-on" : ""));
+        const head = mk("button", "tv2-set-head");
+        head.type = "button";
+        head.setAttribute("role", "switch");
+        head.setAttribute("aria-checked", String(on));
+        const ic = mk("span", "tv2-set-ic");
+        ic.append(iconEl(icon(on), 1));
+        const txt = mk("span", "tv2-set-txt");
+        const small = mk("small", null, desc(on));
+        txt.append(mk("b", null, label), small);
+        head.append(ic, txt, mk("i", "tv2-switch"));
+        row.append(head);
+        let fold = null;
+        if (sub) {
+          fold = mk("div", "tv2-set-fold");
+          const inner = mk("div", "tv2-set-fold-inner");
+          inner.append(sub);
+          fold.append(inner);
+          fold.inert = !on;
+          row.append(fold);
+        }
+        head.addEventListener("click", () => {
+          const next = toggle();
+          row.classList.toggle("is-on", next);
+          head.setAttribute("aria-checked", String(next));
+          small.textContent = desc(next);
+          ic.replaceChildren(iconEl(icon(next), 1));
+          if (fold) fold.inert = !next;
+        });
+        return row;
+      };
+      const sfxRow = switchRow({
+        icon: (on) => (on ? "sound" : "mute"), label: "효과음", on: sfxOn,
+        desc: (on) => (on ? "효과음 켜짐" : "효과음 꺼짐"),
+        sub: volRow("효과음", "sfxVol", (v) => { audioPrefs = { ...audioPrefs, sfxVol: v }; saveAudioPrefs(); }),
+        toggle: () => {
+          sfxOn = !sfxOn;
+          try { localStorage.setItem(SFX_KEY, sfxOn ? "1" : "0"); } catch {}
+          if (sfxOn) playChime("tap");
+          return sfxOn;
+        },
       });
-      body.append(sfxBtn, bgmBtn, volBox, fxBtn, relaxBtn, feedbackTitle, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, patchBtn,
+      const bgmRow = switchRow({
+        icon: (on) => (on ? "sound" : "mute"), label: "배경 음악", on: bgmOn,
+        desc: (on) => (on ? "배경 음악 켜짐" : "배경 음악 꺼짐"),
+        sub: volRow("배경 음악", "bgmVol", setBgmVolume),
+        toggle: () => {
+          bgmOn = !bgmOn;
+          try { localStorage.setItem(BGM_KEY, bgmOn ? "1" : "0"); } catch {}
+          if (bgmOn) startBgm(); else stopBgm();
+          return bgmOn;
+        },
+      });
+      const fxRow = switchRow({
+        icon: () => "sparkle", label: "흔들림·번쩍임 줄이기", on: audioPrefs.reduceFx,
+        desc: (on) => (on ? "화면이 흔들리거나 번쩍이지 않아요" : "레벨업 같은 순간에 화면이 살짝 움직여요"),
+        toggle: () => {
+          audioPrefs = { ...audioPrefs, reduceFx: !audioPrefs.reduceFx };
+          saveAudioPrefs();
+          document.documentElement.classList.toggle("tv2-reduce-fx", audioPrefs.reduceFx);
+          return audioPrefs.reduceFx;
+        },
+      });
+      const relaxRow = switchRow({
+        icon: () => "tea", label: "느긋 모드", on: Boolean(state.relaxed),
+        desc: (on) => (on ? "문 닫을 일이 없고, 옆 가게가 손님을 덜 뺏어 가요" : "빚이 한도에 닿으면 문을 닫아요"),
+        toggle: () => {
+          state.relaxed = !state.relaxed;
+          persistLocalSave(state); renderHud();
+          return state.relaxed;
+        },
+      });
+      const setList = mk("div", "tv2-set-list");
+      setList.append(sfxRow, bgmRow, fxRow, relaxRow);
+      body.append(setList, feedbackTitle, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, patchBtn,
         mk("h3", "tv2-section-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);

@@ -3783,6 +3783,31 @@ html.tv2-reduce-fx .tv2-subtab-pill { transition: none; }
 .tv2-vol-row { display: grid; grid-template-columns: 4.5em 1fr 3em; align-items: center; gap: 8px; font-size: 13px; }
 .tv2-vol-row input[type="range"] { width: 100%; accent-color: #23211f; min-height: 28px; }
 .tv2-vol-row b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 펼쳐지는 설정 스위치 (Lucian UX/UI Prompt #023 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#023)
+   켜면 아래 세부 옵션이 0.25초 한 번 펼쳐지고, 꺼진 줄의 아이콘은 회색. 스위치 손잡이는 0.2초 한 번 옮겨 간다 */
+.tv2-set-list { display: grid; flex-shrink: 0; border-radius: var(--radius-card, 14px); background: var(--hud-surface-solid, #fff); border: 1px solid var(--hud-border, rgba(35, 33, 31, 0.12)); }
+.tv2-set-row + .tv2-set-row { border-top: 1px solid var(--hud-border, rgba(35, 33, 31, 0.12)); }
+.tv2-set-head {
+  display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px;
+  width: 100%; min-height: 54px; padding: 8px 12px; border: 0; background: transparent;
+  font: inherit; color: var(--ink-primary); text-align: left; cursor: pointer;
+}
+.tv2-set-head:focus-visible { outline: 2px solid #23211f; outline-offset: -3px; border-radius: 10px; }
+.tv2-set-ic { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--hud-subtle, #f1ede7); opacity: 0.45; filter: grayscale(1); transition: opacity 200ms ease, filter 200ms ease; }
+.tv2-set-row.is-on .tv2-set-ic { opacity: 1; filter: none; }
+.tv2-set-txt { display: grid; gap: 1px; min-width: 0; }
+.tv2-set-txt b { font-size: 14px; font-weight: 600; }
+.tv2-set-txt small { font-size: 12px; color: var(--ink-muted); word-break: keep-all; }
+.tv2-switch { position: relative; width: 40px; height: 24px; border-radius: 999px; background: rgba(35, 33, 31, 0.18); transition: background-color 200ms ease; }
+.tv2-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fffdf9; box-shadow: 0 1px 2px rgba(35, 33, 31, 0.25); transition: transform 200ms cubic-bezier(0.3, 1.1, 0.5, 1); }
+.tv2-set-row.is-on .tv2-switch { background: #23211f; }
+.tv2-set-row.is-on .tv2-switch::after { transform: translateX(16px); }
+.tv2-set-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 250ms cubic-bezier(0.22, 1, 0.36, 1); }
+.tv2-set-row.is-on .tv2-set-fold { grid-template-rows: 1fr; }
+.tv2-set-fold-inner { overflow: hidden; min-height: 0; }
+.tv2-set-fold .tv2-vol-row { padding: 0 12px 10px 54px; }
+html.tv2-reduce-fx .tv2-set-fold, html.tv2-reduce-fx .tv2-switch, html.tv2-reduce-fx .tv2-switch::after, html.tv2-reduce-fx .tv2-set-ic { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-set-fold, .tv2-switch, .tv2-switch::after, .tv2-set-ic { transition: none; } }
 .tv3-float > span { display: inline-block; animation: tv3-float-pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 @keyframes tv3-float-pop { 0% { transform: scale(0.6); } 100% { transform: scale(1); } }
 .tv2-edge-glow { position: absolute; inset: 0; pointer-events: none; z-index: 4; box-shadow: inset 0 0 64px 14px rgba(255, 228, 160, 0.5); animation: tv2-edge-glow 1.2s ease-out forwards; }
