@@ -98,7 +98,24 @@ const LOUNGE_NOTE = `### 매점 먹자리 설비만 다른 점 — 꼭 읽기
 - 결과는 \`const MODELS = { snack_shelf(...) {...}, snack_microwave(...) {...}, snack_water(...) {...}, snack_sign(...) {...}, snack_return(...) {...}, snack_bar(...) {...}, snack_table(...) {...} }\`.
 
 `;
-const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE };
+const BUILD_NOTE = `### 이번 차수만 다른 점 — 꼭 읽기
+
+- 카탈로그 가구가 아니라 게임이 **늘 깔아 두는 소품 5종**이다.
+  - 공사 소품(상자·라바콘·울타리)은 처음 시작하면 잠긴 구역마다 보인다. 게임에서 가장 먼저 눈에 띄는 소품이다.
+  - 라운지 소파·테이블은 3층 계단 옆 대기 라운지에 놓인다.
+- 함수 모양은 다른 가구와 같다: \`build_crate(b, cx, cz, w, d, M, P, K, season)\`. 게임이 방향을 돌리고 자리를 옮겨 부르니 **앞 = +Z**로만 그린다.
+- **크기가 바뀌어 오는 것 — 숫자를 고정하지 말고 w 비율로 그린다**:
+  - \`build_crate\`: \`w = d = 0.66 × 배율\`(배율 0.8~1). 높이도 같은 배율로 줄인다.
+  - \`build_fence\`: 울타리 **한 칸**이다. 가로 \`w\`(1.2~1.8)가 X 방향으로 뻗고, 게임이 여러 칸을 이어 붙여 구역 둘레를 두른다.
+    - 칸 **왼쪽 끝(-X)에 기둥** 하나를 세운다. \`o.end\`가 참이면 마지막 칸이라 오른쪽 끝(+X)에도 기둥을 세운다.
+    - \`o.i\` = 몇 번째 칸인지. 홀짝으로 줄무늬 색을 번갈아 써도 된다.
+    - 시그니처는 \`build_fence(b, cx, cz, w, d, M, P, K, season, o)\`. 이웃 칸과 이어지니 가로대는 \`cx ± w/2\`까지 꽉 채운다. 두께(Z)는 0.3 이하.
+  - \`lounge_sofa(b, cx, cz, w, d, M, P, K, season, o)\`: \`o.hex\` = 천 색(라벤더 또는 분홍). 등받이는 뒤(-Z), 앉는 쪽은 앞(+Z, 테이블 쪽). 하나는 게임이 180° 돌려 마주 보게 놓는다.
+- 각 설비 \`b.add\` 최대: 상자·라바콘 **12개**, 울타리 한 칸 **10개**, 소파·테이블 **45개**. 상자·라바콘·울타리는 한 화면에 수십 개가 깔린다. 그래서 부품 수를 적게 하고 모양으로 승부한다.
+- 결과는 \`const MODELS = { build_crate(...) {...}, build_cone(...) {...}, build_fence(...) {...}, lounge_sofa(...) {...}, lounge_table(...) {...} }\`.
+
+`;
+const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE, 7: BUILD_NOTE };
 
 function roundDoc(round) {
   const brief = read("docs/gemini/furniture-brief.md");

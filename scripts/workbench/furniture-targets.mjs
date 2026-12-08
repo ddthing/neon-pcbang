@@ -41,6 +41,11 @@ export const TARGET_IDS = [
   "snack_return",
   "snack_bar",
   "snack_table",
+  "build_crate",
+  "build_cone",
+  "build_fence",
+  "lounge_sofa",
+  "lounge_table",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -50,6 +55,7 @@ export const ROUNDS = [
   { no: 4, title: "PC 자리", ids: ["pc_seat"] },
   { no: 5, title: "매점 주방", ids: ["snack_pickup", "snack_pos", "snack_cookline", "snack_backbench", "snack_fridge"] },
   { no: 6, title: "매점 먹자리", ids: ["snack_shelf", "snack_microwave", "snack_water", "snack_sign", "snack_return", "snack_bar", "snack_table"] },
+  { no: 7, title: "공사 중 소품·3층 라운지", ids: ["build_crate", "build_cone", "build_fence", "lounge_sofa", "lounge_table"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
@@ -67,4 +73,9 @@ export const FIXTURES = {
   snack_return: { name: "쟁반 반납대 + 잔반 통", size: "1×2.2", height: 1.9, desc: "쟁반 꽂는 3단 랙(+Z 쪽)과 잔반 통(-Z 쪽). 판은 서쪽(-X)", fn: "snackReturnModel" },
   snack_bar: { name: "먹자리 벽 바 테이블 + 스툴 5", size: "7.5×2", height: 1.3, desc: "북쪽 벽에 붙은 긴 바. 스툴은 앞(+Z)", fn: "snackBarModel" },
   snack_table: { name: "먹자리 높은 원형 테이블 + 스툴 2", size: "2.5×1.25", height: 1.15, desc: "가운데 러그 위 4세트", fn: "snackTableModel" },
+  build_crate: { name: "공사 터 나무 상자", size: "0.66×0.66 (크기 배율 0.8~1로 옴)", height: 0.62, desc: "잠긴 구역·2층 공사 터에 2개씩 놓임", fn: "buildCrateModel" },
+  build_cone: { name: "라바콘", size: "0.42×0.42", height: 0.67, desc: "잠긴 구역 모서리에 놓임", fn: "buildConeModel" },
+  build_fence: { name: "공사 울타리 한 칸", size: "가로 w(1.2~1.8)×0.14", height: 0.9, desc: "잠긴 구역 둘레에 여러 칸을 이어 둘러침", fn: "buildFenceModel" },
+  lounge_sofa: { name: "3층 대기 라운지 소파", size: "2.6×0.9", height: 0.9, desc: "커피 테이블을 사이에 두고 마주 보는 소파 2개 (라벤더·분홍)", fn: "loungeSofaModel" },
+  lounge_table: { name: "3층 라운지 커피 테이블 + 러그", size: "러그 2.4×1.7", height: 0.6, desc: "소파 사이 낮은 원형 테이블", fn: "loungeTableModel" },
 };

@@ -83,8 +83,8 @@ test("Item 4: garment shell, street silhouettes, signs, locked zones, props and 
   for (const z of ["guild", "couple", "solo", "island", "vip"]) assert.match(src, new RegExp(`ZONE_CONST_THEME[\\s\\S]{0,600}${z}: \\{ tarp:`));
 
   assert.ok(fnBody("plant").includes("#7C5D4A"), "plant soil");
-  const sofaSrc = fnBody("sofa");
-  assert.ok((sofaSrc.match(/PALETTE\.cream/g) || []).length >= 2, "separate seat cushions");
+  const sofaSrc = fnBody("loungeSofaModel");
+  assert.match(sofaSrc, /for \(const sx of \[-1, 1\]\) \{\s*boxAt\(b, PALETTE\.cream/, "separate seat cushions");
   assert.match(sofaSrc, /for \(const \[lx, lz\] of/);
   const vend = fnBody("vending");
   assert.match(vend, /const rows = \[/);
