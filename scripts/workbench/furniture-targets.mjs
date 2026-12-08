@@ -64,6 +64,7 @@ export const TARGET_IDS = [
   "rk_landmark_banner_stand",
   "rk_national_fountain", "rk_national_stage_arch", "rk_national_holo_monolith", "rk_national_royal_lounge",
   "anniv_open100", "anniv_guests1000", "anniv_regular365", "anniv_national365", "dex_menu", "dex_title", "story_coco_plant", "story_jihoon_cab", "story_seoa_sign",
+  "f2_gacha", "f2_claw", "f2_arcade", "f2_karaoke", "f2_backdrop", "f2_sign",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -78,6 +79,7 @@ export const ROUNDS = [
   { no: 9, title: "등급 가구 — 명소·지역 대표", ids: ["rk_hotspot_photo_wall", "rk_hotspot_plush_claw", "rk_hotspot_balloon_arch", "rk_hotspot_snack_island", "rk_landmark_trophy_case", "rk_landmark_ring_booth", "rk_landmark_lounge_pod", "rk_landmark_banner_stand"] },
   { no: 10, title: "등급 가구 — 전국구", ids: ["rk_national_fountain", "rk_national_stage_arch", "rk_national_holo_monolith", "rk_national_royal_lounge"] },
   { no: 11, title: "기념 액자·이야기 선물", ids: ["anniv_open100", "anniv_guests1000", "anniv_regular365", "anniv_national365", "dex_menu", "dex_title", "story_coco_plant", "story_jihoon_cab", "story_seoa_sign"] },
+  { no: 12, title: "2층 놀이 시설", ids: ["f2_gacha", "f2_claw", "f2_arcade", "f2_karaoke", "f2_backdrop", "f2_sign"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
@@ -100,4 +102,10 @@ export const FIXTURES = {
   build_fence: { name: "공사 울타리 한 칸", size: "가로 w(1.2~1.8)×0.14", height: 0.9, desc: "잠긴 구역 둘레에 여러 칸을 이어 둘러침", fn: "buildFenceModel" },
   lounge_sofa: { name: "3층 대기 라운지 소파", size: "2.6×0.9", height: 0.9, desc: "커피 테이블을 사이에 두고 마주 보는 소파 2개 (라벤더·분홍)", fn: "loungeSofaModel" },
   lounge_table: { name: "3층 라운지 커피 테이블 + 러그", size: "러그 2.4×1.7", height: 0.6, desc: "소파 사이 낮은 원형 테이블", fn: "loungeTableModel" },
+  f2_gacha: { name: "가챠 머신 (캡슐 토이)", size: "지금 1.3×1.1 → 최대 2.2×1.8", height: 1.8, desc: "가챠샵(분홍). 유리 돔 안 캡슐 + 손잡이·배출구", fn: "f2GachaModel" },
+  f2_claw: { name: "인형뽑기 기계", size: "지금 1.34×1.24 → 최대 2.2×1.8", height: 1.95, desc: "인형뽑기 존(민트). 유리 상자 안 인형 더미 + 집게 + 조작판", fn: "f2ClawModel" },
+  f2_arcade: { name: "레트로 오락실 기계", size: "지금 0.84×0.9 → 최대 2.2×1.8", height: 1.75, desc: "레트로 오락실(노랑). 1층 오락기와 다른 기종(2인 대전용 등)", fn: "f2ArcadeModel" },
+  f2_karaoke: { name: "코인노래방 부스 한 칸", size: "지금 1.5×1.2 → 최대 2.2×1.8", height: 2.2, desc: "코인노래방(라벤더). 방음 부스 + 앞 유리문·화면·마이크", fn: "f2KaraokeModel" },
+  f2_backdrop: { name: "시설 뒷벽 장식 한 줄", size: "가로 w(19.8)×0.2 → 깊이 0.6까지", height: 0.5, desc: "연 시설의 뒷벽을 따라 깔리는 띠. 지금은 시설 색 낮은 판 하나", fn: "f2BackdropModel" },
+  f2_sign: { name: "공사 안내판 (누르면 설치)", size: "2.4×0.16", height: 1.55, desc: "안 연 시설 가운데. 골드가 충분하면 노란 판, 아니면 크림 판", fn: "f2SignModel" },
 };

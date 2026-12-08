@@ -3010,6 +3010,56 @@ function loungeTableModel(b, cx, cz, w, d, M, P) {
   b.add("cyl", P, PALETTE.mint, cx + 0.15, 0.53, cz, 0.15, 0.15, 0.15);
 }
 
+// ── 2층 놀이 시설 (12차 업그레이드 대상). 원점 = 기계 바닥 중심, +Z = 카메라 쪽, -Z = 시설 뒷벽.
+//    게임은 돌리지 않고 제자리에 옮겨서만 부른다 (floor2Static). o = { hex: 시설 색, i: 몇 번째 기계(0~5), lv: 시설 단계(1~3) }
+/** 가챠 머신 (캡슐이 보이는 유리 돔 + 손잡이) */
+function f2GachaModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const GL = M === "std" ? "glass" : M;
+  b.add("box", M, o.hex || "#f4c2d7", cx, 0.45, cz, 1.3, 0.9, 1.1);
+  b.add("ball", GL, "#FFFFFF", cx, 1.32, cz, 1.1, 1.0, 1.0);
+  const caps = ["#F4C2D7", "#FFE082", "#BFE3C8", "#9EC3E0", "#E2D6F5", "#F7A889"];
+  for (let i = 0; i < 6; i++) b.add("ball", M, caps[i], cx - 0.25 + (i % 3) * 0.25, 1.1 + Math.floor(i / 3) * 0.24, cz + (i % 2 ? 0.15 : -0.12), 0.22, 0.22, 0.22);
+  b.add("cyl", M, PALETTE.butter, cx, 0.55, cz + 0.56, 0.22, 0.06, 0.22, 0, Math.PI / 2);
+}
+/** 인형뽑기 기계 (유리 상자 + 집게 + 인형) */
+function f2ClawModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const GL = M === "std" ? "glass" : M;
+  b.add("box", M, o.hex || "#bfe3c8", cx, 0.4, cz, 1.3, 0.8, 1.2);
+  b.add("box", GL, "#FFFFFF", cx, 1.3, cz, 1.24, 1.0, 1.14);
+  b.add("box", M, PALETTE.lavender, cx, 1.86, cz, 1.34, 0.14, 1.24);
+  b.add("cyl", M, PALETTE.plum, cx, 1.6, cz, 0.04, 0.4, 0.04);
+  b.add("ball", M, "#D9A57A", cx - 0.25, 0.95, cz, 0.36, 0.3, 0.3);
+  b.add("ball", M, PALETTE.pink, cx + 0.25, 0.95, cz + 0.1, 0.34, 0.3, 0.3);
+}
+/** 레트로 오락실 기계 (예전엔 1층 오락기 도우미 arcadeCab 을 시설 색으로 그렸다) */
+function f2ArcadeModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const G = M === "std" ? "glow" : M;
+  if (M === "std") softShadow(b, cx, cz, 1.2, 1.1);
+  boxAt(b, o.hex || "#ffe082", cx, cz, 0.8, 1.5, 0.7, 0, 0, null, M);
+  b.add("box", M, PALETTE.lavender, cx, 1.0, cz + 0.216, 0.82, 0.12, 0.5, 0, -0.5, 0);
+  b.add("box", G, "#C8EAF7", cx, 1.18, cz + 0.36, 0.6, 0.42, 0.04, 0, -0.12, 0);
+  b.add("box", M, "#A993D1", cx, 1.6, cz, 0.84, 0.22, 0.74);
+  b.add("box", G, "#FFEAB8", cx, 1.6, cz + 0.36, 0.6, 0.12, 0.04);
+  b.add("ball", P, "#F296A6", cx, 0.98, cz + 0.45, 0.12, 0.12, 0.12);
+}
+/** 코인노래방 부스 (방 한 칸 + 앞 화면 + 위 조명) */
+function f2KaraokeModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const G = M === "std" ? "glow" : M;
+  b.add("box", M, "#C9B5E8", cx, 0.9, cz, 1.5, 1.8, 1.2);
+  b.add("box", G, "#E2D6F5", cx, 1.15, cz + 0.61, 1.0, 0.6, 0.02);
+  b.add("ball", G, "#FFE6A8", cx, 2.05, cz, 0.3, 0.3, 0.3);
+}
+/** 시설 뒷벽 띠 (연 시설의 뒷벽을 따라 낮은 시설 색 띠, 가로 w = 시설 폭) */
+function f2BackdropModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  b.add("box", M, o.hex || PALETTE.lavender, cx, 0.25, cz, w, 0.5, d);
+}
+/** 안 연 시설 가운데의 공사 안내판 (누르면 설치). o.afford = 골드가 충분하면 노란 판 */
+function f2SignModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  b.add("box", M, PALETTE.woodDeep, cx - 0.9, 0.6, cz, 0.12, 1.2, 0.12);
+  b.add("box", M, PALETTE.woodDeep, cx + 0.9, 0.6, cz, 0.12, 1.2, 0.12);
+  b.add("box", M, o.afford ? PALETTE.butter : PALETTE.cream, cx, 1.1, cz + 0.04, 2.4, 0.9, 0.12);
+}
+
 /** 매장 고정 설비 표: 모델 크기(w = 가로, d = 깊이) · 기본 그리기 함수. 미리보기는 dz 만큼 밀어 그린다 */
 const FIXTURE_MODELS = {
   pc_seat: { fn: pcSeatModel, w: 2, d: 1.5, dz: -0.5 },
@@ -3030,6 +3080,12 @@ const FIXTURE_MODELS = {
   build_fence: { fn: buildFenceModel, w: 1.5, d: 0.14 },
   lounge_sofa: { fn: loungeSofaModel, w: 2.6, d: 0.9 },
   lounge_table: { fn: loungeTableModel, w: 2.4, d: 1.7 },
+  f2_gacha: { fn: f2GachaModel, w: 1.3, d: 1.1 },
+  f2_claw: { fn: f2ClawModel, w: 1.34, d: 1.24 },
+  f2_arcade: { fn: f2ArcadeModel, w: 0.84, d: 0.9 },
+  f2_karaoke: { fn: f2KaraokeModel, w: 1.5, d: 1.2 },
+  f2_backdrop: { fn: f2BackdropModel, w: 19.8, d: 0.2 },
+  f2_sign: { fn: f2SignModel, w: 2.4, d: 0.16 },
 };
 const fixtureFn = (id) => FURNITURE_MODEL_OVERRIDES.get(id) || FURNITURE_MODELS[id] || FIXTURE_MODELS[id].fn;
 /** 매장 고정 설비를 (x, z) 에 그린다. ry = 방향(기본 0), w·d = 크기(기본은 표 값) */
@@ -3040,6 +3096,12 @@ function drawFixture(b, id, x, z, pick = null, o = {}, ry = 0, w = FIXTURE_MODEL
   fixtureFn(id)(b, 0, 0, w, d, "std", "plush", FURNITURE_KIT, 0, o);
   b.parent = null;
   b.furniturePick = null;
+}
+
+/** 작업대용: 2층 시설 기계는 그 시설 색·3단계·첫 기계로 */
+function f2PreviewOptions(itemId) {
+  const def = FLOOR2_FACILITIES.find((f) => `f2_${f.id}` === itemId);
+  return { hex: def?.accent || PALETTE.lavender, i: 0, lv: 3, afford: true };
 }
 
 /** 작업대 미리보기 전용 가짜 가구 (게임 카탈로그에 없는 매장 고정 설비). 미리보기 칸은 의자까지 들어가게 깊게 잡는다 */
@@ -3062,6 +3124,12 @@ export const PREVIEW_FIXTURES = Object.freeze({
   build_fence: Object.freeze({ id: "build_fence", name: "공사 울타리 한 칸", w: 2, h: 1, desc: "잠긴 구역 둘레 울타리 (여러 칸 이어 붙임)" }),
   lounge_sofa: Object.freeze({ id: "lounge_sofa", name: "3층 라운지 소파", w: 3, h: 1, desc: "대기 라운지에 마주 보는 소파" }),
   lounge_table: Object.freeze({ id: "lounge_table", name: "3층 라운지 커피 테이블", w: 3, h: 2, desc: "소파 사이 낮은 테이블과 러그" }),
+  f2_gacha: Object.freeze({ id: "f2_gacha", name: "2층 가챠 머신", w: 2, h: 2, desc: "가챠샵에 단계마다 2대씩 (최대 6대)" }),
+  f2_claw: Object.freeze({ id: "f2_claw", name: "2층 인형뽑기 기계", w: 2, h: 2, desc: "인형뽑기 존에 단계마다 2대씩 (최대 6대)" }),
+  f2_arcade: Object.freeze({ id: "f2_arcade", name: "2층 오락실 기계", w: 2, h: 2, desc: "레트로 오락실에 단계마다 2대씩 (최대 6대)" }),
+  f2_karaoke: Object.freeze({ id: "f2_karaoke", name: "2층 코인노래방 부스", w: 2, h: 2, desc: "코인노래방에 단계마다 2칸씩 (최대 6칸)" }),
+  f2_backdrop: Object.freeze({ id: "f2_backdrop", name: "2층 시설 뒷벽 장식", w: 20, h: 1, desc: "연 시설의 뒷벽을 따라 한 줄" }),
+  f2_sign: Object.freeze({ id: "f2_sign", name: "2층 공사 안내판", w: 3, h: 1, desc: "아직 안 연 시설 가운데. 누르면 설치" }),
 });
 let FIXTURE_PREVIEW_OPTS = { tier: 1 };
 export function setFixturePreviewOptions(o) { FIXTURE_PREVIEW_OPTS = { ...(o || {}) }; }
@@ -3089,7 +3157,7 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   const P = mat === "std" ? "plush" : mat;
   const F = FIXTURE_MODELS[itemId];
   if (F) {
-    const o = itemId === "pc_seat" ? { ...PREVIEW_SEAT_DEFAULTS, ...FIXTURE_PREVIEW_OPTS } : itemId === "build_fence" ? { i: 0, end: true } : {};
+    const o = itemId === "pc_seat" ? { ...PREVIEW_SEAT_DEFAULTS, ...FIXTURE_PREVIEW_OPTS } : itemId === "build_fence" ? { i: 0, end: true } : itemId.startsWith("f2_") ? f2PreviewOptions(itemId) : {};
     fixtureFn(itemId)(b, cx, cz + (F.dz || 0), F.w, F.d, M, P, FURNITURE_KIT, seasonIdx, o);
     return;
   }
@@ -5729,37 +5797,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
         fenceRun(b, x0 + 0.3, z1 - 0.3, x1 - 0.3, z1 - 0.3, null);
         crate(b, x0 + 1.4, z0 + 1.6, 1);
         crate(b, x1 - 1.4, z1 - 1.6, 0.9);
-        const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-        b.add("box", "std", PALETTE.woodDeep, cx - 0.9, 0.6, cz, 0.12, 1.2, 0.12, 0, 0, 0, pick);
-        b.add("box", "std", PALETTE.woodDeep, cx + 0.9, 0.6, cz, 0.12, 1.2, 0.12, 0, 0, 0, pick);
-        b.add("box", "std", state.gold >= facilityUpgradeCost(def, 0) ? PALETTE.butter : PALETTE.cream, cx, 1.1, cz + 0.04, 2.4, 0.9, 0.12, 0, 0, 0, pick);
+        drawFixture(b, "f2_sign", (x0 + x1) / 2, (z0 + z1) / 2, pick, { afford: state.gold >= facilityUpgradeCost(def, 0) });
         continue;
       }
-      b.add("box", "std", def.accent, (x0 + x1) / 2, 0.25, z0 + 0.15, x1 - x0 - 0.2, 0.5, 0.2);
+      drawFixture(b, "f2_backdrop", (x0 + x1) / 2, z0 + 0.15, null, { hex: def.accent }, 0, x1 - x0 - 0.2);
       const count = lv * 2;
       for (let m = 0; m < count; m++) {
         const mx = SX(x + 34 + (m % 3) * 92 + 22), mz = SZ(y + 36 + Math.floor(m / 3) * 62 + 24);
         // 설치된 기계는 클릭 대상이 아니다 (강화는 「강화」 배지에서만 — 실수로 골드가 나가지 않게)
-        if (def.id === "gacha") {
-          b.add("box", "std", def.accent, mx, 0.45, mz, 1.3, 0.9, 1.1);
-          b.add("ball", "glass", "#FFFFFF", mx, 1.32, mz, 1.1, 1.0, 1.0);
-          const caps = ["#F4C2D7", "#FFE082", "#BFE3C8", "#9EC3E0", "#E2D6F5", "#F7A889"];
-          for (let i = 0; i < 6; i++) b.add("ball", "std", caps[i], mx - 0.25 + (i % 3) * 0.25, 1.1 + Math.floor(i / 3) * 0.24, mz + (i % 2 ? 0.15 : -0.12), 0.22, 0.22, 0.22);
-          b.add("cyl", "std", PALETTE.butter, mx, 0.55, mz + 0.56, 0.22, 0.06, 0.22, 0, Math.PI / 2);
-        } else if (def.id === "claw") {
-          b.add("box", "std", def.accent, mx, 0.4, mz, 1.3, 0.8, 1.2);
-          b.add("box", "glass", "#FFFFFF", mx, 1.3, mz, 1.24, 1.0, 1.14);
-          b.add("box", "std", PALETTE.lavender, mx, 1.86, mz, 1.34, 0.14, 1.24);
-          b.add("cyl", "std", PALETTE.plum, mx, 1.6, mz, 0.04, 0.4, 0.04);
-          b.add("ball", "std", "#D9A57A", mx - 0.25, 0.95, mz, 0.36, 0.3, 0.3);
-          b.add("ball", "std", PALETTE.pink, mx + 0.25, 0.95, mz + 0.1, 0.34, 0.3, 0.3);
-        } else if (def.id === "arcade") {
-          arcadeCab(b, mx, mz, 0, def.accent);
-        } else {
-          b.add("box", "std", "#C9B5E8", mx, 0.9, mz, 1.5, 1.8, 1.2);
-          b.add("box", "glow", "#E2D6F5", mx, 1.15, mz + 0.61, 1.0, 0.6, 0.02);
-          b.add("ball", "glow", "#FFE6A8", mx, 2.05, mz, 0.3, 0.3, 0.3);
-        }
+        drawFixture(b, `f2_${def.id}`, mx, mz, null, { hex: def.accent, i: m, lv });
       }
     }
   }
