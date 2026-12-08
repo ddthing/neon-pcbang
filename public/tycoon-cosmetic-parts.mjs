@@ -455,20 +455,28 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
       }
       case "cp_national_taegeuk_flag": {
         // 어깨 너머 작은 태극기: 나무 깃대 + 금 깃봉 + 태극기 천
-        const px = 0.56 * sb.sx, py = bodyY + 0.5 * sb.sy, pz = bz - 0.1, sway = Math.sin(t * 3) * 0.05;
-        b.add("cyl", "plush", C.woodDeep, px, py, pz, 0.05, 1.0, 0.05);
-        b.add("ball", "plush", C.gold, px, py + 0.52, pz, 0.1, 0.1, 0.1);
+        // 등에 사선 멜빵 띠로 고정(허공에 뜨지 않게) + 천은 깃대 쪽 끝을 경첩 삼아 흔들린다 (제미나이 검수 12-08)
+        const px = 0.5 * sb.sx, py = bodyY + 0.44 * sb.sy, pz = bz - 0.06;
+        const sway = Math.sin(t * 3) * 0.06;
+        const dx = Math.cos(sway) * 0.31, dz = -Math.sin(sway) * 0.31;
+        b.add("ring", "plush", C.woodWarm, 0, bodyY + 0.14 * sb.sy, 0, 0.64 * sb.sx, 0.64 * sb.sz, 0.4, 0, 1.15, 0.35);
+        b.add("cyl", "plush", C.woodDeep, px, py, pz, 0.05, 0.96, 0.05, 0, 0, -0.08);
+        b.add("ball", "plush", C.gold, px + 0.04, py + 0.49, pz, 0.1, 0.1, 0.1);
         // 천은 규격대로 그린 태극기 텍스처 한 장 (렌더러 createTaegeukTexture)
-        b.add("plane", "flag", C.white, px + 0.33, py + 0.3, pz, 0.6, 1, 0.4, sway, Math.PI / 2);
+        b.add("plane", "flag", C.white, px + dx + 0.02, py + 0.28, pz + dz, 0.6, 1, 0.4, sway, Math.PI / 2);
         break;
       }
       case "cp_seol_hanbok": {
         // 설빔 저고리: 분홍 깃 띠 + 하얀 동정 + 가슴 옆 다홍 고름 매듭과 길게 늘어진 두 가닥
-        b.add("ring", "plush", C.pinkDeep, 0, bodyY + 0.17 * sb.sy, 0, 0.7 * sb.sx, 0.7 * sb.sz, 0.9, 0, Math.PI / 2);
-        b.add("ring", "plush", C.white, 0, bodyY + 0.25 * sb.sy, 0, 0.6 * sb.sx, 0.6 * sb.sz, 0.5, 0, Math.PI / 2);
-        b.add("ball", "plush", C.coral, 0.12 * sb.sx, bodyY + 0.12 * sb.sy, fz + 0.12, 0.13, 0.12, 0.1);
-        b.add("pill", "plush", C.coral, 0.07 * sb.sx, bodyY - 0.08 * sb.sy, fz + 0.14, 0.07, 0.36, 0.05, 0, 0, 0.12);
-        b.add("pill", "plush", C.coral, 0.2 * sb.sx, bodyY - 0.03 * sb.sy, fz + 0.13, 0.07, 0.28, 0.05, 0, 0, -0.22);
+        // 목둘레 띠 하나 + 가슴 앞 Y자 깃·동정(사선) + 고름은 앞으로 기울여 배에 파묻히지 않게 (제미나이 검수 12-08)
+        b.add("ring", "plush", C.pinkDeep, 0, bodyY + 0.20 * sb.sy, 0, 0.74 * sb.sx, 0.74 * sb.sz, 0.75, 0, Math.PI / 2);
+        for (const s of [-1, 1]) {
+          b.add("pill", "plush", C.pinkDeep, s * 0.11 * sb.sx, bodyY + 0.17 * sb.sy, fz + 0.06, 0.075, 0.3, 0.05, 0, -0.15, s * 0.56);
+          b.add("pill", "plush", C.white, s * 0.085 * sb.sx, bodyY + 0.18 * sb.sy, fz + 0.075, 0.045, 0.26, 0.045, 0, -0.15, s * 0.56);
+        }
+        b.add("ball", "plush", C.coral, 0.12 * sb.sx, bodyY + 0.10 * sb.sy, fz + 0.15, 0.13, 0.12, 0.1);
+        b.add("pill", "plush", C.coral, 0.07 * sb.sx, bodyY - 0.09 * sb.sy, fz + 0.18, 0.07, 0.36, 0.05, 0, -0.18, 0.12);
+        b.add("pill", "plush", C.coral, 0.20 * sb.sx, bodyY - 0.04 * sb.sy, fz + 0.17, 0.07, 0.28, 0.05, 0, -0.18, -0.22);
         break;
       }
       case "cp_cat_bell_collar": {

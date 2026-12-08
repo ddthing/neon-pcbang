@@ -17,6 +17,7 @@
 // - dispose() 에서 geometry / material / texture / InstancedMesh / renderer 를 모두 해제한다
 import * as THREE from "./vendor/three/three.min.js";
 import { AVATAR_WARDROBE, normalizeAvatarCode } from "./tycoon-wardrobe.mjs";
+import { drawOutfitFabricAtlas, drawBodyDetailLayer, drawPawDetailLayer, drawFaceDetailLayer, outfitFabricIndex } from "./tycoon-fabric.mjs";
 import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, COUNTER_CHECKOUT_POINT, KIOSK_POINT,
   ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, bossSkin, hasAutoCheckout,
@@ -121,10 +122,17 @@ export const NDS_VERTEX_SHADER = /* glsl */ `
   varying vec3 vLocalPos;
   varying vec2 vUv;
   varying vec3 vInstColor;
+  #ifdef USE_FABRIC
+    attribute float instFabric;
+    varying float vFabric;
+  #endif
 
   void main() {
     vUv = uv;
     vLocalPos = position;
+    #ifdef USE_FABRIC
+      vFabric = instFabric;
+    #endif
     #ifdef USE_INSTANCING
       vec4 worldPos = modelMatrix * (instanceMatrix * vec4(position, 1.0));
       vec3 c0 = instanceMatrix[0].xyz;
@@ -169,6 +177,10 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vLocalPos;
   varying vec2 vUv;
   varying vec3 vInstColor;
+  #ifdef USE_FABRIC
+    uniform sampler2D uFabric;
+    varying float vFabric;
+  #endif
 
   void main() {
     vec3 N = normalize(vNormal);
@@ -192,6 +204,17 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
     // 3) 미세한 패브릭 림라이트 (플라스틱 광택 없음)
     float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6);
     color += vec3(1.0, 0.99, 0.97) * rim * uRimStrength;
+
+    // 3.5) 옷감 무늬: 흰 바탕 회색조 4×4 아틀라스(옷 16벌)를 옷 색에 곱한다. 인스턴스마다 instFabric 칸, -1 이면 옷감 없음
+    #ifdef USE_FABRIC
+      if (vFabric > -0.5) {
+        float fi = floor(vFabric + 0.5);
+        vec2 cellUv = clamp(vec2(fract(vUv.x), vUv.y), vec2(0.004), vec2(0.996));
+        vec2 cell = vec2(mod(fi, 4.0), 3.0 - floor(fi / 4.0));
+        vec3 fab = texture2D(uFabric, (cell + cellUv) * 0.25).rgb;
+        color *= mix(vec3(1.0), fab, 0.9);
+      }
+    #endif
 
     // 4) 256x256 저해상도 얼굴/디테일 텍스처 합성
     if (uHasMap > 0.5) {
@@ -220,8 +243,10 @@ export function createNdsMatteMaterial({
   faceMap = null,
   instanced = false,
   rimStrength = 0.07,
+  fabricMap = null,
 } = {}) {
   return new THREE.ShaderMaterial({
+    defines: fabricMap ? { USE_FABRIC: "" } : {},
     uniforms: {
       uBaseColor:      { value: new THREE.Color(baseColor) },
       uShadowColor:    { value: new THREE.Color(shadowColor) },
@@ -237,6 +262,7 @@ export function createNdsMatteMaterial({
       uRimStrength:    { value: rimStrength },
       uNightExterior:  { value: 0 },
       uStoreBounds:    { value: [STREET.store.x0, STREET.store.z0, STREET.store.x1, STREET.store.z1] },
+      ...(fabricMap ? { uFabric: { value: fabricMap } } : {}),
     },
     vertexShader: NDS_VERTEX_SHADER,
     fragmentShader: NDS_FRAGMENT_SHADER,
@@ -521,6 +547,7 @@ export function createCuteFaceTexture(opts = {}) {
     ctx.fillRect(0, 0, 256, 108);
   }
   drawCuteFace(ctx, 256, 256, opts);
+  drawFaceDetailLayer(ctx, 256, 256);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
@@ -623,6 +650,8 @@ export function drawBodyPattern(ctx, w, h, pat = 0, { base = true } = {}) {
     ctx.stroke(); ctx.setLineDash([]);
   }
   ctx.restore();
+  // 천 결·목 아래·겨드랑이 음영·바느질 (옷감·손발·얼굴과 같은 [7,5] 바느질)
+  if (base) drawBodyDetailLayer(ctx, w, h);
 }
 
 export const BODY_PATTERN_COUNT = 6;
@@ -662,10 +691,29 @@ function createPawStitchTexture() {
   g.addColorStop(1, "rgba(255, 253, 248, 0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
+  drawPawDetailLayer(ctx, 128, 128);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** 옷 16벌 옷감 4×4 아틀라스 (1024×1024, 흰 바탕 회색조 → 셰이더가 옷 색에 곱함) */
+function createOutfitFabricTexture() {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  drawOutfitFabricAtlas(ctx, 256);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
   texture.needsUpdate = true;
   return texture;
 }
@@ -1252,11 +1300,14 @@ const TAXMAN_ARMS = [
 const _armTip = [];
 const TENTACLE_SEG = 3;
 function taxmanProp(b, kind, x, y, z, a, t, stained) {
+  // 소품 안쪽 부속은 팔 각도 a 로 같이 돈다 (예전엔 월드 x·z 로 비켜 놓아 팔 방향과 어긋남 — 제미나이 검수 12-08)
+  const ca = Math.cos(a), sa = Math.sin(a);
+  const ox = (dx, dz) => x + dx * ca + dz * sa, oz = (dx, dz) => z - dx * sa + dz * ca;
   switch (kind) {
     case "calculator":
       b.add("box", "plush", "#F3EBDD", x, y, z, 0.26, 0.06, 0.3, a, -0.5);
-      b.add("box", "glow", "#A9D6C2", x, y + 0.05, z - 0.04, 0.18, 0.02, 0.08, a, -0.5);
-      for (let k = 0; k < 3; k++) b.add("box", "plush", "#C9BBD8", x - 0.06 + k * 0.06, y + 0.04, z + 0.06, 0.04, 0.02, 0.04, a, -0.5);
+      b.add("box", "glow", "#A9D6C2", ox(0, -0.04), y + 0.05, oz(0, -0.04), 0.18, 0.02, 0.08, a, -0.5);
+      for (let k = 0; k < 3; k++) b.add("box", "plush", "#C9BBD8", ox(-0.06 + k * 0.06, 0.06), y + 0.04, oz(-0.06 + k * 0.06, 0.06), 0.04, 0.02, 0.04, a, -0.5);
       break;
     case "stamp":
       b.add("cyl", "plush", "#7A4B4B", x, y - 0.06, z, 0.16, 0.06, 0.16);
@@ -1265,7 +1316,7 @@ function taxmanProp(b, kind, x, y, z, a, t, stained) {
       break;
     case "pen":
       b.add("cyl", "plush", "#3F4A6B", x, y + 0.06, z, 0.04, 0.34, 0.04, a, 0, 0.55);
-      b.add("cone", "plush", "#E8C46A", x + 0.15, y - 0.03, z, 0.04, 0.07, 0.04, a, 0, 0.55 + Math.PI);
+      b.add("cone", "plush", "#E8C46A", ox(0.15, 0), y - 0.03, oz(0.15, 0), 0.04, 0.07, 0.04, a, 0, 0.55 + Math.PI);
       break;
     case "ledger":
       b.add("box", "plush", "#6FA08A", x, y, z, 0.36, 0.07, 0.27, a, -0.35);
@@ -1296,7 +1347,7 @@ function taxmanProp(b, kind, x, y, z, a, t, stained) {
     case "coffee":
       b.add("cyl", "plush", "#F3EBDD", x, y, z, 0.15, 0.17, 0.15);
       b.add("cyl", "plush", "#7A5640", x, y + 0.085, z, 0.12, 0.01, 0.12);
-      b.add("ring", "plush", "#F3EBDD", x + 0.09, y, z, 0.1, 0.1, 0.1, 0, Math.PI / 2);
+      b.add("ring", "plush", "#F3EBDD", ox(0.09, 0), y, oz(0.09, 0), 0.1, 0.1, 0.1, a, Math.PI / 2);
       if (Math.floor(t * 1.2) % 2 === 0) b.add("ball", "glow", "#FFFFFF", x, y + 0.2, z, 0.05, 0.08, 0.05);
       break;
   }
@@ -1316,7 +1367,7 @@ function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
   // 문어 주둥이: 입 자리에서 앞으로 쏙 나온 「ㅇ」 모양 관 (몸보다 짙은 분홍 + 도톰한 입술 고리 + 어두운 구멍)
   b.add("cyl", "plush", "#F29DB2", 0, 0.7, 0.66, 0.13, 0.1, 0.12, 0, Math.PI / 2 - 0.25, 0, pick);
   b.add("ring", "plush", "#EE8FA8", 0, 0.69, 0.71, 0.13, 0.12, 0.35, 0, -0.25, 0);
-  b.add("ball", "plush", "#7A3E56", 0, 0.69, 0.71, 0.075, 0.07, 0.03, 0, -0.25, 0);
+  b.add("ball", "plush", "#7A3E56", 0, 0.69, 0.725, 0.075, 0.07, 0.03, 0, -0.25, 0);
   // 전용 모자 1종: 남색 중절모 + 금색 띠 + 작은 깃(펜촉 모양)
   b.add("disc", "plush", "#3F4A6B", 0.04, 1.43, -0.04, 0.96, 0.05, 0.9, 0, -0.1, 0.06, pick);
   b.add("dome", "plush", "#3F4A6B", 0.04, 1.45, -0.06, 0.6, 0.4, 0.56, 0, -0.1, 0.06, pick);
@@ -1646,6 +1697,7 @@ function shared() {
     shadow: createShadowDiscTexture(),
     taegeuk: createTaegeukTexture(),
     paw: createPawStitchTexture(),
+    fabric: createOutfitFabricTexture(),
     pawPad: createPawPadTexture(),
     body0: createBodyPatternTexture(0),
     body1: createBodyPatternTexture(1),
@@ -1681,6 +1733,8 @@ function shared() {
     body_p3: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body3 }),
     body_p4: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body4 }),
     body_p5: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body5 }),
+    // 옷 껍질: 털 무늬(body_p*) 그대로 + 옷감 아틀라스를 곱한다 (인스턴스마다 instFabric)
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell_p${i}`, nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex[`body${i}`], fabricMap: tex.fabric })])),
     paw: nds({ shadowStrength: 0.44, aoMinY: -0.6, aoMaxY: 0.6, rimStrength: 0.08, faceMap: tex.paw }),
     paw_pad: nds({ shadowStrength: 0.36, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.06, faceMap: tex.pawPad }),
     face_cute: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCute, rimStrength: 0.075 }),
@@ -1705,6 +1759,8 @@ function shared() {
     shade: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.shadow, transparent: true, opacity: 0.95, depthWrite: false }),
     // 태극기 천 (국경일): 색이 틀어지지 않게 조명·톤매핑을 타지 않는다
     flag: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.taegeuk, side: THREE.DoubleSide, toneMapped: false }),
+    // 입구 게양대 태극기: 밤 거리(uNightExterior)엔 살짝 어둡게 (syncNdsLighting)
+    flagStreet: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.taegeuk, side: THREE.DoubleSide, toneMapped: false }),
   };
   // 표정 + 종족 얼굴 무늬(펭귄 흰 얼굴 · 곰·강아지 등 주둥이)를 함께 그린 표정 재질.
   // 예전엔 표정을 고르면 종족 무늬 없는 공용 표정 텍스처가 덮어 펭귄 흰 얼굴이 사라졌다 (사용자 피드백 2026-12-05)
@@ -1747,6 +1803,7 @@ function syncNdsLighting(lx, ly, lz, tintHex, shR, shG, shB, nightExterior = 0) 
     m.uniforms.uShadowTint.value.set(shR, shG, shB);
     m.uniforms.uNightExterior.value = nightExterior;
   }
+  SHARED.mat.flagStreet.color.set(nightExterior ? 0xb6c0d4 : 0xffffff);
 }
 
 const COLOR_CACHE = new Map();
@@ -1810,13 +1867,14 @@ class Batch {
     this.furniturePick = null;
     this.furnitureGhost = false;
     this.charLod = false; // addCharacter 가 그리는 동안만 true (CHAR_LOD)
+    this.fabric = -1; // 옷 껍질(shell_p*)에 넣을 옷감 칸 (addCharacter 가 정함)
   }
 
   part(geoName, matName) {
     const key = `${geoName}|${matName}`;
     let p = this.parts.get(key);
     if (!p) {
-      p = { geoName, matName, mesh: null, cap: 0, count: 0, prevCount: 0, picks: [] };
+      p = { geoName, matName, mesh: null, cap: 0, count: 0, prevCount: 0, picks: [], geo: null, fab: null };
       this.parts.set(key, p);
     }
     return p;
@@ -1826,7 +1884,18 @@ class Batch {
     if (p.mesh && p.cap >= need) return;
     const { geo, mat } = shared();
     const cap = Math.max(16, p.cap * 2, need);
-    const mesh = new THREE.InstancedMesh(geo[p.geoName], mat[p.matName], cap);
+    // 옷감 재질은 인스턴스마다 옷감 칸(instFabric)이 필요해 이 부품 전용 지오메트리 사본에 붙인다
+    let partGeo = geo[p.geoName];
+    if (mat[p.matName]?.defines?.USE_FABRIC !== undefined) {
+      const fab = new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(-1), 1);
+      if (p.fab) fab.array.set(p.fab.array.subarray(0, p.count));
+      p.geo?.dispose();
+      p.geo = partGeo.clone();
+      p.geo.setAttribute("instFabric", fab);
+      p.fab = fab;
+      partGeo = p.geo;
+    }
+    const mesh = new THREE.InstancedMesh(partGeo, mat[p.matName], cap);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     mesh.frustumCulled = !this.dynamic;
@@ -1858,6 +1927,7 @@ class Batch {
     else _world.copy(_local);
     p.mesh.setMatrixAt(p.count, _world);
     p.mesh.setColorAt(p.count, col(hex));
+    if (p.fab) p.fab.array[p.count] = this.fabric;
     p.picks[p.count] = this.furniturePick || pick;
     p.count += 1;
   }
@@ -1872,6 +1942,7 @@ class Batch {
       p.mesh.visible = p.count > 0;
       p.mesh.instanceMatrix.needsUpdate = true;
       if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true;
+      if (p.fab) p.fab.needsUpdate = true;
       p.mesh.boundingSphere = null;
       p.mesh.boundingBox = null;
       if (!this.dynamic && p.count > 0) p.mesh.computeBoundingSphere();
@@ -1890,6 +1961,7 @@ class Batch {
       if (!p.mesh) continue;
       this.scene.remove(p.mesh);
       p.mesh.dispose();
+      p.geo?.dispose();
     }
     this.parts.clear();
   }
@@ -2497,9 +2569,12 @@ function seasonThemeProps(b, themeId, night) {
     b.add("cyl", "plush", PALETTE.cream, fx, 0.1, fz, 0.7, 0.2, 0.7);
     b.add("cyl", "plush", "#D9D4CC", fx, 2.75, fz, 0.09, 5.3, 0.09);
     b.add("ball", "plush", "#E8BC5D", fx, 5.48, fz, 0.22, 0.22, 0.22);
-    b.add("plane", "flag", "#FFFFFF", fx + 1.42, 4.4, fz, 2.7, 1, 1.8, 0, Math.PI / 2);
+    // 천 왼쪽 끝을 깃대에 붙이고 고리 2개로 건다. 거리 깃발은 밤에 혼자 형광처럼 뜨지 않게 flagStreet (제미나이 검수 12-08)
+    b.add("plane", "flagStreet", "#FFFFFF", fx + 1.38, 4.4, fz, 2.7, 1, 1.8, 0, Math.PI / 2);
+    for (const ry of [5.22, 3.58]) b.add("ring", "plush", "#E8BC5D", fx + 0.02, ry, fz, 0.2, 0.2, 0.35, 0, Math.PI / 2);
   } else if (themeId === "finals") {
     // 협곡 결승: 입구 왼쪽 큰 관람 스크린 (받침 + 테두리 + 협곡 화면) + 응원봉 통
+    softShadow(b, x + 0.3, z + 0.05, 2.6, 1.1);
     b.add("box", "plush", "#6B5A80", x, 0.18, z, 1.6, 0.36, 0.7);
     b.add("cyl", "plush", "#D9D4CC", x, 0.9, z, 0.12, 1.2, 0.12);
     b.add("box", "plush", "#4A4058", x, 1.95, z, 2.4, 1.45, 0.14);
@@ -2509,9 +2584,14 @@ function seasonThemeProps(b, themeId, night) {
     for (let i = 0; i < 3; i++) b.add("cyl", "glow", ["#F296A6", "#8FC9E6", "#FBE7A8"][i], x + 1.1 + i * 0.1, 0.74, z + 0.2, 0.07, 0.6, 0.07, 0, 0, (i - 1) * 0.2);
   } else if (themeId === "daeboreum") {
     // 정월대보름: 입구 옆 보름달 등 + 부럼 바구니 (호두·땅콩)
+    softShadow(b, x - 0.3, z, 0.6, 0.6);
+    softShadow(b, x + 0.6, z + 0.05, 0.95, 0.95);
     b.add("cyl", "plush", "#D9B78F", x - 0.3, 0.8, z, 0.08, 1.6, 0.08);
     b.add("ball", "glow", "#FFF3C4", x - 0.3, 1.9, z, 0.7, 0.7, 0.5);
     b.add("cyl", "plush", "#C9A27A", x + 0.6, 0.18, z + 0.05, 0.6, 0.3, 0.6);
+    // 바구니 테두리 + 안쪽 짙은 속 (도마 위 구슬처럼 보이지 않게, 제미나이 검수 12-08)
+    b.add("ring", "plush", "#B88F66", x + 0.6, 0.33, z + 0.05, 0.62, 0.62, 0.45, 0, Math.PI / 2);
+    b.add("disc", "plush", "#8F6A48", x + 0.6, 0.335, z + 0.05, 0.52, 0.02, 0.52);
     for (let i = 0; i < 5; i++) b.add("ball", "plush", i % 2 ? "#B98A5E" : "#E3C9A0", x + 0.6 + Math.sin(i * 1.3) * 0.16, 0.38, z + 0.05 + Math.cos(i * 1.3) * 0.16, 0.16, 0.14, 0.16);
   } else if (themeId === "seol") {
     // 설: 현수막 양끝 복주머니 + 입구 옆 방패연과 얼레
@@ -2519,14 +2599,26 @@ function seasonThemeProps(b, themeId, night) {
       b.add("ball", "plush", "#ED8E96", s * 1.86, 3.3, 17.86, 0.3, 0.3, 0.24);
       b.add("cyl", "plush", "#E8BC5D", s * 1.86, 3.48, 17.86, 0.14, 0.08, 0.12);
     }
-    b.add("box", "plush", "#FFF9EE", x, 0.72, z, 0.9, 1.1, 0.06, 0, -0.22);
-    b.add("box", "plush", "#ED8E96", x, 1.12, z + 0.02, 0.9, 0.22, 0.06, 0, -0.22);
-    b.add("box", "plush", "#8FC9E6", x, 0.3, z - 0.07, 0.9, 0.2, 0.06, 0, -0.22);
-    b.add("disc", "plush", "#E8BC5D", x, 0.74, z + 0.04, 0.26, 0.03, 0.26, 0, Math.PI / 2 - 0.22);
+    // 방패연: 띠·방구멍·살을 연 판과 같은 기울기(rx −0.22)로 판 앞면에 붙인다 (제미나이 검수 12-08)
+    softShadow(b, x + 0.3, z + 0.05, 1.5, 0.8);
+    const kr = -0.22, kc = Math.cos(kr), ks = Math.sin(kr);
+    const ky = (dy, dz) => 0.72 + dy * kc - dz * ks, kz = (dy, dz) => z + dy * ks + dz * kc;
+    b.add("box", "plush", "#FFF9EE", x, 0.72, z, 0.9, 1.1, 0.06, 0, kr);
+    b.add("box", "plush", "#ED8E96", x, ky(0.4, 0.01), kz(0.4, 0.01), 0.9, 0.22, 0.06, 0, kr);
+    b.add("box", "plush", "#8FC9E6", x, ky(-0.42, 0.01), kz(-0.42, 0.01), 0.9, 0.2, 0.06, 0, kr);
+    b.add("disc", "plush", "#E8BC5D", x, ky(0.02, 0.035), kz(0.02, 0.035), 0.26, 0.03, 0.26, 0, Math.PI / 2 + kr);
+    // 대나무 살: 세로·가로·대각선 2개
+    b.add("cyl", "plush", "#D9B78F", x, ky(0, 0.045), kz(0, 0.045), 0.025, 1.08, 0.025, 0, kr);
+    b.add("cyl", "plush", "#D9B78F", x, ky(0.02, 0.045), kz(0.02, 0.045), 0.025, 0.88, 0.025, 0, kr, Math.PI / 2);
+    for (const sd of [-1, 1]) b.add("cyl", "plush", "#D9B78F", x, ky(0, 0.05), kz(0, 0.05), 0.02, 1.4, 0.02, 0, kr, sd * Math.atan2(0.9, 1.1));
     b.add("cyl", "plush", "#D9B78F", x + 0.75, 0.2, z + 0.1, 0.22, 0.34, 0.22, 0, 0, Math.PI / 2);
   } else if (themeId === "dongji") {
     // 동지: 입구 옆 팥죽 가마솥 (솥 + 팥죽 + 새알심 + 국자)
+    softShadow(b, x, z, 1.3, 1.3);
     b.add("cyl", "plush", "#6B5A80", x, 0.3, z, 0.9, 0.6, 0.9);
+    // 솥 양옆 손잡이 + 국자 머리 (제미나이 검수 12-08)
+    for (const sd of [-1, 1]) b.add("ring", "plush", "#5A4A6E", x + sd * 0.47, 0.5, z, 0.2, 0.2, 0.35);
+    b.add("ball", "plush", "#D9B78F", x + 0.19, 0.63, z - 0.1, 0.18, 0.08, 0.18);
     b.add("disc", "plush", "#9B5C5C", x, 0.61, z, 0.8, 0.04, 0.8);
     for (let i = 0; i < 4; i++) b.add("ball", "plush", "#FFF9EE", x + Math.sin(i * 1.7) * 0.2, 0.64, z + Math.cos(i * 1.7) * 0.2, 0.14, 0.1, 0.14);
     b.add("cyl", "plush", "#D9B78F", x + 0.34, 0.86, z - 0.1, 0.06, 0.6, 0.06, 0, 0, -0.5);
@@ -2968,9 +3060,9 @@ function hairAndHatParts(b, look, t = 0, dy = 0) {
     // 사탕 홍조 스파클: 볼에 진한 사탕빛 홍조 + 반짝이 별 (12-07, 그리는 코드가 없어 안 보이던 것)
     for (const s of [-1, 1]) {
       b.add("ball", "glow", "#F59BB4", s * 0.3, y(0.97), faceZ - 0.035, 0.15, 0.085, 0.05);
-      b.add("star", "glow", "#FFE6A3", s * 0.43, y(1.2), faceZ - 0.08, 0.13, 0.13, 0.05, 0, 0, s * 0.3);
+      b.add("star", "glow", "#FFE6A3", s * 0.43, y(1.2), faceZ - 0.05, 0.13, 0.13, 0.05, 0, 0, s * 0.3);
     }
-    b.add("star", "glow", "#FFF6D8", 0.47, y(1.02), faceZ - 0.1, 0.08, 0.08, 0.04);
+    b.add("star", "glow", "#FFF6D8", 0.47, y(1.02), faceZ - 0.07, 0.08, 0.08, 0.04);
   } else if (look.accessory === 14) {
     const visorCol = ["#F4A9C4", "#9ED9C5", "#B8C7F5"][Math.floor(Math.max(0, t) * 1.8) % 3];
     b.add("box", "plush", "#5A4F6B", 0, y(1.1), faceZ + 0.01, 0.56, 0.16, 0.06);
@@ -3094,6 +3186,55 @@ function outfitDetailParts(b, look, bodyY, sb, pat) {
     default:
       break;
   }
+  outfitSilhouettePart(b, look, bodyY, sb, fz, hasNeckAcc);
+}
+
+/**
+ * 옷마다 한 벌에 하나씩 더하는 실루엣 부품 (제미나이 제안표, 노션 「기존 옷 16벌 옷감 무늬 보완」 12-08).
+ * 이미 같은 역할의 3D 부품이 있는 옷(후드·잠옷 깃·캠핑 반다나·교복 넥타이·크리스마스 퍼 깃)은 더하지 않는다.
+ */
+function outfitSilhouettePart(b, look, bodyY, sb, fz, hasNeckAcc) {
+  const sub = look.outfitSub || PALETTE.plum;
+  const acc = look.accent || PALETTE.cream;
+  const tie = look.tie || PALETTE.butter;
+  const bz = -fz;
+  switch (look.outfitStyle) {
+    case "overalls": // 등 뒤 X 멜빵 교차 버클
+      b.add("box", "plush", tie, 0, bodyY + 0.06 * sb.sy, bz - 0.01, 0.11 * sb.sx, 0.09 * sb.sy, 0.04, 0, 0.18, Math.PI / 4);
+      break;
+    case "overalls_daily": // 오른쪽 가슴 명찰
+      b.add("box", "plush", acc, 0.13 * sb.sx, bodyY + 0.13 * sb.sy, fz - 0.02, 0.1 * sb.sx, 0.06 * sb.sy, 0.03, 0, -0.18);
+      break;
+    case "fairy": // 등 위 반짝 별 브로치
+      b.add("star", "plush", tie, 0, bodyY + 0.1 * sb.sy, bz - 0.02, 0.13, 0.13, 0.06, Math.PI);
+      break;
+    case "picnic": // 목 앞 나비 리본
+      if (!hasNeckAcc) for (const s of [-1, 1]) b.add("ball", "plush", tie, s * 0.045, bodyY + 0.17 * sb.sy, fz - 0.01, 0.08, 0.06, 0.04, 0, 0, s * 0.35);
+      break;
+    case "vacation": // 등 뒤 세일러 뒷깃
+      b.add("box", "plush", acc, 0, bodyY + 0.12 * sb.sy, bz - 0.02, 0.34 * sb.sx, 0.15 * sb.sy, 0.035, 0, -0.22);
+      break;
+    case "raincoat": // 목 뒤 접힌 우비 모자
+      b.add("dome", "plush", look.outfit, 0, bodyY + 0.16 * sb.sy, bz - 0.03, 0.3 * sb.sx, 0.18 * sb.sy, 0.16, 0, -1.2);
+      break;
+    case "winter": // 목도리 앞 끝자락
+      if (!hasNeckAcc) b.add("pill", "plush", look.accent || PALETTE.cream, 0.1 * sb.sx, bodyY + 0.04 * sb.sy, fz + 0.02, 0.09, 0.22 * sb.sy, 0.06, 0, -0.12, 0.12);
+      break;
+    case "chef": // 목 앞 네커치프 매듭
+      if (!hasNeckAcc) b.add("ball", "plush", acc, 0, bodyY + 0.16 * sb.sy, fz - 0.01, 0.09, 0.08, 0.06);
+      break;
+    case "gardener": // 등 뒤 앞치마 허리 매듭
+      b.add("ball", "plush", sub, 0, bodyY - 0.06 * sb.sy, bz - 0.02, 0.1, 0.08, 0.06);
+      break;
+    case "idol": // 한쪽 어깨 별 견장
+      b.add("star", "plush", acc, -0.22 * sb.sx, bodyY + 0.17 * sb.sy, 0.05, 0.12, 0.12, 0.05, 0.4, -0.5);
+      break;
+    case "halloween": // 가슴 위 호박 핀
+      b.add("ball", "plush", acc, 0.13 * sb.sx, bodyY + 0.1 * sb.sy, fz - 0.005, 0.08, 0.07, 0.05);
+      break;
+    default:
+      break;
+  }
 }
 
 /** 종별 봉제인형 꼬리 (곡선 꼬리 · 호랑이 줄무늬 · 다람쥐 복슬 꼬리 · 돌고래 꼬리지느러미) */
@@ -3188,7 +3329,8 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   // 의상마다 껍질 실루엣을 다르게 — 멜빵은 짧고 몸에 붙게, 후드·방한복은 넉넉하게, 잠옷·우비는 길게, 치마형은 아래로 퍼지게
   // (뮤즈 재검수 12-06: 옷 4종의 몸통 실루엣이 같고 색·무늬만 바뀜)
   const shape = OUTFIT_SHAPE[look.outfitStyle] || OUTFIT_SHAPE.default;
-  b.add("outfitShell", `body_p${pat}`, look.outfit, 0, bodyY + (shape.dy - 0.015) * sb.sy, 0, shape.sx * sb.sx, shape.sy * sb.sy, shape.sz * sb.sz, 0, 0, 0, pick);
+  b.fabric = outfitFabricIndex(look.outfitStyle);
+  b.add("outfitShell", `shell_p${pat}`, look.outfit, 0, bodyY + (shape.dy - 0.015) * sb.sy, 0, shape.sx * sb.sx, shape.sy * sb.sy, shape.sz * sb.sz, 0, 0, 0, pick);
   if (shape.hem) {
     // 아래로 퍼지는 치마·코트 자락 (원뿔을 낮게 눌러 밑단만 보이게)
     b.add("cone", "plush", look.outfit, 0, bodyY - shape.hem.y * sb.sy, 0, shape.hem.w * sb.sx, shape.hem.h * sb.sy, shape.hem.w * sb.sz, 0, 0, 0, pick);
@@ -3221,16 +3363,18 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     // 피크닉 가방·카메라: 등엔 버들 바구니 가방, 가슴엔 끈에 매단 카메라 (12-07: 배낭과 똑같던 것)
     b.add("box", "plush", "#E3B878", 0, bodyY + 0.0, -0.37 * sb.sz, 0.36, 0.3, 0.2);
     b.add("box", "plush", "#C99A5B", 0, bodyY + 0.1, -0.38 * sb.sz, 0.38, 0.05, 0.22);
-    b.add("ring", "plush", "#7C6A8A", 0, bodyY + 0.22 * sb.sy, 0, 0.6 * sb.sx, 0.6 * sb.sz, 0.12, 0, Math.PI / 2);
-    b.add("box", "plush", "#5A4F6B", 0.1 * sb.sx, bodyY - 0.04 * sb.sy, 0.37 * sb.sz, 0.24, 0.16, 0.1, 0, -0.14);
-    b.add("cyl", "plush", "#D9DFEA", 0.1 * sb.sx, bodyY - 0.045 * sb.sy, 0.43 * sb.sz, 0.11, 0.06, 0.11, Math.PI / 2 - 0.14);
-    b.add("ball", "glow", "#FFFDF8", 0.06 * sb.sx, bodyY + 0.02 * sb.sy, 0.42 * sb.sz, 0.03, 0.03, 0.02);
+    // 카메라 끈: 수평 목걸이 대신 어깨에서 사선으로 메는 크로스 끈 (제미나이 검수 12-08)
+    b.add("ring", "plush", "#7C6A8A", 0, bodyY + 0.1 * sb.sy, 0, 0.66 * sb.sx, 0.62 * sb.sz, 0.12, 0, Math.PI / 2, 0.24);
+    b.add("box", "plush", "#5A4F6B", 0.1 * sb.sx, bodyY - 0.04 * sb.sy, 0.37 * sb.sz + 0.02, 0.24, 0.16, 0.1, 0, -0.14);
+    b.add("cyl", "plush", "#D9DFEA", 0.1 * sb.sx, bodyY - 0.045 * sb.sy, 0.43 * sb.sz + 0.02, 0.11, 0.06, 0.11, Math.PI / 2 - 0.14);
+    b.add("ball", "glow", "#FFFDF8", 0.06 * sb.sx, bodyY + 0.02 * sb.sy, 0.42 * sb.sz + 0.02, 0.03, 0.03, 0.02);
   } else if (look.accessory === 6) {
     b.add("ball", "plush", "#D8A888", 0, bodyY + 0.02, -0.37 * sb.sz, 0.36, 0.38, 0.22);
   } else if (look.accessory === 8) {
     // 뱀파이어 망토: 등을 덮는 보라 망토 + 붉은 안감 세운 깃 (호박 바구니는 손에 든다)
-    b.add("ball", "plush", "#4A3E59", 0, bodyY - 0.02, -0.33 * sb.sz, 0.74 * sb.sx, 0.6 * sb.sy, 0.16);
-    b.add("ball", "plush", "#9C4257", 0, bodyY + 0.02, -0.3 * sb.sz, 0.6 * sb.sx, 0.48 * sb.sy, 0.1);
+    // 방한복처럼 두꺼운 옷(껍질 깊이 ~0.39) 안으로 파묻히지 않게 등 뒤로 더 띄운다 (제미나이 검수 12-08)
+    b.add("ball", "plush", "#4A3E59", 0, bodyY - 0.02, -0.40 * sb.sz - 0.03, 0.74 * sb.sx, 0.6 * sb.sy, 0.16);
+    b.add("ball", "plush", "#9C4257", 0, bodyY + 0.02, -0.37 * sb.sz - 0.02, 0.6 * sb.sx, 0.48 * sb.sy, 0.1);
     for (const s of [-1, 1]) {
       b.add("earCat", "plush", "#9C4257", s * 0.3 * sb.sx, bodyY + 0.36 * sb.sy, 0.02, 0.28, 0.34, 0.07, -0.15, s * 0.5, -s * 0.45);
       b.add("pill", "plush", "#4A3E59", s * 0.36 * sb.sx, bodyY + 0.02 * sb.sy, 0.04, 0.1, 0.42 * sb.sy, 0.1, 0, 0, s * 0.12);
@@ -3285,7 +3429,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     b.add("hand", "paw", f, ex, ey - 0.04 + sitLift, ez + 0.02 + (sitting ? 0.1 : 0), 0.19, 0.19, 0.19, 0, sw * 0.6, tilt * 0.5);
     // 손에 드는 악세사리 (업무 도구를 들고 있으면 생략): 오른손 마이크, 왼손 텀블러·호박 바구니 (12-07, 그리는 코드가 없어 안 보이던 것)
     if (!opts.tool) {
-      const hx = ex, hy = ey - 0.04 + sitLift, hz = ez + 0.1 + (sitting ? 0.1 : 0);
+      const hx = ex + side * 0.03, hy = ey - 0.04 + sitLift, hz = ez + 0.1 + (sitting ? 0.1 : 0);
       if (side > 0 && look.accessory === 7) {
         b.add("pill", "plush", "#4A3E59", hx, hy + 0.08, hz, 0.09, 0.34, 0.09, 0.25);
         b.add("ring", "plush", "#F29BB5", hx, hy + 0.24, hz + 0.05, 0.17, 0.17, 0.4, Math.PI / 2 + 0.25);
