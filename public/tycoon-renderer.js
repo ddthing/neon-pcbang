@@ -1807,18 +1807,23 @@ function shared() {
     ball: new THREE.SphereGeometry(0.5, 10, 8),
     pill: new THREE.CapsuleGeometry(0.32, 0.44, 4, 8),
     head: createSquircleHeadGeometry(20),
+    headLo: createSquircleHeadGeometry(14), // 기본 줌 게임 화면용 (CHAR_LO)
     body: createPlushBodyGeometry(12),
     outfitShell: createOutfitShellGeometry(12),
     outfitDress: createOutfitDressGeometry(12),
     foot: createPlushFootGeometry(14),
+    footLo: createPlushFootGeometry(10),
     hand: createPlushHandGeometry(12),
+    handLo: createPlushHandGeometry(8),
     tailCurve: createPlushTailCurveGeometry(12),
+    tailCurveLo: createPlushTailCurveGeometry(8),
     star: createPlushStarGeometry(20),
     heart: createPlushHeartGeometry(20),
     dome: createPlushDomeGeometry(10),
     flame: createPlushFlameGeometry(10),
     sole: new THREE.CircleGeometry(0.5, 12),
     earCat: createPlushEarGeometry(12),
+    earCatLo: createPlushEarGeometry(8),
     bush: createPlushBushGeometry(10),
     disc: new THREE.CylinderGeometry(0.5, 0.5, 1, 16),
     plane: shadowPlane,
@@ -2089,11 +2094,17 @@ const CHAR_LOD = { ball: "ballTiny", pill: "pillTiny", ring: "ringTiny", band: "
 const CHAR_HI = { ball: "ballHi", pill: "pillHi" };
 export const CHAR_LOD_TINY = 0.1;
 export const CHAR_HI_MIN = 0.25;
-export function charLodGeo(geoName, sx, sy, sz) {
+// 매끈판(ballHi·pillHi)은 캐릭터가 크게 보일 때만: 게임 화면에서 1유닛이 이 픽셀 이상(캐릭터 키 약 85px)일 때.
+// 기본 줌(폰 약 15, PC 약 31 px/유닛)에선 각짐이 안 보이는데 손님 30명 기준 삼각형이 운영판보다 +23% 늘어 (12-08 성능 점검)
+export const CHAR_HI_PX_PER_UNIT = 45;
+// 캐릭터가 작게 보일 때(매끈판을 안 쓸 때) 머리·손발·귀·휜 꼬리는 분할이 적은 판 (운영판과 같은 분할)
+const CHAR_LO = { head: "headLo", foot: "footLo", hand: "handLo", tailCurve: "tailCurveLo", earCat: "earCatLo" };
+export function charLodGeo(geoName, sx, sy, sz, hi = true) {
+  if (!hi && CHAR_LO[geoName]) return CHAR_LO[geoName];
   const lod = CHAR_LOD[geoName];
   if (!lod) return geoName;
   const m = Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz));
-  return m < CHAR_LOD_TINY ? lod : m >= CHAR_HI_MIN && CHAR_HI[geoName] ? CHAR_HI[geoName] : geoName;
+  return m < CHAR_LOD_TINY ? lod : hi && m >= CHAR_HI_MIN && CHAR_HI[geoName] ? CHAR_HI[geoName] : geoName;
 }
 
 // 매장 소품 경량판 (PROP_LOD): 정적 디오라마에서 화면에 몇 픽셀인 작은 부품은 면이 적은 도형으로 그린다.
@@ -2127,6 +2138,7 @@ class Batch {
     this.furniturePick = null;
     this.furnitureGhost = false;
     this.charLod = false; // addCharacter 가 그리는 동안만 true (CHAR_LOD)
+    this.charHi = true; // 매끈판 사용 (미리보기는 늘 true, 게임 화면은 줌에 따라)
     this.fabric = -1; // 옷 껍질(shell_p*)에 넣을 옷감 칸 (addCharacter 가 정함)
   }
 
@@ -2180,7 +2192,7 @@ class Batch {
 
   /** 상자/원통 등 한 조각 추가. pick 이 있으면 Raycaster 피킹 대상 */
   add(geoName, matName, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null) {
-    if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz);
+    if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz, this.charHi);
     else if (!this.dynamic) {
       geoName = propLodGeo(geoName, sx, sy, sz);
       if (geoName === "rod") { geoName = "cyl"; sx *= PILL_TO_CYL_R; sy *= PILL_TO_CYL_H; sz *= PILL_TO_CYL_R; }
@@ -6726,6 +6738,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
     // 4) 동적 배치 (캐릭터 · 모니터 화면 · LED · 파티클 · 고스트 표시)
     const b = dynBatch;
+    b.charHi = 1 / worldPerPixel() >= CHAR_HI_PX_PER_UNIT;
     b.begin();
     if (floor === 1) {
       // 손님이 하는 게임을 모니터 색으로 (대화창을 안 열어도 매장 구성이 읽힌다). 사양 미달이면 화면이 끊긴다

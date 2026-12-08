@@ -34,3 +34,12 @@ test("only addCharacter turns the swap on, and turns it off again", () => {
   assert.match(body, /b\.charLod = true;/);
   assert.match(body, /b\.charLod = false;\s*$/);
 });
+
+test("in-game, smooth parts only when characters are shown large (zoom)", () => {
+  assert.equal(charLodGeo("ball", 0.38, 0.22, 0.38, false), "ball", "작게 보일 땐 매끈판 대신 원본");
+  assert.equal(charLodGeo("head", 1, 1, 1, false), "headLo");
+  for (const g of ["foot", "hand", "tailCurve", "earCat"]) assert.equal(charLodGeo(g, 1, 1, 1, false), `${g}Lo`);
+  assert.equal(charLodGeo("head", 1, 1, 1, true), "head", "크게 보이거나 미리보기면 촘촘한 판");
+  assert.match(src, /b\.charHi = 1 \/ worldPerPixel\(\) >= CHAR_HI_PX_PER_UNIT/, "게임 화면은 줌으로 정한다");
+  assert.match(src, /this\.charHi = true;/, "미리보기는 늘 촘촘한 판");
+});
