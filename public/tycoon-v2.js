@@ -2602,6 +2602,27 @@ function initTycoonV2() {
     }
     body.prepend(row);
   }
+  /**
+   * 하단 독의 미끄러지는 알약 (Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039).
+   * 눌린 탭 아래로 검은 알약이 옮겨 간다. 시트를 처음 열 때는 제자리에서 나타나고(미끄러지지 않음),
+   * 닫으면 사라진다. instant = 창 크기 변경처럼 움직임 없이 맞출 때.
+   */
+  function syncDockPill(instant = false) {
+    const dock = document.querySelector(".tv2-dock");
+    const pill = dock?.querySelector(".tv2-dock-pill");
+    if (!pill) return;
+    dock.classList.add("has-pill");
+    const on = dock.querySelector('.tv2-tab[aria-pressed="true"]');
+    if (!on) { pill.classList.remove("is-on"); return; }
+    const jump = instant || !pill.classList.contains("is-on");
+    if (jump) pill.style.transition = instant ? "none" : "opacity 150ms ease";
+    pill.style.setProperty("--x", `${on.offsetLeft}px`);
+    pill.style.setProperty("--y", `${on.offsetTop}px`);
+    pill.style.setProperty("--w", `${on.offsetWidth}px`);
+    pill.style.setProperty("--h", `${on.offsetHeight}px`);
+    if (jump) { void pill.offsetWidth; pill.style.transition = ""; }
+    pill.classList.add("is-on");
+  }
   function onDockTab(btn) {
     // 지금 열린 화면이 이 탭 묶음이면 닫고, 아니면 묶음의 첫 화면을 연다
     if (activeTab && tabGroupOf(btn).includes(activeTab)) { closeSheet(); return; }
@@ -2640,6 +2661,7 @@ function initTycoonV2() {
     document.querySelectorAll("[data-tab]").forEach((t) => {
       t.setAttribute("aria-pressed", String(t.dataset.tab === tabId || tabGroupOf(t).includes(tabId)));
     });
+    syncDockPill();
     const sheet = document.getElementById("tv2-sheet");
     if (sheet) {
       sheet.classList.toggle("is-dressroom", tabId === "wardrobe");
@@ -2679,6 +2701,7 @@ function initTycoonV2() {
     activeTab = null;
     lastSheetView = "";
     document.querySelectorAll("[data-tab]").forEach((t) => t.setAttribute("aria-pressed", "false"));
+    syncDockPill();
     idleChibi?.stop();
     const sheet = document.getElementById("tv2-sheet");
     if (sheet) {
@@ -8642,6 +8665,7 @@ function initTycoonV2() {
   document.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => onDockTab(t)));
   document.getElementById("tv2-sheet-close")?.addEventListener("click", closeSheet);
   document.addEventListener("keydown", trapSheetFocus);
+  window.addEventListener("resize", () => syncDockPill(true));
 
   document.getElementById("tv2-dlg-close")?.addEventListener("click", closeDialogue);
   document.getElementById("tv2-peak")?.addEventListener("click", () => { openSheet("stats"); playChime("tap"); });

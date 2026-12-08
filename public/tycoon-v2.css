@@ -900,6 +900,27 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   color: var(--hud-active-ink);
 }
 .tv2-tab:is([aria-selected="true"], [aria-pressed="true"]) span { font-weight: 600; }
+/* 하단 독의 미끄러지는 알약 — Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039
+   차분한 UI 원칙(AGENTS.md): 원본 0.5초 스프링 → 0.28초·튕김 약하게, 아래 목록 차례 등장은 뺐다.
+   탭을 바꿀 때만 미끄러지고, 시트를 처음 열 때는 제자리에서 나타나기만 한다 (syncDockPill). */
+.tv2-dock-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--w, 84px);
+  height: var(--h, 44px);
+  border-radius: var(--radius-pill);
+  background: var(--hud-active-bg);
+  transform: translate(var(--x, 6px), var(--y, 6px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 280ms cubic-bezier(0.3, 1.12, 0.5, 1), width 280ms cubic-bezier(0.3, 1.12, 0.5, 1), opacity 150ms ease;
+}
+.tv2-dock-pill.is-on { opacity: 1; }
+.tv2-dock .tv2-tab { z-index: 1; }
+.tv2-dock.has-pill .tv2-tab[aria-pressed="true"] { background: transparent; border-color: transparent; }
+html.tv2-reduce-fx .tv2-dock-pill { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-dock-pill { transition: none; } }
 .tv2-tab-badge {
   position: absolute;
   top: 4px;
