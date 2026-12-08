@@ -3504,4 +3504,241 @@ export const FURNITURE_MODELS = {
       b.add("ball", G, "#FFF3CF", lx, 3.01, wz + 0.24, 0.1, 0.08, 0.1);
     }
   },
+  // ── 12차: 2층 놀이 시설 (제미나이 결과, 2026-12-08) ──
+  f2_gacha(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    const hex = o.hex || "#F4C2D7";
+    const idx = o.i || 0;
+    const lv = o.lv || 1;
+    if (M === "std") K.softShadow(b, cx, cz, 2.05, 1.48);
+    // 2구 대형 가챠 머신 본체 + 상판 + 앞쪽 매트
+    b.add("box", M, K.PALETTE.plum, cx, 0.05, cz, 1.88, 0.1, 1.1);
+    b.add("box", M, hex, cx, 0.52, cz, 1.94, 0.84, 1.14);
+    b.add("box", M, K.PALETTE.white, cx, 0.96, cz, 2.02, 0.08, 1.24);
+    b.add("box", P, K.PALETTE.cream, cx, 0.012, cz + 0.72, 1.6, 0.024, 0.34);
+    // 좌우 쌍둥이 가챠 돔 + 캡슐 8개 + 돌림 손잡이 + 배출구
+    const caps = ["#F4C2D7", "#FFE082", "#BFE3C8", "#9EC3E0", "#E2D6F5", "#F7A889"];
+    for (let s = -1; s <= 1; s += 2) {
+      const gx = cx + s * 0.48;
+      b.add("disc", M, K.PALETTE.white, gx, 0.62, cz + 0.58, 0.28, 0.04, 0.28, 0, Math.PI / 2, 0);
+      b.add("pill", M, K.PALETTE.butter, gx, 0.62, cz + 0.61, 0.055, 0.24, 0.055, 0, 0, 0.4 * (idx + s));
+      b.add("box", M, K.PALETTE.plum, gx, 0.28, cz + 0.58, 0.34, 0.24, 0.04);
+      b.add("ball", GL, "#EEF8FF", gx, 1.42, cz, 0.86, 0.86, 0.86);
+      b.add("dome", M, hex, gx, 1.8, cz, 0.6, 0.16, 0.6);
+      for (let k = 0; k < 4; k++) {
+        const ka = (k * Math.PI) / 2 + idx * 0.5;
+        b.add("ball", P, caps[(k + idx + (s > 0 ? 2 : 0)) % 6], gx + Math.cos(ka) * 0.18, 1.2 + (k % 2) * 0.2, cz + Math.sin(ka) * 0.18, 0.22, 0.22, 0.22);
+      }
+    }
+    // 상단 마키 간판 + 우측 빈 캡슐 수거함 + 단계별 장식
+    b.add("box", M, "#A58FCC", cx, 1.98, cz - 0.38, 1.6, 0.24, 0.18);
+    b.add("box", G, "#FFF2C2", cx, 1.98, cz - 0.28, 1.38, 0.12, 0.02);
+    b.add("cyl", M, K.PALETTE.mint, cx + 0.88, 0.22, cz + 0.68, 0.26, 0.44, 0.26);
+    b.add("ring", M, K.PALETTE.white, cx + 0.88, 0.44, cz + 0.68, 0.27, 0.27, 0.16, 0, Math.PI / 2, 0);
+    if (lv >= 2) {
+      b.add("pill", G, "#FFE58F", cx - 0.94, 0.54, cz + 0.58, 0.04, 0.68, 0.04);
+      b.add("pill", G, "#FFE58F", cx + 0.94, 0.54, cz + 0.58, 0.04, 0.68, 0.04);
+    }
+    if (lv >= 3) {
+      b.add("ring", M, "#E8BC5D", cx, 2.24, cz - 0.36, 0.34, 0.34, 0.12);
+      b.add("star", G, "#FFE58F", cx, 2.24, cz - 0.34, 0.26, 0.26, 0.08);
+    }
+  },
+
+  f2_claw(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    const hex = o.hex || "#BFE3C8";
+    const idx = o.i || 0;
+    const lv = o.lv || 1;
+    if (M === "std") K.softShadow(b, cx, cz, 2.08, 1.58);
+    // 대형 민트 인형뽑기 하부 본체 + 상품 배출구 + 조이스틱/버튼 조작부
+    b.add("box", M, K.PALETTE.plum, cx, 0.05, cz, 1.88, 0.1, 1.3);
+    b.add("box", M, hex, cx, 0.46, cz, 1.94, 0.72, 1.34);
+    b.add("box", M, K.PALETTE.cream, cx - 0.56, 0.36, cz + 0.68, 0.54, 0.46, 0.04);
+    b.add("box", M, K.PALETTE.plum, cx - 0.56, 0.34, cz + 0.705, 0.42, 0.32, 0.02);
+    b.add("box", M, K.PALETTE.white, cx + 0.28, 0.82, cz + 0.72, 1.14, 0.1, 0.28);
+    b.add("cyl", M, K.PALETTE.white, cx + 0.04, 0.92, cz + 0.74, 0.03, 0.12, 0.03);
+    b.add("ball", P, "#F296A6", cx + 0.04, 1.0, cz + 0.74, 0.11, 0.11, 0.11);
+    b.add("dome", G, "#FFE58F", cx + 0.44, 0.87, cz + 0.74, 0.15, 0.06, 0.15);
+    // 4기둥 대형 유리 상자 + 레일과 집게 + 인형 더미 6개
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        b.add("cyl", M, K.PALETTE.lavender, cx + sx * 0.9, 1.37, cz + sz * 0.6, 0.09, 1.12, 0.09);
+      }
+    }
+    b.add("box", GL, "#E8F7FF", cx, 1.37, cz, 1.84, 1.08, 1.24);
+    const clawX = cx + ((idx % 3) - 1) * 0.42;
+    b.add("pill", M, "#D8D2DC", cx, 1.84, cz, 0.045, 1.72, 0.045, 0, 0, Math.PI / 2);
+    b.add("cyl", M, K.PALETTE.plum, clawX, 1.62, cz, 0.03, 0.42, 0.03);
+    b.add("ball", M, "#E8BC5D", clawX, 1.4, cz, 0.12, 0.1, 0.12);
+    b.add("arch", M, "#D8D2DC", clawX, 1.34, cz, 0.34, 0.32, 0.2, 0, Math.PI, 0);
+    const plushCols = ["#D9A57A", K.PALETTE.pink, K.PALETTE.butter, K.PALETTE.lavender, K.PALETTE.sky, K.PALETTE.white];
+    for (let i = 0; i < 6; i++) {
+      const px = cx - 0.52 + (i % 3) * 0.52;
+      const py = 0.98 + Math.floor(i / 3) * 0.22;
+      const pz = cz + (i % 2 === 0 ? 0.2 : -0.2);
+      b.add("ball", P, plushCols[(i + idx) % 6], px, py, pz, 0.36, 0.3, 0.32);
+    }
+    // 상단 발광 지붕 간판 + 단계별 장식
+    b.add("box", M, K.PALETTE.lavender, cx, 2.02, cz, 2.0, 0.22, 1.4);
+    b.add("box", G, "#FFF2C2", cx, 2.02, cz + 0.705, 1.62, 0.12, 0.025);
+    b.add("disc", G, "#FFF6DC", cx, 1.9, cz, 0.9, 0.025, 0.6);
+    if (lv >= 2) {
+      b.add("pill", G, K.PALETTE.pink, cx - 0.92, 1.37, cz + 0.63, 0.04, 0.96, 0.04);
+      b.add("pill", G, K.PALETTE.pink, cx + 0.92, 1.37, cz + 0.63, 0.04, 0.96, 0.04);
+    }
+    if (lv >= 3) {
+      b.add("star", G, "#FFE58F", cx, 2.26, cz + 0.3, 0.3, 0.3, 0.09);
+      b.add("ball", P, K.PALETTE.pink, cx - 0.38, 2.2, cz + 0.3, 0.14, 0.14, 0.14);
+      b.add("ball", P, K.PALETTE.sky, cx + 0.38, 2.2, cz + 0.3, 0.14, 0.14, 0.14);
+    }
+  },
+
+  f2_arcade(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const hex = o.hex || "#FFE082";
+    const idx = o.i || 0;
+    const lv = o.lv || 1;
+    if (M === "std") K.softShadow(b, cx, cz, 2.08, 1.72);
+    // 2인 대전·리듬 와이드 오락기 본체 (1층 싱글 오락기와 다른 대형 2인 기종)
+    const az = cz - 0.32;
+    b.add("box", M, K.PALETTE.plum, cx, 0.06, az, 1.88, 0.12, 0.84);
+    b.add("box", M, hex, cx, 0.54, az, 1.9, 0.84, 0.8);
+    b.add("box", M, K.PALETTE.lavender, cx - 0.94, 0.92, az, 0.12, 1.72, 0.92);
+    b.add("box", M, K.PALETTE.lavender, cx + 0.94, 0.92, az, 0.12, 1.72, 0.92);
+    // 2인 조작 데크 + 양쪽 조이스틱 + 발광 리듬/대전 버튼 4개
+    b.add("box", M, K.PALETTE.white, cx, 0.96, az + 0.44, 1.82, 0.12, 0.42);
+    b.add("ball", P, "#F296A6", cx - 0.66, 1.09, az + 0.48, 0.12, 0.12, 0.12);
+    b.add("ball", P, "#6FAFD0", cx + 0.22, 1.09, az + 0.48, 0.12, 0.12, 0.12);
+    const padCols = [K.PALETTE.pink, K.PALETTE.mint, K.PALETTE.sky, K.PALETTE.butter];
+    for (let i = 0; i < 4; i++) {
+      b.add("dome", G, padCols[(i + idx) % 4], cx - 0.42 + (i >= 2 ? 0.88 : 0) + (i % 2) * 0.2, 1.02, az + 0.48, 0.12, 0.045, 0.12);
+    }
+    // 대형 와이드 HD 화면 + VS 아이콘 그래픽 + 상단 트윈 스피커
+    const scrCols = ["#C8EAF7", "#FDE2EC", "#D8F5E5"];
+    b.add("box", M, K.PALETTE.plum, cx, 1.38, az + 0.16, 1.74, 0.68, 0.18, 0, -0.16, 0);
+    b.add("box", G, scrCols[idx % 3], cx, 1.38, az + 0.255, 1.56, 0.54, 0.03, 0, -0.16, 0);
+    b.add("star", G, "#FFE58F", cx - 0.44, 1.4, az + 0.28, 0.22, 0.22, 0.03, 0, -0.16, 0);
+    b.add("heart", G, "#F296A6", cx + 0.44, 1.4, az + 0.28, 0.22, 0.22, 0.03, 0, -0.16, 0);
+    b.add("box", G, K.PALETTE.plum, cx, 1.38, az + 0.28, 0.08, 0.42, 0.02, 0, -0.16, 0);
+    b.add("box", M, "#A58FCC", cx, 1.84, az, 1.94, 0.24, 0.84);
+    b.add("ring", G, "#FFE58F", cx - 0.66, 1.84, az + 0.43, 0.18, 0.18, 0.14);
+    b.add("ring", G, "#FFE58F", cx + 0.66, 1.84, az + 0.43, 0.18, 0.18, 0.14);
+    b.add("box", G, "#FFF2C2", cx, 1.84, az + 0.43, 0.88, 0.12, 0.02);
+    // 앞쪽 2인용 전용 아케이드 벤치
+    const bz = cz + 0.62;
+    b.add("box", M, K.PALETTE.plum, cx - 0.58, 0.22, bz, 0.12, 0.44, 0.36);
+    b.add("box", M, K.PALETTE.plum, cx + 0.58, 0.22, bz, 0.12, 0.44, 0.36);
+    b.add("box", P, K.PALETTE.lavender, cx, 0.46, bz, 1.48, 0.14, 0.42);
+    b.add("box", P, K.PALETTE.white, cx, 0.54, bz, 1.4, 0.04, 0.36);
+    // 단계별 RGB 윙 조명 · 크라운 네온 아치
+    if (lv >= 2) {
+      b.add("pill", G, "#9CE6FF", cx - 0.94, 1.0, az + 0.46, 0.04, 1.4, 0.04);
+      b.add("pill", G, "#9CE6FF", cx + 0.94, 1.0, az + 0.46, 0.04, 1.4, 0.04);
+    }
+    if (lv >= 3) {
+      b.add("arch", G, K.PALETTE.pink, cx, 1.94, az + 0.16, 1.36, 0.6, 0.22);
+      b.add("star", G, "#FFE58F", cx, 2.24, az + 0.18, 0.26, 0.26, 0.08);
+    }
+  },
+
+  f2_karaoke(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    const hex = o.hex || "#E2D6F5";
+    const idx = o.i || 0;
+    const lv = o.lv || 1;
+    if (M === "std") K.softShadow(b, cx, cz, 2.08, 1.68);
+    // 속이 비어 내부가 보이는 코인노래방 방음 부스
+    b.add("box", M, K.PALETTE.plum, cx, 0.05, cz, 1.94, 0.1, 1.52);
+    b.add("box", M, hex, cx, 1.05, cz - 0.69, 1.94, 1.9, 0.14);
+    b.add("box", M, hex, cx - 0.9, 1.05, cz, 0.14, 1.9, 1.48);
+    b.add("box", M, hex, cx + 0.9, 1.05, cz, 0.14, 1.9, 1.48);
+    b.add("box", M, K.PALETTE.white, cx - 0.84, 1.05, cz + 0.7, 0.18, 1.9, 0.12);
+    b.add("box", M, K.PALETTE.white, cx + 0.84, 1.05, cz + 0.7, 0.18, 1.9, 0.12);
+    b.add("box", GL, "#E8F7FF", cx, 1.05, cz + 0.71, 1.52, 1.82, 0.04);
+    b.add("pill", M, "#E8BC5D", cx - 0.62, 1.05, cz + 0.75, 0.045, 0.44, 0.045);
+    const doorAcc = [K.PALETTE.pink, K.PALETTE.mint, K.PALETTE.butter][idx % 3];
+    b.add("box", P, doorAcc, cx, 0.44, cz + 0.735, 1.46, 0.1, 0.02);
+    b.add("box", M, "#A58FCC", cx, 2.04, cz, 2.0, 0.14, 1.58);
+    // 유리문 너머로 보이는 내부: 소파 · 노래방 화면 · 스탠드 마이크 · 리모컨 탁자 · 미러볼
+    b.add("box", P, K.PALETTE.pink, cx - 0.2, 0.27, cz - 0.34, 1.14, 0.34, 0.48);
+    b.add("box", P, K.PALETTE.pink, cx - 0.2, 0.56, cz - 0.54, 1.14, 0.34, 0.14);
+    b.add("ball", P, K.PALETTE.butter, cx - 0.52, 0.52, cz - 0.36, 0.26, 0.22, 0.22);
+    b.add("box", M, K.PALETTE.plum, cx + 0.2, 1.32, cz - 0.58, 0.94, 0.56, 0.08);
+    const tvCols = ["#C8EAF7", "#FFE8A3", "#F4C2D7"];
+    b.add("box", G, tvCols[idx % 3], cx + 0.2, 1.32, cz - 0.53, 0.82, 0.44, 0.02);
+    b.add("cyl", M, K.PALETTE.plum, cx + 0.36, 0.62, cz + 0.16, 0.045, 1.04, 0.045);
+    b.add("ball", M, "#E8BC5D", cx + 0.36, 1.18, cz + 0.16, 0.12, 0.14, 0.12);
+    b.add("cyl", M, K.PALETTE.cream, cx - 0.32, 0.32, cz + 0.2, 0.36, 0.44, 0.36);
+    b.add("box", G, K.PALETTE.mint, cx - 0.32, 0.56, cz + 0.2, 0.22, 0.03, 0.18, 0.2);
+    b.add("ball", G, "#FFF2C2", cx, 1.84, cz, 0.22, 0.22, 0.22);
+    // 지붕 위 「사용 중」 램프 + 단계별 네온 장식
+    b.add("cyl", M, K.PALETTE.plum, cx, 2.14, cz + 0.2, 0.22, 0.08, 0.22);
+    b.add("ball", G, "#FFE6A8", cx, 2.24, cz + 0.2, 0.26, 0.24, 0.26);
+    if (lv >= 2) {
+      b.add("pill", G, K.PALETTE.pink, cx, 2.04, cz + 0.8, 0.05, 1.5, 0.05, 0, 0, Math.PI / 2);
+      b.add("pill", G, "#AEEBFF", cx - 0.92, 1.05, cz + 0.72, 0.04, 1.6, 0.04);
+      b.add("pill", G, "#AEEBFF", cx + 0.92, 1.05, cz + 0.72, 0.04, 1.6, 0.04);
+    }
+    if (lv >= 3) {
+      b.add("star", G, "#FFE58F", cx - 0.52, 2.24, cz + 0.2, 0.22, 0.22, 0.08);
+      b.add("heart", G, K.PALETTE.pink, cx + 0.52, 2.24, cz + 0.2, 0.22, 0.22, 0.08);
+    }
+  },
+
+  f2_backdrop(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const hex = o.hex || K.PALETTE.lavender;
+    // 시설 뒷벽을 따라 길게 깔리는 테마 장식 띠 (높이 1.14 이하, 깊이 ±0.26 이내)
+    b.add("box", M, K.PALETTE.plum, cx, 0.06, cz, w, 0.12, 0.44);
+    b.add("box", M, hex, cx, 0.34, cz, w, 0.44, 0.42);
+    b.add("box", M, K.PALETTE.cream, cx, 0.6, cz, w, 0.08, 0.5);
+    b.add("pill", G, "#FFF2C2", cx, 0.54, cz + 0.23, 0.045, Math.max(1, w - 0.4), 0.045, 0, 0, Math.PI / 2);
+    // w 비율로 5개 교차 장식(화분 박스 · 발광 별빛 오브제 기둥) 배치 (총 24개)
+    for (let i = 0; i < 5; i++) {
+      const px = cx - w * 0.4 + i * (w * 0.2);
+      if (i % 2 === 0) {
+        b.add("box", M, K.PALETTE.woodWarm, px, 0.74, cz, 0.9, 0.2, 0.42);
+        b.add("bush", P, K.PALETTE.leaf, px - 0.16, 0.94, cz, 0.46, 0.32, 0.38);
+        b.add("ball", P, hex, px + 0.22, 0.92, cz + 0.06, 0.24, 0.22, 0.24);
+        b.add("ball", G, "#FFF3CF", px + 0.22, 1.08, cz + 0.06, 0.1, 0.1, 0.1);
+      } else {
+        b.add("box", M, K.PALETTE.cream, px, 0.78, cz, 0.52, 0.28, 0.4);
+        b.add("box", M, hex, px, 0.88, cz, 0.56, 0.08, 0.44);
+        b.add("box", M, "#E8BC5D", px, 0.94, cz, 0.38, 0.04, 0.34);
+        b.add("star", G, K.PALETTE.butter, px, 1.09, cz, 0.24, 0.24, 0.08);
+      }
+    }
+  },
+
+  f2_sign(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const aff = !!o.afford;
+    if (M === "std") K.softShadow(b, cx, cz, 2.4, 0.7);
+    // 2개 중량 받침 + 원목 기둥 + 상단 피니얼 + 하단 가로대 (높이 1.53 이하)
+    for (let s = -1; s <= 1; s += 2) {
+      const sx = cx + s * 0.92;
+      b.add("box", M, K.PALETTE.plum, sx, 0.04, cz, 0.26, 0.08, 0.34);
+      b.add("cyl6", M, K.PALETTE.woodDeep, sx, 0.74, cz, 0.12, 1.38, 0.12);
+      b.add("ball", M, aff ? "#E8BC5D" : K.PALETTE.woodWarm, sx, 1.46, cz, 0.14, 0.12, 0.14);
+    }
+    b.add("box", M, K.PALETTE.woodDeep, cx, 0.34, cz, 1.84, 0.08, 0.08);
+    // 원목 액자 틀 + 상태색 바탕판(골드 충분: 발광 노랑 / 부족: 크림)
+    b.add("box", M, K.PALETTE.woodWarm, cx, 1.04, cz + 0.03, 2.36, 0.88, 0.12);
+    b.add("box", aff ? G : M, aff ? K.PALETTE.butter : K.PALETTE.cream, cx, 1.04, cz + 0.09, 2.16, 0.7, 0.04);
+    // 상단 3분할 공사 차양 띠 + 양쪽 별 아이콘 + 중앙 장식 줄
+    for (let i = -1; i <= 1; i++) {
+      b.add("box", M, i === 0 ? K.PALETTE.white : aff ? K.PALETTE.butter : K.PALETTE.peach, cx + i * 0.74, 1.49, cz + 0.04, 0.72, 0.08, 0.14);
+    }
+    b.add("star", aff ? G : P, aff ? "#FFF6C8" : K.PALETTE.butter, cx - 0.82, 1.04, cz + 0.12, 0.24, 0.24, 0.05);
+    b.add("star", aff ? G : P, aff ? "#FFF6C8" : K.PALETTE.butter, cx + 0.82, 1.04, cz + 0.12, 0.24, 0.24, 0.05);
+    b.add("box", M, aff ? K.PALETTE.white : K.PALETTE.woodWarm, cx, 1.12, cz + 0.12, 1.1, 0.1, 0.02);
+    b.add("box", M, aff ? K.PALETTE.white : K.PALETTE.woodWarm, cx, 0.94, cz + 0.12, 0.8, 0.07, 0.02);
+    // 우측 발치 미니 라바콘 소품
+    b.add("cone", P, "#F2A97E", cx + 1.08, 0.18, cz + 0.12, 0.2, 0.34, 0.2);
+    b.add("cyl", M, K.PALETTE.white, cx + 1.08, 0.2, cz + 0.12, 0.14, 0.06, 0.14);
+  },
 };
