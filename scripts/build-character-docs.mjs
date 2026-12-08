@@ -195,7 +195,38 @@ ${fnSource("outfitSilhouettePart")}
 결과: \`const MODELS = { outfit_overalls(b, c, K) {...}, outfit_hoodie(b, c, K) {...}, ... };\` (16개, 위 표의 id 그대로)
 `;
 
+const R19B = `${COMMON}
+---
+
+## 19-2차 「멜빵 3벌 다시」 (3개 함수: \`outfit_overalls\` \`outfit_overalls_daily\` \`outfit_gardener\`)
+
+19차에서 옷 13벌은 게임에 들어갔다. 멜빵 3벌만 다시 그린다. 받는 값 \`c\`와 규칙은 19차와 같다(\`c.shell(모양, 색)\`, \`fz\`·\`sub\`·\`acc\`·\`tie\`·\`hasNeckAcc\`·\`hasCenterPat\`, **껍질 포함 부품 5개 이하**, 0.1 미만 부품 금지).
+
+### 지난번 결과가 안 된 이유 (사용자·클로드 검수)
+
+1. **셔츠를 흰색(\`c.acc\`)으로 입혔더니 소매(팔 함수가 \`look.outfit\` 색으로 그림)와 색이 안 맞고, 둥근 가슴 덮개만 떠서 턱받이·앞치마처럼 보인다.** 멜빵바지로 안 읽힌다.
+2. **어깨끈(\`band\`)이 몸 안에 묻혀 거의 안 보인다.** 멜빵의 핵심이 끈인데 사라졌다.
+3. **납작한 \`box\` 판은 옆에서 보면 둥근 몸 밖으로 판처럼 튀어나온다.** 앞뒤 판 장식은 납작한 공(\`ball\`, z 크기 0.1~0.14)으로, 껍질 표면에 반쯤 묻히게.
+
+### 이번 방향
+
+- 몸판(껍질)은 **\`look.outfit\` 색 한 겹**으로 지금처럼 몸 전체. 셔츠 겹은 쓰지 않는다(소매 색과 맞추기 위해).
+- **어깨끈 2줄을 가장 크게**: 굵기 0.1 이상의 \`pill\`을 허리 앞 → 어깨 위 → 등까지 보이게(앞에서도 뒤에서도 끈이 보여야 한다). 색은 \`c.sub\`(몸판보다 진한 톤)로 확실히 대비. 끈 앞 끝에 \`c.tie\` 색 큰 단추(지름 0.1 이상).
+- 허리 아래 바지 부분은 밑단 띠(\`ring\`, \`c.sub\`)나 바지 껍질 한 겹으로 「바지」로 읽히게.
+- 세 벌을 다르게: 기본 = 짧은 멜빵 반바지, 일상 = 청멜빵(끈 2줄 + 가슴 큰 주머니), 가드너 = 끈 1줄 대각선 + 큰 앞주머니 또는 흙 묻은 무릎 패치 같은 특징 하나.
+- 키 50픽셀(게임 크기)에서 **「어깨끈 두 줄」이 보이면 성공**이다.
+
+### 지금 게임 코드 (옛 멜빵, 끈 굵기·위치 참고)
+
+\`\`\`js
+${fnSource("outfitDetailParts")}
+\`\`\`
+
+결과: \`const MODELS = { outfit_overalls(b, c, K) {...}, outfit_overalls_daily(b, c, K) {...}, outfit_gardener(b, c, K) {...} };\`
+`;
+
 writeFileSync(new URL("docs/gemini/character-round-17.md", root), R17);
 writeFileSync(new URL("docs/gemini/character-round-18.md", root), R18);
 writeFileSync(new URL("docs/gemini/character-round-19.md", root), R19);
+writeFileSync(new URL("docs/gemini/character-round-19b.md", root), R19B);
 console.log("docs/gemini/character-round-17.md ~ character-round-19.md");
