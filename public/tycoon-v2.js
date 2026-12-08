@@ -74,7 +74,7 @@ import {
 } from "./tycoon-snackbar.mjs";
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
-import { KDAYS, SEOL, BOREUM, NATIONAL, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue } from "./tycoon-kdays.mjs";
+import { KDAYS, SEOL, BOREUM, NATIONAL, FINALS, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue, finalsMatch, finalsTeams, finalsNotice } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent, releaseNotice } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
@@ -1737,6 +1737,8 @@ function initTycoonV2() {
       }
     }
     // 신작 출시 예고 (축 12, 2일 전부터)
+    const fn = finalsNotice(Date.now());
+    if (fn) list.push({ kind: "finals", key: "finals", title: `${FINALS.title} · 단체 관람 (11월 ${fn.day}일)`, dday: fn.dday });
     const rn = releaseNotice(state);
     if (rn) { const g = gameDef(rn.game); list.push({ kind: "release", key: rn.game, title: `신작 출시 · ${g.name} (PC Lv.${g.minTier})`, dday: rn.dday }); }
     // 세금 신고 기간이면 배너 한 줄 (눌러서 열린 시트에서 경영 탭으로)
@@ -1755,7 +1757,7 @@ function initTycoonV2() {
       if (nyKey === lastOccasionKey) return;
       lastOccasionKey = nyKey;
       el.hidden = false;
-      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : ny.kind === "seol" ? "party" : ny.kind === "national" ? "star" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
+      el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : ny.kind === "seol" ? "party" : ny.kind === "national" ? "star" : ny.kind === "finals" ? "joystick" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
       el.classList.toggle("is-today", ny.kind === "countdown");
       el.title = "눌러서 행사 보기";
       return;
@@ -1771,7 +1773,7 @@ function initTycoonV2() {
     const top = list.find((f) => f.kind !== "buff") || list[0];
     const when = top.kind === "buff" ? `${top.left}일 남음` : top.dday === 0 ? "오늘" : `D-${top.dday}`;
     const more = list.length > 1 ? ` 외 ${list.length - 1}` : "";
-    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : top.kind === "tax" ? "stats" : top.kind === "release" ? "joystick" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
+    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : top.kind === "tax" ? "stats" : top.kind === "release" || top.kind === "finals" ? "joystick" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
     el.classList.toggle("is-today", top.dday === 0 && top.kind !== "buff");
     el.title = "눌러서 기념일 · 방문 예고 보기";
   }
@@ -1882,8 +1884,54 @@ function initTycoonV2() {
   }
 
   /** 한국 특화 날짜 이벤트 카드 (동지 등). 평소엔 null */
+  /** 그해 결승 두 팀 이름 (한국 팀은 프로 리그 이름, 플레이어가 바꾼 이름 우선) */
+  function finalsNames(match) {
+    return finalsTeams(match, (LEAGUE_TEAMS[LEAGUE_TEAMS.length - 1] || []).map((t) => leagueTeamName(state, t.id)));
+  }
+
+  /** 결승 관람 시작 · 결과 알림 */
+  function showFinalsCard(ev) {
+    const t = finalsNames(ev.match);
+    if (ev.kind === "finals-start") {
+      showLegendTitle({
+        kicker: FINALS.title, title: `${t.home} vs ${t.away}`,
+        lines: ev.hearts ? [`한국 팀이 결승에 올랐어요. 손님들이 다 같이 응원해요`, `인기도 +${ev.hearts}`] : ["손님들이 모여서 결승을 봐요"],
+        chime: "fanfare",
+      });
+    } else {
+      showLegendTitle({
+        kicker: `${FINALS.title} 결과`, title: `${t.winner} 우승`,
+        lines: ev.hearts ? ["가게가 떠나가라 환호했어요", `인기도 +${ev.hearts}`] : ev.match.korea ? ["아쉽게 졌어요. 내년에 또 봐요"] : ["좋은 경기였어요"],
+        chime: ev.hearts ? "fanfare" : "heart",
+      });
+    }
+  }
+
+  /** 협곡 결승 카드: 대진 + 오늘 효과 (버튼 없음) */
+  function renderFinalsCard() {
+    const k = state.kdays;
+    const m = finalsMatch(k.finals?.year || new Date().getFullYear());
+    const t = finalsNames(m);
+    const arena = isRankZoneActive(state, "esports_arena");
+    const card = mk("div", "tv2-item-card tv2-occ-card is-today");
+    const head = mk("div", "tv2-item-head");
+    head.append(mk("span", null, FINALS.title), mk("span", "tv2-tag", k.until));
+    const row = mk("div", "tv2-stat-row");
+    const vs = `${t.home} vs ${t.away}`.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`); // 팀 이름은 플레이어가 바꿀 수 있다
+    row.innerHTML = statChip(vs, m.korea ? "is-up" : "", "joystick")
+      + (arena ? statChip(`응원 매대 ${FINALS.arenaStall}배`, "is-up", "drumstick") : statChip(`손님 +${Math.round((FINALS.spawnNoArena - 1) * 100)}%`, "is-up", "heart"));
+    const [h0, h1] = FINALS.watchHours;
+    const note = arena
+      ? `저녁 ${h0}~${h1}시에 아레나 관람석이 꽉 차요. 응원 치킨·에이드도 오늘 팔 수 있어요.`
+      : `입구에 큰 스크린을 달았어요. 저녁 ${h0}~${h1}시에 다 같이 봐요. 응원 치킨·에이드도 오늘 팔 수 있어요.`;
+    const result = k.finals?.done ? ` 결과: ${t.winner} 우승.` : "";
+    card.append(head, row, mk("p", "tv2-pl-note", note + result));
+    return card;
+  }
+
   function renderKdayCard() {
     const k = state.kdays;
+    if (k?.active === "finals") return renderFinalsCard();
     if (k?.active === "seol") return renderSeolCard();
     if (k?.active === "daeboreum") return renderBoreumCard();
     if (NATIONAL[k?.active]) {
@@ -2101,6 +2149,7 @@ function initTycoonV2() {
     const kevs = drainKdays(state);
     for (const ev of kevs) {
       if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart" });
+      else if (ev.kind === "finals-start" || ev.kind === "finals-result") showFinalsCard(ev);
       else if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare" });
     }
     if (kevs.length) { flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud(); if (activeTab === "occasions") renderSheet(); }

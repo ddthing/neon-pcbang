@@ -13,6 +13,7 @@
 import { isRankFloorOpen, isRankZoneBuilt, TOURNAMENT_EVERY } from "./tycoon-rank-floor.mjs";
 import { recordOutsideCash } from "./tycoon-economy.mjs";
 import { checkName } from "./tycoon-names.mjs";
+import { FINALS } from "./tycoon-kdays.mjs";
 
 export const ESPORTS = {
   foundCost: 1500,
@@ -593,7 +594,8 @@ export function casterIncome(state) {
   const c = state?.esports?.caster;
   const d = ESPORTS.staff.caster;
   if (!c) return 0;
-  return Math.round((d.base + c.peak * d.perPeak) * (isRankZoneBuilt(state, "streaming_studio") ? d.studio : 1));
+  const finals = state.kdays?.active === "finals" ? FINALS.caster : 1; // 협곡 결승 날 중계
+  return Math.round((d.base + c.peak * d.perPeak) * (isRankZoneBuilt(state, "streaming_studio") ? d.studio : 1) * finals);
 }
 
 /** 시즌이 끝날 때: 한 살 더, 28세부터 하락, 은퇴 나이면 은퇴 명단으로 */

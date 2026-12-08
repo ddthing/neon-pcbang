@@ -7,6 +7,7 @@ import { BALANCE } from "./tycoon-balance.mjs";
 import { RANK_ZONE_PROPOSALS } from "./tycoon-rank-art.mjs";
 import { shopRankDef } from "./tycoon-achievements.mjs";
 import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { FINALS, finalsWatching } from "./tycoon-kdays.mjs";
 
 const TILE = 16;
 const BASE_RATE = BALANCE.zoneHourlyRate.starter;
@@ -299,6 +300,7 @@ export function rankFloorDailyUpkeep(state) {
 
 /** 관객이 차는 비율 (대회 중 90%, 평소 저녁 30% · 오후 15% · 오전 5%) */
 function crowdShare(state, hour) {
+  if (finalsWatching(state)) return 1; // 협곡 결승 단체 관람: 만석
   if (isMatchLive(state)) return 0.9;
   if (isTournamentDay(state)) return 0.35;
   if (hour >= 18 || hour < 2) return 0.3;
@@ -369,7 +371,8 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
     }
     // 아레나 관객: 관람석 수 × 시간대 비율로 서서히 차고 빠지며 입장료를 낸다
     if (z.id === "esports_arena") {
-      const live = isMatchLive(state);
+      const watch = finalsWatching(state); // 협곡 결승 단체 관람 (실제 11월 첫째 토요일 저녁)
+      const live = isMatchLive(state) || watch;
       const seatsN = standSeatCount(state);
       const target = Math.min(seatsN, seatsN * crowdShare(state, hour) * (live ? 1 + stallCrowdBonus(state) : 1));
       f3.crowd += (target - f3.crowd) * Math.min(1, gameMin * 0.08);
@@ -381,7 +384,7 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
         ? f3.crowd * (F3_ECON.merchBase + (team.tier || 0) * F3_ECON.merchTier + Math.min(4, team.banners || 0) * F3_ECON.merchBanner) * (gameMin / 60) * (1 + stallMerchBonus(state))
         : 0;
       // 아레나 매대: 경기 중에만, 매출은 매점 매출 · 재료비는 원가
-      const stallRev = live ? f3.crowd * stallRate(state) * (gameMin / 60) : 0;
+      const stallRev = live ? f3.crowd * stallRate(state) * (gameMin / 60) * (watch ? FINALS.arenaStall : 1) : 0;
       const stallWage = live ? activeStalls(state).length * F3_ECON.stallWage * (seatsN / ARENA_STANDS.length) * (gameMin / 60) : 0;
       if (stallWage > 0) {
         state.gold -= stallWage;

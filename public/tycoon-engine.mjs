@@ -44,14 +44,14 @@ import {
 import {
   NEWYEAR, SHEEP_GUEST, ensureNewYear, syncNewYear, bellDue, ringBell, claimFirstGuest, sheepDue, markSheepCame, setWish,
 } from "./tycoon-newyear.mjs";
-import { KDAYS, SEOL, BOREUM, crackDue, markCracked, ensureKdays, syncKdays, recordDongjiBowl, kdayBluescreenMult, kdayEffects, seolMainDay, sebaeDue, markSebae, claimDeokdam } from "./tycoon-kdays.mjs";
+import { KDAYS, SEOL, BOREUM, crackDue, markCracked, ensureKdays, syncKdays, recordDongjiBowl, kdayBluescreenMult, kdayEffects, seolMainDay, sebaeDue, markSebae, claimDeokdam, stepFinals } from "./tycoon-kdays.mjs";
 import { freshInterior, interiorDecor } from "./tycoon-interior.mjs";
 import {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   freshFloors, ensureFloors, isFloor2Unlocked, canUnlockFloor2, unlockFloor2,
   upgradeFloor2Facility, switchFloor, collectFloor2Revenue, stepFloor2,
 } from "./tycoon-floors.mjs";
-import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen } from "./tycoon-rank-floor.mjs";
+import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen, isRankZoneActive } from "./tycoon-rank-floor.mjs";
 import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup } from "./tycoon-esports.mjs";
 import { taxAddDay, taxRollover, taxSeasonName } from "./tycoon-tax.mjs";
 export {
@@ -2518,6 +2518,7 @@ function noteLost(state, customer = null) {
 export function stepSimulation(state, dtSec, now = Date.now()) {
   syncNewYear(state, now); // 실제 달력: 제야 · 새해 첫 주 (한정 파츠 지급 포함)
   syncKdays(state, now); // 실제 달력: 한국 특화 날짜 이벤트 (동지 등)
+  stepFinals(state); // 협곡 결승 날: 관람 시작 응원 · 끝나면 결과 (해마다 한 번)
   if (state.closure) return { endOfDay: false };
   if (state.ledger && (state.ledger.minGold == null || state.gold < state.ledger.minGold)) {
     state.ledger.minGold = state.gold;
@@ -2692,7 +2693,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     }
     // 유입 간격 = 기본 간격 ÷ (시간대 × 상권 배율). 점심·하교·퇴근에 몰리고 오전·심야 전은 한산하다
     const base = BALANCE.spawn.offPeak / Math.max(0.2, partRate(state));
-    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state) * esportsSpawnMult(state) * occasionEffects(state).spawnMult * kdayEffects(state).spawnMult);
+    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state) * esportsSpawnMult(state) * occasionEffects(state).spawnMult * kdayEffects(state, { arena: isRankZoneActive(state, "esports_arena") }).spawnMult);
     state.spawnCooldown = Math.max(BALANCE.spawn.min, base - managerLv * BALANCE.spawn.managerCutPerLv) / Math.max(0.2, rate) * (1 + familyExtra);
   }
 

@@ -13,6 +13,7 @@ export function limitedActive(state, def) {
   if (!lim) return true;
   if (lim.real === "newyear") return Boolean(state?.newYear?.week) || state?.kdays?.active === "seol"; // 설 연휴에도 떡국 // 실제 달력 1/1~1/7 (tycoon-newyear.mjs)
   if (lim.real) return state?.kdays?.active === lim.real; // 실제 달력 날짜 이벤트 (tycoon-kdays.mjs)
+  if (lim.event === "esports_season" && state?.kdays?.active === "finals") return true; // 협곡 결승 날엔 응원 메뉴도 판다
   const cal = calendarEventsForDay(state);
   if (lim.event && !cal.active.includes(lim.event)) return false;
   return !lim.season || lim.season === cal.seasonId;
