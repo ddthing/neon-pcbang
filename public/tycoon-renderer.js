@@ -1507,30 +1507,26 @@ function createOutfitShellGeometry(seg = 12) {
 }
 
 /**
- * 치마형 원피스 껍질 (12-08 사용자 「치마가 갑자기 뚝 끊기고」 → 「패턴이 깨져 보이는데?」)
- * 처음엔 껍질 밑에 납작 원뿔, 다음엔 따로 만든 치마 조각이라 껍질과 무늬 좌표가 달라 줄무늬·체크가 치마에서 어긋났다.
- * 이제 위(껍질과 같은 모양)부터 아래(둥글게 퍼지는 자락)까지 한 조각이라 무늬·옷감이 위아래로 한 번에 이어진다.
- * 껍질(-0.34~0.34)보다 0.2 더 내려온다. 밑단엔 아주 얕은 물결.
+ * 치마형 원피스 껍질 (12-08 사용자 「치마가 갑자기 뚝 끊기고」 → 「패턴이 깨져 보이는데?」 → 「패턴이 늘어나 밀도가 떨어져」)
+ * 껍질과 같은 높이·같은 세로 무늬 좌표에, 허리 아래만 둥글게 1.3배까지 퍼진다(한 조각이라 위아래로 이어짐).
+ * 퍼진 만큼 가로 무늬 좌표를 앞 중심 기준으로 늘려(무늬·옷감 둘 다 가로 반복) 무늬 크기·밀도가 껍질과 같다.
+ * 그 대신 등 뒤 한 줄은 무늬가 맞물리지 않는다(실제 옷의 뒷솔기 자리). 밑단엔 아주 얕은 물결.
  */
+const DRESS_FLARE = 0.3;
 function createOutfitDressGeometry(seg = 12) {
-  const top = 0.34, bot = -0.54;
-  const geo = new THREE.CylinderGeometry(0.5, 0.5, top - bot, seg, 9, true);
-  geo.rotateY(Math.PI); // 껍질과 같은 쪽(앞 중심)에 무늬
-  geo.translate(0, (top + bot) / 2, 0);
-  const pos = geo.attributes.position;
-  const shellR = (hs) => (0.54 - 0.15 * hs) * (1 + Math.sin(hs * Math.PI) * 0.09); // 껍질 반지름(밑단 덧살 없이)
-  const midR = shellR(0.5), hemR = midR * 1.32;
+  const geo = new THREE.CylinderGeometry(0.39, 0.54, 0.68, seg, 8, true);
+  geo.rotateY(Math.PI); // 껍질과 같은 쪽(앞 중심 u=0.5)에 무늬
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    let r;
-    if (y >= 0) r = shellR((y + 0.34) / 0.68);
-    else {
-      const s = Math.min(1, -y / -bot); // 0(허리) → 1(밑단)
-      r = midR + (hemR - midR) * (1 - Math.pow(1 - s, 1.6)) * 0.85 + (hemR - midR) * 0.15 * s;
-      r *= 1 + Math.sin(Math.atan2(x, z) * 7) * 0.025 * s * s;
-    }
-    const k = r / 0.5;
+    const h = (y + 0.34) / 0.68; // 0(밑단) ~ 1(어깨) — 껍질과 같은 식
+    const puff = 1 + Math.sin(h * Math.PI) * 0.09 + (h < 0.2 ? 0.05 : 0);
+    const s = Math.max(0, (0.55 - h) / 0.55); // 허리 아래로 0 → 1
+    const flare = 1 + DRESS_FLARE * (1 - Math.pow(1 - s, 1.7));
+    const wave = 1 + Math.sin(Math.atan2(x, z) * 7) * 0.025 * s * s;
+    const k = puff * flare * wave;
     pos.setXYZ(i, x * k, y, z * k * 0.92);
+    uv.setX(i, 0.5 + (uv.getX(i) - 0.5) * flare); // 둘레가 늘어난 만큼 무늬를 더 감는다 → 밀도 유지
   }
   geo.computeVertexNormals();
   return geo;
