@@ -138,10 +138,10 @@ b.add(shape, mat, color, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0)
   - `isStd` → `M === "std"`
   - `G`·`GL`은 지시서와 같다.
 - `C` 색 값: cream `#F7EFE5` · woodWarm `#E6CCB2` · woodDeep `#C89F7B` · wall `#FFF8F0` · lavender `#C8B6E2` · lavenderDeep `#A58FCC` · pink `#F4C2D7` · pinkDeep `#E295B4` · mint `#B8E0D2` · mintDeep `#84BA9F` · butter `#F7D478` · gold `#E8BC5D` · peach `#F6C9A8` · sky `#CFE6F5` · skyDeep `#95C3E2` · plum `#5E5370` · ink `#4A3A48` · leaf `#A8D5B9` · leafDeep `#85BE9E` · white `#FFFDF8`
-- 등급마다 테마가 있다:
+- 같은 등급 4종은 한 세트로 보이게 색·재료를 맞춘다. 등급이 높을수록 더 화려하고 고급스럽게.
+- 이번 등급 테마:
   - 골목: 레트로 골목길. 나무·우유박스·만화책·민트 선풍기.
   - 동네: 아늑한 동네 카페. 코르크판·드립 커피·원목 벤치·펜던트 조명.
-- 같은 등급 4종은 한 세트로 보이게 색·재료를 맞춘다.
 
 ### 지금 코드 (참고용 — 이걸 더 풍성하게 다시 만든다)
 

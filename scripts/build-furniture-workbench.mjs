@@ -130,13 +130,16 @@ const RANK_NOTE = `### 등급 가구만 다른 점 — 꼭 읽기
   - \`isStd\` → \`M === "std"\`
   - \`G\`·\`GL\`은 지시서와 같다.
 - \`C\` 색 값: cream \`#F7EFE5\` · woodWarm \`#E6CCB2\` · woodDeep \`#C89F7B\` · wall \`#FFF8F0\` · lavender \`#C8B6E2\` · lavenderDeep \`#A58FCC\` · pink \`#F4C2D7\` · pinkDeep \`#E295B4\` · mint \`#B8E0D2\` · mintDeep \`#84BA9F\` · butter \`#F7D478\` · gold \`#E8BC5D\` · peach \`#F6C9A8\` · sky \`#CFE6F5\` · skyDeep \`#95C3E2\` · plum \`#5E5370\` · ink \`#4A3A48\` · leaf \`#A8D5B9\` · leafDeep \`#85BE9E\` · white \`#FFFDF8\`
-- 등급마다 테마가 있다:
-  - 골목: 레트로 골목길. 나무·우유박스·만화책·민트 선풍기.
-  - 동네: 아늑한 동네 카페. 코르크판·드립 커피·원목 벤치·펜던트 조명.
-- 같은 등급 4종은 한 세트로 보이게 색·재료를 맞춘다.
-
+- 같은 등급 4종은 한 세트로 보이게 색·재료를 맞춘다. 등급이 높을수록 더 화려하고 고급스럽게.
+\${THEMES}
 `;
-const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE, 7: BUILD_NOTE, 8: RANK_NOTE };
+const RANK_THEMES = {
+  8: "- 이번 등급 테마:\n  - 골목: 레트로 골목길. 나무·우유박스·만화책·민트 선풍기.\n  - 동네: 아늑한 동네 카페. 코르크판·드립 커피·원목 벤치·펜던트 조명.\n",
+  9: "- 이번 등급 테마:\n  - 명소: 사진 찍고 싶은 포토스팟. 플라워 포토월·봉제인형 쇼케이스·풍선 기둥·케이크 쇼케이스. 파스텔·꽃·풍선.\n  - 지역 대표: 크리에이터 스튜디오. 트로피 진열탑·링라이트 촬영대·캡슐 휴식 포드·엠블럼 배너. 금색 포인트·조명.\n",
+  10: "- 이번 등급 테마:\n  - 전국구: 플래그십 아레나. 별빛 분수대·챔피언 게이트 아치·홀로그램 전광판·로열 캐노피 소파. 가장 화려하게(금색·빛나는 포인트), 그래도 파스텔 톤 유지.\n",
+};
+const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE, 7: BUILD_NOTE };
+for (const no of Object.keys(RANK_THEMES)) ROUND_NOTES[no] = RANK_NOTE.replace("${THEMES}", RANK_THEMES[no]);
 
 function roundDoc(round) {
   const brief = read("docs/gemini/furniture-brief.md");
