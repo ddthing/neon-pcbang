@@ -1,7 +1,7 @@
 // 기본 가구 3D 모델 (품질 업그레이드판). 웹 제미나이가 docs/gemini/furniture-brief.md 규칙으로 만들고
 // 작업대(scripts/workbench)에서 사용자가 확인한 모델이다. 렌더러 furnitureModel()이 여기 있는 id를 먼저 그린다.
 // 시그니처: (b, cx, cz, w, d, M, P, K, season) — b.add로만 그리고, K = 렌더러 FURNITURE_KIT(PALETTE·boxAt·softShadow·plant).
-// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종.
+// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리.
 
 export const FURNITURE_MODELS = {
   bear_rug(b, cx, cz, w, d, M, P, K, season) {
@@ -1235,5 +1235,115 @@ export const FURNITURE_MODELS = {
       b.add("pill", M, K.PALETTE.sky, cx, 1.13, cz + i * 0.1, 0.025, 0.32, 0.025, 0, 0.18, Math.PI / 2);
     }
     b.add("band", P, "#D6AA88", cx + 0.32, 0.84, cz, 0.16, 0.16, 0.14, 0, 0, -Math.PI / 2);
+  },
+
+  // ── 4차(2026-12-08): PC 자리 — 인자 o(등급·구역색·1인 부스·길드 원형·밤), 게임이 좌석 방향으로 돌려 부른다 (렌더러 drawPcSeat) ──
+  pc_seat(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    const tier = o.tier || 1;
+    const tint = o.tint || K.PALETTE.lavender;
+    const accent = o.accent || K.PALETTE.lavender;
+    const chz = cz + d / 2 + 0.5;
+
+    // 1. 책상 · 뒤쪽 파티션 · 음료 소품 (원형 테이블이 아닐 때)
+    if (!o.round) {
+      if (M === "std") K.softShadow(b, cx, cz, w + 0.5, d + 0.45);
+      b.add("box", M, K.PALETTE.woodWarm, cx, 0.74, cz, w * 0.96, 0.075, d * 0.9);
+      for (let side = -1; side <= 1; side += 2) {
+        b.add("box", M, accent, cx + w * 0.44 * side, 0.36, cz, 0.08, 0.7, d * 0.8);
+      }
+      b.add("box", M, K.PALETTE.plum, cx, 0.24, cz - d * 0.34, w * 0.86, 0.14, 0.06);
+      // 뒤쪽 흡음 파티션 + 상단 크림 레일 + 중앙 패브릭 보드
+      const pz = cz - (d / 2 + 0.05);
+      b.add("box", P, accent, cx, 0.96, pz, w * 0.96, 0.98, 0.07);
+      b.add("box", M, K.PALETTE.cream, cx, 1.47, pz, w, 0.06, 0.11);
+      b.add("box", P, K.PALETTE.cream, cx, 1.18, pz + 0.042, w * 0.82, 0.34, 0.02);
+      // 일반 좌석 왼쪽 코너 아이스 음료컵 + 빨대
+      if (!o.solo) {
+        const dx = cx - w * 0.36;
+        const dz = cz - d * 0.16;
+        b.add("cyl", M, K.PALETTE.pink, dx, 0.845, dz, 0.1, 0.14, 0.1);
+        b.add("cyl", M, K.PALETTE.white, dx + 0.01, 0.94, dz, 0.018, 0.1, 0.018, 0, 0, -0.18);
+      }
+    }
+
+    // 2. 모니터 (게임 화면 위치: cx, 1.16, cz - 0.2*d / 두께 0.07 이하 유지)
+    const mz = cz - d * 0.2;
+    b.add("disc", M, K.PALETTE.plum, cx, 0.79, mz, 0.42, 0.03, 0.26);
+    b.add("cyl6", M, K.PALETTE.plum, cx, 0.9, mz - 0.02, 0.09, 0.24, 0.09);
+    b.add("box", M, K.PALETTE.plum, cx, 1.16, mz, 1.0, 0.62, 0.065);
+    b.add("box", M, tier >= 2 ? tint : K.PALETTE.cream, cx, 0.865, mz + 0.004, 0.98, 0.035, 0.068);
+    if (tier >= 3) {
+      b.add("pill", G, tint, cx, 1.485, mz + 0.015, 0.045, 0.56, 0.045, 0, 0, Math.PI / 2);
+    }
+
+    // 3. 장패드 · 기계식 키보드 · 게이밍 마우스
+    const kz = cz + d * 0.24;
+    const padW = Math.min(1.26, w * 0.78);
+    const padD = Math.min(0.4, d * 0.36);
+    const kbW = Math.min(0.66, w * 0.42);
+    b.add("box", P, "#4A4560", cx + 0.06, 0.785, kz, padW, 0.015, padD);
+    b.add("box", M, tier >= 2 ? K.PALETTE.plum : K.PALETTE.cream, cx - 0.1, 0.805, kz, kbW, 0.032, 0.21);
+    b.add("box", tier >= 3 ? G : P, tier >= 3 ? tint : K.PALETTE.white, cx - 0.1, 0.824, kz, kbW * 0.9, 0.018, 0.16);
+    const mx = cx + padW * 0.5 - 0.14;
+    b.add("pill", M, K.PALETTE.white, mx, 0.81, kz, 0.11, 0.14, 0.06, 0, Math.PI / 2, 0);
+    b.add("ball", tier >= 2 ? G : M, tint, mx, 0.835, kz - 0.03, 0.035, 0.025, 0.035);
+
+    // 4. PC 본체 (게임 LED 위치: cx + 0.32*w, 0.48, cz + 0.24 기준 정렬)
+    const tx = cx + w * 0.32;
+    const tz = cz - 0.05;
+    b.add("box", M, tint, tx, 0.31, tz, 0.3, 0.6, 0.54);
+    b.add("box", M, K.PALETTE.plum, tx, 0.615, tz, 0.24, 0.02, 0.44);
+    b.add("box", M, K.PALETTE.ink, tx, 0.31, tz + 0.27, 0.24, 0.52, 0.02);
+    b.add("box", GL, "#DFF3FB", tx - 0.155, 0.33, tz, 0.02, 0.46, 0.42);
+    if (tier >= 2) {
+      b.add("ring", G, tint, tx, 0.22, tz + 0.282, 0.15, 0.15, 0.12);
+    }
+    if (tier >= 3) {
+      b.add("ring", G, K.PALETTE.butter, tx, 0.39, tz + 0.282, 0.15, 0.15, 0.12);
+    }
+
+    // 5. 헤드셋 (Lv.2 이상, 책상 옆판 거치)
+    if (tier >= 2 && !o.round) {
+      const hx = cx + w * 0.44 + 0.06;
+      b.add("band", M, K.PALETTE.plum, hx, 0.5, cz, 0.28, 0.28, 0.18, Math.PI / 2, 0, 0);
+      b.add("ball", P, tint, hx + 0.02, 0.41, cz, 0.11, 0.15, 0.15);
+    }
+
+    // 6. 1인 집중 부스 (양옆 칸막이 벽 + 밤에 켜지는 스탠드 조명)
+    if (o.solo) {
+      const len = d + 0.5 + 0.75;
+      const mid = len / 2 - d / 2;
+      for (let side = -1; side <= 1; side += 2) {
+        const wx = cx + (w / 2 + 0.06) * side;
+        b.add("box", P, accent, wx, 0.68, cz + mid, 0.09, 1.36, len);
+        b.add("box", M, K.PALETTE.cream, wx, 1.38, cz + mid, 0.15, 0.06, len + 0.04);
+      }
+      const lx = cx - w * 0.34;
+      const lz = cz - d * 0.16;
+      b.add("cyl", M, K.PALETTE.cream, lx, 0.8, lz, 0.18, 0.04, 0.18);
+      b.add("pill", M, K.PALETTE.cream, lx, 1.03, lz, 0.045, 0.46, 0.045);
+      b.add("cone", o.night ? G : P, o.night ? "#FFE7B0" : K.PALETTE.butter, lx, 1.29, lz, 0.3, 0.18, 0.3);
+    }
+
+    // 7. 의자 밑 둥근 러그 + 게이밍 의자 (방석 윗면 y ≈ 0.55)
+    b.add("disc", P, o.rug || K.PALETTE.cream, cx, 0.022, chz, Math.min(1.56, w * 0.85), 0.018, 1.5);
+    if (M === "std") K.softShadow(b, cx, chz, 1.05, 1.05, 0.045);
+    b.add("cyl5", M, K.PALETTE.plum, cx, 0.055, chz, 0.68, 0.06, 0.68);
+    b.add("cyl", M, K.PALETTE.ink, cx, 0.24, chz, 0.09, 0.34, 0.09);
+    b.add("box", M, K.PALETTE.plum, cx, 0.41, chz, 0.64, 0.06, 0.6);
+    b.add("dome", P, tint, cx, 0.43, chz, 0.7, 0.12, 0.66);
+    for (let side = -1; side <= 1; side += 2) {
+      b.add("pill", M, K.PALETTE.plum, cx + side * 0.36, 0.58, chz + 0.04, 0.1, 0.42, 0.1, 0, Math.PI / 2, 0);
+    }
+    b.add("box", P, tint, cx, 0.86, chz + 0.28, 0.58, 0.78, 0.14, 0, 0.1, 0);
+    b.add("box", P, K.PALETTE.cream, cx, 0.84, chz + 0.255, 0.3, 0.62, 0.12, 0, 0.1, 0);
+    b.add("pill", P, K.PALETTE.white, cx, 1.15, chz + 0.27, 0.16, 0.42, 0.16, 0, 0.1, Math.PI / 2);
+    if (tier >= 2) {
+      for (let side = -1; side <= 1; side += 2) {
+        b.add("pill", P, K.PALETTE.plum, cx + side * 0.29, 0.9, chz + 0.25, 0.12, 0.66, 0.14, 0, 0.1, 0);
+      }
+    }
   },
 };
