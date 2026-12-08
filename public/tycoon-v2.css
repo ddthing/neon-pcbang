@@ -3033,6 +3033,36 @@ html.tv2-reduce-fx .tv2-slide-fill, html.tv2-reduce-fx .tv2-slide-label, html.tv
 .tv2-levelup.is-legend { border: 2px solid #C9A24A; box-shadow: var(--hud-shadow), 0 0 0 4px rgba(201, 162, 74, 0.18); }
 .tv2-levelup.is-legend small { color: #9A7A2E; }
 .tv2-levelup.is-legend .tv2-levelup-num { font-size: 26px; }
+/* 리본을 풀고 여는 선물 상자 (Lucian UX/UI Prompt #342 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#342)
+   닫힌 채 0.25초 나타나 누를 때까지 가만히 있다. 누르면 리본이 풀리고 뚜껑이 0.35초 한 번 올라간다. 빛줄기·반짝이 없음 */
+@keyframes tv2-gift-in { from { opacity: 0; transform: translate(-50%, -46%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.tv2-levelup.is-gift { animation: tv2-gift-in 250ms ease-out both; transition: opacity 200ms ease; }
+.tv2-levelup.is-gift.is-leaving { opacity: 0; }
+.tv2-gift {
+  position: relative; display: block; width: 76px; height: 70px; margin: 6px 0 2px;
+  padding: 0; border: 0; background: transparent; cursor: pointer;
+}
+.tv2-gift:focus-visible { outline: 2px solid #23211f; outline-offset: 4px; border-radius: 10px; }
+.tv2-gift-body, .tv2-gift-lid, .tv2-gift-ribbon { position: absolute; display: block; }
+.tv2-gift-body { left: 8px; right: 8px; bottom: 0; height: 44px; border-radius: 6px 6px 10px 10px; background: #f3ece2; box-shadow: inset 0 0 0 1.5px rgba(35, 33, 31, 0.16); }
+.tv2-gift-lid {
+  left: 2px; right: 2px; top: 14px; height: 16px; border-radius: 6px; background: #fbf7f1; box-shadow: inset 0 0 0 1.5px rgba(35, 33, 31, 0.18), 0 2px 3px rgba(35, 33, 31, 0.08);
+  transform-origin: 85% 100%; transition: transform 350ms cubic-bezier(0.3, 1.1, 0.5, 1);
+}
+.tv2-gift-ribbon { left: 50%; top: 0; bottom: 0; width: 10px; margin-left: -5px; border-radius: 3px; background: #23211f; transform-origin: 50% 100%; transition: transform 250ms ease, opacity 250ms ease; }
+.tv2-gift-ribbon::before, .tv2-gift-ribbon::after {
+  content: ""; position: absolute; top: 2px; width: 16px; height: 11px; border: 3px solid #23211f; border-radius: 50% 50% 40% 40%; box-sizing: border-box;
+}
+.tv2-gift-ribbon::before { right: 5px; transform: rotate(-18deg); }
+.tv2-gift-ribbon::after { left: 5px; transform: rotate(18deg); }
+.tv2-levelup.is-gift.is-open .tv2-gift-ribbon { transform: scaleY(0); opacity: 0; }
+.tv2-levelup.is-gift.is-open .tv2-gift-lid { transform: translateY(-12px) rotate(-14deg); }
+.tv2-levelup.is-gift.is-open .tv2-gift { cursor: default; }
+.tv2-gift-hint { font-size: 12px; color: var(--ink-muted); }
+.tv2-levelup.is-gift ul { word-break: keep-all; }
+.tv2-levelup.is-gift ul:not([hidden]) { animation: tv2-swap-in 250ms ease-out both; }
+html.tv2-reduce-fx .tv2-levelup.is-gift, html.tv2-reduce-fx .tv2-levelup.is-gift ul, html.tv2-reduce-fx .tv2-gift-lid, html.tv2-reduce-fx .tv2-gift-ribbon { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-levelup.is-gift, .tv2-levelup.is-gift ul, .tv2-gift-lid, .tv2-gift-ribbon { animation: none; transition: none; } }
 .tv2-rank-title-row {
   display: flex;
   align-items: center;

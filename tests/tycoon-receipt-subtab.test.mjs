@@ -57,3 +57,13 @@ test("경험치 막대: 레벨업이면 끝까지 찬 뒤 남은 만큼 다시 �
   assert.match(css, /#tv2-level\.is-levelup \{ animation: tv2-badge-pop 0\.4s ease; display: inline-block; \}/);
   assert.match(css, /html\.tv2-reduce-fx \.tv2-exp-bar > i \{ transition: none; \}/);
 });
+
+test("선물 상자: 새해·설·기념일·국경일 선물은 눌러야 열리고, 안 연 상자는 다른 축하에 덮이지 않는다 (#342)", () => {
+  assert.match(ui, /uxui-prompt\/#342/);
+  assert.match(ui, /function showGiftCard\(layer, el, card\)/);
+  assert.equal((ui.match(/chime: "(?:fanfare|heart)", gift: true/g) || []).length, 4);
+  assert.match(ui, /const giftWaiting = \(\) =>/);
+  assert.match(ui, /if \(levelUpBlocked\(\) \|\| giftWaiting\(\)\) \{ pendingLevelUp/);
+  assert.match(css, /\.tv2-levelup\.is-gift\.is-open \.tv2-gift-lid \{ transform:/);
+  assert.match(css, /html\.tv2-reduce-fx \.tv2-levelup\.is-gift/);
+});

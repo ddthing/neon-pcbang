@@ -1089,8 +1089,10 @@ function initTycoonV2() {
   let pendingLevelUp = 0;
   const levelUpBlocked = () => { try { return Boolean(state.closure || noticeOpen || ledgerOpen); } catch { return Boolean(state.closure); } };
   const pendingLegendTitles = [];
+  // 선물 상자 카드가 떠 있는 동안(열기 전·연 뒤 모두) 다른 축하 카드는 그 뒤로 미룬다 (선물이 덮여 사라지지 않게)
+  const giftWaiting = () => Boolean(document.querySelector("#tv2-fx-layer .tv2-levelup.is-gift:not(.is-leaving)"));
   function flushPendingLevelUp() {
-    if (levelUpBlocked()) return;
+    if (levelUpBlocked() || giftWaiting()) return;
     // 정산서·공지에 가려 못 띄운 전설 칭호 축하부터 (하루 마감 때 받는 칭호가 많다)
     if (pendingLegendTitles.length && !document.querySelector("#tv2-fx-layer .tv2-levelup")) { showLegendTitle(pendingLegendTitles.shift()); return; }
     if (!pendingLevelUp) return;
@@ -1099,7 +1101,7 @@ function initTycoonV2() {
     showLevelUp(lv);
   }
   function showLevelUp(lv) {
-    if (levelUpBlocked()) { pendingLevelUp = Math.max(pendingLevelUp, lv); return; }
+    if (levelUpBlocked() || giftWaiting()) { pendingLevelUp = Math.max(pendingLevelUp, lv); return; }
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
     layer.querySelector(".tv2-levelup")?.remove();
@@ -1131,13 +1133,14 @@ function initTycoonV2() {
   function showLegendTitle(name) {
     // name 이 객체면 같은 카드 틀을 쓰는 다른 축하 (가게 기념일 등): { kicker, title, lines, chime }
     const card = typeof name === "string" ? { kicker: "전설 칭호", title: name, lines: ["꾸미기에서 달 수 있어요"], chime: "title" } : name;
-    if (levelUpBlocked()) { if (!pendingLegendTitles.includes(name)) pendingLegendTitles.push(name); return; }
+    if (levelUpBlocked() || giftWaiting()) { if (!pendingLegendTitles.includes(name)) pendingLegendTitles.push(name); return; }
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
     layer.querySelector(".tv2-levelup")?.remove();
     const el = document.createElement("div");
     el.className = "tv2-levelup is-legend";
     el.setAttribute("role", "status");
+    if (card.gift) { showGiftCard(layer, el, card); return; }
     el.append(mk("small", null, card.kicker), mk("strong", "tv2-levelup-num", card.title), mk("ul", null, ""));
     for (const line of card.lines || []) el.querySelector("ul").append(mk("li", null, line));
     if (card.chime) feedback(card.chime);
@@ -1146,6 +1149,44 @@ function initTycoonV2() {
     layer.append(el);
     setTimeout(() => el.remove(), 5200);
     if (state.boss) renderer.spawnFx("unlock", state.boss.x, state.boss.y);
+  }
+
+  /**
+   * 리본을 풀고 여는 선물 상자 (Lucian UX/UI Prompt #342 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#342).
+   * 새해·설·가게 기념일·국경일 선물 카드. 닫힌 상자로 떠서 눌러야 열린다(저절로 움직이지 않음).
+   * 열면 리본이 풀리고 뚜껑이 0.35초 한 번 올라가며 받은 것이 보이고, 4초 뒤(또는 한 번 더 누르면) 닫힌다.
+   * 빛줄기·반짝이 흩날림·다시 포장하기는 넣지 않는다. 선물 자체는 엔진이 이미 지급했고 이 카드는 보여 주기만 한다.
+   */
+  function showGiftCard(layer, el, card) {
+    el.classList.add("is-gift");
+    const box = mk("button", "tv2-gift");
+    box.type = "button";
+    box.setAttribute("aria-label", `${card.title} 열어 보기`);
+    box.append(mk("i", "tv2-gift-body"), mk("i", "tv2-gift-lid"), mk("i", "tv2-gift-ribbon"));
+    const hint = mk("span", "tv2-gift-hint", "눌러서 열어 보세요");
+    const list = mk("ul", null, "");
+    list.hidden = true;
+    for (const line of card.lines || []) list.append(mk("li", null, line));
+    el.append(mk("small", null, card.kicker), mk("strong", "tv2-levelup-num", card.title), box, hint, list);
+    let closeTimer = 0;
+    const close = () => {
+      clearTimeout(closeTimer);
+      if (!el.isConnected) return;
+      el.classList.add("is-leaving");
+      setTimeout(() => { el.remove(); flushPendingLevelUp(); }, 220);
+    };
+    el.addEventListener("click", () => {
+      if (el.classList.contains("is-open")) { close(); return; }
+      el.classList.add("is-open");
+      box.setAttribute("aria-label", `${card.title} 열림`);
+      hint.remove();
+      list.hidden = false;
+      if (card.chime) feedback(card.chime);
+      if (state.boss) renderer.spawnFx("unlock", state.boss.x, state.boss.y);
+      closeTimer = setTimeout(close, 4200);
+    });
+    playChime("tap");
+    layer.append(el);
   }
 
   /**
@@ -2493,9 +2534,9 @@ function initTycoonV2() {
     if (syncKdays(state, wall).active) renderOccasionBanner(state.dayPhase !== "open"); // 팥죽 그릇 수에 따라 배너 숫자 갱신
     const kevs = drainKdays(state);
     for (const ev of kevs) {
-      if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart" });
+      if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart", gift: true });
       else if (ev.kind === "finals-start" || ev.kind === "finals-result") showFinalsCard(ev);
-      else if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare" });
+      else if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare", gift: true });
     }
     if (kevs.length) { flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud(); if (activeTab === "occasions") renderSheet(); }
     if (!n.eve && !n.week && !n.queue.length) return;
@@ -2506,7 +2547,7 @@ function initTycoonV2() {
       if (ev.kind === "bell") { showBell(ev); nyBellUntil = nowMs + (ev.short ? 2 : 5) * 1500 + 1700; }
       else if (ev.kind === "gift" && ev.parts.length) {
         // 타종 연출과 겹치면 종이 끝난 뒤에 보여 준다
-        const card = { kicker: `${ev.year} ${zodiacOf(ev.year)}의 해`, title: "새해 선물", lines: ["복주머니 · 양털 모자를 받았어요", "새해 첫 주에는 떡국을 팔 수 있어요"], chime: "fanfare" };
+        const card = { kicker: `${ev.year} ${zodiacOf(ev.year)}의 해`, title: "새해 선물", lines: ["복주머니 · 양털 모자를 받았어요", "새해 첫 주에는 떡국을 팔 수 있어요"], chime: "fanfare", gift: true };
         const wait = Math.max(0, nyBellUntil - nowMs, evs.some((e) => e.kind === "bell") ? 9200 : 0);
         if (wait) setTimeout(() => showLegendTitle(card), wait); else showLegendTitle(card);
       }
@@ -2519,7 +2560,7 @@ function initTycoonV2() {
   function announceOccasions(oc) {
     if (!oc) return;
     for (const st of oc.started || []) {
-      showLegendTitle({ kicker: "가게 기념일", title: st.title, lines: [`인기도 +${st.hearts}`, "기념 액자를 받았어요", "오늘은 단골이 더 자주 와요"], chime: "fanfare" });
+      showLegendTitle({ kicker: "가게 기념일", title: st.title, lines: [`인기도 +${st.hearts}`, "기념 액자를 받았어요", "오늘은 단골이 더 자주 와요"], chime: "fanfare", gift: true });
     }
     for (const en of oc.ended || []) {
       if (en.kind === "visit") {
