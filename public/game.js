@@ -159,15 +159,15 @@ export function initArcade() {
         if (cap.kind === "wide") {
           paddle.width = 122;
           paddle.wideUntil = performance.now() + 12000;
-          status.textContent = "↔ 와이드 패들 아이템 발동!";
+          status.textContent = "↔ 패들이 넓어졌어요";
         } else if (cap.kind === "multi" && balls.length < 4) {
           const src = balls[0] || { x: paddle.x, y: paddle.y - 12 };
           balls.push(makeBall(src.x, src.y, -0.4), makeBall(src.x, src.y, 0.4));
-          status.textContent = "⚡ 멀티볼 아이템 발동!";
+          status.textContent = "⚡ 멀티볼!";
         } else if (cap.kind === "life") {
           lives = Math.min(5, lives + 1);
           updateHud();
-          status.textContent = "♥ 보너스 공 +1!";
+          status.textContent = "♥ 공 +1";
         }
       } else if (cap.y > height + 10) {
         capsules.splice(i, 1);
@@ -250,11 +250,11 @@ export function initArcade() {
       if (lives === 0) {
         const record = score >= 120 ? submitArcadeScore("arcade", score, { metric: `R${round}` }) : null;
         const reward = window.cafeRewardGameEnd?.("arcade", score, { label: "벽돌깨기 플레이" });
-        setState("finished", "다시 도전", `게임 끝! 최종 ${score}점${reward ? ` · +${reward.awarded} G` : ""}`);
+        setState("finished", "다시 도전", `게임 끝. ${score}점${reward ? ` · +${reward.awarded} G` : ""}`);
         showCafeGameResult(action.closest("dialog"), { title: "벽돌깨기 종료", metric: `${score.toLocaleString()}점`, record, action });
       } else {
         resetBalls();
-        setState("aiming", "공 발사", "←→ / 마우스로 조준 후 클릭 또는 Space로 공을 발사하세요!");
+        setState("aiming", "공 발사", "←→나 마우스로 조준하고, 클릭이나 Space로 쏘세요.");
       }
       action.focus();
     }
@@ -271,7 +271,7 @@ export function initArcade() {
   function launchAimedBall() {
     if (state !== "aiming" && state !== "ready") return;
     previousTime = 0;
-    setState("playing", "일시 정지", "아이템 캡슐(W 와이드 · M 멀티볼 · + 보너스)을 받아보세요!");
+    setState("playing", "일시 정지", "떨어지는 캡슐을 받으면 아이템이 나와요. W 와이드, M 멀티볼, + 보너스 공.");
     window.cafeWorld?.setActivity("game:arcade");
     canvas.focus();
     frame = requestAnimationFrame(animate);
@@ -281,7 +281,7 @@ export function initArcade() {
     if (state !== "playing") return;
     cancelAnimationFrame(frame);
     keys.clear();
-    setState("paused", "이어서 하기", "잠깐 멈췄어요. 이어서 하기를 누르면 진행 상태가 유지돼요.");
+    setState("paused", "이어서 하기", "잠깐 멈췄어요. [이어서 하기]를 누르면 그대로 이어져요.");
   }
 
   action.addEventListener("click", () => {
@@ -289,7 +289,7 @@ export function initArcade() {
     if (state === "aiming" || state === "ready") { launchAimedBall(); return; }
     if (state === "paused") {
       previousTime = 0;
-      setState("playing", "일시 정지", "이어서 플레이 중!");
+      setState("playing", "일시 정지", "다시 시작");
       window.cafeWorld?.setActivity("game:arcade");
       canvas.focus();
       frame = requestAnimationFrame(animate);
@@ -301,7 +301,7 @@ export function initArcade() {
       lives = Math.min(5, lives + 1);
       resetBoard();
     }
-    setState("aiming", "공 발사", "←→ / 마우스로 패들 위치를 맞춘 뒤 화면 클릭 또는 Space로 발사하세요!");
+    setState("aiming", "공 발사", "←→나 마우스로 패들을 맞추고, 화면을 누르거나 Space로 쏘세요.");
     draw();
     canvas.focus();
   });
@@ -503,7 +503,7 @@ export function initMines() {
       if (!current || current.open || current.flag) continue;
       if (current.mine) {
         detonated = current.index;
-        finish("lost", "지뢰를 밟았어요! 새 게임으로 다시 도전해 보세요.");
+        finish("lost", "펑, 지뢰를 밟았어요. 새 게임으로 다시 해 봐요.");
         return;
       }
       current.open = true;
@@ -512,9 +512,9 @@ export function initMines() {
     }
     if (opened === safeCount) {
       flags = mineCount;
-      finish("won", `🎉 ${TIERS[currentTierKey].label} 클리어! 안전한 칸 ${safeCount}개를 모두 열었어요!`);
+      finish("won", `🎉 ${TIERS[currentTierKey].label} 클리어! 안전한 칸 ${safeCount}개를 다 열었어요!`);
     } else {
-      status.textContent = `안전한 칸 ${opened} / ${safeCount}개 오픈`;
+      status.textContent = `안전한 칸 ${opened} / ${safeCount}개`;
     }
   }
 
@@ -537,7 +537,7 @@ export function initMines() {
     }
     if (mark) {
       if (!cell.flag && flags === mineCount) {
-        status.textContent = `깃발 ${mineCount}개를 모두 꽂았어요.`;
+        status.textContent = `깃발 ${mineCount}개를 다 꽂았어요.`;
         return;
       }
       cell.flag = !cell.flag;
@@ -545,7 +545,7 @@ export function initMines() {
       window.cafeAudioPlay?.("tick");
       status.textContent = cell.flag ? "깃발을 꽂았어요." : "깃발을 뺐어요.";
     } else if (cell.flag) {
-      status.textContent = "깃발이 있는 칸이에요. 우클릭(또는 F)으로 깃발을 먼저 빼 주세요.";
+      status.textContent = "깃발이 꽂힌 칸이에요. 우클릭이나 F로 먼저 빼 주세요.";
       return;
     } else {
       if (state === "ready") {
@@ -577,7 +577,7 @@ export function initMines() {
         cell.count = 0;
       }
     }
-    status.textContent = `[${TIERS[currentTierKey].label}] 첫 칸은 어디를 눌러도 안전해요! 열린 숫자를 다시 누르면 주변이 한 번에 열려요.`;
+    status.textContent = `[${TIERS[currentTierKey].label}] 첫 칸은 어디를 눌러도 안전해요. 열린 숫자를 다시 누르면 주변이 한꺼번에 열려요.`;
     focusCell(0, false);
     drawTime();
     draw();

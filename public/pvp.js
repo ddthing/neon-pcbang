@@ -170,8 +170,8 @@ export function initPvp() {
     };
     window.cafeWorld?.setActivity("game:pvp");
     statusEl.textContent = game === "alkkagi"
-      ? "내 차례(흑돌●)! 내 돌을 드래그해서 튕기세요."
-      : "내 차례(흑돌●)! 바둑판 교차점을 클릭해 두세요.";
+      ? "내 차례(흑돌●). 내 돌을 끌어서 튕겨요."
+      : "내 차례(흑돌●). 교차점을 눌러 두세요.";
     drawBoard();
   }
 
@@ -200,11 +200,11 @@ export function initPvp() {
           activeMatch.status = "finished";
           activeMatch.winner = "guest";
           const reward = window.cafeRewardGameEnd?.("pvp", 60, { label: "대국 도전 보너스" });
-          statusEl.textContent = `고양이 알바 AI 승리! 🐱 '냐하하 한 수 배웠냥!'${reward ? ` (+${reward.awarded} G)` : ""}`;
+          statusEl.textContent = `고양이 알바 AI 승리 🐱 '냐하하, 한 수 배웠냥?'${reward ? ` (+${reward.awarded} G)` : ""}`;
           showOtherResult();
         } else {
           activeMatch.turn = "host";
-          statusEl.textContent = "내 차례(흑돌●)! 빈 교차점에 착수하세요.";
+          statusEl.textContent = "내 차례(흑돌●). 빈 교차점에 두세요.";
         }
         drawBoard();
       } else {
@@ -217,16 +217,16 @@ export function initPvp() {
             activeMatch.status = "finished";
             activeMatch.winner = sim.winner;
             if (sim.winner === "host") {
-              statusEl.textContent = "🎉 승리! 알바냥의 돌을 모두 밀어냈어요!";
+              statusEl.textContent = "🎉 승리! 알바냥 돌을 다 밀어냈어요!";
               recordWin("alkkagi");
             } else {
               const reward = window.cafeRewardGameEnd?.("pvp", 60, { label: "알까기 도전 보너스" });
-              statusEl.textContent = (sim.winner === "draw" ? "동시 장외 무승부!" : "고양이 알바 AI 승리! 다시 도전해 보세요.") + (reward ? ` (+${reward.awarded} G)` : "");
+              statusEl.textContent = (sim.winner === "draw" ? "둘 다 밖으로, 무승부" : "고양이 알바 AI 승리. 한 번 더 해 볼까요?") + (reward ? ` (+${reward.awarded} G)` : "");
               showOtherResult();
             }
           } else {
             activeMatch.turn = "host";
-            statusEl.textContent = "내 차례(흑돌●)! 돌을 당겼다 놓아 튕기세요.";
+            statusEl.textContent = "내 차례(흑돌●). 돌을 당겼다 놓으면 튕겨요.";
           }
           drawBoard();
         });
@@ -372,7 +372,7 @@ export function initPvp() {
   function renderLobbyRooms(rooms = []) {
     const mySeat = window.cafeSeating?.current?.() || "";
     if (!rooms.length) {
-      roomsList.innerHTML = `<p class="pvp-empty">열려 있는 방이 없어요. 새 대국방을 만들거나 AI와 대국해 보세요!</p>`;
+      roomsList.innerHTML = `<p class="pvp-empty">열린 방이 없어요. 방을 새로 만들거나 AI랑 둬 보세요.</p>`;
       return;
     }
     roomsList.replaceChildren(...rooms.map((r) => {
@@ -407,7 +407,7 @@ export function initPvp() {
           window.cafeWorld?.setActivity("game:pvp");
           syncMatchUi();
         } catch {
-          statusEl.textContent = "방에 입장하지 못했어요.";
+          statusEl.textContent = "방에 못 들어갔어요.";
         }
       });
       row.append(info, btn);
@@ -420,18 +420,18 @@ export function initPvp() {
     if (!activeMatch) { drawBoard(); return; }
     const gName = activeMatch.game === "alkkagi" ? "알까기" : "오목";
     if (activeMatch.status === "waiting") {
-      statusEl.textContent = `[${gName}] 상대 손님 입장을 기다리는 중... (${activeMatch.hostName})`;
+      statusEl.textContent = `[${gName}] 상대 손님 기다리는 중… (${activeMatch.hostName})`;
     } else if (activeMatch.status === "finished") {
       const present = activeMatch.id !== presentedMatchId && activeMatch.role !== "spectator";
       if (activeMatch.winner === "draw") {
-        statusEl.textContent = "무승부! 명승부였어요.";
+        statusEl.textContent = "무승부. 팽팽했네요.";
         if (present) showOtherResult();
       } else if (activeMatch.winner === activeMatch.role) {
         statusEl.textContent = `🎉 대국 승리! (${activeMatch.hostName} vs ${activeMatch.guestName})`;
         if (present) recordWin(activeMatch.game);
       } else {
         const winName = activeMatch.winner === "host" ? activeMatch.hostName : activeMatch.guestName;
-        statusEl.textContent = `${winName}님 승리! 한 판 더 도전해 보세요.`;
+        statusEl.textContent = `${winName}님 승리. 한 판 더 할까요?`;
         if (present) showOtherResult();
       }
       if (present) presentedMatchId = activeMatch.id;
@@ -441,8 +441,8 @@ export function initPvp() {
       statusEl.textContent = activeMatch.role === "spectator"
         ? `관전 중: ${activeMatch.hostName}(●) vs ${activeMatch.guestName}(○)`
         : myTurn
-          ? `내 차례(${roleStone})! ${activeMatch.game === "alkkagi" ? "돌을 당겨서 튕기세요." : "교차점을 눌러 착수하세요."}`
-          : `상대 차례를 기다리는 중... (${activeMatch.turn === "host" ? activeMatch.hostName : activeMatch.guestName})`;
+          ? `내 차례(${roleStone}). ${activeMatch.game === "alkkagi" ? "돌을 당겨서 튕겨요." : "교차점을 눌러 두세요."}`
+          : `상대 차례 기다리는 중… (${activeMatch.turn === "host" ? activeMatch.hostName : activeMatch.guestName})`;
     }
     drawBoard();
   }
@@ -475,7 +475,7 @@ export function initPvp() {
       syncMatchUi();
       pollLobby();
     } catch {
-      statusEl.textContent = "대국방을 열지 못했어요. 잠시 후 다시 눌러주세요.";
+      statusEl.textContent = "대국방을 못 열었어요. 조금 있다 다시 눌러 주세요.";
     }
   });
 
@@ -486,7 +486,7 @@ export function initPvp() {
     if (mode === "ai") {
       activeMatch.status = "finished";
       activeMatch.winner = "guest";
-      statusEl.textContent = "기권했어요! 고양이 알바 AI 승리 🐱";
+      statusEl.textContent = "기권했어요. 고양이 알바 AI 승리 🐱";
       resignBtn.hidden = true;
       drawBoard();
     } else {
@@ -505,7 +505,7 @@ export function initPvp() {
     if (resignBtn) resignBtn.hidden = true;
     roomsList.hidden = false;
     window.cafeWorld?.setActivity?.("");
-    statusEl.textContent = "대국 모드를 고르고 상대를 초대하거나 AI와 대국하세요.";
+    statusEl.textContent = "게임을 고르고 상대를 부르거나 AI랑 둬 보세요.";
     drawBoard();
     pollLobby();
   });
@@ -627,7 +627,7 @@ export function initPvp() {
         recordWin("omok");
       } else {
         activeMatch.turn = "guest";
-        statusEl.textContent = "고양이 알바 AI가 수를 고민하고 있어요...";
+        statusEl.textContent = "고양이 알바 AI가 고민 중…";
         runAiTurn();
       }
       drawBoard();
@@ -663,16 +663,16 @@ export function initPvp() {
           activeMatch.status = "finished";
           activeMatch.winner = sim.winner;
           if (sim.winner === "host") {
-            statusEl.textContent = "🎉 알까기 승리! 완벽한 샷이었어요!";
+            statusEl.textContent = "🎉 알까기 승리! 깔끔하게 날렸어요!";
             recordWin("alkkagi");
           } else {
             const reward = window.cafeRewardGameEnd?.("pvp", 60, { label: "알까기 도전 보너스" });
-            statusEl.textContent = (sim.winner === "draw" ? "동시 장외 무승부!" : "아쉽게 내 돌이 나갔어요!") + (reward ? ` (+${reward.awarded} G)` : "");
+            statusEl.textContent = (sim.winner === "draw" ? "둘 다 밖으로, 무승부" : "아깝다, 내 돌이 나갔어요.") + (reward ? ` (+${reward.awarded} G)` : "");
             showOtherResult();
           }
         } else {
           activeMatch.turn = "guest";
-          statusEl.textContent = "고양이 알바 AI가 조준 중...";
+          statusEl.textContent = "고양이 알바 AI가 조준 중…";
           runAiTurn();
         }
         drawBoard();

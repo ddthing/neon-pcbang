@@ -244,7 +244,7 @@ export function initKnitUnravel() {
             const res = useKnitBooster(game, "scissors", { dockIndex: i });
             if (res.ok) {
               window.cafeAudioPlay?.("pop");
-              statusEl.textContent = "가위로 도크 실타래 1개를 정리했어요!";
+              statusEl.textContent = "가위로 도크 실타래 하나를 잘라 냈어요.";
               renderDockAndHud();
               renderTray();
               drawLoom();
@@ -268,7 +268,7 @@ export function initKnitUnravel() {
       addSlot.addEventListener("click", () => {
         if (useKnitBooster(game, "slot").ok) {
           window.cafeAudioPlay?.("pop");
-          statusEl.textContent = "상단 실타래 도크가 1칸 넓어졌어요!";
+          statusEl.textContent = "위쪽 도크가 한 칸 늘었어요.";
           renderDockAndHud();
           renderTray();
         }
@@ -286,7 +286,7 @@ export function initKnitUnravel() {
       const record = submitArcadeScore("knit", game.score, { mode: rankMode(), metric: `${game.stage}탄 ${doneRatio}%` });
       showCafeGameResult(dialog, { title: `${game.stage}단계 실풀기 완성`, metric: `${game.patternName} · ${game.score.toLocaleString()}점`, win: true, record: game.score > 0 ? record : null, action: resetBtn });
     } else if (!wonHandled && isKnitStuck(game)) {
-      statusEl.textContent = "⚠️ 도크가 막혔어요! 되돌리기, +1 슬롯 또는 가위 도우미를 사용해 보세요.";
+      statusEl.textContent = "⚠️ 도크가 꽉 막혔어요. 되돌리기나 +1 슬롯, 가위를 써 봐요.";
     }
   }
 
@@ -371,13 +371,13 @@ export function initKnitUnravel() {
               const gRes = useKnitBooster(game, "glove", { r, c });
               if (gRes.ok) {
                 window.cafeAudioPlay?.("pop");
-                statusEl.textContent = "만능 손으로 막혀 있던 실타래를 바로 꺼냈어요!";
+                statusEl.textContent = "만능 손으로 막힌 실타래를 쏙 꺼냈어요.";
                 renderDockAndHud();
                 renderTray();
                 drawLoom();
                 startLoop();
               } else {
-                statusEl.textContent = "위쪽 도크에 빈칸이 부족해요!";
+                statusEl.textContent = "위쪽 도크에 빈칸이 모자라요.";
               }
               return;
             }
@@ -385,11 +385,11 @@ export function initKnitUnravel() {
             const res = pickKnitCell(game, r, c);
             if (!res.ok) {
               window.cafeAudioPlay?.("tick");
-              if (res.reason === "frozen") statusEl.textContent = "얼음 실타래예요! 통로가 먼저 열린 뒤 녹일 수 있어요.";
-              else if (res.reason === "pair_needs_two") statusEl.textContent = "끈으로 묶인 2개의 실타래는 도크 빈칸이 2개 필요해요!";
-              else if (res.reason === "dock_full") statusEl.textContent = "위쪽 실타래 도크가 꽉 찼어요! 가위나 +1 슬롯을 써보세요.";
-              else if (rule === "column") statusEl.textContent = "각 줄의 맨 위 실타래만 꺼낼 수 있어요. 위를 꺼내면 아래가 올라와요!";
-              else statusEl.textContent = "위쪽 출구 행까지 빈 칸 길이 열려 있어야 꺼낼 수 있어요!";
+              if (res.reason === "frozen") statusEl.textContent = "얼음 실타래예요. 통로부터 열어야 녹아요.";
+              else if (res.reason === "pair_needs_two") statusEl.textContent = "끈으로 묶인 실타래는 도크에 빈칸이 2개 있어야 해요.";
+              else if (res.reason === "dock_full") statusEl.textContent = "도크가 꽉 찼어요. 가위나 +1 슬롯을 써 봐요.";
+              else if (rule === "column") statusEl.textContent = "줄마다 맨 위 실타래만 꺼낼 수 있어요. 위를 빼면 아래가 올라와요.";
+              else statusEl.textContent = "위쪽 출구까지 빈 길이 이어져 있어야 꺼낼 수 있어요.";
               return;
             }
             window.cafeAudioPlay?.("pop");
@@ -461,11 +461,11 @@ export function initKnitUnravel() {
     sparks = [];
     if (ruleBtn) {
       ruleBtn.setAttribute("aria-pressed", String(rule === "column"));
-      ruleBtn.textContent = rule === "column" ? "줄 세우기 ON" : "줄 세우기 OFF";
+      ruleBtn.textContent = rule === "column" ? "줄 세우기 켬" : "줄 세우기 끔";
     }
     statusEl.textContent = rule === "column"
-      ? `🧶 ${game.patternName} — 각 줄의 맨 위 실타래를 눌러 실을 풀어보세요! 아래 실타래가 위로 올라와요.`
-      : `🧶 ${game.patternName} — 위쪽 통로와 이어진 실패를 눌러 실을 풀어보세요!`;
+      ? `🧶 ${game.patternName}. 줄마다 맨 위 실타래를 눌러 풀어요. 아래 실타래가 따라 올라와요.`
+      : `🧶 ${game.patternName}. 위쪽 통로와 이어진 실패를 눌러 풀어요.`;
     renderDockAndHud();
     renderTray();
     drawLoom();
@@ -493,17 +493,17 @@ export function initKnitUnravel() {
   hintBtn.addEventListener("click", () => {
     hintCell = findKnitHint(game);
     if (hintCell) {
-      statusEl.textContent = "💡 반짝이는 실패를 누르면 상단 실밥이 바로 풀려요!";
+      statusEl.textContent = "💡 반짝이는 실패를 누르면 위쪽 실밥이 바로 풀려요.";
       renderTray();
     } else {
-      statusEl.textContent = "지금 당장 꺼낼 수 있는 실패가 없어요. 도우미나 되돌리기를 써보세요.";
+      statusEl.textContent = "지금 꺼낼 수 있는 실패가 없어요. 도우미나 되돌리기를 써 봐요.";
     }
   });
 
   slotBoostBtn.addEventListener("click", () => {
     if (useKnitBooster(game, "slot").ok) {
       window.cafeAudioPlay?.("pop");
-      statusEl.textContent = "위쪽 도크가 1칸 넓어졌어요!";
+      statusEl.textContent = "위쪽 도크가 한 칸 늘었어요.";
       renderDockAndHud();
       renderTray();
     }
@@ -511,7 +511,7 @@ export function initKnitUnravel() {
   gloveBoostBtn.addEventListener("click", () => {
     game.armedBooster = game.armedBooster === "glove" ? null : "glove";
     statusEl.textContent = game.armedBooster === "glove"
-      ? "🧤 아래 그리드에서 원하는 실패 1개를 바로 눌러 꺼내세요!"
+      ? "🧤 아래에서 꺼낼 실패 하나를 골라 누르세요."
       : "만능 손 선택을 취소했어요.";
     renderDockAndHud();
     renderTray();
@@ -526,7 +526,7 @@ export function initKnitUnravel() {
     const firstActive = game.dock.findIndex((s, i) => i < game.dockCapacity && s);
     if (firstActive >= 0 && useKnitBooster(game, "scissors", { dockIndex: firstActive }).ok) {
       window.cafeAudioPlay?.("pop");
-      statusEl.textContent = "✂️ 도크의 실타래 1개를 시원하게 잘라 정리했어요!";
+      statusEl.textContent = "✂️ 도크 실타래 하나를 싹둑 잘랐어요.";
       renderDockAndHud();
       drawLoom();
     }

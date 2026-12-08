@@ -276,7 +276,7 @@ export function initSolitaire() {
     baseElapsedSec = 0;
     wonHandled = false;
     window.cafeWorld?.setActivity("game:solitaire");
-    statusEl.textContent = "카드를 눌러 선택한 뒤 옮길 칸을 누르세요. 같은 카드를 한 번 더 누르면 자동 올리기!";
+    statusEl.textContent = "카드를 고르고 옮길 칸을 누르세요. 같은 카드를 한 번 더 누르면 알아서 올라가요.";
     render();
   }
 
@@ -293,9 +293,9 @@ export function initSolitaire() {
   hintBtn.addEventListener("click", () => {
     const h = findSolitaireHint(game);
     hintPair = h;
-    if (!h) statusEl.textContent = "더 이상 가능한 이동이 없어요.";
-    else if (h.action === "draw") statusEl.textContent = "💡 왼쪽 위 카드 덱에서 카드를 뽑아보세요!";
-    else statusEl.textContent = "💡 반짝이는 카드를 옮길 수 있어요!";
+    if (!h) statusEl.textContent = "더 옮길 카드가 없어요.";
+    else if (h.action === "draw") statusEl.textContent = "💡 왼쪽 위 덱에서 한 장 뽑아 봐요.";
+    else statusEl.textContent = "💡 반짝이는 카드를 옮길 수 있어요.";
     render();
   });
   autoBtn.addEventListener("click", () => {

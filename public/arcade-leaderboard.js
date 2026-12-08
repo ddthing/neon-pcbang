@@ -66,7 +66,7 @@ export function mountLeaderboardBox(dialogEl, game, getMode = () => "standard", 
 
   function renderEntries(entries = []) {
     if (!entries.length) {
-      list.innerHTML = `<li class="empty">아직 첫 기록이 없어요. 1등에 도전하세요!</li>`;
+      list.innerHTML = `<li class="empty">아직 기록이 없어요. 첫 1등 해 볼래요?</li>`;
       return;
     }
     list.replaceChildren(...entries.slice(0, 5).map((e) => {

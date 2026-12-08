@@ -154,8 +154,8 @@ export function initTetris() {
       level = Math.min(15, 1 + Math.floor(lines / 10));
       window.cafeAudioPlay?.(cleared.length === 4 ? "chime" : "pop");
       statusEl.textContent = cleared.length === 4
-        ? `⚡ TETRIS!! +${basePts + comboPts}점!`
-        : `${cleared.length}줄 클리어!${combo > 0 ? ` (${combo} 콤보!)` : ""}`;
+        ? `⚡ 4줄 한 방! +${basePts + comboPts}점`
+        : `${cleared.length}줄 지웠어요${combo > 0 ? ` · ${combo}콤보` : ""}`;
     } else {
       combo = -1;
       window.cafeAudioPlay?.("thud");
@@ -213,7 +213,7 @@ export function initTetris() {
     actionBtn.textContent = "다시 시작";
     const reward = window.cafeRewardGameEnd?.("tetris", score, { label: "테트리스 플레이" });
     const gText = reward ? ` · +${reward.awarded} G${reward.hasBuff ? " (버프)" : ""}` : "";
-    statusEl.textContent = `게임 오버! 최종 ${score.toLocaleString()}점 (${lines}줄)${gText}`;
+    statusEl.textContent = `게임 오버. ${score.toLocaleString()}점, ${lines}줄${gText}`;
     const record = submitArcadeScore("tetris", score, { metric: `${lines}줄 · Lv.${level}` });
     showCafeGameResult(dialog, { title: "블록 드롭 종료", metric: `${score.toLocaleString()}점 · ${lines}줄`, record: score > 0 ? record : null, action: actionBtn });
   }

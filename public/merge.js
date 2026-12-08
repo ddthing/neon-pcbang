@@ -314,8 +314,8 @@ export function initMerge() {
       }
     }
     status.textContent = won
-      ? (finished ? "2048 달성! 더 움직일 수 없어요." : "2048 달성! 더 큰 타일에도 도전해 보세요.")
-      : finished ? "더 움직일 수 없어요. 새 게임으로 다시 도전해 보세요."
+      ? (finished ? "2048 달성! 더 움직일 수 없어요." : "2048 달성! 더 큰 타일도 노려 봐요.")
+      : finished ? "더 못 움직여요. 새 게임으로 다시 해 봐요."
         : result.score ? `타일을 합쳤어요. +${result.score}점` : "타일을 밀었어요.";
   }
 

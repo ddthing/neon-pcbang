@@ -104,7 +104,7 @@ export function initSudoku() {
     }
 
     status.textContent = finished
-      ? "🎉 퍼즐 완성! 모든 구역을 완벽하게 채웠어요."
+      ? "🎉 퍼즐 완성! 빈칸 없이 다 채웠어요."
       : hasConflict
         ? "⚠️ 같은 줄이나 구역에 겹치는 숫자가 있어요."
         : `남은 빈칸 ${empty}개`;
@@ -154,7 +154,7 @@ export function initSudoku() {
 
     if (digit && pencil) {
       if (values[active]) {
-        status.textContent = "숫자를 지운 뒤 메모를 적어 주세요.";
+        status.textContent = "숫자를 지워야 메모를 적을 수 있어요.";
         return;
       }
       history.push({ index: active, prevVal: values[active], prevNotes: snapNotes, prevCleared: snapCleared });

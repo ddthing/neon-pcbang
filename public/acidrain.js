@@ -158,7 +158,7 @@ export function initAcidRain() {
     const cpmText = cpmEl.textContent;
     const reward = window.cafeRewardGameEnd?.("acidrain", score, { label: "네온 산성비 방어" });
     const gText = reward ? ` · +${reward.awarded} G` : "";
-    statusEl.textContent = `방화벽 종료! 최종 ${score.toLocaleString()}점 (${cpmText})${gText}`;
+    statusEl.textContent = `방화벽이 뚫렸어요. ${score.toLocaleString()}점 (${cpmText})${gText}`;
     const record = submitArcadeScore("acidrain", score, { metric: `${cpmText} · W${wave}` });
     showCafeGameResult(dialog, { title: "방어 종료", metric: `${score.toLocaleString()}점 · ${cpmText}`, record: score > 0 ? record : null, action: startBtn });
   }
@@ -172,7 +172,7 @@ export function initAcidRain() {
       pauseBtn.hidden = false;
       pauseBtn.textContent = "이어하기";
     }
-    statusEl.textContent = "일시 정지 중이에요. [이어하기]를 누르면 이어서 진행해요.";
+    statusEl.textContent = "잠깐 멈췄어요. [이어하기]를 누르면 계속해요.";
   }
 
   function resumeGame() {
@@ -183,7 +183,7 @@ export function initAcidRain() {
       pauseBtn.hidden = false;
       pauseBtn.textContent = "일시정지";
     }
-    statusEl.textContent = "단어를 입력하고 Enter를 치세요!";
+    statusEl.textContent = "단어를 치고 Enter.";
     window.cafeWorld?.setActivity("game:acidrain");
     input.focus({ preventScroll: true });
     cancelAnimationFrame(raf);
@@ -272,15 +272,15 @@ export function initAcidRain() {
         drops.forEach((d) => burstAt(d.x, d.y, "#5ef2d6"));
         drops = [];
         window.cafeAudioPlay?.("chime");
-        statusEl.textContent = "⚡ 백신 가동! 화면의 모든 산성비를 정화했어요!";
+        statusEl.textContent = "⚡ 백신 가동! 산성비를 싹 지웠어요";
       } else if (hit.kind === "slow") {
         slowUntil = performance.now() + 5500;
         window.cafeAudioPlay?.("chime");
-        statusEl.textContent = "⏳ 5.5초 동안 산성비 낙하 속도가 느려집니다!";
+        statusEl.textContent = "⏳ 5.5초 동안 산성비가 천천히 떨어져요";
       } else if (hit.kind === "heal") {
         hp = Math.min(5, hp + 1);
         window.cafeAudioPlay?.("chime");
-        statusEl.textContent = "💚 방화벽 실드 1칸 복구!";
+        statusEl.textContent = "💚 실드 1칸 회복";
       } else {
         window.cafeAudioPlay?.("pop");
         statusEl.textContent = `정확해요! +${pts}점`;
@@ -288,7 +288,7 @@ export function initAcidRain() {
       updateHud();
       draw();
     } else {
-      statusEl.textContent = `"${typed}" — 일치하는 단어가 없어요!`;
+      statusEl.textContent = `"${typed}"는 없는 단어예요`;
     }
   });
 
@@ -307,7 +307,7 @@ export function initAcidRain() {
       pauseBtn.hidden = false;
       pauseBtn.textContent = "일시정지";
     }
-    statusEl.textContent = "단어를 입력하고 Enter를 치세요! 민트/노란/분홍 단어는 특수 아이템이에요.";
+    statusEl.textContent = "단어를 치고 Enter. 민트·노란·분홍 단어는 아이템이에요.";
     window.cafeWorld?.setActivity("game:acidrain");
     updateHud();
     input.value = "";

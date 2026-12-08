@@ -76,13 +76,13 @@ export function initBungeoppang() {
 
   function clickMold(m) {
     if (!running) {
-      statusEl.textContent = "먼저 [장사 시작] 버튼을 눌러 불판을 달궈 주세요!";
+      statusEl.textContent = "먼저 [장사 시작]을 눌러 불판부터 달궈 주세요.";
       return;
     }
     if (m.stage === "burnt") {
       m.stage = "empty"; m.filling = null; m.heat = 0;
       window.cafeAudioPlay?.("thud");
-      statusEl.textContent = "탄 붕어빵을 치웠어요. 불 조절에 주의하세요!";
+      statusEl.textContent = "탄 붕어빵은 버렸어요. 불 조절 조심해요.";
       renderMolds();
       return;
     }
@@ -97,25 +97,25 @@ export function initBungeoppang() {
     if (tool === "batter" && m.stage === "empty") {
       m.stage = "batter"; m.heat = 0;
       window.cafeAudioPlay?.("tick");
-      statusEl.textContent = "반죽을 부었어요! 이제 앙금(통팥/슈크림/피자)을 넣어 주세요.";
+      statusEl.textContent = "반죽을 부었어요. 이제 통팥, 슈크림, 피자 중에 골라 넣어 주세요.";
     } else if ((tool === "pat" || tool === "cream" || tool === "pizza") && m.stage === "batter") {
       m.stage = "filled"; m.filling = tool; m.heat = 0;
       window.cafeAudioPlay?.("tick");
-      statusEl.textContent = `${FILLINGS[tool].name} 소를 넣었어요! 아랫면이 익으면 [뒤집기] 해 주세요.`;
+      statusEl.textContent = `${FILLINGS[tool].name} 소를 넣었어요. 아랫면이 익으면 [뒤집기].`;
     } else if (tool === "flip" && m.stage === "filled") {
       if (m.heat < 2.2) {
-        statusEl.textContent = "아직 반죽이 덜 굳었어요! 조금만 더 익혀서 뒤집으세요.";
+        statusEl.textContent = "아직 반죽이 덜 굳었어요. 조금만 더 익혀서 뒤집어요.";
         return;
       }
       m.stage = "flipped"; m.heat = 0;
       window.cafeAudioPlay?.("pop");
-      statusEl.textContent = "착! 예쁘게 뒤집었어요. 노릇해지면 클릭해 꺼내세요!";
+      statusEl.textContent = "착, 예쁘게 뒤집었어요. 노릇해지면 눌러서 꺼내요.";
     } else {
       // Smart one-click assist: if clicking filled ready-to-flip mold, flip it automatically!
       if (m.stage === "filled" && m.heat >= 2.2) {
         m.stage = "flipped"; m.heat = 0;
         window.cafeAudioPlay?.("pop");
-        statusEl.textContent = "착! 뒤집기 성공! 황금빛이 되면 꺼내세요.";
+        statusEl.textContent = "착, 잘 뒤집었어요. 황금빛이 돌면 꺼내요.";
       }
     }
     renderMolds();
@@ -145,7 +145,7 @@ export function initBungeoppang() {
         filled: m.heat >= 2.2 ? `🔥 뒤집기! (${fillBadge})` : `익는 중… (${fillBadge})`,
         flipped: "노릇하게 굽는 중…",
         golden: `✨ 황금 완성! 담기 (${fillBadge})`,
-        burnt: "💨 탔어요 (클릭 폐기)",
+        burnt: "💨 탔어요 (눌러서 버리기)",
       }[m.stage];
       if (slot.btn.dataset.stage !== m.stage) slot.btn.dataset.stage = m.stage;
       const fillVal = m.filling || "";
@@ -166,7 +166,7 @@ export function initBungeoppang() {
       const exact = Object.keys(FILLINGS).every((k) => bag[k] >= customer.req[k]);
       serveBtn.disabled = !running || !exact;
     } else {
-      orderEl.innerHTML = `<strong>손님 대기 중</strong><span>장사를 시작하면 손님이 찾아와요!</span>`;
+      orderEl.innerHTML = `<strong>손님 대기 중</strong><span>장사를 시작하면 손님이 와요.</span>`;
       serveBtn.disabled = true;
     }
     renderMolds();
@@ -187,7 +187,7 @@ export function initBungeoppang() {
     const pts = count * 120 + combo * 40;
     score += pts;
     window.cafeAudioPlay?.("chime");
-    statusEl.textContent = `🎉 "${customer.who}님 감사합니다!" +${pts}점 (${combo}콤보!)`;
+    statusEl.textContent = `🎉 "${customer.who}님 감사합니다!" +${pts}점 · ${combo}콤보`;
     nextCustomer();
   });
 
@@ -207,7 +207,7 @@ export function initBungeoppang() {
     if (pauseOnly) {
       paused = true;
       startBtn.textContent = "이어서 장사";
-      statusEl.textContent = "잠깐 불을 줄여뒀어요. [이어서 장사]를 누르면 이어서 구워요!";
+      statusEl.textContent = "잠깐 불을 줄여 뒀어요. [이어서 장사]를 누르면 다시 구워요.";
       renderUi();
       return;
     }
@@ -216,7 +216,7 @@ export function initBungeoppang() {
     if (finished) {
       const reward = window.cafeRewardGameEnd?.("bungeoppang", score, { label: "붕어빵 포차 알바" });
       const gText = reward ? ` · +${reward.awarded} G` : "";
-      statusEl.textContent = `영업 종료! 총 ${servedCount}명 서빙 · ${score.toLocaleString()}점 달성!${gText}`;
+      statusEl.textContent = `영업 끝! 손님 ${servedCount}명, ${score.toLocaleString()}점이에요.${gText}`;
       const record = submitArcadeScore("bungeoppang", score, { metric: `${servedCount}봉투 완판` });
       showCafeGameResult(dialog, { title: "포차 영업 종료", metric: `${score.toLocaleString()}점 · ${servedCount}명 서빙`, record: score > 0 ? record : null, action: startBtn });
     }
@@ -256,7 +256,7 @@ export function initBungeoppang() {
       running = true;
       startBtn.textContent = "영업 중 (재시작)";
       window.cafeWorld?.setActivity("game:bungeoppang");
-      statusEl.textContent = "이어서 영업 중! 황금빛일 때 꺼내 서빙하세요!";
+      statusEl.textContent = "다시 영업 중이에요. 황금빛일 때 꺼내서 내 주세요.";
       renderUi();
       startLoop();
       return;
@@ -270,7 +270,7 @@ export function initBungeoppang() {
     selectTool("batter");
     window.cafeWorld?.setActivity("game:bungeoppang");
     nextCustomer();
-    statusEl.textContent = "1. 반죽 붓기 → 2. 앙금 넣기 → 3. 뒤집기 → 4. 황금빛일 때 꺼내 서빙!";
+    statusEl.textContent = "1. 반죽 붓기 → 2. 앙금 넣기 → 3. 뒤집기 → 4. 황금빛일 때 꺼내 서빙";
     startLoop();
   });
 
@@ -346,7 +346,7 @@ export function initSnackTycoon() {
     btn.append(sprite ? ing.label.split(" ").slice(1).join(" ") : ing.label);
     btn.addEventListener("click", () => {
       if (!running) {
-        statusEl.textContent = "[알바 시작] 버튼을 눌러 오픈키친을 가동하세요!";
+        statusEl.textContent = "[알바 시작]을 누르면 주방이 열려요.";
         return;
       }
       if (tray.length >= 4) return;
@@ -372,7 +372,7 @@ export function initSnackTycoon() {
 
     trayEl.textContent = tray.length
       ? "현재 조리대: " + tray.map((i) => i.label).join(" → ")
-      : "조리대가 비어 있어요. 재료를 순서에 상관없이 골라 담아 완성하세요!";
+      : "조리대가 비어 있어요. 재료는 순서 상관없이 담으면 돼요.";
 
     serveBtn.disabled = !running || tray.length === 0;
   }
@@ -389,13 +389,13 @@ export function initSnackTycoon() {
       const pts = 130 + combo * 35;
       score += pts;
       window.cafeAudioPlay?.("chime");
-      statusEl.textContent = `🛎️ ${done.seat} [${done.recipe.name}] 조리 완료! +${pts}점!`;
+      statusEl.textContent = `🛎️ ${done.seat} [${done.recipe.name}] 나왔어요 +${pts}점`;
       while (tickets.length < 3) spawnTicket();
     } else {
       combo = 0;
       tray = [];
       window.cafeAudioPlay?.("thud");
-      statusEl.textContent = "앗, 주문서 레시피와 재료가 달라요! 조리대를 비웠어요.";
+      statusEl.textContent = "앗, 주문서랑 재료가 달라요. 조리대를 비웠어요.";
     }
     render();
   });
@@ -411,7 +411,7 @@ export function initSnackTycoon() {
     if (pauseOnly) {
       paused = true;
       startBtn.textContent = "이어서 알바";
-      statusEl.textContent = "잠시 쉬는 중! [이어서 알바]를 누르면 이어서 배달해요.";
+      statusEl.textContent = "잠깐 쉬는 중이에요. [이어서 알바]를 누르면 다시 배달해요.";
       render();
       return;
     }
@@ -420,7 +420,7 @@ export function initSnackTycoon() {
     if (finished) {
       const reward = window.cafeRewardGameEnd?.("tycoon", score, { label: "알바냥 매점 러시" });
       const gText = reward ? ` · +${reward.awarded} G` : "";
-      statusEl.textContent = `교대 시간! 총 ${delivered}건 배달 · ${score.toLocaleString()}점 달성!${gText}`;
+      statusEl.textContent = `교대 시간! 배달 ${delivered}건, ${score.toLocaleString()}점이에요.${gText}`;
       const record = submitArcadeScore("tycoon", score, { metric: `${delivered}건 조리` });
       showCafeGameResult(dialog, { title: "매점 교대 시간", metric: `${score.toLocaleString()}점 · ${delivered}건 배달`, record: score > 0 ? record : null, action: startBtn });
     }
@@ -447,7 +447,7 @@ export function initSnackTycoon() {
       running = true;
       startBtn.textContent = "근무 중 (재시작)";
       window.cafeWorld?.setActivity("game:tycoon");
-      statusEl.textContent = "이어서 배달 중! 주문서 레시피를 조합하세요!";
+      statusEl.textContent = "다시 배달 중이에요. 주문서 보고 재료를 맞춰 주세요.";
       render();
       startTycoonLoop();
       return;
@@ -460,7 +460,7 @@ export function initSnackTycoon() {
     for (let i = 0; i < 3; i++) spawnTicket();
     startBtn.textContent = "근무 중 (재시작)";
     window.cafeWorld?.setActivity("game:tycoon");
-    statusEl.textContent = "주문서 힌트를 보고 재료를 담은 뒤 [배달 출발!]을 누르세요!";
+    statusEl.textContent = "주문서를 보고 재료를 담은 다음 [배달 출발!]을 눌러요.";
     render();
     startTycoonLoop();
   });

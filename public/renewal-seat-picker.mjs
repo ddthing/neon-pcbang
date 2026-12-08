@@ -143,7 +143,7 @@ export function createSeatPicker({ readModel, requestSeat, onOpen, onClose, fall
     }
 
     const picked = freshSeats.get(selectedKey);
-    const caption = pending ? "선택한 좌석을 확인하고 있습니다." : picked
+    const caption = pending ? "고른 자리를 확인하고 있어요." : picked
       ? openGroup.label + " · " + picked.label + (picked.status === "mine" ? " · " + (model.mySeatAway ? "자리 비움" : "내 자리") : "")
       : openGroup ? "도면에서 자리를 고르세요." : "좌석 줄이나 룸을 고르세요.";
     if (summary.textContent !== caption) summary.textContent = caption;
@@ -277,9 +277,9 @@ export function createSeatPicker({ readModel, requestSeat, onOpen, onClose, fall
     }
     if (outcome === "occupied") {
       selectedKey = null;
-      notice.textContent = "다른 손님이 먼저 선택했습니다. 같은 구역에서 다른 자리를 고르세요.";
+      notice.textContent = "앗, 다른 손님이 먼저 앉았어요. 같은 구역에서 다른 자리를 골라 주세요.";
     } else {
-      notice.textContent = "이 자리로 이동할 수 없습니다. 다시 시도해 주세요.";
+      notice.textContent = "이 자리로 옮기지 못했어요. 다시 해 주세요.";
     }
     update();
     focusSeat(key, true);

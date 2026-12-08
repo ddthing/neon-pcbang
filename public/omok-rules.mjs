@@ -90,7 +90,7 @@ export function omokMoveVerdict(board, index, stone, restricted = OMOK_RESTRICTE
 }
 
 export function omokForbiddenMessage(reason) {
-  if (reason === "double-three") return "쌍삼(3-3) 자리라 둘 수 없어요. 다른 곳에 두세요.";
-  if (reason === "overline") return "육목(6개 이상)이 되는 자리라 둘 수 없어요.";
+  if (reason === "double-three") return "쌍삼(3-3)이라 여기는 못 둬요.";
+  if (reason === "overline") return "여섯 개 이상 이어지는 자리라 못 둬요.";
   return "둘 수 없는 자리예요.";
 }
