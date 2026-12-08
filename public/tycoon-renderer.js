@@ -40,11 +40,11 @@ import {
   RANK_FURNITURE_BY_ID, RANK_FURNITURE_HEIGHT, RANK_ZONE_PALETTE, RANK_ZONE_PROPOSALS, RANK_PALETTE,
   RANK_FLOOR_PROPS, RANK_FLOOR_PROP_BY_ID, TEAM_GEAR_CATALOG, TEAM_GEAR_BY_ID,
   drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel, drawRankFloorProp, drawArenaStands,
-  drawTeamGear, drawTeamBanner,
+  drawTeamGear, drawTeamBanner, drawTeamFeastTable, FEAST_SEAT_OFFSETS,
 } from "./tycoon-rank-art.mjs";
 import { TEAM_COLORS, TEAM_COLOR_BY_ID, teamPattern, nextOpponent, leagueTeamName } from "./tycoon-esports.mjs";
 import {
-  RANK_FLOOR_ZONES, ARENA_STANDS, STAND_ROW_SEATS, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, isMatchLive,
+  RANK_FLOOR_ZONES, ARENA_STANDS, STAND_ROW_SEATS, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, isMatchLive, ARENA_STALLS, isStallOn,
   rankFloorOccupancy, rankSeatCount, standSeatCount, standCrowd, rankExpandInfo, rankExpandLevel,
 } from "./tycoon-rank-floor.mjs";
 import { finalsWatching } from "./tycoon-kdays.mjs";
@@ -917,6 +917,15 @@ const F3_LOUNGE = [
   ["merch_stall", 30, 470, Math.PI / 2],
   ["highlight_tv", 104, 506, 0],
 ];
+/** 아레나 응원 매대 4칸 (월드 px, 제미나이 drawRankFloorProp): 오른쪽 벽을 따라 관람석 옆, 앞면이 매장 안쪽(−X) */
+const F3_STALL_SLOTS = { popcorn: [778, 352], hotdog: [778, 396], nuggets: [778, 440], team_drink: [778, 484] };
+/** 선수단 회식 상 자리 (계단 옆 대기 라운지를 회식 동안 대신한다) */
+const F3_FEAST = [176, 396];
+/** 회식 중인지: 회식을 쏜 뒤 다음 경기 전까지 (경기 중엔 선수가 아레나에 있다) */
+function feastOn(state) {
+  const e = state.esports;
+  return Boolean(e?.founded && e.feastBuff && e.players?.length >= 5 && !isMatchLive(state));
+}
 const F3_STAND_ORDER = (() => {
   const order = [];
   for (let row = 0; row < 4; row++) for (const c of [3, 4, 1, 6, 2, 5, 0, 7]) order.push(row * 8 + c);
@@ -5952,18 +5961,31 @@ export function createTycoonRenderer(canvas, opts = {}) {
     // (제미나이 모델 drawArenaStands: ARENA_STANDS 좌표와 1:1, 잠긴 단은 바닥 안내만)
     if (isRankZoneBuilt(state, "esports_arena")) drawArenaStands(b, { openRows: standSeatCount(state) / STAND_ROW_SEATS, night });
     // 빈 바닥이 휑하지 않게: 계단 옆 대기 라운지 · 자판기 · 화분
-    coffeeTable(b, SX(176), SZ(392), PALETTE.lavender);
-    sofa(b, SX(176), SZ(352), 2.6, PALETTE.lavender, 0);
-    sofa(b, SX(176), SZ(436), 2.6, PALETTE.pink, Math.PI);
-    vending(b, SX(772), SZ(420), -Math.PI / 2, PALETTE.lavender);
+    const team = state.esports?.founded ? state.esports : null;
+    const teamCol = team ? (TEAM_COLOR_BY_ID[team.color] || TEAM_COLORS[0]) : null;
+    if (feastOn(state)) {
+      // 선수단 회식 (회식비 등급 = 팀 등급: 150 / 250 / 400 G → 음식 1~3단계), 선수 5명은 동적 레이어에서 앉힌다
+      drawTeamFeastTable(b, SX(F3_FEAST[0]), SZ(F3_FEAST[1]), 0, { tier: Math.min(3, (team.tier || 0) + 1), teamColor: teamCol, night });
+    } else {
+      coffeeTable(b, SX(176), SZ(392), PALETTE.lavender);
+      sofa(b, SX(176), SZ(352), 2.6, PALETTE.lavender, 0);
+      sofa(b, SX(176), SZ(436), 2.6, PALETTE.pink, Math.PI);
+    }
+    // 아레나 응원 매대: 산 칸만 오른쪽 벽에. 경기 중(17~23시)엔 불이 켜지고 평소엔 셔터가 내려간다
+    const stallsOn = isRankZoneBuilt(state, "esports_arena") ? ARENA_STALLS.filter((st) => isStallOn(state, st.id)) : [];
+    if (stallsOn.length) {
+      const live = isMatchLive(state);
+      for (const st of stallsOn) {
+        const [x, y] = F3_STALL_SLOTS[st.id];
+        drawRankFloorProp(b, st.id, SX(x), SZ(y), -Math.PI / 2, { live, night, teamColor: teamCol });
+      }
+    } else vending(b, SX(772), SZ(420), -Math.PI / 2, PALETTE.lavender);
     // 제미나이 3층 소품 (drawRankFloorProp, ry=0 은 화면 앞 +Z): 뒷벽 트로피 벽 · 가운데 포토존·굿즈 진열대 · 스튜디오 앞 팬석
     for (const [id, x, y, ry] of F3_PROPS) drawRankFloorProp(b, id, SX(x), SZ(y), ry, { night });
     if (isRankZoneBuilt(state, "streaming_studio")) drawRankFloorProp(b, "bleachers", SX(96), SZ(318), Math.PI, { night });
     // 왼쪽 아래 팬 라운지 (제미나이 팬 라운지 소품): 왼쪽 벽을 따라 응원 간식 매대·굿즈 판매대, 앞쪽 하이라이트 TV, 벽에 선수 사인 벽
     for (const [id, x, y, ry] of F3_LOUNGE) drawRankFloorProp(b, id, SX(x), SZ(y), ry, { night });
     // 프로층 벽 장식: 뒷벽 깃발 줄·포스터·스폰서 현수막, 왼쪽 벽 네온 띠 (깃발 줄은 우리 팀 색부터)
-    const team = state.esports?.founded ? state.esports : null;
-    const teamCol = team ? (TEAM_COLOR_BY_ID[team.color] || TEAM_COLORS[0]) : null;
     const flagCols = teamCol ? [teamCol.body, teamCol.trim, teamCol.sub] : undefined;
     const backZ = SZ(BACK_WALL_Y) + 0.15, leftX = -25.0 + 0.15;
     drawRankFloorProp(b, "pennant_string", SX(176), backZ, 0, { night, length: 8, colors: flagCols });
@@ -5974,8 +5996,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
     drawRankFloorProp(b, "neon_strip", leftX, SZ(430), Math.PI / 2, { night, length: 5 });
     drawRankFloorProp(b, "tourney_poster", leftX, SZ(520), Math.PI / 2, { night, variant: 2 });
     plant(b, SX(28), SZ(506), 1, true);
-    plant(b, SX(772), SZ(506), 1, true);
-    plant(b, SX(772), SZ(336), 0.9);
+    if (!stallsOn.length) {
+      plant(b, SX(772), SZ(506), 1, true);
+      plant(b, SX(772), SZ(336), 0.9);
+    }
     plant(b, SX(316), SZ(492), 0.85);
   }
 
@@ -6271,6 +6295,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       const e = state.esports;
       if (e?.founded) f3Key += `e${e.color}${e.gear?.keyboard || 0}${e.gear?.headset || 0}${e.gear?.chair || 0}b${e.banners || 0}t${e.tier || 0}s${e.season?.no || 0}`;
+      for (let i = 0; i < ARENA_STALLS.length; i++) f3Key += isStallOn(state, ARENA_STALLS[i].id) ? "S" : "s";
+      f3Key += `${isMatchLive(state) ? "L" : ""}${feastOn(state) ? "F" : ""}`;
     }
     let furnKey = "";
     const pf = state.placedFurniture;
@@ -6518,6 +6544,14 @@ export function createTycoonRenderer(canvas, opts = {}) {
           const player = team && z.id === "esports_arena" && i < 5 ? team.players[i] : null;
           const look = player ? lookForPlayer(player.avatar, team.color, teamPattern(team)) : lookForAvatar(occ.avatar || "300545", "customer");
           addCharacter(b, look, SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, { scale: 0.9, blinkSeed: (i + 1) * 0.37 + zi, y: sp.seatY });
+        }
+      }
+      // 선수단 회식: 우리 팀 선수 5명이 상 둘레 방석에 앉는다
+      if (feastOn(state)) {
+        const e = state.esports, fx = SX(F3_FEAST[0]), fz = SZ(F3_FEAST[1]);
+        for (let i = 0; i < FEAST_SEAT_OFFSETS.length; i++) {
+          const off = FEAST_SEAT_OFFSETS[i], p = e.players[i];
+          addCharacter(b, lookForPlayer(p.avatar, e.color, teamPattern(e)), fx + off.x, fz + off.z, off.ry, "sit", t + i * 0.7, { scale: 0.9, blinkSeed: (i + 1) * 0.53, y: 0.06 });
         }
       }
       f3Motion(b, state, now, t);
