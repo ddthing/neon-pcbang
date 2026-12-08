@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FURNITURE_CATALOG, WORLD_W, WORLD_H, TILE } from "../public/tycoon-engine.mjs";
 import { SHOP_RANKS } from "../public/tycoon-achievements.mjs";
-import { ARENA_STANDS, STAND_ROW_SEATS } from "../public/tycoon-rank-floor.mjs";
+import { ARENA_STANDS, STAND_ROW_SEATS, ARENA_STALLS } from "../public/tycoon-rank-floor.mjs";
 import { ESPORTS, TEAM_COLORS } from "../public/tycoon-esports.mjs";
 import {
   RANK_PALETTE,
@@ -17,6 +17,7 @@ import {
   RANK_FLOOR_PROP_BY_ID,
   TEAM_GEAR_CATALOG,
   TEAM_GEAR_BY_ID,
+  FEAST_SEAT_OFFSETS,
   drawRankFurnitureModel,
   drawRankZoneConstruction,
   drawRankZoneModel,
@@ -25,6 +26,8 @@ import {
   drawRankFloorProp,
   drawTeamGear,
   drawTeamBanner,
+  drawTeamCup,
+  drawTeamFeastTable,
 } from "../public/tycoon-rank-art.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -208,6 +211,11 @@ test("3rd-floor props cover core arena/floor props, fan lounge 4, and pro wall d
     "tourney_poster",
     "sponsor_banner",
     "neon_strip",
+    "popcorn",
+    "hotdog",
+    "nuggets",
+    "team_drink",
+    "feast_table",
   ];
   assert.deepEqual(
     RANK_FLOOR_PROPS.map((p) => p.id),
@@ -496,6 +504,104 @@ test("3F fan lounge 4 & wall decor 4 enforce dimensions, -Z wall mounting, day/n
   const nsSpanNight = Math.max(...nsNight.calls.map((c) => c.x)) - Math.min(...nsNight.calls.map((c) => c.x));
   assert.ok(nsSpanNight > nsSpanDay + 2.5);
 });
+
+test("Arena cheer stalls 4 match ARENA_STALLS IDs, fit side-by-side width, toggle live glow, and tint team_drink", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+  const stallIds = ARENA_STALLS.map((s) => s.id);
+  assert.deepEqual(stallIds, ["popcorn", "hotdog", "nuggets", "team_drink"]);
+
+  for (const id of stallIds) {
+    assert.ok(RANK_FLOOR_PROP_BY_ID.has(id), `${id} must be in RANK_FLOOR_PROPS`);
+    assert.ok(RANK_FLOOR_PROP_BY_ID.get(id).w <= 2.3, `${id} width must fit 4 stalls side by side`);
+
+    const offBatch = makeMockBatch();
+    const liveBatch = makeMockBatch();
+    assert.equal(drawRankFloorProp(offBatch, id, 0, 0, 0, { live: false, night: false }), true);
+    assert.equal(drawRankFloorProp(liveBatch, id, 0, 0, 0, { live: true, night: false }), true);
+    assertValidBatchCalls(offBatch.calls, validGeos, validMats, `${id}:off`);
+    assertValidBatchCalls(liveBatch.calls, validGeos, validMats, `${id}:live`);
+
+    const offGlow = offBatch.calls.filter((c) => c.mat === "glow").length;
+    const liveGlow = liveBatch.calls.filter((c) => c.mat === "glow").length;
+    assert.ok(liveGlow > offGlow, `${id} must light up marquee/heat/steam when live (${liveGlow} vs ${offGlow})`);
+    assert.ok(liveBatch.calls.length >= offBatch.calls.length);
+
+    const solidOff = offBatch.calls.filter((c) => c.mat !== "shade");
+    const minX = Math.min(...solidOff.map((c) => c.x - c.sx / 2));
+    const maxX = Math.max(...solidOff.map((c) => c.x + c.sx / 2));
+    assert.ok(maxX - minX <= 2.3, `${id} solid X span must fit <= 2.3, got ${(maxX - minX).toFixed(2)}`);
+
+    // Rotate PI/2 cleanly swaps local X -> world Z
+    const r90 = makeMockBatch();
+    assert.equal(drawRankFloorProp(r90, id, 5, -2, Math.PI / 2, { live: true, night: true }), true);
+    assertValidBatchCalls(r90.calls, validGeos, validMats, `${id}:rot90`);
+  }
+
+  // team_drink dynamically uses TEAM_COLORS and falls back safely on pure black/invalid colors
+  for (const tc of TEAM_COLORS) {
+    const b = makeMockBatch();
+    assert.equal(drawRankFloorProp(b, "team_drink", 0, 0, 0, { live: true, teamColor: tc }), true);
+    assertValidBatchCalls(b.calls, validGeos, validMats, `team_drink:${tc.id}`);
+    assert.ok(b.calls.some((c) => c.hex === tc.body), `team_drink reflects ${tc.id}.body`);
+    assert.ok(b.calls.some((c) => c.hex === tc.sub), `team_drink reflects ${tc.id}.sub`);
+  }
+  const safeDrink = makeMockBatch();
+  assert.equal(drawRankFloorProp(safeDrink, "team_drink", 0, 0, 0, { teamColor: { body: "#000000", sub: "bad" } }), true);
+  assertValidBatchCalls(safeDrink.calls, validGeos, validMats, "team_drink:fallback");
+  assert.equal(safeDrink.calls.some((c) => c.hex.toLowerCase() === "#000000"), false);
+});
+
+test("drawTeamCup and drawTeamFeastTable support team colors, scaling, 5 seats, and 3 escalating tiers", () => {
+  const rendererSrc = read("public/tycoon-renderer.js");
+  const { validGeos, validMats } = parseSharedKeys(rendererSrc);
+
+  // 1) Team Cup standalone & prop entry
+  const cupBare = makeMockBatch();
+  const cupShaded = makeMockBatch();
+  assert.equal(drawTeamCup(cupBare, 1, 2, 0.4, { teamColor: TEAM_COLORS[2], scale: 0.9, y: 0.45 }), true);
+  assert.equal(drawRankFloorProp(cupShaded, "team_cup", 1, 2, 0.4, { teamColor: TEAM_COLORS[2] }), true);
+  assertValidBatchCalls(cupBare.calls, validGeos, validMats, "team_cup:bare");
+  assertValidBatchCalls(cupShaded.calls, validGeos, validMats, "team_cup:prop");
+  assert.equal(cupBare.calls.some((c) => c.mat === "shade"), false);
+  assert.equal(cupShaded.calls.some((c) => c.mat === "shade"), true);
+  assert.ok(cupBare.calls.some((c) => c.hex === TEAM_COLORS[2].body) && cupBare.calls.some((c) => c.hex === TEAM_COLORS[2].sub));
+
+  const cupFallback = makeMockBatch();
+  drawTeamCup(cupFallback, 0, 0, 0, { teamColor: { body: "#000000", trim: null } });
+  assertValidBatchCalls(cupFallback.calls, validGeos, validMats, "team_cup:fallback");
+
+  // 2) Feast seats: 5 seats clearly separated outside tabletop half-depth (0.59)
+  assert.equal(FEAST_SEAT_OFFSETS.length, 5);
+  for (let i = 0; i < FEAST_SEAT_OFFSETS.length; i++) {
+    const s = FEAST_SEAT_OFFSETS[i];
+    assert.ok(Math.abs(s.z) >= 0.9, `seat ${i} stays outside tabletop z edge`);
+    for (let j = i + 1; j < FEAST_SEAT_OFFSETS.length; j++) {
+      const o = FEAST_SEAT_OFFSETS[j];
+      const dist = Math.hypot(s.x - o.x, s.z - o.z);
+      assert.ok(dist >= 0.72, `seats ${i} & ${j} spacing (${dist.toFixed(2)}) avoids overlapping cushions`);
+    }
+  }
+
+  // 3) Feast Table tiers 1..3: escalating visual detail + distinct layouts + team color + rotation
+  const sigs = new Set();
+  const tierCounts = [];
+  for (const tier of [1, 2, 3]) {
+    const b = makeMockBatch();
+    assert.equal(drawTeamFeastTable(b, 0, 0, 0, { tier, teamColor: TEAM_COLORS[0] }), true);
+    assertValidBatchCalls(b.calls, validGeos, validMats, `feast:tier=${tier}`);
+    tierCounts.push(b.calls.length);
+    sigs.add(b.calls.map((c) => `${c.geo}:${c.hex}`).join("|"));
+    assert.ok(b.calls.some((c) => c.hex === TEAM_COLORS[0].body), `tier ${tier} includes team body color`);
+  }
+  assert.equal(sigs.size, 3, "feast tiers 1..3 produce 3 distinct food spreads");
+  assert.ok(tierCounts[0] < tierCounts[1] && tierCounts[1] < tierCounts[2], `feast richness grows 1<2<3 (${tierCounts.join("<")})`);
+
+  const propFeast = makeMockBatch();
+  assert.equal(drawRankFloorProp(propFeast, "feast_table", 4, -3, Math.PI / 2, { tier: 3, teamColor: TEAM_COLORS[2], night: true }), true);
+  assertValidBatchCalls(propFeast.calls, validGeos, validMats, "feast:prop_rot90");
+});
+
 
 
 

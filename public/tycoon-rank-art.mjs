@@ -861,6 +861,7 @@ export function drawRankFurnitureModel(b, itemId, cx, cz, w, d, mat = "std") {
       b.add("star", G, C.butter, cx, 2.08, cz, 0.22, 0.22, 0.16);
       return true;
     }
+
     default:
       return false;
   }
@@ -1146,6 +1147,46 @@ export const RANK_FLOOR_PROPS = [
     d: 0.16,
     height: 2.58,
     desc: "낮에는 파스텔 몰딩, 밤(night)에 부드럽게 발광하는 벽면 네온 라이트 바 (length·color 인자 지원)",
+  },
+  {
+    id: "popcorn",
+    name: "아레나 팝콘 매대",
+    w: 2.2,
+    d: 1.25,
+    height: 2.15,
+    desc: "유리 팝콘 기계와 줄무늬 팝콘 통이 진열된 아레나 응원 매대 (live·night 인자 지원)",
+  },
+  {
+    id: "hotdog",
+    name: "응원 핫도그 매대",
+    w: 2.2,
+    d: 1.25,
+    height: 2.15,
+    desc: "롤러 그릴과 핫도그 진열대·소스 통이 놓인 아레나 응원 매대 (live·night 인자 지원)",
+  },
+  {
+    id: "nuggets",
+    name: "너겟 박스 매대",
+    w: 2.2,
+    d: 1.25,
+    height: 2.15,
+    desc: "보온 진열장과 테이크아웃 너겟 박스 더미가 놓인 아레나 응원 매대 (live·night 인자 지원)",
+  },
+  {
+    id: "team_drink",
+    name: "팀 컬러 음료 매대",
+    w: 2.2,
+    d: 1.25,
+    height: 2.15,
+    desc: "팀 컬러 디스펜서와 팀 컬러 컵 탑이 진열된 아레나 응원 매대 (teamColor·live·night 인자 지원)",
+  },
+  {
+    id: "feast_table",
+    name: "선수단 회식 테이블",
+    w: 3.9,
+    d: 3.3,
+    height: 1.15,
+    desc: "선수 5명이 둘러앉는 방석·낮은 상과 1~3단계 회식 만찬 세트 (tier·teamColor 인자 지원)",
   },
 ];
 
@@ -2130,6 +2171,18 @@ export function drawRankFloorProp(b, id, cx, cz, ry = 0, opts = {}) {
       return true;
     }
 
+    case "popcorn":
+    case "hotdog":
+    case "nuggets":
+    case "team_drink":
+      return drawArenaStallProp(b, id, cx, cz, ry, opts);
+
+    case "feast_table":
+      return drawTeamFeastTable(b, cx, cz, ry, opts);
+
+    case "team_cup":
+      return drawTeamCup(b, cx, cz, ry, { ...opts, withShadow: opts.withShadow ?? true });
+
     default:
       return false;
   }
@@ -2179,6 +2232,10 @@ function normHex(hex, fallback) {
 }
 
 function normTeamColor(color) {
+  if (typeof color === "string") {
+    const body = normHex(color, DEFAULT_TEAM_COLOR.body);
+    return { body, sub: body, trim: DEFAULT_TEAM_COLOR.trim };
+  }
   if (!color || typeof color !== "object") return DEFAULT_TEAM_COLOR;
   return {
     body: normHex(color.body, DEFAULT_TEAM_COLOR.body),
@@ -2517,5 +2574,464 @@ export function drawTeamBanner(
 
   return true;
 }
+
+// ── 3층 아레나 응원 매대 4종 (popcorn / hotdog / nuggets / team_drink) ──────
+function drawArenaBoothShell(
+  emit,
+  pbox,
+  pshade,
+  C,
+  { accentHex, stripeHex, subHex, glowHex = "#FFF3CF", night = false, live = false },
+) {
+  pshade(0, 0.02, 2.28, 1.38);
+  // 하단 플린스 + 카운터 몸체 + 전면 장식 패널 + 원목 상판 (폭 2.10 이내 -> 4종 나란히 배치 가능)
+  pbox(C.plum, 0, 0, 2.02, 0.08, 1.06, 0, 0, "std");
+  pbox(stripeHex, 0, 0, 1.94, 0.7, 0.98, 0.08, 0, "plush");
+  for (let i = 0; i < 4; i++) {
+    pbox(i % 2 === 0 ? accentHex : C.wall, (i - 1.5) * 0.44, 0.5, 0.36, 0.5, 0.03, 0.16, 0, "plush");
+  }
+  pbox(subHex, 0, -0.5, 1.86, 0.48, 0.03, 0.16, 0, "plush");
+  pbox(live || night ? "#FFF6DC" : C.cream, 0, 0.51, 1.72, 0.035, 0.025, 0.1, 0, live || night ? "glow" : "std");
+  pbox(C.woodWarm, 0, 0, 2.1, 0.08, 1.14, 0.78, 0, "std");
+  pbox(C.gold, 0, 0.58, 2.12, 0.035, 0.03, 0.81, 0, "plush");
+
+  // 비영업 대기 상태: 닫힌 셔터 슬랫과 차분한 간판 / 경기 중(live): 간판·카운터·전구 발광
+  if (!live) {
+    pbox("#9E93AD", 0, 0.515, 1.84, 0.24, 0.035, 0.88, 0, "std");
+    pbox(C.plum, 0, 0.52, 1.76, 0.045, 0.04, 0.72, 0, "std");
+  }
+
+  // 상단 기둥 + 간판 헤더 + 6줄 파스텔 캐노피 차양 (총 폭 2.16)
+  for (const px of [-0.94, 0.94]) {
+    emit("cyl", "std", C.gold, px, 1.38, -0.44, 0.07, 1.06, 0.07);
+  }
+  pbox(C.plum, 0, -0.42, 2.02, 0.22, 0.12, 1.84, 0, "std");
+  pbox(live ? glowHex : "#C9C0D6", 0, -0.35, 1.48, 0.13, 0.03, 1.88, 0, live ? "glow" : "std");
+  // 아이콘 마키 크레스트를 헤더 위로 높여 캐노피에 가리지 않게 배치 (y=2.18)
+  emit("box", "std", C.plum, 0, 2.16, -0.36, 0.66, 0.36, 0.09);
+  emit("box", live ? "glow" : "plush", live ? glowHex : subHex, 0, 2.16, -0.31, 0.54, 0.25, 0.03);
+
+  for (let s = 0; s < 6; s++) {
+    const sx = (s - 2.5) * 0.35;
+    const col = s % 2 === 0 ? accentHex : C.cream;
+    emit("box", "plush", col, sx, 1.84, 0.02, 0.35, 0.07, 1.0, 0, 0.24, 0);
+    emit("ball", "plush", col, sx, 1.68, 0.5, 0.31, 0.16, 0.11);
+  }
+  for (const lx of [-1.05, 1.05]) {
+    emit("box", "std", subHex, lx, 1.84, 0.02, 0.06, 0.09, 1.02, 0, 0.24, 0);
+  }
+  for (let i = 0; i < 4; i++) {
+    emit("ball", live ? "glow" : "plush", live ? "#FFF3CF" : "#C9C0D6", -0.66 + i * 0.44, 1.66, 0.54, 0.085, 0.085, 0.085);
+  }
+}
+
+function drawArenaStallProp(b, id, cx, cz, ry = 0, opts = {}) {
+  const C = RANK_PALETTE;
+  const night = Boolean(opts.night);
+  const live = Boolean(opts.live);
+  const pick = opts.pick || null;
+  const baseY = Number.isFinite(opts.y) ? opts.y : 0;
+  const { emit, pbox, pshade, wx, wz } = makePropEmitter(b, cx, cz, ry, pick, baseY);
+
+  switch (id) {
+    case "popcorn": {
+      drawArenaBoothShell(emit, pbox, pshade, C, {
+        accentHex: C.pink,
+        stripeHex: C.cream,
+        subHex: C.pinkDeep,
+        glowHex: "#FFF3CF",
+        night,
+        live,
+      });
+      // 마키 상단 팝콘 통 아이콘
+      emit("cyl", "plush", C.pinkDeep, 0, 2.15, -0.27, 0.15, 0.15, 0.06);
+      emit("ball", live ? "glow" : "plush", "#FFF6DC", -0.04, 2.24, -0.27, 0.085, 0.075, 0.05);
+      emit("ball", live ? "glow" : "plush", "#FFF6DC", 0.04, 2.25, -0.27, 0.085, 0.075, 0.05);
+
+      // 좌측: 유리 팝콘 기계 + 금색 케틀 + 갓 튀긴 팝콘 산
+      pbox(C.pinkDeep, -0.4, 0, 0.68, 0.14, 0.56, 0.86, 0, "std");
+      emit("box", "glass", "#EAF7FF", -0.4, 1.24, 0, 0.64, 0.48, 0.52);
+      for (const kx of [-0.69, -0.11]) for (const kz of [-0.23, 0.23]) {
+        pbox(C.gold, kx, kz, 0.05, 0.5, 0.05, 0.99, 0, "std");
+      }
+      pbox(C.pinkDeep, -0.4, 0, 0.72, 0.09, 0.6, 1.48, 0, "std");
+      emit("dome", "plush", C.gold, -0.4, 1.59, 0, 0.42, 0.14, 0.42);
+      // 내부 케틀 + 튀긴 팝콘 무더기
+      emit("cyl", "std", C.gold, -0.4, 1.32, -0.02, 0.22, 0.16, 0.22);
+      emit("cyl", "std", C.plum, -0.4, 1.43, -0.02, 0.04, 0.1, 0.04);
+      for (const [px, py, pz, pr] of [
+        [-0.52, 1.04, 0.08, 0.13], [-0.38, 1.06, 0.1, 0.14], [-0.26, 1.04, 0.04, 0.12],
+        [-0.48, 1.05, -0.1, 0.13], [-0.32, 1.07, -0.08, 0.14], [-0.4, 1.12, 0.02, 0.14],
+      ]) {
+        emit("ball", "plush", "#FFF6DC", px, py, pz, pr, pr * 0.9, pr);
+      }
+      if (live) {
+        emit("ball", "glow", "#FFF3CF", -0.4, 1.41, 0.04, 0.14, 0.1, 0.14);
+        for (const [sx, sy, sz] of [[-0.46, 1.22, 0.12], [-0.33, 1.27, 0.06], [-0.42, 1.66, 0.04]]) {
+          emit("ball", "glass", "#FFFDF8", sx, sy, sz, 0.08, 0.08, 0.08);
+        }
+      }
+
+      // 우측: 줄무늬 팝콘 통 3개 + 버터 디스펜서
+      for (const [tx, tz, tr, th] of [
+        [0.24, 0.2, 0.24, 0.28],
+        [0.54, 0.12, 0.28, 0.34],
+        [0.78, -0.1, 0.22, 0.26],
+      ]) {
+        emit("cyl", "plush", C.pinkDeep, tx, 0.86 + th / 2, tz, tr, th, tr);
+        emit("cyl", "plush", C.cream, tx, 0.86 + th / 2, tz, tr + 0.012, th * 0.38, tr + 0.012);
+        for (const [dx, dy, dz] of [[-0.04, 0.02, 0.02], [0.05, 0.04, -0.02], [0, 0.07, 0]]) {
+          emit("ball", "plush", "#FFF6DC", tx + dx, 0.86 + th + dy, tz + dz, tr * 0.5, tr * 0.45, tr * 0.5);
+        }
+      }
+      emit("cyl", "plush", C.butter, 0.22, 0.98, -0.22, 0.12, 0.24, 0.12);
+      emit("cone", "plush", C.gold, 0.22, 1.13, -0.22, 0.09, 0.08, 0.09);
+      return true;
+    }
+
+    case "hotdog": {
+      drawArenaBoothShell(emit, pbox, pshade, C, {
+        accentHex: C.peach,
+        stripeHex: C.cream,
+        subHex: "#DF866C",
+        glowHex: "#FFEAB8",
+        night,
+        live,
+      });
+      // 마키 상단 핫도그 심볼
+      emit("pill", "plush", C.woodWarm, 0, 2.17, -0.27, 0.12, 0.32, 0.07, 0, 0, Math.PI / 2);
+      emit("pill", live ? "glow" : "plush", "#E6866A", 0, 2.18, -0.25, 0.07, 0.3, 0.06, 0, 0, Math.PI / 2);
+
+      // 좌측: 미니 롤러 그릴 + 소시지 4개 + 투명 커버 + 보온 등
+      pbox(C.plum, -0.4, -0.02, 0.72, 0.12, 0.56, 0.86, 0, "std");
+      for (let r = 0; r < 4; r++) {
+        const rz = -0.18 + r * 0.11;
+        emit("cyl", "std", C.cream, -0.4, 1.0, rz, 0.045, 0.6, 0.045, 0, 0, Math.PI / 2);
+        emit("pill", "plush", r % 2 === 0 ? "#E6866A" : "#D9755A", -0.4, 1.045, rz + 0.02, 0.075, 0.36, 0.075, 0, 0, Math.PI / 2);
+      }
+      emit("box", "glass", "#EAF7FF", -0.4, 1.16, -0.02, 0.68, 0.26, 0.52);
+      pbox(C.gold, -0.4, -0.28, 0.06, 0.54, 0.06, 0.96, 0, "std");
+      emit("box", "plush", "#DF866C", -0.4, 1.48, -0.06, 0.64, 0.08, 0.34, 0, 0.2, 0);
+      if (live) {
+        emit("box", "glow", "#FFF3CF", -0.4, 1.43, -0.04, 0.54, 0.04, 0.12);
+        for (const [sx, sy, sz] of [[-0.54, 1.32, 0.04], [-0.36, 1.38, -0.02], [-0.22, 1.34, 0.06]]) {
+          emit("ball", "glass", "#FFFDF8", sx, sy, sz, 0.085, 0.09, 0.085);
+        }
+      }
+
+      // 우측: 진열 트레이(빵+소시지 핫도그 3개) + 케첩/머스터드 병
+      pbox(C.cream, 0.44, 0.08, 0.66, 0.05, 0.48, 0.86, 0, "std");
+      for (let i = 0; i < 3; i++) {
+        const hx = 0.22 + i * 0.22;
+        emit("pill", "plush", C.woodWarm, hx, 0.96, 0.1, 0.11, 0.3, 0.11, 0, Math.PI / 2, 0);
+        emit("pill", "plush", "#E6866A", hx, 1.0, 0.1, 0.07, 0.32, 0.07, 0, Math.PI / 2, 0);
+        emit("box", "plush", C.butter, hx, 1.035, 0.1, 0.026, 0.02, 0.22);
+      }
+      emit("cyl", "plush", "#E88B7D", 0.32, 0.98, -0.26, 0.1, 0.24, 0.1);
+      emit("cone", "plush", "#E88B7D", 0.32, 1.13, -0.26, 0.075, 0.08, 0.075);
+      emit("cyl", "plush", C.butter, 0.54, 0.98, -0.24, 0.1, 0.24, 0.1);
+      emit("cone", "plush", C.butter, 0.54, 1.13, -0.24, 0.075, 0.08, 0.075);
+      return true;
+    }
+
+    case "nuggets": {
+      drawArenaBoothShell(emit, pbox, pshade, C, {
+        accentHex: C.butter,
+        stripeHex: C.cream,
+        subHex: C.mintDeep,
+        glowHex: "#FFE7A8",
+        night,
+        live,
+      });
+      // 마키 상단 너겟 박스 심볼
+      emit("box", "plush", C.gold, 0, 2.14, -0.27, 0.23, 0.14, 0.06);
+      emit("ball", live ? "glow" : "plush", "#E6AF65", -0.05, 2.23, -0.27, 0.095, 0.085, 0.05);
+      emit("ball", live ? "glow" : "plush", "#D89C50", 0.05, 2.24, -0.27, 0.095, 0.085, 0.05);
+
+      // 좌측: 2단 보온 유리 진열장 + 황금 너겟 모음 + 미니 튀김 바스켓
+      pbox(C.plum, -0.4, -0.04, 0.72, 0.1, 0.56, 0.86, 0, "std");
+      emit("box", "glass", "#FFF5DF", -0.4, 1.2, -0.04, 0.68, 0.48, 0.52);
+      pbox(C.gold, -0.4, -0.04, 0.62, 0.03, 0.44, 0.98, 0, "std");
+      pbox(C.gold, -0.4, -0.04, 0.62, 0.03, 0.42, 1.2, 0, "std");
+      for (const rowY of [1.05, 1.27]) {
+        for (const nx of [-0.56, -0.4, -0.24]) {
+          emit("ball", "plush", "#E6AF65", nx, rowY, 0.02, 0.13, 0.09, 0.12);
+          emit("ball", "plush", "#D89C50", nx + 0.04, rowY + 0.02, -0.1, 0.12, 0.085, 0.11);
+        }
+      }
+      if (live) {
+        pbox("#FFE8B0", -0.4, -0.04, 0.56, 0.03, 0.12, 1.4, 0, "glow");
+        for (const [sx, sy, sz] of [[-0.52, 1.5, 0.06], [-0.36, 1.56, 0], [-0.22, 1.51, 0.08]]) {
+          emit("ball", "glass", "#FFFDF8", sx, sy, sz, 0.08, 0.08, 0.08);
+        }
+      }
+
+      // 우측: 종이 너겟 박스 더미(열린 박스 + 2층 박스 탑) + 디핑 소스 2종
+      pbox(C.cream, 0.24, 0.14, 0.34, 0.16, 0.28, 0.86, 0.08, "std");
+      pbox(C.peach, 0.24, 0.27, 0.34, 0.04, 0.03, 0.94, 0.08, "plush");
+      for (const [nx, nz] of [[0.18, 0.12], [0.28, 0.15], [0.22, 0.2]]) {
+        emit("ball", "plush", "#E6AF65", nx, 1.04, nz, 0.11, 0.085, 0.1);
+      }
+      pbox(C.peach, 0.62, -0.14, 0.38, 0.18, 0.34, 0.86, 0.06, "plush");
+      pbox(C.cream, 0.62, -0.14, 0.4, 0.04, 0.36, 1.03, 0.06, "plush");
+      pbox(C.mint, 0.6, -0.12, 0.34, 0.16, 0.3, 1.07, -0.1, "plush");
+      pbox(C.butter, 0.6, -0.12, 0.36, 0.04, 0.32, 1.22, -0.1, "plush");
+      emit("cyl", "plush", C.butter, 0.58, 0.91, 0.24, 0.12, 0.08, 0.12);
+      emit("cyl", "plush", "#F28B6B", 0.76, 0.91, 0.2, 0.12, 0.08, 0.12);
+      return true;
+    }
+
+    case "team_drink": {
+      const tc = normTeamColor(opts.teamColor ?? opts.color);
+      const trimGlow = isDarkHex(tc.trim) ? "#FFF3CF" : tc.trim;
+      drawArenaBoothShell(emit, pbox, pshade, C, {
+        accentHex: tc.body,
+        stripeHex: C.cream,
+        subHex: tc.sub,
+        glowHex: trimGlow,
+        night,
+        live,
+      });
+      // 마키 상단 팀 컵 아이콘
+      emit("cyl", "plush", tc.body, 0, 2.15, -0.27, 0.13, 0.18, 0.05);
+      emit("cyl", "plush", tc.sub, 0, 2.15, -0.26, 0.14, 0.075, 0.055);
+      emit("star", live ? "glow" : "plush", trimGlow, 0, 2.16, -0.22, 0.11, 0.11, 0.03);
+
+      // 좌·중앙: 팀 컬러 2구 투명 음료 디스펜서 + 과일 슬라이스 + 꼭지
+      for (const [dx, liquidCol] of [[-0.58, tc.body], [-0.08, isDarkHex(tc.sub) ? tc.body : tc.sub]]) {
+        pbox(C.woodDeep, dx, -0.1, 0.4, 0.12, 0.38, 0.86, 0, "std");
+        emit("cyl", "glass", "#E6FAFF", dx, 1.18, -0.1, 0.36, 0.42, 0.36);
+        emit("cyl", live ? "glow" : "plush", liquidCol, dx, 1.12, -0.1, 0.3, 0.3, 0.3);
+        emit("disc", "plush", trimGlow, dx, 1.27, -0.05, 0.18, 0.03, 0.18, 0, 0.45, 0);
+        emit("cyl", "plush", tc.sub, dx, 1.4, -0.1, 0.34, 0.06, 0.34);
+        emit("cyl", "std", C.gold, dx, 1.03, 0.11, 0.05, 0.09, 0.05, 0, Math.PI / 2, 0);
+      }
+      if (live) {
+        for (const [fx, fy, fz] of [[-0.58, 1.48, 0.06], [-0.08, 1.48, 0.06]]) {
+          emit("star", "glow", trimGlow, fx, fy, fz, 0.1, 0.1, 0.04);
+        }
+      }
+
+      // 우측: 팀 컬러 컵 피라미드(3 + 2 + 1) + 앞쪽 서빙 음료 2잔 (drawTeamCup 재사용)
+      const cupPositions = [
+        [0.34, -0.12, 0.86], [0.56, -0.12, 0.86], [0.78, -0.12, 0.86],
+        [0.45, -0.12, 1.07], [0.67, -0.12, 1.07], [0.56, -0.12, 1.28],
+      ];
+      for (const [lx, lz, ly] of cupPositions) {
+        drawTeamCup(b, wx(lx, lz), wz(lx, lz), ry, {
+          teamColor: tc, scale: 0.78, y: baseY + ly, night: live || night, pick, withShadow: false, straw: false,
+        });
+      }
+      for (const [lx, lz] of [[0.38, 0.24], [0.7, 0.24]]) {
+        drawTeamCup(b, wx(lx, lz), wz(lx, lz), ry, {
+          teamColor: tc, scale: 0.95, y: baseY + 0.86, night: live || night, pick, withShadow: false,
+        });
+      }
+      return true;
+    }
+
+    default:
+      return false;
+  }
+}
+
+// ── 선수단 회식 5인 자리 좌표 & 팀 컬러 컵 & 회식 테이블 세트 ───────────────
+export const FEAST_SEAT_OFFSETS = Object.freeze([
+  Object.freeze({ x: -0.74, z: -0.92, ry: 0 }),
+  Object.freeze({ x: 0, z: -0.95, ry: 0 }),
+  Object.freeze({ x: 0.74, z: -0.92, ry: 0 }),
+  Object.freeze({ x: -0.56, z: 0.92, ry: Math.PI }),
+  Object.freeze({ x: 0.56, z: 0.92, ry: Math.PI }),
+]);
+
+/**
+ * 팀 컬러 응원 테이크아웃 컵 3D 모델 (손 소품·매대 진열·회식 테이블 공용).
+ */
+export function drawTeamCup(
+  b,
+  cx,
+  cz,
+  ry = 0,
+  {
+    teamColor = null,
+    color = null,
+    scale = 1,
+    y = 0,
+    withShadow = false,
+    straw = true,
+    night = false,
+    pick = null,
+  } = {},
+) {
+  const C = RANK_PALETTE;
+  const tc = normTeamColor(teamColor ?? color);
+  const s = Math.max(0.4, Math.min(2.5, Number(scale) || 1));
+  const baseY = Number.isFinite(Number(y)) ? Number(y) : 0;
+  const { emit, pshade } = makePropEmitter(b, cx, cz, ry, pick, baseY);
+
+  if (withShadow) pshade(0, 0, 0.24 * s, 0.24 * s, 0.012);
+  emit("cyl", "glass", "#E8F7FF", 0, 0.105 * s, 0, 0.15 * s, 0.21 * s, 0.15 * s);
+  emit("cyl", "plush", tc.body, 0, 0.085 * s, 0, 0.125 * s, 0.16 * s, 0.125 * s);
+  emit("cyl", "plush", tc.sub, 0, 0.095 * s, 0, 0.156 * s, 0.08 * s, 0.156 * s);
+  emit("star", night ? "glow" : "plush", tc.trim, 0, 0.095 * s, 0.082 * s, 0.075 * s, 0.075 * s, 0.025 * s);
+  emit("dome", "glass", C.white, 0, 0.21 * s, 0, 0.16 * s, 0.085 * s, 0.16 * s);
+  emit("ring", "plush", tc.trim, 0, 0.205 * s, 0, 0.15 * s, 0.15 * s, 0.08 * s, 0, Math.PI / 2);
+  if (straw) {
+    emit("cyl", "plush", tc.trim, 0.028 * s, 0.275 * s, 0, 0.024 * s, 0.15 * s, 0.024 * s, 0, 0, -0.22);
+  }
+  return true;
+}
+
+/**
+ * 선수 5명이 둘러앉는 회식 테이블 + 방석 5석 + 음식 3단계(150/250/400G) 3D 모델.
+ */
+export function drawTeamFeastTable(
+  b,
+  cx,
+  cz,
+  ry = 0,
+  {
+    tier = 1,
+    teamColor = null,
+    color = null,
+    night = false,
+    y = 0,
+    pick = null,
+  } = {},
+) {
+  const C = RANK_PALETTE;
+  const lv = Math.max(1, Math.min(3, Math.floor(Number(tier) || 1)));
+  const tc = normTeamColor(teamColor ?? color);
+  const baseY = Number.isFinite(Number(y)) ? Number(y) : 0;
+  const { emit, pbox, pshade, wx, wz } = makePropEmitter(b, cx, cz, ry, pick, baseY);
+
+  // 1) 접지 그림자 + 팀 컬러 넓적 러그(5개 방석 전부 여유 있게 포함) + 선수 5인 방석
+  pshade(0, 0, 4.05, 3.35);
+  emit("disc", "plush", tc.body, 0, 0.014, 0, 3.86, 0.024, 3.2);
+  emit("disc", "plush", C.cream, 0, 0.024, 0, 3.56, 0.026, 2.94);
+
+  for (const seat of FEAST_SEAT_OFFSETS) {
+    emit("disc", "plush", tc.body, seat.x, 0.058, seat.z, 0.62, 0.1, 0.62);
+    emit("disc", "plush", C.cream, seat.x, 0.105, seat.z, 0.46, 0.036, 0.46);
+    emit("ball", "plush", tc.sub, seat.x + 0.24, 0.06, seat.z, 0.075, 0.075, 0.075);
+  }
+
+  // 2) 낮은 원목 교자상(상판 y=0.50 -> 착석 캐릭터 bodyY=0.44와 높이 일치) + 팀 컬러 러너 천
+  for (const lx of [-0.94, 0.94]) for (const lz of [-0.46, 0.46]) {
+    emit("cyl", "std", C.woodDeep, lx, 0.22, lz, 0.12, 0.44, 0.12);
+  }
+  pbox(C.woodWarm, 0, 0, 2.26, 0.08, 1.18, 0.42, 0, "std");
+  pbox(tc.sub, 0, 0, 0.78, 0.016, 1.24, 0.495, 0, "plush");
+  pbox(tc.body, 0, 0, 0.68, 0.018, 1.2, 0.498, 0, "plush");
+  pbox(tc.trim, 0, 0, 0.2, 0.02, 1.18, 0.5, 0, "plush");
+
+  // 3) 자리마다 팀 컬러 응원 컵 5잔 배치 (y = 0.50)
+  for (const [cxK, czK] of [
+    [-0.86, -0.38], [-0.14, -0.44], [0.86, -0.38],
+    [-0.66, 0.4], [0.66, 0.4],
+  ]) {
+    drawTeamCup(b, wx(cxK, czK), wz(cxK, czK), ry, {
+      teamColor: tc, scale: 0.85, y: baseY + 0.5, night, pick, withShadow: false,
+    });
+  }
+
+  // 4) 음식 단계별 차림 (tier 1: 치킨·피자 / tier 2: 고기 불판 / tier 3: 우승 한 상 가득)
+  if (lv === 1) {
+    // 150G: 콤비네이션 피자 + 프라이드 치킨 버킷 + 치킨무 볼
+    emit("disc", "plush", C.woodWarm, -0.46, 0.518, 0.02, 0.64, 0.03, 0.64);
+    emit("disc", "plush", "#DFB88C", -0.46, 0.538, 0.02, 0.56, 0.03, 0.56);
+    emit("disc", "plush", C.butter, -0.46, 0.556, 0.02, 0.48, 0.025, 0.48);
+    for (const [px, pz, pcol] of [
+      [-0.56, -0.06, "#DF7B6E"], [-0.36, -0.04, "#DF7B6E"],
+      [-0.46, 0.14, "#DF7B6E"], [-0.46, 0.02, C.leafDeep],
+    ]) {
+      emit("disc", "plush", pcol, px, 0.57, pz, 0.09, 0.015, 0.09);
+    }
+
+    emit("cyl", "plush", C.pinkDeep, 0.48, 0.61, 0, 0.32, 0.22, 0.32);
+    emit("cyl", "plush", C.cream, 0.48, 0.61, 0, 0.33, 0.07, 0.33);
+    for (const [dx, dy, dz] of [
+      [0.42, 0.74, -0.04], [0.54, 0.75, 0.04], [0.48, 0.78, 0.02],
+    ]) {
+      emit("ball", "plush", "#E6AF65", dx, dy, dz, 0.13, 0.1, 0.13);
+      emit("pill", "plush", C.cream, dx + 0.04, dy + 0.05, dz, 0.038, 0.08, 0.038, 0, 0, -0.5);
+    }
+    emit("cyl", "std", C.white, 0.04, 0.55, 0.14, 0.22, 0.08, 0.22);
+    emit("box", "plush", "#FFFDF8", 0.04, 0.59, 0.14, 0.07, 0.05, 0.07);
+    return true;
+  }
+
+  if (lv === 2) {
+    // 250G: 중앙 고기 불판(발광 숯불 위로 석쇠 그릴 바가 보여 불빛이 비침) + 쌈 채소 바구니 + 김치·반찬·밥
+    emit("cyl", "std", C.plum, 0, 0.56, 0.02, 0.68, 0.12, 0.68);
+    emit("disc", "glow", "#F28B6B", 0, 0.625, 0.02, 0.52, 0.02, 0.52);
+    emit("ring", "std", C.plum, 0, 0.642, 0.02, 0.62, 0.62, 0.45, 0, Math.PI / 2);
+    for (const gz of [-0.15, -0.05, 0.05, 0.15]) {
+      emit("box", "std", C.plum, 0, 0.648, 0.02 + gz, 0.52, 0.016, 0.022);
+    }
+    for (const [mx, mz, col] of [
+      [-0.12, -0.06, "#D88573"], [0.1, -0.08, "#C97565"],
+      [-0.08, 0.12, "#E4A088"], [0.12, 0.1, "#D88573"],
+    ]) {
+      emit("box", "plush", col, mx, 0.675, mz, 0.16, 0.035, 0.12, 0.2);
+    }
+    for (const [sx, sy, sz] of [[-0.08, 0.84, 0], [0.06, 0.9, 0.04], [0, 0.96, -0.04]]) {
+      emit("ball", "glass", "#FFFDF8", sx, sy, sz, 0.09, 0.09, 0.09);
+    }
+
+    // 쌈 채소 바구니 & 김치 접시 & 밥그릇
+    emit("cyl", "plush", C.woodWarm, -0.68, 0.56, 0.02, 0.34, 0.12, 0.34);
+    emit("bush", "plush", C.leaf, -0.68, 0.65, 0.02, 0.3, 0.16, 0.28);
+    emit("disc", "plush", C.white, -0.48, 0.52, -0.32, 0.22, 0.035, 0.22);
+    emit("ball", "plush", "#E27C74", -0.48, 0.55, -0.32, 0.13, 0.07, 0.13);
+
+    emit("disc", "plush", C.white, 0.66, 0.52, 0.02, 0.34, 0.035, 0.26);
+    for (const mx of [0.6, 0.72]) emit("box", "plush", "#DF8E7E", mx, 0.55, 0.02, 0.1, 0.03, 0.16);
+    emit("cyl", "std", C.white, 0.56, 0.55, -0.3, 0.18, 0.09, 0.18);
+    emit("dome", "plush", "#FFFDF8", 0.56, 0.59, -0.3, 0.15, 0.08, 0.15);
+    return true;
+  }
+
+  // lv === 3 (400G): 한 상 가득 만찬 — 화로 불판(숯불+석쇠) + 모둠 회/스테이크 배 + 치킨 플래터 + 2단 우승 케이크 + 미니 트로피
+  emit("cyl", "std", C.plum, -0.14, 0.56, 0.08, 0.6, 0.12, 0.6);
+  emit("disc", "glow", "#F28B6B", -0.14, 0.625, 0.08, 0.46, 0.02, 0.46);
+  emit("ring", "std", C.plum, -0.14, 0.642, 0.08, 0.55, 0.55, 0.4, 0, Math.PI / 2);
+  for (const gz of [-0.12, -0.03, 0.06, 0.15]) {
+    emit("box", "std", C.plum, -0.14, 0.648, 0.08 + gz, 0.46, 0.016, 0.02);
+  }
+  for (const [mx, mz] of [[-0.22, 0.02], [-0.06, 0.14]]) {
+    emit("box", "plush", "#D88573", mx, 0.675, mz, 0.15, 0.035, 0.11, 0.3);
+  }
+  for (const [sx, sy, sz] of [[-0.2, 0.84, 0.06], [-0.08, 0.91, 0.1]]) {
+    emit("ball", "glass", "#FFFDF8", sx, sy, sz, 0.085, 0.085, 0.085);
+  }
+
+  // 모둠 회/스테이크 보트(좌측)
+  pbox(C.woodDeep, -0.78, -0.1, 0.46, 0.08, 0.28, 0.5, 0.18, "std");
+  for (const [fx, fcol] of [[-0.86, "#F4A9A0"], [-0.76, "#FFFDF8"], [-0.66, "#F28B6B"]]) {
+    emit("box", "plush", fcol, fx, 0.6, -0.1, 0.08, 0.045, 0.16, 0.18);
+  }
+
+  // 우측 치킨 플래터 + 반찬 2종 + 쌈 바구니
+  emit("disc", "plush", C.white, 0.62, 0.52, 0.16, 0.42, 0.035, 0.34);
+  for (const [cxP, czP] of [[0.54, 0.14], [0.7, 0.18]]) {
+    emit("ball", "plush", "#E6AF65", cxP, 0.58, czP, 0.14, 0.1, 0.14);
+  }
+  emit("cyl", "plush", C.woodWarm, -0.7, 0.55, 0.26, 0.26, 0.1, 0.26);
+  emit("bush", "plush", C.leaf, -0.7, 0.62, 0.26, 0.24, 0.13, 0.22);
+
+  // 우승 축하 2단 케이크 + 빛나는 촛불 3개 + 미니 우승 트로피
+  emit("disc", "plush", C.cream, 0.38, 0.58, -0.18, 0.44, 0.14, 0.44);
+  emit("disc", "plush", tc.body, 0.38, 0.69, -0.18, 0.3, 0.12, 0.3);
+  for (const cxC of [0.3, 0.38, 0.46]) {
+    emit("cyl", "plush", C.white, cxC, 0.79, -0.18, 0.025, 0.09, 0.025);
+    emit("ball", "glow", C.butter, cxC, 0.86, -0.18, 0.045, 0.06, 0.045);
+  }
+  emit("cyl", "std", C.gold, 0.84, 0.58, -0.18, 0.1, 0.14, 0.1);
+  emit("ball", "plush", C.gold, 0.84, 0.69, -0.18, 0.14, 0.12, 0.14);
+  emit("star", "glow", C.butter, 0.84, 0.81, -0.18, 0.12, 0.12, 0.05);
+  return true;
+}
+
 
 
