@@ -64,6 +64,7 @@ export const TARGET_IDS = [
   "rk_landmark_banner_stand",
   "rk_national_fountain", "rk_national_stage_arch", "rk_national_holo_monolith", "rk_national_royal_lounge",
   "anniv_open100", "anniv_guests1000", "anniv_regular365", "anniv_national365", "dex_menu", "dex_title", "story_coco_plant", "story_jihoon_cab", "story_seoa_sign",
+  "build_cover_desk", "build_ladder", "build_sawhorse", "build_pcbox", "street_tree", "street_lamp", "shop_arch",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -78,6 +79,7 @@ export const ROUNDS = [
   { no: 9, title: "등급 가구 — 명소·지역 대표", ids: ["rk_hotspot_photo_wall", "rk_hotspot_plush_claw", "rk_hotspot_balloon_arch", "rk_hotspot_snack_island", "rk_landmark_trophy_case", "rk_landmark_ring_booth", "rk_landmark_lounge_pod", "rk_landmark_banner_stand"] },
   { no: 10, title: "등급 가구 — 전국구", ids: ["rk_national_fountain", "rk_national_stage_arch", "rk_national_holo_monolith", "rk_national_royal_lounge"] },
   { no: 11, title: "기념 액자·이야기 선물", ids: ["anniv_open100", "anniv_guests1000", "anniv_regular365", "anniv_national365", "dex_menu", "dex_title", "story_coco_plant", "story_jihoon_cab", "story_seoa_sign"] },
+  { no: 12, title: "잠긴 구역 소품·길가", ids: ["build_cover_desk", "build_ladder", "build_sawhorse", "build_pcbox", "street_tree", "street_lamp", "shop_arch"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
@@ -100,4 +102,11 @@ export const FIXTURES = {
   build_fence: { name: "공사 울타리 한 칸", size: "가로 w(1.2~1.8)×0.14", height: 0.9, desc: "잠긴 구역 둘레에 여러 칸을 이어 둘러침", fn: "buildFenceModel" },
   lounge_sofa: { name: "3층 대기 라운지 소파", size: "2.6×0.9", height: 0.9, desc: "커피 테이블을 사이에 두고 마주 보는 소파 2개 (라벤더·분홍)", fn: "loungeSofaModel" },
   lounge_table: { name: "3층 라운지 커피 테이블 + 러그", size: "러그 2.4×1.7", height: 0.6, desc: "소파 사이 낮은 원형 테이블", fn: "loungeTableModel" },
+  build_cover_desk: { name: "천 덮인 책상 (앞으로 놓일 PC 자리)", size: "w×d = 책상 크기 (보통 2×1.5, 1.5~2.2×0.9~1.5로 옴)", height: 0.85, desc: "잠긴 구역 좌석 자리마다 하나씩. 구역 타프 색 o.tarp", fn: "buildCoverDeskModel" },
+  build_ladder: { name: "공사 사다리 (벽에 기대 세움)", size: "0.72×0.6", height: 2.2, desc: "잠긴 구역마다 하나. 뒤(-Z)로 기울어 기댐", fn: "buildLadderModel" },
+  build_sawhorse: { name: "톱질 받침대 (긴 판 + 다리 4)", size: "1.8×0.6", height: 0.8, desc: "잠긴 구역마다 하나", fn: "buildSawhorseModel" },
+  build_pcbox: { name: "포장된 새 PC 박스 더미", size: "1.7×0.75", height: 1.25, desc: "잠긴 구역마다 하나. 구역 포장 띠 색 o.deck", fn: "buildPcBoxModel" },
+  street_tree: { name: "가로수", size: "2.2×2.2 (수관 지름 약 2)", height: 3.3, desc: "매장 밖 보도·동네에 약 60그루. o.hi = 가까운 보도 나무, o.seed = 나무마다 다른 값", fn: "streetTreeModel" },
+  street_lamp: { name: "가로등", size: "0.9×0.9", height: 3.5, desc: "보도·뒷길·공원에 12개. o.night = 밤(등이 켜짐)", fn: "streetLampModel" },
+  shop_arch: { name: "매장 정문 아치", size: "4.02×0.5 (문 폭 3.6)", height: 3.5, desc: "매장 입구. 손님이 아치 아래로 드나듦", fn: "shopArchModel" },
 };

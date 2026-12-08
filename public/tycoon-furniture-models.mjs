@@ -1239,6 +1239,8 @@ export const FURNITURE_MODELS = {
 
   // ── 4차(2026-12-08): PC 자리 — 인자 o(등급·구역색·1인 부스·길드 원형·밤), 게임이 좌석 방향으로 돌려 부른다 (렌더러 drawPcSeat) ──
   pc_seat(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    // 모니터 틀·의자 뼈대: 진한 자두색(#5E5370)이 파스텔 매장에서 튀어 한 톤 밝은 회보라로 (12-08)
+    const FRAME = "#8A80A0", FRAME_DEEP = "#766C8C";
     const G = M === "std" ? "glow" : M;
     const GL = M === "std" ? "glass" : M;
     const tier = o.tier || 1;
@@ -1270,9 +1272,9 @@ export const FURNITURE_MODELS = {
 
     // 2. 모니터 (게임 화면 위치: cx, 1.16, cz - 0.2*d / 두께 0.07 이하 유지)
     const mz = cz - d * 0.2;
-    b.add("disc", M, K.PALETTE.plum, cx, 0.79, mz, 0.42, 0.03, 0.26);
-    b.add("cyl6", M, K.PALETTE.plum, cx, 0.9, mz - 0.02, 0.09, 0.24, 0.09);
-    b.add("box", M, K.PALETTE.plum, cx, 1.16, mz, 1.0, 0.62, 0.065);
+    b.add("disc", M, FRAME, cx, 0.79, mz, 0.42, 0.03, 0.26);
+    b.add("cyl6", M, FRAME, cx, 0.9, mz - 0.02, 0.09, 0.24, 0.09);
+    b.add("box", M, FRAME, cx, 1.16, mz, 1.0, 0.62, 0.065);
     b.add("box", M, tier >= 2 ? tint : K.PALETTE.cream, cx, 0.865, mz + 0.004, 0.98, 0.035, 0.068);
     if (tier >= 3) {
       b.add("pill", G, tint, cx, 1.485, mz + 0.015, 0.045, 0.56, 0.045, 0, 0, Math.PI / 2);
@@ -1330,19 +1332,19 @@ export const FURNITURE_MODELS = {
     // 7. 의자 밑 둥근 러그 + 게이밍 의자 (방석 윗면 y ≈ 0.55)
     b.add("disc", P, o.rug || K.PALETTE.cream, cx, 0.022, chz, Math.min(1.56, w * 0.85), 0.018, 1.5);
     if (M === "std") K.softShadow(b, cx, chz, 1.05, 1.05, 0.045);
-    b.add("cyl5", M, K.PALETTE.plum, cx, 0.055, chz, 0.68, 0.06, 0.68);
-    b.add("cyl", M, K.PALETTE.ink, cx, 0.24, chz, 0.09, 0.34, 0.09);
-    b.add("box", M, K.PALETTE.plum, cx, 0.41, chz, 0.64, 0.06, 0.6);
+    b.add("cyl5", M, FRAME, cx, 0.055, chz, 0.68, 0.06, 0.68);
+    b.add("cyl", M, FRAME_DEEP, cx, 0.24, chz, 0.09, 0.34, 0.09);
+    b.add("box", M, FRAME, cx, 0.41, chz, 0.64, 0.06, 0.6);
     b.add("dome", P, tint, cx, 0.43, chz, 0.7, 0.12, 0.66);
     for (let side = -1; side <= 1; side += 2) {
-      b.add("pill", M, K.PALETTE.plum, cx + side * 0.36, 0.58, chz + 0.04, 0.1, 0.42, 0.1, 0, Math.PI / 2, 0);
+      b.add("pill", M, FRAME, cx + side * 0.36, 0.58, chz + 0.04, 0.1, 0.42, 0.1, 0, Math.PI / 2, 0);
     }
     b.add("box", P, tint, cx, 0.86, chz + 0.28, 0.58, 0.78, 0.14, 0, 0.1, 0);
     b.add("box", P, K.PALETTE.cream, cx, 0.84, chz + 0.255, 0.3, 0.62, 0.12, 0, 0.1, 0);
     b.add("pill", P, K.PALETTE.white, cx, 1.15, chz + 0.27, 0.16, 0.42, 0.16, 0, 0.1, Math.PI / 2);
     if (tier >= 2) {
       for (let side = -1; side <= 1; side += 2) {
-        b.add("pill", P, K.PALETTE.plum, cx + side * 0.29, 0.9, chz + 0.25, 0.12, 0.66, 0.14, 0, 0.1, 0);
+        b.add("pill", P, FRAME, cx + side * 0.29, 0.9, chz + 0.25, 0.12, 0.66, 0.14, 0, 0.1, 0);
       }
     }
   },
