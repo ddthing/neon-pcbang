@@ -48,7 +48,7 @@ const COMMON = `# 제미나이 의뢰 — 캐릭터 리디자인
 ## 좌표·함수 모양
 
 - 캐릭터 원점 = 두 발 사이 바닥(y = 0). **앞 = +Z**, 오른쪽 = +X(캐릭터 기준 왼손은 -X). 렌더러가 캐릭터 위치·방향·크기·걷기 출렁임을 이미 곱해 준다 — 너는 캐릭터 자기 좌표로만 그린다.
-- 대략의 높이: 발바닥 0, 몸통 가운데 \`bodyY\`(서 있을 때 0.42, 앉을 때 0.44), 머리 가운데 약 1.06(지름 약 0.62 × 종별 배율), 정수리 약 1.4.
+- 대략의 높이: 발바닥 0, 몸통 가운데 \`bodyY\`(서 있을 때 0.42, 앉을 때 0.44), 머리 가운데 약 1.06 — 머리는 만두형으로 **가로 반지름 약 0.6, 세로 약 0.48, 앞뒤 약 0.5**, 정수리 약 1.54, 얼굴 앞면 z 약 0.5.
 - \`b.add(geo, mat, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null)\` — 가구 때와 같다. 회전 순서 YXZ. 크기 1 = 도형 기본 크기(공 지름 1, 상자 한 변 1, 캡슐 지름 0.64·길이 1.08).
 - 쓸 수 있는 도형 \`geo\`: \`box\` \`cyl\` \`cone\` \`ball\` \`pill\` \`dome\` \`disc\` \`ring\` \`band\`(반 고리) \`arch\` \`star\` \`heart\` \`earCat\`(둥근 삼각 귀) \`tailCurve\`(휘어진 꼬리) \`foot\`(봉제 발) \`hand\`(벙어리장갑 손) \`sole\`(발바닥 원) \`body\`(공유 몸통).
 - 재질 \`mat\`: \`"plush"\`(기본 매트 천), \`"paw"\`(손발 박음선 텍스처), \`"paw_pad"\`(젤리 발바닥 무늬, \`sole\`에만), 몸통은 \`c.bodyMat\`(털 무늬 텍스처). \`"glow"\` 쓰지 않는다.
@@ -225,8 +225,63 @@ ${fnSource("outfitDetailParts")}
 결과: \`const MODELS = { outfit_overalls(b, c, K) {...}, outfit_overalls_daily(b, c, K) {...}, outfit_gardener(b, c, K) {...} };\`
 `;
 
+const hairHatSrc = (() => {
+  const f = fnSource("hairAndHatParts");
+  // 슬롯 연결 줄(hairFn·hatFn)은 빼고 옛 코드 모양으로 보여 준다
+  return (f.slice(0, f.indexOf("  const faceZ")) + "  // … (아래는 얼굴 소품 — 21차)\n}")
+    .split("\n").filter((l) => !/const (hairFn|hatFn) =|if \(hairFn\) hairFn\(|if \(hatFn\) hatFn\(|^\s*if \(hairFn\) \{$/.test(l)).join("\n")
+    .replace("    else b.add(\"head\"", "    b.add(\"head\"").replace("    } else if (hs === 0) {", "    if (hs === 0) {").replace("  else if (hat) {", "  if (hat) {");
+})();
+const HAT_GROUP = { headset: "헤드셋형", catphone: "헤드셋형", earmuffs: "헤드셋형", witch: "고깔형", santa: "고깔형", sleepcap: "고깔형", strawhat: "챙 모자형", safari: "챙 모자형", bucket: "챙 모자형", beret: "둥근 모자형", beanie: "둥근 모자형", rainhood: "둥근 모자형", chefhat: "혼자", crown: "혼자", flower: "혼자" };
+const hatRows = AVATAR_WARDROBE.headsets.filter((h) => h.kind).map((h) => `| \`hat_${h.kind}\` | ${h.name} | ${h.color} | ${h.band} | ${HAT_GROUP[h.kind] || ""} |`).join("\n");
+const hairRows = AVATAR_WARDROBE.hairs.map((h, i) => `| \`hair_${i}\` | ${h.name} |`).join("\n");
+const R20 = `${COMMON}
+---
+
+## 20차 「모자 15종 + 사람 머리 7종」 (22개 함수)
+
+### 핵심
+
+1. **모자는 머리 위 실루엣이라 작게 봐도 가장 잘 보이는 부위다. 크게, 과장해서.** 키 50픽셀에서 모자 이름이 바로 떠올라야 한다.
+2. **지금은 여러 모자가 같은 코드를 나눠 써서 똑같이 생겼다**(아래 표 「지금 묶음」). 마녀 모자·산타 모자·수면 나이트캡이 같은 고깔, 밀짚모자·사파리모·버킷햇이 같은 챙 모자, 베레모·비니·우비 후드가 같은 둥근 덩어리다. **모자마다 다른 모양으로.**
+3. **부품 상한: 모자 4개, 머리 5개**(머리 덮개 포함). 0.1 미만 부품 금지.
+
+### 모자 \`hat_<종류>\` (15개)
+
+| id | 이름 | 주색 \`c.col\` | 띠색 \`c.band\` | 지금 묶음 |
+|---|---|---|---|---|
+${hatRows}
+
+- 받는 값 \`c = { look, col, band, y, species, t }\`. **높이는 꼭 \`c.y(값)\`으로** 쓴다(\`c.y(1.54)\` = 정수리). 걷기·앉기에 머리가 오르내리는 것을 \`c.y\`가 더해 준다. x·z는 그대로.
+- 머리 크기: 가로 반지름 약 0.6(귀 높이에서), 세로 0.48, 앞뒤 0.5, 정수리 \`c.y(1.54)\`. 모자 밑면이 머리에 살짝 묻히게 — 떠 보이지 않게.
+- **귀와 겹침**: 토끼(\`bunny\`)·여우(\`tiger\`)·고양이(\`cat\`)는 귀가 정수리 위로 높이 솟는다(토끼는 약 \`c.y(2.0)\`까지). 귀가 모자를 뚫고 나오는 건 귀여우니 괜찮다. 다만 모자가 귀 위에 떠 있으면 안 된다. 필요하면 \`c.species\`로 그 종만 모자를 조금 뒤로 젖히거나 키워도 된다.
+- 헤드셋형(게이밍 헤드셋·고양이귀 헤드폰·귀마개)은 머리 양옆(x 약 ±0.6, \`c.y(1.08)\`)에 귀 패드. 고양이귀 헤드폰만 귀 안쪽 작은 불빛에 \`"glow"\`를 써도 된다(지금처럼 \`c.t\`로 색이 천천히 바뀌는 건 유지해도 되고 빼도 된다).
+- 왕관은 지금 작아서 안 보인다 — 크게. 화관은 꽃 5송이를 큰 꽃 3송이로 줄여도 좋다.
+
+### 사람 머리 \`hair_<0~6>\` (7개)
+
+| id | 이름 |
+|---|---|
+${hairRows}
+
+- 사람 머리는 **사장님(플레이어)이 사람 종일 때만** 보인다(손님은 모두 동물). 그래서 모자보다 우선순위가 낮다 — 부품을 줄이는 데 집중.
+- 받는 값 \`c = { look, hc(머리색), acc(리본 등 포인트색), y, hasHat, t }\`. **머리 덮개(지금 \`b.add("head", "plush", hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655)\`)도 함수 안에서 그린다**(부품 1개로 센다). 지금 머리 한 종에 부품 6~11개 → **5개 이하**.
+- \`c.hasHat\`이면 모자가 위에 얹힌다 — 정수리 위로 솟는 번·폼폼은 빼거나 낮춘다.
+
+### 지금 코드 (참고 — 이걸 더 좋게 다시 짠다. 종류마다 함수 하나로 나눈다)
+
+\`y(v)\` = \`c.y(v)\`, \`look.hair\` = \`c.hc\`, \`hAcc\` = \`c.acc\`, \`hat.color\`/\`c\` = \`c.col\`, \`band\` = \`c.band\`, \`look.hat\` 있음 = \`c.hasHat\`.
+
+\`\`\`js
+${hairHatSrc}
+\`\`\`
+
+결과: \`const MODELS = { hat_headset(b, c, K) {...}, ..., hair_0(b, c, K) {...}, ... };\` (모자 15 + 머리 7)
+`;
+
 writeFileSync(new URL("docs/gemini/character-round-17.md", root), R17);
 writeFileSync(new URL("docs/gemini/character-round-18.md", root), R18);
 writeFileSync(new URL("docs/gemini/character-round-19.md", root), R19);
 writeFileSync(new URL("docs/gemini/character-round-19b.md", root), R19B);
-console.log("docs/gemini/character-round-17.md ~ character-round-19.md");
+writeFileSync(new URL("docs/gemini/character-round-20.md", root), R20);
+console.log("docs/gemini/character-round-17.md ~ character-round-20.md");

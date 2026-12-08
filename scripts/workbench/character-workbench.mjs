@@ -56,20 +56,24 @@ function focus(id) {
   current = id;
   const m = /^(ear|tail)_(\w+)$/.exec(id);
   if (m) { const i = W.skins.findIndex((s) => s.species === m[2]); if (i >= 0) sel.skin = i; }
+  const h = /^hat_(\w+)$/.exec(id);
+  if (h) { const i = W.headsets.findIndex((s) => s.kind === h[1]); if (i >= 0) sel.headset = i; }
+  const hr = /^hair_(\d)$/.exec(id);
+  if (hr) { sel.hair = Number(hr[1]); sel.skin = 0; }
   const o = /^outfit_(\w+)$/.exec(id);
   if (o) { const i = W.outfits.findIndex((s) => s.style === o[1]); if (i >= 0) sel.outfit = i; }
-  $("#skin").value = sel.skin; $("#outfit").value = sel.outfit;
+  $("#skin").value = sel.skin; $("#outfit").value = sel.outfit; $("#headset").value = sel.headset; $("#hair").value = sel.hair;
   draw();
 }
 
 function draw() {
   const c = code();
   setCharacterModelOverrides({});
-  for (const { v, pv } of before) pv.render(c, { dir: v.dir, pose: v.pose, t: v.t || 0 });
+  for (const { v, pv } of before) pv.render(c, { dir: v.dir, pose: v.pose, t: v.t || 0, role: sel.skin === 0 ? "boss" : "customer" });
   let err = "";
   try {
     setCharacterModelOverrides(models);
-    for (const { v, pv } of after) if (!pv.render(c, { dir: v.dir, pose: v.pose, t: v.t || 0 })) err = "그리다 오류가 났어요 (도형 이름·재질 이름·숫자 확인)";
+    for (const { v, pv } of after) if (!pv.render(c, { dir: v.dir, pose: v.pose, t: v.t || 0, role: sel.skin === 0 ? "boss" : "customer" })) err = "그리다 오류가 났어요 (도형 이름·재질 이름·숫자 확인)";
   } catch (e) {
     err = String(e?.message || e);
   } finally {
@@ -99,7 +103,7 @@ function apply() {
     $("#status").textContent = `코드 오류: ${e?.message || e}`;
   }
   const ids = Object.keys(models).filter((k) => typeof models[k] === "function");
-  const bad = ids.filter((k) => !/^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+)$/.test(k));
+  const bad = ids.filter((k) => !/^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d)$/.test(k));
   if (ids.length || !$("#status").textContent.startsWith("코드 오류")) $("#status").textContent = ids.length ? `새 부위 ${ids.length}개 적용${bad.length ? ` · 모르는 id: ${bad.join(", ")}` : ""}` : "붙여 넣은 코드가 없어서 왼쪽·오른쪽이 같아요";
   const list = $("#list");
   list.replaceChildren();

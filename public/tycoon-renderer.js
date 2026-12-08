@@ -3585,8 +3585,11 @@ function hairAndHatParts(b, look, t = 0, dy = 0) {
     // 인간 캐릭터 7종 헤어(0~6)별 고유 3D 실루엣 + 몽글 앞머리
     const hs = look.hairStyle | 0;
     const hAcc = look.accent || PALETTE.pink;
-    b.add("head", "plush", look.hair, 0, y(1.145), -0.05, 0.665, 0.65, 0.655);
-    if (hs === 0) {
+    const hairFn = charModel(`hair_${hs}`);
+    if (hairFn) hairFn(b, { look, hc: look.hair, acc: hAcc, y, hasHat: Boolean(look.hat), t }, CHAR_KIT);
+    else b.add("head", "plush", look.hair, 0, y(1.145), -0.05, 0.665, 0.65, 0.655);
+    if (hairFn) {
+    } else if (hs === 0) {
       // 0: 내추럴 숏컷 — 부드러운 가르마 앞머리 + 구레나룻 + 둥근 목선 볼륨
       b.add("ball", "plush", look.hair, -0.22, y(1.4), 0.34, 0.28, 0.21, 0.22, 0, 0, 0.22);
       b.add("ball", "plush", look.hair, 0.03, y(1.44), 0.37, 0.28, 0.2, 0.22, 0, 0, -0.08);
@@ -3648,7 +3651,9 @@ function hairAndHatParts(b, look, t = 0, dy = 0) {
     }
   }
   const hat = look.hat;
-  if (hat) {
+  const hatFn = hat && charModel(`hat_${hat.kind}`);
+  if (hatFn) hatFn(b, { look, col: hat.color || PALETTE.lavender, band: hat.band || PALETTE.cream, y, species: look.species, t }, CHAR_KIT);
+  else if (hat) {
     const c = hat.color || PALETTE.lavender;
     const band = hat.band || PALETTE.cream;
     switch (hat.kind) {

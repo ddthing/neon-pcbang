@@ -290,13 +290,15 @@ test("조명: 시간대 색보정 표 + 구역 빛 웅덩이 (PC 찬 빛 · 매�
 test("3D renderer: character body parts go through CHARACTER_MODELS slots (Gemini redesign hooks)", async () => {
   const { CHARACTER_MODELS } = await import("../public/tycoon-character-models.mjs");
   assert.equal(typeof CHARACTER_MODELS, "object");
-  for (const id of Object.keys(CHARACTER_MODELS)) assert.match(id, /^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+)$/, `known slot ${id}`);
+  for (const id of Object.keys(CHARACTER_MODELS)) assert.match(id, /^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d)$/, `known slot ${id}`);
   assert.match(src, /\(charModel\("char_torso"\) \|\| defaultTorso\)\(b, \{/);
   assert.match(src, /\(charModel\("char_feet"\) \|\| defaultFeet\)\(b, \{/);
   assert.match(src, /const \{ hx, hy, hz \} = \(charModel\("char_arm"\) \|\| defaultArm\)\(b, \{/);
   assert.match(src, /charModel\(`tail_\$\{look\.species\}`\)/);
   assert.match(src, /charModel\(`ear_\$\{look\.species\}`\)/);
   assert.match(src, /charModel\(`outfit_\$\{look\.outfitStyle\}`\)/);
+  assert.match(src, /charModel\(`hat_\$\{hat\.kind\}`\)/);
+  assert.match(src, /charModel\(`hair_\$\{hs\}`\)/);
   // 작업대 덮어쓰기는 비어 있을 때 CHARACTER_MODELS 그대로
   assert.match(src, /const charModel = \(id\) => \(CHARACTER_MODEL_OVERRIDES\.size && CHARACTER_MODEL_OVERRIDES\.get\(id\)\) \|\| CHARACTER_MODELS\[id\];/);
 });

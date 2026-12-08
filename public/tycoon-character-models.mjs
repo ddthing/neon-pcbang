@@ -9,6 +9,8 @@
 //   ear_<종>    귀 (머리 기준 좌표)   c = { look, f, inner }
 //   tail_<종>   꼬리                c = { look, sb, bodyY, f, tz, tailWag }
 //   outfit_<스타일> 옷 몸판 + 깃 + 장식  c = { look, sb, bodyY, shape, shell(모양), fz, sub, acc, tie, hasNeckAcc, hasCenterPat, t }
+//   hat_<종류>  모자 (머리 기준, 높이는 c.y(v))  c = { look, col, band, y, species, t }
+//   hair_<0~6>  사람 머리 (머리 덮개 포함)   c = { look, hc, acc, y, hasHat, t }
 // K = { PALETTE }. b.add(geo, mat, hex, x, y, z, sx, sy, sz, ry, rx, rz, pick) 는 가구 모델과 같다 (회전 순서 YXZ).
 // 휜 꼬리(tailCurve) 끝 위치: 꼬리와 같은 크기·회전(YXZ)을 걸어 끝 장식 공이 꼬리에 붙게 한다 (클로드, 18차 반영 때 공이 떠 보여서)
 function curveTip(x0, y0, z0, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
