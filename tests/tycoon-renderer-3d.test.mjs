@@ -241,7 +241,7 @@ test("3D renderer: outfit fabric atlas (16 garments, multiply on outfit colour, 
   // 셰이더: 옷 껍질만 USE_FABRIC, 인스턴스마다 instFabric, 옷 색에 곱하기
   assert.match(src, /attribute float instFabric;/);
   assert.match(src, /color \*= mix\(vec3\(1\.0\), fab, 0\.9\);/);
-  assert.match(src, /shell_p\$\{i\}`, nds\(\{[^}]*faceMap: tex\[`body\$\{i\}`\][^}]*fabricMap: tex\.fabric/);
+  assert.match(src, /shell_p\$\{i\}`, nds\(\{[^}]*faceMap: tex\[`shell\$\{i\}`\][^}]*fabricMap: tex\.fabric/);
   assert.match(src, /b\.fabric = outfitFabricIndex\(look\.outfitStyle\);/);
   // 바느질·천 결 레이어는 기존 텍스처에 얹기만 한다 (새 텍스처 슬롯은 옷감 아틀라스 하나)
   assert.match(src, /if \(base\) drawBodyDetailLayer\(ctx, w, h\);/);

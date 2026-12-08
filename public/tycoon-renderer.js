@@ -621,12 +621,12 @@ export function createCuteFaceTexture(opts = {}) {
  * 모든 무늬 공통: 은은한 배털 그라데이션 + 옆 솔기 박음선 (민자 몸 방지).
  * pat: 0 없음 · 1 턱시도 · 2 호랑이 줄무늬 · 3 젖소 점박이 · 4 하트 · 5 별
  */
-export function drawBodyPattern(ctx, w, h, pat = 0, { base = true } = {}) {
+export function drawBodyPattern(ctx, w, h, pat = 0, { base = true, belly = true } = {}) {
   const sx = w / 256, sy = h / 256;
   ctx.save();
   ctx.scale(sx, sy);
   const oval = (x, y, rx, ry, rot = 0) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); };
-  if (base) {
+  if (base && belly) {
     // 배털: 정면 아래쪽 밝은 타원 (부드러운 가장자리)
     const g = ctx.createRadialGradient(128, 150, 6, 128, 150, 62);
     g.addColorStop(0, "rgba(255, 253, 248, 0.62)");
@@ -635,6 +635,8 @@ export function drawBodyPattern(ctx, w, h, pat = 0, { base = true } = {}) {
     ctx.fillStyle = g;
     oval(128, 150, 62, 70);
     ctx.fill();
+  }
+  if (base) {
     // 옆 솔기 박음선 (좌우 측면 세로 점선) + 목 둘레 박음선
     ctx.strokeStyle = "rgba(74, 58, 72, 0.32)";
     ctx.lineWidth = 2.2;
@@ -713,14 +715,14 @@ export function drawBodyPattern(ctx, w, h, pat = 0, { base = true } = {}) {
 
 export const BODY_PATTERN_COUNT = 6;
 
-function createBodyPatternTexture(pat) {
+function createBodyPatternTexture(pat, opts) {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  drawBodyPattern(ctx, 256, 256, pat);
+  drawBodyPattern(ctx, 256, 256, pat, opts);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
@@ -1844,6 +1846,8 @@ function shared() {
     body3: createBodyPatternTexture(3),
     body4: createBodyPatternTexture(4),
     body5: createBodyPatternTexture(5),
+    // 옷 껍질용: 배털 밝은 타원 없이 무늬만 (옷 배에 흰 그라데이션이 번져 보였다 — 12-08 사용자)
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell${i}`, createBodyPatternTexture(i, { belly: false })])),
     faceCute: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "cute" }),
     faceBoss: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.58, style: "boss" }),
     faceMuzzle: createCuteFaceTexture({ lineColor: "#46372c", noseColor: "#5c4335", blushRgba: "238, 152, 156", style: "muzzle" }),
@@ -1873,7 +1877,7 @@ function shared() {
     body_p4: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body4 }),
     body_p5: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body5 }),
     // 옷 껍질: 털 무늬(body_p*) 그대로 + 옷감 아틀라스를 곱한다 (인스턴스마다 instFabric)
-    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell_p${i}`, nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex[`body${i}`], fabricMap: tex.fabric })])),
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell_p${i}`, nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex[`shell${i}`], fabricMap: tex.fabric })])),
     paw: nds({ shadowStrength: 0.44, aoMinY: -0.6, aoMaxY: 0.6, rimStrength: 0.08, faceMap: tex.paw }),
     paw_pad: nds({ shadowStrength: 0.36, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.06, faceMap: tex.pawPad }),
     face_cute: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCute, rimStrength: 0.075 }),
@@ -4035,7 +4039,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const shape = OUTFIT_SHAPE[look.outfitStyle] || OUTFIT_SHAPE.default;
   b.fabric = outfitFabricIndex(look.outfitStyle);
   // 치마형(hem)은 껍질과 자락이 한 조각인 원피스 껍질 — 무늬가 위아래로 끊기지 않는다
-  const shell = (sh) => b.add(sh.hem ? "outfitDress" : "outfitShell", `shell_p${pat}`, look.outfit, 0, bodyY + (sh.dy - 0.015) * sb.sy, 0, sh.sx * sb.sx, sh.sy * sb.sy, sh.sz * sb.sz, 0, 0, 0, pick);
+  const shell = (sh, hex = look.outfit) => b.add(sh.hem ? "outfitDress" : "outfitShell", `shell_p${pat}`, hex, 0, bodyY + (sh.dy - 0.015) * sb.sy, 0, sh.sx * sb.sx, sh.sy * sb.sy, sh.sz * sb.sz, 0, 0, 0, pick);
   const outfitFn = !look.apron && charModel(`outfit_${look.outfitStyle}`);
   if (outfitFn) {
     const hasNeckAcc = look.accessory === 3 || look.accessory === 4 || look.isBoss;
