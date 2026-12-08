@@ -53,3 +53,4 @@ yarn-error.log*
 !/.claude/skills/
 
 __pycache__/
+/.workbench/

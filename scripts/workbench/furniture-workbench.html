@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가구 모델 작업대</title>
+<style>
+  :root { --ink: #23211f; --muted: #6b655e; --line: #e4ded6; --bg: #f7f4ef; --card: #fffdf9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; }
+  h1 { font-size: 18px; margin: 0; }
+  .sub { color: var(--muted); margin: 2px 0 0; font-size: 13px; }
+  #list { display: flex; flex-wrap: wrap; gap: 6px; }
+  #list button, .ctl button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  #list button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  #list button.has-new::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--ink); vertical-align: 2px; }
+  .stage { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pane { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; position: relative; }
+  .pane h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  canvas { width: 100%; height: auto; display: block; border-radius: 10px; background: #efe9f4; }
+  #after-empty[hidden] { display: none; }
+  #after-empty { position: absolute; inset: 40px 10px 10px; display: grid; place-items: center; color: var(--muted); font-size: 13px; text-align: center; }
+  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; }
+  .ctl input[type="range"] { width: 180px; }
+  #meta { font-weight: 600; }
+  #err { color: #9b4b55; font-size: 13px; margin: 0; }
+  textarea { width: 100%; min-height: 220px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); color: var(--ink); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  #apply { border: 0; background: var(--ink); color: #fff; border-radius: 999px; padding: 8px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  #status { color: var(--muted); font-size: 13px; }
+  @media (max-width: 640px) { .stage { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>가구 모델 작업대</h1>
+    <p class="sub">웹 제미나이가 만든 새 가구 코드를 아래에 붙여 넣고 「적용」을 누르면, 게임과 같은 셰이더로 지금 모델과 나란히 보여요. 점이 찍힌 가구가 새 모델이 있는 것이에요.</p>
+  </header>
+  <nav id="list" aria-label="가구 목록"></nav>
+  <div class="ctl">
+    <span id="meta"></span>
+    <label>돌려 보기 <input id="yaw" type="range" min="-314" max="314" value="-35"></label>
+    <button id="rot" type="button">90° 돌리기</button>
+    <label><input id="boss" type="checkbox" checked> 사장님 키 비교</label>
+    <label>계절 <select id="season"><option value="0">봄</option><option value="1">여름</option><option value="2">가을</option><option value="3">겨울</option></select></label>
+  </div>
+  <section class="stage">
+    <div class="pane"><h2>지금 모델</h2><canvas id="cv-before" width="720" height="560"></canvas></div>
+    <div class="pane"><h2>새 모델</h2><canvas id="cv-after" width="720" height="560"></canvas><div id="after-empty">이 가구는 아직 새 코드가 없어요</div></div>
+  </section>
+  <p id="err" hidden></p>
+  <section>
+    <textarea id="code" spellcheck="false" placeholder="const MODELS = {&#10;  bear_rug(b, cx, cz, w, d, M, P, K, season) { ... },&#10;};"></textarea>
+    <div class="row"><button id="apply" type="button">적용</button><span id="status"></span></div>
+  </section>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

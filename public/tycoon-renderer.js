@@ -2828,9 +2828,23 @@ function seasonThemeProps(b, themeId, night) {
   }
 }
 
+/**
+ * 가구 모델 작업대(웹 제미나이가 만든 새 모델을 지금 모델과 나란히 비교, docs/gemini/furniture-brief.md)용 덮어쓰기.
+ * 게임에선 늘 비어 있고, 작업대 페이지만 채운다. 함수 모양: (b, cx, cz, w, d, M, P, K, seasonIdx)
+ */
+const FURNITURE_MODEL_OVERRIDES = new Map();
+export function setFurnitureModelOverrides(models) {
+  FURNITURE_MODEL_OVERRIDES.clear();
+  for (const [id, fn] of Object.entries(models || {})) if (typeof fn === "function") FURNITURE_MODEL_OVERRIDES.set(id, fn);
+}
+/** 새 모델 코드가 쓸 수 있는 도우미 (b.add 외에는 이것만) */
+export const FURNITURE_KIT = Object.freeze({ PALETTE, boxAt, softShadow, plant });
+
 function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   const M = mat;
   const P = mat === "std" ? "plush" : mat;
+  const override = FURNITURE_MODEL_OVERRIDES.size ? FURNITURE_MODEL_OVERRIDES.get(itemId) : null;
+  if (override) { override(b, cx, cz, w, d, M, P, FURNITURE_KIT, seasonIdx); return; }
   if (itemId.startsWith("anniv_") || itemId.startsWith("dex_")) { annivFrame(b, itemId, cx, cz, M, P); return; }
   if (itemId.startsWith("story_")) { storyGift(b, itemId, cx, cz, M, P); return; }
   switch (itemId) {
