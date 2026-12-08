@@ -1,10 +1,12 @@
-// 첫 화면 지킴이: 게임 파일(모듈·CSS) 중 하나라도 못 받거나 시작 중 오류가 나면 빈 화면으로 멈추던 것(12-08 사용자 제보
+// 첫 화면 지킴이: 게임을 시작하지 못하면(load 뒤 10초에도 tycoonV2 없음) 빈 화면으로 멈추던 것(12-08 사용자 제보
 // 「새로고침하니까 화면이 안 켜진다」)을 막는다. 1분에 한 번만 자동으로 다시 불러오고, 그래도 안 되면 안내 카드를 띄운다.
 // CSP(script-src 'self') 때문에 인라인이 아닌 파일로 두고, 다른 스크립트보다 먼저(동기) 읽는다.
 (function () {
   "use strict";
   var KEY = "tv2-boot-retry";
   var settled = false;
+  var reason = ""; // 카드에 작게 보여 줄 첫 원인 (어떤 파일을 못 받았는지·어떤 오류인지)
+  function note(text) { if (!reason && text) reason = String(text).slice(0, 120); }
   function booted() { return !!(window.tycoonV2 && window.tycoonV2.ready); }
   function lastRetry() { try { return Number(sessionStorage.getItem(KEY)) || 0; } catch (e) { return Date.now(); } }
   function markRetry() { try { sessionStorage.setItem(KEY, String(Date.now())); return true; } catch (e) { return false; } }
@@ -28,6 +30,12 @@
     btn.addEventListener("click", function () { location.reload(); });
     card.appendChild(msg);
     card.appendChild(btn);
+    if (reason) {
+      var why = document.createElement("p");
+      why.style.cssText = "margin:12px 0 0;font-size:11px;color:#8a857e;word-break:break-all;";
+      why.textContent = "원인: " + reason;
+      card.appendChild(why);
+    }
     box.appendChild(card);
     (document.body || document.documentElement).appendChild(box);
   }
@@ -38,14 +46,24 @@
     if (document.body) showCard();
     else document.addEventListener("DOMContentLoaded", showCard, { once: true });
   }
-  // 게임 스크립트·스타일을 못 받으면(서버 오류·끊김) 곧바로 처리
+  // 파일을 못 받았거나(서버 오류·끊김) 시작 코드가 오류를 내면 원인만 적어 둔다.
+  // 판정은 아래 load 뒤 한 번만 한다: 예전엔 파일 하나만 실패해도 1.5초 뒤 판정해서, 꼭 필요 없는 파일(효과음 등)이 늦거나
+  // 큰 파일을 아직 받는 중인 느린 폰에서도 「불러오지 못했어요」가 떴다(12-08 「자꾸 접속이 안 된대」).
   window.addEventListener("error", function (e) {
     var t = e && e.target;
-    if (!t || t === window || !t.tagName) return;
-    var tag = t.tagName.toUpperCase();
-    if (tag !== "SCRIPT" && !(tag === "LINK" && /stylesheet|modulepreload/i.test(t.rel || ""))) return;
-    setTimeout(fail, 1500);
+    if (t && t !== window && t.tagName) {
+      var tag = t.tagName.toUpperCase();
+      if (tag === "SCRIPT" || (tag === "LINK" && /stylesheet|modulepreload/i.test(t.rel || ""))) {
+        note(String(t.src || t.href || tag).replace(/^.*\//, "") + " 받기 실패");
+      }
+      return;
+    }
+    if (e && e.message) note(e.message);
   }, true);
-  // 시작 코드가 오류로 멈춘 경우(파일은 받았지만 tycoonV2 가 안 생김)
+  window.addEventListener("unhandledrejection", function (e) {
+    var r = e && e.reason;
+    if (!booted()) note(r && r.message ? r.message : r);
+  });
+  // 게임 모듈은 load 전에 실행을 마치므로, load 뒤 10초에도 tycoonV2 가 없으면 진짜로 못 켠 것이다.
   window.addEventListener("load", function () { setTimeout(function () { if (!booted()) fail(); }, 10000); });
 })();
