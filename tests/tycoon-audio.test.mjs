@@ -126,4 +126,7 @@ test("the game wires the package: settings sliders, effect bundle, renderer shak
   assert.match(r, /const arenaShow = floor === 3 && isMatchLive\(state\)/);
   assert.match(r, /심야\(0~6시\)/);
   assert.match(r, /아침\(6~10시\)/);
+  // 남은 조명: 매점 오픈키친 펜던트(노을부터 켜짐) · 스튜디오 방송 중인 자리만 촬영 조명
+  assert.match(r, /kitchenLights\(b, phase !== "day"\)/);
+  assert.match(r, /촬영 조명: 방송 중인 자리마다/);
 });

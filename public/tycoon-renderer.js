@@ -4482,6 +4482,23 @@ export function createTycoonRenderer(canvas, opts = {}) {
       if (night) b.add("disc", "std", mixHex(floorHex, L.ring ? L.ring[k % L.ring.length] : L.pool, 0.35), x, 0.012, z, 2.2, 0.005, 2.2);
     });
   }
+  /**
+   * 매점 오픈키친 조명: 홀 쪽 픽업 카운터 위 버터색 펜던트 3개. 노을부터 켜지고(발광 + 카운터·바닥 빛),
+   * 낮엔 꺼진 갓만. 정적 장면이라 phase 가 바뀔 때만 다시 그린다
+   */
+  function kitchenLights(b, lit) {
+    const cb = COUNTER_BOX;
+    const xa = SX(cb.x + 16) + 0.9, xb = SX(cb.x + cb.w) - 0.9, z = SZ(cb.y) + 0.47;
+    for (let i = 0; i < 3; i++) {
+      const x = xa + ((xb - xa) * i) / 2, lampY = 2.35;
+      b.add("box", "std", "#7A7480", x, lampY + 0.5, z, 0.025, 0.9, 0.025); // 줄
+      b.add("dome", "std", "#F3D98E", x, lampY, z, 0.5, 0.3, 0.5);
+      b.add("cyl", "std", "#FFF6E2", x, lampY - 0.01, z, 0.44, 0.02, 0.44);
+      b.add("ball", lit ? "glow" : "std", lit ? "#FFE3A0" : "#F7EBCB", x, lampY - 0.08, z, 0.22, 0.22, 0.22);
+      // 빛 웅덩이는 홀 쪽(카운터 앞, 손님이 서는 곳)에 — 주방 안쪽은 카운터에 가려 안 보인다
+      if (lit) b.add("disc", "ghost", "#FFF1CC", x, 0.03, z - 1.45, 1.8, 0.005, 1.4);
+    }
+  }
   /** 타일(16px 칸)이 사각형 안에 통째로 들어가면 아래 나무 타일을 생략 */
   const tileInside = (px, py, r) => px - 8 >= r.x && px + 8 <= r.x + r.w && py - 8 >= r.y && py + 8 <= r.y + r.h;
 
@@ -5398,6 +5415,20 @@ export function createTycoonRenderer(canvas, opts = {}) {
       // 간판 글자판(제미나이: cx+2.8, 1.52, z0+0.52) 앞을 덮는다: 꺼짐 = 회색, 방송 중 = 0.6초마다 깜빡
       if (!live) b.add("box", "std", "#C9C2D3", cx + 2.8, 1.52, z0 + 0.56, 1.88, 0.37, 0.02);
       else if (Math.floor(now / 600) % 2) b.add("box", "std", "#E3B2C6", cx + 2.8, 1.52, z0 + 0.56, 1.88, 0.37, 0.02);
+      // 촬영 조명: 방송 중인 자리마다 옆에 소프트박스(스탠드 + 발광 판) + 스트리머를 비추는 은은한 빛 웅덩이
+      const seats = live ? state.floors?.[3]?.seats?.[st.id] : null;
+      if (seats) {
+        for (let i = 0; i < st.seats.length; i++) {
+          if (!(seats[i]?.left > 0)) continue;
+          const sx = SX(st.seats[i].x), sz = SZ(st.seats[i].y);
+          const bx = sx + 1.05, bz = sz + 0.35;
+          b.add("cyl", "std", "#5E5670", bx, 0.75, bz, 0.04, 1.5, 0.04);
+          b.add("box", "std", "#5E5670", bx, 1.62, bz, 0.66, 0.5, 0.08, -0.7);
+          b.add("box", "glow", "#FFF6E6", bx - 0.03, 1.62, bz - 0.03, 0.56, 0.4, 0.02, -0.7);
+          b.add("disc", "ghost", "#FFF3DC", sx, 0.05, sz, 2.0, 0.01, 2.0);
+          b.add("disc", "ghost", "#FFFFFF", sx, 0.055, sz, 1.0, 0.01, 1.0);
+        }
+      }
     }
     if (!isRankZoneActive(state, ar.id)) return;
     const match = isMatchLive(state);
@@ -5630,6 +5661,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         else zonePlate(b, z.rect, LOCKED_FLOOR, "#D9CAB8");
       }
       zonePlate(b, cb, KITCHEN_FLOOR, "#D8CCD6");
+      kitchenLights(b, phase !== "day");
       for (const z of ZONES) if (unlockedSet.has(z.id)) zoneLights(b, z.rect, preview?.kind === "light" && preview.areaId === z.id ? preview.styleId : lightOf(state, z.id), phase !== "day", floorPalette(displayedFloor(z.id), z.id).a || floorPalette(displayedFloor(z.id), z.id).slabs?.[0] || floorPalette(displayedFloor(z.id), z.id).planks?.[0]);
       shellWalls(b, phase, state.shopName || "", preview && preview.kind !== "light" && preview.areaId === null ? preview.styleId : wallOf(state));
       seatsAndZones(b, state, unlockedSet, phase === "night");
