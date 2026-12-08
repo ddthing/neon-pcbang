@@ -4110,7 +4110,7 @@ function initTycoonV2() {
         const card = document.createElement("div");
         card.className = "tv2-item-card" + (item.reward ? " tv2-achv-card" + (unlockedItem ? "" : " is-hidden") : "");
         // 긴 설명은 카드에 쓰지 않고 3D 미리보기 창·마우스 올림(title)으로 (사용자 12-08 「텍스트가 너무 많다」). 카드엔 효과 칩만
-        const chipsHtml = `<div class="tv2-stat-row">${item.decor ? statChip(`데코 +${item.decor}`, "is-key", "star") : ""}${(Array.isArray(item.stats) ? item.stats : []).map((s) => `<span class="tv2-stat-chip">${s}</span>`).join("")}</div>`;
+        const chipsHtml = `<div class="tv2-stat-row">${item.decor ? statChip(`데코 +${item.decor}`, "is-key", "star") : ""}${(Array.isArray(item.stats) ? item.stats : []).map((s, i) => `<span class="tv2-stat-chip${i === 0 && item.reqRankTier != null ? " tv2-set-chip" : ""}">${s}</span>`).join("")}</div>`;
         // 이미 산 가구인지 보이게 보유 수량 표시 (뮤즈 오후 제보: 산 가구도 재구매 버튼만 켜져 보임)
         const owned = state.placedFurniture.filter((f) => f.itemId === item.id).length;
         const ownedHtml = owned ? ` <span class="tv2-owned-tag">보유 ${owned}개</span>` : "";
@@ -4191,6 +4191,8 @@ function initTycoonV2() {
         for (const c of decorChips.children) c.setAttribute("aria-pressed", String(c.dataset.sub === decorSub));
         // 등급 세트는 세트마다 제목 줄 (세트 이름 · 여는 등급 · 잠김)
         fGrid.querySelectorAll(".tv2-set-head").forEach((h) => h.remove());
+        // 세트 머리줄이 있을 땐 카드마다 되풀이되던 세트 이름 칩은 숨긴다 (검색 결과에선 보인다)
+        fGrid.querySelectorAll(".tv2-set-chip").forEach((c) => { c.hidden = inDecor; });
         if (inDecor) {
           let lastTier = null;
           for (const x of order) {
