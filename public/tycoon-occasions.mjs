@@ -143,7 +143,11 @@ function fixedDay(o, a) {
   return null;
 }
 
+// 자동 발주는 주문마다 바로 사 오는 방식이라 재고가 늘 0이고 품절도 없다 → 재고 조건은 충족으로 본다
+// (예전엔 자동 발주 가게가 이 조건을 절대 못 채워 대형 스트리머 체크리스트가 2/3에서 멈춤 — 사용자 제보 12-08)
+const autoStock = (state) => (state.snack?.mode || "auto") !== "bulk";
 function stockOk(state) {
+  if (autoStock(state)) return true;
   const st = state.snack?.stock || {};
   const kinds = Object.keys(st);
   return kinds.length > 0 && kinds.every((k) => (st[k] || 0) >= OCCASIONS.visit.stockGoal);
@@ -167,7 +171,7 @@ export function visitChecklist(state, ctx = {}) {
   const locked = v.ready;
   return [
     { id: "sat", label: `준비 3일 평균 만족도 ${V.satGoal}% 이상`, value: sat == null ? "기록 없음" : `${sat}%`, ok: locked ? locked.sat : sat != null && sat >= V.satGoal },
-    { id: "stock", label: `방문 당일 매점 재고 종류별 ${V.stockGoal}개 이상`, value: `가장 적은 재고 ${minStock}개`, ok: locked ? locked.stock : stockOk(state) },
+    { id: "stock", label: `방문 당일 매점 재고 종류별 ${V.stockGoal}개 이상`, value: autoStock(state) ? "자동 발주 · 품절 없음" : `가장 적은 재고 ${minStock}개`, ok: locked ? locked.stock : stockOk(state) },
     { id: "decor", label: `꾸미기 점수 ${def.decorGoal}점 이상`, value: `${decor}점`, ok: locked ? locked.decor : decor >= def.decorGoal },
   ];
 }

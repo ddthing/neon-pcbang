@@ -129,6 +129,7 @@ test("예고형 방문: 동네 명소부터 14일마다, 3일 전 예고, 준비
 
 test("예고형 방문: 준비가 하나도 안 돼도 벌칙 없이 최소 보상", () => {
   const s = fresh();
+  s.snack.mode = "bulk"; // 대량 선구매인데 재고 0 = 재고 준비 안 됨 (자동 발주는 재고 조건 자동 충족)
   s.day = 10; roll(s, { rankTier: 4 });
   s.day = 21; assert.equal(roll(s, { rankTier: 4 }).announced[0].id, "visitor:star");
   s.day = 25;
@@ -201,4 +202,21 @@ test("저장: 이상한 값은 정리되고 정상 값은 그대로 돌아온다
   assert.ok(clean.occasions.buff.mult <= 0.15);
   assert.deepEqual(clean.occasions.queue, []);
   assert.deepEqual(clean.occasions.done, {});
+});
+
+test("예고형 방문 재고 조건: 자동 발주 가게는 재고 0이어도 충족, 대량 선구매는 종류별 기준", () => {
+  const s = fresh();
+  s.day = 10; roll(s, { rankTier: 4 });
+  s.day = 21; assert.equal(roll(s, { rankTier: 4 }).announced[0].id, "visitor:star");
+  s.econ.history.push({ d: 21, sat: 80 }, { d: 22, sat: 78 }, { d: 23, sat: 76 });
+  s.day = 24;
+  s.snack.mode = "auto";
+  s.snack.stock = { noodle: 0, drink: 0, dessert: 0 };
+  const auto = visitChecklist(s, { decor: 9999 });
+  assert.deepEqual(auto.map((c) => c.ok), [true, true, true]);
+  assert.match(auto.find((c) => c.id === "stock").value, /자동 발주/);
+  s.snack.mode = "bulk";
+  assert.equal(visitChecklist(s, { decor: 9999 }).find((c) => c.id === "stock").ok, false);
+  s.snack.stock = { noodle: 5, drink: 5, dessert: 5 };
+  assert.equal(visitChecklist(s, { decor: 9999 }).find((c) => c.id === "stock").ok, true);
 });
