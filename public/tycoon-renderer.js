@@ -1703,17 +1703,22 @@ function createPlushHandGeometry(seg = 8) {
 
 /** 부드럽게 S자로 말려 올라가는 봉제인형 꼬리 (고양이·호랑이·강아지·생쥐·기린 공용 곡선 베이스) */
 function createPlushTailCurveGeometry(seg = 8) {
-  const geo = new THREE.SphereGeometry(0.5, seg, 10);
+  // 단면 고리를 꼬리 척추에 수직으로 세운다 (예전엔 단면이 늘 xz 평면이라 꼬리가 뒤로 누운 구간에서
+  // 납작한 띠로 눌려 옆에서 보면 지느러미처럼 깨져 보였다 — 12-08 사용자 「종족별로 폴리곤 깨짐」)
+  const geo = new THREE.SphereGeometry(0.5, seg, 16);
   const pos = geo.attributes.position;
+  const spine = (u) => [0.44 * u * u + 0.04 * u, -0.48 * Math.sin(u * Math.PI * 0.62) - 0.04 * u];
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const u = Math.max(0, Math.min(1, y + 0.5));
-    const rRing = Math.hypot(x, z);
-    const targetR = 0.12 * (0.78 + 0.28 * Math.sin(u * Math.PI)) * Math.pow(Math.sin(u * Math.PI), 0.42);
-    const scaleXZ = rRing > 1e-4 ? targetR / rRing : 0;
-    const spineY = 0.44 * u * u + 0.04 * u;
-    const spineZ = -0.48 * Math.sin(u * Math.PI * 0.62) - 0.04 * u;
-    pos.setXYZ(i, x * scaleXZ, spineY, spineZ + z * scaleXZ);
+    const r = 0.12 * (0.78 + 0.28 * Math.sin(u * Math.PI)) * Math.pow(Math.sin(u * Math.PI), 0.42);
+    const [py, pz] = spine(u);
+    const ty = 0.88 * u + 0.04, tz = -0.48 * Math.PI * 0.62 * Math.cos(u * Math.PI * 0.62) - 0.04;
+    const tl = Math.hypot(ty, tz) || 1;
+    const ny = -tz / tl, nz = ty / tl; // 척추에 수직인 방향 (yz 평면)
+    const a = Math.atan2(z, x);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    pos.setXYZ(i, r * ca, py + r * sa * ny, pz + r * sa * nz);
   }
   geo.computeVertexNormals();
   return geo;
@@ -1801,19 +1806,19 @@ function shared() {
     cone: new THREE.ConeGeometry(0.5, 1, 10),
     ball: new THREE.SphereGeometry(0.5, 10, 8),
     pill: new THREE.CapsuleGeometry(0.32, 0.44, 4, 8),
-    head: createSquircleHeadGeometry(14),
+    head: createSquircleHeadGeometry(20),
     body: createPlushBodyGeometry(12),
     outfitShell: createOutfitShellGeometry(12),
     outfitDress: createOutfitDressGeometry(12),
-    foot: createPlushFootGeometry(10),
-    hand: createPlushHandGeometry(8),
-    tailCurve: createPlushTailCurveGeometry(8),
+    foot: createPlushFootGeometry(14),
+    hand: createPlushHandGeometry(12),
+    tailCurve: createPlushTailCurveGeometry(12),
     star: createPlushStarGeometry(20),
     heart: createPlushHeartGeometry(20),
     dome: createPlushDomeGeometry(10),
     flame: createPlushFlameGeometry(10),
     sole: new THREE.CircleGeometry(0.5, 12),
-    earCat: createPlushEarGeometry(8),
+    earCat: createPlushEarGeometry(12),
     bush: createPlushBushGeometry(10),
     disc: new THREE.CylinderGeometry(0.5, 0.5, 1, 16),
     plane: shadowPlane,
@@ -1822,6 +1827,9 @@ function shared() {
     band: new THREE.TorusGeometry(0.5, 0.07, 6, 12, Math.PI),
     // 캐릭터 부품 경량판 (CHAR_LOD): 화면에서 몇 픽셀인 작은 부품은 면을 줄이고, 남는 몫은 머리(14분할)에 준다
     ballTiny: new THREE.SphereGeometry(0.5, 6, 4),
+    // 캐릭터의 큰 부품(귀·꼬리·소매·모자 등, 가장 긴 축 0.25 이상)은 외곽선이 각져 보여 매끈판 (12-08 사용자 「종족별로 폴리곤 깨짐」)
+    ballHi: new THREE.SphereGeometry(0.5, 14, 10),
+    pillHi: new THREE.CapsuleGeometry(0.32, 0.44, 4, 12),
     pillTiny: new THREE.CapsuleGeometry(0.32, 0.44, 2, 6),
     ringTiny: new THREE.TorusGeometry(0.5, 0.06, 4, 8),
     bandTiny: new THREE.TorusGeometry(0.5, 0.07, 4, 6, Math.PI),
@@ -2078,11 +2086,14 @@ function compose(out, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
  * 영업 중 46 → 56회가 됐고 삼각형은 2%만 줄어 뺐다 (12-08 성능 점검).
  */
 const CHAR_LOD = { ball: "ballTiny", pill: "pillTiny", ring: "ringTiny", band: "bandTiny" };
+const CHAR_HI = { ball: "ballHi", pill: "pillHi" };
 export const CHAR_LOD_TINY = 0.1;
+export const CHAR_HI_MIN = 0.25;
 export function charLodGeo(geoName, sx, sy, sz) {
   const lod = CHAR_LOD[geoName];
   if (!lod) return geoName;
-  return Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) < CHAR_LOD_TINY ? lod : geoName;
+  const m = Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz));
+  return m < CHAR_LOD_TINY ? lod : m >= CHAR_HI_MIN && CHAR_HI[geoName] ? CHAR_HI[geoName] : geoName;
 }
 
 // 매장 소품 경량판 (PROP_LOD): 정적 디오라마에서 화면에 몇 픽셀인 작은 부품은 면이 적은 도형으로 그린다.
