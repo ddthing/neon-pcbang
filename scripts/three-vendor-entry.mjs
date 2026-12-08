@@ -5,6 +5,6 @@ export {
   Vector2, Vector3, Matrix4, Quaternion, Euler, Plane, Raycaster, Object3D, Group, Mesh, InstancedMesh, InstancedBufferAttribute,
   MeshBasicMaterial, ShaderMaterial, CanvasTexture,
   BoxGeometry, CylinderGeometry, SphereGeometry, ConeGeometry,
-  PlaneGeometry, TorusGeometry, CircleGeometry, CapsuleGeometry, LatheGeometry,
+  PlaneGeometry, TorusGeometry, CircleGeometry, CapsuleGeometry,
   SRGBColorSpace, NeutralToneMapping, DoubleSide, DynamicDrawUsage, LinearFilter, ClampToEdgeWrapping, RepeatWrapping, MathUtils, REVISION,
 } from "three";

@@ -1507,23 +1507,30 @@ function createOutfitShellGeometry(seg = 12) {
 }
 
 /**
- * 치마·코트 자락 (12-08 사용자 「치마가 갑자기 뚝 끊기고 치마잖아」: 납작 10각 원뿔이라 밑단이 일직선으로 잘려 보였음)
- * 원뿔이 옷 껍질 밑에 따로 붙어 「껍질 턱 → 틈 → 원뿔」로 끊겨 보였다. 이제 껍질 허리부터 덮고 내려와 이어서 둥글게 퍼지고,
- * 밑단은 살짝 말려 두께가 보인다. 밑단엔 아주 얕은 물결. UV 는 껍질 허리(v≈0.6)부터 이어 붙여 무늬·옷감이 끊기지 않게.
+ * 치마형 원피스 껍질 (12-08 사용자 「치마가 갑자기 뚝 끊기고」 → 「패턴이 깨져 보이는데?」)
+ * 처음엔 껍질 밑에 납작 원뿔, 다음엔 따로 만든 치마 조각이라 껍질과 무늬 좌표가 달라 줄무늬·체크가 치마에서 어긋났다.
+ * 이제 위(껍질과 같은 모양)부터 아래(둥글게 퍼지는 자락)까지 한 조각이라 무늬·옷감이 위아래로 한 번에 이어진다.
+ * 껍질(-0.34~0.34)보다 0.2 더 내려온다. 밑단엔 아주 얕은 물결.
  */
-function createSkirtGeometry(seg = 14) {
-  // (반지름, 높이) — 위(허리, 껍질 안) → 아래(밑단) → 안쪽으로 말린 밑단 안감
-  // 안쪽 벽(안감)까지 닫힌 단면이라 위·아래에서 봐도 속이 비어 보이지 않는다
-  const prof = [[0.385, 0.5], [0.4, 0.3], [0.43, 0.06], [0.465, -0.18], [0.493, -0.37], [0.505, -0.46], [0.485, -0.5], [0.44, -0.48], [0.4, -0.38], [0.355, 0.5]];
-  const geo = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), seg);
-  geo.rotateY(Math.PI); // 껍질과 같은 쪽(앞 중심 u=0.5)에 무늬가 오게
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
+function createOutfitDressGeometry(seg = 12) {
+  const top = 0.34, bot = -0.54;
+  const geo = new THREE.CylinderGeometry(0.5, 0.5, top - bot, seg, 9, true);
+  geo.rotateY(Math.PI); // 껍질과 같은 쪽(앞 중심)에 무늬
+  geo.translate(0, (top + bot) / 2, 0);
+  const pos = geo.attributes.position;
+  const shellR = (hs) => (0.54 - 0.15 * hs) * (1 + Math.sin(hs * Math.PI) * 0.09); // 껍질 반지름(밑단 덧살 없이)
+  const midR = shellR(0.5), hemR = midR * 1.32;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const down = Math.max(0, Math.min(1, (0.1 - y) / 0.6)); // 밑으로 갈수록 물결이 생긴다
-    const wave = 1 + Math.sin(Math.atan2(x, z) * 7) * 0.025 * down;
-    pos.setXYZ(i, x * wave, y, z * wave * 0.94);
-    uv.setY(i, Math.max(0, (y + 0.5) * 0.6));
+    let r;
+    if (y >= 0) r = shellR((y + 0.34) / 0.68);
+    else {
+      const s = Math.min(1, -y / -bot); // 0(허리) → 1(밑단)
+      r = midR + (hemR - midR) * (1 - Math.pow(1 - s, 1.6)) * 0.85 + (hemR - midR) * 0.15 * s;
+      r *= 1 + Math.sin(Math.atan2(x, z) * 7) * 0.025 * s * s;
+    }
+    const k = r / 0.5;
+    pos.setXYZ(i, x * k, y, z * k * 0.92);
   }
   geo.computeVertexNormals();
   return geo;
@@ -1690,7 +1697,7 @@ function shared() {
     head: createSquircleHeadGeometry(14),
     body: createPlushBodyGeometry(12),
     outfitShell: createOutfitShellGeometry(12),
-    skirt: createSkirtGeometry(14),
+    outfitDress: createOutfitDressGeometry(12),
     foot: createPlushFootGeometry(10),
     hand: createPlushHandGeometry(8),
     tailCurve: createPlushTailCurveGeometry(8),
@@ -3098,7 +3105,7 @@ function hairAndHatParts(b, look, t = 0, dy = 0) {
 }
 
 
-/** 의상 껍질 실루엣 (가로·세로·깊이 배율, 세로 위치, 선택: 퍼지는 밑단) */
+/** 의상 껍질 실루엣 (가로·세로·깊이 배율, 세로 위치, hem: 아래로 퍼지는 원피스 껍질) */
 const OUTFIT_SHAPE = {
   default: { sx: 0.67, sy: 0.56, sz: 0.67, dy: 0 },
   overalls: { sx: 0.63, sy: 0.46, sz: 0.64, dy: -0.06 },
@@ -3108,10 +3115,10 @@ const OUTFIT_SHAPE = {
   pajama: { sx: 0.7, sy: 0.64, sz: 0.69, dy: -0.03 },
   winter: { sx: 0.76, sy: 0.62, sz: 0.75, dy: 0 },
   christmas: { sx: 0.74, sy: 0.6, sz: 0.73, dy: 0 },
-  raincoat: { sx: 0.7, sy: 0.6, sz: 0.69, dy: 0, hem: { drop: 0.13 } },
-  fairy: { sx: 0.64, sy: 0.5, sz: 0.64, dy: 0.03, hem: { drop: 0.1 } },
-  picnic: { sx: 0.65, sy: 0.52, sz: 0.65, dy: 0.02, hem: { drop: 0.08 } },
-  idol: { sx: 0.65, sy: 0.52, sz: 0.65, dy: 0.02, hem: { drop: 0.08 } },
+  raincoat: { sx: 0.7, sy: 0.6, sz: 0.69, dy: 0, hem: true },
+  fairy: { sx: 0.64, sy: 0.5, sz: 0.64, dy: 0.03, hem: true },
+  picnic: { sx: 0.65, sy: 0.52, sz: 0.65, dy: 0.02, hem: true },
+  idol: { sx: 0.65, sy: 0.52, sz: 0.65, dy: 0.02, hem: true },
   chef: { sx: 0.69, sy: 0.6, sz: 0.68, dy: -0.02 },
   camping: { sx: 0.71, sy: 0.58, sz: 0.7, dy: 0 },
 };
@@ -3354,14 +3361,8 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   // (뮤즈 재검수 12-06: 옷 4종의 몸통 실루엣이 같고 색·무늬만 바뀜)
   const shape = OUTFIT_SHAPE[look.outfitStyle] || OUTFIT_SHAPE.default;
   b.fabric = outfitFabricIndex(look.outfitStyle);
-  b.add("outfitShell", `shell_p${pat}`, look.outfit, 0, bodyY + (shape.dy - 0.015) * sb.sy, 0, shape.sx * sb.sx, shape.sy * sb.sy, shape.sz * sb.sz, 0, 0, 0, pick);
-  if (shape.hem) {
-    // 치마·코트 자락: 껍질 허리(가운데보다 조금 위)부터 껍질 겉을 덮고 내려와 둥글게 퍼진다. 껍질과 같은 무늬·옷감
-    const shellY = bodyY + (shape.dy - 0.015) * sb.sy, shellH = 0.34 * shape.sy * sb.sy;
-    const top = shellY + shellH * 0.1, bot = shellY - shellH - shape.hem.drop * sb.sy;
-    const w = (0.507 * shape.sx * 1.015) / 0.385; // 허리 반지름이 껍질 허리보다 조금 크게
-    b.add("skirt", `shell_p${pat}`, look.outfit, 0, (top + bot) / 2, 0, w * sb.sx, top - bot, w * sb.sz, 0, 0, 0, pick);
-  }
+  // 치마형(hem)은 껍질과 자락이 한 조각인 원피스 껍질 — 무늬가 위아래로 끊기지 않는다
+  b.add(shape.hem ? "outfitDress" : "outfitShell", `shell_p${pat}`, look.outfit, 0, bodyY + (shape.dy - 0.015) * sb.sy, 0, shape.sx * sb.sx, shape.sy * sb.sy, shape.sz * sb.sz, 0, 0, 0, pick);
   if (!look.apron) b.add("ring", "plush", look.accent || PALETTE.cream, 0, bodyY + 0.175 * sb.sy, 0, 0.52 * sb.sx, 0.52 * sb.sz, 0.36, 0, Math.PI / 2);
   outfitDetailParts(b, look, bodyY, sb, pat);
   if (look.apron) {
