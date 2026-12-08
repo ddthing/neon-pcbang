@@ -353,10 +353,56 @@ ${accHandSrc}
 결과: \`const MODELS = { acc1_face(b, c, K) {...}, acc3_body(b, c, K) {...}, acc7_hand(b, c, K) {...}, acc8_body(...), acc8_hand(...), ... };\`
 `;
 
+const modelSrc = (name) => {
+  const m = readFileSync(new URL("public/tycoon-character-models.mjs", root), "utf8");
+  const a = m.indexOf(`  ${name}(b, c, K) {`), e = m.indexOf("\n  },\n", a);
+  return m.slice(a, e + 5);
+};
+const R21B = `${COMMON}
+---
+
+## 21-2차 「뱀파이어 망토 · VIP 제복 다시」 (3개 함수: \`acc8_body\` \`acc8_hand\` \`acc15_body\`)
+
+21차 소품 15종 중 13종은 게임에 들어갔다. 이 둘만 다시 그린다. 받는 값 \`c\`와 규칙은 21차와 같다(\`acc<n>_body\`: \`look, sb, bodyY, fz, sitting, walking, t\` / 앞면 z = \`c.fz\`, 등 = \`-c.fz\`, 목 높이 \`c.bodyY + 0.2 * sb.sy\`). 0.1 미만 부품 금지.
+
+### 지난번 결과가 안 된 이유 (사용자·클로드 검수)
+
+1. **망토가 망토로 안 읽힌다.** 등에 공 하나(\`ball\` 0.9×0.72×0.22)를 붙였더니 뒤에서는 **둥근 보라 원판**, 옆에서는 등 뒤로 떨어진 **세로 판**처럼 보인다. 등에 붙이자 이번엔 아래로 처져 앞에서 다리 사이로 보였다. 붉은 깃(\`earCat\`)은 목 옆에 작게 묻혀 거의 안 보인다.
+2. **VIP 제복이 제복으로 안 읽힌다.** 짙은 공 하나를 배에 붙였더니 **배에 붙인 둥근 원판·턱받이**처럼 보인다. 견장은 어깨 위에 작게 묻혀 앞에서 잘 안 보인다.
+
+### 이번 방향
+
+**뱀파이어 망토 (\`acc8_body\` + \`acc8_hand\`, 합쳐 부품 6개 이하)**
+- 모양이 **위는 좁고(어깨 폭) 아래로 퍼지는** 종 모양이어야 망토다. 공 하나 대신 **등에 세로로 겹친 공 2~3개**(위 작은 것 → 아래 큰 것)나 \`dome\`을 거꾸로 써서 아래가 넓게.
+- 망토 아래 끝은 **발 위에서 끝나게** (\`bodyY - 0.3 * sb.sy\` 근처, 앉았을 때 \`c.sitting\`이면 더 짧게). 앞에서 다리 사이로 보이면 안 된다.
+- **등에 붙어서** 옆에서 봐도 몸에서 떨어진 판이 아니게: z 중심은 \`-c.fz + 0.02\` 근처, 두께(z 크기) 0.25 이상.
+- **앞에서 봤을 때도 망토인 걸 알게**: 망토 가장자리가 몸 양옆으로 조금 삐져나오고(몸보다 넓게), 목 뒤로 **크게 세운 붉은 깃**(\`#9C4257\`, 높이 0.35 이상, 머리 뒤 아래까지)이 보인다. 목 앞에 큰 잠금 장식 하나(지름 0.12 이상)는 좋다.
+- 호박 바구니(왼손)는 지난번 그대로 써도 된다.
+
+**VIP 사장님 제복 (\`acc15_body\`, 부품 6개 이하)**
+- **양쪽으로 여민 재킷**으로 읽히게: 짙은 보라(\`#4A3E59\`) 앞판을 **좌우 두 장**(세로로 긴 납작한 공, 몸 앞에 반쯤 묻히게)으로 나누고 가운데에 옷 색이 세로로 조금 보이게.
+- **금색 견장을 크게**(\`#E6C265\`): 어깨 위가 아니라 **어깨 옆으로 튀어나오게**, 앞에서 봤을 때 몸통 실루엣 양옆에 금색이 보여야 한다.
+- 분홍 어깨띠(\`#DB7A8C\`)는 대각선으로 가슴을 가로지르게 유지. 별 훈장은 지름 0.14 이상이면 하나 유지.
+- 판(\`box\`) 금지, 둥근 원판 하나로 배를 덮는 것 금지.
+
+키 50픽셀에서 **「망토 = 아래로 퍼진 보라 천 + 세운 붉은 깃」「제복 = 양옆 금 견장 + 대각선 띠」**가 보이면 성공이다.
+
+### 지금 게임 코드 (지난번 결과에 클로드가 위치만 고친 것)
+
+\`\`\`js
+${modelSrc("acc8_body")}
+${modelSrc("acc8_hand")}
+${modelSrc("acc15_body")}
+\`\`\`
+
+결과: \`const MODELS = { acc8_body(b, c, K) {...}, acc8_hand(b, c, K) {...}, acc15_body(b, c, K) {...} };\`
+`;
+
 writeFileSync(new URL("docs/gemini/character-round-17.md", root), R17);
 writeFileSync(new URL("docs/gemini/character-round-18.md", root), R18);
 writeFileSync(new URL("docs/gemini/character-round-19.md", root), R19);
 writeFileSync(new URL("docs/gemini/character-round-19b.md", root), R19B);
 writeFileSync(new URL("docs/gemini/character-round-20.md", root), R20);
 writeFileSync(new URL("docs/gemini/character-round-21.md", root), R21);
+writeFileSync(new URL("docs/gemini/character-round-21b.md", root), R21B);
 console.log("docs/gemini/character-round-17.md ~ character-round-21.md");
