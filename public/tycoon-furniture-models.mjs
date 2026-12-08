@@ -607,7 +607,7 @@ export const FURNITURE_MODELS = {
     b.add("box", M, K.PALETTE.white, cx, 1.71, vz, 0.88, 0.08, 0.74);
     b.add("box", G, "#FFE8A3", cx, 1.61, vz + 0.365, 0.66, 0.09, 0.03);
     // 내부 조명 진열창 + 유리창 + 3단 음료 캔 진열
-    b.add("box", G, "#EEF8FF", cx - 0.1, 1.08, vz + 0.33, 0.54, 0.88, 0.06);
+    b.add("box", G, "#EEF8FF", cx - 0.1, 1.08, vz + 0.335, 0.54, 0.88, 0.06); // 몸통 앞면(vz+0.36)보다 5mm 앞, 선반 띠(vz+0.375)보다 뒤 — 같은 면이면 깜빡인다
     b.add("box", GL, K.PALETTE.sky, cx - 0.1, 1.08, vz + 0.38, 0.56, 0.9, 0.02);
     const rowCols = [
       ["#F4A7B9", K.PALETTE.mint, K.PALETTE.butter],
@@ -1360,7 +1360,7 @@ export const FURNITURE_MODELS = {
     b.add("box", M, "#B5A0D0", cx, 0.54, cz - 0.425, w - 0.24, 0.62, 0.025);
     const tileCols = [K.PALETTE.pink, K.PALETTE.butter, K.PALETTE.mint, K.PALETTE.sky];
     for (let i = 0; i < 4; i++) {
-      b.add("box", M, tileCols[i], cx - w / 2 + 1.3 + (i * (w - 2.6)) / 3, 0.54, cz - 0.442, 0.72, 0.46, 0.02);
+      b.add("box", M, tileCols[i], cx - w / 2 + 1.3 + (i * (w - 2.6)) / 3, 0.54, cz - 0.442 + (i % 2) * 0.006, 0.72, 0.46, 0.02); // 겹치는 타일은 앞뒤로 엇갈려 깜빡임 방지
     }
     for (let s = -1; s <= 1; s += 2) {
       b.add("box", M, K.PALETTE.cream, cx + s * 2.4, 0.52, cz + 0.425, 3.6, 0.66, 0.02);
@@ -1568,10 +1568,10 @@ export const FURNITURE_MODELS = {
       b.add("disc", M, K.PALETTE.white, cx - 0.31 + i * 0.205, 1.47, cz + 0.12, 0.075, 0.03, 0.075);
     }
     // 전면 유리문 프레임 4변 + 투명 유리판 + 세로 손잡이
-    b.add("box", M, K.PALETTE.white, cx - 0.44, 0.94, cz + 0.38, 0.06, 1.5, 0.04);
-    b.add("box", M, K.PALETTE.white, cx + 0.44, 0.94, cz + 0.38, 0.06, 1.5, 0.04);
-    b.add("box", M, K.PALETTE.white, cx, 1.68, cz + 0.38, 0.94, 0.06, 0.04);
-    b.add("box", M, K.PALETTE.white, cx, 0.2, cz + 0.38, 0.94, 0.06, 0.04);
+    b.add("box", M, K.PALETTE.white, cx - 0.44, 0.94, cz + 0.383, 0.06, 1.5, 0.04);
+    b.add("box", M, K.PALETTE.white, cx + 0.44, 0.94, cz + 0.383, 0.06, 1.5, 0.04);
+    b.add("box", M, K.PALETTE.white, cx, 1.68, cz + 0.383, 0.94, 0.06, 0.04);
+    b.add("box", M, K.PALETTE.white, cx, 0.2, cz + 0.383, 0.94, 0.06, 0.04);
     b.add("box", GL, "#E8F7FF", cx, 0.94, cz + 0.38, 0.84, 1.42, 0.025);
     b.add("pill", M, "#D8D2DC", cx - 0.43, 0.96, cz + 0.415, 0.045, 0.44, 0.045);
     // 냉장고 지붕 위 미니 음료 박스 + 병 2개
@@ -1605,7 +1605,7 @@ export const FURNITURE_MODELS = {
       : ["#F4A7B9", K.PALETTE.butter, K.PALETTE.peach, "#E8929E", K.PALETTE.mint];
     for (let i = 0; i < 5; i++) {
       const ix = cx - w / 2 + 0.24 + (i * (w - 0.48)) / 4;
-      b.add("box", P, cols[i % 5], ix, 0.29, cz + 0.05, 0.22, 0.25, 0.24);
+      b.add("box", P, cols[i % 5], ix, 0.29 + (i % 2) * 0.01, cz + 0.05 + (i % 2) * 0.01, 0.22, 0.25 + (i % 2) * 0.02, 0.24); // 겹치는 상자는 높이·앞뒤를 엇갈려 깜빡임 방지
       b.add("cyl", P, cols[(i + 1) % 5], ix, 0.69, cz + 0.06, 0.21, 0.21, 0.21);
       b.add("disc", M, K.PALETTE.white, ix, 0.805, cz + 0.06, 0.22, 0.022, 0.22);
       b.add("cyl", P, cols[(i + 2) % 5], ix, 1.13, cz + 0.05, 0.19, 0.26, 0.19);
@@ -1824,7 +1824,7 @@ export const FURNITURE_MODELS = {
     b.add("disc", M, "#E6BE68", cx, 0.065, cz, 0.26, 0.04, 0.26);
     b.add("cyl", M, K.PALETTE.woodDeep, cx, 0.49, cz, 0.13, 0.84, 0.13);
     b.add("ring", M, "#E6BE68", cx, 0.22, cz, 0.48, 0.48, 0.18, 0, Math.PI / 2, 0);
-    b.add("disc", M, "#B58A68", cx, 0.89, cz, 0.56, 0.04, 0.56);
+    b.add("disc", M, "#B58A68", cx, 0.894, cz, 0.56, 0.04, 0.56);
     b.add("disc", M, K.PALETTE.woodWarm, cx, 0.93, cz, 1.08, 0.06, 1.08);
     b.add("disc", P, K.PALETTE.cream, cx, 0.955, cz, 0.98, 0.04, 0.98);
     // 상판 소품 (중앙 냅킨/미니 화병 · 좌측 음료컵 · 우측 디저트 접시)
@@ -3080,7 +3080,7 @@ export const FURNITURE_MODELS = {
     b.add("star", G, "#FFE58F", ax - 0.08, 1.04, cz + 0.258, 0.11, 0.11, 0.02, 0, -0.14, 0);
     b.add("box", G, K.PALETTE.leafDeep, ax, 0.93, cz + 0.268, 0.32, 0.045, 0.015, 0, -0.14, 0);
     b.add("heart", G, "#F296A6", ax + 0.11, 1.09, cz + 0.255, 0.08, 0.08, 0.02, 0, -0.14, 0);
-    b.add("box", M, "#6FAFD0", ax, 0.68, cz + 0.24, 0.56, 0.08, 0.22);
+    b.add("box", M, "#6FAFD0", ax, 0.68, cz + 0.24, 0.57, 0.08, 0.22);
     b.add("cyl", M, K.PALETTE.white, ax - 0.13, 0.76, cz + 0.27, 0.024, 0.09, 0.024);
     b.add("ball", P, "#F296A6", ax - 0.13, 0.81, cz + 0.27, 0.08, 0.08, 0.08);
     b.add("dome", M, K.PALETTE.butter, ax + 0.06, 0.72, cz + 0.28, 0.07, 0.035, 0.07);
