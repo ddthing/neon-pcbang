@@ -250,6 +250,17 @@ function invalidateGateCache(db: DB, tokenHash?: string) {
   else staticSessionCache.delete(db);
 }
 
+// 게임 파일 요청은 새로고침마다 수십 개가 한꺼번에 온다. D1 이 잠깐 실패하면 그중 하나가 503 이 되어
+// 화면 전체가 안 켜졌으므로(12-08 제보) 읽기 한 번은 잠깐 쉬고 다시 해 본다.
+async function retryOnce<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch {
+    await new Promise((r) => setTimeout(r, 150));
+    return fn();
+  }
+}
+
 function isCacheableStaticAsset(method: string, path: string) {
   if (method !== "GET" && method !== "HEAD") return false;
   if (path.startsWith("/api/") || path === "/world.js") return false;
@@ -883,13 +894,13 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
     if (cacheableStatic && !isAuthRoute) {
       const now = Date.now();
       const cachedMode = getCachedAccessMode(db, now);
-      const mode = cachedMode ?? await accessMode(db);
+      const mode = cachedMode ?? await retryOnce(() => accessMode(db));
       if (mode === "public") return null;
       const token = getCookie(request);
       if (!/^[ua]_[a-f0-9]{64}$/.test(token)) return go("/invite");
       const tokenHash = await digest(token);
       if (hasCachedStaticSession(db, tokenHash, now)) return null;
-      const session = await currentSession(db, request, { token, hash: tokenHash });
+      const session = await retryOnce(() => currentSession(db, request, { token, hash: tokenHash }));
       return session ? null : go("/invite");
     }
 

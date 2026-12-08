@@ -737,3 +737,18 @@ test("notification tokens are sealed in the DB when the vault key exists, and st
   });
   assert.ok(noKey.every((c) => !c.auth && !c.url.includes("api.telegram.org")));
 });
+
+test("건의 알림 제목은 RFC 2047 base64 라 Workers 헤더(ASCII)로 보낼 수 있다", async () => {
+  const calls = [];
+  const db = makeSqliteDb();
+  await ensureFeedbackTable(db);
+  await sendFeedbackArrivalNotifications(db, {}, {
+    title: "별빛 PC방 · 건의",
+    message: "첫 줄\n둘째 줄",
+    fetchImpl: async (url, init) => { calls.push(init); return new Response("{}", { status: 200 }); },
+  });
+  const t = calls[0].headers.Title;
+  assert.match(t, /^[\x20-\x7e]+$/);
+  assert.equal(Buffer.from(t.slice(10, -2), "base64").toString("utf8"), "별빛 PC방 · 건의");
+  assert.equal(calls[0].body, "첫 줄\n둘째 줄");
+});
