@@ -3916,6 +3916,8 @@ function initTycoonV2() {
     renderBuildBar();
   }
 
+  /** 가게 › 데코 세부: all / rug / prop / rank */
+  let decorSub = "all";
   /** 경영 시트 소분류: today / trend / grow / ops */
   let statsView = "today";
   /** 매점 시트: 「판매 중」 / 「개발 가능」 */
@@ -4162,15 +4164,46 @@ function initTycoonV2() {
       }
       const fHeadText = fHead.textContent;
       const fEmpty = mk("p", "tv2-search-empty", "");
+      // 데코 안 세부 칩: 러그 · 소품 · 등급 세트 (사용자 12-08 데코 31개가 한 줄로 길다)
+      const decorKind = (def) => (def.reqRankTier != null ? "rank" : def.category === "rug" && def.id !== "garland_set" ? "rug" : "prop");
+      const decorChips = mk("div", "tv2-chips tv2-decor-sub");
+      decorChips.setAttribute("role", "group");
+      decorChips.setAttribute("aria-label", "데코 세부 분류");
+      const decorDefs = furnCards.filter((x) => furnitureCategory(x.def) === "decor");
+      for (const [id, label] of [["all", "전체"], ["rug", "러그"], ["prop", "소품"], ["rank", "등급 세트"]]) {
+        const n = id === "all" ? decorDefs.length : decorDefs.filter((x) => decorKind(x.def) === id).length;
+        const c = mkBtn("", "tv2-chip", () => { decorSub = id; filterFurn(); });
+        c.dataset.sub = id;
+        c.append(mk("span", null, label), mk("small", "tv2-cat-count", String(n)));
+        decorChips.append(c);
+      }
       const buildOther = document.createElement("div");
       buildOther.className = "tv2-contents";
       // 검색 중엔 가구 결과만 (구역·설비·마감재 칸은 잠깐 접는다). 핀 꽂은 가구는 늘 맨 앞
       function filterFurn() {
         const q = itemQuery.furn;
         const order = searchItems(furnCards, q, { nameOf: (x) => x.def.name, tagsOf: (x) => furnTags(x.def), isPinned: (x) => itemPins.furn.includes(x.def.id) });
-        const shown = new Set(q ? order : order.filter((x) => furnitureCategory(x.def) === shopCategory));
+        const inDecor = !q && shopCategory === "decor";
+        const shown = new Set(q ? order : order.filter((x) => furnitureCategory(x.def) === shopCategory && (!inDecor || decorSub === "all" || decorKind(x.def) === decorSub)));
         for (const x of order) fGrid.append(x.el);
         for (const x of furnCards) { x.el.hidden = !shown.has(x); if (!shown.has(x)) fGrid.append(x.el); }
+        decorChips.hidden = !inDecor;
+        for (const c of decorChips.children) c.setAttribute("aria-pressed", String(c.dataset.sub === decorSub));
+        // 등급 세트는 세트마다 제목 줄 (세트 이름 · 여는 등급 · 잠김)
+        fGrid.querySelectorAll(".tv2-set-head").forEach((h) => h.remove());
+        if (inDecor) {
+          let lastTier = null;
+          for (const x of order) {
+            if (!shown.has(x) || x.def.reqRankTier == null || x.def.reqRankTier === lastTier) continue;
+            lastTier = x.def.reqRankTier;
+            const rk = SHOP_RANKS.find((r) => r.tier === lastTier);
+            const locked = !isFurnitureUnlocked(state, x.def);
+            const h = mk("div", "tv2-set-head" + (locked ? " is-locked" : ""));
+            if (locked) h.append(iconEl("lock", 1));
+            h.append(mk("strong", null, x.def.stats?.[0] || "등급 세트"), mk("span", "tv2-tag", `「${rk?.name || "상위"}」${locked ? "에서 열려요" : " 등급"}`));
+            x.el.before(h);
+          }
+        }
         buildOther.hidden = Boolean(q);
         // 검색은 분류와 상관없이 전체에서 찾는다 (분류 탭 줄은 검색칸으로 바뀐다)
         fHead.hidden = fGrid.hidden = !q && (shopCategory === "zone" || shopCategory === "finish");
@@ -4341,7 +4374,7 @@ function initTycoonV2() {
       // 돋보기 단추는 제목줄 도구 칸에, 검색칸은 분류 탭 줄 자리에 열린다
       const furnSearch = itemSearchBox("furn", filterFurn, "가구 이름·초성(ㅅㅍ)·용도", sheetChips);
       sheetTools?.append(furnSearch.toggle, decoBtn);
-      body.append(...(ADS_ENABLED ? [topBuildRow] : []), sheetChips, buildOther);
+      body.append(...(ADS_ENABLED ? [topBuildRow] : []), sheetChips, decorChips, buildOther);
       if (shopCategory === "zone") {
         buildOther.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
         renderNoisePanel(buildOther);
