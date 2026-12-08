@@ -66,7 +66,7 @@ test("Item 4: garment shell, street silhouettes, signs, locked zones, props and 
   const shellGeo = src.slice(src.indexOf("function createOutfitShellGeometry"), src.indexOf("function createOutfitShellGeometry") + 600);
   assert.match(shellGeo, /geo\.rotateY\(Math\.PI\)/);
   assert.match(src, /outfitShell: createOutfitShellGeometry\(12\)/);
-  assert.match(fnBody("addCharacter"), /b\.add\("outfitShell", `body_p\$\{pat\}`, look\.outfit/);
+  assert.match(fnBody("addCharacter"), /b\.add\("outfitShell", `shell_p\$\{pat\}`, look\.outfit/);
   assert.match(fnBody("outfitDetailParts"), /const fz = 0\.33 \* sb\.sz;/);
 
   const shop = fnBody("streetShop");
