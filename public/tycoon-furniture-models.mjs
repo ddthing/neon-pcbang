@@ -1,7 +1,7 @@
 // 기본 가구 3D 모델 (품질 업그레이드판). 웹 제미나이가 docs/gemini/furniture-brief.md 규칙으로 만들고
 // 작업대(scripts/workbench)에서 사용자가 확인한 모델이다. 렌더러 furnitureModel()이 여기 있는 id를 먼저 그린다.
 // 시그니처: (b, cx, cz, w, d, M, P, K, season) — b.add로만 그리고, K = 렌더러 FURNITURE_KIT(PALETTE·boxAt·softShadow·plant).
-// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표).
+// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표) · 10차: 등급 가구(전국구).
 
 export const FURNITURE_MODELS = {
   bear_rug(b, cx, cz, w, d, M, P, K, season) {
@@ -2608,5 +2608,174 @@ export const FURNITURE_MODELS = {
     b.add("ball", G, "#FFF4C8", cx + 0.2, 1.0, cz + 0.085, 0.05, 0.05, 0.04);
     b.add("disc", M, "#E8BC5D", cx, 2.08, cz - 0.06, 0.16, 0.04, 0.16);
     b.add("star", G, K.PALETTE.butter, cx, 2.22, cz - 0.06, 0.28, 0.28, 0.09);
+  },
+
+  // ── 10차(2026-12-08): 등급 가구 — 전국구 4종 (로열 소파 지붕 링·별은 돔 꼭대기 2.03에 맞춰 내림) ──
+  rk_national_fountain(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 1.9, 1.9);
+    // 1단 대리석 원형 수조 + 골드 림 + 빛나는 하늘빛 물판
+    b.add("disc", M, "#E6DDD5", cx, 0.05, cz, 1.8, 0.1, 1.8);
+    b.add("disc", M, K.PALETTE.cream, cx, 0.2, cz, 1.7, 0.24, 1.7);
+    b.add("ring", M, "#E8BC5D", cx, 0.33, cz, 1.72, 1.72, 0.24, 0, Math.PI / 2, 0);
+    b.add("disc", G, "#BDE7FA", cx, 0.335, cz, 1.5, 0.03, 1.5);
+    // 수조 테두리 4방향 골드 구 장식 + 물 위 연잎과 연꽃 2송이
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      b.add("ball", M, "#E8BC5D", cx + Math.cos(a) * 0.84, 0.4, cz + Math.sin(a) * 0.84, 0.13, 0.13, 0.13);
+    }
+    for (let s = -1; s <= 1; s += 2) {
+      b.add("disc", P, K.PALETTE.leaf, cx + s * 0.48, 0.36, cz + s * 0.36, 0.26, 0.02, 0.26);
+      b.add("dome", P, K.PALETTE.pink, cx + s * 0.48, 0.37, cz + s * 0.36, 0.14, 0.09, 0.14);
+    }
+    // 중앙 대리석 기둥 + 2단 수조 + 골드 테두리 + 윗물판
+    b.add("cyl", M, K.PALETTE.cream, cx, 0.64, cz, 0.36, 0.62, 0.36);
+    b.add("ring", M, "#E8BC5D", cx, 0.64, cz, 0.42, 0.42, 0.18, 0, Math.PI / 2, 0);
+    b.add("disc", M, K.PALETTE.white, cx, 0.94, cz, 0.96, 0.15, 0.96);
+    b.add("ring", M, "#E8BC5D", cx, 1.01, cz, 0.98, 0.98, 0.18, 0, Math.PI / 2, 0);
+    b.add("disc", G, "#D4F2FF", cx, 1.02, cz, 0.82, 0.03, 0.82);
+    // 4줄기 곡선 폭포 물줄기 + 물보라 + 물결 파문
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + 0.35;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      b.add("arch", GL, "#9CE0FA", cx + ca * 0.48, 0.72, cz + sa * 0.48, 0.36, 0.52, 0.2, -a, 0, 0);
+      b.add("ball", G, "#E3F8FF", cx + ca * 0.58, 0.4, cz + sa * 0.58, 0.16, 0.12, 0.16);
+      b.add("ring", G, "#DFF6FF", cx + ca * 0.58, 0.355, cz + sa * 0.58, 0.28, 0.28, 0.12, 0, Math.PI / 2, 0);
+    }
+    // 꼭대기 골드 첨탑 + 연꽃 받침 + 후광 링 + 대형 황금 별
+    b.add("cyl", M, "#E8BC5D", cx, 1.2, cz, 0.14, 0.36, 0.14);
+    b.add("cone", M, K.PALETTE.butter, cx, 1.38, cz, 0.3, 0.16, 0.3, 0, Math.PI, 0);
+    b.add("ring", G, "#FFF3C4", cx, 1.62, cz, 0.56, 0.56, 0.14);
+    b.add("star", G, K.PALETTE.butter, cx, 1.62, cz, 0.46, 0.46, 0.14);
+    b.add("ball", G, "#FFF8DC", cx - 0.3, 1.72, cz + 0.08, 0.07, 0.07, 0.07);
+    b.add("ball", G, "#FFF8DC", cx + 0.3, 1.54, cz - 0.08, 0.065, 0.065, 0.065);
+  },
+
+  rk_national_stage_arch(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 2.86, 0.92);
+    // 로열 레드카펫 러너 + 골드 테두리 + 앞뒤 골드 프린지
+    b.add("box", P, "#C96D80", cx, 0.015, cz, 2.14, 0.03, 0.82);
+    b.add("box", P, K.PALETTE.butter, cx, 0.026, cz, 1.96, 0.025, 0.72);
+    b.add("box", P, "#E7A0AC", cx, 0.036, cz, 1.84, 0.022, 0.64);
+    b.add("box", M, "#E8BC5D", cx, 0.016, cz - 0.42, 2.08, 0.022, 0.04);
+    b.add("box", M, "#E8BC5D", cx, 0.016, cz + 0.42, 2.08, 0.022, 0.04);
+    // 좌우 아이보리·골드 대형 기둥 + 바닥 업라이트 + VIP 스탠션
+    for (let s = -1; s <= 1; s += 2) {
+      const sx = cx + s * 1.14;
+      b.add("box", M, K.PALETTE.plum, sx, 0.05, cz, 0.46, 0.1, 0.46);
+      b.add("box", M, K.PALETTE.cream, sx, 0.16, cz, 0.4, 0.14, 0.4);
+      b.add("cyl6", M, K.PALETTE.white, sx, 0.9, cz, 0.34, 1.36, 0.34);
+      b.add("box", M, "#E8BC5D", sx, 0.9, cz + 0.165, 0.08, 1.24, 0.03);
+      b.add("box", M, "#E8BC5D", sx, 1.6, cz, 0.42, 0.1, 0.42);
+      b.add("box", M, K.PALETTE.butter, sx, 1.67, cz, 0.36, 0.05, 0.36);
+      b.add("cyl", M, K.PALETTE.plum, cx + s * 0.8, 0.06, cz + 0.28, 0.12, 0.09, 0.12, 0, -0.4, 0);
+      b.add("ball", G, "#FFF3C4", cx + s * 0.8, 0.1, cz + 0.26, 0.09, 0.08, 0.09);
+      b.add("cyl", M, "#E8BC5D", cx + s * 0.84, 0.34, cz - 0.28, 0.055, 0.64, 0.055);
+      b.add("ball", M, K.PALETTE.butter, cx + s * 0.84, 0.68, cz - 0.28, 0.11, 0.11, 0.11);
+    }
+    // 3중 웅장한 아치 (로열 라벤더 · 골드 몰딩 · 빛나는 내부 라인) + 드리워진 페넌트
+    b.add("arch", P, "#A58FCC", cx, 1.62, cz, 2.36, 1.44, 1.35);
+    b.add("arch", M, "#E8BC5D", cx, 1.62, cz + 0.05, 2.26, 1.38, 0.72);
+    b.add("arch", G, "#FFF3CF", cx, 1.62, cz + 0.08, 2.12, 1.28, 0.36);
+    b.add("cone", P, K.PALETTE.lavender, cx - 0.92, 1.44, cz + 0.12, 0.22, 0.34, 0.04, 0, Math.PI, 0);
+    b.add("cone", P, K.PALETTE.lavender, cx + 0.92, 1.44, cz + 0.12, 0.22, 0.34, 0.04, 0, Math.PI, 0);
+    // 5개의 빛나는 챔피언 별 문장 + 중앙 골드 후광 링
+    b.add("ring", M, "#E8BC5D", cx, 2.3, cz + 0.12, 0.52, 0.52, 0.14);
+    for (let i = -2; i <= 2; i++) {
+      const a = (i / 2) * 0.64;
+      const bx = cx + Math.sin(a) * 1.1;
+      const by = 1.64 + Math.cos(a) * 0.66;
+      const sc = i === 0 ? 0.42 : 0.24;
+      b.add("star", G, K.PALETTE.butter, bx, by, cz + 0.14, sc, sc, 0.11);
+    }
+  },
+
+  rk_national_holo_monolith(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 1.82, 0.86);
+    // 다단 플래그십 베이스 + 홀로그램 투사 렌즈 + 전면 발광 바
+    b.add("box", M, K.PALETTE.ink, cx, 0.05, cz, 1.68, 0.1, 0.76);
+    b.add("box", M, K.PALETTE.plum, cx, 0.18, cz, 1.58, 0.16, 0.68);
+    b.add("box", M, "#E8BC5D", cx, 0.28, cz, 1.48, 0.05, 0.62);
+    b.add("box", M, K.PALETTE.cream, cx, 0.38, cz, 1.4, 0.16, 0.56);
+    b.add("disc", G, "#AEEBFF", cx, 0.47, cz, 0.72, 0.025, 0.34);
+    b.add("pill", G, K.PALETTE.sky, cx - 0.34, 0.28, cz + 0.33, 0.03, 0.54, 0.03, 0, 0, Math.PI / 2);
+    b.add("pill", G, K.PALETTE.butter, cx + 0.34, 0.28, cz + 0.33, 0.03, 0.54, 0.03, 0, 0, Math.PI / 2);
+    // 양옆 크리스탈 유리 + 골드 지지 핀 기둥
+    for (let s = -1; s <= 1; s += 2) {
+      const sx = cx + s * 0.68;
+      b.add("box", GL, "#DFF3FB", sx, 1.08, cz, 0.12, 1.24, 0.3);
+      b.add("cyl6", M, "#E8BC5D", sx, 1.1, cz, 0.09, 1.28, 0.09);
+      b.add("ball", G, "#FFF3C4", sx, 1.78, cz, 0.12, 0.12, 0.12);
+    }
+    // 공중에 뜬 홀로그램 스크린 + 상하 스캔라인 테두리
+    b.add("box", GL, "#DFF6FF", cx, 1.16, cz, 1.22, 0.88, 0.06);
+    b.add("pill", G, "#9CE6FF", cx, 1.6, cz, 0.035, 1.22, 0.035, 0, 0, Math.PI / 2);
+    b.add("pill", G, "#9CE6FF", cx, 0.72, cz, 0.035, 1.22, 0.035, 0, 0, Math.PI / 2);
+    // 실시간 랭킹 막대 3단 + 순위 아이콘 3종 + 우측 하단 이퀄라이저 4개
+    b.add("star", G, "#FFE58F", cx - 0.46, 1.4, cz + 0.04, 0.14, 0.14, 0.03);
+    b.add("box", G, K.PALETTE.butter, cx + 0.04, 1.4, cz + 0.04, 0.78, 0.13, 0.025);
+    b.add("heart", G, K.PALETTE.pink, cx - 0.46, 1.18, cz + 0.04, 0.13, 0.13, 0.03);
+    b.add("box", G, K.PALETTE.pink, cx - 0.04, 1.18, cz + 0.04, 0.62, 0.11, 0.025);
+    b.add("disc", G, K.PALETTE.mint, cx - 0.46, 0.96, cz + 0.04, 0.12, 0.03, 0.12, 0, Math.PI / 2, 0);
+    b.add("box", G, K.PALETTE.mint, cx - 0.12, 0.96, cz + 0.04, 0.46, 0.11, 0.025);
+    const eqH = [0.12, 0.2, 0.15, 0.24];
+    for (let i = 0; i < 4; i++) {
+      b.add("pill", G, K.PALETTE.sky, cx + 0.22 + i * 0.09, 0.82 + eqH[i] * 0.5, cz + 0.04, 0.035, eqH[i], 0.03);
+    }
+    // 상단 부유 홀로그램 궤도 링 2개 + 대형 별 + 부유 데이터 오브 2개
+    b.add("ring", G, "#FFE58F", cx, 1.94, cz, 0.62, 0.62, 0.14, 0.3, 1.1, 0);
+    b.add("ring", G, "#AEEBFF", cx, 1.94, cz, 0.54, 0.54, 0.12, -0.4, 1.2, 0);
+    b.add("star", G, K.PALETTE.butter, cx, 1.94, cz, 0.4, 0.4, 0.12);
+    b.add("ball", G, "#C8F0FF", cx - 0.36, 1.88, cz + 0.08, 0.075, 0.075, 0.075);
+    b.add("ball", G, "#C8F0FF", cx + 0.36, 2.0, cz - 0.06, 0.075, 0.075, 0.075);
+  },
+
+  rk_national_royal_lounge(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 1.88, 1.84);
+    // 로열 원형 러그 + 골드 테두리
+    b.add("disc", P, K.PALETTE.cream, cx, 0.015, cz, 1.84, 0.025, 1.8);
+    b.add("ring", M, "#E8BC5D", cx, 0.025, cz, 1.82, 1.78, 0.12, 0, Math.PI / 2, 0);
+    // 4주식 샴페인 골드 캐노피 기둥 + 묶인 쉬폰 커튼 4장 + 골드 커튼 끈
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        const px = cx + sx * 0.7;
+        const pz = cz + sz * 0.64;
+        b.add("cyl", M, "#E8BC5D", px, 0.08, pz, 0.13, 0.14, 0.13);
+        b.add("cyl", M, "#E8BC5D", px, 0.98, pz, 0.08, 1.76, 0.08);
+        b.add("ball", M, K.PALETTE.butter, px, 1.9, pz, 0.13, 0.13, 0.13);
+        b.add("pill", P, K.PALETTE.white, px - sx * 0.05, 1.24, pz - sz * 0.04, 0.14, 1.06, 0.14);
+        b.add("ring", M, "#E8BC5D", px - sx * 0.05, 0.96, pz - sz * 0.04, 0.16, 0.16, 0.16, 0, Math.PI / 2, 0);
+      }
+    }
+    // 2단 로즈 벨벳 데이베드 + 크림 매트리스 + 2단 등받이
+    b.add("box", P, "#E295B4", cx, 0.2, cz, 1.54, 0.14, 1.42);
+    b.add("box", P, K.PALETTE.pink, cx, 0.34, cz, 1.52, 0.2, 1.4);
+    b.add("box", P, K.PALETTE.cream, cx, 0.48, cz, 1.38, 0.12, 1.26);
+    b.add("dome", P, K.PALETTE.white, cx, 0.53, cz + 0.02, 1.28, 0.07, 1.16);
+    b.add("box", P, K.PALETTE.pink, cx, 0.74, cz - 0.56, 1.42, 0.42, 0.16);
+    b.add("box", P, K.PALETTE.white, cx, 0.74, cz - 0.46, 1.28, 0.3, 0.07);
+    b.add("pill", P, K.PALETTE.pink, cx, 0.96, cz - 0.56, 0.16, 1.42, 0.16, 0, 0, Math.PI / 2);
+    // VIP 포인트 쿠션 (하트 · 별 · 양옆 라벤더 볼스터) + 앞쪽 민트 담요 + 샴페인 트레이
+    b.add("heart", P, "#E295B4", cx - 0.32, 0.7, cz - 0.3, 0.36, 0.36, 0.14, 0.15, -0.2, 0);
+    b.add("star", P, K.PALETTE.butter, cx + 0.32, 0.7, cz - 0.3, 0.36, 0.36, 0.14, -0.15, -0.2, 0);
+    b.add("pill", P, K.PALETTE.lavender, cx - 0.56, 0.62, cz - 0.04, 0.16, 0.44, 0.16, 0, Math.PI / 2, 0);
+    b.add("pill", P, K.PALETTE.lavender, cx + 0.56, 0.62, cz - 0.04, 0.16, 0.44, 0.16, 0, Math.PI / 2, 0);
+    b.add("box", P, K.PALETTE.mint, cx + 0.38, 0.56, cz + 0.38, 0.52, 0.04, 0.48);
+    b.add("box", P, "#84BA9F", cx + 0.38, 0.4, cz + 0.64, 0.52, 0.3, 0.04);
+    b.add("disc", M, "#E8BC5D", cx - 0.36, 0.565, cz + 0.36, 0.3, 0.025, 0.3);
+    b.add("cyl", GL, "#DFF3FB", cx - 0.36, 0.66, cz + 0.36, 0.09, 0.16, 0.09);
+    // 상단 골드 캐노피 프레임 + 라벤더 돔 천막 + 내부 무드 샹들리에 + 꼭대기 왕관 별
+    b.add("box", M, "#E8BC5D", cx, 1.82, cz, 1.54, 0.09, 1.42);
+    b.add("dome", P, K.PALETTE.lavender, cx, 1.86, cz, 1.52, 0.34, 1.4);
+    b.add("ring", M, "#E8BC5D", cx, 2.04, cz, 0.52, 0.52, 0.16, 0, Math.PI / 2, 0);
+    b.add("star", G, "#FFE58F", cx, 2.17, cz, 0.28, 0.28, 0.09);
+    b.add("ball", G, "#FFF4C8", cx, 1.72, cz, 0.18, 0.16, 0.18);
   },
 };
