@@ -655,15 +655,21 @@ export const CHARACTER_MODELS = {
     b.add("ball", "plush", "#DCD6E6", hx, hy + 0.44, hz + 0.11, 0.34, 0.34, 0.34);
     b.add("star", "glow", K.PALETTE.butter, hx + 0.12, hy + 0.54, hz + 0.22, 0.18, 0.18, 0.1, 0, 0, -0.25);
   },
-  // 8. 뱀파이어 망토·호박 (몸 3 + 왼손 2 = 5부품)
+  // 8. 뱀파이어 망토·호박 (21-2차 다시, 몸 4 + 왼손 2 = 6부품)
   acc8_body(b, c, K) {
-    const { sb, bodyY, fz } = c;
-    // 검수: 등 뒤로 0.2 떨어진 납작한 원판이라 옆에서 판처럼 튀어나와 등에 반쯤 묻고 길게
-    b.add("ball", "plush", "#4A3E59", 0, bodyY + 0.01 * sb.sy, -fz + 0.02, 0.9 * sb.sx, 0.66 * sb.sy, 0.3);
-    for (const s of [-1, 1]) {
-      b.add("earCat", "plush", "#9C4257", s * 0.34 * sb.sx, bodyY + 0.34 * sb.sy, -0.04, 0.36, 0.44, 0.12, -s * 0.35, -0.2, -s * 0.42);
-    }
+    const { sb, bodyY, fz, sitting } = c;
+    const capeH = (sitting ? 0.4 : 0.52) * sb.sy;
+    const capeY = bodyY + (sitting ? 0.06 : 0) * sb.sy;
+    // 어깨를 감싸는 상단 망토 + 아래로 넓게 퍼지는 종 모양 치마(발 위에서 종료)
+    b.add("ball", "plush", "#4A3E59", 0, bodyY + 0.14 * sb.sy, -fz + 0.04, 0.74 * sb.sx, 0.28 * sb.sy, 0.3);
+    b.add("cone", "plush", "#4A3E59", 0, capeY, -fz + 0.01, 0.98 * sb.sx, capeH, 0.34, 0, 0.12, 0);
+    // 목 뒤에서 머리 아래까지 크게 펼쳐지는 붉은 세운 깃 (거꾸로 세운 cone)
+    // 검수: 깃이 머리 높이에 있어 뒷머리를 붉은 초승달처럼 가로질러 목 높이로 내리고 뒤로 눕힘
+    b.add("cone", "plush", "#9C4257", 0, bodyY + 0.25 * sb.sy, -fz - 0.06, 0.94 * sb.sx, 0.28 * sb.sy, 0.24, 0, -0.35, Math.PI);
+    // 목 앞 금색 망토 잠금 장식
+    b.add("ball", "plush", "#E6C265", 0, bodyY + 0.21 * sb.sy, fz + 0.01, 0.16, 0.16, 0.12);
   },
+
   acc8_hand(b, c, K) {
     if (c.side >= 0) return;
     const { hx, hy, hz } = c;
@@ -723,14 +729,15 @@ export const CHARACTER_MODELS = {
       b.add("earCat", "plush", visorCol, s * 0.36, c.y(1.58), 0.12, 0.32, 0.34, 0.16, 0, 0, -s * 0.32);
     }
   },
-  // 15. VIP 사장님 제복 (5부품)
+  // 15. VIP 사장님 제복 (21-2차 다시, 6부품) — 좌우 여민 재킷 + 바깥으로 튀어나온 금 견장 + 대각선 띠
   acc15_body(b, c, K) {
     const { sb, bodyY, fz } = c;
-    b.add("ball", "plush", "#4A3E59", 0, bodyY + 0.01 * sb.sy, fz - 0.04, 0.56 * sb.sx, 0.62 * sb.sy, 0.16, 0, -0.1, 0); // 검수: 둥근 원판 → 세로로 길고 몸에 묻히게
     for (const s of [-1, 1]) {
-      b.add("pill", "plush", "#E6C265", s * 0.28 * sb.sx, bodyY + 0.23 * sb.sy, 0.02, 0.13, 0.22 * sb.sx, 0.13, 0, 0, s * 1.15);
+      b.add("ball", "plush", "#4A3E59", s * 0.17 * sb.sx, bodyY + 0.01 * sb.sy, fz - 0.06, 0.26 * sb.sx, 0.56 * sb.sy, 0.16, s * 0.28, -0.08, 0);
+      b.add("pill", "plush", "#E6C265", s * 0.34 * sb.sx, bodyY + 0.19 * sb.sy, 0.04, 0.15, 0.26 * sb.sx, 0.16, 0, 0, s * 1.45);
     }
-    b.add("pill", "plush", "#DB7A8C", 0.02 * sb.sx, bodyY + 0.03 * sb.sy, fz + 0.04, 0.13, 0.54 * sb.sy, 0.1, 0, -0.1, 0.48);
-    b.add("star", "plush", K.PALETTE.butter, -0.12 * sb.sx, bodyY + 0.1 * sb.sy, fz + 0.06, 0.16, 0.16, 0.1);
+    b.add("pill", "plush", "#DB7A8C", 0.01 * sb.sx, bodyY + 0.02 * sb.sy, fz + 0.03, 0.14, 0.56 * sb.sy, 0.11, 0, -0.12, 0.52);
+    b.add("star", "plush", K.PALETTE.butter, -0.15 * sb.sx, bodyY + 0.08 * sb.sy, fz + 0.05, 0.17, 0.17, 0.1);
   },
+
 };
