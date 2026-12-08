@@ -3916,6 +3916,8 @@ function initTycoonV2() {
     renderBuildBar();
   }
 
+  /** 경영 시트 소분류: today / trend / grow / ops */
+  let statsView = "today";
   /** 매점 시트: 「판매 중」 / 「개발 가능」 */
   let menuView = "sell";
   /** 인테리어 안 「바닥 · 벽지 · 조명」 중 지금 보는 것 (세 목록을 한 줄로 쌓지 않는다) */
@@ -4583,7 +4585,7 @@ function initTycoonV2() {
     } else if (activeTab === "wardrobe") {
       renderDressroomTab(title, body);
     } else if (activeTab === "stats" || activeTab === "board") {
-      title.textContent = activeTab === "board" ? "게시판 · 이웃 · 명예의 전당" : "가게 · 경영 통계 · 손익";
+      title.textContent = activeTab === "board" ? "게시판 · 이웃 · 명예의 전당" : "가게 경영";
       const grid = document.createElement("div");
       grid.className = "tv2-ledger-grid";
       const unlockedSeatsCount = ZONES.filter((z) => state.unlockedZones.includes(z.id)).reduce((a, z) => a + activeZoneSeats(state, z).length, 0);
@@ -4780,18 +4782,33 @@ function initTycoonV2() {
         rBox.append(mk("p", null, seasonMode ? "이번 시즌 기록이 아직 없어요. 영업을 정산하면 순위에 올라가요." : "영업을 정산하면 랭킹에 자동으로 올라가요. 경제 개편 뒤 매출로 세요."));
       }
 
-      renderBriefing(body);
-      renderPlayingCard(body);
-      renderShopRankCard(body);
-      renderDexCard(body);
-      renderScenarioCard(body);
-      renderMarketingOps(body);
-      renderPricingOps(body);
-      renderRivalCard(body);
-      renderTaxCard(body);
-      body.append(mk("h3", "tv2-section-title", "오늘의 장부"), grid);
-      renderTrendChart(body);
-      body.append(histTitle, histBox, actionRow, loanInfo);
+      // 경영 탭 소분류 (사용자 12-08 「분류·필터링」): 브리핑·등급·도감·마케팅·세금·장부·추이가 한 장에 쌓여 폰에서 길었다
+      // → 오늘 / 추이 / 성장 / 운영 네 칸 중 하나만 그린다. 각 render 함수는 받은 칸에 붙인다
+      const statSecs = { today: mk("div", "tv2-contents"), trend: mk("div", "tv2-contents"), grow: mk("div", "tv2-contents"), ops: mk("div", "tv2-contents") };
+      {
+        const body = statSecs.today;
+        renderBriefing(body);
+        renderPlayingCard(body);
+        body.append(mk("h3", "tv2-section-title", "오늘의 장부"), grid, actionRow, loanInfo);
+      }
+      {
+        const body = statSecs.grow;
+        renderShopRankCard(body);
+        renderDexCard(body);
+        renderScenarioCard(body);
+      }
+      {
+        const body = statSecs.ops;
+        renderMarketingOps(body);
+        renderPricingOps(body);
+        renderRivalCard(body);
+        renderTaxCard(body);
+      }
+      {
+        const body = statSecs.trend;
+        renderTrendChart(body);
+        body.append(histTitle, histBox);
+      }
       // ── 1단계 비동기 소셜: 동네 PC방 놀러가기 ──
       const vTitle = document.createElement("h3");
       vTitle.className = "tv2-section-title";
@@ -5160,7 +5177,20 @@ function initTycoonV2() {
 
       // 게시판 탭은 이웃 방문·방명록·명예의 전당만, 경영 탭은 장부·추이·운영만 (하단 5탭 재편)
       if (activeTab === "board") body.replaceChildren(vTitle, vWrap, rTitle, rBox);
-      else body.append(...(legacyBox ? [legacyBox] : []), sTitle, sRow);
+      else {
+        if (legacyBox) statSecs.grow.append(legacyBox);
+        statSecs.ops.append(sTitle, sRow);
+        const seg = mk("div", "tv2-seg tv2-stats-seg");
+        seg.setAttribute("role", "tablist");
+        for (const [id, name, icon] of [["today", "오늘", "stats"], ["trend", "추이", "gold"], ["grow", "성장", "crown"], ["ops", "운영", "gear"]]) {
+          const b = mkBtn("", id === statsView ? "is-on" : "", () => { if (id !== statsView) { statsView = id; renderSheet(); } });
+          b.setAttribute("role", "tab");
+          b.setAttribute("aria-selected", String(id === statsView));
+          setIconLabel(b, icon, name);
+          seg.append(b);
+        }
+        body.append(seg, statSecs[statsView] || statSecs.today);
+      }
       if (activeTab === "board") {
         body.append(buildFeedbackEntryCard("board"));
       }
@@ -5457,7 +5487,7 @@ function initTycoonV2() {
     }
     renderSubtabs(body);
     // 보는 화면(탭·필터)이 바뀌었을 때만 내용이 살짝 올라오며 바뀐다. 구매 등으로 같은 화면을 다시 그릴 때는 그대로 둔다
-    const viewKey = [activeTab, buildCategory, shopCategory, interiorPart, menuView, achvFilter, dressroomCat, interiorArea].join("|");
+    const viewKey = [activeTab, buildCategory, shopCategory, interiorPart, menuView, statsView, achvFilter, dressroomCat, interiorArea].join("|");
     if (viewKey !== lastSheetView) {
       body.classList.remove("is-swap");
       void body.offsetWidth;

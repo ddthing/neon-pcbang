@@ -4285,3 +4285,10 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 .tv2-achv-filter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding-top: 7px; }
 .tv2-achv-filter .tv2-chip { position: relative; justify-content: center; padding-inline: 4px; overflow: visible; white-space: nowrap; }
 .tv2-achv-filter .tv2-cat-count { position: absolute; top: -7px; right: -3px; padding: 0 4px; line-height: 15px; font-size: 9.5px; border: 1.5px solid #fffdf9; }
+/* 2단 탭(경영 오늘·추이·성장·운영, 매점 판매 중·개발 가능, 인테리어 바닥·벽지·조명)은 위 알약 탭(배치·경영)보다 한 단계 가볍게: 밑줄 탭 */
+.tv2-seg { gap: 0; padding: 0; border-radius: 0; background: transparent; border-bottom: 1px solid var(--hud-border-strong); }
+.tv2-seg .tv2-btn { min-height: 38px; border: 0; border-radius: 0; background: transparent; color: var(--ink-muted); box-shadow: none; }
+.tv2-seg .tv2-btn:hover:not(:disabled) { background: transparent; color: var(--ink-primary); }
+.tv2-seg .tv2-btn.is-on { background: transparent; border: 0; box-shadow: inset 0 -2.5px 0 #23211f; color: var(--ink-primary); font-weight: 700; }
+.tv2-seg .tv2-btn:active:not(:disabled) { transform: none; box-shadow: inset 0 -2.5px 0 rgba(35, 33, 31, 0.3); }
+.tv2-seg .tv2-btn.is-on:active:not(:disabled) { box-shadow: inset 0 -2.5px 0 #23211f; }
