@@ -249,3 +249,39 @@ test("3D renderer: outfit fabric atlas (16 garments, multiply on outfit colour, 
   // 부품 전용 지오메트리 사본은 Batch 가 해제
   assert.match(src, /p\.geo\?\.dispose\(\);\n    \}\n    this\.parts\.clear\(\);/);
 });
+
+test("조명: 시간대 색보정 표 + 구역 빛 웅덩이 (PC 찬 빛 · 매점 주황 · 간판 네온)", async () => {
+  const R = await import("../public/tycoon-renderer.js");
+  // 시간대 → 색보정 이름
+  assert.equal(R.gradeName({ phase: "day", hour: 8 }), "morning");
+  assert.equal(R.gradeName({ phase: "day", hour: 13 }), "day");
+  assert.equal(R.gradeName({ phase: "dusk", hour: 17 }), "dusk");
+  assert.equal(R.gradeName({ phase: "night", hour: 21 }), "night");
+  assert.equal(R.gradeName({ phase: "night", hour: 2 }), "latenight");
+  assert.equal(R.gradeName({ phase: "night", hour: 21, arenaShow: true }), "arena");
+  assert.equal(R.gradeName({ phase: "night", hour: 21, blackout: true, arenaShow: true }), "blackout");
+  // 순흑 금지: 띄우기는 0 이상, 곱은 0.88 이상. 낮은 중립, 심야는 낮보다 차갑고(파랑 띄움) 어둡다
+  for (const [id, g] of Object.entries(R.GRADES)) {
+    assert.ok(g.lift.every((v) => v >= 0) && g.gain.every((v) => v >= 0.88), id);
+    assert.notEqual(g.bg.toLowerCase(), "#000000", id);
+  }
+  assert.deepEqual([R.GRADES.day.lift, R.GRADES.day.gain, R.GRADES.day.sat], [[0, 0, 0], [1, 1, 1], 1]);
+  assert.ok(R.GRADES.latenight.lift[2] > R.GRADES.latenight.lift[0] && R.GRADES.latenight.gain[0] < 1);
+  assert.ok(R.GRADES.dusk.lift[0] > R.GRADES.dusk.lift[2], "노을은 따뜻하게");
+  assert.ok(R.GRADES.night.zone > R.GRADES.day.zone && R.GRADES.blackout.zone === 0, "구역 빛은 밤에 진하고 정전엔 없다");
+  // 1층: PC 구역 = 모니터 찬 빛, 매점 = 주황, 간판 네온은 노을·밤에만
+  const s = { unlockedZones: ["starter"], interior: {} };
+  const day = R.zoneLightPools(s, { phase: "day" });
+  assert.deepEqual(day.map((p) => p.hex), [R.ZONE_LIGHT_COLORS.monitor, R.ZONE_LIGHT_COLORS.kitchen]);
+  const night = R.zoneLightPools(s, { phase: "night" });
+  assert.equal(night.at(-1).hex, R.ZONE_LIGHT_COLORS.neon);
+  // 축 13 프리미엄 조명은 PC 구역 빛 색에 섞인다 (미리보기도)
+  const rgb = R.zoneLightPools(s, { phase: "night", lightPreview: { kind: "light", areaId: "starter", styleId: "rgb" } });
+  assert.notEqual(rgb[0].hex, R.ZONE_LIGHT_COLORS.monitor);
+  assert.ok(night.length <= R.ZONE_LIGHT_MAX);
+  // 셰이더: 공유 uniform 한 벌 + 추가 렌더 패스 없음(후처리 합성기 금지)
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  assert.match(src, /uniform vec4 uZoneLight\[ZL_MAX\]/);
+  assert.match(src, /\.\.\.NDS_SHARED_UNIFORMS/);
+  assert.ok(!/EffectComposer|WebGLRenderTarget/.test(src), "색보정은 셰이더 안에서 (모바일 추가 패스 없음)");
+});
