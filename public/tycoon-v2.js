@@ -3916,6 +3916,8 @@ function initTycoonV2() {
     renderBuildBar();
   }
 
+  /** 매점 시트: 「판매 중」 / 「개발 가능」 */
+  let menuView = "sell";
   /** 인테리어 안 「바닥 · 벽지 · 조명」 중 지금 보는 것 (세 목록을 한 줄로 쌓지 않는다) */
   let interiorPart = "floor";
   function renderInteriorShop(body) {
@@ -4352,12 +4354,37 @@ function initTycoonV2() {
       const modeLabels = { timing: "불조절", pour: "붓기", sequence: "3콤보" };
       renderSnackOps(body);
       body.append(infoNote("snack-rev", "실제 매출 ≠ 판매가 × 개수", "조리 PERFECT 140% · 실패 60%에 VIP·단골·세트 배율, 알바 자동 서빙 75%까지 곱해져요. 한 건씩 얼마 벌었는지는 서빙할 때 뜨는 「판매 +nG」로 보면 돼요."));
+      // 판매 중 / 개발 가능 나눔 (사용자 12-08 「분류·필터·긴 설명 시각화」): 못 파는 메뉴까지 한 줄로 길게 쌓이던 것
       const laterMenus = [];
+      const menuList = [];
       for (const rec of RECIPES) {
         // 쉬는 중인 한정 메뉴는 카드 대신 아래 「다시 열리는 한정 메뉴」 줄로 모은다. 비밀 레시피만 숨긴다
         const limitedOff = Boolean(rec.limited) && !limitedActive(state, rec);
         if (limitedOff) { laterMenus.push(rec); continue; }
         if (!isRecipeAvailable(state, rec)) continue;
+        menuList.push(rec);
+      }
+      const sellCount = menuList.filter((r) => (state.recipes[r.id] || 0) > 0).length;
+      if (menuView === "sell" && !sellCount) menuView = "dev";
+      const seg = mk("div", "tv2-seg tv2-menu-seg");
+      seg.setAttribute("role", "tablist");
+      for (const [id, name, n] of [["sell", "판매 중", sellCount], ["dev", "개발 가능", menuList.length - sellCount]]) {
+        const b = mkBtn("", id === menuView ? "is-on" : "", () => { if (id !== menuView) { menuView = id; renderSheet(); } });
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(id === menuView));
+        b.append(mk("span", null, name), mk("small", "tv2-cat-count", String(n)));
+        seg.append(b);
+      }
+      // 카드마다 되풀이되던 「PERFECT 140% · 실패 60%」와 가격 막대 읽는 법은 위에 한 번만
+      const legend = mk("div", "tv2-menu-legend");
+      legend.innerHTML = `<span><i class="tv2-mbar-key is-cost"></i>원가</span><span><i class="tv2-mbar-key is-margin"></i>마진</span>`
+        + `<span class="tv2-menu-legend-cook">${iconSVG("sparkle", 1)}PERFECT ×1.4</span><span class="tv2-menu-legend-cook">${iconSVG("poof", 1)}실패 ×0.6</span>`;
+      body.append(seg, legend);
+      const maxPrice = Math.max(1, ...menuList.map((r) => recipeSellPrice(r, Math.max(1, state.recipes[r.id] || 0)) * (state.recipes[r.id] ? menuPriceMult(state, r.id) : 1)));
+      const shownMenus = menuList.filter((r) => ((state.recipes[r.id] || 0) > 0) === (menuView === "sell"));
+      if (menuView === "dev") shownMenus.sort((a, b) => recipeUpgradeCost(a, 0) - recipeUpgradeCost(b, 0));
+      grid.classList.add("is-menu");
+      for (const rec of shownMenus) {
         const lv = state.recipes[rec.id] || 0;
         const cost = recipeUpgradeCost(rec, lv);
         const card = document.createElement("div");
@@ -4366,7 +4393,16 @@ function initTycoonV2() {
         // 판매가는 가격 조정 배율까지 반영, 원가는 기본가 기준 (엔진과 같은 규칙)
         const price = Math.round(basePrice * (lv > 0 ? menuPriceMult(state, rec.id) : 1));
         const ingr = Math.round(basePrice * cogsRate(state, rec.id));
-        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p class="tv2-menu-price"><b>판매가 ${price}G</b><span>원가 ${ingr}G</span><span>마진 ${price - ingr}G</span>${lv ? "" : "<small>(Lv.1 기준)</small>"}</p><p>${rec.desc}</p><div class="tv2-stat-row">${statChip(`조리 ${modeLabels[rec.cookMode] || "기본"}`, "is-key", "pan")}${statChip("PERFECT 140%", "is-up", "sparkle")}${statChip("실패 60%", "is-down", "poof")}</div>`;
+        // 판매가 = 원가 + 마진 막대 (가장 비싼 메뉴 = 꽉 찬 막대). 설명 글은 마우스 올림·aria 로
+        const w = Math.max(18, Math.round((price / maxPrice) * 100));
+        const costPct = price ? Math.round((ingr / price) * 100) : 0;
+        card.title = rec.desc;
+        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : ""}</span></div>`
+          + `<div class="tv2-mbar-wrap" role="img" aria-label="판매가 ${price}G, 원가 ${ingr}G, 마진 ${price - ingr}G${lv ? "" : ", 레벨 1 기준"}. ${rec.desc}">`
+          + `<b class="tv2-mbar-price">${price}G${lv ? "" : "<small>Lv.1</small>"}</b>`
+          + `<span class="tv2-mbar-track" style="width:${w}%"><span class="tv2-mbar"><i class="is-cost" style="width:${costPct}%"></i><i class="is-margin"></i></span>`
+          + `<span class="tv2-mbar-nums"><span>${ingr}</span><span>+${price - ingr}</span></span></span></div>`
+          + `<div class="tv2-stat-row">${statChip(modeLabels[rec.cookMode] || "기본", "is-key", "pan")}</div>`;
         // 응원 에이드: 팀을 창단했으면 우리 팀 색 컵 (값은 그대로)
         if (rec.id === "cheer_ade" && state.esports?.founded) {
           const col = TEAM_COLORS.find((c) => c.id === state.esports.color) || TEAM_COLORS[0];
@@ -4380,7 +4416,8 @@ function initTycoonV2() {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (lv > 0 ? " is-pink" : "");
-        btn.textContent = lv >= 5 ? "마스터 레시피 ★" : lv === 0 ? `레시피 해금 (${cost} G)` : `레시피 강화 (${cost} G)`;
+        btn.textContent = lv >= 5 ? "마스터 ★" : lv === 0 ? `해금 · ${cost}G` : `강화 · ${cost}G`;
+        btn.setAttribute("aria-label", lv >= 5 ? "마스터 레시피" : `${rec.name} 레시피 ${lv === 0 ? "해금" : "강화"} ${cost}G`);
         btn.disabled = lv >= 5 || state.gold < cost;
         goldShort(btn, cost);
         btn.addEventListener("click", () => {
@@ -4404,7 +4441,11 @@ function initTycoonV2() {
             ? `메뉴 숙련도 ★${ms.lv} ${ms.label} · 누적 ${ms.qty}개`
             : `메뉴 숙련도 ★${ms.lv} ${ms.label} · 누적 ${ms.qty}/${ms.nextQty}개`;
           const msPerk = ms.lv > 0 ? ` · 주문 +${Math.round(MASTERY_ORDER_PER_LV * ms.lv * 100)}%${ms.lv >= MASTERY_REGULAR_LV ? " · 단골 만족 +" + MASTERY_REGULAR_SAT : ""}` : "";
-          card.append(mk("small", "tv2-menu-mastery", msText + msPerk), msBar);
+          // 글 한 줄 대신 별 + 막대 + 숫자. 긴 문장은 title 로
+          const msRow = mk("div", "tv2-menu-mastery");
+          msRow.title = msText + msPerk;
+          msRow.append(mk("b", null, `★${ms.lv}`), msBar, mk("small", null, ms.nextQty === null ? `${ms.qty}` : `${ms.qty}/${ms.nextQty}`));
+          card.append(msRow);
         }
         card.append(btn);
         grid.append(card);
@@ -5416,7 +5457,7 @@ function initTycoonV2() {
     }
     renderSubtabs(body);
     // 보는 화면(탭·필터)이 바뀌었을 때만 내용이 살짝 올라오며 바뀐다. 구매 등으로 같은 화면을 다시 그릴 때는 그대로 둔다
-    const viewKey = [activeTab, buildCategory, shopCategory, interiorPart, achvFilter, dressroomCat, interiorArea].join("|");
+    const viewKey = [activeTab, buildCategory, shopCategory, interiorPart, menuView, achvFilter, dressroomCat, interiorArea].join("|");
     if (viewKey !== lastSheetView) {
       body.classList.remove("is-swap");
       void body.offsetWidth;

@@ -80,7 +80,7 @@ test("QA5 중: 패치노트·이웃 간식·매점 가격·이벤트 시한·정
   assert.match(ui, /openPatchNotesModal\(\{ force: true, returnTo: "settings" \}\)/);
   assert.match(ui, /사먹기 · \$\{NB_SNACK_COST\}G/);
   assert.doesNotMatch(ui, /note: "자리 편하고 라면 최고예요!"/, "간식 구매가 방명록을 대신 쓰지 않는다");
-  assert.match(ui, /<b>판매가 \$\{price\}G<\/b>/);
+  assert.match(ui, /<b class="tv2-mbar-price">\$\{price\}G/);
   assert.match(ui, /function holdEventDeadlineWhileInteracting\(\)/);
   assert.ok(BALANCE.events.decideWindowMin / BALANCE.gameMinPerSec >= 8, "선택 카드는 최소 8초");
   assert.match(css, /max-height: calc\(100dvh/);
