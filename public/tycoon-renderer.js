@@ -2473,8 +2473,12 @@ function positionedFurniture(b, def, tx, ty, rot, mat = "std", pick = null, seas
 /** 가게 기념일 한정 기념 액자 (tycoon-occasions.mjs ANNIV_FURNITURE): 원목 이젤 + 액자 + 리본. 종류별로 속지·리본 색만 다르다 */
 const ANNIV_FRAME_TONES = { open: ["#F4B5C8", "#F296A6"], guests: ["#BFE6D2", "#8CC29E"], regular: ["#FBE7A8", "#E8C46A"], national: ["#D9CBEF", "#A993D1"], menu: ["#F7D2B0", "#E2A574"], title: ["#E9E4DA", "#23211f"] };
 // 축 14-5 도감 완성 기념 액자 (tycoon-collection-data.mjs DEX_FURNITURE: dex_regular·dex_menu·dex_title)도 같은 이젤 액자를 쓴다
+// 11차 새 모델: 같은 종류 액자는 대표 id 하나의 모델을 같이 쓴다 (dex_regular → 단골 액자)
+const ANNIV_FRAME_MODEL = { open: "anniv_open100", guests: "anniv_guests1000", regular: "anniv_regular365", national: "anniv_national365", menu: "dex_menu", title: "dex_title" };
 function annivFrame(b, itemId, cx, cz, M, P) {
   const kind = Object.keys(ANNIV_FRAME_TONES).find((k) => itemId.startsWith(`anniv_${k}`) || itemId === `dex_${k}`) || "open";
+  const shared = FURNITURE_MODELS[ANNIV_FRAME_MODEL[kind]];
+  if (shared) { shared(b, cx, cz, 1, 1, M, P, FURNITURE_KIT, 0); return; }
   const [paper, ribbon] = ANNIV_FRAME_TONES[kind];
   if (M === "std") softShadow(b, cx, cz, 0.9, 0.8);
   // 이젤 다리 (앞 두 개는 살짝 벌어지고 뒤 하나가 받친다)
@@ -3922,6 +3926,8 @@ const FURNITURE_HEIGHT = {
   season_prop: 1.55, bookshelf: 1.65, arcade_cab: 1.65, cat_tower: 1.65, neon_sign: 1.7,
   figure_case: 1.72, partition: 1.72, partition2: 1.72, sound_panel: 1.72, vending: 1.75,
   self_kiosk: 1.85, garland_set: 1.9, floor_lamp: 2.0,
+  anniv_open100: 1.45, anniv_guests1000: 1.45, anniv_regular365: 1.45, anniv_national365: 1.45, dex_menu: 1.45, dex_title: 1.45,
+  story_coco_plant: 1.35, story_jihoon_cab: 1.4, story_seoa_sign: 1.7,
   ...RANK_FURNITURE_HEIGHT,
 };
 

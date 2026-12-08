@@ -1,7 +1,7 @@
 // 기본 가구 3D 모델 (품질 업그레이드판). 웹 제미나이가 docs/gemini/furniture-brief.md 규칙으로 만들고
 // 작업대(scripts/workbench)에서 사용자가 확인한 모델이다. 렌더러 furnitureModel()이 여기 있는 id를 먼저 그린다.
 // 시그니처: (b, cx, cz, w, d, M, P, K, season) — b.add로만 그리고, K = 렌더러 FURNITURE_KIT(PALETTE·boxAt·softShadow·plant).
-// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네).
+// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표).
 
 export const FURNITURE_MODELS = {
   bear_rug(b, cx, cz, w, d, M, P, K, season) {
@@ -2283,5 +2283,330 @@ export const FURNITURE_MODELS = {
       b.add("ring", P, K.PALETTE.white, px, ly - 0.035, cz, 0.36, 0.36, 0.16, 0, Math.PI / 2, 0);
       b.add("ball", G, "#FFF3CF", px, ly - 0.08, cz, 0.16, 0.16, 0.16);
     }
+  },
+
+  // ── 9차(2026-12-08): 등급 가구 — 명소·지역 대표 8종 (캡슐 포드 지붕 원판·독서등은 돔 높이 1.46에 맞춰 내림) ──
+  rk_hotspot_photo_wall(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 1.88, 0.92);
+    // 2단 포토존 러그 + 바닥 업라이트 스포트 2개
+    b.add("box", P, K.PALETTE.pink, cx, 0.015, cz + 0.14, 1.62, 0.03, 0.64);
+    b.add("box", P, K.PALETTE.white, cx, 0.025, cz + 0.14, 1.44, 0.024, 0.48);
+    for (let s = -1; s <= 1; s += 2) {
+      b.add("cyl", M, "#E8BC5D", cx + s * 0.48, 0.06, cz + 0.34, 0.11, 0.09, 0.11, 0, -0.45, 0);
+      b.add("ball", G, "#FFF3CF", cx + s * 0.48, 0.09, cz + 0.3, 0.075, 0.075, 0.075);
+    }
+    // 2중 아치형 파스텔 벽 + 골드 아치 몰딩
+    b.add("box", M, K.PALETTE.cream, cx, 0.66, cz - 0.2, 1.68, 1.24, 0.16);
+    b.add("cyl", M, K.PALETTE.cream, cx, 1.28, cz - 0.2, 1.68, 0.16, 1.24, 0, Math.PI / 2, 0);
+    b.add("box", P, K.PALETTE.lavender, cx, 0.66, cz - 0.11, 1.44, 1.06, 0.05);
+    b.add("cyl", P, K.PALETTE.lavender, cx, 1.2, cz - 0.11, 1.44, 0.05, 1.08, 0, Math.PI / 2, 0);
+    b.add("arch", M, "#E8BC5D", cx, 1.18, cz - 0.08, 1.54, 1.54, 0.16);
+    // 중앙 빛나는 후광 링 + 네온 하트
+    b.add("ring", G, "#FFF3CF", cx, 1.18, cz - 0.045, 0.86, 0.86, 0.24);
+    b.add("heart", G, "#F4B8CC", cx, 1.18, cz - 0.03, 0.34, 0.34, 0.08);
+    b.add("heart", P, K.PALETTE.white, cx, 1.18, cz - 0.01, 0.18, 0.18, 0.07);
+    // 7개 덩굴 꽃 장식
+    const blossoms = [
+      [-0.72, 0.72, K.PALETTE.pink], [-0.66, 1.24, K.PALETTE.butter], [-0.4, 1.68, K.PALETTE.sky],
+      [0, 1.84, K.PALETTE.lavender], [0.4, 1.68, K.PALETTE.pink], [0.66, 1.24, K.PALETTE.mint], [0.72, 0.72, K.PALETTE.butter],
+    ];
+    for (let i = 0; i < blossoms.length; i++) {
+      const bl = blossoms[i];
+      b.add("bush", P, i % 2 === 0 ? K.PALETTE.leaf : K.PALETTE.leafDeep, cx + bl[0], bl[1], cz - 0.05, 0.32, 0.26, 0.22);
+      b.add("ball", P, bl[2], cx + bl[0], bl[1] + 0.04, cz + 0.04, 0.19, 0.19, 0.13);
+    }
+    // 좌측 포토 스툴 + 우측 별빛 스탠드 소품
+    b.add("cyl", P, K.PALETTE.butter, cx - 0.66, 0.18, cz + 0.18, 0.34, 0.3, 0.34);
+    b.add("dome", P, K.PALETTE.white, cx - 0.66, 0.32, cz + 0.18, 0.32, 0.08, 0.32);
+    b.add("cyl", M, "#E8BC5D", cx + 0.68, 0.26, cz + 0.18, 0.05, 0.46, 0.05);
+    b.add("star", G, K.PALETTE.butter, cx + 0.68, 0.56, cz + 0.18, 0.22, 0.22, 0.06);
+  },
+
+  rk_hotspot_plush_claw(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.94, 0.94);
+    // 딸기우유 받침대 + 미니 조이스틱/버튼/배출구
+    b.add("box", M, "#E295B4", cx, 0.04, cz, 0.82, 0.08, 0.82);
+    b.add("box", M, K.PALETTE.pink, cx, 0.38, cz, 0.78, 0.62, 0.78);
+    b.add("box", P, K.PALETTE.butter, cx, 0.7, cz, 0.84, 0.08, 0.84);
+    b.add("box", M, K.PALETTE.white, cx, 0.62, cz + 0.41, 0.56, 0.06, 0.1);
+    b.add("cyl", M, K.PALETTE.plum, cx - 0.12, 0.68, cz + 0.42, 0.025, 0.08, 0.025);
+    b.add("ball", P, "#E295B4", cx - 0.12, 0.73, cz + 0.42, 0.075, 0.075, 0.075);
+    b.add("dome", M, K.PALETTE.mint, cx + 0.12, 0.65, cz + 0.42, 0.08, 0.04, 0.08);
+    b.add("box", M, K.PALETTE.plum, cx, 0.3, cz + 0.395, 0.42, 0.26, 0.03);
+    // 유리 쇼케이스 + 4기둥 + 라벤더 지붕 + 발광 별 + 내부 기계 집게
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        b.add("cyl", M, K.PALETTE.lavender, cx + sx * 0.35, 1.1, cz + sz * 0.35, 0.055, 0.74, 0.055);
+      }
+    }
+    b.add("box", GL, "#E8F7FF", cx, 1.1, cz, 0.7, 0.72, 0.7);
+    b.add("box", M, K.PALETTE.lavender, cx, 1.5, cz, 0.84, 0.11, 0.84);
+    b.add("dome", P, K.PALETTE.pink, cx, 1.55, cz, 0.54, 0.18, 0.54);
+    b.add("star", G, "#FFE58F", cx, 1.74, cz, 0.2, 0.2, 0.06);
+    b.add("disc", G, "#FFF3CF", cx, 1.44, cz, 0.46, 0.025, 0.46);
+    b.add("cyl", M, K.PALETTE.plum, cx, 1.36, cz, 0.024, 0.16, 0.024);
+    b.add("ball", M, "#E8BC5D", cx, 1.28, cz, 0.09, 0.08, 0.09);
+    b.add("arch", M, "#D8D2DC", cx, 1.24, cz, 0.2, 0.2, 0.16, 0, Math.PI, 0);
+    b.add("arch", M, "#D8D2DC", cx, 1.24, cz, 0.2, 0.2, 0.16, Math.PI / 2, Math.PI, 0);
+    // 내부 버터 방석 위 토끼·곰돌이 봉제인형
+    b.add("disc", P, K.PALETTE.butter, cx, 0.77, cz, 0.58, 0.06, 0.58);
+    b.add("ring", P, K.PALETTE.white, cx, 0.77, cz, 0.59, 0.59, 0.18, 0, Math.PI / 2, 0);
+    b.add("ball", P, "#F7ECEE", cx - 0.15, 0.88, cz, 0.2, 0.18, 0.18);
+    b.add("ball", P, "#F7ECEE", cx - 0.15, 1.0, cz, 0.2, 0.18, 0.18);
+    b.add("pill", P, "#F7ECEE", cx - 0.2, 1.14, cz, 0.065, 0.16, 0.065, 0, 0, 0.15);
+    b.add("pill", P, "#F7ECEE", cx - 0.1, 1.14, cz, 0.065, 0.16, 0.065, 0, 0, -0.15);
+    b.add("ball", P, "#F4A8BC", cx - 0.15, 0.94, cz + 0.09, 0.06, 0.05, 0.04);
+    b.add("ball", P, "#C4A68D", cx + 0.16, 0.87, cz + 0.04, 0.2, 0.18, 0.18);
+    b.add("ball", P, "#C4A68D", cx + 0.16, 0.99, cz + 0.04, 0.2, 0.18, 0.18);
+    b.add("ball", P, "#B58A68", cx + 0.09, 1.09, cz + 0.04, 0.08, 0.08, 0.06);
+    b.add("ball", P, "#B58A68", cx + 0.23, 1.09, cz + 0.04, 0.08, 0.08, 0.06);
+    b.add("dome", P, K.PALETTE.cream, cx + 0.16, 0.96, cz + 0.13, 0.1, 0.06, 0.08, 0, Math.PI / 2, 0);
+  },
+
+  rk_hotspot_balloon_arch(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 1.88, 0.84);
+    // 좌우 크림·골드 받침 기둥 + 리본 하트 + 하단 풍선 다발
+    const baseCols = [K.PALETTE.pink, K.PALETTE.butter, K.PALETTE.mint];
+    for (let s = -1; s <= 1; s += 2) {
+      const sx = cx + s * 0.76;
+      b.add("disc", M, K.PALETTE.cream, sx, 0.05, cz, 0.44, 0.1, 0.44);
+      b.add("disc", M, "#E8BC5D", sx, 0.12, cz, 0.32, 0.05, 0.32);
+      b.add("cyl", M, "#E8BC5D", sx, 0.56, cz, 0.07, 0.88, 0.07);
+      b.add("heart", P, K.PALETTE.pink, sx, 0.76, cz + 0.16, 0.24, 0.24, 0.12);
+      for (let k = 0; k < 3; k++) {
+        const ka = (k * Math.PI * 2) / 3 + 0.4;
+        b.add("ball", P, baseCols[k], sx + Math.cos(ka) * 0.15, 0.26, cz + Math.sin(ka) * 0.15, 0.22, 0.22, 0.22);
+      }
+    }
+    // 메인 무지개 파스텔 풍선 아치 11개
+    const bCols = [
+      K.PALETTE.pink, K.PALETTE.butter, K.PALETTE.mint, K.PALETTE.lavender, K.PALETTE.sky,
+      K.PALETTE.pink, K.PALETTE.butter, K.PALETTE.mint, K.PALETTE.lavender, K.PALETTE.sky, K.PALETTE.pink,
+    ];
+    for (let i = 0; i < 11; i++) {
+      const a = Math.PI - (i / 10) * Math.PI;
+      const bx = cx + Math.cos(a) * 0.76;
+      const by = 1.02 + Math.sin(a) * 0.98;
+      const sz = 0.34 + (i % 2) * 0.05;
+      b.add("ball", P, bCols[i], bx, by, cz + (i % 2 ? 0.03 : -0.03), sz, sz * 1.08, sz);
+    }
+    // 아치 사이사이 진주·골드·파스텔 미니 풍선 8개
+    const miniCols = [K.PALETTE.white, "#F7D478", K.PALETTE.pink, K.PALETTE.mint];
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI - ((i + 0.5) / 8) * Math.PI;
+      const bx = cx + Math.cos(a) * 0.62;
+      const by = 1.0 + Math.sin(a) * 0.84;
+      b.add("ball", P, miniCols[i % 4], bx, by, cz + (i % 2 ? -0.14 : 0.14), 0.19, 0.2, 0.19);
+    }
+    // 아치 최상단 빛나는 골드 별 + 양옆 미니 하트
+    b.add("star", G, "#FFE58F", cx, 2.28, cz + 0.04, 0.3, 0.3, 0.09);
+    b.add("heart", P, K.PALETTE.pink, cx - 0.28, 2.18, cz + 0.08, 0.16, 0.16, 0.08, 0, 0, 0.22);
+    b.add("heart", P, K.PALETTE.sky, cx + 0.28, 2.18, cz + 0.08, 0.16, 0.16, 0.08, 0, 0, -0.22);
+  },
+
+  rk_hotspot_snack_island(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 1.78, 0.88);
+    // 골드 걸레받이 + 민트 하부장 + 크림 패널 + 세로 몰딩 + 대리석 상판
+    b.add("box", M, "#E8BC5D", cx, 0.035, cz, 1.56, 0.07, 0.66);
+    b.add("box", M, K.PALETTE.mint, cx, 0.32, cz, 1.62, 0.5, 0.72);
+    b.add("box", P, K.PALETTE.cream, cx, 0.32, cz + 0.365, 1.46, 0.38, 0.025);
+    for (let i = -1; i <= 1; i++) {
+      b.add("box", M, "#84BA9F", cx + i * 0.44, 0.32, cz + 0.38, 0.04, 0.36, 0.02);
+    }
+    b.add("box", M, K.PALETTE.white, cx, 0.585, cz, 1.66, 0.05, 0.76);
+    // 골드 4기둥 + 유리 쇼케이스 + 상단 코니스 + 따뜻한 LED 조명 바
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        b.add("cyl", M, "#E8BC5D", cx + sx * 0.76, 0.94, cz + sz * 0.32, 0.045, 0.68, 0.045);
+      }
+    }
+    b.add("box", GL, "#E8F7FF", cx, 0.94, cz, 1.56, 0.66, 0.66);
+    b.add("box", M, K.PALETTE.mint, cx, 1.29, cz, 1.62, 0.06, 0.7);
+    b.add("box", G, "#FFF4CC", cx, 1.24, cz, 1.4, 0.04, 0.12);
+    // 내부 2단 흰색 선반
+    b.add("box", M, K.PALETTE.white, cx, 0.62, cz, 1.46, 0.03, 0.56);
+    b.add("box", M, K.PALETTE.white, cx, 0.94, cz - 0.04, 1.46, 0.03, 0.46);
+    // 1단: 딸기 쇼트케이크 + 베리 무스 케이크 + 캐러멜 푸딩
+    b.add("disc", M, "#E8BC5D", cx - 0.46, 0.65, cz, 0.36, 0.02, 0.36);
+    b.add("cyl", P, K.PALETTE.white, cx - 0.46, 0.74, cz, 0.3, 0.16, 0.3);
+    b.add("cyl", P, K.PALETTE.pink, cx - 0.46, 0.74, cz, 0.306, 0.045, 0.306);
+    b.add("ball", P, "#E295B4", cx - 0.46, 0.84, cz, 0.08, 0.08, 0.08);
+    b.add("ball", P, "#E295B4", cx - 0.54, 0.835, cz + 0.06, 0.065, 0.065, 0.065);
+    b.add("ball", P, "#E295B4", cx - 0.38, 0.835, cz - 0.05, 0.065, 0.065, 0.065);
+    b.add("disc", M, "#E8BC5D", cx + 0.02, 0.65, cz, 0.36, 0.02, 0.36);
+    b.add("cyl", P, K.PALETTE.pink, cx + 0.02, 0.74, cz, 0.31, 0.16, 0.31);
+    b.add("dome", P, K.PALETTE.white, cx + 0.02, 0.82, cz, 0.18, 0.07, 0.18);
+    b.add("ball", P, "#E295B4", cx + 0.02, 0.9, cz, 0.07, 0.07, 0.07);
+    b.add("disc", M, K.PALETTE.white, cx + 0.48, 0.65, cz, 0.32, 0.02, 0.32);
+    b.add("dome", P, K.PALETTE.butter, cx + 0.48, 0.66, cz, 0.24, 0.16, 0.24);
+    b.add("dome", P, K.PALETTE.woodDeep, cx + 0.48, 0.77, cz, 0.15, 0.06, 0.15);
+    // 2단: 마카롱 5종 트레이
+    b.add("box", M, K.PALETTE.white, cx, 0.97, cz - 0.04, 1.24, 0.02, 0.3);
+    const macCols = [K.PALETTE.pink, K.PALETTE.mint, K.PALETTE.lavender, K.PALETTE.butter, K.PALETTE.sky];
+    for (let i = 0; i < 5; i++) {
+      b.add("disc", P, macCols[i], cx - 0.48 + i * 0.24, 1.02, cz - 0.04, 0.17, 0.085, 0.17);
+    }
+    // 지붕 위 미니 메뉴판 + 리본 케이크 상자
+    b.add("box", M, K.PALETTE.woodWarm, cx - 0.48, 1.4, cz, 0.26, 0.18, 0.04, 0, -0.25, 0);
+    b.add("box", M, K.PALETTE.white, cx - 0.48, 1.4, cz + 0.025, 0.2, 0.12, 0.015, 0, -0.25, 0);
+    b.add("box", M, K.PALETTE.pink, cx + 0.46, 1.39, cz, 0.3, 0.14, 0.28, 0.12);
+    b.add("box", M, K.PALETTE.white, cx + 0.46, 1.395, cz, 0.31, 0.15, 0.05, 0.12);
+  },
+
+  rk_landmark_trophy_case(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.94, 0.94);
+    // 2단 플럼·골드 받침대 + 명판
+    b.add("box", M, K.PALETTE.ink, cx, 0.04, cz, 0.84, 0.08, 0.84);
+    b.add("box", M, K.PALETTE.plum, cx, 0.36, cz, 0.78, 0.56, 0.78);
+    b.add("box", M, "#A58FCC", cx, 0.36, cz + 0.395, 0.56, 0.38, 0.02);
+    b.add("box", M, "#E8BC5D", cx, 0.44, cz + 0.41, 0.32, 0.11, 0.018);
+    b.add("box", M, "#E8BC5D", cx, 0.66, cz, 0.84, 0.06, 0.84);
+    // 골드 4기둥 유리 타워 + 상하 스포트라이트
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        b.add("cyl", M, "#E8BC5D", cx + sx * 0.35, 1.18, cz + sz * 0.35, 0.048, 0.98, 0.048);
+      }
+    }
+    b.add("box", GL, "#E8F7FF", cx, 1.18, cz, 0.7, 0.96, 0.7);
+    b.add("disc", G, "#FFF3C4", cx, 0.71, cz, 0.5, 0.03, 0.5);
+    b.add("disc", G, "#FFF3C4", cx, 1.64, cz, 0.44, 0.03, 0.44);
+    // 벨벳 단상 위 대형 골드 우승 트로피 + 미니 메달 2개
+    b.add("disc", P, "#A58FCC", cx, 0.76, cz, 0.42, 0.08, 0.42);
+    b.add("cyl", M, "#E8BC5D", cx, 0.86, cz, 0.22, 0.12, 0.22);
+    b.add("cyl", M, K.PALETTE.butter, cx, 0.98, cz, 0.09, 0.14, 0.09);
+    b.add("cone", M, K.PALETTE.butter, cx, 1.16, cz, 0.34, 0.28, 0.34, 0, Math.PI, 0);
+    b.add("ring", M, "#FFF0A8", cx, 1.29, cz, 0.34, 0.34, 0.16, 0, Math.PI / 2, 0);
+    b.add("ring", M, "#E8BC5D", cx - 0.18, 1.17, cz, 0.16, 0.18, 0.14);
+    b.add("ring", M, "#E8BC5D", cx + 0.18, 1.17, cz, 0.16, 0.18, 0.14);
+    b.add("star", G, "#FFF6C8", cx, 1.4, cz, 0.18, 0.18, 0.05);
+    b.add("disc", M, K.PALETTE.sky, cx - 0.24, 0.78, cz + 0.22, 0.12, 0.03, 0.12, 0, 0.7, 0);
+    b.add("disc", M, K.PALETTE.pink, cx + 0.24, 0.78, cz + 0.22, 0.12, 0.03, 0.12, 0, 0.7, 0);
+    // 상단 플럼·골드 코니스 + 4모서리 장식 + 빛나는 별 문장
+    b.add("box", M, K.PALETTE.plum, cx, 1.71, cz, 0.82, 0.1, 0.82);
+    b.add("box", M, "#E8BC5D", cx, 1.78, cz, 0.76, 0.04, 0.76);
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        b.add("ball", M, K.PALETTE.butter, cx + sx * 0.34, 1.82, cz + sz * 0.34, 0.075, 0.075, 0.075);
+      }
+    }
+    b.add("star", G, K.PALETTE.butter, cx, 1.92, cz, 0.3, 0.3, 0.09);
+  },
+
+  rk_landmark_ring_booth(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    const GL = M === "std" ? "glass" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.92, 0.92);
+    // 2단 스튜디오 원형 매트
+    b.add("disc", P, K.PALETTE.lavender, cx, 0.015, cz, 0.86, 0.025, 0.86);
+    b.add("disc", P, K.PALETTE.cream, cx, 0.025, cz, 0.66, 0.02, 0.66);
+    // 3발 삼각대 + 골드 발끝 + 중앙 허브
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3 + 0.5;
+      b.add("cyl", M, K.PALETTE.plum, cx + Math.sin(a) * 0.16, 0.35, cz + Math.cos(a) * 0.16, 0.05, 0.72, 0.05, -a, 0.36, 0);
+      b.add("cyl", M, "#E8BC5D", cx + Math.sin(a) * 0.28, 0.06, cz + Math.cos(a) * 0.28, 0.06, 0.08, 0.06);
+    }
+    b.add("cyl", M, K.PALETTE.plum, cx, 0.66, cz, 0.13, 0.1, 0.13);
+    // 신축 스탠드 기둥 + 골드 칼라 + 방송용 마이크/ON-AIR 램프
+    b.add("cyl", M, K.PALETTE.plum, cx, 0.92, cz, 0.065, 0.48, 0.065);
+    b.add("cyl", M, "#E8BC5D", cx, 1.16, cz, 0.085, 0.06, 0.085);
+    b.add("cyl", M, "#A58FCC", cx, 1.28, cz, 0.05, 0.22, 0.05);
+    b.add("pill", M, K.PALETTE.plum, cx - 0.14, 1.06, cz + 0.04, 0.03, 0.28, 0.03, 0, 0, 1.15);
+    b.add("pill", P, K.PALETTE.ink, cx - 0.27, 1.14, cz + 0.06, 0.09, 0.14, 0.09);
+    b.add("box", M, K.PALETTE.plum, cx + 0.18, 1.06, cz + 0.04, 0.24, 0.12, 0.08);
+    b.add("box", G, "#F4A8BC", cx + 0.18, 1.06, cz + 0.085, 0.18, 0.07, 0.015);
+    // 대형 화이트 발광 링라이트 (y = 1.68, 상단 2.12)
+    b.add("ring", M, K.PALETTE.pink, cx, 1.68, cz - 0.03, 0.86, 0.86, 0.26);
+    b.add("ring", G, K.PALETTE.white, cx, 1.68, cz + 0.01, 0.8, 0.8, 0.28);
+    b.add("box", M, "#E8BC5D", cx, 2.1, cz, 0.12, 0.06, 0.08);
+    // 중앙 방송용 카메라 (바디 · 뷰파인더 · 렌즈 · 골드 링 · 유리 · 녹화등) + 스마트폰 거치대
+    b.add("box", M, K.PALETTE.mint, cx, 1.64, cz - 0.02, 0.24, 0.18, 0.14);
+    b.add("box", M, K.PALETTE.plum, cx, 1.75, cz - 0.02, 0.1, 0.06, 0.1);
+    b.add("cyl", M, K.PALETTE.ink, cx, 1.64, cz + 0.08, 0.12, 0.1, 0.12, 0, Math.PI / 2, 0);
+    b.add("ring", M, "#E8BC5D", cx, 1.64, cz + 0.11, 0.12, 0.12, 0.12);
+    b.add("disc", GL, K.PALETTE.sky, cx, 1.64, cz + 0.132, 0.09, 0.015, 0.09, 0, Math.PI / 2, 0);
+    b.add("ball", G, "#F28B9B", cx + 0.09, 1.71, cz + 0.05, 0.035, 0.035, 0.035);
+    b.add("pill", M, K.PALETTE.plum, cx + 0.18, 1.46, cz, 0.025, 0.22, 0.025, 0, 0, -0.9);
+    b.add("box", G, K.PALETTE.sky, cx + 0.27, 1.54, cz + 0.02, 0.1, 0.16, 0.025, -0.2);
+  },
+
+  rk_landmark_lounge_pod(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 1.84, 1.84);
+    // 둥근 원목·골드 플랫폼 + 앞쪽 진입 발판
+    b.add("disc", M, K.PALETTE.plum, cx, 0.035, cz, 1.62, 0.07, 1.62);
+    b.add("disc", M, K.PALETTE.woodWarm, cx, 0.09, cz, 1.72, 0.08, 1.72);
+    b.add("ring", M, "#E8BC5D", cx, 0.12, cz, 1.73, 1.73, 0.18, 0, Math.PI / 2, 0);
+    b.add("box", M, K.PALETTE.woodDeep, cx, 0.05, cz + 0.78, 0.84, 0.08, 0.26);
+    // C자형 라벤더 방음 캡슐 벽체 + 내부 흡음 패드
+    b.add("box", P, K.PALETTE.lavender, cx, 0.64, cz - 0.56, 1.28, 0.98, 0.22);
+    b.add("box", P, K.PALETTE.cream, cx, 0.64, cz - 0.43, 1.12, 0.78, 0.08);
+    for (let s = -1; s <= 1; s += 2) {
+      b.add("box", P, K.PALETTE.lavender, cx + s * 0.62, 0.62, cz - 0.16, 0.22, 0.92, 0.92);
+      b.add("box", P, "#A58FCC", cx + s * 0.5, 0.62, cz - 0.16, 0.06, 0.76, 0.76);
+    }
+    // 내부 포근한 크림 라운지 시트 + 쿠션 3종
+    b.add("disc", P, K.PALETTE.cream, cx, 0.22, cz - 0.02, 1.18, 0.16, 1.02);
+    b.add("dome", P, K.PALETTE.white, cx, 0.29, cz - 0.02, 1.1, 0.08, 0.94);
+    b.add("ball", P, K.PALETTE.butter, cx - 0.3, 0.48, cz - 0.26, 0.32, 0.28, 0.22, 0.25);
+    b.add("heart", P, K.PALETTE.pink, cx + 0.28, 0.48, cz - 0.26, 0.32, 0.3, 0.12, -0.25, -0.2, 0);
+    b.add("pill", P, K.PALETTE.mint, cx, 0.44, cz - 0.28, 0.16, 0.34, 0.16, 0, 0, Math.PI / 2);
+    // 돔 캐노피 지붕 + 골드 띠 + 내부 간접 무드등 + 독서등
+    b.add("dome", P, "#A58FCC", cx, 1.12, cz - 0.08, 1.58, 0.68, 1.56);
+    b.add("ring", M, "#E8BC5D", cx, 1.13, cz - 0.08, 1.6, 1.6, 0.2, 0, Math.PI / 2, 0);
+    b.add("ring", G, "#FFF3CF", cx, 1.1, cz - 0.04, 1.36, 1.36, 0.24, 0, Math.PI / 2, 0);
+    b.add("disc", M, "#E8BC5D", cx, 1.47, cz - 0.08, 0.36, 0.04, 0.36);
+    b.add("ball", G, "#FFF6DC", cx, 1.36, cz - 0.12, 0.16, 0.12, 0.16);
+    // 우측 스윙 사이드 테이블 (머그 · 태블릿) + 좌측 미니 벽등 + 앞쪽 발받침 푸프
+    b.add("cyl", M, "#E8BC5D", cx + 0.62, 0.32, cz + 0.42, 0.06, 0.38, 0.06);
+    b.add("disc", M, K.PALETTE.white, cx + 0.62, 0.52, cz + 0.42, 0.38, 0.04, 0.38);
+    b.add("cyl", M, K.PALETTE.mint, cx + 0.68, 0.59, cz + 0.38, 0.1, 0.11, 0.1);
+    b.add("box", G, K.PALETTE.sky, cx + 0.56, 0.555, cz + 0.46, 0.16, 0.02, 0.2, 0.3);
+    b.add("cyl", M, "#E8BC5D", cx - 0.44, 0.88, cz + 0.06, 0.05, 0.12, 0.05);
+    b.add("ball", G, "#FFE8A3", cx - 0.44, 0.96, cz + 0.06, 0.11, 0.11, 0.11);
+    b.add("disc", M, "#E8BC5D", cx - 0.18, 0.14, cz + 0.62, 0.42, 0.04, 0.42);
+    b.add("disc", P, K.PALETTE.mint, cx - 0.18, 0.22, cz + 0.62, 0.46, 0.12, 0.46);
+    b.add("dome", P, "#C7E8DC", cx - 0.18, 0.27, cz + 0.62, 0.44, 0.08, 0.44);
+  },
+
+  rk_landmark_banner_stand(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.8, 0.8);
+    // 3단 의전용 크림·골드 받침대
+    b.add("disc", M, K.PALETTE.plum, cx, 0.035, cz, 0.66, 0.07, 0.66);
+    b.add("disc", M, K.PALETTE.cream, cx, 0.095, cz, 0.56, 0.06, 0.56);
+    b.add("disc", M, "#E8BC5D", cx, 0.15, cz, 0.4, 0.06, 0.4);
+    b.add("cyl", M, "#E8BC5D", cx, 0.22, cz, 0.16, 0.09, 0.16);
+    // 골드 깃대 + 가로봉 + 양끝 피니얼 오브 + 걸이 링
+    b.add("cyl", M, "#E8BC5D", cx, 1.12, cz - 0.06, 0.065, 1.96, 0.065);
+    b.add("ring", M, K.PALETTE.butter, cx, 1.48, cz - 0.06, 0.12, 0.12, 0.16, 0, Math.PI / 2, 0);
+    b.add("pill", M, "#E8BC5D", cx, 1.76, cz + 0.02, 0.055, 0.8, 0.055, 0, 0, Math.PI / 2);
+    b.add("ball", M, K.PALETTE.butter, cx - 0.4, 1.76, cz + 0.02, 0.1, 0.1, 0.1);
+    b.add("ball", M, K.PALETTE.butter, cx + 0.4, 1.76, cz + 0.02, 0.1, 0.1, 0.1);
+    b.add("ring", M, "#E8BC5D", cx - 0.22, 1.73, cz + 0.03, 0.09, 0.09, 0.12, Math.PI / 2, 0, 0);
+    b.add("ring", M, "#E8BC5D", cx + 0.22, 1.73, cz + 0.03, 0.09, 0.09, 0.12, Math.PI / 2, 0, 0);
+    // 골드 테두리 라벤더 페넌트 천 + 뾰족 끝 + 골드 술 3개
+    b.add("box", M, "#E8BC5D", cx, 1.26, cz + 0.03, 0.68, 0.94, 0.04);
+    b.add("box", P, K.PALETTE.lavender, cx, 1.26, cz + 0.045, 0.6, 0.88, 0.045);
+    b.add("box", P, "#A58FCC", cx, 1.26, cz + 0.065, 0.26, 0.86, 0.02);
+    b.add("cone", M, "#E8BC5D", cx, 0.64, cz + 0.03, 0.68, 0.34, 0.04, 0, Math.PI, 0);
+    b.add("cone", P, K.PALETTE.lavender, cx, 0.66, cz + 0.048, 0.6, 0.3, 0.045, 0, Math.PI, 0);
+    b.add("pill", M, K.PALETTE.butter, cx - 0.3, 0.74, cz + 0.05, 0.04, 0.12, 0.04);
+    b.add("pill", M, K.PALETTE.butter, cx + 0.3, 0.74, cz + 0.05, 0.04, 0.12, 0.04);
+    b.add("pill", M, K.PALETTE.butter, cx, 0.44, cz + 0.05, 0.045, 0.14, 0.045);
+    // 중앙 공식 인증 별빛 엠블럼 + 꼭대기 크라운 별
+    b.add("ring", M, "#E8BC5D", cx, 1.3, cz + 0.085, 0.46, 0.46, 0.14);
+    b.add("star", G, "#FFE58F", cx, 1.3, cz + 0.095, 0.34, 0.34, 0.07);
+    b.add("ball", G, "#FFF4C8", cx - 0.2, 1.0, cz + 0.085, 0.05, 0.05, 0.04);
+    b.add("ball", G, "#FFF4C8", cx + 0.2, 1.0, cz + 0.085, 0.05, 0.05, 0.04);
+    b.add("disc", M, "#E8BC5D", cx, 2.08, cz - 0.06, 0.16, 0.04, 0.16);
+    b.add("star", G, K.PALETTE.butter, cx, 2.22, cz - 0.06, 0.28, 0.28, 0.09);
   },
 };

@@ -119,6 +119,27 @@ const BUILD_NOTE = `### 이번 차수만 다른 점 — 꼭 읽기
 - 결과는 \`const MODELS = { build_crate(...) {...}, build_cone(...) {...}, build_fence(...) {...}, lounge_sofa(...) {...}, lounge_table(...) {...} }\`.
 
 `;
+const MEMORIAL_NOTE = `### 이번 차수만 다른 점 — 꼭 읽기
+
+- 돈으로 못 사는 **기념 가구**다. 손님이 오래 키운 가게의 추억이라 하나하나 특별해 보여야 한다.
+- **기념 액자 6종** (\`anniv_open100\` ~ \`dex_title\`): 지금은 13개 액자가 전부 같은 이젤 액자이고 속지·리본 색만 다르다. 이번엔 **종류마다 다른 그림**을 만든다. 같은 종류의 다른 기념일 액자(개업 30·100·200일·1주년, 손님 1천·5천·1만 명 등)는 게임이 이 대표 함수 하나를 같이 쓴다. 그래서 숫자·날짜는 넣지 않는다.
+  - 공통 뼈대는 유지: 원목 이젤(다리 3개) + 액자 + 리본 매듭. 액자 정면은 앞(+Z)을 보고 살짝 뒤로 기운다. 바닥 1×1, 높이 1.45 안팎.
+  - 종류별 속지·리본 색 (지금 색, 바꿔도 되지만 톤은 유지):
+    - \`anniv_open100\` 개업 기념: 속지 \`#F4B5C8\` · 리본 \`#F296A6\`. 속 그림: 작은 가게 정면(차양·문) + 리본 커팅 테이프.
+    - \`anniv_guests1000\` 누적 손님 기념: \`#BFE6D2\` · \`#8CC29E\`. 속 그림: 동글동글 손님 머리 여러 개가 모인 단체 사진.
+    - \`anniv_regular365\` 첫 단골 1주년 (단골 도감 완성 액자 \`dex_regular\`도 이 모델): \`#FBE7A8\` · \`#E8C46A\`. 속 그림: 하트 두 개 + 두 사람 사진.
+    - \`anniv_national365\` 전국구 달성 기념: \`#D9CBEF\` · \`#A993D1\`. 속 그림: 금색 별·트로피. 6종 중 가장 화려하게 (금색 테두리·꼭대기 별).
+    - \`dex_menu\` 메뉴 도감 완성: \`#F7D2B0\` · \`#E2A574\`. 속 그림: 여러 장 겹쳐 붙인 주문서 쪽지 + 라면 그릇 아이콘.
+    - \`dex_title\` 칭호 도감 완성: \`#E9E4DA\` · \`#23211f\`(차콜 리본). 속 그림: 동그란 배지 여러 개를 빼곡히 꽂은 판.
+  - 이젤 발치나 받침대에 작은 소품 1~2개(꽃 한 송이·작은 선물 상자·사진 한 장)를 둬도 좋다.
+- **이야기 선물 3종** (\`story_\`): 단골 손님 연재 이야기가 끝나면 그 손님이 두고 가는 선물이다. 각자 설명에 맞는 개성을 살린다.
+  - \`story_coco_plant\` 코코의 응원 화분: 토분 + 둥근 잎 + 작은 응원 팻말(글자 대신 하트·별).
+  - \`story_jihoon_cab\` 지훈의 데모 오락기: 받침 위 작은 탁상 오락기. 화면(G)·조이스틱·버튼, 옆에 게임 카트리지·메모.
+  - \`story_seoa_sign\` 서아의 사인 보드: 스탠드 + 보드 + 사인 줄(낙서 선) + 고양이 귀. 글자는 넣지 않는다.
+- 함수 모양은 다른 가구와 같다: \`anniv_open100(b, cx, cz, w, d, M, P, K, season)\`. 바닥 1×1, 앞 = +Z. 각 \`b.add\` **최대 45개**.
+- 결과는 \`const MODELS = { anniv_open100(...) {...}, anniv_guests1000(...) {...}, anniv_regular365(...) {...}, anniv_national365(...) {...}, dex_menu(...) {...}, dex_title(...) {...}, story_coco_plant(...) {...}, story_jihoon_cab(...) {...}, story_seoa_sign(...) {...} }\`.
+
+`;
 const RANK_NOTE = `### 등급 가구만 다른 점 — 꼭 읽기
 
 - 가게 등급이 오르면 받는 **등급 보상 가구**다. 이 등급 가구의 지금 모델도 예전에 제미나이가 만들었다. 이번에는 다른 차수에서 만든 가구들과 같은 수준(단차·소품·윗면)으로 한 번 더 다듬는다.
@@ -138,8 +159,10 @@ const RANK_THEMES = {
   9: "- 이번 등급 테마:\n  - 명소: 사진 찍고 싶은 포토스팟. 플라워 포토월·봉제인형 쇼케이스·풍선 기둥·케이크 쇼케이스. 파스텔·꽃·풍선.\n  - 지역 대표: 크리에이터 스튜디오. 트로피 진열탑·링라이트 촬영대·캡슐 휴식 포드·엠블럼 배너. 금색 포인트·조명.\n",
   10: "- 이번 등급 테마:\n  - 전국구: 플래그십 아레나. 별빛 분수대·챔피언 게이트 아치·홀로그램 전광판·로열 캐노피 소파. 가장 화려하게(금색·빛나는 포인트), 그래도 파스텔 톤 유지.\n",
 };
-const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE, 7: BUILD_NOTE };
+const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE, 7: BUILD_NOTE, 11: MEMORIAL_NOTE };
 for (const no of Object.keys(RANK_THEMES)) ROUND_NOTES[no] = RANK_NOTE.replace("${THEMES}", RANK_THEMES[no]);
+
+const ANNIV_SRC = `${(renderer.match(/^const ANNIV_FRAME_TONES = .*$/m) || [""])[0]}\n${functionSource(renderer, "annivFrame").replace(/\n  const shared = .*\n  if \(shared\) .*/, "")}`;
 
 function roundDoc(round) {
   const brief = read("docs/gemini/furniture-brief.md");
@@ -151,7 +174,7 @@ function roundDoc(round) {
   });
   const used = new Set();
   const codes = round.ids.map((id) => {
-    const c = modelSource(upgraded, id) || (FIXTURES[id] ? functionSource(renderer, FIXTURES[id].fn) : null) || caseSource(furnSrc, id) || caseSource(rankSrc, id) || `    case "${id}": // (지금 코드 없음)`;
+    const c = modelSource(upgraded, id) || (FIXTURES[id] ? functionSource(renderer, FIXTURES[id].fn) : null) || caseSource(furnSrc, id) || caseSource(rankSrc, id) || (/^(anniv|dex)_/.test(id) ? ANNIV_SRC : null) || (id.startsWith("story_") ? functionSource(renderer, "storyGift") : null) || `    case "${id}": // (지금 코드 없음)`;
     for (const h of HELPERS) if (new RegExp(`\\b${h}\\(b`).test(c)) used.add(h);
     return c;
   });
@@ -167,7 +190,7 @@ ${rows.join("\n")}
 
 ${ROUND_NOTES[round.no] || ""}### 지금 코드 (참고용 — 이걸 더 풍성하게 다시 만든다)
 
-${round.ids.every((id) => FIXTURES[id]) ? "지금 코드는 게임 렌더러의 함수 하나다." : round.ids.every((id) => id.startsWith("rk_") && !modelSource(upgraded, id)) ? "지금 코드는 등급 가구 파일 \`drawRankFurnitureModel\` 안의 \`switch\` 조각이다 (\`return true;\`는 새 함수에선 뺀다, 이름 대응은 위 「등급 가구만 다른 점」)." : "지금 코드는 \`furnitureModel(b, itemId, cx, cz, w, d, M, P)\` 안의 \`switch\` 조각이다."} \`PALETTE\` = \`K.PALETTE\`, \`boxAt\` = \`K.boxAt\`, \`softShadow\` = \`K.softShadow\`, \`plant\` = \`K.plant\`.
+${round.ids.every((id) => FIXTURES[id]) ? "지금 코드는 게임 렌더러의 함수 하나다." : round.ids.every((id) => /^(anniv|dex|story)_/.test(id)) ? "지금 코드는 게임 렌더러의 함수 두 개다 (액자 13종이 같이 쓰는 `annivFrame`, 이야기 선물 `storyGift`). 새 코드에선 `itemId` 분기 없이 id마다 함수 하나로 나눈다." : round.ids.every((id) => id.startsWith("rk_") && !modelSource(upgraded, id)) ? "지금 코드는 등급 가구 파일 \`drawRankFurnitureModel\` 안의 \`switch\` 조각이다 (\`return true;\`는 새 함수에선 뺀다, 이름 대응은 위 「등급 가구만 다른 점」)." : "지금 코드는 \`furnitureModel(b, itemId, cx, cz, w, d, M, P)\` 안의 \`switch\` 조각이다."} \`PALETTE\` = \`K.PALETTE\`, \`boxAt\` = \`K.boxAt\`, \`softShadow\` = \`K.softShadow\`, \`plant\` = \`K.plant\`.
 
 \`\`\`js
 ${[...new Set(codes)].join("\n\n")}
