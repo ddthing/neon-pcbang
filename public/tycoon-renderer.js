@@ -1117,22 +1117,31 @@ export const STREET = Object.freeze({
   alleys: [
     { id: "back", x0: -29.5, x1: 26, z0: -18.5, z1: -15 },
     { id: "left", x0: -29.5, x1: -25.6, z0: -18.5, z1: 17.8 },
+    // 동네 안길: 첫 줄 뒤 가로 안길 · 왼쪽 첫 줄 바깥 세로 안길 (뒷줄 건물 정면이 앞줄에 가리지 않게 넉넉히 띄운다)
+    { id: "lane", x0: -60, x1: 26, z0: -33, z1: -26.5 },
+    { id: "leftLane", x0: -46, x1: -38.5, z0: -26.5, z1: 17.8 },
+    // 건물 사이 샛길 (뒷골목과 안길을 잇는다)
+    { id: "gap1", x0: -15, x1: -12, z0: -26.5, z1: -18.5 },
+    { id: "gap2", x0: -1.5, x1: 1.5, z0: -26.5, z1: -18.5 },
+    { id: "gap3", x0: 10.5, x1: 13.5, z0: -26.5, z1: -18.5 },
+    { id: "gap4", x0: -38.5, x1: -29.5, z0: -19.5, z1: -16.5 },
+    { id: "gap5", x0: -38.5, x1: -29.5, z0: -4, z1: -1 },
   ],
   // face: 가게 정면 방향. +z = 뒷골목 쪽, +x = 왼쪽 골목 쪽 (둘 다 카메라를 향한다)
   lots: [
-    { id: "flower", kind: "flower", x0: -24.5, x1: -12.5, z0: -27, z1: -18.5, face: "+z", h: 4.8, floors: 2, wall: "#F9D7E4" },
-    { id: "mart", kind: "mart", x0: -11, x1: 1.5, z0: -27, z1: -18.5, face: "+z", h: 3.7, floors: 1, wall: "#E3F3EA" },
-    { id: "snack", kind: "snack", x0: 3, x1: 13.5, z0: -27, z1: -18.5, face: "+z", h: 4.6, floors: 2, wall: "#FBEBC4" },
-    { id: "laundry", kind: "laundry", x0: 15, x1: 25.5, z0: -27, z1: -18.5, face: "+z", h: 5.6, floors: 3, wall: "#DCE3F7" },
-    { id: "house", kind: "house", x0: -38, x1: -30, z0: -27, z1: -19, face: "+x", h: 4.8, floors: 2, wall: "#FBDCCB" },
-    { id: "cafe", kind: "cafe", x0: -38, x1: -30, z0: -17, z1: -1.5, face: "+x", h: 4.6, floors: 2, wall: "#EBD7F2" },
-    { id: "academy", kind: "academy", x0: -38, x1: -30, z0: 0, z1: 16, face: "+x", h: 6, floors: 3, wall: "#D2EEDF" },
-    // 두 번째 줄: 상가 뒤 주택가 (모바일 세로 화면 위쪽이 빈 잔디로 남지 않게)
-    { id: "apt1", kind: "bathhouse", x0: -26, x1: -6, z0: -39, z1: -29, face: "+z", h: 6, floors: 3, wall: "#F3E3EC" },
-    { id: "apt2", kind: "villa", x0: -4, x1: 11, z0: -39, z1: -29, face: "+z", h: 6.6, floors: 3, wall: "#E4EAF6" },
-    { id: "apt3", kind: "rooftop", x0: 13, x1: 25.5, z0: -39, z1: -29, face: "+z", h: 7.4, floors: 4, wall: "#EEF0DC" },
-    { id: "apt4", kind: "villa", x0: -50, x1: -40, z0: -14, z1: 12, face: "+x", h: 7.6, floors: 4, wall: "#F6E6D6" },
-    { id: "apt5", kind: "brick", x0: -50, x1: -40, z0: -39, z1: -16, face: "+x", h: 6.4, floors: 3, wall: "#E6DDF3" },
+    { id: "flower", kind: "flower", x0: -25, x1: -15, z0: -26.5, z1: -18.5, face: "+z", h: 4.8, floors: 2, wall: "#F9D7E4" },
+    { id: "mart", kind: "mart", x0: -12, x1: -1.5, z0: -26.5, z1: -18.5, face: "+z", h: 3.7, floors: 1, wall: "#E3F3EA" },
+    { id: "snack", kind: "snack", x0: 1.5, x1: 10.5, z0: -26.5, z1: -18.5, face: "+z", h: 4.6, floors: 2, wall: "#FBEBC4" },
+    { id: "laundry", kind: "laundry", x0: 13.5, x1: 23.5, z0: -26.5, z1: -18.5, face: "+z", h: 5.6, floors: 3, wall: "#DCE3F7" },
+    { id: "house", kind: "house", x0: -38.5, x1: -30.5, z0: -26.5, z1: -19.5, face: "+x", h: 4.8, floors: 2, wall: "#FBDCCB" },
+    { id: "cafe", kind: "cafe", x0: -38.5, x1: -30.5, z0: -16.5, z1: -4, face: "+x", h: 4.6, floors: 2, wall: "#EBD7F2" },
+    { id: "academy", kind: "academy", x0: -38.5, x1: -30.5, z0: -1, z1: 14, face: "+x", h: 6, floors: 3, wall: "#D2EEDF" },
+    // 두 번째 줄: 안길 건너 주택가 (모바일 세로 화면 위쪽이 빈 잔디로 남지 않게). 사이사이 마당을 두어 한 채씩 보이게
+    { id: "apt1", kind: "bathhouse", x0: -27, x1: -9, z0: -43, z1: -33, face: "+z", h: 6, floors: 3, wall: "#F3E3EC" },
+    { id: "apt2", kind: "villa", x0: -5, x1: 8.5, z0: -43, z1: -33, face: "+z", h: 6.6, floors: 3, wall: "#E4EAF6" },
+    { id: "apt3", kind: "rooftop", x0: 12.5, x1: 25, z0: -43, z1: -33, face: "+z", h: 7.4, floors: 4, wall: "#EEF0DC" },
+    { id: "apt4", kind: "villa", x0: -56, x1: -46, z0: 0, z1: 14, face: "+x", h: 7.6, floors: 4, wall: "#F6E6D6" },
+    { id: "apt5", kind: "brick", x0: -57, x1: -46, z0: -24, z1: -4, face: "+x", h: 6.4, floors: 3, wall: "#E6DDF3" },
     // 길 건너 동네: 경쟁 PC방 양옆 주택 + 뒤쪽 주택가 (예전엔 빈 잔디밭이었다). 차도·경쟁점을 가리지 않게 낮게 짓는다
     { id: "farHouse1", kind: "house", x0: -25, x1: -16.5, z0: 34.5, z1: 41, face: "+z", h: 4.2, floors: 2, wall: "#FBE7C9" },
     { id: "farHouse2", kind: "brick", x0: -38, x1: -28.5, z0: 34.5, z1: 41, face: "+z", h: 4.4, floors: 2, wall: "#DDEBF7" },
@@ -5350,6 +5359,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     // 보도 블록 줄눈 + 연석 (차도와 닿는 보도 가장자리마다)
     for (let x = -27; x <= 30; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.005, 20.4, 0.06, 0.02, 5.1);
     for (let z = -30; z <= 16; z += 2) b.add("box", "std", "#E2D6CA", 28.6, y0 + 0.005, z, 5.1, 0.02, 0.06);
+    for (let x = -58; x <= 25; x += 2.4) b.add("box", "std", "#DCCFC2", x, y0 + 0.105, -29.75, 0.06, 0.02, 6.5); // 안길 줄눈
+    for (let z = -25; z <= 17; z += 2.4) b.add("box", "std", "#DCCFC2", -42.25, y0 + 0.105, z, 7.5, 0.02, 0.06);
     const curb = (x0, x1, z0, z1) => b.add("box", "std", PALETTE.cream, (x0 + x1) / 2, y0 - 0.06, (z0 + z1) / 2, Math.max(0.2, x1 - x0), 0.12, Math.max(0.2, z1 - z0));
     curb(-300, 31.2, 23, 23); curb(38.4, 300, 23, 23); curb(-300, 31.2, 30.2, 30.2); curb(38.4, 300, 30.2, 30.2);
     curb(31.2, 31.2, -300, 23); curb(31.2, 31.2, 30.2, 300); curb(38.4, 38.4, -300, 23); curb(38.4, 38.4, 30.2, 300);
@@ -5364,7 +5375,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
       b.add("bush", "plush", PALETTE.leaf, x + 0.35, y0 + 2.75, z - 0.2, 1.32, 1.08, 1.32, z);
       b.add("disc", "plush", "#D4BEA6", x, y0 + 0.01, z, 1.25, 0.02, 1.25);
     }
-    for (const [x, z] of [[-15.5, 22.4], [4.5, 22.4], [24, 22.4], [30.6, 4], [30.6, -8]]) {
+    for (const [x, z] of [[-15.5, 22.4], [4.5, 22.4], [24, 22.4], [30.6, 4], [30.6, -8],
+      // 동네 안길 가로등 (샛길 어귀 · 왼쪽 안길)
+      [-13.5, -27.2], [0, -27.2], [12, -27.2], [-28, -32.4], [-39.2, -10], [-39.2, 6]]) {
       softShadow(b, x, z, 0.9, 0.9, y0 + 0.015);
       b.add("cyl", "plush", "#8E84A4", x, y0 + 1.5, z, 0.14, 3.0, 0.14);
       b.add("disc", "plush", "#B5A8CC", x, y0 + 0.08, z, 0.42, 0.16, 0.42);
@@ -5373,7 +5386,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
     // 길 건너 보도 가로수 (경쟁점 자리 앞은 비운다) · 옆 차도 건너 작은 공원
     for (const [x, z] of [[-26, 31.6], [-17, 31.6], [10, 31.6], [20, 31.6], ...FAR_TREES, [45, -16], [48.5, -6], [44.8, 4], [50, 12], [53, -24],
-      [-48, -44], [-38, -45], [-28, -44], [-18, -45.5], [-8, -44], [2, -45], [12, -44], [22, -45], [-56, -30], [-55, -18], [-56, -4], [-55, 8]]) {
+      [-50, -47], [-38, -46.5], [-28, -47], [-18, -48], [-7, -47], [3, -48], [13, -47], [23, -48],
+      // 안길 마당 나무 (건물 사이 빈 마당 · 왼쪽 모퉁이)
+      [-7, -38.5], [10.5, -37], [-41, -38], [-35, -40], [-52, -30], [-51, -2], [-60, -14], [-60, 8]]) {
       softShadow(b, x, z, 2.2, 2.2, y0 + 0.015);
       b.add("cyl", "plush", "#C2997A", x, y0 + 0.9, z, 0.24, 1.8, 0.24);
       b.add("bush", "plush", PALETTE.leafDeep, x, y0 + 2.2, z, 2.0, 1.68, 2.0, x);
