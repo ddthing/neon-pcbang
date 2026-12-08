@@ -351,18 +351,19 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   z-index: var(--z-toast);
   overflow: hidden;
 }
+/* 토스트 더미 — Lucian UX/UI Prompt #070 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#070
+   차분한 UI 원칙(AGENTS.md): 앞 알림 하나만 읽히고, 뒤 알림은 위로 얇게 겹친 띠로만 보인다. 움직임은 0.22초 한 번. */
 .tv2-toast-stack {
   position: fixed;
   top: max(72px, calc(env(safe-area-inset-top) + 64px));
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  justify-items: center;
   pointer-events: none;
   z-index: var(--z-toast);
 }
+.tv2-toast-stack > .is-toast { grid-area: 1 / 1; align-self: start; }
 .tv2-float {
   position: absolute;
   display: inline-flex;
@@ -390,17 +391,33 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   border-radius: 16px;
   background: rgba(35, 33, 31, 0.92);
   border: 1px solid rgba(255, 253, 249, 0.14);
-  /* 표시 시간은 JS 가 글자 수로 정해 --toast-ms 로 넘긴다 (예전엔 1.7초에 투명해져 판매·레벨업 토스트를 놓침) */
-  animation: tv2-toast-in var(--toast-ms, 2.8s) cubic-bezier(.2, .8, .3, 1) forwards;
+  /* 표시 시간은 JS 가 글자 수로 정한다 (toastMs, 2.8~6초 — 예전엔 1.7초에 투명해져 판매·레벨업 토스트를 놓침) */
+  animation: none;
+  transform: translateX(var(--dx, 0px));
+  transition: transform 220ms cubic-bezier(.2, .8, .3, 1), opacity 220ms ease;
   pointer-events: auto;
   cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
-@keyframes tv2-toast-in {
-  0% { opacity: 0; transform: translateY(8px) scale(.96); }
-  14% { opacity: 1; transform: translateY(0) scale(1); }
-  82% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-10px); }
+.tv2-float.is-toast.is-enter { opacity: 0; transform: translateY(-6px); }
+.tv2-float.is-toast.is-leave { opacity: 0; transform: translate(var(--dx, 0px), -6px); pointer-events: none; }
+.tv2-float.is-toast.is-drag { transition: none; }
+/* 뒤에서 기다리는 알림: 글자 없이 앞 알림 위로 6px만 보이는 얇은 띠 */
+.tv2-float.is-toast.is-back {
+  width: 72%;
+  min-width: 0;
+  height: 12px;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0.55;
+  transform: translateY(-6px);
+  pointer-events: none;
 }
+.tv2-float.is-toast.is-back > * { display: none; }
+html.tv2-reduce-fx .tv2-float.is-toast { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-float.is-toast { transition: none; } }
 .tv2-float .lp-icon svg { width: 15px; height: 15px; }
 @keyframes tv2-rise {
   0% { opacity: 0; transform: translate(-50%, -40%) scale(.94); }

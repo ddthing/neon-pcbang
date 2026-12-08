@@ -55,8 +55,8 @@ test("UI: 주문 순번·잠금 표시, 구역 구매 2단 확인, 키오스크 
   assert.match(ui, /state\.boss\.cookingSeatId = seatId/);
   assert.match(ui, /function staffBusyNotice\(/);
   assert.match(ui, /pendingLevelUp/);
-  assert.match(ui, /--toast-ms/);
-  assert.match(css, /animation: tv2-toast-in var\(--toast-ms/);
+  // 토스트 읽을 시간 2.8~6초는 유지 (12-08 Lucian #070 이식으로 CSS 타임라인 → JS 타이머)
+  assert.match(ui, /const toastMs = \(text\) => Math\.min\(6000, Math\.max\(2800,/);
   assert.match(ui, /function ensureAudio\(\)/);
   assert.match(ui, /audioCtx\.state !== "running"/);
   assert.match(r, /const OUTFIT_SHAPE = \{/);

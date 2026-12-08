@@ -1146,7 +1146,48 @@ function initTycoonV2() {
     if (state.boss) renderer.spawnFx("unlock", state.boss.x, state.boss.y);
   }
 
-  /** 화면 상단 중앙 토스트 (레벨업·업적·안내 — 최대 2개 스택으로 겹침 방지) */
+  /**
+   * 화면 상단 중앙 토스트 (레벨업·업적·안내).
+   * Lucian UX/UI Prompt #070 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#070
+   * 차분한 UI 원칙(AGENTS.md)으로 줄여 옮김: 최대 2개. 새 알림이 앞에 서고, 이전 알림은 뒤로 얇게 겹쳐 기다린다
+   * (글자는 숨김 → 화면을 덜 가린다). 앞 알림만 시간이 줄고, 누르고 있거나 마우스를 올린 동안은 멈춘다.
+   * 누르거나 옆으로 밀면 닫힌다. 같은 문구가 또 오면 새로 쌓지 않고 시간만 새로 준다. 진행 막대·스피너·튕김은 뺐다.
+   */
+  const toasts = []; // 0 = 앞
+  const TOAST_LEAVE_MS = 220;
+  // 긴 안내는 읽을 시간을 더 준다 (2.8초 ~ 6초 — 뮤즈 재검수: 판매·레벨업 토스트를 놓치기 쉬움)
+  const toastMs = (text) => Math.min(6000, Math.max(2800, String(text).length * 110));
+  function toastRun(t) {
+    clearTimeout(t.timer);
+    t.timer = 0;
+    if (toasts[0] !== t || t.held) return;
+    t.started = performance.now();
+    t.timer = setTimeout(() => dismissToast(t), t.left);
+  }
+  function toastHold(t, on) {
+    if (on === t.held) return;
+    t.held = on;
+    if (on && t.timer) { clearTimeout(t.timer); t.timer = 0; t.left = Math.max(0, t.left - (performance.now() - t.started)); }
+    if (!on) { t.left = Math.max(t.left, 1200); toastRun(t); }
+  }
+  function toastLayout() {
+    toasts.forEach((t, i) => {
+      t.el.classList.toggle("is-back", i > 0);
+      t.el.setAttribute("aria-hidden", String(i > 0));
+    });
+  }
+  function dismissToast(t, dir = 0) {
+    const i = toasts.indexOf(t);
+    if (i < 0) return;
+    toasts.splice(i, 1);
+    clearTimeout(t.timer);
+    if (dir) t.el.style.setProperty("--dx", `${dir * 140}px`);
+    t.el.classList.add("is-leave");
+    setTimeout(() => t.el.remove(), TOAST_LEAVE_MS);
+    toastLayout();
+    // 뒤에서 기다리던 알림이 앞으로 나오면, 그때부터 읽을 시간을 센다
+    if (toasts[0]) { toasts[0].left = Math.max(toasts[0].left, 1500); toastRun(toasts[0]); }
+  }
   function spawnToast(text, icon = "sparkle") {
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
@@ -1154,19 +1195,54 @@ function initTycoonV2() {
     if (!stack) {
       stack = document.createElement("div");
       stack.className = "tv2-toast-stack";
+      stack.setAttribute("role", "status");
+      stack.setAttribute("aria-live", "polite");
       layer.append(stack);
     }
-    while (stack.children.length >= 2) stack.firstElementChild.remove();
+    const ms = toastMs(text);
+    const same = toasts.find((t) => t.text === String(text));
+    if (same) { same.left = ms; toastRun(same); return; }
+    while (toasts.length >= 2) dismissToast(toasts[toasts.length - 1]);
     const el = document.createElement("span");
-    el.className = "tv2-float is-toast";
+    el.className = "tv2-float is-toast is-enter";
     el.dataset.kind = "level";
     setIconLabel(el, icon, text, 1);
     stack.append(el);
-    // 긴 안내는 읽을 시간을 더 준다 (2.8초 ~ 6초 — 뮤즈 재검수: 판매·레벨업 토스트를 놓치기 쉬움). 누르면 바로 닫힌다
-    const ms = Math.min(6000, Math.max(2800, String(text).length * 110));
-    el.style.setProperty("--toast-ms", `${ms}ms`);
-    el.addEventListener("click", () => el.remove());
-    setTimeout(() => el.remove(), ms);
+    const t = { el, text: String(text), left: ms, timer: 0, started: 0, held: false };
+    const prev = toasts[0];
+    toasts.unshift(t);
+    if (prev) { clearTimeout(prev.timer); prev.timer = 0; } // 뒤로 간 알림은 시간이 멈춘다
+    toastLayout();
+    void el.offsetWidth;
+    el.classList.remove("is-enter");
+    toastRun(t);
+    // 누르면 닫고, 옆으로 60px 넘게 밀면 그쪽으로 닫는다. 누르고 있는 동안은 시간이 멈춘다
+    let down = false, sx = 0, dx = 0;
+    el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") toastHold(t, true); });
+    el.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !down) toastHold(t, false); });
+    el.addEventListener("pointerdown", (e) => {
+      if (toasts[0] !== t) return;
+      down = true; sx = e.clientX; dx = 0;
+      el.setPointerCapture?.(e.pointerId);
+      el.classList.add("is-drag");
+      toastHold(t, true);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!down) return;
+      dx = e.clientX - sx;
+      el.style.setProperty("--dx", `${dx}px`);
+    });
+    const end = (e) => {
+      if (!down) return;
+      down = false;
+      el.classList.remove("is-drag");
+      if (Math.abs(dx) > 60) { dismissToast(t, dx > 0 ? 1 : -1); return; }
+      el.style.setProperty("--dx", "0px");
+      if (e.type === "pointerup" && Math.abs(dx) < 6) { dismissToast(t); return; }
+      toastHold(t, false);
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
   }
 
   /**
