@@ -8141,6 +8141,13 @@ function initTycoonV2() {
   }
 
   // ── 업적 도감 ──
+  /** 업적 보상 → 아이콘 (글 대신 그림, 사용자 12-08 「긴 설명 시각화」). 자세한 글은 길게 누르기 */
+  const REWARD_ICON = { perk: "star", slot: "star", perkUnlock: "star", furniture: "build", regular: "heart", bestFriendRegular: "heart", buff: "fire", recipe: "bowl", cosmetic: "wardrobe", title: "crown" };
+  function rewardIcons(reward) {
+    if (!reward) return [];
+    const ids = [REWARD_ICON[reward.type], reward.also && REWARD_ICON[reward.also.type], reward.cosmetic && "wardrobe"].filter(Boolean);
+    return [...new Set(ids)].slice(0, 2);
+  }
   function renderAchievementsTab(title, body) {
     const sum = achievementSummary(state);
     title.textContent = `업적 도감 (${sum.done}/${sum.total})`;
@@ -8149,7 +8156,8 @@ function initTycoonV2() {
     const perkBanner = document.createElement("div");
     perkBanner.className = "tv2-achv-perk-banner";
     const pts = m.perks?.points || 0;
-    const bannerTxt = mk("span", null, `영구 특성 슬롯 ${state.perksEquipped.length}/${perkSlots(state)}${pts > 0 ? ` · 미사용 포인트 ${pts}` : ""}. 왼쪽 위 사장님 프로필에서 바꿀 수 있어요.`);
+    const bannerTxt = mk("span", null, `특성 슬롯 ${state.perksEquipped.length}/${perkSlots(state)}${pts > 0 ? ` · 남은 포인트 ${pts}` : ""}`);
+    bannerTxt.title = "영구 특성은 왼쪽 위 사장님 프로필에서 바꿀 수 있어요";
     const goProf = document.createElement("button");
     goProf.type = "button";
     goProf.className = "tv2-btn is-mint";
@@ -8157,27 +8165,34 @@ function initTycoonV2() {
     goProf.addEventListener("click", () => openSheet("profile"));
     perkBanner.append(bannerTxt, goProf);
 
-    // 업적 목록
-    const aHead = document.createElement("h3");
-    aHead.className = "tv2-section-title";
-    aHead.textContent = "업적";
+    // 분류 칩: 달성/전체 개수
+    const progs = new Map(ACHIEVEMENTS.map((d) => [d.id, achievementProgress(state, d)]));
     const chips = document.createElement("div");
-    chips.className = "tv2-chips";
+    chips.className = "tv2-chips tv2-achv-filter";
     for (const [id, label] of [["all", "전체"], ["milestone", "마일스톤"], ["challenge", "챌린지"], ["hidden", "히든"]]) {
+      const list = ACHIEVEMENTS.filter((d) => id === "all" || d.cat === id);
       const c = document.createElement("button");
       c.type = "button";
       c.className = "tv2-chip";
-      c.textContent = label;
+      c.append(mk("span", null, label), mk("small", "tv2-cat-count", `${list.filter((d) => progs.get(d.id).done).length}/${list.length}`));
       c.setAttribute("aria-pressed", String(achvFilter === id));
       c.addEventListener("click", () => { achvFilter = id; renderSheet(); });
       chips.append(c);
     }
+    const legend = mk("p", "tv2-achv-legend", "가까운 목표부터 · 길게 누르면 조건과 보상");
     const aGrid = document.createElement("div");
-    aGrid.className = "tv2-grid";
+    aGrid.className = "tv2-achv-grid";
     const catLabel = { milestone: "마일스톤", challenge: "챌린지", hidden: "히든" };
-    for (const def of ACHIEVEMENTS) {
-      if (achvFilter !== "all" && def.cat !== achvFilter) continue;
-      const prog = achievementProgress(state, def);
+    // 가까운 목표 먼저: 진행 중(높은 % 순) → 아직 0 → 숨은 업적 → 달성
+    const rank = (d) => {
+      const p = progs.get(d.id);
+      if (p.done) return 3;
+      if (d.cat === "hidden") return 2;
+      return p.cur > 0 ? -p.cur / p.goal : 1;
+    };
+    const defs = ACHIEVEMENTS.filter((d) => achvFilter === "all" || d.cat === achvFilter).sort((a, b) => rank(a) - rank(b));
+    for (const def of defs) {
+      const prog = progs.get(def.id);
       const secret = def.cat === "hidden" && !prog.done;
       const card = document.createElement("div");
       // 빛나며 풀리는 업적 배지 (Lucian UX/UI Prompt #386 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#386)
@@ -8192,29 +8207,26 @@ function initTycoonV2() {
           fresh = true;
         } else achvFresh.delete(def.id);
       }
-      card.className = "tv2-item-card tv2-achv-card" + (prog.done ? " is-done" : "") + (secret ? " is-hidden" : "") + (fresh ? " is-fresh" : "");
+      card.className = "tv2-achv-card tv2-achv-tile is-" + def.cat + (prog.done ? " is-done" : "") + (secret ? " is-hidden" : "") + (fresh ? " is-fresh" : "");
       if (fresh) card.style.setProperty("--shine-delay", `${Math.round(250 - (performance.now() - achvFresh.get(def.id)))}ms`);
-      const head = document.createElement("div");
-      head.className = "tv2-item-head";
-      head.innerHTML = `<span></span><span class="tv2-tag"></span>`;
-      head.children[0].textContent = secret ? "???" : `${prog.done ? "✓ " : ""}${def.title}`;
-      head.children[1].textContent = catLabel[def.cat];
-      const desc = document.createElement("p");
-      desc.textContent = secret ? `힌트: ${def.hint || "조건을 찾아보세요"}` : def.desc;
-      const bar = document.createElement("div");
-      bar.className = "tv2-progress";
-      const fill = document.createElement("i");
-      fill.style.width = `${Math.round((prog.cur / prog.goal) * 100)}%`;
-      bar.append(fill);
-      const meta = document.createElement("div");
-      meta.className = "tv2-quest-meta";
-      const pr = document.createElement("span");
-      pr.textContent = prog.done ? `${m.achv.done[def.id]}일차 달성` : def.progress ? `${prog.cur.toLocaleString("ko-KR")} / ${prog.goal.toLocaleString("ko-KR")}` : "정산 때 판정";
-      meta.append(pr);
-      const reward = document.createElement("span");
-      reward.className = "tv2-reward";
-      reward.textContent = secret ? "보상: ???" : `보상: ${rewardLabel(def.reward)}`;
-      card.append(head, desc, ...(secret ? [] : [bar]), meta, reward);
+      const pct = prog.done ? 100 : Math.round((prog.cur / prog.goal) * 100);
+      const name = secret ? "???" : def.title;
+      const cond = secret ? `힌트: ${def.hint || "조건을 찾아보세요"}` : def.desc;
+      const reward = secret ? "???" : rewardLabel(def.reward);
+      const when = prog.done ? `${m.achv.done[def.id]}일차 달성` : def.progress ? `${prog.cur.toLocaleString("ko-KR")} / ${prog.goal.toLocaleString("ko-KR")}` : "정산 때 판정";
+      card.title = `${name} (${catLabel[def.cat]})\n${cond}\n보상: ${reward}`;
+      card.setAttribute("role", "img");
+      card.setAttribute("aria-label", `${name}, ${catLabel[def.cat]}, ${when}. ${cond}. 보상: ${reward}`);
+      // 진행 고리 + 가운데 보상 아이콘
+      const ring = mk("span", "tv2-achv-ring");
+      ring.style.setProperty("--p", `${pct}%`);
+      const core = mk("span", "tv2-achv-core");
+      if (secret) core.append(mk("b", null, "?"));
+      else for (const ic of rewardIcons(def.reward)) core.append(iconEl(ic, 1));
+      ring.append(core);
+      if (prog.done) ring.append(mk("i", "tv2-achv-check", "✓"));
+      const shortWhen = prog.done ? `${m.achv.done[def.id]}일차` : def.progress ? (prog.goal >= 1000 ? `${pct}%` : `${prog.cur}/${prog.goal}`) : "정산 판정";
+      card.append(ring, mk("strong", "tv2-achv-name", name), mk("small", "tv2-achv-when", shortWhen));
       if (prog.done) {
         const hasTitle = def.reward?.type === "title" || def.reward?.also?.type === "title";
         const hasCosmetic = def.reward?.type === "cosmetic" || def.reward?.also?.type === "cosmetic";
@@ -8222,17 +8234,19 @@ function initTycoonV2() {
           const goBtn = document.createElement("button");
           goBtn.type = "button";
           goBtn.className = "tv2-btn is-mint";
-          goBtn.textContent = hasCosmetic ? "드레스룸에서 착용" : "드레스룸에서 칭호 장착";
+          goBtn.textContent = hasCosmetic ? "착용" : "장착";
+          goBtn.setAttribute("aria-label", hasCosmetic ? "드레스룸에서 착용" : "드레스룸에서 칭호 장착");
           goBtn.addEventListener("click", () => {
             dressroomCat = hasCosmetic ? "accessory" : "title";
             openSheet("wardrobe");
           });
           card.append(goBtn);
+          card.removeAttribute("role");
         }
       }
       aGrid.append(card);
     }
-    body.append(perkBanner, aHead, chips, aGrid);
+    body.append(perkBanner, chips, legend, aGrid);
   }
 
   const HEART_REACTIONS = [
