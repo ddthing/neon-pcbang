@@ -93,6 +93,7 @@ import {
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
 import {
   FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
+  LIGHT_STYLES, PREMIUM_SETS, SET_BONUS, lightPrice, lightOf, buyLight, completedSet, styleUnlocked, styleLockText,
 } from "./tycoon-interior.mjs";
 import {
   createTycoonRenderer, createChibiPreview, createFurniturePreview, renderFurnitureDataUrl,
@@ -2848,17 +2849,22 @@ function initTycoonV2() {
     bar.replaceChildren(label);
     if (preview) {
       const { areaId, styleId } = preview;
-      const styles = areaId === null ? WALL_STYLES : FLOOR_STYLES;
-      const price = areaId === null ? wallPrice(styleId) : floorPrice(styleId, areaId);
-      const current = areaId === null ? wallOf(state) : floorOf(state, areaId);
-      label.textContent = areaId === null ? "벽지 미리보기 · 매장 전체" : `${interiorAreas().find((a) => a.id === areaId).name} 바닥 미리보기`;
-      if (state.gold < price && current !== styleId) label.textContent += " · 골드 부족";
+      const isLight = preview.kind === "light";
+      const styles = isLight ? LIGHT_STYLES : areaId === null ? WALL_STYLES : FLOOR_STYLES;
+      const price = isLight ? lightPrice(styleId) : areaId === null ? wallPrice(styleId) : floorPrice(styleId, areaId);
+      const current = isLight ? lightOf(state, areaId) : areaId === null ? wallOf(state) : floorOf(state, areaId);
+      const def = styles.find((x) => x.id === styleId);
+      const locked = !styleUnlocked(state, def);
+      const areaName = interiorAreas().find((a) => a.id === areaId)?.name;
+      label.textContent = isLight ? `${areaName} 조명 미리보기` : areaId === null ? "벽지 미리보기 · 매장 전체" : `${areaName} 바닥 미리보기`;
+      if (locked) label.textContent += ` · ${styleLockText(def)}`;
+      else if (state.gold < price && current !== styleId) label.textContent += " · 골드 부족";
       const choices = document.createElement("select");
       choices.className = "tv2-input";
       choices.setAttribute("aria-label", "미리 볼 마감재");
       for (const s of styles) choices.append(new Option(s.name, s.id, false, s.id === styleId));
       choices.addEventListener("change", () => {
-        decoration.preview = { areaId, styleId: choices.value };
+        decoration.preview = { ...preview, styleId: choices.value };
         renderBuildBar();
         bar.querySelector("select")?.focus({ preventScroll: true });
       });
@@ -2868,11 +2874,11 @@ function initTycoonV2() {
         document.getElementById("tv2-interior-title")?.scrollIntoView({ block: "start" });
       });
       button(current === styleId ? "사용 중" : `시공 ${fmtG(price)}`, () => {
-        const res = areaId === null ? buyWallpaper(state, styleId) : buyFloor(state, areaId, styleId);
+        const res = isLight ? buyLight(state, areaId, styleId) : areaId === null ? buyWallpaper(state, styleId) : buyFloor(state, areaId, styleId);
         if (!res.ok) return;
         finishDecorationChange();
         exitBuildMode();
-      }, current === styleId || state.gold < price, true);
+      }, current === styleId || state.gold < price || locked, true);
     } else if (action === "browse" || action === "place") {
       const tray = mk("div", "tv2-build-tray");
       tray.setAttribute("aria-label", "가구 목록");
@@ -2881,14 +2887,24 @@ function initTycoonV2() {
       if (buildCategory === "finish") {
         const swatch = (bg) => { const i = mk("i", "tv2-tray-swatch"); i.style.background = bg; return i; };
         for (const st of FLOOR_STYLES) {
+          if (!styleUnlocked(state, st)) continue;
           const b = mkBtn("", "", () => previewFinish(interiorArea, st.id));
           b.append(swatch(SWATCH[st.id] || "#eee"), mk("span", null, `바닥 · ${st.name}`));
           tray.append(b);
         }
         for (const st of WALL_STYLES) {
+          if (!styleUnlocked(state, st)) continue;
           const b = mkBtn("", "", () => previewFinish(null, st.id));
           b.append(swatch(WALL_SWATCH[st.id] || "#eee"), mk("span", null, `벽지 · ${st.name}`));
           tray.append(b);
+        }
+        if (interiorArea !== "lobby") {
+          for (const st of LIGHT_STYLES) {
+            if (!styleUnlocked(state, st)) continue;
+            const b = mkBtn("", "", () => previewFinish(interiorArea, st.id, "light"));
+            b.append(swatch(LIGHT_SWATCH[st.id] || "#eee"), mk("span", null, `조명 · ${st.name}`));
+            tray.append(b);
+          }
         }
       }
       for (const def of buildCategory === "finish" ? [] : FURNITURE_CATALOG) {
@@ -2910,7 +2926,7 @@ function initTycoonV2() {
       }
       bar.append(tray);
       tray.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-      label.textContent = buildCategory === "finish" ? "미리 볼 바닥재·벽지를 고르세요" : "놓을 가구를 고르거나 매장 가구를 누르세요";
+      label.textContent = buildCategory === "finish" ? "미리 볼 바닥재·벽지·조명을 고르세요" : "놓을 가구를 고르거나 매장 가구를 누르세요";
     }
     const def = FURNITURE_CATALOG.find((f) => f.id === itemId);
     // 방음 파티션: 소음은 두 구역 중심을 잇는 길목에 있어야 막힌다 → 지금 칸이 어느 길목인지 알려 준다
@@ -2985,6 +3001,9 @@ function initTycoonV2() {
     concrete: "radial-gradient(#B9B5AF 0.8px, transparent 1.2px) 0 0/6px 6px, #D6D3CE",
     oak_wide: "repeating-linear-gradient(0deg, #E3C9A6 0 15px, #D2B48D 15px 16px)",
     greige_tile: "linear-gradient(90deg, transparent 0 13px, #CFC7BC 13px 14px) 0 0/14px 14px, linear-gradient(transparent 0 13px, #CFC7BC 13px 14px) 0 0/14px 14px, #E6E0D7",
+    rgb_tile: "linear-gradient(90deg, #7FE3F0 0 1px, transparent 1px) 0 0/14px 14px, linear-gradient(#F49AD0 0 1px, transparent 1px) 0 0/14px 14px, #34303F",
+    checker_plate: "repeating-linear-gradient(45deg, transparent 0 5px, #CDD0D4 5px 7px), repeating-linear-gradient(-45deg, transparent 0 5px, #A9ACB1 5px 7px), #B9BCC0",
+    daecheong: "linear-gradient(90deg, #3A2F28 0 2px, transparent 2px) 0 0/18px 18px, repeating-linear-gradient(90deg, #5A4A3E 0 5px, #54453A 5px 6px)",
   };
   const WALL_SWATCH = {
     plain: "#F7F5F1", pastel: "linear-gradient(#E9DDF0 0 60%, #F1E6F0 60%)",
@@ -2995,9 +3014,19 @@ function initTycoonV2() {
     greige: "#DCD5CB",
     white_wood: "repeating-linear-gradient(90deg, #F6F3EE 0 10px, #E4DFD7 10px 11px)",
     microcement: "radial-gradient(circle at 30% 40%, #D3CFC9 0 30%, transparent 60%), #E2DFDA",
+    rgb_panel: "linear-gradient(transparent 0 62%, #7FE3F0 62% 66%, transparent 66%), repeating-linear-gradient(90deg, #3A3647 0 12px, #F49AD0 12px 13px)",
+    brick: "linear-gradient(#8F5A48 0 1px, transparent 1px) 0 0/16px 7px, linear-gradient(90deg, #8F5A48 0 1px, transparent 1px) 0 0/16px 14px, #C27A62",
+    hanok_lattice: "linear-gradient(90deg, #7A5C45 0 1.5px, transparent 1.5px) 0 0/8px 8px, linear-gradient(#7A5C45 0 1.5px, transparent 1.5px) 0 0/8px 8px, #F6EEDC",
+  };
+  const LIGHT_SWATCH = {
+    none: "#F1EEEA",
+    warm: "radial-gradient(circle, #FFE6A0 0 28%, #F6E3B8 30% 45%, #FFF6E2 47%)",
+    iron: "radial-gradient(circle at 50% 70%, #FFE2A8 0 22%, #3B3836 24% 46%, #F4EFE8 48%)",
+    hanji: "radial-gradient(circle, #FFF3D6 0 30%, #7A5C45 32% 36%, #F7EEDB 38%)",
+    rgb: "conic-gradient(#7FE3F0, #F49AD0, #B9A6F0, #9EE6B8, #7FE3F0)",
   };
   /** 건설 탭 카테고리 칩 — 선택은 기기에 기억한다 (뮤즈 제안 2026-12-05) */
-  const BUILD_CATS = [["all", "전체"], ["furniture", "가구"], ["facility", "설비"], ["decor", "데코"], ["finish", "마감재"]];
+  const BUILD_CATS = [["all", "전체"], ["furniture", "가구"], ["facility", "설비"], ["decor", "데코"], ["finish", "인테리어"]];
   const FURN_CAT = {
     induction: "facility", pro_cooler: "facility", self_kiosk: "facility", sound_panel: "facility", partition: "facility",
     partition2: "facility", white_noise: "facility", charger_station: "facility", air_purifier: "facility", self_ramen: "facility", vending: "facility",
@@ -3024,10 +3053,10 @@ function initTycoonV2() {
   }
   const showCat = (cat) => buildCategory === "all" || buildCategory === cat;
   let interiorArea = "lobby";
-  function previewFinish(areaId, styleId) {
+  function previewFinish(areaId, styleId, kind = null) {
     enterBuildMode();
     if (!decoration) return;
-    decoration.preview = { areaId, styleId };
+    decoration.preview = kind ? { kind, areaId, styleId } : { areaId, styleId };
     const r = ZONES.find((z) => z.id === areaId)?.rect;
     if (r) renderer.centerOn(r.x + r.w / 2, r.y + r.h / 2);
     renderBuildBar();
@@ -3037,7 +3066,7 @@ function initTycoonV2() {
     const head = document.createElement("h3");
     head.className = "tv2-section-title";
     head.id = "tv2-interior-title";
-    head.textContent = `바닥·벽지 시공 (인테리어 점수 +${interiorDecor(state)}점 포함)`;
+    head.textContent = `바닥·벽지·조명 시공 (인테리어 점수 +${interiorDecor(state)}점 포함)`;
     const areas = interiorAreas().filter((a) => a.id === "lobby" || state.unlockedZones.includes(a.id));
     if (!areas.some((a) => a.id === interiorArea)) interiorArea = "lobby";
     const chips = document.createElement("div");
@@ -3050,15 +3079,16 @@ function initTycoonV2() {
       chip.addEventListener("click", () => { interiorArea = a.id; renderSheet(); });
       chips.append(chip);
     }
-    const card = (name, price, decor, desc, swatch, current, onPreview) => {
+    const card = (name, price, decor, desc, swatch, current, onPreview, def = null) => {
       const c = document.createElement("div");
-      c.className = "tv2-item-card tv2-interior-card" + (current ? " is-current" : "");
-      c.innerHTML = `<div class="tv2-swatch" style="background:${swatch}"></div><div class="tv2-item-head"><span>${name}</span><span>${price ? price.toLocaleString("ko-KR") + "G" : "무료"}</span></div><p>${desc}${decor ? ` (+데코 ${decor})` : ""}</p>`;
+      const locked = def && !styleUnlocked(state, def);
+      c.className = "tv2-item-card tv2-interior-card" + (current ? " is-current" : "") + (def?.premium ? " is-premium" : "");
+      c.innerHTML = `<div class="tv2-swatch" style="background:${swatch}"></div><div class="tv2-item-head"><span>${name}</span><span>${price ? price.toLocaleString("ko-KR") + "G" : "무료"}</span></div><p>${def?.premium ? "<b>프리미엄</b> · " : ""}${desc}${decor ? ` (+데코 ${decor})` : ""}</p>`;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "tv2-btn is-pink";
-      btn.textContent = current ? "사용 중 · 보기" : "미리보기";
-      btn.disabled = upstairs();
+      btn.textContent = locked ? styleLockText(def) : current ? "사용 중 · 보기" : "미리보기";
+      btn.disabled = upstairs() || locked;
       btn.addEventListener("click", onPreview);
       c.append(btn);
       return c;
@@ -3071,7 +3101,7 @@ function initTycoonV2() {
     fGrid.className = "tv2-grid";
     for (const f of FLOOR_STYLES) {
       fGrid.append(card(f.name, floorPrice(f.id, interiorArea), f.decor, f.desc, SWATCH[f.id], floorOf(state, interiorArea) === f.id,
-        () => previewFinish(interiorArea, f.id)));
+        () => previewFinish(interiorArea, f.id), f));
     }
     const wNote = document.createElement("p");
     wNote.className = "tv2-interior-note";
@@ -3080,9 +3110,27 @@ function initTycoonV2() {
     wGrid.className = "tv2-grid";
     for (const w of WALL_STYLES) {
       wGrid.append(card(w.name, wallPrice(w.id), w.decor, w.desc, WALL_SWATCH[w.id], wallOf(state) === w.id,
-        () => previewFinish(null, w.id)));
+        () => previewFinish(null, w.id), w));
     }
-    body.append(head, chips, fNote, fGrid, wNote, wGrid);
+    // 조명 (구역마다, 로비는 없음)
+    const lNote = document.createElement("p");
+    lNote.className = "tv2-interior-note";
+    const lGrid = document.createElement("div");
+    lGrid.className = "tv2-grid";
+    if (interiorArea === "lobby") lNote.textContent = "조명은 구역마다 달아요 (위에서 구역을 고르세요)";
+    else {
+      lNote.textContent = `${area.name} 조명 (밤에 분위기가 바뀌어요)`;
+      for (const l of LIGHT_STYLES) {
+        lGrid.append(card(l.name, lightPrice(l.id), l.decor, l.desc, LIGHT_SWATCH[l.id], lightOf(state, interiorArea) === l.id,
+          () => previewFinish(interiorArea, l.id, "light"), l));
+      }
+    }
+    // 프리미엄 세트: 한 줄만 (완성했으면 완성, 아니면 규칙)
+    const done = completedSet(state);
+    const setNote = mk("p", "tv2-interior-note", done
+      ? `세트 완성 · ${done.name} (인테리어 +${SET_BONUS})`
+      : `프리미엄 세트: 벽 + 한 구역의 바닥·조명을 같은 라인(${PREMIUM_SETS.map((x) => x.name).join(" · ")})으로 맞추면 인테리어 +${SET_BONUS}`);
+    body.append(head, setNote, chips, fNote, fGrid, wNote, wGrid, lNote, lGrid);
   }
 
   function renderSheet() {
