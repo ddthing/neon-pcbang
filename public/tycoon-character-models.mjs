@@ -140,10 +140,11 @@ export const CHARACTER_MODELS = {
 
   // 강아지: 볼 옆으로 축 처진 봉제 귀 + 위로 말린 활기찬 꼬리
   ear_dog(b, c, K) {
-    b.add("pill", "plush", "#C5A888", -0.48, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, -0.26);
-    b.add("pill", "plush", "#C5A888", 0.48, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, 0.26);
-    b.add("ball", "plush", "#C5A888", -0.55, 0.88, -0.02, 0.28, 0.24, 0.24);
-    b.add("ball", "plush", "#C5A888", 0.55, 0.88, -0.02, 0.28, 0.24, 0.24);
+    // 머리 가로 반지름이 약 0.6이라 x 0.48 귀는 머리 속에 묻혀 끝만 보였다 → 뿌리는 머리 위 옆에 묻고 귀는 머리 밖으로 늘어지게 (클로드, 12-08 사용자 「강아지 귀가 얼굴에 파묻혔어」)
+    b.add("pill", "plush", "#C5A888", -0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, -0.5);
+    b.add("pill", "plush", "#C5A888", 0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, 0.5);
+    b.add("ball", "plush", "#C5A888", -0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
+    b.add("ball", "plush", "#C5A888", 0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
   },
   tail_dog(b, c, K) {
     b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.05, c.tz, 1.18, 0.76, 0.94, c.tailWag * 2.2, -0.15, c.tailWag * 1.1);
@@ -354,5 +355,41 @@ export const CHARACTER_MODELS = {
     if (!c.hasCenterPat) {
       b.add("star", "plush", K.PALETTE.butter, 0, bodyY - 0.04 * sb.sy, fz + 0.03, 0.18, 0.18, 0.11);
     }
+  },
+
+  // ── 19-2차: 멜빵 3벌 다시 (제미나이 결과, 2026-12-08) ──
+  // 기본 멜빵: 한 겹 반바지 껍질 + 앞뒤로 감는 굵은 어깨끈 2줄 + 큰 단추 2개 (5개)
+  outfit_overalls(b, c, K) {
+    const { sb, bodyY, fz, sub, tie } = c;
+    c.shell(c.shape);
+    for (let s = -1; s <= 1; s += 2) {
+      b.add("ring", "plush", sub, s * 0.15 * sb.sx, bodyY + 0.04 * sb.sy, 0, 0.66 * sb.sz, 0.46 * sb.sy, 0.95, Math.PI / 2);
+      b.add("ball", "plush", tie, s * 0.15 * sb.sx, bodyY + 0.01 * sb.sy, fz, 0.12, 0.12, 0.11);
+    }
+  },
+
+  // 일상 청멜빵: 긴 청멜빵 껍질 + 앞뒤 어깨끈 2줄 + 통통한 가슴 주머니 + 바지 밑단 띠 (5개)
+  outfit_overalls_daily(b, c, K) {
+    const { sb, bodyY, fz, sub, tie } = c;
+    c.shell({ sx: 0.66, sy: 0.54, sz: 0.66, dy: -0.02 });
+    for (let s = -1; s <= 1; s += 2) {
+      b.add("ring", "plush", sub, s * 0.15 * sb.sx, bodyY + 0.05 * sb.sy, 0, 0.67 * sb.sz, 0.48 * sb.sy, 0.95, Math.PI / 2);
+    }
+    if (!c.hasCenterPat) {
+      b.add("ball", "plush", sub, 0, bodyY - 0.06 * sb.sy, fz - 0.02, 0.3 * sb.sx, 0.18 * sb.sy, 0.13);
+    }
+    b.add("ring", "plush", tie, 0, bodyY - 0.2 * sb.sy, 0, 0.68 * sb.sx, 0.67 * sb.sz, 0.42, 0, Math.PI / 2);
+  },
+
+  // 새싹 가드너: 작업 멜빵 껍질 + 대각선 어깨끈 1줄 + 큰 베이지 앞주머니 + 바지 밑단 + 흙 묻은 무릎 패치 (5개)
+  outfit_gardener(b, c, K) {
+    const { sb, bodyY, fz, sub, acc, tie } = c;
+    c.shell({ sx: 0.66, sy: 0.52, sz: 0.66, dy: -0.04 });
+    b.add("ring", "plush", sub, 0, bodyY + 0.03 * sb.sy, 0, 0.67 * sb.sz, 0.52 * sb.sy, 0.95, Math.PI / 2, 0.52);
+    if (!c.hasCenterPat) {
+      b.add("ball", "plush", acc, 0, bodyY - 0.06 * sb.sy, fz - 0.02, 0.34 * sb.sx, 0.22 * sb.sy, 0.14);
+    }
+    b.add("ring", "plush", tie, 0, bodyY - 0.19 * sb.sy, 0, 0.67 * sb.sx, 0.66 * sb.sz, 0.42, 0, Math.PI / 2);
+    b.add("ball", "plush", K.PALETTE.woodDeep, -0.16 * sb.sx, bodyY - 0.15 * sb.sy, fz - 0.02, 0.18 * sb.sx, 0.14 * sb.sy, 0.12);
   },
 };
