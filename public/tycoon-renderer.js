@@ -2157,21 +2157,34 @@ function softShadow(b, x, z, w, d = w, y = 0.015) {
   b.add("plane", "shade", "#FFFFFF", x, y, z, w, 1, d);
 }
 
+/**
+ * 매장 고정 화분 (입구·창가·카운터·매점·구역 모서리 등). 12-08: 1차 업그레이드 「몬스테라 화분」(plant_pot) 과 같은
+ * 도자기 화분 + 하트 잎 모양으로 다시 그림. 바닥 지름은 예전과 같다(약 0.5 × s).
+ * tall = 이끼 기둥을 타고 오르는 키 큰 몬스테라(약 1.9 × s), 아니면 낮은 몬스테라(약 1.0 × s).
+ */
+const PLANT_LEAVES = ["#85BE9E", "#6EA888", "#A8D5B9"];
+const PLANT_LOW = [[0, 0.24, 0.78, 0.44, 0.95], [-1.15, 0.24, 0.72, 0.42, 0.9], [1.15, 0.24, 0.74, 0.42, 0.9], [-2.4, 0.22, 0.82, 0.42, 0.85], [2.4, 0.22, 0.84, 0.42, 0.85], [0.2, 0.1, 0.98, 0.44, 1.25]];
+const PLANT_TALL = [[0.5, 0.28, 0.8, 0.58, 0.95], [-0.9, 0.3, 0.96, 0.6, 0.9], [1.7, 0.28, 1.1, 0.58, 0.9], [-2.2, 0.28, 1.24, 0.56, 0.85], [2.6, 0.26, 1.38, 0.56, 0.9], [-0.2, 0.26, 1.52, 0.56, 1.0], [1.0, 0.22, 1.66, 0.5, 1.1], [-1.4, 0.2, 1.76, 0.46, 1.2]];
 function plant(b, x, z, s = 1, tall = false, pick = null) {
   softShadow(b, x, z, 0.85 * s);
-  b.add("cyl", "plush", "#E8B7A4", x, 0.22 * s, z, 0.44 * s, 0.44 * s, 0.44 * s, 0, 0, 0, pick);
-  b.add("cyl", "plush", "#DBA08B", x, 0.45 * s, z, 0.5 * s, 0.08 * s, 0.5 * s, 0, 0, 0, pick);
-  b.add("cyl", "plush", "#7C5D4A", x, 0.49 * s, z, 0.41 * s, 0.03 * s, 0.41 * s, 0, 0, 0, pick);
-  if (tall) {
-    b.add("cyl", "plush", "#C2997A", x, 0.88 * s, z, 0.1 * s, 0.88 * s, 0.1 * s, 0, 0, 0, pick);
-    b.add("bush", "plush", PALETTE.leafDeep, x, 1.44 * s, z, 0.92 * s, 0.78 * s, 0.92 * s, 0.4, 0, 0, pick);
-    b.add("bush", "plush", PALETTE.leaf, x + 0.18 * s, 1.74 * s, z - 0.08 * s, 0.66 * s, 0.58 * s, 0.66 * s, 1.2, 0, 0, pick);
-    b.add("ball", "plush", "#CFE8B6", x - 0.22 * s, 1.56 * s, z + 0.14 * s, 0.36 * s, 0.26 * s, 0.34 * s, 0.5, 0.2, 0.3, pick);
-  } else {
-    b.add("bush", "plush", PALETTE.leaf, x, 0.72 * s, z, 0.68 * s, 0.58 * s, 0.68 * s, 0.7, 0, 0, pick);
-    b.add("bush", "plush", PALETTE.leafDeep, x - 0.14 * s, 0.9 * s, z + 0.08 * s, 0.42 * s, 0.38 * s, 0.42 * s, 1.9, 0, 0, pick);
-    b.add("ball", "plush", "#CFE8B6", x + 0.16 * s, 0.82 * s, z - 0.12 * s, 0.3 * s, 0.22 * s, 0.28 * s, -0.4, 0.1, -0.3, pick);
+  const add = (g, m, c, px, py, pz, sx, sy, sz, ry = 0, rx = 0) => b.add(g, m, c, x + px * s, py * s, z + pz * s, sx * s, sy * s, sz * s, ry, rx, 0, pick);
+  const potH = tall ? 0.46 : 0.32, soil = potH + 0.085;
+  add("cyl", "std", "#E4B293", 0, potH / 2, 0, 0.44, potH, 0.44);
+  add("cyl", "std", "#F2C9AE", 0, potH + 0.03, 0, 0.52, 0.1, 0.52);
+  add("ring", "std", PALETTE.white, 0, potH + 0.08, 0, 0.54, 0.54, 0.45, 0, Math.PI / 2);
+  add("disc", "std", "#7C5D4A", 0, soil, 0, 0.44, 0.03, 0.44);
+  add("ball", "std", "#D9D2CA", 0.1, soil + 0.02, 0.07, 0.08, 0.04, 0.07);
+  if (tall) add("cyl", "plush", "#A77E5C", 0, soil + 0.62, -0.03, 0.08, 1.24, 0.08);
+  const leaves = tall ? PLANT_TALL : PLANT_LOW;
+  for (let i = 0; i < leaves.length; i++) {
+    const [a, r, ly, size, tilt] = leaves[i];
+    const lx = Math.sin(a) * r, lz = Math.cos(a) * r;
+    // 줄기: 낮은 화분은 흙에서 잎까지, 키 큰 화분은 기둥에서 옆으로 뻗는다
+    if (tall) add("pill", "plush", "#6AA684", lx * 0.5, ly - 0.05, lz * 0.5, 0.035, r, 0.035, a, 1.2);
+    else add("pill", "plush", "#6AA684", lx * 0.5, (soil + ly) * 0.5, lz * 0.5, 0.04, (ly - soil) * 0.9, 0.04, a, 0.35);
+    add("heart", "plush", PLANT_LEAVES[i % 3], lx, ly, lz, size, size * 0.94, 0.04, a, -tilt);
   }
+  add("heart", "plush", "#C8EBCE", 0, tall ? 1.88 : 0.98, 0.02, 0.18, 0.18, 0.03, 0, -1.2);
 }
 
 const ARCADE_PICK = Object.freeze({ kind: "arcade" });
