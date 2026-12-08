@@ -328,7 +328,7 @@ async function invitePage(db: DB, message = "", status = 200, origin?: string) {
           aria-describedby="entry-help${message ? " entry-error" : ""}"${message ? ' aria-invalid="true"' : ""}>
         <label class="entry-agree">
           <input type="checkbox" name="agree" value="yes" required>
-          <span><a href="/terms" target="_blank" rel="noopener">이용약관</a>과 <a href="/privacy" target="_blank" rel="noopener">개인정보처리방침</a>을 읽고 동의해요 <em>(필수)</em></span>
+          <span><a href="/terms" target="_blank" rel="noopener">이용약관</a> 및 <a href="/privacy" target="_blank" rel="noopener">개인정보처리방침</a>에 동의합니다. <em>(필수)</em></span>
         </label>
         ${message ? `<p class="entry-error" id="entry-error" role="alert">${esc(message)}</p>` : ""}
         <button type="submit">입장하기 <span aria-hidden="true">→</span></button>
@@ -931,7 +931,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
       if (mode === "public" || session) return go("/");
       const err = url.searchParams.get("error");
       return invitePage(db, err === "busy" ? "입력 시도가 너무 많아요. 15분 뒤에 다시 시도해 주세요."
-        : err === "agree" ? "이용약관과 개인정보처리방침에 동의해야 입장할 수 있어요."
+        : err === "agree" ? "이용약관 및 개인정보처리방침에 동의하셔야 입장할 수 있습니다."
         : err ? "초대코드를 다시 확인해 주세요. 이미 쓴 코드이거나 기간이 지났을 수 있어요." : "", 200, url.origin);
     }
     if (path === "/admin/login") return admin ? go("/admin") : adminLogin(db, url.searchParams.get("error") ? "로그인에 실패했습니다." : "");

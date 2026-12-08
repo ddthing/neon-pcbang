@@ -159,7 +159,7 @@ test("beta invitation and public launch use one-time database-backed form tokens
   assert.match(consentForm, /href="\/terms"[^>]*>이용약관<\/a>/);
   assert.match(consentForm, /href="\/privacy"[^>]*>개인정보처리방침<\/a>/);
   assert.equal((await gate(post("/auth/redeem",{code,agree:""}),env)).headers.get("Location"),"/invite?error=agree");
-  assert.match(await (await gate(get("/invite?error=agree"),env)).text(), /이용약관과 개인정보처리방침에 동의해야 입장할 수 있어요/);
+  assert.match(await (await gate(get("/invite?error=agree"),env)).text(), /이용약관 및 개인정보처리방침에 동의하셔야 입장할 수 있습니다/);
   const consentsBefore = sqlite.prepare("SELECT COUNT(*) AS n FROM legal_consents").get().n;
   await refreshForm("/invite");
   const beforeRedeem = Date.now();
@@ -364,16 +364,19 @@ test("admin invite delete & bulk purge remove codes, vault rows, and user sessio
 });
 
 
-test("이용약관·개인정보처리방침 페이지는 입장 전에도 열리고, 본문은 원문 초안 그대로다", async () => {
+test("이용약관·개인정보처리방침 페이지는 입장 전에도 열리고, 본문은 docs/legal 원문 그대로다", async () => {
   const { renderLegalMarkdown } = await import("../lib/legal-page.mjs");
   const { TERMS_MD, PRIVACY_MD } = await import("../lib/legal-docs.mjs");
-  const { splitLegalSource, LEGAL_SOURCE } = await import("../scripts/build-legal-docs.mjs");
-  const src = readFileSync(new URL("../" + LEGAL_SOURCE, import.meta.url), "utf8");
-  const { terms, privacy } = splitLegalSource(src);
+  const { normalizeLegalSource, LEGAL_SOURCES } = await import("../scripts/build-legal-docs.mjs");
+  const src = (p) => normalizeLegalSource(readFileSync(new URL("../" + p, import.meta.url), "utf8"));
+  const terms = src(LEGAL_SOURCES.terms);
+  const privacy = src(LEGAL_SOURCES.privacy);
   assert.equal(TERMS_MD, terms, "lib/legal-docs.mjs 는 원문에서 다시 만들어야 해요 (node scripts/build-legal-docs.mjs)");
   assert.equal(PRIVACY_MD, privacy);
-  assert.match(TERMS_MD, /부칙: 이 약관은 \[시행일: 2026년 ○월 ○일\]부터 적용한다\./);
-  assert.match(PRIVACY_MD, /부칙: 이 방침은 \[시행일: 2026년 ○월 ○일\]부터 적용한다\./);
+  assert.match(TERMS_MD, /## 부칙\n이 약관은 2026년 12월 8일부터 시행한다\.$/);
+  assert.match(PRIVACY_MD, /## 부칙\n이 방침은 2026년 12월 8일부터 시행한다\.$/);
+  assert.ok(!/텔레그램|Telegram/i.test(PRIVACY_MD), "텔레그램은 쓰지 않는다");
+  assert.ok(!/[○\[\]]/.test(TERMS_MD + PRIVACY_MD), "자리표시가 남아 있으면 안 된다");
   const unescape = (h) => h.replace(/<[^>]+>/g, "\n").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   for (const [path, md, title] of [["/terms", TERMS_MD, "이용약관"], ["/privacy", PRIVACY_MD, "개인정보처리방침"]]) {

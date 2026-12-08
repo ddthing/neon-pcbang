@@ -234,6 +234,8 @@ body.is-legal::before { display: none; }
 }
 .legal-title + .legal-h, .legal-title + .legal-p + .legal-h { border-top: 0; padding-top: 0; }
 .legal-p { margin: 0 0 8px; color: #3a3733; }
+.legal-clause { padding-left: 1.3em; text-indent: -1.3em; }
+.legal-clause + .legal-list, .legal-p + .legal-list { padding-left: 1.3em; }
 .legal-list { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; color: #3a3733; }
 ol.legal-list li { display: grid; grid-template-columns: 1.8em 1fr; }
 .legal-num { color: var(--soft); font-variant-numeric: tabular-nums; }
