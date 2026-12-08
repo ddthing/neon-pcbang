@@ -958,7 +958,8 @@ const FLOOR_LOOK = {
   herringbone: { slats: ["#E9C9A0", "#E3BE91", "#EDD2AE"], grout: "#CDA77F" },
   terrazzo: { a: "#F4F0EA", b: "#F1ECE5", grout: "#DCD3C9", chips: ["#E8A7B5", "#9CC4E2", "#B9DDC6", "#F2D48A", "#C9B8E8"] },
   // 12-08: 무료 흰 타일과 구분이 안 되던 것 → 웜 화이트 판 + 또렷한 결 + 금색 줄눈(판 이음매)
-  marble: { slabs: ["#FBF7F3", "#F5EEEB", "#F9F2EF"], grout: "#DCC28A", vein: "#D3C6D5", vein2: "#E6DCE5" },
+  // 12-08 2차 (사용자 「마블 별로」): 긁힌 줄 + 금 격자 → 흰·장밋빛 판 번갈이 + 판 모서리 금테 마름모 + 판 사이 연한 줄눈
+  marble: { slabs: ["#FAF6F2", "#F7F1EC"], rose: ["#F5EAE6", "#F3E6E2"], grout: "#E6DAD3", inlay: "#D8CDEA", inlayRim: "#E2C58C" },
   // 프리미엄 (축 13): 색이 아니라 입체·조명 반응이 다르다
   rgb_tile: { a: "#6E6788", b: "#686182", grout: "#4F4966", hi: "#7F7899", led: ["#8FE6F2", "#F6A6D6"], ledDay: "#A49CC6" },
   checker_plate: { slabs: ["#D3CDC5", "#CBC5BD", "#D8D2CB"], grout: "#ABA59D", speck: ["#B8B1A9", "#E4DFD8"], rivet: "#9C9790" },
@@ -979,13 +980,10 @@ function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
   const cx = x0 + w / 2, cz = z0 + h / 2;
   switch (style) {
     case "carpet": {
-      // 카펫 타일: 칸마다 결 방향이 달라 음영이 번갈아 보이고(바둑판으로 돌려 까는 카펫 타일), 고운 보풀 점 3개
-      b.add("plane", "std", (i + j) % 2 ? mixHex(P.a, "#6B5560", 0.06) : P.a, cx, y, cz, w + 0.002, 1, h + 0.002);
-      const fleck = mixHex(P.a, "#6B5560", 0.16);
-      for (let k = 0; k < 3; k++) {
-        const hsh = fhash(i, j, k + 11);
-        b.add("plane", "std", fleck, x0 + w * (0.12 + ((hsh % 64) / 64) * 0.76), y + 0.001, z0 + h * (0.12 + (((hsh >> 6) % 64) / 64) * 0.76), 0.05, 1, 0.05);
-      }
+      // 12-08 2차 (사용자 「카펫 별로」): 바둑판 음영 → 한 색으로 깔린 카펫 + 은은한 마름모 격자 무늬 (구역 테두리 띠는 zoneFloor)
+      b.add("plane", "std", P.a, cx, y, cz, w + 0.002, 1, h + 0.002);
+      if (w > 0.5 && h > 0.5) b.add("plane", "std", mixHex(P.a, "#FFFFFF", 0.16), cx, y + 0.001, cz, 0.26, 1, 0.26); // 등각 시점에선 돌리지 않은 네모가 마름모로 보인다
+      b.add("plane", "std", mixHex(P.a, "#6B5560", 0.07), x0, y + 0.001, z0, 0.1, 1, 0.1);
       return;
     }
     case "wood":
@@ -1018,19 +1016,28 @@ function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
       }
       return;
     }
-    case "concrete":
     case "marble": {
+      // 2×2칸 판: 흰 판과 장밋빛 판을 바둑판으로 번갈아 (이음매는 짝수 칸 경계에만, 연한 줄눈)
+      const si = i >> 1, sj = j >> 1, rose = (si + sj) % 2 === 1;
+      const gx0 = i % 2 === 0 ? 0.01 : 0, gx1 = i % 2 === 1 ? 0.01 : 0;
+      const gz0 = j % 2 === 0 ? 0.01 : 0, gz1 = j % 2 === 1 ? 0.01 : 0;
+      const slab = (rose ? P.rose : P.slabs)[fhash(si, sj) % 2];
+      b.add("plane", "std", slab, x0 + gx0 + (w - gx0 - gx1) / 2, y, z0 + gz0 + (h - gz0 - gz1) / 2, w - gx0 - gx1, 1, h - gz0 - gz1);
+      // (결 줄은 등각 시점에서 긁힌 자국처럼 보여 넣지 않는다 — 두 톤 판 + 금테 마름모로 대리석을 읽힌다)
+      // 판 네 귀가 만나는 곳: 금테 두른 라벤더 마름모
+      if (i % 2 === 0 && j % 2 === 0 && i > 0 && j > 0) {
+        b.add("plane", "std", P.inlayRim, x0, y + 0.0015, z0, 0.42, 1, 0.42); // 화면에서 마름모
+        b.add("plane", "std", P.inlay, x0, y + 0.002, z0, 0.32, 1, 0.32);
+      }
+      return;
+    }
+    case "concrete": {
       // 2×2 칸 크기 판 (이음매는 짝수 칸 경계에만) + 몇 칸에 흐르는 결
       const gx0 = i % 2 === 0 ? 0.012 : 0, gx1 = i % 2 === 1 ? 0.012 : 0;
       const gz0 = j % 2 === 0 ? 0.012 : 0, gz1 = j % 2 === 1 ? 0.012 : 0;
       b.add("plane", "std", P.slabs[fhash(i >> 1, j >> 1) % 3], x0 + gx0 + (w - gx0 - gx1) / 2, y, z0 + gz0 + (h - gz0 - gz1) / 2, w - gx0 - gx1, 1, h - gz0 - gz1);
       const v = fhash(i, j, 7);
-      if (P.vein2) {
-        // 대리석: 판(2×2칸)마다 같은 방향으로 흐르는 굵은 결 + 칸마다 가는 결
-        const slabA = (fhash(i >> 1, j >> 1, 5) % 4) * 0.35 + 0.5;
-        if (v % 3 === 0) b.add("plane", "std", P.vein, cx, y + 0.001, cz, 0.04, 1, 1.35 * Math.min(w, h), slabA);
-        else if (v % 3 === 1) b.add("plane", "std", P.vein2, cx, y + 0.0012, cz, 0.025, 1, 1.2 * Math.min(w, h), slabA + 0.25);
-      } else if (P.vein && v % 3 === 0) b.add("plane", "std", P.vein, cx, y + 0.001, cz, 0.035, 1, 0.85 * Math.min(w, h), (v % 6) * Math.PI / 6);
+      if (P.vein && v % 3 === 0) b.add("plane", "std", P.vein, cx, y + 0.001, cz, 0.035, 1, 0.85 * Math.min(w, h), (v % 6) * Math.PI / 6);
       return;
     }
     case "rgb_tile": {
@@ -5207,6 +5214,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
     for (let v = 0, j = 0; v < h - 0.01; v += 1, j++) {
       for (let u = 0, i = 0; u < w - 0.01; u += 1, i++) {
         paintCell(b, style, P, x0 + u, z0 + v, Math.min(1, w - u), Math.min(1, h - v), i, j, 0.006);
+      }
+    }
+    if (style === "carpet" && w > 2 && h > 2) {
+      // 카펫 테두리 띠: 가장자리에서 조금 안쪽에 진한 띠 + 안쪽 밝은 실선 (깔개처럼 읽히게)
+      const band = mixHex(P.a, "#6B5560", 0.14), line = mixHex(P.a, "#FFFFFF", 0.35), y = 0.0085;
+      for (const [bx, bz, bw, bh] of [[x0 + w / 2, z0 + 0.32, w - 0.5, 0.14], [x0 + w / 2, z0 + h - 0.32, w - 0.5, 0.14], [x0 + 0.32, z0 + h / 2, 0.14, h - 0.78], [x0 + w - 0.32, z0 + h / 2, 0.14, h - 0.78]]) {
+        b.add("plane", "std", band, bx, y, bz, bw, 1, bh);
+      }
+      for (const [bx, bz, bw, bh] of [[x0 + w / 2, z0 + 0.48, w - 0.86, 0.03], [x0 + w / 2, z0 + h - 0.48, w - 0.86, 0.03], [x0 + 0.48, z0 + h / 2, 0.03, h - 0.99], [x0 + w - 0.48, z0 + h / 2, 0.03, h - 0.99]]) {
+        b.add("plane", "std", line, bx, y, bz, bw, 1, bh);
       }
     }
   }

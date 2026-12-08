@@ -3680,10 +3680,10 @@ function initTycoonV2() {
   const SWATCH = {
     plain: "#F4F2EE", pastel: "repeating-conic-gradient(#F7E3D0 0 25%, #EBD5BE 0 50%) 0 0/14px 14px",
     wood: "repeating-linear-gradient(0deg, #D9AE84 0 9px, #C99A6E 9px 10px)",
-    carpet: "radial-gradient(#BCA9CF 0.8px, transparent 1.3px) 0 0/6px 6px, repeating-conic-gradient(#D8C8E8 0 25%, #CEBDE0 0 50%) 0 0/14px 14px",
+    carpet: "radial-gradient(#C2B2DC 1px, transparent 1.5px) 0 0/12px 12px, linear-gradient(45deg, #D6C9EE 36%, transparent 36% 64%, #D6C9EE 64%) 6px 6px/12px 12px, linear-gradient(-45deg, #D6C9EE 36%, #E3D9F4 36% 64%, #D6C9EE 64%) 6px 6px/12px 12px",
     herringbone: "repeating-linear-gradient(45deg, #E9C9A0 0 6px, #CDA77F 6px 7px, #E3BE91 7px 13px, #CDA77F 13px 14px) 0 0/50% 100% no-repeat, repeating-linear-gradient(-45deg, #EDD2AE 0 6px, #CDA77F 6px 7px, #E3BE91 7px 13px, #CDA77F 13px 14px)",
     terrazzo: "radial-gradient(circle at 20% 30%, #E7A2A2 2px, transparent 3px), radial-gradient(circle at 70% 60%, #8FC9B5 2px, transparent 3px), radial-gradient(circle at 45% 80%, #F2C879 1.5px, transparent 2.5px), #EEE9E2",
-    marble: "linear-gradient(90deg, #E3CC98 0 1px, transparent 1px) 0 0/44px 44px, linear-gradient(#E3CC98 0 1px, transparent 1px) 0 0/44px 44px, linear-gradient(120deg, #FBF7F3 0 45%, #D3C6D5 47%, #FBF7F3 50% 100%)",
+    marble: "radial-gradient(circle, #D8CDEA 0 2px, #E2C58C 2px 3.2px, transparent 3.7px) -11px -11px/22px 22px, linear-gradient(90deg, #E6DAD3 0 1px, transparent 1px) 0 0/22px 22px, linear-gradient(#E6DAD3 0 1px, transparent 1px) 0 0/22px 22px, repeating-conic-gradient(#FAF6F2 0 25%, #F3E4E0 0 50%) 0 0/44px 44px",
     concrete: "radial-gradient(#B9B5AF 0.8px, transparent 1.2px) 0 0/6px 6px, #D6D3CE",
     oak_wide: "repeating-linear-gradient(0deg, #E3C9A6 0 15px, #D2B48D 15px 16px)",
     greige_tile: "linear-gradient(90deg, transparent 0 13px, #CFC7BC 13px 14px) 0 0/14px 14px, linear-gradient(transparent 0 13px, #CFC7BC 13px 14px) 0 0/14px 14px, #E6E0D7",
