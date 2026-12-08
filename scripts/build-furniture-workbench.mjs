@@ -11,6 +11,15 @@ import { TARGET_IDS, ROUNDS } from "./workbench/furniture-targets.mjs";
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
 const renderer = read("public/tycoon-renderer.js");
+const upgraded = read("public/tycoon-furniture-models.mjs");
+
+// 이미 업그레이드돼 tycoon-furniture-models.mjs로 옮긴 가구는 그쪽 함수 본문을 「지금 코드」로 쓴다.
+export function modelSource(src, id) {
+  const at = src.indexOf(`\n  ${id}(b, `);
+  if (at < 0) return null;
+  const end = src.indexOf("\n  },", at);
+  return src.slice(at + 1, end + 5);
+}
 
 /** 이름으로 함수 소스 전체 (중괄호 짝 맞추기) */
 export function functionSource(src, name) {
@@ -50,7 +59,7 @@ function roundDoc(round) {
   });
   const used = new Set();
   const codes = round.ids.map((id) => {
-    const c = caseSource(furnSrc, id) || `    case "${id}": // (지금 코드 없음)`;
+    const c = caseSource(furnSrc, id) || modelSource(upgraded, id) || `    case "${id}": // (지금 코드 없음)`;
     for (const h of HELPERS) if (new RegExp(`\\b${h}\\(b`).test(c)) used.add(h);
     return c;
   });

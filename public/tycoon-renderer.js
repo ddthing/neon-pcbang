@@ -25,6 +25,7 @@ import {
   activeZoneSeats, zoneSeatSlots, seatExpansionInfo, seatExpansionLevel, SNACK_HALL, shopRankTier,
 } from "./tycoon-engine.mjs";
 import { floorOf, wallOf, lightOf } from "./tycoon-interior.mjs";
+import { FURNITURE_MODELS } from "./tycoon-furniture-models.mjs";
 import { furnitureFootprint, furnitureRotation } from "./tycoon-pathfind.mjs";
 import { facilityUpgradeCost } from "./tycoon-floors.mjs";
 import { computeNoise, noisePathSegments, partitionPaths } from "./tycoon-noise.mjs";
@@ -2845,51 +2846,11 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   const P = mat === "std" ? "plush" : mat;
   const override = FURNITURE_MODEL_OVERRIDES.size ? FURNITURE_MODEL_OVERRIDES.get(itemId) : null;
   if (override) { override(b, cx, cz, w, d, M, P, FURNITURE_KIT, seasonIdx); return; }
+  const model = FURNITURE_MODELS[itemId];
+  if (model) { model(b, cx, cz, w, d, M, P, FURNITURE_KIT, seasonIdx); return; }
   if (itemId.startsWith("anniv_") || itemId.startsWith("dex_")) { annivFrame(b, itemId, cx, cz, M, P); return; }
   if (itemId.startsWith("story_")) { storyGift(b, itemId, cx, cz, M, P); return; }
   switch (itemId) {
-    case "bear_rug":
-      b.add("disc", P, "#CFA484", cx, 0.02, cz, w * 0.8, 0.03, d * 0.75);
-      b.add("disc", P, "#CFA484", cx - w * 0.3, 0.02, cz - d * 0.32, 0.52, 0.03, 0.52);
-      b.add("disc", P, "#CFA484", cx + w * 0.3, 0.02, cz - d * 0.32, 0.52, 0.03, 0.52);
-      b.add("disc", P, "#FAF0E2", cx, 0.03, cz + d * 0.1, 0.72, 0.03, 0.52);
-      break;
-    case "heart_rug":
-      b.add("disc", P, "#F5B8CC", cx - w * 0.17, 0.02, cz - d * 0.1, w * 0.48, 0.03, d * 0.48);
-      b.add("disc", P, "#F5B8CC", cx + w * 0.17, 0.02, cz - d * 0.1, w * 0.48, 0.03, d * 0.48);
-      b.add("box", P, "#F5B8CC", cx, 0.02, cz + d * 0.1, w * 0.48, 0.03, d * 0.48, Math.PI / 4);
-      break;
-    case "star_rug":
-      b.add("cyl5", P, PALETTE.butter, cx, 0.02, cz, w * 0.85, 0.03, d * 0.85);
-      b.add("cyl5", P, "#FFEFB8", cx, 0.03, cz, w * 0.5, 0.03, d * 0.5, Math.PI / 5);
-      break;
-    case "paw_trail":
-      b.add("disc", P, "#E8B7A4", cx, 0.02, cz + 0.08, 0.44, 0.03, 0.38);
-      for (let i = 0; i < 3; i++) b.add("disc", P, "#E8B7A4", cx + (i - 1) * 0.18, 0.02, cz - 0.2, 0.15, 0.03, 0.15);
-      break;
-    case "red_carpet":
-      b.add("box", M, "#E7A0AC", cx, 0.015, cz, w * 0.92, 0.03, d * 0.92);
-      b.add("box", M, PALETTE.butter, cx, 0.02, cz, w * 0.72, 0.03, d * 0.72);
-      b.add("box", M, "#E7A0AC", cx, 0.025, cz, w * 0.66, 0.03, d * 0.66);
-      break;
-    case "garland_set":
-      b.add("cyl", M, PALETTE.woodDeep, cx - w / 2 + 0.1, 0.9, cz, 0.08, 1.8, 0.08);
-      b.add("cyl", M, PALETTE.woodDeep, cx + w / 2 - 0.1, 0.9, cz, 0.08, 1.8, 0.08);
-      for (let i = 0; i < 7; i++) {
-        const t = i / 6;
-        b.add("ball", M === "std" ? "glow" : M, ["#F2A2B8", "#FFE082", "#A8D5B9", "#CBB6EB"][i % 4], cx - w / 2 + 0.1 + (w - 0.2) * t, 1.7 - Math.sin(t * Math.PI) * 0.3, cz, 0.16, 0.16, 0.16);
-      }
-      break;
-    case "plant_pot":
-      plant(b, cx, cz, 1, true);
-      break;
-    case "floor_lamp":
-      if (M === "std") softShadow(b, cx, cz, 0.75);
-      b.add("disc", M, PALETTE.woodDeep, cx, 0.04, cz, 0.5, 0.08, 0.5);
-      b.add("cyl", M, PALETTE.woodDeep, cx, 0.9, cz, 0.06, 1.7, 0.06);
-      b.add("cone", P, PALETTE.butter, cx, 1.8, cz, 0.62, 0.42, 0.62);
-      b.add("ball", M === "std" ? "glow" : M, "#FFF3CF", cx, 1.62, cz, 0.2, 0.2, 0.2);
-      break;
     case "bookshelf":
       boxAt(b, PALETTE.woodWarm, cx, cz, w * 0.9, 1.6, 0.5, 0, 0, null, M);
       for (let row = 0; row < 3; row++) {
@@ -2961,12 +2922,6 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
       b.add("box", P, "#C8B6E2", cx, 0.86, cz - 0.36, 1.28, 0.85, 0.42, 0, -0.25);
       b.add("box", P, PALETTE.cream, cx, 0.22, cz + 0.68, 1.1, 0.26, 0.42);
       break;
-    case "neon_sign":
-      if (M === "std") softShadow(b, cx, cz, 1.5, 0.8);
-      boxAt(b, PALETTE.plum, cx, cz, w * 0.88, 1.65, 0.26, 0, 0, null, M);
-      b.add("box", M === "std" ? "glow" : M, "#F4C2D7", cx, 1.25, cz + 0.15, w * 0.74, 0.22, 0.03);
-      b.add("box", M === "std" ? "glow" : M, "#B8E0D2", cx, 0.95, cz + 0.15, w * 0.62, 0.16, 0.03);
-      break;
     case "figure_case":
       if (M === "std") softShadow(b, cx, cz, 0.95, 1.35);
       boxAt(b, PALETTE.woodWarm, cx, cz, 0.82, 1.68, d * 0.82, 0, 0, null, M);
@@ -2982,19 +2937,6 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
       b.add("ball", P, "#F5DFC6", cx - 0.24, 1.36, cz, 0.34, 0.26, 0.32); // 상주 고양이
       b.add("ball", P, "#F5DFC6", cx - 0.14, 1.5, cz + 0.12, 0.22, 0.2, 0.22);
       break;
-    case "season_prop": {
-      if (M === "std") softShadow(b, cx, cz, 0.85, 0.85);
-      const sCol = ["#F4B5C8", "#8FC9E6", "#E59D6C", "#8CC29E"][seasonIdx % 4];
-      b.add("cyl", P, PALETTE.woodDeep, cx, 0.28, cz, 0.54, 0.56, 0.54);
-      if (seasonIdx % 4 === 3) {
-        b.add("cone", P, sCol, cx, 0.96, cz, 0.72, 0.96, 0.72);
-        b.add("ball", M === "std" ? "glow" : M, PALETTE.butter, cx, 1.48, cz, 0.16, 0.16, 0.16);
-      } else {
-        b.add("cyl", P, PALETTE.woodWarm, cx, 0.66, cz, 0.12, 0.5, 0.12);
-        b.add("ball", P, sCol, cx, 1.04, cz, 0.74, 0.58, 0.74);
-      }
-      break;
-    }
     default:
       if (drawRankFurnitureModel(b, itemId, cx, cz, w, d, mat)) break;
       boxAt(b, PALETTE.lavender, cx, cz, w * 0.8, 0.6, d * 0.8, 0, 0, null, M);
