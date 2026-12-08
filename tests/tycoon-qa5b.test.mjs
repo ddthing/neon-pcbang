@@ -27,9 +27,9 @@ test("건설 탭 카테고리 칩은 5종이고 선택을 기억하며 시트·�
   const ui = read("public/tycoon-v2.js");
   assert.match(ui, /\["all", "전체"\], \["furniture", "가구"\], \["facility", "설비"\], \["decor", "데코"\], \["finish", "인테리어"\]/);
   assert.match(ui, /localStorage\.setItem\(BUILD_CAT_KEY, id\)/);
-  assert.match(ui, /bar\.append\(buildCategoryChips\(renderBuildBar\)\)/, "하단 목록에도 마감재 칩");
+  assert.match(ui, /const trayChips = buildCategoryChips\(renderBuildBar\);\s*bar\.append\(trayChips\)/, "하단 목록에도 마감재 칩");
   assert.match(ui, /buildCategoryChips\(renderSheet\)/);
-  assert.match(ui, /if \(showCat\("finish"\)\) renderInteriorShop\(body\)/);
+  assert.match(ui, /if \(showCat\("finish"\)\) renderInteriorShop\(buildOther\)/);
 });
 
 test("패치노트: 자동 팝업은 최신 1개(최대 5줄)+자세히, 전체는 최신만 펼친 아코디언과 NEW 배지", () => {

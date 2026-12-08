@@ -50,6 +50,7 @@ import {
 import { LAB, LAB_INGREDIENTS, HIDDEN_RECIPES, isHiddenFound, labTriesLeft, canExperiment, runExperiment } from "./tycoon-lab.mjs";
 import { dexSummary, dexEntries } from "./tycoon-collection.mjs";
 import { chatterLine } from "./tycoon-chatter.mjs";
+import { searchScore, searchItems, loadPins, togglePin, savePins } from "./tycoon-search.mjs";
 import {
   SCENARIOS, SHARK, SHARK_TEXT, scenarioDef, isScenarioUnlocked, applyScenarioSetup, scenarioRule, scenarioProgressText,
   canTakeShark, canRescue, rescueScenario, recordScenarioResult,
@@ -3504,6 +3505,11 @@ function initTycoonV2() {
 
   function renderBuildBar() {
     const bar = document.getElementById("tv2-buildbar");
+    if (!bar.hidden && bar.contains(document.activeElement)) { keepSearchFocus(bar, drawBuildBar); return; }
+    drawBuildBar();
+  }
+  function drawBuildBar() {
+    const bar = document.getElementById("tv2-buildbar");
     const { itemId, uid, action, tile, rot, preview } = decoration;
     const label = mk("p", "tv2-build-label");
     label.setAttribute("role", "status");
@@ -3547,33 +3553,47 @@ function initTycoonV2() {
       const tray = mk("div", "tv2-build-tray");
       tray.setAttribute("aria-label", "가구 목록");
       // 마감재 칩도 하단 목록에 둔다 — 없으면 건설 시트에서 고른 마감재 선택이 전체로 돌아간다 (뮤즈 재검수 12-06)
-      bar.append(buildCategoryChips(renderBuildBar));
+      const trayChips = buildCategoryChips(renderBuildBar);
+      bar.append(trayChips);
+      const trayEntries = [];
+      const filterTray = () => {
+        const q = itemQuery.furn;
+        const order = searchItems(trayEntries, q, { nameOf: (x) => x.def.name, tagsOf: (x) => furnTags(x.def), isPinned: (x) => itemPins.furn.includes(x.def.id) });
+        const shown = new Set(q ? order : order.filter((x) => buildCategory === "all" || furnitureCategory(x.def) === buildCategory || x.def.id === itemId));
+        for (const x of order) tray.append(x.el);
+        for (const x of trayEntries) { x.el.hidden = !shown.has(x); if (!shown.has(x)) tray.append(x.el); }
+        for (const el of tray.querySelectorAll(".tv2-finish-entry")) el.hidden = Boolean(q);
+        trayEmpty.hidden = !q || shown.size > 0;
+      };
+      const trayEmpty = mk("span", "tv2-search-empty", "맞는 가구가 없어요");
+      const traySearch = itemSearchBox("furn", filterTray, "가구 찾기 · 이름·초성(ㅅㅍ)·용도");
+      trayChips.append(traySearch.toggle);
+      bar.append(traySearch.row);
       if (buildCategory === "finish") {
         const swatch = (bg) => { const i = mk("i", "tv2-tray-swatch"); i.style.background = bg; return i; };
         for (const st of FLOOR_STYLES) {
           if (!styleUnlocked(state, st)) continue;
-          const b = mkBtn("", "", () => previewFinish(interiorArea, st.id));
+          const b = mkBtn("", "tv2-finish-entry", () => previewFinish(interiorArea, st.id));
           b.append(swatch(SWATCH[st.id] || "#eee"), mk("span", null, `바닥 · ${st.name}`));
           tray.append(b);
         }
         for (const st of WALL_STYLES) {
           if (!styleUnlocked(state, st)) continue;
-          const b = mkBtn("", "", () => previewFinish(null, st.id));
+          const b = mkBtn("", "tv2-finish-entry", () => previewFinish(null, st.id));
           b.append(swatch(WALL_SWATCH[st.id] || "#eee"), mk("span", null, `벽지 · ${st.name}`));
           tray.append(b);
         }
         if (interiorArea !== "lobby") {
           for (const st of LIGHT_STYLES) {
             if (!styleUnlocked(state, st)) continue;
-            const b = mkBtn("", "", () => previewFinish(interiorArea, st.id, "light"));
+            const b = mkBtn("", "tv2-finish-entry", () => previewFinish(interiorArea, st.id, "light"));
             b.append(swatch(LIGHT_SWATCH[st.id] || "#eee"), mk("span", null, `조명 · ${st.name}`));
             tray.append(b);
           }
         }
       }
-      for (const def of buildCategory === "finish" ? [] : FURNITURE_CATALOG) {
+      for (const def of FURNITURE_CATALOG) {
         if (!isFurnitureUnlocked(state, def)) continue;
-        if (buildCategory !== "all" && furnitureCategory(def) !== buildCategory && def.id !== itemId) continue;
         const entry = mkBtn("", def.id === itemId ? "is-mint" : "", () => selectFurniture(def.id));
         const imgUrl = renderFurnitureDataUrl(def.id, { seasonIndex: state.seasonIndex || 0, w: 64, h: 48 });
         if (imgUrl) {
@@ -3586,8 +3606,12 @@ function initTycoonV2() {
         const ownedN = state.placedFurniture.filter((f) => f.itemId === def.id).length;
         entry.append(mk("span", null, ownedN ? `${def.name} · ${ownedN}개` : def.name));
         entry.setAttribute("aria-pressed", String(def.id === itemId));
+        if (itemPins.furn.includes(def.id)) entry.classList.add("is-pinned");
         tray.append(entry);
+        trayEntries.push({ def, el: entry });
       }
+      tray.append(trayEmpty);
+      filterTray();
       bar.append(tray);
       tray.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
       label.textContent = buildCategory === "finish" ? "미리 볼 바닥재·벽지·조명을 고르세요" : "놓을 가구를 고르거나 매장 가구를 누르세요";
@@ -3716,6 +3740,88 @@ function initTycoonV2() {
     return row;
   }
   const showCat = (cat) => buildCategory === "all" || buildCategory === cat;
+
+  // ── 아이템 검색 (배치 탭·꾸미기 공용, 12-08 사용자 「아이템 늘어나기 전에 검색」) ──
+  // 이름 부분 일치 · 초성(ㅅㅍ → 소파) · 용도 태그. 글자를 칠 때마다 화면을 다시 그리지 않고 제자리에서 거른다 (한글 조합 입력이 끊기지 않게)
+  const itemQuery = { furn: "", dress: "" };
+  const searchOpen = { furn: false, dress: false };
+  const itemPins = loadPins(globalThis.localStorage);
+  const CAT_NAME = Object.fromEntries(BUILD_CATS);
+  function furnTags(def) {
+    return [CAT_NAME[furnitureCategory(def)], def.category === "rug" ? "러그 카펫" : "", ...(def.stats || []), def.desc];
+  }
+  /** 돋보기 버튼(폰에서만 보임) + 검색 줄. onFilter 는 글자가 바뀔 때마다 제자리 거르기 */
+  function itemSearchBox(kind, onFilter, placeholder) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "tv2-mini-btn tv2-search-toggle";
+    toggle.setAttribute("aria-label", "검색");
+    toggle.append(iconEl("search", 1));
+    const row = mk("div", "tv2-search-row");
+    const input = document.createElement("input");
+    input.type = "search";
+    input.className = "tv2-input tv2-search-input";
+    input.dataset.search = kind;
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", placeholder);
+    input.autocomplete = "off";
+    input.enterKeyHint = "search";
+    input.value = itemQuery[kind];
+    const clear = mkBtn("지우기", "tv2-search-clear", () => {
+      input.value = ""; itemQuery[kind] = ""; onFilter(); input.focus({ preventScroll: true });
+    });
+    const sync = () => {
+      const on = searchOpen[kind] || Boolean(itemQuery[kind]);
+      row.classList.toggle("is-open", on);
+      toggle.setAttribute("aria-expanded", String(on));
+      toggle.setAttribute("aria-pressed", String(on));
+      clear.hidden = !itemQuery[kind];
+    };
+    input.addEventListener("input", () => { itemQuery[kind] = input.value; sync(); onFilter(); });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && input.value) { e.stopPropagation(); input.value = ""; itemQuery[kind] = ""; sync(); onFilter(); }
+    });
+    toggle.addEventListener("click", () => {
+      searchOpen[kind] = !(searchOpen[kind] || itemQuery[kind]);
+      if (!searchOpen[kind] && itemQuery[kind]) { input.value = ""; itemQuery[kind] = ""; onFilter(); }
+      sync();
+      if (searchOpen[kind]) input.focus({ preventScroll: true });
+    });
+    row.append(input, clear);
+    sync();
+    return { toggle, row, input };
+  }
+  /** 다시 그린 뒤에도 치던 검색칸에 그대로 이어 치게 (꾸미기 모드 하단 줄은 자주 다시 그려진다) */
+  function keepSearchFocus(scope, render) {
+    const el = document.activeElement;
+    const kind = el?.dataset?.search && scope.contains(el) ? el.dataset.search : null;
+    const caret = kind ? el.selectionStart : null;
+    render();
+    if (!kind) return;
+    const again = scope.querySelector(`input[data-search="${kind}"]`);
+    if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(caret, caret); } catch { /* type=search 일부 브라우저 */ } }
+  }
+  function pinButton(id, label, onChange) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tv2-pin-btn";
+    const paint = () => {
+      const on = itemPins.furn.includes(id);
+      b.setAttribute("aria-pressed", String(on));
+      b.setAttribute("aria-label", on ? `${label} 즐겨찾기 빼기` : `${label} 즐겨찾기`);
+      b.title = on ? "즐겨찾기 빼기" : "즐겨찾기 (맨 앞에 고정)";
+    };
+    b.append(iconEl("pin", 1));
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      togglePin(itemPins, "furn", id);
+      savePins(globalThis.localStorage, itemPins);
+      paint();
+      onChange();
+    });
+    paint();
+    return b;
+  }
   let interiorArea = "lobby";
   function previewFinish(areaId, styleId, kind = null) {
     enterBuildMode();
@@ -3899,8 +4005,8 @@ function initTycoonV2() {
       fHead.textContent = `인테리어 가구 직접 배치 (인테리어 점수 ${computeDecorScore(state)}점)${coupons ? ` · 무료 쿠폰 ${coupons}장` : ""}`;
       const fGrid = document.createElement("div");
       fGrid.className = "tv2-grid";
+      const furnCards = [];
       for (const item of FURNITURE_CATALOG) {
-        if (!showCat(furnitureCategory(item))) continue;
         const unlockedItem = isFurnitureUnlocked(state, item);
         if (item.anniv && !unlockedItem) continue; // 기념 액자는 기념일에 받은 것만 보인다
         const card = document.createElement("div");
@@ -3912,6 +4018,7 @@ function initTycoonV2() {
         const owned = state.placedFurniture.filter((f) => f.itemId === item.id).length;
         const ownedHtml = owned ? ` <span class="tv2-owned-tag">보유 ${owned}개</span>` : "";
         card.innerHTML = `<div class="tv2-item-head"><span>${item.name}${ownedHtml}</span><span>${item.cost ? `${item.cost}G` : "무료"}</span></div>${chipsHtml}<p>${item.desc} (+데코 ${item.decor})</p>`;
+        card.querySelector(".tv2-item-head > span:last-child").append(pinButton(item.id, item.name, () => filterFurn()));
         const thumbBtn = document.createElement("button");
         thumbBtn.type = "button";
         thumbBtn.className = "tv2-furn-thumb";
@@ -3952,6 +4059,24 @@ function initTycoonV2() {
         btn.addEventListener("click", () => enterBuildMode(item.id));
         card.append(btn);
         fGrid.append(card);
+        furnCards.push({ def: item, el: card });
+      }
+      const fHeadText = fHead.textContent;
+      const fEmpty = mk("p", "tv2-search-empty", "");
+      const buildOther = document.createElement("div");
+      buildOther.className = "tv2-contents";
+      // 검색 중엔 가구 결과만 (구역·설비·마감재 칸은 잠깐 접는다). 핀 꽂은 가구는 늘 맨 앞
+      function filterFurn() {
+        const q = itemQuery.furn;
+        const order = searchItems(furnCards, q, { nameOf: (x) => x.def.name, tagsOf: (x) => furnTags(x.def), isPinned: (x) => itemPins.furn.includes(x.def.id) });
+        const shown = new Set(q ? order : order.filter((x) => showCat(furnitureCategory(x.def))));
+        for (const x of order) fGrid.append(x.el);
+        for (const x of furnCards) { x.el.hidden = !shown.has(x); if (!shown.has(x)) fGrid.append(x.el); }
+        buildOther.hidden = Boolean(q);
+        fHead.hidden = fGrid.hidden = !q && buildCategory === "finish";
+        fHead.textContent = q ? `가구 검색 결과 ${shown.size}개` : fHeadText;
+        fEmpty.hidden = !q || shown.size > 0;
+        fEmpty.textContent = `「${q}」에 맞는 가구가 없어요 · 이름 일부, 초성(ㅅㅍ), 용도(조명·러그)로 찾아보세요`;
       }
       // 자동화 업그레이드 & 2층 복합 놀이공간 확장 섹션
       const eHead = document.createElement("h3");
@@ -4107,13 +4232,17 @@ function initTycoonV2() {
       topBuildRow.className = "tv2-build-top"; // 필터 칩이 아니라 실행 버튼 — 칩 줄과 모양을 구분한다
       topBuildRow.append(decoBtn);
       if (ADS_ENABLED) topBuildRow.append(adEntryBtn); // 광고 심사 승인 전엔 숨김
-      body.append(topBuildRow, buildCategoryChips(renderSheet));
+      const sheetChips = buildCategoryChips(renderSheet);
+      const sheetSearch = itemSearchBox("furn", filterFurn, "가구 찾기 · 이름·초성(ㅅㅍ)·용도");
+      topBuildRow.append(sheetSearch.toggle); // 폰 360px에서 칩 줄이 두 줄로 밀리지 않게 실행 버튼 줄 오른쪽 끝에
+      body.append(topBuildRow, sheetChips, sheetSearch.row, buildOther);
       if (showCat("facility")) {
-        body.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
-        renderNoisePanel(body);
+        buildOther.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
+        renderNoisePanel(buildOther);
       }
-      if (showCat("finish")) renderInteriorShop(body);
-      if (buildCategory !== "finish") body.append(fHead, fGrid);
+      if (showCat("finish")) renderInteriorShop(buildOther);
+      body.append(fHead, fEmpty, fGrid);
+      filterFurn();
     } else if (activeTab === "menu") {
       setIconLabel(title, "menu", "매점 오픈키친 레시피", 1);
       const grid = document.createElement("div");
@@ -7478,6 +7607,7 @@ function initTycoonV2() {
       btn.className = "tv2-dr-item" + (active && !locked ? " is-active" : "") + (previewing ? " is-preview" : "") + (locked ? " is-locked" : "");
       btn.title = lockReason ? `${label} — ${lockReason}` : label;
       btn.setAttribute("aria-pressed", String(active && !locked));
+      btn.dataset.q = label;
       if (previewing) btn.append(mk("span", "tv2-dr-preview-tag", "미리보기"));
       const lbl = mk("span", "tv2-dr-label", label);
       btn.append(thumb, lbl);
@@ -7775,6 +7905,8 @@ function initTycoonV2() {
         btn.className = "tv2-title-chip" + (equipped ? " is-active" : "") + (!owned ? " is-locked" : "");
         btn.disabled = !owned;
         btn.title = td.desc || td.name;
+        btn.dataset.q = td.name;
+        if (!td.hidden || owned) btn.dataset.tags = td.desc || "";
         const tag = document.createElement("em");
         tag.className = `tv3-title-tag is-${td.tier}`;
         tag.textContent = tierNames[td.tier] || "일반";
@@ -7803,6 +7935,65 @@ function initTycoonV2() {
       body.append(lockNote);
     }
     body.append(grid);
+
+    // 꾸미기 검색: 지금 칸은 제자리에서 거르고, 다른 칸에 걸린 개수는 칩으로 (누르면 그 칸으로)
+    const dressPool = () => {
+      const out = [];
+      const add = (cat, name, tags = "") => { if (name) out.push({ cat, name, tags }); };
+      for (const p of HEAD_PRESETS) add("head", p.label.replace(/^사람 · /, ""));
+      for (const hc of AVATAR_WARDROBE.hairColors) add("hairColor", hc.name);
+      for (const o of AVATAR_WARDROBE.outfits) add("outfit", o.name);
+      for (const pt of AVATAR_WARDROBE.patterns) if (pt.id) add("pattern", pt.name);
+      for (const ex of AVATAR_WARDROBE.expressions) add("expression", ex.name);
+      for (const h of AVATAR_WARDROBE.headsets) if (h.kind) add("headset", h.name);
+      for (const a of AVATAR_WARDROBE.accessories) if (a.id) add("accessory", a.name);
+      for (const part of partsForSpecies(species, state)) add(partTab(part), part.name, PART_SLOT_LABEL[part.slot] || "");
+      const owned = new Set(state.meta?.unlocks?.titles || []);
+      for (const td of TITLES) add("title", td.name, !td.hidden || owned.has(td.id) ? td.desc : "");
+      return out;
+    };
+    let dressPoolCache = null;
+    const dressHits = mk("div", "tv2-search-hits");
+    dressHits.setAttribute("role", "group");
+    dressHits.setAttribute("aria-label", "다른 칸 검색 결과");
+    const dressEmpty = mk("p", "tv2-search-empty", "");
+    const filterDress = () => {
+      const q = itemQuery.dress;
+      let here = 0;
+      for (const el of grid.children) {
+        const hit = !q || (el.dataset.q && searchScore(q, el.dataset.q, [el.dataset.tags || ""]) > 0);
+        el.hidden = !hit;
+        if (hit && q) here++;
+      }
+      dressHits.replaceChildren();
+      if (q) {
+        dressPoolCache ||= dressPool();
+        const counts = new Map();
+        for (const it of dressPoolCache) {
+          if (it.cat === dressroomCat || !searchScore(q, it.name, [it.tags])) continue;
+          counts.set(it.cat, (counts.get(it.cat) || 0) + 1);
+        }
+        for (const c of DRESSROOM_CATS) {
+          const n = counts.get(c.id);
+          if (!n) continue;
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "tv2-chip";
+          chip.textContent = `${c.label} ${n}`;
+          chip.setAttribute("aria-label", `${c.label}에서 ${n}개 찾음 · 그 칸으로`);
+          chip.addEventListener("click", () => { dressroomCat = c.id; renderSheet(); });
+          dressHits.append(chip);
+        }
+      }
+      dressHits.hidden = !dressHits.childElementCount;
+      dressEmpty.hidden = !q || here > 0;
+      dressEmpty.textContent = dressHits.childElementCount ? "이 칸엔 없어요 · 위 칸에서 찾았어요" : `「${q}」에 맞는 꾸미기가 없어요`;
+    };
+    const dressSearch = itemSearchBox("dress", filterDress, "꾸미기 찾기 · 이름·초성");
+    tabs.append(dressSearch.toggle);
+    tabs.after(dressSearch.row, dressHits);
+    grid.before(dressEmpty);
+    filterDress();
   }
 
   // ── 업적 도감 ──
