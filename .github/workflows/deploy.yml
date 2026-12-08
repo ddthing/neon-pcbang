@@ -59,14 +59,15 @@ jobs:
         run: |
           set -o pipefail
           npx --no-install wrangler d1 migrations apply DB --remote --config dist/server/wrangler.json
-          printf '%s' "$NEON_ADMIN_PASSWORD" | npx --no-install wrangler secret put NEON_ADMIN_PASSWORD --config dist/server/wrangler.json
           existing_secrets="$(npx --no-install wrangler secret list --format json --config dist/server/wrangler.json)"
           has_vault_key="$(printf '%s' "$existing_secrets" | node -e 'const bindings = JSON.parse(require("node:fs").readFileSync(0, "utf8")); console.log(bindings.some(({name}) => name === "NEON_INVITE_VAULT_KEY"));')"
-          if [ "$has_vault_key" = false ]; then
-            node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' |
-              npx --no-install wrangler secret put NEON_INVITE_VAULT_KEY --config dist/server/wrangler.json
-          fi
-          npx --no-install wrangler deploy --config dist/server/wrangler.json
+          # 비밀값은 배포와 함께 올린다(--secrets-file). 「wrangler secret put」은 올리기만 하고 배포 안 된 버전
+          # (브랜치 미리보기 등)이 최신이면 실패해 운영 배포가 막혔다(12-08).
+          secrets_file="$RUNNER_TEMP/worker-secrets.json"
+          umask 077
+          HAS_VAULT="$has_vault_key" node -e 'const s = { NEON_ADMIN_PASSWORD: process.env.NEON_ADMIN_PASSWORD }; if (process.env.HAS_VAULT === "false") s.NEON_INVITE_VAULT_KEY = require("node:crypto").randomBytes(32).toString("hex"); require("node:fs").writeFileSync(process.argv[1], JSON.stringify(s));' "$secrets_file"
+          trap 'rm -f "$secrets_file"' EXIT
+          npx --no-install wrangler deploy --config dist/server/wrangler.json --secrets-file "$secrets_file"
 
       - name: Verify real production login request
         run: node tests/smoke-live-login.mjs
