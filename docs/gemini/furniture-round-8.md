@@ -145,7 +145,7 @@ b.add(shape, mat, color, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0)
 
 ### 지금 코드 (참고용 — 이걸 더 풍성하게 다시 만든다)
 
-지금 코드는 `furnitureModel(b, itemId, cx, cz, w, d, M, P)` 안의 `switch` 조각이다. `PALETTE` = `K.PALETTE`, `boxAt` = `K.boxAt`, `softShadow` = `K.softShadow`, `plant` = `K.plant`.
+지금 코드는 등급 가구 파일 `drawRankFurnitureModel` 안의 `switch` 조각이다 (`return true;`는 새 함수에선 뺀다, 이름 대응은 위 「등급 가구만 다른 점」). `PALETTE` = `K.PALETTE`, `boxAt` = `K.boxAt`, `softShadow` = `K.softShadow`, `plant` = `K.plant`.
 
 ```js
     case "rk_alley_chalkboard": {
@@ -235,8 +235,6 @@ b.add(shape, mat, color, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0)
       b.add("disc", P, C.butter, cx, 0.94, cz + 0.11, 0.14, 0.06, 0.14, 0, Math.PI / 2);
       return true;
     }
-
-    // ── Tier 1: 동네 가게 — 동네 아지트 우드 세트 ──────────────────────
 
     case "rk_town_noticeboard": {
       if (isStd) shadow(b, cx, cz, 1.78, 0.76);
@@ -330,6 +328,4 @@ b.add(shape, mat, color, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0)
       }
       return true;
     }
-
-    // ── Tier 2: 동네 명소 — 명소 포토스팟 세트 ─────────────────────────
 ```

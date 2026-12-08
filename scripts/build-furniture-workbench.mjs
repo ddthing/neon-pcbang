@@ -48,7 +48,8 @@ export function caseSource(fnSrc, id) {
   while (i < lines.length && isLabel(lines[i])) i++;
   let end = i;
   while (end < lines.length && !isLabel(lines[end]) && !/^ {2}\}/.test(lines[end])) end++;
-  return lines.slice(first, end).join("\n").replace(/\n\s*$/, "");
+  while (end > first && /^\s*(\/\/.*)?$/.test(lines[end - 1])) end--; // 다음 묶음의 제목 주석·빈 줄은 빼기
+  return lines.slice(first, end).join("\n");
 }
 
 const HEIGHT_SRC = renderer.slice(renderer.indexOf("const FURNITURE_HEIGHT = {"), renderer.indexOf("};", renderer.indexOf("const FURNITURE_HEIGHT = {")));
@@ -163,7 +164,7 @@ ${rows.join("\n")}
 
 ${ROUND_NOTES[round.no] || ""}### 지금 코드 (참고용 — 이걸 더 풍성하게 다시 만든다)
 
-${round.ids.every((id) => FIXTURES[id]) ? "지금 코드는 게임 렌더러의 함수 하나다." : "지금 코드는 \`furnitureModel(b, itemId, cx, cz, w, d, M, P)\` 안의 \`switch\` 조각이다."} \`PALETTE\` = \`K.PALETTE\`, \`boxAt\` = \`K.boxAt\`, \`softShadow\` = \`K.softShadow\`, \`plant\` = \`K.plant\`.
+${round.ids.every((id) => FIXTURES[id]) ? "지금 코드는 게임 렌더러의 함수 하나다." : round.ids.every((id) => id.startsWith("rk_") && !modelSource(upgraded, id)) ? "지금 코드는 등급 가구 파일 \`drawRankFurnitureModel\` 안의 \`switch\` 조각이다 (\`return true;\`는 새 함수에선 뺀다, 이름 대응은 위 「등급 가구만 다른 점」)." : "지금 코드는 \`furnitureModel(b, itemId, cx, cz, w, d, M, P)\` 안의 \`switch\` 조각이다."} \`PALETTE\` = \`K.PALETTE\`, \`boxAt\` = \`K.boxAt\`, \`softShadow\` = \`K.softShadow\`, \`plant\` = \`K.plant\`.
 
 \`\`\`js
 ${[...new Set(codes)].join("\n\n")}
