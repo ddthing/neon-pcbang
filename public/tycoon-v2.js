@@ -124,7 +124,11 @@ function zoneNoiseChips(zoneId) {
   const { emit, tol } = zoneNoiseProfile(zoneId);
   const emitWord = emit <= 0 ? "조용함" : emit <= 2 ? "약함" : emit <= 4 ? "보통" : "시끄러움";
   const tolWord = tol <= 2 ? "예민함" : tol <= 3 ? "보통" : "잘 견딤";
-  return `<div class="tv2-stat-row"><span class="tv2-stat-chip">내는 소음 ${emit} · ${emitWord}</span><span class="tv2-stat-chip">허용 소음 ${tol} · ${tolWord}</span></div>`;
+  // 글 칩 두 개 대신 6칸 눈금 두 줄 (사용자 12-08 「긴 설명을 시각화」). 내는 소음이 이웃 구역의 견딤보다 크면 시끄럽다
+  const bar = (n, cls) => `<span class="tv2-meter ${cls}" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i${i < n ? ' class="on"' : ""}></i>`).join("")}</span>`;
+  return `<div class="tv2-noise-meters" role="img" aria-label="내는 소음 ${emit} ${emitWord}, 견디는 소음 ${tol} ${tolWord}">`
+    + `<span class="tv2-noise-row"><b>내는 소음</b>${bar(emit, "is-emit")}<em>${emitWord}</em></span>`
+    + `<span class="tv2-noise-row"><b>견디는 소음</b>${bar(tol, "is-tol")}<em>${tolWord}</em></span></div>`;
 }
 
 /** 숫자 칩 (글 설명 대신 그림·수치로 — 사용자 피드백 12-07: 줄글이 많다). cls: is-up / is-down / is-key */
@@ -3785,6 +3789,33 @@ function initTycoonV2() {
     return row;
   }
   const showCat = (cat) => buildCategory === "all" || buildCategory === cat;
+  /**
+   * 가게 시트 분류 탭 (사용자 12-08 「카테고리 분류·필터링·긴 설명을 시각화」): 「전체」에 구역·설비·가구·바닥재가
+   * 한 줄로 다 쏟아져 폰에서 2만 px였다 → 시트는 한 번에 한 분류만, 칩에 개수. 전체에서 찾기는 돋보기가 한다.
+   * 꾸미기 모드 아래 가구 줄(buildCategory)과는 따로 기억한다.
+   */
+  const SHOP_CATS = [["zone", "구역"], ["furniture", "가구"], ["facility", "설비"], ["decor", "데코"], ["finish", "인테리어"]];
+  const SHOP_CAT_KEY = "tv2.shopCategory";
+  let shopCategory = (() => { try { const v = localStorage.getItem(SHOP_CAT_KEY); return SHOP_CATS.some(([id]) => id === v) ? v : "zone"; } catch { return "zone"; } })();
+  function shopCategoryTabs(counts, onPick) {
+    const row = mk("div", "tv2-interior-chips tv2-shop-cats");
+    row.setAttribute("role", "tablist");
+    row.setAttribute("aria-label", "가게 분류");
+    for (const [id, name] of SHOP_CATS) {
+      const chip = mkBtn("", id === shopCategory ? "is-mint" : "", () => {
+        if (id === shopCategory) return;
+        shopCategory = id;
+        try { localStorage.setItem(SHOP_CAT_KEY, id); } catch { /* 저장 불가 기기 */ }
+        onPick();
+      });
+      chip.setAttribute("role", "tab");
+      chip.setAttribute("aria-selected", String(id === shopCategory));
+      chip.append(mk("span", null, name));
+      if (counts[id] != null) chip.append(mk("small", "tv2-cat-count", String(counts[id])));
+      row.append(chip);
+    }
+    return row;
+  }
 
   // ── 아이템 검색 (배치 탭·꾸미기 공용, 12-08 사용자 「아이템 늘어나기 전에 검색」) ──
   // 이름 부분 일치 · 초성(ㅅㅍ → 소파) · 용도 태그. 글자를 칠 때마다 화면을 다시 그리지 않고 제자리에서 거른다 (한글 조합 입력이 끊기지 않게)
@@ -3885,6 +3916,8 @@ function initTycoonV2() {
     renderBuildBar();
   }
 
+  /** 인테리어 안 「바닥 · 벽지 · 조명」 중 지금 보는 것 (세 목록을 한 줄로 쌓지 않는다) */
+  let interiorPart = "floor";
   function renderInteriorShop(body) {
     const head = document.createElement("h3");
     head.className = "tv2-section-title";
@@ -3892,68 +3925,71 @@ function initTycoonV2() {
     head.textContent = `바닥·벽지·조명 시공 · 인테리어 +${interiorDecor(state)}점`;
     const areas = interiorAreas().filter((a) => a.id === "lobby" || state.unlockedZones.includes(a.id));
     if (!areas.some((a) => a.id === interiorArea)) interiorArea = "lobby";
+    if (interiorPart === "light" && interiorArea === "lobby") interiorArea = areas.find((a) => a.id !== "lobby")?.id || "lobby";
+    // 바닥 · 벽지 · 조명 나눔 탭
+    const parts = mk("div", "tv2-seg tv2-interior-parts");
+    parts.setAttribute("role", "tablist");
+    for (const [id, name, n] of [["floor", "바닥", FLOOR_STYLES.length], ["wall", "벽지", WALL_STYLES.length], ["light", "조명", LIGHT_STYLES.length]]) {
+      const b = mkBtn("", id === interiorPart ? "is-on" : "", () => { if (id !== interiorPart) { interiorPart = id; renderSheet(); } });
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(id === interiorPart));
+      b.append(mk("span", null, name), mk("small", "tv2-cat-count", String(n)));
+      parts.append(b);
+    }
+    // 구역 고르기 (벽지는 매장 전체라 없음, 조명은 로비 없음)
     const chips = document.createElement("div");
-    chips.className = "tv2-interior-chips";
+    chips.className = "tv2-interior-chips tv2-area-chips";
     for (const a of areas) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "tv2-btn" + (a.id === interiorArea ? " is-mint" : "");
-      chip.textContent = `${a.name} · ${FLOOR_STYLES.find((f) => f.id === floorOf(state, a.id))?.name}`;
-      chip.addEventListener("click", () => { interiorArea = a.id; renderSheet(); });
+      if (interiorPart === "light" && a.id === "lobby") continue;
+      const cur = interiorPart === "light" ? LIGHT_STYLES.find((l) => l.id === lightOf(state, a.id)) : FLOOR_STYLES.find((f) => f.id === floorOf(state, a.id));
+      const sw = interiorPart === "light" ? LIGHT_SWATCH[cur?.id] : SWATCH[cur?.id];
+      const chip = mkBtn("", a.id === interiorArea ? "is-mint" : "", () => { interiorArea = a.id; renderSheet(); });
+      chip.title = `${a.name} · 지금 ${cur?.name || ""}`;
+      chip.append(Object.assign(mk("i", "tv2-area-dot"), { style: `background:${sw || "#eee"}` }), mk("span", null, a.name));
       chips.append(chip);
     }
-    const card = (name, price, decor, desc, swatch, current, onPreview, def = null) => {
-      const c = document.createElement("div");
+    /** 색 견본 타일: 견본 · 이름 · 값 · 데코 점수만. 긴 설명은 길게 누르거나 마우스를 올리면 (title) */
+    const tile = (name, price, decor, desc, swatch, current, onPreview, def = null) => {
       const locked = def && !styleUnlocked(state, def);
-      c.className = "tv2-item-card tv2-interior-card" + (current ? " is-current" : "") + (def?.premium ? " is-premium" : "");
-      c.innerHTML = `<div class="tv2-swatch" style="background:${swatch}"></div><div class="tv2-item-head"><span>${name}</span><span>${price ? price.toLocaleString("ko-KR") + "G" : "무료"}</span></div><p>${def?.premium ? "<b>프리미엄</b> · " : ""}${desc}${decor ? ` (+데코 ${decor})` : ""}</p>`;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "tv2-btn is-pink";
-      btn.textContent = locked ? styleLockText(def) : current ? "사용 중 · 보기" : "미리보기";
-      btn.disabled = upstairs() || locked;
-      btn.addEventListener("click", onPreview);
-      c.append(btn);
-      return c;
+      const t = document.createElement("button");
+      t.type = "button";
+      t.className = "tv2-swatch-tile" + (current ? " is-current" : "") + (locked ? " is-locked" : "") + (def?.premium ? " is-premium" : "");
+      t.title = `${name} · ${desc}${locked ? ` · ${styleLockText(def)}` : ""}`;
+      t.setAttribute("aria-label", `${name}, ${price ? `${price.toLocaleString("ko-KR")}G` : "무료"}, 데코 +${decor || 0}${current ? ", 사용 중" : ""}${locked ? `, ${styleLockText(def)}` : ""}. ${desc}`);
+      t.disabled = upstairs() || locked;
+      const sw = mk("i", "tv2-swatch-tile-sw");
+      sw.style.background = swatch;
+      if (current) sw.append(mk("b", "tv2-swatch-tag", "사용 중"));
+      else if (def?.premium) sw.append(mk("b", "tv2-swatch-tag is-premium", "프리미엄"));
+      if (locked) sw.append(Object.assign(mk("span", "tv2-swatch-lock"), { innerHTML: iconSVG("lock", 1) }));
+      const meta = mk("span", "tv2-swatch-meta");
+      meta.append(mk("strong", null, name), mk("span", "tv2-swatch-price", price ? `${price.toLocaleString("ko-KR")}G` : "무료"));
+      if (decor) meta.append(mk("span", "tv2-swatch-decor", `+${decor}`));
+      t.append(sw, meta);
+      t.addEventListener("click", onPreview);
+      return t;
     };
     const area = areas.find((a) => a.id === interiorArea);
-    const fNote = document.createElement("p");
-    fNote.className = "tv2-interior-note";
-    fNote.textContent = `${area.name} 바닥 ${area.tiles}칸 · 넓을수록 시공비가 비싸요`;
-    const fGrid = document.createElement("div");
-    fGrid.className = "tv2-grid";
-    for (const f of FLOOR_STYLES) {
-      fGrid.append(card(f.name, floorPrice(f.id, interiorArea), f.decor, f.desc, SWATCH[f.id], floorOf(state, interiorArea) === f.id,
-        () => previewFinish(interiorArea, f.id), f));
-    }
-    const wNote = document.createElement("p");
-    wNote.className = "tv2-interior-note";
-    wNote.textContent = "벽지 (매장 전체)";
-    const wGrid = document.createElement("div");
-    wGrid.className = "tv2-grid";
-    for (const w of WALL_STYLES) {
-      wGrid.append(card(w.name, wallPrice(w.id), w.decor, w.desc, WALL_SWATCH[w.id], wallOf(state) === w.id,
-        () => previewFinish(null, w.id), w));
-    }
-    // 조명 (구역마다, 로비는 없음)
-    const lNote = document.createElement("p");
-    lNote.className = "tv2-interior-note";
-    const lGrid = document.createElement("div");
-    lGrid.className = "tv2-grid";
-    if (interiorArea === "lobby") lNote.textContent = "조명은 구역마다 달아요. 위에서 구역을 골라 주세요";
-    else {
-      lNote.textContent = `${area.name} 조명 · 밤이 되면 분위기가 달라져요`;
-      for (const l of LIGHT_STYLES) {
-        lGrid.append(card(l.name, lightPrice(l.id), l.decor, l.desc, LIGHT_SWATCH[l.id], lightOf(state, interiorArea) === l.id,
-          () => previewFinish(interiorArea, l.id, "light"), l));
-      }
+    const note = mk("p", "tv2-interior-note", "");
+    const grid = mk("div", "tv2-swatch-grid");
+    if (interiorPart === "floor") {
+      note.textContent = `${area.name} 바닥 ${area.tiles}칸 · 넓을수록 시공비가 비싸요`;
+      for (const f of FLOOR_STYLES) grid.append(tile(f.name, floorPrice(f.id, interiorArea), f.decor, f.desc, SWATCH[f.id], floorOf(state, interiorArea) === f.id, () => previewFinish(interiorArea, f.id), f));
+    } else if (interiorPart === "wall") {
+      note.textContent = "벽지는 매장 전체에 발라요";
+      for (const w of WALL_STYLES) grid.append(tile(w.name, wallPrice(w.id), w.decor, w.desc, WALL_SWATCH[w.id], wallOf(state) === w.id, () => previewFinish(null, w.id), w));
+    } else if (interiorArea === "lobby") {
+      note.textContent = "조명은 구역마다 달아요. 구역을 열면 고를 수 있어요";
+    } else {
+      note.textContent = `${area.name} 조명 · 밤이 되면 분위기가 달라져요`;
+      for (const l of LIGHT_STYLES) grid.append(tile(l.name, lightPrice(l.id), l.decor, l.desc, LIGHT_SWATCH[l.id], lightOf(state, interiorArea) === l.id, () => previewFinish(interiorArea, l.id, "light"), l));
     }
     // 프리미엄 세트: 한 줄만 (완성했으면 완성, 아니면 규칙)
     const done = completedSet(state);
     const setNote = mk("p", "tv2-interior-note", done
       ? `세트 완성 · ${done.name} (인테리어 +${SET_BONUS})`
       : `프리미엄 세트: 벽 + 한 구역의 바닥·조명을 같은 라인(${PREMIUM_SETS.map((x) => x.name).join(" · ")})으로 맞추면 인테리어 +${SET_BONUS}`);
-    body.append(head, setNote, chips, fNote, fGrid, wNote, wGrid, lNote, lGrid);
+    body.append(head, parts, ...(interiorPart === "wall" ? [] : [chips]), note, grid, setNote);
   }
 
   function renderSheet() {
@@ -4064,13 +4100,13 @@ function initTycoonV2() {
         if (item.anniv && !unlockedItem) continue; // 기념 액자는 기념일에 받은 것만 보인다
         const card = document.createElement("div");
         card.className = "tv2-item-card" + (item.reward ? " tv2-achv-card" + (unlockedItem ? "" : " is-hidden") : "");
-        const chipsHtml = Array.isArray(item.stats) && item.stats.length
-          ? `<div class="tv2-stat-row">${item.stats.map((s) => `<span class="tv2-stat-chip">${s}</span>`).join("")}</div>`
-          : "";
+        // 긴 설명은 카드에 쓰지 않고 3D 미리보기 창·마우스 올림(title)으로 (사용자 12-08 「텍스트가 너무 많다」). 카드엔 효과 칩만
+        const chipsHtml = `<div class="tv2-stat-row">${item.decor ? statChip(`데코 +${item.decor}`, "is-key", "star") : ""}${(Array.isArray(item.stats) ? item.stats : []).map((s) => `<span class="tv2-stat-chip">${s}</span>`).join("")}</div>`;
         // 이미 산 가구인지 보이게 보유 수량 표시 (뮤즈 오후 제보: 산 가구도 재구매 버튼만 켜져 보임)
         const owned = state.placedFurniture.filter((f) => f.itemId === item.id).length;
         const ownedHtml = owned ? ` <span class="tv2-owned-tag">보유 ${owned}개</span>` : "";
-        card.innerHTML = `<div class="tv2-item-head"><span>${item.name}${ownedHtml}</span><span>${item.cost ? `${item.cost}G` : "무료"}</span></div>${chipsHtml}<p>${item.desc} (+데코 ${item.decor})</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${item.name}${ownedHtml}</span><span>${item.cost ? `${item.cost}G` : "무료"}</span></div>${chipsHtml}`;
+        card.title = item.desc;
         card.querySelector(".tv2-item-head > span:last-child").append(pinButton(item.id, item.name, () => filterFurn()));
         const thumbBtn = document.createElement("button");
         thumbBtn.type = "button";
@@ -4091,20 +4127,23 @@ function initTycoonV2() {
         btn.className = "tv2-btn is-pink";
         if (!unlockedItem && item.reqRankTier != null) {
           const rk = SHOP_RANKS.find((r) => r.tier === item.reqRankTier);
-          btn.textContent = `가게 등급 「${rk?.name || "상위"}」에서 열려요`;
+          btn.textContent = `「${rk?.name || "상위"}」 등급`;
+          btn.setAttribute("aria-label", `가게 등급 「${rk?.name || "상위"}」에서 열려요`);
           btn.disabled = true;
           card.classList.add("tv2-rank-locked");
         } else if (!unlockedItem) {
           const src = ACHIEVEMENTS.find((a) => a.reward?.id === item.id || a.reward?.also?.id === item.id);
-          btn.textContent = src ? `업적 보상 · ${src.cat === "hidden" ? "???" : src.title}` : "업적 보상";
+          btn.textContent = "업적 보상";
+          if (src) btn.title = `업적 「${src.cat === "hidden" ? "???" : src.title}」을 달성하면 받아요`;
           btn.disabled = true;
         } else if (item.limit && owned >= item.limit) {
-          btn.textContent = "이미 놓았어요. 꾸미기 모드에서 옮길 수 있어요";
+          btn.textContent = "배치됨";
+          btn.title = "이미 놓았어요. 꾸미기 모드에서 옮길 수 있어요";
           btn.disabled = true;
         } else if (!item.cost) {
-          btn.textContent = "바닥에 배치하기 (무료)";
+          btn.textContent = "배치";
         } else {
-          btn.textContent = coupons ? "쿠폰으로 무료 배치" : owned ? "하나 더 배치하기" : "바닥에 배치하기";
+          btn.textContent = coupons ? "쿠폰 배치" : owned ? "더 놓기" : "배치";
           btn.disabled = !coupons && state.gold < item.cost;
           goldShort(btn, item.cost);
         }
@@ -4122,12 +4161,12 @@ function initTycoonV2() {
       function filterFurn() {
         const q = itemQuery.furn;
         const order = searchItems(furnCards, q, { nameOf: (x) => x.def.name, tagsOf: (x) => furnTags(x.def), isPinned: (x) => itemPins.furn.includes(x.def.id) });
-        const shown = new Set(q ? order : order.filter((x) => showCat(furnitureCategory(x.def))));
+        const shown = new Set(q ? order : order.filter((x) => furnitureCategory(x.def) === shopCategory));
         for (const x of order) fGrid.append(x.el);
         for (const x of furnCards) { x.el.hidden = !shown.has(x); if (!shown.has(x)) fGrid.append(x.el); }
         buildOther.hidden = Boolean(q);
         sheetChips.hidden = Boolean(q); // 검색은 분류와 상관없이 전체에서 찾는다
-        fHead.hidden = fGrid.hidden = !q && buildCategory === "finish";
+        fHead.hidden = fGrid.hidden = !q && (shopCategory === "zone" || shopCategory === "finish");
         fHead.textContent = q ? `가구 검색 결과 ${shown.size}개` : fHeadText;
         fEmpty.hidden = !q || shown.size > 0;
         fEmpty.textContent = `「${q}」에 맞는 가구가 없어요 · 이름 일부, 초성(ㅅㅍ), 용도(조명·러그)로 찾아보세요`;
@@ -4286,15 +4325,17 @@ function initTycoonV2() {
       topBuildRow.className = "tv2-build-top"; // 필터 칩이 아니라 실행 버튼 — 칩 줄과 모양을 구분한다
       topBuildRow.append(decoBtn);
       if (ADS_ENABLED) topBuildRow.append(adEntryBtn); // 광고 심사 승인 전엔 숨김
-      const sheetChips = buildCategoryChips(renderSheet);
+      const catCounts = { zone: ZONES.length, finish: FLOOR_STYLES.length + WALL_STYLES.length + LIGHT_STYLES.length };
+      for (const x of furnCards) { const c = furnitureCategory(x.def); catCounts[c] = (catCounts[c] || 0) + 1; }
+      const sheetChips = shopCategoryTabs(catCounts, renderSheet);
       // 돋보기는 꾸미기 버튼 줄 오른쪽 끝 (칩 줄에 두면 폰 360px에서 두 줄로 밀린다). 열면 꾸미기 버튼 자리에 검색칸
       itemSearchBox("furn", filterFurn, "가구 이름·초성(ㅅㅍ)·용도", topBuildRow);
       body.append(topBuildRow, sheetChips, buildOther);
-      if (showCat("facility")) {
+      if (shopCategory === "zone") {
         buildOther.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
         renderNoisePanel(buildOther);
       }
-      if (showCat("finish")) renderInteriorShop(buildOther);
+      if (shopCategory === "finish") renderInteriorShop(buildOther);
       body.append(fHead, fEmpty, fGrid);
       filterFurn();
     } else if (activeTab === "menu") {
@@ -5368,7 +5409,7 @@ function initTycoonV2() {
     }
     renderSubtabs(body);
     // 보는 화면(탭·필터)이 바뀌었을 때만 내용이 살짝 올라오며 바뀐다. 구매 등으로 같은 화면을 다시 그릴 때는 그대로 둔다
-    const viewKey = [activeTab, buildCategory, achvFilter, dressroomCat, interiorArea].join("|");
+    const viewKey = [activeTab, buildCategory, shopCategory, interiorPart, achvFilter, dressroomCat, interiorArea].join("|");
     if (viewKey !== lastSheetView) {
       body.classList.remove("is-swap");
       void body.offsetWidth;

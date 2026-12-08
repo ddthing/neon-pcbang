@@ -4134,3 +4134,76 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 .tv2-levelup[data-theme] {
   box-shadow: var(--pop-lift), 0 0 0 4px color-mix(in srgb, var(--ev-edge) 16%, transparent), 0 0 0 100vmax rgba(22, 20, 19, 0.58);
 }
+
+/* ═════════ 가게 시트 분류·시각화 (사용자 12-08 「카테고리 분류·필터링·긴 설명을 시각화」) ═════════ */
+/* 분류 탭: 한 줄 가로 스크롤, 칩마다 개수 */
+.tv2-shop-cats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.tv2-shop-cats::-webkit-scrollbar { display: none; }
+.tv2-shop-cats .tv2-btn { flex: none; gap: 5px; white-space: nowrap; }
+.tv2-cat-count {
+  min-width: 18px; padding: 0 5px; border-radius: var(--radius-pill);
+  background: var(--hud-subtle); color: var(--ink-muted);
+  font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums;
+}
+.tv2-btn.is-mint .tv2-cat-count, .tv2-seg .is-on .tv2-cat-count { background: #23211f; color: #faf8f4; }
+
+/* 바닥 · 벽지 · 조명 나눔 탭 (한 덩어리 세그먼트) */
+.tv2-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; padding: 3px; margin: 2px 0 8px; border-radius: var(--radius-pill); background: var(--hud-subtle); }
+.tv2-seg .tv2-btn { min-height: 34px; gap: 5px; border-color: transparent; background: transparent; box-shadow: none; white-space: nowrap; }
+.tv2-seg .tv2-btn.is-on { background: #fff; border-color: var(--hud-border-strong); box-shadow: 0 1px 2px rgba(35, 33, 31, 0.1); font-weight: 600; }
+
+/* 구역 칩: 지금 깔린 바닥/조명 색 점 */
+.tv2-area-chips .tv2-btn { gap: 6px; }
+.tv2-area-dot { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(35, 33, 31, 0.18); flex: none; }
+
+/* 색 견본 타일 그리드 — 폰 3칸, 넓으면 4~5칸 */
+.tv2-swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.tv2-swatch-tile {
+  display: grid; gap: 6px; padding: 6px 6px 8px; min-width: 0;
+  border: 1.5px solid var(--hud-border); border-radius: 12px; background: #fff;
+  text-align: left; cursor: pointer; transition: border-color 150ms ease, transform 90ms ease;
+}
+.tv2-swatch-tile:hover:not(:disabled) { border-color: var(--hud-border-strong); }
+.tv2-swatch-tile:active:not(:disabled) { transform: translateY(1px); }
+.tv2-swatch-tile:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+.tv2-swatch-tile.is-current { border-color: #23211f; box-shadow: 0 0 0 2px rgba(35, 33, 31, 0.12); }
+.tv2-swatch-tile:disabled { cursor: default; }
+.tv2-swatch-tile.is-locked .tv2-swatch-tile-sw { filter: grayscale(0.7) opacity(0.55); }
+.tv2-swatch-tile.is-locked .tv2-swatch-meta { opacity: 0.6; }
+.tv2-swatch-tile-sw { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 8px; border: 1px solid rgba(35, 33, 31, 0.1); }
+.tv2-swatch-tag {
+  position: absolute; left: 4px; top: 4px; padding: 1px 6px; border-radius: var(--radius-pill);
+  background: #23211f; color: #faf8f4; font-size: 9.5px; font-weight: 700; line-height: 15px;
+}
+.tv2-swatch-tag.is-premium { background: #fffdf9; color: #8a6d27; border: 1px solid rgba(201, 162, 74, 0.6); }
+.tv2-swatch-lock { position: absolute; inset: 0; display: grid; place-items: center; filter: none; }
+.tv2-swatch-lock svg { width: 22px; height: 22px; }
+.tv2-swatch-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 4px; min-width: 0; }
+.tv2-swatch-meta strong { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.tv2-swatch-price { font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.tv2-swatch-decor { padding: 0 5px; border-radius: var(--radius-pill); background: var(--hud-good-soft); color: var(--hud-good); font-size: 10px; font-weight: 700; line-height: 15px; }
+
+/* 소음 눈금 (글 칩 대신) */
+.tv2-noise-meters { display: grid; gap: 3px; }
+.tv2-noise-row { display: grid; grid-template-columns: 64px auto 1fr; align-items: center; gap: 8px; font-size: 11px; }
+.tv2-noise-row b { font-weight: 600; color: var(--ink-muted); }
+.tv2-noise-row em { font-style: normal; color: var(--ink-muted); }
+.tv2-meter { display: inline-grid; grid-template-columns: repeat(6, 12px); gap: 2px; }
+.tv2-meter i { height: 7px; border-radius: 2px; background: var(--hud-subtle-hover); }
+.tv2-meter.is-emit i.on { background: #d58a6a; }
+.tv2-meter.is-tol i.on { background: #6fa58b; }
+
+/* 가구 카드: 설명 줄 없이 그림 · 이름 · 효과 칩 · 버튼. 폰에서도 두 칸 */
+#tv2-sheet .tv2-grid:has(> .tv2-item-card > .tv2-furn-thumb) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.tv2-item-card:has(> .tv2-furn-thumb) .tv2-btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 가로 스크롤 줄이 시트 본문(세로 flex) 안에서 2px로 눌리던 것 */
+.tv2-shop-cats { flex: none; min-height: 40px; align-items: center; }
+/* 두 칸 가구 카드: 「보유 n개」는 그림 왼쪽 위 모서리로 (이름·값과 부딪치지 않게) */
+.tv2-item-card:has(> .tv2-furn-thumb) { position: relative; }
+.tv2-item-card:has(> .tv2-furn-thumb) .tv2-owned-tag { position: absolute; left: 18px; top: 18px; margin: 0; z-index: 1; }
+.tv2-shop-cats { gap: 4px; }
+.tv2-shop-cats .tv2-btn { padding: 6px 9px; gap: 4px; }
+/* 360px 폰에서도 다섯 칸이 한 줄: 같은 폭 칸 + 개수는 오른쪽 위 작은 방울 */
+.tv2-shop-cats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: visible; padding-top: 6px; min-height: 46px; }
+.tv2-shop-cats .tv2-btn { position: relative; padding: 6px 2px; overflow: visible; }
+.tv2-shop-cats .tv2-cat-count { position: absolute; top: -6px; right: -2px; min-width: 17px; padding: 0 4px; line-height: 15px; font-size: 9.5px; border: 1.5px solid #fffdf9; }
