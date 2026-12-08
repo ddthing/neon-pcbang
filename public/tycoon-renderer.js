@@ -41,7 +41,7 @@ import {
   drawRankFurnitureModel, drawRankZoneConstruction, drawRankZoneModel, drawRankFloorProp, drawArenaStands,
   drawTeamGear, drawTeamBanner,
 } from "./tycoon-rank-art.mjs";
-import { TEAM_COLORS, TEAM_COLOR_BY_ID, teamPattern } from "./tycoon-esports.mjs";
+import { TEAM_COLORS, TEAM_COLOR_BY_ID, teamPattern, nextOpponent, leagueTeamName } from "./tycoon-esports.mjs";
 import {
   RANK_FLOOR_ZONES, ARENA_STANDS, STAND_ROW_SEATS, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, isMatchLive,
   rankFloorOccupancy, rankSeatCount, standSeatCount, standCrowd, rankExpandInfo, rankExpandLevel,
@@ -3830,6 +3830,12 @@ export function renderFurnitureDataUrl(itemId, { seasonIndex = 0, w = 128, h = 9
 }
 
 // ── 배지 HTML (깔끔한 3D 고정 오버레이) ─────────────────────────────────
+/** 대회 중 아레나 중계 자막: 「우리 팀 vs 상대」 (플레이어가 바꾼 이름 그대로) — 대회 시간이 아니면 "" */
+const matchCaption = (state) => {
+  const e = state?.esports;
+  if (!e?.founded || !isMatchLive(state)) return "";
+  return `${e.name} vs ${leagueTeamName(state, nextOpponent(state))} ·`;
+};
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ico = (id, s = 1) => (id && hasIcon(id) ? `<span class="tv3-ico">${iconSVG(id, s)}</span>` : "");
 
@@ -6179,7 +6185,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const booths = rankSeatCount(state, z.id);
         const live = z.id === "streaming_studio"
           ? (n > 0 ? `방송 중 ${n}/${booths}` : "방송 쉬는 중")
-          : `${tourney ? "대회 날" : "팀 연습"} ${n}/${z.seats.length} · 관중 ${standCrowd(state)}/${standSeatCount(state)}`;
+          : `${matchCaption(state) || (tourney ? "대회 날" : "팀 연습")} ${n}/${z.seats.length} · 관중 ${standCrowd(state)}/${standSeatCount(state)}`;
         const paused = !isRankZoneActive(state, z.id);
         badge(`f3:${z.id}`, `tv3-label${!paused && (tourney && z.id === "esports_arena") ? " is-gold" : ""}`, `<span>${esc(z.name)} · ${paused ? "등급이 내려가 쉬는 중" : live}</span>`, cx, 3.2, SZ(r.y + 8));
         // 증설 배지: 다음에 열릴 자리 위 (영업 중에는 숨김, 1층 좌석 증설과 같은 규칙)

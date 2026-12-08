@@ -329,8 +329,23 @@ function dayRoll(day, salt = 0) {
   return (h >>> 0) % 100;
 }
 
-/** 오늘의 달력 판정: 계절·날씨·활성 이벤트 목록 */
+// 달력 판정·효과는 (날짜, 계절, 가게 등급)만으로 정해진다. 엔진이 매 틱 여러 번 묻기 때문에 결과를 기억해 둔다.
+// 돌려주는 객체는 공유되므로 호출한 쪽에서 고치지 않는다 (읽기 전용).
+const calDayCache = new Map(), calFxCache = new Map();
+const CAL_CACHE_MAX = 96;
+const calKey = (state) => `${state?.day | 0}|${state?.seasonIndex | 0}|${state?.meta ? state.meta.shopRank?.id ?? "" : "~"}`;
+function calRemember(cache, key, value) {
+  if (cache.size >= CAL_CACHE_MAX) cache.clear();
+  cache.set(key, value);
+  return value;
+}
+
+/** 오늘의 달력 판정: 계절·날씨·활성 이벤트 목록 (읽기 전용 — 같은 날엔 같은 객체를 돌려준다) */
 export function calendarEventsForDay(state) {
+  const key = calKey(state);
+  return calDayCache.get(key) || calRemember(calDayCache, key, computeCalendarEventsForDay(state));
+}
+function computeCalendarEventsForDay(state) {
   const day = Math.max(1, state?.day | 0 || 1);
   const season = SEASONS[((state?.seasonIndex | 0) % SEASONS.length + SEASONS.length) % SEASONS.length];
   const seasonId = season?.id || "spring";
@@ -413,8 +428,12 @@ export function calendarAhead(state, n = 7) {
   return out;
 }
 
-/** 달력·날씨 효과 합성 결과. 엔진은 이 배율을 기존 효과에 곱해서 쓴다. */
+/** 달력·날씨 효과 합성 결과. 엔진은 이 배율을 기존 효과에 곱해서 쓴다. (읽기 전용 — 같은 날엔 같은 객체) */
 export function calendarEffects(state) {
+  const key = calKey(state);
+  return calFxCache.get(key) || calRemember(calFxCache, key, computeCalendarEffects(state));
+}
+function computeCalendarEffects(state) {
   const cal = calendarEventsForDay(state);
   const fx = NEUTRAL_FX();
   mergeFx(fx, cal.seasonBonus.fx || {});

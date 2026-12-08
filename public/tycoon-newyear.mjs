@@ -65,8 +65,11 @@ export function freshNewYear(year = null) {
     wish: "", gifted: false, sheepDate: "", sheepCount: 0, cheerUntil: 0, queue: [] };
 }
 
+// 한 번 점검한 기록은 다시 훑지 않는다 (엔진이 매 틱 부른다)
+const checkedNewYear = new WeakSet();
 export function ensureNewYear(state) {
   const n = state.newYear;
+  if (n && checkedNewYear.has(n)) return n;
   if (!n || typeof n !== "object" || Array.isArray(n)) state.newYear = freshNewYear();
   else {
     const f = freshNewYear();
@@ -74,6 +77,7 @@ export function ensureNewYear(state) {
     if (!Array.isArray(n.queue)) n.queue = [];
     if (typeof n.wish === "string" && n.wish.length > NEWYEAR.wishMax) n.wish = n.wish.slice(0, NEWYEAR.wishMax);
   }
+  checkedNewYear.add(state.newYear);
   return state.newYear;
 }
 
@@ -87,7 +91,7 @@ export function syncNewYear(state, now = Date.now()) {
   const key = Math.floor(now / 1000);
   if (key !== phaseCacheKey) { phaseCacheKey = key; phaseCache = newYearPhase(now); }
   const p = phaseCache;
-  if (p.year && n.year !== p.year) state.newYear = { ...freshNewYear(p.year) };
+  if (p.year && n.year !== p.year) state.newYear = ensureNewYear({ newYear: freshNewYear(p.year) });
   const s = state.newYear;
   s.eve = p.eve;
   s.week = p.week;

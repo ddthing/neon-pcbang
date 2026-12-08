@@ -101,8 +101,11 @@ export function kdayActive(now = Date.now()) {
 
 const freshSeol = (year = null) => ({ year, main: false, gifted: false, sebae: false, deokdam: "" });
 
+// 한 번 점검한 기록은 다시 훑지 않는다 (엔진이 매 틱 부른다). seol·boreum 을 통째로 바꾸는 곳은 이 파일뿐이고 항상 올바른 모양으로 넣는다
+const checkedKdays = new WeakSet();
 export function ensureKdays(state) {
   const k = state.kdays;
+  if (k && checkedKdays.has(k)) return k;
   if (!k || typeof k !== "object" || Array.isArray(k)) state.kdays = { active: "", until: "", wardDay: 0, bowls: 0, seol: freshSeol(), boreum: { year: null, cracked: false }, queue: [] };
   else {
     if (typeof k.active !== "string") k.active = "";
@@ -119,6 +122,7 @@ export function ensureKdays(state) {
     else { k.boreum.cracked = k.boreum.cracked === true; if (!Number.isFinite(k.boreum.year)) k.boreum.year = null; }
     if (!Array.isArray(k.queue)) k.queue = [];
   }
+  checkedKdays.add(state.kdays);
   return state.kdays;
 }
 
