@@ -62,6 +62,7 @@ export const TARGET_IDS = [
   "rk_landmark_ring_booth",
   "rk_landmark_lounge_pod",
   "rk_landmark_banner_stand",
+  "rk_national_fountain", "rk_national_stage_arch", "rk_national_holo_monolith", "rk_national_royal_lounge",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -74,6 +75,7 @@ export const ROUNDS = [
   { no: 7, title: "공사 중 소품·3층 라운지", ids: ["build_crate", "build_cone", "build_fence", "lounge_sofa", "lounge_table"] },
   { no: 8, title: "등급 가구 — 골목·동네", ids: ["rk_alley_chalkboard", "rk_alley_milk_crate", "rk_alley_comic_rack", "rk_alley_retro_fan", "rk_town_noticeboard", "rk_town_coffee_cart", "rk_town_wood_bench", "rk_town_pendant_arch"] },
   { no: 9, title: "등급 가구 — 명소·지역 대표", ids: ["rk_hotspot_photo_wall", "rk_hotspot_plush_claw", "rk_hotspot_balloon_arch", "rk_hotspot_snack_island", "rk_landmark_trophy_case", "rk_landmark_ring_booth", "rk_landmark_lounge_pod", "rk_landmark_banner_stand"] },
+  { no: 10, title: "등급 가구 — 전국구", ids: ["rk_national_fountain", "rk_national_stage_arch", "rk_national_holo_monolith", "rk_national_royal_lounge"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
