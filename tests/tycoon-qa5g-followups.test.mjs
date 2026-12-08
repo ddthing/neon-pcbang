@@ -49,13 +49,12 @@ function makeDb() {
   return { sqlite, db };
 }
 
-test("3D 바닥 좌석 증설 배지는 영업 준비 중 2단 확인을 거치고, 건설 시트 버튼은 바로 실행된다", () => {
+test("3D 바닥 좌석 증설 배지는 영업 준비 중 밀어서 확인을 거치고, 건설 시트 버튼은 바로 실행된다", () => {
   const ui = read("public/tycoon-v2.js");
-  assert.match(ui, /function confirmSeatExpand\(zoneId, x, y\)/);
-  assert.match(ui, /function confirmSeatExpand[\s\S]{0,220}state\.dayPhase === "open"/);
-  assert.match(ui, /function confirmSeatExpand[\s\S]{0,420}seatExpandArm\?\.zoneId === zoneId && now - seatExpandArm\.at < 4000/);
-  assert.match(ui, /function confirmSeatExpand[\s\S]{0,800}spawnToast\(msg, "lock"\)/);
-  assert.match(ui, /if \(hit\?\.kind === "seat-expand"\) \{\s*if \(!confirmSeatExpand\(hit\.zoneId, wx, wy\)\) return;\s*tryExpandSeats\(hit\.zoneId, wx, wy\);/);
+  assert.match(ui, /function confirmSeatExpand\(zoneId, x, y, run\)/);
+  assert.match(ui, /function confirmSeatExpand[\s\S]{0,260}state\.dayPhase === "open"/);
+  assert.match(ui, /function confirmSeatExpand[\s\S]{0,800}return slideToSpend\(guard, [^\n]*"밀어서 증설하기", run\)/);
+  assert.match(ui, /if \(hit\?\.kind === "seat-expand"\) \{\s*confirmSeatExpand\(hit\.zoneId, wx, wy, \(\) => tryExpandSeats\(hit\.zoneId, wx, wy\)\);/);
   // 건설 시트 내부 버튼은 한 번 클릭으로 바로 증설한다
   assert.match(ui, /sb\.addEventListener\("click", \(\) => \{ if \(tryExpandSeats\(z\.id\)\) renderSheet\(\); \}\)/);
 });

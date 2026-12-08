@@ -2519,6 +2519,72 @@ function initTycoonV2() {
     wrap.hidden = false;
     renderHud();
   }
+  /**
+   * 큰돈 쓰는 확정은 밀어서 한다 (예전: 4초 안에 두 번 누르기).
+   * Lucian UX/UI Prompt #462 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#462
+   * 차분한 UI 원칙(AGENTS.md)으로 줄여 옮김: 글자 위로 계속 지나가는 빛·손잡이 화살표 까딱임·완료 고리·스프링 찌그러짐은 뺐다.
+   * 끝까지(90%) 밀면 0.35초 완료 표시 뒤 닫히고 onDone, 중간에 놓으면 0.22초에 제자리. Enter·Space 로도 확정.
+   */
+  function slideConfirm(title, lines, slideLabel, onDone) {
+    showNotice(title, lines, [{ label: "취소" }]);
+    const body = document.getElementById("tv2-notice-body");
+    if (!body) return;
+    const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? "" });
+    const track = el("div", "tv2-slide");
+    const fill = el("i", "tv2-slide-fill");
+    const label = el("span", "tv2-slide-label", slideLabel);
+    const thumb = el("div", "tv2-slide-thumb");
+    thumb.setAttribute("role", "slider");
+    thumb.tabIndex = 0;
+    thumb.setAttribute("aria-label", `${slideLabel} (끝까지 밀거나 Enter)`);
+    thumb.setAttribute("aria-valuemin", "0");
+    thumb.setAttribute("aria-valuemax", "100");
+    thumb.setAttribute("aria-valuenow", "0");
+    thumb.append(iconEl("play", 1));
+    track.append(fill, label, thumb);
+    body.append(track);
+    let x = 0, max = 1, drag = null, done = false;
+    const paint = (px) => {
+      x = Math.max(0, Math.min(max, px));
+      track.style.setProperty("--x", `${x}px`);
+      track.style.setProperty("--p", (x / max).toFixed(3));
+      thumb.setAttribute("aria-valuenow", String(Math.round((x / max) * 100)));
+    };
+    const measure = () => { max = Math.max(1, track.clientWidth - thumb.offsetWidth - 8); };
+    const finish = () => {
+      if (done) return;
+      done = true;
+      measure(); paint(max);
+      track.classList.add("is-done");
+      label.textContent = "확인했어요";
+      setTimeout(() => {
+        if (document.getElementById("tv2-notice")?.hidden) return; // 그사이 취소로 닫혔으면 실행하지 않는다
+        hideNotice();
+        onDone?.();
+      }, 350);
+    };
+    thumb.addEventListener("pointerdown", (e) => {
+      if (done || e.button > 0) return;
+      measure();
+      drag = { x0: e.clientX, b: x };
+      track.classList.add("is-drag");
+      thumb.setPointerCapture?.(e.pointerId);
+    });
+    thumb.addEventListener("pointermove", (e) => { if (drag) paint(drag.b + e.clientX - drag.x0); });
+    const up = () => {
+      if (!drag) return;
+      drag = null;
+      track.classList.remove("is-drag");
+      if (x >= max * 0.9) finish(); else paint(0);
+    };
+    thumb.addEventListener("pointerup", up);
+    thumb.addEventListener("pointercancel", up);
+    thumb.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " " || e.key === "End") { e.preventDefault(); finish(); }
+    });
+    requestAnimationFrame(() => { measure(); paint(0); thumb.focus({ preventScroll: true }); });
+  }
+
   let pendingPatchNotes = false;
   function hideNotice() {
     noticeOpen = false;
@@ -2620,17 +2686,14 @@ function initTycoonV2() {
   function confirmLoan() {
     if (!canTakeLoan(state)) return;
     const L = BALANCE.loan;
-    showNotice("긴급 대출을 받을까요?", [
+    slideConfirm("긴급 대출을 받을까요?", [
       `${L.amount}G가 들어오고 하루 ${L.perDay}G씩 ${L.days}회, 총 ${L.days * L.perDay}G를 갚아요.`,
       "매장당 한 번만 받을 수 있어요. 적자인 날은 상환을 미뤄요.",
-    ], [
-      { label: "취소" },
-      { label: "대출 받기", cls: "is-mint", onClick: () => {
-        if (!takeLoan(state).ok) return;
-        persistLocalSave(state); renderHud(); renderSheet(); syncCloud("save");
-        spawnFloat(400, 200, `대출 +${L.amount}G`, "gold");
-      } },
-    ]);
+    ], "밀어서 대출 받기", () => {
+      if (!takeLoan(state).ok) return;
+      persistLocalSave(state); renderHud(); renderSheet(); syncCloud("save");
+      spawnFloat(400, 200, `대출 +${L.amount}G`, "gold");
+    });
   }
 
   function showMigrationNotice() {
@@ -8059,64 +8122,50 @@ function initTycoonV2() {
    * 구역 구매는 영업 준비 중에만, 그리고 같은 카드를 한 번 더 눌러야 산다 (사용자 제보 12-06: 서빙·청소하다 잘못 눌러 돈이 써짐).
    * true 를 돌려주면 이번 탭에서 실제 구매를 진행한다.
    */
-  let zoneBuyArm = null;
-  function confirmZoneBuy(zoneId, x, y) {
-    const z = ZONES.find((zz) => zz.id === zoneId);
-    if (!z) return false;
-    if (state.dayPhase === "open") {
-      spawnFloat(x, y, "구역 구매는 영업 준비 시간에 할 수 있어요", "gold", "lock");
-      return false;
-    }
-    const now = performance.now();
-    if (zoneBuyArm?.zoneId === zoneId && now - zoneBuyArm.at < 4000) { zoneBuyArm = null; return true; }
-    if (state.gold < z.cost) { zoneBuyArm = null; spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
-    zoneBuyArm = { zoneId, at: now };
-    const msg = `한 번 더 누르면 ${z.name} 구매 (${z.cost.toLocaleString("ko-KR")}G)`;
-    spawnFloat(x, y, msg, "gold", "lock");
-    spawnToast(msg, "lock");
+  /** 큰돈 확정 공통: 조건을 보고 밀어서 확인 창을 띄운다. 밀기를 마친 순간 조건을 한 번 더 보고 run() */
+  function slideToSpend(guard, title, cost, slideLabel, run) {
+    if (!guard()) return false;
+    slideConfirm(title, [`${cost.toLocaleString("ko-KR")}G · 쓰고 나면 잔고 ${(state.gold - cost).toLocaleString("ko-KR")}G`], slideLabel, () => { if (guard()) run(); });
     return false;
   }
+  // 1층 구역 구매: 영업 준비 중에만, 밀어서 확정 (run = 확정 뒤 실제 구매)
+  function confirmZoneBuy(zoneId, x, y, run) {
+    const z = ZONES.find((zz) => zz.id === zoneId);
+    if (!z) return false;
+    const guard = () => {
+      if (state.dayPhase === "open") { spawnFloat(x, y, "구역 구매는 영업 준비 시간에 할 수 있어요", "gold", "lock"); return false; }
+      if (state.gold < z.cost) { spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
+      return true;
+    };
+    return slideToSpend(guard, `${josa(z.name, "을/를")} 살까요?`, z.cost, "밀어서 구매하기", run);
+  }
 
-  // 3층 등급 전용 구역도 같은 규칙: 영업 준비 중에만, 두 번 눌러야 짓는다
-  let rankZoneArm = null;
-  function confirmRankZoneBuild(zoneId, x, y) {
+  // 3층 등급 전용 구역도 같은 규칙: 영업 준비 중에만, 밀어서 확정해야 짓는다
+  function confirmRankZoneBuild(zoneId, x, y, run) {
     const z = RANK_FLOOR_BY_ID[zoneId];
     if (!z) return false;
     const chk = canBuildRankZone(state, zoneId);
     if (chk.reason === "rank") { spawnFloat(x, y, `${z.rankName} 등급이 되면 지을 수 있어요`, "gold", "lock"); return false; }
     if (!chk.ok && chk.reason !== "gold") return false;
-    if (state.dayPhase === "open") {
-      spawnFloat(x, y, "공사는 영업 준비 시간에 할 수 있어요", "gold", "lock");
-      return false;
-    }
-    const now = performance.now();
-    if (rankZoneArm?.zoneId === zoneId && now - rankZoneArm.at < 4000) { rankZoneArm = null; return true; }
-    if (state.gold < z.cost) { rankZoneArm = null; spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
-    rankZoneArm = { zoneId, at: now };
-    const msg = `한 번 더 누르면 ${z.name} 공사 (${z.cost.toLocaleString("ko-KR")}G)`;
-    spawnFloat(x, y, msg, "gold", "lock");
-    spawnToast(msg, "lock");
-    return false;
+    const guard = () => {
+      if (state.dayPhase === "open") { spawnFloat(x, y, "공사는 영업 준비 시간에 할 수 있어요", "gold", "lock"); return false; }
+      if (state.gold < z.cost) { spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
+      return true;
+    };
+    return slideToSpend(guard, `${z.name} 공사를 시작할까요?`, z.cost, "밀어서 공사 시작", run);
   }
-  // 3층 증설(스튜디오 부스 +2 · 아레나 관람석 +8): 영업 준비 중에만, 두 번 눌러야
-  let rankExpandArm = null;
-  function confirmRankExpand(zoneId, x, y) {
+  // 3층 증설(스튜디오 부스 +2 · 아레나 관람석 +8): 영업 준비 중에만, 밀어서 확정
+  function confirmRankExpand(zoneId, x, y, run) {
     const z = RANK_FLOOR_BY_ID[zoneId];
     const info = rankExpandInfo(state, zoneId);
     if (!z || !info || info.maxed) return false;
-    if (state.dayPhase === "open") {
-      spawnFloat(x, y, "증설은 영업 준비 시간에 할 수 있어요", "gold", "lock");
-      return false;
-    }
-    const now = performance.now();
-    if (rankExpandArm?.zoneId === zoneId && now - rankExpandArm.at < 4000) { rankExpandArm = null; return true; }
-    if (state.gold < info.cost) { rankExpandArm = null; spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
-    rankExpandArm = { zoneId, at: now };
+    const guard = () => {
+      if (state.dayPhase === "open") { spawnFloat(x, y, "증설은 영업 준비 시간에 할 수 있어요", "gold", "lock"); return false; }
+      if (state.gold < info.cost) { spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
+      return true;
+    };
     const what = zoneId === "streaming_studio" ? `방송 부스 +${info.step}` : `관람석 +${info.step}석`;
-    const msg = `한 번 더 누르면 ${what} 증설 (${info.cost.toLocaleString("ko-KR")}G)`;
-    spawnFloat(x, y, msg, "gold", "lock");
-    spawnToast(msg, "lock");
-    return false;
+    return slideToSpend(guard, `${what} 증설할까요?`, info.cost, "밀어서 증설하기", run);
   }
   function expandRankZoneNow(zoneId) {
     const res = expandRankZone(state, zoneId);
@@ -8129,23 +8178,17 @@ function initTycoonV2() {
     return res.ok;
   }
 
-  let seatExpandArm = null;
-  function confirmSeatExpand(zoneId, x, y) {
+  // 좌석 증설: 영업 준비 중에만, 밀어서 확정
+  function confirmSeatExpand(zoneId, x, y, run) {
     const info = seatExpansionInfo(state, zoneId);
     if (!info || info.maxed) return false;
-    if (state.dayPhase === "open") {
-      spawnFloat(x, y, "좌석 증설은 영업 준비 시간에 할 수 있어요", "gold", "lock");
-      return false;
-    }
-    const now = performance.now();
-    if (seatExpandArm?.zoneId === zoneId && now - seatExpandArm.at < 4000) { seatExpandArm = null; return true; }
-    if (state.gold < info.cost) { seatExpandArm = null; spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
-    seatExpandArm = { zoneId, at: now };
+    const guard = () => {
+      if (state.dayPhase === "open") { spawnFloat(x, y, "좌석 증설은 영업 준비 시간에 할 수 있어요", "gold", "lock"); return false; }
+      if (state.gold < info.cost) { spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
+      return true;
+    };
     const zName = ZONES.find((zz) => zz.id === zoneId)?.name || "";
-    const msg = `한 번 더 누르면 ${zName ? `${zName} ` : ""}+${info.seats.length}석 증설 (${info.cost.toLocaleString("ko-KR")}G)`;
-    spawnFloat(x, y, msg, "gold", "lock");
-    spawnToast(msg, "lock");
-    return false;
+    return slideToSpend(guard, `${zName ? `${zName} ` : ""}+${info.seats.length}석 증설할까요?`, info.cost, "밀어서 증설하기", run);
   }
 
   let lastNoTargetTip = 0;
@@ -8186,10 +8229,10 @@ function initTycoonV2() {
       return false;
     }
     if (target.kind === "rank-expand") {
-      return confirmRankExpand(target.zoneId, target.x, target.y) && expandRankZoneNow(target.zoneId);
+      return confirmRankExpand(target.zoneId, target.x, target.y, () => expandRankZoneNow(target.zoneId));
     }
     if (target.kind === "rank-zone-build") {
-      return confirmRankZoneBuild(target.zoneId, target.x, target.y) && buildRankZoneNow(target.zoneId);
+      return confirmRankZoneBuild(target.zoneId, target.x, target.y, () => buildRankZoneNow(target.zoneId));
     }
     if (target.kind === "floor2-collect") {
       const res = collectFloor2Revenue(state, { bonus: true });
@@ -8223,16 +8266,12 @@ function initTycoonV2() {
       return true;
     }
     if (target.kind === "unlock-zone") {
-      if (!confirmZoneBuy(target.zoneId, target.x, target.y)) return false;
-      const res = unlockZone(state, target.zoneId);
-      if (res.ok) {
-        flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
-        return true;
-      }
-      if (res.reason === "gold") {
-        spawnFloat(target.x, target.y, "골드가 부족해요", "heart");
-      }
-      return false;
+      const zx = target.x, zy = target.y;
+      return confirmZoneBuy(target.zoneId, zx, zy, () => {
+        const res = unlockZone(state, target.zoneId);
+        if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save"); }
+        else if (res.reason === "gold") spawnFloat(zx, zy, "골드가 부족해요", "heart");
+      });
     }
     return false;
   }
@@ -8574,11 +8613,11 @@ function initTycoonV2() {
       return;
     }
     if (hit?.kind === "rank-expand") {
-      if (confirmRankExpand(hit.zoneId, wx, wy)) expandRankZoneNow(hit.zoneId);
+      confirmRankExpand(hit.zoneId, wx, wy, () => expandRankZoneNow(hit.zoneId));
       return;
     }
     if (hit?.kind === "rank-zone-build") {
-      if (confirmRankZoneBuild(hit.zoneId, wx, wy)) buildRankZoneNow(hit.zoneId);
+      confirmRankZoneBuild(hit.zoneId, wx, wy, () => buildRankZoneNow(hit.zoneId));
       return;
     }
     if (hit?.kind === "floor2-collect") {
@@ -8647,18 +8686,15 @@ function initTycoonV2() {
       return;
     }
     if (hit?.kind === "seat-expand") {
-      if (!confirmSeatExpand(hit.zoneId, wx, wy)) return;
-      tryExpandSeats(hit.zoneId, wx, wy);
+      confirmSeatExpand(hit.zoneId, wx, wy, () => tryExpandSeats(hit.zoneId, wx, wy));
       return;
     }
     if (hit?.kind === "unlock-zone") {
-      if (!confirmZoneBuy(hit.zoneId, wx, wy)) return;
-      const res = unlockZone(state, hit.zoneId);
-      if (res.ok) {
-        flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
-      } else if (res.reason === "gold") {
-        spawnFloat(wx, wy, "골드가 부족해요", "heart");
-      }
+      confirmZoneBuy(hit.zoneId, wx, wy, () => {
+        const res = unlockZone(state, hit.zoneId);
+        if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save"); }
+        else if (res.reason === "gold") spawnFloat(wx, wy, "골드가 부족해요", "heart");
+      });
       return;
     }
     if (hit?.kind === "npc") {

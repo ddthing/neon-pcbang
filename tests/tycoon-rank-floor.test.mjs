@@ -176,8 +176,8 @@ test("3층 화면: 렌더러가 제미나이 모델로 그리고, 손님은 의�
   assert.match(src, /f3Motion\(b, state, now, t\);/);
   assert.match(src, /const match = isMatchLive\(state\);/);
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(ui, /function confirmRankZoneBuild\(/, "3층 공사도 두 번 눌러야");
-  assert.match(ui, /function confirmRankExpand\(/, "증설도 두 번 눌러야");
+  assert.match(ui, /function confirmRankZoneBuild\(/, "3층 공사도 밀어서 확인");
+  assert.match(ui, /function confirmRankExpand\(/, "증설도 밀어서 확인");
 });
 
 test("3층 증설: 스튜디오 방송 부스 4→8, 아레나 관람석 8→32, 영업 중엔 안 되고 유지비가 붙는다", () => {

@@ -1856,6 +1856,46 @@ html.tv2-reduce-fx .tv2-dock-pill { transition: none; }
 .tv2-notice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .tv2-notice-actions .tv2-btn { flex: 1 1 150px; min-height: 40px; }
 
+/* 밀어서 확인 — Lucian UX/UI Prompt #462 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#462
+   차분한 버전: 상시 빛 흐름·화살표 까딱임·완료 고리 없음. 놓으면 0.22초 제자리, 완료는 색만 바뀐다 */
+.tv2-slide {
+  --x: 0px; --p: 0;
+  position: relative; height: 48px; margin-top: 4px;
+  border-radius: var(--radius-pill); background: var(--hud-subtle);
+  border: 1px solid var(--hud-border); overflow: hidden;
+  user-select: none; -webkit-user-select: none; touch-action: none;
+}
+.tv2-slide-fill {
+  position: absolute; inset: 0 auto 0 0; width: calc(var(--x) + 44px);
+  border-radius: inherit; background: var(--hud-subtle-hover);
+  transition: width 220ms ease-out;
+}
+.tv2-slide-label {
+  position: absolute; inset: 0; display: grid; place-items: center; padding-left: 40px;
+  font-size: 13px; font-weight: 600; color: var(--ink-muted);
+  opacity: calc(1 - var(--p) * 0.8); transition: opacity 220ms ease-out;
+}
+.tv2-slide-thumb {
+  position: absolute; top: 3px; left: 3px; width: 40px; height: 40px;
+  display: grid; place-items: center; border-radius: 50%;
+  background: var(--hud-active-bg); color: var(--hud-active-ink);
+  transform: translateX(var(--x)); transition: transform 220ms ease-out;
+  cursor: grab; touch-action: none;
+}
+.tv2-slide-thumb:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+.tv2-slide.is-drag .tv2-slide-fill,
+.tv2-slide.is-drag .tv2-slide-label,
+.tv2-slide.is-drag .tv2-slide-thumb { transition: none; }
+.tv2-slide.is-drag .tv2-slide-thumb { cursor: grabbing; }
+.tv2-slide.is-done { background: var(--hud-good-soft); border-color: transparent; }
+.tv2-slide.is-done .tv2-slide-fill { background: transparent; }
+.tv2-slide.is-done .tv2-slide-label { opacity: 1; color: var(--hud-good); padding-left: 0; padding-right: 40px; }
+.tv2-slide.is-done .tv2-slide-thumb { background: var(--hud-good); }
+html.tv2-reduce-fx .tv2-slide-fill, html.tv2-reduce-fx .tv2-slide-label, html.tv2-reduce-fx .tv2-slide-thumb { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .tv2-slide-fill, .tv2-slide-label, .tv2-slide-thumb { transition: none; }
+}
+
 /* 칩 · 진행 막대 · 특성 슬롯 · 추이 */
 .tv2-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .tv2-chip {
