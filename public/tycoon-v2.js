@@ -1143,7 +1143,7 @@ function initTycoonV2() {
   /** 전설 칭호 획득 축하 (일반·희귀는 토스트만). 레벨업 카드 모양을 금색 테두리로 재사용 */
   function showLegendTitle(name) {
     // name 이 객체면 같은 카드 틀을 쓰는 다른 축하 (가게 기념일 등): { kicker, title, lines, chime }
-    const card = typeof name === "string" ? { kicker: "전설 칭호", title: name, lines: ["꾸미기에서 달 수 있어요"], chime: "title" } : name;
+    const card = typeof name === "string" ? { kicker: "전설 칭호", title: name, lines: ["꾸미기에서 달 수 있어요"], chime: "title", theme: "legend", icon: "crown" } : name;
     if (levelUpBlocked() || giftWaiting()) { if (!pendingLegendTitles.includes(name)) pendingLegendTitles.push(name); return; }
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
@@ -1154,12 +1154,28 @@ function initTycoonV2() {
     if (card.gift) { showGiftCard(layer, el, card); return; }
     el.append(mk("small", null, card.kicker), mk("strong", "tv2-levelup-num", card.title), mk("ul", null, ""));
     for (const line of card.lines || []) el.querySelector("ul").append(mk("li", null, line));
+    themeEventCard(el, card);
     if (card.chime) feedback(card.chime);
     el.addEventListener("click", () => el.remove());
     el.style.setProperty("--levelup-ms", "5200ms");
     layer.append(el);
     setTimeout(() => el.remove(), 5200);
     if (state.boss) renderer.spawnFx("unlock", state.boss.x, state.boss.y);
+  }
+
+  /**
+   * 행사 카드 테마 (사용자 12-08 「시즈널 이벤트 팝업창들이 평범하지 않아?」): 행사마다 위쪽 무늬 띠·바탕·테두리·
+   * 선물 상자 색과 둥근 문장(아이콘)이 다르다. 색만 바꾸고 움직임은 더하지 않는다 (tycoon-v2.css 「행사 카드 테마」).
+   */
+  function themeEventCard(el, card) {
+    if (!card.theme) return;
+    el.dataset.theme = card.theme;
+    if (card.icon) {
+      const emblem = mk("span", "tv2-ev-emblem");
+      emblem.setAttribute("aria-hidden", "true");
+      emblem.append(iconEl(card.icon, 1));
+      el.prepend(emblem);
+    }
   }
 
   /**
@@ -1179,6 +1195,7 @@ function initTycoonV2() {
     list.hidden = true;
     for (const line of card.lines || []) list.append(mk("li", null, line));
     el.append(mk("small", null, card.kicker), mk("strong", "tv2-levelup-num", card.title), box, hint, list);
+    themeEventCard(el, card);
     let closeTimer = 0;
     const close = () => {
       clearTimeout(closeTimer);
@@ -2386,13 +2403,13 @@ function initTycoonV2() {
       showLegendTitle({
         kicker: FINALS.title, title: `${t.home} vs ${t.away}`,
         lines: ev.hearts ? [`한국 팀이 결승에 올랐어요. 손님들이 다 같이 응원해요`, `인기도 +${ev.hearts}`] : ["손님들이 모여서 결승을 봐요"],
-        chime: "fanfare",
+        chime: "fanfare", theme: "finals", icon: "joystick",
       });
     } else {
       showLegendTitle({
         kicker: `${FINALS.title} 결과`, title: `${t.winner} 우승`,
         lines: ev.hearts ? ["가게가 떠나가라 환호했어요", `인기도 +${ev.hearts}`] : ev.match.korea ? ["아쉽게 졌어요. 내년에 또 봐요"] : ["좋은 경기였어요"],
-        chime: ev.hearts ? "win" : "heart",
+        chime: ev.hearts ? "win" : "heart", theme: "finals", icon: "crown",
       });
     }
   }
@@ -2638,9 +2655,9 @@ function initTycoonV2() {
     if (syncKdays(state, wall).active) renderOccasionBanner(state.dayPhase !== "open"); // 팥죽 그릇 수에 따라 배너 숫자 갱신
     const kevs = drainKdays(state);
     for (const ev of kevs) {
-      if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart", gift: true });
+      if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart", gift: true, theme: "national", icon: "star" });
       else if (ev.kind === "finals-start" || ev.kind === "finals-result") showFinalsCard(ev);
-      else if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare", gift: true });
+      else if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare", gift: true, theme: "seol", icon: "party" });
     }
     if (kevs.length) { flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud(); if (activeTab === "occasions") renderSheet(); }
     if (!n.eve && !n.week && !n.queue.length) return;
@@ -2651,7 +2668,7 @@ function initTycoonV2() {
       if (ev.kind === "bell") { showBell(ev); nyBellUntil = nowMs + (ev.short ? 2 : 5) * 1500 + 1700; }
       else if (ev.kind === "gift" && ev.parts.length) {
         // 타종 연출과 겹치면 종이 끝난 뒤에 보여 준다
-        const card = { kicker: `${ev.year} ${zodiacOf(ev.year)}의 해`, title: "새해 선물", lines: ["복주머니 · 양털 모자를 받았어요", "새해 첫 주에는 떡국을 팔 수 있어요"], chime: "fanfare", gift: true };
+        const card = { kicker: `${ev.year} ${zodiacOf(ev.year)}의 해`, title: "새해 선물", lines: ["복주머니 · 양털 모자를 받았어요", "새해 첫 주에는 떡국을 팔 수 있어요"], chime: "fanfare", gift: true, theme: "newyear", icon: "moon" };
         const wait = Math.max(0, nyBellUntil - nowMs, evs.some((e) => e.kind === "bell") ? 9200 : 0);
         if (wait) setTimeout(() => showLegendTitle(card), wait); else showLegendTitle(card);
       }
@@ -2664,13 +2681,13 @@ function initTycoonV2() {
   function announceOccasions(oc) {
     if (!oc) return;
     for (const st of oc.started || []) {
-      showLegendTitle({ kicker: "가게 기념일", title: st.title, lines: [`인기도 +${st.hearts}`, "기념 액자를 받았어요", "오늘은 단골이 더 자주 와요"], chime: "fanfare", gift: true });
+      showLegendTitle({ kicker: "가게 기념일", title: st.title, lines: [`인기도 +${st.hearts}`, "기념 액자를 받았어요", "오늘은 단골이 더 자주 와요"], chime: "fanfare", gift: true, theme: "anniv", icon: "party" });
     }
     for (const en of oc.ended || []) {
       if (en.kind === "visit") {
         showLegendTitle({
           kicker: `${en.role} 방문 결과`, title: `준비 ${en.score}/3`,
-          lines: [`인기도 +${en.hearts}`, `${en.buffDays}일 동안 손님 +${en.buffPct}%`, ...(en.joined ? [`${en.name}님이 단골이 됐어요`] : [])], chime: "fanfare",
+          lines: [`인기도 +${en.hearts}`, `${en.buffDays}일 동안 손님 +${en.buffPct}%`, ...(en.joined ? [`${en.name}님이 단골이 됐어요`] : [])], chime: "fanfare", theme: "visit", icon: "star",
         });
       } else if (en.kind === "anniv" && en.notes?.length) {
         spawnToast(`방명록 · ${en.notes[0]}`, "heart");
