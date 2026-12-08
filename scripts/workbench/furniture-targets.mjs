@@ -65,6 +65,8 @@ export const TARGET_IDS = [
   "rk_national_fountain", "rk_national_stage_arch", "rk_national_holo_monolith", "rk_national_royal_lounge",
   "anniv_open100", "anniv_guests1000", "anniv_regular365", "anniv_national365", "dex_menu", "dex_title", "story_coco_plant", "story_jihoon_cab", "story_seoa_sign",
   "f2_gacha", "f2_claw", "f2_arcade", "f2_karaoke", "f2_backdrop", "f2_sign",
+  "wall_frame", "wall_trophy", "wall_clock", "wall_window", "wall_garland", "wall_signboard",
+  "shop_entrance", "shop_pc_sign", "wall_shelf", "wall_case", "shop_stairs", "shop_fusebox",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -80,6 +82,8 @@ export const ROUNDS = [
   { no: 10, title: "등급 가구 — 전국구", ids: ["rk_national_fountain", "rk_national_stage_arch", "rk_national_holo_monolith", "rk_national_royal_lounge"] },
   { no: 11, title: "기념 액자·이야기 선물", ids: ["anniv_open100", "anniv_guests1000", "anniv_regular365", "anniv_national365", "dex_menu", "dex_title", "story_coco_plant", "story_jihoon_cab", "story_seoa_sign"] },
   { no: 12, title: "2층 놀이 시설", ids: ["f2_gacha", "f2_claw", "f2_arcade", "f2_karaoke", "f2_backdrop", "f2_sign"] },
+  { no: 13, title: "매장 뒷벽 장식", ids: ["wall_frame", "wall_trophy", "wall_clock", "wall_window", "wall_garland", "wall_signboard"] },
+  { no: 14, title: "입구·왼쪽 벽·계단·배전반", ids: ["shop_entrance", "shop_pc_sign", "wall_shelf", "wall_case", "shop_stairs", "shop_fusebox"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
@@ -108,4 +112,16 @@ export const FIXTURES = {
   f2_karaoke: { name: "코인노래방 부스 한 칸", size: "지금 1.5×1.2 → 최대 2.2×1.8", height: 2.2, desc: "코인노래방(라벤더). 방음 부스 + 앞 유리문·화면·마이크", fn: "f2KaraokeModel" },
   f2_backdrop: { name: "시설 뒷벽 장식 한 줄", size: "가로 w(19.8)×0.2 → 깊이 0.6까지", height: 0.5, desc: "연 시설의 뒷벽을 따라 깔리는 띠. 지금은 시설 색 낮은 판 하나", fn: "f2BackdropModel" },
   f2_sign: { name: "공사 안내판 (누르면 설치)", size: "2.4×0.16", height: 1.55, desc: "안 연 시설 가운데. 골드가 충분하면 노란 판, 아니면 크림 판", fn: "f2SignModel" },
+  wall_frame: { name: "벽 액자·게임 포스터", size: "그림 폭 w(1.15~2.75)×깊이 0.3", height: 2.9, desc: "뒷벽 액자 5개(가운데 높이 1.95) + 왼쪽 벽 대형 포스터 2개(o.big, 2.02)", fn: "wallFrameModel" },
+  wall_trophy: { name: "e스포츠 트로피 선반", size: "2.0×0.5", height: 2.7, desc: "뒷벽 선반 위 우승컵 3개 + 위 현수막", fn: "wallTrophyModel" },
+  wall_clock: { name: "벽시계", size: "0.84×0.3", height: 2.5, desc: "뒷벽 동그란 시계 (가운데 높이 2.1)", fn: "wallClockModel" },
+  wall_window: { name: "뒷벽 창문 + 바닥 작은 화분", size: "3.5×0.5", height: 2.8, desc: "바깥 하늘이 보이는 창 6개 + 창 아래 작은 화분. 하늘색은 낮·노을·밤에 바뀜", fn: "wallWindowModel" },
+  wall_garland: { name: "가랜드 전구 한 줄", size: "가로 w(17)×0.3", height: 3.1, desc: "간판 양옆 벽 위쪽에 한 줄씩. 낮이 아니면 빛남", fn: "wallGarlandModel" },
+  wall_signboard: { name: "뒷벽 가게 간판 판", size: "9.0×0.3", height: 3.1, desc: "가게 이름 글자(HTML)가 가운데에 뜨는 판", fn: "wallSignboardModel" },
+  shop_entrance: { name: "가게 입구 아치 + 매트 + 화분 2", size: "6.8×1.8", height: 3.5, desc: "앞벽 출입문. 손님이 드나드는 길", fn: "shopEntranceModel" },
+  shop_pc_sign: { name: "입구 옆 돌출형 PC 간판", size: "0.3×1.15", height: 3.4, desc: "보도 위 기둥 + 세로 판, 양면에 모니터 아이콘. 낮이 아니면 화면이 빛남", fn: "shopPcSignModel" },
+  wall_shelf: { name: "왼쪽 벽 진열 선반", size: "2.4×0.6", height: 2.35, desc: "피규어 상자 5개를 올린 벽 선반 (2개)", fn: "wallShelfModel" },
+  wall_case: { name: "왼쪽 벽 유리 콜렉터블 진열장", size: "2.86×0.7", height: 2.15, desc: "바닥에 서는 유리장 안 피규어 4쌍", fn: "wallCaseModel" },
+  shop_stairs: { name: "층 계단 (4단 + 난간)", size: "2.2×1.9", height: 1.25, desc: "1층 → 2층, 2·3층 → 1층. 누르면 층 이동", fn: "shopStairsModel" },
+  shop_fusebox: { name: "뒷벽 배전반", size: "0.8×0.3", height: 2.0, desc: "정전 때 사장님이 가서 고치는 상자 (누름)", fn: "shopFuseboxModel" },
 };

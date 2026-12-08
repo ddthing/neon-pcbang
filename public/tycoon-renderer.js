@@ -3060,6 +3060,136 @@ function f2SignModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
   b.add("box", M, o.afford ? PALETTE.butter : PALETTE.cream, cx, 1.1, cz + 0.04, 2.4, 0.9, 0.12);
 }
 
+// ── 매장 벽 장식 (13차 업그레이드 대상). 원점 = 장식이 차지하는 바닥 사각형 중심, 벽면 = cz - d/2, 앞 = +Z(방 안쪽).
+//    뒷벽은 그대로, 왼쪽 벽은 ry = π/2 로 돌려 그린다 (shellWalls). 1·2·3층이 같은 벽을 쓴다. o.phase = "day" | "dusk" | "night"
+/** 액자·포스터. w = 그림 폭, o.h = 그림 높이, o.bg = 그림 바탕색, o.accent = 가운데 동그라미 색, o.glow = 빛나는 판, o.big = 왼쪽 벽 대형 포스터 */
+function wallFrameModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const G = M === "std" ? "glow" : M;
+  const fh = o.h || 1.6, bg = o.bg || PALETTE.pink, ac = o.accent || PALETTE.mint;
+  if (o.big) {
+    b.add("box", M, PALETTE.woodDeep, cx, 2.02, cz - 0.09, w + 0.23, fh + 0.22, 0.08);
+    b.add("box", G, bg, cx, 2.02, cz - 0.04, w, fh, 0.04);
+    b.add("ball", P, ac, cx, 2.16, cz - 0.01, 0.72, 0.72, 0.08);
+    b.add("box", M, PALETTE.white, cx, 1.44, cz - 0.01, 1.7, 0.16, 0.04);
+    return;
+  }
+  b.add("box", M, PALETTE.woodDeep, cx, 1.95, cz - 0.09, w + 0.18, fh + 0.18, 0.06);
+  b.add("box", o.glow ? G : M, bg, cx, 1.95, cz - 0.05, w, fh, 0.03);
+  b.add("ball", M, ac, cx, 2.08, cz - 0.025, Math.min(0.68, w * 0.4), Math.min(0.68, fh * 0.34), 0.06);
+  b.add("box", M, PALETTE.white, cx, 1.95 - fh * 0.34, cz - 0.025, w * 0.62, 0.12, 0.02);
+}
+/** e스포츠 트로피 선반 (선반 + 컵 3개 + 위 우승 현수막) */
+function wallTrophyModel(b, cx, cz, w, d, M, P) {
+  const G = M === "std" ? "glow" : M;
+  b.add("box", M, PALETTE.woodWarm, cx, 1.56, cz - 0.01, 2.0, 0.08, 0.44);
+  b.add("box", M, PALETTE.lavender, cx, 2.34, cz - 0.17, 1.5, 0.62, 0.05);
+  b.add("box", G, PALETTE.butter, cx, 2.34, cz - 0.14, 1.15, 0.36, 0.03);
+  for (let i = 0; i < 3; i++) {
+    const tx = cx - 0.6 + i * 0.6, cupCol = i === 1 ? "#F4CE6A" : i === 0 ? "#E3E8F0" : "#E6B48F";
+    b.add("box", M, PALETTE.woodDeep, tx, 1.64, cz - 0.01, 0.24, 0.08, 0.24);
+    b.add("cyl", P, cupCol, tx, 1.82, cz - 0.01, 0.22, 0.26, 0.22);
+    b.add("ball", G, PALETTE.cream, tx, 1.96, cz - 0.01, 0.16, 0.12, 0.16);
+  }
+}
+/** 벽시계 */
+function wallClockModel(b, cx, cz, w, d, M) {
+  b.add("cyl", M, PALETTE.white, cx, 2.1, cz - 0.07, 0.8, 0.08, 0.8, 0, Math.PI / 2);
+  b.add("ring", M, PALETTE.lavender, cx, 2.1, cz - 0.03, 0.84, 0.84, 0.84);
+  b.add("box", M, PALETTE.plum, cx, 2.2, cz - 0.01, 0.05, 0.26, 0.02);
+  b.add("box", M, PALETTE.plum, cx + 0.08, 2.1, cz - 0.01, 0.2, 0.04, 0.02);
+}
+/** 창문 (바깥 하늘 + 유리 + 창살 + 창턱, 창 아래 바닥 화분). 하늘색은 o.phase 로 바뀐다 */
+function wallWindowModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const G = M === "std" ? "glow" : M, GL = M === "std" ? "glass" : M;
+  const sky = o.phase === "night" ? "#7C76B0" : o.phase === "dusk" ? "#F6C7A8" : PALETTE.sky;
+  b.add("box", M, PALETTE.lavender, cx, 1.85, cz - 0.23, 3.4, 1.9, 0.12);
+  b.add("box", G, sky, cx, 1.85, cz - 0.17, 3.0, 1.55, 0.04);
+  b.add("box", GL, "#FFFFFF", cx, 1.85, cz - 0.11, 3.0, 1.55, 0.03);
+  b.add("box", M, PALETTE.white, cx, 1.85, cz - 0.1, 0.08, 1.55, 0.05);
+  b.add("box", M, PALETTE.white, cx, 1.85, cz - 0.1, 3.0, 0.08, 0.05);
+  b.add("box", M, PALETTE.woodWarm, cx, 0.86, cz - 0.03, 3.5, 0.08, 0.36);
+  if (M === "std") plant(b, cx - 1.1, cz + 0.05, 0.45);
+}
+/** 가랜드 전구 한 줄 (가로 w, 전구 17개, 물결). 낮이 아니면 빛난다 */
+function wallGarlandModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const bulbs = ["#F2A2B8", "#FFE082", "#9ED4B1", "#CBB6EB"];
+  const mat = M !== "std" ? M : o.phase === "day" ? "std" : "glow";
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    b.add("ball", mat, bulbs[i % 4], cx - w / 2 + w * t, 2.95 - Math.sin(t * Math.PI * 4) * 0.12, cz - 0.03, 0.16, 0.2, 0.16);
+  }
+}
+/** 뒷벽 가게 간판 판 (가게 이름 글자는 HTML 배지가 앞에 뜬다) */
+function wallSignboardModel(b, cx, cz, w, d, M) {
+  b.add("box", M, PALETTE.woodDeep, cx, 2.55, cz - 0.11, 9.0, 1.08, 0.16);
+  b.add("box", M, "#E2D6F5", cx, 2.55, cz - 0.02, 8.6, 0.88, 0.06);
+}
+
+// ── 입구·왼쪽 벽·설비 (14차 업그레이드 대상). 같은 규칙: 원점 = 바닥 사각형 중심, 앞 = +Z
+/** 왼쪽 벽 진열 선반 (선반 + 피규어 상자 5개). 게임이 ry = π/2 로 돌려 벽에 붙인다 */
+function wallShelfModel(b, cx, cz, w, d, M) {
+  b.add("box", M, PALETTE.woodWarm, cx, 1.9, cz + 0.1, 2.4, 0.06, 0.4);
+  for (let i = 0; i < 5; i++) b.add("box", M, [PALETTE.pink, PALETTE.mint, PALETTE.butter, PALETTE.lavender, "#9CC4E2"][i], cx + 0.9 - i * 0.42, 2.12, cz + 0.1, 0.22, 0.36 - (i % 2) * 0.08, 0.26);
+}
+/** 왼쪽 벽 유리 콜렉터블 진열장 (바닥에 서는 장 + 유리 + 피규어 4쌍) */
+function wallCaseModel(b, cx, cz, w, d, M, P) {
+  const GL = M === "std" ? "glass" : M;
+  b.add("box", M, PALETTE.woodDeep, cx, 0.5, cz + 0.11, 2.8, 0.68, 0.62);
+  b.add("box", GL, "#E6F4FA", cx, 1.45, cz + 0.11, 2.65, 1.2, 0.56);
+  b.add("box", M, PALETTE.cream, cx, 2.1, cz + 0.11, 2.86, 0.1, 0.64);
+  b.add("box", M, PALETTE.woodWarm, cx, 1.42, cz + 0.11, 2.5, 0.05, 0.5);
+  for (let i = 0; i < 4; i++) {
+    b.add("ball", P, [PALETTE.pink, PALETTE.mint, PALETTE.butter, PALETTE.lavender][i], cx + 0.82 - i * 0.55, 1.62, cz + 0.11, 0.26, 0.3, 0.26);
+    b.add("box", P, [PALETTE.butter, PALETTE.lavender, PALETTE.pink, PALETTE.mint][i], cx + 0.82 - i * 0.55, 1.04, cz + 0.11, 0.34, 0.32, 0.28);
+  }
+}
+/** 아치형 입구 (기둥 2 + 아치 + 문 앞 매트 + 키 큰 화분 2). 문 폭 = 기둥 사이 3.6, 앞벽 = cz - 0.65 */
+function shopEntranceModel(b, cx, cz, w, d, M, P) {
+  const gap = 1.8, wz = cz - 0.65;
+  if (M === "std") { softShadow(b, cx - gap, wz, 0.95); softShadow(b, cx + gap, wz, 0.95); }
+  b.add("cyl", P, PALETTE.lavender, cx - gap, 1.1, wz, 0.42, 2.2, 0.42);
+  b.add("cyl", P, PALETTE.lavender, cx + gap, 1.1, wz, 0.42, 2.2, 0.42);
+  b.add("ball", P, PALETTE.cream, cx - gap, 2.2, wz, 0.48, 0.24, 0.48);
+  b.add("ball", P, PALETTE.cream, cx + gap, 2.2, wz, 0.48, 0.24, 0.48);
+  b.add("arch", P, PALETTE.lavender, cx, 2.2, wz, gap * 2, gap * 1.45, 2.2);
+  b.add("box", M, PALETTE.pink, cx, 0.02, cz + 0.2, 3.2, 0.04, 1.4);
+  if (M === "std") { plant(b, cx - 2.8, cz + 0.3, 1.1, true); plant(b, cx + 2.8, cz + 0.3, 1.1, true); }
+}
+/** 입구 옆 돌출형 PC 간판 (기둥 + 세로 판 + 양면 모니터 아이콘). 판의 두 면이 ±X 를 본다. 낮이 아니면 화면이 빛난다 */
+function shopPcSignModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const day = o.phase === "day";
+  const lit = M !== "std" ? M : day ? "std" : "glow";
+  if (M === "std") softShadow(b, cx, cz, 0.7);
+  b.add("cyl", M, PALETTE.plum, cx, 1.45, cz, 0.14, 2.9, 0.14);
+  b.add("box", P, PALETTE.lavender, cx, 2.55, cz, 0.16, 1.5, 1.05);
+  b.add("box", M, PALETTE.cream, cx, 3.33, cz, 0.22, 0.08, 1.12);
+  for (const side of [-1, 1]) {
+    const fx = cx + side * 0.09;
+    b.add("box", M, PALETTE.plum, fx, 2.7, cz, 0.02, 0.56, 0.74);
+    b.add("box", lit, day ? "#BFE6F5" : "#A8F0D8", fx + side * 0.006, 2.72, cz, 0.02, 0.42, 0.6);
+    b.add("box", M, PALETTE.plum, fx, 2.33, cz, 0.02, 0.18, 0.08);
+    b.add("box", M, PALETTE.plum, fx, 2.23, cz, 0.02, 0.05, 0.34);
+    b.add("box", lit, PALETTE.butter, fx, 2.0, cz, 0.02, 0.12, 0.72);
+  }
+}
+/** 층 계단 (4단, 뒤 -Z 로 올라감) + 양옆 난간. o.toFloor = 올라갈(2) / 내려갈(1) 층 */
+function shopStairsModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  for (let st = 0; st < 4; st++) {
+    const top = (st + 1) * 0.3;
+    const z = cz + 0.6 - st * 0.42;
+    b.add("box", M, PALETTE.woodDeep, cx, top / 2, z, 1.96, top, 0.42);
+    b.add("box", M, st % 2 === 0 ? PALETTE.woodWarm : PALETTE.cream, cx, top + 0.02, z, 2.0, 0.05, 0.44);
+  }
+  const rail = o.toFloor === 2 ? PALETTE.mint : PALETTE.lavender;
+  b.add("box", M, rail, cx - 1.05, 1.0, cz, 0.1, 0.1, 1.9, 0, 0.35);
+  b.add("box", M, rail, cx + 1.05, 1.0, cz, 0.1, 0.1, 1.9, 0, 0.35);
+}
+/** 뒷벽 배전반 (정전 때 누르는 곳). 상태 LED 는 게임이 (cx + 0.24, 1.82, cz + 0.13) 에 따로 그린다 */
+function shopFuseboxModel(b, cx, cz, w, d, M) {
+  b.add("box", M, "#DCD3E6", cx, 1.5, cz - 0.03, 0.8, 1.0, 0.2);
+  b.add("box", M, PALETTE.lavender, cx, 1.5, cz + 0.08, 0.66, 0.84, 0.04);
+}
+
 /** 매장 고정 설비 표: 모델 크기(w = 가로, d = 깊이) · 기본 그리기 함수. 미리보기는 dz 만큼 밀어 그린다 */
 const FIXTURE_MODELS = {
   pc_seat: { fn: pcSeatModel, w: 2, d: 1.5, dz: -0.5 },
@@ -3086,6 +3216,18 @@ const FIXTURE_MODELS = {
   f2_karaoke: { fn: f2KaraokeModel, w: 1.5, d: 1.2 },
   f2_backdrop: { fn: f2BackdropModel, w: 19.8, d: 0.2 },
   f2_sign: { fn: f2SignModel, w: 2.4, d: 0.16 },
+  wall_frame: { fn: wallFrameModel, w: 1.3, d: 0.3 },
+  wall_trophy: { fn: wallTrophyModel, w: 2.0, d: 0.5 },
+  wall_clock: { fn: wallClockModel, w: 0.84, d: 0.3 },
+  wall_window: { fn: wallWindowModel, w: 3.5, d: 0.5 },
+  wall_garland: { fn: wallGarlandModel, w: 17, d: 0.3 },
+  wall_signboard: { fn: wallSignboardModel, w: 9.0, d: 0.3 },
+  wall_shelf: { fn: wallShelfModel, w: 2.4, d: 0.6 },
+  wall_case: { fn: wallCaseModel, w: 2.86, d: 0.7 },
+  shop_entrance: { fn: shopEntranceModel, w: 6.8, d: 1.8 },
+  shop_pc_sign: { fn: shopPcSignModel, w: 0.3, d: 1.15 },
+  shop_stairs: { fn: shopStairsModel, w: 2.2, d: 1.9 },
+  shop_fusebox: { fn: shopFuseboxModel, w: 0.8, d: 0.3 },
 };
 const fixtureFn = (id) => FURNITURE_MODEL_OVERRIDES.get(id) || FURNITURE_MODELS[id] || FIXTURE_MODELS[id].fn;
 /** 매장 고정 설비를 (x, z) 에 그린다. ry = 방향(기본 0), w·d = 크기(기본은 표 값) */
@@ -3103,6 +3245,12 @@ function f2PreviewOptions(itemId) {
   const def = FLOOR2_FACILITIES.find((f) => `f2_${f.id}` === itemId);
   return { hex: def?.accent || PALETTE.lavender, i: 0, lv: 3, afford: true };
 }
+
+/** 작업대용: 벽 장식은 게임 속 대표 값으로 (액자 = 뒷벽 두 번째 액자, 계단 = 1층에서 2층으로) */
+const WALL_PREVIEW_OPTS = {
+  wall_frame: { h: 1.6, bg: PALETTE.butter, accent: PALETTE.lavender, glow: false },
+  shop_stairs: { toFloor: 2 },
+};
 
 /** 작업대 미리보기 전용 가짜 가구 (게임 카탈로그에 없는 매장 고정 설비). 미리보기 칸은 의자까지 들어가게 깊게 잡는다 */
 export const PREVIEW_FIXTURES = Object.freeze({
@@ -3130,6 +3278,18 @@ export const PREVIEW_FIXTURES = Object.freeze({
   f2_karaoke: Object.freeze({ id: "f2_karaoke", name: "2층 코인노래방 부스", w: 2, h: 2, desc: "코인노래방에 단계마다 2칸씩 (최대 6칸)" }),
   f2_backdrop: Object.freeze({ id: "f2_backdrop", name: "2층 시설 뒷벽 장식", w: 20, h: 1, desc: "연 시설의 뒷벽을 따라 한 줄" }),
   f2_sign: Object.freeze({ id: "f2_sign", name: "2층 공사 안내판", w: 3, h: 1, desc: "아직 안 연 시설 가운데. 누르면 설치" }),
+  wall_frame: Object.freeze({ id: "wall_frame", name: "벽 액자·게임 포스터", w: 2, h: 1, desc: "뒷벽 액자 5개 + 왼쪽 벽 대형 포스터 2개" }),
+  wall_trophy: Object.freeze({ id: "wall_trophy", name: "뒷벽 트로피 선반", w: 2, h: 1, desc: "e스포츠 우승컵 3개와 현수막" }),
+  wall_clock: Object.freeze({ id: "wall_clock", name: "벽시계", w: 1, h: 1, desc: "뒷벽 동그란 시계" }),
+  wall_window: Object.freeze({ id: "wall_window", name: "뒷벽 창문", w: 4, h: 1, desc: "바깥 하늘이 보이는 창 (6개) + 창턱 화분" }),
+  wall_garland: Object.freeze({ id: "wall_garland", name: "뒷벽 가랜드 전구 한 줄", w: 17, h: 1, desc: "간판 양옆 벽 위쪽에 한 줄씩" }),
+  wall_signboard: Object.freeze({ id: "wall_signboard", name: "뒷벽 가게 간판 판", w: 9, h: 1, desc: "가게 이름 글자가 앞에 뜨는 판" }),
+  wall_shelf: Object.freeze({ id: "wall_shelf", name: "왼쪽 벽 진열 선반", w: 3, h: 1, desc: "피규어 상자를 올린 벽 선반 (2개)" }),
+  wall_case: Object.freeze({ id: "wall_case", name: "왼쪽 벽 콜렉터블 진열장", w: 3, h: 1, desc: "유리 진열장 안 피규어" }),
+  shop_entrance: Object.freeze({ id: "shop_entrance", name: "가게 입구 아치", w: 7, h: 2, desc: "앞벽 출입문 아치·매트·화분" }),
+  shop_pc_sign: Object.freeze({ id: "shop_pc_sign", name: "입구 옆 돌출형 PC 간판", w: 1, h: 2, desc: "길에서 「PC방」으로 읽히는 세로 간판" }),
+  shop_stairs: Object.freeze({ id: "shop_stairs", name: "층 계단", w: 3, h: 2, desc: "1층과 2·3층을 잇는 계단" }),
+  shop_fusebox: Object.freeze({ id: "shop_fusebox", name: "뒷벽 배전반", w: 1, h: 1, desc: "정전 때 사장님이 가서 고치는 곳" }),
 });
 let FIXTURE_PREVIEW_OPTS = { tier: 1 };
 export function setFixturePreviewOptions(o) { FIXTURE_PREVIEW_OPTS = { ...(o || {}) }; }
@@ -3157,7 +3317,7 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   const P = mat === "std" ? "plush" : mat;
   const F = FIXTURE_MODELS[itemId];
   if (F) {
-    const o = itemId === "pc_seat" ? { ...PREVIEW_SEAT_DEFAULTS, ...FIXTURE_PREVIEW_OPTS } : itemId === "build_fence" ? { i: 0, end: true } : itemId.startsWith("f2_") ? f2PreviewOptions(itemId) : {};
+    const o = itemId === "pc_seat" ? { ...PREVIEW_SEAT_DEFAULTS, ...FIXTURE_PREVIEW_OPTS } : itemId === "build_fence" ? { i: 0, end: true } : itemId.startsWith("f2_") ? f2PreviewOptions(itemId) : WALL_PREVIEW_OPTS[itemId] || { phase: "day" };
     fixtureFn(itemId)(b, cx, cz + (F.dz || 0), F.w, F.d, M, P, FURNITURE_KIT, seasonIdx, o);
     return;
   }
@@ -5463,48 +5623,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
     b.add("box", "std", PALETTE.cream, 0, WALL_H - 0.12, zb + 0.06, 50.4, 0.1, 0.1);
     // 벽 장식: 대형 게임 포스터 · e스포츠 트로피 선반 · 유리 피규어 진열장 · 벽시계 (창문/간판/배전반 사이)
+    // 13·14차 업그레이드 대상: 벽 장식은 고정 설비 모델(wall_*). 뒷벽은 앞 = +Z, 왼쪽 벽(벽면 x = -25.05)은 ry = π/2
     const frames = [[-18.1, PALETTE.pink, PALETTE.mint, 1.25, 1.6], [-12.8, PALETTE.butter, PALETTE.lavender, 1.3, 1.6], [16.95, PALETTE.lavender, PALETTE.butter, 1.15, 1.7], [-23.65, "#9BC8EC", PALETTE.pink, 1.85, 1.95], [23.0, "#8B7CB3", PALETTE.butter, 2.75, 1.8]];
-    for (const [fx, a, c, fw, fh] of frames) {
-      b.add("box", "std", PALETTE.woodDeep, fx, 1.95, zb + 0.06, fw + 0.18, fh + 0.18, 0.06);
-      b.add("box", fw > 1.8 ? "glow" : "std", a, fx, 1.95, zb + 0.1, fw, fh, 0.03);
-      b.add("ball", "std", c, fx, 2.08, zb + 0.125, Math.min(0.68, fw * 0.4), Math.min(0.68, fh * 0.34), 0.06);
-      b.add("box", "std", PALETTE.white, fx, 1.95 - fh * 0.34, zb + 0.125, fw * 0.62, 0.12, 0.02);
-    }
-    // 뒷벽 e스포츠 트로피 선반 (x=5.6 빈 벽)
-    b.add("box", "std", PALETTE.woodWarm, 5.6, 1.56, zb + 0.24, 2.0, 0.08, 0.44);
-    b.add("box", "std", PALETTE.lavender, 5.6, 2.34, zb + 0.08, 1.5, 0.62, 0.05);
-    b.add("box", "glow", PALETTE.butter, 5.6, 2.34, zb + 0.11, 1.15, 0.36, 0.03);
-    for (let i = 0; i < 3; i++) {
-      const tx = 5.0 + i * 0.6, cupCol = i === 1 ? "#F4CE6A" : i === 0 ? "#E3E8F0" : "#E6B48F";
-      b.add("box", "std", PALETTE.woodDeep, tx, 1.64, zb + 0.24, 0.24, 0.08, 0.24);
-      b.add("cyl", "plush", cupCol, tx, 1.82, zb + 0.24, 0.22, 0.26, 0.22);
-      b.add("ball", "glow", PALETTE.cream, tx, 1.96, zb + 0.24, 0.16, 0.12, 0.16);
-    }
-    b.add("cyl", "std", PALETTE.white, -6.2, 2.1, zb + 0.08, 0.8, 0.08, 0.8, 0, Math.PI / 2);
-    b.add("ring", "std", PALETTE.lavender, -6.2, 2.1, zb + 0.12, 0.84, 0.84, 0.84);
-    b.add("box", "std", PALETTE.plum, -6.2, 2.2, zb + 0.14, 0.05, 0.26, 0.02);
-    b.add("box", "std", PALETTE.plum, -6.12, 2.1, zb + 0.14, 0.2, 0.04, 0.02);
+    for (const [fx, a, c, fw, fh] of frames) drawFixture(b, "wall_frame", fx, zb + 0.15, null, { h: fh, bg: a, accent: c, glow: fw > 1.8 }, 0, fw);
+    // 뒷벽 e스포츠 트로피 선반 (x=5.6 빈 벽) · 벽시계
+    drawFixture(b, "wall_trophy", 5.6, zb + 0.25);
+    drawFixture(b, "wall_clock", -6.2, zb + 0.15);
     // 왼쪽 벽: 진열 선반(±6) + 대형 포스터 2종(-10.8, 11.4) + 유리 콜렉터블 진열장(0)
-    for (const sx of [-24.85]) {
-      for (const sz of [-6, 6]) {
-        b.add("box", "std", PALETTE.woodWarm, sx + 0.2, 1.9, sz, 0.4, 0.06, 2.4);
-        for (let i = 0; i < 5; i++) b.add("box", "std", [PALETTE.pink, PALETTE.mint, PALETTE.butter, PALETTE.lavender, "#9CC4E2"][i], sx + 0.2, 2.12, sz - 0.9 + i * 0.42, 0.26, 0.36 - (i % 2) * 0.08, 0.22);
-      }
-      for (const [pz, bgCol, orbCol] of [[-10.8, "#F2B6C6", PALETTE.butter], [11.4, "#9CC4E2", PALETTE.pink]]) {
-        b.add("box", "std", PALETTE.woodDeep, sx - 0.14, 2.02, pz, 0.08, 1.96, 2.95);
-        b.add("box", "glow", bgCol, sx - 0.09, 2.02, pz, 0.04, 1.74, 2.72);
-        b.add("ball", "plush", orbCol, sx - 0.06, 2.16, pz, 0.08, 0.72, 0.72);
-        b.add("box", "std", PALETTE.white, sx - 0.06, 1.44, pz, 0.04, 0.16, 1.7);
-      }
-      b.add("box", "std", PALETTE.woodDeep, sx + 0.26, 0.5, 0, 0.62, 0.68, 2.8);
-      b.add("box", "glass", "#E6F4FA", sx + 0.26, 1.45, 0, 0.56, 1.2, 2.65);
-      b.add("box", "std", PALETTE.cream, sx + 0.26, 2.1, 0, 0.64, 0.1, 2.86);
-      b.add("box", "std", PALETTE.woodWarm, sx + 0.26, 1.42, 0, 0.5, 0.05, 2.5);
-      for (let i = 0; i < 4; i++) {
-        b.add("ball", "plush", [PALETTE.pink, PALETTE.mint, PALETTE.butter, PALETTE.lavender][i], sx + 0.26, 1.62, -0.82 + i * 0.55, 0.26, 0.3, 0.26);
-        b.add("box", "plush", [PALETTE.butter, PALETTE.lavender, PALETTE.pink, PALETTE.mint][i], sx + 0.26, 1.04, -0.82 + i * 0.55, 0.28, 0.32, 0.34);
-      }
-    }
+    const LEFT = Math.PI / 2;
+    for (const sz of [-6, 6]) drawFixture(b, "wall_shelf", -24.75, sz, null, {}, LEFT);
+    for (const [pz, bgCol, orbCol] of [[-10.8, "#F2B6C6", PALETTE.butter], [11.4, "#9CC4E2", PALETTE.pink]]) drawFixture(b, "wall_frame", -24.9, pz, null, { h: 1.74, bg: bgCol, accent: orbCol, big: true }, LEFT, 2.72);
+    drawFixture(b, "wall_case", -24.7, 0, null, {}, LEFT);
     b.add("box", "std", PALETTE.wall, 25.3, 0.35, (zb + 17.5) / 2, 0.5, 0.7, 17.5 - zb + 0.5);
     b.add("box", "std", PALETTE.lavender, 25.3, 0.74, (zb + 17.5) / 2, 0.6, 0.1, 17.5 - zb + 0.6);
     // 앞벽 + 아치형 입구 (라벤더 프레임). 2층은 출입구 없이 막힌 앞벽
@@ -5518,54 +5647,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", PALETTE.wall, (25.5 + gap) / 2, 0.35, 17.75, 25.5 - gap, 0.7, 0.5);
     b.add("box", "std", PALETTE.lavender, (-25.5 - gap) / 2, 0.74, 17.75, 25.5 - gap, 0.1, 0.6);
     b.add("box", "std", PALETTE.lavender, (25.5 + gap) / 2, 0.74, 17.75, 25.5 - gap, 0.1, 0.6);
-    softShadow(b, -gap, 17.75, 0.95);
-    softShadow(b, gap, 17.75, 0.95);
-    b.add("cyl", "plush", PALETTE.lavender, -gap, 1.1, 17.75, 0.42, 2.2, 0.42);
-    b.add("cyl", "plush", PALETTE.lavender, gap, 1.1, 17.75, 0.42, 2.2, 0.42);
-    b.add("ball", "plush", PALETTE.cream, -gap, 2.2, 17.75, 0.48, 0.24, 0.48);
-    b.add("ball", "plush", PALETTE.cream, gap, 2.2, 17.75, 0.48, 0.24, 0.48);
-    b.add("arch", "plush", PALETTE.lavender, 0, 2.2, 17.75, gap * 2, gap * 1.45, 2.2);
-    b.add("box", "std", PALETTE.pink, 0, 0.02, 18.6, 3.2, 0.04, 1.4);
-    plant(b, -2.8, 18.7, 1.1, true);
-    plant(b, 2.8, 18.7, 1.1, true);
+    drawFixture(b, "shop_entrance", 0, 18.4);
     // 입구 옆 돌출형 PC 간판 (길에서 「PC방」으로 읽히게): 기둥 + 세로 판 + 양면 모니터 아이콘. 밤엔 화면이 빛난다
-    const sgX = 4.4, sgZ = 18.35, lit = phase === "day" ? "std" : "glow";
-    softShadow(b, sgX, sgZ, 0.7);
-    b.add("cyl", "std", PALETTE.plum, sgX, 1.45, sgZ, 0.14, 2.9, 0.14);
-    b.add("box", "plush", PALETTE.lavender, sgX, 2.55, sgZ, 0.16, 1.5, 1.05);
-    b.add("box", "std", PALETTE.cream, sgX, 3.33, sgZ, 0.22, 0.08, 1.12);
-    for (const side of [-1, 1]) {
-      const fx = sgX + side * 0.09;
-      b.add("box", "std", PALETTE.plum, fx, 2.7, sgZ, 0.02, 0.56, 0.74);
-      b.add("box", lit, phase === "day" ? "#BFE6F5" : "#A8F0D8", fx + side * 0.006, 2.72, sgZ, 0.02, 0.42, 0.6);
-      b.add("box", "std", PALETTE.plum, fx, 2.33, sgZ, 0.02, 0.18, 0.08);
-      b.add("box", "std", PALETTE.plum, fx, 2.23, sgZ, 0.02, 0.05, 0.34);
-      b.add("box", lit, PALETTE.butter, fx, 2.0, sgZ, 0.02, 0.12, 0.72);
-    }
+    drawFixture(b, "shop_pc_sign", 4.4, 18.35, null, { phase });
     }
     // 창문 (반투명 유리 + 하늘색 패널)
-    const sky = phase === "night" ? "#7C76B0" : phase === "dusk" ? "#F6C7A8" : PALETTE.sky;
-    for (const wx of [44, 124, 214, 514, 604, 686]) {
-      const cx = SX(wx + 26);
-      b.add("box", "std", PALETTE.lavender, cx, 1.85, zb + 0.02, 3.4, 1.9, 0.12);
-      b.add("box", "glow", sky, cx, 1.85, zb + 0.08, 3.0, 1.55, 0.04);
-      b.add("box", "glass", "#FFFFFF", cx, 1.85, zb + 0.14, 3.0, 1.55, 0.03);
-      b.add("box", "std", PALETTE.white, cx, 1.85, zb + 0.15, 0.08, 1.55, 0.05);
-      b.add("box", "std", PALETTE.white, cx, 1.85, zb + 0.15, 3.0, 0.08, 0.05);
-      b.add("box", "std", PALETTE.woodWarm, cx, 0.86, zb + 0.22, 3.5, 0.08, 0.36);
-      plant(b, cx - 1.1, zb + 0.3, 0.45);
-    }
+    for (const wx of [44, 124, 214, 514, 604, 686]) drawFixture(b, "wall_window", SX(wx + 26), zb + 0.25, null, { phase });
     // 가랜드 전구 (뒷벽 상단)
-    const bulbs = ["#F2A2B8", "#FFE082", "#9ED4B1", "#CBB6EB"];
-    for (const [x0, x1] of [[-24, -7], [7, 24]]) {
-      for (let i = 0; i <= 16; i++) {
-        const t = i / 16;
-        b.add("ball", phase === "day" ? "std" : "glow", bulbs[i % 4], x0 + (x1 - x0) * t, 2.95 - Math.sin(t * Math.PI * 4) * 0.12, zb + 0.12, 0.16, 0.2, 0.16);
-      }
-    }
+    for (const [x0, x1] of [[-24, -7], [7, 24]]) drawFixture(b, "wall_garland", (x0 + x1) / 2, zb + 0.15, null, { phase }, 0, x1 - x0);
     // 간판 보드 (글자는 HTML 배지 — 간판 폭 확장으로 자간 여유)
-    b.add("box", "std", PALETTE.woodDeep, 0, 2.55, zb + 0.04, 9.0, 1.08, 0.16);
-    b.add("box", "std", "#E2D6F5", 0, 2.55, zb + 0.13, 8.6, 0.88, 0.06);
+    drawFixture(b, "wall_signboard", 0, zb + 0.15);
     void signTitle;
   }
 
@@ -5747,23 +5838,13 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", PALETTE.lavender, SX(q.x) + 0.12, 0.024, SZ(q.y), 0.08, 0.012, 1.0);
 
     // 배전반 (뒷벽)
-    b.add("box", "std", "#DCD3E6", SX(FUSEBOX_POINT.x), 1.5, SZ(BACK_WALL_Y) + 0.12, 0.8, 1.0, 0.2, 0, 0, 0, { kind: "fusebox" });
-    b.add("box", "std", PALETTE.lavender, SX(FUSEBOX_POINT.x), 1.5, SZ(BACK_WALL_Y) + 0.23, 0.66, 0.84, 0.04, 0, 0, 0, { kind: "fusebox" });
+    drawFixture(b, "shop_fusebox", SX(FUSEBOX_POINT.x), SZ(BACK_WALL_Y) + 0.15, { kind: "fusebox" });
     // 2층 계단
     if (isFloor2Unlocked(state)) stairs(b, 2);
   }
 
   function stairs(b, toFloor) {
-    const sx = SX(STAIRS_POINT.x), sz = SZ(STAIRS_POINT.y);
-    const pick = { kind: "stairs", toFloor };
-    for (let st = 0; st < 4; st++) {
-      const top = (st + 1) * 0.3;
-      const z = sz + 0.6 - st * 0.42;
-      b.add("box", "std", PALETTE.woodDeep, sx, top / 2, z, 1.96, top, 0.42, 0, 0, 0, pick);
-      b.add("box", "std", st % 2 === 0 ? PALETTE.woodWarm : PALETTE.cream, sx, top + 0.02, z, 2.0, 0.05, 0.44, 0, 0, 0, pick);
-    }
-    b.add("box", "std", toFloor === 2 ? PALETTE.mint : PALETTE.lavender, sx - 1.05, 1.0, sz, 0.1, 0.1, 1.9, 0, 0.35);
-    b.add("box", "std", toFloor === 2 ? PALETTE.mint : PALETTE.lavender, sx + 1.05, 1.0, sz, 0.1, 0.1, 1.9, 0, 0.35);
+    drawFixture(b, "shop_stairs", SX(STAIRS_POINT.x), SZ(STAIRS_POINT.y), { kind: "stairs", toFloor }, { toFloor });
   }
 
   function placedFurniture(b, state, movingUid, seasonIdx = 0) {

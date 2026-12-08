@@ -93,5 +93,7 @@ test("Item 4: garment shell, street silhouettes, signs, locked zones, props and 
   const walls = fnBody("shellWalls");
   assert.ok(walls.includes("트로피"), "trophy shelf");
   assert.ok(walls.includes("진열장"), "glass showcase");
-  assert.match(walls, /9\.0, 1\.08, 0\.16/, "wider store signboard");
+  // 13차: 벽 장식은 고정 설비 모델(wall_*)로 떼어 shellWalls 가 drawFixture 로 그린다
+  assert.match(walls, /drawFixture\(b, "wall_signboard"/);
+  assert.match(fnBody("wallSignboardModel"), /9\.0, 1\.08, 0\.16/, "wider store signboard");
 });
