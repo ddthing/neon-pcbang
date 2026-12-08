@@ -3958,6 +3958,13 @@ function tailParts(b, look, bodyY, sb, tailWag) {
   }
 }
 
+// 캐릭터 작업대 전용: 붙여 넣은 새 부위 코드를 잠깐 끼워 그린다 (게임에선 늘 비어 있다)
+const CHARACTER_MODEL_OVERRIDES = new Map();
+export function setCharacterModelOverrides(models) {
+  CHARACTER_MODEL_OVERRIDES.clear();
+  for (const [id, fn] of Object.entries(models || {})) if (typeof fn === "function") CHARACTER_MODEL_OVERRIDES.set(id, fn);
+}
+const charModel = (id) => (CHARACTER_MODEL_OVERRIDES.size && CHARACTER_MODEL_OVERRIDES.get(id)) || CHARACTER_MODELS[id];
 /** 캐릭터 부위 기본 모델 (CHARACTER_MODELS 에 같은 id 가 없을 때). 제미나이 의뢰서의 「지금 코드」 */
 const CHAR_KIT = Object.freeze({ PALETTE });
 function defaultTorso(b, c) {
@@ -4022,14 +4029,14 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   // 1) 종별 체형 실루엣 + 속몸통(동물 털) + 별도 3D 의상 껍질(무늬 UV) + 의상별 3D 디테일 + 목 소품
   const bodyY = sitting ? 0.44 : 0.42;
   const pat = Math.max(0, Math.min(BODY_PATTERN_COUNT - 1, look.pattern || 0));
-  (CHARACTER_MODELS.char_torso || defaultTorso)(b, { look, sb, bodyY, bodyMat: `body_p${pat}`, pick, sitting, walking, t }, CHAR_KIT);
+  (charModel("char_torso") || defaultTorso)(b, { look, sb, bodyY, bodyMat: `body_p${pat}`, pick, sitting, walking, t }, CHAR_KIT);
   // 의상마다 껍질 실루엣을 다르게 — 멜빵은 짧고 몸에 붙게, 후드·방한복은 넉넉하게, 잠옷·우비는 길게, 치마형은 아래로 퍼지게
   // (뮤즈 재검수 12-06: 옷 4종의 몸통 실루엣이 같고 색·무늬만 바뀜)
   const shape = OUTFIT_SHAPE[look.outfitStyle] || OUTFIT_SHAPE.default;
   b.fabric = outfitFabricIndex(look.outfitStyle);
   // 치마형(hem)은 껍질과 자락이 한 조각인 원피스 껍질 — 무늬가 위아래로 끊기지 않는다
   const shell = (sh) => b.add(sh.hem ? "outfitDress" : "outfitShell", `shell_p${pat}`, look.outfit, 0, bodyY + (sh.dy - 0.015) * sb.sy, 0, sh.sx * sb.sx, sh.sy * sb.sy, sh.sz * sb.sz, 0, 0, 0, pick);
-  const outfitFn = !look.apron && CHARACTER_MODELS[`outfit_${look.outfitStyle}`];
+  const outfitFn = !look.apron && charModel(`outfit_${look.outfitStyle}`);
   if (outfitFn) {
     const hasNeckAcc = look.accessory === 3 || look.accessory === 4 || look.isBoss;
     const hasCenterPat = pat === 1 || pat === 4 || pat === 5;
@@ -4106,7 +4113,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const toeTilt = walking ? Math.sin(walkPhase) * 0.22 : 0;
   const pawCol = look.species === "human" ? shoe : look.species === "penguin" ? "#F0B26A" : f;
   const hasPawPad = look.species !== "human" && look.species !== "penguin" && look.species !== "dolphin";
-  (CHARACTER_MODELS.char_feet || defaultFeet)(b, { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }, CHAR_KIT);
+  (charModel("char_feet") || defaultFeet)(b, { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }, CHAR_KIT);
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
   for (const side of [-1, 1]) {
     const sw = side < 0 ? armSwing : -armSwing;
@@ -4114,7 +4121,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     // 소매 (옷 색, 어깨에서 비스듬히 내려옴) — 손은 소매 끝에 정확히 겹쳐 붙인다
     const tilt = side * 0.42;
     const sx = side * sb.armX, sy = bodyY + 0.08 * sb.sy;
-    const { hx, hy, hz } = (CHARACTER_MODELS.char_arm || defaultArm)(b, { look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
+    const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, { look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
     // 손에 드는 악세사리 (업무 도구를 들고 있으면 생략): 오른손 마이크, 왼손 텀블러·호박 바구니 (12-07, 그리는 코드가 없어 안 보이던 것)
     if (!opts.tool) {
       if (side > 0 && look.accessory === 7) {
@@ -4139,7 +4146,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
 
   // 3) 보들보들한 종별 꼬리 (걷기/대기 미세 흔들림)
   const tailWag = walking ? Math.sin(walkPhase) * 0.14 : Math.sin(t * 2.8) * 0.06;
-  const tailFn = CHARACTER_MODELS[`tail_${look.species}`];
+  const tailFn = charModel(`tail_${look.species}`);
   if (tailFn) tailFn(b, { look, sb, bodyY, f: look.fur, tz: sb.tailZ, tailWag }, CHAR_KIT);
   else tailParts(b, look, bodyY, sb, tailWag);
   if (cosmeticParts?.length) drawCosmeticPartsTail(b, cosmeticParts, look, bodyY, sb, tailWag, t);
@@ -4163,7 +4170,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   // 5) 동물 귀 (한 박자 더 늦은 2차 지연 모션)
   const earLagY = walking ? Math.sin((t - 0.14) * 22.0) * 0.025 : Math.sin((t - 0.14) * 2.6) * 0.008;
   compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale, z, scale, scale, scale, yaw + lookAround, 0, headRoll * 1.35);
-  const earFn = CHARACTER_MODELS[`ear_${look.species}`];
+  const earFn = charModel(`ear_${look.species}`);
   if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
   else earParts(b, look);
   if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);

@@ -291,10 +291,12 @@ test("3D renderer: character body parts go through CHARACTER_MODELS slots (Gemin
   const { CHARACTER_MODELS } = await import("../public/tycoon-character-models.mjs");
   assert.equal(typeof CHARACTER_MODELS, "object");
   for (const id of Object.keys(CHARACTER_MODELS)) assert.match(id, /^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+)$/, `known slot ${id}`);
-  assert.match(src, /\(CHARACTER_MODELS\.char_torso \|\| defaultTorso\)\(b, \{/);
-  assert.match(src, /\(CHARACTER_MODELS\.char_feet \|\| defaultFeet\)\(b, \{/);
-  assert.match(src, /const \{ hx, hy, hz \} = \(CHARACTER_MODELS\.char_arm \|\| defaultArm\)\(b, \{/);
-  assert.match(src, /CHARACTER_MODELS\[`tail_\$\{look\.species\}`\]/);
-  assert.match(src, /CHARACTER_MODELS\[`ear_\$\{look\.species\}`\]/);
-  assert.match(src, /CHARACTER_MODELS\[`outfit_\$\{look\.outfitStyle\}`\]/);
+  assert.match(src, /\(charModel\("char_torso"\) \|\| defaultTorso\)\(b, \{/);
+  assert.match(src, /\(charModel\("char_feet"\) \|\| defaultFeet\)\(b, \{/);
+  assert.match(src, /const \{ hx, hy, hz \} = \(charModel\("char_arm"\) \|\| defaultArm\)\(b, \{/);
+  assert.match(src, /charModel\(`tail_\$\{look\.species\}`\)/);
+  assert.match(src, /charModel\(`ear_\$\{look\.species\}`\)/);
+  assert.match(src, /charModel\(`outfit_\$\{look\.outfitStyle\}`\)/);
+  // 작업대 덮어쓰기는 비어 있을 때 CHARACTER_MODELS 그대로
+  assert.match(src, /const charModel = \(id\) => \(CHARACTER_MODEL_OVERRIDES\.size && CHARACTER_MODEL_OVERRIDES\.get\(id\)\) \|\| CHARACTER_MODELS\[id\];/);
 });

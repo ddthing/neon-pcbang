@@ -2,6 +2,7 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-08)
 
+- **캐릭터 작업대 (12-08, 사용자 「이건 미리 작업실 없어?」)**: 가구 작업대처럼 제미나이 캐릭터 부위 코드(`char_*`·`ear_*`·`tail_*`·`outfit_*`)를 붙여 넣어 지금 모습과 비교(앞·뒤·옆·앉기·걷기 + 게임 실제 크기 3컷, 종·옷·머리·모자·소품·무늬 선택). 렌더러 `setCharacterModelOverrides()`(게임에선 늘 비어 있음, `charModel(id)` 조회). 묶기 `node scripts/build-character-workbench.mjs` → `.workbench/character/`, 아티팩트 slug `e20edd77-528a-447f-b6b8-bfcd05333f12`.
 - **캐릭터 19차 의뢰 — 옷 16벌 (12-08)**: `addCharacter`의 옷 껍질 + 목 깃 + 장식(`outfitDetailParts`·`outfitSilhouettePart`)을 `CHARACTER_MODELS["outfit_<스타일>"]` 슬롯으로 뗌(앞치마 직원은 제외). 슬롯에는 무늬 원단 껍질을 그리는 `c.shell(모양)`과 `fz·sub·acc·tie·hasNeckAcc·hasCenterPat`을 넘김. 비어 있으면 지금 코드 그대로. 지금 옷 한 벌 = 껍질 포함 5~9개 → 의뢰서 `docs/gemini/character-round-19.md`는 **5개 이하·0.1 미만 부품 금지·멀리서 알아볼 특징 1~2개 과장**.
 - **캐릭터 18차 반영 — 종별 귀·꼬리 20개 (12-08, 제미나이)**: `ear_*`·`tail_*` 10종. 쥐 귀·강아지 귀(끝 방울)·다람쥐 3단 꼬리·여우 꼬리가 커짐. 고양이·강아지·쥐 꼬리 끝 공이 꼬리와 떨어져 떠 보여서, 꼬리와 같은 크기·회전을 거는 `curveTip()`으로 끝에 붙임(클로드). 종별 귀·꼬리 부품은 평균 +1개 정도.
 - **캐릭터 17차 반영 — 몸통·팔·발 (12-08, 제미나이)**: `CHARACTER_MODELS`에 `char_torso`·`char_feet`·`char_arm`. 손·발 약 20% 크게, 손목 크림 커프스 고리, 앉을 때 젤리 발바닥 크게. 제미나이가 넣은 엉덩이 볼·목 쿠션·발목 볼 4개는 옷에 완전히 가려(330px 미리보기에서 29픽셀 차이) 클로드가 뺌. 기본 몸 부품 7 → 9개(커프스 2).
