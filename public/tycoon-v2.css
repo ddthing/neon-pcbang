@@ -1382,7 +1382,10 @@ html.tv2-reduce-fx .tv2-achv-card.is-fresh::after { animation: none; display: no
 .tv2-link-row .tv2-btn { flex: 0 0 auto; }
 /* 연결 코드 6칸 (Lucian UX/UI Prompt #026 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#026)
    투명한 진짜 입력칸이 6칸 위를 덮는다. 새 글자만 0.2초 한 번 올라오고, 깜박임·물결·흔들림은 없다 */
-.tv2-otp { position: relative; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.tv2-otp { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; flex: 0 0 auto; }
+/* 6칸이 들어간 줄은 칸을 가운데, 버튼은 그 아래 같은 폭으로 (한쪽으로 쏠려 보이던 것) */
+.tv2-link-row:has(.tv2-otp) { display: grid; grid-template-columns: auto; justify-content: center; }
+.tv2-link-row:has(.tv2-otp) .tv2-btn { width: 100%; }
 .tv2-otp-cell {
   display: grid; place-items: center;
   width: 38px; height: 46px;
@@ -1403,7 +1406,7 @@ html.tv2-reduce-fx .tv2-achv-card.is-fresh::after { animation: none; display: no
   margin: 0; padding: 0; border: 0; opacity: 0;
   font-size: 16px; color: transparent; caret-color: transparent; background: transparent; cursor: text;
 }
-.tv2-otp:has(.tv2-otp-real:focus-visible) { outline: 2px solid #23211f; outline-offset: 4px; border-radius: 14px; }
+/* 포커스는 지금 칸의 차콜 테두리로 보여 준다 (바깥 큰 테두리는 무거워 보여 뺌) */
 html.tv2-reduce-fx .tv2-otp-cell { transition: none; }
 html.tv2-reduce-fx .tv2-otp-cell.is-pop { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tv2-otp-cell { transition: none; } .tv2-otp-cell.is-pop { animation: none; } }
