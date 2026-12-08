@@ -9,6 +9,8 @@ import {
   FEEDBACK_COOLDOWN_SEC,
   FEEDBACK_NTFY_ARRIVAL_TEXT,
   feedbackPreviewText,
+  feedbackNotifyTitle,
+  feedbackNotifyMessage,
   feedbackAdminLink,
   FEEDBACK_NTFY_TEST_TEXT,
   ensureFeedbackTable,
@@ -241,6 +243,10 @@ test("invite-only enforcement holds even when site_access is public", async () =
   assert.ok(userSession?.inviteId);
 });
 
+function rfc2047Decode(strings) {
+  return `=?UTF-8?B?${Buffer.from(strings[0], "utf8").toString("base64")}?=`;
+}
+
 test("POST feedback ignores spoofed client fields, attaches server metadata, and pushes arrival-only ntfy", async () => {
   const db = makeSqliteDb();
   applyAllMigrations(db);
@@ -321,16 +327,15 @@ test("POST feedback ignores spoofed client fields, attaches server metadata, and
   const ntfyBody = ntfyCalls[0].init.body;
   const ntfyHeaders = JSON.stringify(ntfyCalls[0].init.headers);
   assert.match(ntfyUrl, /^https:\/\/ntfy\.sh\/gilmotungi-fb-[0-9a-f]{40}$/);
-  // 알림 = 분류 + 내용 앞 40자 미리보기 + 도착 안내 (가게 이름·초대 ID·기기 정보는 넣지 않는다)
-  assert.equal(
-    ntfyBody,
-    `${feedbackPreviewText({ category: "bug", content: "손님 좌석 클릭이 가끔 <script>alert(1)</script> 씹혀요." })}\n${FEEDBACK_NTFY_ARRIVAL_TEXT}`,
-  );
-  assert.ok(ntfyBody.startsWith("[버그] 손님 좌석 클릭이"));
-  assert.equal(ntfyBody.includes("네온스타"), false);
+  // 알림 = 제목 「보낸 가게 · 분류」 + 본문 내용 전체 (초대 ID·기기 정보는 넣지 않는다, 12-08)
+  assert.equal(ntfyBody, "손님 좌석 클릭이 가끔 <script>alert(1)</script> 씹혀요.");
+  assert.equal(ntfyCalls[0].init.headers.Title, rfc2047Decode`네온스타 PC방 · 버그`);
+  assert.match(ntfyCalls[0].init.headers.Title, /^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/);
+  assert.equal(ntfyCalls[0].init.headers.Tags, "speech_balloon");
   assert.equal(ntfyBody.includes("inv-real"), false);
   assert.equal(ntfyBody.includes("iOS"), false);
   assert.equal(ntfyHeaders.includes("손님"), false);
+  assert.equal(ntfyHeaders.includes("inv-real"), false);
   // 알림을 누르면 관리 화면의 해당 건의 카드로 이동
   assert.equal(ntfyCalls[0].init.headers.Click, `https://example.test/admin?fbStatus=all#fb-${out.body.id}`);
 
@@ -661,6 +666,14 @@ test("feedback sources stay free of email/Gmail sending, emojis, THREE, and pure
   assert.ok(uiSrc.includes('buildFeedbackEntryCard("settings")'));
   assert.ok(uiSrc.includes('buildFeedbackEntryCard("board")'));
   assert.ok(uiSrc.includes("건의함 · 버그·건의 보내기"));
+});
+
+test("feedbackNotifyTitle names the sender shop, feedbackNotifyMessage keeps full content", () => {
+  assert.equal(feedbackNotifyTitle({ category: "bug", shopName: "우주냥다방" }), "우주냥다방 · 버그");
+  assert.equal(feedbackNotifyTitle({ category: "suggestion", shopName: "" }), "이름 없는 가게 · 건의");
+  assert.equal(feedbackNotifyTitle({ category: "x", shopName: "a\nb" }), "a b · 기타");
+  const long = "가".repeat(900) + "\r\n\n\n\n끝\u0007";
+  assert.equal(feedbackNotifyMessage({ content: long }), "가".repeat(900) + "\n\n끝");
 });
 
 test("feedbackPreviewText trims to 40 chars with category, and feedbackAdminLink only builds https links", () => {
