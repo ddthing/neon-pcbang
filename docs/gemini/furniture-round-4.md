@@ -133,7 +133,7 @@ b.add(shape, mat, color, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0)
 
 ### 지금 코드 (참고용 — 이걸 더 풍성하게 다시 만든다)
 
-지금 코드는 `furnitureModel(b, itemId, cx, cz, w, d, M, P)` 안의 `switch` 조각이다. `PALETTE` = `K.PALETTE`, `boxAt` = `K.boxAt`, `softShadow` = `K.softShadow`, `plant` = `K.plant`.
+지금 코드는 게임 렌더러의 함수 하나다. `PALETTE` = `K.PALETTE`, `boxAt` = `K.boxAt`, `softShadow` = `K.softShadow`, `plant` = `K.plant`.
 
 ```js
 function pcSeatModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
