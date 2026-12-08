@@ -49,6 +49,7 @@ yarn-error.log*
 !/art/palette/
 
 # Local launch config for the desktop app preview
-/.claude/
+/.claude/*
+!/.claude/skills/
 
 __pycache__/
