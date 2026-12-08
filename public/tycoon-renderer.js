@@ -1490,8 +1490,8 @@ function addTaxman(b, x, z, t, mood = {}, pick = TAXMAN_PICK) {
 
 function visitorRig(b, visitorId, x, z, t) {
   softShadow(b, x, z, 0.8, 0.8);
-  b.add("cyl", "std", PALETTE.plum, x - 0.16, 0.5, z + 0.1, 0.05, 1.02, 0.05, 0, 0, 0.16);
-  b.add("cyl", "std", PALETTE.plum, x + 0.16, 0.5, z + 0.1, 0.05, 1.02, 0.05, 0, 0, -0.16);
+  b.add("cyl", "std", PALETTE.plum, x - 0.16, 0.5, z + 0.1, 0.05, 1.02, 0.05, 0, 0, -0.16);
+  b.add("cyl", "std", PALETTE.plum, x + 0.16, 0.5, z + 0.1, 0.05, 1.02, 0.05, 0, 0, 0.16);
   b.add("cyl", "std", PALETTE.plum, x, 0.5, z - 0.14, 0.05, 1.02, 0.05, 0, 0.2, 0);
   b.add("box", "plush", "#6B5A80", x, 1.14, z, 0.42, 0.3, 0.34);
   b.add("cyl", "std", PALETTE.plum, x, 1.14, z + 0.22, 0.2, 0.14, 0.2, 0, Math.PI / 2);
@@ -2482,8 +2482,8 @@ function annivFrame(b, itemId, cx, cz, M, P) {
   const [paper, ribbon] = ANNIV_FRAME_TONES[kind];
   if (M === "std") softShadow(b, cx, cz, 0.9, 0.8);
   // 이젤 다리 (앞 두 개는 살짝 벌어지고 뒤 하나가 받친다)
-  b.add("cyl", P, PALETTE.woodDeep, cx - 0.24, 0.5, cz + 0.06, 0.07, 1.0, 0.07, 0, 0, 0.1);
-  b.add("cyl", P, PALETTE.woodDeep, cx + 0.24, 0.5, cz + 0.06, 0.07, 1.0, 0.07, 0, 0, -0.1);
+  b.add("cyl", P, PALETTE.woodDeep, cx - 0.24, 0.5, cz + 0.06, 0.07, 1.0, 0.07, 0, 0, -0.1);
+  b.add("cyl", P, PALETTE.woodDeep, cx + 0.24, 0.5, cz + 0.06, 0.07, 1.0, 0.07, 0, 0, 0.1);
   b.add("cyl", P, PALETTE.woodDeep, cx, 0.5, cz - 0.2, 0.07, 1.02, 0.07, 0, 0.3, 0);
   b.add("box", P, PALETTE.woodWarm, cx, 0.5, cz + 0.12, 0.66, 0.06, 0.12);
   // 액자: 원목 테두리 + 크림 여백 + 색 속지 + 각인 줄
@@ -2513,16 +2513,16 @@ function anniversaryProps(b, night) {
   // 축하 화환 (입구 왼쪽): 삼각 받침 + 꽃 고리 + 리본
   const wx = -4.7, wz = 18.75;
   softShadow(b, wx, wz, 1.3, 0.9);
-  b.add("cyl", "std", PALETTE.woodDeep, wx - 0.32, 0.8, wz, 0.07, 1.62, 0.07, 0, 0, 0.16);
-  b.add("cyl", "std", PALETTE.woodDeep, wx + 0.32, 0.8, wz, 0.07, 1.62, 0.07, 0, 0, -0.16);
+  b.add("cyl", "std", PALETTE.woodDeep, wx - 0.32, 0.8, wz, 0.07, 1.62, 0.07, 0, 0, -0.16);
+  b.add("cyl", "std", PALETTE.woodDeep, wx + 0.32, 0.8, wz, 0.07, 1.62, 0.07, 0, 0, 0.16);
   b.add("cyl", "std", PALETTE.woodDeep, wx, 0.8, wz - 0.28, 0.07, 1.64, 0.07, 0, 0.3, 0);
   b.add("ring", "plush", "#8CC29E", wx, 1.82, wz + 0.04, 1.1, 1.1, 1.1);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     b.add("ball", "plush", PARTY_BALLOONS[i % 4], wx + Math.cos(a) * 0.55, 1.82 + Math.sin(a) * 0.55, wz + 0.12, 0.3, 0.3, 0.22);
   }
-  b.add("box", "plush", PALETTE.cream, wx - 0.16, 0.98, wz + 0.1, 0.2, 0.9, 0.03, 0, 0, 0.12);
-  b.add("box", "plush", PALETTE.cream, wx + 0.16, 0.98, wz + 0.1, 0.2, 0.9, 0.03, 0, 0, -0.12);
+  b.add("box", "plush", PALETTE.cream, wx - 0.16, 0.98, wz + 0.1, 0.2, 0.9, 0.03, 0, 0, -0.12);
+  b.add("box", "plush", PALETTE.cream, wx + 0.16, 0.98, wz + 0.1, 0.2, 0.9, 0.03, 0, 0, 0.12);
   // 기념 케이크 탁자 (화환 옆): 둥근 탁자 + 2단 케이크 + 초
   const kx = -6.5, kz = 18.8;
   softShadow(b, kx, kz, 1.25, 1.25);

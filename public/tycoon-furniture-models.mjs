@@ -1,7 +1,7 @@
 // 기본 가구 3D 모델 (품질 업그레이드판). 웹 제미나이가 docs/gemini/furniture-brief.md 규칙으로 만들고
 // 작업대(scripts/workbench)에서 사용자가 확인한 모델이다. 렌더러 furnitureModel()이 여기 있는 id를 먼저 그린다.
 // 시그니처: (b, cx, cz, w, d, M, P, K, season) — b.add로만 그리고, K = 렌더러 FURNITURE_KIT(PALETTE·boxAt·softShadow·plant).
-// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표) · 10차: 등급 가구(전국구).
+// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표) · 10차: 등급 가구(전국구) · 11차: 기념 액자·이야기 선물.
 
 export const FURNITURE_MODELS = {
   bear_rug(b, cx, cz, w, d, M, P, K, season) {
@@ -2510,7 +2510,7 @@ export const FURNITURE_MODELS = {
     // 3발 삼각대 + 골드 발끝 + 중앙 허브
     for (let i = 0; i < 3; i++) {
       const a = (i * Math.PI * 2) / 3 + 0.5;
-      b.add("cyl", M, K.PALETTE.plum, cx + Math.sin(a) * 0.16, 0.35, cz + Math.cos(a) * 0.16, 0.05, 0.72, 0.05, -a, 0.36, 0);
+      b.add("cyl", M, K.PALETTE.plum, cx + Math.sin(a) * 0.16, 0.35, cz + Math.cos(a) * 0.16, 0.05, 0.72, 0.05, a, -0.36, 0); // 위가 가운데로 모이는 삼각대
       b.add("cyl", M, "#E8BC5D", cx + Math.sin(a) * 0.28, 0.06, cz + Math.cos(a) * 0.28, 0.06, 0.08, 0.06);
     }
     b.add("cyl", M, K.PALETTE.plum, cx, 0.66, cz, 0.13, 0.1, 0.13);
@@ -2777,5 +2777,353 @@ export const FURNITURE_MODELS = {
     b.add("ring", M, "#E8BC5D", cx, 2.04, cz, 0.52, 0.52, 0.16, 0, Math.PI / 2, 0);
     b.add("star", G, "#FFE58F", cx, 2.17, cz, 0.28, 0.28, 0.09);
     b.add("ball", G, "#FFF4C8", cx, 1.72, cz, 0.18, 0.16, 0.18);
+  },
+
+  // ── 11차(2026-12-08): 기념 액자 6종(같은 종류 액자 13개가 공유 — 렌더러 ANNIV_FRAME_MODEL)·이야기 선물 3종. 이젤 앞다리는 위가 모이게 기울임 ──
+  anniv_open100(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.88, 0.82);
+    // 원목 이젤 + 액자 뼈대
+    b.add("cyl", M, K.PALETTE.woodDeep, cx - 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, -0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx + 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, 0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx, 0.5, cz - 0.2, 0.065, 1.02, 0.065, 0, 0.3, 0);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.5, cz + 0.12, 0.68, 0.06, 0.12);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.94, cz + 0.1, 0.72, 0.82, 0.08, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.cream, cx, 0.94, cz + 0.145, 0.6, 0.7, 0.03, 0, -0.12, 0);
+    b.add("box", P, "#F4B5C8", cx, 1.0, cz + 0.165, 0.48, 0.44, 0.02, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.woodDeep, cx, 0.7, cz + 0.2, 0.36, 0.045, 0.02, 0, -0.12, 0);
+    // 상단 코랄 핑크 리본 매듭
+    b.add("pill", P, "#F296A6", cx - 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, 1.15);
+    b.add("pill", P, "#F296A6", cx + 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, -1.15);
+    b.add("ball", P, "#F4B5C8", cx, 1.38, cz + 0.09, 0.09, 0.09, 0.08);
+    b.add("pill", P, "#F296A6", cx - 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, 0.35);
+    b.add("pill", P, "#F296A6", cx + 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, -0.35);
+    // 속 그림: 작은 가게 정면(줄무늬 차양 · 문 · 따뜻한 창) + 리본 커팅 테이프
+    b.add("box", M, K.PALETTE.white, cx, 0.96, cz + 0.18, 0.34, 0.24, 0.02, 0, -0.12, 0);
+    b.add("box", P, "#F296A6", cx - 0.11, 1.1, cz + 0.17, 0.12, 0.07, 0.03, 0, -0.12, 0);
+    b.add("box", P, K.PALETTE.white, cx, 1.1, cz + 0.17, 0.12, 0.07, 0.03, 0, -0.12, 0);
+    b.add("box", P, "#F296A6", cx + 0.11, 1.1, cz + 0.17, 0.12, 0.07, 0.03, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.woodDeep, cx - 0.07, 0.92, cz + 0.195, 0.09, 0.14, 0.015, 0, -0.12, 0);
+    b.add("box", G, "#FFF2B2", cx + 0.07, 0.95, cz + 0.19, 0.11, 0.1, 0.015, 0, -0.12, 0);
+    b.add("pill", P, "#E27890", cx, 0.87, cz + 0.21, 0.028, 0.42, 0.025, 0, -0.12, Math.PI / 2);
+    b.add("ball", M, K.PALETTE.butter, cx, 0.87, cz + 0.22, 0.06, 0.055, 0.04);
+    // 발치 축하 선물상자 + 선반 미니 꽃다발
+    b.add("box", M, K.PALETTE.pink, cx + 0.26, 0.11, cz + 0.22, 0.22, 0.18, 0.2, 0.2);
+    b.add("box", M, K.PALETTE.white, cx + 0.26, 0.115, cz + 0.22, 0.23, 0.19, 0.04, 0.2);
+    b.add("ball", P, K.PALETTE.butter, cx + 0.26, 0.22, cz + 0.22, 0.07, 0.05, 0.07);
+    b.add("bush", P, K.PALETTE.leaf, cx - 0.24, 0.56, cz + 0.15, 0.14, 0.1, 0.12);
+    b.add("ball", P, K.PALETTE.butter, cx - 0.24, 0.61, cz + 0.17, 0.06, 0.06, 0.06);
+  },
+
+  anniv_guests1000(b, cx, cz, w, d, M, P, K, season) {
+    if (M === "std") K.softShadow(b, cx, cz, 0.88, 0.82);
+    // 원목 이젤 + 액자 뼈대
+    b.add("cyl", M, K.PALETTE.woodDeep, cx - 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, -0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx + 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, 0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx, 0.5, cz - 0.2, 0.065, 1.02, 0.065, 0, 0.3, 0);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.5, cz + 0.12, 0.68, 0.06, 0.12);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.94, cz + 0.1, 0.72, 0.82, 0.08, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.cream, cx, 0.94, cz + 0.145, 0.6, 0.7, 0.03, 0, -0.12, 0);
+    b.add("box", P, "#BFE6D2", cx, 1.0, cz + 0.165, 0.48, 0.44, 0.02, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.woodDeep, cx, 0.7, cz + 0.2, 0.36, 0.045, 0.02, 0, -0.12, 0);
+    // 상단 세이지 그린 리본 매듭
+    b.add("pill", P, "#8CC29E", cx - 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, 1.15);
+    b.add("pill", P, "#8CC29E", cx + 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, -1.15);
+    b.add("ball", P, "#BFE6D2", cx, 1.38, cz + 0.09, 0.09, 0.09, 0.08);
+    b.add("pill", P, "#8CC29E", cx - 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, 0.35);
+    b.add("pill", P, "#8CC29E", cx + 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, -0.35);
+    // 속 그림: 옹기종기 모인 손님 단체 사진 (5명 머리 + 머리색 + 색종이)
+    const heads = [
+      [-0.09, 1.06, 0.17, K.PALETTE.plum], [0.09, 1.06, 0.17, K.PALETTE.woodDeep],
+      [-0.14, 0.92, 0.195, "#F4A7B9"], [0, 0.92, 0.195, K.PALETTE.butter], [0.14, 0.92, 0.195, "#95C3E2"],
+    ];
+    for (let i = 0; i < heads.length; i++) {
+      const h = heads[i];
+      b.add("ball", P, "#F8DFC8", cx + h[0], h[1], cz + h[2], 0.11, 0.11, 0.06);
+      b.add("dome", P, h[3], cx + h[0], h[1] + 0.02, cz + h[2], 0.115, 0.065, 0.065);
+    }
+    b.add("ball", P, K.PALETTE.pink, cx - 0.17, 1.15, cz + 0.17, 0.045, 0.045, 0.03);
+    b.add("ball", P, K.PALETTE.butter, cx, 1.17, cz + 0.17, 0.045, 0.045, 0.03);
+    b.add("ball", P, K.PALETTE.sky, cx + 0.17, 1.15, cz + 0.17, 0.045, 0.045, 0.03);
+    // 선반 폴라로이드 사진 2장 + 발치 미니 화분
+    b.add("box", M, K.PALETTE.white, cx - 0.2, 0.59, cz + 0.17, 0.14, 0.16, 0.02, 0, -0.12, 0.14);
+    b.add("box", P, K.PALETTE.sky, cx - 0.2, 0.61, cz + 0.182, 0.1, 0.09, 0.01, 0, -0.12, 0.14);
+    b.add("box", M, K.PALETTE.white, cx + 0.21, 0.59, cz + 0.17, 0.14, 0.16, 0.02, 0, -0.12, -0.12);
+    b.add("box", P, K.PALETTE.pink, cx + 0.21, 0.61, cz + 0.182, 0.1, 0.09, 0.01, 0, -0.12, -0.12);
+    b.add("cyl", M, K.PALETTE.mint, cx - 0.26, 0.09, cz + 0.22, 0.18, 0.16, 0.18);
+    b.add("bush", P, "#8CC29E", cx - 0.26, 0.22, cz + 0.22, 0.22, 0.16, 0.22);
+  },
+
+  anniv_regular365(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.88, 0.82);
+    // 원목 이젤 + 액자 뼈대
+    b.add("cyl", M, K.PALETTE.woodDeep, cx - 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, -0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx + 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, 0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx, 0.5, cz - 0.2, 0.065, 1.02, 0.065, 0, 0.3, 0);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.5, cz + 0.12, 0.68, 0.06, 0.12);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.94, cz + 0.1, 0.72, 0.82, 0.08, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.cream, cx, 0.94, cz + 0.145, 0.6, 0.7, 0.03, 0, -0.12, 0);
+    b.add("box", P, "#FBE7A8", cx, 1.0, cz + 0.165, 0.48, 0.44, 0.02, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.woodDeep, cx, 0.7, cz + 0.2, 0.36, 0.045, 0.02, 0, -0.12, 0);
+    // 상단 버터 골드 리본 매듭
+    b.add("pill", P, "#E8C46A", cx - 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, 1.15);
+    b.add("pill", P, "#E8C46A", cx + 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, -1.15);
+    b.add("ball", P, "#FBE7A8", cx, 1.38, cz + 0.09, 0.09, 0.09, 0.08);
+    b.add("pill", P, "#E8C46A", cx - 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, 0.35);
+    b.add("pill", P, "#E8C46A", cx + 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, -0.35);
+    // 속 그림: 나란히 선 두 사람 + 두 개의 하트
+    b.add("dome", P, K.PALETTE.mint, cx - 0.1, 0.84, cz + 0.195, 0.16, 0.11, 0.06);
+    b.add("ball", P, "#F8DFC8", cx - 0.1, 0.99, cz + 0.18, 0.12, 0.12, 0.06);
+    b.add("dome", P, K.PALETTE.plum, cx - 0.1, 1.01, cz + 0.18, 0.125, 0.07, 0.065);
+    b.add("dome", P, K.PALETTE.pink, cx + 0.1, 0.84, cz + 0.195, 0.16, 0.11, 0.06);
+    b.add("ball", P, "#F8DFC8", cx + 0.1, 0.99, cz + 0.18, 0.12, 0.12, 0.06);
+    b.add("dome", P, K.PALETTE.woodDeep, cx + 0.1, 1.01, cz + 0.18, 0.125, 0.07, 0.065);
+    b.add("heart", P, "#F296A6", cx - 0.05, 1.13, cz + 0.17, 0.12, 0.12, 0.04, 0, -0.12, 0.15);
+    b.add("heart", G, "#FFE58F", cx + 0.08, 1.14, cz + 0.17, 0.1, 0.1, 0.04, 0, -0.12, -0.18);
+    // 선반 꽃 한 송이 + 발치 커플 머그잔 · 편지 봉투
+    b.add("pill", M, K.PALETTE.leafDeep, cx - 0.04, 0.545, cz + 0.15, 0.022, 0.22, 0.022, 0, 0, Math.PI / 2);
+    b.add("ball", P, K.PALETTE.butter, cx + 0.08, 0.555, cz + 0.15, 0.075, 0.065, 0.075);
+    b.add("cyl", M, K.PALETTE.pink, cx - 0.24, 0.06, cz + 0.22, 0.11, 0.11, 0.11);
+    b.add("cyl", M, K.PALETTE.sky, cx - 0.1, 0.06, cz + 0.25, 0.11, 0.11, 0.11);
+    b.add("box", M, K.PALETTE.white, cx + 0.22, 0.02, cz + 0.22, 0.2, 0.025, 0.15, -0.25);
+    b.add("ball", P, "#F296A6", cx + 0.22, 0.036, cz + 0.22, 0.045, 0.02, 0.045);
+  },
+
+  anniv_national365(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.9, 0.84);
+    // 고급 월넛·골드 이젤 + 골드 테두리 액자
+    b.add("cyl", M, "#8C624A", cx - 0.24, 0.5, cz + 0.06, 0.07, 1.0, 0.07, 0, 0, -0.1);
+    b.add("cyl", M, "#8C624A", cx + 0.24, 0.5, cz + 0.06, 0.07, 1.0, 0.07, 0, 0, 0.1);
+    b.add("cyl", M, "#8C624A", cx, 0.5, cz - 0.2, 0.07, 1.02, 0.07, 0, 0.3, 0);
+    b.add("cyl", M, "#E8BC5D", cx - 0.28, 0.05, cz + 0.06, 0.08, 0.09, 0.08);
+    b.add("cyl", M, "#E8BC5D", cx + 0.28, 0.05, cz + 0.06, 0.08, 0.09, 0.08);
+    b.add("cyl", M, "#E8BC5D", cx, 0.05, cz - 0.34, 0.08, 0.09, 0.08);
+    b.add("box", M, "#E8BC5D", cx, 0.5, cz + 0.12, 0.72, 0.065, 0.13);
+    b.add("box", M, "#E8BC5D", cx, 0.94, cz + 0.1, 0.76, 0.86, 0.085, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.white, cx, 0.94, cz + 0.148, 0.62, 0.72, 0.03, 0, -0.12, 0);
+    b.add("box", P, "#D9CBEF", cx, 1.0, cz + 0.168, 0.48, 0.44, 0.02, 0, -0.12, 0);
+    b.add("box", M, "#E8BC5D", cx, 0.69, cz + 0.205, 0.38, 0.055, 0.02, 0, -0.12, 0);
+    // 라벤더 리본 매듭 + 꼭대기 왕관 별 장식
+    b.add("pill", P, "#A993D1", cx - 0.11, 1.38, cz + 0.07, 0.1, 0.19, 0.07, 0, 0, 1.15);
+    b.add("pill", P, "#A993D1", cx + 0.11, 1.38, cz + 0.07, 0.1, 0.19, 0.07, 0, 0, -1.15);
+    b.add("ball", P, "#D9CBEF", cx, 1.38, cz + 0.09, 0.09, 0.09, 0.08);
+    b.add("pill", P, "#A993D1", cx - 0.08, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, 0.35);
+    b.add("pill", P, "#A993D1", cx + 0.08, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, -0.35);
+    b.add("ring", M, "#E8BC5D", cx, 1.52, cz + 0.05, 0.34, 0.34, 0.12);
+    b.add("star", G, "#FFE58F", cx, 1.52, cz + 0.06, 0.26, 0.26, 0.07);
+    // 속 그림: 황금 트로피 + 빛나는 별 3개
+    b.add("cyl", M, "#E8BC5D", cx, 0.87, cz + 0.2, 0.13, 0.07, 0.05);
+    b.add("cone", M, K.PALETTE.butter, cx, 0.98, cz + 0.19, 0.18, 0.16, 0.06, 0, Math.PI - 0.12, 0);
+    b.add("ring", M, "#E8BC5D", cx - 0.09, 0.99, cz + 0.19, 0.09, 0.1, 0.08);
+    b.add("ring", M, "#E8BC5D", cx + 0.09, 0.99, cz + 0.19, 0.09, 0.1, 0.08);
+    b.add("star", G, "#FFE58F", cx, 1.13, cz + 0.175, 0.15, 0.15, 0.035, 0, -0.12, 0);
+    b.add("star", G, "#FFF4C8", cx - 0.16, 1.09, cz + 0.18, 0.09, 0.09, 0.03, 0, -0.12, 0);
+    b.add("star", G, "#FFF4C8", cx + 0.16, 1.09, cz + 0.18, 0.09, 0.09, 0.03, 0, -0.12, 0);
+    // 발치 벨벳 쿠션 위 금메달
+    b.add("disc", P, "#A993D1", cx, 0.04, cz + 0.24, 0.3, 0.07, 0.24);
+    b.add("ring", M, "#E8BC5D", cx, 0.05, cz + 0.24, 0.3, 0.24, 0.12, 0, Math.PI / 2, 0);
+    b.add("disc", G, K.PALETTE.butter, cx, 0.085, cz + 0.24, 0.12, 0.025, 0.12);
+  },
+
+  dex_menu(b, cx, cz, w, d, M, P, K, season) {
+    if (M === "std") K.softShadow(b, cx, cz, 0.88, 0.82);
+    // 원목 이젤 + 액자 뼈대
+    b.add("cyl", M, K.PALETTE.woodDeep, cx - 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, -0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx + 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, 0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx, 0.5, cz - 0.2, 0.065, 1.02, 0.065, 0, 0.3, 0);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.5, cz + 0.12, 0.68, 0.06, 0.12);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.94, cz + 0.1, 0.72, 0.82, 0.08, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.cream, cx, 0.94, cz + 0.145, 0.6, 0.7, 0.03, 0, -0.12, 0);
+    b.add("box", P, "#F7D2B0", cx, 1.0, cz + 0.165, 0.48, 0.44, 0.02, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.woodDeep, cx, 0.7, cz + 0.2, 0.36, 0.045, 0.02, 0, -0.12, 0);
+    // 상단 캐러멜 리본 매듭
+    b.add("pill", P, "#E2A574", cx - 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, 1.15);
+    b.add("pill", P, "#E2A574", cx + 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, -1.15);
+    b.add("ball", P, "#F7D2B0", cx, 1.38, cz + 0.09, 0.09, 0.09, 0.08);
+    b.add("pill", P, "#E2A574", cx - 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, 0.35);
+    b.add("pill", P, "#E2A574", cx + 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, -0.35);
+    // 속 그림: 겹쳐 붙인 첫 주문서 3장 + 압정 + 라면 그릇 아이콘
+    b.add("box", P, K.PALETTE.white, cx - 0.13, 1.1, cz + 0.17, 0.14, 0.16, 0.015, 0, -0.12, 0.15);
+    b.add("ball", M, "#F296A6", cx - 0.13, 1.16, cz + 0.175, 0.038, 0.038, 0.03);
+    b.add("box", P, "#FFF3CF", cx, 1.12, cz + 0.175, 0.14, 0.16, 0.015, 0, -0.12, -0.08);
+    b.add("ball", M, "#8CC29E", cx, 1.18, cz + 0.18, 0.038, 0.038, 0.03);
+    b.add("box", P, "#E3F7F0", cx + 0.13, 1.09, cz + 0.17, 0.14, 0.16, 0.015, 0, -0.12, -0.16);
+    b.add("ball", M, "#95C3E2", cx + 0.13, 1.15, cz + 0.175, 0.038, 0.038, 0.03);
+    b.add("dome", M, "#F28B9B", cx, 0.92, cz + 0.195, 0.24, 0.12, 0.06, 0, Math.PI - 0.12, 0);
+    b.add("disc", M, "#FFE099", cx, 0.92, cz + 0.195, 0.21, 0.025, 0.06, 0, -0.12, 0);
+    b.add("pill", M, K.PALETTE.woodDeep, cx + 0.05, 0.95, cz + 0.205, 0.02, 0.22, 0.02, 0, -0.12, 1.25);
+    b.add("bush", P, K.PALETTE.white, cx - 0.03, 0.98, cz + 0.195, 0.1, 0.07, 0.04);
+    // 선반 찻잔 + 발치 레시피 클립보드
+    b.add("disc", M, K.PALETTE.white, cx + 0.2, 0.54, cz + 0.14, 0.14, 0.02, 0.14);
+    b.add("cyl", M, K.PALETTE.mint, cx + 0.2, 0.59, cz + 0.14, 0.09, 0.09, 0.09);
+    b.add("box", M, K.PALETTE.woodDeep, cx - 0.22, 0.04, cz + 0.22, 0.2, 0.03, 0.24, 0.25);
+    b.add("box", P, K.PALETTE.white, cx - 0.22, 0.06, cz + 0.22, 0.15, 0.015, 0.19, 0.25);
+  },
+
+  dex_title(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.88, 0.82);
+    // 원목 이젤 + 액자 뼈대
+    b.add("cyl", M, K.PALETTE.woodDeep, cx - 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, -0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx + 0.24, 0.5, cz + 0.06, 0.065, 1.0, 0.065, 0, 0, 0.1);
+    b.add("cyl", M, K.PALETTE.woodDeep, cx, 0.5, cz - 0.2, 0.065, 1.02, 0.065, 0, 0.3, 0);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.5, cz + 0.12, 0.68, 0.06, 0.12);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.94, cz + 0.1, 0.72, 0.82, 0.08, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.cream, cx, 0.94, cz + 0.145, 0.6, 0.7, 0.03, 0, -0.12, 0);
+    b.add("box", P, "#E9E4DA", cx, 1.0, cz + 0.165, 0.48, 0.44, 0.02, 0, -0.12, 0);
+    b.add("box", M, K.PALETTE.woodDeep, cx, 0.7, cz + 0.2, 0.36, 0.045, 0.02, 0, -0.12, 0);
+    // 상단 차콜 잉크 리본 매듭
+    b.add("pill", P, K.PALETTE.ink, cx - 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, 1.15);
+    b.add("pill", P, K.PALETTE.ink, cx + 0.1, 1.38, cz + 0.07, 0.1, 0.18, 0.07, 0, 0, -1.15);
+    b.add("ball", P, "#E9E4DA", cx, 1.38, cz + 0.09, 0.09, 0.09, 0.08);
+    b.add("pill", P, K.PALETTE.ink, cx - 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, 0.35);
+    b.add("pill", P, K.PALETTE.ink, cx + 0.07, 1.3, cz + 0.07, 0.055, 0.16, 0.04, 0, 0, -0.35);
+    // 속 그림: 3x3 칭호 배지 컬렉션 (중앙은 빛나는 금빛 별 배지 + 리본 꼬리)
+    const badgeCols = [
+      K.PALETTE.pink, K.PALETTE.mint, K.PALETTE.sky,
+      K.PALETTE.lavender, K.PALETTE.butter, K.PALETTE.peach,
+      K.PALETTE.butter, K.PALETTE.pink, K.PALETTE.mint,
+    ];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const bx = cx + (c - 1) * 0.14;
+        const by = 1.12 - r * 0.12;
+        const bz = cz + 0.17 + r * 0.014;
+        if (r === 1 && c === 1) {
+          b.add("star", G, "#FFE58F", bx, by, bz + 0.01, 0.12, 0.12, 0.03, 0, -0.12, 0);
+        } else {
+          b.add("disc", M, badgeCols[r * 3 + c], bx, by, bz, 0.095, 0.025, 0.095, 0, Math.PI / 2 - 0.12, 0);
+        }
+      }
+    }
+    b.add("box", P, "#E295B4", cx - 0.025, 0.94, cz + 0.188, 0.03, 0.08, 0.015, 0, -0.12, 0.2);
+    b.add("box", P, "#E295B4", cx + 0.025, 0.94, cz + 0.188, 0.03, 0.08, 0.015, 0, -0.12, -0.2);
+    // 발치 열린 배지 보관 케이스
+    b.add("box", M, K.PALETTE.ink, cx + 0.2, 0.04, cz + 0.22, 0.22, 0.06, 0.18, -0.2);
+    b.add("box", P, K.PALETTE.cream, cx + 0.2, 0.072, cz + 0.22, 0.18, 0.015, 0.14, -0.2);
+    b.add("disc", M, K.PALETTE.butter, cx + 0.2, 0.085, cz + 0.22, 0.09, 0.02, 0.09);
+  },
+
+  story_coco_plant(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.86, 0.86);
+    // 크림 받침 접시 + 리본 묶인 테라코타 토분 + 흙
+    b.add("disc", M, K.PALETTE.cream, cx, 0.02, cz, 0.66, 0.04, 0.66);
+    b.add("cyl", M, "#E8A58C", cx, 0.26, cz, 0.52, 0.44, 0.52);
+    b.add("ring", M, "#D98F76", cx, 0.48, cz, 0.56, 0.56, 0.34, 0, Math.PI / 2, 0);
+    b.add("ring", P, "#F4B5C8", cx, 0.3, cz, 0.54, 0.54, 0.16, 0, Math.PI / 2, 0);
+    b.add("ball", P, "#F296A6", cx, 0.3, cz + 0.28, 0.1, 0.08, 0.07);
+    b.add("disc", M, "#5E4A46", cx, 0.485, cz, 0.46, 0.03, 0.46);
+    // 줄기 + 몽글몽글 둥근 잎 6덩이 + 파스텔 꽃봉오리 4개
+    b.add("pill", M, "#7A9E7E", cx - 0.06, 0.68, cz, 0.06, 0.34, 0.06, 0, 0, 0.22);
+    b.add("pill", M, "#7A9E7E", cx + 0.08, 0.72, cz - 0.04, 0.055, 0.38, 0.055, 0, 0, -0.2);
+    b.add("pill", M, "#7A9E7E", cx - 0.02, 0.74, cz + 0.06, 0.05, 0.32, 0.05, 0, 0.2, 0);
+    const leaves = [
+      [-0.14, 0.88, 0.04, 0.38, 0.32, "#8CC29E"],
+      [0.12, 0.96, -0.06, 0.36, 0.3, "#A9D8B8"],
+      [-0.04, 1.14, -0.02, 0.34, 0.28, "#8CC29E"],
+      [0.08, 0.84, 0.14, 0.3, 0.24, "#7BB892"],
+      [-0.16, 0.98, -0.14, 0.3, 0.26, "#A9D8B8"],
+      [0.02, 1.26, -0.02, 0.24, 0.2, "#BCE3C9"],
+    ];
+    for (let i = 0; i < leaves.length; i++) {
+      const lf = leaves[i];
+      b.add("bush", P, lf[5], cx + lf[0], lf[1], cz + lf[2], lf[3], lf[4], lf[3]);
+    }
+    b.add("ball", P, K.PALETTE.pink, cx - 0.22, 0.98, cz + 0.14, 0.09, 0.09, 0.09);
+    b.add("ball", P, K.PALETTE.butter, cx + 0.06, 1.22, cz + 0.1, 0.085, 0.085, 0.085);
+    b.add("ball", P, K.PALETTE.white, cx - 0.14, 1.16, cz + 0.12, 0.08, 0.08, 0.08);
+    b.add("ball", P, K.PALETTE.sky, cx + 0.2, 1.04, cz - 0.12, 0.08, 0.08, 0.08);
+    // 코코의 응원 팻말 (글자 없이 하트 · 별 아이콘)
+    b.add("cyl", M, K.PALETTE.woodDeep, cx + 0.22, 0.84, cz + 0.18, 0.038, 0.68, 0.038);
+    b.add("box", M, K.PALETTE.woodWarm, cx + 0.22, 1.2, cz + 0.2, 0.38, 0.26, 0.04, -0.2);
+    b.add("box", M, K.PALETTE.white, cx + 0.22, 1.2, cz + 0.22, 0.32, 0.2, 0.02, -0.2);
+    b.add("heart", G, "#F296A6", cx + 0.16, 1.21, cz + 0.235, 0.13, 0.13, 0.03, -0.2);
+    b.add("star", G, K.PALETTE.butter, cx + 0.28, 1.21, cz + 0.235, 0.11, 0.11, 0.03, -0.2);
+    b.add("ball", P, K.PALETTE.mint, cx + 0.22, 1.13, cz + 0.235, 0.038, 0.038, 0.02);
+    b.add("ball", P, K.PALETTE.sky, cx + 0.28, 1.13, cz + 0.235, 0.038, 0.038, 0.02);
+    // 바닥 조약돌 + 감사 쪽지
+    b.add("ball", M, "#D9D2CA", cx - 0.24, 0.06, cz + 0.24, 0.1, 0.06, 0.09);
+    b.add("box", M, K.PALETTE.white, cx + 0.24, 0.05, cz + 0.26, 0.18, 0.02, 0.14, 0.35);
+    b.add("ball", P, "#F296A6", cx + 0.24, 0.065, cz + 0.26, 0.04, 0.02, 0.04);
+  },
+
+  story_jihoon_cab(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.86, 0.86);
+    // 원목 받침대 테이블 (4다리 · 하단 선반 · 서랍 · 상판)
+    for (let sx = -1; sx <= 1; sx += 2) {
+      for (let sz = -1; sz <= 1; sz += 2) {
+        b.add("cyl", M, "#B58A68", cx + sx * 0.32, 0.29, cz + sz * 0.28, 0.075, 0.58, 0.075);
+      }
+    }
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.18, cz, 0.68, 0.05, 0.6);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.6, cz, 0.78, 0.06, 0.72);
+    b.add("box", M, K.PALETTE.cream, cx, 0.5, cz + 0.02, 0.62, 0.14, 0.62);
+    b.add("ball", M, K.PALETTE.woodDeep, cx, 0.5, cz + 0.34, 0.06, 0.06, 0.05);
+    // 하단 선반 여분 카트리지 2개 + 감긴 케이블
+    b.add("box", M, K.PALETTE.butter, cx - 0.16, 0.23, cz + 0.06, 0.2, 0.05, 0.24, 0.15);
+    b.add("box", M, K.PALETTE.pink, cx - 0.14, 0.28, cz + 0.04, 0.2, 0.05, 0.24, -0.1);
+    b.add("ring", M, K.PALETTE.plum, cx + 0.16, 0.22, cz + 0.04, 0.18, 0.18, 0.14, 0, Math.PI / 2, 0);
+    // 작은 하늘색 탁상 데모 오락기
+    const ax = cx - 0.07;
+    b.add("box", M, "#8FC9E6", ax, 0.94, cz, 0.56, 0.62, 0.46);
+    b.add("box", M, K.PALETTE.cream, ax - 0.29, 0.96, cz, 0.03, 0.66, 0.48);
+    b.add("box", M, K.PALETTE.cream, ax + 0.29, 0.96, cz, 0.03, 0.66, 0.48);
+    b.add("box", M, K.PALETTE.butter, ax, 1.31, cz, 0.58, 0.14, 0.48);
+    b.add("box", G, "#FFF4C8", ax, 1.31, cz + 0.245, 0.44, 0.08, 0.02);
+    // 데모 게임 화면 + 캐릭터/하트 스프라이트 + 조이스틱과 버튼
+    b.add("box", M, K.PALETTE.plum, ax, 1.02, cz + 0.22, 0.46, 0.34, 0.04, 0, -0.14, 0);
+    b.add("box", G, "#C8EAF7", ax, 1.02, cz + 0.242, 0.38, 0.26, 0.02, 0, -0.14, 0);
+    b.add("star", G, "#FFE58F", ax - 0.08, 1.04, cz + 0.258, 0.11, 0.11, 0.02, 0, -0.14, 0);
+    b.add("box", G, K.PALETTE.leafDeep, ax, 0.93, cz + 0.268, 0.32, 0.045, 0.015, 0, -0.14, 0);
+    b.add("heart", G, "#F296A6", ax + 0.11, 1.09, cz + 0.255, 0.08, 0.08, 0.02, 0, -0.14, 0);
+    b.add("box", M, "#6FAFD0", ax, 0.68, cz + 0.24, 0.56, 0.08, 0.22);
+    b.add("cyl", M, K.PALETTE.white, ax - 0.13, 0.76, cz + 0.27, 0.024, 0.09, 0.024);
+    b.add("ball", P, "#F296A6", ax - 0.13, 0.81, cz + 0.27, 0.08, 0.08, 0.08);
+    b.add("dome", M, K.PALETTE.butter, ax + 0.06, 0.72, cz + 0.28, 0.07, 0.035, 0.07);
+    b.add("dome", M, K.PALETTE.mint, ax + 0.16, 0.72, cz + 0.26, 0.07, 0.035, 0.07);
+    // 지훈의 게임 카트리지 + 메모 포스트잇 + 미니 머그컵
+    b.add("box", M, K.PALETTE.lavender, cx + 0.3, 0.73, cz - 0.06, 0.05, 0.2, 0.18, 0.25);
+    b.add("box", M, K.PALETTE.white, cx + 0.275, 0.73, cz - 0.06, 0.015, 0.12, 0.12, 0.25);
+    b.add("box", P, "#FFE899", ax + 0.31, 1.06, cz + 0.08, 0.015, 0.12, 0.12, 0, 0, 0.1);
+    b.add("cyl", M, K.PALETTE.pink, cx + 0.3, 0.69, cz + 0.2, 0.11, 0.12, 0.11);
+  },
+
+  story_seoa_sign(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.84, 0.84);
+    // 2단 스튜디오 스탠드 받침 + 기둥 + 발치 작은 꽃다발
+    b.add("disc", M, K.PALETTE.plum, cx, 0.035, cz, 0.56, 0.07, 0.56);
+    b.add("disc", M, "#E8BC5D", cx, 0.085, cz, 0.4, 0.04, 0.4);
+    b.add("cyl", M, K.PALETTE.plum, cx, 0.5, cz, 0.065, 0.84, 0.065);
+    b.add("cyl", M, "#E8BC5D", cx, 0.86, cz, 0.1, 0.07, 0.1);
+    b.add("bush", P, K.PALETTE.leaf, cx + 0.15, 0.15, cz + 0.14, 0.18, 0.12, 0.16);
+    b.add("bush", P, K.PALETTE.pink, cx + 0.15, 0.21, cz + 0.15, 0.14, 0.11, 0.14);
+    // 라벤더 액자 + 골드 테두리 + 크림 사인 보드
+    b.add("box", M, "#A993D1", cx, 1.22, cz, 0.84, 0.66, 0.09);
+    b.add("box", M, "#E8BC5D", cx, 1.22, cz + 0.025, 0.76, 0.58, 0.05);
+    b.add("box", M, K.PALETTE.white, cx, 1.22, cz + 0.048, 0.7, 0.52, 0.025);
+    // 상단 귀여운 고양이 귀 한 쌍 (바깥 라벤더 + 안쪽 분홍)
+    b.add("cone", P, "#A993D1", cx - 0.26, 1.64, cz, 0.22, 0.24, 0.11, 0, 0, 0.18);
+    b.add("cone", P, K.PALETTE.pink, cx - 0.26, 1.63, cz + 0.04, 0.12, 0.14, 0.05, 0, 0, 0.18);
+    b.add("cone", P, "#A993D1", cx + 0.26, 1.64, cz, 0.22, 0.24, 0.11, 0, 0, -0.18);
+    b.add("cone", P, K.PALETTE.pink, cx + 0.26, 1.63, cz + 0.04, 0.12, 0.14, 0.05, 0, 0, -0.18);
+    // 서아의 사인 낙서 선 + 빛나는 하트/별 포인트
+    b.add("pill", P, "#F296A6", cx - 0.06, 1.3, cz + 0.066, 0.04, 0.44, 0.025, 0, 0, 1.35);
+    b.add("pill", P, "#A993D1", cx + 0.04, 1.18, cz + 0.066, 0.036, 0.38, 0.025, 0, 0, 1.72);
+    b.add("pill", P, "#F296A6", cx + 0.02, 1.07, cz + 0.066, 0.032, 0.34, 0.025, 0, 0, 1.48);
+    b.add("heart", G, "#F4A8BC", cx + 0.22, 1.34, cz + 0.07, 0.14, 0.14, 0.035, 0, 0, -0.15);
+    b.add("star", G, "#FFE58F", cx - 0.22, 1.1, cz + 0.07, 0.13, 0.13, 0.035, 0, 0, 0.2);
+    b.add("ball", P, K.PALETTE.mint, cx - 0.24, 1.36, cz + 0.068, 0.05, 0.05, 0.03);
+    b.add("ball", P, K.PALETTE.sky, cx + 0.24, 1.06, cz + 0.068, 0.05, 0.05, 0.03);
+    // 하단 사인펜 선반 + 핑크 마커 + 상단 코너 꼬마전구 2개
+    b.add("box", M, "#A993D1", cx, 0.88, cz + 0.08, 0.62, 0.045, 0.12);
+    b.add("pill", M, "#F296A6", cx - 0.08, 0.915, cz + 0.1, 0.035, 0.2, 0.035, 0, 0, Math.PI / 2);
+    b.add("cyl", M, K.PALETTE.plum, cx + 0.03, 0.915, cz + 0.1, 0.038, 0.06, 0.038, 0, 0, Math.PI / 2);
+    b.add("ball", G, "#FFF2B2", cx - 0.38, 1.52, cz + 0.06, 0.08, 0.08, 0.08);
+    b.add("ball", G, "#FFF2B2", cx + 0.38, 1.52, cz + 0.06, 0.08, 0.08, 0.08);
   },
 };
