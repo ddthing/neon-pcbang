@@ -2902,6 +2902,20 @@ function drawPcSeat(b, L, o) {
   b.furniturePick = null;
 }
 
+/** 매장 고정 소품을 같은 이름 가구의 새 모델로 그린다 (모델이 없으면 false → 옛 도우미로 그림) */
+function modelAt(b, itemId, x, z, ry = 0, pick = null) {
+  const fn = FURNITURE_MODELS[itemId];
+  const def = fn && getFurnitureDef(itemId);
+  if (!def) return false;
+  compose(_root, x, 0, z, 1, 1, 1, ry);
+  b.parent = _root;
+  b.furniturePick = pick;
+  fn(b, 0, 0, def.w, def.h, "std", "plush", FURNITURE_KIT, 0);
+  b.parent = null;
+  b.furniturePick = null;
+  return true;
+}
+
 /** 작업대 미리보기 전용 가짜 가구 (게임 카탈로그에 없는 매장 고정 설비). 미리보기 칸은 의자까지 들어가게 깊게 잡는다 */
 export const PREVIEW_FIXTURES = Object.freeze({
   pc_seat: Object.freeze({ id: "pc_seat", name: "PC 자리 (책상·모니터·의자)", w: 2, h: 3, desc: "매장 PC 좌석 한 세트. 구역·PC 등급마다 색이 바뀌어요" }),
@@ -2943,26 +2957,6 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   if (itemId.startsWith("anniv_") || itemId.startsWith("dex_")) { annivFrame(b, itemId, cx, cz, M, P); return; }
   if (itemId.startsWith("story_")) { storyGift(b, itemId, cx, cz, M, P); return; }
   switch (itemId) {
-    case "bookshelf":
-      boxAt(b, PALETTE.woodWarm, cx, cz, w * 0.9, 1.6, 0.5, 0, 0, null, M);
-      for (let row = 0; row < 3; row++) {
-        for (let i = 0; i < 6; i++) {
-          b.add("box", P, ["#F4A7B9", PALETTE.mint, PALETTE.butter, PALETTE.lavender, "#A8CCE6", "#F6C9A8"][(i + row * 2) % 6], cx - w * 0.36 + i * (w * 0.72 / 5), 0.32 + row * 0.48, cz + 0.08, 0.16, 0.34 - (i % 2) * 0.06, 0.34);
-        }
-      }
-      break;
-    case "arcade_cab":
-      if (M === "std") arcadeCab(b, cx, cz, 0); else boxAt(b, PALETTE.pink, cx, cz, 0.8, 1.6, 0.7, 0, 0, null, M);
-      break;
-    case "vending":
-      if (M === "std") vending(b, cx, cz, 0); else boxAt(b, PALETTE.pink, cx, cz, 0.9, 1.7, 0.75, 0, 0, null, M);
-      break;
-    case "self_kiosk":
-      if (M === "std") kiosk(b, cx, cz); else boxAt(b, PALETTE.lavender, cx, cz, 0.7, 1.8, 0.6, 0, 0, null, M);
-      break;
-    case "rest_sofa":
-      if (M === "std") sofa(b, cx, cz, w * 0.9, PALETTE.mint); else boxAt(b, PALETTE.mint, cx, cz, w * 0.9, 0.9, 0.9, 0, 0, null, M);
-      break;
     case "induction":
       boxAt(b, PALETTE.cream, cx, cz, 0.85, 0.7, 0.7, 0, 0, null, M);
       b.add("disc", M, PALETTE.plum, cx, 0.72, cz, 0.5, 0.03, 0.5);
@@ -2990,12 +2984,6 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
       b.add("cyl", P, PALETTE.cream, cx, 0.2, cz, 0.6, 0.4, 0.6);
       b.add("cyl", P, PALETTE.lavender, cx, 0.42, cz, 0.5, 0.06, 0.5);
       break;
-    case "charger_station":
-      if (M === "std") softShadow(b, cx, cz, 0.9, 0.9);
-      boxAt(b, PALETTE.cream, cx, cz, 0.72, 1.35, 0.64, 0, 0, null, M);
-      b.add("box", M === "std" ? "glow" : M, PALETTE.mint, cx, 0.96, cz + 0.33, 0.48, 0.28, 0.02);
-      for (let i = 0; i < 3; i++) b.add("cyl", P, PALETTE.butter, cx - 0.16 + i * 0.16, 0.56, cz + 0.33, 0.08, 0.18, 0.08);
-      break;
     case "air_purifier":
       if (M === "std") softShadow(b, cx, cz, 0.85, 0.85);
       b.add("cyl", P, PALETTE.cream, cx, 0.52, cz, 0.68, 1.04, 0.68);
@@ -3007,27 +2995,6 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
       boxAt(b, PALETTE.cream, cx, cz, 0.86, 0.9, d * 0.84, 0, 0, null, M);
       b.add("box", P, "#F4A7B9", cx, 1.05, cz - 0.16, 0.72, 0.42, 0.52);
       b.add("cyl", M === "std" ? "glow" : M, "#FFD166", cx, 1.1, cz + 0.22, 0.34, 0.12, 0.34);
-      break;
-    case "massage_chair":
-      if (M === "std") softShadow(b, cx, cz, 1.5, 1.5);
-      b.add("box", P, "#DFD2EC", cx, 0.38, cz + 0.12, 1.35, 0.48, 1.05);
-      b.add("box", P, "#C8B6E2", cx, 0.86, cz - 0.36, 1.28, 0.85, 0.42, 0, -0.25);
-      b.add("box", P, PALETTE.cream, cx, 0.22, cz + 0.68, 1.1, 0.26, 0.42);
-      break;
-    case "figure_case":
-      if (M === "std") softShadow(b, cx, cz, 0.95, 1.35);
-      boxAt(b, PALETTE.woodWarm, cx, cz, 0.82, 1.68, d * 0.82, 0, 0, null, M);
-      b.add("box", M === "std" ? "glass" : M, "#DFF3FB", cx, 0.94, cz + 0.04, 0.68, 1.2, d * 0.7);
-      for (let i = 0; i < 3; i++) b.add("ball", P, [PALETTE.pink, PALETTE.butter, PALETTE.mint][i], cx - 0.15 + i * 0.15, 0.56 + (i % 2) * 0.42, cz + 0.08, 0.2, 0.24, 0.2);
-      break;
-    case "cat_tower":
-      if (M === "std") softShadow(b, cx, cz, 1.5, 1.5);
-      b.add("box", P, PALETTE.woodWarm, cx, 0.16, cz, 1.35, 0.32, 1.35);
-      b.add("cyl", P, PALETTE.cream, cx - 0.24, 0.7, cz, 0.26, 0.9, 0.26);
-      b.add("cyl", P, PALETTE.cream, cx + 0.28, 0.52, cz + 0.16, 0.24, 0.56, 0.24);
-      b.add("disc", P, PALETTE.pink, cx - 0.24, 1.18, cz, 0.72, 0.1, 0.72);
-      b.add("ball", P, "#F5DFC6", cx - 0.24, 1.36, cz, 0.34, 0.26, 0.32); // 상주 고양이
-      b.add("ball", P, "#F5DFC6", cx - 0.14, 1.5, cz + 0.12, 0.22, 0.2, 0.22);
       break;
     default:
       if (drawRankFurnitureModel(b, itemId, cx, cz, w, d, mat)) break;
@@ -5542,11 +5509,13 @@ export function createTycoonRenderer(canvas, opts = {}) {
     // 로비 고정 키오스크는 「무인 결제 키오스크」를 샀을 때만. 셀프 키오스크 가구를 놓으면 그 가구가 키오스크 역할을 하므로
     // 여기서 또 그리면 보라색 키오스크가 2대가 된다 (사용자 재제보 12-06). 매니저 고용만으로는 키오스크를 그리지 않는다.
     const placedKiosk = (state.placedFurniture || []).some((f) => f.itemId === "self_kiosk");
-    if (state.upgrades?.autoKiosk && !placedKiosk) kiosk(b, SX(kp.x), SZ(kp.y - 10), FIXED_PROP);
+    // 키오스크·오락기·자판기는 같은 이름 가구의 새 모델(FURNITURE_MODELS)을 쓴다. 새 모델은 몸통이 칸 뒤쪽에 있고
+    // 앞쪽에 발판·스툴이 붙어서, 몸통이 예전 자리에 오도록 중심을 앞(+Z)으로 민다.
+    if (state.upgrades?.autoKiosk && !placedKiosk) modelAt(b, "self_kiosk", SX(kp.x), SZ(kp.y - 10) + 0.24, 0, FIXED_PROP) || kiosk(b, SX(kp.x), SZ(kp.y - 10), FIXED_PROP);
     // 오락기 코너 = 사장님 휴식 오락기 (누르면 미니게임 목록, tycoon-v2.js 「arcade」 시트)
-    arcadeCab(b, SX(224), SZ(522), 0, PALETTE.pink, ARCADE_PICK);
-    arcadeCab(b, SX(246), SZ(522), 0, PALETTE.lavender, ARCADE_PICK);
-    vending(b, SX(270), SZ(522), 0, PALETTE.pink, FIXED_PROP);
+    modelAt(b, "arcade_cab", SX(224), SZ(522) + 0.26, 0, ARCADE_PICK) || arcadeCab(b, SX(224), SZ(522), 0, PALETTE.pink, ARCADE_PICK);
+    modelAt(b, "arcade_cab", SX(246), SZ(522) + 0.26, 0, ARCADE_PICK) || arcadeCab(b, SX(246), SZ(522), 0, PALETTE.lavender, ARCADE_PICK);
+    modelAt(b, "vending", SX(270), SZ(522) + 0.18, 0, FIXED_PROP) || vending(b, SX(270), SZ(522), 0, PALETTE.pink, FIXED_PROP);
     b.add("box", "std", PALETTE.mint, SX(292), 0.5, SZ(524), 0.7, 1.0, 0.6, 0, 0, 0, FIXED_PROP);
     b.add("box", "glow", PALETTE.butter, SX(292), 0.75, SZ(524) + 0.31, 0.4, 0.2, 0.02, 0, 0, 0, FIXED_PROP);
     // 매점 먹자리 (셀프바·테이블·셀프 코너)
