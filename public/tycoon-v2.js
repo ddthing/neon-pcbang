@@ -3566,9 +3566,7 @@ function initTycoonV2() {
         trayEmpty.hidden = !q || shown.size > 0;
       };
       const trayEmpty = mk("span", "tv2-search-empty", "맞는 가구가 없어요");
-      const traySearch = itemSearchBox("furn", filterTray, "가구 찾기 · 이름·초성(ㅅㅍ)·용도");
-      trayChips.append(traySearch.toggle);
-      bar.append(traySearch.row);
+      itemSearchBox("furn", filterTray, "가구 이름·초성(ㅅㅍ)·용도", trayChips);
       if (buildCategory === "finish") {
         const swatch = (bg) => { const i = mk("i", "tv2-tray-swatch"); i.style.background = bg; return i; };
         for (const st of FLOOR_STYLES) {
@@ -3750,8 +3748,11 @@ function initTycoonV2() {
   function furnTags(def) {
     return [CAT_NAME[furnitureCategory(def)], def.category === "rug" ? "러그 카펫" : "", ...(def.stats || []), def.desc];
   }
-  /** 돋보기 버튼(폰에서만 보임) + 검색 줄. onFilter 는 글자가 바뀔 때마다 제자리 거르기 */
-  function itemSearchBox(kind, onFilter, placeholder) {
+  /**
+   * 돋보기 버튼 하나. 누르면 host 줄(칩·탭 줄)의 다른 것들이 잠깐 숨고 그 자리에 검색칸이 열린다 — 새 줄을 만들지 않아 아래 내용이 밀리지 않는다
+   * (12-08 사용자 「공간 많이 쓰지 말고 검색 버튼 하나로」). 다시 누르면 닫히고 검색어도 지운다. onFilter 는 글자가 바뀔 때마다 제자리 거르기
+   */
+  function itemSearchBox(kind, onFilter, placeholder, host) {
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "tv2-mini-btn tv2-search-toggle";
@@ -3767,27 +3768,32 @@ function initTycoonV2() {
     input.autocomplete = "off";
     input.enterKeyHint = "search";
     input.value = itemQuery[kind];
-    const clear = mkBtn("지우기", "tv2-search-clear", () => {
-      input.value = ""; itemQuery[kind] = ""; onFilter(); input.focus({ preventScroll: true });
-    });
     const sync = () => {
       const on = searchOpen[kind] || Boolean(itemQuery[kind]);
-      row.classList.toggle("is-open", on);
+      host.classList.toggle("is-searching", on);
       toggle.setAttribute("aria-expanded", String(on));
       toggle.setAttribute("aria-pressed", String(on));
-      clear.hidden = !itemQuery[kind];
+      toggle.setAttribute("aria-label", on ? "검색 닫기" : "검색");
     };
     input.addEventListener("input", () => { itemQuery[kind] = input.value; sync(); onFilter(); });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && input.value) { e.stopPropagation(); input.value = ""; itemQuery[kind] = ""; sync(); onFilter(); }
     });
+    // 빈 검색칸에서 다른 데를 누르면 저절로 닫혀 원래 줄(꾸미기 버튼·칩)이 돌아온다
+    input.addEventListener("blur", () => {
+      if (itemQuery[kind] || !searchOpen[kind]) return;
+      searchOpen[kind] = false;
+      sync();
+    });
+    toggle.addEventListener("pointerdown", (e) => e.preventDefault()); // 돋보기를 누를 때 검색칸 포커스를 빼앗지 않게 (blur 로 닫혔다 다시 열리지 않게)
     toggle.addEventListener("click", () => {
       searchOpen[kind] = !(searchOpen[kind] || itemQuery[kind]);
       if (!searchOpen[kind] && itemQuery[kind]) { input.value = ""; itemQuery[kind] = ""; onFilter(); }
       sync();
       if (searchOpen[kind]) input.focus({ preventScroll: true });
     });
-    row.append(input, clear);
+    row.append(input);
+    host.append(row, toggle);
     sync();
     return { toggle, row, input };
   }
@@ -4073,6 +4079,7 @@ function initTycoonV2() {
         for (const x of order) fGrid.append(x.el);
         for (const x of furnCards) { x.el.hidden = !shown.has(x); if (!shown.has(x)) fGrid.append(x.el); }
         buildOther.hidden = Boolean(q);
+        sheetChips.hidden = Boolean(q); // 검색은 분류와 상관없이 전체에서 찾는다
         fHead.hidden = fGrid.hidden = !q && buildCategory === "finish";
         fHead.textContent = q ? `가구 검색 결과 ${shown.size}개` : fHeadText;
         fEmpty.hidden = !q || shown.size > 0;
@@ -4233,9 +4240,9 @@ function initTycoonV2() {
       topBuildRow.append(decoBtn);
       if (ADS_ENABLED) topBuildRow.append(adEntryBtn); // 광고 심사 승인 전엔 숨김
       const sheetChips = buildCategoryChips(renderSheet);
-      const sheetSearch = itemSearchBox("furn", filterFurn, "가구 찾기 · 이름·초성(ㅅㅍ)·용도");
-      topBuildRow.append(sheetSearch.toggle); // 폰 360px에서 칩 줄이 두 줄로 밀리지 않게 실행 버튼 줄 오른쪽 끝에
-      body.append(topBuildRow, sheetChips, sheetSearch.row, buildOther);
+      // 돋보기는 꾸미기 버튼 줄 오른쪽 끝 (칩 줄에 두면 폰 360px에서 두 줄로 밀린다). 열면 꾸미기 버튼 자리에 검색칸
+      itemSearchBox("furn", filterFurn, "가구 이름·초성(ㅅㅍ)·용도", topBuildRow);
+      body.append(topBuildRow, sheetChips, buildOther);
       if (showCat("facility")) {
         buildOther.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
         renderNoisePanel(buildOther);
@@ -7970,28 +7977,29 @@ function initTycoonV2() {
         dressPoolCache ||= dressPool();
         const counts = new Map();
         for (const it of dressPoolCache) {
-          if (it.cat === dressroomCat || !searchScore(q, it.name, [it.tags])) continue;
+          if (!searchScore(q, it.name, [it.tags])) continue;
           counts.set(it.cat, (counts.get(it.cat) || 0) + 1);
         }
         for (const c of DRESSROOM_CATS) {
           const n = counts.get(c.id);
-          if (!n) continue;
+          const cur = c.id === dressroomCat;
+          if (!n && !cur) continue;
           const chip = document.createElement("button");
           chip.type = "button";
           chip.className = "tv2-chip";
-          chip.textContent = `${c.label} ${n}`;
-          chip.setAttribute("aria-label", `${c.label}에서 ${n}개 찾음 · 그 칸으로`);
-          chip.addEventListener("click", () => { dressroomCat = c.id; renderSheet(); });
+          chip.textContent = `${c.label} ${n || 0}`;
+          chip.setAttribute("aria-pressed", String(cur));
+          chip.setAttribute("aria-label", cur ? `지금 칸 ${c.label}에서 ${n || 0}개` : `${c.label}에서 ${n}개 찾음 · 그 칸으로`);
+          if (!cur) chip.addEventListener("click", () => { dressroomCat = c.id; renderSheet(); });
           dressHits.append(chip);
         }
       }
       dressHits.hidden = !dressHits.childElementCount;
       dressEmpty.hidden = !q || here > 0;
-      dressEmpty.textContent = dressHits.childElementCount ? "이 칸엔 없어요 · 위 칸에서 찾았어요" : `「${q}」에 맞는 꾸미기가 없어요`;
+      dressEmpty.textContent = dressHits.childElementCount > 1 ? "이 칸엔 없어요 · 위 칸을 눌러 보세요" : `「${q}」에 맞는 꾸미기가 없어요`;
     };
-    const dressSearch = itemSearchBox("dress", filterDress, "꾸미기 찾기 · 이름·초성");
-    tabs.append(dressSearch.toggle);
-    tabs.after(dressSearch.row, dressHits);
+    itemSearchBox("dress", filterDress, "꾸미기 이름·초성", tabs);
+    tabs.after(dressHits);
     grid.before(dressEmpty);
     filterDress();
   }

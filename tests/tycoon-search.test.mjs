@@ -78,5 +78,7 @@ test("화면 연결: 배치 탭·꾸미기 모드 하단·꾸미기에 검색, �
   const box = src.slice(src.indexOf("function itemSearchBox"), src.indexOf("function keepSearchFocus"));
   assert.doesNotMatch(box, /renderSheet|renderBuildBar/);
   const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
-  assert.match(css, /@media \(min-width: 561px\) \{\s*\.tv2-search-toggle \{ display: none; \}/, "넓은 화면은 검색 줄 상시, 폰은 돋보기");
+  // 검색칸은 새 줄이 아니라 같은 줄 자리에 열린다 (12-08 사용자 「공간 많이 쓰지 말고 버튼 하나로」)
+  assert.match(css, /\.is-searching > :not\(\.tv2-search-row, \.tv2-search-toggle\) \{ display: none !important; \}/);
+  assert.doesNotMatch(src, /tabs\.after\([^)]*\.row/, "검색 줄을 따로 끼워 넣지 않음");
 });
