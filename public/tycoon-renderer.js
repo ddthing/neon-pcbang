@@ -2259,42 +2259,8 @@ function kiosk(b, x, z, pick = null) {
   b.add("box", "glow", "#D4F4E7", x, 1.36, z + 0.14, 0.56, 0.72, 0.03, 0, -0.18, 0, pick);
 }
 
-function shelfRack(b, x, z, w, ry = 0, colors = ["#F4A7B9", PALETTE.butter, PALETTE.mint, "#F6C9A8", PALETTE.lavender], pick = null) {
-  boxAt(b, PALETTE.woodWarm, x, z, w, 1.5, 0.55, 0, ry, pick);
-  const c = Math.cos(ry), s = Math.sin(ry);
-  for (let row = 0; row < 3; row++) {
-    const y = 0.32 + row * 0.42;
-    b.add("box", "std", PALETTE.cream, x + s * 0.2, y - 0.06, z + c * 0.2, w - 0.12, 0.05, 0.3, ry, 0, 0, pick);
-    const n = Math.max(2, Math.round(w / 0.28));
-    for (let i = 0; i < n; i++) {
-      const lx = -w / 2 + 0.18 + i * ((w - 0.36) / Math.max(1, n - 1));
-      b.add("box", "plush", colors[(i + row) % colors.length], x + lx * c + s * 0.22, y + 0.08, z - lx * s + c * 0.22, 0.2, 0.24, 0.18, ry, 0, 0, pick);
-    }
-  }
-}
-
-function glassFridge(b, x, z, ry = 0, pick = null) {
-  boxAt(b, PALETTE.mint, x, z, 1.1, 1.9, 0.8, 0, ry, pick);
-  const fx = Math.sin(ry) * 0.41, fz = Math.cos(ry) * 0.41;
-  const bottles = ["#F4A7B9", PALETTE.butter, "#A8CCE6", PALETTE.lavender];
-  for (let row = 0; row < 3; row++) {
-    for (let i = 0; i < 4; i++) {
-      const lx = -0.33 + i * 0.22;
-      b.add("cyl", "plush", bottles[(i + row) % 4], x + lx * Math.cos(ry) + fx * 0.7, 0.42 + row * 0.48, z - lx * Math.sin(ry) + fz * 0.7, 0.12, 0.3, 0.12, 0, 0, 0, pick);
-    }
-  }
-  b.add("box", "glass", "#E8F7FF", x + fx, 0.98, z + fz, 0.96, 1.6, 0.04, ry, 0, 0, pick);
-  b.add("box", "glow", "#FFF6DC", x + fx * 0.8, 1.83, z + fz * 0.8, 0.9, 0.05, 0.05, ry, 0, 0, pick);
-}
-
 /** 매점 블록(주방·먹자리)이 내려오는 앞쪽 외벽 안쪽 끝 (= SNACK_HALL 아래 끝) */
 const SNACK_B_BOTTOM = SNACK_HALL.y + SNACK_HALL.h;
-function barStool(b, x, z, seat = PALETTE.pink, pick = null) {
-  softShadow(b, x, z, 0.5, 0.5, 0.02);
-  b.add("cyl", "std", "#B58A68", x, 0.3, z, 0.07, 0.6, 0.07, 0, 0, 0, pick);
-  b.add("disc", "std", "#C9A27E", x, 0.18, z, 0.34, 0.03, 0.34, 0, 0, 0, pick);
-  b.add("cyl", "plush", seat, x, 0.66, z, 0.42, 0.13, 0.42, 0, 0, 0, pick);
-}
 /**
  * 매점 먹자리 (12-06): 커플존 아래 ~ 앞 외벽, 매점 카운터 오른쪽 끝 ~ 오른쪽 벽(SNACK_HALL).
  * 위 = 바 + 스툴 5 + 펜던트 · 가운데 = 러그 위 원형 테이블 4 · 아래 외벽 = 셀프 코너 · 입간판 · 반납대 · 화분.
@@ -2311,48 +2277,16 @@ function snackLounge(b, pick) {
   floorRect(x0, y0, x1, SNACK_B_BOTTOM, "#F6E6DA");
   // 셀프 코너 (아래 외벽에 붙여 한 줄): 라면 진열대 2 → 전자레인지 → 정수기. 손님 쪽(북쪽)을 본다.
   const wz = SZ(SNACK_B_BOTTOM - 10);
-  shelfRack(b, SX(664), wz, 1.8, 0, undefined, pick);
-  shelfRack(b, SX(696), wz, 1.8, 0, ["#F6C9A8", "#F4A7B9", PALETTE.butter], pick);
-  // 전자레인지 (뮤즈 재검수: 형태로 식별 안 됨) — 하부장 위 흰 본체 + 왼쪽 어두운 유리문(안에 불빛·회전 접시) + 오른쪽 버튼판
-  const mx = SX(730);
-  b.add("box", "std", PALETTE.woodWarm, mx, 0.45, wz, 1.6, 0.9, 0.8, 0, 0, 0, pick);
-  b.add("box", "std", PALETTE.cream, mx, 0.92, wz, 1.66, 0.05, 0.86, 0, 0, 0, pick);
-  b.add("box", "std", PALETTE.white, mx, 1.25, wz, 1.2, 0.62, 0.7, 0, 0, 0, pick);
-  b.add("box", "std", "#4A3F55", mx - 0.14, 1.25, wz + 0.36, 0.74, 0.44, 0.02, 0, 0, 0, pick);
-  b.add("box", "glow", "#FFD98A", mx - 0.14, 1.2, wz + 0.37, 0.5, 0.22, 0.02, 0, 0, 0, pick);
-  b.add("box", "std", "#DDE3EA", mx + 0.42, 1.25, wz + 0.36, 0.26, 0.48, 0.02, 0, 0, 0, pick);
-  b.add("box", "glow", "#9EE6B8", mx + 0.42, 1.42, wz + 0.375, 0.18, 0.07, 0.01, 0, 0, 0, pick);
-  for (let i = 0; i < 3; i++) b.add("disc", "std", PALETTE.plum, mx + 0.42, 1.28 - i * 0.1, wz + 0.375, 0.06, 0.01, 0.06, Math.PI / 2, 0, 0, pick);
-  // 정수기 (뮤즈 재검수: 형태로 식별 안 됨) — 흰 몸통 + 위에 뒤집힌 파란 물통 + 앞 빨강·파랑 꼭지 + 컵 받침
-  const wx = SX(766);
-  b.add("box", "std", PALETTE.white, wx, 0.6, wz, 0.66, 1.2, 0.62, 0, 0, 0, pick);
-  b.add("cyl", "glass", "#7EC8F0", wx, 1.55, wz, 0.5, 0.62, 0.5, 0, 0, 0, pick);
-  b.add("ball", "glass", "#7EC8F0", wx, 1.86, wz, 0.5, 0.24, 0.5, 0, 0, 0, pick);
-  b.add("box", "std", "#C9D6E2", wx, 0.82, wz + 0.3, 0.5, 0.36, 0.04, 0, 0, 0, pick);
-  b.add("cyl", "std", "#F28B9B", wx - 0.12, 0.92, wz + 0.34, 0.08, 0.12, 0.08, 0, 0, 0, pick);
-  b.add("cyl", "std", "#6FA8DC", wx + 0.12, 0.92, wz + 0.34, 0.08, 0.12, 0.08, 0, 0, 0, pick);
-  b.add("box", "std", "#B8C4D0", wx, 0.66, wz + 0.34, 0.5, 0.04, 0.16, 0, 0, 0, pick);
-  b.add("cyl", "glass", "#E6F4FB", wx - 0.12, 0.74, wz + 0.34, 0.1, 0.14, 0.1, 0, 0, 0, pick);
+  drawFixture(b, "snack_shelf", SX(664), wz, pick);
+  drawFixture(b, "snack_shelf", SX(696), wz, pick, { alt: true });
+  drawFixture(b, "snack_microwave", SX(730), wz, pick);
+  drawFixture(b, "snack_water", SX(766), wz, pick);
   // 테이블 아래 큰 러그 + 가장자리 줄무늬
   floorRect(656, 388, 768, 482, "#F2D3C4", 0.016);
   floorRect(662, 394, 762, 476, "#F8E4D8", 0.02);
   // 입구 쪽 입간판(오늘의 메뉴) · 반납대(쟁반 더미) · 모서리 화분 3개
-  const sx0 = SX(x0 + 10), sz0 = SZ(y0 + 104);
-  b.add("box", "std", PALETTE.woodWarm, sx0, 0.55, sz0, 0.08, 1.1, 0.7, 0, 0, 0.18, pick);
-  b.add("box", "std", PALETTE.plum, sx0 + 0.06, 0.7, sz0, 0.04, 0.7, 0.58, 0, 0, 0.18, pick);
-  for (let i = 0; i < 3; i++) b.add("box", "std", [PALETTE.pink, PALETTE.butter, PALETTE.mint][i], sx0 + 0.09, 0.9 - i * 0.16, sz0, 0.01, 0.07, 0.36, 0, 0, 0.18, pick);
-  // 반납대 (뮤즈 재검수: 식별 안 됨) — 3단 선반에 쟁반이 꽂힌 랙 + 옆 잔반 통 + 위 「반납」 표지판
-  const rx = SX(x1 - 10), rz = SZ(SNACK_B_BOTTOM - 44);
-  softShadow(b, rx, rz, 1.0, 1.4);
-  for (const dz of [-0.6, 0.6]) b.add("box", "std", PALETTE.woodWarm, rx, 0.75, rz + dz, 0.8, 1.5, 0.08, 0, 0, 0, pick);
-  for (let i = 0; i < 3; i++) {
-    b.add("box", "std", PALETTE.cream, rx, 0.2 + i * 0.5, rz, 0.8, 0.05, 1.2, 0, 0, 0, pick);
-    for (let k = 0; k < 2; k++) b.add("box", "plush", [PALETTE.mint, PALETTE.pink, PALETTE.butter][i], rx + 0.05, 0.27 + i * 0.5 + k * 0.06, rz, 0.62, 0.04, 1.0, 0, 0, 0, pick);
-  }
-  b.add("box", "std", PALETTE.plum, rx, 1.72, rz, 0.06, 0.34, 0.9, 0, 0, 0, pick);
-  b.add("box", "glow", "#FFE6A8", rx - 0.04, 1.72, rz, 0.01, 0.12, 0.6, 0, 0, 0, pick);
-  b.add("cyl", "std", "#9ED4B1", rx - 0.1, 0.36, rz - 1.0, 0.5, 0.72, 0.5, 0, 0, 0, pick);
-  b.add("cyl", "std", "#6FBF97", rx - 0.1, 0.74, rz - 1.0, 0.54, 0.06, 0.54, 0, 0, 0, pick);
+  drawFixture(b, "snack_sign", SX(x0 + 10), SZ(y0 + 104), pick);
+  drawFixture(b, "snack_return", SX(x1 - 10), SZ(SNACK_B_BOTTOM - 44) - 0.4, pick);
   plant(b, SX(x0 + 8), SZ(SNACK_B_BOTTOM - 10), 0.75, false, pick);
   plant(b, SX(x1 - 8), SZ(y0 + 40), 0.7, false, pick);
   plant(b, SX(x1 - 8), SZ(y1 + 14), 0.6, false, pick);
@@ -2361,29 +2295,11 @@ function snackLounge(b, pick) {
     const gx = SX(x0 + 14 + i * ((x1 - x0 - 28) / 12));
     b.add("ball", "glow", ["#FFE6A8", "#F9C6D3", "#CDEFD9"][i % 3], gx, 2.35 - Math.sin((i / 12) * Math.PI) * 0.25, barZ - 0.1, 0.14, 0.14, 0.14, 0, 0, 0, pick);
   }
-  // 커플존 아래 벽을 따라 바 테이블 (우드 상판 + 파스텔 앞판) + 스툴 5개
-  softShadow(b, cx, barZ, barW + 0.3, 1.0);
-  b.add("box", "std", PALETTE.peach || "#F6C9A8", cx, 0.5, barZ, barW, 1.0, 0.55, 0, 0, 0, pick);
-  b.add("box", "std", PALETTE.woodWarm, cx, 1.04, barZ + 0.05, barW + 0.2, 0.09, 0.8, 0, 0, 0, pick);
-  for (let i = 0; i < 5; i++) {
-    const sx = SX(x0 + 26 + i * ((x1 - x0 - 52) / 4));
-    barStool(b, sx, barZ + 0.85, [PALETTE.pink, PALETTE.mint, PALETTE.butter, PALETTE.lavender, PALETTE.pink][i], pick);
-    // 바 위 라면 그릇·컵 소품
-    if (i % 2 === 0) { b.add("cyl", "plush", PALETTE.cream, sx, 1.16, barZ + 0.1, 0.32, 0.16, 0.32, 0, 0, 0, pick); b.add("disc", "glow", "#F4B860", sx, 1.25, barZ + 0.1, 0.24, 0.02, 0.24, 0, 0, 0, pick); }
-    else b.add("cyl", "glass", "#BFE6F5", sx, 1.2, barZ + 0.1, 0.16, 0.26, 0.16, 0, 0, 0, pick);
-  }
+  // 커플존 아래 벽을 따라 바 테이블 + 스툴 5개
+  drawFixture(b, "snack_bar", cx, barZ, pick);
   for (const lx of [x0 + 50, (x0 + x1) / 2, x1 - 50]) pendantLamp(b, SX(lx), barZ + 0.1, 2.6);
   // 가운데 높은 원형 테이블 2개 + 스툴
-  for (const [tx, ty] of [[672, 404], [748, 404], [672, 462], [748, 462]]) {
-    const x = SX(tx), z = SZ(ty);
-    softShadow(b, x, z, 1.1, 1.1, 0.02);
-    b.add("cyl", "std", "#B58A68", x, 0.45, z, 0.12, 0.9, 0.12, 0, 0, 0, pick);
-    b.add("disc", "std", "#C9A27E", x, 0.05, z, 0.6, 0.05, 0.6, 0, 0, 0, pick);
-    b.add("disc", "plush", PALETTE.cream, x, 0.93, z, 1.05, 0.08, 1.05, 0, 0, 0, pick);
-    b.add("cyl", "plush", PALETTE.mint, x + 0.12, 1.05, z, 0.18, 0.18, 0.18, 0, 0, 0, pick);
-    barStool(b, x - 0.75, z, PALETTE.butter, pick);
-    barStool(b, x + 0.75, z, PALETTE.lavender, pick);
-  }
+  for (const [tx, ty] of [[672, 404], [748, 404], [672, 462], [748, 462]]) drawFixture(b, "snack_table", SX(tx), SZ(ty), pick);
   // 화분은 통로를 막지 않게 바깥 모서리에만
 }
 
@@ -2995,6 +2911,94 @@ function snackFridgeModel(b, cx, cz, w, d, M, P) {
   b.add("box", G, "#FFF6DC", cx, 1.83, cz + 0.328, 0.9, 0.05, 0.05);
 }
 
+// ── 매점 먹자리 고정 설비 (6차 업그레이드 대상). 같은 규칙: 원점 = 바닥 중심, +Z = 카메라 쪽(남쪽 외벽), -Z = 북쪽(커플존) ──
+/** 라면 진열대 (가로 1.8, 3단). o.alt = 두 번째 진열대 색 */
+function snackShelfModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const colors = o.alt ? ["#F6C9A8", "#F4A7B9", PALETTE.butter] : ["#F4A7B9", PALETTE.butter, PALETTE.mint, "#F6C9A8", PALETTE.lavender];
+  boxAt(b, PALETTE.woodWarm, cx, cz, w, 1.5, 0.55, 0, 0, null, M);
+  const n = Math.max(2, Math.round(w / 0.28));
+  for (let row = 0; row < 3; row++) {
+    const y = 0.32 + row * 0.42;
+    b.add("box", M, PALETTE.cream, cx, y - 0.06, cz + 0.2, w - 0.12, 0.05, 0.3);
+    for (let i = 0; i < n; i++) b.add("box", P, colors[(i + row) % colors.length], cx - w / 2 + 0.18 + i * ((w - 0.36) / Math.max(1, n - 1)), y + 0.08, cz + 0.22, 0.2, 0.24, 0.18);
+  }
+}
+/** 전자레인지: 하부장 위 흰 본체 + 왼쪽 어두운 유리문(안 불빛) + 오른쪽 버튼판 */
+function snackMicrowaveModel(b, cx, cz, w, d, M, P) {
+  const G = M === "std" ? "glow" : M;
+  b.add("box", M, PALETTE.woodWarm, cx, 0.45, cz, 1.6, 0.9, 0.8);
+  b.add("box", M, PALETTE.cream, cx, 0.92, cz, 1.66, 0.05, 0.86);
+  b.add("box", M, PALETTE.white, cx, 1.25, cz, 1.2, 0.62, 0.7);
+  b.add("box", M, "#4A3F55", cx - 0.14, 1.25, cz + 0.36, 0.74, 0.44, 0.02);
+  b.add("box", G, "#FFD98A", cx - 0.14, 1.2, cz + 0.37, 0.5, 0.22, 0.02);
+  b.add("box", M, "#DDE3EA", cx + 0.42, 1.25, cz + 0.36, 0.26, 0.48, 0.02);
+  b.add("box", G, "#9EE6B8", cx + 0.42, 1.42, cz + 0.375, 0.18, 0.07, 0.01);
+  for (let i = 0; i < 3; i++) b.add("disc", M, PALETTE.plum, cx + 0.42, 1.28 - i * 0.1, cz + 0.375, 0.06, 0.01, 0.06, Math.PI / 2);
+}
+/** 정수기: 흰 몸통 + 위에 뒤집힌 파란 물통 + 앞 빨강·파랑 꼭지 + 컵 받침 */
+function snackWaterModel(b, cx, cz, w, d, M, P) {
+  const GL = M === "std" ? "glass" : M;
+  b.add("box", M, PALETTE.white, cx, 0.6, cz, 0.66, 1.2, 0.62);
+  b.add("cyl", GL, "#7EC8F0", cx, 1.55, cz, 0.5, 0.62, 0.5);
+  b.add("ball", GL, "#7EC8F0", cx, 1.86, cz, 0.5, 0.24, 0.5);
+  b.add("box", M, "#C9D6E2", cx, 0.82, cz + 0.3, 0.5, 0.36, 0.04);
+  b.add("cyl", M, "#F28B9B", cx - 0.12, 0.92, cz + 0.34, 0.08, 0.12, 0.08);
+  b.add("cyl", M, "#6FA8DC", cx + 0.12, 0.92, cz + 0.34, 0.08, 0.12, 0.08);
+  b.add("box", M, "#B8C4D0", cx, 0.66, cz + 0.34, 0.5, 0.04, 0.16);
+  b.add("cyl", GL, "#E6F4FB", cx - 0.12, 0.74, cz + 0.34, 0.1, 0.14, 0.1);
+}
+/** 오늘의 메뉴 입간판 (매점 입구 쪽, 판은 서쪽 -X 를 보고 비스듬히 기댐) */
+function snackSignModel(b, cx, cz, w, d, M, P) {
+  b.add("box", M, PALETTE.woodWarm, cx, 0.55, cz, 0.08, 1.1, 0.7, 0, 0, 0.18);
+  b.add("box", M, PALETTE.plum, cx + 0.06, 0.7, cz, 0.04, 0.7, 0.58, 0, 0, 0.18);
+  for (let i = 0; i < 3; i++) b.add("box", M, [PALETTE.pink, PALETTE.butter, PALETTE.mint][i], cx + 0.09, 0.9 - i * 0.16, cz, 0.01, 0.07, 0.36, 0, 0, 0.18);
+}
+/** 쟁반 반납대: 3단 선반에 쟁반 + 위 「반납」 표지판 + 북쪽(-Z) 옆 잔반 통. 판은 서쪽(-X, 손님 쪽)을 본다 */
+function snackReturnModel(b, cx, cz, w, d, M, P) {
+  const G = M === "std" ? "glow" : M;
+  const rz = cz + 0.4;
+  if (M === "std") softShadow(b, cx, rz, 1.0, 1.4);
+  for (const dz of [-0.6, 0.6]) b.add("box", M, PALETTE.woodWarm, cx, 0.75, rz + dz, 0.8, 1.5, 0.08);
+  for (let i = 0; i < 3; i++) {
+    b.add("box", M, PALETTE.cream, cx, 0.2 + i * 0.5, rz, 0.8, 0.05, 1.2);
+    for (let k = 0; k < 2; k++) b.add("box", P, [PALETTE.mint, PALETTE.pink, PALETTE.butter][i], cx + 0.05, 0.27 + i * 0.5 + k * 0.06, rz, 0.62, 0.04, 1.0);
+  }
+  b.add("box", M, PALETTE.plum, cx, 1.72, rz, 0.06, 0.34, 0.9);
+  b.add("box", G, "#FFE6A8", cx - 0.04, 1.72, rz, 0.01, 0.12, 0.6);
+  b.add("cyl", M, "#9ED4B1", cx - 0.1, 0.36, rz - 1.0, 0.5, 0.72, 0.5);
+  b.add("cyl", M, "#6FBF97", cx - 0.1, 0.74, rz - 1.0, 0.54, 0.06, 0.54);
+}
+/** 먹자리 스툴 하나 (바·원형 테이블 공용, 모델 함수 안에서만 쓴다) */
+function loungeStool(b, x, z, seat, M, P) {
+  if (M === "std") softShadow(b, x, z, 0.5, 0.5, 0.02);
+  b.add("cyl", M, "#B58A68", x, 0.3, z, 0.07, 0.6, 0.07);
+  b.add("disc", M, "#C9A27E", x, 0.18, z, 0.34, 0.03, 0.34);
+  b.add("cyl", P, seat, x, 0.66, z, 0.42, 0.13, 0.42);
+}
+/** 벽 바 테이블 (가로 7.5): 북쪽 벽에 붙은 긴 바 + 앞(+Z)에 스툴 5 + 위에 라면 그릇·컵 */
+function snackBarModel(b, cx, cz, w, d, M, P) {
+  const G = M === "std" ? "glow" : M, GL = M === "std" ? "glass" : M;
+  if (M === "std") softShadow(b, cx, cz, w + 0.3, 1.0);
+  b.add("box", M, PALETTE.peach, cx, 0.5, cz, w, 1.0, 0.55);
+  b.add("box", M, PALETTE.woodWarm, cx, 1.04, cz + 0.05, w + 0.2, 0.09, 0.8);
+  for (let i = 0; i < 5; i++) {
+    const sx = cx - w / 2 + 0.875 + i * ((w - 1.75) / 4);
+    loungeStool(b, sx, cz + 0.85, [PALETTE.pink, PALETTE.mint, PALETTE.butter, PALETTE.lavender, PALETTE.pink][i], M, P);
+    if (i % 2 === 0) { b.add("cyl", P, PALETTE.cream, sx, 1.16, cz + 0.1, 0.32, 0.16, 0.32); b.add("disc", G, "#F4B860", sx, 1.25, cz + 0.1, 0.24, 0.02, 0.24); }
+    else b.add("cyl", GL, "#BFE6F5", sx, 1.2, cz + 0.1, 0.16, 0.26, 0.16);
+  }
+}
+/** 높은 원형 테이블 + 양옆 스툴 2 */
+function snackTableModel(b, cx, cz, w, d, M, P) {
+  if (M === "std") softShadow(b, cx, cz, 1.1, 1.1, 0.02);
+  b.add("cyl", M, "#B58A68", cx, 0.45, cz, 0.12, 0.9, 0.12);
+  b.add("disc", M, "#C9A27E", cx, 0.05, cz, 0.6, 0.05, 0.6);
+  b.add("disc", P, PALETTE.cream, cx, 0.93, cz, 1.05, 0.08, 1.05);
+  b.add("cyl", P, PALETTE.mint, cx + 0.12, 1.05, cz, 0.18, 0.18, 0.18);
+  loungeStool(b, cx - 0.75, cz, PALETTE.butter, M, P);
+  loungeStool(b, cx + 0.75, cz, PALETTE.lavender, M, P);
+}
+
 /** 매장 고정 설비 표: 모델 크기(w = 가로, d = 깊이) · 기본 그리기 함수. 미리보기는 dz 만큼 밀어 그린다 */
 const FIXTURE_MODELS = {
   pc_seat: { fn: pcSeatModel, w: 2, d: 1.5, dz: -0.5 },
@@ -3003,6 +3007,13 @@ const FIXTURE_MODELS = {
   snack_cookline: { fn: snackCooklineModel, w: 7.5, d: 1.1 },
   snack_backbench: { fn: snackBackbenchModel, w: 7.75, d: 0.85 },
   snack_fridge: { fn: snackFridgeModel, w: 1.1, d: 0.8 },
+  snack_shelf: { fn: snackShelfModel, w: 1.8, d: 0.55 },
+  snack_microwave: { fn: snackMicrowaveModel, w: 1.66, d: 0.86 },
+  snack_water: { fn: snackWaterModel, w: 0.66, d: 0.62 },
+  snack_sign: { fn: snackSignModel, w: 1, d: 1 },
+  snack_return: { fn: snackReturnModel, w: 1, d: 2.2 },
+  snack_bar: { fn: snackBarModel, w: 7.5, d: 2 },
+  snack_table: { fn: snackTableModel, w: 2.5, d: 1.25 },
 };
 const fixtureFn = (id) => FURNITURE_MODEL_OVERRIDES.get(id) || FURNITURE_MODELS[id] || FIXTURE_MODELS[id].fn;
 /** 매장 고정 설비를 (x, z) 에 그린다 (돌리지 않음) */
@@ -3024,6 +3035,13 @@ export const PREVIEW_FIXTURES = Object.freeze({
   snack_cookline: Object.freeze({ id: "snack_cookline", name: "매점 조리 라인", w: 8, h: 1, desc: "스토브 3구·도마·컵라면이 놓인 긴 작업대" }),
   snack_backbench: Object.freeze({ id: "snack_backbench", name: "매점 뒤 작업대", w: 8, h: 1, desc: "외벽에 붙은 싱크·재료 통·박스 더미" }),
   snack_fridge: Object.freeze({ id: "snack_fridge", name: "매점 유리 냉장고", w: 1, h: 1, desc: "음료가 보이는 유리문 냉장고" }),
+  snack_shelf: Object.freeze({ id: "snack_shelf", name: "먹자리 라면 진열대", w: 2, h: 1, desc: "셀프 코너의 3단 라면 진열대 (2개)" }),
+  snack_microwave: Object.freeze({ id: "snack_microwave", name: "먹자리 전자레인지", w: 2, h: 1, desc: "하부장 위 전자레인지" }),
+  snack_water: Object.freeze({ id: "snack_water", name: "먹자리 정수기", w: 1, h: 1, desc: "물통을 얹은 냉온 정수기" }),
+  snack_sign: Object.freeze({ id: "snack_sign", name: "오늘의 메뉴 입간판", w: 1, h: 1, desc: "먹자리 입구의 기대 세운 메뉴판" }),
+  snack_return: Object.freeze({ id: "snack_return", name: "쟁반 반납대", w: 1, h: 2, desc: "쟁반 꽂는 3단 랙과 잔반 통" }),
+  snack_bar: Object.freeze({ id: "snack_bar", name: "먹자리 벽 바 테이블", w: 8, h: 2, desc: "벽을 따라 긴 바와 스툴 5개" }),
+  snack_table: Object.freeze({ id: "snack_table", name: "먹자리 원형 테이블", w: 3, h: 1, desc: "높은 원형 테이블과 스툴 2개 (4세트)" }),
 });
 let FIXTURE_PREVIEW_OPTS = { tier: 1 };
 export function setFixturePreviewOptions(o) { FIXTURE_PREVIEW_OPTS = { ...(o || {}) }; }
@@ -3880,6 +3898,7 @@ export function createChibiPreview(canvas) {
 
 const FURNITURE_HEIGHT = {
   pc_seat: 1.55, snack_pickup: 1.45, snack_pos: 2.85, snack_cookline: 1.45, snack_backbench: 1.9, snack_fridge: 1.95,
+  snack_shelf: 1.5, snack_microwave: 1.56, snack_water: 2.0, snack_sign: 1.1, snack_return: 1.9, snack_bar: 1.3, snack_table: 1.15,
   bear_rug: 0.25, heart_rug: 0.25, star_rug: 0.25, paw_trail: 0.25, red_carpet: 0.25,
   white_noise: 0.55, induction: 0.85, pro_cooler: 0.88, rest_sofa: 0.95, golden_ladle: 1.0,
   plant_pot: 1.15, air_purifier: 1.15, massage_chair: 1.25, self_ramen: 1.35, charger_station: 1.45,

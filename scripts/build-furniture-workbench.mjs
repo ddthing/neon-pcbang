@@ -52,7 +52,7 @@ export function caseSource(fnSrc, id) {
 const HEIGHT_SRC = renderer.slice(renderer.indexOf("const FURNITURE_HEIGHT = {"), renderer.indexOf("};", renderer.indexOf("const FURNITURE_HEIGHT = {")));
 const heightOf = (id) => Number((HEIGHT_SRC.match(new RegExp(`\\b${id}: ([0-9.]+)`)) || [])[1]) || 1.35;
 const furnSrc = functionSource(renderer, "furnitureModel");
-const HELPERS = ["sofa", "kiosk", "vending", "arcadeCab"];
+const HELPERS = ["sofa", "kiosk", "vending", "arcadeCab", "loungeStool"];
 
 const PC_SEAT_NOTE = `### PC 자리(\`pc_seat\`)만 다른 점 — 꼭 읽기
 
@@ -80,7 +80,25 @@ const KITCHEN_NOTE = `### 매점 주방 설비만 다른 점 — 꼭 읽기
 - 결과는 \`const MODELS = { snack_pickup(...) {...}, snack_pos(...) {...}, snack_cookline(...) {...}, snack_backbench(...) {...}, snack_fridge(...) {...} }\`.
 
 `;
-const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE };
+const LOUNGE_NOTE = `### 매점 먹자리 설비만 다른 점 — 꼭 읽기
+
+- 카탈로그 가구가 아니라 1층 매점 옆 먹자리에 **늘 서 있는 고정 설비 7종**이다. 게임은 돌리지 않고 제자리로 옮겨서만 부른다 (진열대는 2번, 원형 테이블은 4번 부름). 함수 모양은 다른 가구와 같다: \`snack_bar(b, cx, cz, w, d, M, P, K, season)\`. \`w\`·\`d\`는 늘 표의 값.
+- \`snack_shelf\`만 인자가 하나 더 있다: \`snack_shelf(b, cx, cz, w, d, M, P, K, season, o)\`. \`o.alt\`가 참이면 두 번째 진열대라 상품 색 조합을 다르게 한다.
+- **방향**: +Z = 카메라 쪽(남쪽 외벽), -Z = 북쪽(커플존 벽), -X = 서쪽(매점 주방·손님이 들어오는 쪽).
+- **배치**:
+  - 북쪽 벽: 바 테이블.
+  - 가운데 러그 위: 원형 테이블 4개.
+  - 남쪽 외벽에 붙어 한 줄: 진열대 → 진열대 → 전자레인지 → 정수기 (셀프 코너, 앞 = +Z).
+  - 서쪽 입구: 입간판.
+  - 동쪽 벽: 반납대.
+- **표의 가로×깊이 = 손님이 못 지나가는 충돌 상자**와 같다. 그 밖으로 나가면 손님이 설비를 뚫고 걷는다. 셀프 코너는 옆 설비와 0.2~0.4밖에 안 떨어져 있으니 특히 폭을 지킨다.
+- **게임이 따로 그리는 것 (자리 비워 두기)**: 바 테이블 위에 펜던트 조명 3개(높이 2.6, z = cz + 0.1)와 가랜드 전구 줄(높이 2.1~2.35, z = cz - 0.1)이 걸린다 → 바 위 소품은 높이 1.9 이하.
+- 스툴은 바·원형 테이블 함수 안에서 직접 그린다 (공용 도우미 없음). 바 스툴 5개는 \`z = cz + 0.85\`, 원형 테이블 스툴은 \`x = cx ± 0.75\` 자리를 지킨다.
+- 각 설비 \`b.add\` **최대 45개** (바 테이블은 스툴 5개 포함). 계절(\`season\`)은 쓰지 않아도 된다.
+- 결과는 \`const MODELS = { snack_shelf(...) {...}, snack_microwave(...) {...}, snack_water(...) {...}, snack_sign(...) {...}, snack_return(...) {...}, snack_bar(...) {...}, snack_table(...) {...} }\`.
+
+`;
+const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE };
 
 function roundDoc(round) {
   const brief = read("docs/gemini/furniture-brief.md");

@@ -127,10 +127,10 @@ test("Phase C: customer personas cover all 3 archetypes and snack bar props are 
   const renderer = read("public/tycoon-renderer.js");
   // 12-06 배치 정리: 진열대 2개 · 전자레인지 · 정수기는 매점 먹자리 아래 외벽 「셀프 코너」로 한 줄 (충돌 상자 snack_self)
   const lounge = renderer.slice(renderer.indexOf("function snackLounge("), renderer.indexOf("function pendantLamp("));
-  assert.match(lounge, /shelfRack\(b, SX\(664\), wz/);
-  assert.match(lounge, /shelfRack\(b, SX\(696\), wz/);
-  assert.match(lounge, /const mx = SX\(730\)/);
-  assert.match(lounge, /const wx = SX\(766\)/);
+  assert.match(lounge, /drawFixture\(b, "snack_shelf", SX\(664\), wz/);
+  assert.match(lounge, /drawFixture\(b, "snack_shelf", SX\(696\), wz/);
+  assert.match(lounge, /drawFixture\(b, "snack_microwave", SX\(730\), wz/);
+  assert.match(lounge, /drawFixture\(b, "snack_water", SX\(766\), wz/);
 });
 
 test("Phase C: 3 crisis events (absent_staff, patch_rush, blackout + fusebox physical recovery)", () => {

@@ -34,6 +34,13 @@ export const TARGET_IDS = [
   "snack_cookline",
   "snack_backbench",
   "snack_fridge",
+  "snack_shelf",
+  "snack_microwave",
+  "snack_water",
+  "snack_sign",
+  "snack_return",
+  "snack_bar",
+  "snack_table",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -42,6 +49,7 @@ export const ROUNDS = [
   { no: 3, title: "설비", ids: ["induction", "golden_ladle", "pro_cooler", "self_ramen", "sound_panel", "partition", "partition2", "white_noise", "air_purifier"] },
   { no: 4, title: "PC 자리", ids: ["pc_seat"] },
   { no: 5, title: "매점 주방", ids: ["snack_pickup", "snack_pos", "snack_cookline", "snack_backbench", "snack_fridge"] },
+  { no: 6, title: "매점 먹자리", ids: ["snack_shelf", "snack_microwave", "snack_water", "snack_sign", "snack_return", "snack_bar", "snack_table"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
@@ -52,4 +60,11 @@ export const FIXTURES = {
   snack_cookline: { name: "매점 조리 라인 (스토브 3구·도마·컵라면)", size: "7.5×1.1", height: 1.4, desc: "사장님이 요리하는 긴 작업대", fn: "snackCooklineModel" },
   snack_backbench: { name: "매점 뒤 작업대 (싱크·재료 통·박스·접시)", size: "7.75×0.85", height: 1.85, desc: "외벽에 붙은 준비대", fn: "snackBackbenchModel" },
   snack_fridge: { name: "매점 유리 냉장고", size: "1.1×0.8", height: 1.9, desc: "음료가 보이는 유리문 냉장고", fn: "snackFridgeModel" },
+  snack_shelf: { name: "먹자리 라면 진열대 (3단, 2개 놓임)", size: "1.8×0.55", height: 1.5, desc: "셀프 코너 컵라면·과자 진열대. 두 번째는 o.alt 색", fn: "snackShelfModel" },
+  snack_microwave: { name: "먹자리 전자레인지 (하부장 포함)", size: "1.66×0.86", height: 1.56, desc: "셀프 코너 전자레인지", fn: "snackMicrowaveModel" },
+  snack_water: { name: "먹자리 정수기", size: "0.66×0.62", height: 2.0, desc: "물통을 얹은 냉온 정수기 + 컵", fn: "snackWaterModel" },
+  snack_sign: { name: "오늘의 메뉴 입간판", size: "1×1", height: 1.1, desc: "먹자리 입구에 기대 세운 메뉴판. 판은 서쪽(-X)", fn: "snackSignModel" },
+  snack_return: { name: "쟁반 반납대 + 잔반 통", size: "1×2.2", height: 1.9, desc: "쟁반 꽂는 3단 랙(+Z 쪽)과 잔반 통(-Z 쪽). 판은 서쪽(-X)", fn: "snackReturnModel" },
+  snack_bar: { name: "먹자리 벽 바 테이블 + 스툴 5", size: "7.5×2", height: 1.3, desc: "북쪽 벽에 붙은 긴 바. 스툴은 앞(+Z)", fn: "snackBarModel" },
+  snack_table: { name: "먹자리 높은 원형 테이블 + 스툴 2", size: "2.5×1.25", height: 1.15, desc: "가운데 러그 위 4세트", fn: "snackTableModel" },
 };
