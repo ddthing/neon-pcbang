@@ -203,7 +203,8 @@ test("3D renderer: supports body patterns, enlarged facial expressions, and 2D c
   // 몸 무늬는 몸통 표면 텍스처(UV 에 감김) — 몸 앞에 따로 떠 있는 패치 도형이 아니다
   assert.match(src, /export function drawBodyPattern\(ctx, w, h, pat/);
   for (let p = 0; p < 6; p++) assert.ok(src.includes(`body${p}: createBodyPatternTexture(${p})`), `pattern ${p} texture`);
-  assert.match(src, /b\.add\("body", `body_p\$\{pat\}`/);
+  assert.match(src, /bodyMat: `body_p\$\{pat\}`/);
+  assert.match(src, /b\.add\("body", c\.bodyMat/);
   assert.ok(!src.includes("function bodyPatternParts("), "no floating pattern patches");
   // 손발: 평평한 바닥 발 · 벙어리장갑 손 + 박음선 텍스처 (그냥 구 X)
   assert.match(src, /b\.add\("foot", "paw"/);
@@ -284,4 +285,15 @@ test("조명: 시간대 색보정 표 + 구역 빛 웅덩이 (PC 찬 빛 · 매�
   assert.match(src, /uniform vec4 uZoneLight\[ZL_MAX\]/);
   assert.match(src, /\.\.\.NDS_SHARED_UNIFORMS/);
   assert.ok(!/EffectComposer|WebGLRenderTarget/.test(src), "색보정은 셰이더 안에서 (모바일 추가 패스 없음)");
+});
+
+test("3D renderer: character body parts go through CHARACTER_MODELS slots (Gemini redesign hooks)", async () => {
+  const { CHARACTER_MODELS } = await import("../public/tycoon-character-models.mjs");
+  assert.equal(typeof CHARACTER_MODELS, "object");
+  for (const id of Object.keys(CHARACTER_MODELS)) assert.match(id, /^(char_(torso|feet|arm)|ear_\w+|tail_\w+)$/, `known slot ${id}`);
+  assert.match(src, /\(CHARACTER_MODELS\.char_torso \|\| defaultTorso\)\(b, \{/);
+  assert.match(src, /\(CHARACTER_MODELS\.char_feet \|\| defaultFeet\)\(b, \{/);
+  assert.match(src, /const \{ hx, hy, hz \} = \(CHARACTER_MODELS\.char_arm \|\| defaultArm\)\(b, \{/);
+  assert.match(src, /CHARACTER_MODELS\[`tail_\$\{look\.species\}`\]/);
+  assert.match(src, /CHARACTER_MODELS\[`ear_\$\{look\.species\}`\]/);
 });

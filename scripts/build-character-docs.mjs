@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// 캐릭터 리디자인 제미나이 의뢰서 생성: docs/gemini/character-round-<n>.md
+// 지금 코드(렌더러의 기본 부위 함수)를 그대로 붙여 넣는다. 사용: node scripts/build-character-docs.mjs
+import { readFileSync, writeFileSync } from "node:fs";
+import { SPECIES_BODY } from "../public/tycoon-renderer.js";
+import { AVATAR_WARDROBE } from "../public/tycoon-wardrobe.mjs";
+
+const root = new URL("../", import.meta.url);
+const read = (p) => readFileSync(new URL(p, root), "utf8");
+const renderer = read("public/tycoon-renderer.js");
+function fnSource(name) {
+  const m = renderer.match(new RegExp(`^function ${name}\\(`, "m"));
+  if (!m) throw new Error(`no function ${name}`);
+  let i = renderer.indexOf("{", m.index), depth = 0;
+  for (let j = i; j < renderer.length; j++) {
+    if (renderer[j] === "{") depth++;
+    else if (renderer[j] === "}" && --depth === 0) return renderer.slice(m.index, j + 1);
+  }
+  throw new Error(`unclosed ${name}`);
+}
+const palette = (() => {
+  const a = renderer.indexOf("export const PALETTE = {"), e = renderer.indexOf("};", a);
+  return renderer.slice(a, e + 2);
+})();
+const SPECIES = AVATAR_WARDROBE.skins.map((s) => s.species);
+const speciesRows = AVATAR_WARDROBE.skins.map((s) => {
+  const b = SPECIES_BODY[s.species];
+  return `| \`${s.species}\` | ${s.name} | ${s.base} | ${b.sx} × ${b.sy} × ${b.sz} | ${b.armX} | ${b.footX} | ${b.tailZ} |`;
+}).join("\n");
+
+const COMMON = `# 제미나이 의뢰 — 캐릭터 리디자인
+
+너는 이 게임(길모퉁이 PC방 타이쿤, Three.js 로우폴리 3D 아이소메트릭)의 3D 아트 담당이다. 지금까지 가구 1~14차와 동네 건물 15~16차를 그렸고 전부 게임에 들어갔다. 이번엔 **손님·사장님 캐릭터**를 다시 그린다.
+
+## 이 게임 캐릭터 규칙 (STYLE_GUIDE.md 요약 — 어기면 다시 그린다)
+
+- **봉제인형(Plushie) 로우폴리 + 1.5~2등신 SD**: 큰 만두형 머리 + 작은 배 모양 몸통 + 짧은 콩알 팔다리.
+- **머리·몸통 메시는 공유**: 머리(\`head\`)와 몸통(\`body\`) 도형은 모든 종이 같이 쓴다. 새 모양을 만들지 말고, 크기·비율을 조금 바꾸거나 그 위에 부품을 덧붙인다. 머리와 얼굴(표정 텍스처)은 이번에 건드리지 않는다.
+- **순흑·형광·금속 광택 금지**. 색은 파스텔 + 차분한 그림자색. 진한 선은 \`#5A4F6B\` 정도까지.
+- **게임 화면에서 캐릭터는 키 40~60픽셀**이다. 0.08보다 작은 부품은 화면에 안 보이고 성능만 먹는다. **작게 봐도 알아보이게, 특징은 과장해서 크게.**
+
+## 성능 예산 (중요)
+
+- 지금 손님 한 명이 부품 37개·삼각형 약 4,500개다. 손님이 30~40명이면 매장 전체만큼 무겁다. **이번 리디자인은 품질을 올리면서 부품 수를 줄이는 게 목표**다.
+- 부품 하나가 삼각형 약 140개(공·캡슐). 아래 차수마다 **부위별 부품 상한**이 있다. 넘기지 않는다.
+- 같은 모양을 여러 번 겹쳐 그라데이션을 내지 않는다. 한 부품으로 크게.
+
+## 좌표·함수 모양
+
+- 캐릭터 원점 = 두 발 사이 바닥(y = 0). **앞 = +Z**, 오른쪽 = +X(캐릭터 기준 왼손은 -X). 렌더러가 캐릭터 위치·방향·크기·걷기 출렁임을 이미 곱해 준다 — 너는 캐릭터 자기 좌표로만 그린다.
+- 대략의 높이: 발바닥 0, 몸통 가운데 \`bodyY\`(서 있을 때 0.42, 앉을 때 0.44), 머리 가운데 약 1.06(지름 약 0.62 × 종별 배율), 정수리 약 1.4.
+- \`b.add(geo, mat, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null)\` — 가구 때와 같다. 회전 순서 YXZ. 크기 1 = 도형 기본 크기(공 지름 1, 상자 한 변 1, 캡슐 지름 0.64·길이 1.08).
+- 쓸 수 있는 도형 \`geo\`: \`box\` \`cyl\` \`cone\` \`ball\` \`pill\` \`dome\` \`disc\` \`ring\` \`band\`(반 고리) \`arch\` \`star\` \`heart\` \`earCat\`(둥근 삼각 귀) \`tailCurve\`(휘어진 꼬리) \`foot\`(봉제 발) \`hand\`(벙어리장갑 손) \`sole\`(발바닥 원) \`body\`(공유 몸통).
+- 재질 \`mat\`: \`"plush"\`(기본 매트 천), \`"paw"\`(손발 박음선 텍스처), \`"paw_pad"\`(젤리 발바닥 무늬, \`sole\`에만), 몸통은 \`c.bodyMat\`(털 무늬 텍스처). \`"glow"\` 쓰지 않는다.
+- 함수 모양: \`이름(b, c, K)\`. \`c\` = 부위마다 넘겨주는 값(아래 표), \`K.PALETTE\` = 게임 공용 색.
+- 결과는 \`const MODELS = { 이름(b, c, K) {...}, ... };\` 하나로 준다. 설명 주석은 한국어로 짧게.
+
+\`\`\`js
+${palette}
+\`\`\`
+
+## 종 11가지 (털색·몸 비율)
+
+| species | 이름 | 털 기본색 | 몸 배율 sx × sy × sz | 팔 x | 발 x | 꼬리 z |
+|---|---|---|---|---|---|---|
+${speciesRows}
+
+- \`c.look.fur\` = 실제 털색(위 기본색 또는 개인 색), \`c.look.outfit\` = 옷 몸판 색, \`c.look.species\` = 종. \`c.sb\` = 위 표의 종별 배율 묶음 \`{ sx, sy, sz, armX, footX, tailZ }\`.
+- 여우는 내부 키가 \`tiger\`다(예전 이름). 사람(\`human\`)은 게임에서 손님으로 나오면 동물로 바뀌어 거의 안 보인다 — 귀·꼬리 없음.
+`;
+
+const R17 = `${COMMON}
+---
+
+## 17차 「캐릭터 몸 — 몸통·팔·손·발」 (3개 함수)
+
+모든 종이 같이 쓰는 몸 뼈대다. 종별 차이는 \`c.sb\` 배율과 \`c.look\` 색으로만 낸다.
+
+| id | 부위 | \`c\` 로 받는 값 | 부품 상한 |
+|---|---|---|---|
+| \`char_torso\` | 몸통(털) | \`look, sb, bodyY, bodyMat, pick, sitting, walking, t\` | **3개** |
+| \`char_feet\` | 두 발 | \`look, sb, pawCol(발 색), sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad\` | **4개** (두 발 합쳐서) |
+| \`char_arm\` | 한쪽 소매 + 손 (좌우 한 번씩 불림) | \`look, sb, side(-1 왼·+1 오른), sw(앞뒤 흔들기 각), az, tilt, sx·sy(어깨 위치), sitting, walking\` | **3개** (한쪽) |
+
+- **몸통 \`char_torso\`**: 공유 \`body\` 도형 + \`c.bodyMat\` 재질을 그대로 쓴다(털 무늬 텍스처가 여기에 감긴다). 그 위에 배 털 패치·작은 엉덩이 같은 걸 덧붙여도 좋다. 옷은 다른 부위(다음 차수)가 그 위에 입힌다 — 몸통 크기(지금 \`0.56·0.62·0.56 × sb\`)를 크게 바꾸면 옷이 뜨거나 파묻힌다. **±8% 안**에서만.
+- **발 \`char_feet\`**: 걷기 값(\`stepZ\` 앞뒤, \`stepYL/R\` 들림, \`toeTilt\` 발끝 기울기)을 그대로 써서 **걸을 때 움직이게**. 앉으면(\`sitting\`) 발을 앞으로 뻗어 발바닥이 보이게(\`hasPawPad\`면 젤리 발바닥 \`sole\` + \`"paw_pad"\`). 지금보다 **조금 크고 통통하게** — 작은 화면에서 발이 점처럼 보인다.
+- **팔 \`char_arm\`**: 소매(\`c.look.outfit\` 색) + 손(\`c.look.fur\` 색, \`"paw"\`). 어깨 \`(sx, sy, az)\`에서 \`tilt\`(옆 벌림)·\`sw\`(앞뒤 흔들기)를 그대로 써서 움직이게. 손은 소매 끝에 붙는다. **함수 끝에서 손에 물건을 쥘 자리 \`{ hx, hy, hz }\`를 return** 한다(마이크·텀블러가 여기에 붙는다). 손을 지금보다 **조금 크게** — 손짓이 보이게.
+- 앉은 자세·걷는 자세·서 있는 자세 모두 자연스러워야 한다(옷 소매가 몸통을 뚫거나 발이 바닥 밑으로 내려가지 않게).
+
+### 지금 코드 (참고 — 이걸 더 좋게 다시 짠다)
+
+\`\`\`js
+${fnSource("defaultTorso")}
+
+${fnSource("defaultFeet")}
+
+${fnSource("defaultArm")}
+\`\`\`
+
+결과: \`const MODELS = { char_torso(b, c, K) {...}, char_feet(b, c, K) {...}, char_arm(b, c, K) {...} };\`
+`;
+
+const earSpecies = SPECIES.filter((s) => s !== "human");
+const R18 = `${COMMON}
+---
+
+## 18차 「종별 귀·꼬리」 (${earSpecies.length * 2}개 함수)
+
+멀리서 봐도 **귀와 꼬리만으로 종을 알아보게** 하는 게 목표다. 실루엣을 과장해서 크고 또렷하게.
+
+| id | 부위 | \`c\` 로 받는 값 | 부품 상한 |
+|---|---|---|---|
+| \`ear_<종>\` | 귀 (머리 좌표: 머리 가운데 약 (0, 1.06, 0), 정수리 약 1.4) | \`look, f(털색), inner(귀 안쪽 색)\` | **4개** |
+| \`tail_<종>\` | 꼬리 (엉덩이 뒤 \`z = c.tz\`) | \`look, sb, bodyY, f, tz, tailWag(좌우 흔들기 각)\` | **3개** |
+
+- 대상 종: ${earSpecies.map((s) => `\`${s}\``).join(" ")} → \`ear_bear\`·\`tail_bear\` … 처럼 종마다 하나씩.
+- 귀는 머리를 따라 움직이므로 머리 기준 고정 좌표로 그린다(흔들기는 렌더러가 해 준다). 꼬리는 \`tailWag\`를 회전에 넣어 **흔들리게**.
+- 종별 대표 특징: 토끼 = 길게 선 귀, 고양이 = 둥근 삼각 귀 + 긴 휜 꼬리, 여우(\`tiger\`) = 크고 뾰족한 귀 + 굵은 복슬 꼬리 + 흰 끝, 곰 = 동그란 귀 + 짧은 꼬리, 쥐 = 큰 원형 귀 + 가는 분홍 꼬리, 기린 = 작은 귀 + 뿔 2개 + 끝이 술 달린 꼬리, 강아지 = 처진 귀 + 위로 말린 꼬리, 다람쥐 = 뾰족 귀 + 몸만 한 꼬리, 펭귄 = 귀 없음 + 작은 꽁지, 돌고래 = 머리 위 등지느러미 + 꼬리지느러미.
+- 머리 둘레(반지름 약 0.31~0.36) 속으로 귀 뿌리가 살짝 묻히게 — 떠 보이지 않게.
+
+### 지금 코드 (참고 — 이걸 더 좋게 다시 짠다. 종마다 함수 하나로 나눈다)
+
+지금은 \`switch\`로 묶여 있다. \`EAR_INNER[종]\`은 새 함수에선 \`c.inner\`, \`look.fur\`는 \`c.f\`, \`sb.tailZ\`는 \`c.tz\`.
+
+\`\`\`js
+${fnSource("earParts")}
+
+${fnSource("tailParts")}
+\`\`\`
+
+결과: \`const MODELS = { ear_cat(b, c, K) {...}, tail_cat(b, c, K) {...}, ... };\` (${earSpecies.length * 2}개)
+`;
+
+writeFileSync(new URL("docs/gemini/character-round-17.md", root), R17);
+writeFileSync(new URL("docs/gemini/character-round-18.md", root), R18);
+console.log("docs/gemini/character-round-17.md, character-round-18.md");
