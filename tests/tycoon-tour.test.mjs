@@ -27,3 +27,8 @@ test("차분한 UI: 맥박·반복 애니메이션 없음, 흔들림 줄이기�
   assert.match(block, /html\.tv2-reduce-fx \.tv2-tour-tip \{ transition: none; \}/);
   assert.match(ui, /if \(!to \|\| !from \|\| reduce\(\)\) \{ hole = to; paint\(to\); return; \}/);
 });
+
+test("화면 안내 중 키 입력이 게임 단축키(Esc=설정, 방향키=이동)로 새지 않는다", () => {
+  assert.match(ui, /tourEl\.addEventListener\("keydown", \(e\) => \{\s*e\.stopPropagation\(\);/);
+  assert.match(ui, /if \(tourEl\) \{ pressedKeys\.clear\(\); return; \}/);
+});

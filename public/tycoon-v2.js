@@ -1473,6 +1473,7 @@ function initTycoonV2() {
     prev.addEventListener("click", () => { if (cur > 0) go(cur - 1); });
     skip.addEventListener("click", end);
     tourEl.addEventListener("keydown", (e) => {
+      e.stopPropagation(); // Esc가 설정 창을, 방향키가 사장님 이동을 함께 여는 일이 없게
       if (e.key === "Escape") { e.preventDefault(); end(); }
       else if (e.key === "ArrowRight") { e.preventDefault(); next.click(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); prev.click(); }
@@ -8429,6 +8430,7 @@ function initTycoonV2() {
   window.addEventListener("keydown", (e) => {
     // 오락기 게임 창이 열려 있으면 키 입력은 게임 몫 (Space·방향키가 사장님 이동·상호작용으로 새지 않게, ESC 는 창이 닫는다)
     if (arcadeGameOpen()) { pressedKeys.clear(); return; }
+    if (tourEl) { pressedKeys.clear(); return; } // 화면 안내 중엔 게임 단축키를 쉰다
     if (e.key === "Escape") {
       if (ledgerOpen) { e.preventDefault(); if (!e.repeat) dismissLedger(); return; }
       if (cookSession && !cookSession.done) { e.preventDefault(); closeCookingMinigame(); return; }
