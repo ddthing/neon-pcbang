@@ -3998,9 +3998,12 @@ function initTycoonV2() {
     if (!title || !body || !activeTab) return;
     if (activeTab !== "wardrobe" && activeTab !== "profile") idleChibi?.stop();
     body.replaceChildren();
+    // 제목줄 오른쪽 도구 칸 (가게 탭의 배치 모드·돋보기). 탭마다 새로 채운다
+    const sheetTools = document.getElementById("tv2-sheet-tools");
+    sheetTools?.replaceChildren();
 
     if (activeTab === "build") {
-      title.textContent = "구역 확장 · 가구 배치 · PC 업그레이드";
+      title.textContent = "가게 꾸리기";
       const zHead = document.createElement("h3");
       zHead.className = "tv2-section-title";
       zHead.textContent = `매장 구역 확장 · 좌석 증설 (최대 ${TOTAL_SEAT_SLOTS}석)`;
@@ -4165,7 +4168,7 @@ function initTycoonV2() {
         for (const x of order) fGrid.append(x.el);
         for (const x of furnCards) { x.el.hidden = !shown.has(x); if (!shown.has(x)) fGrid.append(x.el); }
         buildOther.hidden = Boolean(q);
-        sheetChips.hidden = Boolean(q); // 검색은 분류와 상관없이 전체에서 찾는다
+        // 검색은 분류와 상관없이 전체에서 찾는다 (분류 탭 줄은 검색칸으로 바뀐다)
         fHead.hidden = fGrid.hidden = !q && (shopCategory === "zone" || shopCategory === "finish");
         fHead.textContent = q ? `가구 검색 결과 ${shown.size}개` : fHeadText;
         fEmpty.hidden = !q || shown.size > 0;
@@ -4316,21 +4319,25 @@ function initTycoonV2() {
         }
       }
 
-      const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), upstairs());
+      // 배치 모드(놓인 가구를 여러 개 옮기기·돌리기·넣기) 들어가기 + 돋보기는 제목줄 오른쪽 도구 칸으로 (사용자 12-08
+      // 「꾸미기 버튼이 꼭 있어야 해?」: 한 줄을 통째로 쓰고 아래 독의 「꾸미기」(옷장)와 이름이 같았다)
+      const decoBtn = mkBtn("옮기기", "is-mint tv2-mode-btn", () => enterBuildMode(), upstairs());
       decoBtn.dataset.guide = "decor";
+      decoBtn.setAttribute("aria-label", "가구 옮기기 모드: 매장에 놓인 가구를 여러 개 옮기고 돌리기");
+      decoBtn.title = "매장에 놓인 가구를 옮기고 돌려요";
+      setIconLabel(decoBtn, "build", "옮기기");
       const adEntryBtn = mkBtn("광고 보고 혜택", "", () => { activeTab = null; openSheet("ads"); });
-      setIconLabel(decoBtn, "build", "꾸미기");
       setIconLabel(adEntryBtn, "gift", "광고 보고 혜택");
       const topBuildRow = document.createElement("div");
       topBuildRow.className = "tv2-build-top"; // 필터 칩이 아니라 실행 버튼 — 칩 줄과 모양을 구분한다
-      topBuildRow.append(decoBtn);
       if (ADS_ENABLED) topBuildRow.append(adEntryBtn); // 광고 심사 승인 전엔 숨김
       const catCounts = { zone: ZONES.length, finish: FLOOR_STYLES.length + WALL_STYLES.length + LIGHT_STYLES.length };
       for (const x of furnCards) { const c = furnitureCategory(x.def); catCounts[c] = (catCounts[c] || 0) + 1; }
       const sheetChips = shopCategoryTabs(catCounts, renderSheet);
-      // 돋보기는 꾸미기 버튼 줄 오른쪽 끝 (칩 줄에 두면 폰 360px에서 두 줄로 밀린다). 열면 꾸미기 버튼 자리에 검색칸
-      itemSearchBox("furn", filterFurn, "가구 이름·초성(ㅅㅍ)·용도", topBuildRow);
-      body.append(topBuildRow, sheetChips, buildOther);
+      // 돋보기 단추는 제목줄 도구 칸에, 검색칸은 분류 탭 줄 자리에 열린다
+      const furnSearch = itemSearchBox("furn", filterFurn, "가구 이름·초성(ㅅㅍ)·용도", sheetChips);
+      sheetTools?.append(furnSearch.toggle, decoBtn);
+      body.append(...(ADS_ENABLED ? [topBuildRow] : []), sheetChips, buildOther);
       if (shopCategory === "zone") {
         buildOther.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
         renderNoisePanel(buildOther);

@@ -4207,3 +4207,10 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 .tv2-shop-cats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: visible; padding-top: 6px; min-height: 46px; }
 .tv2-shop-cats .tv2-btn { position: relative; padding: 6px 2px; overflow: visible; }
 .tv2-shop-cats .tv2-cat-count { position: absolute; top: -6px; right: -2px; min-width: 17px; padding: 0 4px; line-height: 15px; font-size: 9.5px; border: 1.5px solid #fffdf9; }
+/* 제목줄 도구 칸 (가게 탭: 돋보기 · 배치 모드) */
+.tv2-sheet-tools { display: contents; }
+.tv2-sheet-tools .tv2-search-toggle { width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
+.tv2-sheet-tools .tv2-mode-btn { min-height: 44px; padding: 0 12px; white-space: nowrap; gap: 5px; }
+.tv2-sheet-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 검색 중엔 분류 탭 줄이 검색칸 하나가 된다 */
+.tv2-shop-cats.is-searching { display: flex; }
