@@ -3859,3 +3859,7 @@ a.tv2-legal-link { text-decoration: none; justify-content: center; }
 /* 개업 카드(첫 화면) 맨 아래 약관 링크 — 설정 버튼이 가려지는 첫 화면에서도 한 번에 닿게 */
 .tv2-ob-legal { display: flex; justify-content: center; align-items: center; gap: 2px; margin: 4px 0 0; color: var(--ink-muted); font-size: 11px; }
 .tv2-ob-legal a.tv2-link-btn { display: inline-flex; align-items: center; min-height: 28px; }
+
+/* 가게 이름 바꾸기 (사장님 정보 카드 아래, 누를 때만 열림) */
+.tv2-rename-box { display: grid; gap: 8px; margin-top: 10px; }
+.tv2-rename-box .tv2-row { justify-content: flex-end; }

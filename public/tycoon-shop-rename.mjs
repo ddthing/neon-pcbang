@@ -1,0 +1,60 @@
+// 가게 이름 바꾸기 (축 14-7 이름변경권, 2026-12-08 사용자 확정: 가게 이름만 유료, e스포츠 이름은 계속 무료)
+// 능력치·수익에 영향 없는 편의 소모품 = 남는 G를 흡수하는 골드 싱크.
+// 첫 변경은 무료, 두 번째부터 유료. 횟수는 계정(meta)에 남아 자발적 폐업 뒤에도 이어진다.
+import { recordOutsideCash } from "./tycoon-economy.mjs";
+
+export const SHOP_RENAME = Object.freeze({
+  // 가격: 보통 플레이 시뮬(sim-balance long-mid 60일, 시드 7·11) 중반(20~40일차) 보유 골드 650~1,550G,
+  // 하루 순이익 수백 G, 꾸미기 파츠 320~1,180G 사이 → 중반 하루치 벌이 정도인 500G.
+  cost: 500,
+  maxLen: 14,
+});
+
+/** 개업 카드와 같은 글자 규칙 (한글·영문·숫자·공백·_·-·!·가운뎃점) */
+export const SHOP_NAME_RE = /^[\p{L}\p{N} _·\-!]*$/u;
+
+/** 지금까지 바꾼 횟수 */
+export function shopRenameCount(state) {
+  const n = Number(state?.meta?.shopRenames);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/** 다음 변경 가격 (첫 변경은 0) */
+export function shopRenameCost(state) {
+  return shopRenameCount(state) === 0 ? 0 : SHOP_RENAME.cost;
+}
+
+/** 이름 검사: { ok, name } 또는 { ok: false, reason: empty|chars|long|same } */
+export function checkShopName(raw, current = "") {
+  const value = String(raw ?? "");
+  const name = value.trim().replace(/\s+/g, " ");
+  if (!name) return { ok: false, reason: "empty" };
+  if (!SHOP_NAME_RE.test(value)) return { ok: false, reason: "chars" };
+  if (name.length > SHOP_RENAME.maxLen) return { ok: false, reason: "long" };
+  if (name === String(current || "").trim()) return { ok: false, reason: "same" };
+  return { ok: true, name };
+}
+
+export const SHOP_RENAME_ERROR_TEXT = Object.freeze({
+  empty: "새 가게 이름을 적어 주세요",
+  chars: "<, >, @ 같은 특수문자는 쓸 수 없어요",
+  long: `${SHOP_RENAME.maxLen}자까지 쓸 수 있어요`,
+  same: "지금 이름과 같아요",
+  gold: "골드가 모자라요",
+});
+
+/** 가게 이름 바꾸기. 성공하면 { ok, name, cost } */
+export function renameShop(state, raw) {
+  const c = checkShopName(raw, state?.shopName);
+  if (!c.ok) return c;
+  const cost = shopRenameCost(state);
+  if ((state.gold || 0) < cost) return { ok: false, reason: "gold", cost };
+  if (cost > 0) {
+    state.gold -= cost;
+    recordOutsideCash(state, "가게 이름 변경", -cost);
+  }
+  if (!state.meta) state.meta = {};
+  state.meta.shopRenames = shopRenameCount(state) + 1;
+  state.shopName = c.name;
+  return { ok: true, name: c.name, cost };
+}

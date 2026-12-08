@@ -4,6 +4,7 @@ import {
   PART_SLOT_LABEL, partPrice, partsForSpecies, hiddenSpeciesPartCount, ownsPart, equippedParts, withPart, equipCosmeticPart, unequipCosmeticPart, buyCosmeticPart,
   ACCESSORY_PART_SLOT, partTab, clearPartsInSlot, wardrobeWithoutConflict, resolveWardrobeConflicts,
 } from "./tycoon-cosmetic-shop.mjs";
+import { SHOP_RENAME, SHOP_RENAME_ERROR_TEXT, shopRenameCost, renameShop } from "./tycoon-shop-rename.mjs";
 import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
@@ -3151,8 +3152,12 @@ function initTycoonV2() {
     else if (!e.shiftKey && (cur === last || !inside)) { e.preventDefault(); first.focus(); }
   }
 
+  // 가게 이름 바꾸기 입력 칸 상태 (closeSheet 에서 닫으므로 여기서 선언)
+  let shopRenameOpen = false;
+  let shopRenameDraft = null; // 입력 중인 글자 (시트를 다시 그려도 유지, 처음 열 때만 초점)
   function closeSheet() {
     idleChibi?.stop();
+    shopRenameOpen = false; shopRenameDraft = null;
     subtabPillPrev = null;
     const opener = sheetOpener;
     sheetOpener = null;
@@ -6945,6 +6950,42 @@ function initTycoonV2() {
   }
 
   // ── 사장님 프로필 · 영구 특성 ──
+  // 가게 이름 바꾸기 (축 14-7): 평소엔 버튼 하나, 눌러야 입력 칸이 열린다. 첫 변경 무료, 그다음부터 유료
+  function shopRenameBox() {
+    const box = mk("div", "tv2-item-card tv2-rename-box");
+    const cost = shopRenameCost(state);
+    const input = document.createElement("input");
+    input.className = "tv2-input";
+    input.type = "text";
+    input.maxLength = SHOP_RENAME.maxLen;
+    const firstOpen = shopRenameDraft === null;
+    input.value = firstOpen ? (state.shopName || "") : shopRenameDraft;
+    shopRenameDraft = input.value;
+    input.addEventListener("input", () => { shopRenameDraft = input.value; });
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", "새 가게 이름");
+    const note = mk("p", "tv2-pl-note", cost === 0
+      ? `첫 변경은 무료예요. 두 번째부터는 바꿀 때마다 ${fmtG(SHOP_RENAME.cost)}씩 들어요 · ${SHOP_RENAME.maxLen}자까지`
+      : `변경 비용 ${fmtG(cost)} · 보유 ${fmtG(state.gold)} · ${SHOP_RENAME.maxLen}자까지 · 간판과 랭킹에 바로 반영돼요`);
+    const submit = () => {
+      const r = renameShop(state, input.value);
+      if (!r.ok) { spawnToast(SHOP_RENAME_ERROR_TEXT[r.reason] || "바꿀 수 없어요", "warn"); return; }
+      shopRenameOpen = false; shopRenameDraft = null;
+      if (r.cost > 0) playChime("coin");
+      spawnToast(`새 간판을 달았어요: ${r.name}${r.cost > 0 ? ` (-${fmtG(r.cost)})` : ""}`, "store");
+      persistLocalSave(state); renderHud(); renderSheet(); syncCloud("save");
+    };
+    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
+    const row = mk("div", "tv2-row");
+    row.append(
+      mkBtn("취소", "", () => { shopRenameOpen = false; shopRenameDraft = null; renderSheet(); }),
+      mkBtn(cost === 0 ? "무료로 바꾸기" : `${fmtG(cost)}로 바꾸기`, "is-mint", submit, (state.gold || 0) < cost),
+    );
+    box.append(input, note, row);
+    if (firstOpen) setTimeout(() => { input.focus(); input.select(); }, 0);
+    return box;
+  }
+
   function renderProfileTab(title, body) {
     setIconLabel(title, "owner", "사장님 정보 · 영구 특성", 1);
     const m = state.meta;
@@ -7002,11 +7043,18 @@ function initTycoonV2() {
     titleBtn.className = "tv2-btn";
     titleBtn.textContent = `칭호 (${unlockedTitles.size}개)`;
     titleBtn.addEventListener("click", () => { dressroomCat = "title"; openSheet("wardrobe"); });
-    actions.append(dressBtn, titleBtn);
+    const renameBtn = document.createElement("button");
+    renameBtn.type = "button";
+    renameBtn.className = "tv2-btn";
+    renameBtn.setAttribute("aria-expanded", String(shopRenameOpen));
+    setIconLabel(renameBtn, "store", "가게 이름 바꾸기");
+    renameBtn.addEventListener("click", () => { shopRenameOpen = !shopRenameOpen; shopRenameDraft = null; renderSheet(); });
+    actions.append(dressBtn, titleBtn, renameBtn);
 
     info.append(names, stats, actions);
     card.append(stage, info);
     body.append(card);
+    if (shopRenameOpen) body.append(shopRenameBox());
     startIdleChibi(pCvs, () => [state.avatar, { role: "boss", catBoss: false, dir: "down", pose: "idle", framing: "full" }], 92, 112);
 
     const pHead = document.createElement("h3");
