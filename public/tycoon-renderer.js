@@ -1591,7 +1591,8 @@ function createOutfitDressGeometry(seg = 12) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const h = (y + 0.34) / 0.68; // 0(밑단) ~ 1(어깨) — 껍질과 같은 식
     const puff = 1 + Math.sin(h * Math.PI) * 0.09 + (h < 0.2 ? 0.05 : 0);
-    const s = Math.max(0, (0.55 - h) / 0.55); // 허리 아래로 0 → 1
+    // 허리 아래로 0 → 1. 밑단 y가 Float32 반올림으로 -0.34보다 살짝 작아 s가 1을 넘으면 pow(음수)가 NaN → 밑단이 깨졌다 (12-08)
+    const s = Math.min(1, Math.max(0, (0.55 - h) / 0.55));
     const flare = 1 + DRESS_FLARE * (1 - Math.pow(1 - s, 1.7));
     const wave = 1 + Math.sin(Math.atan2(x, z) * 7) * 0.025 * s * s;
     const k = puff * flare * wave;
@@ -2029,6 +2030,15 @@ function compose(out, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
  */
 const CHAR_LOD = { ball: "ballTiny", pill: "pillTiny", ring: "ringTiny", band: "bandTiny" };
 export const CHAR_LOD_TINY = 0.1;
+/**
+ * 매장 가구·설비 경량판 (12-08 성능 점검: 가구 새단장으로 시작 화면 삼각형 15만 → 25만).
+ * 두께 0.06 미만의 가는 캡슐 막대(울타리 가로대·전선·펜·꽃줄기)는 화면에서 1~2픽셀이라 둥근 끝이 안 보인다 →
+ * 이미 정적 묶음에 있는 원통(cyl, 144 → 40 삼각형)으로. 새 경량 도형을 쓰면 도형×재질 묶음(그리기 호출)이 늘어나
+ * 작은 구·고리는 그대로 둔다 (ballTiny 등으로 바꾸면 삼각형 -6%에 그리기 호출 +7).
+ */
+export function furnLodGeo(geoName, sx, sy, sz) {
+  return geoName === "pill" && Math.min(Math.abs(sx), Math.abs(sz)) * 0.64 < 0.06 ? "cyl" : geoName;
+}
 export function charLodGeo(geoName, sx, sy, sz) {
   const lod = CHAR_LOD[geoName];
   if (!lod) return geoName;
@@ -2047,6 +2057,7 @@ class Batch {
     this.furniturePick = null;
     this.furnitureGhost = false;
     this.charLod = false; // addCharacter 가 그리는 동안만 true (CHAR_LOD)
+    this.furnLod = false; // 매장 가구·설비를 그리는 동안만 true (furnLodGeo)
     this.fabric = -1; // 옷 껍질(shell_p*)에 넣을 옷감 칸 (addCharacter 가 정함)
   }
 
@@ -2101,6 +2112,7 @@ class Batch {
   /** 상자/원통 등 한 조각 추가. pick 이 있으면 Raycaster 피킹 대상 */
   add(geoName, matName, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null) {
     if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz);
+    else if (this.furnLod) { const g = furnLodGeo(geoName, sx, sy, sz); if (g !== geoName) { geoName = g; sx *= 0.64; sz *= 0.64; } }
     const p = this.part(geoName, this.furnitureGhost ? "ghost" : matName);
     this.ensure(p, p.count + 1);
     compose(_local, x, y, z, sx, sy, sz, ry, rx, rz);
@@ -2464,7 +2476,9 @@ function positionedFurniture(b, def, tx, ty, rot, mat = "std", pick = null, seas
   b.parent = _root;
   b.furniturePick = pick;
   b.furnitureGhost = mat === "ghost";
+  b.furnLod = true;
   furnitureModel(b, def.id, 0, 0, def.w, def.h, mat, seasonIdx);
+  b.furnLod = false;
   b.parent = null;
   b.furniturePick = null;
   b.furnitureGhost = false;
@@ -2789,7 +2803,9 @@ function modelAt(b, itemId, x, z, ry = 0, pick = null) {
   compose(_root, x, 0, z, 1, 1, 1, ry);
   b.parent = _root;
   b.furniturePick = pick;
+  b.furnLod = true;
   fn(b, 0, 0, def.w, def.h, "std", "plush", FURNITURE_KIT, 0);
+  b.furnLod = false;
   b.parent = null;
   b.furniturePick = null;
   return true;
@@ -3037,7 +3053,9 @@ function drawFixture(b, id, x, z, pick = null, o = {}, ry = 0, w = FIXTURE_MODEL
   compose(_root, x, 0, z, 1, 1, 1, ry);
   b.parent = _root;
   b.furniturePick = pick;
+  b.furnLod = true;
   fixtureFn(id)(b, 0, 0, w, d, "std", "plush", FURNITURE_KIT, 0, o);
+  b.furnLod = false;
   b.parent = null;
   b.furniturePick = null;
 }
@@ -4489,7 +4507,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   let hitTargets = [];
   const pickList = [];
   const raycaster = new THREE.Raycaster();
-  const layerStats = { staticBuilds: 0, frames: 0, lastFrameMs: 0, avgFrameMs: 0, drawCalls: 0, triangles: 0 };
+  const layerStats = { staticBuilds: 0, lastBuildMs: 0, frames: 0, lastFrameMs: 0, avgFrameMs: 0, drawCalls: 0, triangles: 0 };
   let staticKey = "";
   const staffLooks = {};
   let bossPose = null;
@@ -6010,6 +6028,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
   }
 
   function rebuildStatic(state, phase, unlockedSet, preview, movingUid) {
+    const buildT0 = performance.now();
     staticBatch.begin();
     const b = staticBatch;
     if (state.activeFloor === 2 || state.activeFloor === 3) {
@@ -6050,6 +6069,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       lightPreview: preview?.kind === "light" ? preview : null,
     }));
     layerStats.staticBuilds += 1;
+    layerStats.lastBuildMs = Number((performance.now() - buildT0).toFixed(2));
   }
 
   // ── 이펙트 (3D 파티클) · 코인 비행 · 플로팅 숫자 ─────────────────────
@@ -6941,7 +6961,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       },
     };
   }
-  if (typeof window !== "undefined") window.__THREE_GAME_DIAGNOSTICS__ = { sampleCanvas, stats: () => ({ ...layerStats }) };
+  if (typeof window !== "undefined") window.__THREE_GAME_DIAGNOSTICS__ = { sampleCanvas, stats: () => ({ ...layerStats }), parts: () => ({ static: [...staticBatch.parts.values()].filter((p) => p.count).map((p) => [`${p.geoName}|${p.matName}`, p.count]), dynamic: [...dynBatch.parts.values()].filter((p) => p.count).map((p) => [`${p.geoName}|${p.matName}`, p.count]) }) };
 
   function onContextLost(e) {
     e.preventDefault();
