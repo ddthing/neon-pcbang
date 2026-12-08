@@ -4062,8 +4062,12 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   b.fabric = outfitFabricIndex(look.outfitStyle);
   // 치마형(hem)은 껍질과 자락이 한 조각인 원피스 껍질 — 무늬가 위아래로 끊기지 않는다
   const shell = (sh, hex = look.outfit) => b.add(sh.hem ? "outfitDress" : "outfitShell", `shell_p${pat}`, hex, 0, bodyY + (sh.dy - 0.015) * sb.sy, 0, sh.sx * sb.sx, sh.sy * sb.sy, sh.sz * sb.sz, 0, 0, 0, pick);
-  const outfitFn = !look.apron && charModel(`outfit_${look.outfitStyle}`);
-  if (outfitFn) {
+  // VIP 제복(소품 15)은 옷 전체를 덮는 재킷이라 옷 장식(멜빵 끈·후드 등)이 재킷 밖으로 뚫고 나오지 않게 껍질만 (클릭 판정용)
+  const vipCoat = (look.accessory | 0) === 15 && accHasModel(15);
+  const outfitFn = !look.apron && !vipCoat && charModel(`outfit_${look.outfitStyle}`);
+  if (vipCoat) {
+    shell(shape);
+  } else if (outfitFn) {
     const hasNeckAcc = look.accessory === 3 || look.accessory === 4 || look.isBoss;
     const hasCenterPat = pat === 1 || pat === 4 || pat === 5;
     outfitFn(b, { look, sb, bodyY, shape, shell, fz: 0.33 * sb.sz, sub: look.outfitSub || PALETTE.plum, acc: look.accent || PALETTE.cream, tie: look.tie || PALETTE.butter, hasNeckAcc, hasCenterPat, t }, CHAR_KIT);
@@ -4144,6 +4148,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const pawCol = look.species === "human" ? shoe : look.species === "penguin" ? "#F0B26A" : f;
   const hasPawPad = look.species !== "human" && look.species !== "penguin" && look.species !== "dolphin";
   (charModel("char_feet") || defaultFeet)(b, { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }, CHAR_KIT);
+  const armLookVip = vipCoat ? { ...look, outfit: "#4A3E59" } : null; // VIP 제복 소매도 재킷 색 (드문 경우만 새 객체)
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
   for (const side of [-1, 1]) {
     const sw = side < 0 ? armSwing : -armSwing;
@@ -4151,7 +4156,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     // 소매 (옷 색, 어깨에서 비스듬히 내려옴) — 손은 소매 끝에 정확히 겹쳐 붙인다
     const tilt = side * 0.42;
     const sx = side * sb.armX, sy = bodyY + 0.08 * sb.sy;
-    const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, { look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
+    const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, { look: vipCoat ? armLookVip : look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
     // 손에 드는 악세사리 (업무 도구를 들고 있으면 생략): 오른손 마이크, 왼손 텀블러·호박 바구니 (12-07, 그리는 코드가 없어 안 보이던 것)
     if (!opts.tool) {
       if (accNew) {

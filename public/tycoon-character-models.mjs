@@ -729,15 +729,24 @@ export const CHARACTER_MODELS = {
       b.add("earCat", "plush", visorCol, s * 0.36, c.y(1.58), 0.12, 0.32, 0.34, 0.16, 0, 0, -s * 0.32);
     }
   },
-  // 15. VIP 사장님 제복 (21-2차 다시, 6부품) — 좌우 여민 재킷 + 바깥으로 튀어나온 금 견장 + 대각선 띠
+  // 15. VIP 사장님 제복 (12-08 사용자 「앞판만 있어? 뒤도 없고 디테일도 떨어져, VIP 건데」 → 클로드가 다시 짬, 11부품. 옷 장식은 렌더러가 숨기고 소매는 재킷 색)
+  // 옷 위에 몸 전체를 감싸는 짙은 보라 재킷 껍질 + 흰 셔츠 V + 금단추 + 금 견장·깃·밑단 + 앞뒤로 감기는 분홍 띠 + 별 훈장
   acc15_body(b, c, K) {
     const { sb, bodyY, fz } = c;
+    const navy = "#4A3E59", gold = "#E6C265";
+    b.add("outfitShell", "plush", navy, 0, bodyY - 0.015 * sb.sy, 0, 0.77 * sb.sx, 0.6 * sb.sy, 0.77 * sb.sz);
+    b.add("ring", "plush", gold, 0, bodyY - 0.2 * sb.sy, 0, 0.83 * sb.sx, 0.83 * sb.sz, 0.12, 0, Math.PI / 2, 0);
+    b.add("ring", "plush", gold, 0, bodyY + 0.2 * sb.sy, 0, 0.58 * sb.sx, 0.58 * sb.sz, 0.22, 0, Math.PI / 2, 0);
+    b.add("earCat", "plush", K.PALETTE.cream, 0, bodyY + 0.1 * sb.sy, fz + 0.01, 0.22, 0.24, 0.1, 0, -0.1, Math.PI);
     for (const s of [-1, 1]) {
-      b.add("ball", "plush", "#4A3E59", s * 0.17 * sb.sx, bodyY + 0.01 * sb.sy, fz - 0.06, 0.26 * sb.sx, 0.56 * sb.sy, 0.16, s * 0.28, -0.08, 0);
-      b.add("pill", "plush", "#E6C265", s * 0.34 * sb.sx, bodyY + 0.19 * sb.sy, 0.04, 0.15, 0.26 * sb.sx, 0.16, 0, 0, s * 1.45);
+      b.add("pill", "plush", gold, s * 0.36 * sb.sx, bodyY + 0.2 * sb.sy, 0, 0.16, 0.28 * sb.sx, 0.18, 0, 0, s * 1.45);
+      b.add("ball", "plush", gold, s * 0.07 * sb.sx, bodyY - 0.08 * sb.sy, fz + 0.04, 0.1, 0.1, 0.08);
     }
-    b.add("pill", "plush", "#DB7A8C", 0.01 * sb.sx, bodyY + 0.02 * sb.sy, fz + 0.03, 0.14, 0.56 * sb.sy, 0.11, 0, -0.12, 0.52);
-    b.add("star", "plush", K.PALETTE.butter, -0.15 * sb.sx, bodyY + 0.08 * sb.sy, fz + 0.05, 0.17, 0.17, 0.1);
+    b.add("pill", "plush", "#DB7A8C", 0.02 * sb.sx, bodyY + 0.0 * sb.sy, fz + 0.05, 0.13, 0.58 * sb.sy, 0.1, 0, -0.12, 0.55);
+    b.add("pill", "plush", "#DB7A8C", 0.02 * sb.sx, bodyY + 0.0 * sb.sy, -fz - 0.05, 0.13, 0.58 * sb.sy, 0.1, 0, 0.12, -0.55);
+    b.add("star", "plush", K.PALETTE.butter, -0.16 * sb.sx, bodyY + 0.05 * sb.sy, fz + 0.06, 0.17, 0.17, 0.1);
   },
+
+
 
 };
