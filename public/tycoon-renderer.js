@@ -2956,50 +2956,8 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   if (model) { model(b, cx, cz, w, d, M, P, FURNITURE_KIT, seasonIdx); return; }
   if (itemId.startsWith("anniv_") || itemId.startsWith("dex_")) { annivFrame(b, itemId, cx, cz, M, P); return; }
   if (itemId.startsWith("story_")) { storyGift(b, itemId, cx, cz, M, P); return; }
-  switch (itemId) {
-    case "induction":
-      boxAt(b, PALETTE.cream, cx, cz, 0.85, 0.7, 0.7, 0, 0, null, M);
-      b.add("disc", M, PALETTE.plum, cx, 0.72, cz, 0.5, 0.03, 0.5);
-      b.add("ring", M === "std" ? "glow" : M, "#F7A889", cx, 0.74, cz, 0.36, 0.36, 0.36, 0, Math.PI / 2);
-      break;
-    case "golden_ladle":
-      b.add("cyl", P, "#E8B7A4", cx, 0.25, cz, 0.6, 0.5, 0.6);
-      b.add("cyl", P, PALETTE.butter, cx + 0.1, 0.8, cz, 0.06, 0.8, 0.06, 0, 0, 0.3);
-      b.add("ball", P, PALETTE.butter, cx - 0.02, 0.48, cz, 0.26, 0.14, 0.26);
-      break;
-    case "pro_cooler":
-      boxAt(b, "#DDE8F2", cx, cz, 0.8, 0.8, 0.6, 0, 0, null, M);
-      b.add("ring", P, "#A8CCE6", cx, 0.42, cz + 0.31, 0.5, 0.5, 0.5);
-      b.add("cyl", M === "std" ? "glow" : M, "#C8EAF7", cx, 0.42, cz + 0.31, 0.12, 0.04, 0.12, 0, Math.PI / 2);
-      break;
-    case "sound_panel":
-    case "partition":
-    case "partition2": {
-      const hex = itemId === "sound_panel" ? PALETTE.mint : itemId === "partition2" ? PALETTE.lavender : PALETTE.pink;
-      boxAt(b, hex, cx, cz, 0.24, 1.7, d * 0.9, 0, 0, null, M);
-      for (let i = 0; i < 3; i++) b.add("box", M, PALETTE.cream, cx + 0.13, 0.45 + i * 0.45, cz, 0.04, 0.28, d * 0.7);
-      break;
-    }
-    case "white_noise":
-      b.add("cyl", P, PALETTE.cream, cx, 0.2, cz, 0.6, 0.4, 0.6);
-      b.add("cyl", P, PALETTE.lavender, cx, 0.42, cz, 0.5, 0.06, 0.5);
-      break;
-    case "air_purifier":
-      if (M === "std") softShadow(b, cx, cz, 0.85, 0.85);
-      b.add("cyl", P, PALETTE.cream, cx, 0.52, cz, 0.68, 1.04, 0.68);
-      b.add("disc", M === "std" ? "glow" : M, "#BFE6F5", cx, 1.05, cz, 0.52, 0.04, 0.52);
-      b.add("ring", P, PALETTE.mint, cx, 0.56, cz + 0.34, 0.36, 0.36, 0.24);
-      break;
-    case "self_ramen":
-      if (M === "std") softShadow(b, cx, cz, 1.0, 1.3);
-      boxAt(b, PALETTE.cream, cx, cz, 0.86, 0.9, d * 0.84, 0, 0, null, M);
-      b.add("box", P, "#F4A7B9", cx, 1.05, cz - 0.16, 0.72, 0.42, 0.52);
-      b.add("cyl", M === "std" ? "glow" : M, "#FFD166", cx, 1.1, cz + 0.22, 0.34, 0.12, 0.34);
-      break;
-    default:
-      if (drawRankFurnitureModel(b, itemId, cx, cz, w, d, mat)) break;
-      boxAt(b, PALETTE.lavender, cx, cz, w * 0.8, 0.6, d * 0.8, 0, 0, null, M);
-  }
+  if (drawRankFurnitureModel(b, itemId, cx, cz, w, d, mat)) return;
+  boxAt(b, PALETTE.lavender, cx, cz, w * 0.8, 0.6, d * 0.8, 0, 0, null, M);
 }
 
 // ── NDS 소프트 로우폴리 봉제인형 캐릭터 (1.5~2등신 SD · 2D 얼굴 텍스처 · 부드러운 실루엣) ──
