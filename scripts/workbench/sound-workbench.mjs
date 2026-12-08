@@ -107,6 +107,32 @@ function load() {
   render();
 }
 
+// 의뢰서 복사 (빌드 때 docs/gemini/sound-*.md 를 페이지에 넣는다 — 아이패드·폰에서 파일 없이 보내기)
+let briefs = null;
+try { briefs = JSON.parse(document.getElementById("brief-data")?.textContent || "null"); } catch {}
+function renderBriefs() {
+  const box = $("#briefs");
+  if (!briefs) { box.closest("section").hidden = true; return; }
+  box.innerHTML = briefs.rounds.map((r) => `<button type="button" data-brief="${r.n}">${r.n}차 복사 · ${esc(r.title)}</button>`).join("");
+}
+async function copyBrief(n) {
+  const r = briefs.rounds.find((x) => String(x.n) === String(n));
+  const text = `${briefs.brief}\n\n---\n\n${r.text}`;
+  const area = $("#brief-text");
+  try {
+    await navigator.clipboard.writeText(text);
+    area.hidden = true;
+    $("#copied").textContent = `${n}차 의뢰서를 복사했어요 (${text.length.toLocaleString("ko-KR")}자). 제미나이 입력창에 붙여 넣으세요.`;
+  } catch {
+    // 복사가 막히면 글을 보여 주고 직접 길게 눌러 전체 선택하게 한다
+    area.value = text;
+    area.hidden = false;
+    area.focus();
+    area.select();
+    $("#copied").textContent = "자동 복사가 막혔어요. 아래 글을 길게 눌러 「전체 선택 → 복사」 하세요.";
+  }
+}
+
 const TIER = { light: "일상", medium: "중간 사건", strong: "큰 사건" };
 function render() {
   $("#bgm").innerHTML = Object.entries(BGM_THEMES).map(([id, t]) => {
@@ -131,6 +157,7 @@ document.addEventListener("click", (e) => {
     if (play.key === `${b.dataset.bgm}|${b.dataset.which}`) stopBgm();
     else startBgm(b.dataset.bgm, b.dataset.which);
   } else if (b.dataset.sfx) sfx(b.dataset.sfx, b.dataset.which);
+  else if (b.dataset.brief) copyBrief(b.dataset.brief);
   else if (b.id === "load") load();
   else if (b.id === "stop") stopBgm();
 });
@@ -139,5 +166,6 @@ $("#season").addEventListener("change", (e) => {
   if (lp) lp.frequency.setTargetAtTime(SEASON_TONES[season].cutoff, ctx.currentTime, 0.2);
 });
 $("#season").innerHTML = Object.entries(SEASON_TONES).map(([id, t]) => `<option value="${id}">${t.label}</option>`).join("");
+renderBriefs();
 try { $("#code").value = localStorage.getItem(STORE_KEY) || ""; } catch {}
 load();

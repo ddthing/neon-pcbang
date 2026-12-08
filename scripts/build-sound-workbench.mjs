@@ -154,7 +154,13 @@ if (!process.argv.includes("--no-bundle")) {
   mkdirSync(out, { recursive: true });
   const js = execFileSync("npx", ["--yes", "esbuild@0.28.2", "scripts/workbench/sound-workbench.mjs", "--bundle", "--format=esm", "--minify"],
     { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-  const html = read("scripts/workbench/sound-workbench.html").replace("<!--APP-->", () => `<script type="module">\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`);
+  const briefData = JSON.stringify({
+    brief: read("docs/gemini/sound-brief.md"),
+    rounds: ROUNDS.map((r) => ({ n: r.n, title: r.title, text: roundDoc(r) })),
+  }).replace(/</g, "\\u003c");
+  const html = read("scripts/workbench/sound-workbench.html")
+    .replace("<!--BRIEFS-->", () => `<script type="application/json" id="brief-data">${briefData}</script>`)
+    .replace("<!--APP-->", () => `<script type="module">\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`);
   writeFileSync(new URL("index.html", out), html);
   console.log(".workbench/sound/index.html (한 파일)");
 }

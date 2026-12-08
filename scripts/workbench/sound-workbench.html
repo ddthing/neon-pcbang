@@ -30,6 +30,13 @@
 <main>
   <header><h1>소리 작업대</h1><p class="hint">웹 제미나이가 만든 새 소리를 지금 소리와 나란히 들어 봐요. 게임과 같은 합성 코드로 재생해요.</p></header>
   <section>
+    <h2>0. 웹 제미나이에게 보낼 글</h2>
+    <p class="hint">버튼을 누르면 공통 규칙 + 그 회차 의뢰서가 한 번에 복사돼요. 제미나이 입력창에 붙여 넣고 보내세요. 1차부터 순서대로.</p>
+    <div id="briefs" class="bar"></div>
+    <p id="copied" class="hint" role="status" style="margin-top:8px"></p>
+    <textarea id="brief-text" readonly hidden style="margin-top:8px;min-height:120px"></textarea>
+  </section>
+  <section>
     <h2>1. 제미나이 코드 붙여 넣기</h2>
     <textarea id="code" spellcheck="false" placeholder="const BGM = { ... };&#10;const SFX = { ... };"></textarea>
     <div class="bar"><button type="button" id="load" class="primary">불러와서 점검</button></div>
@@ -46,6 +53,7 @@
     <div id="sfx" class="grid"></div>
   </section>
 </main>
+<!--BRIEFS-->
 <!--APP-->
 </body>
 </html>
