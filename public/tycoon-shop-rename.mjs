@@ -63,5 +63,6 @@ export function renameShop(state, raw) {
   if (!state.meta) state.meta = {};
   state.meta.shopRenames = shopRenameCount(state) + 1;
   state.shopName = c.name;
+  state.recent = { ...(state.recent || {}), rename: { id: c.name, day: state.day || 1 } }; // 축 14-3 단골 대사 「간판 바뀌었네요」
   return { ok: true, name: c.name, cost };
 }

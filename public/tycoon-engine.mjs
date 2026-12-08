@@ -1152,6 +1152,7 @@ export function placeFurniture(state, itemId, tx, ty, { rot = 0 } = {}) {
   }
   const entry = { uid: "f-" + (++state.nextUid), itemId, tx, ty, rot: furnitureRotation(rot), paidGold: useCoupon ? 0 : item.cost };
   state.placedFurniture.push(entry);
+  state.recent = { ...(state.recent || {}), furniture: { id: itemId, day: state.day || 1 } }; // 축 14-3 단골 대사 「새 가구 들어왔네요」
   refreshFurniturePaths(state, item);
   award(state, { hearts: 3, exp: 15, x: tx * TILE + 8, y: ty * TILE, text: useCoupon ? `${item.name} (쿠폰)` : `+${item.name}`, icon: "hammer", sound: "coin" });
   evaluateAchievements(state);
@@ -1270,6 +1271,7 @@ export function unlockOrUpgradeRecipe(state, recipeId) {
   state.gold -= cost;
   recordOutsideCash(state, "레시피 강화", -cost);
   state.recipes[recipeId] = lv + 1;
+  state.recent = { ...(state.recent || {}), recipe: { id: recipeId, day: state.day || 1 } }; // 축 14-3 단골 대사 「신메뉴·맛이 좋아졌어요」
   award(state, { hearts: 4, exp: 20, x: COUNTER_BOX.x + 80, y: COUNTER_BOX.y, text: `${def.name} Lv.${lv + 1}`, icon: "bowl", sound: "level" });
   evaluateAchievements(state);
   return { ok: true, level: lv + 1 };

@@ -49,6 +49,7 @@ import {
 } from "./tycoon-tax.mjs";
 import { LAB, LAB_INGREDIENTS, HIDDEN_RECIPES, isHiddenFound, labTriesLeft, canExperiment, runExperiment } from "./tycoon-lab.mjs";
 import { dexSummary, dexEntries } from "./tycoon-collection.mjs";
+import { chatterLine } from "./tycoon-chatter.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
@@ -1066,7 +1067,8 @@ function initTycoonV2() {
     const short = Math.ceil(cost - Math.max(0, state.gold));
     btn.dataset.reason = "gold";
     btn.title = `골드 ${short.toLocaleString("ko-KR")}G 부족`;
-    btn.append(mk("small", "tv2-btn-reason", ` · ${short.toLocaleString("ko-KR")}G 부족`));
+    // 버튼 안에 글자를 덧붙이지 않는다: 글자가 길어져 버튼이 두 줄로 꺾이고 크기가 바뀐다 (사용자 12-08). 툴팁·스크린리더로만
+    btn.setAttribute("aria-label", `${btn.textContent.trim()}, 골드 ${short.toLocaleString("ko-KR")}G 부족`);
     return btn;
   }
 
@@ -7788,18 +7790,23 @@ function initTycoonV2() {
     const heartsEl = document.getElementById("tv2-dlg-hearts");
     heartsEl.replaceChildren(...Array.from({ length: 5 }, (_, i) => iconEl(i < f.hearts ? "heart" : "heart_empty", 1)));
     heartsEl.setAttribute("aria-label", `친밀도 ${Math.min(5, f.hearts)}/5, 눌러서 손님 반응 보기`);
-    document.getElementById("tv2-dlg-text").textContent = c._reply || `${c.lines?.[0] || "안녕하세요!"} (${season.name})`;
+    document.getElementById("tv2-dlg-text").textContent = c._reply || `"${chatterLine(state, c).text}"`; // 축 14-3: 가게·날씨·시간대·같이 온 단골에 반응하는 대사
     renderDlgStory(c);
     const talkBtn = document.getElementById("tv2-dlg-talk");
     if (talkBtn) {
       const talkedToday = f.talkedDay >= state.day;
       talkBtn.disabled = talkedToday;
-      setIconLabel(talkBtn, "chat", talkedToday ? "오늘 대화 완료" : "수다 떨기 (친밀도 +1)");
+      // 버튼 글자는 고정 (상태·수치는 aria-label 로, 글자 길이로 버튼 크기가 바뀌지 않게)
+      setIconLabel(talkBtn, "chat", "수다 떨기");
+      talkBtn.setAttribute("aria-label", talkedToday ? "오늘은 이미 수다를 떨었어요" : "수다 떨기, 친밀도 +1");
     }
     const giftBtn = document.getElementById("tv2-dlg-gift");
     giftBtn.disabled = f.giftedDay >= state.day || state.gold < 25;
-    goldShort(giftBtn, 25);
-    setIconLabel(giftBtn, "gift", f.giftedDay >= state.day ? "오늘 선물 줬어요 ✓" : "간식 선물 (25 G)");
+    setIconLabel(giftBtn, "gift", "간식 선물");
+    giftBtn.setAttribute("aria-label", f.giftedDay >= state.day ? "오늘은 이미 선물했어요" : "간식 선물, 25 G");
+    delete giftBtn.dataset.reason;
+    giftBtn.removeAttribute("title");
+    if (f.giftedDay < state.day) goldShort(giftBtn, 25);
     panel.hidden = false;
     dlgPortrait(); // 패널이 보인 뒤 실제 CSS 크기로 그린다
     syncBackdrop();
@@ -9358,7 +9365,7 @@ function initTycoonV2() {
       return;
     }
     renderer.queueBossPose("happy_chat");
-    activeNpc._reply = `${josa(activeNpc.name, "와/과")} 반갑게 인사했어요 · 친밀도 ${res.hearts}/5`;
+    activeNpc._reply = `"${chatterLine(state, activeNpc, { salt: 1 }).text}" · 친밀도 ${res.hearts}/5`;
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); showNpcDialogue(activeNpc);
   });
   document.getElementById("tv2-dlg-gift")?.addEventListener("click", () => {
@@ -10146,6 +10153,7 @@ function initTycoonV2() {
     hitTest: (clientX, clientY) => renderer.hitTest(clientX, clientY),
     project: (wx, wy, h = 0) => renderer.worldToScreen(wx, wy, h),
     openCook: startCookingMinigame,
+    openNpc: (c) => showNpcDialogue(c),
     enterBuild: (id) => enterBuildMode(id),
     resetAll: () => { localStorage.removeItem(CLEAN_FLAG); localStorage.removeItem(SAVE_KEY); },
     ready: () => true,

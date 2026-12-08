@@ -169,7 +169,7 @@ test("Phase A: talkToNpc grants friendship once per day and backdrop/ESC/heart U
   assert.match(html, /id="tv2-backdrop"/);
   assert.match(html, /<button[^>]+id="tv2-dlg-hearts"/);
   const js = read("public/tycoon-v2.js");
-  assert.match(js, /오늘 대화 완료/);
+  assert.match(js, /talkBtn.disabled = talkedToday;/); // 대화 완료는 버튼 비활성 + aria-label (버튼 글자는 고정, 12-08)
   assert.match(js, /tv2-backdrop/);
   assert.match(js, /e\.key === "Escape"/);
 });
