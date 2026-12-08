@@ -1317,7 +1317,7 @@ function initTycoonV2() {
       action: { label: "영업 시작", run: () => document.getElementById("tv2-open-shop-btn")?.click() },
     },
     {
-      id: "spec", icon: "bolt", tab: "build",
+      id: "spec", icon: "pc", tab: "build",
       when: (s) => (s.customers || []).some((c) => c.state === "sitting" && (c.why?.spec || 0) <= -5),
       title: "「렉 걸려…」 손님이 있어요",
       text: () => "손님마다 하러 온 게임이 있고, 게임마다 필요한 PC 사양이 달라요. 사양이 모자란 자리에 앉으면 만족도가 깎여요. 배치 탭에서 PC를 올리면 그 손님층을 제대로 받을 수 있어요.",
@@ -1335,7 +1335,7 @@ function initTycoonV2() {
       text: (s) => { const t = s.market.trend; return `이번 주 유행: ${gameDef(t.hot)?.name || "-"} · 다음 주 유력: ${gameDef(t.rising)?.name || "-"}. 상승세인 게임이 다음 주 유행이 되니까 PC 사양을 미리 맞춰 두세요.`; },
     },
     {
-      id: "noise", icon: "sound", tab: "build",
+      id: "noise", icon: "noise", tab: "build",
       when: (s) => (s.customers || []).some((c) => (c.why?.noise || 0) <= -5),
       title: "「시끄러워!」 소음 불만",
       text: () => "협곡의 전설·오버가드·치킨 대소동처럼 시끄러운 게임 손님 옆에선 조용한 게임 손님이 괴로워해요. 구역 사이에 방음 파티션을 두거나 구역 전용석으로 손님을 나눠 보세요.",
@@ -1347,7 +1347,7 @@ function initTycoonV2() {
       text: () => "배치 탭의 구역 카드에서 그 구역을 특정 게임 전용으로 지정할 수 있어요. 맞는 손님은 몰려오고 요금을 더 내지만, 다른 게임 손님은 꺼려요.",
     },
     {
-      id: "rival", icon: "crown", tab: "stats",
+      id: "rival", icon: "rival", tab: "stats",
       when: (s) => s.rival?.status === "open",
       title: "길 건너 경쟁 PC방",
       text: () => `평점·요금·PC 사양으로 손님을 나눠 가져요. 점유율 ${Math.round(RIVAL.winShare * 100)}% 이상이면 하루에 우위 +1, 근소한 우세는 조금씩 쌓여요. 경영 탭에서 매일 볼 수 있어요.`,
@@ -1975,7 +1975,13 @@ function initTycoonV2() {
     const isClosing = state.dayPhase === "closing";
     const paused = !isPrep && isAutoPaused();
     document.getElementById("tv2-shop-name").textContent = state.shopName;
-    document.getElementById("tv2-level").textContent = `Lv.${state.level}`;
+    {
+      const lvEl = document.getElementById("tv2-level");
+      const lvText = `Lv.${state.level}`;
+      if (lvEl.lastChild?.nodeType === 3 && lvEl.firstChild?.nodeType === 1) {
+        if (lvEl.lastChild.nodeValue !== lvText) lvEl.lastChild.nodeValue = lvText;
+      } else lvEl.replaceChildren(iconEl("exp", 0.8), document.createTextNode(lvText));
+    }
     syncExpBar();
     document.getElementById("tv2-gold").textContent = state.gold < 0 ? `적자 ${fmtG(state.gold)}` : fmtG(state.gold);
     const goldPill = document.getElementById("tv2-gold-pill");
@@ -2026,7 +2032,7 @@ function initTycoonV2() {
           floorBtn.setAttribute("aria-label", `${label}(으)로 이동`);
           const span = document.createElement("span");
           span.textContent = label;
-          floorBtn.replaceChildren(span);
+          floorBtn.replaceChildren(iconEl("floor", 1), span);
         }
       }
     }
@@ -2181,7 +2187,7 @@ function initTycoonV2() {
     const named = calendarAhead(state, 1)[0]?.events.map((e) => e.name).join(" · ") || "";
     const wd = weekdayOf(state.day);
     const sub = [`${wd.short}요일 ${wd.title}`, named, hot ? `${rel ? "신작" : "유행"} ${hot.name} (PC Lv.${hot.minTier})` : "", weather].filter(Boolean).join(" · ");
-    pill.replaceChildren(iconEl(isPrep ? "star" : part.peak ? "fire" : part.id === "late" || part.id === "night" ? "moon" : "staff", 1), mk("span", null, main), mk("small", null, sub));
+    pill.replaceChildren(iconEl(part.peak && !isPrep ? "fire" : !isPrep && (part.id === "late" || part.id === "night") ? "moon" : "clock", 1), mk("span", null, main), mk("small", null, sub));
     pill.title = "눌러서 오늘의 브리핑 보기";
   }
 
@@ -3316,7 +3322,7 @@ function initTycoonV2() {
     closeX.type = "button";
     closeX.className = "tv2-mini-btn";
     closeX.setAttribute("aria-label", "미리보기 닫기");
-    closeX.textContent = "×";
+    closeX.append(iconEl("close", 1));
     head.append(hTitle, closeX);
 
     const stage = document.createElement("div");
@@ -5473,7 +5479,11 @@ function initTycoonV2() {
     if (shiftG) calRow.append(whyChip(`오늘만 깜짝 유행 ${shiftG.name}`, "is-key"));
     if (calRow.childElementCount) {
       const weather = CALENDAR_EVENTS[cal.weather]?.title || "맑음";
-      card.append(mk("p", "tv2-brief-note", `오늘의 달력 · 날씨 ${weather}`), calRow);
+      {
+        const note = mk("p", "tv2-brief-note");
+        setIconLabel(note, "calendar", `오늘의 달력 · 날씨 ${weather}`, 1);
+        card.append(note, calRow);
+      }
     }
     // 이번 주 달력: 7일치 날씨·방학·대회 (다가오는 이벤트는 D-n)
     const week = calendarAhead(state, 7);
@@ -5495,7 +5505,8 @@ function initTycoonV2() {
       // 가게 기념일·예고형 방문 (축 10): 예고가 있으면 칩으로, 없어도 가게 연표로 가는 버튼은 둔다
       const occ = occasionForecast(state);
       const chips = occ.map((f) => whyChip(`${f.kind === "buff" ? `${f.left}일 남음` : f.dday === 0 ? "오늘" : `D-${f.dday}`} ${f.title}`, f.dday === 0 ? "is-key" : ""));
-      const link = mkBtn("기념일 · 가게 연표", "tv2-occ-link", () => { openSheet("occasions"); playChime("tap"); });
+      const link = mkBtn("", "tv2-occ-link", () => { openSheet("occasions"); playChime("tap"); });
+      setIconLabel(link, "calendar", "기념일 · 가게 연표", 1);
       card.append(labeledRow("기념일", [...chips, link]));
     }
     if (next) {

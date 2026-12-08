@@ -226,3 +226,18 @@ test("situational achievements C-06, C-09, C-10, C-11, C-12 trigger under expect
   evaluateAchievements(dState);
   assert.equal(Boolean(dState.meta.achv.done["C-12"]), true);
 });
+
+test("빌려 쓰던 자리 8곳은 전용 벡터 아이콘을 쓴다 (12-08)", () => {
+  const ui = read("public/tycoon-v2.js");
+  const html = read("app/cafe.html");
+  for (const id of ["calendar", "clock", "exp", "floor", "close", "pc", "noise", "rival"]) assert.ok(ICONS[id], id);
+  assert.match(ui, /id: "spec", icon: "pc"/);
+  assert.match(ui, /id: "noise", icon: "noise"/);
+  assert.match(ui, /id: "rival", icon: "rival"/);
+  assert.match(ui, /iconEl\("floor", 1\), span/);
+  assert.match(ui, /iconEl\("exp", 0\.8\)/);
+  assert.match(ui, /setIconLabel\(link, "calendar", "기념일 · 가게 연표"/);
+  for (const id of ["tv2-dlg-close", "tv2-sheet-close", "tv2-cook-close"]) {
+    assert.match(html, new RegExp(`id="${id}"[^>]*><i class="lp-icon" data-icon="close"`), id);
+  }
+});

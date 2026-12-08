@@ -32,19 +32,19 @@
 | P1 | icon_heart.png | 인기도 | 상단 하트 필, 보상 칩, 손님 친밀도 | 있음 |
 | P1 | icon_heart_empty.png | 빈 하트 | 손님 친밀도 5칸, 방명록 좋아요 | 있음 |
 | P1 | icon_star.png | 평점 | 상단 평점 필, 준비 시간 표시 | 있음 |
-| P1 | icon_calendar.png | 날짜 | 상단 시계 「봄 1일」 앞 | 임시 (계절 아이콘을 빌려 씀) |
+| P1 | icon_calendar.png | 달력·기념일 | 오늘의 브리핑 「오늘의 달력」, 「기념일 · 가게 연표」 버튼 (상단 날짜는 계절 아이콘 유지) | 있음 (12-08 추가) |
 | P1 | icon_season_spring.png | 봄 | 날짜 앞, 계절 이벤트 | 있음 (`spring`) |
 | P1 | icon_season_summer.png | 여름 | 〃 | 있음 (`summer`) |
 | P1 | icon_season_autumn.png | 가을 | 〃 | 있음 (`autumn`) |
 | P1 | icon_season_winter.png | 겨울 | 〃 | 있음 (`winter`) |
-| P1 | icon_clock.png | 시간대(아침·점심·저녁·심야) | 상단 시간대 필 | 임시 (star·fire·moon·staff를 빌려 씀) |
-| P1 | icon_exp.png | 경험치·레벨 | 상단 Lv 배지·경험치 막대 | 없음 (글자만) |
+| P1 | icon_clock.png | 시간대 | 상단 시간대 필 (피크는 불꽃, 심야는 달 그대로) | 있음 (12-08 추가) |
+| P1 | icon_exp.png | 경험치·레벨 | 상단 Lv 배지 | 있음 (12-08 추가) |
 | P1 | icon_pause.png | 일시정지 | 배속 버튼 | 있음 |
 | P1 | icon_play.png | 1배속·영업 시작 | 배속 버튼, 밀어서 확인 손잡이 | 있음 |
 | P1 | icon_ff.png | 2배속 | 배속 버튼 | 있음 |
 | P1 | icon_eye.png | 보기 모드(HUD 숨기기) | 상단 작은 버튼 | 있음 |
 | P1 | icon_quest.png | 오늘의 미션 | 미션 카드 제목 | 있음 |
-| P1 | icon_floor.png | 층 이동 | 「2F 이동」 버튼 | 없음 (글자만) |
+| P1 | icon_floor.png | 층 이동 | 층 이동 버튼 | 있음 (12-08 추가) |
 
 ### 1-2. 하단 독 · 큰 메뉴 (P1)
 
@@ -85,10 +85,10 @@
 | P2 | icon_fire.png | 피크·유행·지금 멈추기 | 시간대 필, 유행 탭, 조리 버튼 | 있음 |
 | P2 | icon_arrow_l.png | 이전·왼쪽 회전 | 가구 회전, 옷장 회전, 넘기기 | 있음 |
 | P2 | icon_arrow_r.png | 다음·오른쪽 회전 | 〃 | 있음 |
-| P2 | icon_close.png | 닫기 | 시트·창 닫기 버튼 | 임시 (`×` 글자) |
-| P2 | icon_pc.png | PC 사양·장비 등급 | 배치 시트 장비 업그레이드 | 임시 (bolt를 빌려 씀) |
-| P2 | icon_noise.png | 소음 | 배치 시트 소음 안내 | 임시 (sound를 빌려 씀) |
-| P2 | icon_rival.png | 경쟁 PC방 | 경영 탭 경쟁점 | 임시 (crown을 빌려 씀) |
+| P2 | icon_close.png | 닫기 | 시트·대화창·조리 창·가구 미리보기 닫기 (오락기 미니게임 창은 `×` 그대로) | 있음 (12-08 추가) |
+| P2 | icon_pc.png | PC 사양 | 「렉 걸려…」 안내 카드 | 있음 (12-08 추가) |
+| P2 | icon_noise.png | 소음 | 「시끄러워!」 안내 카드 | 있음 (12-08 추가) |
+| P2 | icon_rival.png | 경쟁 PC방 | 「길 건너 경쟁 PC방」 안내 카드 | 있음 (12-08 추가) |
 | P2 | icon_chat.png | 건의·이야기 | 건의 보내기, 단골 이야기 | 있음 |
 | P2 | icon_hammer.png | 설치·제작 | 가구 설치 보상, 기념 액자 | 있음 |
 | P3 | icon_sound.png | 효과음 켜짐 | 설정 스위치 | 있음 |
@@ -289,8 +289,8 @@
 
 ## 요약: 새로 그려야 하는 것 (먼저 할 순서)
 
-1. **기본 메뉴 음식 12종 (P1)**: 3D 모델이 없어 새로 그려야 한다. 손님 주문 말풍선과 조리 화면에 매일 나오니 효과가 가장 크다.
-2. **기능 아이콘 빈자리 (P1·P2)**: `icon_calendar` `icon_clock` `icon_exp` `icon_floor` `icon_close` `icon_pc` `icon_noise` `icon_rival`
+1. **기본 메뉴 음식 12종 (P1)** — 그림 설명서는 `docs/menu-icon-brief.md`: 3D 모델이 없어 새로 그려야 한다. 손님 주문 말풍선과 조리 화면에 매일 나오니 효과가 가장 크다.
+2. ~~기능 아이콘 빈자리 8개~~: 12-08 기존 벡터 스타일로 코드에 추가했다 (`public/ui-icons.mjs`)
 3. **옷장 임시 13종 (P2)**: 캐릭터 렌더로 찍거나, 모자·소품만 따로 그린다.
 4. **한정·숨은 메뉴 21종, 실험실 재료 7종 (P3~P4)**: 새로 그려야 한다.
 5. **가구·직원·옷**: 이미 3D 렌더 썸네일이 있다. PNG가 꼭 필요할 때만 렌더러로 한 번에 내보낸다.
