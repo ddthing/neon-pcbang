@@ -17,7 +17,7 @@
 // - dispose() 에서 geometry / material / texture / InstancedMesh / renderer 를 모두 해제한다
 import * as THREE from "./vendor/three/three.min.js";
 import { AVATAR_WARDROBE, normalizeAvatarCode } from "./tycoon-wardrobe.mjs";
-import { drawOutfitFabricAtlas, drawBodyDetailLayer, drawPawDetailLayer, drawFaceDetailLayer, outfitFabricIndex } from "./tycoon-fabric.mjs";
+import { drawOutfitFabricAtlas, drawBodyDetailLayer, drawPawDetailLayer, drawFaceDetailLayer, outfitFabricIndex, FABRIC_CLOTH_REPEAT, FABRIC_MOTIF_SPAN } from "./tycoon-fabric.mjs";
 import {
   WORLD_W, WORLD_H, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX, COUNTER_CHECKOUT_POINT, KIOSK_POINT,
   ZONES, FURNITURE_CATALOG, RECIPES, SEASONS, bossSkin, hasAutoCheckout,
@@ -179,6 +179,7 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vInstColor;
   #ifdef USE_FABRIC
     uniform sampler2D uFabric;
+    uniform sampler2D uFabricMotif;
     varying float vFabric;
   #endif
 
@@ -209,9 +210,15 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
     #ifdef USE_FABRIC
       if (vFabric > -0.5) {
         float fi = floor(vFabric + 0.5);
-        vec2 cellUv = clamp(vec2(fract(vUv.x), vUv.y), vec2(0.004), vec2(0.996));
         vec2 cell = vec2(mod(fi, 4.0), 3.0 - floor(fi / 4.0));
-        vec3 fab = texture2D(uFabric, (cell + cellUv) * 0.25).rgb;
+        // 원단은 한 바퀴에 여러 번 감아 무늬가 가로로 늘어나지 않게, 앞 장식은 앞 가운데에 한 번만
+        vec2 clothUv = clamp(vec2(fract(vUv.x * ${FABRIC_CLOTH_REPEAT.toFixed(1)}), vUv.y), vec2(0.004), vec2(0.996));
+        vec3 fab = texture2D(uFabric, (cell + clothUv) * 0.25).rgb;
+        float mx = (vUv.x - 0.5) * ${FABRIC_MOTIF_SPAN.toFixed(1)} + 0.5;
+        if (mx > 0.004 && mx < 0.996) {
+          vec4 motif = texture2D(uFabricMotif, (cell + vec2(mx, clamp(vUv.y, 0.004, 0.996))) * 0.25);
+          fab = mix(fab, motif.rgb, motif.a);
+        }
         color *= mix(vec3(1.0), fab, 0.9);
       }
     #endif
@@ -262,7 +269,7 @@ export function createNdsMatteMaterial({
       uRimStrength:    { value: rimStrength },
       uNightExterior:  { value: 0 },
       uStoreBounds:    { value: [STREET.store.x0, STREET.store.z0, STREET.store.x1, STREET.store.z1] },
-      ...(fabricMap ? { uFabric: { value: fabricMap } } : {}),
+      ...(fabricMap ? { uFabric: { value: fabricMap.cloth }, uFabricMotif: { value: fabricMap.motif } } : {}),
     },
     vertexShader: NDS_VERTEX_SHADER,
     fragmentShader: NDS_FRAGMENT_SHADER,
@@ -700,15 +707,15 @@ function createPawStitchTexture() {
   return texture;
 }
 
-/** 옷 16벌 옷감 4×4 아틀라스 (1024×1024, 흰 바탕 회색조 → 셰이더가 옷 색에 곱함) */
-function createOutfitFabricTexture() {
+/** 옷 16벌 옷감 4×4 아틀라스 (1024×1024). cloth: 흰 바탕 회색조 원단, motif: 투명 바탕 앞 장식 → 셰이더가 겹쳐 옷 색에 곱함 */
+function createOutfitFabricTexture(layer = "cloth") {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
   canvas.height = 1024;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  drawOutfitFabricAtlas(ctx, 256);
+  drawOutfitFabricAtlas(ctx, 256, layer);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
@@ -716,6 +723,13 @@ function createOutfitFabricTexture() {
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
   return texture;
+}
+
+/** 원단·앞 장식 아틀라스 한 쌍 (브라우저 밖이면 null → 옷감 없음) */
+function createOutfitFabricPair() {
+  const cloth = createOutfitFabricTexture("cloth");
+  if (!cloth) return null;
+  return { cloth, motif: createOutfitFabricTexture("motif"), dispose() { cloth.dispose(); this.motif?.dispose(); } };
 }
 
 /** 발바닥 젤리 패드 텍스처 (앉은 자세에서 앞쪽으로 보이는 핑크 발바닥 콩 3개 + 큰 패드) */
@@ -1724,7 +1738,7 @@ function shared() {
     shadow: createShadowDiscTexture(),
     taegeuk: createTaegeukTexture(),
     paw: createPawStitchTexture(),
-    fabric: createOutfitFabricTexture(),
+    fabric: createOutfitFabricPair(),
     pawPad: createPawPadTexture(),
     body0: createBodyPatternTexture(0),
     body1: createBodyPatternTexture(1),
