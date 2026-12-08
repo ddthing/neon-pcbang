@@ -10,6 +10,7 @@ import { esportsDailySalary } from "./tycoon-esports.mjs";
 import { districtOf, missedSummary, satLossSummary, gameDef } from "./tycoon-market.mjs";
 import { menuSalesSummary } from "./tycoon-snackbar.mjs";
 import { rankRentMult } from "./tycoon-scaling.mjs";
+import { scenarioDailyCharges, applyScenarioCharges, canTakeShark, SHARK } from "./tycoon-scenarios.mjs";
 
 export const INCOME_KEYS = ["pc", "snack", "floor2", "tip", "quest", "other"];
 export const EXPENSE_KEYS = ["rent", "power", "maint", "wage", "cogs", "event", "interest", "loan"];
@@ -376,6 +377,9 @@ export function previewBooks(state, closeQuests = []) {
     if (netBeforeFinance > 0) exp.loan = Math.min(loan.perDay, loan.remaining);
     else loanDeferred = true;
   }
+  // 축 14-2·14-6 시나리오 빚(묵은 빚 · 사채): 적자인 날에도 미루지 않는다 (확정 숫자)
+  const scenarioCharges = scenarioDailyCharges(state);
+  exp.loan += scenarioCharges.total;
 
   // 정산 후 예상 잔고 → 음수면 이자 (한도 때문에 최대 |debtLimit| × rate)
   const liveAlready = L.paidLive || 0;
@@ -429,6 +433,7 @@ export function previewBooks(state, closeQuests = []) {
     interestWaiverAmt,
     paidLive: liveAlready,
     loanDeferred,
+    scenarioCharges,
     openingGold,
     outsideLedger,
     outsideItems,
@@ -464,8 +469,9 @@ export function applyBooks(state, s) {
   state.totalEarned += s.questGold;
   if (state.meta?.stats) state.meta.stats.earned += s.questGold;
 
+  if (s.scenarioCharges) applyScenarioCharges(state, s.scenarioCharges);
   if (econ.loan) {
-    econ.loan.remaining -= s.exp.loan;
+    econ.loan.remaining -= s.exp.loan - (s.scenarioCharges?.total || 0);
     if (econ.loan.remaining <= 0) econ.loan = null;
   }
 
@@ -500,6 +506,18 @@ export function takeLoan(state) {
   state.econ.loan = { remaining: L.perDay * L.days, perDay: L.perDay };
   state.econ.loanUsed = true;
   return { ok: true, amount: L.amount, total: L.perDay * L.days };
+}
+
+/** 축 14-6 사채 (시나리오 「빚더미 가게 살리기」 전용, 은행 긴급 대출을 쓴 뒤에만) */
+export function takeShark(state) {
+  const c = canTakeShark(state);
+  if (!c.ok) return c;
+  const sc = state.scenario;
+  state.gold += SHARK.amount;
+  recordOutsideCash(state, "사채 (수상한 명함)", SHARK.amount);
+  sc.debts.shark = { principal: SHARK.amount, remaining: SHARK.perDay * SHARK.days, perDay: SHARK.perDay, day: state.day || 1 };
+  sc.sharkUsed = true;
+  return { ok: true, amount: SHARK.amount, total: SHARK.perDay * SHARK.days };
 }
 
 export function averageSat(state, days = 7) {

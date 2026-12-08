@@ -11,6 +11,7 @@ import {
 } from "./tycoon-achievements.mjs";
 import { RANK_FURNITURE_ITEMS } from "./tycoon-rank-art.mjs";
 import { DEX_FURNITURE } from "./tycoon-collection-data.mjs";
+import { scenarioDayClose, scenarioRule, canRescue } from "./tycoon-scenarios.mjs";
 import { SCALING, rankExpectSat, rankFeeMult, addWear, wearBluescreenMult, isFreshGear, serviceCost, canService, resetWear } from "./tycoon-scaling.mjs";
 import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity } from "./tycoon-quests.mjs";
 import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
@@ -1342,6 +1343,7 @@ export function staffFireSeverance(state, uid) {
 export function hireAdditionalStaff(state, typeId) {
   const def = STAFF_TYPES.find((s) => s.id === typeId);
   if (!def) return { ok: false, reason: "invalid" };
+  if (scenarioRule(state, "noStaff")) return { ok: false, reason: "scenario" }; // 시나리오 「알바 없이 일주일」
   ensureStaffRoster(state);
   if (state.staffFiredToday?.[typeId] === state.day) return { ok: false, reason: "fired_today" };
   const list = staffRosterOf(state, typeId);
@@ -3177,11 +3179,14 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
     econ.negSinceDay = null;
   }
   const achievements = evaluateAchievements(state, { trigger: "dayClose", summary });
+  const scenario = state.scenario ? scenarioDayClose(state, summary, { closure }) : null; // 축 14-2 시나리오 판정
+  // 시나리오에서 처음 파산하면 가게를 닫지 않고 다음 날로 넘긴다: 화면이 회생·재도전을 고르게 한다 (14-6 가드레일 ③)
+  const scenarioRescuable = closure && scenario?.status === "bankrupt" && canRescue(state);
 
-  if (closure) {
+  if (closure && !scenarioRescuable) {
     state.closure = { reason: "debt", day: state.day, gold: state.gold };
     state.speed = 0;
-    return { summary, closure: true, achievements, rankUps: [] };
+    return { summary, closure: true, achievements, rankUps: [], scenario };
   }
 
   // 가게 장기 등급: 정산이 끝난 장부(히스토리)로 승급 판정 + 등급별 매일 인기도 보너스
@@ -3238,7 +3243,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
-    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax,
+    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax, scenario,
   };
 }
 

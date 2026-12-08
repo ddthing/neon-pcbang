@@ -5,6 +5,7 @@ import { RECIPES, TOWN_CHARACTERS } from "./tycoon-engine.mjs";
 import { TITLES, regularIds } from "./tycoon-achievements.mjs";
 import { menuMastery, limitedLabel, realRerunSeason } from "./tycoon-menu.mjs";
 import { DEX_BOOKS, DEX_STAGES, DEX_TITLES, DEX_TITLE_EXCLUDE } from "./tycoon-collection-data.mjs";
+import { pickJosa } from "./tycoon-ko.mjs";
 
 export { DEX_BOOKS, DEX_STAGES, DEX_TITLES, DEX_TITLE_EXCLUDE, DEX_FURNITURE } from "./tycoon-collection-data.mjs";
 
@@ -91,7 +92,7 @@ export function evaluateCollections(state, { quiet = false } = {}) {
       if (!quiet) {
         (state.events ??= []).push({
           id: `ev-dex-${book.id}-${p}`, kind: "achv", icon: "achv", x: 400, y: 150, sound: "level",
-          text: p === 100 ? `${book.name} 완성! 칭호 '${title}'와 ${frame.name}을 받았어요` : `${book.name} ${p}% 달성! 칭호 '${title}'를 받았어요`,
+          text: p === 100 ? `${book.name} 완성! 칭호 '${title}'${pickJosa(title, "와/과")} ${frame.name}을 받았어요` : `${book.name} ${p}% 달성! 칭호 '${title}'${pickJosa(title, "을/를")} 받았어요`,
         });
       }
     }

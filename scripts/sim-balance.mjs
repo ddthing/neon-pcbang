@@ -157,7 +157,7 @@ export function runPolicy(name, { days = 7, seed = 7, dt = 0.1, loan = false } =
  *       "mid" = 보통 플레이 (75% 처리·5초 반응 + 알바 고용) — 실제 테스터 손놀림에 가깝다
  * 반환 rows: 날짜별 잔고·구역·평균 PC 등급·경쟁점 상태·점유율·우위 일수
  */
-export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false, rankZones = false, rankAt = null, pcCap = 3 } = {}) {
+export function runLong({ days = 40, seed = 7, play = "full", district = "home", perk = null, dt = 0.1, expandSeats = false, rankZones = false, rankAt = null, pcCap = 3, init = null, hire = true, afterDay = null } = {}) {
   const full = play === "full";
   const mid = play === "mid"; // 보통 플레이: 75% 대응·5초 반응 (뮤즈 실측에 가까운 손놀림)
   const origRandom = Math.random;
@@ -165,6 +165,7 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
   try {
     const s = createCleanState({ district });
     if (perk) { s.meta.perks.points += 1; unlockPerk(s, perk); equipPerk(s, perk); } // 운영 방식 특성 비교용
+    if (init) init(s); // 시나리오 시작 조건 (축 14-2: 시작 골드·규칙)
     const rows = [];
     let now = 0;
     const seen = new Map();
@@ -201,7 +202,7 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
       const next = ZONES.find((z) => !s.unlockedZones.includes(z.id));
       if (next && s.gold >= next.cost + buffer) unlockZone(s, next.id);
       // 보통 플레이는 손이 모자라니 돈이 모이면 알바를 한 명씩 들인다 (실제 테스터처럼)
-      if (mid) for (const st of STAFF_TYPES) if (!s.staffHired[st.id] && s.gold >= st.baseCost + buffer) { hireOrUpgradeStaff(s, st.id); break; }
+      if (mid && hire) for (const st of STAFF_TYPES) if (!s.staffHired[st.id] && s.gold >= st.baseCost + buffer) { hireOrUpgradeStaff(s, st.id); break; }
       const open = ZONES.filter((z) => s.unlockedZones.includes(z.id)).sort((a, b) => b.seats.length - a.seats.length);
       for (const z of open) {
         const tier = s.zonePcTier[z.id] || 1;
@@ -246,6 +247,7 @@ export function runLong({ days = 40, seed = 7, play = "full", district = "home",
         sat7: (() => { const h = (s.econ?.history || []).slice(-7).filter((x) => x.sat != null); return h.length ? Math.round(h.reduce((a, x) => a + x.sat, 0) / h.length) : null; })(),
       });
       s.events.length = 0;
+      if (afterDay) afterDay(s, rows[rows.length - 1], out); // 시나리오 판정·사금융 같은 측정용 훅
       if (out.closure) { rows.push({ day: "폐업", gold: s.gold }); break; }
     }
     return { rows, state: s };

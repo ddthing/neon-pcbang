@@ -41,7 +41,7 @@ import {
 } from "./tycoon-esports.mjs";
 import { NAME_MAX, NAME_ERROR_TEXT } from "./tycoon-names.mjs";
 import { AUDIO_PREFS_KEY, DEFAULT_PREFS, normalizeAudioPrefs, pickBgm, sfxDef, sfxPitch, sfxAllowed, effectFor } from "./tycoon-audio.mjs";
-import { josa } from "./tycoon-ko.mjs";
+import { josa, pickJosa } from "./tycoon-ko.mjs";
 import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
 import {
   TAX, TAX_DEDUCTIONS, ensureTax, taxSummary, billAmount, taxSeasonName, toggleDeduction, acceptEvasion, declineEvasion,
@@ -50,6 +50,10 @@ import {
 import { LAB, LAB_INGREDIENTS, HIDDEN_RECIPES, isHiddenFound, labTriesLeft, canExperiment, runExperiment } from "./tycoon-lab.mjs";
 import { dexSummary, dexEntries } from "./tycoon-collection.mjs";
 import { chatterLine } from "./tycoon-chatter.mjs";
+import {
+  SCENARIOS, SHARK, SHARK_TEXT, scenarioDef, isScenarioUnlocked, applyScenarioSetup, scenarioRule, scenarioProgressText,
+  canTakeShark, canRescue, rescueScenario, recordScenarioResult,
+} from "./tycoon-scenarios.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
@@ -62,7 +66,7 @@ import {
   grantEarlyTester, grantBetaGraduate, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
-import { furnitureUpkeepTotal } from "./tycoon-economy.mjs";
+import { furnitureUpkeepTotal, takeShark } from "./tycoon-economy.mjs";
 import { computeNoise, partitionPaths, noisePathSegments, zoneNoiseProfile } from "./tycoon-noise.mjs";
 import { scalingSummary, wearRatio, wearLabel, canService, wearBluescreenMult, rankFeeMult } from "./tycoon-scaling.mjs";
 import {
@@ -181,6 +185,8 @@ const TEST_SERVER_NO_SAVE = false;
 const CLEAN_FLAG = "gilmotungi-tycoon-v2-clean";
 const SAVE_KEY = "gilmotungi-tycoon-v2-save";
 const BACKUP_KEY = "gilmotungi-tycoon-v2-save.bak";
+// 축 14-2 시나리오 판은 본편 저장과 다른 칸에 둔다 (실패해도 본편에 영향 없음)
+const SCENARIO_KEY = "gilmotungi-tycoon-v2-scenario";
 const MEMBER_KEY = "gilmotungi-tycoon-v2-member";
 // 얼리 테스터 증표: 베타 참여 확인용 무작위 ID와 확인 표시. 데이터 초기화(clearAllPlayRecords)에도 지우지 않는다
 const EARLY_PROOF_KEY = "gilmotungi-early-proof";
@@ -381,7 +387,7 @@ function persistLocalSave(state) {
   if (TEST_SERVER_NO_SAVE || localSaveFrozen) return;
   try {
     localStorage.setItem(CLEAN_FLAG, "1");
-    localStorage.setItem(SAVE_KEY, serializeSave(state));
+    localStorage.setItem(state?.scenario ? SCENARIO_KEY : SAVE_KEY, serializeSave(state));
   } catch {}
 }
 
@@ -1795,6 +1801,7 @@ function initTycoonV2() {
   let oversizeWarned = false;
   async function syncCloud(action = "save", { force = false, newShop = false } = {}) {
     if (TEST_SERVER_NO_SAVE && action !== "reset") return false;
+    if (state.scenario && action !== "reset") return false; // 시나리오 판은 서버·랭킹에 올리지 않는다
     // 다른 기기가 더 진행한 상태에서는 사용자가 고르기 전까지 올리지 않는다 (서버가 어차피 거절한다)
     if (action === "save" && cloudNewer && !force) return false;
     try {
@@ -2219,6 +2226,18 @@ function initTycoonV2() {
   function renderOccasionBanner(isPrep) {
     const el = document.getElementById("tv2-occasion");
     if (!el) return;
+    if (state.scenario) {
+      // 시나리오 판에서는 배너 자리에 진행 한 줄 (눌러서 경영 탭 시나리오 카드)
+      const def = scenarioDef(state.scenario.id);
+      const key = `scn:${scenarioProgressText(state)}:${state.scenario.status}`;
+      if (key === lastOccasionKey) return;
+      lastOccasionKey = key;
+      el.hidden = false;
+      el.replaceChildren(iconEl("quest", 1), mk("b", null, `시나리오 · ${def.name}`), mk("span", null, scenarioProgressText(state)));
+      el.classList.remove("is-today");
+      el.title = "눌러서 시나리오 보기";
+      return;
+    }
     // 배너에는 눈여겨볼 것만: 진행 중인 계절 시즌은 시작일에만, 단골 이야기는 오늘 볼 장면이 남았을 때만
     const ny = newYearBanner(state, Date.now()) || kdayBanner(state);
     if (ny) {
@@ -2920,6 +2939,7 @@ function initTycoonV2() {
 
   function showClosure() {
     playChime("miss");
+    if (state.scenario) { announceScenario({ status: "failed" }); return; } // 시나리오 판은 새 매장을 열지 않는다
     openNewStore(`잔고가 부채 한도(${fmtG(BALANCE.debtLimit)})에 닿아 ${state.closure?.day || state.day}일차에 폐업했어요. 마지막 잔고 ${fmtG(state.gold)}.`);
   }
 
@@ -2932,6 +2952,7 @@ function initTycoonV2() {
         onClick: confirmLoan,
       });
     }
+    if (canTakeShark(state).ok) actions.push({ label: SHARK_TEXT.name, onClick: confirmShark });
     actions.push({ label: "대출 없이 버티기", cls: "is-mint" });
     showNotice("적자 경고", [
       `정산 후 잔고가 ${fmtG(state.gold)}예요. 다음 정산에서 ${fmtG(BALANCE.debtLimit)} 이하가 되면 문을 닫아야 해요.`,
@@ -4251,8 +4272,9 @@ function initTycoonV2() {
             addBtn.textContent = roster.length === 0
               ? `고용하기 (${hireCost} G)`
               : `+ 추가 고용 #${roster.length + 1} (${hireCost} G · 일급 ${Math.round(mult * 100)}%)`;
-            addBtn.disabled = state.gold < hireCost;
-            goldShort(addBtn, hireCost);
+            addBtn.disabled = state.gold < hireCost || scenarioRule(state, "noStaff");
+            if (scenarioRule(state, "noStaff")) addBtn.setAttribute("aria-label", "이 시나리오에서는 알바를 쓸 수 없어요");
+            else goldShort(addBtn, hireCost);
           }
           addBtn.addEventListener("click", () => {
             if (hireAdditionalStaff(state, st.id).ok) {
@@ -4490,6 +4512,7 @@ function initTycoonV2() {
       renderPlayingCard(body);
       renderShopRankCard(body);
       renderDexCard(body);
+      renderScenarioCard(body);
       renderMarketingOps(body);
       renderPricingOps(body);
       renderRivalCard(body);
@@ -5810,6 +5833,153 @@ function initTycoonV2() {
       for (const e of later) card.append(mk("p", "tv2-tax-sub", `${e.name}: ${e.hint}`));
       if (d.id === "title" && missing.length) card.append(mk("p", "tv2-tax-sub", "조건은 업적 도감에서 볼 수 있어요"));
     }
+    body.append(card);
+  }
+
+  // ── 축 14-2 시나리오 모드 · 14-6 사금융: 경영 탭 카드 1장 (새 탭 없음) ──
+  // 본편 상태는 scenarioMain 에 들고 있고, 시나리오 판은 SCENARIO_KEY 에 따로 저장한다. 서버·랭킹에는 올리지 않는다.
+  const scenarioUi = { open: false, sharkArm: 0 };
+  let scenarioMain = null;
+  function readScenarioSave() {
+    try {
+      const raw = localStorage.getItem(SCENARIO_KEY);
+      if (!raw) return null;
+      const res = migrateSave(JSON.parse(raw));
+      return res?.state?.scenario && scenarioDef(res.state.scenario.id) ? res.state : null;
+    } catch { return null; }
+  }
+  function dropScenarioSave() { try { localStorage.removeItem(SCENARIO_KEY); } catch {} }
+  function switchToState(next) {
+    exitBuildMode();
+    if (activeTab) closeSheet();
+    state = next;
+    wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
+    lastPartKey = ""; lastOccasionKey = "";
+    persistLocalSave(state);
+    renderer.resetSmartCamera();
+    renderHud(); renderQuests(); renderAchvBadge();
+  }
+  function startScenario(id, { resume = false } = {}) {
+    if (state.scenario) return;
+    const def = scenarioDef(id);
+    if (!def || !isScenarioUnlocked(state, id)) return;
+    persistLocalSave(state);
+    scenarioMain = state;
+    let next = resume ? readScenarioSave() : null;
+    if (!next || next.scenario.id !== id) {
+      next = applyScenarioSetup(createCleanState({
+        shopName: state.shopName, ownerName: state.ownerName, avatar: state.avatar, bossSkin: state.bossSkin, dayPhase: "prep",
+        equippedTitle: state.equippedTitle,
+      }), id);
+    }
+    switchToState(next);
+    playChime("level");
+    showNotice(`시나리오 · ${def.name} (${def.levelLabel})`, [def.desc, `목표: ${def.goalText}`, `깨면 칭호 「${def.title.id}」${pickJosa(def.title.id, "을/를")} 본편에 드려요. 실패해도 본편에는 아무 영향이 없고, 언제든 다시 도전할 수 있어요.`], [{ label: "시작", cls: "is-mint" }]);
+  }
+  function leaveScenario({ keep = false } = {}) {
+    if (!state.scenario) return;
+    const sc = state.scenario;
+    const main = scenarioMain || loadLocalSave() || createCleanState({ dayPhase: "prep" });
+    const first = recordScenarioResult(main, state);
+    if (keep && sc.status !== "cleared" && sc.status !== "failed") persistLocalSave(state);
+    else dropScenarioSave();
+    scenarioMain = null;
+    switchToState(main);
+    syncCloud("save");
+    if (first) spawnToast(`시나리오 칭호 「${scenarioDef(sc.id).title.id}」${pickJosa(scenarioDef(sc.id).title.id, "을/를")} 받았어요`, "star");
+  }
+  function retryScenario() {
+    const id = state.scenario?.id;
+    if (!id) return;
+    dropScenarioSave();
+    const main = scenarioMain;
+    leaveScenario();
+    if (main) startScenario(id);
+  }
+  function confirmShark() {
+    if (!canTakeShark(state).ok) return;
+    slideConfirm(`${SHARK_TEXT.name}: 사채를 쓸까요?`, [SHARK_TEXT.pitch, SHARK_TEXT.terms(), "한 판에 한 번만 빌릴 수 있어요. 갚는 날 돈이 모자라면 잔고가 마이너스로 내려가요."], "밀어서 빌리기", () => {
+      if (!takeShark(state).ok) return;
+      persistLocalSave(state); renderHud(); renderSheet();
+      spawnFloat(400, 200, `사채 +${SHARK.amount}G`, "gold");
+    });
+  }
+  /** 하루 정산 뒤 시나리오 결과 안내 (completeDay 의 res.scenario) */
+  function announceScenario(r) {
+    if (!r || !state.scenario || r.status === "playing") return;
+    const def = scenarioDef(state.scenario.id);
+    if (r.status === "cleared") {
+      playChime("fanfare");
+      showNotice(`시나리오 성공 · ${def.name}`, [`${scenarioProgressText(state)}`, `칭호 「${def.title.id}」${pickJosa(def.title.id, "을/를")} 본편에 드려요.`], [{ label: "본편으로 돌아가기", cls: "is-mint", onClick: () => leaveScenario() }]);
+    } else if (r.status === "bankrupt" && canRescue(state)) {
+      playChime("miss");
+      showNotice("파산 위기", [`잔고가 부채 한도에 닿았어요 (${fmtG(state.gold)}).`, "회생을 신청하면 한 번 더 기회가 있어요: 잔고를 0 G로 맞추고, 사채는 남은 원금만 이자 없이 7일에 나눠 갚아요. 묵은 빚과 마감일은 그대로예요."], [
+        { label: "다시 도전", onClick: retryScenario },
+        { label: "회생 신청", cls: "is-mint", onClick: () => { if (rescueScenario(state).ok) { persistLocalSave(state); renderHud(); spawnToast("회생 인가: 잔고 0 G에서 다시 시작해요", "heart"); } } },
+      ]);
+    } else {
+      playChime("miss");
+      showNotice(`시나리오 실패 · ${def.name}`, [`${scenarioProgressText(state)}`, "본편에는 아무 영향이 없어요. 언제든 다시 도전할 수 있어요."], [
+        { label: "본편으로", onClick: () => leaveScenario() },
+        { label: "다시 도전", cls: "is-mint", onClick: retryScenario },
+      ]);
+    }
+  }
+  function renderScenarioCard(body) {
+    const card = mk("div", "tv2-item-card tv2-tax tv2-scn");
+    const head = mk("button", "tv2-tax-head");
+    head.type = "button";
+    const sc = state.scenario;
+    const cleared = SCENARIOS.filter((d) => state.meta?.scenarios?.[d.id]?.cleared).length;
+    const saved = sc ? null : readScenarioSave();
+    head.append(iconEl("quest", 1), mk("strong", null, "시나리오"),
+      mk("span", null, sc ? `${scenarioDef(sc.id).name} · ${scenarioProgressText(state)}` : `${SCENARIOS.length}개 중 ${cleared}개 성공${saved ? ` · 「${scenarioDef(saved.scenario.id).name}」 이어하기` : ""}`),
+      mk("i", "tv2-tax-caret", scenarioUi.open || sc ? "−" : "+"));
+    head.addEventListener("click", () => { scenarioUi.open = !scenarioUi.open; renderSheet(); });
+    card.append(head);
+    if (!(scenarioUi.open || sc)) { body.append(card); return; }
+    if (sc) {
+      const def = scenarioDef(sc.id);
+      card.append(mk("p", "tv2-tax-sub", `${def.levelLabel} · 목표: ${def.goalText}`));
+      const rows = mk("div", "tv2-tax-rows");
+      const line = (k, v, cls = "") => { const r = mk("div", `tv2-tax-row ${cls}`); r.append(mk("span", null, k), mk("b", null, v)); rows.append(r); };
+      if (sc.debts?.old) line(`묵은 빚 (매일 ${fmtG(sc.debts.old.perDay)})`, `남은 ${fmtG(sc.debts.old.remaining)}`, "is-warn");
+      if (sc.debts?.shark) line(`사채 (매일 ${fmtG(sc.debts.shark.perDay)}, 적자인 날도)`, `남은 ${fmtG(sc.debts.shark.remaining)}`, "is-warn");
+      if (rows.childElementCount) card.append(rows);
+      if (def.shark) {
+        const c = canTakeShark(state);
+        const box = mk("div", "tv2-scn-shark");
+        box.append(mk("strong", null, SHARK_TEXT.name), mk("p", "tv2-tax-sub", SHARK_TEXT.pitch), mk("p", "tv2-tax-sub", SHARK_TEXT.terms()));
+        box.append(mk("p", "tv2-tax-sub", c.ok ? "은행 긴급 대출을 다 쓴 뒤에만 열리는 마지막 줄이에요." : c.reason === "bank_first" ? "은행 긴급 대출을 먼저 써야 열려요." : "이번 판에는 이미 빌렸어요."));
+        if (c.ok) box.append(mkBtn("빌리기", "is-pink", confirmShark));
+        card.append(box);
+      }
+      const row = mk("div", "tv2-row");
+      row.append(
+        mkBtn("포기", "", () => slideConfirm("시나리오를 포기할까요?", ["이 판 기록은 지워지고 본편으로 돌아가요. 본편에는 아무 영향이 없어요."], "밀어서 포기", () => leaveScenario())),
+        mkBtn("본편으로", "is-mint", () => leaveScenario({ keep: true })),
+      );
+      card.append(row, mk("p", "tv2-tax-sub", "본편으로 가도 이 판은 저장돼서 나중에 이어할 수 있어요."));
+      body.append(card);
+      return;
+    }
+    for (const def of SCENARIOS) {
+      const open = isScenarioUnlocked(state, def.id);
+      const rec = state.meta?.scenarios?.[def.id];
+      const item = mk("div", "tv2-scn-item" + (open ? "" : " is-locked"));
+      const top = mk("div", "tv2-tax-row");
+      top.append(mk("span", null, `${def.levelLabel} · ${def.name}`), mk("b", null, rec?.cleared ? `성공 (${rec.bestDays}일)` : open ? `${def.days}일` : "잠김"));
+      item.append(top, mk("p", "tv2-tax-sub", open ? `${def.desc} 목표: ${def.goalText}. 보상: 칭호 「${def.title.id}」` : "앞 시나리오를 깨면 열려요"));
+      if (open) {
+        const resume = saved?.scenario?.id === def.id;
+        const btnRow = mk("div", "tv2-row");
+        if (resume) btnRow.append(mkBtn("이어하기", "is-mint", () => startScenario(def.id, { resume: true })));
+        btnRow.append(mkBtn(resume ? "새로 시작" : "시작", resume ? "" : "is-mint", () => { if (resume) dropScenarioSave(); startScenario(def.id); }));
+        item.append(btnRow);
+      }
+      card.append(item);
+    }
+    card.append(mk("p", "tv2-tax-sub", "시나리오는 본편과 따로 저장돼요. 실패해도 본편에 영향이 없고, 다시 도전은 자유예요."));
     body.append(card);
   }
 
@@ -9340,7 +9510,7 @@ function initTycoonV2() {
 
   document.getElementById("tv2-dlg-close")?.addEventListener("click", closeDialogue);
   document.getElementById("tv2-peak")?.addEventListener("click", () => { openSheet("stats"); playChime("tap"); });
-  document.getElementById("tv2-occasion")?.addEventListener("click", () => { openSheet("occasions"); playChime("tap"); });
+  document.getElementById("tv2-occasion")?.addEventListener("click", () => { openSheet(state.scenario ? "stats" : "occasions"); playChime("tap"); });
   document.getElementById("tv2-dlg-hearts")?.addEventListener("click", () => {
     if (!activeNpc) return;
     const f = state.friendships[activeNpc.townId] || { hearts: 1, talkedDay: 0, giftedDay: 0 };
@@ -9412,6 +9582,7 @@ function initTycoonV2() {
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderAchvBadge();
     syncCloud("save").then((ok) => { if (ok) refreshCloudRankings(true); });
     if (res.closure) showClosure();
+    else if (state.scenario && res.scenario && res.scenario.status !== "playing") announceScenario(res.scenario);
     else if (state.gold < 0) showDebtWarning();
     else document.getElementById("tv2-open-shop-btn")?.focus();
     if (!res.closure) {

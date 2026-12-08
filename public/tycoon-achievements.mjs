@@ -3,6 +3,7 @@
 import { BALANCE } from "./tycoon-balance.mjs";
 import { STAFF_TYPES, computeDecorScore, TOWN_CHARACTERS, ZONES } from "./tycoon-engine.mjs";
 import { DEX_TITLES } from "./tycoon-collection-data.mjs";
+import { SCENARIOS } from "./tycoon-scenarios.mjs";
 import { evaluateCollections } from "./tycoon-collection.mjs";
 
 // ── 특성 ──────────────────────────────────────────────────
@@ -93,6 +94,8 @@ export const HIDDEN_TITLE_DESC = "조건은 비밀";
 for (const t of TITLE_LADDER) {
   TITLES.push({ id: t.id, name: t.id, tier: t.tier, desc: t.hidden ? HIDDEN_TITLE_DESC : t.desc, line: t.line, hidden: Boolean(t.hidden) });
 }
+// 축 14-2 시나리오 완료 칭호
+for (const sc of SCENARIOS) TITLES.push({ id: sc.title.id, name: sc.title.id, tier: sc.title.tier, desc: sc.title.desc, line: "scenario" });
 // 축 14-5 도감 완성 보상 칭호 (판정은 tycoon-collection.mjs evaluateCollections)
 for (const t of DEX_TITLES) TITLES.push({ id: t.id, name: t.id, tier: t.tier, desc: t.desc, line: "dex" });
 
@@ -464,6 +467,7 @@ function applyReward(state, r, ctx) {
  */
 export function evaluateAchievements(state, { trigger = "tick", summary = null } = {}) {
   ensureMeta(state);
+  if (state.scenario) return []; // 시나리오 판(축 14-2)은 본편 업적·칭호·도감에 들어가지 않는다 (보상은 시나리오 칭호만)
   const retro = trigger === "retro";
   const newly = [];
   for (const def of ACHIEVEMENTS) {
