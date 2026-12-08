@@ -756,6 +756,7 @@ function initTycoonV2() {
   let partPreviewId = null; // 꾸미기 파츠 탭에서 눌러 본 파츠 (안 산 것도 미리보기)
   let audioCtx = null;
   let ledgerOpen = false;
+  let ledgerReceiptOpen = false; // 정산 영수증 항목별 내역을 펼쳤는지 (창을 새로 열 때마다 접힌 채 시작)
   let cookSession = null;
   let cookSessionSeq = 0;
   let cloudRankings = [];
@@ -2875,6 +2876,37 @@ function initTycoonV2() {
       row.append(chip);
     }
     body.prepend(row);
+    syncSubtabPill(row, group.join(","));
+  }
+  /**
+   * 시트 안 작은 탭의 미끄러지는 흰 알약 (Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039).
+   * 탭 줄은 시트를 그릴 때마다 새로 만들어지므로, 직전 알약 자리를 기억해 두었다가 거기서 새 탭으로 옮긴다.
+   * 시트를 처음 열었거나 다른 묶음이면 제자리에서 바로 보인다(미끄러지지 않음).
+   */
+  let subtabPillPrev = null;
+  function syncSubtabPill(row, key) {
+    const on = row.querySelector('[aria-selected="true"]');
+    if (!on || !on.offsetWidth) { subtabPillPrev = null; return; }
+    const pill = mk("span", "tv2-subtab-pill");
+    pill.setAttribute("aria-hidden", "true");
+    row.prepend(pill);
+    row.classList.add("has-pill");
+    const to = { key, x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
+    const place = (p) => {
+      pill.style.setProperty("--x", `${p.x}px`);
+      pill.style.setProperty("--y", `${p.y}px`);
+      pill.style.setProperty("--w", `${p.w}px`);
+      pill.style.setProperty("--h", `${p.h}px`);
+    };
+    const from = subtabPillPrev?.key === key ? subtabPillPrev : null;
+    if (from && (from.x !== to.x || from.w !== to.w)) {
+      pill.style.transition = "none";
+      place(from);
+      void pill.offsetWidth;
+      pill.style.transition = "";
+    }
+    place(to);
+    subtabPillPrev = to;
   }
   /**
    * 하단 독의 미끄러지는 알약 (Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039).
@@ -2968,6 +3000,7 @@ function initTycoonV2() {
 
   function closeSheet() {
     idleChibi?.stop();
+    subtabPillPrev = null;
     const opener = sheetOpener;
     sheetOpener = null;
     // 시트 안에 있던 포커스는 연 버튼으로 돌려준다
@@ -7702,7 +7735,39 @@ function initTycoonV2() {
     const diag = el("ul", "tv2-diag");
     for (const d of sum.diagnostics) diag.append(el("li", null, d));
 
-    box.append(cols, net);
+    // 접히는 정산 영수증 (Lucian UX/UI Prompt #200 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#200)
+    // 처음엔 수입·지출 합계만 보이고, 「항목별 내역」을 누르면 항목 줄이 펼쳐진다. 다시 그려도 펼친 상태는 유지
+    const receipt = el("div", "tv2-receipt" + (ledgerReceiptOpen ? " is-open" : ""));
+    const totals = el("div", "tv2-receipt-totals");
+    const totalLine = (label, value, cls) => {
+      const r = el("div", `tv2-receipt-line ${cls}`);
+      r.append(el("span", null, label), el("b", null, value));
+      totals.append(r);
+    };
+    totalLine("수입 합계", fmtG(sum.incTotal), "is-inc");
+    totalLine("지출 합계", fmtG(sum.expTotal), "is-exp");
+    const foldId = "tv2-receipt-fold";
+    const toggle = el("button", "tv2-receipt-toggle", ledgerReceiptOpen ? "항목별 내역 접기" : "항목별 내역 보기");
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", String(ledgerReceiptOpen));
+    toggle.setAttribute("aria-controls", foldId);
+    const fold = el("div", "tv2-receipt-fold");
+    fold.id = foldId;
+    fold.inert = !ledgerReceiptOpen;
+    const foldInner = el("div", "tv2-receipt-fold-inner");
+    foldInner.append(cols);
+    fold.append(foldInner);
+    toggle.addEventListener("click", () => {
+      ledgerReceiptOpen = !ledgerReceiptOpen;
+      receipt.classList.toggle("is-open", ledgerReceiptOpen);
+      toggle.setAttribute("aria-expanded", String(ledgerReceiptOpen));
+      toggle.textContent = ledgerReceiptOpen ? "항목별 내역 접기" : "항목별 내역 보기";
+      fold.inert = !ledgerReceiptOpen;
+      playChime("tap");
+    });
+    receipt.append(totals, toggle, fold);
+
+    box.append(net, receipt);
 
     // 오늘 목표 대비 실적 (개점 때 정한 목표) + 가격 때문에 떠난 손님
     const tc = sum.targetComparison;
@@ -7828,6 +7893,7 @@ function initTycoonV2() {
   function showLedgerModal() {
     if (ledgerOpen || !beginDaySettlement(state)) return;
     ledgerOpen = true;
+    ledgerReceiptOpen = false;
     playChime("day");
     flushEvents();
     renderGuide();
