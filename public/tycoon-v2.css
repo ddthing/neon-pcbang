@@ -3968,8 +3968,19 @@ body.tycoon-v2-mode dialog {
 }
 
 /* 뒤 화면을 조금 더 눌러서 「창이 떠 있다」가 보이게 */
-.tv2-backdrop { background: rgba(35, 33, 31, 0.3); }
-.tv2-modal-wrap { background: rgba(35, 33, 31, 0.34); }
+/* 사용자 12-08 2차 「팝업 뜰 때 뒤 배경이 너무 잘 보여서 강조가 안 돼」 → 더 어둡게 + 흐리게 + 색 빼기 */
+.tv2-backdrop {
+  background: rgba(22, 20, 19, 0.6);
+  backdrop-filter: blur(6px) saturate(0.5);
+  -webkit-backdrop-filter: blur(6px) saturate(0.5);
+}
+.tv2-modal-wrap,
+#tv2-onboarding.tv2-modal-wrap {
+  background: rgba(22, 20, 19, 0.62);
+  backdrop-filter: blur(6px) saturate(0.5);
+  -webkit-backdrop-filter: blur(6px) saturate(0.5);
+}
+.tv2-furn-modal-backdrop { background: rgba(22, 20, 19, 0.62); }
 
 /* ② 버튼 = 누르는 키 (창·카드와 달리 아래 턱이 있다) */
 .tv2-btn,
@@ -4077,12 +4088,6 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
   --ev-band: radial-gradient(circle, #e8c975 1.2px, transparent 1.6px) 0 0 / 12px 12px, #4a5688;
   --ev-gift: #dfe3f3; --ev-lid: #eceffa; --ev-ribbon: #c9a24a;
 }
-/* 국경일: 흰 바탕에 빨강·파랑 두 줄 */
-.tv2-levelup[data-theme="national"] {
-  --ev-edge: #4e6aa6; --ev-ink: #3c568d; --ev-bg: #fbfbfd;
-  --ev-band: linear-gradient(180deg, #c9535c 0 50%, #4e6aa6 50%);
-  --ev-gift: #f2f3f7; --ev-lid: #fafbfd; --ev-ribbon: #c9535c;
-}
 /* 결승: 라벤더·남색 사선 (e스포츠) */
 .tv2-levelup[data-theme="finals"] {
   --ev-edge: #7563b8; --ev-ink: #5a4a99; --ev-bg: #f9f7fe;
@@ -4103,3 +4108,29 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 }
 /* 전설 칭호: 금 사선 (기존 금테 유지) */
 .tv2-levelup.is-legend[data-theme] { border-width: 2px; }
+
+/* 국경일: 둥근 문장 대신 태극기 (taegukgiSVG, 3:2 비율 그대로) */
+.tv2-ev-flag {
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  translate: -50% 0;
+  display: block;
+  width: 72px;
+  height: 48px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(35, 33, 31, 0.18), 0 4px 10px -4px rgba(35, 33, 31, 0.35);
+}
+.tv2-ev-flag svg { display: block; width: 100%; height: 100%; }
+.tv2-levelup[data-theme="national"] { padding-top: 34px; }
+.tv2-levelup[data-theme="national"] {
+  --ev-edge: #0047a0; --ev-ink: #0047a0; --ev-bg: #fbfbfd;
+  --ev-band: linear-gradient(180deg, #cd2e3a 0 50%, #0047a0 50%);
+  --ev-ribbon: #cd2e3a;
+}
+/* 행사 카드(큰 사건)는 뒤 화면을 어둡게 눌러 카드만 보이게. 그림자 확장이라 클릭은 막지 않고, 카드와 같이 나타나고 사라진다 */
+.tv2-levelup[data-theme] {
+  box-shadow: var(--pop-lift), 0 0 0 4px color-mix(in srgb, var(--ev-edge) 16%, transparent), 0 0 0 100vmax rgba(22, 20, 19, 0.58);
+}

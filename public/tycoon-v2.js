@@ -1170,12 +1170,42 @@ function initTycoonV2() {
   function themeEventCard(el, card) {
     if (!card.theme) return;
     el.dataset.theme = card.theme;
-    if (card.icon) {
+    if (card.flag) {
+      const flag = mk("span", "tv2-ev-flag");
+      flag.setAttribute("role", "img");
+      flag.setAttribute("aria-label", "태극기");
+      flag.innerHTML = taegukgiSVG();
+      el.prepend(flag);
+    } else if (card.icon) {
       const emblem = mk("span", "tv2-ev-emblem");
       emblem.setAttribute("aria-hidden", "true");
       emblem.append(iconEl(card.icon, 1));
       el.prepend(emblem);
     }
+  }
+
+  /**
+   * 태극기 (국기법 시행령 비율: 가로:세로 3:2, 태극 지름 = 세로의 1/2, 괘 길이 = 지름의 1/2, 막대 두께 = 지름의 1/12,
+   * 괘와 태극 사이 = 지름의 1/4). 태극과 괘는 깃면 대각선을 따라 기울어 있다. 건(☰) 왼위 · 곤(☷) 오른아래 · 감(☵) 오른위 · 리(☲) 왼아래.
+   */
+  function taegukgiSVG() {
+    const D = 24, r = D / 2, t = D / 12, g = D / 24, len = D / 2;
+    const ang = (Math.atan2(2, 3) * 180) / Math.PI; // 깃면 대각선 기울기
+    const inner = r + D / 4;
+    // kinds: 1 = 이어진 막대, 0 = 끊어진 막대 (태극에서 먼 쪽부터)
+    const tri = (rot, dir, kinds) => {
+      let bars = "";
+      kinds.forEach((solid, i) => {
+        const x = dir > 0 ? inner + i * (t + g) : -(inner + i * (t + g)) - t;
+        if (solid) bars += `<rect x="${x}" y="${-len / 2}" width="${t}" height="${len}"/>`;
+        else bars += `<rect x="${x}" y="${-len / 2}" width="${t}" height="${len / 2 - g / 2}"/><rect x="${x}" y="${g / 2}" width="${t}" height="${len / 2 - g / 2}"/>`;
+      });
+      return `<g transform="rotate(${rot.toFixed(3)})">${bars}</g>`;
+    };
+    return `<svg viewBox="-36 -24 72 48" xmlns="http://www.w3.org/2000/svg"><rect x="-36" y="-24" width="72" height="48" fill="#fff"/>`
+      + `<g transform="rotate(${ang.toFixed(3)})"><circle r="${r}" fill="#0047a0"/>`
+      + `<path fill="#cd2e3a" d="M${-r} 0A${r} ${r} 0 0 1 ${r} 0A${r / 2} ${r / 2} 0 0 0 0 0A${r / 2} ${r / 2} 0 0 1 ${-r} 0Z"/></g>`
+      + `<g fill="#000">${tri(ang, -1, [1, 1, 1])}${tri(ang, 1, [0, 0, 0])}${tri(-ang, 1, [0, 1, 0])}${tri(-ang, -1, [1, 0, 1])}</g></svg>`;
   }
 
   /**
@@ -2655,7 +2685,7 @@ function initTycoonV2() {
     if (syncKdays(state, wall).active) renderOccasionBanner(state.dayPhase !== "open"); // 팥죽 그릇 수에 따라 배너 숫자 갱신
     const kevs = drainKdays(state);
     for (const ev of kevs) {
-      if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart", gift: true, theme: "national", icon: "star" });
+      if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart", gift: true, theme: "national", flag: true });
       else if (ev.kind === "finals-start" || ev.kind === "finals-result") showFinalsCard(ev);
       else if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare", gift: true, theme: "seol", icon: "party" });
     }
