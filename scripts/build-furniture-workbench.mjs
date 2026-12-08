@@ -7,11 +7,13 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { FURNITURE_CATALOG } from "../public/tycoon-engine.mjs";
 import { TARGET_IDS, ROUNDS, FIXTURES } from "./workbench/furniture-targets.mjs";
+import { RANK_FURNITURE_HEIGHT } from "../public/tycoon-rank-art.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
 const renderer = read("public/tycoon-renderer.js");
 const upgraded = read("public/tycoon-furniture-models.mjs");
+const rankArt = read("public/tycoon-rank-art.mjs");
 
 // 이미 업그레이드돼 tycoon-furniture-models.mjs로 옮긴 가구는 그쪽 함수 본문을 「지금 코드」로 쓴다.
 export function modelSource(src, id) {
@@ -23,7 +25,7 @@ export function modelSource(src, id) {
 
 /** 이름으로 함수 소스 전체 (중괄호 짝 맞추기) */
 export function functionSource(src, name) {
-  const start = src.search(new RegExp(`^function ${name}\\(`, "m"));
+  const start = src.search(new RegExp(`^(export )?function ${name}\\(`, "m"));
   if (start < 0) throw new Error(`function ${name} not found`);
   let depth = 0;
   for (let i = src.indexOf(") {", start) + 2; i < src.length; i++) {
@@ -50,9 +52,10 @@ export function caseSource(fnSrc, id) {
 }
 
 const HEIGHT_SRC = renderer.slice(renderer.indexOf("const FURNITURE_HEIGHT = {"), renderer.indexOf("};", renderer.indexOf("const FURNITURE_HEIGHT = {")));
-const heightOf = (id) => Number((HEIGHT_SRC.match(new RegExp(`\\b${id}: ([0-9.]+)`)) || [])[1]) || 1.35;
+const heightOf = (id) => Number((HEIGHT_SRC.match(new RegExp(`\\b${id}: ([0-9.]+)`)) || [])[1]) || RANK_FURNITURE_HEIGHT[id] || 1.35;
 const furnSrc = functionSource(renderer, "furnitureModel");
-const HELPERS = ["sofa", "kiosk", "vending", "arcadeCab", "loungeStool"];
+const rankSrc = functionSource(rankArt, "drawRankFurnitureModel");
+const HELPERS = ["kiosk", "vending", "arcadeCab", "loungeStool", "miniPlant"];
 
 const PC_SEAT_NOTE = `### PC 자리(\`pc_seat\`)만 다른 점 — 꼭 읽기
 
@@ -115,7 +118,24 @@ const BUILD_NOTE = `### 이번 차수만 다른 점 — 꼭 읽기
 - 결과는 \`const MODELS = { build_crate(...) {...}, build_cone(...) {...}, build_fence(...) {...}, lounge_sofa(...) {...}, lounge_table(...) {...} }\`.
 
 `;
-const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE, 7: BUILD_NOTE };
+const RANK_NOTE = `### 등급 가구만 다른 점 — 꼭 읽기
+
+- 가게 등급이 오르면 받는 **등급 보상 가구**다. 이 등급 가구의 지금 모델도 예전에 제미나이가 만들었다. 이번에는 다른 차수에서 만든 가구들과 같은 수준(단차·소품·윗면)으로 한 번 더 다듬는다.
+- 함수 모양은 다른 가구와 똑같다: \`rk_alley_chalkboard(b, cx, cz, w, d, M, P, K, season)\`. 바닥 칸 안에 들어가고 앞 = +Z.
+- 아래 지금 코드는 등급 가구 전용 파일의 \`switch\` 조각이라 이름이 조금 다르다. 새 코드에서는 이렇게 바꿔 쓴다:
+  - \`C.색이름\` → 아래 색 값을 직접 쓰거나 \`K.PALETTE\`
+  - \`shadow(b, x, z, w, d)\` → \`K.softShadow(b, x, z, w, d)\`
+  - \`box(b, 색, x, z, w, h, d, y0, ry, M)\` → \`K.boxAt(b, 색, x, z, w, h, d, y0, ry, null, M)\` (**pick·mat 자리 순서가 다르다**)
+  - \`isStd\` → \`M === "std"\`
+  - \`G\`·\`GL\`은 지시서와 같다.
+- \`C\` 색 값: cream \`#F7EFE5\` · woodWarm \`#E6CCB2\` · woodDeep \`#C89F7B\` · wall \`#FFF8F0\` · lavender \`#C8B6E2\` · lavenderDeep \`#A58FCC\` · pink \`#F4C2D7\` · pinkDeep \`#E295B4\` · mint \`#B8E0D2\` · mintDeep \`#84BA9F\` · butter \`#F7D478\` · gold \`#E8BC5D\` · peach \`#F6C9A8\` · sky \`#CFE6F5\` · skyDeep \`#95C3E2\` · plum \`#5E5370\` · ink \`#4A3A48\` · leaf \`#A8D5B9\` · leafDeep \`#85BE9E\` · white \`#FFFDF8\`
+- 등급마다 테마가 있다:
+  - 골목: 레트로 골목길. 나무·우유박스·만화책·민트 선풍기.
+  - 동네: 아늑한 동네 카페. 코르크판·드립 커피·원목 벤치·펜던트 조명.
+- 같은 등급 4종은 한 세트로 보이게 색·재료를 맞춘다.
+
+`;
+const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE, 7: BUILD_NOTE, 8: RANK_NOTE };
 
 function roundDoc(round) {
   const brief = read("docs/gemini/furniture-brief.md");
@@ -127,11 +147,11 @@ function roundDoc(round) {
   });
   const used = new Set();
   const codes = round.ids.map((id) => {
-    const c = modelSource(upgraded, id) || (FIXTURES[id] ? functionSource(renderer, FIXTURES[id].fn) : null) || caseSource(furnSrc, id) || `    case "${id}": // (지금 코드 없음)`;
+    const c = modelSource(upgraded, id) || (FIXTURES[id] ? functionSource(renderer, FIXTURES[id].fn) : null) || caseSource(furnSrc, id) || caseSource(rankSrc, id) || `    case "${id}": // (지금 코드 없음)`;
     for (const h of HELPERS) if (new RegExp(`\\b${h}\\(b`).test(c)) used.add(h);
     return c;
   });
-  const helperCode = [...used].map((h) => functionSource(renderer, h)).join("\n\n");
+  const helperCode = [...used].map((h) => (new RegExp(`^function ${h}\\(`, "m").test(renderer) ? functionSource(renderer, h) : functionSource(rankArt, h))).join("\n\n");
   return `${brief}
 ---
 

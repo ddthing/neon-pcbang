@@ -1,4 +1,4 @@
-// 웹 제미나이 품질 업그레이드 대상 = 클로드가 만든 기본 가구 (기념 액자·이야기 선물·등급 전용 rk_* 는 제외)
+// 웹 제미나이 품질 업그레이드 대상 = 기본 가구 + 매장 고정 설비·소품 + 등급 전용 rk_* (기념 액자·이야기 선물은 아직 제외)
 export const TARGET_IDS = [
   "bear_rug",
   "heart_rug",
@@ -46,6 +46,14 @@ export const TARGET_IDS = [
   "build_fence",
   "lounge_sofa",
   "lounge_table",
+  "rk_alley_chalkboard",
+  "rk_alley_milk_crate",
+  "rk_alley_comic_rack",
+  "rk_alley_retro_fan",
+  "rk_town_noticeboard",
+  "rk_town_coffee_cart",
+  "rk_town_wood_bench",
+  "rk_town_pendant_arch",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -56,6 +64,7 @@ export const ROUNDS = [
   { no: 5, title: "매점 주방", ids: ["snack_pickup", "snack_pos", "snack_cookline", "snack_backbench", "snack_fridge"] },
   { no: 6, title: "매점 먹자리", ids: ["snack_shelf", "snack_microwave", "snack_water", "snack_sign", "snack_return", "snack_bar", "snack_table"] },
   { no: 7, title: "공사 중 소품·3층 라운지", ids: ["build_crate", "build_cone", "build_fence", "lounge_sofa", "lounge_table"] },
+  { no: 8, title: "등급 가구 — 골목·동네", ids: ["rk_alley_chalkboard", "rk_alley_milk_crate", "rk_alley_comic_rack", "rk_alley_retro_fan", "rk_town_noticeboard", "rk_town_coffee_cart", "rk_town_wood_bench", "rk_town_pendant_arch"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */

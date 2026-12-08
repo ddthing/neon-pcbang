@@ -3,13 +3,16 @@
 import { createFurniturePreview, setFurnitureModelOverrides, setFixturePreviewOptions, pcSeatPreviewOptions, PREVIEW_FIXTURES } from "../../public/tycoon-renderer.js";
 import { FURNITURE_CATALOG } from "../../public/tycoon-engine.mjs";
 import { TARGET_IDS } from "./furniture-targets.mjs";
+import { FURNITURE_MODELS } from "../../public/tycoon-furniture-models.mjs";
 
 const STORE_KEY = "furniture-workbench.code";
-const items = TARGET_IDS.map((id) => FURNITURE_CATALOG.find((f) => f.id === id) || PREVIEW_FIXTURES[id]).filter(Boolean);
+// 이미 게임에 들어간 모델(FURNITURE_MODELS)은 목록에서 뺀다 — 아직 제미나이 코드를 기다리는 것만 보인다
+const DONE = TARGET_IDS.filter((id) => FURNITURE_MODELS[id]);
+const items = TARGET_IDS.filter((id) => !FURNITURE_MODELS[id]).map((id) => FURNITURE_CATALOG.find((f) => f.id === id) || PREVIEW_FIXTURES[id]).filter(Boolean);
 const $ = (sel) => document.querySelector(sel);
 const before = createFurniturePreview($("#cv-before"));
 const after = createFurniturePreview($("#cv-after"));
-let current = items[0].id;
+let current = items[0]?.id;
 let models = {};
 let yaw = -0.35;
 let rot = 0;
@@ -85,6 +88,12 @@ for (const def of items) {
   btn.textContent = def.name;
   btn.addEventListener("click", () => { current = def.id; draw(); });
   list.append(btn);
+}
+if (DONE.length) {
+  const note = document.createElement("span");
+  note.className = "done-note";
+  note.textContent = items.length ? `게임에 들어간 ${DONE.length}종은 숨김` : `전부 게임에 들어갔어요 (${DONE.length}종)`;
+  list.append(note);
 }
 $("#yaw").addEventListener("input", (e) => { yaw = Number(e.target.value) / 100; draw(); });
 $("#rot").addEventListener("click", () => { rot = (rot + 1) % 4; draw(); });
