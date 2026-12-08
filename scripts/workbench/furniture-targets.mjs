@@ -67,6 +67,7 @@ export const TARGET_IDS = [
   "f2_gacha", "f2_claw", "f2_arcade", "f2_karaoke", "f2_backdrop", "f2_sign",
   "wall_frame", "wall_trophy", "wall_clock", "wall_window", "wall_garland", "wall_signboard",
   "shop_entrance", "shop_pc_sign", "wall_shelf", "wall_case", "shop_stairs", "shop_fusebox",  "town_flower", "town_mart", "town_snack", "town_laundry", "town_cafe", "town_academy", "town_house", "town_bathhouse", "town_villa", "town_rooftop", "town_brick", "town_post", "town_hanok",
+  "town_bakery", "town_church", "town_pharmacy", "town_bookstore",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -85,6 +86,7 @@ export const ROUNDS = [
   { no: 13, title: "매장 뒷벽 장식", ids: ["wall_frame", "wall_trophy", "wall_clock", "wall_window", "wall_garland", "wall_signboard"] },
   { no: 14, title: "입구·왼쪽 벽·계단·배전반", ids: ["shop_entrance", "shop_pc_sign", "wall_shelf", "wall_case", "shop_stairs", "shop_fusebox"] },
   { no: 15, title: "매장 둘레 이웃 건물", ids: ["town_flower", "town_mart", "town_snack", "town_laundry", "town_cafe", "town_academy", "town_house", "town_bathhouse", "town_villa", "town_rooftop", "town_brick", "town_post", "town_hanok"] },
+  { no: 16, title: "새 이웃 건물 — 빵집·교회·약국·서점", ids: ["town_bakery", "town_church", "town_pharmacy", "town_bookstore"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
@@ -102,6 +104,10 @@ export const FIXTURES = {
   town_brick: { name: "붉은 벽돌 다가구", size: "23×10 / 9.5×6.5", height: "4.4~6.4", desc: "연한 벽돌색 벽 + 흰 줄눈 띠 + 아치 창 (2채)", fn: "streetShop" },
   town_post: { name: "우체국", size: "14×7.5", height: "4.4", desc: "길 건너 2층 공공건물. 코랄 띠 + 앞 우체통", fn: "streetShop" },
   town_hanok: { name: "한옥 단층집", size: "9×6.5", height: "3.2 + 기와지붕", desc: "길 건너. 곡선 기와지붕 + 나무 기둥 + 낮은 담", fn: "streetShop" },
+  town_bakery: { name: "동네 빵집", size: "10×7", height: "4.6 + 굴뚝", desc: "길 건너 뒷길 너머. 1층 빵집 + 2층 주택", fn: "streetShop" },
+  town_church: { name: "작은 교회", size: "12×12", height: "5 + 뾰족탑", desc: "두 차도 건너 모퉁이. 동네 랜드마크", fn: "streetShop" },
+  town_pharmacy: { name: "약국 (3층 상가)", size: "11.5×7", height: "6", desc: "길 건너 왼쪽 뒤. 1층 약국 + 위 2층 사무실", fn: "streetShop" },
+  town_bookstore: { name: "동네 서점", size: "11×8.5", height: "4.4 + 지붕", desc: "뒷골목 안길 왼쪽 끝. 1층 서점 + 2층 주택", fn: "streetShop" },
   pc_seat: { name: "PC 자리 (책상·모니터·본체·키보드·게이밍 의자)", size: "책상 2×1.5 (세로 좌석은 2×1.25 · 길드는 1.5×0.9) + 앞쪽 의자", height: 1.5, desc: "매장에서 제일 많이 보이는 손님 자리. 구역색·PC 등급색으로 바뀜", fn: "pcSeatModel" },
   snack_pickup: { name: "매점 픽업 카운터 (홀을 보는 긴 카운터 + 위 소품)", size: "10×0.9", height: 1.4, desc: "손님이 음식을 받아 가는 곳. 위에 쟁반·호출벨·라면·음료·메뉴 스탠드", fn: "snackPickupModel" },
   snack_pos: { name: "매점 POS 계산대 + 세로 요금판", size: "1.12×1.12 (요금판은 뒤로 0.44)", height: 2.8, desc: "정산하는 곳. 화면은 줄 선 손님 쪽(서쪽 -X)", fn: "snackPosModel" },
