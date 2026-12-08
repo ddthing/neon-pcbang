@@ -37,7 +37,7 @@ const entryBackdrop = "/invite-hall-3d.webp";
 // 링크 공유 미리보기 이미지 — 초대 전(쿠키 없는) 크롤러도 받아야 하므로 입장 전 허용 목록에 넣는다
 const shareImage = "/og-image.jpg";
 const SHARE_TITLE = "길모퉁이 PC방";
-const SHARE_DESC = "골목 구석 작은 PC방에서 동네 1등 PC방까지. 좌석 늘리고 알바 뽑고 매점 돌리면서 옆 가게랑 붙는 PC방 경영 타이쿤.";
+const SHARE_DESC = "골목 구석 PC방 한 칸에서 시작해 전국에서 원정 오는 PC방까지. 좌석과 층을 늘리고, 알바를 뽑고, 매점부터 대회 무대까지 직접 꾸리는 PC방 경영 타이쿤.";
 /** 공유 미리보기 태그 (카톡·디스코드 등). 이미지·주소는 요청한 사이트 기준 절대 주소 (운영·테스트 서버 각각) */
 function shareMeta(origin: string) {
   return `<meta name="description" content="${esc(SHARE_DESC)}">
