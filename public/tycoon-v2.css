@@ -3906,3 +3906,101 @@ a.tv2-legal-link { text-decoration: none; justify-content: center; }
 .tv2-build-tray .tv2-btn.is-pinned { box-shadow: inset 0 0 0 1.5px rgba(35, 33, 31, 0.28); }
 @media (prefers-reduced-motion: reduce) { .tv2-pin-btn { transition: none; } }
 .tv2-owned-tag { white-space: nowrap; }
+
+/* ═════════ 팝업 창과 버튼 구분 (사용자 12-08 「팝업창과 그냥 버튼이 비슷해서 팝업인지 구분을 못해」) ═════════
+   세 단계로 나눈다.
+   ① 화면 위 HUD(상단 바·독·이름표): 지금처럼 반투명 유리 · 테두리 거의 없음.
+   ② 버튼: 「누르는 키」처럼 아래 턱(안쪽 2px 그림자)이 있고, 누르면 1px 내려간다.
+   ③ 팝업 창(시트·모달·대화창·안내 카드·둘러보기): 불투명 종이 + 진한 테두리 + 안쪽 겹테 + 들뜬 그림자 + 색 띠 제목줄.
+   색은 STYLE_GUIDE §6 범위(뉴트럴 + 크림 파스텔 틴트, 차콜 단일 강조). 움직임은 추가하지 않는다. */
+body.tycoon-v2-mode {
+  --pop-paper: #fffdf9;
+  --pop-edge: rgba(35, 33, 31, 0.2);
+  --pop-band: #f6efe4;
+  --pop-band-line: rgba(35, 33, 31, 0.1);
+  --pop-lift: 0 22px 44px -18px rgba(35, 33, 31, 0.34), 0 3px 10px -4px rgba(35, 33, 31, 0.14);
+  --pop-inner: inset 0 0 0 3px var(--pop-paper), inset 0 0 0 4px rgba(35, 33, 31, 0.05);
+}
+
+/* ③ 팝업 창 공통 틀 */
+:is(.tv2-sheet, .tv2-modal, .tv2-dialogue, .tv2-coach, .tv2-tour-tip, .tv2-furn-modal, .tv2-cook-card),
+body.tycoon-v2-mode dialog {
+  background: var(--pop-paper);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1.5px solid var(--pop-edge);
+  box-shadow: var(--pop-lift), var(--pop-inner);
+}
+/* 시트 본문 배경이 겹테를 덮지 않게 */
+.tv2-sheet-body { background: transparent; }
+
+/* 제목줄 = 색 띠 (창의 이름표). 시트는 원래 제목줄이 있어 색만 진하게 */
+.tv2-sheet-head {
+  background: var(--pop-band);
+  border-bottom: 1px solid var(--pop-band-line);
+}
+.tv2-sheet-head h2 { font-family: var(--tv2-font-display); font-weight: 400; font-size: 15px; }
+/* 모달은 첫 제목(h2)을 띠로 편다 (모달 안쪽 여백 20px 22px 만큼 바깥으로) */
+.tv2-modal > h2:first-child {
+  margin: -20px -22px 0;
+  padding: 14px 22px 12px;
+  background: var(--pop-band);
+  border-bottom: 1px solid var(--pop-band-line);
+  border-radius: calc(var(--radius-panel) - 2px) calc(var(--radius-panel) - 2px) 0 0;
+}
+/* 작은 안내 카드(코치·둘러보기·가구 미리보기): 제목 줄 아래 얇은 선으로 창 머리를 나눈다 */
+.tv2-coach-head,
+.tv2-furn-modal-head {
+  margin: -14px -16px 0;
+  padding: 11px 16px 9px;
+  background: var(--pop-band);
+  border-bottom: 1px solid var(--pop-band-line);
+  border-radius: calc(var(--radius-card) - 2px) calc(var(--radius-card) - 2px) 0 0;
+}
+.tv2-coach p { margin-top: 10px; }
+.tv2-furn-modal-head { margin: -16px -16px 0; padding: 11px 16px 9px; border-radius: calc(var(--radius-panel) - 2px) calc(var(--radius-panel) - 2px) 0 0; }
+.tv2-tour-tip small {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--pop-band);
+  border: 1px solid var(--pop-band-line);
+}
+
+/* 뒤 화면을 조금 더 눌러서 「창이 떠 있다」가 보이게 */
+.tv2-backdrop { background: rgba(35, 33, 31, 0.3); }
+.tv2-modal-wrap { background: rgba(35, 33, 31, 0.34); }
+
+/* ② 버튼 = 누르는 키 (창·카드와 달리 아래 턱이 있다) */
+.tv2-btn,
+.tv2-mini-btn,
+.tv2-dlg-close {
+  box-shadow: inset 0 -2px 0 rgba(35, 33, 31, 0.07), 0 1px 2px rgba(35, 33, 31, 0.06);
+}
+/* 창 안의 보통 버튼은 흰 키로 (종이 배경과 구분). :where 로 낮은 우선순위 — 다른 버튼 전용 색이 이긴다 */
+:where(.tv2-sheet, .tv2-modal, .tv2-dialogue, .tv2-coach, .tv2-tour-tip, .tv2-furn-modal) .tv2-btn:where(:not(:disabled, .is-mint, .tv2-cta, .is-lavender, .is-pink, .is-off, [aria-pressed="true"], [aria-selected="true"])),
+:where(.tv2-sheet, .tv2-modal, .tv2-dialogue, .tv2-coach, .tv2-tour-tip, .tv2-furn-modal) .tv2-mini-btn:where(:not(:disabled, [aria-pressed="true"])) {
+  background-color: #fff;
+  border-color: var(--hud-border-strong);
+}
+/* 차콜 주요 버튼은 턱을 더 진하게 (배경색은 원래 규칙 그대로) */
+.tv2-btn.tv2-cta,
+.tv2-btn.is-mint:not([role="tab"]),
+.tv2-open-btn {
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.32), 0 1px 2px rgba(35, 33, 31, 0.12);
+}
+.tv2-btn[role="tab"] { box-shadow: none; }
+:is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 1px rgba(35, 33, 31, 0.08);
+}
+:is(.tv2-btn, .tv2-mini-btn):disabled,
+.tv2-btn:is(.tv2-cta, .is-mint):disabled { box-shadow: none; }
+/* 테두리만 있는 버튼(정산서 「나중에」 등)·꺼짐 버튼은 턱 없이 납작하게 */
+.tv2-btn.is-off,
+#tv2-ledger-close.tv2-cta,
+#tv2-ledger-close.tv2-cta:hover:not(:disabled) { box-shadow: none; background-color: transparent; }
+html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disabled) { transform: none; }
+@media (max-width: 520px) {
+  .tv2-modal > h2:first-child { margin: -16px -16px 0; padding: 12px 16px 10px; }
+}
