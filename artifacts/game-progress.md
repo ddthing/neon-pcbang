@@ -2,6 +2,7 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-08)
 
+- **캐릭터 19차 의뢰 — 옷 16벌 (12-08)**: `addCharacter`의 옷 껍질 + 목 깃 + 장식(`outfitDetailParts`·`outfitSilhouettePart`)을 `CHARACTER_MODELS["outfit_<스타일>"]` 슬롯으로 뗌(앞치마 직원은 제외). 슬롯에는 무늬 원단 껍질을 그리는 `c.shell(모양)`과 `fz·sub·acc·tie·hasNeckAcc·hasCenterPat`을 넘김. 비어 있으면 지금 코드 그대로. 지금 옷 한 벌 = 껍질 포함 5~9개 → 의뢰서 `docs/gemini/character-round-19.md`는 **5개 이하·0.1 미만 부품 금지·멀리서 알아볼 특징 1~2개 과장**.
 - **캐릭터 18차 반영 — 종별 귀·꼬리 20개 (12-08, 제미나이)**: `ear_*`·`tail_*` 10종. 쥐 귀·강아지 귀(끝 방울)·다람쥐 3단 꼬리·여우 꼬리가 커짐. 고양이·강아지·쥐 꼬리 끝 공이 꼬리와 떨어져 떠 보여서, 꼬리와 같은 크기·회전을 거는 `curveTip()`으로 끝에 붙임(클로드). 종별 귀·꼬리 부품은 평균 +1개 정도.
 - **캐릭터 17차 반영 — 몸통·팔·발 (12-08, 제미나이)**: `CHARACTER_MODELS`에 `char_torso`·`char_feet`·`char_arm`. 손·발 약 20% 크게, 손목 크림 커프스 고리, 앉을 때 젤리 발바닥 크게. 제미나이가 넣은 엉덩이 볼·목 쿠션·발목 볼 4개는 옷에 완전히 가려(330px 미리보기에서 29픽셀 차이) 클로드가 뺌. 기본 몸 부품 7 → 9개(커프스 2).
 - **캐릭터 리디자인 시작 (12-08, 사용자 「몸통·손발 캐릭터 전반, 옷·소품은 작게 봐도 티 나게, 소품은 과장」)**: 측정: 손님 1명 = 부품 37개·삼각형 약 4,500(작은 공 13·캡슐 8이 2/3). `addCharacter`의 몸통·발·팔(소매+손)·종별 귀·꼬리를 `CHARACTER_MODELS`(`public/tycoon-character-models.mjs`) 슬롯으로 뗌 — 비어 있으면 지금 코드(`defaultTorso`·`defaultFeet`·`defaultArm`·`earParts`·`tailParts`), 전후 미리보기 18컷 픽셀 동일. 의뢰서 생성기 `scripts/build-character-docs.mjs` → `docs/gemini/character-round-17.md`(몸통·팔·발 3함수, 부품 상한 3·4·3) · `character-round-18.md`(종별 귀·꼬리 20함수, 상한 4·3). 다음 차수 예정: 19 옷 16벌, 20 모자·머리, 21 소품 16(과장), 22 꾸미기 파츠 20. 확인용 스크래치 `chibi.cjs`(미리보기 격자).

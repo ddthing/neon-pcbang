@@ -131,6 +131,64 @@ ${fnSource("tailParts")}
 결과: \`const MODELS = { ear_cat(b, c, K) {...}, tail_cat(b, c, K) {...}, ... };\` (${earSpecies.length * 2}개)
 `;
 
+const outfitShapeSrc = (() => {
+  const a = renderer.indexOf("const OUTFIT_SHAPE = {"), e = renderer.indexOf("};", a);
+  return renderer.slice(a, e + 2);
+})();
+const outfitRows = AVATAR_WARDROBE.outfits.map((o) => `| \`outfit_${o.style}\` | ${o.name} | ${o.body} | ${o.sub} | ${o.accent} | ${o.tie} |`).join("\n");
+const R19 = `${COMMON}
+---
+
+## 19차 「옷 16벌」 (16개 함수)
+
+17·18차에서 몸통·팔·발·귀·꼬리가 새로 들어갔다(몸통 지금 \`0.58·0.63·0.58 × sb\`, 소매는 팔 함수가 \`c.look.outfit\` 색으로 따로 그린다). 이번엔 그 위에 입히는 **옷 몸판 + 깃 + 장식**이다.
+
+**핵심 두 가지**
+1. **작게 봐도 무슨 옷인지 보이게.** 키 50픽셀 손님에서 단추·주머니·지퍼 같은 0.05짜리 부품은 안 보인다. 옷마다 **멀리서 알아볼 특징 1~2개를 크게 과장**한다(우비 = 큰 노란 후드 챙, 요리사 = 크고 하얀 이중 여밈 + 스카프, 아이돌 = 반짝이는 큰 리본·어깨 견장, 크리스마스 = 흰 털 밑단 띠 …).
+2. **부품 수를 줄인다.** 지금 옷 한 벌이 껍질 포함 **5~9개**다. **새로 그릴 땐 껍질 포함 5개 이하**(껍질 1 + 특징 부품 4). 0.1보다 작은 부품은 쓰지 않는다.
+
+| id | 옷 이름 | 몸판 색 \`look.outfit\` | 보조 \`c.sub\` | 포인트 \`c.acc\` | 끈·장식 \`c.tie\` |
+|---|---|---|---|---|---|
+${outfitRows}
+
+- 표의 색은 기본값이다. 실제로는 \`c.look.outfit\`·\`c.sub\`·\`c.acc\`·\`c.tie\`를 써라(손님마다 색이 바뀔 수 있다). 하양은 \`K.PALETTE.cream\` 쪽으로.
+
+### 받는 값 \`c\`
+
+| 값 | 뜻 |
+|---|---|
+| \`look, sb, bodyY, t\` | 앞 차수와 같다 |
+| \`shape\` | 지금 이 옷의 껍질 크기 \`{ sx, sy, sz, dy, hem? }\` (아래 \`OUTFIT_SHAPE\`) |
+| \`shell(모양)\` | **옷 몸판(무늬 원단 텍스처가 감긴 껍질)을 그리는 함수.** \`c.shell(c.shape)\` 그대로 쓰거나 \`c.shell({ sx: 0.66, sy: 0.5, sz: 0.66, dy: -0.04, hem: true })\`처럼 크기를 바꿔 쓴다. \`hem: true\`면 치마 자락이 붙은 원피스 껍질. **옷마다 꼭 한 번 부른다**(부품 1개로 센다). |
+| \`fz\` | 몸통 앞면 z (\`0.33 × sb.sz\`) — 앞판 장식은 이 앞에 살짝 띄워 붙인다 |
+| \`sub, acc, tie\` | 옷 보조색·포인트색·끈 색 |
+| \`hasNeckAcc\` | 목걸이·목도리 소품을 하고 있다 → **깃·목 장식을 그리지 않는다**(겹친다) |
+| \`hasCenterPat\` | 몸판 가슴 한가운데에 무늬(하트·별 등)가 있다 → **가슴 한가운데를 큰 부품으로 덮지 않는다** |
+
+- 껍질(\`shell\`) 크기는 몸통보다 조금 커야 한다(지금 \`sx 0.63~0.67\`). 몸통이 옷 밖으로 뚫고 나오지 않게, **\`sx·sz\` 0.62 아래로 줄이지 않는다**.
+- 목 둘레 깃 띠는 지금 모든 옷에 있다(\`ring\`, 포인트색). 넣을지 말지는 옷마다 네가 정한다 — 넣으면 부품 1개로 센다.
+- 팔·소매·모자·헤드셋·소품(목걸이·가방 등)은 다른 부위가 그린다. 옷에서 그리지 않는다. 뒤판 장식(후드·망토)은 좋다 — 손님은 뒤로도 걷는다.
+- 쓸 수 있는 도형에 \`outfitShell\`·\`outfitDress\`를 \`c.shell\`로만 쓴다(직접 \`b.add\` 하지 않는다).
+
+### 지금 코드 (참고 — 이걸 더 좋게 다시 짠다. 옷마다 함수 하나로 나눈다)
+
+\`\`\`js
+${outfitShapeSrc}
+
+// addCharacter 안: 옷 껍질 + 목 깃 + 장식
+shell(shape);
+if (!look.apron) b.add("ring", "plush", look.accent || PALETTE.cream, 0, bodyY + 0.175 * sb.sy, 0, 0.52 * sb.sx, 0.52 * sb.sz, 0.36, 0, Math.PI / 2);
+outfitDetailParts(b, look, bodyY, sb, pat);
+
+${fnSource("outfitDetailParts")}
+
+${fnSource("outfitSilhouettePart")}
+\`\`\`
+
+결과: \`const MODELS = { outfit_overalls(b, c, K) {...}, outfit_hoodie(b, c, K) {...}, ... };\` (16개, 위 표의 id 그대로)
+`;
+
 writeFileSync(new URL("docs/gemini/character-round-17.md", root), R17);
 writeFileSync(new URL("docs/gemini/character-round-18.md", root), R18);
-console.log("docs/gemini/character-round-17.md, character-round-18.md");
+writeFileSync(new URL("docs/gemini/character-round-19.md", root), R19);
+console.log("docs/gemini/character-round-17.md ~ character-round-19.md");

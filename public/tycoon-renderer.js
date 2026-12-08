@@ -4028,9 +4028,17 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const shape = OUTFIT_SHAPE[look.outfitStyle] || OUTFIT_SHAPE.default;
   b.fabric = outfitFabricIndex(look.outfitStyle);
   // 치마형(hem)은 껍질과 자락이 한 조각인 원피스 껍질 — 무늬가 위아래로 끊기지 않는다
-  b.add(shape.hem ? "outfitDress" : "outfitShell", `shell_p${pat}`, look.outfit, 0, bodyY + (shape.dy - 0.015) * sb.sy, 0, shape.sx * sb.sx, shape.sy * sb.sy, shape.sz * sb.sz, 0, 0, 0, pick);
-  if (!look.apron) b.add("ring", "plush", look.accent || PALETTE.cream, 0, bodyY + 0.175 * sb.sy, 0, 0.52 * sb.sx, 0.52 * sb.sz, 0.36, 0, Math.PI / 2);
-  outfitDetailParts(b, look, bodyY, sb, pat);
+  const shell = (sh) => b.add(sh.hem ? "outfitDress" : "outfitShell", `shell_p${pat}`, look.outfit, 0, bodyY + (sh.dy - 0.015) * sb.sy, 0, sh.sx * sb.sx, sh.sy * sb.sy, sh.sz * sb.sz, 0, 0, 0, pick);
+  const outfitFn = !look.apron && CHARACTER_MODELS[`outfit_${look.outfitStyle}`];
+  if (outfitFn) {
+    const hasNeckAcc = look.accessory === 3 || look.accessory === 4 || look.isBoss;
+    const hasCenterPat = pat === 1 || pat === 4 || pat === 5;
+    outfitFn(b, { look, sb, bodyY, shape, shell, fz: 0.33 * sb.sz, sub: look.outfitSub || PALETTE.plum, acc: look.accent || PALETTE.cream, tie: look.tie || PALETTE.butter, hasNeckAcc, hasCenterPat, t }, CHAR_KIT);
+  } else {
+    shell(shape);
+    if (!look.apron) b.add("ring", "plush", look.accent || PALETTE.cream, 0, bodyY + 0.175 * sb.sy, 0, 0.52 * sb.sx, 0.52 * sb.sz, 0.36, 0, Math.PI / 2);
+    outfitDetailParts(b, look, bodyY, sb, pat);
+  }
   if (look.apron) {
     // 사장님·서빙 고양이 앞치마
     b.add("box", "plush", look.apron, 0, bodyY - 0.04, 0.335 * sb.sz, 0.4 * sb.sx, 0.4 * sb.sy, 0.06, 0, -0.14);
