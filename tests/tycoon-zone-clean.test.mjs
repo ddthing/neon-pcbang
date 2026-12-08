@@ -103,7 +103,7 @@ test("UI: clicking a staff-claimed bubble or busy staff name always shows the bu
   assert.match(ui, /hit\?\.kind === "staff-busy"\) \{\s*staffBusyNotice\(hit\.staff, null\)/);
   // 자리 위 글씨만이 아니라 토스트도 항상 띄운다
   const fn = ui.slice(ui.indexOf("function staffBusyNotice"), ui.indexOf("function bossTaskOrNotice"));
-  assert.match(fn, /spawnToast\(`\$\{text\} · 사장님은 다른 일을 보셔도 돼요`/);
+  assert.match(fn, /spawnToast\(`\$\{text\} · 사장님은 다른 일 하셔도 돼요`/);
   assert.doesNotMatch(fn, /else spawnToast/);
 });
 

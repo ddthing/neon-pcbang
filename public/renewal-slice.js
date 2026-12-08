@@ -808,7 +808,7 @@ canvas.addEventListener("click", (ev) => {
   // Floor click
   if (!isFootWalkable(lx, ly)) {
     state.clickFeedback = { x: lx, y: ly, ok: false, timer: 0.6 };
-    showToast("벽이나 가구 위로 이동할 수 없습니다.", "error");
+    showToast("벽이나 가구 위로는 못 가요.", "error");
     return;
   }
   if (startWalkTo({ x: lx, y: ly })) {

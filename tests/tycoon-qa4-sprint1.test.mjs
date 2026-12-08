@@ -49,7 +49,7 @@ test("Sprint 1 B-3 & B-5/C-3 & B-4: ledger ESC stops propagation, Space confirms
   assert.match(ui, /e\.code === "Space" \|\| e\.key === " "[\s\S]{0,200}tv2-ledger-next/);
   assert.match(ui, /실패 · \$\{customNote \|\| qDef\.label\} \(60%\)/);
   assert.match(ui, /is-perfect-pop/);
-  assert.match(ui, /주변에 상호작용할 대상이 없어요/);
+  assert.match(ui, /근처에 할 일이 없어요/);
 });
 
 test("Sprint 1 A-2 / A-3: rentDiscountAmt calculates exact savings on Day 4+ and all PERKS exist", () => {
