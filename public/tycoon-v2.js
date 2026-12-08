@@ -756,6 +756,7 @@ function initTycoonV2() {
   let partPreviewId = null; // 꾸미기 파츠 탭에서 눌러 본 파츠 (안 산 것도 미리보기)
   let audioCtx = null;
   let ledgerOpen = false;
+  const achvFresh = new Map(); // 새로 달성한 업적 id → 업적 화면에 처음 보인 시각(아직 못 봤으면 null). 빛이 끝나면 지움, 저장 안 함
   let ledgerReceiptOpen = false; // 정산 영수증 항목별 내역을 펼쳤는지 (창을 새로 열 때마다 접힌 채 시작)
   let cookSession = null;
   let cookSessionSeq = 0;
@@ -1615,6 +1616,7 @@ function initTycoonV2() {
         continue;
       }
       if (ev.kind === "achv") {
+        if (typeof ev.id === "string" && ev.id.startsWith("ev-achv-")) achvFresh.set(ev.id.slice(8), null);
         spawnToast(ev.text, "achv");
         if (ev.legendTitle) showLegendTitle(ev.legendTitle);
         renderAchvBadge();
@@ -7380,7 +7382,20 @@ function initTycoonV2() {
       const prog = achievementProgress(state, def);
       const secret = def.cat === "hidden" && !prog.done;
       const card = document.createElement("div");
-      card.className = "tv2-item-card tv2-achv-card" + (prog.done ? " is-done" : "") + (secret ? " is-hidden" : "");
+      // 빛나며 풀리는 업적 배지 (Lucian UX/UI Prompt #386 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#386)
+      // 이번에 새로 달성한 업적은 업적 화면에서 처음 볼 때 한 번만 빛이 지나간다. 흔들림·불꽃·뒤집기는 넣지 않는다
+      // 시트가 곧바로 다시 그려져도 빛이 처음부터 다시 돌지 않게, 처음 보인 시각부터 이어서 그린다
+      let fresh = false;
+      if (prog.done && achvFresh.has(def.id)) {
+        const nowMs = performance.now();
+        const shown = achvFresh.get(def.id) ?? nowMs;
+        if (nowMs - shown < 650) {
+          achvFresh.set(def.id, shown);
+          fresh = true;
+        } else achvFresh.delete(def.id);
+      }
+      card.className = "tv2-item-card tv2-achv-card" + (prog.done ? " is-done" : "") + (secret ? " is-hidden" : "") + (fresh ? " is-fresh" : "");
+      if (fresh) card.style.setProperty("--shine-delay", `${Math.round(250 - (performance.now() - achvFresh.get(def.id)))}ms`);
       const head = document.createElement("div");
       head.className = "tv2-item-head";
       head.innerHTML = `<span></span><span class="tv2-tag"></span>`;

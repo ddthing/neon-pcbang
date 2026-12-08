@@ -39,3 +39,12 @@ test("연결 코드 6칸: 설정·첫 화면 두 입력칸 모두, 새 글자만
   assert.match(css, /html\.tv2-reduce-fx \.tv2-otp-cell\.is-pop \{ animation: none; \}/);
   assert.doesNotMatch(css, /tv2-otp[^{]*\{[^}]*infinite/);
 });
+
+test("업적 배지: 새로 달성한 업적만 처음 볼 때 한 번 빛나고, 저장은 건드리지 않는다 (#386)", () => {
+  assert.match(ui, /uxui-prompt\/#386/);
+  assert.match(ui, /achvFresh\.set\(ev\.id\.slice\(8\), null\)/);
+  assert.match(ui, /if \(nowMs - shown < 650\)/);
+  assert.match(css, /\.tv2-achv-card\.is-fresh::after \{[^}]*animation: tv2-achv-shine 400ms[^;]*var\(--shine-delay, 250ms\) both;/);
+  assert.doesNotMatch(css, /tv2-achv-shine[^;]*infinite/);
+  assert.match(css, /html\.tv2-reduce-fx \.tv2-achv-card\.is-fresh::after/);
+});
