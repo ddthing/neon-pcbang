@@ -589,4 +589,148 @@ export const CHARACTER_MODELS = {
     b.add("ball", "plush", c.hc, 0, c.y(1.38), -0.48, 0.3, 0.26, 0.26);
     b.add("heart", "plush", c.acc, 0, c.y(1.4), -0.58, 0.3, 0.24, 0.14, Math.PI);
   },
+  // ── 21차: 소품 15종 (제미나이 결과, 2026-12-08) ──
+  // 1. 동글 안경 (5부품) — 얼굴 반을 덮는 큰 둥근 테 + 귀까지 닿는 안경다리
+  acc1_face(b, c, K) {
+    const col = "#5A4F6B";
+    for (const s of [-1, 1]) {
+      // 검수: 안경다리가 얼굴 옆으로 수염처럼 튀어나와 머리 안쪽 귀 방향으로, 테 두께 0.34 → 0.24 (옆에서 판처럼 보이던 것)
+      b.add("ring", "plush", col, s * 0.21, c.y(1.07), c.faceZ + 0.02, 0.38, 0.38, 0.24);
+      b.add("pill", "plush", col, s * 0.44, c.y(1.08), c.faceZ - 0.24, 0.1, 0.44, 0.1, -s * 0.3, Math.PI / 2, 0);
+    }
+    b.add("pill", "plush", col, 0, c.y(1.09), c.faceZ + 0.03, 0.1, 0.14, 0.1, 0, 0, Math.PI / 2);
+  },
+  // 2. 바캉스 선글라스·튜브 (얼굴 4 + 몸 1 = 5부품)
+  acc2_face(b, c, K) {
+    for (const s of [-1, 1]) {
+      b.add("ring", "plush", K.PALETTE.peach, s * 0.21, c.y(1.07), c.faceZ + 0.02, 0.38, 0.31, 0.34);
+      b.add("disc", "plush", "#4A3E59", s * 0.21, c.y(1.07), c.faceZ + 0.025, 0.33, 0.1, 0.26, 0, Math.PI / 2, 0);
+    }
+  },
+  acc2_body(b, c, K) {
+    b.add("ring", "plush", K.PALETTE.sky, 0, c.bodyY - 0.04 * c.sb.sy, 0, 0.94 * c.sb.sx, 0.94 * c.sb.sz, 0.72, 0, Math.PI / 2, 0);
+  },
+  // 3. 포근 겨울 목도리 (4부품)
+  acc3_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    b.add("ring", "plush", "#C9705F", 0, bodyY + 0.21 * sb.sy, 0, 0.78 * sb.sx, 0.78 * sb.sz, 0.85, 0, Math.PI / 2, 0);
+    b.add("ring", "plush", K.PALETTE.cream, 0, bodyY + 0.22 * sb.sy, 0, 0.8 * sb.sx, 0.8 * sb.sz, 0.28, 0, Math.PI / 2, 0);
+    b.add("pill", "plush", "#C9705F", 0.18 * sb.sx, bodyY - 0.02 * sb.sy, fz + 0.03, 0.24, 0.44, 0.14, 0, -0.14, 0.14);
+    b.add("ball", "plush", K.PALETTE.cream, 0.21 * sb.sx, bodyY - 0.2 * sb.sy, fz + 0.05, 0.22, 0.12, 0.14, 0, -0.14, 0.14);
+  },
+  // 4. 나비넥타이·리본 (4부품)
+  acc4_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    const bow = c.look.tie || K.PALETTE.butter;
+    b.add("ring", "plush", "#5A4F6B", 0, bodyY + 0.2 * sb.sy, 0, 0.66 * sb.sx, 0.66 * sb.sz, 0.3, 0, Math.PI / 2, 0);
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", bow, s * 0.16 * sb.sx, bodyY + 0.18 * sb.sy, fz + 0.02, 0.26, 0.2, 0.13, 0, 0, -s * 0.22);
+    }
+    b.add("ball", "plush", "#5A4F6B", 0, bodyY + 0.18 * sb.sy, fz + 0.05, 0.14, 0.14, 0.12);
+  },
+  // 5. 피크닉 가방·카메라 (5부품)
+  acc5_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    b.add("ball", "plush", "#E3B878", 0, bodyY - 0.01 * sb.sy, -fz - 0.08, 0.48 * sb.sx, 0.42 * sb.sy, 0.24);
+    b.add("ring", "plush", "#7C6A8A", 0, bodyY + 0.08 * sb.sy, 0, 0.74 * sb.sx, 0.72 * sb.sz, 0.16, 0, Math.PI / 2, 0.28);
+    b.add("ball", "plush", "#5A4F6B", 0.11 * sb.sx, bodyY - 0.03 * sb.sy, fz + 0.04, 0.34, 0.24, 0.14, 0, -0.14, 0);
+    b.add("cyl", "plush", "#D9DFEA", 0.11 * sb.sx, bodyY - 0.04 * sb.sy, fz + 0.11, 0.18, 0.12, 0.18, 0, Math.PI / 2 - 0.14, 0);
+    b.add("ball", "glow", K.PALETTE.white, 0.02 * sb.sx, bodyY + 0.05 * sb.sy, fz + 0.09, 0.1, 0.1, 0.1);
+  },
+  // 6. 모험가 배낭 (5부품)
+  acc6_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    b.add("ball", "plush", "#C8936E", 0, bodyY + 0.02 * sb.sy, -fz - 0.12, 0.56 * sb.sx, 0.56 * sb.sy, 0.34);
+    b.add("dome", "plush", "#A87654", 0, bodyY + 0.14 * sb.sy, -fz - 0.13, 0.54 * sb.sx, 0.26 * sb.sy, 0.34, 0, -0.15, 0);
+    b.add("cyl", "plush", K.PALETTE.leaf, 0, bodyY + 0.3 * sb.sy, -fz - 0.11, 0.16, 0.54 * sb.sx, 0.16, 0, 0, Math.PI / 2);
+    b.add("ball", "plush", K.PALETTE.butter, 0, bodyY - 0.08 * sb.sy, -fz - 0.26, 0.34 * sb.sx, 0.22 * sb.sy, 0.14);
+    b.add("ring", "plush", "#7A5E4E", 0, bodyY + 0.1 * sb.sy, -0.02, 0.72 * sb.sx, 0.72 * sb.sz, 0.18, 0, Math.PI / 2, 0);
+  },
+  // 7. K-Pop 마이크 (4부품, 오른손)
+  acc7_hand(b, c, K) {
+    if (c.side <= 0) return;
+    const { hx, hy, hz } = c;
+    b.add("pill", "plush", "#4A3E59", hx, hy + 0.1, hz, 0.13, 0.46, 0.13, 0, 0.28, 0);
+    b.add("ring", "plush", "#F29BB5", hx, hy + 0.32, hz + 0.07, 0.26, 0.26, 0.42, 0, Math.PI / 2 + 0.28, 0);
+    b.add("ball", "plush", "#DCD6E6", hx, hy + 0.44, hz + 0.11, 0.34, 0.34, 0.34);
+    b.add("star", "glow", K.PALETTE.butter, hx + 0.12, hy + 0.54, hz + 0.22, 0.18, 0.18, 0.1, 0, 0, -0.25);
+  },
+  // 8. 뱀파이어 망토·호박 (몸 3 + 왼손 2 = 5부품)
+  acc8_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    // 검수: 등 뒤로 0.2 떨어진 납작한 원판이라 옆에서 판처럼 튀어나와 등에 반쯤 묻고 길게
+    b.add("ball", "plush", "#4A3E59", 0, bodyY + 0.01 * sb.sy, -fz + 0.02, 0.9 * sb.sx, 0.66 * sb.sy, 0.3);
+    for (const s of [-1, 1]) {
+      b.add("earCat", "plush", "#9C4257", s * 0.34 * sb.sx, bodyY + 0.34 * sb.sy, -0.04, 0.36, 0.44, 0.12, -s * 0.35, -0.2, -s * 0.42);
+    }
+  },
+  acc8_hand(b, c, K) {
+    if (c.side >= 0) return;
+    const { hx, hy, hz } = c;
+    b.add("ball", "plush", "#EDA672", hx, hy - 0.14, hz + 0.04, 0.4, 0.32, 0.4);
+    b.add("arch", "plush", "#5A4F6B", hx, hy + 0.02, hz + 0.04, 0.32, 0.22, 0.12);
+  },
+  // 9. 가을 따뜻한 텀블러 (4부품, 왼손)
+  acc9_hand(b, c, K) {
+    if (c.side >= 0) return;
+    const { hx, hy, hz } = c;
+    b.add("cyl", "plush", "#E39A72", hx, hy + 0.14, hz + 0.05, 0.3, 0.48, 0.3);
+    b.add("cyl", "plush", K.PALETTE.cream, hx, hy + 0.1, hz + 0.05, 0.32, 0.17, 0.32);
+    b.add("cyl", "plush", "#7A5E4E", hx, hy + 0.41, hz + 0.05, 0.27, 0.11, 0.27);
+    b.add("ball", "glow", K.PALETTE.white, hx, hy + 0.56, hz + 0.05, 0.14, 0.18, 0.14);
+  },
+  // 10. 꿈나라 요정 날개 (4부품)
+  acc10_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", "#E4F2FC", s * 0.44 * sb.sx, bodyY + 0.2 * sb.sy, -fz - 0.06, 0.48, 0.34, 0.1, -s * 0.38, 0, -s * 0.32);
+      b.add("ball", "plush", K.PALETTE.lavender, s * 0.34 * sb.sx, bodyY - 0.02 * sb.sy, -fz - 0.07, 0.34, 0.24, 0.1, -s * 0.34, 0, s * 0.26);
+    }
+  },
+  // 11. 사탕 홍조 스파클 (4부품)
+  acc11_face(b, c, K) {
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", "#F59BB4", s * 0.34, c.y(0.95), c.faceZ - 0.09, 0.22, 0.13, 0.08); // 검수: 옆에서 볼 밖으로 혹처럼 튀어나와 안으로
+    }
+    b.add("star", "glow", "#FFE6A3", 0.48, c.y(1.24), c.faceZ - 0.04, 0.24, 0.24, 0.1, 0, 0, -0.25);
+    b.add("star", "plush", "#FFF3C4", -0.48, c.y(1.2), c.faceZ - 0.04, 0.18, 0.18, 0.1, 0, 0, 0.3);
+  },
+  // 12. 하트 선글라스 (5부품)
+  acc12_face(b, c, K) {
+    for (const s of [-1, 1]) {
+      b.add("heart", "plush", "#F29BB5", s * 0.22, c.y(1.07), c.faceZ + 0.02, 0.38, 0.36, 0.12);
+      b.add("heart", "plush", "#694158", s * 0.22, c.y(1.07), c.faceZ + 0.045, 0.28, 0.26, 0.1);
+    }
+    b.add("pill", "plush", "#E6C265", 0, c.y(1.1), c.faceZ + 0.04, 0.1, 0.16, 0.1, 0, 0, Math.PI / 2);
+  },
+  // 13. 골드 앞치마 조끼 (5부품)
+  acc13_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    b.add("ball", "plush", "#F7E3A8", 0, bodyY - 0.03 * sb.sy, fz - 0.04, 0.5 * sb.sx, 0.6 * sb.sy, 0.16, 0, -0.1, 0); // 검수: 둥근 원판 → 세로로 길고 몸에 묻히게
+    for (const s of [-1, 1]) {
+      b.add("pill", "plush", "#E6C265", s * 0.17 * sb.sx, bodyY + 0.16 * sb.sy, fz - 0.02, 0.11, 0.26 * sb.sy, 0.11);
+    }
+    b.add("ball", "plush", "#E6C265", 0, bodyY - 0.14 * sb.sy, fz + 0.04, 0.3 * sb.sx, 0.16 * sb.sy, 0.1, 0, -0.1, 0);
+    b.add("star", "glow", "#FFF3C4", 0, bodyY + 0.08 * sb.sy, fz + 0.05, 0.13, 0.13, 0.1);
+  },
+  // 14. RGB 고양이귀 바이저 (5부품)
+  acc14_face(b, c, K) {
+    const visorCol = ["#F4A9C4", "#9ED9C5", "#B8C7F5"][Math.floor(Math.max(0, c.t) * 1.8) % 3];
+    b.add("pill", "plush", "#5A4F6B", 0, c.y(1.1), c.faceZ + 0.02, 0.24, 0.72, 0.16, 0, 0, Math.PI / 2);
+    b.add("pill", "glow", visorCol, 0, c.y(1.1), c.faceZ + 0.05, 0.14, 0.6, 0.12, 0, 0, Math.PI / 2);
+    b.add("band", "plush", "#5A4F6B", 0, c.y(1.18), 0, 1.22, 1.12, 1.14);
+    for (const s of [-1, 1]) {
+      b.add("earCat", "plush", visorCol, s * 0.36, c.y(1.58), 0.12, 0.32, 0.34, 0.16, 0, 0, -s * 0.32);
+    }
+  },
+  // 15. VIP 사장님 제복 (5부품)
+  acc15_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    b.add("ball", "plush", "#4A3E59", 0, bodyY + 0.01 * sb.sy, fz - 0.04, 0.56 * sb.sx, 0.62 * sb.sy, 0.16, 0, -0.1, 0); // 검수: 둥근 원판 → 세로로 길고 몸에 묻히게
+    for (const s of [-1, 1]) {
+      b.add("pill", "plush", "#E6C265", s * 0.28 * sb.sx, bodyY + 0.23 * sb.sy, 0.02, 0.13, 0.22 * sb.sx, 0.13, 0, 0, s * 1.15);
+    }
+    b.add("pill", "plush", "#DB7A8C", 0.02 * sb.sx, bodyY + 0.03 * sb.sy, fz + 0.04, 0.13, 0.54 * sb.sy, 0.1, 0, -0.1, 0.48);
+    b.add("star", "plush", K.PALETTE.butter, -0.12 * sb.sx, bodyY + 0.1 * sb.sy, fz + 0.06, 0.16, 0.16, 0.1);
+  },
 };
