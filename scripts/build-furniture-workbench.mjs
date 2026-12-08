@@ -39,11 +39,14 @@ export function caseSource(fnSrc, id) {
   const isLabel = (l) => /^ {4}(case "|default:)/.test(l);
   const at = lines.findIndex((l) => l.startsWith(`    case "${id}":`));
   if (at < 0) return null;
+  // 여러 id가 한 몸통을 같이 쓰는 묶음(case "a": case "b": {)은 묶음 전체를 그대로 보여 준다
+  let first = at;
+  while (first > 0 && isLabel(lines[first - 1]) && !/break;|\}$/.test(lines[first - 1])) first--;
   let i = at + 1;
   while (i < lines.length && isLabel(lines[i])) i++;
   let end = i;
   while (end < lines.length && !isLabel(lines[end]) && !/^ {2}\}/.test(lines[end])) end++;
-  return [lines[at], ...lines.slice(i, end)].join("\n").replace(/\n\s*$/, "");
+  return lines.slice(first, end).join("\n").replace(/\n\s*$/, "");
 }
 
 const HEIGHT_SRC = renderer.slice(renderer.indexOf("const FURNITURE_HEIGHT = {"), renderer.indexOf("};", renderer.indexOf("const FURNITURE_HEIGHT = {")));
@@ -93,7 +96,7 @@ ${round.ids.some((id) => FIXTURES[id]) ? FIXTURE_NOTE : ""}### 지금 코드 (�
 지금 코드는 \`furnitureModel(b, itemId, cx, cz, w, d, M, P)\` 안의 \`switch\` 조각이다. \`PALETTE\` = \`K.PALETTE\`, \`boxAt\` = \`K.boxAt\`, \`softShadow\` = \`K.softShadow\`, \`plant\` = \`K.plant\`.
 
 \`\`\`js
-${codes.join("\n\n")}
+${[...new Set(codes)].join("\n\n")}
 \`\`\`
 ${helperCode ? `
 지금 코드가 부르는 매장 공용 함수 (새 모델에선 부르지 말고 함수 안에 직접 그린다. 시그니처 \`(b, x, z, ry, hex, pick)\`의 ry·pick은 무시):

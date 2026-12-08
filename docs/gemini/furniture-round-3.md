@@ -159,19 +159,7 @@ b.add(shape, mat, color, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0)
       break;
 
     case "sound_panel":
-      const hex = itemId === "sound_panel" ? PALETTE.mint : itemId === "partition2" ? PALETTE.lavender : PALETTE.pink;
-      boxAt(b, hex, cx, cz, 0.24, 1.7, d * 0.9, 0, 0, null, M);
-      for (let i = 0; i < 3; i++) b.add("box", M, PALETTE.cream, cx + 0.13, 0.45 + i * 0.45, cz, 0.04, 0.28, d * 0.7);
-      break;
-    }
-
     case "partition":
-      const hex = itemId === "sound_panel" ? PALETTE.mint : itemId === "partition2" ? PALETTE.lavender : PALETTE.pink;
-      boxAt(b, hex, cx, cz, 0.24, 1.7, d * 0.9, 0, 0, null, M);
-      for (let i = 0; i < 3; i++) b.add("box", M, PALETTE.cream, cx + 0.13, 0.45 + i * 0.45, cz, 0.04, 0.28, d * 0.7);
-      break;
-    }
-
     case "partition2": {
       const hex = itemId === "sound_panel" ? PALETTE.mint : itemId === "partition2" ? PALETTE.lavender : PALETTE.pink;
       boxAt(b, hex, cx, cz, 0.24, 1.7, d * 0.9, 0, 0, null, M);
