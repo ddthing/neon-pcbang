@@ -41,6 +41,7 @@ import {
 } from "./tycoon-esports.mjs";
 import { NAME_MAX, NAME_ERROR_TEXT } from "./tycoon-names.mjs";
 import { AUDIO_PREFS_KEY, DEFAULT_PREFS, normalizeAudioPrefs, pickBgm, sfxDef, sfxPitch, sfxAllowed, effectFor } from "./tycoon-audio.mjs";
+import { playSfxDef, scheduleBgmStep } from "./tycoon-synth.mjs";
 import { josa, pickJosa } from "./tycoon-ko.mjs";
 import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
 import {
@@ -868,65 +869,8 @@ function initTycoonV2() {
       const now = performance.now();
       if (!sfxAllowed(kind, now, sfxLast)) return;
       lastChime = now;
-      const def = sfxDef(kind);
-      const out = sfxOut();
-      const pitch = sfxPitch(kind);
-      const t0 = audioCtx.currentTime;
-      let t = t0;
-      for (const [f, d] of def.notes) {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = def.wave;
-        osc.frequency.setValueAtTime(f * pitch, t);
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(def.vol, t + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.001, t + d);
-        osc.connect(g);
-        g.connect(out);
-        osc.start(t);
-        osc.stop(t + d + 0.02);
-        t += d * 0.85;
-      }
-      // 큰 사건: 마지막 음 밑에 부드러운 화음을 깔아 팡파레처럼
-      if (def.pad) {
-        const last = def.notes[def.notes.length - 1][0] * pitch;
-        for (const m of [0.5, 0.75, 1]) {
-          const osc = audioCtx.createOscillator();
-          const g = audioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(last * m, t - 0.1);
-          g.gain.setValueAtTime(0.0001, t - 0.1);
-          g.gain.linearRampToValueAtTime(0.05, t);
-          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
-          osc.connect(g);
-          g.connect(out);
-          osc.start(t - 0.1);
-          osc.stop(t + 0.95);
-        }
-      }
-      // 짧은 잡음: 청소 "쓱", 우승 환호
-      const noiseLen = def.noise || (def.cheer ? 0.9 : 0);
-      if (noiseLen) playNoise(t0 + (def.cheer ? 0.25 : 0), noiseLen, def.cheer ? 0.05 : 0.035, def.cheer ? 1400 : 3200, out);
+      playSfxDef(audioCtx, sfxOut(), sfxDef(kind), sfxPitch(kind));
     } catch {}
-  }
-  let noiseBuf = null;
-  function playNoise(t, dur, vol, freq, out) {
-    if (!noiseBuf || noiseBuf.sampleRate !== audioCtx.sampleRate) {
-      noiseBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 1), audioCtx.sampleRate);
-      const d = noiseBuf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    const src = audioCtx.createBufferSource();
-    src.buffer = noiseBuf;
-    const bp = audioCtx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = freq;
-    const g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.15, dur * 0.3));
-    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-    src.connect(bp); bp.connect(g); g.connect(out);
-    src.start(t, 0, Math.min(1, dur + 0.05));
   }
 
   // ── 배경 음악: 에셋 없이 WebAudio로 합성 (tycoon-audio.mjs BGM_THEMES — 시간대 4곡 × 계절 음색 + 이벤트 6곡) ──
@@ -942,32 +886,6 @@ function initTycoonV2() {
     } catch {
       return pickBgm(null);
     }
-  }
-  function bgmNote(freq, t, dur, vol, type = "sine") {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.08, dur * 0.3));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g);
-    g.connect(bgm.out);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
-  }
-  function bgmKick(t) {
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(120, t);
-    osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
-    g.gain.setValueAtTime(0.25, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    osc.connect(g);
-    g.connect(bgm.out);
-    osc.start(t);
-    osc.stop(t + 0.18);
   }
   function bgmTick() {
     if (!audioCtx || !bgm.out) return;
@@ -986,27 +904,10 @@ function initTycoonV2() {
           if (bgm.lp) bgm.lp.frequency.setTargetAtTime(p.tone.cutoff, audioCtx.currentTime, 0.5);
         }
       }
-      const T = bgm.pick.theme, tone = bgm.pick.tone;
-      const wave = T.event ? T.wave : tone.wave || T.wave;
-      // 각진 파형(여름 음색·응원곡)은 귀에 세게 들려서 음량을 낮춘다
-      const harsh = wave === "square" || wave === "sawtooth";
-      const leadVol = harsh ? Math.min(T.event ? T.lead : T.lead * (tone.leadMul || 0.45), 0.04) : T.lead;
-      const i = bgm.step % T.melody.length;
-      const chordNotes = T.chords[Math.floor(i / 8) % T.chords.length];
-      if (i % 8 === 0) {
-        bgmNote(chordNotes[0], bgm.next, T.step * 8, 0.22, "triangle");
-        for (const f of chordNotes.slice(1)) bgmNote(f, bgm.next, T.step * 7.5, T.pad);
-      }
-      if (T.drum && i % 2 === 0) bgmKick(bgm.next);
-      const f = T.melody[i];
-      if (f) {
-        const det = Math.pow(2, (tone.detune || 0) / 1200);
-        bgmNote(f * det, bgm.next, T.step * 1.6, leadVol, wave);
-        // 계절 반짝이 층: 봄 = 한 옥타브 위 짧은 퉁김, 겨울 = 두 옥타브 위 방울 (4스텝마다)
-        if (tone.sparkle && !T.event && i % 4 === 0) bgmNote(f * (tone.sparkle === "bell" ? 4 : 2), bgm.next, tone.sparkle === "bell" ? T.step * 3 : T.step * 0.8, tone.sparkleVol, "sine");
-      }
+      // 한 스텝 소리는 tycoon-synth.mjs (소리 작업대와 같은 코드)
+      const stepLen = scheduleBgmStep(audioCtx, bgm.out, bgm.pick, bgm.step, bgm.next);
       bgm.step += 1;
-      bgm.next += T.step;
+      bgm.next += stepLen;
     }
   }
   function startBgm() {

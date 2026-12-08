@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>소리 작업대 · 길모퉁이 PC방</title>
+<style>
+  :root{--bg:#f5f3ef;--card:#fff;--ink:#23211f;--muted:#57534e;--soft:#8a847c;--line:#e7e2da;--chip:#efebe5;--good:#2f6f59;--bad:#b44b52;
+    font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+  *{box-sizing:border-box}body{margin:0;padding:16px}
+  main{max-width:860px;margin:0 auto;display:grid;gap:14px}
+  h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px}p{margin:0;line-height:1.6}
+  section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+  .hint{color:var(--soft);font-size:13px}
+  textarea{width:100%;min-height:150px;font:12px/1.5 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fbfaf8;color:var(--ink)}
+  button{font:inherit;font-size:13px;font-weight:600;border:0;border-radius:999px;padding:8px 14px;background:var(--chip);color:var(--ink);cursor:pointer;min-width:64px}
+  button.primary,button.is-on{background:var(--ink);color:#fff}
+  button:disabled{opacity:.35;cursor:default}
+  button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+  .row{display:flex;gap:6px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:12px}
+  .name{flex:1;font-weight:600;font-size:14px;min-width:0}.name small{display:block;color:var(--soft);font-weight:400;font-size:11px}
+  #check ul{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.6}.bad{color:var(--bad);font-weight:700}.good{color:var(--good);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>소리 작업대</h1><p class="hint">웹 제미나이가 만든 새 소리를 지금 소리와 나란히 들어 봐요. 게임과 같은 합성 코드로 재생해요.</p></header>
+  <section>
+    <h2>1. 제미나이 코드 붙여 넣기</h2>
+    <textarea id="code" spellcheck="false" placeholder="const BGM = { ... };&#10;const SFX = { ... };"></textarea>
+    <div class="bar"><button type="button" id="load" class="primary">불러와서 점검</button></div>
+    <div id="check" class="bar" role="status" style="display:block"></div>
+  </section>
+  <section>
+    <h2>2. 배경음</h2>
+    <div class="bar" style="margin:0 0 10px"><label for="season" class="hint">계절 음색</label><select id="season"></select>
+      <button type="button" id="stop">정지</button><span class="hint">같은 버튼을 다시 누르면 멈춰요</span></div>
+    <div id="bgm" class="grid"></div>
+  </section>
+  <section>
+    <h2>3. 효과음</h2>
+    <div id="sfx" class="grid"></div>
+  </section>
+</main>
+<!--APP-->
+</body>
+</html>
