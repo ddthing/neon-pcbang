@@ -18,7 +18,7 @@ test("첫날 화면 둘러보기: 5단계 이하, 개업 직후 한 번, 끝난 
 test("건너뛰기는 첫 단계부터, Esc로 끝, 설정에서 다시 보기", () => {
   assert.match(ui, /textContent: "건너뛰기" \}\);\s*const prev/);
   assert.match(ui, /if \(e\.key === "Escape"\) \{ e\.preventDefault\(\); end\(\); \}/);
-  assert.match(ui, /mkBtn\("화면 둘러보기 다시 보기"/);
+  assert.match(ui, /mkBtn\("화면 안내 다시 보기"/);
 });
 
 test("차분한 UI: 맥박·반복 애니메이션 없음, 흔들림 줄이기면 바로 이동", () => {

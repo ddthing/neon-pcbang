@@ -1363,10 +1363,10 @@ function initTycoonV2() {
    */
   const TOUR_STEPS = [
     { sel: null, title: "여기가 내 PC방이에요", text: "바닥을 누르면 사장님이 그쪽으로 걸어가요. 끌어서 화면을 옮기고, 두 손가락이나 휠로 확대해요." },
-    { sel: "#tv2-profile-btn .tv2-res-row", title: "골드·인기도·평점", text: "번 돈과 가게 인기가 여기 보여요. 사장님 얼굴을 누르면 운영 방식 특성을 고를 수 있어요." },
-    { sel: ".tv2-hud-right", title: "시간과 영업 시작", text: "꾸미기를 마쳤으면 오른쪽 위 영업 버튼을 눌러요. 영업 중엔 속도를 바꾸거나 잠깐 멈출 수 있어요." },
-    { sel: ".tv2-dock", title: "관리 메뉴", text: "가게·매점·직원·꾸미기·게시판. 구역과 PC를 사고, 메뉴와 알바를 여기서 정해요." },
-    { sel: "#tv2-quests, .tv2-guide:not([hidden])", title: "오늘의 미션과 첫날 안내", text: "할 일은 여기서 하나씩 알려 줄게요. 이 둘러보기는 설정에서 다시 볼 수 있어요." },
+    { sel: "#tv2-profile-btn .tv2-res-row", title: "번 돈과 가게 인기", text: "골드·인기도·평점이 여기 보여요. 사장님 얼굴을 누르면 운영 방식 특성을 고를 수 있어요." },
+    { sel: ".tv2-hud-right", title: "영업 시작 버튼", text: "꾸미기를 마쳤으면 오른쪽 위 영업 버튼을 눌러요. 영업 중엔 속도를 바꾸거나 잠깐 멈출 수 있어요." },
+    { sel: ".tv2-dock", title: "관리 메뉴", text: "구역과 PC를 사고, 메뉴를 정하고, 알바를 뽑는 곳이에요. 사장님 옷은 「꾸미기」에서 갈아입어요." },
+    { sel: "#tv2-quests, .tv2-guide:not([hidden])", title: "오늘 할 일", text: "할 일은 여기서 하나씩 알려 줄게요. 이 안내는 설정에서 다시 볼 수 있어요." },
   ];
   let tourEl = null;
   function startTour(onEnd) {
@@ -2670,7 +2670,7 @@ function initTycoonV2() {
     const thumb = el("div", "tv2-slide-thumb");
     thumb.setAttribute("role", "slider");
     thumb.tabIndex = 0;
-    thumb.setAttribute("aria-label", `${slideLabel} (끝까지 밀거나 Enter)`);
+    thumb.setAttribute("aria-label", `${slideLabel}. 끝까지 밀거나 Enter를 눌러요`);
     thumb.setAttribute("aria-valuemin", "0");
     thumb.setAttribute("aria-valuemax", "100");
     thumb.setAttribute("aria-valuenow", "0");
@@ -4892,7 +4892,7 @@ function initTycoonV2() {
         openPatchNotesModal({ force: true, returnTo: "settings" });
       });
       const resetCamera = mkBtn("카메라 기본 위치", "", () => { renderer.resetSmartCamera(); closeSheet(); });
-      const tourBtn = mkBtn("화면 둘러보기 다시 보기", "", () => { closeSheet(); setTimeout(() => startTour(), 300); });
+      const tourBtn = mkBtn("화면 안내 다시 보기", "", () => { closeSheet(); setTimeout(() => startTour(), 300); });
       // 볼륨(효과음·배경음)과 흔들림·번쩍임 줄이기 — 새 탭 없이 설정 안에서
       const volRow = (label, key, apply) => {
         const row = mk("label", "tv2-vol-row");
@@ -8260,7 +8260,7 @@ function initTycoonV2() {
   /** 큰돈 확정 공통: 조건을 보고 밀어서 확인 창을 띄운다. 밀기를 마친 순간 조건을 한 번 더 보고 run() */
   function slideToSpend(guard, title, cost, slideLabel, run) {
     if (!guard()) return false;
-    slideConfirm(title, [`${cost.toLocaleString("ko-KR")}G · 쓰고 나면 잔고 ${(state.gold - cost).toLocaleString("ko-KR")}G`], slideLabel, () => { if (guard()) run(); });
+    slideConfirm(title, [`${cost.toLocaleString("ko-KR")}G를 쓰면 ${(state.gold - cost).toLocaleString("ko-KR")}G가 남아요.`], slideLabel, () => { if (guard()) run(); });
     return false;
   }
   // 1층 구역 구매: 영업 준비 중에만, 밀어서 확정 (run = 확정 뒤 실제 구매)
@@ -8299,8 +8299,8 @@ function initTycoonV2() {
       if (state.gold < info.cost) { spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
       return true;
     };
-    const what = zoneId === "streaming_studio" ? `방송 부스 +${info.step}` : `관람석 +${info.step}석`;
-    return slideToSpend(guard, `${what} 증설할까요?`, info.cost, "밀어서 증설하기", run);
+    const what = zoneId === "streaming_studio" ? `방송 부스를 ${info.step}개` : `관람석을 ${info.step}석`;
+    return slideToSpend(guard, `${what} 늘릴까요?`, info.cost, "밀어서 늘리기", run);
   }
   function expandRankZoneNow(zoneId) {
     const res = expandRankZone(state, zoneId);
@@ -8323,7 +8323,7 @@ function initTycoonV2() {
       return true;
     };
     const zName = ZONES.find((zz) => zz.id === zoneId)?.name || "";
-    return slideToSpend(guard, `${zName ? `${zName} ` : ""}+${info.seats.length}석 증설할까요?`, info.cost, "밀어서 증설하기", run);
+    return slideToSpend(guard, `${zName ? `${zName}에 ` : ""}자리를 ${info.seats.length}석 늘릴까요?`, info.cost, "밀어서 늘리기", run);
   }
 
   let lastNoTargetTip = 0;
