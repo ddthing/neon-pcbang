@@ -3850,6 +3850,12 @@ html.tv2-reduce-fx .tv2-longtip { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tv2-longtip { animation: none; } }
 #tv2-sheet-body [title] { -webkit-touch-callout: none; }
 
+/* 매점 메뉴 그림 칸: 카드 왼쪽 큰 그림 (메뉴 전용 그림 food_<id> 가 생기면 그대로 들어간다) */
+#tv2-sheet .tv2-menu-top { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 10px; row-gap: 4px; align-items: center; }
+#tv2-sheet .tv2-menu-top > :not(.tv2-menu-pic) { grid-column: 2; }
+#tv2-sheet .tv2-menu-pic { grid-row: 1 / span 3; width: 48px; height: 48px; border-radius: 14px; background: #f6efe4; box-shadow: inset 0 0 0 1px rgba(35,33,31,.06); display: grid; place-items: center; }
+#tv2-sheet .tv2-menu-pic svg { width: 38px; height: 38px; }
+
 /* 첫날 화면 둘러보기 — Lucian UX/UI Prompt #197 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#197
    차분한 버전: 맥박 테두리·튕기는 이동·글자 떠오름 없음. 말풍선만 0.3초 한 번 옮겨 간다 */
 .tv2-tour { position: fixed; inset: 0; z-index: var(--z-toast); }

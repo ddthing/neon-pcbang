@@ -108,7 +108,9 @@ import {
   createTycoonRenderer, createChibiPreview, createFurniturePreview, renderFurnitureDataUrl,
   lookForStaff, lookForPlayer, GAME_SCREEN, drawBodyPattern, drawCuteFace,
 } from "./tycoon-renderer.js";
-import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
+import { iconEl, iconSVG, setIconLabel, hydrateIcons, hasIcon } from "./ui-icons.mjs";
+// 메뉴 그림: 메뉴 전용 그림(food_<메뉴 id>, ui-icons.mjs)이 있으면 그것, 없으면 조리 아이콘
+const menuIcon = (rec) => (hasIcon(`food_${rec.id}`) ? `food_${rec.id}` : rec.cookIcon || "bowl");
 import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_MAX_LENGTH,
@@ -4434,7 +4436,7 @@ function initTycoonV2() {
         const w = Math.max(18, Math.round((price / maxPrice) * 100));
         const costPct = price ? Math.round((ingr / price) * 100) : 0;
         card.title = rec.desc;
-        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : ""}</span></div>`
+        card.innerHTML = `<div class="tv2-menu-top"><span class="tv2-menu-pic" aria-hidden="true">${iconSVG(menuIcon(rec), 2.6)}</span><div class="tv2-item-head"><span>${rec.name}</span><span>${lv ? `Lv.${lv}/5` : ""}</span></div></div>`
           + `<div class="tv2-mbar-wrap" role="img" aria-label="판매가 ${price}G, 원가 ${ingr}G, 마진 ${price - ingr}G${lv ? "" : ", 레벨 1 기준"}. ${rec.desc}">`
           + `<b class="tv2-mbar-price">${price}G${lv ? "" : "<small>Lv.1</small>"}</b>`
           + `<span class="tv2-mbar-track" style="width:${w}%"><span class="tv2-mbar"><i class="is-cost" style="width:${costPct}%"></i><i class="is-margin"></i></span>`
@@ -4495,7 +4497,7 @@ function initTycoonV2() {
         for (const rec of laterMenus) {
           const lv = state.recipes[rec.id] || 0;
           const chip = mk("span", "tv2-stat-chip tv2-fact");
-          chip.innerHTML = `${iconSVG(rec.cookIcon || "bowl", 1)}`;
+          chip.innerHTML = `${iconSVG(menuIcon(rec), 1)}`;
           chip.append(mk("span", null, `${rec.name.replace(/ \(.*\)$/, "")} · ${limitedLabel(rec).replace(/ 한정$/, "")}${lv ? ` · Lv.${lv}` : ""}`));
           row.append(chip);
         }
@@ -8934,7 +8936,7 @@ function initTycoonV2() {
     closeSheet();
     const spec = getCookingSpecFor(state, ss.recipeId);
     const modeTagMap = { timing: ["fire", "불조절"], pour: ["ice", "붓기"], sequence: ["mix", "3콤보"] };
-    document.getElementById("tv2-cook-icon").replaceChildren(iconEl(spec.cookIcon || "bowl", 2));
+    document.getElementById("tv2-cook-icon").replaceChildren(iconEl(menuIcon({ id: ss.recipeId, cookIcon: spec.cookIcon }), 2));
     document.getElementById("tv2-cook-name").textContent = spec.name;
     setIconLabel(document.getElementById("tv2-cook-mode"), ...(modeTagMap[spec.cookMode] || ["pan", "조리"]), 1);
     const timeLimit = spec.cookMode === "sequence" ? spec.cookTimeLimit : 10;
