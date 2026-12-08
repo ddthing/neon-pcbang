@@ -48,3 +48,12 @@ test("업적 배지: 새로 달성한 업적만 처음 볼 때 한 번 빛나고
   assert.doesNotMatch(css, /tv2-achv-shine[^;]*infinite/);
   assert.match(css, /html\.tv2-reduce-fx \.tv2-achv-card\.is-fresh::after/);
 });
+
+test("경험치 막대: 레벨업이면 끝까지 찬 뒤 남은 만큼 다시 차고, 배지는 한 번만 튄다 (#372)", () => {
+  assert.match(ui, /uxui-prompt\/#372/);
+  assert.match(ui, /function syncExpBar\(\)/);
+  assert.match(ui, /const leveled = expBarLevel !== null && state\.level > expBarLevel/);
+  assert.match(ui, /bar\.style\.width = "100%";[\s\S]{0,200}bar\.style\.width = "0%"/);
+  assert.match(css, /#tv2-level\.is-levelup \{ animation: tv2-badge-pop 0\.4s ease; display: inline-block; \}/);
+  assert.match(css, /html\.tv2-reduce-fx \.tv2-exp-bar > i \{ transition: none; \}/);
+});

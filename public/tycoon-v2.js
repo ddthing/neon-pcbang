@@ -1814,6 +1814,36 @@ function initTycoonV2() {
     return Boolean((userSpeed === 0 && state.dayPhase === "open") || decoration || activeTab || noticeOpen || (cookSession && !cookSession.done) || state.dayPhase === "closing" || (onbEl && !onbEl.hidden) || state.closure || arcadeGameOpen());
   };
 
+  /**
+   * 차오르면 레벨 업하는 경험치 막대 (Lucian UX/UI Prompt #372 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#372).
+   * 레벨이 오르면 막대가 끝까지 찬 뒤 비우고 남은 경험치만큼 다시 찬다(예전엔 90%→10%로 거꾸로 줄어 깎인 것처럼 보였음).
+   * 날아가는 +XP·빛 고리·반짝임은 넣지 않는다. 줄이기 설정이면 바로 새 값.
+   */
+  let expBarLevel = null;
+  let expBarBusyUntil = 0;
+  function syncExpBar() {
+    const bar = document.getElementById("tv2-exp");
+    if (!bar) return;
+    const pct = `${Math.min(100, Math.round(state.exp / expForLevel(state.level) * 100))}%`;
+    const leveled = expBarLevel !== null && state.level > expBarLevel;
+    expBarLevel = state.level;
+    const calm = document.documentElement.classList.contains("tv2-reduce-fx") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (leveled && !calm) {
+      expBarBusyUntil = performance.now() + 620;
+      bar.style.width = "100%";
+      setTimeout(() => {
+        bar.style.transition = "none";
+        bar.style.width = "0%";
+        void bar.offsetWidth;
+        bar.style.transition = "";
+        bar.style.width = `${Math.min(100, Math.round(state.exp / expForLevel(state.level) * 100))}%`;
+      }, 380);
+      return;
+    }
+    if (performance.now() < expBarBusyUntil) return;
+    bar.style.width = pct;
+  }
+
   let previousRating = null;
   function renderHud() {
     flushPendingLevelUp();
@@ -1825,7 +1855,7 @@ function initTycoonV2() {
     const paused = !isPrep && isAutoPaused();
     document.getElementById("tv2-shop-name").textContent = state.shopName;
     document.getElementById("tv2-level").textContent = `Lv.${state.level}`;
-    document.getElementById("tv2-exp").style.width = `${Math.min(100, Math.round(state.exp / expForLevel(state.level) * 100))}%`;
+    syncExpBar();
     document.getElementById("tv2-gold").textContent = state.gold < 0 ? `적자 ${fmtG(state.gold)}` : fmtG(state.gold);
     const goldPill = document.getElementById("tv2-gold-pill");
     if (goldPill) {
