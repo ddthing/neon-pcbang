@@ -29,6 +29,11 @@ export const TARGET_IDS = [
   "cat_tower",
   "season_prop",
   "pc_seat",
+  "snack_pickup",
+  "snack_pos",
+  "snack_cookline",
+  "snack_backbench",
+  "snack_fridge",
 ];
 /** 보내는 차수 (웹 제미나이 한 번에 7~10개씩) */
 export const ROUNDS = [
@@ -36,9 +41,15 @@ export const ROUNDS = [
   { no: 2, title: "손님 가구", ids: ["bookshelf", "arcade_cab", "vending", "rest_sofa", "massage_chair", "figure_case", "cat_tower", "self_kiosk", "charger_station"] },
   { no: 3, title: "설비", ids: ["induction", "golden_ladle", "pro_cooler", "self_ramen", "sound_panel", "partition", "partition2", "white_noise", "air_purifier"] },
   { no: 4, title: "PC 자리", ids: ["pc_seat"] },
+  { no: 5, title: "매점 주방", ids: ["snack_pickup", "snack_pos", "snack_cookline", "snack_backbench", "snack_fridge"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
 export const FIXTURES = {
   pc_seat: { name: "PC 자리 (책상·모니터·본체·키보드·게이밍 의자)", size: "책상 2×1.5 (세로 좌석은 2×1.25 · 길드는 1.5×0.9) + 앞쪽 의자", height: 1.5, desc: "매장에서 제일 많이 보이는 손님 자리. 구역색·PC 등급색으로 바뀜", fn: "pcSeatModel" },
+  snack_pickup: { name: "매점 픽업 카운터 (홀을 보는 긴 카운터 + 위 소품)", size: "10×0.9", height: 1.4, desc: "손님이 음식을 받아 가는 곳. 위에 쟁반·호출벨·라면·음료·메뉴 스탠드", fn: "snackPickupModel" },
+  snack_pos: { name: "매점 POS 계산대 + 세로 요금판", size: "1.12×1.12 (요금판은 뒤로 0.44)", height: 2.8, desc: "정산하는 곳. 화면은 줄 선 손님 쪽(서쪽 -X)", fn: "snackPosModel" },
+  snack_cookline: { name: "매점 조리 라인 (스토브 3구·도마·컵라면)", size: "7.5×1.1", height: 1.4, desc: "사장님이 요리하는 긴 작업대", fn: "snackCooklineModel" },
+  snack_backbench: { name: "매점 뒤 작업대 (싱크·재료 통·박스·접시)", size: "7.75×0.85", height: 1.85, desc: "외벽에 붙은 준비대", fn: "snackBackbenchModel" },
+  snack_fridge: { name: "매점 유리 냉장고", size: "1.1×0.8", height: 1.9, desc: "음료가 보이는 유리문 냉장고", fn: "snackFridgeModel" },
 };

@@ -26,5 +26,6 @@ test("the starter zone no longer covers purchased floors with a mint mat", () =>
 
 test("storefront PC sign and counter rate board are drawn", () => {
   assert.match(src, /const sgX = 4\.4, sgZ = 18\.35/);
-  assert.match(src, /const boardX = posX \+ 0\.36, boardZ = posZ - 0\.44;/);
+  assert.match(src, /function snackPosModel[\s\S]*?const bx = cx \+ 0\.36, bz = cz - 0\.44;/);
+  assert.match(src, /drawFixture\(b, "snack_pos"/);
 });

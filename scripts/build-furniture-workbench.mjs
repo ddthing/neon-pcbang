@@ -54,7 +54,7 @@ const heightOf = (id) => Number((HEIGHT_SRC.match(new RegExp(`\\b${id}: ([0-9.]+
 const furnSrc = functionSource(renderer, "furnitureModel");
 const HELPERS = ["sofa", "kiosk", "vending", "arcadeCab"];
 
-const FIXTURE_NOTE = `### PC 자리(\`pc_seat\`)만 다른 점 — 꼭 읽기
+const PC_SEAT_NOTE = `### PC 자리(\`pc_seat\`)만 다른 점 — 꼭 읽기
 
 - 함수 인자가 하나 더 있다: \`pc_seat(b, cx, cz, w, d, M, P, K, season, o)\`. 게임이 좌석 방향에 맞게 돌려서 부르니 **앞(+Z) = 의자 쪽**으로만 그리면 된다.
 - \`w\` = 책상 가로 폭(의자에 앉아서 본 폭), \`d\` = 책상 깊이. 좌석마다 다르다: 가로 좌석 2×1.5, 세로 좌석 2×1.25, 길드 원형 테이블 1.5×0.9. **숫자를 고정하지 말고 w·d 비율로** 그린다.
@@ -66,6 +66,21 @@ const FIXTURE_NOTE = `### PC 자리(\`pc_seat\`)만 다른 점 — 꼭 읽기
 - 작업대에서 구역·PC 등급·밤을 바꿔 가며 확인한다.
 
 `;
+
+const KITCHEN_NOTE = `### 매점 주방 설비만 다른 점 — 꼭 읽기
+
+- 카탈로그 가구가 아니라 매장 1층 매점 주방에 **늘 서 있는 고정 설비 5개**다. 게임은 돌리지 않고 제자리로 옮겨서만 부른다. 함수 모양은 다른 가구와 같다: \`snack_pickup(b, cx, cz, w, d, M, P, K, season)\`. \`w\`·\`d\`는 늘 표의 값으로 온다.
+- **방향**: +Z = 카메라 쪽(주방 안·남쪽), -Z = 홀(북쪽, 손님 쪽), -X = 서쪽(매점 입구·계산 줄).
+- 위치 관계 (북→남): 픽업 카운터(z 0) → 사장님이 서는 통로 → 조리 라인(픽업보다 +2.8) → 뒤 작업대(+5.4, 그 뒤는 외벽). POS는 픽업 카운터 서쪽 끝(픽업 중심에서 x -5.5), 냉장고는 동쪽 끝. 설비끼리 닿지 않게 **표의 가로×깊이 안**에서 그린다 (소품은 위로만).
+- **게임이 따로 그리는 것 (자리 비워 두기)**:
+  - 픽업 카운터 위 2.35 높이에 펜던트 조명 3개(카운터 중심 x -4.1·0·+4.1)가 내려온다 → 카운터 소품은 높이 1.9 이하.
+  - 조리 라인: 사장님 조리 자리 = 스토브 가운데 \`(cx - 2.25, cz)\`. 주문이 오면 여기서 김이 오르고, 그 앞(+Z 0.6) 높이 1.3에 노란 「조리」 표시판(2.2×1.1)이 깜빡인다 → **스토브 3구는 \`x = cx - 2.87 / -2.25 / -1.63\`, 윗면 높이 1.1~1.3 그대로**, 그 위(x -3.4~-1.1)는 비워 둔다.
+  - POS: 계산 줄 손님은 \`(cx - 1.25, cz + 0.6)\`에 서서 +X를 본다 → 화면·카드 단말기는 서쪽(-X)을 보고, 몸통은 x -0.6보다 서쪽으로 나오지 않게. 요금판은 사장님 머리 위로 보이게 높게(지금 2.0~2.8).
+- 각 설비 \`b.add\` **최대 45개**. 계절(\`season\`)은 쓰지 않아도 된다.
+- 결과는 \`const MODELS = { snack_pickup(...) {...}, snack_pos(...) {...}, snack_cookline(...) {...}, snack_backbench(...) {...}, snack_fridge(...) {...} }\`.
+
+`;
+const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE };
 
 function roundDoc(round) {
   const brief = read("docs/gemini/furniture-brief.md");
@@ -91,7 +106,7 @@ function roundDoc(round) {
 |---|---|---|---|---|
 ${rows.join("\n")}
 
-${round.ids.some((id) => FIXTURES[id]) ? FIXTURE_NOTE : ""}### 지금 코드 (참고용 — 이걸 더 풍성하게 다시 만든다)
+${ROUND_NOTES[round.no] || ""}### 지금 코드 (참고용 — 이걸 더 풍성하게 다시 만든다)
 
 ${round.ids.every((id) => FIXTURES[id]) ? "지금 코드는 게임 렌더러의 함수 하나다." : "지금 코드는 \`furnitureModel(b, itemId, cx, cz, w, d, M, P)\` 안의 \`switch\` 조각이다."} \`PALETTE\` = \`K.PALETTE\`, \`boxAt\` = \`K.boxAt\`, \`softShadow\` = \`K.softShadow\`, \`plant\` = \`K.plant\`.
 
