@@ -4123,4 +4123,145 @@ export const FURNITURE_MODELS = {
     b.add("box", M, "#DDD4C8", cx + w * 0.3, 0.48, fz + 0.82, w * 0.34, 0.96, 0.36);
     b.add("box", M, "#8E97A8", cx + w * 0.3, 1.04, fz + 0.82, w * 0.38, 0.28, 0.44);
   },
+
+  // ── 16차: 새 이웃 건물 — 빵집·교회·약국·서점 (제미나이 결과, 2026-12-08) ──
+  town_bakery(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const h = o.h || 4.6;
+    const fz = cz + d / 2;
+    const wall = o.wall || K.PALETTE.cream;
+    const lit = (n) => !!(o.night && (n * 7 + (o.seed || 0)) % 3 !== 0);
+    // 2층 빵집 몸체 · 처마 · 지붕 화덕 굴뚝과 김
+    b.add("box", M, wall, cx, h / 2, cz, w, h, d);
+    b.add("box", M, K.PALETTE.cream, cx, h + 0.14, cz, w + 0.3, 0.28, d + 0.3);
+    b.add("cyl", M, "#D49B7E", cx - w * 0.26, h + 0.95, cz - d * 0.16, 0.85, 1.6, 0.85);
+    b.add("cyl", M, K.PALETTE.cream, cx - w * 0.26, h + 1.8, cz - d * 0.16, 1.0, 0.26, 1.0);
+    b.add("bush", P, K.PALETTE.white, cx - w * 0.22, h + 2.1, cz - d * 0.16, 0.85, 0.55, 0.85);
+    // 1층 진열창 + 둥근 빵 3개 + 나무 문 + 갈색·크림 3칸 차양
+    b.add("box", lit(1) ? G : M, lit(1) ? "#FFE3A8" : "#C9D8E8", cx - w * 0.12, 1.25, fz - 0.05, w * 0.56, 1.5, 0.26);
+    const bunCols = ["#E6B57E", "#F2C98A", "#D9A16C"];
+    for (let i = 0; i < 3; i++) {
+      b.add("ball", P, bunCols[i], cx - w * 0.28 + i * (w * 0.16), 0.88, fz + 0.12, 0.54, 0.38, 0.42);
+    }
+    b.add("box", M, "#B58A68", cx + w * 0.31, 1.05, fz - 0.05, 1.25, 2.1, 0.26);
+    for (let i = -1; i <= 1; i++) {
+      b.add("box", P, i === 0 ? K.PALETTE.white : K.PALETTE.woodDeep, cx + i * (w * 0.28), 2.28, fz + 0.5, w * 0.28, 0.3, 1.05, 0, 0.2, 0);
+    }
+    // 상징: 정면 큰 바게트 빵 간판 (누운 pill + 칼집 2개) + 앞쪽 작은 입간판
+    b.add("box", M, K.PALETTE.cream, cx - w * 0.06, 2.95, fz + 0.06, w * 0.64, 0.82, 0.26);
+    b.add("pill", P, "#E2AE74", cx - w * 0.06, 2.95, fz + 0.2, 0.56, 2.2, 0.4, 0, 0, Math.PI / 2);
+    b.add("box", M, "#FFF3CF", cx - w * 0.06 - 0.36, 2.95, fz + 0.3, 0.26, 0.44, 0.26, 0, 0, 0.45);
+    b.add("box", M, "#FFF3CF", cx - w * 0.06 + 0.36, 2.95, fz + 0.3, 0.26, 0.44, 0.26, 0, 0, 0.45);
+    b.add("box", M, K.PALETTE.woodDeep, cx + w * 0.34, 0.5, fz + 0.72, 0.64, 0.96, 0.36);
+    // 2층 주거 창 띠 + 옆면 창
+    b.add("box", M, K.PALETTE.cream, cx, h - 0.72, fz - 0.06, w * 0.76, 0.96, 0.26);
+    b.add("box", lit(2) ? G : M, lit(2) ? "#FFE3A8" : "#C9D8E8", cx, h - 0.72, fz - 0.02, w * 0.7, 0.74, 0.26);
+    b.add("box", lit(3) ? G : M, lit(3) ? "#FFE3A8" : "#C9D8E8", cx + (o.side || 1) * (w / 2 - 0.05), h - 0.72, cz, 0.26, 0.82, d * 0.5);
+  },
+
+  town_church(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const h = o.h || 5.0;
+    const fz = cz + d / 2;
+    const lit = (n) => !!(o.night && (n * 7 + (o.seed || 0)) % 3 !== 0);
+    // 단층 예배당 기단 · 따뜻한 흰 벽 · 연보라 회색 박공지붕
+    b.add("box", M, "#E2DCD4", cx, 0.25, cz, w * 0.94, 0.5, d * 0.88);
+    b.add("box", M, "#F7F2EA", cx, 0.5 + (h - 0.5) / 2, cz, w * 0.88, h - 0.5, d * 0.8);
+    b.add("box", M, "#9E98B0", cx - w * 0.24, h + 0.72, cz, w * 0.58, 0.34, d * 0.88, 0, 0, 0.42);
+    b.add("box", M, "#908AA3", cx + w * 0.24, h + 0.72, cz, w * 0.58, 0.34, d * 0.88, 0, 0, -0.42);
+    b.add("box", M, "#827B96", cx, h + 1.54, cz, 0.46, 0.36, d * 0.9);
+    // 상징: 정면 가운데 종탑 · 뾰족 지붕 · 금색 십자 (최대 높이 h + 6.3)
+    const tz = fz - 1.5;
+    b.add("box", M, "#F7F2EA", cx, (h + 2.8) / 2, tz, 3.2, h + 2.8, 3.0);
+    b.add("box", M, "#E6DDD5", cx, h + 2.82, tz, 3.55, 0.34, 3.35);
+    b.add("cone", M, "#9E98B0", cx, h + 4.25, tz, 3.2, 2.6, 3.2);
+    b.add("box", M, "#E8BC5D", cx, h + 5.82, tz, 0.26, 0.96, 0.26);
+    b.add("box", M, "#E8BC5D", cx, h + 5.95, tz, 0.72, 0.26, 0.26);
+    // 종탑 정면 둥근 장미창 + 아치 입구 문 + 계단
+    b.add("ring", M, "#E6DDD5", cx, h + 0.95, tz + 1.44, 1.58, 1.58, 0.32);
+    b.add("disc", o.night ? G : M, o.night ? "#FFE3A8" : "#C9D8E8", cx, h + 0.95, tz + 1.44, 1.38, 0.28, 1.38, 0, Math.PI / 2, 0);
+    b.add("arch", M, "#E6DDD5", cx, 2.25, tz + 1.48, 2.2, 1.15, 0.36);
+    b.add("box", M, "#B58A68", cx, 1.35, tz + 1.44, 1.5, 2.2, 0.28);
+    b.add("box", M, "#E2DCD4", cx, 0.22, fz + 0.45, 2.6, 0.44, 1.0);
+    // 옆면 긴 아치 창 2개 + 앞마당 화단 2개
+    const sx = cx + (o.side || 1) * (w * 0.44 - 0.04);
+    for (let i = -1; i <= 1; i += 2) {
+      const wz = cz + i * (d * 0.16);
+      b.add("box", lit(i + 2) ? G : M, lit(i + 2) ? "#FFE3A8" : "#C9D8E8", sx, 2.35, wz, 0.26, 2.1, 1.15);
+      b.add("arch", M, "#E6DDD5", sx, 3.35, wz, 1.3, 0.72, 0.3, Math.PI / 2, 0, 0);
+    }
+    b.add("bush", P, K.PALETTE.leaf, cx - w * 0.3, 0.55, fz + 0.55, 2.4, 0.85, 0.9);
+    b.add("bush", P, K.PALETTE.leaf, cx + w * 0.3, 0.55, fz + 0.55, 2.4, 0.85, 0.9);
+  },
+
+  town_pharmacy(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const h = o.h || 6.0;
+    const fz = cz + d / 2;
+    const wall = o.wall || K.PALETTE.cream;
+    const side = o.side || 1;
+    const lit = (n) => !!(o.night && (n * 7 + (o.seed || 0)) % 3 !== 0);
+    // 3층 상가 몸체 · 평지붕 · 실외기
+    b.add("box", M, wall, cx, h / 2, cz, w, h, d);
+    b.add("box", M, K.PALETTE.cream, cx, h + 0.14, cz, w + 0.3, 0.28, d + 0.3);
+    b.add("box", M, "#D9D2CA", cx - w * 0.24, h + 0.58, cz - d * 0.14, 1.5, 0.78, 0.95);
+    // 1층 약국 민트 띠 · 넓은 유리창 · 자동문
+    b.add("box", M, K.PALETTE.mint, cx, 2.55, fz + 0.06, w + 0.14, 0.72, 0.32);
+    b.add("box", o.night ? G : M, o.night ? "#FFE9C2" : "#C9D8E8", cx - w * 0.06, 1.15, fz - 0.04, w * 0.76, 1.85, 0.26);
+    b.add("box", M, "#84BA9F", cx + w * 0.32, 1.08, fz, 1.8, 2.05, 0.28);
+    b.add("box", o.night ? G : M, o.night ? "#FFF3DA" : "#DFF3FB", cx + w * 0.32, 1.08, fz + 0.04, 1.25, 1.78, 0.26);
+    // 상징: 모서리 돌출 약국 십자 간판 (밤에는 초록 십자만 발광)
+    const px = cx + side * (w / 2 + 0.56);
+    b.add("box", M, "#B8B0C2", cx + side * (w / 2 + 0.16), 3.35, fz + 0.12, 0.45, 0.28, 0.28);
+    b.add("box", M, K.PALETTE.white, px, 3.35, fz + 0.12, 1.12, 1.12, 0.34);
+    b.add("box", o.night ? G : M, o.night ? "#9EE6B8" : "#84BA9F", px, 3.35, fz + 0.12, 0.28, 0.78, 0.4);
+    b.add("box", o.night ? G : M, o.night ? "#9EE6B8" : "#84BA9F", px, 3.35, fz + 0.12, 0.78, 0.28, 0.4);
+    // 2·3층 사무실 창 띠 + 창턱 화분 띠
+    for (let f = 0; f < 2; f++) {
+      const wy = 3.55 + f * ((h - 3.6) * 0.52);
+      b.add("box", lit(2 + f) ? G : M, lit(2 + f) ? "#FFE3A8" : "#C9D8E8", cx, wy, fz - 0.02, w * 0.8, 0.8, 0.26);
+      b.add("box", M, K.PALETTE.cream, cx, wy - 0.5, fz + 0.08, w * 0.84, 0.26, 0.42);
+      b.add("box", P, K.PALETTE.leaf, cx, wy - 0.32, fz + 0.16, w * 0.74, 0.28, 0.28);
+    }
+    // 옆면 창 2줄
+    b.add("box", lit(4) ? G : M, lit(4) ? "#FFE3A8" : "#C9D8E8", cx + side * (w / 2 - 0.05), 3.55, cz, 0.26, 0.8, d * 0.5);
+    b.add("box", lit(5) ? G : M, lit(5) ? "#FFE3A8" : "#C9D8E8", cx + side * (w / 2 - 0.05), h - 1.15, cz, 0.26, 0.8, d * 0.5);
+  },
+
+  town_bookstore(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    const h = o.h || 4.4;
+    const fz = cz + d / 2;
+    const wall = o.wall || K.PALETTE.cream;
+    const lit = (n) => !!(o.night && (n * 7 + (o.seed || 0)) % 3 !== 0);
+    // 2층 서점 몸체 · 처마 · 청록 박공지붕
+    b.add("box", M, wall, cx, h / 2, cz, w, h, d);
+    b.add("box", M, K.PALETTE.cream, cx, h + 0.14, cz, w + 0.3, 0.28, d + 0.3);
+    b.add("box", M, "#86B4B8", cx, h + 0.78, cz + d * 0.24, w + 0.5, 0.3, d * 0.58, 0, 0.35, 0);
+    b.add("box", M, "#76A2A6", cx, h + 0.78, cz - d * 0.24, w + 0.5, 0.3, d * 0.58, 0, -0.35, 0);
+    b.add("box", M, K.PALETTE.cream, cx, h + 1.38, cz, w + 0.6, 0.3, 0.42);
+    // 1층 나무색 정면 · 진열창 · 나무 문 · 3칸 청록 차양
+    b.add("box", M, "#D4AD8A", cx, 1.25, fz - 0.06, w * 0.96, 2.45, 0.28);
+    b.add("box", lit(1) ? G : M, lit(1) ? "#FFE3A8" : "#C9D8E8", cx - w * 0.12, 1.25, fz, w * 0.54, 1.45, 0.26);
+    b.add("box", M, "#B58A68", cx + w * 0.31, 1.05, fz, 1.25, 2.1, 0.26);
+    for (let i = -1; i <= 1; i++) {
+      b.add("box", P, i === 0 ? K.PALETTE.white : "#86B4B8", cx + i * (w * 0.28), 2.3, fz + 0.5, w * 0.28, 0.3, 1.05, 0, 0.2, 0);
+    }
+    // 상징 1: 2층 정면 펼친 책 모양 간판 (책등 + V자로 벌린 책 페이지 2장)
+    const bx = cx - w * 0.22;
+    const by = h - 0.82;
+    b.add("cyl", M, "#86B4B8", bx, by, fz + 0.14, 0.3, 1.05, 0.3);
+    b.add("box", M, K.PALETTE.white, bx - 0.48, by, fz + 0.22, 0.96, 0.98, 0.26, 0.32, 0, 0);
+    b.add("box", M, K.PALETTE.white, bx + 0.48, by, fz + 0.22, 0.96, 0.98, 0.26, -0.32, 0, 0);
+    // 2층 창 띠 + 옆면 창
+    b.add("box", M, K.PALETTE.cream, cx + w * 0.2, by, fz - 0.06, w * 0.42, 0.96, 0.26);
+    b.add("box", lit(2) ? G : M, lit(2) ? "#FFE3A8" : "#C9D8E8", cx + w * 0.2, by, fz - 0.02, w * 0.36, 0.74, 0.26);
+    b.add("box", lit(3) ? G : M, lit(3) ? "#FFE3A8" : "#C9D8E8", cx + (o.side || 1) * (w / 2 - 0.05), by, cz, 0.26, 0.82, d * 0.5);
+    // 상징 2: 가게 앞 야외 책 수레 (나무 상자 + 3색 책 더미)
+    b.add("box", M, K.PALETTE.woodDeep, cx - w * 0.22, 0.42, fz + 0.72, 2.0, 0.68, 0.72);
+    const bkCols = [K.PALETTE.pink, K.PALETTE.butter, K.PALETTE.mint];
+    for (let i = 0; i < 3; i++) {
+      b.add("box", P, bkCols[i], cx - w * 0.22 - 0.56 + i * 0.56, 0.9, fz + 0.72, 0.48, 0.4, 0.48, (i - 1) * 0.14);
+    }
+  },
 };
