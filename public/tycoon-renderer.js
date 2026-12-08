@@ -4124,9 +4124,21 @@ export function createTycoonRenderer(canvas, opts = {}) {
     cam.updateProjectionMatrix();
     const dist = 220; // 정사영이라 거리는 화면 크기와 무관. 멀리 둬야 줌아웃 때 화면 아래(카메라 쪽) 땅이 근평면에 잘리지 않는다
     _camOffset.set(Math.sin(camera.az) * Math.cos(camera.el), Math.sin(camera.el), Math.cos(camera.az) * Math.cos(camera.el)).multiplyScalar(dist);
-    cam.position.set(camera.target.x + _camOffset.x, _camOffset.y, camera.target.z + _camOffset.z);
-    cam.lookAt(camera.target.x, 0, camera.target.z);
+    // 큰 사건(승급·칭호·우승) 때만 0.4초 살짝 흔들림 — 연출만, 설정 「흔들림·번쩍임 줄이기」면 부르지 않는다
+    let sx = 0, sz = 0;
+    if (shakeAmp > 0) {
+      const now = performance.now();
+      const k = 1 - (now - shakeAt) / 400;
+      if (k > 0) { sx = shakeAmp * k * Math.sin(now * 0.06); sz = shakeAmp * k * Math.cos(now * 0.077); } else shakeAmp = 0;
+    }
+    cam.position.set(camera.target.x + sx + _camOffset.x, _camOffset.y, camera.target.z + sz + _camOffset.z);
+    cam.lookAt(camera.target.x + sx, 0, camera.target.z + sz);
     cam.updateMatrixWorld();
+  }
+  let shakeAt = 0, shakeAmp = 0;
+  function shake(amp = 0.18) {
+    shakeAmp = Math.min(0.4, Math.max(0, Number(amp) || 0));
+    shakeAt = performance.now();
   }
 
   // 줌아웃으로 매장 전체가 보일 땐 가운데 고정, 확대할수록 팬 가능 범위가 넓어진다 (빈 바깥만 보이는 일 방지)
@@ -5394,6 +5406,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const archW = Math.min((x1 - x0) - 2.8, 12.6), sw = archW - 0.8, archZ = z0 + 0.95;
       const k = (now / 1600) % 1;
       b.add("box", "glow", "#FFFFFF", cx - sw / 2 + 0.3 + k * (sw - 0.6), 2.75, archZ + 0.235, 0.5, 1.0, 0.02);
+      // 경기 조명: 무대 집중 조명(고정) + 관중석을 훑는 빛 두 줄기 (바닥 빛 웅덩이, 장면은 조명 단계에서 어둡게)
+      const zc = (z0 + SZ(r.y + r.h)) / 2;
+      // 무대 판 윗면(약 0.25) 위에 얹는다 — 더 낮으면 판에 가려 안 보인다
+      b.add("disc", "ghost", "#FFF4D2", cx, 0.27, archZ + 1.5, Math.min(sw, 8), 0.01, 2.4);
+      for (let i = 0; i < 2; i++) {
+        const a = now / 1400 + i * Math.PI;
+        const lx = cx + Math.sin(a) * (x1 - x0) * 0.26, lz = zc + Math.cos(a * 0.8) * 1.2;
+        // 바깥 번짐 + 안쪽 심지를 겹쳐 가장자리가 부드러운 빛 웅덩이로
+        b.add("disc", "ghost", i ? "#FFE9C8" : "#E2F3FF", lx, 0.28, lz, 2.8, 0.01, 2.8);
+        b.add("disc", "ghost", "#FFFFFF", lx, 0.29, lz, 1.5, 0.01, 1.5);
+      }
     }
     // 관객: 연 관람석 중 정해진 순서(F3_STAND_ORDER)로 앞에서부터 채운다. 대회 중엔 번갈아 들썩이며 응원
     const open = standSeatCount(state);
@@ -5607,7 +5630,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         else zonePlate(b, z.rect, LOCKED_FLOOR, "#D9CAB8");
       }
       zonePlate(b, cb, KITCHEN_FLOOR, "#D8CCD6");
-      for (const z of ZONES) if (unlockedSet.has(z.id)) zoneLights(b, z.rect, preview?.kind === "light" && preview.areaId === z.id ? preview.styleId : lightOf(state, z.id), phase === "night", floorPalette(displayedFloor(z.id), z.id).a || floorPalette(displayedFloor(z.id), z.id).slabs?.[0] || floorPalette(displayedFloor(z.id), z.id).planks?.[0]);
+      for (const z of ZONES) if (unlockedSet.has(z.id)) zoneLights(b, z.rect, preview?.kind === "light" && preview.areaId === z.id ? preview.styleId : lightOf(state, z.id), phase !== "day", floorPalette(displayedFloor(z.id), z.id).a || floorPalette(displayedFloor(z.id), z.id).slabs?.[0] || floorPalette(displayedFloor(z.id), z.id).planks?.[0]);
       shellWalls(b, phase, state.shopName || "", preview && preview.kind !== "light" && preview.areaId === null ? preview.styleId : wallOf(state));
       seatsAndZones(b, state, unlockedSet, phase === "night");
       lobbyProps(b, state);
@@ -5878,11 +5901,25 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
-    // 2) NDS 소프트 매트 조명 · 배경 톤 (낮 / 노을 / 밤 / 정전 — 순흑 금지)
+    // 2) NDS 소프트 매트 조명 · 배경 톤 (아침 / 낮 / 노을 / 밤 / 심야 / 정전 — 순흑 금지)
+    //    정적 장면은 낮·노을·밤 3단계로만 다시 짓고(간판·창 불빛), 아침·심야·아레나 경기는 빛 색만 바꾼다
     const blackout = Boolean(state.blackout);
+    const arenaShow = floor === 3 && isMatchLive(state);
     if (blackout) {
       scene.background.set("#3D3752");
       syncNdsLighting(-0.35, 0.78, 0.52, "#746C90", 0.48, 0.44, 0.64);
+    } else if (arenaShow) {
+      // 아레나 경기 중: 관중석을 어둡게 눌러 무대·조명 빛이 도드라지게
+      scene.background.set("#4C4666");
+      syncNdsLighting(-0.3, 0.84, 0.5, "#C9C1E2", 0.44, 0.4, 0.58, 1);
+    } else if (phase === "night" && hour < 6) {
+      // 심야(0~6시): 은은하게 — 밤보다 한 톤 낮고 푸르게
+      scene.background.set("#5A5478");
+      syncNdsLighting(-0.32, 0.84, 0.52, "#DCD6EC", 0.5, 0.47, 0.6, 1);
+    } else if (phase === "day" && hour < 10) {
+      // 아침(6~10시): 맑고 살짝 서늘한 자연광, 낮은 해
+      scene.background.set("#F1F4F6");
+      syncNdsLighting(-0.28, 0.68, 0.62, "#F6FAFF", 0.6, 0.6, 0.74);
     } else if (phase === "night") {
       scene.background.set("#6B648C");
       syncNdsLighting(-0.35, 0.82, 0.52, "#F2E8DC", 0.56, 0.52, 0.58, 1);
@@ -6551,6 +6588,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     render: renderWithState,
     hitTest,
     spawnFx,
+    shake,
     preloadFx: () => {},
     queueBossPose,
     drawBossPortrait,

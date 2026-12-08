@@ -24,7 +24,7 @@ import { furnitureRotation } from "./tycoon-pathfind.mjs";
 import { facilityUpgradeCost, floor2LevelRequired, availableFloors, nextFloor, FLOOR_LABEL } from "./tycoon-floors.mjs";
 import {
   RANK_FLOOR_ZONES, RANK_FLOOR_BY_ID, TOURNAMENT_EVERY, canBuildRankZone, buildRankZone, isRankZoneBuilt, isRankZoneActive,
-  isRankFloorOpen, isTournamentDay, rankFloorSpawnMult, rankExpandInfo, expandRankZone, rankSeatCount, standSeatCount,
+  isRankFloorOpen, isTournamentDay, isMatchLive, rankFloorSpawnMult, rankExpandInfo, expandRankZone, rankSeatCount, standSeatCount,
   ARENA_STALLS, isStallOn, canUnlockStall, unlockStall,
 } from "./tycoon-rank-floor.mjs";
 import {
@@ -39,6 +39,7 @@ import {
   TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
 } from "./tycoon-esports.mjs";
 import { NAME_MAX, NAME_ERROR_TEXT } from "./tycoon-names.mjs";
+import { AUDIO_PREFS_KEY, DEFAULT_PREFS, normalizeAudioPrefs, pickBgm, sfxDef, sfxPitch, sfxAllowed, effectFor } from "./tycoon-audio.mjs";
 import { josa } from "./tycoon-ko.mjs";
 import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
 import {
@@ -74,7 +75,7 @@ import {
 } from "./tycoon-snackbar.mjs";
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
-import { KDAYS, SEOL, BOREUM, NATIONAL, FINALS, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue, finalsMatch, finalsTeams, finalsNotice } from "./tycoon-kdays.mjs";
+import { KDAYS, SEOL, BOREUM, NATIONAL, FINALS, finalsWatching, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue, finalsMatch, finalsTeams, finalsNotice } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent, releaseNotice } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
@@ -809,6 +810,26 @@ function initTycoonV2() {
   let linkUi = { code: "", expiresAt: 0, input: "", msg: "", busy: false, armed: false, timer: 0 };
 
   let lastChime = -Infinity;
+  // 사운드 설정: 볼륨(효과음·배경음)과 흔들림·번쩍임 줄이기. 켜기/끄기는 예전 키(SFX_KEY·BGM_KEY) 그대로
+  let audioPrefs = DEFAULT_PREFS;
+  try {
+    const saved = localStorage.getItem(AUDIO_PREFS_KEY);
+    // 저장값이 없으면 기기의 「동작 줄이기」 설정을 따른다
+    audioPrefs = normalizeAudioPrefs(saved ? JSON.parse(saved) : { reduceFx: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches });
+  } catch {}
+  const saveAudioPrefs = () => { try { localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify(audioPrefs)); } catch {} };
+  const sfxLast = {};
+  let sfxBus = null;
+  /** 효과음 공용 출력 (볼륨 슬라이더가 여기를 조절) */
+  function sfxOut() {
+    if (!audioCtx) return null;
+    if (!sfxBus || sfxBus.context !== audioCtx) {
+      sfxBus = audioCtx.createGain();
+      sfxBus.connect(audioCtx.destination);
+    }
+    sfxBus.gain.value = audioPrefs.sfxVol;
+    return sfxBus;
+  }
   /**
    * 오디오 컨텍스트를 쓸 수 있는 상태로 만든다. 모바일(iOS 사파리)은 화면 잠금·전화·다른 앱 소리 뒤에
    * 상태가 "interrupted" 가 되어 "suspended" 만 깨우던 예전 코드로는 영영 무음이 됐다 (사용자 제보 12-06: 며칠 영업하면 소리 꺼짐).
@@ -817,99 +838,98 @@ function initTycoonV2() {
   function ensureAudio() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return false;
-    if (audioCtx?.state === "closed") { audioCtx = null; bgm.out = null; }
+    if (audioCtx?.state === "closed") { audioCtx = null; bgm.out = null; bgm.lp = null; sfxBus = null; }
     audioCtx = audioCtx || new Ctx();
     if (audioCtx.state !== "running") audioCtx.resume().catch(() => {});
     return audioCtx.state === "running";
   }
+  /** 효과음 (tycoon-audio.mjs SFX). 자주 나는 소리는 간격 제한·음높이 흔들기로 반복 피로를 줄인다 */
   function playChime(kind) {
-    if (!sfxOn || navigator.userActivation?.hasBeenActive === false) return;
+    if (!sfxOn || audioPrefs.sfxVol <= 0 || navigator.userActivation?.hasBeenActive === false) return;
     try {
-      lastChime = performance.now();
       if (!ensureAudio()) {
         audioCtx?.resume().then(() => {
           if (audioCtx?.state === "running") playChime(kind);
         }).catch(() => {});
         return;
       }
-      const seqs = {
-        coin: [[987.77, 0.05], [1318.5, 0.09]],
-        heart: [[659.25, 0.05], [880, 0.05], [1046.5, 0.1]],
-        clean: [[587.33, 0.05], [880, 0.08]],
-        level: [[523.25, 0.06], [659.25, 0.06], [783.99, 0.06], [1046.5, 0.14]],
-        day: [[440, 0.07], [554.37, 0.07], [659.25, 0.12]],
-        tap: [[783.99, 0.04], [1046.5, 0.05]],
-        miss: [[311.13, 0.07], [233.08, 0.11]],
-        // 장기 이벤트: 예고 알림(짧은 두 음) · 축하 팡파레 (기존 효과음 음소거를 그대로 따른다)
-        notice: [[880, 0.06], [1174.66, 0.1]],
-        fanfare: [[523.25, 0.07], [659.25, 0.07], [783.99, 0.07], [1046.5, 0.08], [783.99, 0.05], [1046.5, 0.18]],
-      };
-      let t = audioCtx.currentTime;
-      for (const [f, d] of (seqs[kind] || seqs.coin)) {
+      const now = performance.now();
+      if (!sfxAllowed(kind, now, sfxLast)) return;
+      lastChime = now;
+      const def = sfxDef(kind);
+      const out = sfxOut();
+      const pitch = sfxPitch(kind);
+      const t0 = audioCtx.currentTime;
+      let t = t0;
+      for (const [f, d] of def.notes) {
         const osc = audioCtx.createOscillator();
         const g = audioCtx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(f, t);
-        g.gain.setValueAtTime(0.13, t);
+        osc.type = def.wave;
+        osc.frequency.setValueAtTime(f * pitch, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(def.vol, t + 0.008);
         g.gain.exponentialRampToValueAtTime(0.001, t + d);
         osc.connect(g);
-        g.connect(audioCtx.destination);
+        g.connect(out);
         osc.start(t);
-        osc.stop(t + d + 0.01);
+        osc.stop(t + d + 0.02);
         t += d * 0.85;
       }
+      // 큰 사건: 마지막 음 밑에 부드러운 화음을 깔아 팡파레처럼
+      if (def.pad) {
+        const last = def.notes[def.notes.length - 1][0] * pitch;
+        for (const m of [0.5, 0.75, 1]) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(last * m, t - 0.1);
+          g.gain.setValueAtTime(0.0001, t - 0.1);
+          g.gain.linearRampToValueAtTime(0.05, t);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
+          osc.connect(g);
+          g.connect(out);
+          osc.start(t - 0.1);
+          osc.stop(t + 0.95);
+        }
+      }
+      // 짧은 잡음: 청소 "쓱", 우승 환호
+      const noiseLen = def.noise || (def.cheer ? 0.9 : 0);
+      if (noiseLen) playNoise(t0 + (def.cheer ? 0.25 : 0), noiseLen, def.cheer ? 0.05 : 0.035, def.cheer ? 1400 : 3200, out);
     } catch {}
   }
+  let noiseBuf = null;
+  function playNoise(t, dur, vol, freq, out) {
+    if (!noiseBuf || noiseBuf.sampleRate !== audioCtx.sampleRate) {
+      noiseBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 1), audioCtx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuf;
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = freq;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.15, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(out);
+    src.start(t, 0, Math.min(1, dur + 0.05));
+  }
 
-  // ── 배경 음악: 에셋 없이 WebAudio로 만드는 잔잔한 로파이 루프 (기본 꺼짐, 설정에서 켬) ──
+  // ── 배경 음악: 에셋 없이 WebAudio로 합성 (tycoon-audio.mjs BGM_THEMES — 시간대 4곡 × 계절 음색 + 이벤트 6곡) ──
+  // 기본 꺼짐, 설정에서 켠다. 곡이 바뀌면 마디 경계에서 살짝 줄였다가 다시 키운다(페이드)
   let bgmOn = false;
   try { bgmOn = localStorage.getItem(BGM_KEY) === "1"; } catch {}
-  const bgm = { timer: 0, step: 0, next: 0, out: null };
-  // C – Am – F – G, 한 화음 8박(8분음표). 멜로디는 펜타토닉 위주, 0은 쉼표
-  const BGM_CHORDS = [[130.81, 196.0, 261.63, 329.63], [110.0, 164.81, 261.63, 329.63], [87.31, 174.61, 220.0, 261.63], [98.0, 146.83, 246.94, 293.66]];
-  const BGM_MELODY = [
-    659.25, 0, 587.33, 523.25, 0, 587.33, 659.25, 0,
-    523.25, 0, 440.0, 0, 392.0, 440.0, 0, 0,
-    440.0, 0, 523.25, 587.33, 0, 523.25, 440.0, 0,
-    392.0, 0, 440.0, 0, 493.88, 0, 587.33, 0,
-  ];
-  const BGM_STEP_SEC = 60 / 78 / 2;
-  /**
-   * 상황별 배경음 변주 (같은 합성 방식, 마디가 바뀔 때 자연스럽게 교체):
-   *  - party: 가게 기념일 당일 — 조금 빠르고 통통 튀는 축하 변주 (C – F – G – C)
-   *  - live : 예고형 방문 당일 영업 중 — 방송 오프닝 느낌의 경쾌한 변주 (Am – F – C – G)
-   */
-  const BGM_THEMES = {
-    base: { chords: BGM_CHORDS, melody: BGM_MELODY, step: BGM_STEP_SEC, wave: "triangle" },
-    party: {
-      chords: [[130.81, 196.0, 261.63, 329.63], [87.31, 174.61, 220.0, 261.63], [98.0, 146.83, 246.94, 293.66], [130.81, 196.0, 261.63, 329.63]],
-      melody: [
-        523.25, 659.25, 783.99, 0, 659.25, 783.99, 1046.5, 0,
-        880.0, 0, 698.46, 880.0, 0, 698.46, 587.33, 0,
-        587.33, 783.99, 987.77, 0, 783.99, 0, 587.33, 659.25,
-        783.99, 0, 659.25, 523.25, 0, 659.25, 783.99, 1046.5,
-      ],
-      step: 60 / 96 / 2, wave: "triangle",
-    },
-    live: {
-      chords: [[110.0, 164.81, 261.63, 329.63], [87.31, 174.61, 220.0, 261.63], [130.81, 196.0, 261.63, 329.63], [98.0, 146.83, 246.94, 293.66]],
-      melody: [
-        659.25, 659.25, 0, 783.99, 0, 659.25, 587.33, 0,
-        523.25, 0, 587.33, 659.25, 0, 0, 440.0, 523.25,
-        659.25, 0, 783.99, 0, 880.0, 783.99, 659.25, 0,
-        587.33, 0, 493.88, 587.33, 0, 783.99, 0, 0,
-      ],
-      step: 60 / 104 / 2, wave: "square",
-    },
-  };
-  let bgmTheme = BGM_THEMES.base;
-  function pickBgmTheme() {
+  const bgm = { timer: 0, step: 0, next: 0, out: null, lp: null, id: "", pick: null };
+  const BGM_LEVEL = 0.35;
+  function currentBgm() {
     try {
-      const o = state.occasions;
-      if (o?.visit && o.visit.day === state.day && state.dayPhase === "open") return BGM_THEMES.live;
-      if (o?.anniv && o.anniv.day === state.day) return BGM_THEMES.party;
-    } catch {}
-    return BGM_THEMES.base;
+      const ny = newYearPhase();
+      return pickBgm(state, { bellNight: Boolean(ny.eve), finals: finalsWatching(state), matchLive: isMatchLive(state) });
+    } catch {
+      return pickBgm(null);
+    }
   }
   function bgmNote(freq, t, dur, vol, type = "sine") {
     const osc = audioCtx.createOscillator();
@@ -924,18 +944,55 @@ function initTycoonV2() {
     osc.start(t);
     osc.stop(t + dur + 0.02);
   }
+  function bgmKick(t) {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(120, t);
+    osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.25, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    osc.connect(g);
+    g.connect(bgm.out);
+    osc.start(t);
+    osc.stop(t + 0.18);
+  }
   function bgmTick() {
     if (!audioCtx || !bgm.out) return;
     while (bgm.next < audioCtx.currentTime + 0.25) {
-      if (bgm.step % 8 === 0) bgmTheme = pickBgmTheme(); // 마디 경계에서만 곡을 바꾼다
-      const T = bgmTheme;
-      const i = bgm.step % T.melody.length;
-      const chord = T.chords[Math.floor(i / 8) % T.chords.length];
-      if (i % 8 === 0) {
-        bgmNote(chord[0], bgm.next, T.step * 8, 0.22, "triangle");
-        for (const f of chord.slice(1)) bgmNote(f, bgm.next, T.step * 7.5, 0.07);
+      if (bgm.step % 8 === 0) { // 마디 경계에서만 곡을 바꾼다
+        const p = currentBgm();
+        const key = `${p.id}|${p.season}`;
+        if (key !== bgm.id) {
+          if (bgm.id) { // 페이드: 반 마디 동안 줄였다가 새 곡으로 다시 키운다
+            bgm.out.gain.setTargetAtTime(0.0001, bgm.next - 0.4, 0.12);
+            bgm.out.gain.setTargetAtTime(BGM_LEVEL * audioPrefs.bgmVol, bgm.next + 0.05, 0.5);
+          }
+          if (bgm.pick?.id !== p.id) bgm.step = 0;
+          bgm.id = key;
+          bgm.pick = p;
+          if (bgm.lp) bgm.lp.frequency.setTargetAtTime(p.tone.cutoff, audioCtx.currentTime, 0.5);
+        }
       }
-      if (T.melody[i]) bgmNote(T.melody[i], bgm.next, T.step * 1.6, T.wave === "square" ? 0.035 : 0.09, T.wave);
+      const T = bgm.pick.theme, tone = bgm.pick.tone;
+      const wave = T.event ? T.wave : tone.wave || T.wave;
+      // 각진 파형(여름 음색·응원곡)은 귀에 세게 들려서 음량을 낮춘다
+      const harsh = wave === "square" || wave === "sawtooth";
+      const leadVol = harsh ? Math.min(T.event ? T.lead : T.lead * (tone.leadMul || 0.45), 0.04) : T.lead;
+      const i = bgm.step % T.melody.length;
+      const chordNotes = T.chords[Math.floor(i / 8) % T.chords.length];
+      if (i % 8 === 0) {
+        bgmNote(chordNotes[0], bgm.next, T.step * 8, 0.22, "triangle");
+        for (const f of chordNotes.slice(1)) bgmNote(f, bgm.next, T.step * 7.5, T.pad);
+      }
+      if (T.drum && i % 2 === 0) bgmKick(bgm.next);
+      const f = T.melody[i];
+      if (f) {
+        const det = Math.pow(2, (tone.detune || 0) / 1200);
+        bgmNote(f * det, bgm.next, T.step * 1.6, leadVol, wave);
+        // 계절 반짝이 층: 봄 = 한 옥타브 위 짧은 퉁김, 겨울 = 두 옥타브 위 방울 (4스텝마다)
+        if (tone.sparkle && !T.event && i % 4 === 0) bgmNote(f * (tone.sparkle === "bell" ? 4 : 2), bgm.next, tone.sparkle === "bell" ? T.step * 3 : T.step * 0.8, tone.sparkleVol, "sine");
+      }
       bgm.step += 1;
       bgm.next += T.step;
     }
@@ -946,16 +1003,19 @@ function initTycoonV2() {
       ensureAudio();
       if (!audioCtx) return;
       if (!bgm.out) {
-        const lp = audioCtx.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.frequency.value = 1800;
+        bgm.lp = audioCtx.createBiquadFilter();
+        bgm.lp.type = "lowpass";
+        bgm.lp.frequency.value = 1800;
         bgm.out = audioCtx.createGain();
-        bgm.out.gain.value = 0.35;
-        bgm.out.connect(lp);
-        lp.connect(audioCtx.destination);
+        bgm.out.gain.value = 0.0001;
+        bgm.out.connect(bgm.lp);
+        bgm.lp.connect(audioCtx.destination);
       }
-      bgm.out.gain.setTargetAtTime(0.35, audioCtx.currentTime, 0.4);
+      bgm.out.gain.setTargetAtTime(BGM_LEVEL * audioPrefs.bgmVol, audioCtx.currentTime, 0.6);
       bgm.next = audioCtx.currentTime + 0.1;
+      bgm.id = "";
+      bgm.pick = currentBgm();
+      bgm.step = 0;
       bgm.timer = setInterval(bgmTick, 120);
     } catch {}
   }
@@ -964,9 +1024,37 @@ function initTycoonV2() {
     bgm.timer = 0;
     if (audioCtx && bgm.out) bgm.out.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.15);
   }
+  function setBgmVolume(v) {
+    audioPrefs = { ...audioPrefs, bgmVol: v };
+    saveAudioPrefs();
+    if (audioCtx && bgm.out && bgm.timer) bgm.out.gain.setTargetAtTime(BGM_LEVEL * v, audioCtx.currentTime, 0.2);
+  }
   // 손가락이 닿을 때마다 멈춘 오디오를 깨운다 (모바일은 사용자 동작 안에서만 resume 이 허용된다)
   document.addEventListener("pointerdown", () => { if (sfxOn || bgmOn) ensureAudio(); startBgm(); }, { passive: true });
   document.addEventListener("visibilitychange", () => (document.hidden ? stopBgm() : startBgm()));
+
+  /**
+   * 행동이 끝나는 순간의 반응 묶음: 소리 + 반짝임 (+ 큰 사건이면 화면 가장자리 빛·살짝 흔들림).
+   * 등급은 효과음 종류로 정한다(tycoon-audio.mjs SFX.tier). 연출만 — 계산은 건드리지 않는다
+   */
+  function feedback(kind, wx, wy, { fx = null, sound = true } = {}) {
+    if (sound) playChime(kind);
+    const e = effectFor(kind, { reduceFx: audioPrefs.reduceFx });
+    const tag = fx || (e.tier === "light" ? null : e.fx);
+    if (tag && wx != null && wy != null) renderer.spawnFx(tag, wx, wy);
+    if (e.flash) flashEdge();
+    if (e.shake) renderer.shake?.(e.shake);
+  }
+  function flashEdge() {
+    const layer = document.getElementById("tv2-fx-layer");
+    if (!layer) return;
+    layer.querySelector(".tv2-edge-glow")?.remove();
+    const el = mk("div", "tv2-edge-glow");
+    el.setAttribute("aria-hidden", "true");
+    layer.append(el);
+    setTimeout(() => el.remove(), 1300);
+  }
+  document.documentElement.classList.toggle("tv2-reduce-fx", audioPrefs.reduceFx);
 
   /** 골드가 모자라 잠긴 버튼에 이유를 붙인다 (뮤즈 QA5 하: 비활성 버튼에 사유 없음) */
   function goldShort(btn, cost) {
@@ -1040,7 +1128,7 @@ function initTycoonV2() {
   /** 전설 칭호 획득 축하 (일반·희귀는 토스트만). 레벨업 카드 모양을 금색 테두리로 재사용 */
   function showLegendTitle(name) {
     // name 이 객체면 같은 카드 틀을 쓰는 다른 축하 (가게 기념일 등): { kicker, title, lines, chime }
-    const card = typeof name === "string" ? { kicker: "전설 칭호", title: name, lines: ["꾸미기에서 달 수 있어요"] } : name;
+    const card = typeof name === "string" ? { kicker: "전설 칭호", title: name, lines: ["꾸미기에서 달 수 있어요"], chime: "title" } : name;
     if (levelUpBlocked()) { if (!pendingLegendTitles.includes(name)) pendingLegendTitles.push(name); return; }
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
@@ -1050,7 +1138,7 @@ function initTycoonV2() {
     el.setAttribute("role", "status");
     el.append(mk("small", null, card.kicker), mk("strong", "tv2-levelup-num", card.title), mk("ul", null, ""));
     for (const line of card.lines || []) el.querySelector("ul").append(mk("li", null, line));
-    if (card.chime) playChime(card.chime);
+    if (card.chime) feedback(card.chime);
     el.addEventListener("click", () => el.remove());
     el.style.setProperty("--levelup-ms", "5200ms");
     layer.append(el);
@@ -1326,10 +1414,23 @@ function initTycoonV2() {
       } else if (ev.text) spawnFloat(ev.x, ev.y, ev.text, ev.kind, ev.icon);
       if (ev.toast) spawnToast(ev.toast, "gold");
       if (ev.levelUp) showLevelUp(ev.levelUp);
-      if (ev.sound) playChime(ev.sound);
-      // world coordinates in, the renderer converts while drawing (camera pan/zoom safe)
-      if (ev.fx) renderer.spawnFx(ev.fx, ev.x, ev.y);
+      // 소리 + 반짝임(+ 큰 사건이면 화면 가장자리 빛)을 한 번에. 월드 좌표를 넘기면 렌더러가 그릴 때 변환한다
+      const snd = soundOf(ev);
+      if (snd) feedback(snd, ev.x, ev.y, { fx: ev.fx });
+      else if (ev.fx) renderer.spawnFx(ev.fx, ev.x, ev.y);
     }
+  }
+  /** 엔진 이벤트의 sound 값(예전 이름 몇 개)을 행동별 효과음으로 바꾼다. 엔진은 건드리지 않는다 */
+  function soundOf(ev) {
+    if (!ev.sound) return null;
+    const text = ev.text || "";
+    if (String(ev.id || "").startsWith("ev-shoprank")) return "rankup";
+    if (ev.legendTitle) return "title";
+    if (ev.icon === "quest") return "quest";
+    if (text.includes("채용")) return "hire";
+    if (text.includes("퇴직")) return "release";
+    if (ev.fx === "coin" && (ev.icon === "sparkle" || ev.icon === "check" || ev.icon === "bowl")) return ev.icon === "sparkle" ? "cook" : "serve";
+    return ev.sound;
   }
 
   /** /api/tycoon POST. 기기 ID는 본문에만 싣는다 (주소에 넣지 않는다) */
@@ -1902,7 +2003,7 @@ function initTycoonV2() {
       showLegendTitle({
         kicker: `${FINALS.title} 결과`, title: `${t.winner} 우승`,
         lines: ev.hearts ? ["가게가 떠나가라 환호했어요", `인기도 +${ev.hearts}`] : ev.match.korea ? ["아쉽게 졌어요. 내년에 또 봐요"] : ["좋은 경기였어요"],
-        chime: ev.hearts ? "fanfare" : "heart",
+        chime: ev.hearts ? "win" : "heart",
       });
     }
   }
@@ -1969,7 +2070,7 @@ function initTycoonV2() {
         g.gain.setValueAtTime(vol, t0 + dt);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + 0.07);
         osc.connect(g);
-        g.connect(audioCtx.destination);
+        g.connect(sfxOut());
         osc.start(t0 + dt);
         osc.stop(t0 + dt + 0.09);
       }
@@ -2093,7 +2194,7 @@ function initTycoonV2() {
           g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
           g.gain.exponentialRampToValueAtTime(0.0001, t + (mult > 2.5 ? 1.4 : 3.4));
           osc.connect(g);
-          g.connect(audioCtx.destination);
+          g.connect(sfxOut());
           osc.start(t);
           osc.stop(t + 3.5);
         }
@@ -4492,7 +4593,35 @@ function initTycoonV2() {
         openPatchNotesModal({ force: true, returnTo: "settings" });
       });
       const resetCamera = mkBtn("카메라 기본 위치", "", () => { renderer.resetSmartCamera(); closeSheet(); });
-      body.append(sfxBtn, bgmBtn, relaxBtn, feedbackTitle, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, patchBtn,
+      // 볼륨(효과음·배경음)과 흔들림·번쩍임 줄이기 — 새 탭 없이 설정 안에서
+      const volRow = (label, key, apply) => {
+        const row = mk("label", "tv2-vol-row");
+        const input = document.createElement("input");
+        input.type = "range"; input.min = "0"; input.max = "100"; input.step = "5";
+        input.value = String(Math.round(audioPrefs[key] * 100));
+        const val = mk("b", null, `${input.value}%`);
+        input.setAttribute("aria-label", `${label} 크기`);
+        input.addEventListener("input", () => { val.textContent = `${input.value}%`; apply(Number(input.value) / 100); });
+        input.addEventListener("change", () => { if (key === "sfxVol") playChime("tap"); });
+        row.append(mk("span", null, label), input, val);
+        return row;
+      };
+      const volBox = mk("div", "tv2-vol");
+      volBox.append(
+        volRow("효과음", "sfxVol", (v) => { audioPrefs = { ...audioPrefs, sfxVol: v }; saveAudioPrefs(); }),
+        volRow("배경 음악", "bgmVol", setBgmVolume),
+      );
+      const fxBtn = document.createElement("button");
+      fxBtn.type = "button";
+      fxBtn.className = "tv2-btn" + (audioPrefs.reduceFx ? " is-mint" : "");
+      setIconLabel(fxBtn, "sparkle", audioPrefs.reduceFx ? "흔들림·번쩍임 줄이기 켜짐 · 누르면 꺼요" : "흔들림·번쩍임 줄이기 꺼짐 · 누르면 켜요");
+      fxBtn.addEventListener("click", () => {
+        audioPrefs = { ...audioPrefs, reduceFx: !audioPrefs.reduceFx };
+        saveAudioPrefs();
+        document.documentElement.classList.toggle("tv2-reduce-fx", audioPrefs.reduceFx);
+        renderSheet();
+      });
+      body.append(sfxBtn, bgmBtn, volBox, fxBtn, relaxBtn, feedbackTitle, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, patchBtn,
         mk("h3", "tv2-section-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);
@@ -5149,7 +5278,7 @@ function initTycoonV2() {
       hire.type = "button";
       hire.disabled = !chk.ok;
       if (chk.reason === "gold") goldShort(hire, TAX.octopus.hire);
-      hire.addEventListener("click", () => { if (hireOctopus(state, tier).ok) { playChime("level"); done(); } });
+      hire.addEventListener("click", () => { if (hireOctopus(state, tier).ok) { playChime("hire"); done(); } });
       card.append(hire);
     } else if (t.hired) {
       card.append(mk("small", "tv2-tax-note", `문어 세무사 상주 중 · 공제 자동 · 신고마다 ${TAX.octopus.fee}G`));
@@ -5519,7 +5648,7 @@ function initTycoonV2() {
         battleUi.list.opponents = battleUi.list.opponents.filter((o) => o.ref !== ref);
       }
       spawnToast(d.win ? `유저 배틀 승리! ${d.w}:${d.l}${got ? ` · +${fmtG(got)}` : ""}` : `유저 배틀 패배… ${d.w}:${d.l}`, d.win ? "crown" : "warn");
-      playChime(d.win ? "level" : "coin");
+      playChime(d.win ? "win" : "coin");
       persistLocalSave(state);
     } else if (r.data.error === "limit" && battleUi.list) battleUi.list.left = 0;
     else if (r.data.error === "gone" || r.data.error === "again") battleUi.list = null; // 목록이 낡음 → 다시 찾기
