@@ -205,7 +205,7 @@ test("rival building grows with level and every seat/clerk/visitor spot stays in
   assert.deepEqual(rivalClerkSpot(2), RIVAL_CLERK_SPOT);
 });
 
-test("renderer caps how many rival patrons it draws (each character costs ~3,300 triangles)", () => {
+test("renderer caps how many rival patrons it draws (each character costs ~3,200 triangles)", () => {
   const src = read("public/tycoon-renderer.js");
   const m = src.match(/const RIVAL_PATRON_DRAW_MAX = (\d+);/);
   assert.ok(m && Number(m[1]) <= 12);

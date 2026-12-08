@@ -1613,7 +1613,7 @@ function shared() {
     cone: new THREE.ConeGeometry(0.5, 1, 10),
     ball: new THREE.SphereGeometry(0.5, 10, 8),
     pill: new THREE.CapsuleGeometry(0.32, 0.44, 4, 8),
-    head: createSquircleHeadGeometry(10),
+    head: createSquircleHeadGeometry(14),
     body: createPlushBodyGeometry(12),
     outfitShell: createOutfitShellGeometry(12),
     foot: createPlushFootGeometry(10),
@@ -1631,6 +1631,15 @@ function shared() {
     ring: new THREE.TorusGeometry(0.5, 0.06, 6, 16),
     arch: new THREE.TorusGeometry(0.5, 0.09, 6, 14, Math.PI),
     band: new THREE.TorusGeometry(0.5, 0.07, 6, 12, Math.PI),
+    // 캐릭터 부품 경량판 (CHAR_LOD): 화면에서 몇 픽셀인 작은 부품은 면을 줄이고, 남는 몫은 머리(14분할)에 준다
+    ballTiny: new THREE.SphereGeometry(0.5, 6, 4),
+    ballSmall: new THREE.SphereGeometry(0.5, 8, 6),
+    pillTiny: new THREE.CapsuleGeometry(0.32, 0.44, 2, 6),
+    pillSmall: new THREE.CapsuleGeometry(0.32, 0.44, 3, 6),
+    ringTiny: new THREE.TorusGeometry(0.5, 0.06, 4, 8),
+    ringSmall: new THREE.TorusGeometry(0.5, 0.06, 5, 12),
+    bandTiny: new THREE.TorusGeometry(0.5, 0.07, 4, 6, Math.PI),
+    bandSmall: new THREE.TorusGeometry(0.5, 0.07, 5, 9, Math.PI),
   };
 
   const tex = {
@@ -1770,6 +1779,26 @@ function compose(out, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
 }
 
 /**
+ * 캐릭터 부품 해상도 재배분 (2026-12-08 실측: 1명 평균 3,814 → 약 3,000 삼각형, 머리는 140 → 280).
+ * addCharacter 가 그리는 동안(b.charLod) 공·알약·고리는 부품 크기(캐릭터 기준 가장 긴 축)로 경량판을 쓴다.
+ * 0.1 미만 = 눈 반짝이·매듭·단추 같은 점, 0.3 미만 = 팔·안경테·넥타이 같은 작은 부품. 그 이상은 원본 그대로.
+ */
+const CHAR_LOD = {
+  ball: ["ballTiny", "ballSmall"],
+  pill: ["pillTiny", "pillSmall"],
+  ring: ["ringTiny", "ringSmall"],
+  band: ["bandTiny", "bandSmall"],
+};
+export const CHAR_LOD_TINY = 0.1;
+export const CHAR_LOD_SMALL = 0.3;
+export function charLodGeo(geoName, sx, sy, sz) {
+  const lod = CHAR_LOD[geoName];
+  if (!lod) return geoName;
+  const s = Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz));
+  return s < CHAR_LOD_TINY ? lod[0] : s < CHAR_LOD_SMALL ? lod[1] : geoName;
+}
+
+/**
  * 부품(geometry × material)별 InstancedMesh 묶음. 정적 디오라마는 상태가 바뀔 때만, 캐릭터·이펙트는 매 프레임 다시 채운다.
  */
 class Batch {
@@ -1780,6 +1809,7 @@ class Batch {
     this.parent = null; // 계층 변환 (캐릭터 루트)
     this.furniturePick = null;
     this.furnitureGhost = false;
+    this.charLod = false; // addCharacter 가 그리는 동안만 true (CHAR_LOD)
   }
 
   part(geoName, matName) {
@@ -1820,6 +1850,7 @@ class Batch {
 
   /** 상자/원통 등 한 조각 추가. pick 이 있으면 Raycaster 피킹 대상 */
   add(geoName, matName, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null) {
+    if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz);
     const p = this.part(geoName, this.furnitureGhost ? "ghost" : matName);
     this.ensure(p, p.count + 1);
     compose(_local, x, y, z, sx, sy, sz, ry, rx, rz);
@@ -3143,6 +3174,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   }
   compose(_root, x, bounce + (opts.y || 0), z, scale * bodySx, scale * bodySy, scale * bodySx, yaw, 0, waddle);
   b.parent = _root;
+  b.charLod = true;
   const pick = opts.pick || null;
   const cosmeticParts = opts.cosmeticParts || look.cosmeticParts || null;
   const f = look.fur;
@@ -3315,6 +3347,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     b.add("ball", "glow", "#FFFDF8", 0.1, 2.34, 0.06, 0.09, 0.14, 0.09);
   }
   b.parent = null;
+  b.charLod = false;
 }
 
 // ── HUD·옷장·온보딩용 3D 봉제인형 치비 미리보기 ────────────────────────────────
@@ -4673,7 +4706,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const lvIdx = Math.min(2, Math.max(0, (Number(rv.level) || 1) - 1));
     const seats = RIVAL_SEATS_BY_LV[lvIdx];
     const guests = Math.min(seats.length, rivalGuestCount(rv, day));
-    // 캐릭터 한 명이 삼각형 약 3,300개라 길 건너 손님은 최대 10명만 그린다 (켜진 모니터 자리에 고르게 나눠 앉힌다)
+    // 캐릭터 한 명이 삼각형 약 3,200개(12-08 재배분 후)라 길 건너 손님은 최대 10명만 그린다 (켜진 모니터 자리에 고르게 나눠 앉힌다)
     const drawn = Math.min(guests, RIVAL_PATRON_DRAW_MAX);
     for (let i = 0; i < drawn; i++) {
       const s = seats[Math.floor((i * guests) / drawn)];
