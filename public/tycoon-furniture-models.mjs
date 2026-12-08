@@ -1,7 +1,7 @@
 // 기본 가구 3D 모델 (품질 업그레이드판). 웹 제미나이가 docs/gemini/furniture-brief.md 규칙으로 만들고
 // 작업대(scripts/workbench)에서 사용자가 확인한 모델이다. 렌더러 furnitureModel()이 여기 있는 id를 먼저 그린다.
 // 시그니처: (b, cx, cz, w, d, M, P, K, season) — b.add로만 그리고, K = 렌더러 FURNITURE_KIT(PALETTE·boxAt·softShadow·plant).
-// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표) · 10차: 등급 가구(전국구) · 11차: 기념 액자·이야기 선물.
+// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표) · 10차: 등급 가구(전국구) · 11차: 기념 액자·이야기 선물 · 12차: 잠긴 구역 소품·길가.
 
 export const FURNITURE_MODELS = {
   bear_rug(b, cx, cz, w, d, M, P, K, season) {
@@ -3127,5 +3127,151 @@ export const FURNITURE_MODELS = {
     b.add("cyl", M, K.PALETTE.plum, cx + 0.03, 0.915, cz + 0.1, 0.038, 0.06, 0.038, 0, 0, Math.PI / 2);
     b.add("ball", G, "#FFF2B2", cx - 0.38, 1.52, cz + 0.06, 0.08, 0.08, 0.08);
     b.add("ball", G, "#FFF2B2", cx + 0.38, 1.52, cz + 0.06, 0.08, 0.08, 0.08);
+  },
+
+  // ── 12차: 잠긴 구역 소품·길가 (게임 고정 소품 — drawFixture 로 그림) ──
+  build_cover_desk(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const tarp = o.tarp || "#E6DDD3";
+    if (M === "std") K.softShadow(b, cx, cz, w * 1.02, d * 0.96);
+    // 덮개 아래로 살짝 보이는 원목 책상 다리와 상판
+    b.add("box", M, K.PALETTE.woodDeep, cx - w * 0.41, 0.33, cz, 0.09, 0.66, d * 0.78);
+    b.add("box", M, K.PALETTE.woodDeep, cx + w * 0.41, 0.33, cz, 0.09, 0.66, d * 0.78);
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.7, cz, w * 0.9, 0.08, d * 0.84);
+    // 구역 타프 색 덮개 천 (윗면 + 사방 드리워진 자락 + 묶음 끈)
+    b.add("box", P, K.PALETTE.cream, cx, 0.77, cz, w * 0.96, 0.08, d * 0.9); // 윗면은 크림 천 — 타프 색이면 같은 색 구역 바닥에 묻힌다
+    b.add("box", P, tarp, cx, 0.54, cz + d * 0.45, w * 0.96, 0.46, 0.045);
+    b.add("box", P, tarp, cx, 0.55, cz - d * 0.45, w * 0.96, 0.44, 0.045);
+    b.add("box", P, tarp, cx - w * 0.48, 0.55, cz, 0.045, 0.44, d * 0.9);
+    b.add("box", P, tarp, cx + w * 0.48, 0.55, cz, 0.045, 0.44, d * 0.9);
+    b.add("pill", P, K.PALETTE.white, cx, 0.81, cz - d * 0.16, 0.09, w * 0.82, 0.09, 0, 0, Math.PI / 2);
+    b.add("box", P, K.PALETTE.cream, cx, 0.62, cz, w * 0.98, 0.035, d * 0.92);
+    // 윗면 공사 소품: 말린 청사진 두루마리 + 노란 마스킹 테이프
+    b.add("pill", M, K.PALETTE.sky, cx - w * 0.22, 0.84, cz + d * 0.14, 0.1, 0.44, 0.1, 0.3, 0, Math.PI / 2);
+    b.add("ring", M, K.PALETTE.butter, cx + w * 0.24, 0.83, cz + d * 0.18, 0.17, 0.17, 0.22, 0, Math.PI / 2, 0);
+  },
+
+  build_ladder(b, cx, cz, w, d, M, P, K, season) {
+    if (M === "std") K.softShadow(b, cx, cz, 0.82, 0.68);
+    const tilt = -0.18;
+    // 위로 살짝 모이며 뒤(-Z)로 기댄 사다리 기둥 + 바닥 고무 발 + 상단 벽 보호 캡
+    for (let s = -1; s <= 1; s += 2) {
+      b.add("box", M, K.PALETTE.butter, cx + s * 0.27, 1.09, cz, 0.075, 2.18, 0.09, 0, tilt, s * 0.025);
+      b.add("box", M, K.PALETTE.plum, cx + s * 0.3, 0.045, cz + 0.19, 0.1, 0.09, 0.12);
+      b.add("dome", P, K.PALETTE.cream, cx + s * 0.24, 2.16, cz - 0.19, 0.1, 0.07, 0.1);
+    }
+    // 5단 발판 가로대 (기울기에 정확히 정렬)
+    for (let r = 0; r < 5; r++) {
+      const ry = 0.34 + r * 0.38;
+      const rz = cz - (ry - 1.09) * 0.18;
+      b.add("box", M, r % 2 === 0 ? K.PALETTE.woodWarm : K.PALETTE.cream, cx, ry, rz, 0.56 - r * 0.015, 0.055, 0.1, 0, tilt, 0);
+    }
+    // 3단 발판에 걸린 파스텔 페인트 통
+    b.add("cyl", M, K.PALETTE.mint, cx + 0.22, 1.06, cz + 0.1, 0.2, 0.22, 0.2);
+    b.add("disc", P, K.PALETTE.pink, cx + 0.22, 1.175, cz + 0.1, 0.17, 0.02, 0.17);
+    b.add("band", M, K.PALETTE.plum, cx + 0.22, 1.18, cz + 0.1, 0.2, 0.18, 0.14);
+  },
+
+  build_sawhorse(b, cx, cz, w, d, M, P, K, season) {
+    if (M === "std") K.softShadow(b, cx, cz, 1.84, 0.72);
+    // 상단 작업 보 + 위로 모이는 A형 다리 4개 + 측면·중앙 보강대
+    b.add("box", M, K.PALETTE.woodWarm, cx, 0.72, cz, 1.74, 0.1, 0.24);
+    for (let sx = -1; sx <= 1; sx += 2) {
+      const dx = sx * 0.66;
+      for (let sz = -1; sz <= 1; sz += 2) {
+        const dz = sz * 0.16;
+        b.add("box", M, K.PALETTE.woodDeep, cx + dx, 0.36, cz + dz, 0.08, 0.74, 0.08, 0, -dz * 1.35, 0);
+      }
+      b.add("box", M, "#B58A68", cx + dx, 0.28, cz, 0.06, 0.06, 0.42);
+    }
+    b.add("pill", M, "#B58A68", cx, 0.26, cz, 0.055, 1.32, 0.055, 0, 0, Math.PI / 2);
+    // 작업 중인 목재 판자 + 손톱 + 줄자 + 톱밥 뭉치
+    b.add("box", M, K.PALETTE.cream, cx - 0.1, 0.8, cz + 0.02, 1.28, 0.045, 0.26, 0.06);
+    b.add("box", M, "#C8D4E0", cx + 0.46, 0.805, cz, 0.42, 0.015, 0.12, -0.22);
+    b.add("box", M, "#E89268", cx + 0.68, 0.815, cz + 0.05, 0.12, 0.035, 0.14, -0.22);
+    b.add("disc", M, K.PALETTE.butter, cx - 0.56, 0.84, cz - 0.04, 0.12, 0.045, 0.12);
+    b.add("bush", P, K.PALETTE.woodWarm, cx - 0.22, 0.835, cz + 0.08, 0.12, 0.06, 0.12);
+    b.add("bush", P, K.PALETTE.woodWarm, cx + 0.15, 0.04, cz + 0.16, 0.16, 0.07, 0.16);
+  },
+
+  build_pcbox(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const deck = o.deck || K.PALETTE.butter;
+    if (M === "std") K.softShadow(b, cx, cz, 1.72, 0.84);
+    // 나무 팔레트 받침
+    b.add("box", M, "#B58A68", cx, 0.045, cz, 1.64, 0.09, 0.72);
+    // 1단 좌측 크라프트 PC 박스 + 구역 포장 띠 + 송장
+    b.add("box", M, "#E8D3B6", cx - 0.4, 0.39, cz - 0.03, 0.74, 0.6, 0.58, 0.06);
+    b.add("box", M, deck, cx - 0.4, 0.39, cz - 0.03, 0.76, 0.1, 0.6, 0.06);
+    b.add("box", P, K.PALETTE.white, cx - 0.32, 0.46, cz + 0.265, 0.22, 0.16, 0.02, 0.06);
+    // 1단 우측 크라프트 PC 박스 + 세로 포장 띠 + 송장
+    b.add("box", M, "#DFC4A2", cx + 0.4, 0.39, cz + 0.02, 0.74, 0.6, 0.58, -0.08);
+    b.add("box", M, deck, cx + 0.4, 0.39, cz + 0.02, 0.12, 0.62, 0.6, -0.08);
+    b.add("box", P, K.PALETTE.white, cx + 0.52, 0.46, cz + 0.315, 0.2, 0.16, 0.02, -0.08);
+    // 2단 상단 크림 PC 본체 박스 + 띠 + 테이프 + 별 마크
+    b.add("box", M, K.PALETTE.cream, cx + 0.16, 0.96, cz, 0.76, 0.54, 0.56, 0.14);
+    b.add("box", M, deck, cx + 0.16, 0.96, cz, 0.78, 0.12, 0.58, 0.14);
+    b.add("box", M, K.PALETTE.woodDeep, cx + 0.16, 1.235, cz, 0.76, 0.015, 0.1, 0.14);
+    b.add("star", P, deck, cx + 0.2, 0.96, cz + 0.29, 0.2, 0.2, 0.03, 0.14);
+    // 2단 좌측 주변기기 박스 + 포장 완충재 롤
+    b.add("box", M, K.PALETTE.sky, cx - 0.44, 0.79, cz, 0.54, 0.2, 0.38, -0.15);
+    b.add("box", M, K.PALETTE.white, cx - 0.44, 0.79, cz, 0.56, 0.05, 0.4, -0.15);
+    b.add("pill", P, K.PALETTE.white, cx - 0.44, 0.95, cz, 0.13, 0.38, 0.13, 0.2, 0, Math.PI / 2);
+  },
+
+  street_tree(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const bush = o.hi ? "bushHi" : "bush";
+    const seed = o.seed || 0;
+    if (M === "std") K.softShadow(b, cx, cz, 2.3, 2.3, 0.015);
+    // 보호석/흙 둔덕 + 뿌리 + 줄기 + 옆가지 + 4덩이 다층 수관 (총 8개)
+    // 먼 나무(약 55그루)는 흙 둔덕·옆가지를 빼서 가볍게 (삼각형 나무당 약 900 → 620)
+    if (o.hi) b.add("disc", M, "#D4BEA6", cx, 0.025, cz, 1.34, 0.05, 1.34);
+    b.add("cone", M, "#B08668", cx, 0.24, cz, 0.52, 0.46, 0.52);
+    b.add("cyl", M, "#C2997A", cx, 1.0, cz, 0.28, 1.85, 0.28);
+    if (o.hi) b.add("pill", M, "#B58A68", cx + 0.26, 1.62, cz - 0.08, 0.14, 0.72, 0.14, seed * 0.5, 0, -0.55);
+    b.add(bush, P, K.PALETTE.leafDeep, cx, 2.15, cz, 2.05, 1.55, 2.05, seed);
+    b.add(bush, P, K.PALETTE.leaf, cx + 0.42, 2.55, cz + 0.24, 1.38, 1.12, 1.38, seed * 1.7);
+    b.add(bush, P, "#9AD0B2", cx - 0.42, 2.48, cz - 0.22, 1.3, 1.05, 1.3, seed * 2.3);
+    b.add(bush, P, "#BDE3C8", cx + 0.06, 2.98, cz - 0.05, 1.12, 0.86, 1.12, seed * 3.1);
+  },
+
+  street_lamp(b, cx, cz, w, d, M, P, K, season, o = {}) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, 0.9, 0.9, 0.015);
+    // 2단 받침 + 기둥 + 브라스 링 + 등갓 받침 + 전구 + 파스텔 갓 + 피니얼 (총 8개)
+    b.add("cyl6", M, "#6E6484", cx, 0.16, cz, 0.48, 0.32, 0.48);
+    b.add("cone", M, "#8E84A4", cx, 0.46, cz, 0.38, 0.34, 0.38);
+    b.add("cyl", M, "#7E7494", cx, 1.62, cz, 0.13, 2.52, 0.13);
+    b.add("ring", M, "#E8BC5D", cx, 2.56, cz, 0.24, 0.24, 0.22, 0, Math.PI / 2, 0);
+    b.add("cone", M, "#6E6484", cx, 2.86, cz, 0.38, 0.18, 0.38, 0, Math.PI, 0);
+    b.add("ball", o.night ? G : P, o.night ? "#FFE7B0" : "#FFF8E8", cx, 3.12, cz, 0.48, 0.46, 0.48);
+    b.add("cone", M, K.PALETTE.lavender, cx, 3.42, cz, 0.62, 0.24, 0.62);
+    b.add("ball", M, "#E8BC5D", cx, 3.56, cz, 0.12, 0.12, 0.12);
+  },
+
+  shop_arch(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    const gap = (w - 0.42) / 2;
+    // 좌우 8각 라벤더 기둥 + 받침 + 벽등 + 어깨 덩굴 (가운데 문 폭 3.6 완전 개방)
+    for (let sx = -1; sx <= 1; sx += 2) {
+      const px = cx + sx * gap;
+      if (M === "std") K.softShadow(b, px, cz, 0.95, 0.95);
+      b.add("box", M, K.PALETTE.woodWarm, px, 0.12, cz, 0.5, 0.24, 0.5);
+      b.add("box", M, "#A58FCC", px, 0.3, cz, 0.44, 0.12, 0.44);
+      b.add("cyl6", M, K.PALETTE.lavender, px, 1.24, cz, 0.4, 1.78, 0.4);
+      b.add("ring", M, K.PALETTE.cream, px, 1.15, cz, 0.44, 0.44, 0.22, 0, Math.PI / 2, 0);
+      b.add("box", M, K.PALETTE.cream, px, 2.18, cz, 0.48, 0.14, 0.48);
+      b.add("box", M, "#E8BC5D", px, 2.27, cz, 0.44, 0.06, 0.44);
+      b.add("cyl", M, "#E8BC5D", px, 1.56, cz + 0.24, 0.12, 0.06, 0.12);
+      b.add("ball", G, "#FFF2C2", px, 1.66, cz + 0.24, 0.16, 0.18, 0.16);
+      b.add("cone", M, K.PALETTE.plum, px, 1.78, cz + 0.24, 0.18, 0.08, 0.18);
+      b.add("bush", P, K.PALETTE.leaf, px + sx * 0.14, 2.38, cz + 0.08, 0.32, 0.22, 0.26);
+    }
+    // 3중 파스텔 정문 아치 + 양쪽 어깨 별·꽃 포인트 (꼭대기 y 2.9~3.4 현수막 자리 비움)
+    b.add("arch", P, K.PALETTE.lavender, cx, 2.22, cz, gap * 2, gap * 1.42, 2.0);
+    b.add("arch", M, K.PALETTE.cream, cx, 2.22, cz, gap * 1.9, gap * 1.35, 1.2);
+    b.add("arch", G, "#FFF3CF", cx, 2.2, cz + 0.08, gap * 1.86, gap * 1.32, 0.55);
+    b.add("star", G, K.PALETTE.butter, cx - gap * 0.72, 2.86, cz + 0.16, 0.24, 0.24, 0.08);
+    b.add("star", G, K.PALETTE.butter, cx + gap * 0.72, 2.86, cz + 0.16, 0.24, 0.24, 0.08);
+    b.add("ball", P, K.PALETTE.pink, cx - gap - 0.12, 2.42, cz + 0.16, 0.13, 0.13, 0.13);
+    b.add("ball", P, K.PALETTE.pink, cx + gap + 0.12, 2.42, cz + 0.16, 0.13, 0.13, 0.13);
   },
 };
