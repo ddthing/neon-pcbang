@@ -3638,3 +3638,27 @@ html.tv2-reduce-fx .tv2-slide-fill, html.tv2-reduce-fx .tv2-slide-label, html.tv
 .tv2-reduce-fx .tv3-float > span, .tv2-reduce-fx .tv2-edge-glow { animation: none; }
 .tv2-reduce-fx .tv2-edge-glow { display: none; }
 @media (prefers-reduced-motion: reduce) { .tv3-float > span { animation: none; } }
+
+/* 첫날 화면 둘러보기 — Lucian UX/UI Prompt #197 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#197
+   차분한 버전: 맥박 테두리·튕기는 이동·글자 떠오름 없음. 말풍선만 0.3초 한 번 옮겨 간다 */
+.tv2-tour { position: fixed; inset: 0; z-index: var(--z-toast); }
+.tv2-tour-dim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tv2-tour-dim path { fill: rgba(35, 33, 31, 0.42); }
+.tv2-tour.is-open-view .tv2-tour-dim path { fill: rgba(35, 33, 31, 0.12); }
+.tv2-tour-ring {
+  position: absolute; left: 0; top: 0; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--hud-active-ink), 0 0 0 4px rgba(35, 33, 31, 0.25);
+}
+.tv2-tour-tip {
+  position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 14px 14px 12px;
+  display: grid; gap: 4px; background: var(--hud-surface-solid);
+  transition: left 300ms ease-out, top 300ms ease-out;
+}
+.tv2-tour-tip small { font-size: 11px; font-weight: 700; color: var(--ink-muted); }
+.tv2-tour-tip b { font-family: var(--font-accent); font-size: 16px; color: var(--ink-primary); }
+.tv2-tour-tip p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; color: var(--ink-muted); }
+.tv2-tour-foot { display: flex; gap: 6px; }
+.tv2-tour-foot .tv2-btn { min-height: 36px; padding: 0 12px; }
+.tv2-tour-foot .tv2-btn:first-child { margin-right: auto; }
+html.tv2-reduce-fx .tv2-tour-tip { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-tour-tip { transition: none; } }

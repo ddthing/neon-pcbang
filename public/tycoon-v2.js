@@ -1318,6 +1318,7 @@ function initTycoonV2() {
     if (decoration || coachEl || (state.dayPhase !== "open" && state.dayPhase !== "prep")) return;
     if (state.dayPhase === "open" && isAutoPausedSafe()) return;
     if (document.getElementById("tv2-onboarding")?.hidden === false) return; // 온보딩 중엔 띄우지 않는다
+    if (tourEl) return; // 화면 둘러보기 중에도 쉰다
     // 시트·요리·대화·정산이 열려 있으면 그 뒤에 가려진 채 사라지므로 닫힐 때까지 미룬다
     if (activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen) return;
     const meta = state.meta;
@@ -1352,6 +1353,139 @@ function initTycoonV2() {
     coachTimer = setTimeout(close, 14000);
   }
   const isAutoPausedSafe = () => { try { return isAutoPaused(); } catch { return false; } };
+
+  /**
+   * 첫날 화면 둘러보기 — 개업 직후 한 번, 설정에서 다시 보기.
+   * Lucian UX/UI Prompt #197 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#197
+   * 차분한 UI 원칙(AGENTS.md)으로 줄여 옮김: 맥박처럼 뛰는 테두리·넘쳤다 멈추는 이동·글자 떠오름은 뺐다.
+   * 단계마다 구멍과 말풍선이 0.3초 한 번 옮겨 가고, 흔들림 줄이기면 바로 그 자리. 첫 단계부터 건너뛰기, Esc·←·→.
+   * 저장 데이터는 건드리지 않는다(UI만). 끝나면 onEnd.
+   */
+  const TOUR_STEPS = [
+    { sel: null, title: "여기가 내 PC방이에요", text: "바닥을 누르면 사장님이 그쪽으로 걸어가요. 끌어서 화면을 옮기고, 두 손가락이나 휠로 확대해요." },
+    { sel: "#tv2-profile-btn .tv2-res-row", title: "골드·인기도·평점", text: "번 돈과 가게 인기가 여기 보여요. 사장님 얼굴을 누르면 운영 방식 특성을 고를 수 있어요." },
+    { sel: ".tv2-hud-right", title: "시간과 영업 시작", text: "꾸미기를 마쳤으면 오른쪽 위 영업 버튼을 눌러요. 영업 중엔 속도를 바꾸거나 잠깐 멈출 수 있어요." },
+    { sel: ".tv2-dock", title: "관리 메뉴", text: "가게·매점·직원·꾸미기·게시판. 구역과 PC를 사고, 메뉴와 알바를 여기서 정해요." },
+    { sel: "#tv2-quests, .tv2-guide:not([hidden])", title: "오늘의 미션과 첫날 안내", text: "할 일은 여기서 하나씩 알려 줄게요. 이 둘러보기는 설정에서 다시 볼 수 있어요." },
+  ];
+  let tourEl = null;
+  function startTour(onEnd) {
+    if (tourEl) return;
+    const root = document.getElementById("tycoon-v2-root") || document.body;
+    const NS = "http://www.w3.org/2000/svg";
+    tourEl = document.createElement("div");
+    tourEl.className = "tv2-tour";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "tv2-tour-dim");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(NS, "path");
+    path.setAttribute("fill-rule", "evenodd");
+    svg.append(path);
+    const ring = Object.assign(document.createElement("i"), { className: "tv2-tour-ring" });
+    ring.setAttribute("aria-hidden", "true");
+    const tip = document.createElement("div");
+    tip.className = "tv2-card tv2-tour-tip";
+    tip.setAttribute("role", "dialog");
+    tip.setAttribute("aria-label", "화면 둘러보기");
+    const count = document.createElement("small");
+    const title = document.createElement("b");
+    const text = document.createElement("p");
+    const foot = Object.assign(document.createElement("div"), { className: "tv2-tour-foot" });
+    const skip = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn", textContent: "건너뛰기" });
+    const prev = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn", textContent: "이전" });
+    const next = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn tv2-cta", textContent: "다음" });
+    foot.append(skip, prev, next);
+    tip.append(count, title, text, foot);
+    tourEl.append(svg, ring, tip);
+    root.append(tourEl);
+    const reduce = () => document.documentElement.classList.contains("tv2-reduce-fx")
+      || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    let cur = 0, hole = null, anim = 0;
+    const PAD = 6;
+    const shape = (h) => {
+      const W = innerWidth, H = innerHeight;
+      const outer = `M0 0H${W}V${H}H0Z`;
+      if (!h || h.w < 1) return outer;
+      const r = Math.min(14, h.h / 2, h.w / 2), { x, y, w } = h, hh = h.h;
+      return `${outer} M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + hh - r}Q${x + w} ${y + hh} ${x + w - r} ${y + hh}H${x + r}Q${x} ${y + hh} ${x} ${y + hh - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+    };
+    const paint = (h) => {
+      path.setAttribute("d", shape(h));
+      ring.hidden = !h || h.w < 1;
+      if (h) Object.assign(ring.style, { transform: `translate(${h.x}px,${h.y}px)`, width: `${h.w}px`, height: `${h.h}px` });
+    };
+    const moveHole = (to) => {
+      cancelAnimationFrame(anim);
+      const from = hole || (to ? { x: to.x + to.w / 2, y: to.y + to.h / 2, w: 0, h: 0 } : null);
+      if (!to || !from || reduce()) { hole = to; paint(to); return; }
+      const t0 = performance.now();
+      const f = (now) => {
+        const k = Math.min(1, (now - t0) / 300), e = 1 - Math.pow(1 - k, 3); // ease-out, 넘침 없음
+        hole = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e };
+        paint(hole);
+        if (k < 1) anim = requestAnimationFrame(f);
+      };
+      anim = requestAnimationFrame(f);
+    };
+    const targetRect = (sel) => { // 여러 대상이면 다 감싸는 한 칸
+      const rs = sel ? [...document.querySelectorAll(sel)].map((el) => el.getBoundingClientRect()).filter((r) => r.width) : [];
+      if (!rs.length) return null;
+      const l = Math.min(...rs.map((r) => r.left)), t = Math.min(...rs.map((r) => r.top));
+      const rt = Math.max(...rs.map((r) => r.right)), bt = Math.max(...rs.map((r) => r.bottom));
+      return { x: l - PAD, y: t - PAD, w: rt - l + PAD * 2, h: bt - t + PAD * 2 };
+    };
+    const placeTip = (t) => {
+      const W = innerWidth, H = innerHeight, tw = Math.min(300, W - 24);
+      tip.style.width = `${tw}px`;
+      const th = tip.offsetHeight;
+      let left, top;
+      if (!t) { left = (W - tw) / 2; top = (H - th) / 2; }
+      else {
+        left = Math.max(12, Math.min(W - tw - 12, t.x + t.w / 2 - tw / 2));
+        top = t.y + t.h + 12 + th <= H - 12 ? t.y + t.h + 12 : Math.max(12, t.y - 12 - th);
+      }
+      tip.style.left = `${Math.round(left)}px`;
+      tip.style.top = `${Math.round(top)}px`;
+    };
+    const go = (i) => {
+      cur = i;
+      const st = TOUR_STEPS[i];
+      count.textContent = `${i + 1} / ${TOUR_STEPS.length}`;
+      title.textContent = st.title;
+      text.textContent = st.text;
+      prev.hidden = i === 0;
+      next.textContent = i === TOUR_STEPS.length - 1 ? "시작하기" : "다음";
+      const t = targetRect(st.sel);
+      tourEl.classList.toggle("is-open-view", !t); // 대상 없는 단계(매장 전체)는 살짝만 어둡게
+      moveHole(t);
+      placeTip(t);
+      next.focus({ preventScroll: true });
+    };
+    const end = () => {
+      cancelAnimationFrame(anim);
+      window.removeEventListener("resize", onResize);
+      tourEl?.remove();
+      tourEl = null;
+      onEnd?.();
+    };
+    const onResize = () => { cancelAnimationFrame(anim); hole = null; go(cur); };
+    next.addEventListener("click", () => { playChime("tap"); if (cur < TOUR_STEPS.length - 1) go(cur + 1); else end(); });
+    prev.addEventListener("click", () => { if (cur > 0) go(cur - 1); });
+    skip.addEventListener("click", end);
+    tourEl.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); end(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); next.click(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); prev.click(); }
+      else if (e.key === "Tab") { // 말풍선 안에서만 돈다
+        const btns = [skip, prev, next].filter((b) => !b.hidden);
+        const at = btns.indexOf(document.activeElement);
+        e.preventDefault();
+        btns[(at + (e.shiftKey ? btns.length - 1 : 1)) % btns.length].focus();
+      }
+    });
+    window.addEventListener("resize", onResize);
+    go(0);
+  }
 
   /**
    * 첫날 안내 칩 (tycoon-guide.mjs). 오늘의 미션 필 아래에 「2/5 · 주문 처리」 한 줄과 할 일을 보여 주고,
@@ -4758,6 +4892,7 @@ function initTycoonV2() {
         openPatchNotesModal({ force: true, returnTo: "settings" });
       });
       const resetCamera = mkBtn("카메라 기본 위치", "", () => { renderer.resetSmartCamera(); closeSheet(); });
+      const tourBtn = mkBtn("화면 둘러보기 다시 보기", "", () => { closeSheet(); setTimeout(() => startTour(), 300); });
       // 볼륨(효과음·배경음)과 흔들림·번쩍임 줄이기 — 새 탭 없이 설정 안에서
       const volRow = (label, key, apply) => {
         const row = mk("label", "tv2-vol-row");
@@ -4786,7 +4921,7 @@ function initTycoonV2() {
         document.documentElement.classList.toggle("tv2-reduce-fx", audioPrefs.reduceFx);
         renderSheet();
       });
-      body.append(sfxBtn, bgmBtn, volBox, fxBtn, relaxBtn, feedbackTitle, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, patchBtn,
+      body.append(sfxBtn, bgmBtn, volBox, fxBtn, relaxBtn, feedbackTitle, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, patchBtn,
         mk("h3", "tv2-section-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);
@@ -9111,8 +9246,11 @@ function initTycoonV2() {
       if (versionInfo?.version) {
         try { localStorage.setItem(VERSION_SEEN_KEY, versionInfo.version); } catch {}
       }
-      spawnToast(`${state.shopName} 오픈 준비 중 · 다 꾸몄으면 영업 시작을 눌러 주세요`, "party");
-      setTimeout(() => spawnToast("개업 선물로 특성 포인트 1개를 받았어요. 왼쪽 위 사장님 프로필에서 운영 방식을 골라 보세요", "gift"), 2600);
+      // 첫날 화면 둘러보기(건너뛸 수 있음)가 끝난 뒤에 개업 알림을 띄운다
+      setTimeout(() => startTour(() => {
+        spawnToast(`${state.shopName} 오픈 준비 중 · 다 꾸몄으면 영업 시작을 눌러 주세요`, "party");
+        setTimeout(() => spawnToast("개업 선물로 특성 포인트 1개를 받았어요. 왼쪽 위 사장님 프로필에서 운영 방식을 골라 보세요", "gift"), 2600);
+      }), 600);
     });
     showObStep(1);
     onb.hidden = false;
