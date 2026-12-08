@@ -61,7 +61,7 @@ test("가게 이름 바꾸기: 횟수는 저장·자발적 폐업 뒤에도 이�
 
 test("가게 이름 바꾸기: 사장님 정보 카드의 버튼으로만 열리고 새 탭을 만들지 않는다", () => {
   const js = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(js, /setIconLabel\(renameBtn, "store", "가게 이름 바꾸기"\)/);
+  assert.match(js, /setIconLabel\(renameBtn, "store", "이름 변경"\)/);
   assert.match(js, /if \(shopRenameOpen\) body\.append\(shopRenameBox\(\)\)/);
   assert.ok(!/openSheet\("rename/.test(js));
 });

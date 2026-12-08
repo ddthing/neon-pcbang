@@ -271,6 +271,7 @@ export function applyNdsMatteToGltf(root, { shadowTint = 0.78, shadowStrength = 
 * 시스템 이모지, 고채도 원색 버튼 도배, 굵은 그라데이션 배지, 진하고 뚱뚱한 카드 그림자 금지.
 * `MabinogiClassic`과 `Noto Sans KR` 외의 임의 포인트/픽셀 폰트(`Galmuri`, `TtukttakGamja`) 혼용 금지.
 * 불필요한 설명 문구, 튜토리얼 배너, 장식용 아이콘 남발 금지.
+* **글자 길이 때문에 버튼 크기가 바뀌거나 두 줄로 꺾이는 것 금지 (사용자 12-08 강하게 지적).** 버튼 글자는 짧게(2~5자 권장) 고정하고, 가격·개수처럼 바뀌는 값은 버튼 밖 안내 줄에 쓴다. 나란히 놓인 버튼은 같은 폭 한 줄(`grid` 균등 칸 + `white-space: nowrap`). 긴 설명이 필요하면 `aria-label`에 둔다. 새 버튼을 넣으면 360px 폭에서 한 줄인지 확인한다.
 
 ### 표준 CSS 토큰 (복붙용)
 

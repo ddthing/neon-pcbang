@@ -7013,7 +7013,7 @@ function initTycoonV2() {
     input.autocomplete = "off";
     input.setAttribute("aria-label", "새 가게 이름");
     const note = mk("p", "tv2-pl-note", cost === 0
-      ? `첫 변경은 무료예요. 그다음부터는 ${SHOP_RENAME.steps.slice(1).map((g) => fmtG(g)).join(" → ")}로 올라요 · ${SHOP_RENAME.maxLen}자까지`
+      ? `이번 변경은 무료예요. 그다음부터는 ${SHOP_RENAME.steps.slice(1).map((g) => fmtG(g)).join(" → ")}로 올라요 · ${SHOP_RENAME.maxLen}자까지`
       : `변경 비용 ${fmtG(cost)} · 보유 ${fmtG(state.gold)} · 다음 변경은 ${fmtG(shopRenameCostAt(shopRenameCount(state) + 1))} · ${SHOP_RENAME.maxLen}자까지`);
     const submit = () => {
       const r = renameShop(state, input.value);
@@ -7027,7 +7027,7 @@ function initTycoonV2() {
     const row = mk("div", "tv2-row");
     row.append(
       mkBtn("취소", "", () => { shopRenameOpen = false; shopRenameDraft = null; renderSheet(); }),
-      mkBtn(cost === 0 ? "무료로 바꾸기" : `${fmtG(cost)}로 바꾸기`, "is-mint", submit, (state.gold || 0) < cost),
+      mkBtn("바꾸기", "is-mint", submit, (state.gold || 0) < cost), // 가격은 위 안내 줄에 (버튼 글자가 가격 따라 길어지지 않게)
     );
     box.append(input, note, row);
     if (firstOpen) setTimeout(() => { input.focus(); input.select(); }, 0);
@@ -7080,22 +7080,25 @@ function initTycoonV2() {
     }
 
     const actions = document.createElement("div");
-    actions.className = "tv2-dr-controls";
+    actions.className = "tv2-dr-controls tv2-profile-actions"; // 세 버튼은 같은 폭·한 줄 (글자 길이로 크기가 바뀌지 않게, 사용자 12-08)
     const dressBtn = document.createElement("button");
     dressBtn.type = "button";
     dressBtn.className = "tv2-btn is-mint";
-    setIconLabel(dressBtn, "wardrobe", "드레스룸 꾸미기");
+    setIconLabel(dressBtn, "wardrobe", "꾸미기");
+    dressBtn.setAttribute("aria-label", "드레스룸 꾸미기");
     dressBtn.addEventListener("click", () => openSheet("wardrobe"));
     const titleBtn = document.createElement("button");
     titleBtn.type = "button";
     titleBtn.className = "tv2-btn";
-    titleBtn.textContent = `칭호 (${unlockedTitles.size}개)`;
+    titleBtn.textContent = `칭호 ${unlockedTitles.size}`;
+    titleBtn.setAttribute("aria-label", `칭호 ${unlockedTitles.size}개`);
     titleBtn.addEventListener("click", () => { dressroomCat = "title"; openSheet("wardrobe"); });
     const renameBtn = document.createElement("button");
     renameBtn.type = "button";
     renameBtn.className = "tv2-btn";
     renameBtn.setAttribute("aria-expanded", String(shopRenameOpen));
-    setIconLabel(renameBtn, "store", "가게 이름 바꾸기");
+    setIconLabel(renameBtn, "store", "이름 변경");
+    renameBtn.setAttribute("aria-label", "가게 이름 바꾸기");
     renameBtn.addEventListener("click", () => { shopRenameOpen = !shopRenameOpen; shopRenameDraft = null; renderSheet(); });
     actions.append(dressBtn, titleBtn, renameBtn);
 
