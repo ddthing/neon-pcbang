@@ -2830,6 +2830,92 @@ function seasonThemeProps(b, themeId, night) {
 }
 
 /**
+ * PC 자리 한 세트(책상·파티션·모니터·본체·키보드·게이밍 의자) — 로컬 좌표: 원점 = 책상 중심, 앞(+Z) = 의자 쪽,
+ * w = 책상 가로(의자에서 본 폭), d = 책상 깊이. 의자 중심은 z = d/2 + CHAIR_GAP.
+ * 게임이 따로 그리는 자리(바꾸면 안 됨): 모니터 화면 (0, 1.16, -0.2d ± 0.045) 0.86×0.5 · 본체 LED (0.32w, 0.48, 0.24) ·
+ * 앉은 손님 (의자 중심, 앉은 키 ≈ 0.45). o = { tier 1~3, tint 등급색, accent 구역색, rug 의자 러그색, solo 1인 부스, round 길드 원형 테이블, night }
+ * FURNITURE_MODELS.pc_seat 가 있으면 그걸 쓴다 (웹 제미나이 업그레이드 대상).
+ */
+function pcSeatModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
+  const G = M === "std" ? "glow" : M;
+  const span = w, depth = d;
+  const tint = o.tint || PALETTE.lavender, accent = o.accent || PALETTE.lavender;
+  if (!o.round) {
+    if (M === "std") softShadow(b, cx, cz, span + 0.5, depth + 0.45);
+    b.add("box", M, PALETTE.woodWarm, cx, 0.74, cz, span * 0.96, 0.08, depth * 0.9);
+    for (const side of [-1, 1]) b.add("box", M, accent, cx + span * 0.44 * side, 0.36, cz, 0.08, 0.7, depth * 0.8);
+    // 파스텔 파티션 (모니터 뒤)
+    b.add("box", M, accent, cx, 0.95, cz - (depth / 2 + 0.05), span * 0.95, 1.0, 0.08);
+    b.add("box", M, PALETTE.cream, cx, 1.47, cz - (depth / 2 + 0.05), span, 0.06, 0.12);
+  }
+  // 모니터 베젤 + 받침
+  const mz = cz - depth * 0.2;
+  b.add("cyl6", M, PALETTE.plum, cx, 0.86, mz, 0.12, 0.18, 0.12);
+  b.add("box", M, PALETTE.plum, cx, 1.16, mz, 1.0, 0.62, 0.07);
+  // 짙은 장패드 위 크림 키보드 + 마우스
+  const kz = cz + depth * 0.25;
+  const padW = Math.min(1.3, span * 0.82);
+  b.add("box", M, "#4A4560", cx + 0.12, 0.787, kz, padW, 0.014, 0.4);
+  b.add("box", M, PALETTE.cream, cx - 0.08, 0.805, kz, 0.68, 0.035, 0.22);
+  b.add("ball", P, PALETTE.white, cx + (padW / 2 - 0.12), 0.81, kz, 0.11, 0.06, 0.15);
+  // 본체 (등급색)
+  b.add("box", M, tint, cx + span * 0.32, 0.3, cz - 0.05, 0.3, 0.6, 0.55);
+  // 의자 밑 둥근 러그 + 그림자
+  const chz = cz + depth / 2 + CHAIR_GAP;
+  b.add("disc", P, o.rug || PALETTE.cream, cx, 0.034, chz, 1.6, 0.012, 1.6);
+  if (M === "std") softShadow(b, cx, chz, 1.05, 1.05, 0.045);
+  // 헤드셋 (PC Lv.2 부터 책상 옆판에 걸림)
+  if ((o.tier || 1) >= 2 && !o.round) {
+    const hx = cx + span * 0.44 + 0.07;
+    b.add("ring", M, PALETTE.plum, hx, 0.5, cz, 0.34, 0.34, 0.34, Math.PI / 2);
+    b.add("ball", P, tint, hx, 0.36, cz, 0.1, 0.16, 0.16);
+  }
+  if (o.solo) {
+    // 1인 집중 부스: 책상 양옆에서 의자 뒤까지 이어지는 칸막이 벽 + 스탠드 조명
+    const len = depth + CHAIR_GAP + 0.75;
+    const mid = len / 2 - depth / 2;
+    for (const side of [-1, 1]) {
+      b.add("box", M, accent, cx + (span / 2 + 0.06) * side, 0.68, cz + mid, 0.1, 1.36, len);
+      b.add("box", M, PALETTE.cream, cx + (span / 2 + 0.06) * side, 1.38, cz + mid, 0.16, 0.06, len + 0.04);
+    }
+    const lx = cx - span * 0.34, lz = cz - depth * 0.15;
+    b.add("cyl", M, PALETTE.cream, lx, 0.82, lz, 0.2, 0.04, 0.2);
+    b.add("cyl", M, PALETTE.cream, lx, 1.05, lz, 0.04, 0.46, 0.04);
+    b.add("cone", o.night ? G : P, o.night ? "#FFE7B0" : PALETTE.butter, lx, 1.32, lz, 0.32, 0.2, 0.32);
+  }
+  // 게이밍 의자 (포근한 봉제 쿠션)
+  b.add("cyl", M, PALETTE.plum, cx, 0.04, chz, 0.6, 0.06, 0.6);
+  b.add("cyl", M, PALETTE.plum, cx, 0.22, chz, 0.08, 0.36, 0.08);
+  b.add("ball", P, tint, cx, 0.44, chz, 0.72, 0.22, 0.68);
+  b.add("box", P, tint, cx, 0.86, chz + 0.3, 0.62, 0.76, 0.14, 0, 0.1);
+  b.add("ball", P, PALETTE.white, cx, 1.12, chz + 0.301, 0.46, 0.2, 0.18, 0, 0.1);
+}
+
+/** 매장 PC 자리 한 세트를 좌석 배치(L)에 맞춰 돌려 그린다 */
+function drawPcSeat(b, L, o) {
+  compose(_root, L.desk.x, 0, L.desk.z, 1, 1, 1, L.faceSeat);
+  b.parent = _root;
+  b.furniturePick = L.pick;
+  const fn = FURNITURE_MODEL_OVERRIDES.get("pc_seat") || FURNITURE_MODELS.pc_seat || pcSeatModel;
+  fn(b, 0, 0, L.span, L.depth, "std", "plush", FURNITURE_KIT, 0, o);
+  b.parent = null;
+  b.furniturePick = null;
+}
+
+/** 작업대 미리보기 전용 가짜 가구 (게임 카탈로그에 없는 매장 고정 설비). 미리보기 칸은 의자까지 들어가게 깊게 잡는다 */
+export const PREVIEW_FIXTURES = Object.freeze({
+  pc_seat: Object.freeze({ id: "pc_seat", name: "PC 자리 (책상·모니터·의자)", w: 2, h: 3, desc: "매장 PC 좌석 한 세트. 구역·PC 등급마다 색이 바뀌어요" }),
+});
+let FIXTURE_PREVIEW_OPTS = { tier: 1 };
+export function setFixturePreviewOptions(o) { FIXTURE_PREVIEW_OPTS = { ...(o || {}) }; }
+const PREVIEW_SEAT_DEFAULTS = { tint: PALETTE.lavender, accent: PALETTE.mint, rug: ZONE_RUG.starter };
+/** 작업대용: 구역·PC 등급으로 PC 자리 옵션 만들기 (게임 seatsAndZones 와 같은 규칙) */
+export function pcSeatPreviewOptions(zoneId = "starter", tier = 1, night = false) {
+  const t = Math.min(3, Math.max(1, tier | 0));
+  return { tier: t, tint: TIER_TINT[t] || PALETTE.lavender, accent: ZONE_ACCENT[zoneId] || PALETTE.lavender, rug: ZONE_RUG[zoneId] || PALETTE.cream, solo: zoneId === "solo", round: zoneId === "guild", night: !!night };
+}
+
+/**
  * 가구 모델 작업대(웹 제미나이가 만든 새 모델을 지금 모델과 나란히 비교, docs/gemini/furniture-brief.md)용 덮어쓰기.
  * 게임에선 늘 비어 있고, 작업대 페이지만 채운다. 함수 모양: (b, cx, cz, w, d, M, P, K, seasonIdx)
  */
@@ -2844,6 +2930,12 @@ export const FURNITURE_KIT = Object.freeze({ PALETTE, boxAt, softShadow, plant }
 function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
   const M = mat;
   const P = mat === "std" ? "plush" : mat;
+  if (itemId === "pc_seat") {
+    const fn = FURNITURE_MODEL_OVERRIDES.get("pc_seat") || FURNITURE_MODELS.pc_seat || pcSeatModel;
+    const o = { ...PREVIEW_SEAT_DEFAULTS, ...FIXTURE_PREVIEW_OPTS };
+    fn(b, cx, cz - 0.5, 2, 1.5, M, P, FURNITURE_KIT, seasonIdx, o);
+    return;
+  }
   const override = FURNITURE_MODEL_OVERRIDES.size ? FURNITURE_MODEL_OVERRIDES.get(itemId) : null;
   if (override) { override(b, cx, cz, w, d, M, P, FURNITURE_KIT, seasonIdx); return; }
   const model = FURNITURE_MODELS[itemId];
@@ -3757,6 +3849,7 @@ export function createChibiPreview(canvas) {
 }
 
 const FURNITURE_HEIGHT = {
+  pc_seat: 1.55,
   bear_rug: 0.25, heart_rug: 0.25, star_rug: 0.25, paw_trail: 0.25, red_carpet: 0.25,
   white_noise: 0.55, induction: 0.85, pro_cooler: 0.88, rest_sofa: 0.95, golden_ladle: 1.0,
   plant_pot: 1.15, air_purifier: 1.15, massage_chair: 1.25, self_ramen: 1.35, charger_station: 1.45,
@@ -3799,7 +3892,7 @@ export function createFurniturePreview(canvas) {
       catBoss = false,
       bossLook = null,
     } = {}) {
-      const def = getFurnitureDef(itemId);
+      const def = getFurnitureDef(itemId) || PREVIEW_FIXTURES[itemId];
       if (!alive || !ctx || !def) return false;
       const forcedFail = typeof location !== "undefined" && /[?&]force_webgl_fail=1\b/.test(location.search || "");
       const itemH = FURNITURE_HEIGHT[def.id] || 1.35;
@@ -5408,65 +5501,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const tier = state.zonePcTier?.[zone.id] || 1;
       const tint = TIER_TINT[Math.min(3, tier)] || PALETTE.lavender;
       for (const s of activeZoneSeats(state, zone)) {
-        const L = SEAT_LAYOUT.get(s.id);
-        const pick = L.pick;
-        const d = L.desk;
-        // 우드 책상 + 파스텔 측판 + 접지 그림자
-        if (!L.round) {
-        softShadow(b, d.x, d.z, d.w + 0.5, d.d + 0.45);
-        b.add("box", "std", PALETTE.woodWarm, d.x, 0.74, d.z, d.w * 0.96, 0.08, d.d * 0.9, 0, 0, 0, pick);
-        }
-        for (const side of L.round ? [] : [-1, 1]) {
-          b.add("box", "std", accent, d.x + L.rx * L.span * 0.44 * side, 0.36, d.z + L.rz * L.span * 0.44 * side, 0.08, 0.7, L.depth * 0.8, L.faceSeat, 0, 0, pick);
-        }
-        // 파스텔 파티션 (모니터 뒤). 길드 원형 테이블은 서로 마주 보는 자리라 칸막이가 테이블을 X 자로 가로지르므로 생략
-        if (zone.id !== "guild") {
-          const pt = L.partition;
-          b.add("box", "std", accent, pt.x, 0.95, pt.z, L.span * 0.95, 1.0, 0.08, L.faceSeat, 0, 0, pick);
-          b.add("box", "std", PALETTE.cream, pt.x, 1.47, pt.z, L.span, 0.06, 0.12, L.faceSeat);
-        }
-        // 모니터 베젤 + 받침
-        const m = L.monitor;
-        b.add("cyl6", "std", PALETTE.plum, m.x, 0.86, m.z, 0.12, 0.18, 0.12);
-        b.add("box", "std", PALETTE.plum, m.x, 1.16, m.z, 1.0, 0.62, 0.07, L.faceSeat, 0, 0, pick);
-        // 짙은 장패드 위 크림 키보드 + 마우스 (멀리서도 「PC 자리」로 읽히게)
-        const kx = d.x + L.dirX * L.depth * 0.25, kz = d.z + L.dirZ * L.depth * 0.25;
-        const padW = Math.min(1.3, L.span * 0.82);
-        b.add("box", "std", "#4A4560", kx + L.rx * 0.12, 0.787, kz + L.rz * 0.12, padW, 0.014, 0.4, L.faceSeat);
-        b.add("box", "std", PALETTE.cream, kx - L.rx * 0.08, 0.805, kz - L.rz * 0.08, 0.68, 0.035, 0.22, L.faceSeat);
-        b.add("ball", "plush", PALETTE.white, kx + L.rx * (padW / 2 - 0.12), 0.81, kz + L.rz * (padW / 2 - 0.12), 0.11, 0.06, 0.15, L.faceSeat);
-        // 본체 (티어 컬러)
-        b.add("box", "std", tint, L.tower.x, 0.3, L.tower.z, 0.3, 0.6, 0.55, L.faceSeat, 0, 0, pick);
-        // 게이밍 의자 (포근한 봉제 쿠션 + 부드러운 접지 그림자) · 의자 밑 둥근 러그
-        const c = L.chair;
-        const backX = c.x + L.dirX * 0.3, backZ = c.z + L.dirZ * 0.3;
-        b.add("disc", "plush", ZONE_RUG[zone.id] || PALETTE.cream, c.x, 0.034, c.z, 1.6, 0.012, 1.6);
-        softShadow(b, c.x, c.z, 1.05, 1.05, 0.045);
-        // 헤드셋 (PC Lv.2 부터 책상 옆판에 걸림)
-        if (tier >= 2 && !L.round) {
-          const hx = d.x + L.rx * (L.span * 0.44 + 0.07), hz = d.z + L.rz * (L.span * 0.44 + 0.07);
-          b.add("ring", "std", PALETTE.plum, hx, 0.5, hz, 0.34, 0.34, 0.34, L.faceSeat + Math.PI / 2);
-          b.add("ball", "plush", tint, hx, 0.36, hz, 0.1, 0.16, 0.16, L.faceSeat);
-        }
-        if (zone.id === "solo") {
-          // 1인 집중 부스: 책상 양옆에서 의자 뒤까지 이어지는 칸막이 벽 + 스탠드 조명
-          const len = L.depth + CHAIR_GAP + 0.75;
-          const mid = len / 2 - L.depth / 2;
-          for (const side of [-1, 1]) {
-            const wx = d.x + L.rx * (L.span / 2 + 0.06) * side + L.dirX * mid, wz = d.z + L.rz * (L.span / 2 + 0.06) * side + L.dirZ * mid;
-            b.add("box", "std", accent, wx, 0.68, wz, 0.1, 1.36, len, L.faceSeat, 0, 0, pick);
-            b.add("box", "std", PALETTE.cream, wx, 1.38, wz, 0.16, 0.06, len + 0.04, L.faceSeat);
-          }
-          const lx = d.x - L.rx * L.span * 0.34 - L.dirX * L.depth * 0.15, lz = d.z - L.rz * L.span * 0.34 - L.dirZ * L.depth * 0.15;
-          b.add("cyl", "std", PALETTE.cream, lx, 0.82, lz, 0.2, 0.04, 0.2);
-          b.add("cyl", "std", PALETTE.cream, lx, 1.05, lz, 0.04, 0.46, 0.04);
-          b.add("cone", night ? "glow" : "plush", night ? "#FFE7B0" : PALETTE.butter, lx, 1.32, lz, 0.32, 0.2, 0.32);
-        }
-        b.add("cyl", "std", PALETTE.plum, c.x, 0.04, c.z, 0.6, 0.06, 0.6);
-        b.add("cyl", "std", PALETTE.plum, c.x, 0.22, c.z, 0.08, 0.36, 0.08);
-        b.add("ball", "plush", tint, c.x, 0.44, c.z, 0.72, 0.22, 0.68, L.faceSeat, 0, 0, pick);
-        b.add("box", "plush", tint, backX, 0.86, backZ, 0.62, 0.76, 0.14, L.faceSeat, 0.1, 0, pick);
-        b.add("ball", "plush", PALETTE.white, backX, 1.12, backZ + 0.001, 0.46, 0.2, 0.18, L.faceSeat, 0.1);
+        drawPcSeat(b, SEAT_LAYOUT.get(s.id), {
+          tier, tint, accent, rug: ZONE_RUG[zone.id] || PALETTE.cream,
+          solo: zone.id === "solo", round: zone.id === "guild", night,
+        });
       }
       expansionSlots(b, state, zone, accent);
     }

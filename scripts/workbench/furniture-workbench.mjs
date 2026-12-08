@@ -1,11 +1,11 @@
 // 가구 모델 작업대 (웹 제미나이가 만든 새 모델을 지금 모델과 나란히 3D 비교) — scripts/build-furniture-workbench.mjs 가 한 파일로 묶는다.
 // 게임 렌더러(createFurniturePreview)를 그대로 쓰고, 새 모델은 setFurnitureModelOverrides 로 잠깐 바꿔 끼워 그린다.
-import { createFurniturePreview, setFurnitureModelOverrides, FURNITURE_KIT } from "../../public/tycoon-renderer.js";
+import { createFurniturePreview, setFurnitureModelOverrides, setFixturePreviewOptions, pcSeatPreviewOptions, PREVIEW_FIXTURES } from "../../public/tycoon-renderer.js";
 import { FURNITURE_CATALOG } from "../../public/tycoon-engine.mjs";
 import { TARGET_IDS } from "./furniture-targets.mjs";
 
 const STORE_KEY = "furniture-workbench.code";
-const items = TARGET_IDS.map((id) => FURNITURE_CATALOG.find((f) => f.id === id)).filter(Boolean);
+const items = TARGET_IDS.map((id) => FURNITURE_CATALOG.find((f) => f.id === id) || PREVIEW_FIXTURES[id]).filter(Boolean);
 const $ = (sel) => document.querySelector(sel);
 const before = createFurniturePreview($("#cv-before"));
 const after = createFurniturePreview($("#cv-after"));
@@ -15,6 +15,7 @@ let yaw = -0.35;
 let rot = 0;
 let withBoss = true;
 let season = 0;
+let seatZone = "starter", seatTier = 1, seatNight = false;
 
 function parse(code) {
   const src = String(code || "").replace(/^\s*export\s+(const|function|default)\s/gm, "$1 ");
@@ -27,6 +28,8 @@ function parse(code) {
 
 function draw() {
   const opts = { itemId: current, yaw, rot, withBoss, seasonIndex: season };
+  setFixturePreviewOptions(pcSeatPreviewOptions(seatZone, seatTier, seatNight));
+  $("#seat-opts").hidden = current !== "pc_seat";
   setFurnitureModelOverrides({});
   before.render(opts);
   const has = typeof models[current] === "function";
@@ -50,7 +53,7 @@ function draw() {
   $("#err").textContent = err;
   $("#err").hidden = !err;
   const def = items.find((x) => x.id === current);
-  $("#meta").textContent = `${def.name} · ${def.id} · 바닥 ${def.w}×${def.h}칸`;
+  $("#meta").textContent = `${def.name} · ${def.id} · ${def.id === "pc_seat" ? "책상 2×1.5칸 + 앞쪽 의자" : `바닥 ${def.w}×${def.h}칸`}`;
   for (const el of document.querySelectorAll("#list button")) {
     el.setAttribute("aria-pressed", String(el.dataset.id === current));
     el.classList.toggle("has-new", typeof models[el.dataset.id] === "function");
@@ -88,5 +91,8 @@ $("#rot").addEventListener("click", () => { rot = (rot + 1) % 4; draw(); });
 $("#boss").addEventListener("change", (e) => { withBoss = e.target.checked; draw(); });
 $("#season").addEventListener("change", (e) => { season = Number(e.target.value); draw(); });
 $("#apply").addEventListener("click", apply);
+$("#seat-zone").addEventListener("change", (e) => { seatZone = e.target.value; draw(); });
+$("#seat-tier").addEventListener("change", (e) => { seatTier = Number(e.target.value); draw(); });
+$("#seat-night").addEventListener("change", (e) => { seatNight = e.target.checked; draw(); });
 $("#code").value = localStorage.getItem(STORE_KEY) || "";
 apply();

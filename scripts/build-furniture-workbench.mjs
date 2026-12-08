@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { FURNITURE_CATALOG } from "../public/tycoon-engine.mjs";
-import { TARGET_IDS, ROUNDS } from "./workbench/furniture-targets.mjs";
+import { TARGET_IDS, ROUNDS, FIXTURES } from "./workbench/furniture-targets.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -26,7 +26,7 @@ export function functionSource(src, name) {
   const start = src.search(new RegExp(`^function ${name}\\(`, "m"));
   if (start < 0) throw new Error(`function ${name} not found`);
   let depth = 0;
-  for (let i = src.indexOf("{", start); i < src.length; i++) {
+  for (let i = src.indexOf(") {", start) + 2; i < src.length; i++) {
     if (src[i] === "{") depth++;
     else if (src[i] === "}" && --depth === 0) return src.slice(start, i + 1);
   }
@@ -51,15 +51,30 @@ const heightOf = (id) => Number((HEIGHT_SRC.match(new RegExp(`\\b${id}: ([0-9.]+
 const furnSrc = functionSource(renderer, "furnitureModel");
 const HELPERS = ["sofa", "kiosk", "vending", "arcadeCab"];
 
+const FIXTURE_NOTE = `### PC 자리(\`pc_seat\`)만 다른 점 — 꼭 읽기
+
+- 함수 인자가 하나 더 있다: \`pc_seat(b, cx, cz, w, d, M, P, K, season, o)\`. 게임이 좌석 방향에 맞게 돌려서 부르니 **앞(+Z) = 의자 쪽**으로만 그리면 된다.
+- \`w\` = 책상 가로 폭(의자에 앉아서 본 폭), \`d\` = 책상 깊이. 좌석마다 다르다: 가로 좌석 2×1.5, 세로 좌석 2×1.25, 길드 원형 테이블 1.5×0.9. **숫자를 고정하지 말고 w·d 비율로** 그린다.
+- 의자 중심은 \`z = cz + d/2 + 0.5\`. 의자는 책상 바닥 칸 밖(앞쪽)에 있다. 의자·러그는 앞쪽으로 \`d/2 + 1.3\`까지, 옆으로 \`±w/2 + 0.15\`까지 써도 된다 (뒤쪽 파티션은 \`-(d/2 + 0.1)\`까지).
+- \`o\` = 좌석 옵션. \`o.tier\`(PC 등급 1~3: 높을수록 장비가 좋아 보이게, 2부터 헤드셋), \`o.tint\`(등급색: 본체·의자 쿠션), \`o.accent\`(구역색: 책상 옆판·파티션), \`o.rug\`(의자 밑 러그색), \`o.solo\`(1인 부스: 양옆 칸막이 벽 + 스탠드 조명), \`o.round\`(길드 원형 테이블: 책상판·옆판·파티션 없이 모니터·키보드·본체·의자만 — 큰 원형 테이블은 게임이 따로 그림), \`o.night\`(밤: 스탠드 조명만 켜짐).
+- **게임이 위에 따로 그리는 것 (자리 비워 두기)**: 모니터 화면 = 중심 \`(cx, 1.16, cz - 0.2*d)\`, 크기 0.86×0.5, 앞뒤 ±0.045에 빛나는 판이 붙는다 → 모니터 베젤은 이 위치에 가로 0.95~1.05·세로 0.58~0.66·두께 0.07 이하로 두고, 화면 앞을 가리지 않는다. 본체 LED = \`(cx + 0.32*w, 0.48, cz + 0.24)\` → 본체 앞면이 이 근처에 오게(본체 위치·크기 비슷하게). 앉은 손님 = 의자 중심, 엉덩이 높이 약 0.45 → 의자 방석 윗면 0.5~0.58.
+- 한 매장에 수십 개가 깔리므로 \`b.add\` 는 **최대 45개**(1인 부스·헤드셋 포함한 가장 많은 경우 기준).
+- 아래 지금 코드의 \`softShadow\` = \`K.softShadow\`, \`PALETTE\` = \`K.PALETTE\`, \`CHAIR_GAP\` = 0.5. 결과는 다른 가구처럼 \`const MODELS = { pc_seat(b, cx, cz, w, d, M, P, K, season, o) { ... } }\`.
+- 작업대에서 구역·PC 등급·밤을 바꿔 가며 확인한다.
+
+`;
+
 function roundDoc(round) {
   const brief = read("docs/gemini/furniture-brief.md");
   const rows = round.ids.map((id) => {
+    const fx = FIXTURES[id];
+    if (fx) return `| \`${id}\` | ${fx.name} | ${fx.size} | ${fx.height} | ${fx.desc} |`;
     const def = FURNITURE_CATALOG.find((f) => f.id === id);
     return `| \`${id}\` | ${def.name} | ${def.w}×${def.h} | ${heightOf(id)} | ${String(def.desc || "").replace(/\|/g, "/")} |`;
   });
   const used = new Set();
   const codes = round.ids.map((id) => {
-    const c = caseSource(furnSrc, id) || modelSource(upgraded, id) || `    case "${id}": // (지금 코드 없음)`;
+    const c = modelSource(upgraded, id) || (FIXTURES[id] ? functionSource(renderer, FIXTURES[id].fn) : null) || caseSource(furnSrc, id) || `    case "${id}": // (지금 코드 없음)`;
     for (const h of HELPERS) if (new RegExp(`\\b${h}\\(b`).test(c)) used.add(h);
     return c;
   });
@@ -73,7 +88,7 @@ function roundDoc(round) {
 |---|---|---|---|---|
 ${rows.join("\n")}
 
-### 지금 코드 (참고용 — 이걸 더 풍성하게 다시 만든다)
+${round.ids.some((id) => FIXTURES[id]) ? FIXTURE_NOTE : ""}### 지금 코드 (참고용 — 이걸 더 풍성하게 다시 만든다)
 
 지금 코드는 \`furnitureModel(b, itemId, cx, cz, w, d, M, P)\` 안의 \`switch\` 조각이다. \`PALETTE\` = \`K.PALETTE\`, \`boxAt\` = \`K.boxAt\`, \`softShadow\` = \`K.softShadow\`, \`plant\` = \`K.plant\`.
 

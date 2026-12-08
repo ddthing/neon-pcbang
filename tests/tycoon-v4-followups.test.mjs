@@ -76,7 +76,8 @@ test("3D: every game has a monitor colour, the rival building follows its state,
   assert.match(src, /function rivalBuilding\(b, rv, night, day\)/);
   for (const status of ['"announced"', '"closed"']) assert.ok(src.includes(`rv.status === ${status}`), status);
   assert.match(src, /rivalKey = rv && !rv\.disabled/);
-  assert.match(src, /if \(zone\.id !== "guild"\) \{\s*const pt = L\.partition;/);
+  assert.match(src, /round: zone\.id === "guild"/, "guild seats are drawn as round-table seats");
+  assert.match(src, /function pcSeatModel[\s\S]*?if \(!o\.round\) \{[\s\S]*?파티션/, "round-table seats skip the partition");
   assert.match(src, /const seatGuest = new Map\(\)/, "seat→guest lookup reuses one Map (no per-frame allocation)");
   assert.match(read("public/tycoon-v2.js"), /GAME_SCREEN\[g\.id\]/, "briefing shows the colour legend");
 });

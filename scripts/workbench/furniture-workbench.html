@@ -45,6 +45,11 @@
     <button id="rot" type="button">90° 돌리기</button>
     <label><input id="boss" type="checkbox" checked> 사장님 키 비교</label>
     <label>계절 <select id="season"><option value="0">봄</option><option value="1">여름</option><option value="2">가을</option><option value="3">겨울</option></select></label>
+    <span id="seat-opts" hidden>
+      <label>구역 <select id="seat-zone"><option value="starter">스타터 홀</option><option value="solo">1인 부스</option><option value="couple">커플석</option><option value="guild">길드 원형 테이블</option><option value="island">아일랜드</option><option value="vip">VIP</option></select></label>
+      <label>PC 등급 <select id="seat-tier"><option value="1">1단계</option><option value="2">2단계 (헤드셋)</option><option value="3">3단계</option></select></label>
+      <label><input id="seat-night" type="checkbox"> 밤</label>
+    </span>
   </div>
   <section class="stage">
     <div class="pane"><h2>지금 모델</h2><canvas id="cv-before" width="720" height="560"></canvas></div>
