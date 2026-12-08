@@ -4984,6 +4984,48 @@ function initTycoonV2() {
     return adoptCloudSave(r.data.save, r.data.member) ? null : "nosave";
   }
 
+  /**
+   * 연결 코드 6칸 입력 (Lucian UX/UI Prompt #026 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#026).
+   * 실제 입력은 투명한 input 하나가 맡고(붙여넣기·지우기·자동 대문자 그대로), 6칸은 그 값을 보여 주기만 한다.
+   * 새로 들어온 글자만 0.2초 한 번 올라온다. 깜박이는 커서·물결·흔들림은 넣지 않는다(차분한 UI 원칙).
+   */
+  function attachCodeCells(input) {
+    if (!input || input.closest(".tv2-otp")) return;
+    const wrap = mk("div", "tv2-otp");
+    const cells = [];
+    input.before(wrap);
+    for (let i = 0; i < 6; i++) {
+      if (i === 3) wrap.append(mk("i", "tv2-otp-sep"));
+      const c = mk("span", "tv2-otp-cell");
+      c.setAttribute("aria-hidden", "true");
+      c.addEventListener("animationend", () => c.classList.remove("is-pop"));
+      cells.push(c);
+      wrap.append(c);
+    }
+    wrap.append(input);
+    input.classList.add("tv2-otp-real");
+    let prev = cleanLinkCode(input.value);
+    const sync = () => {
+      const v = cleanLinkCode(input.value);
+      const focused = document.activeElement === input;
+      cells.forEach((c, i) => {
+        const ch = v[i] || "";
+        if (c.textContent !== ch) {
+          c.textContent = ch;
+          if (ch && i >= prev.length) c.classList.add("is-pop");
+        }
+        c.classList.toggle("has", Boolean(ch));
+        c.classList.toggle("is-cur", focused && i === Math.min(v.length, 5));
+      });
+      wrap.classList.toggle("is-full", v.length === 6);
+      prev = v;
+    };
+    input.addEventListener("input", sync);
+    input.addEventListener("focus", sync);
+    input.addEventListener("blur", sync);
+    sync();
+  }
+
   function renderLinkSection() {
     if (TEST_SERVER_NO_SAVE) return [];
     const title = mk("h3", "tv2-section-title", "다른 기기에서 이어하기");
@@ -5056,6 +5098,7 @@ function initTycoonV2() {
       if (linkUi.armed) { linkUi.armed = false; rerender(); }
     });
     row.append(input, go);
+    attachCodeCells(input);
     box.append(row);
     if (linkUi.armed) {
       box.append(mk("p", "tv2-link-warn", `지금 이 기기의 ${state.shopName}(Lv.${state.level}, ${state.day}일차)은 사라지고 코드의 가게로 바뀌어요. 한 번 더 누르면 바꿔요.`));
@@ -9265,6 +9308,7 @@ function initTycoonV2() {
       if (!obLinkBox.hidden) obLinkCode?.focus();
     });
     obLinkCode?.addEventListener("input", () => { obLinkCode.value = formatLinkCode(obLinkCode.value); if (obLinkMsg) obLinkMsg.textContent = ""; });
+    attachCodeCells(obLinkCode);
     const submitObLink = async () => {
       if (!obLinkCode || !obLinkGo || obLinkGo.disabled) return;
       if (cleanLinkCode(obLinkCode.value).length < 6) { if (obLinkMsg) obLinkMsg.textContent = "코드 6자리를 입력해 주세요."; return; }

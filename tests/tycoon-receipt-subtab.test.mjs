@@ -28,3 +28,14 @@ test("정산 영수증: 합계만 보이다가 눌러야 항목이 펼쳐지고,
   // 숫자 세기 같은 반복·자동 연출은 넣지 않는다 (차분한 UI 원칙)
   assert.doesNotMatch(ui, /tv2-receipt[\s\S]{0,400}requestAnimationFrame/);
 });
+
+test("연결 코드 6칸: 설정·첫 화면 두 입력칸 모두, 새 글자만 한 번 올라오고 깜박임은 없다 (#026)", () => {
+  assert.match(ui, /uxui-prompt\/#026/);
+  assert.match(ui, /function attachCodeCells\(input\)/);
+  assert.match(ui, /row\.append\(input, go\);\n\s*attachCodeCells\(input\);/);
+  assert.match(ui, /attachCodeCells\(obLinkCode\)/);
+  assert.match(ui, /if \(ch && i >= prev\.length\) c\.classList\.add\("is-pop"\)/);
+  assert.match(css, /\.tv2-otp-cell\.is-pop \{ animation: tv2-otp-in 200ms/);
+  assert.match(css, /html\.tv2-reduce-fx \.tv2-otp-cell\.is-pop \{ animation: none; \}/);
+  assert.doesNotMatch(css, /tv2-otp[^{]*\{[^}]*infinite/);
+});
