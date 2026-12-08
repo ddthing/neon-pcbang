@@ -171,6 +171,15 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
   uniform float uRimStrength;
   uniform float uNightExterior;
   uniform vec4 uStoreBounds;
+  // 구역 빛 웅덩이: 구역마다 다른 빛 색(PC 자리=모니터 찬 빛, 매점=주황, 간판=네온)을 깔고 경계에서 섞는다
+  uniform vec4 uZoneLight[ZL_MAX];     // 중심 x·z, 반폭 x·z (월드)
+  uniform vec4 uZoneLightCol[ZL_MAX];  // 빛 색 rgb, 세기 a
+  uniform float uZoneLightCount;
+  uniform float uZoneLightStrength;    // 시간대 세기 (낮 약하게, 밤 강하게)
+  // 시간대 색보정(LUT 대용): 채도 → 밝은 쪽 곱 → 어두운 쪽 띄우기
+  uniform vec3 uGradeLift;
+  uniform vec3 uGradeGain;
+  uniform float uGradeSat;
 
   varying vec3 vNormal;
   varying vec3 vWorldPos;
@@ -229,17 +238,53 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
       color = mix(color, tex.rgb * (0.86 + 0.14 * softLight) * uSceneTint, tex.a);
     }
 
+    // 5) 구역 빛: 사각 구역 안은 고르게, 밖으로 2.2칸에 걸쳐 옅어진다. 겹치는 곳은 두 빛 색이 섞인다
+    if (uZoneLightStrength > 0.001) {
+      vec3 zl = vec3(0.0);
+      float zw = 0.0;
+      for (int i = 0; i < ZL_MAX; i++) {
+        if (float(i) >= uZoneLightCount) break;
+        vec4 r = uZoneLight[i];
+        vec2 q = abs(vWorldPos.xz - r.xy) - r.zw;
+        float f = (1.0 - smoothstep(0.0, 2.2, length(max(q, 0.0)))) * uZoneLightCol[i].a;
+        zl += uZoneLightCol[i].rgb * f;
+        zw += f;
+      }
+      if (zw > 0.001) {
+        vec3 lc = zl / zw;
+        float k = min(zw, 1.0) * uZoneLightStrength * (1.0 - smoothstep(2.4, 4.2, vWorldPos.y));
+        color = mix(color, color * lc * 1.2 + lc * 0.035, k);
+      }
+    }
+
     if (uNightExterior > 0.5) {
       vec2 outside = max(uStoreBounds.xy - vWorldPos.xz, vWorldPos.xz - uStoreBounds.zw);
       float fade = smoothstep(0.0, 2.0, max(outside.x, outside.y));
       color *= mix(vec3(1.0), vec3(0.46, 0.53, 0.75), fade);
     }
 
+    // 6) 시간대 색보정 (발광·유리 재질은 제외라 등·간판 빛은 그대로 또렷하다)
+    float lum = dot(color, vec3(0.299, 0.587, 0.114));
+    color = mix(vec3(lum), color, uGradeSat);
+    color = color * uGradeGain + uGradeLift * (1.0 - clamp(lum, 0.0, 1.0));
+
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
+
+/** 구역 빛·색보정 uniform 은 모든 NDS 재질이 같은 객체를 공유한다 (한 번 바꾸면 전부 반영, 프레임당 alloc 0) */
+export const ZONE_LIGHT_MAX = 12;
+const NDS_SHARED_UNIFORMS = {
+  uZoneLight: { value: Array.from({ length: ZONE_LIGHT_MAX }, () => new THREE.Vector4()) },
+  uZoneLightCol: { value: Array.from({ length: ZONE_LIGHT_MAX }, () => new THREE.Vector4()) },
+  uZoneLightCount: { value: 0 },
+  uZoneLightStrength: { value: 0 },
+  uGradeLift: { value: new THREE.Vector3(0, 0, 0) },
+  uGradeGain: { value: new THREE.Vector3(1, 1, 1) },
+  uGradeSat: { value: 1 },
+};
 
 export function createNdsMatteMaterial({
   baseColor = "#cdd7e2",
@@ -253,7 +298,7 @@ export function createNdsMatteMaterial({
   fabricMap = null,
 } = {}) {
   return new THREE.ShaderMaterial({
-    defines: fabricMap ? { USE_FABRIC: "" } : {},
+    defines: { ZL_MAX: ZONE_LIGHT_MAX, ...(fabricMap ? { USE_FABRIC: "" } : {}) },
     uniforms: {
       uBaseColor:      { value: new THREE.Color(baseColor) },
       uShadowColor:    { value: new THREE.Color(shadowColor) },
@@ -269,6 +314,7 @@ export function createNdsMatteMaterial({
       uRimStrength:    { value: rimStrength },
       uNightExterior:  { value: 0 },
       uStoreBounds:    { value: [STREET.store.x0, STREET.store.z0, STREET.store.x1, STREET.store.z1] },
+      ...NDS_SHARED_UNIFORMS,
       ...(fabricMap ? { uFabric: { value: fabricMap.cloth }, uFabricMotif: { value: fabricMap.motif } } : {}),
     },
     vertexShader: NDS_VERTEX_SHADER,
@@ -1837,7 +1883,13 @@ function disposeShared() {
 /** NDS 매트 셰이더 전체에 조명 방향·시간대 파스텔 틴트 적용 (프레임당 alloc 0) */
 function syncNdsLighting(lx, ly, lz, tintHex, shR, shG, shB, nightExterior = 0) {
   if (!SHARED) return;
-  const tint = col(tintHex);
+  const tint = typeof tintHex === "string" ? col(tintHex) : tintHex;
+  // 미리보기(초상화·옷장)는 중립: 게임 화면은 매 프레임 syncNdsGrade 로 다시 건다
+  const U = NDS_SHARED_UNIFORMS;
+  U.uZoneLightStrength.value = 0;
+  U.uGradeLift.value.set(0, 0, 0);
+  U.uGradeGain.value.set(1, 1, 1);
+  U.uGradeSat.value = 1;
   for (const m of SHARED.ndsMats) {
     m.uniforms.uLightDir.value.set(lx, ly, lz).normalize();
     m.uniforms.uSceneTint.value.copy(tint);
@@ -1845,6 +1897,93 @@ function syncNdsLighting(lx, ly, lz, tintHex, shR, shG, shB, nightExterior = 0) 
     m.uniforms.uNightExterior.value = nightExterior;
   }
   SHARED.mat.flagStreet.color.set(nightExterior ? 0xb6c0d4 : 0xffffff);
+}
+
+/** 시간대 색보정 + 구역 빛 세기·개수 (게임 화면 전용, 프레임당 alloc 0) */
+function syncNdsGrade(g, zoneCount) {
+  const U = NDS_SHARED_UNIFORMS;
+  U.uGradeLift.value.set(g.lift[0], g.lift[1], g.lift[2]);
+  U.uGradeGain.value.set(g.gain[0], g.gain[1], g.gain[2]);
+  U.uGradeSat.value = g.sat;
+  U.uZoneLightStrength.value = g.zone;
+  U.uZoneLightCount.value = zoneCount;
+}
+
+/**
+ * 시간대 색보정 표 (LUT 대용 — 개별 조명을 다 바꾸지 않고 화면 전체 색감을 한 곳에서 잡는다).
+ * 낮=밝고 중립, 노을=따뜻하게, 밤=네온 대비, 심야=차갑고 어둡게. zone 은 구역 빛 웅덩이 세기.
+ * 순흑 금지: lift 는 0 이상, gain 은 0.88 이상으로 둔다
+ */
+export const GRADES = Object.freeze({
+  morning:  { bg: "#F1F4F6", dir: [-0.28, 0.68, 0.62], tint: "#F6FAFF", sh: [0.6, 0.6, 0.74],   ext: 0, lift: [0, 0.008, 0.022],  gain: [1, 1, 1.01],        sat: 0.96, zone: 0.1 },
+  day:      { bg: "#F5F3EF", dir: [-0.42, 0.82, 0.5],  tint: "#FFFFFF", sh: [0.58, 0.54, 0.7],  ext: 0, lift: [0, 0, 0],          gain: [1, 1, 1],           sat: 1,    zone: 0.16 },
+  dusk:     { bg: "#F4DFD8", dir: [-0.5, 0.66, 0.56],  tint: "#FFEAD9", sh: [0.66, 0.56, 0.7],  ext: 0, lift: [0.03, 0.012, 0],   gain: [1.02, 0.99, 0.95],  sat: 1.04, zone: 0.4 },
+  night:    { bg: "#6B648C", dir: [-0.35, 0.82, 0.52], tint: "#F2E8DC", sh: [0.56, 0.52, 0.58], ext: 1, lift: [0, 0.006, 0.03],   gain: [0.98, 0.97, 1.01],  sat: 1.03, zone: 0.62 },
+  latenight:{ bg: "#5A5478", dir: [-0.32, 0.84, 0.52], tint: "#DCD6EC", sh: [0.5, 0.47, 0.6],   ext: 1, lift: [0, 0.01, 0.042],   gain: [0.9, 0.92, 0.99],   sat: 0.88, zone: 0.52 },
+  arena:    { bg: "#4C4666", dir: [-0.3, 0.84, 0.5],   tint: "#C9C1E2", sh: [0.44, 0.4, 0.58],  ext: 1, lift: [0.012, 0, 0.034], gain: [0.92, 0.9, 0.99],   sat: 1,    zone: 0.7 },
+  blackout: { bg: "#3D3752", dir: [-0.35, 0.78, 0.52], tint: "#746C90", sh: [0.48, 0.44, 0.64], ext: 0, lift: [0, 0, 0.02],       gain: [0.95, 0.95, 1],     sat: 0.75, zone: 0 },
+});
+
+/** 지금 화면에 걸 색보정 이름 (아침 / 낮 / 노을 / 밤 / 심야 / 아레나 경기 / 정전) */
+export function gradeName({ phase, hour, blackout = false, arenaShow = false }) {
+  if (blackout) return "blackout";
+  if (arenaShow) return "arena";
+  if (phase === "night") return hour < 6 ? "latenight" : "night";
+  if (phase === "dusk") return "dusk";
+  return hour < 10 ? "morning" : "day";
+}
+
+/** 구역 빛 색: PC 자리 = 모니터의 찬 청백색, 매점 = 따뜻한 주황, 간판 = 네온 분홍 */
+export const ZONE_LIGHT_COLORS = Object.freeze({
+  monitor: "#C9DAFF",
+  kitchen: "#FFC88C",
+  neon: "#FFB0DA",
+  // 축 13 프리미엄 조명: PC 자리 찬 빛에 등 색을 반쯤 섞는다 (전구색은 따뜻하게, RGB 는 보랏빛)
+  style: { warm: "#FFE2A6", iron: "#FFDDA8", hanji: "#FFF0D2", rgb: "#D2BEFF" },
+});
+
+/**
+ * 층·구역별 빛 웅덩이 목록 (정적 장면을 다시 지을 때만 계산). 반환: { x, z, hx, hz, hex, w }[] — 월드 좌표 중심·반폭, 색, 세기.
+ * 간판 네온은 밤에만, 매점 주황은 노을부터 진해진다. 정전이면 아무 빛도 없다(색보정 zone 0)
+ */
+export function zoneLightPools(state, { phase = "day", floor = 1, unlocked = null, lightPreview = null } = {}) {
+  const out = [];
+  const night = phase === "night", dusk = phase === "dusk";
+  const rect = (r, hex, w) => out.push({ x: SX(r.x + r.w / 2), z: SZ(r.y + r.h / 2), hx: r.w / TILE / 2, hz: r.h / TILE / 2, hex, w });
+  if (floor === 2) {
+    const f2 = state.floors?.[2]?.facilities || {};
+    for (const def of FLOOR2_FACILITIES) if ((f2[def.id] || 0) > 0) rect(def.rect, mixHex(def.accent, "#FFFFFF", 0.15), 0.8);
+  } else if (floor === 3) {
+    for (const z of RANK_FLOOR_ZONES) {
+      if (!isRankZoneBuilt(state, z.id)) continue;
+      const spec = RANK_ZONE_PALETTE[z.id];
+      rect(z.rect, spec ? mixHex(spec.accent, "#FFFFFF", 0.3) : ZONE_LIGHT_COLORS.monitor, 0.9);
+    }
+  } else {
+    const has = (id) => (unlocked ? unlocked.has(id) : (state.unlockedZones || ["starter"]).includes(id));
+    for (const z of ZONES) {
+      if (!has(z.id)) continue;
+      const style = lightPreview?.areaId === z.id ? lightPreview.styleId : lightOf(state, z.id);
+      const s = ZONE_LIGHT_COLORS.style[style];
+      rect(z.rect, s ? mixHex(ZONE_LIGHT_COLORS.monitor, s, 0.5) : ZONE_LIGHT_COLORS.monitor, 1);
+    }
+    rect({ x: COUNTER_BOX.x, y: COUNTER_BOX.y, w: COUNTER_BOX.w, h: SNACK_B_BOTTOM - COUNTER_BOX.y }, ZONE_LIGHT_COLORS.kitchen, night || dusk ? 0.85 : 0.6);
+    // 뒷벽 가운데 간판 아래 네온 띠 (밤에만)
+    //  (중심을 벽 안쪽으로 1.6칸 당겨 벽 너머 건물까지 번지지 않게)
+    if (night || dusk) out.push({ x: 0, z: SZ(BACK_WALL_Y) + 1.6, hx: 4.5, hz: 0.4, hex: ZONE_LIGHT_COLORS.neon, w: night ? 0.9 : 0.45 });
+  }
+  return out.slice(0, ZONE_LIGHT_MAX);
+}
+
+/** 구역 빛 목록을 공유 uniform 에 올린다 (정적 장면 재구성 때만) */
+function uploadZoneLights(pools) {
+  const U = NDS_SHARED_UNIFORMS;
+  for (let i = 0; i < pools.length; i++) {
+    const p = pools[i], c = col(p.hex);
+    U.uZoneLight.value[i].set(p.x, p.z, p.hx, p.hz);
+    U.uZoneLightCol.value[i].set(c.r, c.g, c.b, p.w);
+  }
+  return pools.length;
 }
 
 const COLOR_CACHE = new Map();
@@ -5884,6 +6023,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
       placedFurniture(b, state, movingUid, state.seasonIndex || 0);
     }
     staticBatch.end();
+    zoneLightN = uploadZoneLights(zoneLightPools(state, {
+      phase, floor: state.activeFloor === 2 || state.activeFloor === 3 ? state.activeFloor : 1, unlocked: unlockedSet,
+      lightPreview: preview?.kind === "light" ? preview : null,
+    }));
     layerStats.staticBuilds += 1;
   }
 
@@ -6068,6 +6211,25 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
   const unlockedSet = new Set();
 
+  // 시간대 색보정 현재값 (목표 GRADES 항목으로 지수 보간 — 프레임당 alloc 0)
+  const gradeNow = { dir: [0, 0, 0], sh: [0, 0, 0], lift: [0, 0, 0], gain: [1, 1, 1], sat: 1, zone: 0, ext: 0 };
+  const gradeTint = new THREE.Color("#FFFFFF");
+  let gradeReady = false;
+  let zoneLightN = 0;
+  function stepGrade(g, dt) {
+    const k = gradeReady ? 1 - Math.exp(-3 * dt) : 1;
+    gradeReady = true;
+    const lerp3 = (a, b) => { a[0] += (b[0] - a[0]) * k; a[1] += (b[1] - a[1]) * k; a[2] += (b[2] - a[2]) * k; };
+    lerp3(gradeNow.dir, g.dir); lerp3(gradeNow.sh, g.sh); lerp3(gradeNow.lift, g.lift); lerp3(gradeNow.gain, g.gain);
+    gradeNow.sat += (g.sat - gradeNow.sat) * k;
+    gradeNow.zone += (g.zone - gradeNow.zone) * k;
+    gradeNow.ext = g.ext; // 매장 밖 밤 감광은 정적 장면(가로등 불빛)과 같이 바뀌어야 해서 바로 건다
+    gradeTint.lerp(col(g.tint), k);
+    scene.background.lerp(col(g.bg), k);
+    syncNdsLighting(gradeNow.dir[0], gradeNow.dir[1], gradeNow.dir[2], gradeTint, gradeNow.sh[0], gradeNow.sh[1], gradeNow.sh[2], gradeNow.ext);
+    syncNdsGrade(gradeNow, zoneLightN);
+  }
+
   function render(state, { decorate = false, furnitureDraft = null, movingFurnitureUid = null, selectedFurnitureUid = null, previewInterior = null, now = performance.now(), showNoise = false, nearestInteractable = null, hideBadges = false, buildSheetOpen = false, nudge = null } = {}) {
     bubbleNudge = nudge;
     if (disposed) return;
@@ -6148,35 +6310,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
-    // 2) NDS 소프트 매트 조명 · 배경 톤 (아침 / 낮 / 노을 / 밤 / 심야 / 정전 — 순흑 금지)
-    //    정적 장면은 낮·노을·밤 3단계로만 다시 짓고(간판·창 불빛), 아침·심야·아레나 경기는 빛 색만 바꾼다
+    // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)
+    //    아침(6~10시) 서늘한 자연광 / 낮 중립 / 노을 따뜻하게 / 밤 네온 대비 / 심야(0~6시) 차갑고 어둡게 / 아레나 경기 / 정전.
+    //    정적 장면은 낮·노을·밤 3단계로만 다시 짓고(간판·창 불빛), 나머지는 GRADES 표 하나를 1초쯤에 걸쳐 부드럽게 옮겨 간다
     const blackout = Boolean(state.blackout);
     const arenaShow = floor === 3 && isMatchLive(state);
-    if (blackout) {
-      scene.background.set("#3D3752");
-      syncNdsLighting(-0.35, 0.78, 0.52, "#746C90", 0.48, 0.44, 0.64);
-    } else if (arenaShow) {
-      // 아레나 경기 중: 관중석을 어둡게 눌러 무대·조명 빛이 도드라지게
-      scene.background.set("#4C4666");
-      syncNdsLighting(-0.3, 0.84, 0.5, "#C9C1E2", 0.44, 0.4, 0.58, 1);
-    } else if (phase === "night" && hour < 6) {
-      // 심야(0~6시): 은은하게 — 밤보다 한 톤 낮고 푸르게
-      scene.background.set("#5A5478");
-      syncNdsLighting(-0.32, 0.84, 0.52, "#DCD6EC", 0.5, 0.47, 0.6, 1);
-    } else if (phase === "day" && hour < 10) {
-      // 아침(6~10시): 맑고 살짝 서늘한 자연광, 낮은 해
-      scene.background.set("#F1F4F6");
-      syncNdsLighting(-0.28, 0.68, 0.62, "#F6FAFF", 0.6, 0.6, 0.74);
-    } else if (phase === "night") {
-      scene.background.set("#6B648C");
-      syncNdsLighting(-0.35, 0.82, 0.52, "#F2E8DC", 0.56, 0.52, 0.58, 1);
-    } else if (phase === "dusk") {
-      scene.background.set("#F4DFD8");
-      syncNdsLighting(-0.5, 0.66, 0.56, "#FFEAD9", 0.66, 0.56, 0.7);
-    } else {
-      scene.background.set("#F5F3EF");
-      syncNdsLighting(-0.42, 0.82, 0.5, "#FFFFFF", 0.58, 0.54, 0.7);
-    }
+    stepGrade(GRADES[gradeName({ phase, hour, blackout, arenaShow })], dt);
 
     // 3) 카메라: 사장님 추적 Lerp + 부드러운 줌
     const boss = state.boss;
