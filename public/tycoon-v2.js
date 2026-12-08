@@ -9823,6 +9823,51 @@ function initTycoonV2() {
   }
   document.getElementById("tv2-settings-btn")?.addEventListener("click", () => openSheet("settings"));
   document.getElementById("tv2-sheet-settings")?.addEventListener("click", () => openSheet("settings"));
+  /**
+   * 길게 누르면 설명 (사용자 12-08 「길게 누르면 뜨게 해야지」): 시트 안에서 글을 줄이고 title 로 옮긴 설명
+   * (견본 타일·가구·메뉴 카드 등)을 폰에서도 본다. 마우스는 원래 title 풍선이 있어 터치·펜만.
+   * 0.45초 누르면 그 칸 위에 말풍선, 손을 떼도 2.5초 남고 다른 곳을 누르면 닫힌다. 길게 누른 뒤의 클릭(구매·미리보기)은 막는다.
+   */
+  (() => {
+    const sheet = document.getElementById("tv2-sheet");
+    if (!sheet) return;
+    let timer = 0, startX = 0, startY = 0, swallow = false, tipEl = null, hideTimer = 0;
+    const hide = () => { clearTimeout(hideTimer); tipEl?.remove(); tipEl = null; };
+    const show = (el) => {
+      hide();
+      const text = el.getAttribute("title");
+      if (!text) return;
+      tipEl = mk("div", "tv2-longtip", text);
+      tipEl.setAttribute("role", "tooltip");
+      document.body.append(tipEl);
+      const r = el.getBoundingClientRect();
+      const tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+      const left = Math.min(window.innerWidth - tw - 8, Math.max(8, r.left + r.width / 2 - tw / 2));
+      const top = r.top - th - 8 >= 8 ? r.top - th - 8 : Math.min(window.innerHeight - th - 8, r.bottom + 8);
+      tipEl.style.left = `${left}px`;
+      tipEl.style.top = `${top}px`;
+      navigator.vibrate?.(8);
+    };
+    sheet.addEventListener("pointerdown", (e) => {
+      hide();
+      swallow = false;
+      if (e.pointerType === "mouse") return;
+      const el = e.target.closest?.("#tv2-sheet-body [title]");
+      if (!el) return;
+      startX = e.clientX; startY = e.clientY;
+      clearTimeout(timer);
+      timer = setTimeout(() => { swallow = true; show(el); }, 450);
+    });
+    sheet.addEventListener("pointermove", (e) => {
+      if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) { clearTimeout(timer); timer = 0; }
+    });
+    const end = () => { clearTimeout(timer); timer = 0; if (tipEl) hideTimer = setTimeout(hide, 2500); };
+    sheet.addEventListener("pointerup", end);
+    sheet.addEventListener("pointercancel", end);
+    sheet.addEventListener("click", (e) => { if (swallow) { e.preventDefault(); e.stopPropagation(); swallow = false; } }, true);
+    sheet.addEventListener("contextmenu", (e) => { if (e.target.closest?.("#tv2-sheet-body [title]")) e.preventDefault(); });
+    document.getElementById("tv2-sheet-body")?.addEventListener("scroll", hide, { passive: true });
+  })();
   document.getElementById("tv2-view-btn")?.addEventListener("click", (e) => {
     hideBadges = !hideBadges;
     e.currentTarget.setAttribute("aria-pressed", String(hideBadges));

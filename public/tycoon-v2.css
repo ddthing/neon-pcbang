@@ -4240,3 +4240,14 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 #tv2-sheet .tv2-grid.is-menu .tv2-item-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv2-mbar-track { display: grid; gap: 2px; min-width: 72px; max-width: 100%; }
 #tv2-sheet .tv2-grid.is-menu .tv2-item-head > span:first-child { overflow: visible; white-space: normal; word-break: keep-all; text-overflow: clip; }
+/* 길게 누르면 뜨는 설명 말풍선 */
+.tv2-longtip {
+  position: fixed; z-index: calc(var(--z-toast) + 10); max-width: min(280px, calc(100vw - 16px));
+  padding: 8px 12px; border-radius: 12px; background: #23211f; color: #faf8f4;
+  font: 500 12.5px/1.5 var(--font-body); word-break: keep-all; pointer-events: none;
+  box-shadow: 0 8px 20px -8px rgba(35, 33, 31, 0.45); animation: tv2-longtip-in 150ms ease-out;
+}
+@keyframes tv2-longtip-in { from { opacity: 0; transform: translateY(3px); } }
+html.tv2-reduce-fx .tv2-longtip { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-longtip { animation: none; } }
+#tv2-sheet-body [title] { -webkit-touch-callout: none; }
