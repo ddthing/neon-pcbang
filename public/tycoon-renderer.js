@@ -46,6 +46,7 @@ import {
   RANK_FLOOR_ZONES, ARENA_STANDS, STAND_ROW_SEATS, isRankFloorOpen, isRankZoneBuilt, isRankZoneActive, isTournamentDay, isMatchLive,
   rankFloorOccupancy, rankSeatCount, standSeatCount, standCrowd, rankExpandInfo, rankExpandLevel,
 } from "./tycoon-rank-floor.mjs";
+import { finalsWatching } from "./tycoon-kdays.mjs";
 import {
   drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar,
 } from "./tycoon-cosmetic-parts.mjs";
@@ -6302,9 +6303,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const booths = rankSeatCount(state, z.id);
         const live = z.id === "streaming_studio"
           ? (n > 0 ? `방송 중 ${n}/${booths}` : "방송 쉬는 중")
-          : `${matchCaption(state) || (tourney ? "대회 날" : "팀 연습")} ${n}/${z.seats.length} · 관중 ${standCrowd(state)}/${standSeatCount(state)}`;
+          : finalsWatching(state)
+            ? `결승 단체 관람 중 · 관중 ${standCrowd(state)}/${standSeatCount(state)}`
+            : `${matchCaption(state) || (tourney ? "대회 날" : "팀 연습")} ${n}/${z.seats.length} · 관중 ${standCrowd(state)}/${standSeatCount(state)}`;
         const paused = !isRankZoneActive(state, z.id);
-        badge(`f3:${z.id}`, `tv3-label${!paused && (tourney && z.id === "esports_arena") ? " is-gold" : ""}`, `<span>${esc(z.name)} · ${paused ? "등급이 내려가 쉬는 중" : live}</span>`, cx, 3.2, SZ(r.y + 8));
+        badge(`f3:${z.id}`, `tv3-label${!paused && ((tourney || finalsWatching(state)) && z.id === "esports_arena") ? " is-gold" : ""}`, `<span>${esc(z.name)} · ${paused ? "등급이 내려가 쉬는 중" : live}</span>`, cx, 3.2, SZ(r.y + 8));
         // 증설 배지: 다음에 열릴 자리 위 (영업 중에는 숨김, 1층 좌석 증설과 같은 규칙)
         const info = rankExpandInfo(state, z.id);
         if (!paused && info && !info.maxed && state.dayPhase !== "open") {
