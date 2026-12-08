@@ -2,23 +2,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { charLodGeo, CHAR_LOD_TINY, CHAR_LOD_SMALL } from "../public/tycoon-renderer.js";
+import { charLodGeo, CHAR_LOD_TINY } from "../public/tycoon-renderer.js";
 
 const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
 
 test("charLodGeo picks a lighter part by the part's longest axis", () => {
   assert.equal(charLodGeo("ball", 0.04, 0.03, 0.02), "ballTiny");
-  assert.equal(charLodGeo("pill", 0.19, 0.27, 0.19), "pillSmall");
-  assert.equal(charLodGeo("ring", 0.26, 0.22, 0.28), "ringSmall");
+  assert.equal(charLodGeo("pill", 0.19, 0.27, 0.19), "pill", "중간 크기는 원본 (그리기 호출을 늘리지 않게)");
+  assert.equal(charLodGeo("ring", 0.06, 0.05, 0.08), "ringTiny");
   assert.equal(charLodGeo("band", 1.18, 1.12, 1.12), "band");
   assert.equal(charLodGeo("ball", 0.38, 0.22, 0.38), "ball");
   assert.equal(charLodGeo("ball", -0.05, 0.05, 0.05), "ballTiny", "negative scale (mirroring) counts by size");
   assert.equal(charLodGeo("head", 0.01, 0.01, 0.01), "head", "only ball/pill/ring/band are swapped");
-  assert.ok(CHAR_LOD_TINY < CHAR_LOD_SMALL);
+  assert.ok(CHAR_LOD_TINY > 0 && CHAR_LOD_TINY < 0.2);
 });
 
 test("every light part is created once in shared() and the head got the spare budget", () => {
-  for (const g of ["ballTiny", "ballSmall", "pillTiny", "pillSmall", "ringTiny", "ringSmall", "bandTiny", "bandSmall"]) {
+  for (const g of ["ballTiny", "pillTiny", "ringTiny", "bandTiny"]) {
     assert.match(src, new RegExp(`\\n    ${g}: new THREE\\.`), g);
   }
   assert.match(src, /head: createSquircleHeadGeometry\(14\)/);

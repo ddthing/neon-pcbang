@@ -707,15 +707,15 @@ function createPawStitchTexture() {
   return texture;
 }
 
-/** 옷 16벌 옷감 4×4 아틀라스 (1024×1024). cloth: 흰 바탕 회색조 원단, motif: 투명 바탕 앞 장식 → 셰이더가 겹쳐 옷 색에 곱함 */
+/** 옷 16벌 옷감 4×4 아틀라스 (512×512, 한 칸 128 — 화면 속 옷은 수십 픽셀이라 1024는 메모리만 4배였음 · 12-08 성능 점검). cloth: 흰 바탕 회색조 원단, motif: 투명 바탕 앞 장식 → 셰이더가 겹쳐 옷 색에 곱함 */
 function createOutfitFabricTexture(layer = "cloth") {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 1024;
+  canvas.width = 512;
+  canvas.height = 512;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
-  drawOutfitFabricAtlas(ctx, 256, layer);
+  drawOutfitFabricAtlas(ctx, 128, layer);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
@@ -1725,13 +1725,9 @@ function shared() {
     band: new THREE.TorusGeometry(0.5, 0.07, 6, 12, Math.PI),
     // 캐릭터 부품 경량판 (CHAR_LOD): 화면에서 몇 픽셀인 작은 부품은 면을 줄이고, 남는 몫은 머리(14분할)에 준다
     ballTiny: new THREE.SphereGeometry(0.5, 6, 4),
-    ballSmall: new THREE.SphereGeometry(0.5, 8, 6),
     pillTiny: new THREE.CapsuleGeometry(0.32, 0.44, 2, 6),
-    pillSmall: new THREE.CapsuleGeometry(0.32, 0.44, 3, 6),
     ringTiny: new THREE.TorusGeometry(0.5, 0.06, 4, 8),
-    ringSmall: new THREE.TorusGeometry(0.5, 0.06, 5, 12),
     bandTiny: new THREE.TorusGeometry(0.5, 0.07, 4, 6, Math.PI),
-    bandSmall: new THREE.TorusGeometry(0.5, 0.07, 5, 9, Math.PI),
   };
 
   const tex = {
@@ -1877,23 +1873,17 @@ function compose(out, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
 }
 
 /**
- * 캐릭터 부품 해상도 재배분 (2026-12-08 실측: 1명 평균 3,814 → 약 3,000 삼각형, 머리는 140 → 280).
- * addCharacter 가 그리는 동안(b.charLod) 공·알약·고리는 부품 크기(캐릭터 기준 가장 긴 축)로 경량판을 쓴다.
- * 0.1 미만 = 눈 반짝이·매듭·단추 같은 점, 0.3 미만 = 팔·안경테·넥타이 같은 작은 부품. 그 이상은 원본 그대로.
+ * 캐릭터 부품 해상도 재배분 (2026-12-08). addCharacter 가 그리는 동안(b.charLod) 눈 반짝이·매듭·단추처럼
+ * 화면에서 몇 픽셀인 점 부품(캐릭터 기준 가장 긴 축 0.1 미만)만 경량판을 쓰고, 나머지는 원본 그대로.
+ * 처음엔 0.1~0.3 부품용 중간 단계도 있었지만 부품 종류마다 InstancedMesh(그리기 호출)가 늘어
+ * 영업 중 46 → 56회가 됐고 삼각형은 2%만 줄어 뺐다 (12-08 성능 점검).
  */
-const CHAR_LOD = {
-  ball: ["ballTiny", "ballSmall"],
-  pill: ["pillTiny", "pillSmall"],
-  ring: ["ringTiny", "ringSmall"],
-  band: ["bandTiny", "bandSmall"],
-};
+const CHAR_LOD = { ball: "ballTiny", pill: "pillTiny", ring: "ringTiny", band: "bandTiny" };
 export const CHAR_LOD_TINY = 0.1;
-export const CHAR_LOD_SMALL = 0.3;
 export function charLodGeo(geoName, sx, sy, sz) {
   const lod = CHAR_LOD[geoName];
   if (!lod) return geoName;
-  const s = Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz));
-  return s < CHAR_LOD_TINY ? lod[0] : s < CHAR_LOD_SMALL ? lod[1] : geoName;
+  return Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) < CHAR_LOD_TINY ? lod : geoName;
 }
 
 /**
@@ -1929,6 +1919,7 @@ class Batch {
     let partGeo = geo[p.geoName];
     if (mat[p.matName]?.defines?.USE_FABRIC !== undefined) {
       const fab = new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(-1), 1);
+      fab.setUsage(THREE.DynamicDrawUsage); // 캐릭터 묶음은 매 프레임 다시 채운다
       if (p.fab) fab.array.set(p.fab.array.subarray(0, p.count));
       p.geo?.dispose();
       p.geo = partGeo.clone();

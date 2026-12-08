@@ -1418,6 +1418,7 @@ function initTycoonV2() {
     const NS = "http://www.w3.org/2000/svg";
     tourEl = document.createElement("div");
     tourEl.className = "tv2-tour";
+    document.documentElement.classList.add("tv2-touring");
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", "tv2-tour-dim");
     svg.setAttribute("aria-hidden", "true");
@@ -1498,6 +1499,8 @@ function initTycoonV2() {
       text.textContent = st.text;
       prev.hidden = i === 0;
       next.textContent = i === TOUR_STEPS.length - 1 ? "시작하기" : "다음";
+      // 첫날 안내 카드는 마지막 「오늘 할 일」 단계에서만 보인다 (안내 두 개가 한꺼번에 보이지 않게 · 12-08 디자인 점검)
+      document.documentElement.classList.toggle("tv2-touring-tasks", i === TOUR_STEPS.length - 1);
       const t = targetRect(st.sel);
       tourEl.classList.toggle("is-open-view", !t); // 대상 없는 단계(매장 전체)는 살짝만 어둡게
       moveHole(t);
@@ -1509,6 +1512,7 @@ function initTycoonV2() {
       window.removeEventListener("resize", onResize);
       tourEl?.remove();
       tourEl = null;
+      document.documentElement.classList.remove("tv2-touring", "tv2-touring-tasks");
       onEnd?.();
     };
     const onResize = () => { cancelAnimationFrame(anim); hole = null; go(cur); };
@@ -1860,6 +1864,7 @@ function initTycoonV2() {
    * 레벨이 오르면 막대가 끝까지 찬 뒤 비우고 남은 경험치만큼 다시 찬다(예전엔 90%→10%로 거꾸로 줄어 깎인 것처럼 보였음).
    * 날아가는 +XP·빛 고리·반짝임은 넣지 않는다. 줄이기 설정이면 바로 새 값.
    */
+  const reducedMotionMq = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   let expBarLevel = null;
   let expBarBusyUntil = 0;
   function syncExpBar() {
@@ -1868,7 +1873,7 @@ function initTycoonV2() {
     const pct = `${Math.min(100, Math.round(state.exp / expForLevel(state.level) * 100))}%`;
     const leveled = expBarLevel !== null && state.level > expBarLevel;
     expBarLevel = state.level;
-    const calm = document.documentElement.classList.contains("tv2-reduce-fx") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const calm = document.documentElement.classList.contains("tv2-reduce-fx") || reducedMotionMq?.matches;
     if (leveled && !calm) {
       expBarBusyUntil = performance.now() + 620;
       bar.style.width = "100%";
@@ -1937,7 +1942,7 @@ function initTycoonV2() {
       readNum.textContent = signedG(h.net);
       readNum.classList.toggle("is-loss", h.net < 0);
       const prev = hist[i - 1];
-      readSub.textContent = `${h.d}일차 · ${prev ? `전날보다 ${signedG(h.net - prev.net)} · ` : ""}손님 ${h.g}명`;
+      readSub.textContent = `${h.d}일차 · ${prev ? `전날보다 ${signedG(h.net - prev.net)} · ` : ""}손님 ${(h.g ?? 0).toLocaleString("ko-KR")}명`;
     };
     const pin = (i) => { pinned = Math.max(0, Math.min(hist.length - 1, i)); histPickDay = hist[pinned].d; show(pinned); };
     const idxAt = (x) => {
@@ -3179,7 +3184,8 @@ function initTycoonV2() {
       mk("strong", null, "건의함"),
       mk("small", null, "버그나 바라는 기능이 있으면 편하게 남겨 주세요."),
     );
-    const fbOpenBtn = mkBtn("건의 보내기", "is-mint", () => {
+    // 설정에서는 스위치 목록보다 앞서지 않게 보조 버튼으로 (12-08 디자인 점검: 설정에 검은 버튼이 3개였음)
+    const fbOpenBtn = mkBtn("건의 보내기", backTab === "settings" ? "" : "is-mint", () => {
       feedbackUi.backTab = backTab;
       feedbackUi.error = "";
       feedbackUi.done = false;
@@ -4982,7 +4988,7 @@ function initTycoonV2() {
       setIconLabel(title, "gear", "게임 설정", 1);
       const closeBtn = document.createElement("button");
       closeBtn.type = "button";
-      closeBtn.className = "tv2-btn";
+      closeBtn.className = "tv2-btn is-danger";
       closeBtn.textContent = "자발적 폐업";
       closeBtn.addEventListener("click", () => {
         showNotice("현재 매장을 폐업할까요?", ["골드·시설·직원을 초기화하고 업적과 특성을 이어 새 매장을 열어요."], [
@@ -4996,7 +5002,7 @@ function initTycoonV2() {
       });
       const resetBtn = document.createElement("button");
       resetBtn.type = "button";
-      resetBtn.className = "tv2-btn";
+      resetBtn.className = "tv2-btn is-danger";
       setIconLabel(resetBtn, "trash", "저장 데이터 완전 초기화");
       resetBtn.addEventListener("click", () => {
         showNotice("저장 데이터를 모두 초기화할까요?", ["지금 매장과 업적·특성이 전부 지워지고, 되돌릴 수 없어요. 베타 초대제 기간에는 초대 인증도 같이 풀려요."], [
@@ -5030,7 +5036,6 @@ function initTycoonV2() {
       const foot = document.createElement("footer");
       foot.className = "tv2-settings-foot";
       foot.append(licLink);
-      const feedbackTitle = mk("h3", "tv2-section-title", "건의함");
       const feedbackCard = buildFeedbackEntryCard("settings");
       const patchBtn = mkBtn("패치노트 보기", "", () => {
         closeSheet();
@@ -5130,8 +5135,8 @@ function initTycoonV2() {
       });
       const setList = mk("div", "tv2-set-list");
       setList.append(sfxRow, bgmRow, fxRow, relaxRow);
-      body.append(setList, feedbackTitle, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, patchBtn,
-        mk("h3", "tv2-section-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
+      body.append(setList, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, patchBtn,
+        mk("h3", "tv2-section-title tv2-danger-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);
     // 보는 화면(탭·필터)이 바뀌었을 때만 내용이 살짝 올라오며 바뀐다. 구매 등으로 같은 화면을 다시 그릴 때는 그대로 둔다
@@ -5227,7 +5232,7 @@ function initTycoonV2() {
         if (remain.isConnected) remain.textContent = `${formatRemain(left)} 남음`;
       }, 1000);
     } else {
-      box.append(mkBtn(linkUi.busy === "create" ? "코드 만드는 중…" : "이 가게를 다른 기기에서 열기 (코드 받기)", "is-mint", async () => {
+      box.append(mkBtn(linkUi.busy === "create" ? "코드 만드는 중…" : "이 가게를 다른 기기에서 열기 (코드 받기)", "", async () => {
         linkUi.busy = "create"; linkUi.msg = ""; rerender();
         // 코드가 가리킬 서버 저장을 지금 상태로 맞춘다
         persistLocalSave(state);
@@ -5682,11 +5687,14 @@ function initTycoonV2() {
       const bar = mk("i", r.net < 0 ? "is-loss" : "");
       bar.style.height = `${Math.max(4, Math.round((r.rev / maxRev) * 100))}%`;
       well.append(bar);
-      col.title = `${r.day}일차 · 매출 ${fmtG(r.rev)} · 순이익 ${signedG(r.net)} · 손님 ${r.guests}명${r.sat === null ? "" : ` · 만족도 ${Math.round(r.sat)}%`}`;
+      col.title = `${r.day}일차 · 매출 ${fmtG(r.rev)} · 순이익 ${signedG(r.net)} · 손님 ${(r.guests ?? 0).toLocaleString("ko-KR")}명${r.sat === null ? "" : ` · 만족도 ${Math.round(r.sat)}%`}`;
       col.append(well, mk("small", null, `${r.day}일`));
       chart.append(col);
     }
-    body.append(chart);
+    // 범례는 이 매출 차트 바로 밑에 (아래 「최근 N일 순이익」 차트의 범례처럼 보이던 것 · 12-08 디자인 점검)
+    const legend = mk("div", "tv2-trend-legend");
+    legend.append(mk("span", "is-rev", "하루 매출"), mk("span", "is-loss", "적자"));
+    body.append(chart, legend);
     const tot = t.totals;
     const delta = t.periodDelta;
     const deltaText = (v, fmt) => (v === null || v === undefined ? "" : ` (${v >= 0 ? "+" : "−"}${fmt(Math.abs(v))})`);
@@ -5694,13 +5702,11 @@ function initTycoonV2() {
     row.append(
       whyChip(`매출 ${fmtG(tot.rev)}${delta ? deltaText(delta.rev, fmtG) : ""}`, delta && delta.rev < 0 ? "is-down" : "is-key"),
       whyChip(`순이익 ${signedG(tot.net)}`, tot.net < 0 ? "is-down" : "is-up"),
-      whyChip(`손님 ${tot.guests}명${delta ? deltaText(delta.guests, (v) => `${v}명`) : ""}`, ""),
+      whyChip(`손님 ${(tot.guests ?? 0).toLocaleString("ko-KR")}명${delta ? deltaText(delta.guests, (v) => `${v.toLocaleString("ko-KR")}명`) : ""}`, ""),
     );
     if (tot.sat !== null) row.append(whyChip(`평균 만족도 ${Math.round(tot.sat)}%`, ""));
-    const legend = mk("div", "tv2-trend-legend");
-    legend.append(mk("span", "is-rev", "하루 매출"), mk("span", "is-loss", "적자"));
     if (delta) legend.append(mk("span", null, `( ) 전 ${t.days}일 대비`));
-    body.append(row, legend);
+    body.append(row);
   }
 
   /** 경영 탭: 길 건너 경쟁 PC방 현황 */
@@ -7938,7 +7944,7 @@ function initTycoonV2() {
         r.setAttribute("width", "6");
         r.setAttribute("y", String(v > 0 ? 9 - h : 10));
         r.setAttribute("height", String(h));
-        r.setAttribute("fill", v > 0 ? (i === hist.length - 1 ? "#3F7D66" : "#86C7AE") : (i === hist.length - 1 ? "#B5545C" : "#EE9BB5"));
+        r.setAttribute("fill", v > 0 ? (i === hist.length - 1 ? "#23211f" : "#bdb7af") : (i === hist.length - 1 ? "#B5545C" : "#e2b9bc")); // 흑자는 뉴트럴, 적자만 색 (12-08 디자인 점검)
         spark.append(r);
       });
       const axis = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -8118,7 +8124,7 @@ function initTycoonV2() {
     if (ADS_ENABLED && adLedgerRow.childElementCount) balance.append(adLedgerRow);
     box.append(balance);
 
-    document.getElementById("tv2-ledger-next").textContent = sum.closure ? "정산 확정 (폐업)" : "정산 확정 · 다음 날 준비 시작";
+    document.getElementById("tv2-ledger-next").textContent = sum.closure ? "정산 확정 (폐업)" : "정산 확정";
   }
 
   function showLedgerModal() {

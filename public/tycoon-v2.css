@@ -385,9 +385,11 @@ body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-even
   transform: none;
   /* 긴 안내도 폰 화면 밖으로 나가지 않게 줄바꿈 */
   white-space: normal;
-  max-width: min(560px, calc(100vw - 24px));
-  text-align: center;
+  max-width: min(560px, calc(100vw - 32px));
+  /* 여러 줄이 되면 가운데 정렬이 「사장님 / 프로필에서」처럼 들쭉날쭉해 보여 왼쪽 정렬 + 줄 길이 고르게 (12-08 디자인 점검) */
+  text-align: left;
   word-break: keep-all;
+  text-wrap: pretty;
   border-radius: 16px;
   background: rgba(35, 33, 31, 0.92);
   border: 1px solid rgba(255, 253, 249, 0.14);
@@ -806,11 +808,13 @@ html.tv2-reduce-fx .tv2-exp-bar > i { transition: none; }
 .tv2-coach-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .tv2-coach-actions .tv2-btn { min-height: 36px; padding: 0 14px; }
 /* 첫 영업 전 「영업 시작」 강조: 차콜 버튼 둘레로 은은한 링 (transform 은 쓰지 않음) */
-.tv2-open-btn.is-nudge { animation: tv2-nudge 1.6s ease-in-out infinite; }
-@keyframes tv2-nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(35, 33, 31, 0.28); } 50% { box-shadow: 0 0 0 7px rgba(35, 33, 31, 0); } }
+/* 차분한 UI 원칙(12-08 점검): 계속 맥박 치지 않고, 가리킬 때 한 번 퍼진 뒤 얇은 링으로 남는다 */
+.tv2-open-btn.is-nudge { box-shadow: 0 0 0 3px rgba(35, 33, 31, 0.2); animation: tv2-nudge 1.2s ease-out 1; }
+@keyframes tv2-nudge { 0% { box-shadow: 0 0 0 0 rgba(35, 33, 31, 0.3); } 55% { box-shadow: 0 0 0 8px rgba(35, 33, 31, 0); } 100% { box-shadow: 0 0 0 3px rgba(35, 33, 31, 0.2); } }
+html.tv2-reduce-fx :is(.tv2-open-btn, .tv2-btn, .tv2-tab, .tv3-bubble).is-nudge { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tv2-open-btn.is-nudge { animation: none; box-shadow: 0 0 0 3px rgba(35, 33, 31, 0.2); } }
 /* 첫날 안내가 가리키는 곳: 같은 차콜 링 (배지는 위치를 transform 으로 잡으므로 box-shadow 만 쓴다) */
-:is(.tv2-btn, .tv2-tab, .tv3-bubble).is-nudge { animation: tv2-nudge 1.6s ease-in-out infinite; }
+:is(.tv2-btn, .tv2-tab, .tv3-bubble).is-nudge { box-shadow: 0 0 0 3px rgba(35, 33, 31, 0.2); animation: tv2-nudge 1.2s ease-out 1; }
 .tv3-bubble.is-nudge { border-color: var(--hud-active-bg); }
 @media (prefers-reduced-motion: reduce) { :is(.tv2-btn, .tv2-tab, .tv3-bubble).is-nudge { animation: none; box-shadow: 0 0 0 3px rgba(35, 33, 31, 0.2); } }
 
@@ -1047,6 +1051,8 @@ html.tv2-reduce-fx .tv2-dock-pill { transition: none; }
 /* 바닥·벽지 상점 */
 .tv2-interior-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .tv2-interior-chips .tv2-btn { width: auto; padding: 6px 10px; font-size: 12px; }
+.tv2-interior-chips:not(.tv2-subtabs) .tv2-btn.is-mint,
+.tv2-interior-chips:not(.tv2-subtabs) .tv2-btn.is-mint:hover:not(:disabled) { background: #fffdf9; border-color: #23211f; color: #23211f; } /* 고른 필터 칩 = 흰 바탕 + 차콜 테두리 */
 .tv2-interior-note { margin: 8px 0 4px; font-size: 12px; color: var(--hud-muted, #6f6a64); }
 .tv2-swatch { height: 38px; border-radius: 10px; border: 1px solid var(--hud-border); }
 .tv2-interior-card.is-current { border-color: #23211f; }
@@ -1577,6 +1583,10 @@ html.tv2-reduce-fx .tv2-otp-cell.is-pop { animation: none; }
   box-shadow: 0 -10px 18px 6px var(--hud-surface-solid);
 }
 #tv2-ledger-next { flex: 1; }
+/* 정산서 아래 버튼 줄 (12-08 디자인 점검): 「나중에」는 테두리 버튼으로 한 단계 낮추고, 줄이 모달 아래 여백까지 덮어 뒤 글이 비치지 않게 */
+.tv2-ledger-actions { bottom: -20px; margin-bottom: -20px; padding: 10px 0 20px; border-top: 1px solid var(--hud-border); box-shadow: none; background: #fffdf9; }
+#tv2-ledger-close.tv2-cta,
+#tv2-ledger-close.tv2-cta:hover:not(:disabled) { background: transparent; border-color: var(--hud-border-strong); color: var(--ink-primary); font-weight: 500; }
 .tv2-ob-modal { width: min(680px, 100%); }
 .tv2-beta-reset-banner {
   display: flex;
@@ -1838,13 +1848,12 @@ html.tv2-reduce-fx .tv2-otp-cell.is-pop { animation: none; }
   border-radius: var(--radius-card);
   background: var(--bg-canvas);
 }
-.tv2-pl-col.is-inc { background: var(--pastel-mint); border-color: rgba(47, 111, 89, 0.16); }
-.tv2-pl-col.is-exp { background: var(--pastel-peach); border-color: rgba(180, 75, 82, 0.16); }
+/* 수입·지출 칸은 같은 뉴트럴 바탕 (12-08 디자인 점검: 민트·복숭아 칸 + 빨간 막대가 뉴트럴 95% 규칙을 넘었음). 색은 순이익 부호에만 */
 .tv2-pl-col h3 { margin: 0 0 2px; font-size: 13px; }
 .tv2-pl-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; align-items: center; }
 .tv2-pl-row b { font-size: 12px; }
-.tv2-pl-row i { grid-column: 1 / -1; display: block; height: 4px; border-radius: var(--radius-pill); background: var(--hud-good); opacity: 0.65; }
-.tv2-pl-col.is-exp .tv2-pl-row i { background: var(--hud-bad); }
+.tv2-pl-row i { grid-column: 1 / -1; display: block; height: 4px; border-radius: var(--radius-pill); background: var(--ink-primary); opacity: 0.6; }
+.tv2-pl-col.is-exp .tv2-pl-row i { background: rgba(35, 33, 31, 0.35); }
 .tv2-pl-row.is-zero { opacity: 0.4; }
 .tv2-pl-sum { border-top: 1px solid var(--hud-border); padding-top: 6px; display: flex; justify-content: space-between; font-size: 13px; }
 .tv2-pl-subhead { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--hud-border); font-size: 11px; color: var(--ink-muted); font-weight: 600; }
@@ -1869,8 +1878,6 @@ html.tv2-reduce-fx .tv2-otp-cell.is-pop { animation: none; }
 .tv2-receipt-totals { display: grid; gap: 4px; }
 .tv2-receipt-line { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .tv2-receipt-line span { color: var(--ink-muted); }
-.tv2-receipt-line.is-inc b { color: var(--hud-good); }
-.tv2-receipt-line.is-exp b { color: var(--hud-bad); }
 .tv2-receipt-toggle {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   width: 100%; min-height: 34px; margin-top: 10px; padding: 6px 0;
@@ -1897,7 +1904,6 @@ html.tv2-reduce-fx .tv2-receipt-fold, html.tv2-reduce-fx .tv2-receipt-toggle::af
   background: var(--bg-canvas);
 }
 .tv2-pl-net strong { font-size: 18px; color: var(--hud-good); }
-.tv2-pl-net.is-loss { background: var(--hud-bad-soft); border-color: rgba(180, 75, 82, 0.2); }
 .tv2-pl-net.is-loss strong { color: var(--hud-bad); }
 .tv2-pl-net small { font-size: 11px; color: var(--ink-muted); }
 .tv2-spark {
@@ -1982,10 +1988,12 @@ html.tv2-reduce-fx .tv2-slide-fill, html.tv2-reduce-fx .tv2-slide-label, html.tv
   transition: background-color 140ms ease, color 140ms ease;
 }
 .tv2-chip:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--hud-subtle-hover); color: var(--ink-primary); }
+/* 고른 필터 칩: 흰 바탕 + 차콜 테두리 (12-08 디자인 점검: 검은 칩이 실행 버튼·탭만큼 강해 보였음. 위계 = 세그먼트 > 실행 버튼 > 필터 칩) */
 .tv2-chip[aria-pressed="true"] {
-  background: var(--hud-active-bg);
-  border-color: var(--hud-active-bg);
-  color: var(--hud-active-ink);
+  background: #fffdf9;
+  border-color: #23211f;
+  color: #23211f;
+  font-weight: 600;
 }
 .tv2-chip:disabled { opacity: 0.4; cursor: not-allowed; }
 .tv2-progress {
@@ -2038,7 +2046,7 @@ html.tv2-reduce-fx .tv2-slide-fill, html.tv2-reduce-fx .tv2-slide-label, html.tv
 .tv2-history.tv2-hchart { display: grid; gap: 6px; height: auto; padding: 10px 12px; }
 .tv2-history.tv2-hchart:empty { min-height: 40px; }
 .tv2-hchart-read { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.tv2-hchart-read strong { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--hud-good); }
+.tv2-hchart-read strong { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--ink-primary); }
 .tv2-hchart-read strong.is-loss { color: var(--hud-bad); }
 .tv2-hchart-read small { font-size: 12px; color: var(--ink-muted); }
 .tv2-hchart-plot {
@@ -3386,6 +3394,8 @@ html.tv2-reduce-fx #tv2-level.is-levelup { animation: none; }
   background: #fffdf9; color: #23211f;
   box-shadow: 0 1px 3px rgba(35, 33, 31, 0.16), 0 0 0 1px rgba(35, 33, 31, 0.04);
 }
+/* 화면 안내 중에는 첫날 안내 카드·오늘의 미션을 숨기고, 마지막 「오늘 할 일」 단계에서만 보인다 (12-08 디자인 점검) */
+html.tv2-touring:not(.tv2-touring-tasks) :is(.tv2-guide, #tv2-quests) { visibility: hidden; }
 /* 작은 탭 알약 (Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039)
    누른 탭으로 흰 알약이 0.28초 한 번 미끄러진다. 알약이 있으면 칩 자체 배경은 비운다 */
 .tv2-subtab-pill {
@@ -3783,6 +3793,9 @@ html.tv2-reduce-fx .tv2-subtab-pill { transition: none; }
 .tv2-vol-row { display: grid; grid-template-columns: 4.5em 1fr 3em; align-items: center; gap: 8px; font-size: 13px; }
 .tv2-vol-row input[type="range"] { width: 100%; accent-color: #23211f; min-height: 28px; }
 .tv2-vol-row b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* 설정 맨 아래 되돌릴 수 없는 버튼: 다른 버튼과 구분되게 빨간 글자만, 위 간격을 띄운다 (12-08 디자인 점검) */
+.tv2-danger-title { margin-top: 12px; }
+.tv2-btn.is-danger, .tv2-btn.is-danger:hover:not(:disabled) { color: var(--hud-bad); }
 /* 펼쳐지는 설정 스위치 (Lucian UX/UI Prompt #023 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#023)
    켜면 아래 세부 옵션이 0.25초 한 번 펼쳐지고, 꺼진 줄의 아이콘은 회색. 스위치 손잡이는 0.2초 한 번 옮겨 간다 */
 .tv2-set-list { display: grid; flex-shrink: 0; border-radius: var(--radius-card, 14px); background: var(--hud-surface-solid, #fff); border: 1px solid var(--hud-border, rgba(35, 33, 31, 0.12)); }

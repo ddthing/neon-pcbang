@@ -731,3 +731,22 @@ test("hardening 2: device-link guessing hits a global ceiling even when every gu
   assert.ok(blockedAt >= LINK_CFG.globalMaxFails - 1 && blockedAt <= LINK_CFG.globalMaxFails + 1, `blocked at ${blockedAt}`);
   sqlite.close();
 });
+
+test("hardening 12-08: wrong link codes from one network block that network, not everyone", async () => {
+  const { sqlite, db } = makeSqliteDb();
+  applyMigrations(sqlite);
+  const guess = (i, ip) => postTycoon(db, { member: randomUUID(), action: "link-use", code: "ABCDEF".replace("A", "23456789"[i % 8]) }, { now: 9000 + i, ip });
+  // 같은 /24 안에서 주소를 바꿔 가며 틀리면 망 상한에서 막힌다
+  let blockedAt = -1;
+  for (let i = 0; i < LINK_CFG.netMaxFails + 5; i++) {
+    const r = await guess(i, `203.0.113.${i + 1}`);
+    if (r.body.error === "blocked") { blockedAt = i; break; }
+  }
+  assert.equal(blockedAt, LINK_CFG.netMaxFails, `network blocked at ${blockedAt}`);
+  // 다른 망의 사람은 그대로 코드를 넣을 수 있다 (막힘이 아니라 「코드가 틀림」)
+  const other = await guess(99, "198.51.100.7");
+  assert.notEqual(other.body.error, "blocked");
+  // 전체 상한은 몇 사람이 일부러 틀려서 모두를 막기 어렵게 충분히 높다
+  assert.ok(LINK_CFG.globalMaxFails >= 1000 && LINK_CFG.netMaxFails > LINK_CFG.maxFails);
+  sqlite.close();
+});
