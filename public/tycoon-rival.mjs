@@ -373,14 +373,14 @@ export function rivalNewsText(ev) {
   switch (ev.kind) {
     case "announce": {
       const st = RIVAL_STYLES[ev.style];
-      return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤 오픈! ${st ? `${st.name} 가게라는 소문이에요. ${st.desc}. ` : ""}이제 평점, 요금, PC 사양에 따라 손님을 나눠 가져요. 점유율은 경영 탭에서 볼 수 있어요.`;
+      return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤에 문을 연대요. ${st ? `${st.name} 가게라는 소문이에요. ${st.desc}. ` : ""}이제부터는 평점, 요금, PC 사양을 보고 손님이 갈라져요. 점유율은 경영 탭에서 볼 수 있어요.`;
     }
-    case "tourney": return `'${n}'이(가) ${RIVAL.tourney.days}일간 유행 게임 대회를 열어요. 손님이 크게 쏠리니, 같은 날 우리도 요금제 탭에서 대회 이벤트를 열어 맞불을 놓아 보세요.`;
-    case "mishap": return `'${n}' 소식: ${ev.note || "사고가 났어요"}. ${RIVAL.mishap.days}일 동안 손님이 우리 쪽으로 넘어와요. 우위를 쌓을 기회예요!`;
-    case "open": return `'${n}' 오픈! ${RIVAL.openingPromo.days}일간 개업 할인(요금 ×${RIVAL.openingPromo.price})으로 손님을 끌어가요. 점유율 ${Math.round(RIVAL.winShare * 100)}% 이상이면 하루에 우위가 1씩 쌓이고(근소한 우세는 조금씩), ${RIVAL.winDays}이 차면 이길 수 있어요.`;
-    case "upgrade": return `'${n}'이(가) PC를 Lv.${ev.tier}로 교체했어요. 우리 사양이 밀리면 손님이 넘어갑니다.`;
-    case "event": return `'${n}'이(가) ${RIVAL.eventPromo.days}일간 경품 이벤트를 열어요. 그동안 손님이 조금 쏠립니다.`;
-    case "closed": return `'${n}'이(가) 버티지 못하고 폐업했어요! 골목 독점으로 손님이 늘고, 인기도 +${RIVAL.reward.hearts} · +${RIVAL.reward.gold}G${ev.firstWin ? " · 특성 포인트 +1" : ""}. 다만 ${RIVAL.nextRivalAfterDays}일쯤 뒤 더 큰 체인점이 들어온다는 소문이…`;
+    case "tourney": return `'${n}'에서 ${RIVAL.tourney.days}일 동안 유행 게임 대회를 열어요. 손님이 그쪽으로 확 쏠릴 거예요. 같은 날 요금제 탭에서 우리도 대회 이벤트를 열면 맞불을 놓을 수 있어요.`;
+    case "mishap": return `'${n}' 소식: ${ev.note || "사고가 났어요"}. ${RIVAL.mishap.days}일 동안은 손님이 우리 쪽으로 넘어와요. 우위를 쌓아 둘 때예요.`;
+    case "open": return `'${n}'이(가) 문을 열었어요. ${RIVAL.openingPromo.days}일 동안 개업 할인(요금 ×${RIVAL.openingPromo.price})으로 손님을 끌어가요. 점유율이 ${Math.round(RIVAL.winShare * 100)}%를 넘는 날마다 우위가 1씩 쌓이고, 살짝 앞선 날은 조금씩 쌓여요. ${RIVAL.winDays}이 차면 이겨요.`;
+    case "upgrade": return `'${n}'이(가) PC를 Lv.${ev.tier}로 바꿨어요. 우리 사양이 밀리면 손님을 뺏겨요.`;
+    case "event": return `'${n}'에서 ${RIVAL.eventPromo.days}일 동안 경품 이벤트를 해요. 그동안은 손님이 좀 빠질 거예요.`;
+    case "closed": return `'${n}'이(가) 결국 문을 닫았어요! 이제 골목 손님은 우리 차지예요. 인기도 +${RIVAL.reward.hearts} · +${RIVAL.reward.gold}G${ev.firstWin ? " · 특성 포인트 +1" : ""}. 근데 ${RIVAL.nextRivalAfterDays}일쯤 뒤에 더 큰 체인점이 들어온다는 소문이…`;
     default: return `'${n}' 소식이 있어요.`;
   }
 }

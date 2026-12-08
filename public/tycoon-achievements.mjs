@@ -356,7 +356,7 @@ export const ACHIEVEMENTS = [
   // 히든
   { id: "H-01", cat: "hidden", title: "토끼가 사장", desc: "기본 토끼 사장님 모습으로 30일 영업", hint: "사장님의 모습을 바꾸지 않고 오래 버텨 보세요", goal: 30,
     progress: (s) => s.meta.stats.catDays, reward: { type: "regular", id: "town:mochi" } },
-  { id: "H-02", cat: "hidden", title: "벼랑 끝", desc: "잔고 −400G 이하에서 폐업 없이 0G 이상 회복", hint: "가장 깊은 적자에서 살아 돌아오기", goal: 1,
+  { id: "H-02", cat: "hidden", title: "벼랑 끝", desc: "잔고 −400G 이하에서 폐업 없이 0G 이상 회복", hint: "바닥까지 떨어져 봐야 보이는 것도 있어요", goal: 1,
     dayCheck: (s) => (s.econ?.lowestGold ?? 0) <= -400 && s.gold >= 0, reward: { type: "perkUnlock", id: "grit" } },
   { id: "H-03", cat: "hidden", title: "수다왕", desc: "주민 한 명과 친밀도 5 달성", hint: "매일 손님과 이야기를 나눠 보세요", goal: 5,
     progress: maxFriend, reward: { type: "bestFriendRegular", also: { type: "title", id: "수다왕" } }, retro: true },
@@ -394,7 +394,7 @@ export function rewardLabel(reward) {
       case "perkUnlock": return `특성 '${PERKS.find((p) => p.id === r.id)?.name || r.id}' 해금`;
       case "furniture": return `가구 해금: ${FURNITURE_REWARD_NAMES[r.id] || r.id}`;
       case "regular": return `단골 해금: ${TOWN_CHARACTERS.find((t) => t.id === r.id)?.name || r.id}`;
-      case "bestFriendRegular": return "가장 친한 주민이 단골이 됨";
+      case "bestFriendRegular": return "가장 친한 주민이 단골로";
       case "buff": return r.label || "영구 버프";
       case "recipe": return "비밀 레시피 해금";
       case "cosmetic": return `코스메틱 '${COSMETIC_REWARD_NAMES[r.id] || r.id}'`;
@@ -596,7 +596,7 @@ export function evaluateShopRank(state) {
     state.events.push({
       id: "ev-shoprank-" + next.id, kind: "achv", icon: "crown",
       x: 400, y: 150, sound: "level",
-      text: SHOP_RANKS[idx + 2] ? `가게 등급 승급: ${next.name} · 다음 「${SHOP_RANKS[idx + 2].name}」 조건은 경영 탭에서` : `가게 등급 승급: ${next.name} · 최고 등급이에요!`,
+      text: SHOP_RANKS[idx + 2] ? `「${next.name}」로 올라섰어요! 다음 「${SHOP_RANKS[idx + 2].name}」 조건은 경영 탭에서 볼 수 있어요` : `「${next.name}」로 올라섰어요! 이제 최고 등급이에요`,
     });
   }
   return promoted;

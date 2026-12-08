@@ -47,7 +47,7 @@ export const VISITORS = [
   { id: "visitor:streamer", tier: 3, name: "라온", role: "중견 스트리머", kind: "중견 스트리머", persona: "pro_gamer", avatar: "364d34", heartsMult: 1, decorGoal: 250,
     lines: ["오늘 방송은 여기서 켭니다!", "채팅창이 여기 어디냐고 난리예요"] },
   { id: "visitor:star", tier: 4, name: "하늘", role: "대형 스트리머", kind: "방송 촬영·대형 스트리머", persona: "pro_gamer", avatar: "a126d2", heartsMult: 2, decorGoal: 400,
-    lines: ["전국구 PC방은 역시 다르네요!", "오늘 촬영분 조회수 기대해도 되겠어요"] },
+    lines: ["전국구 PC방은 역시 다르네요!", "오늘 촬영분 조회수 좀 나오겠는데요"] },
 ];
 
 export function visitorDef(id) {
@@ -76,7 +76,7 @@ export function anniversaryDef(key) {
 export const ANNIV_FURNITURE = ANNIVERSARIES.map((a, i) => ({
   id: a.frame, name: `기념 액자 · ${a.engrave}`, category: "prop", cost: 0, decor: OCCASIONS.frameDecor, w: 1, h: 1,
   reward: true, limit: 1, anniv: a.key, variant: i,
-  stats: [`데코 +${OCCASIONS.frameDecor}`, "기념 한정"], desc: `${a.title}에 받은 기념 액자. 하나뿐인 한정 가구`,
+  stats: [`데코 +${OCCASIONS.frameDecor}`, "기념 한정"], desc: `${a.title}에 받은 기념 액자. 세상에 딱 하나뿐이에요`,
 }));
 
 export function freshOccasions(day = 1) {
@@ -221,7 +221,7 @@ export function chooseAnnivSale(state, on) {
   return { ok: true, sale: a.sale };
 }
 
-const GUESTBOOK = ["사장님, 축하해요! 앞으로도 매일 올게요", "여기가 우리 동네 자랑이에요", "처음 왔던 날이 아직도 생각나요", "오래오래 영업해 주세요!", "다음 기념일에도 꼭 올게요"];
+const GUESTBOOK = ["사장님, 축하해요! 앞으로도 매일 올게요", "여기 우리 동네 자랑인 거 알죠?", "처음 왔던 날이 아직도 생각나요", "오래오래 영업해 주세요!", "다음 기념일에도 꼭 올게요"];
 
 /**
  * 하루 넘김 (엔진 completeDay 가 날짜를 올린 직후 호출).

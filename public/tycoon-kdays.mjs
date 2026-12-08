@@ -16,7 +16,7 @@ export const KDAYS = {
     recipeId: "dongji_patjuk", price: 56,
     wardPerBowl: 0.02, // 팥죽 1그릇마다 그날 PC 고장 확률 -2%
     wardMax: 0.2, //      하루 최대 -20% (10그릇)
-    desc: "팥죽을 팔 때마다 그날 PC 고장이 조금 줄어요. 안 팔아도 손해는 없어요.",
+    desc: "팥죽이 한 그릇 나갈 때마다 그날 PC 고장이 조금씩 줄어요.",
   },
 };
 
@@ -29,7 +29,7 @@ export const SEOL = {
   sebaePerStaff: 100, // 세뱃돈: 고용 중인 알바 1명당
   deokdamHearts: 30, // 단골 덕담
   part: "cp_seol_hanbok",
-  desc: "연휴엔 손님이 조금 더 오고, 설 당일엔 가족끼리 와요. 세뱃돈은 안 줘도 괜찮아요.",
+  desc: "연휴엔 손님이 좀 더 오고, 설 당일엔 가족끼리 놀러 와요.",
 };
 
 /** 정월대보름 수치 (사용자 확정 2026-12-07). 음력 1/15 = 설 14일 뒤 하루 */
@@ -38,7 +38,7 @@ export const BOREUM = {
   recipeId: "boreum_ogokbap", price: 58,
   crackHearts: 30, // 부럼 깨기 (그날 1번)
   crackWard: 0.1, //  부럼을 깨면 그날(실제 하루) PC 고장 확률 -10%
-  desc: "부럼을 깨면 오늘 PC 고장이 조금 줄어요. 안 깨도 손해는 없어요.",
+  desc: "부럼을 깨면 오늘 하루 PC 고장이 조금 줄어요.",
 };
 
 /** 국경일 (기념·장식만 — 할인·매출·유입 효과 없음). 현충일 같은 추모일은 넣지 않는다 */

@@ -308,7 +308,7 @@ export function foundTeam(state, rng = Math.random, color = null) {
   e.foundedDay = state.day || 1;
   e.name = pick(TEAM_NAMES, rng);
   delete e.baseName;
-  pushEvent(state, `e스포츠 팀 「${e.name}」 창단! 선수 ${ESPORTS.roster}명을 모으면 리그에 나가요`, "level");
+  pushEvent(state, `e스포츠 팀 「${e.name}」 창단! 선수 ${ESPORTS.roster}명이 모이면 리그에 나갈 수 있어요`, "level");
   return { ok: true };
 }
 
@@ -510,14 +510,14 @@ function playMatch(state, rng) {
   e.history.push(rec);
   e.history = e.history.slice(-8);
   e.lastMatchDay = state.day;
-  pushEvent(state, power <= 0 ? `리그 경기 부전패 (선수 ${e.players.length}/${ESPORTS.roster}명)` : win ? `리그 승리! ${oppLine}에 ${w}:${l} · 상금 +${prize}G · 회식을 쏠 수 있어요` : `리그 패배… ${oppLine}에 ${w}:${l}`, win ? "level" : "info");
+  pushEvent(state, power <= 0 ? `선수가 모자라 부전패했어요 (${e.players.length}/${ESPORTS.roster}명)` : win ? `리그 승리! ${oppLine}에 ${w}:${l} · 상금 +${prize}G · 회식을 쏠 수 있어요` : `리그 패배… ${oppLine}에 ${w}:${l}`, win ? "level" : "info");
   // 시즌 마감: 3승 이상 승격, 1승 이하 강등, 프로 리그 3승 이상은 우승 배너
   if (e.season.played >= ESPORTS.season) {
     const wins = e.season.wins;
     let note = `시즌 ${e.season.no} 종료 (${wins}승 ${ESPORTS.season - wins}패)`;
-    if (e.tier === ESPORTS.tiers.length - 1 && wins >= 3) { e.banners += 1; note += " · 프로 리그 우승! 배너 획득"; }
-    if (wins >= 3 && e.tier < ESPORTS.tiers.length - 1) { e.tier += 1; note += ` · ${ESPORTS.tiers[e.tier].name} 승격`; }
-    else if (wins <= 1 && e.tier > 0) { e.tier -= 1; note += ` · ${ESPORTS.tiers[e.tier].name} 강등`; }
+    if (e.tier === ESPORTS.tiers.length - 1 && wins >= 3) { e.banners += 1; note += " · 프로 리그 우승! 우승 배너를 받았어요"; }
+    if (wins >= 3 && e.tier < ESPORTS.tiers.length - 1) { e.tier += 1; note += ` · ${ESPORTS.tiers[e.tier].name}로 올라가요`; }
+    else if (wins <= 1 && e.tier > 0) { e.tier -= 1; note += ` · ${ESPORTS.tiers[e.tier].name}로 내려가요`; }
     rec.seasonEnd = note;
     e.season = { no: e.season.no + 1, played: 0, wins: 0 };
     pushEvent(state, note, "level");
@@ -548,7 +548,7 @@ export function closeEsportsDay(state, rng = Math.random) {
     const t = newPlayer(state, "talent", rng, town ? { name: town.name, avatar: town.avatar } : {});
     if (!e.players.some((p) => p.name === t.name) && !e.talents.some((x) => x.name === t.name)) {
       e.talents.push({ ...t, until: state.day + ESPORTS.talentDays });
-      pushEvent(state, `단골 ${t.name} 손님에게 숨은 재능이! e스포츠 팀에 데려올 수 있어요 (${ESPORTS.talentDays}일)`, "info");
+      pushEvent(state, `단골 ${t.name} 손님, 게임 실력이 예사롭지 않아요. ${ESPORTS.talentDays}일 안에 팀으로 데려올 수 있어요`, "info");
     }
   }
   if (isLeagueDay(state)) {
@@ -614,7 +614,7 @@ function ageSeason(state) {
       e.players.splice(e.players.indexOf(p), 1);
     }
   }
-  for (const p of retired) pushEvent(state, `${p.name} 선수(${p.age}세) 은퇴! 코치나 해설로 남길 수 있어요`, "level");
+  for (const p of retired) pushEvent(state, `${p.name} 선수(${p.age}세)가 은퇴해요. 코치나 해설로 남겨 둘 수 있어요`, "level");
   return retired;
 }
 
@@ -670,8 +670,8 @@ export function openStove(state, rng = Math.random) {
     offers.push({ id: p.id, fee: Math.round((base * mult) / 10) * 10, team: leagueTeamName(state, to.id), teamId: to.id });
   });
   e.stove = normStove({ season: e.season.no - 1, until: (state.day || 1) + TOURNAMENT_EVERY, resign, fa, camp: null, offers, retired });
-  for (const o of offers) pushEvent(state, `${o.team}에서 ${e.players.find((p) => p.id === o.id)?.name} 선수 이적 제안 (${o.fee}G)`, "info");
-  pushEvent(state, `스토브리그 시작! 다음 시즌 전까지 재계약·FA 영입·전지훈련을 정해요 (${TOURNAMENT_EVERY}일)`, "level");
+  for (const o of offers) pushEvent(state, `${o.team}에서 ${e.players.find((p) => p.id === o.id)?.name} 선수를 데려가고 싶대요 (이적료 ${o.fee}G)`, "info");
+  pushEvent(state, `스토브리그예요. ${TOURNAMENT_EVERY}일 안에 재계약, FA 영입, 전지훈련을 정해 두세요`, "level");
   return e.stove;
 }
 
@@ -701,7 +701,7 @@ export function resignPlayer(state, id) {
   p.salary = e.stove.resign[i].ask;
   p.signedSkill = p.skill;
   e.stove.resign.splice(i, 1);
-  pushEvent(state, `${p.name} 선수 재계약 (연봉 ${p.salary}G/일)`, "info");
+  pushEvent(state, `${p.name} 선수와 재계약했어요 (연봉 ${p.salary}G/일)`, "info");
   return { ok: true };
 }
 
@@ -771,7 +771,7 @@ export function runCamp(state, id) {
   if (c.potential) for (const p of e.players) p.potential = clamp(p.potential + c.potential, 1, 99);
   if (c.power) e.campBuff = { season: e.season.no, power: c.power };
   e.stove.camp = id;
-  pushEvent(state, `${c.name} 다녀왔어요!`, "level");
+  pushEvent(state, `${c.name} 잘 다녀왔어요`, "level");
   return { ok: true };
 }
 
@@ -799,7 +799,7 @@ export function acceptOffer(state, id) {
   releasePlayer(state, id);
   state.gold += o.fee;
   recordOutsideCash(state, "e스포츠 이적료", o.fee);
-  pushEvent(state, `${p.name} 선수 ${oppLabel(state, o)}(으)로 이적 · 이적료 +${o.fee}G`, "level");
+  pushEvent(state, `${p.name} 선수를 ${oppLabel(state, o)}에 보냈어요 · 이적료 +${o.fee}G`, "level");
   return { ok: true, fee: o.fee };
 }
 
