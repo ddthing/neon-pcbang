@@ -1140,6 +1140,7 @@ export const STREET = Object.freeze({
     { id: "apt1", kind: "bathhouse", x0: -27, x1: -9, z0: -43, z1: -33, face: "+z", h: 6, floors: 3, wall: "#F3E3EC" },
     { id: "apt2", kind: "villa", x0: -5, x1: 8.5, z0: -43, z1: -33, face: "+z", h: 6.6, floors: 3, wall: "#E4EAF6" },
     { id: "apt3", kind: "rooftop", x0: 12.5, x1: 25, z0: -43, z1: -33, face: "+z", h: 7.4, floors: 4, wall: "#EEF0DC" },
+    { id: "hanok2", kind: "hanok", x0: -43, x1: -32, z0: -41.5, z1: -34, face: "+z", h: 3.4, floors: 1, wall: "#F7F1E8" },
     { id: "apt4", kind: "villa", x0: -56, x1: -46, z0: 0, z1: 14, face: "+x", h: 7.6, floors: 4, wall: "#F6E6D6" },
     { id: "apt5", kind: "brick", x0: -57, x1: -46, z0: -24, z1: -4, face: "+x", h: 6.4, floors: 3, wall: "#E6DDF3" },
     // 길 건너 동네: 경쟁 PC방 양옆 주택 + 뒤쪽 주택가 (예전엔 빈 잔디밭이었다). 차도·경쟁점을 가리지 않게 낮게 짓는다
@@ -5388,7 +5389,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     for (const [x, z] of [[-26, 31.6], [-17, 31.6], [10, 31.6], [20, 31.6], ...FAR_TREES, [45, -16], [48.5, -6], [44.8, 4], [50, 12], [53, -24],
       [-50, -47], [-38, -46.5], [-28, -47], [-18, -48], [-7, -47], [3, -48], [13, -47], [23, -48],
       // 안길 마당 나무 (건물 사이 빈 마당 · 왼쪽 모퉁이)
-      [-7, -38.5], [10.5, -37], [-41, -38], [-35, -40], [-52, -30], [-51, -2], [-60, -14], [-60, 8]]) {
+      [-7, -38.5], [10.5, -37], [-45, -36], [-29.5, -40.5], [-52, -30], [-51, -2], [-60, -14], [-60, 8]]) {
       softShadow(b, x, z, 2.2, 2.2, y0 + 0.015);
       b.add("cyl", "plush", "#C2997A", x, y0 + 0.9, z, 0.24, 1.8, 0.24);
       b.add("bush", "plush", PALETTE.leafDeep, x, y0 + 2.2, z, 2.0, 1.68, 2.0, x);
