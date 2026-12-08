@@ -12,6 +12,7 @@
 // 유저 배틀은 다음 차수.
 import { isRankFloorOpen, isRankZoneBuilt, TOURNAMENT_EVERY } from "./tycoon-rank-floor.mjs";
 import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { checkName } from "./tycoon-names.mjs";
 
 export const ESPORTS = {
   foundCost: 1500,
@@ -103,19 +104,45 @@ export function teamPattern(e) {
 
 const NICKS = ["번개", "솜사탕", "라떼", "모카", "별똥", "도토리", "콩떡", "꿀벌", "구름", "달토끼", "초코", "버터", "민트", "자두", "호두", "보리", "나비", "새싹", "감자", "하늘"];
 const AVATARS = ["010545", "300545", "7009a3", "100350", "800899", "942899", "500620", "200410"];
-const OPP_NAMES = [
-  ["골목 연합", "동네 형들", "PC방 친구들", "새벽 파티", "주말 용사"],
-  ["번개 게이밍", "하이퍼 노바", "레드 폭스", "블루 웨일", "스톰 크루"],
-  ["갤럭시 원", "드래곤 킹스", "T-레전드", "퀀텀 제로", "크라운 스타"],
+// 리그 상대 팀 (단계별). 프로 리그는 실존 리그를 비튼 연상 이름 — 실제 팀명·선수명은 쓰지 않는다 (12-08 사용자 확정 목록).
+// id는 저장(이름 바꾸기·경기 기록)에 남으므로 바꾸지 않는다. 플레이어가 바꾼 이름은 e.names.teams[id].
+export const LEAGUE_TEAMS = [
+  [
+    { id: "am_alley", name: "골목 연합" }, { id: "am_hyung", name: "동네 형들" }, { id: "am_friends", name: "PC방 친구들" },
+    { id: "am_dawn", name: "새벽 파티" }, { id: "am_weekend", name: "주말 용사" },
+  ],
+  [
+    // 「번개 게이밍」은 길 건너 번개 PC존·번개신 선수와 헷갈려 스파크로 (12-08)
+    { id: "sp_spark", name: "스파크 게이밍" }, { id: "sp_nova", name: "하이퍼 노바" }, { id: "sp_fox", name: "레드 폭스" },
+    { id: "sp_whale", name: "블루 웨일" }, { id: "sp_storm", name: "스톰 크루" },
+  ],
+  [
+    { id: "pro_red", name: "레드 왕조" }, { id: "pro_gold", name: "골드 젠" }, { id: "pro_eagles", name: "이글스 게이밍" },
+    { id: "pro_coaster", name: "롤러코스터 게이밍" }, { id: "pro_dragon", name: "블루 드래곤" }, { id: "pro_tigers", name: "타이거즈 게이밍" },
+    { id: "pro_spicy", name: "매운맛 포스" }, { id: "pro_lion", name: "초록 사자" }, { id: "pro_fearless", name: "피어리스" },
+    { id: "pro_ssanghwa", name: "쌍화 게이밍" },
+  ],
 ];
+export const LEAGUE_TEAM_BY_ID = Object.fromEntries(LEAGUE_TEAMS.flatMap((l, tier) => l.map((t) => [t.id, { ...t, tier }])));
+// 프로 리그 스타 선수 (상대 팀 에이스). 바꾼 이름은 e.names.players[id]
+export const LEAGUE_STARS = [
+  { id: "st_god", name: "협곡의 신", team: "pro_red" }, { id: "st_bok", name: "복덩이", team: "pro_red" },
+  { id: "st_gom", name: "곰마", team: "pro_red" }, { id: "st_doran", name: "도란도란", team: "pro_red" },
+  { id: "st_farm", name: "파밍왕", team: "pro_gold" }, { id: "st_ruler", name: "통치자", team: "pro_gold" },
+  { id: "st_canyon", name: "계곡", team: "pro_gold" }, { id: "st_zeus", name: "번개신", team: "pro_eagles" },
+  { id: "st_peanut", name: "땅콩이", team: "pro_eagles" }, { id: "st_alpaca", name: "알파카", team: "pro_coaster" },
+  { id: "st_show", name: "쇼쟁이", team: "pro_tigers" },
+];
+export const LEAGUE_STAR_BY_ID = Object.fromEntries(LEAGUE_STARS.map((p) => [p.id, p]));
 const TEAM_NAMES = ["길모퉁이 펭귄즈", "길모퉁이 래빗츠", "길모퉁이 코알라즈", "길모퉁이 판다즈"];
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (arr, rng) => arr[Math.floor(rng() * arr.length) % arr.length];
+const pickTeam = (tier, rng) => pick(LEAGUE_TEAMS[clamp(tier, 0, LEAGUE_TEAMS.length - 1)], rng);
 const range = (a, b, rng) => Math.round(a + (b - a) * rng());
 
 export function freshEsports() {
-  return { founded: false, name: "", color: "lavender", gear: {}, tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0 };
+  return { founded: false, name: "", color: "lavender", gear: {}, tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0, names: { teams: {}, players: {} } };
 }
 
 const hashId = (id) => { let h = 7; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
@@ -126,6 +153,8 @@ const normPlayer = (p) => ({
   retireAge: clamp(Math.floor(Number(p.retireAge) || ESPORTS.age.retire[0] + (hashId(p.id) % 3)), 28, 36),
   peak: clamp(Math.max(Number(p.peak) || 0, Number(p.skill) || 20), 1, 99),
   id: String(p.id), name: String(p.name || "선수"), avatar: String(p.avatar || AVATARS[0]),
+  // 이름을 바꾸면 처음 이름을 남겨 「기본 이름으로」에 쓴다
+  ...(p.baseName ? { baseName: String(p.baseName) } : {}),
   origin: ESPORTS.origin[p.origin] ? p.origin : "scout",
   skill: clamp(Number(p.skill) || 20, 1, 99), potential: clamp(Number(p.potential) || 50, 1, 99),
   joinedDay: Number(p.joinedDay) || 1, wins: Number(p.wins) || 0,
@@ -161,8 +190,98 @@ export function ensureEsports(state) {
   e.caster = normStaff(e.caster);
   e.feast = e.feast && typeof e.feast === "object" ? { day: Number(e.feast.day) || 0, cost: Math.max(0, Number(e.feast.cost) || 0) } : null;
   e.feastBuff = Boolean(e.feastBuff);
+  e.names = normNames(e.names);
+  if (e.baseName !== undefined) e.baseName = String(e.baseName);
   e.campBuff = e.campBuff && typeof e.campBuff === "object" ? { season: Number(e.campBuff.season) || 0, power: Number(e.campBuff.power) || 0 } : null;
   return e;
+}
+
+function normNames(n) {
+  const out = { teams: {}, players: {} };
+  if (!n || typeof n !== "object") return out;
+  for (const [k, ids] of [["teams", LEAGUE_TEAM_BY_ID], ["players", LEAGUE_STAR_BY_ID]]) {
+    const src = n[k] && typeof n[k] === "object" ? n[k] : {};
+    for (const id of Object.keys(src)) {
+      const c = ids[id] ? checkName(src[id]) : null;
+      if (c?.ok) out[k][id] = c.name;
+    }
+  }
+  return out;
+}
+
+/** 리그 팀 이름 (플레이어가 바꾼 이름 우선) */
+export function leagueTeamName(state, id) {
+  return state?.esports?.names?.teams?.[id] || LEAGUE_TEAM_BY_ID[id]?.name || "";
+}
+
+/** 리그 스타 선수 이름 (플레이어가 바꾼 이름 우선) */
+export function leagueStarName(state, id) {
+  return state?.esports?.names?.players?.[id] || LEAGUE_STAR_BY_ID[id]?.name || "";
+}
+
+/** 그 팀의 대표 선수(에이스) id — 없으면 null */
+export function leagueTeamAce(teamId) {
+  return LEAGUE_STARS.find((p) => p.team === teamId)?.id || null;
+}
+
+/** 다음 리그 경기 상대 (시즌·경기 순서로 정해져 미리 보여 줄 수 있다) */
+export function nextOpponent(state) {
+  const e = state?.esports;
+  const tier = clamp(Math.floor(Number(e?.tier) || 0), 0, LEAGUE_TEAMS.length - 1);
+  const list = LEAGUE_TEAMS[tier];
+  const seed = hashId(`t${Number(e?.foundedDay) || 1}`);
+  const n = (seed + (Number(e?.season?.no) || 1) * ESPORTS.season + (Number(e?.season?.played) || 0)) % list.length;
+  return list[n].id;
+}
+
+/** 경기 기록·이적 제안의 상대 이름: id가 있으면 지금 이름(바꾼 이름 반영), 옛 기록은 남은 글자 그대로 */
+export function oppLabel(state, rec) {
+  return (rec?.oppId && leagueTeamName(state, rec.oppId)) || (rec?.teamId && leagueTeamName(state, rec.teamId)) || rec?.opp || rec?.team || "";
+}
+
+// ── 이름 바꾸기 (12-08 사용자 확정: 우리 팀·우리 선수·리그 팀·리그 선수 모두, 기본 이름으로 되돌리기) ──
+
+/** kind: team(우리 팀) · player(우리 선수 id) · league(리그 팀 id) · star(리그 선수 id) */
+export function renameEsports(state, kind, id, value) {
+  const e = state?.esports;
+  if (!e) return { ok: false, reason: "team" };
+  const c = checkName(value);
+  if (!c.ok) return c;
+  if (kind === "team") {
+    if (!e.founded) return { ok: false, reason: "team" };
+    if (e.baseName === undefined) e.baseName = e.name;
+    e.name = c.name;
+  } else if (kind === "player") {
+    const p = e.players.find((x) => x.id === id);
+    if (!p) return { ok: false, reason: "gone" };
+    if (!p.baseName) p.baseName = p.name;
+    p.name = c.name;
+  } else if (kind === "league" || kind === "star") {
+    const [table, key] = kind === "league" ? [LEAGUE_TEAM_BY_ID, "teams"] : [LEAGUE_STAR_BY_ID, "players"];
+    if (!table[id]) return { ok: false, reason: "gone" };
+    e.names = normNames(e.names);
+    if (c.name === table[id].name) delete e.names[key][id];
+    else e.names[key][id] = c.name;
+  } else return { ok: false, reason: "kind" };
+  return { ok: true, name: c.name };
+}
+
+/** 바꾼 이름이 하나라도 있는가 (「기본 이름으로」 버튼) */
+export function hasRenamedEsports(state) {
+  const e = state?.esports;
+  if (!e) return false;
+  return Boolean((e.baseName !== undefined && e.baseName !== e.name) || e.players?.some((p) => p.baseName && p.baseName !== p.name)
+    || Object.keys(e.names?.teams || {}).length || Object.keys(e.names?.players || {}).length);
+}
+
+/** 모든 이름을 기본 이름(창단 때 이름·처음 이름·연상 목록)으로 */
+export function resetEsportsNames(state) {
+  const e = state?.esports;
+  if (!e) return { ok: false };
+  if (e.baseName !== undefined) { e.name = e.baseName; delete e.baseName; }
+  for (const p of e.players || []) if (p.baseName) { p.name = p.baseName; delete p.baseName; }
+  e.names = { teams: {}, players: {} };
+  return { ok: true };
 }
 
 /** 창단 가능 등급 = 3층이 열리는 지역 대표 */
@@ -187,6 +306,7 @@ export function foundTeam(state, rng = Math.random, color = null) {
   e.founded = true;
   e.foundedDay = state.day || 1;
   e.name = pick(TEAM_NAMES, rng);
+  delete e.baseName;
   pushEvent(state, `e스포츠 팀 「${e.name}」 창단! 선수 ${ESPORTS.roster}명을 모으면 리그에 나가요`, "level");
   return { ok: true };
 }
@@ -351,7 +471,10 @@ function playMatch(state, rng) {
   const e = state.esports;
   const tier = ESPORTS.tiers[e.tier];
   const opp = tier.opp + (rng() * 2 - 1) * ESPORTS.oppSpread;
-  const oppName = pick(OPP_NAMES[e.tier], rng);
+  const oppId = nextOpponent(state);
+  const oppName = leagueTeamName(state, oppId);
+  const aceId = leagueTeamAce(oppId);
+  const oppLine = aceId ? `${oppName}(에이스 ${leagueStarName(state, aceId)})` : oppName;
   const power = teamPower(state);
   const fed = Boolean(e.feastBuff);
   e.feastBuff = false; // 회식 사기는 이번 경기 한 번
@@ -382,11 +505,11 @@ function playMatch(state, rng) {
     state.gold += cast;
     if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + cast;
   }
-  const rec = { fed, day: state.day, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier };
+  const rec = { fed, day: state.day, oppId, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier };
   e.history.push(rec);
   e.history = e.history.slice(-8);
   e.lastMatchDay = state.day;
-  pushEvent(state, power <= 0 ? `리그 경기 부전패 (선수 ${e.players.length}/${ESPORTS.roster}명)` : win ? `리그 승리! ${oppName}에 ${w}:${l} · 상금 +${prize}G · 회식을 쏠 수 있어요` : `리그 패배… ${oppName}에 ${w}:${l}`, win ? "level" : "info");
+  pushEvent(state, power <= 0 ? `리그 경기 부전패 (선수 ${e.players.length}/${ESPORTS.roster}명)` : win ? `리그 승리! ${oppLine}에 ${w}:${l} · 상금 +${prize}G · 회식을 쏠 수 있어요` : `리그 패배… ${oppLine}에 ${w}:${l}`, win ? "level" : "info");
   // 시즌 마감: 3승 이상 승격, 1승 이하 강등, 프로 리그 3승 이상은 우승 배너
   if (e.season.played >= ESPORTS.season) {
     const wins = e.season.wins;
@@ -442,9 +565,9 @@ function normStove(st) {
     season: Number(st.season) || 0,
     until: Number(st.until) || 0,
     resign: (Array.isArray(st.resign) ? st.resign : []).map((r) => ({ id: String(r.id), from: Number(r.from) || 0, ask: Number(r.ask) || 0, star: Boolean(r.star) })),
-    fa: (Array.isArray(st.fa) ? st.fa : []).slice(0, 4).map((f) => ({ ...normPlayer(f), kind: String(f.kind || "value"), fee: Number(f.fee) || 0, team: f.team ? String(f.team) : "" })),
+    fa: (Array.isArray(st.fa) ? st.fa : []).slice(0, 4).map((f) => ({ ...normPlayer(f), kind: String(f.kind || "value"), fee: Number(f.fee) || 0, team: f.team ? String(f.team) : "", teamId: LEAGUE_TEAM_BY_ID[f.teamId] ? f.teamId : "" })),
     camp: st.camp ? String(st.camp) : null,
-    offers: (Array.isArray(st.offers) ? st.offers : []).slice(0, 2).map((o) => ({ id: String(o.id), fee: Number(o.fee) || 0, team: String(o.team || "") })),
+    offers: (Array.isArray(st.offers) ? st.offers : []).slice(0, 2).map((o) => ({ id: String(o.id), fee: Number(o.fee) || 0, team: String(o.team || ""), teamId: LEAGUE_TEAM_BY_ID[o.teamId] ? o.teamId : "" })),
     // 은퇴 선수는 화면·코치·해설에 필요한 값만 (저장 크기, 12-07 검수)
     retired: (Array.isArray(st.retired) ? st.retired : []).slice(0, ESPORTS.roster).map((r) => {
       const p = normPlayer(r);
@@ -530,7 +653,8 @@ export function openStove(state, rng = Math.random) {
       age: ageIn(ESPORTS.age.faStart[def.kind], rng), retireAge: retireAgeOf(rng),
     });
     p.salary = Math.round(salaryFor(p.skill) * def.salary);
-    return { ...p, kind: def.kind, fee: Math.round((base * def.fee) / 10) * 10, team: def.kind === "transfer" ? pick(OPP_NAMES[t], rng) : "" };
+    const from = def.kind === "transfer" ? pickTeam(t, rng) : null;
+    return { ...p, kind: def.kind, fee: Math.round((base * def.fee) / 10) * 10, team: from ? leagueTeamName(state, from.id) : "", teamId: from?.id || "" };
   });
   // 이적 제안: 리그 상대만큼 잘하는 선수에게 윗리그(또는 같은 프로) 팀이
   const T = ESPORTS.transfer;
@@ -540,7 +664,8 @@ export function openStove(state, rng = Math.random) {
   cands.slice(0, 2).forEach((p, i) => {
     if (i === 1 && rng() >= T.secondChance) return;
     const mult = Math.min(T.maxMult, T.base + Math.max(0, p.skill - opp) * T.perPower + (p.age <= T.youngAge ? T.youngBonus : 0));
-    offers.push({ id: p.id, fee: Math.round((base * mult) / 10) * 10, team: pick(OPP_NAMES[Math.min(OPP_NAMES.length - 1, t + 1)], rng) });
+    const to = pickTeam(t + 1, rng);
+    offers.push({ id: p.id, fee: Math.round((base * mult) / 10) * 10, team: leagueTeamName(state, to.id), teamId: to.id });
   });
   e.stove = normStove({ season: e.season.no - 1, until: (state.day || 1) + TOURNAMENT_EVERY, resign, fa, camp: null, offers, retired });
   for (const o of offers) pushEvent(state, `${o.team}에서 ${e.players.find((p) => p.id === o.id)?.name} 선수 이적 제안 (${o.fee}G)`, "info");
@@ -672,7 +797,7 @@ export function acceptOffer(state, id) {
   releasePlayer(state, id);
   state.gold += o.fee;
   recordOutsideCash(state, "e스포츠 이적료", o.fee);
-  pushEvent(state, `${p.name} 선수 ${o.team}(으)로 이적 · 이적료 +${o.fee}G`, "level");
+  pushEvent(state, `${p.name} 선수 ${oppLabel(state, o)}(으)로 이적 · 이적료 +${o.fee}G`, "level");
   return { ok: true, fee: o.fee };
 }
 

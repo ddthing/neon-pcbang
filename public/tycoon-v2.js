@@ -34,8 +34,11 @@ import {
   campCost, canRunCamp, runCamp, campPower,
   acceptOffer, declineOffer, assignRetired, coachTrainBonus, casterIncome, applyBattleReward,
   canBuyFeast, buyFeast,
+  LEAGUE_TEAMS, LEAGUE_STARS, leagueTeamName, leagueStarName, leagueTeamAce, nextOpponent, oppLabel,
+  renameEsports, hasRenamedEsports, resetEsportsNames,
   TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
 } from "./tycoon-esports.mjs";
+import { NAME_MAX, NAME_ERROR_TEXT } from "./tycoon-names.mjs";
 import { josa } from "./tycoon-ko.mjs";
 import { listWeekly, weekdayOf } from "./tycoon-weekly.mjs";
 import {
@@ -5210,7 +5213,7 @@ function initTycoonV2() {
         no.type = "button";
         no.addEventListener("click", () => done(declineOffer(state, o.id), "coin"));
         btns.append(yes, no);
-        list.append(esportsPlayerRow(p, `${o.team}의 제안 · ${p.age}세 · 실력 ${Math.round(p.skill)}`, btns, look(p)));
+        list.append(esportsPlayerRow(p, `${oppLabel(state, o)}의 제안 · ${p.age}세 · 실력 ${Math.round(p.skill)}`, btns, look(p)));
       }
       box.append(mk("h3", "tv2-section-title", "이적 제안"), list);
     }
@@ -5243,7 +5246,7 @@ function initTycoonV2() {
         if (chk.reason === "gold") b.title = "골드가 부족해요";
         if (chk.reason === "full") b.title = "명단이 꽉 찼어요 (재계약에서 보내거나 방출)";
         b.addEventListener("click", () => done(signFreeAgent(state, f.id), "level"));
-        list.append(esportsPlayerRow(f, `${faKindDef(f.kind).label}${f.team ? `(${f.team})` : ""} · ${f.age}세 · 실력 ${Math.round(f.skill)} → ${Math.round(f.potential)} · ${f.salary}G/일`, b, look(f)));
+        list.append(esportsPlayerRow(f, `${faKindDef(f.kind).label}${f.team ? `(${oppLabel(state, f)})` : ""} · ${f.age}세 · 실력 ${Math.round(f.skill)} → ${Math.round(f.potential)} · ${f.salary}G/일`, b, look(f)));
       }
       box.append(mk("h3", "tv2-section-title", `FA 시장${e.players.length >= ESPORTS.roster ? " · 명단 꽉 참" : ""}`), list);
     }
@@ -5457,6 +5460,67 @@ function initTycoonV2() {
     return box;
   }
   let esportsPickColor = "lavender"; // 창단 전에 고른 유니폼 색
+  // 이름 바꾸기 (12-08 사용자 확정): 우리 팀·우리 선수·리그 팀·리그 선수. 평소엔 접혀 있고 「이름」을 눌러야 열린다
+  let esportsNamesOpen = false;
+  let esportsNamesGroup = "mine"; // mine · 0 · 1 · 2 (리그 단계)
+  let esportsResetArm = 0;
+  function esportsNameInput(label, value, kind, id, sub = "") {
+    const row = mk("label", `tv2-esp-rename${kind === "team" || kind === "league" ? " is-team" : ""}`);
+    const lab = mk("span", null, label);
+    if (sub) lab.append(mk("small", null, sub));
+    const input = document.createElement("input");
+    input.className = "tv2-input";
+    input.type = "text";
+    input.value = value;
+    input.maxLength = NAME_MAX * 2; // 글자 수는 checkName이 셈 (조합 중 한글이 잘리지 않게 여유)
+    input.setAttribute("aria-label", `${label} 이름`);
+    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") input.blur(); });
+    input.addEventListener("change", () => {
+      if (input.value.trim() === value) return;
+      const r = renameEsports(state, kind, id, input.value);
+      if (!r.ok) { spawnToast(NAME_ERROR_TEXT[r.reason] || "바꿀 수 없어요", "warn"); input.value = value; return; }
+      after(true);
+    });
+    row.append(lab, input);
+    return row;
+  }
+  function esportsNamesSection(e) {
+    const box = mk("div", "tv2-esp-names");
+    const tabs = mk("div", "tv2-esp-name-tabs");
+    for (const [id, label] of [["mine", "우리 팀"], ...ESPORTS.tiers.map((t, i) => [String(i), t.name.replace(" 리그", "")])]) {
+      const b = mk("button", "tv2-chip", label);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(esportsNamesGroup === id));
+      b.addEventListener("click", () => { esportsNamesGroup = id; after(true); });
+      tabs.append(b);
+    }
+    box.append(tabs);
+    const list = mk("div", "tv2-esp-rename-list");
+    if (esportsNamesGroup === "mine") {
+      list.append(esportsNameInput("팀", e.name, "team", null));
+      for (const p of e.players) list.append(esportsNameInput("선수", p.name, "player", p.id));
+    } else {
+      for (const t of LEAGUE_TEAMS[Number(esportsNamesGroup)] || []) {
+        list.append(esportsNameInput("팀", leagueTeamName(state, t.id), "league", t.id));
+        for (const st of LEAGUE_STARS.filter((x) => x.team === t.id)) list.append(esportsNameInput("선수", leagueStarName(state, st.id), "star", st.id, "에이스"));
+      }
+    }
+    box.append(list);
+    const foot = mk("div", "tv2-esp-name-foot");
+    foot.append(mk("small", null, `${NAME_MAX}글자까지 · 경기 결과·중계·유저 배틀에 그대로 나와요`));
+    const armed = esportsResetArm && performance.now() - esportsResetArm < 4000;
+    const reset = mk("button", "tv2-chip", armed ? "한 번 더 누르면 되돌려요" : "기본 이름으로");
+    reset.type = "button";
+    reset.disabled = !hasRenamedEsports(state);
+    reset.addEventListener("click", () => {
+      if (esportsResetArm && performance.now() - esportsResetArm < 4000) { esportsResetArm = 0; resetEsportsNames(state); spawnToast("모든 이름을 기본 이름으로 되돌렸어요", "check"); after(true); return; }
+      esportsResetArm = performance.now();
+      after(true);
+    });
+    foot.append(reset);
+    box.append(foot);
+    return box;
+  }
   function esportsColorRow(cur, onPick) {
     const row = mk("div", "tv2-esports-colors");
     for (const c of TEAM_COLORS) {
@@ -5516,8 +5580,14 @@ function initTycoonV2() {
     stars.classList.toggle("is-empty", !e.banners);
     stars.title = `우승 배너 ${e.banners}개`;
     if (e.banners > 5) stars.append(mk("small", null, `×${e.banners}`));
-    head.append(emb, nm, stars);
+    const nameBtn = mk("button", "tv2-chip", esportsNamesOpen ? "닫기" : "이름");
+    nameBtn.type = "button";
+    nameBtn.title = "팀·선수 이름 바꾸기";
+    nameBtn.setAttribute("aria-expanded", String(esportsNamesOpen));
+    nameBtn.addEventListener("click", () => { esportsNamesOpen = !esportsNamesOpen; esportsResetArm = 0; after(true); });
+    head.append(emb, nm, stars, nameBtn);
     card.append(head);
+    if (esportsNamesOpen) card.append(esportsNamesSection(e));
     // ② 리그 계단: 아마추어 → 세미프로 → 프로
     const ladder = mk("div", "tv2-esp-ladder");
     ESPORTS.tiers.forEach((t, i) => {
@@ -5574,6 +5644,10 @@ function initTycoonV2() {
     odds.append(mk("b", null, power > 0 ? `${winPct}%` : "부전패"), mk("small", null, power > 0 ? "한 판 승률" : `선수 ${e.players.length}/${ESPORTS.roster}`));
     match.append(dday, vs, odds);
     card.append(match);
+    // 다음 상대 (리그 팀 · 프로는 에이스 선수) — 이름 바꾸기가 그대로 보인다
+    const oppId = nextOpponent(state);
+    const ace = leagueTeamAce(oppId);
+    card.append(mk("small", "tv2-esp-next", `다음 상대 ${leagueTeamName(state, oppId)}${ace ? ` · 에이스 ${leagueStarName(state, ace)}` : ""}`));
     // ⑤ 칩: 상금 · 연봉 · 지난 경기 · 시너지 (켜짐/잠김)
     const chips = mk("div", "tv2-esp-chips");
     const chip = (ico, text, on = true, title = "") => {
