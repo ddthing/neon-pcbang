@@ -1693,8 +1693,8 @@ function createPlushTailCurveGeometry(seg = 8) {
 }
 
 /** 몽글몽글한 5각 별 봉제인형 셰이프 (정면 +Z, 위 꼭짓점 +Y) */
-function createPlushStarGeometry(seg = 20) {
-  const geo = new THREE.SphereGeometry(0.5, seg, 8);
+function createPlushStarGeometry(seg = 20, rings = 8, phiStart = 0) {
+  const geo = new THREE.SphereGeometry(0.5, seg, rings, phiStart);
   geo.rotateX(Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -1713,8 +1713,8 @@ function createPlushStarGeometry(seg = 20) {
 }
 
 /** 통통한 봉제 하트 셰이프 (정면 +Z, 윗볼록 +Y, 끝점 -Y) */
-function createPlushHeartGeometry(seg = 20) {
-  const geo = new THREE.SphereGeometry(0.5, seg, 8);
+function createPlushHeartGeometry(seg = 20, rings = 8) {
+  const geo = new THREE.SphereGeometry(0.5, seg, rings);
   geo.rotateX(Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -1798,6 +1798,13 @@ function shared() {
     pillTiny: new THREE.CapsuleGeometry(0.32, 0.44, 2, 6),
     ringTiny: new THREE.TorusGeometry(0.5, 0.06, 4, 8),
     bandTiny: new THREE.TorusGeometry(0.5, 0.07, 4, 6, Math.PI),
+    // 매장 소품 경량판 (PROP_LOD): 정적 장면의 작은 별·하트·고리 (10분할 별은 18° 돌려야 꼭짓점이 산다)
+    starLite: createPlushStarGeometry(10, 5, Math.PI / 10),
+    heartLite: createPlushHeartGeometry(14, 5),
+    ringLite: new THREE.TorusGeometry(0.5, 0.06, 4, 12),
+    ballLite: new THREE.SphereGeometry(0.5, 8, 6),
+    domeLite: createPlushDomeGeometry(7),
+    bushLite: createPlushBushGeometry(7),
   };
 
   const tex = {
@@ -2049,6 +2056,25 @@ export function charLodGeo(geoName, sx, sy, sz) {
   return Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) < CHAR_LOD_TINY ? lod : geoName;
 }
 
+// 매장 소품 경량판 (PROP_LOD): 정적 디오라마에서 화면에 몇 픽셀인 작은 부품은 면이 적은 도형으로 그린다.
+// 가구 1~14차 리디자인으로 가는 봉·작은 공·별이 크게 늘어 삼각형이 2배가 된 것을 되돌리는 장치. 미리보기·캐릭터는 그대로.
+export const PROP_LOD = Object.freeze({ ball: 0.13, ballMid: 0.3, dome: 0.3, bush: 0.5, disc: 0.5, star: 0.36, heart: 0.36, ring: 0.5, rodDiameter: 0.1 });
+const PILL_TO_CYL_R = 0.64; // 캡슐 지름(0.32×2) → 원통 지름 1
+const PILL_TO_CYL_H = 1.08; // 캡슐 전체 길이(0.44 + 0.32×2) → 원통 높이 1
+export function propLodGeo(geoName, sx, sy, sz) {
+  const big = Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz));
+  if (geoName === "ball") return big < PROP_LOD.ball ? "ballTiny" : big < PROP_LOD.ballMid ? "ballLite" : geoName;
+  if (geoName === "dome") return big < PROP_LOD.dome ? "domeLite" : geoName;
+  if (geoName === "bush") return big < PROP_LOD.bush ? "bushLite" : geoName;
+  if (geoName === "disc") return big < PROP_LOD.disc ? "cyl" : geoName; // 16분할 원판 → 10분할 원통 (같은 묶음이라 그리기 호출 안 늚)
+  if (geoName === "star") return big < PROP_LOD.star ? "starLite" : geoName;
+  if (geoName === "heart") return big < PROP_LOD.heart ? "heartLite" : geoName;
+  if (geoName === "ring") return big < PROP_LOD.ring ? "ringLite" : geoName;
+  // 가는 봉(지름 < 0.1 × 0.64)은 둥근 끝이 안 보이니 같은 크기의 원통으로
+  if (geoName === "pill" && Math.min(Math.abs(sx), Math.abs(sz)) < PROP_LOD.rodDiameter) return "rod";
+  return geoName;
+}
+
 /**
  * 부품(geometry × material)별 InstancedMesh 묶음. 정적 디오라마는 상태가 바뀔 때만, 캐릭터·이펙트는 매 프레임 다시 채운다.
  */
@@ -2115,6 +2141,10 @@ class Batch {
   /** 상자/원통 등 한 조각 추가. pick 이 있으면 Raycaster 피킹 대상 */
   add(geoName, matName, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null) {
     if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz);
+    else if (!this.dynamic) {
+      geoName = propLodGeo(geoName, sx, sy, sz);
+      if (geoName === "rod") { geoName = "cyl"; sx *= PILL_TO_CYL_R; sy *= PILL_TO_CYL_H; sz *= PILL_TO_CYL_R; }
+    }
     const p = this.part(geoName, this.furnitureGhost ? "ghost" : matName);
     this.ensure(p, p.count + 1);
     compose(_local, x, y, z, sx, sy, sz, ry, rx, rz);
