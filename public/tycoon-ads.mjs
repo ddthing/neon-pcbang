@@ -2,6 +2,12 @@
 // 직접 골드(G) 지급이나 강제/자동 팝업은 일절 두지 않는다.
 import { AVATAR_WARDROBE, isCosmeticUnlocked } from "./tycoon-wardrobe.mjs";
 
+/**
+ * 광고 화면 노출 스위치. 광고 회사 심사가 승인될 때까지 false — 광고 버튼·시트·정산서 감면 버튼을 모두 숨긴다
+ * (사용자 결정 12-08: 「심사 승인났다고 하기 전까지 탭 숨겨두자」). 보상·저장 로직은 그대로 둔다.
+ */
+export const ADS_ENABLED = false;
+
 export const AD_LIMITS = {
   maxPerDay: 6,
   cooldownMs: 5 * 60_000,

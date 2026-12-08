@@ -89,7 +89,7 @@ import {
 } from "./tycoon-market.mjs";
 import { RIVAL, rivalInfo, startCampaign, rivalSpawnMult } from "./tycoon-rival.mjs";
 import {
-  AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
+  ADS_ENABLED, AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
 } from "./tycoon-ads.mjs";
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
 import {
@@ -2612,6 +2612,7 @@ function initTycoonV2() {
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   function openSheet(tabId) {
     furnChipClose?.();
+    if (tabId === "ads" && !ADS_ENABLED) return; // 광고 심사 승인 전엔 광고 시트를 열지 않는다
     exitBuildMode();
     if (activeTab === tabId) {
       closeSheet();
@@ -3591,7 +3592,8 @@ function initTycoonV2() {
       setIconLabel(adEntryBtn, "gift", "광고 보고 혜택");
       const topBuildRow = document.createElement("div");
       topBuildRow.className = "tv2-build-top"; // 필터 칩이 아니라 실행 버튼 — 칩 줄과 모양을 구분한다
-      topBuildRow.append(decoBtn, adEntryBtn);
+      topBuildRow.append(decoBtn);
+      if (ADS_ENABLED) topBuildRow.append(adEntryBtn); // 광고 심사 승인 전엔 숨김
       body.append(topBuildRow, buildCategoryChips(renderSheet));
       if (showCat("facility")) {
         body.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
@@ -3868,7 +3870,8 @@ function initTycoonV2() {
       adStatsBtn.className = "tv2-btn";
       setIconLabel(adStatsBtn, "gift", "광고 보고 혜택");
       adStatsBtn.addEventListener("click", () => { activeTab = null; openSheet("ads"); });
-      actionRow.append(attBtn, closeDayBtn, adStatsBtn);
+      actionRow.append(attBtn, closeDayBtn);
+      if (ADS_ENABLED) actionRow.append(adStatsBtn); // 광고 심사 승인 전엔 숨김
       if (canTakeLoan(state)) {
         const loanBtn = document.createElement("button");
         loanBtn.type = "button";
@@ -7518,7 +7521,7 @@ function initTycoonV2() {
     if (sum.exp.wage > 0) {
       addWaiverBtn("wage_waiver", `광고 보고 알바 급여 최대 ${AD_LIMITS.wageWaiverCap}G 지원`, { hasInterest: sum.exp.interest > 0, hasWage: true });
     }
-    if (adLedgerRow.childElementCount) balance.append(adLedgerRow);
+    if (ADS_ENABLED && adLedgerRow.childElementCount) balance.append(adLedgerRow);
     box.append(balance);
 
     document.getElementById("tv2-ledger-next").textContent = sum.closure ? "정산 확정 (폐업)" : "정산 확정 · 다음 날 준비 시작";
