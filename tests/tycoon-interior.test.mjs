@@ -30,10 +30,12 @@ test("floor prices scale with area size (with a floor), plain is free", () => {
   assert.ok(floorPrice("marble", small.id) >= Math.round(4000 * 0.6 / 10) * 10);
   for (const a of areas) assert.equal(floorPrice("plain", a.id), 0);
   // 비쌀수록 데코 점수도 높다
-  for (let i = 1; i < FLOOR_STYLES.length; i++) {
-    assert.ok(FLOOR_STYLES[i].price > FLOOR_STYLES[i - 1].price && FLOOR_STYLES[i].decor > FLOOR_STYLES[i - 1].decor);
+  // (프리미엄 라인은 따로: 12-08 사용자 확정 가격 B — 바닥 2,500 · 벽 3,000)
+  const baseF = FLOOR_STYLES.filter((f) => !f.premium), baseW = WALL_STYLES.filter((w) => !w.premium);
+  for (let i = 1; i < baseF.length; i++) {
+    assert.ok(baseF[i].price > baseF[i - 1].price && baseF[i].decor > baseF[i - 1].decor);
   }
-  for (let i = 1; i < WALL_STYLES.length; i++) assert.ok(wallPrice(WALL_STYLES[i].id) > wallPrice(WALL_STYLES[i - 1].id));
+  for (let i = 1; i < baseW.length; i++) assert.ok(wallPrice(baseW[i].id) > wallPrice(baseW[i - 1].id));
 });
 
 test("buying: locked zone / same style / no gold are refused; a purchase spends gold and raises decor", () => {
@@ -90,7 +92,7 @@ test("saves: old saves keep their look, junk is cleaned, new state round-trips",
   const legacy = legacyInterior();
   assert.equal(legacy.wall, "pastel");
   for (const a of interiorAreas()) assert.equal(legacy.floors[a.id], "pastel");
-  assert.deepEqual(normalizeInterior({ floors: { lobby: "marble", nowhere: "wood", starter: "gold" }, wall: "neon" }), { floors: { lobby: "marble" }, wall: "plain" });
+  assert.deepEqual(normalizeInterior({ floors: { lobby: "marble", nowhere: "wood", starter: "gold" }, wall: "neon" }), { floors: { lobby: "marble" }, wall: "plain", lights: {} });
 
   const s = createCleanState();
   s.gold = 50_000;
