@@ -839,9 +839,9 @@ const FLOOR_LOOK = {
   terrazzo: { a: "#F4F0EA", b: "#F1ECE5", grout: "#DCD3C9", chips: ["#E8A7B5", "#9CC4E2", "#B9DDC6", "#F2D48A", "#C9B8E8"] },
   marble: { slabs: ["#FBFAF8", "#F4F1EE", "#F8F3F2"], grout: "#D8D2D6", vein: "#D6CEDB" },
   // 프리미엄 (축 13): 색이 아니라 입체·조명 반응이 다르다
-  rgb_tile: { a: "#34303F", b: "#3A3647", grout: "#24212C", led: ["#7FE3F0", "#F49AD0"] },
-  checker_plate: { a: "#B9BCC0", b: "#B4B7BC", grout: "#8D9096", stud: "#CDD0D4" },
-  daecheong: { planks: ["#5A4A3E", "#54453A", "#5F4E41"], grout: "#3A2F28", beam: "#463830" },
+  rgb_tile: { a: "#6E6788", b: "#686182", grout: "#4F4966", hi: "#7F7899", led: ["#8FE6F2", "#F6A6D6"], ledDay: "#A49CC6" },
+  checker_plate: { slabs: ["#D3CDC5", "#CBC5BD", "#D8D2CB"], grout: "#ABA59D", speck: ["#B8B1A9", "#E4DFD8"], rivet: "#9C9790" },
+  daecheong: { planks: ["#DCB78D", "#D4AD82", "#E1BF98"], grout: "#B8916A", beam: "#AE8460" },
 };
 // 바닥을 그리는 동안 밤인지 (조명 반응 마감: RGB 줄눈 LED). rebuildStatic 이 그릴 때마다 맞춘다
 let paintNight = false;
@@ -901,30 +901,31 @@ function paintCell(b, style, P, x0, z0, w, h, i, j, y) {
       return;
     }
     case "rgb_tile": {
-      // 어두운 타일 + 칸 가장자리 LED 줄눈 (밤에만 빛난다, 낮엔 어두운 띠)
+      // 차분한 라벤더 슬레이트 타일 + 위쪽 모서리 밝은 턱 + 3칸마다 이어지는 네온 줄 (낮엔 파스텔, 밤엔 빛남)
       b.add("plane", "std", (i + j) % 2 ? P.b : P.a, cx, y, cz, w - 0.05, 1, h - 0.05);
-      if (i % 2 === 0 && j % 2 === 0) {
-        const col = P.led[(fhash(i >> 1, j >> 1) % 2)];
-        b.add("plane", paintNight ? "glow" : "std", paintNight ? col : "#4A4558", x0 + 0.02, y + 0.001, cz, 0.035, 1, h - 0.06);
-        b.add("plane", paintNight ? "glow" : "std", paintNight ? col : "#4A4558", cx, y + 0.001, z0 + 0.02, w - 0.06, 1, 0.035);
-      }
+      b.add("plane", "std", P.hi, cx, y + 0.0005, z0 + 0.05, w - 0.08, 1, 0.04);
+      b.add("plane", "std", P.hi, x0 + 0.05, y + 0.0005, cz, 0.04, 1, h - 0.08);
+      if (j % 3 === 0) b.add("plane", paintNight ? "glow" : "std", paintNight ? P.led[(j / 3) % 2] : P.ledDay, cx, y + 0.001, z0 + 0.012, w + 0.002, 1, 0.05);
       return;
     }
     case "checker_plate": {
-      // 철판 + 비스듬히 솟은 다이아몬드 돌기 (입체)
-      b.add("plane", "std", (i + j) % 2 ? P.b : P.a, cx, y, cz, w - 0.02, 1, h - 0.02);
-      for (let a = 0; a < 2; a++) {
-        for (let c = 0; c < 2; c++) {
-          b.add("box", "std", P.stud, x0 + w * (a + 0.5) / 2, y + 0.012, z0 + h * (c + 0.5) / 2, 0.2 * Math.min(1, w * 1.5), 0.024, 0.05, ((a + c) % 2 ? 1 : -1) * Math.PI / 4);
-        }
+      // 2×2칸짜리 큰 콘크리트 판 + 판 모서리 리벳 + 골재 점 (매끈한 로프트 바닥)
+      const si = i >> 1, sj = j >> 1;
+      b.add("plane", "std", P.slabs[fhash(si, sj) % 3], cx, y, cz, w + 0.002, 1, h + 0.002);
+      if (i % 2 === 0) b.add("plane", "std", P.grout, x0 + 0.015, y + 0.0005, cz, 0.03, 1, h);
+      if (j % 2 === 0) b.add("plane", "std", P.grout, cx, y + 0.0005, z0 + 0.015, w, 1, 0.03);
+      if (i % 2 === 0 && j % 2 === 0) b.add("cyl", "std", P.rivet, x0 + 0.12, y + 0.004, z0 + 0.12, 0.07, 0.008, 0.07);
+      for (let k = 0; k < 2; k++) {
+        const hsh = fhash(i, j, k + 7);
+        b.add("cyl", "std", P.speck[k], x0 + 0.15 + (hsh % 70) / 100, y + 0.001, z0 + 0.15 + ((hsh >> 7) % 70) / 100, 0.045, 0.002, 0.045);
       }
       return;
     }
     case "daecheong": {
-      // 짧은 마루널 3장 + 2칸마다 도드라진 귀틀(입체 보)
-      for (let k = 0; k < 3; k++) b.add("plane", "std", P.planks[fhash(i, j, k) % 3], x0 + w * (k + 0.5) / 3, y, cz, w / 3 - 0.02, 1, h - 0.02);
-      if (j % 2 === 0) b.add("box", "std", P.beam, cx, y + 0.02, z0 + 0.04, w + 0.002, 0.04, 0.09);
-      if (i % 3 === 0) b.add("box", "std", P.beam, x0 + 0.04, y + 0.02, cz, 0.09, 0.04, h + 0.002);
+      // 꿀색 짧은 마루널 3장 + 2칸마다 살짝 도드라진 귀틀
+      for (let k = 0; k < 3; k++) b.add("plane", "std", P.planks[fhash(i, j, k) % 3], x0 + w * (k + 0.5) / 3, y, cz, w / 3 - 0.018, 1, h - 0.018);
+      if (j % 2 === 0) b.add("box", "std", P.beam, cx, y + 0.012, z0 + 0.03, w + 0.002, 0.024, 0.06);
+      if (i % 3 === 0) b.add("box", "std", P.beam, x0 + 0.03, y + 0.012, cz, 0.06, 0.024, h + 0.002);
       return;
     }
     default: // plain · pastel: 줄눈 있는 체크
@@ -944,9 +945,9 @@ const WALL_LOOK = {
   panel: { wall: "#FAF4EC", wain: "#DDB892", seam: "#C49C74", tall: true },
   stars: { wall: "#CEC5EE", wain: "#B8ADE0", seam: "#A99DD6", star: "#FFE8A6" },
   // 프리미엄 (축 13): LED 띠(밤에 빛남) · 튀어나온 벽돌 · 입체 창살
-  rgb_panel: { wall: "#3A3647", wain: "#2E2A38", seam: "#4A4558", led: ["#7FE3F0", "#F49AD0", "#B9A6F0"] },
-  brick: { wall: "#C98B73", wain: "#4A4744", seam: "#3B3836", brick: ["#B9705A", "#C27A62", "#AE6853"], tall: true },
-  hanok_lattice: { wall: "#F6EEDC", wain: "#3C3631", seam: "#2E2925", lattice: "#7A5C45" },
+  rgb_panel: { wall: "#958EB2", wain: "#7D7699", seam: "#A59EC0", led: ["#8FE6F2", "#F6A6D6", "#C3B3F5"], ledDay: "#A49CC6" },
+  brick: { wall: "#F3E6DC", wain: "#8E8882", seam: "#7A746E", brick: ["#E8B8A4", "#EDC3B0", "#E2AE99"], tall: true },
+  hanok_lattice: { wall: "#FBF4E4", wain: "#C49A72", seam: "#AD835E", lattice: "#B48A64", thin: true },
 };
 const TIER_TINT = { 1: PALETTE.lavender, 2: PALETTE.pink, 3: PALETTE.butter };
 
@@ -4438,25 +4439,34 @@ export function createTycoonRenderer(canvas, opts = {}) {
   /** 구역 조명 (축 13): 구역 네 모서리 위 높이 매단 등 4개 — 좌석 위를 가리지 않게 모서리만. 밤에 빛난다 */
   const LIGHT_LOOK = {
     warm: { shade: "#F6E3B8", bulb: "#FFE6A0", pool: "#FFF1CF" },
-    iron: { shade: "#3B3836", bulb: "#FFE2A8", pool: "#FBEBD0", cone: true },
-    hanji: { shade: "#F7EEDB", bulb: "#FFF3D6", pool: "#FBF3E2", frame: "#7A5C45" },
-    rgb: { shade: "#2E2A38", bulb: "#B9A6F0", pool: "#E6DDFB", ring: ["#7FE3F0", "#F49AD0", "#B9A6F0", "#9EE6B8"] },
+    iron: { shade: "#7D7772", rim: "#F3E6CF", bulb: "#FFE2A8", pool: "#FBEBD0", cone: true },
+    hanji: { shade: "#FBF3E2", bulb: "#FFF3D6", pool: "#FBF3E2", frame: "#B48A64" },
+    rgb: { shade: "#C3B3F5", bulb: "#E6DDFB", pool: "#E6DDFB", ring: ["#8FE6F2", "#F6A6D6", "#C3B3F5", "#A6EBC4"] },
   };
-  function zoneLights(b, r, style, night) {
+  function zoneLights(b, r, style, night, floorHex = "#E8E2DA") {
     const L = LIGHT_LOOK[style];
     if (!L) return;
     const x0 = SX(r.x), z0 = SZ(r.y), w = r.w / TILE, h = r.h / TILE;
     const pts = [[x0 + 0.7, z0 + 0.7], [x0 + w - 0.7, z0 + 0.7], [x0 + 0.7, z0 + h - 0.7], [x0 + w - 0.7, z0 + h - 0.7]];
     pts.forEach(([x, z], k) => {
-      const lampY = 2.55;
-      b.add("box", "std", "#5F5866", x, lampY + 0.35, z, 0.025, 0.7, 0.025); // 줄
-      if (L.cone) b.add("cyl", "std", L.shade, x, lampY + 0.08, z, 0.42, 0.22, 0.42);
-      else if (L.frame) { b.add("box", night ? "glow" : "std", L.shade, x, lampY, z, 0.4, 0.46, 0.4); b.add("box", "std", L.frame, x, lampY, z, 0.44, 0.05, 0.44); b.add("box", "std", L.frame, x, lampY + 0.22, z, 0.44, 0.04, 0.44); }
-      else if (L.ring) b.add("ring", night ? "glow" : "std", night ? L.ring[k % L.ring.length] : L.shade, x, lampY, z, 0.5, 0.5, 0.5, 0, Math.PI / 2);
-      else b.add("ball", "std", L.shade, x, lampY + 0.06, z, 0.38, 0.26, 0.38);
-      b.add("ball", night ? "glow" : "std", L.bulb, x, lampY - 0.08, z, 0.16, 0.16, 0.16);
-      // 밤: 등 아래 바닥이 조금 밝아진다 (빛 웅덩이)
-      if (night) b.add("cyl", "std", L.ring ? L.ring[k % L.ring.length] : L.pool, x, 0.03, z, 1.5, 0.005, 1.5);
+      const lampY = 2.25;
+      b.add("box", "std", "#7A7480", x, lampY + 0.55, z, 0.025, 1.0, 0.025); // 줄
+      if (L.cone) {
+        // 철갓 펜던트: 넓은 원뿔 갓 + 안쪽 크림 테
+        b.add("dome", "std", L.shade, x, lampY - 0.02, z, 0.62, 0.36, 0.62);
+        b.add("cyl", "std", L.rim, x, lampY - 0.03, z, 0.56, 0.02, 0.56);
+      } else if (L.frame) {
+        // 한지 등: 통통한 상자 등 + 나무 틀 (위·아래·네 기둥)
+        b.add("box", night ? "glow" : "std", L.shade, x, lampY, z, 0.56, 0.62, 0.56);
+        for (const yy of [-0.32, 0.32]) b.add("box", "std", L.frame, x, lampY + yy, z, 0.62, 0.05, 0.62);
+        for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add("box", "std", L.frame, x + dx * 0.29, lampY, z + dz * 0.29, 0.04, 0.62, 0.04);
+      } else if (L.ring) {
+        // RGB 링: 크게, 낮에도 파스텔로 보이게
+        b.add("ring", night ? "glow" : "std", night ? L.ring[k % L.ring.length] : L.shade, x, lampY, z, 0.85, 0.85, 0.85, 0, Math.PI / 2);
+      } else b.add("ball", "std", L.shade, x, lampY + 0.06, z, 0.5, 0.34, 0.5);
+      b.add("ball", night ? "glow" : "std", L.bulb, x, lampY - 0.1, z, 0.2, 0.2, 0.2);
+      // 밤: 등 아래 바닥 빛 웅덩이 (크게)
+      if (night) b.add("disc", "std", mixHex(floorHex, L.ring ? L.ring[k % L.ring.length] : L.pool, 0.35), x, 0.012, z, 2.2, 0.005, 2.2);
     });
   }
   /** 타일(16px 칸)이 사각형 안에 통째로 들어가면 아래 나무 타일을 생략 */
@@ -4847,12 +4857,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const night = phase === "night";
       const ledMat = night ? "glow" : "std";
       for (let x = -24.5, k = 0; x <= 24.6; x += 2.45, k++) {
-        const col = night ? WL.led[k % WL.led.length] : WL.seam;
+        const col = night ? WL.led[k % WL.led.length] : WL.ledDay || WL.seam;
         b.add("box", ledMat, col, x, railY, zb + 0.09, 2.4, 0.06, 0.04);
         if (k % 2 === 0) b.add("box", ledMat, col, x, upY, zb + 0.02, 0.06, upH * 0.8, 0.03);
       }
       for (let z = zLeft0, k = 0; z <= zLeft1; z += 2.45, k++) {
-        const col = night ? WL.led[k % WL.led.length] : WL.seam;
+        const col = night ? WL.led[k % WL.led.length] : WL.ledDay || WL.seam;
         b.add("box", ledMat, col, -24.96, railY, z, 0.04, 0.06, 2.4);
         if (k % 2 === 0) b.add("box", ledMat, col, -25.03, upY, z, 0.03, upH * 0.8, 0.06);
       }
@@ -4868,8 +4878,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
     if (WL.lattice) {
       // 한지 위 나무 창살: 세로 살 + 가로 살 (입체)
-      for (let x = -24.6; x <= 24.7; x += 0.7) b.add("box", "std", WL.lattice, x, upY, zb + 0.03, 0.05, upH, 0.05);
-      for (let z = zLeft0; z <= zLeft1; z += 0.7) b.add("box", "std", WL.lattice, -25.02, upY, z, 0.05, upH, 0.05);
+      // 띠살: 가는 세로 살을 촘촘히, 2.4칸마다 굵은 기둥
+      for (let x = -24.6, k = 0; x <= 24.7; x += 0.4, k++) b.add("box", "std", WL.lattice, x, upY, zb + 0.03, k % 6 ? 0.03 : 0.09, upH, k % 6 ? 0.03 : 0.07);
+      for (let z = zLeft0, k = 0; z <= zLeft1; z += 0.4, k++) b.add("box", "std", WL.lattice, -25.02, upY, z, k % 6 ? 0.03 : 0.07, upH, k % 6 ? 0.03 : 0.09);
       for (let k = 1; k <= 3; k++) {
         const y = top + (upH * k) / 4;
         b.add("box", "std", WL.lattice, 0, y, zb + 0.035, 49.6, 0.05, 0.05);
@@ -5595,7 +5606,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         else zonePlate(b, z.rect, LOCKED_FLOOR, "#D9CAB8");
       }
       zonePlate(b, cb, KITCHEN_FLOOR, "#D8CCD6");
-      for (const z of ZONES) if (unlockedSet.has(z.id)) zoneLights(b, z.rect, preview?.kind === "light" && preview.areaId === z.id ? preview.styleId : lightOf(state, z.id), phase === "night");
+      for (const z of ZONES) if (unlockedSet.has(z.id)) zoneLights(b, z.rect, preview?.kind === "light" && preview.areaId === z.id ? preview.styleId : lightOf(state, z.id), phase === "night", floorPalette(displayedFloor(z.id), z.id).a || floorPalette(displayedFloor(z.id), z.id).slabs?.[0] || floorPalette(displayedFloor(z.id), z.id).planks?.[0]);
       shellWalls(b, phase, state.shopName || "", preview && preview.kind !== "light" && preview.areaId === null ? preview.styleId : wallOf(state));
       seatsAndZones(b, state, unlockedSet, phase === "night");
       lobbyProps(b, state);
