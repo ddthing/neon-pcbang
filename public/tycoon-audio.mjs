@@ -19,30 +19,110 @@ const mel = (s) => s.trim().split(/\s+/).map((k) => (k === "." ? 0 : N[k]));
 const bpm = (b) => 60 / b / 2; // 8분음표 길이(초)
 
 /**
- * 곡 하나 = 화음 4개(한 화음 8스텝) + 멜로디 32스텝(0 = 쉼표).
- * wave: 멜로디 음색, pad: 화음 음량, lead: 멜로디 음량, swing: 짝수 스텝 뒤로 미는 비율
+ * 곡 하나 = 화음 + 멜로디(0 또는 "." = 쉼표). 예전 형식(주파수 배열 + step)과
+ * 새 형식(음이름 문자열 + bpm, 선택 칸 bass·counter·arp·drums)을 둘 다 쓴다 — 형식 설명은 tycoon-synth.mjs 머리말.
+ * wave: 멜로디 음색, pad: 화음 음량, lead: 멜로디 음량
  */
 export const BGM_THEMES = {
-  // ── 시간대 ──
-  morning: { // 밝고 가벼움: C – G – Am – F, 높은 음역 통통
-    label: "아침", step: bpm(92), wave: "triangle", lead: 0.085, pad: 0.06,
-    chords: [chord("C3", "G3", "C4", "E4"), chord("G3", "D4", "G4", "B4"), chord("A2", "E3", "C4", "E4"), chord("F3", "C4", "F4", "A4")],
-    melody: mel(`E5 . G5 . C6 . G5 E5   D5 . G5 . B5 . A5 G5   E5 . . C5 E5 . A5 .   F5 . A5 . C6 . A5 .`),
+  // ── 시간대 (12-08 제미나이 1차: 음이름 문자열 형식, tycoon-synth.mjs 가 읽는다) ──
+  // 아침: 밝고 가벼움 — 8마디, 베이스 + 위로 퉁기는 아르페지오, 하이햇만 듬성듬성 (12-08 제미나이 1차)
+  morning: {
+    label: "아침",
+    bpm: 92,
+    wave: "triangle",
+    lead: 0.08,
+    pad: 0.055,
+    chords: [
+      "C3 G3 C4 E4",
+      "G2 D3 G3 B3",
+      "A2 E3 A3 C4",
+      "F2 C3 F3 A3",
+      "F3 A3 C4 E4",
+      "E3 G3 B3 D4",
+      "D3 F3 A3 C4",
+      "G2 D3 F3 B3",
+    ],
+    melody: "E5 . G5 . C6 . B5 G5   D5 . G5 . B5 . A5 G5   E5 . . C5 D5 . E5 .   F5 . A5 . G5 . . .   A5 . . G5 F5 . E5 .   G5 . . E5 D5 . B4 .   C5 . D5 E5 F5 . A5 .   G5 . F5 D5 . . . .",
+    bass: "C2 . . . G2 . . .   G2 . . . D2 . . .   A2 . . . E2 . . .   F2 . . . C2 . G2 .   F2 . . . C3 . . .   E2 . . . B2 . . .   D2 . . . A2 . . .   G2 . . . D2 . G2 .",
+    bassVol: 0.11,
+    arp: "up",
+    arpVol: 0.022,
+    drums: {
+      hat: "....x.......x...",
+    },
   },
-  day: { // 활기: 기존 로파이 루프를 조금 빠르게 (C – Am – F – G)
-    label: "낮", step: bpm(86), wave: "triangle", lead: 0.09, pad: 0.07,
-    chords: [chord("C3", "G3", "C4", "E4"), chord("A2", "E3", "C4", "E4"), chord("F3", "F3", "A3", "C4"), chord("G3", "D3", "B3", "D4")],
-    melody: mel(`E5 . D5 C5 . D5 E5 .   C5 . A4 . G4 A4 . .   A4 . C5 D5 . C5 A4 .   G4 . A4 . B4 . D5 .`),
+  // 낮: 활기, 가장 오래 듣는 곡 — 8마디, 걷는 베이스 + 대선율, 가벼운 킥·하이햇 (12-08 제미나이 1차)
+  day: {
+    label: "낮",
+    bpm: 86,
+    wave: "triangle",
+    lead: 0.085,
+    pad: 0.06,
+    chords: [
+      "C3 G3 C4 E4",
+      "A2 E3 A3 C4",
+      "F2 C3 F3 A3",
+      "G2 D3 G3 B3",
+      "E2 B2 E3 G3",
+      "A2 E3 G3 C4",
+      "D2 A2 D3 F3",
+      "G2 D3 F3 B3",
+    ],
+    melody: "E5 . D5 C5 . D5 E5 .   C5 . A4 . G4 A4 . .   A4 . C5 D5 . C5 A4 .   B4 . D5 . G4 . . .   G5 . E5 D5 . E5 G5 .   E5 . C5 . B4 C5 . .   D5 . F5 E5 . D5 C5 .   D5 . B4 . G4 . D5 .",
+    bass: "C2 . . . G2 . C2 .   A1 . . . E2 . A1 .   F2 . . . C2 . F2 .   G2 . . . D2 . G2 .   E2 . . . B2 . E2 .   A1 . . . E2 . G2 .   D2 . . . A2 . D2 .   G2 . . . D2 . B1 .",
+    bassVol: 0.12,
+    counter: ". . . . G4 . . .   . . . . . . E4 G4   . . . . F4 . . .   . . . . . B4 D5 .   . . . . B4 . . .   . . . . . . G4 E4   . . . . A4 . . .   . . . . . B4 . .",
+    counterVol: 0.042,
+    drums: {
+      kick: "x.......x..x....",
+      hat: "..x...x...x...x.",
+    },
   },
-  evening: { // 차분: Am – F – C – G, 느리고 길게
-    label: "저녁", step: bpm(72), wave: "sine", lead: 0.1, pad: 0.075,
-    chords: [chord("A2", "E3", "C4", "E4"), chord("F3", "C4", "F4", "A4"), chord("C3", "G3", "C4", "E4"), chord("G3", "D4", "G4", "B4")],
-    melody: mel(`A4 . . C5 . E5 . .   F5 . E5 . C5 . . .   E5 . . G5 . E5 D5 .   D5 . . B4 . . . .`),
+  // 저녁: 차분 — 8마디, 느린 베이스 + 대선율, 드럼 없음 (12-08 제미나이 1차)
+  evening: {
+    label: "저녁",
+    bpm: 72,
+    wave: "sine",
+    lead: 0.09,
+    pad: 0.068,
+    chords: [
+      "A2 E3 A3 C4",
+      "F2 C3 F3 A3",
+      "C3 G3 C4 E4",
+      "G2 D3 G3 B3",
+      "D2 A2 C3 F3",
+      "E2 B2 D3 G3",
+      "F2 C3 E3 A3",
+      "G2 D3 F3 B3",
+    ],
+    melody: "A4 . . C5 . E5 . .   F5 . E5 . C5 . . .   E5 . . G5 . E5 D5 .   D5 . . B4 . . . .   A4 . . D5 . F5 . .   G5 . E5 . B4 . . .   C5 . . E5 . A5 G5 .   E5 . D5 . B4 . . .",
+    bass: "A1 . . . . E2 . .   F1 . . . . C2 . .   C2 . . . . G2 . .   G1 . . . . D2 . .   D2 . . . . A2 . .   E2 . . . . B2 . .   F1 . . . . C2 . .   G1 . . . . D2 . .",
+    bassVol: 0.1,
+    counter: ". . . . . . C4 .   . . . . . A4 G4 .   . . . . . . G4 .   . . . . . G4 A4 .   . . . . . . A4 .   . . . . . G4 E4 .   . . . . . . E5 .   . . . . . G4 . .",
+    counterVol: 0.045,
   },
-  late: { // 심야: 조용하고 몽글 — Fmaj7 – Em7 – Dm7 – Cmaj7, 음 적게
-    label: "심야", step: bpm(62), wave: "sine", lead: 0.075, pad: 0.07,
-    chords: [chord("F3", "A3", "C4", "E4"), chord("E3", "G3", "B3", "D4"), chord("D3", "F3", "A3", "C4"), chord("C3", "E3", "G3", "B3")],
-    melody: mel(`. . E5 . . . C5 .   . . D5 . . B4 . .   . . A4 . C5 . . .   . . G4 . . . . .`),
+  // 심야: 조용하고 몽글 — 8마디, 음 적게, 오르내리는 아르페지오 아주 작게 (12-08 제미나이 1차)
+  late: {
+    label: "심야",
+    bpm: 60,
+    wave: "sine",
+    lead: 0.07,
+    pad: 0.065,
+    chords: [
+      "F3 A3 C4 E4",
+      "E3 G3 B3 D4",
+      "D3 F3 A3 C4",
+      "C3 E3 G3 B3",
+      "A2 E3 G3 C4",
+      "F3 A3 C4 E4",
+      "D3 F3 A3 C4",
+      "G2 D3 G3 B3",
+    ],
+    melody: ". . E5 . . . C5 .   . . D5 . . B4 . .   . . A4 . C5 . . .   . . G4 . . . . .   . . C5 . . . E5 .   . . G5 . . E5 . .   . . F5 . C5 . . .   . . D5 . . . . .",
+    bass: "F2 . . . . . . .   E2 . . . . . . .   D2 . . . . . . .   C2 . . . . . G1 .   A1 . . . . . . .   F1 . . . . . . .   D2 . . . . . . .   G1 . . . . . . .",
+    bassVol: 0.085,
+    arp: "updown",
+    arpVol: 0.018,
   },
   // ── 이벤트 ──
   party: { // 가게 기념일 당일: 통통 튀는 축하 변주 (C – F – G – C)

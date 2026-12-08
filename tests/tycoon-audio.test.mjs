@@ -6,6 +6,7 @@ import {
   BGM_THEMES, SEASON_TONES, SFX, EFFECT_TIERS, timeSlot, pickBgm, rivalShowdown,
   sfxDef, sfxTier, sfxPitch, sfxAllowed, effectFor, normalizeAudioPrefs, DEFAULT_PREFS,
 } from "../public/tycoon-audio.mjs";
+import { normalizeTheme, themeLength } from "../public/tycoon-synth.mjs";
 
 const at = (h, extra = {}) => ({ minutes: h * 60, day: 5, dayPhase: "open", seasonIndex: 0, ...extra });
 
@@ -48,15 +49,28 @@ test("rival showdown music only while the rival runs a price war or tournament d
   assert.equal(pickBgm(null).id, "late"); // 상태가 없어도 깨지지 않는다
 });
 
-test("every track loops cleanly: 4 chords and 32 melody steps", () => {
-  for (const [id, t] of Object.entries(BGM_THEMES)) {
-    assert.equal(t.chords.length, 4, id);
-    assert.ok(t.chords.every((c) => c.length === 4 && c.every((f) => f > 50 && f < 600)), id);
-    assert.equal(t.melody.length, 32, id);
-    assert.ok(t.melody.every((f) => f === 0 || (f > 200 && f < 2000)), id);
+test("every track loops cleanly: melody, chords and bass end on the same step", () => {
+  for (const [id, raw] of Object.entries(BGM_THEMES)) {
+    const t = normalizeTheme(raw);
+    const len = themeLength(t);
+    assert.ok(t.chords.length >= 2 && t.chords.length <= 8, id);
+    assert.ok(t.chords.every((c) => c.length >= 2 && c.length <= 5 && c.every((f) => f > 40 && f < 600)), id);
+    assert.equal(t.melody.length, len, `${id}: 멜로디 = 한 바퀴`);
+    assert.equal(t.chords.length * t.chordSteps, len, `${id}: 화음 = 한 바퀴`);
+    if (t.bass) assert.equal(t.bass.length, len, `${id}: 베이스 = 한 바퀴`);
+    if (t.counter) assert.equal(t.counter.length, len, `${id}: 대선율 = 한 바퀴`);
+    assert.ok(t.melody.every((f) => f === 0 || (f > 190 && f < 2100)), id);
     assert.ok(t.step > 0.2 && t.step < 0.6, id);
     assert.ok(t.lead <= 0.1 && t.pad <= 0.08, `${id}: 음량`);
   }
+  // 시간대 4곡은 12-08 제미나이 1차로 8마디 + 베이스
+  for (const id of ["morning", "day", "evening", "late"]) {
+    const t = normalizeTheme(BGM_THEMES[id]);
+    assert.equal(themeLength(t), 64, id);
+    assert.ok(t.bass, id);
+  }
+  assert.equal(normalizeTheme(BGM_THEMES.evening).drums, null, "저녁·심야는 드럼 없음");
+  assert.equal(normalizeTheme(BGM_THEMES.late).drums, null);
   for (const id of ["arena", "finals", "rival", "party", "live", "bell"]) assert.ok(BGM_THEMES[id].event, id);
   for (const tone of Object.values(SEASON_TONES)) assert.ok(tone.cutoff >= 1000 && tone.cutoff <= 3000);
 });

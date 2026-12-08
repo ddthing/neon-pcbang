@@ -35,8 +35,8 @@ test("note names match the existing frequency table", () => {
   assert.ok(Number.isNaN(noteFreq("H4")));
 });
 
-test("existing tracks keep their shape after normalizing (no optional layers)", () => {
-  for (const [id, t] of Object.entries(BGM_THEMES)) {
+test("old-format tracks keep their shape after normalizing (no optional layers)", () => {
+  for (const [id, t] of Object.entries(BGM_THEMES).filter(([, x]) => Array.isArray(x.melody))) {
     const T = normalizeTheme(t);
     assert.equal(T.step, t.step, id);
     assert.deepEqual(T.melody, t.melody, id);
@@ -121,8 +121,10 @@ test("Gemini round briefs show the current data in a form the workbench reads ba
     assert.deepEqual(checkSoundPack(pack, base), [], `${n}차`);
     for (const [id, t] of Object.entries(pack.BGM)) {
       const T = normalizeTheme(t);
-      assert.ok(Math.abs(T.step - BGM_THEMES[id].step) < 1e-9, id);
-      T.melody.forEach((f, i) => assert.ok(Math.abs(f - BGM_THEMES[id].melody[i]) < 0.02, `${id} ${i}`));
+      const G = normalizeTheme(BGM_THEMES[id]);
+      assert.ok(Math.abs(T.step - G.step) < 1e-9, id);
+      T.melody.forEach((f, i) => assert.ok(Math.abs(f - G.melody[i]) < 0.02, `${id} ${i}`));
+      assert.deepEqual(T.bass, G.bass, `${id} 베이스`);
     }
     for (const [id, d] of Object.entries(pack.SFX)) assert.equal(d.notes.length, SFX[id].notes.length, id);
   }

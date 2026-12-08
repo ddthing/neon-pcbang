@@ -4,6 +4,8 @@
 
 **먼저 `docs/gemini/sound-brief.md`(공통 규칙·형식)를 같이 붙여 넣는다.**
 
+> ✅ 12-08 반영 — 「지금 코드」가 제미나이 1차 결과다. 다시 고칠 때만 쓴다.
+
 ## 이번 차수 목표
 
 가장 오래 듣는 곡들이다. 지금은 화음 4개 + 멜로디 32스텝 반복이라 금방 질린다는 평. 선택 칸(bass·counter·arp·drums, 64스텝, 화음 8개)으로 풍성하게, 그러나 **뒤에 은은하게 깔리는** 코지 로파이 느낌을 유지한다.
@@ -30,24 +32,40 @@
 ```js
 const BGM = {
   morning: { // 아침
-    label: "아침", bpm: 92, wave: "triangle", lead: 0.085, pad: 0.06,
-    chords: ["C3 G3 C4 E4", "G3 D4 G4 B4", "A2 E3 C4 E4", "F3 C4 F4 A4"],
-    melody: "E5 . G5 . C6 . G5 E5   D5 . G5 . B5 . A5 G5   E5 . . C5 E5 . A5 .   F5 . A5 . C6 . A5 .",
+    label: "아침", bpm: 92, wave: "triangle", lead: 0.08, pad: 0.055,
+    chords: ["C3 G3 C4 E4", "G2 D3 G3 B3", "A2 E3 A3 C4", "F2 C3 F3 A3", "F3 A3 C4 E4", "E3 G3 B3 D4", "D3 F3 A3 C4", "G2 D3 F3 B3"],
+    melody: "E5 . G5 . C6 . B5 G5   D5 . G5 . B5 . A5 G5   E5 . . C5 D5 . E5 .   F5 . A5 . G5 . . .   A5 . . G5 F5 . E5 .   G5 . . E5 D5 . B4 .   C5 . D5 E5 F5 . A5 .   G5 . F5 D5 . . . .",
+    bass: "C2 . . . G2 . . .   G2 . . . D2 . . .   A2 . . . E2 . . .   F2 . . . C2 . G2 .   F2 . . . C3 . . .   E2 . . . B2 . . .   D2 . . . A2 . . .   G2 . . . D2 . G2 .",
+    bassVol: 0.11,
+    arp: "up", arpVol: 0.022,
+    drums: {"hat":"....x.......x..."},
   },
   day: { // 낮
-    label: "낮", bpm: 86, wave: "triangle", lead: 0.09, pad: 0.07,
-    chords: ["C3 G3 C4 E4", "A2 E3 C4 E4", "F3 F3 A3 C4", "G3 D3 B3 D4"],
-    melody: "E5 . D5 C5 . D5 E5 .   C5 . A4 . G4 A4 . .   A4 . C5 D5 . C5 A4 .   G4 . A4 . B4 . D5 .",
+    label: "낮", bpm: 86, wave: "triangle", lead: 0.085, pad: 0.06,
+    chords: ["C3 G3 C4 E4", "A2 E3 A3 C4", "F2 C3 F3 A3", "G2 D3 G3 B3", "E2 B2 E3 G3", "A2 E3 G3 C4", "D2 A2 D3 F3", "G2 D3 F3 B3"],
+    melody: "E5 . D5 C5 . D5 E5 .   C5 . A4 . G4 A4 . .   A4 . C5 D5 . C5 A4 .   B4 . D5 . G4 . . .   G5 . E5 D5 . E5 G5 .   E5 . C5 . B4 C5 . .   D5 . F5 E5 . D5 C5 .   D5 . B4 . G4 . D5 .",
+    bass: "C2 . . . G2 . C2 .   A1 . . . E2 . A1 .   F2 . . . C2 . F2 .   G2 . . . D2 . G2 .   E2 . . . B2 . E2 .   A1 . . . E2 . G2 .   D2 . . . A2 . D2 .   G2 . . . D2 . B1 .",
+    bassVol: 0.12,
+    counter: ". . . . G4 . . .   . . . . . . E4 G4   . . . . F4 . . .   . . . . . B4 D5 .   . . . . B4 . . .   . . . . . . G4 E4   . . . . A4 . . .   . . . . . B4 . .",
+    counterVol: 0.042,
+    drums: {"kick":"x.......x..x....","hat":"..x...x...x...x."},
   },
   evening: { // 저녁
-    label: "저녁", bpm: 72, wave: "sine", lead: 0.1, pad: 0.075,
-    chords: ["A2 E3 C4 E4", "F3 C4 F4 A4", "C3 G3 C4 E4", "G3 D4 G4 B4"],
-    melody: "A4 . . C5 . E5 . .   F5 . E5 . C5 . . .   E5 . . G5 . E5 D5 .   D5 . . B4 . . . .",
+    label: "저녁", bpm: 72, wave: "sine", lead: 0.09, pad: 0.068,
+    chords: ["A2 E3 A3 C4", "F2 C3 F3 A3", "C3 G3 C4 E4", "G2 D3 G3 B3", "D2 A2 C3 F3", "E2 B2 D3 G3", "F2 C3 E3 A3", "G2 D3 F3 B3"],
+    melody: "A4 . . C5 . E5 . .   F5 . E5 . C5 . . .   E5 . . G5 . E5 D5 .   D5 . . B4 . . . .   A4 . . D5 . F5 . .   G5 . E5 . B4 . . .   C5 . . E5 . A5 G5 .   E5 . D5 . B4 . . .",
+    bass: "A1 . . . . E2 . .   F1 . . . . C2 . .   C2 . . . . G2 . .   G1 . . . . D2 . .   D2 . . . . A2 . .   E2 . . . . B2 . .   F1 . . . . C2 . .   G1 . . . . D2 . .",
+    bassVol: 0.1,
+    counter: ". . . . . . C4 .   . . . . . A4 G4 .   . . . . . . G4 .   . . . . . G4 A4 .   . . . . . . A4 .   . . . . . G4 E4 .   . . . . . . E5 .   . . . . . G4 . .",
+    counterVol: 0.045,
   },
   late: { // 심야
-    label: "심야", bpm: 62, wave: "sine", lead: 0.075, pad: 0.07,
-    chords: ["F3 A3 C4 E4", "E3 G3 B3 D4", "D3 F3 A3 C4", "C3 E3 G3 B3"],
-    melody: ". . E5 . . . C5 .   . . D5 . . B4 . .   . . A4 . C5 . . .   . . G4 . . . . .",
+    label: "심야", bpm: 60, wave: "sine", lead: 0.07, pad: 0.065,
+    chords: ["F3 A3 C4 E4", "E3 G3 B3 D4", "D3 F3 A3 C4", "C3 E3 G3 B3", "A2 E3 G3 C4", "F3 A3 C4 E4", "D3 F3 A3 C4", "G2 D3 G3 B3"],
+    melody: ". . E5 . . . C5 .   . . D5 . . B4 . .   . . A4 . C5 . . .   . . G4 . . . . .   . . C5 . . . E5 .   . . G5 . . E5 . .   . . F5 . C5 . . .   . . D5 . . . . .",
+    bass: "F2 . . . . . . .   E2 . . . . . . .   D2 . . . . . . .   C2 . . . . . G1 .   A1 . . . . . . .   F1 . . . . . . .   D2 . . . . . . .   G1 . . . . . . .",
+    bassVol: 0.085,
+    arp: "updown", arpVol: 0.018,
   },
 };
 ```

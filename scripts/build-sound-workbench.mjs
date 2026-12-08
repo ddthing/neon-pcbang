@@ -23,15 +23,24 @@ const steps = (arr) => {
   return bars.join("   ");
 };
 
+const asSteps = (v) => (typeof v === "string" ? v : steps(v));
+const asChord = (c) => (typeof c === "string" ? c : c.map(freqName).join(" "));
 function themeCode(id, t) {
-  const lines = [
+  const bpm = t.bpm ?? Math.round(30 / t.step);
+  const opt = [];
+  if (t.chordSteps) opt.push(`    chordSteps: ${t.chordSteps},`);
+  if (t.bass) opt.push(`    bass: ${JSON.stringify(asSteps(t.bass))},`, `    bassVol: ${t.bassVol ?? 0.12},`);
+  if (t.counter) opt.push(`    counter: ${JSON.stringify(asSteps(t.counter))},`, `    counterVol: ${t.counterVol ?? 0.05},`);
+  if (t.arp) opt.push(`    arp: ${JSON.stringify(t.arp)}, arpVol: ${t.arpVol ?? 0.025},`);
+  if (t.drums) opt.push(`    drums: ${JSON.stringify(t.drums)},`);
+  return [
     `  ${id}: { // ${t.label}`,
-    `    label: ${JSON.stringify(t.label)},${t.event ? " event: true," : ""} bpm: ${Math.round(30 / t.step)}, wave: ${JSON.stringify(t.wave)}, lead: ${t.lead}, pad: ${t.pad},${t.drum ? " drum: true," : ""}`,
-    `    chords: [${t.chords.map((c) => JSON.stringify(c.map(freqName).join(" "))).join(", ")}],`,
-    `    melody: ${JSON.stringify(steps(t.melody))},`,
+    `    label: ${JSON.stringify(t.label)},${t.event ? " event: true," : ""} bpm: ${bpm}, wave: ${JSON.stringify(t.wave)}, lead: ${t.lead}, pad: ${t.pad},${t.drum ? " drum: true," : ""}`,
+    `    chords: [${t.chords.map((c) => JSON.stringify(asChord(c))).join(", ")}],`,
+    `    melody: ${JSON.stringify(asSteps(t.melody))},`,
+    ...opt,
     "  },",
-  ];
-  return lines.join("\n");
+  ].join("\n");
 }
 
 function sfxCode(id, d) {
@@ -75,7 +84,7 @@ const SFX_WHEN = {
 
 const ROUNDS = [
   {
-    n: 1, title: "시간대 배경음 4곡", kind: "BGM", ids: ["morning", "day", "evening", "late"],
+    n: 1, title: "시간대 배경음 4곡", kind: "BGM", ids: ["morning", "day", "evening", "late"], done: "12-08 반영 — 「지금 코드」가 제미나이 1차 결과다. 다시 고칠 때만 쓴다.",
     goal: "가장 오래 듣는 곡들이다. 지금은 화음 4개 + 멜로디 32스텝 반복이라 금방 질린다는 평. 선택 칸(bass·counter·arp·drums, 64스텝, 화음 8개)으로 풍성하게, 그러나 **뒤에 은은하게 깔리는** 코지 로파이 느낌을 유지한다.",
     rules: [
       "멜로디는 64스텝(8마디)으로 늘려 앞 32스텝과 뒤 32스텝이 조금 다르게 (질문 – 대답). 같은 음 연타·큰 도약은 피한다.",
@@ -118,7 +127,7 @@ function roundDoc(r) {
 
 > 이 파일은 \`node scripts/build-sound-workbench.mjs\`가 게임 데이터에서 만든다. 직접 고치지 말고 스크립트를 고친다.
 
-**먼저 \`docs/gemini/sound-brief.md\`(공통 규칙·형식)를 같이 붙여 넣는다.**
+**먼저 \`docs/gemini/sound-brief.md\`(공통 규칙·형식)를 같이 붙여 넣는다.**${r.done ? `\n\n> ✅ ${r.done}` : ""}
 
 ## 이번 차수 목표
 
