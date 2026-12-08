@@ -3718,7 +3718,10 @@ function hairAndHatParts(b, look, t = 0, dy = 0) {
     }
   }
   const faceZ = look.species === "penguin" ? 0.54 : 0.505;
-  if (look.accessory === 1) {
+  const accN = look.accessory | 0;
+  if (accHasModel(accN)) {
+    charModel(`acc${accN}_face`)?.(b, { look, y, faceZ, species: look.species, t }, CHAR_KIT);
+  } else if (look.accessory === 1) {
     for (const s of [-1, 1]) {
       b.add("ring", "plush", "#5B4F61", s * 0.19, y(1.07), faceZ, 0.25, 0.25, 0.28);
       b.add("pill", "plush", "#5B4F61", s * 0.34, y(1.08), faceZ - 0.18, 0.032, 0.36, 0.032, 0, Math.PI / 2, s * 0.18);
@@ -3985,6 +3988,9 @@ export function setCharacterModelOverrides(models) {
   for (const [id, fn] of Object.entries(models || {})) if (typeof fn === "function") CHARACTER_MODEL_OVERRIDES.set(id, fn);
 }
 const charModel = (id) => (CHARACTER_MODEL_OVERRIDES.size && CHARACTER_MODEL_OVERRIDES.get(id)) || CHARACTER_MODELS[id];
+// 소품(21차): acc<n>_face(머리 기준) · acc<n>_body(몸 기준) · acc<n>_hand(손 기준) 중 하나라도 있으면 그 소품은 옛 코드 전체를 건너뛴다
+const ACC_PHASES = ["face", "body", "hand"];
+const accHasModel = (n) => n > 0 && ACC_PHASES.some((ph) => charModel(`acc${n}_${ph}`));
 /** 캐릭터 부위 기본 모델 (CHARACTER_MODELS 에 같은 id 가 없을 때). 제미나이 의뢰서의 「지금 코드」 */
 const CHAR_KIT = Object.freeze({ PALETTE });
 function defaultTorso(b, c) {
@@ -4073,13 +4079,16 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     b.add("ball", "plush", PALETTE.butter, -0.11 * sb.sx, bodyY + 0.08, 0.35 * sb.sz, 0.09, 0.09, 0.05);
   }
   // 목도리 · 나비넥타이 · 배낭 · 요정 날개 소품
-  if (look.accessory === 3) {
+  const accN = look.accessory | 0;
+  const accNew = accHasModel(accN);
+  if (accNew) charModel(`acc${accN}_body`)?.(b, { look, sb, bodyY, fz: 0.33 * sb.sz, sitting, walking, t }, CHAR_KIT);
+  if (look.accessory === 3 && !accNew) {
     // 포근 겨울 목도리: 분홍 옷·토끼 위에서도 보이게 벽돌빛 니트 + 크림 줄무늬 (12-07)
     b.add("ring", "plush", "#C9705F", 0, bodyY + 0.23 * sb.sy, 0, 0.62 * sb.sx, 0.62 * sb.sz, 0.66, 0, Math.PI / 2);
     b.add("ring", "plush", PALETTE.cream, 0, bodyY + 0.23 * sb.sy, 0, 0.635 * sb.sx, 0.635 * sb.sz, 0.18, 0, Math.PI / 2);
     b.add("pill", "plush", "#C9705F", 0.18 * sb.sx, bodyY + 0.05 * sb.sy, 0.33 * sb.sz, 0.17, 0.32, 0.12, 0, -0.15, 0.15);
     b.add("box", "plush", PALETTE.cream, 0.2 * sb.sx, bodyY - 0.1 * sb.sy, 0.35 * sb.sz, 0.15, 0.05, 0.1, 0, -0.15, 0.15);
-  } else if (look.accessory === 4 || look.isBoss) {
+  } else if ((look.accessory === 4 && !accNew) || (look.isBoss && !(accNew && accN === 4))) {
     // 나비넥타이를 고르면 사장님 기본 분홍 리본보다 크고 의상 포인트 색으로 (12-07: 장착해도 차이가 없던 것)
     const chosen = look.accessory === 4;
     const bow = chosen ? (look.tie || PALETTE.butter) : PALETTE.pink;
@@ -4088,7 +4097,8 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     b.add("ball", "plush", bow, 0.09 * k, bodyY + 0.19 * sb.sy, 0.32 * sb.sz, 0.14 * k, 0.1 * k, 0.08, 0, 0, -0.2);
     b.add("ball", "plush", chosen ? "#5A4F6B" : PALETTE.cream, 0, bodyY + 0.19 * sb.sy, 0.34 * sb.sz, 0.08, 0.08, 0.07);
   }
-  if (look.accessory === 5) {
+  if (accNew) {
+  } else if (look.accessory === 5) {
     // 피크닉 가방·카메라: 등엔 버들 바구니 가방, 가슴엔 끈에 매단 카메라 (12-07: 배낭과 똑같던 것)
     b.add("box", "plush", "#E3B878", 0, bodyY + 0.0, -0.37 * sb.sz, 0.36, 0.3, 0.2);
     b.add("box", "plush", "#C99A5B", 0, bodyY + 0.1, -0.38 * sb.sz, 0.38, 0.05, 0.22);
@@ -4144,7 +4154,9 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, { look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
     // 손에 드는 악세사리 (업무 도구를 들고 있으면 생략): 오른손 마이크, 왼손 텀블러·호박 바구니 (12-07, 그리는 코드가 없어 안 보이던 것)
     if (!opts.tool) {
-      if (side > 0 && look.accessory === 7) {
+      if (accNew) {
+        charModel(`acc${accN}_hand`)?.(b, { look, side, hx, hy, hz, sitting, walking, t }, CHAR_KIT);
+      } else if (side > 0 && look.accessory === 7) {
         b.add("pill", "plush", "#4A3E59", hx, hy + 0.08, hz, 0.09, 0.34, 0.09, 0.25);
         b.add("ring", "plush", "#F29BB5", hx, hy + 0.24, hz + 0.05, 0.17, 0.17, 0.4, Math.PI / 2 + 0.25);
         b.add("ball", "plush", "#DCD6E6", hx, hy + 0.33, hz + 0.08, 0.24, 0.24, 0.24);

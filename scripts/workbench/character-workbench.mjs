@@ -60,9 +60,11 @@ function focus(id) {
   if (h) { const i = W.headsets.findIndex((s) => s.kind === h[1]); if (i >= 0) sel.headset = i; }
   const hr = /^hair_(\d)$/.exec(id);
   if (hr) { sel.hair = Number(hr[1]); sel.skin = 0; }
+  const ac = /^acc(\d+)_/.exec(id);
+  if (ac) sel.accessory = Number(ac[1]);
   const o = /^outfit_(\w+)$/.exec(id);
   if (o) { const i = W.outfits.findIndex((s) => s.style === o[1]); if (i >= 0) sel.outfit = i; }
-  $("#skin").value = sel.skin; $("#outfit").value = sel.outfit; $("#headset").value = sel.headset; $("#hair").value = sel.hair;
+  $("#skin").value = sel.skin; $("#outfit").value = sel.outfit; $("#headset").value = sel.headset; $("#hair").value = sel.hair; $("#accessory").value = sel.accessory;
   draw();
 }
 
@@ -103,7 +105,7 @@ function apply() {
     $("#status").textContent = `코드 오류: ${e?.message || e}`;
   }
   const ids = Object.keys(models).filter((k) => typeof models[k] === "function");
-  const bad = ids.filter((k) => !/^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d)$/.test(k));
+  const bad = ids.filter((k) => !/^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d|acc\d+_(face|body|hand))$/.test(k));
   if (ids.length || !$("#status").textContent.startsWith("코드 오류")) $("#status").textContent = ids.length ? `새 부위 ${ids.length}개 적용${bad.length ? ` · 모르는 id: ${bad.join(", ")}` : ""}` : "붙여 넣은 코드가 없어서 왼쪽·오른쪽이 같아요";
   const list = $("#list");
   list.replaceChildren();

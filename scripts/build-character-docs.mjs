@@ -11,7 +11,7 @@ const renderer = read("public/tycoon-renderer.js");
 function fnSource(name) {
   const m = renderer.match(new RegExp(`^function ${name}\\(`, "m"));
   if (!m) throw new Error(`no function ${name}`);
-  let i = renderer.indexOf("{", m.index), depth = 0;
+  let i = renderer.indexOf(") {", m.index) + 2, depth = 0;
   for (let j = i; j < renderer.length; j++) {
     if (renderer[j] === "{") depth++;
     else if (renderer[j] === "}" && --depth === 0) return renderer.slice(m.index, j + 1);
@@ -279,9 +279,84 @@ ${hairHatSrc}
 결과: \`const MODELS = { hat_headset(b, c, K) {...}, ..., hair_0(b, c, K) {...}, ... };\` (모자 15 + 머리 7)
 `;
 
+// 옛 소품 코드 세 군데 (얼굴 = hairAndHatParts 끝, 몸 = addCharacter 목도리~제복, 손 = 팔 반복문 안)
+const accFaceSrc = (() => {
+  const f = fnSource("hairAndHatParts");
+  return f.slice(f.indexOf("  const faceZ")).replace(/  const accN = [^\n]*\n  if \(accHasModel\(accN\)\) \{\n[^\n]*\n  \} else if/, "  if");
+})();
+const accBodySrc = (() => {
+  const f = fnSource("addCharacter");
+  const a = f.indexOf("  // 목도리 · 나비넥타이"), e = f.indexOf("  if (cosmeticParts?.length) drawCosmeticPartsBody");
+  return f.slice(a, e).split("\n").filter((l) => !/const accN = |const accNew = |if \(accNew\) charModel|^\s*if \(accNew\) \{$/.test(l)).join("\n")
+    .replace("if (look.accessory === 3 && !accNew) {", "if (look.accessory === 3) {")
+    .replace("} else if ((look.accessory === 4 && !accNew) || (look.isBoss && !(accNew && accN === 4))) {", "} else if (look.accessory === 4 || look.isBoss) {")
+    .replace("  } else if (look.accessory === 5) {", "  if (look.accessory === 5) {");
+})();
+const accHandSrc = (() => {
+  const f = fnSource("addCharacter");
+  const a = f.indexOf("    if (!opts.tool) {"), e = f.indexOf("\n  }\n", a);
+  return f.slice(a, e).split("\n").filter((l) => !/if \(accNew\) \{$|charModel\(`acc/.test(l)).join("\n").replace("      } else if (side > 0 && look.accessory === 7) {", "      if (side > 0 && look.accessory === 7) {");
+})();
+const ACC_PHASE = { 1: "face", 2: "face", 3: "body", 4: "body", 5: "body", 6: "body", 7: "hand", 8: "body + hand", 9: "hand", 10: "body", 11: "face", 12: "face", 13: "body", 14: "face", 15: "body" };
+const accRows = AVATAR_WARDROBE.accessories.map((a, i) => i && `| ${i} | ${a.name} | ${ACC_PHASE[i] || ""} |`).filter(Boolean).join("\n");
+const R21 = `${COMMON}
+---
+
+## 21차 「소품 15종」 (소품마다 함수 1~2개)
+
+### 핵심 (사용자 요청)
+
+1. **소품은 작은 것보다 과장되는 게 낫다.** 키 50픽셀에서 무슨 소품인지 바로 보여야 한다. 안경은 얼굴 반만 한 큰 동그라미, 마이크·텀블러는 손보다 크게, 배낭은 등 절반을 덮게. **지금보다 1.3~1.6배 크게** 잡아도 좋다.
+2. **부품 상한: 소품 하나에 모든 함수 합쳐 5개.** 지금은 4~8개. 0.1 미만 부품(단추·작은 반짝이) 금지 — 반짝임은 큰 부품 하나로.
+3. **판(\`box\`)을 몸 앞뒤에 붙이지 않는다.** 19차 옷에서 납작한 상자가 옆에서 판처럼 튀어나와 다 고쳤다. 몸에 붙는 건 납작한 공(\`ball\`, 얇은 축 0.1~0.16)으로 표면에 반쯤 묻히게.
+
+| 번호 | 소품 | 지금 그리는 곳 |
+|---|---|---|
+${accRows}
+
+### 함수 이름과 받는 값
+
+소품 \`n\`마다 필요한 곳에만 함수를 만든다(예: 마이크 = \`acc7_hand\`, 뱀파이어 망토·호박 = \`acc8_body\` + \`acc8_hand\`). **\`acc<n>_*\` 가 하나라도 있으면 그 소품의 옛 코드는 통째로 빠진다** — 옛 코드가 두 곳에 그리던 소품은 두 곳 다 새로 만든다.
+
+| 함수 | 기준 좌표 | \`c\` 로 받는 값 |
+|---|---|---|
+| \`acc<n>_face\` | 머리 (머리와 같이 두리번거린다). 높이는 꼭 \`c.y(값)\`, 얼굴 앞면 z = \`c.faceZ\`(약 0.5, 펭귄 0.54), 눈 높이 \`c.y(1.07)\`, 눈 사이 x ±0.19 | \`look, y, faceZ, species, t\` |
+| \`acc<n>_body\` | 몸통 (옷 위). 몸통 가운데 \`c.bodyY\`, 앞면 z = \`c.fz\`, 등 = \`-c.fz\`, 목 높이 \`c.bodyY + 0.2 * sb.sy\` | \`look, sb, bodyY, fz, sitting, walking, t\` |
+| \`acc<n>_hand\` | 손 (좌우 손마다 한 번씩 불린다, \`c.side\` -1 왼손·+1 오른손). 쥐는 자리 \`(c.hx, c.hy, c.hz)\` | \`look, side, hx, hy, hz, sitting, walking, t\` |
+
+- 손 소품은 **한 손만** 들게 \`if (c.side > 0)\`(오른손) 또는 \`if (c.side < 0)\`(왼손)로 거른다. 직원이 업무 도구를 들고 있으면 렌더러가 손 함수를 부르지 않는다.
+- 목도리(3)·나비넥타이(4)를 하면 옷이 목 깃을 안 그린다(19차 \`hasNeckAcc\`) — 그러니 이 둘은 목을 확실히 덮어야 한다.
+- 사장님은 소품이 없어도 목에 분홍 리본을 단다(옛 코드 \`look.isBoss\`). 그건 렌더러가 계속 그린다 — 나비넥타이(4)를 새로 만들면 사장님이 4번을 했을 때만 새 코드로 바뀐다.
+- \`"glow"\` 재질은 렌즈 반짝임·사탕 스파클·바이저 불빛처럼 **빛나는 부분 하나**에만. 바이저·고양이귀 헤드폰처럼 \`c.t\`로 색이 천천히 바뀌는 건 유지해도 된다.
+- 귀 큰 종(토끼·여우·고양이)·뿔(기린)·지느러미(돌고래)와 얼굴 소품이 겹쳐도 괜찮지만, 안경 다리가 머리 속으로 사라지지 않게 귀 쪽으로 충분히 길게.
+
+### 지금 코드 (참고 — 이걸 더 크고 또렷하게 다시 짠다)
+
+얼굴 (\`y(v)\` = \`c.y(v)\`):
+
+\`\`\`js
+${accFaceSrc}
+\`\`\`
+
+몸 (\`0.33 * sb.sz\` 근처 = \`c.fz\`):
+
+\`\`\`js
+${accBodySrc}
+\`\`\`
+
+손:
+
+\`\`\`js
+${accHandSrc}
+\`\`\`
+
+결과: \`const MODELS = { acc1_face(b, c, K) {...}, acc3_body(b, c, K) {...}, acc7_hand(b, c, K) {...}, acc8_body(...), acc8_hand(...), ... };\`
+`;
+
 writeFileSync(new URL("docs/gemini/character-round-17.md", root), R17);
 writeFileSync(new URL("docs/gemini/character-round-18.md", root), R18);
 writeFileSync(new URL("docs/gemini/character-round-19.md", root), R19);
 writeFileSync(new URL("docs/gemini/character-round-19b.md", root), R19B);
 writeFileSync(new URL("docs/gemini/character-round-20.md", root), R20);
-console.log("docs/gemini/character-round-17.md ~ character-round-20.md");
+writeFileSync(new URL("docs/gemini/character-round-21.md", root), R21);
+console.log("docs/gemini/character-round-17.md ~ character-round-21.md");
