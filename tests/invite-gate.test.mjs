@@ -80,10 +80,14 @@ test("beta invitation and public launch use one-time database-backed form tokens
   assert.equal((await gate(get("/api/presence"), env)).status, 401);
   assert.equal(await gate(get("/invite-entry.css"), env), null);
   assert.equal(await gate(get("/invite-hall-3d.webp"), env), null);
+  assert.equal(await gate(get("/og-image.jpg"), env), null);
   assert.equal((await gate(get("/pcbang-cozy-hall.png"), env)).headers.get("Location"), "/invite");
   const entryHtml = await refreshForm("/invite");
   assert.match(entryHtml, /href="\/invite-entry\.css"/);
   assert.match(entryHtml, /src="\/invite-hall-3d\.webp"/);
+  assert.match(entryHtml, /property="og:title" content="길모퉁이 PC방"/);
+  assert.match(entryHtml, /property="og:image" content="https:\/\/pcbang\.example\.test\/og-image\.jpg"/);
+  assert.match(entryHtml, /name="twitter:card" content="summary_large_image"/);
   assert.match(entryHtml, /<form method="post" action="\/auth\/redeem">/);
   const retryPage = await gate(post("/auth/redeem", { csrf: "expired", code: "invalid" }), env);
   assert.equal(retryPage.status, 403);

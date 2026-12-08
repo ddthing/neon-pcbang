@@ -34,6 +34,25 @@ const adminLife = 12 * 3600_000;
 const enc = new TextEncoder();
 const entryStylesheet = "/invite-entry.css";
 const entryBackdrop = "/invite-hall-3d.webp";
+// 링크 공유 미리보기 이미지 — 초대 전(쿠키 없는) 크롤러도 받아야 하므로 입장 전 허용 목록에 넣는다
+const shareImage = "/og-image.jpg";
+const SHARE_TITLE = "길모퉁이 PC방";
+const SHARE_DESC = "골목 PC방 하나 맡아서 키우는 게임. 손님 받고, 라면 끓이고, 자리 늘리고.";
+/** 공유 미리보기 태그 (카톡·디스코드 등). 이미지·주소는 요청한 사이트 기준 절대 주소 (운영·테스트 서버 각각) */
+function shareMeta(origin: string) {
+  return `<meta name="description" content="${esc(SHARE_DESC)}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="${esc(SHARE_TITLE)}">
+  <meta property="og:title" content="${esc(SHARE_TITLE)}">
+  <meta property="og:description" content="${esc(SHARE_DESC)}">
+  <meta property="og:url" content="${esc(origin)}/">
+  <meta property="og:image" content="${esc(origin)}${shareImage}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="손님으로 꽉 찬 길모퉁이 PC방 밤 풍경">
+  <meta property="og:locale" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">`;
+}
 
 async function digest(value: string) {
   const bytes = await crypto.subtle.digest("SHA-256", enc.encode(value));
@@ -261,7 +280,7 @@ async function form(request: Request, db: DB, purpose: FormPurpose): Promise<For
   params.delete("csrf");
   return { params };
 }
-function entryDocument(title: string, body: string, status: number) {
+function entryDocument(title: string, body: string, status: number, origin = "https://motoongpc.com") {
   return htmlResponse(`<!doctype html>
 <html lang="ko">
 <head>
@@ -269,6 +288,7 @@ function entryDocument(title: string, body: string, status: number) {
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5f3ef">
   <meta name="robots" content="noindex,nofollow">
+  ${shareMeta(origin)}
   <title>${esc(title)} · 길모퉁이 PC방</title>
   <link rel="stylesheet" href="${entryStylesheet}">
 </head>
@@ -283,7 +303,7 @@ function entryDocument(title: string, body: string, status: number) {
 </html>`, status, "style-src 'self' https://fonts.googleapis.com; img-src 'self'; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com");
 }
 
-async function invitePage(db: DB, message = "", status = 200) {
+async function invitePage(db: DB, message = "", status = 200, origin?: string) {
   return pageWithForm(db, "초대코드 입장", `
     <section class="entry-card" aria-labelledby="entry-title">
       <p class="entry-eyebrow">BETA ENTRANCE</p>
@@ -298,7 +318,7 @@ async function invitePage(db: DB, message = "", status = 200) {
         <button type="submit">입장하기 <span aria-hidden="true">→</span></button>
       </form>
       <p class="entry-note">코드가 없다면 초대해 준 분께 받아 주세요. 한 번 입장한 기기는 다음부터 바로 들어와요.</p>
-    </section>`, status, entryDocument, "invite");
+    </section>`, status, (t, b, st) => entryDocument(t, b, st, origin), "invite");
 }
 async function adminLogin(db: DB, message = "") {
   return pageWithForm(db, "관리자 로그인", `<p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>관리자 로그인</h1>
@@ -847,7 +867,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
   const path = url.pathname;
   // Only the invitation screen's decorative assets are needed before admission.
   if ((request.method === "GET" || request.method === "HEAD") &&
-      (path === entryStylesheet || path === entryBackdrop)) return null;
+      (path === entryStylesheet || path === entryBackdrop || path === shareImage)) return null;
   const isAdminRoute = path === "/admin" || path === "/admin/login" || path === "/invite-admin.js" ||
     path.startsWith("/auth/admin-") || path.startsWith("/auth/invite-") || path.startsWith("/auth/feedback-");
   const isAuthRoute = path === "/invite" || path.startsWith("/auth/") || isAdminRoute;
@@ -883,7 +903,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
       if (mode === "public" || session) return go("/");
       const err = url.searchParams.get("error");
       return invitePage(db, err === "busy" ? "입력 시도가 너무 많아요. 15분 뒤에 다시 시도해 주세요."
-        : err ? "초대코드를 다시 확인해 주세요. 이미 쓴 코드이거나 기간이 지났을 수 있어요." : "");
+        : err ? "초대코드를 다시 확인해 주세요. 이미 쓴 코드이거나 기간이 지났을 수 있어요." : "", 200, url.origin);
     }
     if (path === "/admin/login") return admin ? go("/admin") : adminLogin(db, url.searchParams.get("error") ? "로그인에 실패했습니다." : "");
     if (path === "/admin") return admin ? adminPanel(db, url, env) : go("/admin/login");
@@ -893,7 +913,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
       const parsed = await form(request, db, formPurposeOf(path));
       if (!parsed.params) {
         if (path === "/auth/redeem") {
-          return invitePage(db, "입장 요청을 확인하지 못했어요. 초대코드를 다시 입력해 주세요.", 403);
+          return invitePage(db, "입장 요청을 확인하지 못했어요. 초대코드를 다시 입력해 주세요.", 403, url.origin);
         }
         // Codes indicate which browser request validation failed without
         // printing passwords, tokens, cookies, or other sensitive values.
