@@ -1885,6 +1885,81 @@ function initTycoonV2() {
     bar.style.width = pct;
   }
 
+  /**
+   * 최근 순이익 막대 차트 (Lucian UX/UI Prompt #095 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#095).
+   * 0선을 가운데 두고 흑자는 위, 적자는 아래로. 막대를 훑거나 누르면 그 날만 진해지고 위 숫자가 그 날 값·전날 대비로 바뀐다.
+   * 누르면 고정, 키보드는 ←/→. 점선 = 평균. 기간 전환·막대 자라기 연출은 없다(차분한 UI 원칙: 누를 때만 바뀜).
+   */
+  let histPickDay = null; // 고른 날(일차). 없으면 마지막 날
+  function renderHistoryChart(hist) {
+    const wrap = mk("div", "tv2-history tv2-hchart");
+    if (!hist.length) return wrap;
+    const nets = hist.map((h) => h.net);
+    const posMax = Math.max(0, ...nets);
+    const negMax = Math.max(0, ...nets.map((v) => -v));
+    const span = Math.max(1, posMax + negMax);
+    const zeroPct = (posMax / span) * 100; // 위에서부터 0선까지
+    const avg = nets.reduce((a, b) => a + b, 0) / nets.length;
+
+    const read = mk("div", "tv2-hchart-read");
+    const readNum = mk("strong");
+    const readSub = mk("small");
+    read.setAttribute("aria-live", "polite");
+    read.append(readNum, readSub);
+
+    const plot = mk("div", "tv2-hchart-plot");
+    plot.tabIndex = 0;
+    plot.setAttribute("role", "group");
+    plot.setAttribute("aria-label", `최근 ${hist.length}일 순이익 막대. 좌우 방향키로 날짜를 골라요`);
+    plot.style.setProperty("--zero", `${zeroPct}%`);
+    const zero = mk("i", "tv2-hchart-zero");
+    const avgLine = mk("i", "tv2-hchart-avg");
+    avgLine.style.top = `${((posMax - avg) / span) * 100}%`;
+    avgLine.title = `평균 ${signedG(Math.round(avg))}`;
+    plot.append(zero, avgLine);
+    const cols = hist.map((h) => {
+      const col = mk("div", "tv2-hchart-col");
+      const bar = mk("i", "tv2-hchart-bar" + (h.net < 0 ? " is-loss" : ""));
+      const pct = (Math.abs(h.net) / span) * 100;
+      bar.style.height = `${h.net === 0 ? 0 : Math.max(2, pct)}%`;
+      if (h.net >= 0) bar.style.bottom = `${100 - zeroPct}%`; else bar.style.top = `${zeroPct}%`;
+      col.append(bar);
+      plot.append(col);
+      return col;
+    });
+
+    let pinned = Math.max(0, hist.findIndex((h) => h.d === histPickDay));
+    if (histPickDay === null || hist[pinned]?.d !== histPickDay) pinned = hist.length - 1;
+    const show = (i) => {
+      const h = hist[i];
+      cols.forEach((c, j) => c.classList.toggle("is-on", j === i));
+      plot.classList.add("has-pick");
+      readNum.textContent = signedG(h.net);
+      readNum.classList.toggle("is-loss", h.net < 0);
+      const prev = hist[i - 1];
+      readSub.textContent = `${h.d}일차 · ${prev ? `전날보다 ${signedG(h.net - prev.net)} · ` : ""}손님 ${h.g}명`;
+    };
+    const pin = (i) => { pinned = Math.max(0, Math.min(hist.length - 1, i)); histPickDay = hist[pinned].d; show(pinned); };
+    const idxAt = (x) => {
+      const r = plot.getBoundingClientRect();
+      return Math.max(0, Math.min(hist.length - 1, Math.floor(((x - r.left) / Math.max(1, r.width)) * hist.length)));
+    };
+    plot.addEventListener("pointermove", (e) => show(idxAt(e.clientX)));
+    plot.addEventListener("pointerleave", () => show(pinned));
+    plot.addEventListener("click", (e) => pin(idxAt(e.clientX)));
+    plot.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        e.stopPropagation();
+        pin(pinned + (e.key === "ArrowLeft" ? -1 : 1));
+      }
+    });
+    show(pinned);
+    const legend = mk("small", "tv2-hchart-legend", `점선 = 평균 ${signedG(Math.round(avg))}`);
+    wrap.append(read, plot, legend);
+    return wrap;
+  }
+
   let previousRating = null;
   function renderHud() {
     flushPendingLevelUp();
@@ -4230,16 +4305,7 @@ function initTycoonV2() {
       const histTitle = document.createElement("h3");
       histTitle.className = "tv2-section-title";
       histTitle.textContent = hist.length ? `최근 ${hist.length}일 순이익` : "최근 순이익 (정산 후 표시)";
-      const histBox = document.createElement("div");
-      histBox.className = "tv2-history";
-      const maxAbs = Math.max(1, ...hist.map((h) => Math.abs(h.net)));
-      for (const h of hist) {
-        const bar = document.createElement("span");
-        bar.className = h.net < 0 ? "is-loss" : "";
-        bar.style.height = `${Math.max(6, Math.round((Math.abs(h.net) / maxAbs) * 100))}%`;
-        bar.title = `${h.d}일차 ${signedG(h.net)} · 손님 ${h.g}명`;
-        histBox.append(bar);
-      }
+      const histBox = renderHistoryChart(hist);
 
       const actionRow = document.createElement("div");
       actionRow.className = "tv2-row";

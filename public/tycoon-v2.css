@@ -2033,6 +2033,34 @@ html.tv2-reduce-fx .tv2-slide-fill, html.tv2-reduce-fx .tv2-slide-label, html.tv
   opacity: 0.72;
 }
 .tv2-history span.is-loss { background: var(--hud-bad); }
+/* 최근 순이익 막대 차트 (Lucian UX/UI Prompt #095 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#095)
+   0선 위 흑자·아래 적자, 점선 평균. 훑거나 누른 날만 진해지고 위 숫자가 바뀐다. 자라기·기간 전환 연출 없음 */
+.tv2-history.tv2-hchart { display: grid; gap: 6px; height: auto; padding: 10px 12px; }
+.tv2-history.tv2-hchart:empty { min-height: 40px; }
+.tv2-hchart-read { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tv2-hchart-read strong { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--hud-good); }
+.tv2-hchart-read strong.is-loss { color: var(--hud-bad); }
+.tv2-hchart-read small { font-size: 12px; color: var(--ink-muted); }
+.tv2-hchart-plot {
+  position: relative; display: flex; gap: 4px; height: 76px;
+  touch-action: pan-y; cursor: pointer; border-radius: 6px;
+}
+.tv2-hchart-plot:focus-visible { outline: 2px solid #23211f; outline-offset: 3px; }
+.tv2-hchart-zero { position: absolute; left: 0; right: 0; top: var(--zero); height: 1px; background: var(--hud-border-strong, rgba(35, 33, 31, 0.24)); pointer-events: none; }
+.tv2-hchart-avg { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed rgba(35, 33, 31, 0.4); pointer-events: none; z-index: 1; }
+.tv2-hchart-col { position: relative; flex: 1 1 0; min-width: 0; }
+.tv2-hchart-bar {
+  position: absolute; left: 12%; right: 12%; display: block;
+  background: var(--ink-primary); opacity: 0.72;
+  transition: opacity 150ms ease;
+}
+.tv2-hchart-bar:not(.is-loss) { border-radius: 4px 4px 0 0; }
+.tv2-hchart-bar.is-loss { background: var(--hud-bad); border-radius: 0 0 4px 4px; }
+.tv2-hchart-plot.has-pick .tv2-hchart-bar { opacity: 0.28; }
+.tv2-hchart-plot.has-pick .tv2-hchart-col.is-on .tv2-hchart-bar { opacity: 1; }
+.tv2-hchart-legend { font-size: 11px; color: var(--ink-muted); }
+html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-hchart-bar { transition: none; } }
 .tv2-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* 운영 패널 */

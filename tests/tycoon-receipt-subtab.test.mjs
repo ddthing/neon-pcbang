@@ -67,3 +67,13 @@ test("선물 상자: 새해·설·기념일·국경일 선물은 눌러야 열�
   assert.match(css, /\.tv2-levelup\.is-gift\.is-open \.tv2-gift-lid \{ transform:/);
   assert.match(css, /html\.tv2-reduce-fx \.tv2-levelup\.is-gift/);
 });
+
+test("순이익 막대 차트: 0선 위아래·평균 점선, 훑기·누르기·방향키로 날짜를 고른다 (#095)", () => {
+  assert.match(ui, /uxui-prompt\/#095/);
+  assert.match(ui, /const histBox = renderHistoryChart\(hist\)/);
+  assert.match(ui, /plot\.addEventListener\("pointermove"/);
+  assert.match(ui, /plot\.addEventListener\("keydown"[\s\S]{0,200}e\.stopPropagation\(\)/);
+  assert.match(ui, /전날보다 \$\{signedG\(h\.net - prev\.net\)\}/);
+  assert.match(css, /\.tv2-hchart-avg \{[^}]*dashed/);
+  assert.doesNotMatch(css, /tv2-hchart[^{]*\{[^}]*animation/);
+});
