@@ -4288,7 +4288,7 @@ function initTycoonV2() {
         rBox.append(podium);
         const myIdx = ranked.findIndex((rk) => isMyRankRow(rk));
         if (myIdx >= 3) rBox.append(mk("p", "tv2-rank-mine-head", "내 순위"), rankLine(ranked[myIdx], myIdx));
-        else if (myIdx < 0) rBox.append(mk("p", "tv2-pl-note", seasonMode ? "내 가게: 10위 밖 · 정산 때 갱신" : "내 가게: 첫 매출 정산 뒤 등록"));
+        else if (myIdx < 0) rBox.append(mk("p", "tv2-pl-note", seasonMode || (state.totalEarned || 0) > 0 ? "내 가게: 10위 밖 · 정산 때 갱신" : "내 가게: 첫 매출 정산 뒤 등록")); // 누적 보기에서 이미 매출이 있는데 「등록 전」처럼 보이던 문구 수정 (제보 12-08)
         if (ranked.length > 3) {
           const more = document.createElement("details");
           more.className = "tv2-rank-more";
@@ -4327,7 +4327,7 @@ function initTycoonV2() {
           title: rk.equipped_title || "",
           level: rk.level || 1,
           rep: rk.reputation || 4.0,
-          spec: `시즌 매출 ${Number(rk.total_earned || 0).toLocaleString("ko-KR")} G`,
+          spec: `누적 매출 ${Number(rk.total_earned || 0).toLocaleString("ko-KR")} G`, // total_earned 는 누적 (시즌 매출 아님)
           snack: "김치 컵라면",
           guestbook: [],
         });
