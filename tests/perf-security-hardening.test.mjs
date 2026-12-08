@@ -429,6 +429,7 @@ test("invite-gate caches static asset checks briefly, invalidates on mutations, 
   sqlite.exec(read("drizzle/0002_invitation_access.sql"));
   sqlite.exec(read("drizzle/0003_invite_form_tokens.sql"));
   sqlite.exec(read("drizzle/0004_invite_code_vault.sql"));
+  sqlite.exec(read("drizzle/0022_legal_consents.sql"));
 
   const password = "admin-password-over-16-chars";
   const env = { DB: db, NEON_ADMIN_PASSWORD: password, NEON_INVITE_VAULT_KEY: "9a".repeat(32) };
@@ -444,7 +445,7 @@ test("invite-gate caches static asset checks briefly, invalidates on mutations, 
   const submit = (path, values, cookie, csrf) => new Request(origin + path, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", ...(cookie ? { Cookie: cookie } : {}) },
-    body: new URLSearchParams({ csrf, ...values }).toString(),
+    body: new URLSearchParams({ csrf, ...(path === "/auth/redeem" ? { agree: "yes" } : {}), ...values }).toString(),
   });
 
   // Insert an already-expired session and attempt row to verify pruning

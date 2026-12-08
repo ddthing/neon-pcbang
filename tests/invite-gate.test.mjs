@@ -11,6 +11,7 @@ const sqlite = new DatabaseSync(":memory:");
 sqlite.exec(readFileSync(new URL("../drizzle/0002_invitation_access.sql", import.meta.url), "utf8"));
 sqlite.exec(readFileSync(new URL("../drizzle/0003_invite_form_tokens.sql", import.meta.url), "utf8"));
 sqlite.exec(readFileSync(new URL("../drizzle/0004_invite_code_vault.sql", import.meta.url), "utf8"));
+sqlite.exec(readFileSync(new URL("../drizzle/0022_legal_consents.sql", import.meta.url), "utf8"));
 const db = {
   prepare(sql) {
     const statement = sqlite.prepare(sql);
@@ -57,7 +58,7 @@ function post(path, values, accessCookie, extraHeaders = {}) {
       ...(accessCookie ? { Cookie: accessCookie } : {}),
       ...extraHeaders,
     },
-    body: new URLSearchParams({ csrf: latestCsrf, ...values }).toString(),
+    body: new URLSearchParams({ csrf: latestCsrf, ...(path === "/auth/redeem" ? { agree: "yes" } : {}), ...values }).toString(),
   });
 }
 async function refreshForm(path, cookie) {
@@ -152,10 +153,28 @@ test("beta invitation and public launch use one-time database-backed form tokens
   await refreshForm("/invite");
   assert.equal((await gate(post("/auth/redeem", { code: legacy }), env)).headers.get("Location"), "/");
 
+  // 약관·처리방침 동의 없이는 입장 못 하고, 코드도 쓰이지 않는다
+  const consentForm = await refreshForm("/invite");
+  assert.match(consentForm, /<input type="checkbox" name="agree" value="yes" required>/);
+  assert.match(consentForm, /href="\/terms"[^>]*>이용약관<\/a>/);
+  assert.match(consentForm, /href="\/privacy"[^>]*>개인정보처리방침<\/a>/);
+  assert.equal((await gate(post("/auth/redeem",{code,agree:""}),env)).headers.get("Location"),"/invite?error=agree");
+  assert.match(await (await gate(get("/invite?error=agree"),env)).text(), /이용약관과 개인정보처리방침에 동의해야 입장할 수 있어요/);
+  const consentsBefore = sqlite.prepare("SELECT COUNT(*) AS n FROM legal_consents").get().n;
   await refreshForm("/invite");
+  const beforeRedeem = Date.now();
   const redeemed=await gate(post("/auth/redeem",{code}),env);
   assert.equal(redeemed.headers.get("Location"),"/");
   const userCookie=issuedCookie(redeemed);
+  // 동의 기록(시각·문서 판)이 입장 세션과 함께 서버에 남는다
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM legal_consents").get().n, consentsBefore + 1);
+  const consent = sqlite.prepare(`SELECT c.*, s.invite_id AS s_invite FROM legal_consents c
+    JOIN invite_sessions s ON s.id = c.session_id ORDER BY c.agreed_at DESC LIMIT 1`).get();
+  assert.ok(consent, "consent row must point at the new session");
+  assert.equal(consent.invite_id, consent.s_invite);
+  assert.equal(consent.terms_version, "2026-12-08");
+  assert.equal(consent.privacy_version, "2026-12-08");
+  assert.ok(consent.agreed_at >= beforeRedeem && consent.agreed_at <= Date.now());
   assert.equal(await gate(get("/",userCookie),env),null);
   assert.equal(await gate(get("/api/presence",userCookie),env),null);
 
@@ -215,6 +234,7 @@ test("admin invite delete & bulk purge remove codes, vault rows, and user sessio
   fkSqlite.exec(readFileSync(new URL("../drizzle/0002_invitation_access.sql", import.meta.url), "utf8"));
   fkSqlite.exec(readFileSync(new URL("../drizzle/0003_invite_form_tokens.sql", import.meta.url), "utf8"));
   fkSqlite.exec(readFileSync(new URL("../drizzle/0004_invite_code_vault.sql", import.meta.url), "utf8"));
+  fkSqlite.exec(readFileSync(new URL("../drizzle/0022_legal_consents.sql", import.meta.url), "utf8"));
   const fkDb = {
     prepare(sql) {
       const statement = fkSqlite.prepare(sql);
@@ -254,7 +274,7 @@ test("admin invite delete & bulk purge remove codes, vault rows, and user sessio
   const submit = (path, values, c, csrf) => new Request(origin + path, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", ...(c ? { Cookie: c } : {}) },
-    body: new URLSearchParams({ csrf, ...values }).toString(),
+    body: new URLSearchParams({ csrf, ...(path === "/auth/redeem" ? { agree: "yes" } : {}), ...values }).toString(),
   });
 
   // Admin login
@@ -343,3 +363,45 @@ test("admin invite delete & bulk purge remove codes, vault rows, and user sessio
   assert.match(emptyAdmin.body, /아직 발급한 코드가 없어요\./);
 });
 
+
+test("이용약관·개인정보처리방침 페이지는 입장 전에도 열리고, 본문은 원문 초안 그대로다", async () => {
+  const { renderLegalMarkdown } = await import("../lib/legal-page.mjs");
+  const { TERMS_MD, PRIVACY_MD } = await import("../lib/legal-docs.mjs");
+  const { splitLegalSource, LEGAL_SOURCE } = await import("../scripts/build-legal-docs.mjs");
+  const src = readFileSync(new URL("../" + LEGAL_SOURCE, import.meta.url), "utf8");
+  const { terms, privacy } = splitLegalSource(src);
+  assert.equal(TERMS_MD, terms, "lib/legal-docs.mjs 는 원문에서 다시 만들어야 해요 (node scripts/build-legal-docs.mjs)");
+  assert.equal(PRIVACY_MD, privacy);
+  assert.match(TERMS_MD, /부칙: 이 약관은 \[시행일: 2026년 ○월 ○일\]부터 적용한다\./);
+  assert.match(PRIVACY_MD, /부칙: 이 방침은 \[시행일: 2026년 ○월 ○일\]부터 적용한다\./);
+  const unescape = (h) => h.replace(/<[^>]+>/g, "\n").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  for (const [path, md, title] of [["/terms", TERMS_MD, "이용약관"], ["/privacy", PRIVACY_MD, "개인정보처리방침"]]) {
+    const res = await gate(get(path), env); // 쿠키 없이
+    assert.equal(res.status, 200, path);
+    const html = await res.text();
+    assert.match(html, new RegExp(`<title>${title} · 길모퉁이 PC방</title>`));
+    assert.match(html, /aria-current="page"/);
+    const text = unescape(html);
+    // 원문 줄마다 마크다운 기호(#, ##, -)만 빼고 글자 그대로 들어 있어야 한다
+    for (const line of md.split("\n")) {
+      const body = line.replace(/^#{1,2} /, "").replace(/^- /, "").trim();
+      if (!body || body === "---") continue;
+      if (/^\d+\. /.test(body)) {
+        const [, num, rest] = body.match(/^(\d+\.) (.*)$/);
+        assert.ok(text.includes(num) && text.includes(rest), `${path}: ${body}`);
+      } else assert.ok(text.includes(body), `${path}: ${body}`);
+    }
+  }
+  assert.ok(!renderLegalMarkdown("<script>x</script>").includes("<script>"));
+});
+
+test("설정 화면에 이용약관·개인정보처리방침 메뉴가 있고 각 페이지로 연결된다", () => {
+  const js = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(js, /legalLink\("\/terms", "[a-z]+", "이용약관"\)/);
+  assert.match(js, /legalLink\("\/privacy", "[a-z]+", "개인정보처리방침"\)/);
+  const html = readFileSync(new URL("../app/cafe.html", import.meta.url), "utf8");
+  assert.match(html, /id="tv2-settings-btn"/, "시작 화면 HUD의 설정 버튼에서 바로 열린다");
+  // 첫 화면(개업 카드)은 설정 버튼을 가리므로 카드 안에 바로 가는 링크를 둔다
+  assert.match(html, /class="tv2-ob-legal"><a class="tv2-link-btn" href="\/terms"[^>]*>이용약관<\/a>.*href="\/privacy"[^>]*>개인정보처리방침<\/a>/);
+});

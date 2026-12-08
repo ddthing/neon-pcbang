@@ -183,6 +183,7 @@ test("migration 0014 + gate(): revokes old test codes and user sessions while ke
     .run("s-admin", sha(adminToken), "admin", null, 1000, future);
 
   sqlite.exec(read("drizzle/0014_beta_revoke_test_invites.sql"));
+  sqlite.exec(read("drizzle/0022_legal_consents.sql")); // 입장 시 약관 동의 기록 표
 
   assert.equal(sqlite.prepare(`SELECT revoked_at FROM invite_codes WHERE id = 'inv-old-revoked'`).get().revoked_at, 12345);
   assert.ok(sqlite.prepare(`SELECT revoked_at FROM invite_codes WHERE id = 'inv-used'`).get().revoked_at > 0);
@@ -204,7 +205,7 @@ test("migration 0014 + gate(): revokes old test codes and user sessions while ke
   const redeemOld = await gate(new Request(origin + "/auth/redeem", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ csrf, code: oldCode }).toString(),
+    body: new URLSearchParams({ csrf, code: oldCode, agree: "yes" }).toString(),
   }), env);
   assert.equal(redeemOld.headers.get("Location"), "/invite?error=1");
 
@@ -227,7 +228,7 @@ test("migration 0014 + gate(): revokes old test codes and user sessions while ke
   const redeemNew = await gate(new Request(origin + "/auth/redeem", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ csrf: freshCsrf, code: newCode }).toString(),
+    body: new URLSearchParams({ csrf: freshCsrf, code: newCode, agree: "yes" }).toString(),
   }), env);
   assert.equal(redeemNew.headers.get("Location"), "/");
 });

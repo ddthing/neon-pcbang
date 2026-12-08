@@ -3852,3 +3852,10 @@ html.tv2-reduce-fx .tv2-set-fold, html.tv2-reduce-fx .tv2-switch, html.tv2-reduc
 .tv2-tour-foot .tv2-btn:first-child { margin-right: auto; }
 html.tv2-reduce-fx .tv2-tour-tip { transition: none; }
 @media (prefers-reduced-motion: reduce) { .tv2-tour-tip { transition: none; } }
+
+/* 약관 및 정책 (설정 시트) — /terms·/privacy 새 탭 링크 */
+.tv2-legal-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+a.tv2-legal-link { text-decoration: none; justify-content: center; }
+/* 개업 카드(첫 화면) 맨 아래 약관 링크 — 설정 버튼이 가려지는 첫 화면에서도 한 번에 닿게 */
+.tv2-ob-legal { display: flex; justify-content: center; align-items: center; gap: 2px; margin: 4px 0 0; color: var(--ink-muted); font-size: 11px; }
+.tv2-ob-legal a.tv2-link-btn { display: inline-flex; align-items: center; min-height: 28px; }

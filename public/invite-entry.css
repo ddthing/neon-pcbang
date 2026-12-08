@@ -150,3 +150,112 @@ body::before {
   .entry-card button:is(:hover, :focus-visible) span { transform: translateX(3px); }
 }
 @keyframes entry-card-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* ═════════ 약관 동의 체크 (입장 전 필수) ═════════ */
+.entry-card .entry-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fbfaf8;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+  word-break: keep-all;
+  cursor: pointer;
+}
+.entry-card .entry-agree input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 1px 0 0;
+  padding: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.entry-card .entry-agree a { color: var(--ink); font-weight: 600; text-underline-offset: 2px; }
+.entry-card .entry-agree em { color: var(--soft); font-style: normal; font-size: 12px; }
+.entry-card .entry-agree:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.entry-card .entry-agree input:focus-visible { outline: none; }
+
+/* ═════════ 이용약관 · 개인정보처리방침 (/terms · /privacy) — 본문은 원문 그대로, 읽기 좋은 카드만 ═════════ */
+body.is-legal::before { display: none; }
+.legal-layout {
+  width: min(100% - 32px, 760px);
+  margin: 0 auto;
+  padding-block: 20px 48px;
+}
+.legal-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 8px 24px rgba(35, 33, 31, 0.06);
+}
+.legal-tab {
+  padding: 8px 16px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.legal-tab:hover { color: var(--ink); background: var(--chip); }
+.legal-tab[aria-current="page"] { background: var(--ink); color: #fff; }
+.legal-card {
+  margin-top: 14px;
+  padding: clamp(22px, 4vw, 40px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 18px 50px rgba(35, 33, 31, 0.08);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.75;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.legal-title { margin: 0 0 18px; font: 400 clamp(26px, 4vw, 32px)/1.25 var(--font-accent); }
+.legal-h {
+  margin: 28px 0 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+  scroll-margin-top: 16px;
+}
+.legal-title + .legal-h, .legal-title + .legal-p + .legal-h { border-top: 0; padding-top: 0; }
+.legal-p { margin: 0 0 8px; color: #3a3733; }
+.legal-list { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; color: #3a3733; }
+ol.legal-list li { display: grid; grid-template-columns: 1.8em 1fr; }
+.legal-num { color: var(--soft); font-variant-numeric: tabular-nums; }
+ul.legal-list li { position: relative; padding-left: 1.1em; }
+ul.legal-list li::before {
+  content: "";
+  position: absolute;
+  left: 0.25em;
+  top: 0.78em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--soft);
+}
+.legal-note { margin: 6px 0 8px; padding: 10px 14px; border-radius: 12px; background: var(--chip); color: var(--muted); font-size: 14px; }
+.legal-supp { margin: 28px 0 0; padding-top: 16px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 14px; font-weight: 600; }
+.legal-rule { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+.legal-back { margin-top: 18px; text-align: center; font-size: 14px; }
+.legal-back a { color: var(--muted); text-underline-offset: 3px; }
+.legal-back a:hover { color: var(--ink); }
+.legal-card a:focus-visible, .legal-tab:focus-visible, .legal-back a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .legal-card { font-size: 14px; border-radius: 20px; }
+  .legal-tab { padding: 8px 12px; font-size: 13px; }
+}

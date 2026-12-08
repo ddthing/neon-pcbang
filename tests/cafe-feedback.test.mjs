@@ -173,7 +173,7 @@ async function createAndRedeemInvite(db, env, adminCookie) {
     new Request("https://example.test/auth/redeem", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ code, csrf: redeemCsrf }),
+      body: new URLSearchParams({ code, csrf: redeemCsrf, agree: "yes" }),
     }),
     env,
   );

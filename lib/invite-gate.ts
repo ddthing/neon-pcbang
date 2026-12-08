@@ -9,6 +9,7 @@ import {
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
 import { clientIpKey } from "./security-headers.mjs";
+import { LEGAL_DOCS, LEGAL_VERSION, legalPageBody } from "./legal-page.mjs";
 import {
   FEEDBACK_STATUSES,
   feedbackCategoryLabel,
@@ -291,7 +292,7 @@ async function form(request: Request, db: DB, purpose: FormPurpose): Promise<For
   params.delete("csrf");
   return { params };
 }
-function entryDocument(title: string, body: string, status: number, origin = "https://motoongpc.com") {
+function entryDocument(title: string, body: string, status: number, origin = "https://motoongpc.com", variant: "entry" | "legal" = "entry") {
   return htmlResponse(`<!doctype html>
 <html lang="ko">
 <head>
@@ -303,13 +304,13 @@ function entryDocument(title: string, body: string, status: number, origin = "ht
   <title>${esc(title)} · 길모퉁이 PC방</title>
   <link rel="stylesheet" href="${entryStylesheet}">
 </head>
-<body>
-  <img class="entry-art" src="${entryBackdrop}" width="1800" height="1125" fetchpriority="high" alt="">
+<body${variant === "legal" ? ' class="is-legal"' : ""}>
+  ${variant === "legal" ? "" : `<img class="entry-art" src="${entryBackdrop}" width="1800" height="1125" fetchpriority="high" alt="">`}
   <header class="entry-bar">
     <span class="entry-brand">길모퉁이 PC방</span>
     <span class="entry-tag"><i aria-hidden="true"></i> 베타 테스트 · 초대제</span>
   </header>
-  <main class="entry-layout">${body}</main>
+  <main class="${variant === "legal" ? "legal-layout" : "entry-layout"}">${body}</main>
 </body>
 </html>`, status, "style-src 'self' https://fonts.googleapis.com; img-src 'self'; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com");
 }
@@ -325,6 +326,10 @@ async function invitePage(db: DB, message = "", status = 200, origin?: string) {
         <input id="code" name="code" maxlength="64" autocomplete="one-time-code" autocapitalize="characters"
           spellcheck="false" required placeholder="XXXX-XXXX-XXXX"
           aria-describedby="entry-help${message ? " entry-error" : ""}"${message ? ' aria-invalid="true"' : ""}>
+        <label class="entry-agree">
+          <input type="checkbox" name="agree" value="yes" required>
+          <span><a href="/terms" target="_blank" rel="noopener">이용약관</a>과 <a href="/privacy" target="_blank" rel="noopener">개인정보처리방침</a>을 읽고 동의해요 <em>(필수)</em></span>
+        </label>
         ${message ? `<p class="entry-error" id="entry-error" role="alert">${esc(message)}</p>` : ""}
         <button type="submit">입장하기 <span aria-hidden="true">→</span></button>
       </form>
@@ -360,17 +365,24 @@ export async function cafeChatSessionId(request: Request, db: DB | undefined) {
   return digest("cafe-chat-session:" + session.id);
 }
 
-async function createSession(db: DB, role: "admin" | "user", inviteId: string | null, request: Request) {
+async function createSession(db: DB, role: "admin" | "user", inviteId: string | null, request: Request, consentAt?: number) {
   const token = (role === "user" ? "u_" : "a_") +
     Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, "0")).join("");
   const life = role === "admin" ? adminLife : userLife;
   const now = Date.now();
   const tokenHash = await digest(token);
-  await db.batch([
+  const sessionId = crypto.randomUUID();
+  const statements = [
     db.prepare("DELETE FROM invite_sessions WHERE expires_at <= ?").bind(now),
     db.prepare("INSERT INTO invite_sessions (id, token_hash, role, invite_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(crypto.randomUUID(), tokenHash, role, inviteId, now, role === "user" ? userSessionExpiry : now + life),
-  ]);
+      .bind(sessionId, tokenHash, role, inviteId, now, role === "user" ? userSessionExpiry : now + life),
+  ];
+  // 약관·처리방침 동의 기록: 언제(agreed_at) 어느 판(version)에 동의했는지만 남긴다 (초대 ID·세션 ID로 연결, 개인정보 추가 수집 없음)
+  if (consentAt) {
+    statements.push(db.prepare(`INSERT INTO legal_consents (id, invite_id, session_id, terms_version, privacy_version, agreed_at)
+      VALUES (?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), inviteId, sessionId, LEGAL_VERSION, LEGAL_VERSION, consentAt));
+  }
+  await db.batch(statements);
   setCachedStaticSession(db, tokenHash, now);
   return cookie(token, request, Math.floor(life / 1000));
 }
@@ -879,6 +891,11 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
   // Only the invitation screen's decorative assets are needed before admission.
   if ((request.method === "GET" || request.method === "HEAD") &&
       (path === entryStylesheet || path === entryBackdrop || path === shareImage)) return null;
+  // 이용약관·개인정보처리방침은 입장 전에도 읽을 수 있어야 한다 (초대코드 화면의 동의 체크에서 연결)
+  if ((request.method === "GET" || request.method === "HEAD") && (path === "/terms" || path === "/privacy")) {
+    const kind = path === "/terms" ? "terms" : "privacy";
+    return entryDocument(LEGAL_DOCS[kind].title, legalPageBody(kind), 200, url.origin, "legal");
+  }
   const isAdminRoute = path === "/admin" || path === "/admin/login" || path === "/invite-admin.js" ||
     path.startsWith("/auth/admin-") || path.startsWith("/auth/invite-") || path.startsWith("/auth/feedback-");
   const isAuthRoute = path === "/invite" || path.startsWith("/auth/") || isAdminRoute;
@@ -914,6 +931,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
       if (mode === "public" || session) return go("/");
       const err = url.searchParams.get("error");
       return invitePage(db, err === "busy" ? "입력 시도가 너무 많아요. 15분 뒤에 다시 시도해 주세요."
+        : err === "agree" ? "이용약관과 개인정보처리방침에 동의해야 입장할 수 있어요."
         : err ? "초대코드를 다시 확인해 주세요. 이미 쓴 코드이거나 기간이 지났을 수 있어요." : "", 200, url.origin);
     }
     if (path === "/admin/login") return admin ? go("/admin") : adminLogin(db, url.searchParams.get("error") ? "로그인에 실패했습니다." : "");
@@ -937,6 +955,8 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
       if (path === "/auth/redeem") {
         if (mode === "public") return go("/");
         if (await blockedLogin(db, request, REDEEM_SCOPE, REDEEM_LIMIT)) return go("/invite?error=busy");
+        // 동의 없이는 코드를 쓰지 않는다 (코드 사용 횟수·입력 시도 제한에도 셈하지 않음)
+        if (input.get("agree") !== "yes") return go("/invite?error=agree");
         const code = normalizeInviteCode(input.get("code") || "");
         if (!code) { await rateLimit(db, request, false, REDEEM_SCOPE, REDEEM_LIMIT); return go("/invite?error=1"); }
         const now = Date.now();
@@ -947,7 +967,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         if (!updated.meta.changes) { await rateLimit(db, request, false, REDEEM_SCOPE, REDEEM_LIMIT); return go("/invite?error=1"); }
         const invite = await db.prepare("SELECT id FROM invite_codes WHERE code_hash = ?").bind(hash).first<{ id: string }>();
         if (!invite) return go("/invite?error=1");
-        return go("/", await createSession(db, "user", invite.id, request));
+        return go("/", await createSession(db, "user", invite.id, request, now));
       }
       if (path === "/auth/admin-login") {
         if (await blockedLogin(db, request)) return adminLogin(db, "로그인 시도가 너무 많습니다. 15분 뒤 다시 시도해주세요.");

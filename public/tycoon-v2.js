@@ -5135,7 +5135,20 @@ function initTycoonV2() {
       });
       const setList = mk("div", "tv2-set-list");
       setList.append(sfxRow, bgmRow, fxRow, relaxRow);
+      // 이용약관·개인정보처리방침 — 서버 페이지(/terms·/privacy)를 새 탭으로 (게임 화면은 그대로 둔다). 시작 화면 → 설정 → 여기 = 2번
+      const legalLink = (href, icon, label) => {
+        const a = document.createElement("a");
+        a.className = "tv2-btn tv2-legal-link";
+        a.href = href;
+        a.target = "_blank";
+        a.rel = "noopener";
+        setIconLabel(a, icon, label, 1);
+        return a;
+      };
+      const legalRow = mk("div", "tv2-legal-links");
+      legalRow.append(legalLink("/terms", "quest", "이용약관"), legalLink("/privacy", "lock", "개인정보처리방침"));
       body.append(setList, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, patchBtn,
+        mk("h3", "tv2-section-title", "약관 및 정책"), legalRow,
         mk("h3", "tv2-section-title tv2-danger-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);

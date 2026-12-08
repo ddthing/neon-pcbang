@@ -95,7 +95,7 @@ test("저장 데이터 완전 초기화(action: reset)는 일반 베타 사용�
   const submit = (path, values, cookie, csrf) => new Request(origin + path, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", ...(cookie ? { Cookie: cookie } : {}) },
-    body: new URLSearchParams({ csrf, ...values }).toString(),
+    body: new URLSearchParams({ csrf, ...(path === "/auth/redeem" ? { agree: "yes" } : {}), ...values }).toString(),
   });
   const cookiePair = (res) => res.headers.get("Set-Cookie")?.split(";")[0];
 
