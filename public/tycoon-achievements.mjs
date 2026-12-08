@@ -2,6 +2,8 @@
 // 업적·해금 특성·해금 가구·단골은 state.meta 에 두어 폐업(새 매장) 후에도 유지된다.
 import { BALANCE } from "./tycoon-balance.mjs";
 import { STAFF_TYPES, computeDecorScore, TOWN_CHARACTERS, ZONES } from "./tycoon-engine.mjs";
+import { DEX_TITLES } from "./tycoon-collection-data.mjs";
+import { evaluateCollections } from "./tycoon-collection.mjs";
 
 // ── 특성 ──────────────────────────────────────────────────
 export const PERKS = [
@@ -91,6 +93,8 @@ export const HIDDEN_TITLE_DESC = "조건은 비밀";
 for (const t of TITLE_LADDER) {
   TITLES.push({ id: t.id, name: t.id, tier: t.tier, desc: t.hidden ? HIDDEN_TITLE_DESC : t.desc, line: t.line, hidden: Boolean(t.hidden) });
 }
+// 축 14-5 도감 완성 보상 칭호 (판정은 tycoon-collection.mjs evaluateCollections)
+for (const t of DEX_TITLES) TITLES.push({ id: t.id, name: t.id, tier: t.tier, desc: t.desc, line: "dex" });
 
 /** 칭호 사다리 진행도: { cur, goal, done } */
 export function titleLadderProgress(state, id) {
@@ -481,6 +485,7 @@ export function evaluateAchievements(state, { trigger = "tick", summary = null }
     }
   }
   evaluateTitleLadder(state, { quiet: retro });
+  evaluateCollections(state, { quiet: retro });
   return newly;
 }
 
@@ -496,11 +501,13 @@ const recentNet = (s, days = 7) => recentHistory(s, days).reduce((a, x) => a + (
 const earnedTotal = (s) => s.meta?.stats?.earned || 0;
 /** 단골 손님 수: 단골로 해금된 주민 + 친밀도 3 이상인 주민 (중복 없이) */
 export const REGULAR_FRIEND_HEARTS = 3;
-const regularCount = (s) => {
-  const ids = new Set(s.meta?.unlocks?.regulars || []);
-  for (const [id, f] of Object.entries(s.friendships || {})) if ((f?.hearts || 0) >= REGULAR_FRIEND_HEARTS) ids.add(id);
-  return ids.size;
-};
+/** 단골이 된 주민 id 집합 (도감·등급·칭호가 같은 기준을 쓴다) */
+export function regularIds(s) {
+  const ids = new Set(s?.meta?.unlocks?.regulars || []);
+  for (const [id, f] of Object.entries(s?.friendships || {})) if ((f?.hearts || 0) >= REGULAR_FRIEND_HEARTS) ids.add(id);
+  return ids;
+}
+const regularCount = (s) => regularIds(s).size;
 
 // 승급 조건 = 누적 매출 + 평점 유지(최근 7일 평균 만족도) + 단골 수 (컨텐츠 확장 계획 축 1: 한 수치만 올려서는 안 끝나게).
 // 상위 등급은 운영 구역·경쟁점 승리가 더해진다.

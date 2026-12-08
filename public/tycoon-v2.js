@@ -48,6 +48,7 @@ import {
   canHireOctopus, hireOctopus, fileTax,
 } from "./tycoon-tax.mjs";
 import { LAB, LAB_INGREDIENTS, HIDDEN_RECIPES, isHiddenFound, labTriesLeft, canExperiment, runExperiment } from "./tycoon-lab.mjs";
+import { dexSummary, dexEntries } from "./tycoon-collection.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
@@ -4486,6 +4487,7 @@ function initTycoonV2() {
       renderBriefing(body);
       renderPlayingCard(body);
       renderShopRankCard(body);
+      renderDexCard(body);
       renderMarketingOps(body);
       renderPricingOps(body);
       renderRivalCard(body);
@@ -5759,6 +5761,52 @@ function initTycoonV2() {
         rows.append(r);
       }
       card.append(rows);
+    }
+    body.append(card);
+  }
+
+  // ── 축 14-5 도감 완성 보상: 경영 탭 카드 1장 (평소 한 줄, 누르면 도감별 진행·못 채운 칸) ──
+  const dexUi = { open: false, book: null };
+  function renderDexCard(body) {
+    const sum = dexSummary(state);
+    const card = mk("div", "tv2-item-card tv2-tax tv2-dex");
+    const head = mk("button", "tv2-tax-head");
+    head.type = "button";
+    head.append(iconEl("achv", 1), mk("strong", null, "도감"),
+      mk("span", null, sum.map((d) => `${d.name.replace(" 도감", "")} ${d.got}/${d.total}`).join(" · ")),
+      mk("i", "tv2-tax-caret", dexUi.open ? "−" : "+"));
+    head.addEventListener("click", () => { dexUi.open = !dexUi.open; renderSheet(); });
+    card.append(head);
+    if (!dexUi.open) { body.append(card); return; }
+    for (const d of sum) {
+      const row = mk("button", "tv2-dex-book" + (dexUi.book === d.id ? " is-open" : ""));
+      row.type = "button";
+      const top = mk("div", "tv2-tax-row");
+      top.append(mk("span", null, d.name), mk("b", null, `${d.got} / ${d.total}${d.unit} · ${d.pct}%`));
+      const bar = mk("div", "tv2-progress");
+      const fill = mk("i");
+      fill.style.width = `${d.pct}%`;
+      bar.append(fill);
+      const next = mk("p", "tv2-tax-sub", d.next
+        ? `${d.next.need}${d.unit} 더 모으면 ${d.next.pct}% · 칭호 '${d.next.title}'${d.next.pct === 100 ? " + 완성 기념 액자" : ""}`
+        : "완성! 칭호와 완성 기념 액자를 받았어요 (배치 탭)");
+      row.append(top, bar, next);
+      row.addEventListener("click", () => { dexUi.book = dexUi.book === d.id ? null : d.id; renderSheet(); });
+      card.append(row);
+      if (dexUi.book !== d.id) continue;
+      const list = dexEntries(state, d.id);
+      const missing = list.filter((e) => !e.got);
+      const chips = mk("div", "tv2-dex-chips");
+      for (const e of list) {
+        const chip = mk("span", "tv2-dex-chip" + (e.got ? " is-got" : ""), e.got || !e.secret ? e.name : "???");
+        if (!e.got && e.hint) chip.title = e.hint;
+        chips.append(chip);
+      }
+      card.append(chips);
+      const later = missing.filter((e) => e.hint && d.id === "menu" && !e.secret).slice(0, 4);
+      if (d.id === "menu" && missing.some((e) => e.secret)) card.append(mk("p", "tv2-tax-sub", "??? 칸은 숨은 레시피예요. 조합실에서 찾아보세요"));
+      for (const e of later) card.append(mk("p", "tv2-tax-sub", `${e.name}: ${e.hint}`));
+      if (d.id === "title" && missing.length) card.append(mk("p", "tv2-tax-sub", "조건은 업적 도감에서 볼 수 있어요"));
     }
     body.append(card);
   }

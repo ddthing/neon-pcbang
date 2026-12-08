@@ -10,6 +10,7 @@ import {
   freshMeta, ensureMeta, hasPerk, evaluateAchievements, evaluateShopRank, shopRankBonus, shopRankDef,
 } from "./tycoon-achievements.mjs";
 import { RANK_FURNITURE_ITEMS } from "./tycoon-rank-art.mjs";
+import { DEX_FURNITURE } from "./tycoon-collection-data.mjs";
 import { SCALING, rankExpectSat, rankFeeMult, addWear, wearBluescreenMult, isFreshGear, serviceCost, canService, resetWear } from "./tycoon-scaling.mjs";
 import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity } from "./tycoon-quests.mjs";
 import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
@@ -254,6 +255,7 @@ export const FURNITURE_CATALOG = [
   ...ANNIV_FURNITURE,
   // ── 단골 연재 스토리 선물 (tycoon-stories.mjs · 떠나는 결말에서 해금, 무료, 1개) ──
   ...STORY_FURNITURE,
+  ...DEX_FURNITURE,
   // ── 가게 등급 전용 세트 (3D 원본 tycoon-rank-art.mjs · 해당 등급에 오르면 판매) ──
   ...RANK_FURNITURE_ITEMS.map((it) => ({
     id: it.id, name: it.name, category: it.category, cost: it.suggestedCost, decor: it.decor, w: it.w, h: it.h,

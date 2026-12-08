@@ -7,12 +7,28 @@ import { calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
 // event 없이 season 만 있으면 그 계절 내내 연다. label 이 있으면 이름표에 그대로 쓴다.
 // 한 번 해금한 레벨은 남아서, 다음 시즌에 다시 열리면 그대로 판다.
 
+// 축 14-5 복각: 실제 달력 날짜에만 여는 메뉴는 그날을 놓치면 1년을 기다려야 해서 메뉴 도감을 못 채울 수 있다.
+// 아직 한 번도 못 판 사장님에게는 게임 속 그 계절(REAL_RERUN)에도 연다. 한 번 팔면 다시 실제 날짜에만 연다.
+export const REAL_RERUN = Object.freeze({ newyear: "winter", daeboreum: "winter", dongji: "winter" });
+const SEASON_KO = { spring: "봄", summer: "여름", autumn: "가을", winter: "겨울" };
+/** 복각 계절 이름 ("겨울") 또는 "" */
+export function realRerunSeason(def) {
+  const s = REAL_RERUN[def?.limited?.real];
+  return s ? SEASON_KO[s] : "";
+}
+function realRerunOpen(state, def) {
+  const season = REAL_RERUN[def.limited.real];
+  if (!season || menuMastery(state, def.id).qty > 0) return false;
+  return calendarEventsForDay(state).seasonId === season;
+}
+
 /** 지금 열려 있는 한정 메뉴인지 */
 export function limitedActive(state, def) {
   const lim = def?.limited;
   if (!lim) return true;
-  if (lim.real === "newyear") return Boolean(state?.newYear?.week) || state?.kdays?.active === "seol"; // 설 연휴에도 떡국 // 실제 달력 1/1~1/7 (tycoon-newyear.mjs)
-  if (lim.real) return state?.kdays?.active === lim.real; // 실제 달력 날짜 이벤트 (tycoon-kdays.mjs)
+  if (lim.real === "newyear" && (Boolean(state?.newYear?.week) || state?.kdays?.active === "seol")) return true; // 설 연휴에도 떡국 // 실제 달력 1/1~1/7 (tycoon-newyear.mjs)
+  if (lim.real && state?.kdays?.active === lim.real) return true; // 실제 달력 날짜 이벤트 (tycoon-kdays.mjs)
+  if (lim.real) return realRerunOpen(state, def);
   if (lim.event === "esports_season" && state?.kdays?.active === "finals") return true; // 협곡 결승 날엔 응원 메뉴도 판다
   const cal = calendarEventsForDay(state);
   if (lim.event && !cal.active.includes(lim.event)) return false;
