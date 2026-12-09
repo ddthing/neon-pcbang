@@ -10578,6 +10578,7 @@ function initTycoonV2() {
   ];
   let versionInfo = { version: "", notes: FALLBACK_PATCH_NOTES };
   let bootVersion = null;
+  let bootNote = "";
   let lastVersionCheck = 0;
   let updateBannerDismissed = false;
 
@@ -10701,14 +10702,25 @@ function initTycoonV2() {
     versionInfo = data;
     if (isBoot || !bootVersion) {
       bootVersion = data.version;
+      bootNote = (Array.isArray(data.notes) && data.notes[0]?.version) || "";
       let seen = "";
       try { seen = localStorage.getItem(VERSION_SEEN_KEY) || ""; } catch {}
+      // 새 패치노트가 있을 때만 팝업 — 조용히 올린 배포(노트 버전 그대로)는 알리지 않는다
+      let seenNote = "";
+      try { seenNote = localStorage.getItem(NOTES_SEEN_KEY) || ""; } catch {}
+      const latestNote = (Array.isArray(data.notes) && data.notes[0]?.version) || FALLBACK_PATCH_NOTES[0]?.version || "";
       if (!needsOnboarding && data.version && seen !== data.version) {
-        openPatchNotesModal({ force: false });
+        if (latestNote && seenNote === latestNote) {
+          try { localStorage.setItem(VERSION_SEEN_KEY, data.version); } catch {}
+        } else {
+          openPatchNotesModal({ force: false });
+        }
       }
       return;
     }
-    if (data.version && data.version !== bootVersion) showUpdateBanner(data.version);
+    // 새로고침 안내도 새 패치노트가 있을 때만 (조용한 배포는 다음 접속 때 자연히 적용)
+    const noteNow = (Array.isArray(data.notes) && data.notes[0]?.version) || "";
+    if (data.version && data.version !== bootVersion && noteNow !== bootNote) showUpdateBanner(data.version);
   }
 
   checkAppVersion({ isBoot: true });
