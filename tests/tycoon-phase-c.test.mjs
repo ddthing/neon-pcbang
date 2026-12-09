@@ -38,6 +38,7 @@ test("Phase C: early unlock pacing brings pricing to Lv.2 and snackOps to Lv.3",
 test("Phase C: manual counter checkout on Lv.1 -> kiosk/manager upgrades switch to auto checkout", () => {
   const s = createCleanState();
   s.gold = 600;
+  s.ledger.openPaid = true; // 오늘 운영비는 이미 낸 것으로
   assert.equal(hasAutoCheckout(s), false);
 
   const seat = getSeatDef("st-0");

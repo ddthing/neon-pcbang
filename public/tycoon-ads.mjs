@@ -19,8 +19,7 @@ export const AD_LIMITS = {
 export const AD_REWARDS = [
   { id: "guest_boost", name: "손님 유입 부스트", desc: "오늘 영업 손님 유입 +20%", icon: "sparkle", maxPerDay: 1 },
   { id: "instant_clean", name: "매장 즉시 청소", desc: "지금 지저분한 자리를 한 번에 치워요", icon: "broom", maxPerDay: 2 },
-  { id: "interest_waiver", name: "이자 감면권", desc: "오늘 마이너스 이자 최대 50G 면제", icon: "gold", maxPerDay: 1, ledgerOnly: true },
-  { id: "wage_waiver", name: "알바 급여 지원", desc: "오늘 인건비 최대 150G 절감", icon: "staff", maxPerDay: 1, ledgerOnly: true },
+  { id: "wage_waiver", name: "알바 급여 지원", desc: "오늘 낸 알바 일급을 최대 150G 돌려받아요", icon: "staff", maxPerDay: 1, ledgerOnly: true },
   { id: "cook_boost", name: "조리 집중 버프", desc: "오늘 직접 조리 PERFECT · GOOD 판정 확대", icon: "bowl", maxPerDay: 1 },
   { id: "cosmetic_box", name: "깜짝 코스메틱 상자", desc: "아직 없는 액세서리 하나를 받아요. 다 모았다면 칭호를 줘요", icon: "gift", maxPerDay: 1 },
 ];

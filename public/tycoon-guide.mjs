@@ -19,7 +19,7 @@ export const GUIDE_STEPS = Object.freeze([
   { id: "order", title: "주문 처리", hint: "손님 머리 위 주문 말풍선을 누르면 사장님이 만들어 가져다줘요.", gold: 20 },
   { id: "clean", title: "빈자리 청소", hint: "손님이 떠난 자리의 빗자루 말풍선을 누르면 그 구역을 치워요.", gold: 10 },
   { id: "decor", title: "가구 옮기기", hint: "「배치」의 「꾸미기」에서 러그나 화분을 원하는 곳으로 옮겨 보세요.", hearts: 5 },
-  { id: "settle", required: true, title: "첫 정산", hint: "오늘 장부를 훑어보고 「정산 확정」을 누르면 첫날이 끝나요." },
+  { id: "settle", required: true, title: "첫 정산", hint: "오늘 계산을 훑어보고 「정산 확정」을 누르면 첫날이 끝나요." },
 ]);
 
 const furnitureSig = (state) => (state.placedFurniture || [])

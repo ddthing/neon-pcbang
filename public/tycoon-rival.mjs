@@ -4,7 +4,6 @@
 import { ZONES, computeReputation, activeZoneSeats } from "./tycoon-engine.mjs";
 import { ensureMeta } from "./tycoon-achievements.mjs";
 import { rankRivalMult } from "./tycoon-scaling.mjs";
-import { buyGuard } from "./tycoon-economy.mjs";
 
 export const RIVAL = {
   announceAfterDays: 7,   // 개업 n일 뒤 입점 예고
@@ -116,10 +115,8 @@ export function canStartCampaign(state) {
 }
 
 export function startCampaign(state) {
-  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const can = canStartCampaign(state);
   if (!can.ok) return can;
-  { const guard = buyGuard(state, campaignCost(state)); if (guard) return guard; }
   const cost = campaignCost(state);
   state.gold -= cost;
   if (state.ledger) { state.ledger.exp.event = (state.ledger.exp.event || 0) + cost; state.ledger.paidLive = (state.ledger.paidLive || 0) + cost; }

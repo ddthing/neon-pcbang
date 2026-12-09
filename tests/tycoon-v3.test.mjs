@@ -6,7 +6,7 @@ import {
   startNewStore, closeStoreVoluntarily, resolveSeatAction, isFurnitureUnlocked, getCookingSpecFor, closeShop,
 } from "../public/tycoon-engine.mjs";
 import { BALANCE } from "../public/tycoon-balance.mjs";
-import { computeFixedCosts, takeLoan, canTakeLoan, previewBooks } from "../public/tycoon-economy.mjs";
+import { computeFixedCosts, takeLoan, canTakeLoan, previewBooks, openingCosts, payOpeningCosts } from "../public/tycoon-economy.mjs";
 import {
   ACHIEVEMENTS, evaluateAchievements, unlockPerk, equipPerk, unequipPerk, hasPerk, perkSlots, achievementProgress,
 } from "../public/tycoon-achievements.mjs";
@@ -23,7 +23,7 @@ function closeEmptyDay(s) {
   return completeDay(s);
 }
 
-test("v3 economy: new-store grace waives rent on days 1–2, tapers on days 3–4, full from day 5", () => {
+test("v3 economy: new-store grace waives rent on days 1–3, full from day 4", () => {
   const s = createCleanState();
   const rents = [];
   for (let d = 0; d < 5; d++) {
@@ -31,7 +31,7 @@ test("v3 economy: new-store grace waives rent on days 1–2, tapers on days 3–
     s.gold = 10_000; // 폐업 없이 일차만 넘김
     closeEmptyDay(s);
   }
-  assert.deepEqual(rents, [0, 0, 64, 128, 160]);
+  assert.deepEqual(rents, [0, 0, 0, 160, 160]);
 });
 
 test("v3 economy: fixed costs scale with zones, PC tier and staff wages", () => {
@@ -42,12 +42,12 @@ test("v3 economy: fixed costs scale with zones, PC tier and staff wages", () => 
   s.staffHired.bear_cleaner = 2;
   const c = computeFixedCosts(s);
   assert.equal(c.rent, 160 + 70);
-  assert.equal(c.powerBase, 6 * 6 + 4 * 4);
+  assert.equal(c.powerBase, 6 * 16 + 4 * 10); // 좌석당 정액 (사용량 포함)
   assert.equal(c.maint, 6 * 5 + 4 * 3);
   assert.equal(c.wage, Math.round(BALANCE.wage.bear_cleaner * 1.4));
 });
 
-test("v3 debt: interest is capped, loan repayment is deferred on loss days, ≤ −500G forces closure", () => {
+test("v3 debt: no interest, the loan is repaid every day at opening, ≤ −500G forces closure", () => {
   const s = createCleanState();
   s.day = 10;
   s.gold = -200;
@@ -57,21 +57,26 @@ test("v3 debt: interest is capped, loan repayment is deferred on loss days, ≤ 
   assert.equal(s.gold, 200);
   assert.equal(canTakeLoan(s), false, "one loan per store");
 
-  // 매출 0인 날: 상환 유예 (기간만 연장)
-  const sum = computeDaySummary(s);
-  assert.equal(sum.exp.loan, 0);
-  assert.equal(sum.loanDeferred, true);
-
-  // 흑자인 날: 60G 상환
-  s.ledger.inc.pc = 900;
+  // 매출이 없는 날에도 하루 60G 를 영업 시작 때 낸다 (미루지 않는다)
   assert.equal(computeDaySummary(s).exp.loan, BALANCE.loan.perDay);
+  const due = openingCosts(s);
+  assert.equal(due.loan, BALANCE.loan.perDay);
+  const before = s.gold;
+  assert.equal(payOpeningCosts(s).total, due.total);
+  assert.equal(before - s.gold, due.total);
+  assert.equal(s.econ.loan.remaining, BALANCE.loan.perDay * (BALANCE.loan.days - 1));
+  assert.equal(payOpeningCosts(s), null, "하루에 한 번만");
+  // 낸 뒤에는 마감 때 더 빠지는 돈이 없다
+  const sum = computeDaySummary(s);
+  assert.equal(sum.remainingExpenses, 0);
+  assert.equal(sum.projectedGold, s.gold);
 
-  // 이자 상한 = |−500| × 5% = 25G
+  // 마이너스 이자는 없다. 운영비를 내고 −500G 이하로 마감하면 폐업
   const deep = createCleanState();
   deep.day = 10;
   deep.gold = -480;
   const p = previewBooks(deep);
-  assert.ok(p.exp.interest > 0 && p.exp.interest <= 25);
+  assert.equal(p.exp.interest, 0);
   assert.equal(p.closure, true);
 
   const res = closeEmptyDay(deep);

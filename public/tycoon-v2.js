@@ -59,7 +59,7 @@ import {
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
-  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, graceFactors,
+  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue,
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
@@ -122,9 +122,6 @@ import {
 } from "./tycoon-feedback.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
-// 정산 후 마이너스(한 번 더 누르면 삼)·폐업선(막음) 알림은 엔진이 toast 이벤트로 이미 띄운다 → 화면 문구를 겹쳐 띄우지 않는다
-const BUY_GUARD_REASONS = new Set(["negative", "bankrupt"]);
-const SETTLING_MSG = "정산 대기 중이라 지금은 살 수 없어요. 정산을 먼저 확정해 주세요";
 const TOTAL_SEAT_SLOTS = ZONES.reduce((count, zone) => count + zoneSeatSlots(zone).length, 0);
 /** 구역 카드 소음 칩: 내보내는 소음·견디는 소음 (해금 전에도 보이게 — 뮤즈 재검수 12-07: 1인 부스 허용 소음 수치가 안 보임) */
 function zoneNoiseChips(zoneId) {
@@ -1303,7 +1300,7 @@ function initTycoonV2() {
       when: (s) => s.day <= 1 && !(s.meta?.stats?.days > 0),
       title: "첫 영업을 시작해 볼까요?",
       text: () => "오픈 준비 중엔 시계가 멈춰 있어요. 「영업 시작」을 누르면 첫 손님이 와요. 손님 머리 위에 주문·청소·수리 말풍선이 뜨면 눌러 주세요. 사장님이 처리하러 가요.",
-      action: { label: "영업 시작", run: () => document.getElementById("tv2-open-shop-btn")?.click() },
+      action: { label: () => { const d = openDue(); return d > 0 ? `영업 시작 −${fmtG(d)}` : "영업 시작"; }, run: () => document.getElementById("tv2-open-shop-btn")?.click() },
     },
     {
       id: "spec", icon: "bolt", tab: "build",
@@ -1373,7 +1370,8 @@ function initTycoonV2() {
     const body = Object.assign(document.createElement("p"), { textContent: hint.text(state) });
     const actions = document.createElement("div");
     actions.className = "tv2-coach-actions";
-    const label = hint.action?.label || (hint.tab === "build" ? "배치 탭 열기" : "경영 탭 열기");
+    const actionLabel = typeof hint.action?.label === "function" ? hint.action.label() : hint.action?.label;
+    const label = actionLabel || (hint.tab === "build" ? "배치 탭 열기" : "경영 탭 열기");
     const open = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn tv2-cta", textContent: label });
     const ok = Object.assign(document.createElement("button"), { type: "button", className: "tv2-btn", textContent: "알겠어요" });
     const close = () => { clearTimeout(coachTimer); coachEl?.remove(); coachEl = null; };
@@ -1962,15 +1960,15 @@ function initTycoonV2() {
     return wrap;
   }
 
-  /** 정산 때 아직 빠질 비용(임대료·급여·전기·정비·이자 등). 계산이 무거워 0.8초마다만 다시 잰다 */
-  let settleDueCache = { at: 0, gold: NaN, day: -1, phase: "", due: 0 };
-  function settleDue() {
+  /** 「영업 시작」 버튼에 붙는 오늘 운영비 (임대료·전기·유지비·일급·대출 상환). 0.8초마다만 다시 잰다 */
+  let openDueCache = { at: 0, day: -1, phase: "", due: 0 };
+  function openDue() {
     const t = performance.now();
-    const c = settleDueCache;
-    if (c.day === state.day && c.phase === state.dayPhase && c.gold === state.gold && t - c.at < 800) return c.due;
+    const c = openDueCache;
+    if (c.day === state.day && c.phase === state.dayPhase && t - c.at < 800) return c.due;
     let due = 0;
-    try { if (!state.closure) due = Math.max(0, Math.round(computeDaySummary(state).remainingExpenses || 0)); } catch {}
-    settleDueCache = { at: t, gold: state.gold, day: state.day, phase: state.dayPhase, due };
+    try { due = Math.max(0, Math.round(openingDue(state))); } catch {}
+    openDueCache = { at: t, day: state.day, phase: state.dayPhase, due };
     return due;
   }
   let previousRating = null;
@@ -1989,17 +1987,10 @@ function initTycoonV2() {
     const goldPill = document.getElementById("tv2-gold-pill");
     if (goldPill) {
       goldPill.classList.toggle("is-debt", state.gold < 0);
-      // 12-09 사용자 「순이익인데 정산하면 마이너스」: 화면 잔고엔 정산 때 빠질 임대료·급여가 아직 들어 있다.
-      // 골드 밑 얇은 막대로 그 몫(오른쪽 옅은 칸)만 보여 주고, 쓸 수 있는 돈이 모자라면 숫자 색만 바꾼다 (문구·창 없음)
-      const due = settleDue();
-      const spendable = Math.round(state.gold - due);
-      const reserve = state.gold > 0 && due > 0 ? Math.min(1, due / state.gold) : 0;
-      goldPill.style.setProperty("--reserve", reserve.toFixed(3));
-      goldPill.classList.toggle("has-reserve", reserve > 0);
-      goldPill.classList.toggle("is-short", state.gold >= 0 && due > 0 && spendable < 0);
+      // 화면의 골드가 그대로 내 돈이다 (하루 운영비는 영업 시작 때 이미 냈다)
       goldPill.title = state.gold < 0
-        ? (state.relaxed ? "적자 상태 · 느긋 모드라 폐업은 없어요" : `적자 상태 · 정산 후 ${fmtG(BALANCE.debtLimit)} 이하면 폐업`)
-        : due > 0 ? `보유 골드 · 정산 때 나갈 돈 약 ${fmtG(due)} · ${spendable < 0 ? `${fmtG(-spendable)} 모자라요` : `쓸 수 있는 돈 ${fmtG(spendable)}`}` : "보유 골드";
+        ? (state.relaxed ? "적자 상태 · 느긋 모드라 폐업은 없어요" : `적자 상태 · ${fmtG(BALANCE.debtLimit)} 이하로 하루를 마치면 폐업`)
+        : "보유 골드";
     }
     document.getElementById("tv2-hearts").textContent = String(state.hearts);
     const factors = reputationFactors(state);
@@ -2050,11 +2041,13 @@ function initTycoonV2() {
     if (openBtn) {
       openBtn.hidden = Boolean(state.closure);
       openBtn.disabled = Boolean(decoration);
-      const label = isPrep ? "영업 시작" : isClosing ? "정산 다시 열기" : "영업 종료";
+      // 영업 시작 버튼에 오늘 운영비를 가격으로 붙인다: 누르면 그만큼 빠지고, 마감 때는 더 빠지지 않는다
+      const due = isPrep ? openDue() : 0;
+      const label = isPrep ? (due > 0 ? `영업 시작 −${fmtG(due)}` : "영업 시작") : isClosing ? "정산 다시 열기" : "영업 종료";
       const labelEl = openBtn.querySelector("span");
       if (labelEl.textContent !== label) labelEl.textContent = label;
       // 모바일은 좁아서 짧은 글자로 (CSS 가 data-short 를 보여 준다, 사용자 제보 12-06 C-1)
-      openBtn.dataset.short = isPrep ? "오픈" : isClosing ? "정산" : "마감";
+      openBtn.dataset.short = isPrep ? (due > 0 ? `오픈 −${fmtG(due)}` : "오픈") : isClosing ? "정산" : "마감";
       openBtn.setAttribute("aria-label", label);
       // 첫 영업 전까지 「영업 시작」을 은은하게 강조 (처음 할 일이 우측 상단 작은 버튼이라 놓치기 쉬웠다)
       openBtn.classList.toggle("is-nudge", isPrep && !(state.meta?.stats?.days > 0) && state.day <= 1);
@@ -2535,7 +2528,7 @@ function initTycoonV2() {
       const cost = staff.length * SEOL.sebaePerStaff;
       const btn = mkBtn(`알바 ${staff.length}명에게 세뱃돈 (${cost}G)`, "tv2-btn", () => {
         const r = giveSebae(state);
-        if (!r.ok) { if (!BUY_GUARD_REASONS.has(r.reason)) spawnToast(r.reason === "settling" ? SETTLING_MSG : r.reason === "gold" ? "골드가 모자라요" : "지금은 줄 수 없어요", "warn"); return; }
+        if (!r.ok) { spawnToast(r.reason === "gold" ? "골드가 모자라요" : "지금은 줄 수 없어요", "warn"); return; }
         playChime("heart");
         spawnToast(`세뱃돈 -${r.cost}G · 알바 ${r.count}명 피로 0`, "heart");
         persistLocalSave(state); renderHud(); renderSheet();
@@ -2951,7 +2944,7 @@ function initTycoonV2() {
     showNotice("새 매장 개업", [
       reasonText,
       `유지되는 것: 업적 ${achievementSummary(state).done}개 · 해금한 특성 ${kept.perks.unlocked.length}개 · 보상 가구 ${kept.unlocks.furniture.length}종 · 단골 ${kept.unlocks.regulars.length}명 · 누적 통계`,
-      `초기화되는 것: 골드(${fmtG(BALANCE.startGold)}로 시작) · 구역 · 직원 · 가구 · 레시피. 개업 1–2일차는 임대료 면제예요.`,
+      `초기화되는 것: 골드(${fmtG(BALANCE.startGold)}로 시작) · 구역 · 직원 · 가구 · 레시피. 개업 1–3일차는 임대료 면제예요.`,
       `어느 동네에 열까요? ${DISTRICTS.map((d) => `${d.name}: ${d.desc}`).join(" / ")}`,
     ], DISTRICTS.map((d) => ({
       label: `${d.name}에 개업`, cls: d.id === districtOf(state).id ? "is-mint" : "",
@@ -2981,10 +2974,9 @@ function initTycoonV2() {
     if (canTakeShark(state).ok) actions.push({ label: SHARK_TEXT.name, onClick: confirmShark });
     actions.push({ label: "대출 없이 버티기", cls: "is-mint" });
     showNotice("적자 경고", [
-      `정산 후 잔고가 ${fmtG(state.gold)}예요. 다음 정산에서 ${fmtG(BALANCE.debtLimit)} 이하가 되면 문을 닫아야 해요.`,
-      `마이너스 잔고에는 하루 5% 이자가 붙어요. 최대 ${Math.abs(BALANCE.debtLimit) * BALANCE.negInterestRate}G까지예요.`,
+      `잔고가 ${fmtG(state.gold)}예요. ${fmtG(BALANCE.debtLimit)} 이하로 하루를 마치면 문을 닫아야 해요.`,
       canTakeLoan(state)
-        ? `긴급 대출은 매장마다 한 번 받을 수 있어요. +${BALANCE.loan.amount}G를 받고 ${BALANCE.loan.days}일 동안 ${BALANCE.loan.perDay}G씩 갚아요. 적자인 날은 상환이 자동으로 미뤄져요.`
+        ? `긴급 대출은 매장마다 한 번 받을 수 있어요. +${BALANCE.loan.amount}G를 받고 ${BALANCE.loan.days}일 동안 영업을 시작할 때마다 ${BALANCE.loan.perDay}G씩 갚아요.`
         : "이 매장에서는 긴급 대출을 이미 사용했어요.",
     ], actions);
   }
@@ -3028,7 +3020,7 @@ function initTycoonV2() {
     const L = BALANCE.loan;
     slideConfirm("긴급 대출을 받을까요?", [
       `${L.amount}G가 들어오고 하루 ${L.perDay}G씩 ${L.days}회, 총 ${L.days * L.perDay}G를 갚아요.`,
-      "매장당 한 번만 받을 수 있어요. 적자인 날은 상환을 미뤄요.",
+      "매장당 한 번만 받을 수 있어요. 영업을 시작할 때마다 갚아요.",
     ], "밀어서 대출 받기", () => {
       if (!takeLoan(state).ok) return;
       persistLocalSave(state); renderHud(); renderSheet(); syncCloud("save");
@@ -3663,7 +3655,6 @@ function initTycoonV2() {
       button("취소", () => selectFurniture());
       button(moving ? "이동 확정" : coupon ? "놓기 · 쿠폰 1장" : def.cost ? `놓기 · ${fmtG(def.cost)}` : "놓기 · 무료", () => {
         const offPath = def.absorb && noisePathSegments(state).length && !partitionPaths(state, def.id, tile.tx, tile.ty, rot).length;
-        if (!moving && blockedBySettling()) return;
         const result = moving ? moveFurniture(state, uid, tile.tx, tile.ty, rot) : placeFurniture(state, itemId, tile.tx, tile.ty, { rot });
         if (result.ok && offPath) spawnToast(`${def.name}: 노란 점선 밖이라 소음을 못 막아요. 눌러서 옮겨 주세요`, "warn");
         if (result.ok) { finishDecorationChange(); selectFurniture(); }
@@ -3691,7 +3682,6 @@ function initTycoonV2() {
 
   /** 좌석 증설 (건설 시트 버튼 · 매장의 「+2석」 배지 공용). 성공하면 true */
   function tryExpandSeats(zoneId, wx = null, wy = null) {
-    if (blockedBySettling()) return false;
     const res = expandZoneSeats(state, zoneId);
     if (res.ok) {
       flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
@@ -3983,21 +3973,6 @@ function initTycoonV2() {
     // 제목줄 오른쪽 도구 칸 (가게 탭의 배치 모드·돋보기). 탭마다 새로 채운다
     const sheetTools = document.getElementById("tv2-sheet-tools");
     sheetTools?.replaceChildren();
-    // 정산 대기 중엔 어느 시트에서든 구매가 막힌다는 걸 맨 위 한 줄로 (엔진도 reason "settling" 으로 거절)
-    if (state.dayPhase === "closing" && !["settings", "feedback", "profile"].includes(activeTab)) {
-      const note = document.createElement("div");
-      note.className = "tv2-item-card tv2-settling-note";
-      const p = document.createElement("p");
-      p.textContent = SETTLING_MSG;
-      const go = document.createElement("button");
-      go.type = "button";
-      go.className = "tv2-btn is-mint";
-      go.textContent = "정산 확정하러 가기";
-      go.addEventListener("click", () => { closeSheet(); requestDaySettlement(); });
-      note.append(p, go);
-      body.append(note);
-    }
-
     if (activeTab === "build") {
       title.textContent = "가게 꾸리기";
       const zHead = document.createElement("h3");
@@ -4542,7 +4517,7 @@ function initTycoonV2() {
           fireBtn.textContent = `해고 (퇴직금 ${sev}G)`;
           fireBtn.addEventListener("click", () => {
             showNotice(`${st.name} #${rankIdx + 1} 해고할까요?`, [
-              `퇴직금 ${fmtG(sev)}(일급의 50%)가 바로 빠지고, 오늘 일한 일급도 정산에 들어가요.`,
+              `퇴직금 ${fmtG(sev)}(일급의 50%)가 바로 빠져요.`,
               `해고한 당일에는 '${st.name}' 직군을 다시 고용할 수 없어요.`,
             ], [
               { label: "취소" },
@@ -4624,7 +4599,7 @@ function initTycoonV2() {
         ["매장 평점 · 데코", `${computeReputation(state).toFixed(1)} · ${computeDecorScore(state)}점`],
         ["보유 좌석 · 전체 최대", `${unlockedSeatsCount} / ${TOTAL_SEAT_SLOTS}석`],
         ["오늘 수입 (지금까지)", fmtG(live.incTotal - live.questGold)],
-        [`오늘 지출 예상${graceText}`, fmtG(live.expTotal)],
+        [`오늘 지출${graceText}`, fmtG(live.expTotal)],
         ["오늘 입장 · 돌아감", `${live.guests}명 · ${live.lost}명`],
         ["평균 만족도", live.avgSat === null ? "-" : `${live.avgSat}%`],
       ]) {
@@ -4668,7 +4643,7 @@ function initTycoonV2() {
       const inPrep = state.dayPhase === "prep";
       closeDayBtn.disabled = inPrep;
       closeDayBtn.textContent = inPrep ? "영업 시작 후 조기 마감 가능"
-        : state.dayPhase === "closing" ? "정산 다시 열기" : "오늘 영업 조기 마감 (고정비는 하루치 전부)";
+        : state.dayPhase === "closing" ? "정산 다시 열기" : "오늘 영업 조기 마감";
       closeDayBtn.addEventListener("click", () => { closeSheet(); requestDaySettlement(); });
       const adStatsBtn = document.createElement("button");
       adStatsBtn.type = "button";
@@ -4691,7 +4666,7 @@ function initTycoonV2() {
       loanInfo.textContent = [
         state.relaxed ? "느긋 모드: 빚이 쌓여도 문 닫지 않아요"
           : state.gold < 0 ? `적자 ${fmtG(state.gold)} · ${fmtG(BALANCE.debtLimit)}에 닿으면 폐업` : `부채 한도 ${fmtG(BALANCE.debtLimit)}`,
-        loan ? `대출 상환 남음 ${fmtG(loan.remaining)} (하루 ${loan.perDay}G, 적자일 유예)` : (state.econ?.loanUsed ? "긴급 대출 사용함" : "긴급 대출 미사용 (매장당 1회)"),
+        loan ? `대출 상환 남음 ${fmtG(loan.remaining)} (영업 시작 때 하루 ${loan.perDay}G)` : (state.econ?.loanUsed ? "긴급 대출 사용함" : "긴급 대출 미사용 (매장당 1회)"),
       ].join(" · ");
 
       const legacy = state.meta.legacy;
@@ -6272,7 +6247,7 @@ function initTycoonV2() {
       const rows = mk("div", "tv2-tax-rows");
       const line = (k, v, cls = "") => { const r = mk("div", `tv2-tax-row ${cls}`); r.append(mk("span", null, k), mk("b", null, v)); rows.append(r); };
       if (sc.debts?.old) line(`묵은 빚 (매일 ${fmtG(sc.debts.old.perDay)})`, `남은 ${fmtG(sc.debts.old.remaining)}`, "is-warn");
-      if (sc.debts?.shark) line(`사채 (매일 ${fmtG(sc.debts.shark.perDay)}, 적자인 날도)`, `남은 ${fmtG(sc.debts.shark.remaining)}`, "is-warn");
+      if (sc.debts?.shark) line(`사채 (영업 시작 때 매일 ${fmtG(sc.debts.shark.perDay)})`, `남은 ${fmtG(sc.debts.shark.remaining)}`, "is-warn");
       if (rows.childElementCount) card.append(rows);
       if (def.shark) {
         const c = canTakeShark(state);
@@ -7126,7 +7101,7 @@ function initTycoonV2() {
     card.append(mk("h3", "tv2-section-title", "팀 장비"), gearBox);
     card.append(battleSection(e));
     card.append(mk("h3", "tv2-section-title", `팀 유니폼${e.banners ? " · 우승 무늬" : ""}`), esportsColorRow(e.color, (id) => { if (setTeamColor(state, id).ok) persistLocalSave(state); after(true); }));
-    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 중에 가끔 숨은 재능이 보이면 3일 안에 데려와야 해요. 연봉은 계약할 때 정해지고 정산서 인건비로 나가요. 시즌이 끝나면 다음 경기 전까지 스토브리그가 열려서 재계약, FA, 전지훈련, 이적 제안을 처리해요. 선수는 시즌마다 한 살씩 먹고 28세부터 실력이 떨어져요. 30~32세에 은퇴하면 코치나 해설로 남기도 해요.", { cls: "tv2-brief-note" }));
+    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 중에 가끔 숨은 재능이 보이면 3일 안에 데려와야 해요. 연봉은 계약할 때 정해지고 매일 영업을 시작할 때 인건비로 나가요. 시즌이 끝나면 다음 경기 전까지 스토브리그가 열려서 재계약, FA, 전지훈련, 이적 제안을 처리해요. 선수는 시즌마다 한 살씩 먹고 28세부터 실력이 떨어져요. 30~32세에 은퇴하면 코치나 해설로 남기도 해요.", { cls: "tv2-brief-note" }));
   }
 
   /** 배치 탭 구역 카드: 전용석 지정 */
@@ -7518,7 +7493,7 @@ function initTycoonV2() {
       : `변경 비용 ${fmtG(cost)} · 보유 ${fmtG(state.gold)} · 다음 변경은 ${fmtG(shopRenameCostAt(shopRenameCount(state) + 1))} · ${SHOP_RENAME.maxLen}자까지`);
     const submit = () => {
       const r = renameShop(state, input.value);
-      if (!r.ok) { if (!BUY_GUARD_REASONS.has(r.reason)) spawnToast(SHOP_RENAME_ERROR_TEXT[r.reason] || "바꿀 수 없어요", "warn"); return; }
+      if (!r.ok) { spawnToast(SHOP_RENAME_ERROR_TEXT[r.reason] || "바꿀 수 없어요", "warn"); return; }
       shopRenameOpen = false; shopRenameDraft = null;
       if (r.cost > 0) playChime("coin");
       spawnToast(`새 간판을 달았어요: ${r.name}${r.cost > 0 ? ` (-${fmtG(r.cost)})` : ""}`, "store");
@@ -8595,8 +8570,6 @@ function initTycoonV2() {
           labelText += ` (${sum.powerFactors.join(" · ")}${savedNote})`;
         } else if (k === "wage" && sum.wageWaiverAmt > 0) {
           labelText += ` (급여 지원 −${fmtG(sum.wageWaiverAmt)})`;
-        } else if (k === "interest" && sum.interestWaiverAmt > 0) {
-          labelText += ` (이자 감면 −${fmtG(sum.interestWaiverAmt)})`;
         }
         row.append(el("span", null, labelText), el("b", null, fmtG(v)));
         const bar = el("i");
@@ -8618,7 +8591,7 @@ function initTycoonV2() {
     // 순이익 + 전일 대비 + 2일 이상일 때만 7일 추이 스파크라인 (1일차 1~2px 잔여선 아티팩트 방지)
     const net = el("div", "tv2-pl-net" + (sum.net < 0 ? " is-loss" : ""));
     const netLeft = el("div");
-    netLeft.append(el("small", null, "오늘 순이익"), document.createElement("br"), el("strong", null, signedG(sum.net)));
+    netLeft.append(el("small", null, "오늘 순이익 (번 돈 − 운영비)"), document.createElement("br"), el("strong", null, signedG(sum.net)));
     if (sum.prevNet !== null) {
       const diff = sum.net - sum.prevNet;
       netLeft.append(document.createElement("br"), el("small", null, `전일 대비 ${signedG(diff)}`));
@@ -8654,16 +8627,8 @@ function initTycoonV2() {
     }
 
     const notes = [];
-    notes.push(["", "매점 매출과 원가는 영업 중에 바로 골드에 들어가고, 임대료·전기·유지비·알바 일급은 정산을 확정할 때 빠져요."]);
-    if (sum.grace.rent < 1) notes.push(["", sum.grace.rent === 0 ? "개업 유예 · 임대료 면제" : `개업 유예 · 임대료 ${Math.round(sum.grace.rent * 100)}% 부과`]);
-    const nextRent = graceFactors({
-      day: state.day + 1, econ: { ...state.econ, migrationCloses: state.econ.migrationCloses == null ? null : state.econ.migrationCloses + 1 },
-    }).rent;
-    if (!sum.closure && nextRent > sum.grace.rent) notes.push(["", `내일은 임대료가 ${Math.round(nextRent * 100)}% 부과돼요.`]);
     if (sum.grace.fixed < 1) notes.push(["", `v3 전환 유예: 고정비 ${Math.round(sum.grace.fixed * 100)}%만 부과`]);
-    if (sum.loanDeferred) notes.push(["", "오늘은 적자라 대출 상환을 하루 미뤘어요. 이자는 더 안 붙어요"]);
-    if (sum.exp.interest > 0) notes.push(["", `정산 후 이자 차감 전 잔고 ${fmtG(sum.beforeInterest)}를 기준으로 마이너스 이자 ${fmtG(sum.exp.interest)}가 붙어요.`]);
-    if (sum.closure) notes.push(["is-warn", `정산 후 잔고가 부채 한도 ${fmtG(BALANCE.debtLimit)} 이하라 문을 닫아요.`]);
+    if (sum.closure) notes.push(["is-warn", `오늘 잔고가 ${fmtG(BALANCE.debtLimit)} 이하라 문을 닫아요.`]);
 
     const diag = el("ul", "tv2-diag");
     for (const d of sum.diagnostics) diag.append(el("li", null, d));
@@ -8671,14 +8636,6 @@ function initTycoonV2() {
     // 접히는 정산 영수증 (Lucian UX/UI Prompt #200 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#200)
     // 처음엔 수입·지출 합계만 보이고, 「항목별 내역」을 누르면 항목 줄이 펼쳐진다. 다시 그려도 펼친 상태는 유지
     const receipt = el("div", "tv2-receipt" + (ledgerReceiptOpen ? " is-open" : ""));
-    const totals = el("div", "tv2-receipt-totals");
-    const totalLine = (label, value, cls) => {
-      const r = el("div", `tv2-receipt-line ${cls}`);
-      r.append(el("span", null, label), el("b", null, value));
-      totals.append(r);
-    };
-    totalLine("수입 합계", fmtG(sum.incTotal), "is-inc");
-    totalLine("지출 합계", fmtG(sum.expTotal), "is-exp");
     const foldId = "tv2-receipt-fold";
     const toggle = el("button", "tv2-receipt-toggle", ledgerReceiptOpen ? "항목별 내역 접기" : "항목별 내역 보기");
     toggle.type = "button";
@@ -8698,9 +8655,33 @@ function initTycoonV2() {
       fold.inert = !ledgerReceiptOpen;
       playChime("tap");
     });
-    receipt.append(totals, toggle, fold);
+    receipt.append(toggle, fold);
 
-    box.append(net, receipt);
+    // 오늘의 계산 (12-09 사용자 「설명 없이 단순 산수처럼」): 시작 잔고 + 번 돈 − 운영비 − 산 것 = 오늘 잔고.
+    // 운영비는 영업 시작 때 이미 냈으므로 여기서 확정해도 화면의 골드에서 더 빠지는 돈이 없다
+    const calc = el("div", "tv2-calc");
+    const calcRow = (sign, label, amount, cls = "") => {
+      const row = el("div", `tv2-calc-row ${cls}`);
+      row.append(el("i", null, sign), el("span", null, label), el("b", null, fmtG(amount)));
+      calc.append(row);
+    };
+    if (sum.openingGold !== null) {
+      calcRow("", sum.day <= 1 ? "시작 잔고" : "어제 잔고", sum.openingGold);
+      calcRow("+", "번 돈", sum.incTotal);
+      calcRow("−", "운영비", sum.expTotal);
+      if (sum.outsideSpent > 0) calcRow("−", "산 것", sum.outsideSpent);
+      if (sum.outsideGot > 0) calcRow("+", "그 밖에 받은 돈", sum.outsideGot);
+    } else {
+      // 시작 잔고 기록이 없는 옛 세이브: 지금 골드에서 출발
+      calcRow("", "지금 골드", sum.cashBeforeSettlement);
+      if (sum.questGold) calcRow("+", "마감 미션 보상", sum.questGold);
+      if (sum.remainingExpenses > 0) calcRow("−", "아직 안 낸 운영비", sum.remainingExpenses);
+      if (sum.remainingExpenses < 0) calcRow("+", "급여 지원", -sum.remainingExpenses);
+    }
+    if (sum.debtAdjustment) calcRow("+", "느긋 모드 조정", sum.debtAdjustment);
+    calcRow("=", "오늘 잔고", sum.projectedGold, "is-total" + (sum.projectedGold < 0 ? " is-loss" : ""));
+
+    box.append(calc, net, receipt);
 
     // 오늘 목표 대비 실적 (개점 때 정한 목표) + 가격 때문에 떠난 손님
     const tc = sum.targetComparison;
@@ -8744,58 +8725,34 @@ function initTycoonV2() {
 
     if (sum.quests.length) {
       const q = el("div", "tv2-pl-quests");
-      for (const x of sum.quests) q.append(el("span", x.ok ? "is-ok" : "is-fail", `${x.ok ? "✓" : "✗"} ${x.title}${x.ok ? ` · 정산 시 +${x.gold}G` : ""}`));
+      for (const x of sum.quests) q.append(el("span", x.ok ? "is-ok" : "is-fail", `${x.ok ? "✓" : "✗"} ${x.title}${x.ok ? ` · +${x.gold}G` : ""}`));
       box.append(q);
     }
     for (const [cls, text] of notes) box.append(el("p", `tv2-pl-note ${cls}`, text));
     box.append(el("h3", "tv2-section-title", "경영 진단"), diag);
 
+    // 산 것·받은 것 내역 (위 계산의 「산 것」「그 밖에 받은 돈」을 항목별로)
     const balance = el("div", "tv2-pl-col");
-    balance.append(el("h3", null, "보유 골드"));
-    const balanceRow = (label, amount, format = fmtG, cls = "tv2-pl-row") => {
-      const row = el("div", cls);
-      row.append(el("span", null, label), el("b", null, format(amount)));
-      balance.append(row);
-    };
-    balanceRow("현재 보유 골드 (영업 마감)", sum.cashBeforeSettlement);
-    if (sum.questGold) balanceRow("마감 미션 보상", sum.questGold, signedG);
-    balanceRow("정산 시 차감할 비용", -sum.remainingExpenses, signedG);
-    if (sum.debtAdjustment) balanceRow("느긋 모드 부채 조정", sum.debtAdjustment, signedG);
-    balanceRow("정산 후 잔고", sum.projectedGold, fmtG, "tv2-pl-sum");
-    if (sum.openingGold !== null || (sum.outsideItems || []).length || sum.lostBy?.repair > 0 || sum.wageWaiverAmt > 0 || sum.interestWaiverAmt > 0) {
+    const outside = (sum.outsideItems || []).filter((x) => x.amt);
+    if (outside.length || sum.lostBy?.repair > 0 || sum.rentDiscountAmt > 0) {
       const details = document.createElement("details");
       details.className = "tv2-pl-details";
       const summaryEl = document.createElement("summary");
-      summaryEl.textContent = "장부 변동 내역 상세 보기";
+      summaryEl.textContent = outside.length ? "산 것·받은 것 내역" : "참고 내역";
       details.append(summaryEl);
-      const subRow = (label, amount, format = signedG) => {
+      for (const item of outside) {
         const row = el("div", "tv2-pl-row is-sub");
-        row.append(el("span", null, label), el("b", null, format(amount)));
+        row.append(el("span", null, item.label), el("b", null, signedG(item.amt)));
         details.append(row);
-      };
-      // 더하면 현재 보유 골드가 되는 줄만 위에 두고, 합계 행으로 맞는지 보여 준다
-      if (sum.openingGold !== null) {
-        subRow("하루 시작 잔고", sum.openingGold, fmtG);
-        subRow(sum.questGold ? "오늘 받은 수입 (마감 미션 보상은 정산 때 지급)" : "오늘 영업 수입", sum.receivedIncome ?? sum.incTotal, signedG);
-        if (sum.paidLive > 0) subRow("영업 중 즉시 지출(원가·재고·이벤트 등)", -sum.paidLive, signedG);
       }
-      for (const item of sum.outsideItems || []) subRow(item.label, item.amt, signedG);
-      if (sum.ledgerTrailTotal !== null && sum.ledgerTrailTotal !== undefined) {
-        const totalRow = el("div", "tv2-pl-row is-sub is-total");
-        const ok = Math.round(sum.ledgerTrailTotal) === Math.round(sum.cashBeforeSettlement);
-        totalRow.append(el("span", null, ok ? "내역 합계 = 현재 보유 골드" : "내역 합계 (보유 골드와 차이 있음)"), el("b", null, fmtG(sum.ledgerTrailTotal)));
-        details.append(totalRow);
-      }
-      // 참고: 잔고에 따로 더하거나 빼지 않는 항목 (이미 수입·정산 비용에 반영됨)
+      // 참고: 잔고에 따로 더하거나 빼지 않는 항목 (이미 번 돈·운영비에 반영됨)
       const infoRow = (label, value) => {
         const row = el("div", "tv2-pl-row is-sub is-info");
         row.append(el("span", null, label), el("b", null, value));
         details.append(row);
       };
-      if (sum.lostBy?.repair > 0) infoRow(`블루스크린 환불 ${sum.lostBy.repair}건 (수입에서 이미 빠짐)`, `−${fmtG(sum.repairRefundGold || 0)}`);
-      if (sum.rentDiscountAmt > 0) infoRow("장기 임대 계약 절감액 (정산 비용에 반영)", signedG(sum.rentDiscountAmt));
-      if (sum.wageWaiverAmt > 0) infoRow("광고 알바 급여 지원 (정산 비용에 반영)", signedG(sum.wageWaiverAmt));
-      if (sum.interestWaiverAmt > 0) infoRow("광고 마이너스 이자 감면 (정산 비용에 반영)", signedG(sum.interestWaiverAmt));
+      if (sum.lostBy?.repair > 0) infoRow(`블루스크린 환불 ${sum.lostBy.repair}건 (번 돈에서 이미 빠짐)`, `−${fmtG(sum.repairRefundGold || 0)}`);
+      if (sum.rentDiscountAmt > 0) infoRow("장기 임대 계약 절감액 (운영비에 반영)", signedG(sum.rentDiscountAmt));
       balance.append(details);
     }
 
@@ -8811,14 +8768,11 @@ function initTycoonV2() {
       b.addEventListener("click", () => triggerRewardedAd(id, ctx));
       adLedgerRow.append(b);
     };
-    if (sum.exp.interest > 0) {
-      addWaiverBtn("interest_waiver", `광고 보고 이자 최대 ${AD_LIMITS.interestWaiverCap}G 감면`, { hasInterest: true, hasWage: sum.exp.wage > 0 });
-    }
-    if (sum.exp.wage > 0) {
-      addWaiverBtn("wage_waiver", `광고 보고 알바 급여 최대 ${AD_LIMITS.wageWaiverCap}G 지원`, { hasInterest: sum.exp.interest > 0, hasWage: true });
+    if (sum.exp.wage > 0 || sum.wageWaiverAmt > 0) {
+      addWaiverBtn("wage_waiver", `광고 보고 알바 급여 최대 ${AD_LIMITS.wageWaiverCap}G 돌려받기`, { hasWage: true });
     }
     if (ADS_ENABLED && adLedgerRow.childElementCount) balance.append(adLedgerRow);
-    box.append(balance);
+    if (balance.childElementCount) box.append(balance);
 
     document.getElementById("tv2-ledger-next").textContent = sum.closure ? "정산 확정 (폐업)" : "정산 확정";
   }
@@ -9264,14 +9218,7 @@ function initTycoonV2() {
     return false;
   }
   // 1층 구역 구매: 영업 준비 중에만, 밀어서 확정 (run = 확정 뒤 실제 구매)
-  /** 정산 대기 중(closing)엔 구매를 막는다 (12-09: 화면 잔고는 고정비를 빼기 전 금액이라 쓰고 나서 확정하면 폐업). 막았으면 true */
-  function blockedBySettling() {
-    if (state.dayPhase !== "closing") return false;
-    spawnToast(SETTLING_MSG, "warn");
-    return true;
-  }
   function confirmZoneBuy(zoneId, x, y, run) {
-    if (blockedBySettling()) return false;
     const z = ZONES.find((zz) => zz.id === zoneId);
     if (!z) return false;
     const guard = () => {
@@ -9382,7 +9329,6 @@ function initTycoonV2() {
       return res.ok;
     }
     if (target.kind === "floor2-upgrade") {
-      if (blockedBySettling()) return false;
       const res = upgradeFloor2Facility(state, target.facilityId);
       if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); }
       else if (res.reason === "gold") spawnFloat(target.x, target.y, "골드가 부족해요", "heart");
@@ -9771,7 +9717,6 @@ function initTycoonV2() {
       return;
     }
     if (hit?.kind === "floor2-upgrade") {
-      if (blockedBySettling()) return;
       const res = upgradeFloor2Facility(state, hit.facilityId);
       if (res.ok) {
         flushEvents(); persistLocalSave(state); renderHud();
@@ -9879,8 +9824,10 @@ function initTycoonV2() {
       requestDaySettlement();
       return;
     }
-    if (!startBusinessDay(state).ok) return;
+    const opened = startBusinessDay(state);
+    if (!opened.ok) return;
     playChime("level");
+    if (opened.paid > 0) spawnToast(`오늘 운영비 −${fmtG(opened.paid)}`, "gold");
     // 방학·대회가 오늘 시작하면 알려 준다 (뮤즈 4차 검수: 이름 붙은 달력 이벤트가 안 보임)
     for (const ev of calendarAhead(state, 1)[0]?.events || []) {
       if (calendarAhead(state, 1)[0].starts.includes(ev.id)) spawnToast(`오늘부터 ${ev.name}! ${CALENDAR_EVENTS[ev.id]?.desc || ""}`, ev.icon || "party");
@@ -10010,7 +9957,6 @@ function initTycoonV2() {
   });
   function dismissLedger() {
     hideLedgerModal();
-    if (state.dayPhase === "closing") spawnToast(SETTLING_MSG, "warn");
     renderHud();
     document.getElementById("tv2-open-shop-btn")?.focus();
   }
@@ -10350,6 +10296,18 @@ function initTycoonV2() {
   }
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
+    {
+      version: "qa5r",
+      date: "2026-12-09",
+      title: "쉬운 계산",
+      items: [
+        "[개선] 하루 운영비는 영업 시작 버튼에 적힌 만큼 그때 한 번만 빠져요",
+        "[개선] 정산 때 더 빠지는 돈이 없어요. 화면의 골드가 그대로 내 돈이에요",
+        "[개선] 정산이 어제 잔고 + 번 돈 − 운영비 − 산 것 = 오늘 잔고 한 줄이에요",
+        "[개선] 마이너스 이자가 없어지고 개업 첫 3일은 임대료가 없어요",
+        "[수정] 긴급 대출은 날마다 영업을 시작할 때 갚아요",
+      ],
+    },
     {
       version: "qa5q",
       date: "2026-12-09",

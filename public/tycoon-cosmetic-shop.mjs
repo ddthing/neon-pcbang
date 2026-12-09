@@ -3,7 +3,7 @@
 // 장착 파츠 = state.meta.cosmeticParts (파츠 id 배열, 부위당 1개). 렌더러는 이 배열을 읽기만 한다.
 // 순수 ESM (브라우저·Node 테스트 공용, 시스템 이모지 금지)
 import { COSMETIC_PARTS_CATALOG, COSMETIC_PART_BY_ID, isPartCompatibleWithSpecies, normalizeCosmeticPartIds } from "./tycoon-cosmetic-parts.mjs";
-import { recordOutsideCash, buyGuard } from "./tycoon-economy.mjs";
+import { recordOutsideCash } from "./tycoon-economy.mjs";
 
 export const PART_SLOT_LABEL = { head: "머리", face: "얼굴", neck: "목", back: "등", tail: "꼬리", ear: "귀", body: "몸" };
 
@@ -71,14 +71,12 @@ export function unequipCosmeticPart(state, id) {
 
 /** 골드로 사고 바로 장착한다 */
 export function buyCosmeticPart(state, id, species) {
-  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const part = COSMETIC_PART_BY_ID.get(id);
   if (!part || part.limited) return { ok: false, reason: "invalid" };
   if (ownsPart(state, id)) return { ok: false, reason: "owned" };
   if (!isPartCompatibleWithSpecies(part, species)) return { ok: false, reason: "species" };
   const price = partPrice(part);
   if ((state.gold || 0) < price) return { ok: false, reason: "gold" };
-  { const guard = buyGuard(state, price); if (guard) return guard; }
   state.gold -= price;
   recordOutsideCash(state, "꾸미기 파츠", -price);
   if (!state.meta.unlocks) state.meta.unlocks = {};

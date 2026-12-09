@@ -1,4 +1,5 @@
-// 타이쿤 v3 경제: 일일 장부(P&L), 고정비, 유예, 마이너스 이자, 긴급 대출, 폐업 판정.
+// 타이쿤 v3 경제: 일일 장부(P&L), 하루 운영비(영업 시작 때 선불), 유예, 긴급 대출, 폐업 판정.
+// 12-09 개편: 마감 때 빠지는 돈이 없다 — 운영비는 payOpeningCosts 가 문 열 때 한 번에 뺀다. 마이너스 이자·구매 전 경고(buyGuard)는 삭제.
 // 순수 모듈 — DOM 없음. 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
 import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES, STAFF_TYPES, STAFF_MULTI_MULT, FURNITURE_CATALOG, activeZoneSeats } from "./tycoon-engine.mjs";
@@ -28,7 +29,9 @@ export function freshLedger(openingGold = null) {
     openingGold, // 전날 정산 직후(또는 새 매장 개업 시) 보유 골드
     inc: { pc: 0, snack: 0, floor2: 0, tip: 0, quest: 0, other: 0 },
     exp: { rent: 0, power: 0, maint: 0, wage: 0, cogs: 0, event: 0, interest: 0, loan: 0 },
-    paidLive: 0, // 영업 중 이미 골드에서 빠진 지출 (매점 원가·재고·이벤트)
+    paidLive: 0, // 이미 골드에서 빠진 지출 (영업 시작 때 낸 하루 운영비 + 매점 원가·재고·이벤트)
+    openPaid: false, // 오늘 하루 운영비(임대료·전기·유지비·일급·대출 상환)를 냈는지
+    open: null, // 낸 운영비 내역 { total, rent, power, maint, wage, loan, nightBase, grace, ... }
     guests: 0, served: 0, cleaned: 0, repaired: 0, perfect: 0,
     lost: 0, lostBy: { dirty: 0, order: 0, repair: 0, walkout: 0, price: 0 },
     repairRefundGold: 0, // 블루스크린 방치로 받지 못한(환불한) PC 요금 합계 — 수입에는 이미 빠져 있다
@@ -75,46 +78,6 @@ export function recordOutsideCash(state, label, amt) {
   else state.ledger.outsideLog.push({ label, amt });
 }
 
-/**
- * 구매 전 정산 확인 (12-09 사용자 「순이익인데 정산하면 마이너스」):
- * 화면 잔고엔 정산 때 빠질 임대료·급여가 아직 들어 있어, 다 쓰고 나면 정산 때 마이너스·폐업이 된다.
- * - 사고 나면 정산 후 잔고가 폐업선(debtLimit) 이하 → 막는다 (reason "bankrupt", 느긋 모드는 폐업이 없어 해당 없음)
- * - 사고 나면 정산 후 잔고가 마이너스 → 처음 누를 땐 알림만, 10초 안에 같은 구매를 다시 누르면 산다 (reason "negative")
- * 알림은 toast 이벤트로 내보내 화면 어디서 샀든 같은 자리에 한 번 뜬다. 오늘 앞으로 벌 돈은 셈하지 않는다.
- */
-let buyGuardOff = 0;
-let buyGuardArmed = null;
-const fmtGold = (n) => `${n < 0 ? "−" : ""}${Math.abs(Math.round(n)).toLocaleString("ko-KR")}G`;
-function guardToast(state, toast) {
-  if (!Array.isArray(state.events)) state.events = [];
-  state.events.push({ id: "ev-" + (++state.nextUid), kind: "toast", icon: "warn", toast });
-}
-/** 여러 구매를 한 번에 묶을 때(전 구역 정비) 안쪽 구매는 다시 묻지 않는다 */
-export function withoutBuyGuard(fn) {
-  buyGuardOff += 1;
-  try { return fn(); } finally { buyGuardOff -= 1; }
-}
-export function buyGuard(state, cost) {
-  const c = Math.round(Number(cost) || 0);
-  if (buyGuardOff || c <= 0 || !state?.ledger || state.closure) return null;
-  const gold = state.gold;
-  let p;
-  try { state.gold = gold - c; p = previewBooks(state, []); } catch { return null; } finally { state.gold = gold; }
-  if (p.closure) {
-    guardToast(state, `사면 정산 때 ${fmtGold(p.projectedGold)}로 폐업선 아래예요. 지금은 살 수 없어요`);
-    return { ok: false, reason: "bankrupt", cost: c, projected: p.projectedGold };
-  }
-  if (p.projectedGold < 0) {
-    const key = `${state.storeId || ""}|${state.day}|${state.dayPhase}|${c}`;
-    const now = Date.now();
-    if (buyGuardArmed?.key === key && now - buyGuardArmed.at < 10_000) { buyGuardArmed = null; return null; }
-    buyGuardArmed = { key, at: now };
-    guardToast(state, `사면 정산 때 약 ${fmtGold(p.projectedGold)}가 돼요. 그래도 사려면 한 번 더 눌러 주세요`);
-    return { ok: false, reason: "negative", cost: c, projected: p.projectedGold };
-  }
-  return null;
-}
-
 /** 주문 엔진은 가격 때문에 포기한 손님당 한 번 호출한다. */
 export function recordPriceWalkout(state, _details = {}) {
   const ledger = state.ledger ??= freshLedger();
@@ -130,12 +93,6 @@ export function payLive(state, key, amt) {
   state.ledger.exp[key] = (state.ledger.exp[key] || 0) + amt;
   state.ledger.paidLive += amt;
   state.gold -= amt;
-}
-
-/** 정산 시 차감되는 사용량 지출을 기록만 (전기 사용량) */
-export function accrue(state, key, amt) {
-  if (!amt) return;
-  state.ledger.exp[key] = (state.ledger.exp[key] || 0) + amt;
 }
 
 export function cogsRate(state, recipeId) {
@@ -169,7 +126,7 @@ export function graceFactors(state) {
   return { rent: Math.min(rent, fixed), fixed };
 }
 
-/** 정산 시 부과되는 고정비 (임대료·전기 기본료·유지비·일급) */
+/** 하루 고정비 (임대료·전기·유지비·일급). 영업 시작 때 한 번에 낸다 (payOpeningCosts) */
 export function computeFixedCosts(state) {
   const unlocked = new Set(state.unlockedZones || ["starter"]);
   const g = graceFactors(state);
@@ -205,7 +162,7 @@ export function computeFixedCosts(state) {
       wage += staffDailyWage(s.id, state.staffHired?.[s.id] || 0) * wageFactor(state, s.id);
     }
   }
-  if (state.ledger?.nightRan) wage *= 1 + BALANCE.night.wageAllowance;
+  const staffWage = wage; // 심야 수당 기준 (선수 연봉 제외)
   wage += esportsDailySalary(state); // e스포츠 선수 연봉
 
   const d = districtOf(state);
@@ -235,6 +192,7 @@ export function computeFixedCosts(state) {
     powerDiscountAmt,
     maint: Math.round(maint * g.fixed),
     wage: Math.round(wage * g.fixed),
+    nightBase: Math.round(staffWage * g.fixed * BALANCE.night.wageAllowance), // 자정을 넘기면 내는 심야 수당
     grace: g,
     rentFactors,
     powerFactors,
@@ -250,11 +208,6 @@ export function furnitureUpkeepTotal(state) {
 
 export function furnitureDef(id) {
   return FURNITURE_CATALOG.find((f) => f.id === id);
-}
-
-export function powerPerSession(state, tier) {
-  const mult = hasPerk(state, "bios") ? 0.85 : 1;
-  return BALANCE.powerPerSession[Math.max(0, Math.min(2, tier - 1))] * mult;
 }
 
 const sum = (o) => Object.values(o).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -385,61 +338,107 @@ function diagnose(s) {
 }
 
 /**
- * 오늘 정산 미리보기 (상태 변경 없음).
+ * 하루 운영비 (상태 변경 없음): 임대료·전기·유지비·일급 + 대출 상환.
+ * 「영업 시작 −○G」 버튼에 보이는 숫자와 실제로 빠지는 돈이 같다.
+ */
+export function openingCosts(state) {
+  const fixed = computeFixedCosts(state);
+  const loan = state.econ?.loan;
+  // 긴급 대출: 매일 정해진 만큼 (불굴 특성이면 절반씩 천천히)
+  const perDay = loan ? Math.round(loan.perDay * (hasPerk(state, "grit") ? 0.5 : 1)) : 0;
+  const bank = loan && loan.remaining > 0 ? Math.min(perDay, loan.remaining) : 0;
+  const scenarioCharges = scenarioDailyCharges(state); // 시나리오 빚(묵은 빚 · 사채)
+  const loanPay = bank + scenarioCharges.total;
+  return {
+    rent: fixed.rent, power: fixed.powerBase, maint: fixed.maint, wage: fixed.wage, loan: loanPay,
+    total: fixed.rent + fixed.powerBase + fixed.maint + fixed.wage + loanPay,
+    bank, scenarioCharges, fixed,
+  };
+}
+
+/** 오늘 운영비를 이미 냈으면 0, 아니면 낼 금액 (HUD 「영업 시작」 버튼용) */
+export function openingDue(state) {
+  if (!state?.ledger || state.ledger.openPaid || state.closure) return 0;
+  return openingCosts(state).total;
+}
+
+/**
+ * 영업 시작: 하루 운영비를 골드에서 바로 뺀다 (하루에 한 번).
+ * 마감 때 빠지는 돈이 없도록 — 화면의 골드가 언제나 진짜 내 돈이다.
+ */
+export function payOpeningCosts(state) {
+  const L = state?.ledger;
+  if (!L || L.openPaid || state.closure) return null;
+  const c = openingCosts(state);
+  L.exp.rent = c.rent;
+  L.exp.power = c.power; // 옛 세이브에 쌓여 있던 사용량 기록은 버린다 (전기는 이제 좌석당 정액)
+  L.exp.maint = c.maint;
+  L.exp.wage = c.wage;
+  L.exp.loan = c.loan;
+  L.exp.interest = 0;
+  L.paidLive = (L.paidLive || 0) + c.total;
+  state.gold -= c.total;
+  L.openPaid = true;
+  L.open = {
+    total: c.total, rent: c.rent, power: c.power, maint: c.maint, wage: c.wage, loan: c.loan,
+    nightBase: c.fixed.nightBase, grace: c.fixed.grace,
+    rentFactors: c.fixed.rentFactors, rentDiscountAmt: c.fixed.rentDiscountAmt || 0,
+    powerFactors: c.fixed.powerFactors, powerDiscountAmt: c.fixed.powerDiscountAmt || 0,
+    scenarioCharges: c.scenarioCharges,
+  };
+  if (c.scenarioCharges.total) applyScenarioCharges(state, c.scenarioCharges);
+  const loan = state.econ?.loan;
+  if (loan && c.bank) {
+    loan.remaining -= c.bank;
+    if (loan.remaining <= 0) state.econ.loan = null;
+  }
+  state.firedWageToday = 0; // 영업 전에 내보낸 알바의 오늘 일급은 방금 운영비에 들어갔다
+  return c;
+}
+
+/** 자정을 넘겨 심야 영업을 하면 그 순간 심야 수당을 낸다 (하루에 한 번). 낸 금액을 돌려줌 */
+export function payNightCost(state) {
+  const L = state?.ledger;
+  if (!L || L.nightRan) return 0;
+  L.nightRan = true;
+  const amt = Math.max(0, Math.round(L.open?.nightBase ?? computeFixedCosts(state).nightBase));
+  if (amt) payLive(state, "wage", amt);
+  return amt;
+}
+
+/**
+ * 오늘 장부 미리보기 (상태 변경 없음).
+ * 식은 하나: 시작 잔고 + 번 돈 − 운영비 ± 그 밖(산 것·받은 것) = 마감 잔고.
+ * 운영비는 영업 시작 때 이미 냈으므로 마감 때 골드에서 더 빠지는 돈은 없다 (마감 미션 보상만 더해진다).
  * closeQuests: [{ id, title, ok, gold }] — 마감 판정형 미션 결과 (엔진이 넘겨줌)
  */
 export function previewBooks(state, closeQuests = []) {
   const L = state.ledger;
-  const fixed = computeFixedCosts(state);
+  // 아직 운영비를 안 낸 장부(영업 준비 중 · 옛 세이브): 낼 몫을 더해서 보여 준다
+  const pending = L.openPaid ? null : openingCosts(state);
+  const open = pending
+    ? { grace: pending.fixed.grace, rentFactors: pending.fixed.rentFactors, rentDiscountAmt: pending.fixed.rentDiscountAmt || 0, powerFactors: pending.fixed.powerFactors, powerDiscountAmt: pending.fixed.powerDiscountAmt || 0, scenarioCharges: pending.scenarioCharges }
+    : (L.open || {});
   const inc = { ...L.inc };
   const questGold = closeQuests.filter((q) => q.ok).reduce((a, q) => a + q.gold, 0);
   inc.quest += questGold;
   const exp = { ...L.exp };
-  exp.rent = fixed.rent;
-  exp.power = Math.round((L.exp.power || 0) * fixed.grace.fixed) + fixed.powerBase;
-  exp.maint = fixed.maint;
-  exp.wage = fixed.wage;
+  if (pending) {
+    exp.rent = pending.rent; exp.power = pending.power; exp.maint = pending.maint; exp.wage = pending.wage; exp.loan = pending.loan;
+  }
+  exp.interest = 0; // 마이너스 이자는 없앴다 (옛 기록 자리만 남김)
   let wageWaiverAmt = 0;
   if (state.ads?.buffs?.wageWaiverDay === state.day && exp.wage > 0) {
-    wageWaiverAmt = Math.min(150, exp.wage);
+    wageWaiverAmt = Math.min(150, exp.wage); // 이미 낸 일급을 마감 때 돌려받는다
     exp.wage -= wageWaiverAmt;
   }
 
   const incTotal = sum(inc);
-  const expBeforeFinance = sum({ ...exp, interest: 0, loan: 0 });
-  const netBeforeFinance = incTotal - expBeforeFinance;
-
-  // 대출 상환: 그날 영업이 흑자일 때만 (적자일엔 유예)
-  const loan = state.econ?.loan;
-  let loanDeferred = false;
-  exp.loan = 0;
-  if (loan && loan.remaining > 0) {
-    if (netBeforeFinance > 0) exp.loan = Math.min(loan.perDay, loan.remaining);
-    else loanDeferred = true;
-  }
-  // 축 14-2·14-6 시나리오 빚(묵은 빚 · 사채): 적자인 날에도 미루지 않는다 (확정 숫자)
-  const scenarioCharges = scenarioDailyCharges(state);
-  exp.loan += scenarioCharges.total;
-
-  // 정산 후 예상 잔고 → 음수면 이자 (한도 때문에 최대 |debtLimit| × rate)
-  const liveAlready = L.paidLive || 0;
-  const beforeInterest = state.gold + questGold - (expBeforeFinance - liveAlready) - exp.loan;
-  exp.interest = 0;
-  if (beforeInterest < 0) {
-    const cap = Math.abs(BALANCE.debtLimit) * BALANCE.negInterestRate;
-    let interest = Math.min(cap, Math.round(-beforeInterest * BALANCE.negInterestRate));
-    if (hasPerk(state, "grit")) interest = Math.round(interest / 2);
-    exp.interest = interest;
-  }
-  let interestWaiverAmt = 0;
-  if (state.ads?.buffs?.interestWaiverDay === state.day && exp.interest > 0) {
-    interestWaiverAmt = Math.min(50, exp.interest);
-    exp.interest -= interestWaiverAmt;
-  }
-
   const expTotal = sum(exp);
   const net = incTotal - expTotal;
-  const remainingExpenses = expTotal - liveAlready;
+  const netBeforeFinance = incTotal - sum({ ...exp, interest: 0, loan: 0 });
+  const liveAlready = L.paidLive || 0;
+  const remainingExpenses = expTotal - liveAlready; // 평소 0 (급여 지원을 받으면 음수 = 환급, 운영비를 아직 안 냈으면 그만큼)
   const projected = Math.round(state.gold + questGold - remainingExpenses);
   const projectedGold = state.relaxed ? Math.max(projected, BALANCE.debtLimit + 1) : projected;
   const openingGold = Number.isFinite(L.openingGold) ? L.openingGold : null;
@@ -450,6 +449,8 @@ export function previewBooks(state, closeQuests = []) {
   if (outsideLedger !== null && outsideLedger !== logSum) {
     outsideItems.push({ label: "기타 현금 변동", amt: outsideLedger - logSum });
   }
+  const outsideSpent = outsideItems.reduce((a, x) => a + (x.amt < 0 ? -x.amt : 0), 0);
+  const outsideGot = outsideItems.reduce((a, x) => a + (x.amt > 0 ? x.amt : 0), 0);
   const avgSat = L.satN ? Math.round(L.satSum / L.satN) : null;
   const cogsRatio = inc.snack > 0 ? exp.cogs / inc.snack : 0;
   const s = {
@@ -464,27 +465,30 @@ export function previewBooks(state, closeQuests = []) {
     maxPcTier: Math.max(1, ...(state.unlockedZones || []).map((id) => state.zonePcTier?.[id] || 1)),
     quests: closeQuests,
     questGold,
-    grace: fixed.grace,
-    rentFactors: fixed.rentFactors,
-    rentDiscountAmt: fixed.rentDiscountAmt || 0,
-    powerFactors: fixed.powerFactors,
-    powerDiscountAmt: fixed.powerDiscountAmt || 0,
+    grace: open.grace || graceFactors(state),
+    rentFactors: open.rentFactors || [],
+    rentDiscountAmt: open.rentDiscountAmt || 0,
+    powerFactors: open.powerFactors || [],
+    powerDiscountAmt: open.powerDiscountAmt || 0,
     wageWaiverAmt,
-    interestWaiverAmt,
+    interestWaiverAmt: 0,
     paidLive: liveAlready,
-    loanDeferred,
-    scenarioCharges,
+    loanDeferred: false,
+    scenarioCharges: open.scenarioCharges || { old: 0, shark: 0, total: 0 },
+    pendingOpen: pending,
     openingGold,
     outsideLedger,
     outsideItems,
+    outsideSpent,
+    outsideGot,
     repairRefundGold: Math.max(0, Math.round(L.repairRefundGold || 0)),
-    // 장부 변동 내역 합계: 시작 잔고 + 오늘 수입 − 영업 중 즉시 지출 + 영업 외 현금 = 현재 보유 골드
+    // 장부 변동 내역 합계: 시작 잔고 + 오늘 수입 − 이미 낸 지출 + 영업 외 현금 = 현재 보유 골드
     // 마감 미션 보상(questGold)은 incTotal 에 들어 있지만 아직 지급 전이라 보유 골드에는 없다 → 빼고 맞춘다
     receivedIncome: incTotal - questGold,
     ledgerTrailTotal: openingGold === null ? null : openingGold + (incTotal - questGold) - liveAlready + outsideItems.reduce((a, x) => a + x.amt, 0),
     cashBeforeSettlement: state.gold,
     remainingExpenses,
-    beforeInterest,
+    beforeInterest: projected,
     debtAdjustment: projectedGold - projected,
     projectedGold,
     closure: !state.relaxed && projected <= BALANCE.debtLimit,
@@ -499,7 +503,7 @@ export function previewBooks(state, closeQuests = []) {
   return s;
 }
 
-/** 정산 적용: 골드 차감, 히스토리, 연속 기록, 대출 진행. 폐업 여부를 돌려줌 */
+/** 장부 확정: 마감 미션 보상 지급, 히스토리, 연속 기록. 폐업 여부를 돌려줌 */
 export function applyBooks(state, s) {
   const econ = state.econ;
   const targets = s.targets ?? { ...(state.ledger?.targets ?? buildDailyTargets(state)) };
@@ -509,10 +513,14 @@ export function applyBooks(state, s) {
   state.totalEarned += s.questGold;
   if (state.meta?.stats) state.meta.stats.earned += s.questGold;
 
-  if (s.scenarioCharges) applyScenarioCharges(state, s.scenarioCharges);
-  if (econ.loan) {
-    econ.loan.remaining -= s.exp.loan - (s.scenarioCharges?.total || 0);
-    if (econ.loan.remaining <= 0) econ.loan = null;
+  // 운영비를 안 낸 채 확정한 장부(엔진을 직접 부른 경우): 빚 잔액은 여기서 줄인다
+  if (s.pendingOpen && state.ledger && !state.ledger.openPaid) {
+    state.ledger.openPaid = true;
+    if (s.pendingOpen.scenarioCharges?.total) applyScenarioCharges(state, s.pendingOpen.scenarioCharges);
+    if (econ.loan && s.pendingOpen.bank) {
+      econ.loan.remaining -= s.pendingOpen.bank;
+      if (econ.loan.remaining <= 0) econ.loan = null;
+    }
   }
 
   econ.profitStreak = s.net > 0 ? econ.profitStreak + 1 : 0;

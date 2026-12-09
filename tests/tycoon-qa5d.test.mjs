@@ -113,7 +113,7 @@ test("모바일 상단 HUD: 두 줄 같은 폭, 이름 말줄임, 짧은 영업 
   const ui = read("public/tycoon-v2.js");
   assert.match(css, /모바일 상단 HUD 정리[\s\S]*\.tv2-topbar \{ display: grid; grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /#tv2-open-shop-btn::after \{ content: attr\(data-short\); \}/);
-  assert.match(ui, /openBtn\.dataset\.short = isPrep \? "오픈"/);
+  assert.match(ui, /openBtn\.dataset\.short = isPrep \? \(due > 0 \? `오픈 −\$\{fmtG\(due\)\}` : "오픈"\)/); // 12-09: 버튼에 오늘 운영비를 가격으로
   assert.ok(!/repeat\(7, minmax\((44|64)px/.test(css), "하단 탭은 5칸");
 });
 

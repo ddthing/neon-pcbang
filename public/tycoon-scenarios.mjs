@@ -41,12 +41,12 @@ export const SCENARIOS = Object.freeze([
 // ── 14-6 사금융 (시나리오 「빚더미 가게 살리기」 전용) ─────────────────
 // 가드레일: 좋은 선택지로 포장하지 않는다(수상한 말투·고금리 숫자 그대로 표기) · 결과는 확정 숫자(확률 없음) ·
 // 파산 = 끝이 아니라 회생·재시작 · 은행 긴급 대출을 쓴 뒤에만 열린다(마지막 줄).
-// 상환은 은행 대출과 달리 적자인 날에도 미루지 않고 매일 정산 때 빠져나간다.
+// 상환은 매일 영업 시작 때 하루 운영비와 함께 빠져나간다 (은행 긴급 대출도 12-09부터 같다).
 export const SHARK = Object.freeze({ amount: 500, perDay: 100, days: 7 }); // 총 700 G = 이자 200 G (7일에 40%)
 export const SHARK_TEXT = Object.freeze({
   name: "수상한 명함",
   pitch: "「사장님, 급하시죠? 서류 없이 바로 됩니다. 이자요? 에이, 그런 건 나중에…」",
-  terms: () => `빌리는 돈 ${SHARK.amount} G · 내일부터 ${SHARK.days}일 동안 매일 ${SHARK.perDay} G (적자인 날도 빠져나감) · 총 ${SHARK.perDay * SHARK.days} G 상환 = 이자 ${SHARK.perDay * SHARK.days - SHARK.amount} G (7일에 ${Math.round(((SHARK.perDay * SHARK.days) / SHARK.amount - 1) * 100)}%, 은행 긴급 대출의 약 ${sharkVsBank()}배)`,
+  terms: () => `빌리는 돈 ${SHARK.amount} G · 내일부터 ${SHARK.days}일 동안 매일 ${SHARK.perDay} G (영업 시작 때 빠져나감) · 총 ${SHARK.perDay * SHARK.days} G 상환 = 이자 ${SHARK.perDay * SHARK.days - SHARK.amount} G (7일에 ${Math.round(((SHARK.perDay * SHARK.days) / SHARK.amount - 1) * 100)}%, 은행 긴급 대출의 약 ${sharkVsBank()}배)`,
 });
 // 은행 긴급 대출(400 G 빌려 480 G) 대비 이자율 배수 — 화면에 비교로 보여 준다
 function sharkVsBank() {

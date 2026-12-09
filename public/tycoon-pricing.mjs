@@ -1,6 +1,6 @@
 // 타이쿤 v3 Phase 2 — 구역별 요금 배율, 수요 탄력성, 일일 프로모션(해피아워·대회 응원전), 심야 영업.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { freshLedger, recordOutsideCash, buyGuard } from "./tycoon-economy.mjs";
+import { freshLedger, recordOutsideCash } from "./tycoon-economy.mjs";
 import { ZONES, activeZoneSeats, totalSeatExpansions } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { rivalSpawnMult, rivalMatch, RIVAL } from "./tycoon-rival.mjs";
@@ -37,13 +37,11 @@ function activeMarketing(state) {
 
 /** untilDay와 cooldownUntil은 캠페인 효과가 끝나는 날과 재시작할 수 있는 첫날이다. */
 export function launchMarketing(state, actionId) {
-  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!Object.hasOwn(MARKETING_ACTIONS, actionId)) return { ok: false, reason: "invalid" };
   if (activeMarketing(state)) return { ok: false, reason: "active" };
   if (state.day < (state.marketing?.cooldownUntil?.[actionId] || 0)) return { ok: false, reason: "cooldown" };
   const action = MARKETING_ACTIONS[actionId];
   if (!Number.isFinite(state.gold) || state.gold < action.cost) return { ok: false, reason: "gold" };
-  { const guard = buyGuard(state, action.cost); if (guard) return guard; }
 
   const marketing = ensureMarketing(state);
   const untilDay = state.day + action.durationDays;
@@ -117,11 +115,9 @@ export function dayEndMinutes(state) {
 }
 
 export function buyNightLicense(state) {
-  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!featureUnlocked(state, "night")) return { ok: false, reason: "level" };
   if (state.licenses.night) return { ok: false, reason: "already" };
   if (state.gold < BALANCE.night.license) return { ok: false, reason: "gold" };
-  { const guard = buyGuard(state, BALANCE.night.license); if (guard) return guard; }
   state.gold -= BALANCE.night.license;
   recordOutsideCash(state, "심야 영업 허가", -BALANCE.night.license);
   state.licenses.night = true;

@@ -116,6 +116,7 @@ test("tycoon engine: customer lifecycle, bluescreen refund, P&L costs, walking s
 
   // Unrepaired bluescreen at checkout refunds the PC fee and counts as a lost guest
   const neg = createCleanState();
+  neg.ledger.openPaid = true; // 오늘 운영비는 이미 낸 것으로
   neg.minutes = 10 * 60;
   neg.seatStates["st-0"] = { occupantId: "cust-neg", need: "repair", recipeId: null, vip: false, dirty: false, progress: 0.99 };
   neg.customers.push({

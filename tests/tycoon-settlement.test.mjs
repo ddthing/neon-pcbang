@@ -61,8 +61,10 @@ test("existing saves still explain their final balance without an opening snapsh
   const state = reload(legacy);
   const summary = computeDaySummary(state);
   assert.equal(summary.openingGold, null);
-  assert.ok(summary.exp.interest > 0);
-  assert.equal(summary.projectedGold, summary.beforeInterest - summary.exp.interest);
+  assert.equal(summary.exp.interest, 0, "마이너스 이자는 없다");
+  // 운영비를 안 낸 옛 세이브: 낼 몫이 남은 비용으로 보이고, 확정하면 그만큼만 빠진다
+  assert.ok(summary.remainingExpenses > 0);
+  assert.equal(summary.projectedGold, state.gold - summary.remainingExpenses);
   completeDay(state);
   assert.equal(state.gold, summary.projectedGold);
 });
@@ -75,7 +77,6 @@ test("debt-limit preview matches actual closure or relaxed-mode adjustment after
     beginDaySettlement(state);
     const summary = computeDaySummary(state);
     assert.equal(summary.closure, !relaxed);
-    assert.equal(summary.loanDeferred, true);
     if (relaxed) {
       assert.ok(summary.debtAdjustment > 0);
       assert.equal(summary.projectedGold, BALANCE.debtLimit + 1);

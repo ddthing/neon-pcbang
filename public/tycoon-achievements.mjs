@@ -18,7 +18,7 @@ export const PERKS = [
   { id: "quiet", name: "소음 관리사", desc: "전 구역 소음 방출 −15%" },
   { id: "redundant", name: "회선 이중화", desc: "회선 장애 시간 −50%" },
   { id: "nightowl", name: "야행성", desc: "심야 손님 +20%" },
-  { id: "grit", name: "불굴", desc: "마이너스 이자 −50%", hidden: true },
+  { id: "grit", name: "불굴", desc: "긴급 대출 하루 상환 절반", hidden: true },
   // v4: 플레이 방식을 바꾸는 특성 (장단이 함께 있다)
   { id: "ramenhouse", name: "라면 맛집", desc: "매점 매출 +40% · PC 요금 −20%", build: true },
   { id: "premium", name: "프리미엄 라운지", desc: "PC 요금 +30% · 손님 −20% · 손님이 소음에 더 예민", build: true },

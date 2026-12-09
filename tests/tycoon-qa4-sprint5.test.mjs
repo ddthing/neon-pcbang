@@ -7,7 +7,7 @@ import {
   createCleanState, completeDay, getCookingSpecFor, hireAdditionalStaff,
 } from "../public/tycoon-engine.mjs";
 import { spawnRateMult } from "../public/tycoon-pricing.mjs";
-import { previewBooks } from "../public/tycoon-economy.mjs";
+import { previewBooks, payOpeningCosts } from "../public/tycoon-economy.mjs";
 import { serializeSave, migrateSave, SAVE_SOFT_LIMIT } from "../public/tycoon-save.mjs";
 
 test("S5-1: 비현금 광고 보상 6종 효과 및 직접 골드 미지급 검증", () => {
@@ -57,8 +57,8 @@ test("S5-1: 비현금 광고 보상 6종 효과 및 직접 골드 미지급 검�
   assert.equal(s.gold, baseGold);
 });
 
-test("S5-2: 정산 감면권 상한 (이자 최대 50G · 알바 급여 최대 150G) 및 조건부 자격 검증", () => {
-  const s = createCleanState({ dayPhase: "prep" }); // 고용은 정산 대기 전에 (12-09 정산 대기 중 구매 금지)
+test("S5-2: 알바 급여 지원 상한 (최대 150G, 이미 낸 일급을 마감 때 돌려받음) 및 조건부 자격 검증", () => {
+  const s = createCleanState({ dayPhase: "prep" });
   s.day = 5;
   s.ads.day = 5;
   s.gold = 5000;
@@ -67,29 +67,23 @@ test("S5-2: 정산 감면권 상한 (이자 최대 50G · 알바 급여 최대 1
   assert.equal(hireAdditionalStaff(s, "tech_squirrel").ok, true);
   assert.equal(hireAdditionalStaff(s, "bear_cleaner").ok, true);
   assert.equal(hireAdditionalStaff(s, "cat_server").ok, true);
-  s.gold = -1500; // 큰 마이너스 잔고로 이자 발생
+  payOpeningCosts(s); // 영업 시작: 일급을 포함한 하루 운영비를 낸다
   s.dayPhase = "closing";
 
-  assert.equal(canWatchAd(s, "interest_waiver", 10_000, { hasInterest: false }).reason, "no_interest");
+  assert.equal(canWatchAd(s, "interest_waiver", 10_000).reason, "invalid", "마이너스 이자가 없어져 이자 감면권도 없다");
   assert.equal(canWatchAd(s, "wage_waiver", 10_000, { hasWage: false }).reason, "no_wage");
 
   const before = previewBooks(s, []);
-  assert.ok(before.exp.interest > 0 && before.exp.interest <= 50);
+  assert.equal(before.exp.interest, 0);
   assert.ok(before.exp.wage > 150);
+  assert.equal(before.projectedGold, s.gold, "마감 때 더 빠지는 돈이 없다");
 
   let now = 500_000;
   assert.equal(applyAdReward(s, "wage_waiver", now, { ctx: { hasWage: true } }).ok, true);
   const mid = previewBooks(s, []);
   assert.equal(mid.wageWaiverAmt, 150);
   assert.equal(before.exp.wage - mid.exp.wage, 150);
-
-  now += AD_LIMITS.cooldownMs;
-  assert.equal(applyAdReward(s, "interest_waiver", now, { ctx: { hasInterest: true } }).ok, true);
-  const after = previewBooks(s, []);
-  const expectedInterestWaiver = Math.min(50, mid.exp.interest);
-  assert.equal(after.interestWaiverAmt, expectedInterestWaiver);
-  assert.equal(mid.exp.interest - after.exp.interest, expectedInterestWaiver);
-  assert.equal(after.projectedGold - mid.projectedGold, expectedInterestWaiver);
+  assert.equal(mid.projectedGold - before.projectedGold, 150, "지원받은 만큼 마감 때 돌려받는다");
 });
 
 test("S5-3: 5분 쿨다운 · 1일 6회 · 항목별 한도 · 중단 무보상 · AdinPlay 어댑터 · 세이브 크기", async () => {
@@ -112,7 +106,7 @@ test("S5-3: 5분 쿨다운 · 1일 6회 · 항목별 한도 · 중단 무보상 
     t += AD_LIMITS.cooldownMs;
   }
   assert.equal(s.ads.todayCount, 6);
-  assert.equal(canWatchAd(s, "interest_waiver", t, { hasInterest: true }).reason, "daily_limit");
+  assert.equal(canWatchAd(s, "cook_boost", t).reason, "daily_limit");
 
   // 다음 날 정산 시 일일 횟수·버프 초기화
   completeDay(s);
@@ -156,5 +150,5 @@ test("S5-3: 5분 쿨다운 · 1일 6회 · 항목별 한도 · 중단 무보상 
   assert.ok(raw.length < SAVE_SOFT_LIMIT);
   const { state: loaded } = migrateSave(JSON.parse(raw));
   assert.equal(loaded.ads.log.length, AD_LIMITS.logMax);
-  assert.equal(AD_REWARDS.length, 6);
+  assert.equal(AD_REWARDS.length, 5);
 });
