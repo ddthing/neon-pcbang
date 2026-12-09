@@ -268,9 +268,12 @@ test("되돌린 가게: 아직 안 불러온 기기는 「이 기기 걸로 계�
   assert.equal(ok.status, 200);
   assert.equal(gold(), 80);
 
-  // 유저가 스스로 초기화하면 표시도 지운다
-  await resetTycoonSave(db, id);
-  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM cafe_tycoon_meta WHERE key LIKE 'restored:%'").get().n, 0);
+  // 플래그는 저장 테이블 열에 있고, 평소 저장은 플래그를 건드리지 않는다
+  assert.equal(sqlite.prepare("SELECT restored_at FROM cafe_tycoon_saves WHERE member_id = ?").get(id).restored_at, restoredAt);
+  // 다시 되돌리면 플래그 시각이 새로 바뀐다
+  const again = (await listTycoonSaveHistory(db, id))[0];
+  await restoreTycoonSave(db, id, again.id, restoredAt + HOUR);
+  assert.equal(sqlite.prepare("SELECT restored_at FROM cafe_tycoon_saves WHERE member_id = ?").get(id).restored_at, restoredAt + HOUR);
 });
 
 test("화면: 운영자가 되돌린 가게면 칩에서 「이 기기 걸로 계속」을 숨긴다", () => {
@@ -279,4 +282,20 @@ test("화면: 운영자가 되돌린 가게면 칩에서 「이 기기 걸로 �
   assert.match(src, /markCloudNewer\(data\?\.restored === true\)/, "저장 거절(stale·restored)에서 되돌림 모드로");
   assert.match(src, /decision === "newer"\) markCloudNewer\(restoredSince\(data\.restoredAt\)\)/, "불러오기 응답에서 되돌림 모드로");
   assert.match(src, /markCloudNewer\(restoredSince\(r\.data\.restoredAt\)\)/, "탭 복귀 확인(peek)에서도");
+});
+
+test("마이그레이션 0025: 저장 테이블에 restored_at 플래그 열 (기본 0), 런타임 보정과 같다", async () => {
+  const { sqlite, db } = makeDb();
+  sqlite.exec(`CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY NOT NULL, shop_name TEXT NOT NULL, owner_name TEXT NOT NULL,
+    avatar TEXT NOT NULL DEFAULT '000000', level INTEGER NOT NULL DEFAULT 1, gold INTEGER NOT NULL DEFAULT 500, hearts INTEGER NOT NULL DEFAULT 30,
+    day INTEGER NOT NULL DEFAULT 1, season TEXT NOT NULL DEFAULT 'spring', reputation REAL NOT NULL DEFAULT 3.0, total_earned INTEGER NOT NULL DEFAULT 0,
+    state_json TEXT NOT NULL, updated_at INTEGER NOT NULL)`);
+  sqlite.exec(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, state_json, updated_at) VALUES ('m', 's', 'o', '{}', 1)`);
+  await searchTycoonSaves(db, "준비"); // 런타임 보정이 열을 붙인다
+  const fromMigration = new DatabaseSync(":memory:");
+  fromMigration.exec("CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY)");
+  fromMigration.exec(read("drizzle/0025_tycoon_restored_flag.sql"));
+  const col = (s) => s.prepare("PRAGMA table_info(cafe_tycoon_saves)").all().find((c) => c.name === "restored_at");
+  assert.deepEqual([col(sqlite).type, col(sqlite).notnull, col(sqlite).dflt_value], [col(fromMigration).type, col(fromMigration).notnull, col(fromMigration).dflt_value]);
+  assert.equal(sqlite.prepare("SELECT restored_at FROM cafe_tycoon_saves").get().restored_at, 0);
 });

@@ -21,7 +21,7 @@
 
 - 이력은 저장할 때 덮어쓰기 직전 행을 30분에 한 번 남긴다. 최근 24시간은 전부, 7일까지는 하루 1개, 그 뒤는 지운다 (`SAVE_HISTORY`, `lib/cafe-tycoon.mjs`).
 - 되돌리면 저장 시각이 지금으로 올라간다. 그래서 망가진 저장을 들고 있는 기기는 다시 덮어쓰지 못한다(서버가 `stale`로 거절).
-- 되돌린 가게는 「되돌림 표시」(`cafe_tycoon_meta` `restored:<member_id>`)가 붙는다. 그 뒤 저장을 아직 불러오지 않은 기기는 화면에 「운영자가 가게를 예전 시점으로 되돌렸어요」와 **불러오기 버튼만** 보이고(「이 기기 걸로 계속」 숨김), 강제 저장(`force`)도 서버가 거절한다. 불러오면 정상 저장된다.
+- 되돌린 가게는 「되돌림 플래그」(`cafe_tycoon_saves.restored_at`, 0 = 없음)가 붙는다. 그 뒤 저장을 아직 불러오지 않은 기기는 화면에 「운영자가 가게를 예전 시점으로 되돌렸어요」와 **불러오기 버튼만** 보이고(「이 기기 걸로 계속」 숨김), 강제 저장(`force`)도 서버가 거절한다. 불러오면 정상 저장된다.
 - 되돌리기 직전 상태도 「되돌리기 직전」으로 남으니, 잘못 골랐으면 그걸 골라 다시 되돌리면 된다.
 - 유저가 「저장 데이터 완전 초기화」를 하면 이력도 함께 지워진다(개인정보 삭제). 그 뒤엔 A로 되살릴 수 없다.
 
@@ -61,15 +61,16 @@ npx wrangler d1 time-travel restore neon-pcbang --bookmark="$BM"
 # ⑥ 그 유저 행만 골라내기 → 마지막 숫자가 1 이어야 한다
 $lines = Get-Content old-saves.sql -Encoding UTF8 | Where-Object { $_.Contains("'$MID'") } | ForEach-Object { $_ -replace '^INSERT INTO', 'INSERT OR REPLACE INTO' }; [IO.File]::WriteAllLines("$PWD\fix.sql", [string[]]$lines); @($lines).Count
 
-# ⑦ 덮어쓰고 곧바로 저장 시각을 지금으로 + 되돌림 표시 (빠뜨리면 유저 기기가 망가진 저장으로 다시 덮어쓴다)
+# ⑦ 덮어쓰고 곧바로 저장 시각을 지금으로 + 되돌림 플래그 (빠뜨리면 유저 기기가 망가진 저장으로 다시 덮어쓴다)
 npx wrangler d1 execute neon-pcbang --remote --file=fix.sql
-npx wrangler d1 execute neon-pcbang --remote --command "UPDATE cafe_tycoon_saves SET updated_at = CAST(strftime('%s','now') AS INTEGER)*1000 WHERE member_id='$MID'; INSERT OR REPLACE INTO cafe_tycoon_meta (key, value) SELECT 'restored:' || member_id, CAST(updated_at AS TEXT) FROM cafe_tycoon_saves WHERE member_id='$MID'"
+npx wrangler d1 execute neon-pcbang --remote --command "UPDATE cafe_tycoon_saves SET updated_at = CAST(strftime('%s','now') AS INTEGER)*1000, restored_at = CAST(strftime('%s','now') AS INTEGER)*1000 WHERE member_id='$MID'"
 
 # ⑧ 확인
 npx wrangler d1 execute neon-pcbang --remote --command "SELECT level, gold, day, datetime(updated_at/1000,'unixepoch','+9 hours') AS saved_kst FROM cafe_tycoon_saves WHERE member_id='$MID'"
 ```
 
 - ③ 뒤에 무엇이든 막히면 **먼저 ⑤**를 실행해 현재로 돌아온다.
+- `restored_at` 열은 0025 배포 뒤에 있다. 그 전이면 ⑦ 둘째 줄에서 `, restored_at = ...` 부분을 빼고 실행한다.
 - 유저에게 「불러오기」를 누르라고 전한다(A의 4번과 같음).
 
 ## C. 서버 전체 되돌리기
