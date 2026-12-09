@@ -81,18 +81,49 @@ const formPurposeOf = (path: string): FormPurpose =>
   path === "/auth/redeem" ? "invite" : path === "/auth/admin-login" ? "login" : "admin";
 const formTokenHash = (purpose: FormPurpose, token: string) => digest("form:" + purpose + ":" + token);
 
+// 양식 토큰은 서버 비밀값으로 서명한 64자리 16진수다: 만료(초 4바이트) + 난수 12바이트 + HMAC 앞 16바이트.
+// 화면을 열 때는 DB 에 쓰지 않는다 (예전엔 로그인 없이 /invite·/admin/login 을 열 때마다 DELETE+INSERT 2번 →
+// 누구나 무제한으로 D1 쓰기를 일으킬 수 있었다, 12-09 보안 점검). 1회용은 제출할 때 「쓴 토큰」으로 한 줄 남겨 지킨다.
+const FORM_TOKEN_TTL_MS = 30 * 60_000;
+const formKeyCache = new Map<string, Promise<CryptoKey>>();
+function formKey(secret: string) {
+  let key = formKeyCache.get(secret);
+  if (!key) {
+    key = crypto.subtle.digest("SHA-256", enc.encode("neon-form-token-v1:" + secret))
+      .then((raw) => crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]));
+    if (formKeyCache.size > 4) formKeyCache.clear();
+    formKeyCache.set(secret, key);
+  }
+  return key;
+}
+const toHex = (bytes: Uint8Array) => Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
+async function formTokenMac(secret: string, purpose: FormPurpose, body: string) {
+  const mac = await crypto.subtle.sign("HMAC", await formKey(secret), enc.encode(purpose + ":" + body));
+  return toHex(new Uint8Array(mac).subarray(0, 16));
+}
+async function issueFormToken(secret: string, purpose: FormPurpose, now = Date.now()) {
+  const bytes = new Uint8Array(16);
+  new DataView(bytes.buffer).setUint32(0, Math.floor((now + FORM_TOKEN_TTL_MS) / 1000));
+  crypto.getRandomValues(bytes.subarray(4));
+  const body = toHex(bytes);
+  return body + await formTokenMac(secret, purpose, body);
+}
+/** 서명·만료가 맞으면 만료 시각(ms), 아니면 0 */
+async function verifyFormToken(secret: string, purpose: FormPurpose, token: string, now = Date.now()) {
+  if (!/^[a-f0-9]{64}$/.test(token)) return 0;
+  const body = token.slice(0, 32);
+  const expiresAt = parseInt(body.slice(0, 8), 16) * 1000;
+  if (!(expiresAt > now) || expiresAt > now + FORM_TOKEN_TTL_MS + 60_000) return 0;
+  return equal(token.slice(32), await formTokenMac(secret, purpose, body)) ? expiresAt : 0;
+}
+
 async function pageWithForm(
-  db: DB, title: string, html: string, status = 200,
+  secret: string, title: string, html: string, status = 200,
   render: (title: string, body: string, status: number) => Response = page,
   purpose: FormPurpose = "admin",
 ) {
-  const now = Date.now();
-  const token = secureRandomHex();
-  // Keep an unguessable, single-use token on the server, not in a browser cookie.
   // A cross-origin attacker cannot read the HTML containing the token.
-  await db.prepare("DELETE FROM invite_form_tokens WHERE expires_at <= ?").bind(now).run();
-  await db.prepare("INSERT INTO invite_form_tokens (token_hash, expires_at) VALUES (?, ?)")
-    .bind(await formTokenHash(purpose, token), now + 30 * 60_000).run();
+  const token = await issueFormToken(secret, purpose);
   // GET 검색 양식에는 넣지 않는다 (토큰이 주소·방문 기록에 남지 않게)
   const safeHtml = html.replace(/(<form\b[^>]*\bmethod="post"[^>]*>)/gi,
     '$1<input type="hidden" name="csrf" value="' + token + '">');
@@ -282,7 +313,7 @@ async function accessMode(db: DB): Promise<"invite" | "public"> {
   return mode;
 }
 type FormResult = { params: URLSearchParams; error?: never } | { params?: never; error: string };
-async function form(request: Request, db: DB, purpose: FormPurpose): Promise<FormResult> {
+async function form(request: Request, db: DB, secret: string, purpose: FormPurpose): Promise<FormResult> {
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/x-www-form-urlencoded")) {
     return { error: "CONTENT_TYPE" };
   }
@@ -290,9 +321,15 @@ async function form(request: Request, db: DB, purpose: FormPurpose): Promise<For
   if (input.length > 2048) return { error: "SIZE" };
   const params = new URLSearchParams(input);
   const token = params.get("csrf") || "";
-  if (!/^[a-f0-9]{64}$/.test(token)) return { error: "FORM_TOKEN" };
-  const used = await db.prepare("DELETE FROM invite_form_tokens WHERE token_hash = ? AND expires_at > ?")
-    .bind(await formTokenHash(purpose, token), Date.now()).run();
+  const now = Date.now();
+  const expiresAt = await verifyFormToken(secret, purpose, token, now);
+  if (!expiresAt) return { error: "FORM_TOKEN" };
+  // 서명이 맞는 토큰만 「쓴 토큰」으로 기록한다 (같은 토큰을 두 번 내면 두 번째는 거절)
+  const [, used] = await db.batch([
+    db.prepare("DELETE FROM invite_form_tokens WHERE expires_at <= ?").bind(now),
+    db.prepare("INSERT INTO invite_form_tokens (token_hash, expires_at) VALUES (?, ?) ON CONFLICT(token_hash) DO NOTHING")
+      .bind(await formTokenHash(purpose, token), expiresAt),
+  ]);
   if (!used.meta.changes) return { error: "FORM_TOKEN" };
   params.delete("csrf");
   return { params };
@@ -320,8 +357,8 @@ function entryDocument(title: string, body: string, status: number, origin = "ht
 </html>`, status, "style-src 'self' https://fonts.googleapis.com; img-src 'self'; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com");
 }
 
-async function invitePage(db: DB, message = "", status = 200, origin?: string) {
-  return pageWithForm(db, "초대코드 입장", `
+async function invitePage(secret: string, message = "", status = 200, origin?: string) {
+  return pageWithForm(secret, "초대코드 입장", `
     <section class="entry-card" aria-labelledby="entry-title">
       <p class="entry-eyebrow">BETA ENTRANCE</p>
       <h1 id="entry-title">어서 오세요, 사장님</h1>
@@ -341,8 +378,8 @@ async function invitePage(db: DB, message = "", status = 200, origin?: string) {
       <p class="entry-note">코드가 없다면 초대해 준 분께 받아 주세요. 한 번 입장한 기기는 다음부터 바로 들어와요.</p>
     </section>`, status, (t, b, st) => entryDocument(t, b, st, origin), "invite");
 }
-async function adminLogin(db: DB, message = "") {
-  return pageWithForm(db, "관리자 로그인", `<p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>관리자 로그인</h1>
+async function adminLogin(secret: string, message = "") {
+  return pageWithForm(secret, "관리자 로그인", `<p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>관리자 로그인</h1>
   ${message ? `<p class="error">${esc(message)}</p>` : ""}
   <form method="post" action="/auth/admin-login"><label for="password">관리자 비밀번호</label><input type="password" id="password" name="password" maxlength="256" required autocomplete="current-password"><p style="margin-top:14px"><button>로그인</button></p></form>
   <p><a href="/invite">초대코드 입력으로 돌아가기</a></p>`, 200, page, "login");
@@ -803,7 +840,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
       <td>${statusBadge(status)}</td><td>${item.uses} / ${item.max_uses}회<br><small class="muted">${Math.max(0, item.max_uses - item.uses)}회 남음</small></td>
       <td>${seoulDate.format(item.expires_at)}</td><td><div class="actions">${view}${revoke}${del}</div></td></tr>`;
   }).join("");
-  return pageWithForm(db, "초대코드 관리", `
+  return pageWithForm(env.NEON_ADMIN_PASSWORD || "", "초대코드 관리", `
   <header class="admin-header"><div><p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>초대코드 관리</h1></div>
   <div class="row"><span class="pill${mode === "invite" ? " is-on" : ""}">${mode === "public" ? "정식 공개 중" : "베타 초대제"}</span>
   <a class="button quiet" href="#feedback-list">건의함 (${Number(feedbackData.counts.received || 0)})</a>
@@ -951,6 +988,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
   if (!db || !env.NEON_ADMIN_PASSWORD || env.NEON_ADMIN_PASSWORD.length < 16) {
     return page("설정 필요", "<h1>초대 시스템 설정이 필요합니다</h1><p>관리자 비밀번호 또는 D1 연결이 준비되지 않았습니다. 사이트 관리자에게 문의하세요.</p>", 503);
   }
+  const formSecret = env.NEON_ADMIN_PASSWORD;
   if (request.method !== "GET" && request.method !== "HEAD" && request.method !== "POST") {
     return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD, POST" } });
   }
@@ -989,19 +1027,19 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
     if (path === "/invite") {
       if (mode === "public" || session) return go("/");
       const err = url.searchParams.get("error");
-      return invitePage(db, err === "busy" ? "입력 시도가 너무 많아요. 15분 뒤에 다시 시도해 주세요."
+      return invitePage(formSecret, err === "busy" ? "입력 시도가 너무 많아요. 15분 뒤에 다시 시도해 주세요."
         : err === "agree" ? "이용약관 및 개인정보처리방침에 동의하셔야 입장할 수 있습니다."
         : err ? "초대코드를 다시 확인해 주세요. 이미 쓴 코드이거나 기간이 지났을 수 있어요." : "", 200, url.origin);
     }
-    if (path === "/admin/login") return admin ? go("/admin") : adminLogin(db, url.searchParams.get("error") ? "로그인에 실패했습니다." : "");
+    if (path === "/admin/login") return admin ? go("/admin") : adminLogin(formSecret, url.searchParams.get("error") ? "로그인에 실패했습니다." : "");
     if (path === "/admin") return admin ? adminPanel(db, url, env) : go("/admin/login");
     if (path === "/invite-admin.js") return admin ? null : new Response("Forbidden", { status: 403 });
     if (path.startsWith("/auth/")) {
       if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
-      const parsed = await form(request, db, formPurposeOf(path));
+      const parsed = await form(request, db, formSecret, formPurposeOf(path));
       if (!parsed.params) {
         if (path === "/auth/redeem") {
-          return invitePage(db, "입장 요청을 확인하지 못했어요. 초대코드를 다시 입력해 주세요.", 403, url.origin);
+          return invitePage(formSecret, "입장 요청을 확인하지 못했어요. 초대코드를 다시 입력해 주세요.", 403, url.origin);
         }
         // Codes indicate which browser request validation failed without
         // printing passwords, tokens, cookies, or other sensitive values.
@@ -1029,7 +1067,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         return go("/", await createSession(db, "user", invite.id, request, now));
       }
       if (path === "/auth/admin-login") {
-        if (await blockedLogin(db, request)) return adminLogin(db, "로그인 시도가 너무 많습니다. 15분 뒤 다시 시도해주세요.");
+        if (await blockedLogin(db, request)) return adminLogin(formSecret, "로그인 시도가 너무 많습니다. 15분 뒤 다시 시도해주세요.");
         const pass = input.get("password") || "";
         const valid = equal(await digest(pass), await digest(env.NEON_ADMIN_PASSWORD));
         if (!valid) {

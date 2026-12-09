@@ -6647,14 +6647,14 @@ export function createTycoonRenderer(canvas, opts = {}) {
     deferredBadges = state.dayPhase === "closing" && bubbles.some((bb) => bb.kind === "clean") ? [] : null;
 
     // 1) 정적 디오라마 (상태 키가 바뀔 때만 재구성)
+    //    골드로 살 수 있는지(노란 표시)는 매 프레임 그리는 해금 배지만 쓰므로 키에 넣지 않는다
+    //    (넣으면 골드가 구역 가격을 넘나들 때마다 정적 장면 전체를 다시 지었다, 12-09 성능 점검)
     let unlockedMask = 0;
-    let affordBits = 0;
     let tierKey = "";
     const zTiers = state.zonePcTier;
     for (let i = 0; i < ZONES.length; i++) {
       const z = ZONES[i];
       if (unlockedSet.has(z.id)) unlockedMask |= 1 << i;
-      else if (state.gold >= z.cost) affordBits |= 1 << i;
       tierKey += `${zTiers?.[z.id] || 1}${seatExpansionLevel(state, z)}`;
     }
     const f2 = state.floors?.[2];
@@ -6703,7 +6703,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)
