@@ -40,3 +40,9 @@ test("게시판 배지와 프로필 점이 같은 기준을 쓴다", () => {
   assert.match(ui, /const showDot = newPerkPointCount\(state\) > 0 \|\| !state\.meta\?\.hints\?\.profileSeen;/);
   assert.match(ui, /tabId === "profile" \|\| tabId === "achv"[\s\S]{0,200}markPerkPointsSeen\(state\)/);
 });
+
+test("조용한 배포: 패치노트 버전이 그대로면 업데이트 팝업·새로고침 안내를 띄우지 않는다 (12-09 사용자 「업데이트 알림은 주지마」)", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /if \(latestNote && seenNote === latestNote\) \{[\s\S]{0,120}VERSION_SEEN_KEY[\s\S]{0,60}\} else \{\s*openPatchNotesModal/);
+  assert.match(ui, /data\.version !== bootVersion && noteNow !== bootNote\) showUpdateBanner/);
+});
