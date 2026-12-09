@@ -115,7 +115,9 @@ test("QA3 P1-1: COOK_QUALITY.miss uses miss chime, timing gauges are gentler, au
   assert.ok(ramen.cookSpeed <= 0.9);
   const ui = readFileSync(new URL("public/tycoon-v2.js", root), "utf8");
   // 효과음 음량은 tycoon-audio.mjs SFX 표로 옮겼다 (12-08 생동감 패키지): 큰 사건도 0.14 이하
-  assert.match(ui, /g\.gain\.linearRampToValueAtTime\(def\.vol/);
+  // 재생 코드는 12-08 tycoon-synth.mjs 로 옮김 (소리 작업대와 공유)
+  const synth = readFileSync(new URL("public/tycoon-synth.mjs", root), "utf8");
+  assert.match(synth, /const vol = cap\(def\.vol, SYNTH_CAPS\.sfx/);
   assert.match(ui, /coachDeferUntil\s*=\s*performance\.now\(\)\s*\+\s*4000/);
   assert.match(ui, /id:\s*"theme",\s*icon:\s*"pin",\s*phase:\s*"prep"/);
   assert.match(ui, /className = "tv2-cook-timer-bar"/);
