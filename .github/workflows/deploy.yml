@@ -51,6 +51,31 @@ jobs:
             echo 'NEON_ADMIN_PASSWORD must be configured as a repository Actions Secret with at least 16 characters.' >&2
             exit 1
           fi
+      # 배포 직전 DB 위치(Time Travel 북마크)를 남긴다. 배포·마이그레이션이 DB를 망가뜨리면
+      # 이 실행 요약의 명령 한 줄로 서버 전체를 배포 직전으로 되돌린다 (docs/rollback-runbook.md).
+      # 기록에 실패해도 배포는 막지 않는다 (Cloudflare 자체 Time Travel 30일은 그대로 있다).
+      - name: Record database bookmark before migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if out="$(npx --no-install wrangler d1 time-travel info neon-pcbang 2>&1)"; then
+            bookmark="$(printf '%s\n' "$out" | grep -oE '[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{32}' | head -1)"
+            printf '%s\n' "$out"
+            {
+              echo "### 배포 직전 DB 북마크 ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST'))"
+              echo
+              echo "배포 때문에 DB가 망가졌을 때만 쓴다. 서버 전체(모든 유저)가 이 시점으로 돌아간다."
+              echo
+              echo '```'
+              echo "npx wrangler d1 time-travel restore neon-pcbang --bookmark=${bookmark:-로그의_bookmark_값}"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '%s\n' "$out"
+            echo "::warning::DB 북마크를 기록하지 못했어요. 필요하면 배포 시각으로 time-travel restore --timestamp 를 쓰세요."
+          fi
+
       - name: Apply database migrations and deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

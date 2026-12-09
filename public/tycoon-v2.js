@@ -846,6 +846,8 @@ function initTycoonV2() {
   let cloudAt = readCloudAt();
   let knownServerResetAt = readServerResetAt();
   let cloudNewer = false;
+  // 운영자가 관리자 화면에서 이 가게를 예전 시점으로 되돌림 → 「이 기기 걸로 계속」을 숨기고 불러오기만 (서버도 거절한다)
+  let cloudRestored = false;
   let lastPeek = 0;
   let syncEpoch = 0;
   let linkUi = { code: "", expiresAt: 0, input: "", msg: "", busy: false, armed: false, timer: 0 };
@@ -1694,9 +1696,10 @@ function initTycoonV2() {
     }
   }
 
-  function markCloudNewer() {
-    if (cloudNewer) return;
+  function markCloudNewer(restored = false) {
+    if (cloudNewer && (cloudRestored || !restored)) return;
     cloudNewer = true;
+    if (restored) cloudRestored = true;
     renderCloudChip();
   }
 
@@ -1713,7 +1716,7 @@ function initTycoonV2() {
     }
     chip.replaceChildren();
     const text = document.createElement("p");
-    text.textContent = "다른 기기에서 더 진행했어요";
+    text.textContent = cloudRestored ? "운영자가 가게를 예전 시점으로 되돌렸어요. 불러와 주세요" : "다른 기기에서 더 진행했어요";
     const load = document.createElement("button");
     load.type = "button";
     load.className = "tv2-btn is-mint";
@@ -1735,7 +1738,9 @@ function initTycoonV2() {
       await syncCloud("save", { force: true });
       if (cloudNewer) { keep.disabled = false; spawnToast("올리지 못했어요. 잠시 뒤 다시 해 주세요", "warn"); }
     });
-    chip.append(text, load, keep);
+    // 되돌린 가게를 이 기기의 (망가진) 저장으로 다시 덮어쓰지 못하게 버튼을 숨긴다
+    if (cloudRestored) chip.append(text, load);
+    else chip.append(text, load, keep);
   }
 
   function syncServerResetAt(serverResetAt) {
@@ -1763,6 +1768,9 @@ function initTycoonV2() {
   }
 
   /** 탭으로 돌아왔을 때 서버 저장·초기화 시각을 가볍게 확인한다 */
+  /** 서버가 알려 준 「운영자 되돌림」 시각이 이 기기가 마지막으로 본 저장보다 뒤인가 */
+  const restoredSince = (restoredAt) => Number.isFinite(restoredAt) && !(Number.isFinite(cloudAt) && cloudAt >= restoredAt);
+
   async function peekCloud() {
     const hasLocal = !rootEl?.classList.contains("is-pregame");
     if (TEST_SERVER_NO_SAVE || localSaveFrozen || (!hasLocal && (cloudNewer || !Number.isFinite(cloudAt)))) return;
@@ -1772,7 +1780,7 @@ function initTycoonV2() {
     const r = await tycoonPost({ action: "peek" });
     if (!r.ok || localSaveFrozen) return;
     if (syncServerResetAt(r.data.resetAt)) return;
-    if (!cloudNewer && Number.isFinite(cloudAt) && Number.isFinite(r.data.updatedAt) && r.data.updatedAt > cloudAt) markCloudNewer();
+    if (Number.isFinite(cloudAt) && Number.isFinite(r.data.updatedAt) && r.data.updatedAt > cloudAt) markCloudNewer(restoredSince(r.data.restoredAt));
   }
 
   let oversizeWarned = false;
@@ -1835,7 +1843,7 @@ function initTycoonV2() {
       } else if (res.status === 409 && data?.error === "reset") {
         syncServerResetAt(data.resetAt);
       } else if (res.status === 409 && data?.error === "stale") {
-        markCloudNewer();
+        markCloudNewer(data?.restored === true);
       }
     } catch {}
     return false;
@@ -10729,7 +10737,7 @@ function initTycoonV2() {
       });
       if (decision === "adopt") adoptCloudSave(data.save);
       else if (decision === "mark") { cloudAt = data.save.updated_at; writeCloudAt(cloudAt); }
-      else if (decision === "newer") markCloudNewer();
+      else if (decision === "newer") markCloudNewer(restoredSince(data.restoredAt));
       takeSeason(data.season); // 저장을 받아 온 뒤에 시즌 칭호를 얹는다
       takeCoop(data.coop); // 공동 목표 구간 보상도 저장을 받아 온 뒤에
     });

@@ -9,7 +9,7 @@ import {
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
 import { clientIpKey } from "./security-headers.mjs";
-import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave } from "./cafe-tycoon.mjs";
+import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave, searchTycoonSaves, listTycoonSaveHistory, restoreTycoonSave } from "./cafe-tycoon.mjs";
 import { LEGAL_DOCS, LEGAL_VERSION, legalPageBody } from "./legal-page.mjs";
 import {
   FEEDBACK_STATUSES,
@@ -532,6 +532,53 @@ async function renderSaveMoveSection(db: DB, url: URL) {
     <div><button type="submit" class="quiet">찾기</button></div></div></form>
   ${results}</section>`;
 }
+type HistoryRow = { id: number; taken_at: number; reason: string; saved_at: number; shop_name: string; level: number; gold: number; hearts: number; day: number; total_earned: number };
+type FoundRow = SaveRow & { gold: number };
+const SAVE_RESTORE_MSG: Record<string, [string, boolean]> = {
+  restored: ["되돌렸어요. 유저에게 게임을 다시 켜고 「불러오기」를 누르라고 알려 주세요. 되돌리기 직전 상태도 목록에 「되돌리기 직전」으로 남았어요.", true],
+  confirm: ["확인 체크를 해 주세요.", false],
+  missing: ["고른 시점을 찾지 못했어요. 다시 검색해 주세요.", false],
+  id: ["되돌릴 시점을 골라 주세요.", false],
+};
+const memberIdPattern = /^[a-f0-9]{64}$/;
+const num = (v: unknown) => (Number(v) || 0).toLocaleString("ko-KR");
+// 관리자 전용: 유저 한 명의 저장만 예전 시점(30분 단위 이력)으로 되돌린다. 서버 전체 되돌리기는 docs/rollback-runbook.md
+async function renderSaveRestoreSection(db: DB, url: URL) {
+  const q = (url.searchParams.get("restoreQ") || "").trim().slice(0, SAVE_MOVE.nameMax);
+  const msg = SAVE_RESTORE_MSG[url.searchParams.get("restoreMsg") || ""];
+  const found = q ? await searchTycoonSaves(db, q) as FoundRow[] : [];
+  const pickedParam = url.searchParams.get("restoreMember") || "";
+  const picked = found.find((r) => r.member_id === pickedParam) || (found.length === 1 ? found[0] : null);
+  const history = picked ? await listTycoonSaveHistory(db, picked.member_id) as HistoryRow[] : [];
+  const pickLink = (r: FoundRow) => `/admin?restoreQ=${encodeURIComponent(q)}&restoreMember=${r.member_id}#save-restore`;
+  const foundTable = q ? (found.length
+    ? `<div class="table-wrap" tabindex="0" role="region" aria-label="검색한 가게"><table><thead><tr><th scope="col">가게</th><th scope="col">사장 이름</th><th scope="col">레벨</th><th scope="col">골드</th><th scope="col">일차</th><th scope="col">마지막 저장</th><th scope="col"></th></tr></thead><tbody>
+      ${found.map((r) => `<tr${picked?.member_id === r.member_id ? ' aria-current="true"' : ""}><td>${esc(r.shop_name)}</td><td>${esc(r.owner_name)}</td><td>${Number(r.level) || 0}</td><td>${num(r.gold)}</td><td>${Number(r.day) || 0}</td>
+        <td>${seoulDateTime.format(Number(r.updated_at) || 0)}</td><td>${picked?.member_id === r.member_id ? "선택됨" : `<a href="${pickLink(r)}">이력 보기</a>`}</td></tr>`).join("")}
+      </tbody></table></div>`
+    : `<p class="error">「${esc(q)}」(으)로 찾은 가게가 없어요.</p>`) : "";
+  const reasonLabel = (r: string) => (r === "restore" ? "되돌리기 직전" : "자동");
+  const historyForm = picked ? (history.length
+    ? `<form method="post" action="/auth/admin-save-restore">
+      <input type="hidden" name="member" value="${esc(picked.member_id)}"><input type="hidden" name="q" value="${esc(q)}">
+      <h3 style="font-size:14px;margin:14px 0 6px">${esc(picked.shop_name)} · ${esc(picked.owner_name)} — 지금: 레벨 ${Number(picked.level) || 0} · 골드 ${num(picked.gold)} · ${Number(picked.day) || 0}일차</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="저장 이력"><table><thead><tr><th scope="col">선택</th><th scope="col">그때 저장 시각</th><th scope="col">레벨</th><th scope="col">골드</th><th scope="col">일차</th><th scope="col">하트</th><th scope="col">누적 매출</th><th scope="col">종류</th></tr></thead><tbody>
+      ${history.map((h) => `<tr><td><input type="radio" name="snap" value="${Number(h.id)}" aria-label="${seoulDateTime.format(Number(h.saved_at) || 0)} 선택" style="width:auto" required></td>
+        <td>${seoulDateTime.format(Number(h.saved_at) || 0)}</td><td>${Number(h.level) || 0}</td><td>${num(h.gold)}</td><td>${Number(h.day) || 0}</td>
+        <td>${num(h.hearts)}</td><td>${num(h.total_earned)}</td><td>${reasonLabel(String(h.reason))}</td></tr>`).join("")}
+      </tbody></table></div>
+      <label class="check-row"><input type="checkbox" name="confirm" value="yes" required> 이 유저의 저장만 고른 시점으로 되돌려요. 유저에게 게임을 닫아 달라고 먼저 알렸어요.</label>
+      <button type="submit">이 시점으로 되돌리기</button>
+    </form>`
+    : `<p class="error">이 가게는 아직 저장 이력이 없어요. 이력은 저장할 때 30분에 한 번씩 쌓여요. 이력이 쌓이기 전 시점은 docs/rollback-runbook.md 의 Time Travel 방법으로 되돌려요.</p>`) : "";
+  return `<section id="save-restore"><h2>세이브 되돌리기</h2>
+  <p class="hint">버그 등으로 망가진 유저 한 명의 저장만 예전 시점으로 되돌려요. 다른 유저에게는 영향이 없어요. 이력은 최근 24시간은 30분 단위, 7일까지는 하루 1개씩 남아요.</p>
+  ${msg ? `<p class="${msg[1] ? "fb-notice" : "error"}" role="status">${esc(msg[0])}</p>` : ""}
+  <form method="get" action="/admin#save-restore"><div class="admin-fields" style="grid-template-columns:1fr auto">
+    <div><label for="restore-q">가게 이름(일부) 또는 사장 이름</label><input id="restore-q" name="restoreQ" maxlength="${SAVE_MOVE.nameMax}" value="${esc(q)}" required></div>
+    <div><button type="submit" class="quiet">찾기</button></div></div></form>
+  ${foundTable}${historyForm}</section>`;
+}
 const inviteIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function inviteMessage(origin: string, code: string) {
@@ -895,6 +942,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
     </div></details>` : ""}</section>
   ${renderFeedbackSection(feedbackData, ntfyCfg, lastNotify, fbMsgParam, fbOpenNtfy)}
   ${await renderSaveMoveSection(db, url)}
+  ${await renderSaveRestoreSection(db, url)}
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"
     ? `<p class="hint">정식 공개로 바꾸면 누구나 초대코드 없이 들어올 수 있어요.</p>
@@ -1184,6 +1232,14 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         if (input.get("confirm") !== "yes") return back("confirm");
         const moved = await moveTycoonSave(db, input.get("from") || "", input.get("to") || "");
         return back(moved.ok ? "moved" : moved.error || "id");
+      }
+      if (path === "/auth/admin-save-restore") {
+        const member = String(input.get("member") || "");
+        const q = String(input.get("q") || "").trim().slice(0, SAVE_MOVE.nameMax);
+        const back = (m: string) => go(`/admin?restoreMsg=${m}${q ? `&restoreQ=${encodeURIComponent(q)}` : ""}${memberIdPattern.test(member) ? `&restoreMember=${member}` : ""}#save-restore`);
+        if (input.get("confirm") !== "yes") return back("confirm");
+        const restored = await restoreTycoonSave(db, member, input.get("snap") || "");
+        return back(restored.ok ? "restored" : restored.error || "id");
       }
       if (path.startsWith("/auth/feedback-")) {
         const rawFilter = String(input.get("fbStatus") || "all");

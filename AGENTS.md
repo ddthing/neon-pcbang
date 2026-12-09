@@ -15,5 +15,6 @@
   - 로컬 화면 확인: `node scripts/dev/static-preview.mjs "$(pwd)" 8791` (초대 게이트·D1 없이 타이쿤 화면 실행, `/world.js`·`/api/*`는 404). 디버그 핸들 `window.tycoonV2`(`getState`, `camera`, `layerStats`, `hitTest`, `project`).
 - 타이쿤 v3 시스템(경제·손익·업적·소음·거시 경영·픽셀 아이콘)의 설계와 실측 수치는 `docs/tycoon-v3-design.md`.
 - 타이쿤 v4 시스템(손님별 게임·손님층·시간대·상권·주간 유행·전용석·경쟁 PC방·운영 방식 특성·느긋 모드·만족도 원인)의 설계와 수치는 `docs/tycoon-v4-market.md`. 만족도를 바꿀 때는 `c.sat`을 직접 고치지 말고 `bumpSat(state, c, key, delta)`를 쓴다(원인이 화면에 표시된다).
+- **롤백**: 유저 한 명은 관리자 화면 「세이브 되돌리기」(세이브 이력 7일), 그 밖은 `docs/rollback-runbook.md`(D1 Time Travel). 되돌린 저장은 `updated_at`을 지금으로 올려야 유저 기기가 다시 덮어쓰지 않는다.
 - 공동개발 일반 규칙(좌석·인테리어 단일 원본, 미니게임 규칙 등)은 README 「공동개발자 필독 지침」을 따른다.
 - 커밋 전: `node --test tests/*.test.mjs`.

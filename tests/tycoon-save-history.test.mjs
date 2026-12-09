@@ -1,0 +1,301 @@
+// 세이브 이력·유저 한 명 되돌리기 (2026-12-09): 버그로 망가진 유저 저장을 터미널 없이 관리자 화면에서 되돌린다.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { gate } from "../lib/invite-gate.ts";
+import {
+  SAVE_HISTORY, memberHash, upsertTycoonSave, listTycoonSaveHistory, restoreTycoonSave,
+  resetTycoonSave, moveTycoonSave, searchTycoonSaves, tycoonApi,
+} from "../lib/cafe-tycoon.mjs";
+
+const origin = "https://pcbang.example.test";
+const password = "local-test-admin-password-do-not-use";
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+function makeDb({ gateTables = false } = {}) {
+  const sqlite = new DatabaseSync(":memory:");
+  if (gateTables) {
+    for (const f of ["0002_invitation_access", "0003_invite_form_tokens", "0004_invite_code_vault", "0022_legal_consents"]) {
+      sqlite.exec(read(`drizzle/${f}.sql`));
+    }
+  }
+  const db = {
+    prepare(sql) {
+      const st = () => sqlite.prepare(sql);
+      const bound = (...values) => ({
+        async first() { return st().get(...values) ?? null; },
+        async all() { return { results: st().all(...values) }; },
+        async run() {
+          const info = st().run(...values);
+          return { success: true, meta: { changes: Number(info.changes) } };
+        },
+      });
+      return { ...bound(), bind: (...values) => bound(...values) };
+    },
+    async batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
+  return { sqlite, db };
+}
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+const T0 = Date.UTC(2026, 11, 1, 3, 0, 0); // 12-01 12:00 KST
+
+function payload(level, gold, day) {
+  return {
+    shopName: "길모퉁이 PC방 테스트점", ownerName: "길부", avatar: "000000",
+    level, gold, hearts: 100, day, season: "autumn", reputation: 4, totalEarned: day * 1000,
+    stateJson: JSON.stringify({ version: 3, level, gold, day, totalEarned: day * 1000 }),
+  };
+}
+// 랭킹 시간 제한(clampRankProgress)을 피하려고 일차는 그대로 두고 골드·레벨만 바꾼다
+const save = (db, id, at, level, gold, day = 10) => upsertTycoonSave(db, id, payload(level, gold, day), at, { prev: null });
+
+test("이력: 덮어쓰기 직전 행을 30분에 한 번 남긴다", async () => {
+  const { sqlite, db } = makeDb();
+  const id = await memberHash("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  await save(db, id, T0, 10, 100);
+  assert.equal((await listTycoonSaveHistory(db, id)).length, 0, "첫 저장은 덮어쓸 행이 없다");
+  await save(db, id, T0 + MIN, 11, 200);
+  let hist = await listTycoonSaveHistory(db, id);
+  assert.equal(hist.length, 1);
+  assert.equal(hist[0].gold, 100, "덮어쓰기 직전(첫 저장) 값이 남는다");
+  assert.equal(hist[0].saved_at, T0);
+  await save(db, id, T0 + 10 * MIN, 12, 300);
+  assert.equal((await listTycoonSaveHistory(db, id)).length, 1, "30분 안에는 더 남기지 않는다");
+  await save(db, id, T0 + MIN + SAVE_HISTORY.everyMs + 1, 13, 400);
+  hist = await listTycoonSaveHistory(db, id);
+  assert.equal(hist.length, 2);
+  assert.equal(hist[0].gold, 300, "최근 순");
+  assert.equal(sqlite.prepare("SELECT gold FROM cafe_tycoon_saves WHERE member_id = ?").get(id).gold, 400);
+});
+
+test("이력 정리: 24시간 안은 전부, 7일까지는 한국 날짜당 1개, 그 뒤는 지운다", async () => {
+  const { sqlite, db } = makeDb();
+  const id = await memberHash("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+  const end = T0 + 10 * DAY;
+  for (let at = T0; at <= end; at += 31 * MIN) await save(db, id, at, 10, at % 1000);
+  const rows = sqlite.prepare("SELECT taken_at FROM cafe_tycoon_save_history WHERE member_id = ? ORDER BY taken_at").all(id);
+  const last = rows.at(-1).taken_at;
+  assert.ok(rows.every((r) => r.taken_at >= last - SAVE_HISTORY.keepMs), "7일 넘은 이력은 없다");
+  const recent = rows.filter((r) => r.taken_at >= last - SAVE_HISTORY.recentMs);
+  assert.ok(recent.length >= 45, `최근 24시간은 30분 단위로 남는다 (${recent.length})`);
+  const older = rows.filter((r) => r.taken_at < last - SAVE_HISTORY.recentMs);
+  const days = older.map((r) => Math.floor((r.taken_at + 9 * HOUR) / DAY));
+  assert.equal(new Set(days).size, days.length, "24시간 넘은 이력은 하루 1개");
+  assert.ok(rows.length <= 48 + 8, `유저당 이력 수가 묶여 있다 (${rows.length})`);
+});
+
+test("되돌리기: 고른 시점으로 돌리고, 저장 시각을 올려 망가진 기기의 덮어쓰기를 막는다", async () => {
+  const { sqlite, db } = makeDb();
+  const member = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const id = await memberHash(member);
+  await save(db, id, T0, 52, 60, 40);
+  await save(db, id, T0 + HOUR, 55, -5007, 40); // 버그로 망가진 저장 → 직전(골드 60)이 이력에 남는다
+  const good = (await listTycoonSaveHistory(db, id)).find((h) => h.gold === 60);
+  assert.ok(good);
+
+  assert.deepEqual(await restoreTycoonSave(db, id, "x"), { error: "id" });
+  assert.deepEqual(await restoreTycoonSave(db, "zz", good.id), { error: "id" });
+  const other = await memberHash("dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+  assert.deepEqual(await restoreTycoonSave(db, other, good.id), { error: "missing" }, "다른 유저 이력으로는 못 돌린다");
+
+  const now = T0 + 2 * HOUR;
+  assert.deepEqual(await restoreTycoonSave(db, id, good.id, now), { ok: true });
+  const row = sqlite.prepare("SELECT level, gold, day, updated_at, state_json FROM cafe_tycoon_saves WHERE member_id = ?").get(id);
+  assert.equal(row.level, 52);
+  assert.equal(row.gold, 60);
+  assert.equal(row.updated_at, now, "유저 화면에 「불러오기」가 뜨도록 저장 시각을 지금으로");
+  assert.equal(JSON.parse(row.state_json).gold, 60);
+
+  const hist = await listTycoonSaveHistory(db, id);
+  assert.equal(hist[0].reason, "restore");
+  assert.equal(hist[0].gold, -5007, "되돌리기 직전 상태도 남아 다시 되돌릴 수 있다");
+
+  // 망가진 저장을 들고 있는 기기가 옛 baseAt 으로 다시 올리면 거절된다
+  const res = await tycoonApi(new Request(origin + "/api/tycoon", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "save", member, baseAt: T0 + HOUR, ...payload(55, -5007, 40) }),
+  }), db, now + MIN);
+  assert.equal(res.status, 409);
+  assert.equal((await res.json()).error, "stale");
+  assert.equal(sqlite.prepare("SELECT gold FROM cafe_tycoon_saves WHERE member_id = ?").get(id).gold, 60);
+});
+
+test("되돌리기: 초기화로 지워진 저장은 이력도 함께 지워진다(개인정보 삭제), 저장 옮기기는 이력도 옮긴다", async () => {
+  const { sqlite, db } = makeDb();
+  const a = await memberHash("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
+  const b = await memberHash("ffffffff-ffff-4fff-8fff-ffffffffffff");
+  await save(db, a, T0, 10, 100);
+  await save(db, a, T0 + MIN, 11, 200);
+  await save(db, b, T0, 1, 500);
+  await save(db, b, T0 + MIN, 1, 400);
+  assert.equal((await listTycoonSaveHistory(db, b)).length, 1);
+
+  assert.deepEqual(await moveTycoonSave(db, a, b, T0 + 2 * MIN), { ok: true });
+  const moved = await listTycoonSaveHistory(db, b);
+  assert.deepEqual(moved.map((h) => h.gold), [100], "옛 가게 이력이 새 기기로 오고 임시 가게 이력은 버린다");
+  assert.equal((await listTycoonSaveHistory(db, a)).length, 0);
+
+  await resetTycoonSave(db, b);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM cafe_tycoon_save_history").get().n, 0);
+});
+
+test("관리자 검색: 가게 이름 일부·사장 이름으로 찾고, LIKE 특수문자는 글자 그대로", async () => {
+  const { db } = makeDb();
+  const id = await memberHash("12121212-1212-4212-8212-121212121212");
+  await save(db, id, T0, 10, 100);
+  assert.equal((await searchTycoonSaves(db, "테스트")).length, 1);
+  assert.equal((await searchTycoonSaves(db, "길부")).length, 1);
+  assert.equal((await searchTycoonSaves(db, "%")).length, 0);
+  assert.equal((await searchTycoonSaves(db, "")).length, 0);
+});
+
+test("관리자 화면 「세이브 되돌리기」: 검색 → 이력 → 확인 체크 후에만 되돌린다. 관리자만 가능", async () => {
+  const { sqlite, db } = makeDb({ gateTables: true });
+  const env = { DB: db, NEON_ADMIN_PASSWORD: password, NEON_INVITE_VAULT_KEY: "7d".repeat(32) };
+  const id = await memberHash("34343434-3434-4434-8434-343434343434");
+  const t = Date.now() - 2 * HOUR;
+  await save(db, id, t, 52, 60, 40);
+  await save(db, id, t + HOUR, 55, -5007, 40);
+  const snap = (await listTycoonSaveHistory(db, id))[0];
+
+  const get = (path, c) => new Request(origin + path, { headers: c ? { Cookie: c } : {} });
+  const csrfOf = async (path, c) => {
+    const res = await gate(get(path, c), env);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    return { html, csrf: html.match(/name="csrf" value="([a-f0-9]{64})"/)?.[1] };
+  };
+  const submit = (path, values, c, csrf) => new Request(origin + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", ...(c ? { Cookie: c } : {}) },
+    body: new URLSearchParams({ csrf, ...values }).toString(),
+  });
+
+  const anon = await csrfOf("/admin/login");
+  const denied = await gate(submit("/auth/admin-save-restore", { member: id, snap: String(snap.id), confirm: "yes" }, null, anon.csrf), env);
+  assert.notEqual(denied.status, 303);
+  assert.equal(sqlite.prepare("SELECT gold FROM cafe_tycoon_saves").get().gold, -5007);
+
+  const login = await gate(submit("/auth/admin-login", { password }, null, (await csrfOf("/admin/login")).csrf), env);
+  const admin = login.headers.get("Set-Cookie").split(";")[0];
+
+  const page = await csrfOf("/admin?restoreQ=" + encodeURIComponent("테스트점"), admin);
+  assert.match(page.html, /<section id="save-restore">/);
+  assert.match(page.html, /<form method="get" action="\/admin#save-restore">(?!<input type="hidden" name="csrf")/);
+  assert.match(page.html, /골드 -5,007/);
+  assert.match(page.html, new RegExp(`name="snap" value="${snap.id}"`));
+
+  const noConfirm = await gate(submit("/auth/admin-save-restore", { member: id, snap: String(snap.id), q: "테스트점" }, admin, page.csrf), env);
+  assert.equal(noConfirm.headers.get("Location"), `/admin?restoreMsg=confirm&restoreQ=${encodeURIComponent("테스트점")}&restoreMember=${id}#save-restore`);
+  assert.equal(sqlite.prepare("SELECT gold FROM cafe_tycoon_saves").get().gold, -5007);
+
+  const again = await csrfOf("/admin", admin);
+  const done = await gate(submit("/auth/admin-save-restore", { member: id, snap: String(snap.id), q: "테스트점", confirm: "yes" }, admin, again.csrf), env);
+  assert.match(done.headers.get("Location"), /restoreMsg=restored/);
+  assert.equal(sqlite.prepare("SELECT gold FROM cafe_tycoon_saves").get().gold, 60);
+
+  const after = await csrfOf(done.headers.get("Location").replace(/#.*/, ""), admin);
+  assert.match(after.html, /되돌렸어요/);
+  assert.match(after.html, /되돌리기 직전/);
+});
+
+test("마이그레이션 0024 와 런타임 표 생성이 같은 열을 만든다", async () => {
+  const fromMigration = new DatabaseSync(":memory:");
+  fromMigration.exec(read("drizzle/0024_tycoon_save_history.sql"));
+  const { sqlite, db } = makeDb();
+  await searchTycoonSaves(db, "준비"); // 런타임 표 생성
+  const cols = (s) => s.prepare("PRAGMA table_info(cafe_tycoon_save_history)").all().map((c) => `${c.name}:${c.type}:${c.notnull}`);
+  assert.deepEqual(cols(sqlite), cols(fromMigration));
+});
+
+test("운영 배포는 마이그레이션 직전에 DB 북마크를 남긴다", () => {
+  const yml = read(".github/workflows/deploy.yml");
+  const mark = yml.indexOf("wrangler d1 time-travel info neon-pcbang");
+  const migrate = yml.indexOf("wrangler d1 migrations apply");
+  assert.ok(mark > 0 && mark < migrate, "북마크 기록이 마이그레이션보다 먼저");
+  assert.match(yml, /GITHUB_STEP_SUMMARY/);
+  assert.ok(read("docs/rollback-runbook.md").includes("time-travel restore"));
+});
+
+test("되돌린 가게: 아직 안 불러온 기기는 「이 기기 걸로 계속」(force)도 거절, 불러온 뒤엔 저장된다", async () => {
+  const { sqlite, db } = makeDb();
+  const member = "56565656-5656-4656-8656-565656565656";
+  const id = await memberHash(member);
+  await save(db, id, T0, 52, 60, 40);
+  await save(db, id, T0 + HOUR, 55, -5007, 40);
+  const good = (await listTycoonSaveHistory(db, id)).find((h) => h.gold === 60);
+  const restoredAt = T0 + 2 * HOUR;
+  await restoreTycoonSave(db, id, good.id, restoredAt);
+
+  const post = async (body, at) => {
+    const res = await tycoonApi(new Request(origin + "/api/tycoon", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ member, ...body }),
+    }), db, at);
+    return { status: res.status, body: await res.json() };
+  };
+  const gold = () => sqlite.prepare("SELECT gold FROM cafe_tycoon_saves WHERE member_id = ?").get(id).gold;
+
+  const load = await post({ action: "load" }, restoredAt + MIN);
+  assert.equal(load.body.restoredAt, restoredAt, "불러오기 응답이 되돌린 시각을 알려 준다(화면이 버튼을 숨긴다)");
+  assert.equal((await post({ action: "peek" }, restoredAt + MIN)).body.restoredAt, restoredAt);
+
+  for (const extra of [{ baseAt: T0 + HOUR, force: true }, { force: true }, { baseAt: null, force: true }]) {
+    const r = await post({ action: "save", ...payload(55, -5007, 40), ...extra }, restoredAt + 2 * MIN);
+    assert.equal(r.status, 409, JSON.stringify(extra));
+    assert.equal(r.body.error, "stale");
+    assert.equal(r.body.restored, true);
+  }
+  assert.equal(gold(), 60, "망가진 기기가 덮어쓰지 못했다");
+
+  // 불러온 기기는 baseAt = 되돌린 시각 → 정상 저장
+  const ok = await post({ action: "save", ...payload(52, 80, 40), baseAt: restoredAt }, restoredAt + 3 * MIN);
+  assert.equal(ok.status, 200);
+  assert.equal(gold(), 80);
+
+  // 플래그는 저장 테이블 열에 있고, 평소 저장은 플래그를 건드리지 않는다
+  assert.equal(sqlite.prepare("SELECT restored_at FROM cafe_tycoon_saves WHERE member_id = ?").get(id).restored_at, restoredAt);
+  // 다시 되돌리면 플래그 시각이 새로 바뀐다
+  const again = (await listTycoonSaveHistory(db, id))[0];
+  await restoreTycoonSave(db, id, again.id, restoredAt + HOUR);
+  assert.equal(sqlite.prepare("SELECT restored_at FROM cafe_tycoon_saves WHERE member_id = ?").get(id).restored_at, restoredAt + HOUR);
+});
+
+test("화면: 운영자가 되돌린 가게면 칩에서 「이 기기 걸로 계속」을 숨긴다", () => {
+  const src = read("public/tycoon-v2.js");
+  assert.match(src, /if \(cloudRestored\) chip\.append\(text, load\);\s*else chip\.append\(text, load, keep\);/);
+  assert.match(src, /markCloudNewer\(data\?\.restored === true\)/, "저장 거절(stale·restored)에서 되돌림 모드로");
+  assert.match(src, /decision === "newer"\) markCloudNewer\(restoredSince\(data\.restoredAt\)\)/, "불러오기 응답에서 되돌림 모드로");
+  assert.match(src, /markCloudNewer\(restoredSince\(r\.data\.restoredAt\)\)/, "탭 복귀 확인(peek)에서도");
+});
+
+test("마이그레이션 0025: 저장 테이블에 restored_at 플래그 열 (기본 0), 런타임 보정과 같다", async () => {
+  const { sqlite, db } = makeDb();
+  sqlite.exec(`CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY NOT NULL, shop_name TEXT NOT NULL, owner_name TEXT NOT NULL,
+    avatar TEXT NOT NULL DEFAULT '000000', level INTEGER NOT NULL DEFAULT 1, gold INTEGER NOT NULL DEFAULT 500, hearts INTEGER NOT NULL DEFAULT 30,
+    day INTEGER NOT NULL DEFAULT 1, season TEXT NOT NULL DEFAULT 'spring', reputation REAL NOT NULL DEFAULT 3.0, total_earned INTEGER NOT NULL DEFAULT 0,
+    state_json TEXT NOT NULL, updated_at INTEGER NOT NULL)`);
+  sqlite.exec(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, state_json, updated_at) VALUES ('m', 's', 'o', '{}', 1)`);
+  await searchTycoonSaves(db, "준비"); // 런타임 보정이 열을 붙인다
+  const fromMigration = new DatabaseSync(":memory:");
+  fromMigration.exec("CREATE TABLE cafe_tycoon_saves (member_id TEXT PRIMARY KEY)");
+  fromMigration.exec(read("drizzle/0025_tycoon_restored_flag.sql"));
+  const col = (s) => s.prepare("PRAGMA table_info(cafe_tycoon_saves)").all().find((c) => c.name === "restored_at");
+  assert.deepEqual([col(sqlite).type, col(sqlite).notnull, col(sqlite).dflt_value], [col(fromMigration).type, col(fromMigration).notnull, col(fromMigration).dflt_value]);
+  assert.equal(sqlite.prepare("SELECT restored_at FROM cafe_tycoon_saves").get().restored_at, 0);
+});
