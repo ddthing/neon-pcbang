@@ -107,6 +107,29 @@ test("tax: loyal refund after 4 honest seasons, evasion resets it", () => {
   assert.equal(s2.tax.streak, 0);
 });
 
+// 12-09 「성실 납세자」 칭호 (희귀, 6번): 세금 붙은 시즌을 직접·정직하게 신고한 횟수. 자동 신고·세금 0은 안 세고 안 끊음, 탈세하면 0
+test("tax: 성실 납세자 counts direct honest taxed filings, evasion resets", async () => {
+  const { evaluateTitleLadder, ensureMeta } = await import("../public/tycoon-achievements.mjs");
+  const s = fresh();
+  ensureMeta(s);
+  season(s, { rev: 3000, net: 1000 }); fileTax(s); // 21,000 매출 · 세금 붙음
+  assert.equal(s.tax.honest, 1);
+  season(s, { rev: 1000, net: 500 }); fileTax(s); // 7,000 매출 → 세율 0
+  assert.equal(s.tax.honest, 1);
+  season(s, { rev: 3000, net: 1000 }); fileTax(s, { auto: true });
+  assert.equal(s.tax.honest, 1);
+  season(s, { rev: 3000, net: 1000, rankTier: 2 }); acceptEvasion(s); fileTax(s, { rand: () => 0.99 });
+  assert.equal(s.tax.honest, 0);
+  for (let k = 0; k < 5; k++) { season(s, { rev: 3000, net: 1000 }); fileTax(s, { rand: () => 0.99 }); }
+  assert.equal(s.tax.honest, 5);
+  evaluateTitleLadder(s, { quiet: true });
+  assert.ok(!s.meta.unlocks.titles.includes("성실 납세자"));
+  season(s, { rev: 3000, net: 1000 }); fileTax(s, { rand: () => 0.99 });
+  evaluateTitleLadder(s, { quiet: true });
+  assert.ok(s.meta.unlocks.titles.includes("성실 납세자"));
+  assert.equal(ensureTax({ day: 1, tax: { honest: "x" } }).honest, 0);
+});
+
 test("tax: octopus offer (from 동네 명소), evasion halves tax, risk stacks, caught = 3x", () => {
   const s = fresh();
   const b0 = season(s, { rev: 3000, net: 1000, rankTier: 0 });

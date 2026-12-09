@@ -44,6 +44,7 @@ export function ensureTax(state) {
     hired: Boolean(raw.hired),
     paidTotal: Math.max(0, num(raw.paidTotal)),
     filings: Math.max(0, num(raw.filings) | 0),
+    honest: Math.max(0, num(raw.honest) | 0), // 「성실 납세자」 칭호: 탈세 없이 직접 신고한, 세금이 붙은 시즌 수
     last: isObj(raw.last) ? raw.last : null,
   };
   if (t.bill) {
@@ -178,9 +179,12 @@ export function fileTax(state, { auto = false, rand = Math.random } = {}) {
     t.evadedSum += a.evaded;
     t.streak = 0;
     t.loyalSum = 0;
+    t.honest = 0;
   } else {
     t.streak += 1;
     t.loyalSum += paid;
+    // 자동 신고·세금 0 시즌은 세지 않지만 끊지도 않는다 (매 시즌 챙기라는 압박 없이 누적)
+    if (!auto && a.base > 0) t.honest += 1;
   }
   // 성실 납세: 4시즌 연속(탈세 없이) 신고하면 그 4시즌 세금의 10% 환급
   let loyal = 0;

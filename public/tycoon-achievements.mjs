@@ -85,6 +85,8 @@ export const TITLE_LADDER = [
   { id: "정전 극복자", line: "pattern", tier: "rare", goal: 5, desc: "정전 5번 복구하기", value: (s) => st(s, "blackoutFixed") },
   { id: "무대출의 왕", line: "pattern", tier: "legendary", hidden: true, goal: 1, desc: "대출 없이 전국구까지 키우기",
     value: (s) => (!s.econ?.loanUsed && rankTier(s) >= 4 ? 1 : 0) },
+  // 축 11 세금 (12-09 사용자 채택, 수치는 시뮬 기준: 보통 손놀림 50~57일·느슨하게 71일째)
+  { id: "성실 납세자", line: "pattern", tier: "rare", goal: 6, desc: "세금 붙은 시즌을 탈세 없이 직접 신고 6번 (줄여 적으면 처음부터)", value: (s) => s.tax?.honest || 0 },
   { id: "진상 킬러", line: "pattern", tier: "legendary", hidden: true, goal: 30, desc: "진상 손님 30번 해결하기", value: (s) => st(s, "rudeSolved") },
   // 시즌·기념 (시즌 칭호는 grantSeasonAwards, 베타 졸업생은 정식 전환 때 서버가 알려 주면 grantBetaGraduate)
   { id: "시즌 입상자", line: "season", tier: "rare", goal: 1, desc: "시즌 랭킹 상위 10% 안에 들기", value: (s) => Object.keys(s.meta?.seasonTop || {}).length },
