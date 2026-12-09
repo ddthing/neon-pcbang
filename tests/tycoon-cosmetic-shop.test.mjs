@@ -65,6 +65,10 @@ test("드레스룸 통합: 파츠 탭 배정과 같은 자리 하나만 끼기",
   assert.equal(partTab("cp_bear_honey_pot_hat"), "headset");
   assert.equal(partTab("cp_univ_star_shades"), "accessory");
   assert.equal(partTab("cp_univ_cloud_cape"), "accessory");
+  // 몸 파츠는 의상 탭, 얼굴 파츠(코)는 악세사리, 머리 파츠(모자·머리띠)는 모자 (12-09)
+  for (const id of ["cp_xmas_snowman_suit", "cp_xmas_rudolph_suit", "cp_seol_hanbok"]) assert.equal(partTab(id), "outfit", id);
+  for (const id of ["cp_xmas_carrot_nose", "cp_xmas_rudolph_nose"]) assert.equal(partTab(id), "accessory", id);
+  for (const id of ["cp_xmas_snowman_hat", "cp_xmas_antler_band"]) assert.equal(partTab(id), "headset", id);
   // 머리 파츠 → 모자 벗김, 얼굴 파츠 → 얼굴 악세사리(동글 안경) 벗김, 등 파츠는 안경을 그대로 둔다
   const cfg = { headset: 11, accessory: 1 };
   assert.deepEqual(wardrobeWithoutConflict(cfg, "cp_bear_honey_pot_hat"), { headset: 0, accessory: 1 });
