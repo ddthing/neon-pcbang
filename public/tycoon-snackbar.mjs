@@ -125,6 +125,7 @@ export function stockServings(state, cat) {
 
 /** 대량 선구매: spend G 를 내고 spend / 0.7 G어치 재고 확보 (선지불 → 매점 원가로 기록) */
 export function buyStock(state, cat, spend) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (state.snack.mode !== "bulk") return { ok: false, reason: "mode" };
   const g = Math.max(0, Math.floor(spend));
   if (!g || !(cat in state.snack.stock)) return { ok: false };

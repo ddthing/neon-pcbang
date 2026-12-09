@@ -37,6 +37,7 @@ function activeMarketing(state) {
 
 /** untilDay와 cooldownUntil은 캠페인 효과가 끝나는 날과 재시작할 수 있는 첫날이다. */
 export function launchMarketing(state, actionId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!Object.hasOwn(MARKETING_ACTIONS, actionId)) return { ok: false, reason: "invalid" };
   if (activeMarketing(state)) return { ok: false, reason: "active" };
   if (state.day < (state.marketing?.cooldownUntil?.[actionId] || 0)) return { ok: false, reason: "cooldown" };
@@ -115,6 +116,7 @@ export function dayEndMinutes(state) {
 }
 
 export function buyNightLicense(state) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!featureUnlocked(state, "night")) return { ok: false, reason: "level" };
   if (state.licenses.night) return { ok: false, reason: "already" };
   if (state.gold < BALANCE.night.license) return { ok: false, reason: "gold" };

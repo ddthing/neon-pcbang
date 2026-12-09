@@ -52,6 +52,7 @@ export const SHOP_RENAME_ERROR_TEXT = Object.freeze({
 
 /** 가게 이름 바꾸기. 성공하면 { ok, name, cost } */
 export function renameShop(state, raw) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const c = checkShopName(raw, state?.shopName);
   if (!c.ok) return c;
   const cost = shopRenameCost(state);

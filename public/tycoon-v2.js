@@ -122,6 +122,7 @@ import {
 } from "./tycoon-feedback.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
+const SETTLING_MSG = "정산 대기 중이라 지금은 살 수 없어요. 정산을 먼저 확정해 주세요";
 const TOTAL_SEAT_SLOTS = ZONES.reduce((count, zone) => count + zoneSeatSlots(zone).length, 0);
 /** 구역 카드 소음 칩: 내보내는 소음·견디는 소음 (해금 전에도 보이게 — 뮤즈 재검수 12-07: 1인 부스 허용 소음 수치가 안 보임) */
 function zoneNoiseChips(zoneId) {
@@ -2503,7 +2504,7 @@ function initTycoonV2() {
       const cost = staff.length * SEOL.sebaePerStaff;
       const btn = mkBtn(`알바 ${staff.length}명에게 세뱃돈 (${cost}G)`, "tv2-btn", () => {
         const r = giveSebae(state);
-        if (!r.ok) { spawnToast(r.reason === "gold" ? "골드가 모자라요" : "지금은 줄 수 없어요", "warn"); return; }
+        if (!r.ok) { spawnToast(r.reason === "settling" ? SETTLING_MSG : r.reason === "gold" ? "골드가 모자라요" : "지금은 줄 수 없어요", "warn"); return; }
         playChime("heart");
         spawnToast(`세뱃돈 -${r.cost}G · 알바 ${r.count}명 피로 0`, "heart");
         persistLocalSave(state); renderHud(); renderSheet();
@@ -3631,6 +3632,7 @@ function initTycoonV2() {
       button("취소", () => selectFurniture());
       button(moving ? "이동 확정" : coupon ? "놓기 · 쿠폰 1장" : def.cost ? `놓기 · ${fmtG(def.cost)}` : "놓기 · 무료", () => {
         const offPath = def.absorb && noisePathSegments(state).length && !partitionPaths(state, def.id, tile.tx, tile.ty, rot).length;
+        if (!moving && blockedBySettling()) return;
         const result = moving ? moveFurniture(state, uid, tile.tx, tile.ty, rot) : placeFurniture(state, itemId, tile.tx, tile.ty, { rot });
         if (result.ok && offPath) spawnToast(`${def.name}: 노란 점선 밖이라 소음을 못 막아요. 눌러서 옮겨 주세요`, "warn");
         if (result.ok) { finishDecorationChange(); selectFurniture(); }
@@ -3658,6 +3660,7 @@ function initTycoonV2() {
 
   /** 좌석 증설 (건설 시트 버튼 · 매장의 「+2석」 배지 공용). 성공하면 true */
   function tryExpandSeats(zoneId, wx = null, wy = null) {
+    if (blockedBySettling()) return false;
     const res = expandZoneSeats(state, zoneId);
     if (res.ok) {
       flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
@@ -3949,6 +3952,20 @@ function initTycoonV2() {
     // 제목줄 오른쪽 도구 칸 (가게 탭의 배치 모드·돋보기). 탭마다 새로 채운다
     const sheetTools = document.getElementById("tv2-sheet-tools");
     sheetTools?.replaceChildren();
+    // 정산 대기 중엔 어느 시트에서든 구매가 막힌다는 걸 맨 위 한 줄로 (엔진도 reason "settling" 으로 거절)
+    if (state.dayPhase === "closing" && !["settings", "feedback", "profile"].includes(activeTab)) {
+      const note = document.createElement("div");
+      note.className = "tv2-item-card tv2-settling-note";
+      const p = document.createElement("p");
+      p.textContent = SETTLING_MSG;
+      const go = document.createElement("button");
+      go.type = "button";
+      go.className = "tv2-btn is-mint";
+      go.textContent = "정산 확정하러 가기";
+      go.addEventListener("click", () => { closeSheet(); requestDaySettlement(); });
+      note.append(p, go);
+      body.append(note);
+    }
 
     if (activeTab === "build") {
       title.textContent = "가게 꾸리기";
@@ -9216,7 +9233,14 @@ function initTycoonV2() {
     return false;
   }
   // 1층 구역 구매: 영업 준비 중에만, 밀어서 확정 (run = 확정 뒤 실제 구매)
+  /** 정산 대기 중(closing)엔 구매를 막는다 (12-09: 화면 잔고는 고정비를 빼기 전 금액이라 쓰고 나서 확정하면 폐업). 막았으면 true */
+  function blockedBySettling() {
+    if (state.dayPhase !== "closing") return false;
+    spawnToast(SETTLING_MSG, "warn");
+    return true;
+  }
   function confirmZoneBuy(zoneId, x, y, run) {
+    if (blockedBySettling()) return false;
     const z = ZONES.find((zz) => zz.id === zoneId);
     if (!z) return false;
     const guard = () => {
@@ -9327,6 +9351,7 @@ function initTycoonV2() {
       return res.ok;
     }
     if (target.kind === "floor2-upgrade") {
+      if (blockedBySettling()) return false;
       const res = upgradeFloor2Facility(state, target.facilityId);
       if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); }
       else if (res.reason === "gold") spawnFloat(target.x, target.y, "골드가 부족해요", "heart");
@@ -9715,6 +9740,7 @@ function initTycoonV2() {
       return;
     }
     if (hit?.kind === "floor2-upgrade") {
+      if (blockedBySettling()) return;
       const res = upgradeFloor2Facility(state, hit.facilityId);
       if (res.ok) {
         flushEvents(); persistLocalSave(state); renderHud();
@@ -9953,6 +9979,7 @@ function initTycoonV2() {
   });
   function dismissLedger() {
     hideLedgerModal();
+    if (state.dayPhase === "closing") spawnToast(SETTLING_MSG, "warn");
     renderHud();
     document.getElementById("tv2-open-shop-btn")?.focus();
   }

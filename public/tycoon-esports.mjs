@@ -298,6 +298,7 @@ export function canFoundTeam(state) {
 }
 
 export function foundTeam(state, rng = Math.random, color = null) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canFoundTeam(state);
   if (!chk.ok) return chk;
   const e = ensureEsports(state);
@@ -354,6 +355,7 @@ export function recruitCost(state, kind) {
 }
 
 export function recruit(state, kind, talentId = null, rng = Math.random) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canRecruit(state, kind, talentId);
   if (!chk.ok) return chk;
   const e = state.esports;
@@ -410,6 +412,7 @@ export function canBuyGear(state, id) {
 }
 
 export function buyGear(state, id) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canBuyGear(state, id);
   if (!chk.ok) return chk;
   const g = gearInfo(state, id);
@@ -729,6 +732,7 @@ export function canSignFreeAgent(state, id) {
 }
 
 export function signFreeAgent(state, id) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canSignFreeAgent(state, id);
   if (!chk.ok) return chk;
   const e = state.esports;
@@ -761,6 +765,7 @@ export function canRunCamp(state, id) {
 
 /** 전지훈련 (스토브리그마다 하나) */
 export function runCamp(state, id) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canRunCamp(state, id);
   if (!chk.ok) return chk;
   const e = state.esports;
@@ -852,6 +857,7 @@ export function canBuyFeast(state) {
 
 /** 회식 쏘기: 골드 − · 다음 경기 전력 + */
 export function buyFeast(state) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canBuyFeast(state);
   if (!chk.ok) return chk;
   const e = state.esports;

@@ -71,6 +71,7 @@ export function unequipCosmeticPart(state, id) {
 
 /** 골드로 사고 바로 장착한다 */
 export function buyCosmeticPart(state, id, species) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const part = COSMETIC_PART_BY_ID.get(id);
   if (!part || part.limited) return { ok: false, reason: "invalid" };
   if (ownsPart(state, id)) return { ok: false, reason: "owned" };

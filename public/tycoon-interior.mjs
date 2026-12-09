@@ -185,6 +185,7 @@ const spend = (state, cost, label = "인테리어") => {
 
 /** 바닥 시공: 구역은 열려 있어야 한다. 같은 바닥이면 아무것도 안 함, 기본 흰 타일로 되돌리기는 무료 */
 export function buyFloor(state, areaId, styleId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = floorDef(styleId);
   const area = interiorAreas().find((a) => a.id === areaId);
   if (!def || !area) return { ok: false, reason: "invalid" };
@@ -200,6 +201,7 @@ export function buyFloor(state, areaId, styleId) {
 }
 
 export function buyWallpaper(state, styleId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = wallDef(styleId);
   if (!def) return { ok: false, reason: "invalid" };
   if (wallOf(state) === styleId) return { ok: false, reason: "same" };
@@ -214,6 +216,7 @@ export function buyWallpaper(state, styleId) {
 
 /** 구역 조명 달기: 구역은 열려 있어야 한다. 기본 천장등으로 되돌리기는 무료 */
 export function buyLight(state, areaId, styleId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = lightDef(styleId);
   const area = lightAreas().find((a) => a.id === areaId);
   if (!def || !area) return { ok: false, reason: "invalid" };

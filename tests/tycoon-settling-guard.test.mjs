@@ -1,0 +1,57 @@
+// 12-09 사용자 신고: 정산 창을 닫고 업그레이드 → 정산 확정 때 고정비가 빠지며 폐업.
+// 정산 대기(closing) 중 화면 잔고는 고정비 차감 전이라, 그 사이 구매는 엔진이 막는다 (reason "settling").
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as E from "../public/tycoon-engine.mjs";
+import { buyFloor } from "../public/tycoon-interior.mjs";
+import { buyNightLicense, launchMarketing } from "../public/tycoon-pricing.mjs";
+import { buyCosmeticPart } from "../public/tycoon-cosmetic-shop.mjs";
+import { unlockFloor2 } from "../public/tycoon-floors.mjs";
+
+const closing = () => { const s = E.createCleanState({ dayPhase: "prep" }); s.gold = 99_999; s.level = 30; s.dayPhase = "closing"; return s; };
+
+test("settling: every purchase is refused while the settlement is pending, gold untouched", () => {
+  const s = closing();
+  const zone = E.ZONES.find((z) => !s.unlockedZones.includes(z.id));
+  const tries = {
+    unlockZone: E.unlockZone(s, zone.id),
+    upgradeZonePcs: E.upgradeZonePcs(s, "starter"),
+    expandZoneSeats: E.expandZoneSeats(s, "starter"),
+    hireAdditionalStaff: E.hireAdditionalStaff(s, "cat_server"),
+    hireOrUpgradeStaff: E.hireOrUpgradeStaff(s, "cat_server"),
+    placeFurniture: E.placeFurniture(s, "plant_pot", 5, 5),
+    buyAutoKiosk: E.buyAutoKiosk(s),
+    buyFloor: buyFloor(s, "starter", "wood"),
+    buyNightLicense: buyNightLicense(s),
+    launchMarketing: launchMarketing(s, "flyer"),
+    buyCosmeticPart: buyCosmeticPart(s, "cp_univ_star_halo", "bunny"),
+    unlockFloor2: unlockFloor2(s),
+  };
+  for (const [name, r] of Object.entries(tries)) assert.deepEqual([name, r?.ok, r?.reason], [name, false, "settling"]);
+  assert.equal(s.gold, 99_999);
+});
+
+test("settling: the reported flow (close ledger, upgrade, confirm) no longer bankrupts the shop", () => {
+  const s = E.createCleanState({ dayPhase: "prep" });
+  E.startBusinessDay(s);
+  let r; let now = 0;
+  do { now += 100; r = E.stepSimulation(s, 0.25, now); s.events.length = 0; } while (!r.endOfDay);
+  if (s.dayPhase !== "closing") E.beginDaySettlement(s);
+  s.gold = 2000; // 화면엔 2,000G
+  const projected = E.computeDaySummary(s).projectedGold;
+  assert.equal(E.unlockZone(s, "guild").reason, "settling");
+  const out = E.completeDay(s, { nextPhase: "prep" });
+  assert.equal(out.closure, false);
+  assert.equal(Math.round(s.gold), Math.round(projected));
+  assert.equal(E.unlockZone(s, "guild").ok, true); // 확정 뒤(준비 시간)엔 다시 살 수 있다
+});
+
+test("settling UI: sheet banner, toast on closing the ledger, map/build buy paths check first", () => {
+  const v2 = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(v2, /const SETTLING_MSG = /);
+  assert.match(v2, /tv2-settling-note/);
+  assert.match(v2, /function dismissLedger\(\) \{\n    hideLedgerModal\(\);\n    if \(state\.dayPhase === "closing"\) spawnToast\(SETTLING_MSG/);
+  assert.match(v2, /function confirmZoneBuy\(zoneId, x, y, run\) \{\n    if \(blockedBySettling\(\)\) return false;/);
+  assert.match(v2, /function tryExpandSeats\(zoneId, wx = null, wy = null\) \{\n    if \(blockedBySettling\(\)\) return false;/);
+});

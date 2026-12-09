@@ -155,6 +155,7 @@ export function canHireOctopus(state, rankTier) {
   return { ok: true };
 }
 export function hireOctopus(state, rankTier) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canHireOctopus(state, rankTier);
   if (!chk.ok) return chk;
   state.gold -= TAX.octopus.hire;

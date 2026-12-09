@@ -696,6 +696,7 @@ export function sebaeStaff(state) {
   return [...new Set(roster)];
 }
 export function giveSebae(state) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!sebaeDue(state)) return { ok: false, reason: "closed" };
   const keys = sebaeStaff(state);
   if (!keys.length) return { ok: false, reason: "no-staff" };
@@ -789,6 +790,7 @@ function seatBox(seat) {
 const boxesOverlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 /** 좌석 증설 구매: 2석 + 동시 손님 +1. 그 자리에 가구가 있으면 먼저 치워야 한다 */
 export function expandZoneSeats(state, zoneId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const zone = getZoneDef(zoneId);
   if (!zone || !state.unlockedZones.includes(zoneId)) return { ok: false, reason: "locked" };
   const info = seatExpansionInfo(state, zoneId);
@@ -1074,6 +1076,7 @@ function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y =
 }
 
 export function unlockZone(state, zoneId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const zone = getZoneDef(zoneId);
   if (!zone || state.unlockedZones.includes(zoneId)) return { ok: false, reason: "already" };
   if (state.gold < zone.cost) return { ok: false, reason: "gold" };
@@ -1155,6 +1158,7 @@ function refreshFurniturePaths(state, item) {
 
 /** 쿠폰이 있으면 다음 가구 1개 무료 */
 export function placeFurniture(state, itemId, tx, ty, { rot = 0 } = {}) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
   if (!item) return { ok: false, reason: "invalid" };
   if (!isFurnitureUnlocked(state, item)) return { ok: false, reason: "locked" };
@@ -1225,6 +1229,7 @@ export function removeFurniture(state, uid) {
 }
 
 export function upgradeZonePcs(state, zoneId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!state.unlockedZones.includes(zoneId)) return { ok: false, reason: "locked" };
   const tier = state.zonePcTier[zoneId] || 1;
   if (tier >= 3) return { ok: false, reason: "max" };
@@ -1246,6 +1251,7 @@ export function zoneServiceCost(state, zoneId) {
 }
 
 export function serviceZonePcs(state, zoneId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!state.unlockedZones.includes(zoneId)) return { ok: false, reason: "locked" };
   if (!canService(state, zoneId)) return { ok: false, reason: "fresh" };
   const cost = zoneServiceCost(state, zoneId);
@@ -1278,6 +1284,7 @@ export function serviceAllZonePcs(state) {
 }
 
 export function unlockOrUpgradeRecipe(state, recipeId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = RECIPES.find((r) => r.id === recipeId);
   if (!def) return { ok: false };
   if (!isRecipeAvailable(state, def)) return { ok: false, reason: "locked" };
@@ -1357,6 +1364,7 @@ export function staffFireSeverance(state, uid) {
 }
 
 export function hireAdditionalStaff(state, typeId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = STAFF_TYPES.find((s) => s.id === typeId);
   if (!def) return { ok: false, reason: "invalid" };
   if (scenarioRule(state, "noStaff")) return { ok: false, reason: "scenario" }; // 시나리오 「알바 없이 일주일」
@@ -1394,6 +1402,7 @@ export function hireAdditionalStaff(state, typeId) {
 }
 
 export function upgradeStaffInstance(state, uid) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   ensureStaffRoster(state);
   const entry = state.staffRoster.find((r) => r.uid === uid);
   if (!entry) return { ok: false, reason: "invalid" };
@@ -1414,6 +1423,7 @@ export function upgradeStaffInstance(state, uid) {
 }
 
 export function fireStaff(state, uid) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   ensureStaffRoster(state);
   const idx = state.staffRoster.findIndex((r) => r.uid === uid);
   if (idx < 0) return { ok: false, reason: "invalid" };
@@ -1633,6 +1643,7 @@ export function talkToNpc(state, townId) {
 }
 
 export function giftNpc(state, townId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (state.gold < 25) return { ok: false, reason: "gold" };
   if (!state.friendships[townId]) state.friendships[townId] = { hearts: 1, talkedDay: 0, giftedDay: 0 };
   const f = state.friendships[townId];
@@ -1735,6 +1746,7 @@ export function hasAutoCheckout(state) {
 
 /** 무인 결제 키오스크 구매 -> 즉시 자동 정산 전환 */
 export function buyAutoKiosk(state) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!state.upgrades) state.upgrades = { autoKiosk: false };
   if (state.upgrades.autoKiosk) return { ok: false, reason: "already" };
   const cost = BALANCE.autoKioskCost || 450;
@@ -1759,6 +1771,7 @@ export function buyAutoKiosk(state) {
 
 /** 백업 회선 구매 (장애 지속 시간 60분 -> 10분) */
 export function buyBackupLine(state) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!state.licenses) state.licenses = { night: false, backupLine: false };
   if (state.licenses.backupLine) return { ok: false, reason: "already" };
   const cost = BALANCE.events.outage.backupLineCost;
@@ -1771,6 +1784,7 @@ export function buyBackupLine(state) {
 
 /** 이웃 PC방 간식 구매 (방명록 연동) */
 export function buyNeighborSnack(state, cost = 20) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
   state.hearts += 2;

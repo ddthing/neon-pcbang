@@ -4311,3 +4311,8 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 .tv2-decor-set-head .lp-icon svg { width: 15px; height: 15px; }
 /* 서버 공동 목표 게이지 (축 14-8): 예고 시트 카드 안 한 줄. 움직임 없이 채운 만큼만 */
 .tv2-coop-bar { height: 8px; margin: 6px 0 8px; }
+
+/* 정산 대기 중 구매 금지 안내 (12-09) — 시트 맨 위 한 줄 + 확정 버튼 */
+.tv2-settling-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.tv2-settling-note p { margin: 0; font-size: 13px; line-height: 1.4; }
+.tv2-settling-note .tv2-btn { flex: none; }
