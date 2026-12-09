@@ -472,17 +472,16 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         // (클로드 반영 검수: 치마가 짧아 멜빵바지 밑단이 보여 아래로 늘림 0.56 → 0.66, 중심 -0.05 → -0.09)
         b.add("outfitShell", "plush", "#EC7B66", 0, bodyY - 0.09 * sb.sy, 0, 0.8 * sb.sx, 0.66 * sb.sy, 0.8 * sb.sz);
         b.add("outfitShell", "plush", "#F7E3A8", 0, bodyY + 0.12 * sb.sy, 0, 0.78 * sb.sx, 0.3 * sb.sy, 0.78 * sb.sz);
-        // V자 다홍 깃 + 안쪽 하얀 동정 — (12-09 사용자: 턱에 닿아 얼굴을 뚫던 윗부분 잘라 턱 아래에서 시작, 몸판에 붙여 눕힘)
+        // 사진처럼 목에서 가슴 중앙으로 모이는 V자 다홍 깃 + 안쪽 하얀 동정 (rz 부호 교정: -s)
         for (const s of [-1, 1]) {
-          b.add("pill", "plush", "#C45B62", s * 0.09 * sb.sx, bodyY + 0.12 * sb.sy, fz * 1.0, 0.14, 0.17 * sb.sy, 0.07, s * 0.2, -0.5, -s * 0.5);
-          b.add("pill", "plush", C.white, s * 0.055 * sb.sx, bodyY + 0.135 * sb.sy, fz * 1.03, 0.07, 0.14 * sb.sy, 0.06, s * 0.14, -0.5, -s * 0.5);
+          b.add("pill", "plush", "#C45B62", s * 0.105 * sb.sx, bodyY + 0.14 * sb.sy, fz * 1.04, 0.11, 0.24 * sb.sy, 0.08, s * 0.24, -0.42, -s * 0.46);
+          b.add("pill", "plush", C.white, s * 0.068 * sb.sx, bodyY + 0.155 * sb.sy, fz * 1.07, 0.08, 0.21 * sb.sy, 0.08, s * 0.16, -0.42, -s * 0.46);
         }
-        // 고름 (12-09 사용자 그림): V 끝 매듭 + 옆으로 뻗은 리본 고 하나 + 아래로 늘어진 긴 가닥·짧은 가닥
-        const gy = bodyY + 0.035 * sb.sy, gz = fz * 1.08;
-        b.add("ball", "plush", "#F5B79E", 0, gy, gz + 0.02, 0.09, 0.08, 0.07);
-        b.add("ball", "plush", "#F5B79E", -0.1 * sb.sx, gy + 0.025, gz - 0.005, 0.17, 0.09, 0.06, 0.25, 0, -0.35);
-        b.add("pill", "plush", "#F5B79E", 0.015 * sb.sx, gy - 0.16 * sb.sy, gz, 0.09, 0.3 * sb.sy, 0.06, 0, -0.08, -0.08);
-        b.add("pill", "plush", "#F5B79E", -0.045 * sb.sx, gy - 0.11 * sb.sy, gz - 0.005, 0.08, 0.2 * sb.sy, 0.06, 0, -0.08, 0.22);
+        // V자 끝 살구빛 고름 매듭 + 한쪽 리본 고 + 치마 위로 길게 내려오는 가닥
+        // (클로드 반영 검수: 옆에서 보면 고름이 몸에서 떠 앞으로 튀어나와 몸판 쪽으로 붙임 fz × 1.2~1.26 → 1.08~1.12)
+        b.add("ball", "plush", "#F5B79E", 0.04 * sb.sx, bodyY + 0.045 * sb.sy, fz * 1.12, 0.11, 0.1, 0.09);
+        b.add("pill", "plush", "#F5B79E", -0.06 * sb.sx, bodyY + 0.065 * sb.sy, fz * 1.09, 0.1, 0.18 * sb.sx, 0.08, -0.15, -0.35, 1.15);
+        b.add("pill", "plush", "#F5B79E", 0.12 * sb.sx, bodyY - 0.1 * sb.sy, fz * 1.1, 0.1, 0.34 * sb.sy, 0.08, 0.3, -0.2, 0.42);
         break;
       }
       case "cp_cat_bell_collar": {
