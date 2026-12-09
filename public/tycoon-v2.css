@@ -1894,6 +1894,30 @@ html.tv2-reduce-fx .tv2-otp-cell.is-pop { animation: none; }
 .tv2-receipt-fold .tv2-pl-cols { padding-top: 10px; }
 html.tv2-reduce-fx .tv2-receipt-fold, html.tv2-reduce-fx .tv2-receipt-toggle::after { transition: none; }
 @media (prefers-reduced-motion: reduce) { .tv2-receipt-fold, .tv2-receipt-toggle::after { transition: none; } }
+/* 영업 시작 종이 영수증 — Lucian UX/UI Prompt #200 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#200
+   #200 의 종이(톱니 밑단 clip-path · 점선 구분 · 드롭 섀도)를 옮기고, 글꼴은 Noto Sans KR + 마비옛체, 색은 뉴트럴 종이.
+   차분한 UI: 창이 뜰 때 줄이 위에서부터 한 번만 찍힌다 (줄당 0.14초 · 45ms 간격, 약 0.6초). 반복·깜박임 없음 */
+.tv2-paper {
+  width: 100%; max-width: 290px; margin: 4px auto 10px; padding: 22px 22px 30px;
+  background: #f7f3e8; color: #33312c;
+  font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 9px 9px rgba(0, 0, 0, 0.13));
+  clip-path: polygon(0 0,100% 0,100% 97%,95% 100%,90% 97%,85% 100%,80% 97%,75% 100%,70% 97%,65% 100%,60% 97%,55% 100%,50% 97%,45% 100%,40% 97%,35% 100%,30% 97%,25% 100%,20% 97%,15% 100%,10% 97%,5% 100%,0 97%);
+}
+.tv2-paper-shop { margin: 0 0 4px; text-align: center; font-family: var(--font-accent); font-size: 21px; font-weight: 400; line-height: 1.15; overflow-wrap: anywhere; }
+.tv2-paper-meta { margin: 0 0 10px; padding-bottom: 10px; text-align: center; font-size: 10.5px; letter-spacing: 1px; color: #6a665b; border-bottom: 1px dashed #a09b88; }
+.tv2-paper-line { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 7px 0; font-size: 12.5px; line-height: 1.5; }
+.tv2-paper-line span { color: #55524a; }
+.tv2-paper-line b { font-weight: 600; white-space: nowrap; }
+.tv2-paper-line.is-total { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #a09b88; }
+.tv2-paper-line.is-total span { color: #33312c; font-weight: 700; }
+.tv2-paper-line.is-total b { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+.tv2-paper-line.is-sub { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #a09b88; }
+.tv2-paper-line.is-loss b { color: var(--hud-bad); }
+.tv2-paper > * { animation: tv2-paper-print 140ms ease-out both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes tv2-paper-print { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+html.tv2-reduce-fx .tv2-paper > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-paper > * { animation: none; } }
 /* 오늘의 계산: 시작 잔고 + 번 돈 − 운영비 − 산 것 = 오늘 잔고 (세로 덧셈식) */
 .tv2-calc {
   display: grid;
@@ -4329,4 +4353,3 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 .tv2-decor-set-head .lp-icon svg { width: 15px; height: 15px; }
 /* 서버 공동 목표 게이지 (축 14-8): 예고 시트 카드 안 한 줄. 움직임 없이 채운 만큼만 */
 .tv2-coop-bar { height: 8px; margin: 6px 0 8px; }
-

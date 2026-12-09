@@ -133,7 +133,14 @@ test("opening receipt: the open button shows the cost lines first, and only the 
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(ui, /if \(openingDue\(state\) > 0\) \{ showOpeningReceipt\(\); return; \}/);
   assert.match(ui, /label: `영업 시작 −\$\{fmtG\(c\.total\)\}`, cls: "is-mint", onClick: beginBusinessDay/);
-  assert.match(ui, /row\("=", "남는 골드", left/);
+  assert.match(ui, /line\("합계", c\.total, "is-total"\)/);
+  assert.match(ui, /line\("내고 남는 골드", left/);
+  // 종이 영수증(#200): 줄이 한 번만 찍히고, 흔들림 줄이기면 움직임 없음
+  const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  assert.match(ui, /uxui-prompt\/#200\)\n\s*\/\/ 톱니 밑단/);
+  assert.match(css, /\.tv2-paper > \* \{ animation: tv2-paper-print 140ms ease-out both;/);
+  assert.match(css, /html\.tv2-reduce-fx \.tv2-paper > \* \{ animation: none; \}/);
+  assert.doesNotMatch(css.slice(css.indexOf(".tv2-paper {"), css.indexOf("/* 오늘의 계산")), /infinite/);
   // 영수증에 적힌 합계 = 실제로 빠지는 돈
   const s = E.createCleanState({ dayPhase: "prep" });
   s.day = 10;
