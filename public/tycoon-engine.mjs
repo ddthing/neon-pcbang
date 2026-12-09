@@ -55,7 +55,7 @@ import {
 } from "./tycoon-floors.mjs";
 import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen, isRankZoneActive } from "./tycoon-rank-floor.mjs";
 import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup } from "./tycoon-esports.mjs";
-import { taxAddDay, taxRollover, taxSeasonName } from "./tycoon-tax.mjs";
+import { taxAddDay, taxRollover, taxSeasonName, taxSummary } from "./tycoon-tax.mjs";
 import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
 import { XMAS_FURNITURE, grantXmasDayGift } from "./tycoon-xmas.mjs";
 export {
@@ -1067,6 +1067,9 @@ function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y =
   }
   if (x !== null && y !== null && text) {
     addEvent(state, { kind: gold > 0 ? "gold" : "heart", icon, x, y, text, sound, ...(auto ? { auto: true } : {}), ...(fx ? { fx } : {}), ...(toast ? { toast } : {}) });
+  } else if (toast) {
+    // 위치 없는 알림만 있는 보상(세금 정산서·제야의 종·주간 미션 등): 예전엔 이벤트가 안 만들어져 알림이 뜨지 않았다 (12-09 수정)
+    addEvent(state, { kind: "toast", icon, toast, ...(sound ? { sound } : {}) });
   }
 }
 
@@ -3243,6 +3246,11 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
     award(state, { toast: f.paid + f.fee + f.penalty > 0 ? `세금 자동 신고 완료 · −${f.paid + f.fee + f.penalty}G${f.penalty ? " (가산세 포함)" : ""}` : "세금 자동 신고 완료 · 낼 세금 없음", icon: "stats" });
   }
   if (tax.billed) award(state, { toast: `${taxSeasonName(tax.billed)} 세금 정산서가 왔어요. 3일 안에 경영 탭에서 신고하세요`, icon: "stats" });
+  // 정산서 오기 전날 한 줄 예고 (12-09 사용자): 시즌마다 1번, 낼 세금이 있을 때만. 예상은 지금 잔고 기준(15% 한도 적용)
+  const taxNext = taxSummary(state);
+  if (taxNext.kind === "season" && taxNext.daysToBill === 1 && taxNext.estimate > 0) {
+    award(state, { toast: `내일 마감 때 세금 정산서가 와요 · 예상 약 ${taxNext.estimate}G`, icon: "stats" });
+  }
   // 크리스마스 시즌(실제 12/18~12/31): 영업 마감마다 한정 파츠·데코를 하나씩 (팔지 않음)
   const xmas = grantXmasDayGift(state);
   if (xmas) award(state, { toast: `크리스마스 선물 · ${xmas.name}${xmas.kind === "part" ? " (옷장)" : " (배치 탭)"}${xmas.left ? ` · 남은 선물 ${xmas.left}개` : " · 선물을 모두 받았어요"}`, icon: "party" });

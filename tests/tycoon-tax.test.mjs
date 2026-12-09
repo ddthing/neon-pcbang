@@ -109,6 +109,30 @@ test("tax: one filing takes at most 15% of the till, the rest is waived", () => 
   assert.equal(poor.gold, -300);
 });
 
+// 12-09 사용자: 정산서 오기 전날 마감 때 예상 세금 한 줄 (낼 세금이 있을 때만, 시즌마다 1번)
+test("tax: one-line heads-up at the close before the bill day", () => {
+  const toasts = (s) => (s.events || []).filter((e) => /세금 정산서가 와요/.test(e.text || e.toast || "")).length;
+  const s = fresh(50_000);
+  s.day = 6;
+  ensureTax(s);
+  Object.assign(s.tax.cur, { rev: 15_000, net: 6_000, days: 5 });
+  completeDay(s);
+  assert.equal(s.day, 7);
+  assert.equal(toasts(s), 1);
+  const quiet = fresh(50_000);
+  quiet.day = 5;
+  ensureTax(quiet);
+  Object.assign(quiet.tax.cur, { rev: 15_000, net: 6_000, days: 4 });
+  completeDay(quiet); // 이틀 전엔 조용
+  assert.equal(toasts(quiet), 0);
+  const none = fresh(50_000);
+  none.day = 6;
+  ensureTax(none);
+  Object.assign(none.tax.cur, { rev: 3_000, net: 1_000, days: 5 }); // 세율 0 구간
+  completeDay(none);
+  assert.equal(toasts(none), 0);
+});
+
 test("tax: loyal refund after 4 honest seasons, evasion resets it", () => {
   const s = fresh();
   let paid = 0;

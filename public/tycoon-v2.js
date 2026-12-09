@@ -1653,7 +1653,7 @@ function initTycoonV2() {
         if (m) tickerAdd(Number(m[1]));
         else if (ev.icon === "warn" && ev.text) spawnFloat(ev.x, ev.y, ev.text, "heart", "warn");
       } else if (ev.text) spawnFloat(ev.x, ev.y, ev.text, ev.kind, ev.icon);
-      if (ev.toast) spawnToast(ev.toast, "gold");
+      if (ev.toast) spawnToast(ev.toast, ev.kind === "toast" ? ev.icon || "gold" : "gold");
       if (ev.levelUp) showLevelUp(ev.levelUp);
       // 소리 + 반짝임(+ 큰 사건이면 화면 가장자리 빛)을 한 번에. 월드 좌표를 넘기면 렌더러가 그릴 때 변환한다
       const snd = soundOf(ev);
