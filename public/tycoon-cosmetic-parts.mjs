@@ -467,22 +467,21 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         break;
       }
       case "cp_seol_hanbok": {
-        // 22차 제미나이 (12-09 사용자 「저고리 옷깃 상하반전됨」): 짧은 노랑 저고리 몸판 + 우임 비대칭 깃 + 목선 동정 + 오른쪽 가슴 고름
-        // 짧은 노랑 설빔 저고리 몸판(가슴~윗배) + 밑단 분홍 마감선
-        b.add("outfitShell", "plush", C.butter, 0, bodyY + 0.07 * sb.sy, 0, 0.78 * sb.sx, 0.42 * sb.sy, 0.78 * sb.sz);
-        // (클로드 반영 검수: 밑단 띠가 몸판보다 넓어 훌라후프처럼 떠서 몸판 밑단에 맞춤 0.84 → 0.8·0.74)
-        b.add("ring", "plush", C.pink, 0, bodyY - 0.06 * sb.sy, 0, 0.8 * sb.sx, 0.74 * sb.sz, 0.32, 0, Math.PI / 2, 0);
-        // 목둘레 다홍 깃 띠 (턱 아래 bodyY + 0.24 이내 유지)
-        b.add("ring", "plush", C.pinkDeep, 0, bodyY + 0.2 * sb.sy, 0, 0.66 * sb.sx, 0.66 * sb.sz, 0.55, 0, Math.PI / 2, 0);
-        // 우임 비대칭 깃(목 가운데 → 캐릭터 오른쪽 +X 가슴 아래) + 위쪽 목선 하얀 동정
-        b.add("pill", "plush", C.pinkDeep, 0.065 * sb.sx, bodyY + 0.125 * sb.sy, fz * 1.04, 0.13, 0.32 * sb.sy, 0.09, 0.18, -0.34, 0.85);
-        b.add("pill", "plush", C.white, 0.02 * sb.sx, bodyY + 0.175 * sb.sy, fz * 1.06, 0.09, 0.22 * sb.sy, 0.08, 0.12, -0.34, 0.85);
-        // 오른쪽(+X) 가슴 고름 매듭 + 한쪽 고 + 아래로 늘어진 긴·짧은 가닥
-        b.add("ball", "plush", C.coral, 0.18 * sb.sx, bodyY + 0.03 * sb.sy, fz * 1.07, 0.13, 0.12, 0.1);
-        b.add("ring", "plush", C.coral, 0.25 * sb.sx, bodyY + 0.02 * sb.sy, fz * 0.98, 0.14, 0.11, 0.14, 0.55, -0.25, -0.2);
-        // (클로드 반영 검수: 긴 가닥이 옆에서 앞으로 비스듬히 튀어나와 몸에 붙임 fz × 1.15 → 1.05, 기울기 -0.22 → -0.05)
-        b.add("pill", "plush", C.coral, 0.16 * sb.sx, bodyY - 0.13 * sb.sy, fz * 1.05, 0.1, 0.32 * sb.sy, 0.08, 0.35, -0.05, 0.08);
-        b.add("pill", "plush", C.coral, 0.24 * sb.sx, bodyY - 0.09 * sb.sy, fz * 1.02, 0.09, 0.24 * sb.sy, 0.08, 0.5, -0.05, -0.18);
+        // 22차 제미나이 재설계 (12-09 사용자 「너 한복이 뭔지 모름?」): 다홍빛 치마(하체) + 짧은 연노랑 저고리(상체) 2단 구성
+        // 소매는 렌더러가 저고리 색으로 칠한다 (hasHanbokTop · HANBOK_SLEEVE)
+        // (클로드 반영 검수: 치마가 짧아 멜빵바지 밑단이 보여 아래로 늘림 0.56 → 0.66, 중심 -0.05 → -0.09)
+        b.add("outfitShell", "plush", "#EC7B66", 0, bodyY - 0.09 * sb.sy, 0, 0.8 * sb.sx, 0.66 * sb.sy, 0.8 * sb.sz);
+        b.add("outfitShell", "plush", "#F7E3A8", 0, bodyY + 0.12 * sb.sy, 0, 0.78 * sb.sx, 0.3 * sb.sy, 0.78 * sb.sz);
+        // 사진처럼 목에서 가슴 중앙으로 모이는 V자 다홍 깃 + 안쪽 하얀 동정 (rz 부호 교정: -s)
+        for (const s of [-1, 1]) {
+          b.add("pill", "plush", "#C45B62", s * 0.105 * sb.sx, bodyY + 0.14 * sb.sy, fz * 1.04, 0.11, 0.24 * sb.sy, 0.08, s * 0.24, -0.42, -s * 0.46);
+          b.add("pill", "plush", C.white, s * 0.068 * sb.sx, bodyY + 0.155 * sb.sy, fz * 1.07, 0.08, 0.21 * sb.sy, 0.08, s * 0.16, -0.42, -s * 0.46);
+        }
+        // V자 끝 살구빛 고름 매듭 + 한쪽 리본 고 + 치마 위로 길게 내려오는 가닥
+        // (클로드 반영 검수: 옆에서 보면 고름이 몸에서 떠 앞으로 튀어나와 몸판 쪽으로 붙임 fz × 1.2~1.26 → 1.08~1.12)
+        b.add("ball", "plush", "#F5B79E", 0.04 * sb.sx, bodyY + 0.045 * sb.sy, fz * 1.12, 0.11, 0.1, 0.09);
+        b.add("pill", "plush", "#F5B79E", -0.06 * sb.sx, bodyY + 0.065 * sb.sy, fz * 1.09, 0.1, 0.18 * sb.sx, 0.08, -0.15, -0.35, 1.15);
+        b.add("pill", "plush", "#F5B79E", 0.12 * sb.sx, bodyY - 0.1 * sb.sy, fz * 1.1, 0.1, 0.34 * sb.sy, 0.08, 0.3, -0.2, 0.42);
         break;
       }
       case "cp_cat_bell_collar": {
