@@ -587,7 +587,8 @@ test("late-game save serialization compacts below SAVE_SOFT_LIMIT and round-trip
 test("boot CSS bundle minimized, lazy arcade style loader ordered properly, and noise/renderer hot-path caches hold", () => {
   const html = read("app/cafe.html");
   const stylesheets = [...html.matchAll(/<link\s+rel="stylesheet"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(stylesheets, ["./tycoon-v2.css"]);
+  // 본문 글꼴 CSS 는 @import 대신 HTML 에서 나란히 받는다 (12-09 성능 점검)
+  assert.deepEqual(stylesheets, ["https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;display=swap", "./tycoon-v2.css"]);
   const preloads = html.match(/<link\s+rel="modulepreload"/g) || [];
   assert.ok(preloads.length >= 10, `expected >= 10 modulepreload hints, got ${preloads.length}`);
 

@@ -281,7 +281,7 @@ function hasCachedStaticSession(db: DB, tokenHash: string, now = Date.now()) {
   return true;
 }
 
-function invalidateGateCache(db: DB, tokenHash?: string) {
+export function invalidateGateCache(db: DB, tokenHash?: string) {
   accessModeCache.delete(db);
   if (tokenHash) staticSessionCache.get(db)?.delete(tokenHash);
   else staticSessionCache.delete(db);
@@ -1018,7 +1018,9 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
       }
     }
 
-    const mode = await accessMode(db);
+    // 게임 화면(/)·API 도 정적 파일처럼 15초 기억한 접속 모드를 쓴다 (요청마다 D1 1번 아낌, 12-09 성능 점검).
+    // 초대코드·관리자 경로는 매번 새로 읽는다.
+    const mode = (!isAuthRoute && getCachedAccessMode(db)) || await accessMode(db);
     // Public release does not require invitations for pages, assets, or APIs.
     // Administrator authentication and management endpoints remain protected.
     if (mode === "public" && !isAuthRoute) return null;

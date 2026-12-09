@@ -10632,7 +10632,16 @@ function initTycoonV2() {
   let lastHudSync = 0;
   let lastEventSync = 0;
   let lastSave = 0;
+  // 프레임 상한: 120Hz 화면에서도 60fps, 멈춘 동안(시트·알림·마감 정산 등)은 30fps.
+  // 꾸미기·조리처럼 손으로 다루는 중에는 60fps 그대로 (12-09 성능 점검: 멈춤 중에도 화면 주사율대로 다 그렸다)
+  let lastFrameAt = 0;
   function tick(now) {
+    const slow = isAutoPaused() && !decoration && !(cookSession && !cookSession.done);
+    if (now - lastFrameAt < (slow ? 1000 / 30 : 1000 / 60) - 2) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+    lastFrameAt = now;
     const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
     const paused = isAutoPaused();
