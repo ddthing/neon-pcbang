@@ -57,6 +57,7 @@ import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen, isR
 import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup } from "./tycoon-esports.mjs";
 import { taxAddDay, taxRollover, taxSeasonName } from "./tycoon-tax.mjs";
 import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
+import { XMAS_FURNITURE, grantXmasDayGift } from "./tycoon-xmas.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility,
@@ -258,6 +259,8 @@ export const FURNITURE_CATALOG = [
   // ── 단골 연재 스토리 선물 (tycoon-stories.mjs · 떠나는 결말에서 해금, 무료, 1개) ──
   ...STORY_FURNITURE,
   ...DEX_FURNITURE,
+  // ── 크리스마스 한정 데코 (tycoon-xmas.mjs · 12/18~12/31 영업 마감 선물로만 해금, 무료, 1개씩) ──
+  ...XMAS_FURNITURE,
   // ── 가게 등급 전용 세트 (3D 원본 tycoon-rank-art.mjs · 해당 등급에 오르면 판매) ──
   ...RANK_FURNITURE_ITEMS.map((it) => ({
     id: it.id, name: it.name, category: it.category, cost: it.suggestedCost, decor: it.decor, w: it.w, h: it.h,
@@ -3240,6 +3243,9 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
     award(state, { toast: f.paid + f.fee + f.penalty > 0 ? `세금 자동 신고 완료 · −${f.paid + f.fee + f.penalty}G${f.penalty ? " (가산세 포함)" : ""}` : "세금 자동 신고 완료 · 낼 세금 없음", icon: "stats" });
   }
   if (tax.billed) award(state, { toast: `${taxSeasonName(tax.billed)} 세금 정산서가 왔어요. 3일 안에 경영 탭에서 신고하세요`, icon: "stats" });
+  // 크리스마스 시즌(실제 12/18~12/31): 영업 마감마다 한정 파츠·데코를 하나씩 (팔지 않음)
+  const xmas = grantXmasDayGift(state);
+  if (xmas) award(state, { toast: `크리스마스 선물 · ${xmas.name}${xmas.kind === "part" ? " (옷장)" : " (배치 탭)"}${xmas.left ? ` · 남은 선물 ${xmas.left}개` : " · 선물을 모두 받았어요"}`, icon: "party" });
   state.quests = rollQuests(state.level, state.day, summary, questFeatures(state));
   // 주가 바뀌면 달성하고 못 받은 주간 미션 보상을 지급하고 새 주 미션을 뽑는다
   const weekly = weeklyRollover(state);
@@ -3254,7 +3260,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
-    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax, scenario,
+    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax, xmas, scenario,
   };
 }
 

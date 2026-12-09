@@ -34,6 +34,7 @@ import { iconSVG, hasIcon } from "./pixel-icons.mjs";
 import { eventEffects, calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
 import { storyPending, storyDef, specialRegular } from "./tycoon-stories.mjs";
 import { zodiacOf } from "./tycoon-newyear.mjs";
+import { XMAS_FURNITURE_HEIGHT } from "./tycoon-xmas.mjs";
 import { topGripe, SAT_GRIPES, gameDef } from "./tycoon-market.mjs";
 import { rivalInfo } from "./tycoon-rival.mjs";
 import { titleDef, ownerNameBesideTitle } from "./tycoon-achievements.mjs";
@@ -4490,6 +4491,7 @@ const FURNITURE_HEIGHT = {
   self_kiosk: 1.85, garland_set: 1.9, floor_lamp: 2.0,
   anniv_open100: 1.45, anniv_guests1000: 1.45, anniv_regular365: 1.45, anniv_national365: 1.45, dex_menu: 1.45, dex_title: 1.45,
   story_coco_plant: 1.35, story_jihoon_cab: 1.4, story_seoa_sign: 1.7,
+  ...XMAS_FURNITURE_HEIGHT,
   ...RANK_FURNITURE_HEIGHT,
 };
 

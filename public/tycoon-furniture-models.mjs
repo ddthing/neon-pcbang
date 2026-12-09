@@ -4387,4 +4387,184 @@ export const FURNITURE_MODELS = {
     b.add("cone", M, K.PALETTE.lavender, cx, 3.42, cz, 0.62, 0.24, 0.62);
     b.add("ball", M, "#E8BC5D", cx, 3.56, cz, 0.12, 0.12, 0.12);
   },
+
+  // ── 크리스마스 한정 데코 5종 (제미나이 12-09, 클로드 통합 · tycoon-xmas.mjs 가 영업 마감마다 하나씩 준다) ──
+  // 1. 크리스마스 트리 (2x2, 높이 ~2.4)
+  xmas_tree(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, w * 0.9, d * 0.9);
+    const pal = K.PALETTE;
+    // 나무 화분 받침 + 테두리 + 기둥
+    b.add("cyl", M, pal.woodDeep, cx, 0.18, cz, 0.68, 0.36, 0.68);
+    b.add("ring", M, pal.woodWarm, cx, 0.35, cz, 0.74, 0.74, 0.5, 0, Math.PI / 2, 0);
+    b.add("cyl", M, "#8C6348", cx, 0.48, cz, 0.26, 0.32, 0.26);
+    // 4단 상록수 원뿔 (아래일수록 차분한 진초록 → 위는 파스텔 초록)
+    b.add("cone", P, "#5F9978", cx, 0.78, cz, 1.56, 0.76, 1.56);
+    b.add("cone", P, "#6FAE88", cx, 1.18, cz, 1.28, 0.7, 1.28);
+    b.add("cone", P, "#7FC098", cx, 1.56, cz, 0.98, 0.62, 0.98);
+    b.add("cone", P, "#94CEAA", cx, 1.88, cz, 0.64, 0.5, 0.64);
+    // 꼭대기 큰 금별
+    b.add("star", G, pal.butter, cx, 2.24, cz, 0.34, 0.34, 0.14);
+    // 단별 파스텔 오너먼트 공 12개
+    const ornCols = ["#ED8E96", pal.butter, pal.sky, pal.lavender];
+    const tiers = [
+      { y: 0.62, r: 0.62, n: 5, a0: 0.3 },
+      { y: 1.04, r: 0.5, n: 4, a0: 0.7 },
+      { y: 1.44, r: 0.36, n: 3, a0: 0.2 },
+    ];
+    let oi = 0;
+    for (const t of tiers) {
+      for (let i = 0; i < t.n; i++) {
+        const a = t.a0 + (i / t.n) * Math.PI * 2;
+        b.add("ball", P, ornCols[oi % ornCols.length], cx + Math.cos(a) * t.r, t.y, cz + Math.sin(a) * t.r, 0.15, 0.15, 0.15);
+        oi++;
+      }
+    }
+    // 나선으로 감은 따뜻한 전구 8알
+    for (let i = 0; i < 8; i++) {
+      const f = i / 7;
+      const a = 0.6 + f * Math.PI * 3.1;
+      const r = 0.68 - f * 0.44;
+      const ly = 0.55 + f * 1.32;
+      b.add("ball", G, i % 2 === 0 ? pal.butter : pal.pink, cx + Math.cos(a) * r, ly, cz + Math.sin(a) * r, 0.09, 0.09, 0.09);
+    }
+    // 발치 선물상자 2개
+    K.boxAt(b, "#ED8E96", cx - 0.54, cz + 0.52, 0.36, 0.28, 0.32, 0, 0.2, null, M);
+    K.boxAt(b, pal.cream, cx - 0.54, cz + 0.52, 0.38, 0.29, 0.07, 0, 0.2, null, P);
+    K.boxAt(b, pal.cream, cx - 0.54, cz + 0.52, 0.07, 0.29, 0.34, 0, 0.2, null, P);
+    K.boxAt(b, pal.mint, cx + 0.52, cz + 0.48, 0.3, 0.24, 0.3, 0, -0.3, null, M);
+    K.boxAt(b, pal.butter, cx + 0.52, cz + 0.48, 0.32, 0.25, 0.06, 0, -0.3, null, P);
+    K.boxAt(b, pal.butter, cx + 0.52, cz + 0.48, 0.06, 0.25, 0.32, 0, -0.3, null, P);
+  },
+
+  // 2. 전구 아치 (2x1, 높이 ~2.05)
+  xmas_garland_arch(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    if (M === "std") K.softShadow(b, cx, cz, w * 0.9, d * 0.9);
+    const pal = K.PALETTE;
+    // 양쪽 나무 화분 받침 + 상록 잎 기둥
+    for (const s of [-1, 1]) {
+      const px = cx + s * 0.72;
+      K.boxAt(b, pal.woodDeep, px, cz, 0.38, 0.28, 0.38, 0, 0, null, M);
+      K.boxAt(b, pal.woodWarm, px, cz, 0.42, 0.06, 0.42, 0.28, 0, null, M);
+      b.add("pill", P, "#6FAE88", px, 0.86, cz, 0.34, 1.15, 0.34);
+      b.add("bush", P, "#5F9978", px, 0.52, cz + 0.04, 0.34, 0.3, 0.32);
+      b.add("bush", P, "#8FC99E", px, 0.88, cz + 0.04, 0.32, 0.3, 0.3);
+      b.add("bush", P, "#6FAE88", px, 1.24, cz + 0.04, 0.34, 0.3, 0.32);
+    }
+    // 상단 상록 아치 + 양쪽 잎 보강
+    b.add("arch", P, "#6FAE88", cx, 1.28, cz, 1.44, 1.32, 0.95);
+    for (const s of [-1, 1]) {
+      b.add("bush", P, "#8FC99E", cx + s * 0.56, 1.66, cz + 0.04, 0.34, 0.28, 0.32);
+    }
+    // 아치를 따라 반짝이는 파스텔 전구 9알
+    const bulbCols = [pal.butter, "#ED8E96", pal.mint];
+    for (let i = 0; i < 9; i++) {
+      const a = Math.PI * (0.12 + (i / 8) * 0.76);
+      b.add("ball", G, bulbCols[i % 3], cx + Math.cos(a) * 0.72, 1.28 + Math.sin(a) * 0.66, cz + 0.14, 0.1, 0.1, 0.1);
+    }
+    // 꼭대기 가운데 큰 코랄 리본
+    b.add("ball", P, "#E2706F", cx, 1.96, cz + 0.14, 0.16, 0.16, 0.14);
+    for (const s of [-1, 1]) {
+      b.add("earCat", P, "#ED8E96", cx + s * 0.16, 1.98, cz + 0.13, 0.24, 0.24, 0.12, 0, 0, -s * 1.35);
+      b.add("pill", P, "#E2706F", cx + s * 0.1, 1.78, cz + 0.13, 0.1, 0.24, 0.08, 0, 0, s * 0.35);
+    }
+  },
+
+  // 3. 리스 이젤 (1x1, 높이 ~1.5)
+  xmas_wreath_stand(b, cx, cz, w, d, M, P, K, season) {
+    if (M === "std") K.softShadow(b, cx, cz, w * 0.9, d * 0.9);
+    const pal = K.PALETTE;
+    // 삼각 나무 이젤 (앞다리 2 + 뒷다리 1 + 받침 선반 + 꼭대기 캡)
+    for (const s of [-1, 1]) {
+      b.add("pill", M, pal.woodDeep, cx + s * 0.22, 0.72, cz + 0.08, 0.1, 1.42, 0.1, 0, -0.1, s * 0.16);
+    }
+    b.add("pill", M, pal.woodDeep, cx, 0.66, cz - 0.18, 0.1, 1.32, 0.1, 0, 0.34, 0);
+    K.boxAt(b, pal.woodWarm, cx, cz + 0.12, 0.62, 0.07, 0.12, 0.58, 0, null, M);
+    b.add("ball", M, pal.woodWarm, cx, 1.45, cz + 0.01, 0.12, 0.12, 0.12);
+    // 앞(+Z)을 향한 풍성한 상록 리스 + 잎 10덩어리 + 열매 6알 + 솔방울 2개
+    b.add("ring", P, "#5F9978", cx, 1.0, cz + 0.12, 0.68, 0.68, 0.75);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      b.add("bush", P, i % 2 === 0 ? "#6FAE88" : "#8FC99E", cx + Math.cos(a) * 0.33, 1.0 + Math.sin(a) * 0.33, cz + 0.14, 0.21, 0.21, 0.18);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = 0.35 + (i / 6) * Math.PI * 2;
+      b.add("ball", P, "#E2706F", cx + Math.cos(a) * 0.33, 1.0 + Math.sin(a) * 0.33, cz + 0.22, 0.085, 0.085, 0.085);
+    }
+    for (const s of [-1, 1]) {
+      b.add("cone", M, "#8C6348", cx + s * 0.26, 0.84, cz + 0.2, 0.12, 0.16, 0.12, 0, 0.3, -s * 0.4);
+    }
+    // 리스 아래쪽 큰 코랄 리본 (매듭 + 고리 2 + 늘어진 끝 2)
+    b.add("ball", P, "#E2706F", cx, 0.66, cz + 0.22, 0.13, 0.12, 0.11);
+    for (const s of [-1, 1]) {
+      b.add("earCat", P, "#ED8E96", cx + s * 0.13, 0.67, cz + 0.21, 0.2, 0.2, 0.1, 0, 0, -s * 1.35);
+      b.add("pill", P, "#E2706F", cx + s * 0.08, 0.5, cz + 0.21, 0.09, 0.22, 0.08, 0, 0, s * 0.32);
+    }
+  },
+
+  // 4. 선물 더미 (1x1, 높이 ~0.84)
+  xmas_gift_pile(b, cx, cz, w, d, M, P, K, season) {
+    if (M === "std") K.softShadow(b, cx, cz, w * 0.9, d * 0.9);
+    const pal = K.PALETTE;
+    const addGift = (x, z, y0, bw, bh, bd, ry, boxCol, ribCol, hasBow) => {
+      K.boxAt(b, boxCol, x, z, bw, bh, bd, y0, ry, null, M);
+      K.boxAt(b, ribCol, x, z, bw + 0.02, bh + 0.015, 0.065, y0, ry, null, P);
+      K.boxAt(b, ribCol, x, z, 0.065, bh + 0.015, bd + 0.02, y0, ry, null, P);
+      if (hasBow) {
+        const ty = y0 + bh + 0.04;
+        b.add("ball", P, ribCol, x, ty, z, 0.09, 0.08, 0.09);
+        b.add("earCat", P, ribCol, x - 0.07, ty + 0.02, z, 0.13, 0.13, 0.08, ry, 0, 1.25);
+        b.add("earCat", P, ribCol, x + 0.07, ty + 0.02, z, 0.13, 0.13, 0.08, ry, 0, -1.25);
+      }
+    };
+    // 바닥 3상자 (코랄 대형 + 민트 중형 + 하늘 소형)
+    addGift(cx - 0.12, cz - 0.1, 0, 0.48, 0.34, 0.44, 0.15, "#ED8E96", pal.cream, false);
+    addGift(cx + 0.19, cz + 0.14, 0, 0.36, 0.28, 0.34, -0.28, pal.mint, pal.butter, true);
+    addGift(cx - 0.22, cz + 0.22, 0, 0.28, 0.22, 0.28, 0.35, pal.sky, "#ED8E96", true);
+    // 2단 버터 상자 (살짝 열린 뚜껑 + 크림 속지 뭉치)
+    addGift(cx - 0.1, cz - 0.08, 0.34, 0.34, 0.24, 0.32, -0.22, pal.butter, "#ED8E96", false);
+    b.add("box", M, "#E8BC5D", cx - 0.14, 0.62, cz - 0.14, 0.36, 0.06, 0.34, -0.22, -0.32, 0.12);
+    b.add("bush", P, pal.cream, cx - 0.08, 0.6, cz - 0.06, 0.22, 0.16, 0.22);
+    // 꼭대기 라벤더 상자
+    addGift(cx + 0.1, cz - 0.04, 0.58, 0.22, 0.18, 0.22, 0.4, pal.lavender, pal.cream, true);
+  },
+
+  // 5. 눈사람 장식 (1x1, 높이 ~1.32)
+  xmas_snowman(b, cx, cz, w, d, M, P, K, season) {
+    if (M === "std") K.softShadow(b, cx, cz, w * 0.9, d * 0.9);
+    const pal = K.PALETTE;
+    // 발치 눈 더미 (하얀 + 하늘빛 그림자 눈)
+    b.add("bush", P, pal.white, cx, 0.09, cz, 0.82, 0.2, 0.78);
+    b.add("bush", P, "#DCEEF8", cx - 0.22, 0.08, cz + 0.18, 0.36, 0.16, 0.34);
+    b.add("bush", P, "#DCEEF8", cx + 0.24, 0.08, cz - 0.12, 0.34, 0.15, 0.32);
+    // 2단 눈덩이 몸통·머리 + 자두색 단추 2개
+    b.add("ball", P, pal.white, cx, 0.38, cz, 0.62, 0.54, 0.62);
+    b.add("ball", P, pal.white, cx, 0.82, cz, 0.44, 0.4, 0.44);
+    b.add("ball", M, pal.plum, cx, 0.46, cz + 0.29, 0.08, 0.08, 0.07);
+    b.add("ball", M, pal.plum, cx, 0.32, cz + 0.3, 0.08, 0.08, 0.07);
+    // 코랄·민트 줄무늬 목도리 + 늘어진 끝
+    b.add("ring", P, "#E2706F", cx, 0.63, cz, 0.46, 0.46, 0.6, 0, Math.PI / 2, 0);
+    b.add("ring", P, pal.mint, cx, 0.635, cz, 0.48, 0.48, 0.2, 0, Math.PI / 2, 0);
+    b.add("pill", P, "#E2706F", cx + 0.14, 0.49, cz + 0.28, 0.12, 0.26, 0.09, 0.3, -0.2, 0.15);
+    // 당근 코 + 자두색 눈 2개 + 웃는 입 점 4개
+    b.add("cone", P, "#F09458", cx, 0.81, cz + 0.28, 0.09, 0.22, 0.09, 0, Math.PI / 2, 0);
+    for (const s of [-1, 1]) {
+      b.add("ball", M, pal.plum, cx + s * 0.09, 0.88, cz + 0.2, 0.06, 0.06, 0.05);
+    }
+    b.add("ball", M, pal.plum, cx - 0.09, 0.76, cz + 0.2, 0.045, 0.045, 0.04);
+    b.add("ball", M, pal.plum, cx - 0.035, 0.735, cz + 0.21, 0.045, 0.045, 0.04);
+    b.add("ball", M, pal.plum, cx + 0.035, 0.735, cz + 0.21, 0.045, 0.045, 0.04);
+    b.add("ball", M, pal.plum, cx + 0.09, 0.76, cz + 0.2, 0.045, 0.045, 0.04);
+    // 자두색 실크햇 + 코랄 띠 + 호랑가시 잎
+    b.add("disc", P, pal.plum, cx, 1.01, cz, 0.44, 0.05, 0.44, 0, 0, -0.08);
+    b.add("cyl", P, pal.plum, cx + 0.015, 1.17, cz, 0.28, 0.3, 0.28, 0, 0, -0.08);
+    b.add("cyl", P, "#E2706F", cx + 0.006, 1.06, cz, 0.295, 0.07, 0.295, 0, 0, -0.08);
+    b.add("earCat", P, "#6FAE88", cx + 0.14, 1.08, cz + 0.12, 0.1, 0.12, 0.06, 0.3, 0, -0.8);
+    // 위로 뻗은 양옆 나뭇가지 팔
+    for (const s of [-1, 1]) {
+      b.add("pill", M, "#8C6348", cx + s * 0.33, 0.56, cz, 0.07, 0.38, 0.07, 0, 0, -s * 0.95);
+      b.add("pill", M, "#8C6348", cx + s * 0.39, 0.68, cz, 0.05, 0.14, 0.05, 0, 0, -s * 0.35);
+    }
+  },
 };
