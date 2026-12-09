@@ -9828,7 +9828,7 @@ function initTycoonV2() {
     if (openingDue(state) > 0) { showOpeningReceipt(); return; }
     beginBusinessDay();
   });
-  /** 영업 시작 전 영수증: 지금 골드 − 임대료 − 전기세 − 유지비 − 일급 − 대출 상환 = 남는 골드. 적힌 만큼만 빠진다 */
+  /** 영업 시작 전 종이 영수증: 임대료·전기세·유지비·일급·대출 상환 → 합계 → 지금 골드 → 내고 남는 골드. 적힌 만큼만 빠진다 */
   function showOpeningReceipt() {
     if (noticeOpen || state.dayPhase !== "prep" || state.closure) return;
     const c = openingCosts(state);
@@ -9837,20 +9837,28 @@ function initTycoonV2() {
       { label: "취소" },
       { label: `영업 시작 −${fmtG(c.total)}`, cls: "is-mint", onClick: beginBusinessDay },
     ]);
-    const calc = mk("div", "tv2-calc tv2-open-receipt");
-    const row = (sign, label, amount, cls = "") => {
-      const r = mk("div", `tv2-calc-row ${cls}`);
-      r.append(mk("i", null, sign), mk("span", null, label), mk("b", null, fmtG(amount)));
-      calc.append(r);
+    // 종이 영수증 (Lucian UX/UI Prompt #200 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#200)
+    // 톱니 밑단·점선·그림자는 #200 그대로, 글꼴·색은 STYLE_GUIDE. 창이 뜰 때 줄이 위에서부터 한 번 찍힌다 (흔들림 줄이기면 바로 다 보임)
+    const season = SEASONS[state.seasonIndex % SEASONS.length];
+    const paper = mk("div", "tv2-paper tv2-open-receipt");
+    let printed = 0;
+    const put = (node) => { node.style.setProperty("--i", String(printed++)); paper.append(node); return node; };
+    const line = (label, amount, cls = "") => {
+      const r = mk("div", `tv2-paper-line ${cls}`);
+      r.append(mk("span", null, label), mk("b", null, fmtG(amount)));
+      return put(r);
     };
-    row("", "지금 골드", state.gold);
-    row("−", c.rent > 0 || c.fixed.grace.rent > 0 ? EXPENSE_LABELS.rent : `${EXPENSE_LABELS.rent} (개업 첫 3일 면제)`, c.rent);
-    row("−", EXPENSE_LABELS.power, c.power);
-    row("−", EXPENSE_LABELS.maint, c.maint);
-    if (c.wage > 0) row("−", EXPENSE_LABELS.wage, c.wage);
-    if (c.loan > 0) row("−", EXPENSE_LABELS.loan, c.loan);
-    row("=", "남는 골드", left, "is-total" + (left < 0 ? " is-loss" : ""));
-    document.getElementById("tv2-notice-body")?.replaceChildren(calc);
+    put(mk("h3", "tv2-paper-shop", state.shopName));
+    put(mk("p", "tv2-paper-meta", `${season.name} ${state.day}일 · 오늘 운영비`));
+    line(c.rent > 0 || c.fixed.grace.rent > 0 ? EXPENSE_LABELS.rent : `${EXPENSE_LABELS.rent} (개업 첫 3일 면제)`, c.rent);
+    line(EXPENSE_LABELS.power, c.power);
+    line(EXPENSE_LABELS.maint, c.maint);
+    if (c.wage > 0) line(EXPENSE_LABELS.wage, c.wage);
+    if (c.loan > 0) line(EXPENSE_LABELS.loan, c.loan);
+    line("합계", c.total, "is-total");
+    line("지금 골드", state.gold, "is-sub");
+    line("내고 남는 골드", left, left < 0 ? "is-loss" : "");
+    document.getElementById("tv2-notice-body")?.replaceChildren(paper);
     document.getElementById("tv2-notice-actions")?.lastElementChild?.focus();
   }
   function beginBusinessDay() {
