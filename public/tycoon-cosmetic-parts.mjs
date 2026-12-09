@@ -841,8 +841,8 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
       }
 
       case "cp_xmas_antler_band": {
-        // 코랄 머리띠 + 동물 귀 바깥(x ±0.48)으로 뻗은 3갈래 사슴뿔 + 밑동 금방울
-        b.add("band", "plush", "#E2706F", 0, y(1.16), 0.04, 1.22, 1.12, 1.06);
+        // 코랄 머리띠(정수리에 붙게 낮춤 12-09: 높이 1.12 → 0.8, 위로 떠 있던 것) + 동물 귀 바깥(x ±0.48)으로 뻗은 3갈래 사슴뿔 + 밑동 금방울
+        b.add("band", "plush", "#E2706F", 0, y(1.16), 0.04, 1.24, 0.8, 1.06);
         for (const s of [-1, 1]) {
           b.add("pill", "plush", C.cocoa, s * 0.48, y(1.68), 0.04, 0.12, 0.48, 0.12, 0, 0, -s * 0.38);
           b.add("pill", "plush", C.woodDeep, s * 0.46, y(1.86), 0.06, 0.09, 0.24, 0.09, 0, 0.15, s * 0.35);
