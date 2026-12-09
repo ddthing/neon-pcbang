@@ -2,6 +2,8 @@
 // ① 가운데 정렬 요소(.center 글줄, .circle, .url, img[가운데])의 중심이 540에서 3px 넘게 어긋나면 알림
 // ② 왼쪽·오른쪽 끝이 바깥 여백(64)에 닿는 요소가 64/1016에서 어긋나면 알림 (40~90px 범위만 검사)
 // ③ 글자 줄끼리 겹치거나, 글자가 그림 위에 겹치면 알림
+// ④ 모든 장에 머리글(.brand 길모퉁이 PC방, .pg 기간)이 있는지
+// ⑤ 내용이 위로 몰려 아래가 200px 넘게 비었는지
 const { chromium } = require('playwright'); const path = require('path');
 (async () => { const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1350 } });
   await p.goto('file://' + path.resolve(process.argv[2] || 'index.html'), { waitUntil: 'networkidle' }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
@@ -28,6 +30,12 @@ const { chromium } = require('playwright'); const path = require('path');
     for (let i = 0; i < textLines.length; i++) for (let j = i + 1; j < textLines.length; j++) if (textLines[i].el !== textLines[j].el && !textLines[i].el.contains(textLines[j].el) && !textLines[j].el.contains(textLines[i].el) && hit(textLines[i], textLines[j])) out.push(`글자 겹침: "${textLines[i].txt}" / "${textLines[j].txt}"`);
     for (const im of card.querySelectorAll('img')) { if (im.closest('.circle') || im.closest('.badge')) continue; const r = rel(im.getBoundingClientRect());
       for (const t of textLines) if (hit(r, t) && !im.parentElement.contains(t.el)) out.push(`그림이 글자 덮음: ${im.getAttribute('src').split('/').pop()} / "${t.txt}"`); }
+    // ④ 머리글(길모퉁이 PC방·기간)이 모든 장에 있는지
+    if (!card.querySelector('.brand')) out.push('머리글 없음: .brand(길모퉁이 PC방)');
+    if (!card.querySelector('.pg')) out.push('머리글 없음: .pg(기간)');
+    // ⑤ 내용이 위로 몰려 아래가 비었는지 (글자·그림의 가장 아래 끝이 카드 바닥에서 200px 넘게 떨어지면)
+    const bottoms = [...textLines.map(t => t.b), ...[...card.querySelectorAll('img')].map(im => rel(im.getBoundingClientRect()).b)];
+    const low = Math.max(...bottoms); if (1350 - low > 200) out.push(`아래가 ${Math.round(1350 - low)}px 비어 있음 (내용이 위로 몰림)`);
     return `${ci + 1}장: ` + (out.length ? '\n  ' + [...new Set(out)].join('\n  ') : '이상 없음');
   }));
   console.log(rep.join('\n')); await b.close(); })();
