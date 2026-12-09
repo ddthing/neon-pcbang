@@ -1,5 +1,5 @@
 // 정렬 검수: node docs/cardnews/audit.cjs <카드 HTML>  (PNG 뽑기 전에 돌려서 모든 장이 "이상 없음"이어야 한다)
-// ① 가운데 정렬 요소(.center 글줄, .circle, .url, img[가운데])의 중심이 540에서 3px 넘게 어긋나면 알림
+// ① 가운데 정렬: .center 안의 글줄과, 가운데 두기로 한 덩어리(.cx 클래스)의 중심이 540에서 3px 넘게 어긋나면 알림
 // ② 왼쪽·오른쪽 끝이 바깥 여백(64)에 닿는 요소가 64/1016에서 어긋나면 알림 (40~90px 범위만 검사)
 // ③ 글자 줄끼리 겹치거나, 글자가 그림 위에 겹치면 알림
 // ④ 모든 장에 머리글(.brand 길모퉁이 PC방, .pg 기간)이 있는지
@@ -20,7 +20,7 @@ const { chromium } = require('playwright'); const path = require('path');
       for (const e of box.querySelectorAll('.badge, .pts span')) items.push({ ...rel(e.getBoundingClientRect()), txt: e.textContent.trim().slice(0, 14) });
       const lines = []; for (const it of items) { const L = lines.find(x => Math.abs(x.t - it.t) < 30 || (it.t < x.b && it.b > x.t)); if (L) { L.l = Math.min(L.l, it.l); L.r = Math.max(L.r, it.r); L.t = Math.min(L.t, it.t); L.b = Math.max(L.b, it.b); L.txt += ' ' + it.txt; } else lines.push({ ...it }); }
       for (const L of lines) { const c = (L.l + L.r) / 2; if (Math.abs(c - 540) > 3) out.push(`가운데 어긋남 ${(c - 540).toFixed(1)}px: "${L.txt.slice(0, 30)}"`); } }
-    for (const e of card.querySelectorAll('.gift, .cake, .bowl, .url, .vs, .pts, img[data-c]')) { const r = rel(e.getBoundingClientRect()); const c = (r.l + r.r) / 2; if (Math.abs(c - 540) > 3) out.push(`가운데 어긋남 ${(c - 540).toFixed(1)}px: .${e.className || e.tagName}`); }
+    for (const e of card.querySelectorAll('.cx')) { const r = rel(e.getBoundingClientRect()); const c = (r.l + r.r) / 2; if (Math.abs(c - 540) > 3) out.push(`가운데 어긋남 ${(c - 540).toFixed(1)}px: .${e.className || e.tagName}`); }
     // ② 바깥 여백
     for (const e of card.querySelectorAll('.brand, .pg, h1, .path, .stages, .tree, .item')) { const r = rel(e.getBoundingClientRect());
       if (r.l > 40 && r.l < 90 && Math.abs(r.l - 64) > 1) out.push(`왼쪽 여백 ${r.l.toFixed(0)}px (64여야): .${e.className}`);
