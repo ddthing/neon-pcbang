@@ -88,11 +88,11 @@ export const TITLE_LADDER = [
   // 축 11 세금 (12-09 사용자 채택, 수치는 시뮬 기준: 보통 손놀림 50~57일·느슨하게 71일째)
   { id: "성실 납세자", line: "pattern", tier: "rare", goal: 6, desc: "세금 붙은 시즌을 탈세 없이 직접 신고 6번 (줄여 적으면 처음부터)", value: (s) => s.tax?.honest || 0 },
   { id: "진상 킬러", line: "pattern", tier: "legendary", hidden: true, goal: 30, desc: "진상 손님 30번 해결하기", value: (s) => st(s, "rudeSolved") },
-  // 시즌·기념 (시즌 칭호는 grantSeasonAwards, 베타 졸업생은 정식 전환 때 서버가 알려 주면 grantBetaGraduate)
+  // 시즌·기념 (시즌 칭호는 grantSeasonAwards, 개업 공신은 정식 전환 때 서버가 알려 주면 grantBetaGraduate)
   { id: "시즌 입상자", line: "season", tier: "rare", goal: 1, desc: "시즌 랭킹 상위 10% 안에 들기", value: (s) => Object.keys(s.meta?.seasonTop || {}).length },
   { id: "시즌 챔피언", line: "season", tier: "legendary", goal: 1, desc: "시즌 랭킹 1위 하기",
     value: (s) => Object.values(s.meta?.seasonAwards || {}).filter((r) => Number(r) === 1).length },
-  { id: "베타 졸업생", line: "season", tier: "normal", goal: 1, desc: "정식 오픈 때 베타 참여 사장님 모두에게", value: (s) => (s.meta?.betaGraduate === true ? 1 : 0) },
+  { id: "개업 공신", line: "season", tier: "normal", goal: 1, desc: "정식 오픈 때 베타 참여 사장님 모두에게", value: (s) => (s.meta?.betaGraduate === true ? 1 : 0) },
 ];
 // 숨은 전설 2종(무대출의 왕·진상 킬러)만 조건을 「???」로 가린다 (12-09 사용자 확정: 나머지는 전부 조건·지급 문구 표시)
 export const HIDDEN_TITLE_DESC = "???";
@@ -201,7 +201,7 @@ export const EARLY_TESTER_TITLE = "얼리 테스터";
  * 베타(초대 코드) 기간에 들어온 사장님 표시. 서버가 확인해 줄 때만 부른다.
  * 처음 받으면 true. 기본 칭호를 달고 있었으면 얼리 테스터로 바꿔 단다.
  */
-/** 정식 전환 뒤 서버가 베타 참여자라고 확인해 준 매장에 「베타 졸업생」을 준다. 처음 받으면 true */
+/** 정식 전환 뒤 서버가 베타 참여자라고 확인해 준 매장에 「개업 공신」을 준다. 처음 받으면 true */
 export function grantBetaGraduate(state) {
   if (!state) return false;
   const meta = ensureMeta(state);

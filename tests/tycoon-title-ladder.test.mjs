@@ -35,7 +35,7 @@ test("칭호 사다리: 26종 목표 수치가 확정안과 같다", () => {
     "옆집 울리기": 1, "상권 깡패": 10, "상권 제패자": 30,
     "무사고 사장": 7, "존버 사장": 1, "불사조": 1,
     "야행성 사장": 10, "밤샘 장인": 50, "정전 극복자": 5, "무대출의 왕": 1, "성실 납세자": 6, "진상 킬러": 30,
-    "시즌 입상자": 1, "시즌 챔피언": 1, "베타 졸업생": 1,
+    "시즌 입상자": 1, "시즌 챔피언": 1, "개업 공신": 1,
   });
 });
 
@@ -137,20 +137,20 @@ test("칭호 사다리: 시즌 입상자는 상위 10%, 챔피언은 1위", () =
   assert.ok(s.meta.unlocks.titles.includes("시즌 챔피언"));
 });
 
-test("칭호 사다리: 베타 졸업생은 정식 전환 때 얼리 테스터에게만 (조건형 아님)", () => {
+test("칭호 사다리: 개업 공신은 정식 전환 때 얼리 테스터에게만 (조건형 아님)", () => {
   const s = createCleanState();
   ensureMeta(s);
   s.meta.stats.days = 400;
   evaluateTitleLadder(s, { quiet: true });
-  assert.ok(!s.meta.unlocks.titles.includes("베타 졸업생"));
+  assert.ok(!s.meta.unlocks.titles.includes("개업 공신"));
   assert.equal(grantBetaGraduate(s), false, "베타 참여자가 아니면 못 받는다");
   s.meta.earlyTester = true;
   evaluateTitleLadder(s, { quiet: true });
-  assert.ok(!s.meta.unlocks.titles.includes("베타 졸업생"), "오래 했다고 받지 않는다");
+  assert.ok(!s.meta.unlocks.titles.includes("개업 공신"), "오래 했다고 받지 않는다");
   assert.equal(grantBetaGraduate(s), true);
-  assert.ok(s.meta.unlocks.titles.includes("베타 졸업생"));
+  assert.ok(s.meta.unlocks.titles.includes("개업 공신"));
   const back = migrateSave(JSON.parse(serializeSave(s))).state;
-  assert.ok(back.meta.betaGraduate === true && back.meta.unlocks.titles.includes("베타 졸업생"));
+  assert.ok(back.meta.betaGraduate === true && back.meta.unlocks.titles.includes("개업 공신"));
 });
 
 // 12-09 사용자 지적: 칭호 목록에 조건이 있는 것과 없는 것이 섞여 있었다
