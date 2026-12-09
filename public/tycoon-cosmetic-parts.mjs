@@ -613,15 +613,17 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         break;
       }
       case "cp_xmas_snowman_suit": {
-        // 하얀 눈덩이 몸통 + 세로 자두색 단추 3개 + 코랄·민트 줄무늬 목도리
-        b.add("outfitShell", "plush", C.white, 0, bodyY, 0, 0.78 * sb.sx, 0.6 * sb.sy, 0.78 * sb.sz);
-        b.add("ball", "plush", C.plum, 0, bodyY + 0.08 * sb.sy, fz * 1.03, 0.11, 0.11, 0.09);
-        b.add("ball", "plush", C.plum, 0, bodyY - 0.03 * sb.sy, fz * 1.1, 0.11, 0.11, 0.09);
-        b.add("ball", "plush", C.plum, 0, bodyY - 0.14 * sb.sy, fz * 1.16, 0.11, 0.11, 0.09);
-        b.add("ring", "plush", "#E2706F", 0, bodyY + 0.2 * sb.sy, 0, 0.68 * sb.sx, 0.68 * sb.sz, 0.72, 0, Math.PI / 2, 0);
-        b.add("ring", "plush", C.mint, 0, bodyY + 0.205 * sb.sy, 0, 0.7 * sb.sx, 0.7 * sb.sz, 0.24, 0, Math.PI / 2, 0);
-        b.add("pill", "plush", "#E2706F", 0.17 * sb.sx, bodyY + 0.02 * sb.sy, fz * 1.07, 0.18, 0.36 * sb.sy, 0.11, 0.3, -0.24, 0.12);
-        b.add("ball", "plush", C.mint, 0.19 * sb.sx, bodyY - 0.11 * sb.sy, fz * 1.13, 0.16, 0.09, 0.1, 0.3, -0.24, 0.12);
+        // 발끝(y 0.09 아래)을 남기고 몸 전체를 동그랗게 감싸는 큰 눈덩이 공
+        b.add("ball", "plush", C.white, 0, bodyY + 0.06 * sb.sy, 0, 0.9 * sb.sx, 0.78 * sb.sy, 0.9 * sb.sz);
+        // 공 곡면을 따라 세로로 붙은 큰 자두색 단추 3개
+        b.add("ball", "plush", C.plum, 0, bodyY + 0.14 * sb.sy, 0.44 * sb.sz, 0.13, 0.13, 0.1);
+        b.add("ball", "plush", C.plum, 0, bodyY + 0.01 * sb.sy, 0.446 * sb.sz, 0.13, 0.13, 0.1);
+        b.add("ball", "plush", C.plum, 0, bodyY - 0.12 * sb.sy, 0.4 * sb.sz, 0.13, 0.13, 0.1);
+        // 커진 눈덩이 목선에 맞춘 코랄·민트 줄무늬 목도리 + 공 옆면을 따라 늘어진 끝자락
+        b.add("ring", "plush", "#E2706F", 0, bodyY + 0.22 * sb.sy, 0, 0.84 * sb.sx, 0.84 * sb.sz, 0.78, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", C.mint, 0, bodyY + 0.225 * sb.sy, 0, 0.86 * sb.sx, 0.86 * sb.sz, 0.26, 0, Math.PI / 2, 0);
+        b.add("pill", "plush", "#E2706F", 0.21 * sb.sx, bodyY + 0.05 * sb.sy, 0.41 * sb.sz, 0.18, 0.36 * sb.sy, 0.11, 0.48, -0.05, 0.12);
+        b.add("ball", "plush", C.mint, 0.23 * sb.sx, bodyY - 0.09 * sb.sy, 0.38 * sb.sz, 0.16, 0.09, 0.1, 0.48, 0.15, 0.12);
         break;
       }
 
@@ -808,24 +810,32 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
         break;
       }
       case "cp_xmas_snowman_hat": {
-        // 정수리를 덮는 하얀 눈 덮개 + 귀 사이에 얹은 큰 자두색 실크햇(높이 0.44)
-        b.add("dome", "plush", C.white, 0, y(1.36), 0.02, 0.96, 0.22, 0.82);
-        b.add("disc", "plush", C.plum, 0, y(1.57), 0.06, 0.58, 0.08, 0.58, 0, 0.06, 0);
-        b.add("cyl", "plush", C.plum, 0, y(1.79), 0.08, 0.38, 0.44, 0.38, 0, 0.06, 0);
-        b.add("cyl", "plush", "#E2706F", 0, y(1.64), 0.07, 0.4, 0.1, 0.4, 0, 0.06, 0);
+        // 정수리 위로 몽글몽글 솟은 눈 더미 (공 4개 겹침, 최고점 y 1.70 · 폭 ±0.40)
+        b.add("ball", "plush", C.white, 0, y(1.53), 0.03, 0.56, 0.34, 0.5);
+        b.add("ball", "plush", C.white, -0.22, y(1.49), 0.06, 0.36, 0.28, 0.36);
+        b.add("ball", "plush", C.white, 0.22, y(1.49), 0.06, 0.36, 0.28, 0.36);
+        b.add("ball", "plush", C.cream, 0, y(1.47), 0.22, 0.42, 0.24, 0.3);
+        // 눈 더미 위에 밀착한 자두색 실크햇(높이 0.44) + 코랄 띠
+        b.add("disc", "plush", C.plum, 0, y(1.69), 0.05, 0.58, 0.08, 0.58, 0, 0.06, 0);
+        b.add("cyl", "plush", C.plum, 0, y(1.91), 0.07, 0.38, 0.44, 0.38, 0, 0.06, 0);
+        b.add("cyl", "plush", "#E2706F", 0, y(1.76), 0.06, 0.4, 0.1, 0.4, 0, 0.06, 0);
         // 띠 옆 호랑가시 잎 2장 + 코랄 열매 2알
-        b.add("earCat", "plush", "#6FAE88", 0.18, y(1.66), 0.26, 0.14, 0.18, 0.08, 0.3, 0, -0.75);
-        b.add("earCat", "plush", "#6FAE88", 0.16, y(1.62), 0.27, 0.14, 0.16, 0.08, 0.3, 0, -1.45);
-        b.add("ball", "plush", "#E2706F", 0.14, y(1.65), 0.29, 0.09, 0.09, 0.09);
-        b.add("ball", "plush", "#E2706F", 0.21, y(1.63), 0.28, 0.09, 0.09, 0.09);
+        b.add("earCat", "plush", "#6FAE88", 0.18, y(1.78), 0.25, 0.14, 0.18, 0.08, 0.3, 0, -0.75);
+        b.add("earCat", "plush", "#6FAE88", 0.16, y(1.74), 0.26, 0.14, 0.16, 0.08, 0.3, 0, -1.45);
+        b.add("ball", "plush", "#E2706F", 0.14, y(1.77), 0.28, 0.09, 0.09, 0.09);
+        b.add("ball", "plush", "#E2706F", 0.21, y(1.75), 0.27, 0.09, 0.09, 0.09);
         break;
       }
 
       case "cp_xmas_carrot_nose": {
-        // 얼굴 면에 꽂혀 앞으로 쭉 뻗은 당근 코 + 뿌리 쪽 짧은 초록 꼭지
-        b.add("cone", "plush", C.carrot, 0, y(0.98), faceZ + 0.13, 0.15, 0.32, 0.15, 0, Math.PI / 2, 0);
+        // 얼굴 면 안쪽으로 0.04 꽂혀 앞으로 길게 뻗은 큰 당근 코(길이 0.60, 굵기 0.28)
+        b.add("cone", "plush", C.carrot, 0, y(0.97), faceZ + 0.26, 0.28, 0.6, 0.28, 0, Math.PI / 2 + 0.08, 0);
+        // 당근 결 짙은 주황 띠 2개
+        b.add("ring", "plush", "#D9773E", 0, y(0.97), faceZ + 0.14, 0.2, 0.2, 0.22, 0, 0.08, 0);
+        b.add("ring", "plush", "#D9773E", 0, y(0.955), faceZ + 0.32, 0.12, 0.12, 0.18, 0, 0.08, 0);
+        // 키운 초록 잎 꼭지 2장 (눈을 가리지 않게 옆으로 눕힘)
         for (const s of [-1, 1]) {
-          b.add("earCat", "plush", C.carrotLeaf, s * 0.04, y(1.04), faceZ + 0.01, 0.09, 0.12, 0.08, 0, 0.2, -s * 0.45);
+          b.add("earCat", "plush", C.carrotLeaf, s * 0.07, y(1.04), faceZ + 0.01, 0.16, 0.18, 0.09, 0, 0.15, -s * 0.65);
         }
         break;
       }
