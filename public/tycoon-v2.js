@@ -1952,6 +1952,17 @@ function initTycoonV2() {
     return wrap;
   }
 
+  /** 정산 때 아직 빠질 비용(임대료·급여·전기·정비·이자 등). 계산이 무거워 0.8초마다만 다시 잰다 */
+  let settleDueCache = { at: 0, gold: NaN, day: -1, phase: "", due: 0 };
+  function settleDue() {
+    const t = performance.now();
+    const c = settleDueCache;
+    if (c.day === state.day && c.phase === state.dayPhase && c.gold === state.gold && t - c.at < 800) return c.due;
+    let due = 0;
+    try { if (!state.closure) due = Math.max(0, Math.round(computeDaySummary(state).remainingExpenses || 0)); } catch {}
+    settleDueCache = { at: t, gold: state.gold, day: state.day, phase: state.dayPhase, due };
+    return due;
+  }
   let previousRating = null;
   function renderHud() {
     flushPendingLevelUp();
@@ -1968,9 +1979,17 @@ function initTycoonV2() {
     const goldPill = document.getElementById("tv2-gold-pill");
     if (goldPill) {
       goldPill.classList.toggle("is-debt", state.gold < 0);
+      // 12-09 사용자 「순이익인데 정산하면 마이너스」: 화면 잔고엔 정산 때 빠질 임대료·급여가 아직 들어 있다.
+      // 골드 밑 얇은 막대로 그 몫(오른쪽 옅은 칸)만 보여 주고, 쓸 수 있는 돈이 모자라면 숫자 색만 바꾼다 (문구·창 없음)
+      const due = settleDue();
+      const spendable = Math.round(state.gold - due);
+      const reserve = state.gold > 0 && due > 0 ? Math.min(1, due / state.gold) : 0;
+      goldPill.style.setProperty("--reserve", reserve.toFixed(3));
+      goldPill.classList.toggle("has-reserve", reserve > 0);
+      goldPill.classList.toggle("is-short", state.gold >= 0 && due > 0 && spendable < 0);
       goldPill.title = state.gold < 0
         ? (state.relaxed ? "적자 상태 · 느긋 모드라 폐업은 없어요" : `적자 상태 · 정산 후 ${fmtG(BALANCE.debtLimit)} 이하면 폐업`)
-        : "보유 골드";
+        : due > 0 ? `보유 골드 · 정산 때 나갈 돈 약 ${fmtG(due)} · ${spendable < 0 ? `${fmtG(-spendable)} 모자라요` : `쓸 수 있는 돈 ${fmtG(spendable)}`}` : "보유 골드";
     }
     document.getElementById("tv2-hearts").textContent = String(state.hearts);
     const factors = reputationFactors(state);

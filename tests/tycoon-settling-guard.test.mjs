@@ -56,3 +56,14 @@ test("settling UI: sheet banner, toast on closing the ledger, map/build buy path
   assert.match(v2, /function confirmZoneBuy\(zoneId, x, y, run\) \{\n    if \(blockedBySettling\(\)\) return false;/);
   assert.match(v2, /function tryExpandSeats\(zoneId, wx = null, wy = null\) \{\n    if \(blockedBySettling\(\)\) return false;/);
 });
+
+test("gold pill shows the settlement reserve as a thin bar, no popups (12-09 「순이익인데 마이너스」)", () => {
+  const v2 = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  assert.match(v2, /function settleDue\(\)/);
+  assert.match(v2, /computeDaySummary\(state\)\.remainingExpenses/);
+  assert.match(v2, /goldPill\.style\.setProperty\("--reserve"/);
+  assert.match(v2, /classList\.toggle\("is-short"/);
+  assert.match(css, /\.tv2-pill-gold\.has-reserve::after/);
+  assert.doesNotMatch(css.slice(css.indexOf(".tv2-pill-gold.has-reserve")), /^[^}]*animation/);
+});
