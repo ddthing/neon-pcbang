@@ -1,0 +1,267 @@
+{
+ "groups": [
+  {
+   "before": "ed4da52^",
+   "after": "origin/main",
+   "list": [
+    {
+     "key": "outfit_0",
+     "code": "10000001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_1",
+     "code": "20110001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_2",
+     "code": "30220001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_3",
+     "code": "70330001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_4",
+     "code": "90440001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_5",
+     "code": "01550001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_6",
+     "code": "40060001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_7",
+     "code": "60170001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_8",
+     "code": "80280001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_9",
+     "code": "a0390001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_10",
+     "code": "504a0001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_11",
+     "code": "105b0001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_12",
+     "code": "200c0001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_13",
+     "code": "301d0001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_14",
+     "code": "702e0001",
+     "framing": "body"
+    },
+    {
+     "key": "outfit_15",
+     "code": "903f0001",
+     "framing": "body"
+    }
+   ]
+  },
+  {
+   "before": "ab985e6^",
+   "after": "origin/main",
+   "list": [
+    {
+     "key": "hat_1",
+     "code": "70001001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_2",
+     "code": "90102001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_3",
+     "code": "00203001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_4",
+     "code": "40304001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_5",
+     "code": "60405001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_6",
+     "code": "80506001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_7",
+     "code": "a0007001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_8",
+     "code": "50108001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_9",
+     "code": "10209001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_10",
+     "code": "2030a001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_11",
+     "code": "3040b001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_12",
+     "code": "7050c001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_13",
+     "code": "9000d001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_14",
+     "code": "0010e001",
+     "framing": "bust"
+    },
+    {
+     "key": "hat_15",
+     "code": "4020f001",
+     "framing": "bust"
+    }
+   ]
+  },
+  {
+   "before": "2995222^",
+   "after": "origin/main",
+   "list": [
+    {
+     "key": "acc_1",
+     "code": "00000101",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_2",
+     "code": "40130201",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_3",
+     "code": "60260301",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_4",
+     "code": "80390401",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_5",
+     "code": "a04c0501",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_6",
+     "code": "505f0601",
+     "framing": "full",
+     "dir": "left"
+    },
+    {
+     "key": "acc_7",
+     "code": "10020701",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_8",
+     "code": "20150801",
+     "framing": "full",
+     "dir": "left"
+    },
+    {
+     "key": "acc_9",
+     "code": "30280901",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_10",
+     "code": "703b0a01",
+     "framing": "full",
+     "dir": "left"
+    },
+    {
+     "key": "acc_11",
+     "code": "904e0b01",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_12",
+     "code": "00510c01",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_13",
+     "code": "40040d01",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_14",
+     "code": "60170e01",
+     "framing": "full",
+     "dir": "down"
+    },
+    {
+     "key": "acc_15",
+     "code": "802a0f01",
+     "framing": "full",
+     "dir": "down"
+    }
+   ]
+  }
+ ]
+}

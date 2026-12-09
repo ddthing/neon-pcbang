@@ -1,7 +1,7 @@
 # 트위터 공지 카드뉴스 지침
 
 길모퉁이 PC방 공식 계정에 올리는 카드뉴스(사진 여러 장 캐러셀)를 **매번 같은 디자인**으로 만드는 규칙이다.
-디자인은 코드에 고정돼 있으니, 작업자는 **내용 파일(spec)만** 새로 쓴다. 첫 사례: `docs/cardnews/2026-12-furniture.json` (가구 109종 새단장, 2026-12-09).
+디자인은 코드에 고정돼 있으니, 작업자는 **내용 파일(spec)만** 새로 쓴다. 사례: `docs/cardnews/2026-12-furniture.json` (가구 109종 새단장, 19장) · `docs/cardnews/2026-12-outfits.json` (의상 46종 새단장, 8장). **20장을 꼭 채울 필요는 없다** — 내용만큼만.
 
 ## 1. 규격
 
@@ -30,7 +30,7 @@
 | `cover` | 표지 (차콜) | `title`(줄바꿈 `\n`, 2줄), `lead`(2줄), `images` 그림 8장 |
 | `compare` | 전→후 비교 | `title`(16자 이내), `sub`, `hero` {name, before, after}, 아래 `items` 12개 |
 | `grid` | 새로 생긴 것 크게 | `title`, `sub`, `items` 4개 (2×2) |
-| `summary` | 마무리 (차콜) | `title`(2줄), `rows` [이름, 숫자] 16줄 |
+| `summary` | 마무리 (차콜) | `title`(2줄), `rows` [이름, 숫자] 16줄 (4줄 이하면 한 줄씩 크게), `images` 그림 4장(선택, 줄이 적을 때) |
 
 - `compare`의 큰 전/후 그림 크기는 아래 칸 수에 맞춰 **자동으로** 줄어든다. 넘치면 생성기가 멈추니 항목을 나눈다(예: 이웃 건물 13채 → ①7·②6).
 - 이름의 괄호 설명은 자동으로 지운다 (「매점 조리 라인 (스토브 3구…)」 → 「매점 조리 라인」).
@@ -76,7 +76,12 @@
    # 이웃 건물(town_*)은 --low-camera 를 붙인다 (기본 각도는 지붕만 보임)
    ```
    - `<id>-b.webp`(전)·`<id>-a.webp`(후)가 같은 틀로 잘려 나온다. 차수별 「전」 커밋은 `git log --oneline | grep 가구`로 찾는다(그 차수 반영 커밋의 `^`).
-   - 캐릭터·UI처럼 가구가 아닌 그림은 같은 4:3(480×360 이상), 투명 또는 흰 바탕으로 직접 준비해 같은 폴더에 둔다.
+   - **옷·모자·머리·소품**은 `render-character.mjs` (예시 목록: `docs/cardnews/2026-12-outfits-shots.json` — 묶음마다 「전」 커밋이 다르다):
+     ```sh
+     node scripts/cardnews/render-character.mjs --list docs/cardnews/2026-12-outfits-shots.json --out docs/cardnews/2026-12-outfits-img
+     ```
+     목록 한 줄 = `{ key, code(아바타 코드 8자리: 종족·머리·머리색·옷·모자·소품·무늬·표정), framing(full|body|bust), dir }`. 옷은 `body`, 모자·머리는 `bust`, 소품은 `full`이 잘 보인다. 등에 메는 소품(배낭·망토·날개)은 `dir: "left"`. 종족을 돌려 가며 고르면 카드가 다채롭다.
+   - UI처럼 렌더러로 못 찍는 그림은 같은 4:3(480×360 이상), 투명 또는 흰 바탕으로 직접 준비해 같은 폴더에 둔다.
 2. **spec 쓰기**: `docs/cardnews/<날짜>-<주제>.json` (기존 예시를 복사해 고친다).
 3. **카드 만들기**:
    ```sh

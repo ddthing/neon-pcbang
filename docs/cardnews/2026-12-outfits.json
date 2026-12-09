@@ -1,0 +1,280 @@
+{
+ "account": "길모퉁이 PC방 공지",
+ "kicker": "의상 새단장",
+ "imgDir": "2026-12-outfits-img",
+ "shots": "2026-12-outfits-shots.json",
+ "post": "[업데이트 안내]\n길모퉁이 PC방 의상 46종이 새단장했어요 🎀\n\n옷 16벌, 모자 15종, 소품 15종을\n더 또렷하고 귀엽게 다시 만들었습니다.\n\n옷장에서 직접 입혀 보세요!\n#길모퉁이PC방",
+ "slides": [
+  {
+   "type": "cover",
+   "title": "의상 46종\n새단장",
+   "lead": "옷 16벌, 모자 15종, 소품 15종을\n더 또렷하고 귀엽게 다시 만들었어요.",
+   "images": [
+    "outfit_1-a.webp",
+    "hat_5-a.webp",
+    "acc_2-a.webp",
+    "outfit_12-a.webp",
+    "hat_15-a.webp",
+    "acc_15-a.webp",
+    "outfit_15-a.webp",
+    "hat_4-a.webp"
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "옷 ①",
+   "sub": "옷 16벌이 바뀌었어요",
+   "hero": {
+    "name": "일상 멜빵",
+    "before": "outfit_1-b.webp",
+    "after": "outfit_1-a.webp"
+   },
+   "items": [
+    {
+     "name": "기본 멜빵",
+     "img": "outfit_0-a.webp"
+    },
+    {
+     "name": "캐주얼 후드",
+     "img": "outfit_2-a.webp"
+    },
+    {
+     "name": "포근한 잠옷",
+     "img": "outfit_3-a.webp"
+    },
+    {
+     "name": "꿈나라 요정",
+     "img": "outfit_4-a.webp"
+    },
+    {
+     "name": "봄·외출 피크닉",
+     "img": "outfit_5-a.webp"
+    },
+    {
+     "name": "여름 바캉스",
+     "img": "outfit_6-a.webp"
+    },
+    {
+     "name": "비 오는 날 우비",
+     "img": "outfit_7-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "옷 ②",
+   "sub": "옷 16벌이 바뀌었어요",
+   "hero": {
+    "name": "새싹 가드너",
+    "before": "outfit_12-b.webp",
+    "after": "outfit_12-a.webp"
+   },
+   "items": [
+    {
+     "name": "가을 캠핑·탐험",
+     "img": "outfit_8-a.webp"
+    },
+    {
+     "name": "겨울 방한복",
+     "img": "outfit_9-a.webp"
+    },
+    {
+     "name": "학교 교복",
+     "img": "outfit_10-a.webp"
+    },
+    {
+     "name": "꼬마 요리사",
+     "img": "outfit_11-a.webp"
+    },
+    {
+     "name": "K-Pop 아이돌",
+     "img": "outfit_13-a.webp"
+    },
+    {
+     "name": "할로윈 축제",
+     "img": "outfit_14-a.webp"
+    },
+    {
+     "name": "크리스마스",
+     "img": "outfit_15-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "모자 ①",
+   "sub": "모자 15종이 바뀌었어요",
+   "hero": {
+    "name": "수면 나이트캡",
+    "before": "hat_5-b.webp",
+    "after": "hat_5-a.webp"
+   },
+   "items": [
+    {
+     "name": "게이밍 헤드셋",
+     "img": "hat_1-a.webp"
+    },
+    {
+     "name": "고양이귀 헤드폰",
+     "img": "hat_2-a.webp"
+    },
+    {
+     "name": "아기자기 베레모",
+     "img": "hat_3-a.webp"
+    },
+    {
+     "name": "봄날 꽃 화관",
+     "img": "hat_4-a.webp"
+    },
+    {
+     "name": "꼬마 셰프 모자",
+     "img": "hat_6-a.webp"
+    },
+    {
+     "name": "새싹 밀짚모자",
+     "img": "hat_7-a.webp"
+    },
+    {
+     "name": "사파리 탐험모",
+     "img": "hat_8-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "모자 ②",
+   "sub": "모자 15종이 바뀌었어요",
+   "hero": {
+    "name": "아이돌 미니 왕관",
+    "before": "hat_15-b.webp",
+    "after": "hat_15-a.webp"
+   },
+   "items": [
+    {
+     "name": "가을 털 비니",
+     "img": "hat_9-a.webp"
+    },
+    {
+     "name": "겨울 방한 귀마개",
+     "img": "hat_10-a.webp"
+    },
+    {
+     "name": "할로윈 마녀모자",
+     "img": "hat_11-a.webp"
+    },
+    {
+     "name": "산타 모자",
+     "img": "hat_12-a.webp"
+    },
+    {
+     "name": "바캉스 버킷햇",
+     "img": "hat_13-a.webp"
+    },
+    {
+     "name": "우비 후드",
+     "img": "hat_14-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "소품 ①",
+   "sub": "소품 15종이 바뀌었어요",
+   "hero": {
+    "name": "바캉스 선글라스·튜브",
+    "before": "acc_2-b.webp",
+    "after": "acc_2-a.webp"
+   },
+   "items": [
+    {
+     "name": "동글 안경",
+     "img": "acc_1-a.webp"
+    },
+    {
+     "name": "포근 겨울 목도리",
+     "img": "acc_3-a.webp"
+    },
+    {
+     "name": "나비넥타이·리본",
+     "img": "acc_4-a.webp"
+    },
+    {
+     "name": "피크닉 가방·카메라",
+     "img": "acc_5-a.webp"
+    },
+    {
+     "name": "모험가 배낭",
+     "img": "acc_6-a.webp"
+    },
+    {
+     "name": "K-Pop 마이크",
+     "img": "acc_7-a.webp"
+    },
+    {
+     "name": "뱀파이어 망토·호박",
+     "img": "acc_8-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "소품 ②",
+   "sub": "소품 15종이 바뀌었어요",
+   "hero": {
+    "name": "VIP 사장님 제복",
+    "before": "acc_15-b.webp",
+    "after": "acc_15-a.webp"
+   },
+   "items": [
+    {
+     "name": "가을 따뜻한 텀블러",
+     "img": "acc_9-a.webp"
+    },
+    {
+     "name": "꿈나라 요정 날개",
+     "img": "acc_10-a.webp"
+    },
+    {
+     "name": "사탕 홍조 스파클",
+     "img": "acc_11-a.webp"
+    },
+    {
+     "name": "하트 선글라스",
+     "img": "acc_12-a.webp"
+    },
+    {
+     "name": "골드 앞치마 조끼",
+     "img": "acc_13-a.webp"
+    },
+    {
+     "name": "RGB 고양이귀 바이저",
+     "img": "acc_14-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "summary",
+   "title": "옷장에서 직접\n입혀 보세요",
+   "rows": [
+    [
+     "옷",
+     16
+    ],
+    [
+     "모자",
+     15
+    ],
+    [
+     "소품",
+     15
+    ]
+   ],
+   "images": [
+    "outfit_15-a.webp",
+    "hat_12-a.webp",
+    "acc_12-a.webp",
+    "outfit_13-a.webp"
+   ]
+  }
+ ]
+}

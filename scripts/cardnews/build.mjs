@@ -44,6 +44,7 @@ export function validateSpec(spec) {
     if (!s.title) errs.push(`${at}: title 없음`);
     const n = (s.type === "cover" ? s.images : s.type === "summary" ? s.rows : s.items)?.length || 0;
     if (n > LIMITS[s.type]) errs.push(`${at}: 항목 ${n} > ${LIMITS[s.type]}`);
+    if (s.type === "summary" && (s.images?.length || 0) > 4) errs.push(`${at}: 그림 ${s.images.length} > 4`);
     if (s.type === "compare" && !(s.hero?.before && s.hero?.after && s.hero?.name)) errs.push(`${at}: hero {name, before, after} 필요`);
     if (s.type !== "cover" && s.type !== "summary" && String(s.title).length > 16) errs.push(`${at}: 제목 16자 초과 (한 줄에 안 들어감)`);
   });
@@ -64,7 +65,8 @@ export function renderHtml(spec, { imgBase, htmlDir }) {
     }
     if (s.type === "summary") {
       return `<section class="card dark end">${top(spec.account, i)}<h1>${esc(s.title).replace(/\n/g, "<br>")}</h1>`
-        + `<div class="list">${(s.rows || []).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></section>`;
+        + (s.images?.length ? `<div class="mosaic">${s.images.map((f) => `<div><img src="${src(f)}"></div>`).join("")}</div>` : "")
+        + `<div class="list${(s.rows || []).length <= 4 ? " few" : ""}">${(s.rows || []).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></section>`;
     }
     const head = `${top(spec.kicker, i)}<h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ""}`;
     if (s.type === "grid") return `<section class="card">${head}<div class="big">${s.items.map(cell).join("")}</div></section>`;

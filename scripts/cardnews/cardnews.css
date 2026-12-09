@@ -31,3 +31,6 @@ h2 { font-family: Mabi, "Noto Sans KR"; font-weight: 400; font-size: 64px; line-
 .list { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 40px; font-size: 24px; }
 .list div { display: flex; justify-content: space-between; border-bottom: 1px solid #3a3835; padding: 6px 0; }
 .list b { font-variant-numeric: tabular-nums; color: #fff; }
+.list.few { grid-template-columns: 1fr; font-size: 34px; gap: 8px; }
+.list.few div { padding: 14px 0; }
+.end .mosaic + .list { margin-top: 28px; }
