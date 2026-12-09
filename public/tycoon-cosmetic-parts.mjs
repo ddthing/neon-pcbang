@@ -474,9 +474,10 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
           b.add("pill", "plush", C.pinkDeep, s * 0.11 * sb.sx, bodyY + 0.17 * sb.sy, fz + 0.06, 0.075, 0.3, 0.05, 0, -0.15, s * 0.56);
           b.add("pill", "plush", C.white, s * 0.085 * sb.sx, bodyY + 0.18 * sb.sy, fz + 0.075, 0.045, 0.26, 0.045, 0, -0.15, s * 0.56);
         }
-        b.add("ball", "plush", C.coral, 0.12 * sb.sx, bodyY + 0.10 * sb.sy, fz + 0.15, 0.13, 0.12, 0.1);
-        b.add("pill", "plush", C.coral, 0.07 * sb.sx, bodyY - 0.09 * sb.sy, fz + 0.18, 0.07, 0.36, 0.05, 0, -0.18, 0.12);
-        b.add("pill", "plush", C.coral, 0.20 * sb.sx, bodyY - 0.04 * sb.sy, fz + 0.17, 0.07, 0.28, 0.05, 0, -0.18, -0.22);
+        // 12-09 점검: 고름 두 가닥이 배 앞으로 비스듬히 크게 튀어나와 옆에서 막대처럼 보여서 배에 붙임 (클로드)
+        b.add("ball", "plush", C.coral, 0.12 * sb.sx, bodyY + 0.10 * sb.sy, fz + 0.07, 0.13, 0.12, 0.1);
+        b.add("pill", "plush", C.coral, 0.07 * sb.sx, bodyY - 0.09 * sb.sy, fz + 0.04, 0.07, 0.36, 0.05, 0, 0.12, 0.12);
+        b.add("pill", "plush", C.coral, 0.20 * sb.sx, bodyY - 0.04 * sb.sy, fz + 0.03, 0.07, 0.28, 0.05, 0, 0.1, -0.22);
         break;
       }
       case "cp_cat_bell_collar": {
