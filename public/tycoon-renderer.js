@@ -4220,7 +4220,10 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const earLagY = walking ? Math.sin((t - 0.14) * 22.0) * 0.025 : Math.sin((t - 0.14) * 2.6) * 0.008;
   compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale, z, scale, scale, scale, yaw + lookAround, 0, headRoll * 1.35);
   const earFn = charModel(`ear_${look.species}`);
-  if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
+  // 우비 후드를 쓰면 귀는 후드 안에 넣는다 (12-09 사용자 「고양이 귀도 후드로 덮어」). 토끼 긴 귀만 후드 밖으로
+  const earsInHood = look.hat?.kind === "rainhood" && look.species !== "bunny";
+  if (earsInHood) { /* 후드 안 */ }
+  else if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
   else earParts(b, look);
   if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);
   compose(_root, x, bounce, z, scale, scale, scale, yaw);
