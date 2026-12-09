@@ -54,3 +54,7 @@ yarn-error.log*
 
 __pycache__/
 /.workbench/
+
+# 카드뉴스 그림·결과 (docs/cardnews-guide.md — 다시 찍을 수 있음)
+docs/cardnews/*-img/
+docs/cardnews/*-out/

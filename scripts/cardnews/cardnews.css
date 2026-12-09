@@ -1,0 +1,33 @@
+/* 카드뉴스 고정 디자인 — docs/cardnews-guide.md 「2. 디자인 고정값」. 값을 바꾸지 말 것 (바꾸면 지침서도 함께 고친다). */
+@font-face { font-family: Mabi; src: url(MabinogiClassicR.woff2) format("woff2"); }
+* { box-sizing: border-box; margin: 0; }
+body { background: #ccc; font-family: "Noto Sans KR", sans-serif; color: #23211f; }
+.card { width: 1080px; height: 1080px; background: #f4f3f0; padding: 64px 64px 56px; display: flex; flex-direction: column; position: relative; overflow: hidden; margin-bottom: 20px; }
+.top { display: flex; justify-content: space-between; align-items: center; font-size: 26px; color: #6f6a64; font-weight: 500; }
+.pg { font-variant-numeric: tabular-nums; }
+h2 { font-family: Mabi, "Noto Sans KR"; font-weight: 400; font-size: 64px; line-height: 1.1; margin: 18px 0 6px; letter-spacing: -.01em; }
+.sub { font-size: 26px; color: #6f6a64; }
+.hero { display: grid; align-items: center; justify-content: center; margin-top: 30px; }
+.pane { background: #fff; border-radius: 24px; aspect-ratio: 4/3; position: relative; overflow: hidden; }
+.pane img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.lab { position: absolute; left: 16px; top: 14px; font-size: 22px; font-weight: 700; padding: 4px 14px; border-radius: 999px; background: #efede9; color: #6f6a64; }
+.after .lab { background: #23211f; color: #fff; }
+.arr { text-align: center; font-size: 36px; color: #a9a39b; }
+.hname { font-size: 28px; font-weight: 700; margin-top: 12px; text-align: center; }
+.grid { display: grid; gap: 14px; margin-top: auto; }
+.cell { background: #fff; border-radius: 18px; padding: 6px 6px 10px; text-align: center; }
+.cell img { width: 100%; aspect-ratio: 4/3; object-fit: contain; display: block; }
+.cell span { display: block; font-size: 19px; font-weight: 500; line-height: 1.25; color: #4a4642; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.big { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 30px auto 0; width: 800px; }
+.big .cell span { font-size: 24px; }
+.dark { background: #23211f; color: #f4f3f0; }
+.dark .top { color: #a9a39b; }
+.cover h1 { font-family: Mabi, "Noto Sans KR"; font-weight: 400; font-size: 112px; line-height: 1.05; margin-top: 36px; }
+.cover .lead { font-size: 34px; margin-top: 22px; color: #d9d4cc; line-height: 1.45; }
+.mosaic { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: auto; }
+.mosaic div { background: #f4f3f0; border-radius: 18px; }
+.mosaic img { width: 100%; aspect-ratio: 4/3; object-fit: contain; display: block; }
+.end h1 { font-family: Mabi, "Noto Sans KR"; font-weight: 400; font-size: 80px; line-height: 1.12; margin-top: 30px; }
+.list { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 40px; font-size: 24px; }
+.list div { display: flex; justify-content: space-between; border-bottom: 1px solid #3a3835; padding: 6px 0; }
+.list b { font-variant-numeric: tabular-nums; color: #fff; }

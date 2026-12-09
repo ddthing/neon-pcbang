@@ -1,0 +1,663 @@
+{
+ "account": "길모퉁이 PC방 공지",
+ "kicker": "가구 새단장",
+ "imgDir": "2026-12-furniture-img",
+ "post": "[업데이트 안내]\n길모퉁이 PC방 가구 109종이 새단장했어요 🧸\n\n매장 가구·설비부터 동네 이웃 건물까지\n더 아기자기하고 폭신하게 다시 만들었습니다.\n\n달라진 매장, 지금 확인해 보세요!\n#길모퉁이PC방",
+ "slides": [
+  {
+   "type": "cover",
+   "title": "가구 109종\n새단장",
+   "lead": "매장 가구와 설비, 동네 건물까지\n더 아기자기하고 폭신하게 다시 만들었어요.",
+   "images": [
+    "pc_seat-a.webp",
+    "bear_rug-a.webp",
+    "f2_claw-a.webp",
+    "rk_national_fountain-a.webp",
+    "town_church-a.webp",
+    "shop_entrance-a.webp",
+    "snack_fridge-a.webp",
+    "cat_tower-a.webp"
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "바닥 깔개·장식",
+   "sub": "10종이 바뀌었어요",
+   "hero": {
+    "name": "곰돌이 러그",
+    "before": "bear_rug-b.webp",
+    "after": "bear_rug-a.webp"
+   },
+   "items": [
+    {
+     "name": "하트 러그",
+     "img": "heart_rug-a.webp"
+    },
+    {
+     "name": "별빛 러그",
+     "img": "star_rug-a.webp"
+    },
+    {
+     "name": "고양이 발바닥 데코",
+     "img": "paw_trail-a.webp"
+    },
+    {
+     "name": "VIP 레드카펫",
+     "img": "red_carpet-a.webp"
+    },
+    {
+     "name": "파스텔 가랜드 전구",
+     "img": "garland_set-a.webp"
+    },
+    {
+     "name": "몬스테라 화분",
+     "img": "plant_pot-a.webp"
+    },
+    {
+     "name": "달빛 플로어 램프",
+     "img": "floor_lamp-a.webp"
+    },
+    {
+     "name": "RGB 네온 간판",
+     "img": "neon_sign-a.webp"
+    },
+    {
+     "name": "계절 테마 소품",
+     "img": "season_prop-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "손님 가구",
+   "sub": "9종이 바뀌었어요",
+   "hero": {
+    "name": "상주 고양이·캣타워",
+    "before": "cat_tower-b.webp",
+    "after": "cat_tower-a.webp"
+   },
+   "items": [
+    {
+     "name": "원목 만화 책장",
+     "img": "bookshelf-a.webp"
+    },
+    {
+     "name": "레트로 오락기",
+     "img": "arcade_cab-a.webp"
+    },
+    {
+     "name": "파스텔 자판기",
+     "img": "vending-a.webp"
+    },
+    {
+     "name": "휴게실 소파",
+     "img": "rest_sofa-a.webp"
+    },
+    {
+     "name": "안마의자석",
+     "img": "massage_chair-a.webp"
+    },
+    {
+     "name": "피규어 진열장",
+     "img": "figure_case-a.webp"
+    },
+    {
+     "name": "셀프 키오스크",
+     "img": "self_kiosk-a.webp"
+    },
+    {
+     "name": "충전기 대여함",
+     "img": "charger_station-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "매장 설비",
+   "sub": "9종이 바뀌었어요",
+   "hero": {
+    "name": "셀프 라면 조리기",
+    "before": "self_ramen-b.webp",
+    "after": "self_ramen-a.webp"
+   },
+   "items": [
+    {
+     "name": "업소용 인덕션",
+     "img": "induction-a.webp"
+    },
+    {
+     "name": "황금 국자",
+     "img": "golden_ladle-a.webp"
+    },
+    {
+     "name": "고성능 쿨러",
+     "img": "pro_cooler-a.webp"
+    },
+    {
+     "name": "흡음 패널",
+     "img": "sound_panel-a.webp"
+    },
+    {
+     "name": "방음 파티션",
+     "img": "partition-a.webp"
+    },
+    {
+     "name": "방음 파티션 II",
+     "img": "partition2-a.webp"
+    },
+    {
+     "name": "화이트노이즈 기계",
+     "img": "white_noise-a.webp"
+    },
+    {
+     "name": "공기청정기",
+     "img": "air_purifier-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "PC 자리",
+   "sub": "1종이 바뀌었어요",
+   "hero": {
+    "name": "PC 자리 (책상·모니터·본체·키보드·게이밍 의자)",
+    "before": "pc_seat-b.webp",
+    "after": "pc_seat-a.webp"
+   },
+   "items": []
+  },
+  {
+   "type": "compare",
+   "title": "매점 주방",
+   "sub": "5종이 바뀌었어요",
+   "hero": {
+    "name": "매점 유리 냉장고",
+    "before": "snack_fridge-b.webp",
+    "after": "snack_fridge-a.webp"
+   },
+   "items": [
+    {
+     "name": "매점 픽업 카운터 (홀을 보는 긴 카운터 + 위 소품)",
+     "img": "snack_pickup-a.webp"
+    },
+    {
+     "name": "매점 POS 계산대 + 세로 요금판",
+     "img": "snack_pos-a.webp"
+    },
+    {
+     "name": "매점 조리 라인 (스토브 3구·도마·컵라면)",
+     "img": "snack_cookline-a.webp"
+    },
+    {
+     "name": "매점 뒤 작업대 (싱크·재료 통·박스·접시)",
+     "img": "snack_backbench-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "매점 먹자리",
+   "sub": "7종이 바뀌었어요",
+   "hero": {
+    "name": "먹자리 라면 진열대 (3단, 2개 놓임)",
+    "before": "snack_shelf-b.webp",
+    "after": "snack_shelf-a.webp"
+   },
+   "items": [
+    {
+     "name": "먹자리 전자레인지 (하부장 포함)",
+     "img": "snack_microwave-a.webp"
+    },
+    {
+     "name": "먹자리 정수기",
+     "img": "snack_water-a.webp"
+    },
+    {
+     "name": "오늘의 메뉴 입간판",
+     "img": "snack_sign-a.webp"
+    },
+    {
+     "name": "쟁반 반납대 + 잔반 통",
+     "img": "snack_return-a.webp"
+    },
+    {
+     "name": "먹자리 벽 바 테이블 + 스툴 5",
+     "img": "snack_bar-a.webp"
+    },
+    {
+     "name": "먹자리 높은 원형 테이블 + 스툴 2",
+     "img": "snack_table-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "공사 소품·3층 라운지",
+   "sub": "5종이 바뀌었어요",
+   "hero": {
+    "name": "3층 대기 라운지 소파",
+    "before": "lounge_sofa-b.webp",
+    "after": "lounge_sofa-a.webp"
+   },
+   "items": [
+    {
+     "name": "공사 터 나무 상자",
+     "img": "build_crate-a.webp"
+    },
+    {
+     "name": "라바콘",
+     "img": "build_cone-a.webp"
+    },
+    {
+     "name": "공사 울타리 한 칸",
+     "img": "build_fence-a.webp"
+    },
+    {
+     "name": "3층 라운지 커피 테이블 + 러그",
+     "img": "lounge_table-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "등급 가구 · 골목·동네",
+   "sub": "8종이 바뀌었어요",
+   "hero": {
+    "name": "우드 드립 커피 카트",
+    "before": "rk_town_coffee_cart-b.webp",
+    "after": "rk_town_coffee_cart-a.webp"
+   },
+   "items": [
+    {
+     "name": "골목 입간판 칠판",
+     "img": "rk_alley_chalkboard-a.webp"
+    },
+    {
+     "name": "레트로 우유박스 스툴",
+     "img": "rk_alley_milk_crate-a.webp"
+    },
+    {
+     "name": "회전 만화책 거치대",
+     "img": "rk_alley_comic_rack-a.webp"
+    },
+    {
+     "name": "빈티지 민트 선풍기",
+     "img": "rk_alley_retro_fan-a.webp"
+    },
+    {
+     "name": "동네 코르크 소식판",
+     "img": "rk_town_noticeboard-a.webp"
+    },
+    {
+     "name": "쿠션 원목 대기 벤치",
+     "img": "rk_town_wood_bench-a.webp"
+    },
+    {
+     "name": "동네 펜던트 조명 아치",
+     "img": "rk_town_pendant_arch-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "등급 가구 · 명소·지역 대표",
+   "sub": "8종이 바뀌었어요",
+   "hero": {
+    "name": "미니 봉제인형 쇼케이스",
+    "before": "rk_hotspot_plush_claw-b.webp",
+    "after": "rk_hotspot_plush_claw-a.webp"
+   },
+   "items": [
+    {
+     "name": "파스텔 플라워 포토월",
+     "img": "rk_hotspot_photo_wall-a.webp"
+    },
+    {
+     "name": "명소 풍선 기둥 스탠드",
+     "img": "rk_hotspot_balloon_arch-a.webp"
+    },
+    {
+     "name": "디저트 케이크 쇼케이스",
+     "img": "rk_hotspot_snack_island-a.webp"
+    },
+    {
+     "name": "지역 대표 트로피 진열탑",
+     "img": "rk_landmark_trophy_case-a.webp"
+    },
+    {
+     "name": "스트리머 링라이트 촬영대",
+     "img": "rk_landmark_ring_booth-a.webp"
+    },
+    {
+     "name": "캡슐 돔 휴식 포드",
+     "img": "rk_landmark_lounge_pod-a.webp"
+    },
+    {
+     "name": "지역 대표 엠블럼 배너",
+     "img": "rk_landmark_banner_stand-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "등급 가구 · 전국구",
+   "sub": "4종이 바뀌었어요",
+   "hero": {
+    "name": "골드 별빛 실내 분수대",
+    "before": "rk_national_fountain-b.webp",
+    "after": "rk_national_fountain-a.webp"
+   },
+   "items": [
+    {
+     "name": "전국구 챔피언 게이트 아치",
+     "img": "rk_national_stage_arch-a.webp"
+    },
+    {
+     "name": "아레나 홀로그램 전광판",
+     "img": "rk_national_holo_monolith-a.webp"
+    },
+    {
+     "name": "전국구 로열 캐노피 소파",
+     "img": "rk_national_royal_lounge-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "기념 액자·이야기 선물",
+   "sub": "9종이 바뀌었어요",
+   "hero": {
+    "name": "기념 액자 · 개업 100일",
+    "before": "anniv_open100-b.webp",
+    "after": "anniv_open100-a.webp"
+   },
+   "items": [
+    {
+     "name": "기념 액자 · 손님 1,000명",
+     "img": "anniv_guests1000-a.webp"
+    },
+    {
+     "name": "기념 액자 · 첫 단골 1주년",
+     "img": "anniv_regular365-a.webp"
+    },
+    {
+     "name": "기념 액자 · 전국구 1주년",
+     "img": "anniv_national365-a.webp"
+    },
+    {
+     "name": "완성 기념 액자 · 메뉴 도감",
+     "img": "dex_menu-a.webp"
+    },
+    {
+     "name": "완성 기념 액자 · 칭호 도감",
+     "img": "dex_title-a.webp"
+    },
+    {
+     "name": "코코의 응원 화분",
+     "img": "story_coco_plant-a.webp"
+    },
+    {
+     "name": "지훈의 데모 오락기",
+     "img": "story_jihoon_cab-a.webp"
+    },
+    {
+     "name": "서아의 사인 보드",
+     "img": "story_seoa_sign-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "2층 놀이 시설",
+   "sub": "6종이 바뀌었어요",
+   "hero": {
+    "name": "인형뽑기 기계",
+    "before": "f2_claw-b.webp",
+    "after": "f2_claw-a.webp"
+   },
+   "items": [
+    {
+     "name": "가챠 머신 (캡슐 토이)",
+     "img": "f2_gacha-a.webp"
+    },
+    {
+     "name": "레트로 오락실 기계",
+     "img": "f2_arcade-a.webp"
+    },
+    {
+     "name": "코인노래방 부스 한 칸",
+     "img": "f2_karaoke-a.webp"
+    },
+    {
+     "name": "시설 뒷벽 장식 한 줄",
+     "img": "f2_backdrop-a.webp"
+    },
+    {
+     "name": "공사 안내판 (누르면 설치)",
+     "img": "f2_sign-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "매장 뒷벽 장식",
+   "sub": "5종이 바뀌었어요",
+   "hero": {
+    "name": "뒷벽 창문 + 바닥 작은 화분",
+    "before": "wall_window-b.webp",
+    "after": "wall_window-a.webp"
+   },
+   "items": [
+    {
+     "name": "벽 액자·게임 포스터",
+     "img": "wall_frame-a.webp"
+    },
+    {
+     "name": "e스포츠 트로피 선반",
+     "img": "wall_trophy-a.webp"
+    },
+    {
+     "name": "가랜드 전구 한 줄",
+     "img": "wall_garland-a.webp"
+    },
+    {
+     "name": "뒷벽 가게 간판 판",
+     "img": "wall_signboard-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "입구·벽 선반·계단",
+   "sub": "6종이 바뀌었어요",
+   "hero": {
+    "name": "가게 입구 아치 + 매트 + 화분 2",
+    "before": "shop_entrance-b.webp",
+    "after": "shop_entrance-a.webp"
+   },
+   "items": [
+    {
+     "name": "입구 옆 돌출형 PC 간판",
+     "img": "shop_pc_sign-a.webp"
+    },
+    {
+     "name": "왼쪽 벽 진열 선반",
+     "img": "wall_shelf-a.webp"
+    },
+    {
+     "name": "왼쪽 벽 유리 콜렉터블 진열장",
+     "img": "wall_case-a.webp"
+    },
+    {
+     "name": "층 계단 (4단 + 난간)",
+     "img": "shop_stairs-a.webp"
+    },
+    {
+     "name": "뒷벽 배전반",
+     "img": "shop_fusebox-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "매장 둘레 이웃 건물 ①",
+   "sub": "7종이 바뀌었어요",
+   "hero": {
+    "name": "한옥 단층집",
+    "before": "town_hanok-b.webp",
+    "after": "town_hanok-a.webp"
+   },
+   "items": [
+    {
+     "name": "꽃집 (1층 가게 + 2층 주택)",
+     "img": "town_flower-a.webp"
+    },
+    {
+     "name": "동네 편의점",
+     "img": "town_mart-a.webp"
+    },
+    {
+     "name": "골목 분식집",
+     "img": "town_snack-a.webp"
+    },
+    {
+     "name": "세탁소 (3층 건물)",
+     "img": "town_laundry-a.webp"
+    },
+    {
+     "name": "동네 카페",
+     "img": "town_cafe-a.webp"
+    },
+    {
+     "name": "학원 건물",
+     "img": "town_academy-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "compare",
+   "title": "매장 둘레 이웃 건물 ②",
+   "sub": "6종이 바뀌었어요",
+   "hero": {
+    "name": "동네 목욕탕",
+    "before": "town_bathhouse-b.webp",
+    "after": "town_bathhouse-a.webp"
+   },
+   "items": [
+    {
+     "name": "2층 단독주택",
+     "img": "town_house-a.webp"
+    },
+    {
+     "name": "필로티 빌라",
+     "img": "town_villa-a.webp"
+    },
+    {
+     "name": "옥탑방 다세대",
+     "img": "town_rooftop-a.webp"
+    },
+    {
+     "name": "붉은 벽돌 다가구",
+     "img": "town_brick-a.webp"
+    },
+    {
+     "name": "우체국",
+     "img": "town_post-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "grid",
+   "title": "새 이웃 건물 4채",
+   "sub": "빵집 · 교회 · 약국 · 서점이 동네에 새로 생겼어요",
+   "items": [
+    {
+     "name": "동네 빵집",
+     "img": "town_bakery-a.webp"
+    },
+    {
+     "name": "작은 교회",
+     "img": "town_church-a.webp"
+    },
+    {
+     "name": "약국 (3층 상가)",
+     "img": "town_pharmacy-a.webp"
+    },
+    {
+     "name": "동네 서점",
+     "img": "town_bookstore-a.webp"
+    }
+   ]
+  },
+  {
+   "type": "summary",
+   "title": "매장에서 직접\n만나 보세요",
+   "rows": [
+    [
+     "바닥 깔개·장식",
+     10
+    ],
+    [
+     "손님 가구",
+     9
+    ],
+    [
+     "매장 설비",
+     9
+    ],
+    [
+     "PC 자리",
+     1
+    ],
+    [
+     "매점 주방",
+     5
+    ],
+    [
+     "매점 먹자리",
+     7
+    ],
+    [
+     "공사 소품·3층 라운지",
+     5
+    ],
+    [
+     "등급 가구 · 골목·동네",
+     8
+    ],
+    [
+     "등급 가구 · 명소·지역 대표",
+     8
+    ],
+    [
+     "등급 가구 · 전국구",
+     4
+    ],
+    [
+     "기념 액자·이야기 선물",
+     9
+    ],
+    [
+     "2층 놀이 시설",
+     6
+    ],
+    [
+     "매장 뒷벽 장식",
+     5
+    ],
+    [
+     "입구·벽 선반·계단",
+     6
+    ],
+    [
+     "매장 둘레 이웃 건물",
+     13
+    ],
+    [
+     "새 이웃 건물",
+     4
+    ]
+   ]
+  }
+ ]
+}
