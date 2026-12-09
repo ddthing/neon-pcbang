@@ -714,15 +714,17 @@ function initTycoonV2() {
     const cvs = document.getElementById("tv2-portrait");
     if (!cvs) return;
     const catBoss = bossSkin(state) === "cat";
-    const key = `${state.avatar}|${catBoss}|${hudPortraitSize}`;
+    // 12-09 사용자: HUD 얼굴에도 낀 꾸미기 파츠를 그린다 (바꾸면 다시 그리게 키에 포함)
+    const parts = equippedParts(state);
+    const key = `${state.avatar}|${catBoss}|${hudPortraitSize}|${parts.join(",")}`;
     if (key === hudChibiKey) return;
     hudChibiKey = key;
     try {
       hudChibi = hudChibi || createChibiPreview(cvs);
       fitPreviewCanvas(cvs, 52, 52);
       hudPortraitSize = cvs.width;
-      hudChibiKey = `${state.avatar}|${catBoss}|${hudPortraitSize}`;
-      hudChibi.render(state.avatar, { role: "boss", catBoss, dir: "down", pose: "idle", framing: "bust" });
+      hudChibiKey = `${state.avatar}|${catBoss}|${hudPortraitSize}|${parts.join(",")}`;
+      hudChibi.render(state.avatar, { role: "boss", catBoss, dir: "down", pose: "idle", framing: "bust", cosmeticParts: parts });
     } catch {}
   }
   /** 옷장·온보딩 미리보기: 느린 숨쉬기(약 12fps). 캔버스가 문서에서 빠지면 스스로 멈춘다 */

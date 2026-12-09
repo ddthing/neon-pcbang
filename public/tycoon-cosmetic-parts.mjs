@@ -403,6 +403,15 @@ export const COSMETIC_PARTS_CATALOG = [
   },
 ];
 
+/** 귀를 모자 속에 넣는 파츠 (12-09 사용자: 옆에서 보면 긴·뾰족한 귀가 실크햇을 뚫고 나옴). 종족 → 숨김 */
+export const PART_HIDES_EARS = Object.freeze({
+  cp_xmas_snowman_hat: new Set(["bunny", "cat", "tiger"]),
+});
+export function partsHideEars(partIds, species) {
+  if (!Array.isArray(partIds)) return false;
+  return partIds.some((p) => PART_HIDES_EARS[typeof p === "string" ? p : p?.id]?.has(species));
+}
+
 export const COSMETIC_PART_BY_ID = new Map(COSMETIC_PARTS_CATALOG.map((p) => [p.id, p]));
 export const COSMETIC_UNIVERSAL_PARTS = COSMETIC_PARTS_CATALOG.filter((p) => p.scope === "universal");
 export const COSMETIC_SPECIES_PARTS = COSMETIC_PARTS_CATALOG.filter((p) => p.scope === "species");

@@ -52,7 +52,7 @@ import {
 } from "./tycoon-rank-floor.mjs";
 import { finalsWatching } from "./tycoon-kdays.mjs";
 import {
-  drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar,
+  drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar, partsHideEars, COSMETIC_PART_BY_ID,
 } from "./tycoon-cosmetic-parts.mjs";
 import {
   getRivalSeats, rivalClerkSpot, rivalVisitorSpots, rivalHalfWidth, rivalDepth, rivalGuestCount, drawRivalBuildingModel, RIVAL_SCALE, RIVAL_ORIGIN,
@@ -4328,6 +4328,8 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     else earParts(b, hoodLook);
   } else if (look.hat?.kind === "chefhat" && CHEF_HAT_HIDES_EARS.has(look.species)) {
     // 셰프 모자는 원통이라 고양이·여우 귀가 모자 옆을 반쯤 뚫고 나왔다 (12-09 요리사옷 점검) → 모자 속에 넣는다. 곰·쥐·강아지 귀는 모자 밖이라 그대로
+  } else if (partsHideEars(cosmeticParts, look.species)) {
+    // 눈사람 실크햇: 토끼·고양이·여우 귀가 옆에서 모자를 뚫어서 모자 속에 넣는다 (12-09 사용자)
   } else if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
   else earParts(b, look);
   if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);
@@ -4419,6 +4421,7 @@ function drawFallbackChibi2d(ctx, w, h, look) {
  * WebGL 미리보기가 실패해도 2D 폴백 치비를 그려 빈 화면을 방지한다.
  */
 const BUST_FRAME = Object.freeze({ half: 0.88, camX: 0.9, camY: 1.8, lookY: 1.15, yaw: 0.16 });
+const BUST_FRAME_TALL = Object.freeze({ half: 1.06, camX: 0.9, camY: 1.98, lookY: 1.33, yaw: 0.16 });
 const BODY_FRAME = Object.freeze({ half: 0.72, camX: 0.9, camY: 1.1, lookY: 0.5, yaw: 0.28 });
 
 export function createChibiPreview(canvas) {
@@ -4440,7 +4443,9 @@ export function createChibiPreview(canvas) {
         // 모자·긴 귀(토끼)·꾸미기 파츠(헤일로·왕관 등)는 머리 위로 더 솟으므로 위쪽 여백을 더 준다
         const hasCosmetic = Boolean(cosmeticParts?.length || resolvedLook.cosmeticParts?.length);
         // "body" = 몸통·손 확대 (드레스룸 작은 악세사리 썸네일: 목도리·마이크·텀블러 등)
-        const zoom = framing === "bust" ? BUST_FRAME : framing === "body" ? BODY_FRAME : null;
+        // 초상(bust)은 머리 파츠(실크햇·뿔·헤일로·양털 모자 등)를 끼면 꼭대기·양끝이 잘려서 한 단계 넓게 (12-09 사용자)
+        const headParts = framing === "bust" && (cosmeticParts || resolvedLook.cosmeticParts || []).some((p) => COSMETIC_PART_BY_ID.get(typeof p === "string" ? p : p?.id)?.slot === "head");
+        const zoom = framing === "bust" ? (headParts ? BUST_FRAME_TALL : BUST_FRAME) : framing === "body" ? BODY_FRAME : null;
         const tallTop = !zoom && (resolvedLook.hat || resolvedLook.species === "bunny" || hasCosmetic) ? (hasCosmetic ? 0.24 : 0.14) : 0;
         const half = zoom ? zoom.half : 1.46 + tallTop;
         kit.cam.left = -half * aspect; kit.cam.right = half * aspect; kit.cam.top = half; kit.cam.bottom = -half;

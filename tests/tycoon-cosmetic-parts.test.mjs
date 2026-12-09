@@ -14,6 +14,7 @@ import {
   drawCosmeticPartsTail,
   drawCosmeticPartsHead,
   drawCosmeticPartsEar,
+  partsHideEars,
 } from "../public/tycoon-cosmetic-parts.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -167,4 +168,20 @@ test("cosmetic module obeys STYLE_GUIDE rules and addCharacter hook order preser
   const earCosPos = addCharBody.indexOf("drawCosmeticPartsEar(b, cosmeticParts");
   assert.ok(hairPos > 0 && headCosPos > hairPos && earLagPos > headCosPos, "head cosmetics must precede earLagY");
   assert.ok(earPartsPos > earLagPos && earCosPos > earPartsPos, "ear cosmetics must follow earParts inside earLagY");
+});
+
+test("snowman top hat tucks long ears, bust widens for head parts, HUD portrait shows parts (12-09)", () => {
+  assert.equal(partsHideEars(["cp_xmas_snowman_hat"], "bunny"), true);
+  assert.equal(partsHideEars([{ id: "cp_xmas_snowman_hat" }], "cat"), true);
+  assert.equal(partsHideEars(["cp_xmas_snowman_hat"], "tiger"), true);
+  assert.equal(partsHideEars(["cp_xmas_snowman_hat"], "bear"), false);
+  assert.equal(partsHideEars(["cp_xmas_antler_band"], "bunny"), false);
+  assert.equal(partsHideEars(null, "bunny"), false);
+  const renderer = read("public/tycoon-renderer.js");
+  assert.match(renderer, /partsHideEars\(cosmeticParts, look\.species\)/);
+  assert.match(renderer, /BUST_FRAME_TALL/);
+  const v2 = read("public/tycoon-v2.js");
+  const hud = v2.slice(v2.indexOf("function renderHudPortrait"), v2.indexOf("function renderHudPortrait") + 1500);
+  assert.match(hud, /cosmeticParts: parts/);
+  assert.match(hud, /parts\.join/);
 });
