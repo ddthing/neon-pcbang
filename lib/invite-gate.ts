@@ -9,7 +9,7 @@ import {
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
 import { clientIpKey } from "./security-headers.mjs";
-import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave, searchTycoonSaves, listTycoonSaveHistory, restoreTycoonSave } from "./cafe-tycoon.mjs";
+import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave, searchTycoonSaves, listTycoonSaveHistory, restoreTycoonSave, listAdminActions, ADMIN_ACTIONS } from "./cafe-tycoon.mjs";
 import { LEGAL_DOCS, LEGAL_VERSION, legalPageBody } from "./legal-page.mjs";
 import {
   FEEDBACK_STATUSES,
@@ -579,6 +579,24 @@ async function renderSaveRestoreSection(db: DB, url: URL) {
     <div><button type="submit" class="quiet">찾기</button></div></div></form>
   ${foundTable}${historyForm}</section>`;
 }
+type AdminActionRow = { id: number; at: number; action: string; member_id: string; from_id: string; shop_name: string; owner_name: string; detail: string };
+// 관리자 전용: 저장 옮기기·되돌리기를 언제 어느 가게에 했는지 (읽기만, 지우는 버튼 없음)
+async function renderAdminActionsSection(db: DB) {
+  const rows = await listAdminActions(db) as AdminActionRow[];
+  const days = Math.round(ADMIN_ACTIONS.keepMs / 86_400_000);
+  const label = (a: string) => (a === "move" ? "저장 옮기기" : a === "restore" ? "세이브 되돌리기" : a);
+  const short = (id: string) => (id ? esc(String(id).slice(0, 8)) : "");
+  const table = rows.length
+    ? `<div class="table-wrap" tabindex="0" role="region" aria-label="관리자 작업 기록"><table><thead><tr><th scope="col">시각</th><th scope="col">작업</th><th scope="col">가게 · 사장</th><th scope="col">내용</th><th scope="col">기기 해시</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${seoulDateTime.format(Number(r.at) || 0)}</td><td>${esc(label(String(r.action)))}</td>
+        <td>${r.member_id ? `${esc(r.shop_name)} · ${esc(r.owner_name)}` : "(유저가 데이터를 지움)"}</td><td>${esc(r.detail)}</td>
+        <td>${r.from_id ? `${short(r.from_id)} → ` : ""}${short(r.member_id)}</td></tr>`).join("")}
+      </tbody></table></div>`
+    : `<p class="hint">아직 기록이 없어요.</p>`;
+  return `<section id="admin-actions"><h2>관리자 작업 기록</h2>
+  <p class="hint">「가게 저장 옮기기」·「세이브 되돌리기」를 실행하면 자동으로 한 줄 남아요. 최근 ${ADMIN_ACTIONS.listMax}건을 보여 주고, ${days}일 지난 기록은 지워져요.</p>
+  ${table}</section>`;
+}
 const inviteIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function inviteMessage(origin: string, code: string) {
@@ -943,6 +961,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   ${renderFeedbackSection(feedbackData, ntfyCfg, lastNotify, fbMsgParam, fbOpenNtfy)}
   ${await renderSaveMoveSection(db, url)}
   ${await renderSaveRestoreSection(db, url)}
+  ${await renderAdminActionsSection(db)}
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"
     ? `<p class="hint">정식 공개로 바꾸면 누구나 초대코드 없이 들어올 수 있어요.</p>

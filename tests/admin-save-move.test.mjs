@@ -126,4 +126,14 @@ test("관리자 화면: 이름으로 찾고, 확인 체크 후에만 옮긴다. 
   assert.equal(moved.headers.get("Location"), "/admin?moveMsg=moved#save-move");
   const row = sqlite.prepare("SELECT member_id, shop_name FROM cafe_tycoon_saves").all();
   assert.deepEqual(row.map((r) => [r.member_id, r.shop_name]), [[newId, "데롱데롱"]]);
+
+  // 관리자 작업 기록: 옮긴 것만 한 줄 (거절된 시도는 남지 않는다), 화면에 보인다
+  const log = sqlite.prepare("SELECT action, member_id, from_id, shop_name, owner_name, detail FROM cafe_admin_actions").all();
+  assert.equal(log.length, 1);
+  assert.deepEqual([log[0].action, log[0].member_id, log[0].from_id, log[0].shop_name], ["move", newId, oldId, "데롱데롱"]);
+  assert.match(log[0].detail, /레벨 14 · 42일차.*「복구1208」 사장A · 레벨 1 · 3일차/);
+  const after = await csrfOf("/admin", admin);
+  assert.match(after.html, /<section id="admin-actions">[\s\S]*저장 옮기기<\/td>[\s\S]*데롱데롱 · 사장A/);
+  assert.match(after.html, new RegExp(`${oldId.slice(0, 8)} → ${newId.slice(0, 8)}`));
+  assert.ok(!after.html.includes(oldId), "기록 표에는 기기 해시 전체를 싣지 않는다");
 });

@@ -287,6 +287,27 @@ export function unlockablePerkCount(state) {
   return Math.min(p.points, left);
 }
 
+/**
+ * 아직 확인하지 않은 새 포인트 수 — 게시판 배지·프로필 빨간 점 기준.
+ * 프로필이나 업적 탭을 한 번 열면 0 이 되고, 포인트를 새로 받아야 다시 뜬다(쓰지 않은 포인트로 계속 조르지 않는다).
+ */
+export function newPerkPointCount(state) {
+  const can = unlockablePerkCount(state);
+  if (can <= 0) return 0;
+  const seen = state.meta.hints?.perkPointsSeen || 0;
+  return Math.max(0, Math.min(can, state.meta.perks.points - seen));
+}
+/** 프로필·업적 탭을 열었을 때: 지금 포인트까지는 봤다고 적는다. 바뀌었으면 true */
+export function markPerkPointsSeen(state) {
+  const m = state?.meta;
+  if (!m?.perks) return false;
+  if (!m.hints) m.hints = {};
+  const pts = m.perks.points || 0;
+  if ((m.hints.perkPointsSeen || 0) === pts) return false;
+  m.hints.perkPointsSeen = pts;
+  return true;
+}
+
 export function unlockPerk(state, id) {
   const def = PERKS.find((p) => p.id === id);
   const p = state.meta.perks;
@@ -294,6 +315,8 @@ export function unlockPerk(state, id) {
   if (p.points < 1) return { ok: false, reason: "points" };
   p.points -= 1;
   p.unlocked.push(id);
+  const h = state.meta.hints;
+  if (h && h.perkPointsSeen > p.points) h.perkPointsSeen = p.points;
   return { ok: true };
 }
 

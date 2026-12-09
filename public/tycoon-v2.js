@@ -59,11 +59,11 @@ import {
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
-  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue,
+  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts,
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
-  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, titleCondition, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, unlockablePerkCount, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
+  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, titleCondition, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, unlockablePerkCount, newPerkPointCount, markPerkPointsSeen, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
   shopRankSummary, shopRankBonus, ownerNameBesideTitle, SHOP_RANKS,
   grantEarlyTester, grantBetaGraduate, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
@@ -2058,9 +2058,10 @@ function initTycoonV2() {
     renderTaskbar();
     if (activeNpc) renderDlgWhy(activeNpc);
     renderHudPortrait();
+    renderAchvBadge(); // 게시판 배지와 프로필 점은 늘 같이 맞춘다
     const profDot = document.getElementById("tv2-profile-dot");
     if (profDot) {
-      const showDot = (state.meta?.perks?.points || 0) > 0 || !state.meta?.hints?.profileSeen;
+      const showDot = newPerkPointCount(state) > 0 || !state.meta?.hints?.profileSeen;
       profDot.hidden = !showDot;
       profDot.classList.toggle("is-new", showDot);
     }
@@ -2820,7 +2821,7 @@ function initTycoonV2() {
   function renderAchvBadge() {
     const badge = document.getElementById("tv2-achv-badge");
     if (!badge) return;
-    const pts = unlockablePerkCount(state);
+    const pts = newPerkPointCount(state);
     badge.hidden = pts <= 0;
     badge.textContent = String(pts);
   }
@@ -2831,6 +2832,7 @@ function initTycoonV2() {
     const wrap = document.getElementById("tv2-notice");
     if (!wrap) return;
     noticeOpen = true;
+    wrap.classList.remove("is-paper"); // 종이 영수증 팝업 표시는 다른 알림에 남기지 않는다
     document.getElementById("tv2-notice-title").textContent = title;
     const body = document.getElementById("tv2-notice-body");
     body.replaceChildren(...paragraphs.map((t) => {
@@ -2920,7 +2922,7 @@ function initTycoonV2() {
   function hideNotice() {
     noticeOpen = false;
     const wrap = document.getElementById("tv2-notice");
-    if (wrap) wrap.hidden = true;
+    if (wrap) { wrap.hidden = true; wrap.classList.remove("is-paper"); }
     renderHud();
     if (pendingPatchNotes) setTimeout(() => { if (pendingPatchNotes) openPatchNotesModal({ force: false }); }, 150);
   }
@@ -3148,12 +3150,15 @@ function initTycoonV2() {
     }
     if (activeNpc) closeDialogue();
     if (tabId === "wardrobe") wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
-    if (tabId === "profile") {
+    if (tabId === "profile" || tabId === "achv") {
+      // 열어 봤으면 알림은 끈다 — 포인트를 새로 받아야 다시 뜬다
       if (!state.meta.hints) state.meta.hints = {};
-      if (!state.meta.hints.profileSeen) {
-        state.meta.hints.profileSeen = true;
+      let seenNow = markPerkPointsSeen(state);
+      if (tabId === "profile" && !state.meta.hints.profileSeen) { state.meta.hints.profileSeen = true; seenNow = true; }
+      if (seenNow) {
         persistLocalSave(state);
         renderHud();
+        renderAchvBadge();
       }
     }
     const wasOpen = Boolean(activeTab);
@@ -9838,10 +9843,53 @@ function initTycoonV2() {
       requestDaySettlement();
       return;
     }
+    // 낼 운영비가 있으면 영수증부터 보여 주고, 창 안의 버튼으로 영업을 시작한다 (12-09 사용자 「영수증 기입하는 것처럼」)
+    if (openingDue(state) > 0) { showOpeningReceipt(); return; }
+    beginBusinessDay();
+  });
+  /** 영업 시작 전 종이 영수증: 임대료·전기세·유지비·일급·대출 상환 → 합계 → 지금 골드 → 내고 남는 골드. 적힌 만큼만 빠진다 */
+  function showOpeningReceipt() {
+    if (noticeOpen || state.dayPhase !== "prep" || state.closure) return;
+    const c = openingCosts(state);
+    const left = Math.round(state.gold - c.total);
+    showNotice("오늘 운영비 영수증", [], [
+      { label: "취소" },
+      { label: `영업 시작 −${fmtG(c.total)}`, cls: "is-mint", onClick: beginBusinessDay },
+    ]);
+    // 종이 영수증 (Lucian UX/UI Prompt #200 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#200)
+    // 톱니 밑단·점선·그림자는 #200 그대로, 글꼴·색은 STYLE_GUIDE. 창이 뜰 때 줄이 위에서부터 한 번 찍힌다 (흔들림 줄이기면 바로 다 보임)
+    const season = SEASONS[state.seasonIndex % SEASONS.length];
+    const paper = mk("div", "tv2-paper tv2-open-receipt");
+    let printed = 0;
+    const put = (node) => { node.style.setProperty("--i", String(printed++)); paper.append(node); return node; };
+    const line = (label, amount, cls = "") => {
+      const r = mk("div", `tv2-paper-line ${cls}`);
+      r.append(mk("span", null, label), mk("b", null, fmtG(amount)));
+      return put(r);
+    };
+    put(mk("h3", "tv2-paper-shop", state.shopName));
+    put(mk("p", "tv2-paper-meta", `${season.name} ${state.day}일 · 오늘 운영비`));
+    line(c.rent > 0 || c.fixed.grace.rent > 0 ? EXPENSE_LABELS.rent : `${EXPENSE_LABELS.rent} (개업 첫 3일 면제)`, c.rent);
+    line(EXPENSE_LABELS.power, c.power);
+    line(EXPENSE_LABELS.maint, c.maint);
+    if (c.wage > 0) line(EXPENSE_LABELS.wage, c.wage);
+    if (c.loan > 0) line(EXPENSE_LABELS.loan, c.loan);
+    line("합계", c.total, "is-total");
+    line("지금 골드", state.gold, "is-sub");
+    line("내고 남는 골드", left, left < 0 ? "is-loss" : "");
+    // 팝업 = 종이 한 장 (12-09 사용자 「네모 안에 영수증을 넣지 말고 종이만」): 창 상자·제목줄은 감추고 버튼도 종이 안에 둔다
+    const actions = document.getElementById("tv2-notice-actions");
+    const foot = put(mk("div", "tv2-paper-actions"));
+    foot.append(...(actions?.children || []));
+    document.getElementById("tv2-notice-body")?.replaceChildren(paper);
+    document.getElementById("tv2-notice")?.classList.add("is-paper");
+    foot.lastElementChild?.focus();
+  }
+  function beginBusinessDay() {
+    if (decoration || ledgerOpen || state.closure || state.dayPhase !== "prep") return;
     const opened = startBusinessDay(state);
     if (!opened.ok) return;
     playChime("level");
-    if (opened.paid > 0) spawnToast(`오늘 운영비 −${fmtG(opened.paid)}`, "gold");
     // 방학·대회가 오늘 시작하면 알려 준다 (뮤즈 4차 검수: 이름 붙은 달력 이벤트가 안 보임)
     for (const ev of calendarAhead(state, 1)[0]?.events || []) {
       if (calendarAhead(state, 1)[0].starts.includes(ev.id)) spawnToast(`오늘부터 ${ev.name}! ${CALENDAR_EVENTS[ev.id]?.desc || ""}`, ev.icon || "party");
@@ -9852,7 +9900,7 @@ function initTycoonV2() {
     syncCloud("save");
     userSpeed = 1;
     spawnToast(`${state.day}일차 영업 시작!`, "play");
-  });
+  }
   const profBtn = document.getElementById("tv2-profile-btn");
   if (profBtn) {
     profBtn.addEventListener("click", () => openSheet("profile"));
@@ -10315,7 +10363,7 @@ function initTycoonV2() {
       date: "2026-12-09",
       title: "쉬운 계산",
       items: [
-        "[개선] 하루 운영비는 영업 시작 버튼에 적힌 만큼 그때 한 번만 빠져요",
+        "[개선] 영업 시작을 누르면 운영비 영수증을 보고 그만큼만 내요",
         "[개선] 정산 때 더 빠지는 돈이 없어요. 화면의 골드가 그대로 내 돈이에요",
         "[개선] 정산이 어제 잔고 + 번 돈 − 운영비 − 산 것 = 오늘 잔고 한 줄이에요",
         "[개선] 마이너스 이자가 없어지고 개업 첫 3일은 임대료가 없어요",
@@ -10530,6 +10578,7 @@ function initTycoonV2() {
   ];
   let versionInfo = { version: "", notes: FALLBACK_PATCH_NOTES };
   let bootVersion = null;
+  let bootNote = "";
   let lastVersionCheck = 0;
   let updateBannerDismissed = false;
 
@@ -10653,14 +10702,25 @@ function initTycoonV2() {
     versionInfo = data;
     if (isBoot || !bootVersion) {
       bootVersion = data.version;
+      bootNote = (Array.isArray(data.notes) && data.notes[0]?.version) || "";
       let seen = "";
       try { seen = localStorage.getItem(VERSION_SEEN_KEY) || ""; } catch {}
+      // 새 패치노트가 있을 때만 팝업 — 조용히 올린 배포(노트 버전 그대로)는 알리지 않는다
+      let seenNote = "";
+      try { seenNote = localStorage.getItem(NOTES_SEEN_KEY) || ""; } catch {}
+      const latestNote = (Array.isArray(data.notes) && data.notes[0]?.version) || FALLBACK_PATCH_NOTES[0]?.version || "";
       if (!needsOnboarding && data.version && seen !== data.version) {
-        openPatchNotesModal({ force: false });
+        if (latestNote && seenNote === latestNote) {
+          try { localStorage.setItem(VERSION_SEEN_KEY, data.version); } catch {}
+        } else {
+          openPatchNotesModal({ force: false });
+        }
       }
       return;
     }
-    if (data.version && data.version !== bootVersion) showUpdateBanner(data.version);
+    // 새로고침 안내도 새 패치노트가 있을 때만 (조용한 배포는 다음 접속 때 자연히 적용)
+    const noteNow = (Array.isArray(data.notes) && data.notes[0]?.version) || "";
+    if (data.version && data.version !== bootVersion && noteNow !== bootNote) showUpdateBanner(data.version);
   }
 
   checkAppVersion({ isBoot: true });
