@@ -4309,3 +4309,5 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 .tv2-decor-set-head .tv2-tag { margin-left: auto; }
 .tv2-decor-set-head.is-locked { color: var(--ink-muted); }
 .tv2-decor-set-head .lp-icon svg { width: 15px; height: 15px; }
+/* 서버 공동 목표 게이지 (축 14-8): 예고 시트 카드 안 한 줄. 움직임 없이 채운 만큼만 */
+.tv2-coop-bar { height: 8px; margin: 6px 0 8px; }

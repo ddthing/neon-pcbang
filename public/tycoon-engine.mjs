@@ -56,6 +56,7 @@ import {
 import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen, isRankZoneActive } from "./tycoon-rank-floor.mjs";
 import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup } from "./tycoon-esports.mjs";
 import { taxAddDay, taxRollover, taxSeasonName } from "./tycoon-tax.mjs";
+import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility,
@@ -479,6 +480,15 @@ export const RECIPES = [
     desc: "새알심 동동 띄운 따끈한 팥죽. 한 그릇 팔 때마다 그날 PC 고장이 조금 줄어요",
     cookMode: "sequence", cookIcon: "bowl", cookHint: "팥물, 새알심, 고명 순서로 담아 주세요",
     cookSteps: [["mix", "팥물"], ["pudding", "새알심"], ["berry", "고명"]], cookTimeLimit: 8,
+  },
+  {
+    // 크리스마스 한정 (서버 공동 목표 축 14-8 첫 회): 공동 목표 기간(실제 달력 KST 12/18~12/31)에만 연다. 해금비 없음.
+    // 한 조각 팔 때마다 서버 공동 목표 「크리스마스 케이크 다 같이 굽기」에 +1 (tycoon-coop.mjs)
+    id: "xmas_cake", name: "크리스마스 케이크 (크리스마스 한정)", unlockCost: 0, basePrice: 58, baseExp: 24,
+    limited: { real: "coop", label: "크리스마스" },
+    desc: "생크림 위에 딸기를 듬뿍 올린 크리스마스 케이크 한 조각. 팔 때마다 서버 공동 목표에 보태져요",
+    cookMode: "sequence", cookIcon: "berry", cookHint: "시트, 생크림, 딸기 순서로 올려요",
+    cookSteps: [["mix", "시트"], ["pudding", "생크림"], ["berry", "딸기"]], cookTimeLimit: 8,
   },
   {
     // 신년 한정 (제야의 종 행): 실제 달력 1/1~1/7 에만 연다. 해금비 없이 누구나 판다 (밤 영업을 못 한 가게도 따라잡게)
@@ -1520,6 +1530,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     recordMenuSale(state, rec.id, gold, { bySet: wasSet });
     // 메뉴 숙련도 (축 3): 누적 판매로 단계가 오르고, 잘 키운 메뉴는 단골이 알아본다
     recordDongjiBowl(state, rec.id); // 동지 팥죽: 액운 방지 (그날 PC 고장 확률 감소)
+    recordCoopSale(state, rec.id, now); // 서버 공동 목표 (축 14-8): 그 기간 목표 메뉴를 팔면 내 기여 +1
     const mastery = recordMenuMastery(state, rec.id);
     if (mastery.leveledUp) {
       award(state, { toast: `${rec.name} 메뉴 숙련도 ★${mastery.lv} 「${mastery.label}」!`, hearts: 3 + mastery.lv, x: seat.x, y: seat.y - 40, text: `★${mastery.lv} ${mastery.label}`, icon: "star", sound: "level" });

@@ -5,6 +5,7 @@ import { STAFF_TYPES, computeDecorScore, TOWN_CHARACTERS, ZONES } from "./tycoon
 import { DEX_TITLES, DEX_BOOKS } from "./tycoon-collection-data.mjs";
 import { SCENARIOS } from "./tycoon-scenarios.mjs";
 import { evaluateCollections } from "./tycoon-collection.mjs";
+import { COOP_TITLES } from "./tycoon-coop.mjs";
 
 // ── 특성 ──────────────────────────────────────────────────
 export const PERKS = [
@@ -98,6 +99,8 @@ for (const t of TITLE_LADDER) {
 }
 // 축 14-2 시나리오 완료 칭호
 for (const sc of SCENARIOS) TITLES.push({ id: sc.title.id, name: sc.title.id, tier: sc.title.tier, desc: sc.title.desc, line: "scenario" });
+// 축 14-8 서버 공동 목표 100% 칭호 (지급은 tycoon-coop.mjs claimCoopStages, 기간 한정이라 칭호 도감 분모에서 뺀다)
+for (const t of COOP_TITLES) TITLES.push({ id: t.id, name: t.id, tier: "rare", desc: t.desc, line: "coop" });
 // 축 14-5 도감 완성 보상 칭호 (판정은 tycoon-collection.mjs evaluateCollections)
 for (const t of DEX_TITLES) TITLES.push({ id: t.id, name: t.id, tier: t.tier, desc: t.desc, line: "dex" });
 
@@ -588,6 +591,8 @@ export function titleCondition(id, { owned = false } = {}) {
   if (achv) return achv.desc;
   const rank = SHOP_RANKS.find((r) => grantsTitle(r.reward, id));
   if (rank) return `가게를 ${rank.name} PC방으로 키우기`;
+  const coop = COOP_TITLES.find((t) => t.id === id);
+  if (coop) return coop.desc;
   const sc = SCENARIOS.find((x) => x.title.id === id);
   if (sc) return `시나리오 「${sc.name}」 깨기`;
   const dex = DEX_TITLES.find((t) => t.id === id);

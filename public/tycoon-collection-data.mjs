@@ -35,7 +35,7 @@ export const DEX_TITLES = Object.freeze(DEX_BOOKS.flatMap((b) => DEX_STAGES.map(
  * 베타 참여 증표(얼리 테스터·베타 졸업생)와 시즌 순위 상위권(시즌 입상자·챔피언: 다른 사장님과의 경쟁이라 모두가 채울 수 없음).
  * 갖고 있으면 도감에 「특별 칭호」로만 따로 보인다.
  */
-export const DEX_TITLE_EXCLUDE = Object.freeze(["얼리 테스터", "베타 졸업생", "시즌 입상자", "시즌 챔피언"]);
+export const DEX_TITLE_EXCLUDE = Object.freeze(["얼리 테스터", "베타 졸업생", "시즌 입상자", "시즌 챔피언", "산타의 일손"]);
 
 /** 가구 카탈로그에 들어갈 완성 기념 액자 (무료 · 100% 완성 때 해금 · 1개만). 꾸미기 점수는 기념일 액자와 같다 */
 export const DEX_FURNITURE = DEX_BOOKS.map((b) => ({

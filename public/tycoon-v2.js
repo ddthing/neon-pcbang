@@ -83,6 +83,7 @@ import {
   MENU_PRICE_RANGE, menuPriceMult, setMenuPrice, menuSalesSummary,
 } from "./tycoon-snackbar.mjs";
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
+import { normalizeCoopView, claimCoopStages, coopDaysLeft } from "./tycoon-coop.mjs";
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
 import { KDAYS, SEOL, BOREUM, NATIONAL, FINALS, finalsWatching, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue, finalsMatch, finalsTeams, finalsNotice } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
@@ -793,6 +794,21 @@ function initTycoonV2() {
     const best = fresh.reduce((a, b) => (b.rank < a.rank ? b : a));
     spawnToast(`지난 시즌 ${best.rank}위! 「${best.title}」 칭호는 옷장에서 달 수 있어요`, "crown");
   }
+  // 서버 공동 목표 (축 14-8): 서버가 준 게이지 한 줄. 도달 구간 보상은 처음 볼 때 한 번 (무임승차 허용)
+  let cloudCoop = null;
+  function takeCoop(raw) {
+    cloudCoop = normalizeCoopView(raw);
+    if (!cloudCoop || rootEl?.classList.contains("is-pregame")) return;
+    const fresh = claimCoopStages(state, cloudCoop);
+    if (!fresh.length) return;
+    persistLocalSave(state);
+    renderHud();
+    const top = fresh[fresh.length - 1];
+    const hearts = fresh.reduce((a, s) => a + s.hearts, 0);
+    spawnToast(top.title
+      ? `공동 목표 100% 달성! 인기도 +${hearts} · 「${top.title}」 칭호는 옷장에서 달 수 있어요`
+      : `공동 목표 ${top.pct}% 달성! 다 같이 받은 인기도 +${hearts}`, top.title ? "crown" : "party");
+  }
   let lastRankingFetch = 0;
   let rankingFetchInFlight = null;
   /** 랭킹 행이 내 가게인지: 서버가 준 isMine(우선) 또는 store_id/이름으로 판단한다. */
@@ -812,6 +828,7 @@ function initTycoonV2() {
         lastRankingFetch = Date.now();
         cloudRankings = data.rankings;
         takeSeason(data.season);
+        takeCoop(data.coop);
         if (activeTab === "stats" || activeTab === "board") renderSheet();
       }
       return cloudRankings;
@@ -1799,6 +1816,7 @@ function initTycoonV2() {
       if (res.ok && data) {
         if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
         if (data.season) takeSeason(data.season);
+        if ("coop" in data) takeCoop(data.coop);
         if (Number.isFinite(data.resetAt) && (!Number.isFinite(knownServerResetAt) || data.resetAt > knownServerResetAt)) {
           knownServerResetAt = data.resetAt;
           writeServerResetAt(knownServerResetAt);
@@ -2173,6 +2191,9 @@ function initTycoonV2() {
     if (fn) list.push({ kind: "finals", key: "finals", title: `${FINALS.title} · 단체 관람 (11월 ${fn.day}일)`, dday: fn.dday });
     const rn = releaseNotice(state);
     if (rn) { const g = gameDef(rn.game); list.push({ kind: "release", key: rn.game, title: `신작 출시 · ${g.name} (PC Lv.${g.minTier})`, dday: rn.dday }); }
+    // 서버 공동 목표 (축 14-8): 기간 중엔 진행률 한 줄, 끝난 뒤 보상 기간엔 결과 한 줄 (눌러서 게이지·내 기여)
+    if (cloudCoop) list.push({ kind: "coop", key: `${cloudCoop.id}:${cloudCoop.pct}`, dday: 0,
+      title: `공동 목표 · ${cloudCoop.goal.short} ${cloudCoop.pct}%${cloudCoop.phase === "claim" ? " (끝)" : ""}` });
     // 세금 신고 기간이면 배너 한 줄 (눌러서 열린 시트에서 경영 탭으로)
     const tx = taxSummary(state);
     if (tx.kind === "bill") list.push({ kind: "tax", title: `세금 신고 · ${tx.daysLeft}일 안에`, dday: 0, due: tx.due });
@@ -2217,7 +2238,7 @@ function initTycoonV2() {
     const top = list.find((f) => f.kind !== "buff") || list[0];
     const when = top.kind === "buff" ? `${top.left}일 남음` : top.dday === 0 ? "오늘" : `D-${top.dday}`;
     const more = list.length > 1 ? ` 외 ${list.length - 1}` : "";
-    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : top.kind === "tax" ? "stats" : top.kind === "release" || top.kind === "finals" ? "joystick" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
+    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : top.kind === "tax" ? "stats" : top.kind === "coop" ? "party" : top.kind === "release" || top.kind === "finals" ? "joystick" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
     el.classList.toggle("is-today", top.dday === 0 && top.kind !== "buff");
     el.title = "눌러서 기념일 · 방문 예고 보기";
   }
@@ -2279,6 +2300,24 @@ function initTycoonV2() {
         card.append(row, mk("p", "tv2-pl-note", f.dday > 0 ? `${f.intro} 내일부터 ${who?.name || "단골"}님이 찾아와요.`
           : f.pending ? `오늘 ${who?.name || "단골"}님이 오면 눌러서 이야기를 들어 보세요. 못 봐도 다음 날 이어져요.`
             : "오늘 장면은 봤어요. 다음 장면은 내일 이어져요."));
+      } else if (f.kind === "coop" && cloudCoop) {
+        const v = cloudCoop;
+        const bar = mk("div", "tv2-progress tv2-coop-bar");
+        const fill = mk("i");
+        fill.style.width = `${v.pct}%`;
+        bar.append(fill);
+        const row = mk("div", "tv2-stat-row");
+        row.innerHTML = v.goal.stages.map((s) => statChip(`${s.pct}% · 인기도 +${s.hearts}${s.title ? ` · 칭호 「${s.title}」` : ""}`, v.reached >= s.pct ? "is-up" : "", v.reached >= s.pct ? "check" : "heart")).join("");
+        const recipe = RECIPES.find((r) => r.id === v.goal.recipeId);
+        const left = coopDaysLeft(v.goal);
+        card.append(
+          mk("p", "tv2-pl-note", `서버의 모든 사장님이 함께 ${v.goal.title.replace(/ 다 같이 굽기$/, "")}를 채워요. 지금 ${v.total.toLocaleString("ko-KR")} / ${v.target.toLocaleString("ko-KR")}개.`),
+          bar, row,
+          mk("p", "tv2-pl-note", `내가 보탠 것: ${v.mine.toLocaleString("ko-KR")}개. 기여하지 않아도 구간 보상은 모두가 받아요. 못 채워도 손해는 없어요.`),
+          mk("p", "tv2-pl-note", v.phase === "active"
+            ? `${recipe ? `매점에서 「${recipe.name.replace(/ \(.*\)$/, "")}」를 무료로 열고 팔면 보태져요. ` : ""}${left > 0 ? `${left}일 남았어요.` : ""}`
+            : "기간이 끝났어요. 달성한 구간 보상은 들어오면 자동으로 받아요."),
+        );
       } else if (f.kind === "tax") {
         const go = mk("button", "tv2-btn is-pink", `경영 탭에서 신고하기 (낼 세금 ${fmtG(f.due)})`);
         go.type = "button";
@@ -10619,6 +10658,7 @@ function initTycoonV2() {
       else if (decision === "mark") { cloudAt = data.save.updated_at; writeCloudAt(cloudAt); }
       else if (decision === "newer") markCloudNewer();
       takeSeason(data.season); // 저장을 받아 온 뒤에 시즌 칭호를 얹는다
+      takeCoop(data.coop); // 공동 목표 구간 보상도 저장을 받아 온 뒤에
     });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
