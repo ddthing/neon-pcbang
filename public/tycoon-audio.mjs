@@ -19,61 +19,271 @@ const mel = (s) => s.trim().split(/\s+/).map((k) => (k === "." ? 0 : N[k]));
 const bpm = (b) => 60 / b / 2; // 8분음표 길이(초)
 
 /**
- * 곡 하나 = 화음 4개(한 화음 8스텝) + 멜로디 32스텝(0 = 쉼표).
- * wave: 멜로디 음색, pad: 화음 음량, lead: 멜로디 음량, swing: 짝수 스텝 뒤로 미는 비율
+ * 곡 하나 = 화음 + 멜로디(0 또는 "." = 쉼표). 예전 형식(주파수 배열 + step)과
+ * 새 형식(음이름 문자열 + bpm, 선택 칸 bass·counter·arp·drums)을 둘 다 쓴다 — 형식 설명은 tycoon-synth.mjs 머리말.
+ * wave: 멜로디 음색, pad: 화음 음량, lead: 멜로디 음량
  */
 export const BGM_THEMES = {
-  // ── 시간대 ──
-  morning: { // 밝고 가벼움: C – G – Am – F, 높은 음역 통통
-    label: "아침", step: bpm(92), wave: "triangle", lead: 0.085, pad: 0.06,
-    chords: [chord("C3", "G3", "C4", "E4"), chord("G3", "D4", "G4", "B4"), chord("A2", "E3", "C4", "E4"), chord("F3", "C4", "F4", "A4")],
-    melody: mel(`E5 . G5 . C6 . G5 E5   D5 . G5 . B5 . A5 G5   E5 . . C5 E5 . A5 .   F5 . A5 . C6 . A5 .`),
+  // ── 시간대 (12-08 제미나이 1차: 음이름 문자열 형식, tycoon-synth.mjs 가 읽는다) ──
+  // 아침: 밝고 가벼움 — 8마디, 베이스 + 위로 퉁기는 아르페지오, 하이햇만 듬성듬성 (12-08 제미나이 1차)
+  morning: {
+    label: "아침",
+    bpm: 92,
+    wave: "triangle",
+    lead: 0.08,
+    pad: 0.055,
+    chords: [
+      "C3 G3 C4 E4",
+      "G2 D3 G3 B3",
+      "A2 E3 A3 C4",
+      "F2 C3 F3 A3",
+      "F3 A3 C4 E4",
+      "E3 G3 B3 D4",
+      "D3 F3 A3 C4",
+      "G2 D3 F3 B3",
+    ],
+    melody: "E5 . G5 . C6 . B5 G5   D5 . G5 . B5 . A5 G5   E5 . . C5 D5 . E5 .   F5 . A5 . G5 . . .   A5 . . G5 F5 . E5 .   G5 . . E5 D5 . B4 .   C5 . D5 E5 F5 . A5 .   G5 . F5 D5 . . . .",
+    bass: "C2 . . . G2 . . .   G2 . . . D2 . . .   A2 . . . E2 . . .   F2 . . . C2 . G2 .   F2 . . . C3 . . .   E2 . . . B2 . . .   D2 . . . A2 . . .   G2 . . . D2 . G2 .",
+    bassVol: 0.11,
+    arp: "up",
+    arpVol: 0.022,
+    drums: {
+      hat: "....x.......x...",
+    },
   },
-  day: { // 활기: 기존 로파이 루프를 조금 빠르게 (C – Am – F – G)
-    label: "낮", step: bpm(86), wave: "triangle", lead: 0.09, pad: 0.07,
-    chords: [chord("C3", "G3", "C4", "E4"), chord("A2", "E3", "C4", "E4"), chord("F3", "F3", "A3", "C4"), chord("G3", "D3", "B3", "D4")],
-    melody: mel(`E5 . D5 C5 . D5 E5 .   C5 . A4 . G4 A4 . .   A4 . C5 D5 . C5 A4 .   G4 . A4 . B4 . D5 .`),
+  // 낮: 활기, 가장 오래 듣는 곡 — 8마디, 걷는 베이스 + 대선율, 가벼운 킥·하이햇 (12-08 제미나이 1차)
+  day: {
+    label: "낮",
+    bpm: 86,
+    wave: "triangle",
+    lead: 0.085,
+    pad: 0.06,
+    chords: [
+      "C3 G3 C4 E4",
+      "A2 E3 A3 C4",
+      "F2 C3 F3 A3",
+      "G2 D3 G3 B3",
+      "E2 B2 E3 G3",
+      "A2 E3 G3 C4",
+      "D2 A2 D3 F3",
+      "G2 D3 F3 B3",
+    ],
+    melody: "E5 . D5 C5 . D5 E5 .   C5 . A4 . G4 A4 . .   A4 . C5 D5 . C5 A4 .   B4 . D5 . G4 . . .   G5 . E5 D5 . E5 G5 .   E5 . C5 . B4 C5 . .   D5 . F5 E5 . D5 C5 .   D5 . B4 . G4 . D5 .",
+    bass: "C2 . . . G2 . C2 .   A1 . . . E2 . A1 .   F2 . . . C2 . F2 .   G2 . . . D2 . G2 .   E2 . . . B2 . E2 .   A1 . . . E2 . G2 .   D2 . . . A2 . D2 .   G2 . . . D2 . B1 .",
+    bassVol: 0.12,
+    counter: ". . . . G4 . . .   . . . . . . E4 G4   . . . . F4 . . .   . . . . . B4 D5 .   . . . . B4 . . .   . . . . . . G4 E4   . . . . A4 . . .   . . . . . B4 . .",
+    counterVol: 0.042,
+    drums: {
+      kick: "x.......x..x....",
+      hat: "..x...x...x...x.",
+    },
   },
-  evening: { // 차분: Am – F – C – G, 느리고 길게
-    label: "저녁", step: bpm(72), wave: "sine", lead: 0.1, pad: 0.075,
-    chords: [chord("A2", "E3", "C4", "E4"), chord("F3", "C4", "F4", "A4"), chord("C3", "G3", "C4", "E4"), chord("G3", "D4", "G4", "B4")],
-    melody: mel(`A4 . . C5 . E5 . .   F5 . E5 . C5 . . .   E5 . . G5 . E5 D5 .   D5 . . B4 . . . .`),
+  // 저녁: 차분 — 8마디, 느린 베이스 + 대선율, 드럼 없음 (12-08 제미나이 1차)
+  evening: {
+    label: "저녁",
+    bpm: 72,
+    wave: "sine",
+    lead: 0.09,
+    pad: 0.068,
+    chords: [
+      "A2 E3 A3 C4",
+      "F2 C3 F3 A3",
+      "C3 G3 C4 E4",
+      "G2 D3 G3 B3",
+      "D2 A2 C3 F3",
+      "E2 B2 D3 G3",
+      "F2 C3 E3 A3",
+      "G2 D3 F3 B3",
+    ],
+    melody: "A4 . . C5 . E5 . .   F5 . E5 . C5 . . .   E5 . . G5 . E5 D5 .   D5 . . B4 . . . .   A4 . . D5 . F5 . .   G5 . E5 . B4 . . .   C5 . . E5 . A5 G5 .   E5 . D5 . B4 . . .",
+    bass: "A1 . . . . E2 . .   F1 . . . . C2 . .   C2 . . . . G2 . .   G1 . . . . D2 . .   D2 . . . . A2 . .   E2 . . . . B2 . .   F1 . . . . C2 . .   G1 . . . . D2 . .",
+    bassVol: 0.1,
+    counter: ". . . . . . C4 .   . . . . . A4 G4 .   . . . . . . G4 .   . . . . . G4 A4 .   . . . . . . A4 .   . . . . . G4 E4 .   . . . . . . E5 .   . . . . . G4 . .",
+    counterVol: 0.045,
   },
-  late: { // 심야: 조용하고 몽글 — Fmaj7 – Em7 – Dm7 – Cmaj7, 음 적게
-    label: "심야", step: bpm(62), wave: "sine", lead: 0.075, pad: 0.07,
-    chords: [chord("F3", "A3", "C4", "E4"), chord("E3", "G3", "B3", "D4"), chord("D3", "F3", "A3", "C4"), chord("C3", "E3", "G3", "B3")],
-    melody: mel(`. . E5 . . . C5 .   . . D5 . . B4 . .   . . A4 . C5 . . .   . . G4 . . . . .`),
+  // 심야: 조용하고 몽글 — 8마디, 음 적게, 오르내리는 아르페지오 아주 작게 (12-08 제미나이 1차)
+  late: {
+    label: "심야",
+    bpm: 60,
+    wave: "sine",
+    lead: 0.07,
+    pad: 0.065,
+    chords: [
+      "F3 A3 C4 E4",
+      "E3 G3 B3 D4",
+      "D3 F3 A3 C4",
+      "C3 E3 G3 B3",
+      "A2 E3 G3 C4",
+      "F3 A3 C4 E4",
+      "D3 F3 A3 C4",
+      "G2 D3 G3 B3",
+    ],
+    melody: ". . E5 . . . C5 .   . . D5 . . B4 . .   . . A4 . C5 . . .   . . G4 . . . . .   . . C5 . . . E5 .   . . G5 . . E5 . .   . . F5 . C5 . . .   . . D5 . . . . .",
+    bass: "F2 . . . . . . .   E2 . . . . . . .   D2 . . . . . . .   C2 . . . . . G1 .   A1 . . . . . . .   F1 . . . . . . .   D2 . . . . . . .   G1 . . . . . . .",
+    bassVol: 0.085,
+    arp: "updown",
+    arpVol: 0.018,
   },
-  // ── 이벤트 ──
-  party: { // 가게 기념일 당일: 통통 튀는 축하 변주 (C – F – G – C)
-    label: "가게 기념일", event: true, step: bpm(96), wave: "triangle", lead: 0.09, pad: 0.07,
-    chords: [chord("C3", "G3", "C4", "E4"), chord("F3", "F3", "A3", "C4"), chord("G3", "D3", "B3", "D4"), chord("C3", "G3", "C4", "E4")],
-    melody: mel(`C5 E5 G5 . E5 G5 C6 .   A5 . F5 A5 . F5 D5 .   D5 G5 B5 . G5 . D5 E5   G5 . E5 C5 . E5 G5 C6`),
+  // ── 이벤트 (12-09 제미나이 3차) ──
+  // 가게 기념일 당일: 통통 튀는 축하 — 하이햇만, 위로 퉁기는 아르페지오 (12-09 제미나이 3차)
+  party: {
+    label: "가게 기념일",
+    event: true,
+    bpm: 98,
+    wave: "triangle",
+    lead: 0.085,
+    pad: 0.065,
+    chords: [
+      "C3 G3 C4 E4",
+      "F2 C3 F3 A3",
+      "G2 D3 G3 B3",
+      "C3 G3 C4 E4",
+      "A2 E3 A3 C4",
+      "D2 A2 D3 F3",
+      "G2 D3 F3 B3",
+      "C3 G3 C4 E4",
+    ],
+    melody: "C5 E5 G5 . E5 G5 C6 .   A5 . F5 A5 . G5 F5 .   D5 G5 B5 . A5 . G5 F5   E5 . G5 . C6 . . .   E5 A5 C6 . B5 A5 G5 .   F5 . A5 . D6 . C6 A5   B5 . G5 D5 . G5 B5 .   C6 . G5 E5 . G5 . .",
+    bass: "C2 . G2 . C2 . G2 .   F2 . C2 . F2 . C2 .   G2 . D2 . G2 . D2 .   C2 . G2 . C2 . B1 .   A1 . E2 . A1 . E2 .   D2 . A2 . D2 . A2 .   G2 . D2 . G2 . B1 .   C2 . G2 . C2 . . .",
+    bassVol: 0.12,
+    arp: "up",
+    arpVol: 0.025,
+    drums: {
+      hat: "..x...x...x...x.",
+    },
   },
-  live: { // 예고형 방문 당일 영업 중: 방송 오프닝 느낌 (Am – F – C – G)
-    label: "예고형 방문", event: true, step: bpm(104), wave: "square", lead: 0.035, pad: 0.07,
-    chords: [chord("A2", "E3", "C4", "E4"), chord("F3", "F3", "A3", "C4"), chord("C3", "G3", "C4", "E4"), chord("G3", "D3", "B3", "D4")],
-    melody: mel(`E5 E5 . G5 . E5 D5 .   C5 . D5 E5 . . A4 C5   E5 . G5 . A5 G5 E5 .   D5 . B4 D5 . G5 . .`),
+  // 예고형 방문 당일 영업 중: 방송 오프닝 — 드럼 없음, 오르내리는 아르페지오 (12-09 제미나이 3차)
+  live: {
+    label: "예고형 방문",
+    event: true,
+    bpm: 104,
+    wave: "triangle",
+    lead: 0.088,
+    pad: 0.065,
+    chords: [
+      "A2 E3 A3 C4",
+      "F2 C3 F3 A3",
+      "C3 G3 C4 E4",
+      "G2 D3 G3 B3",
+      "F2 C3 E3 A3",
+      "G2 D3 G3 B3",
+      "E2 B2 D3 G3",
+      "G2 D3 F3 B3",
+    ],
+    melody: "E5 . G5 . A5 . G5 E5   C5 . D5 E5 . . A4 C5   E5 . G5 . A5 G5 E5 .   D5 . B4 D5 . G5 . .   A5 . G5 E5 . F5 A5 .   B5 . A5 G5 . D5 G5 .   G5 . E5 D5 . B4 D5 E5   D5 . G5 . B5 . G5 .",
+    bass: "A1 . . A1 E2 . A1 .   F2 . . F2 C2 . F2 .   C2 . . C2 G2 . C2 .   G2 . . G2 D2 . G2 .   F2 . . F2 C3 . F2 .   G2 . . G2 D2 . G2 .   E2 . . E2 B2 . E2 .   G2 . D2 . G2 . B1 .",
+    bassVol: 0.125,
+    arp: "updown",
+    arpVol: 0.028,
   },
-  arena: { // 아레나 경기 중: 박자 강한 응원 (Am – G – F – E)
-    label: "아레나 경기", event: true, step: bpm(120), wave: "square", lead: 0.032, pad: 0.075, drum: true,
-    chords: [chord("A2", "E3", "A3", "C4"), chord("G3", "D3", "G3", "B3"), chord("F3", "C3", "F3", "A3"), chord("E3", "B2", "E3", "G3")],
-    melody: mel(`A4 . A4 C5 . E5 . A5   G5 . E5 . D5 . B4 .   C5 . C5 F5 . A5 . F5   E5 . . B4 . E5 . .`),
+  // 아레나 경기 중: 응원 박자 — 킥 4박·스네어 2·4박, 대선율 (12-09 제미나이 3차)
+  arena: {
+    label: "아레나 경기",
+    event: true,
+    bpm: 120,
+    wave: "square",
+    lead: 0.04,
+    pad: 0.068,
+    chords: [
+      "A2 E3 A3 C4",
+      "G2 D3 G3 B3",
+      "F2 C3 F3 A3",
+      "E2 B2 E3 G3",
+      "F2 C3 F3 A3",
+      "G2 D3 G3 B3",
+      "A2 E3 A3 C4",
+      "E2 B2 D3 G3",
+    ],
+    melody: "A4 . C5 . E5 . G5 A5   G5 . E5 . D5 . B4 .   C5 . F5 . A5 . G5 F5   E5 . . B4 . E5 . .   F5 . A5 . C6 . A5 G5   B5 . G5 . D5 . G5 .   A5 . G5 E5 . C5 E5 .   G5 . E5 . B4 . E5 .",
+    bass: "A1 . A2 . E2 . A1 .   G1 . G2 . D2 . G1 .   F1 . F2 . C2 . F1 .   E1 . E2 . B1 . E1 .   F1 . F2 . C2 . F1 .   G1 . G2 . D2 . G1 .   A1 . A2 . E2 . A1 .   E1 . B1 . E2 . G1 .",
+    bassVol: 0.14,
+    counter: ". . . . C5 . . .   . . . . . G4 B4 .   . . . . C5 . . .   . . . . G4 . B4 .   . . . . A4 . . .   . . . . . B4 D5 .   . . . . C5 . . .   . . . . . G4 B4 .",
+    counterVol: 0.048,
+    drums: {
+      kick: "x...x...x...x...",
+      snare: "....x.......x...",
+      hat: "x.x.x.x.x.x.x.x.",
+    },
   },
-  finals: { // 협곡 결승 관람: 웅장한 행진 (C – Am – F – G)
-    label: "결승 관람", event: true, step: bpm(112), wave: "sawtooth", lead: 0.025, pad: 0.08, drum: true,
-    chords: [chord("C3", "G3", "C4", "E4"), chord("A2", "E3", "A3", "C4"), chord("F3", "C4", "F4", "A4"), chord("G3", "D4", "G4", "B4")],
-    melody: mel(`C5 . . G4 C5 . E5 .   E5 . . C5 A4 . C5 .   F5 . E5 . D5 . C5 .   D5 . . . G5 . . .`),
+  // 협곡 결승 관람: 웅장한 행진 — 대선율 + 드럼 (12-09 제미나이 3차)
+  finals: {
+    label: "결승 관람",
+    event: true,
+    bpm: 112,
+    wave: "triangle",
+    lead: 0.09,
+    pad: 0.075,
+    chords: [
+      "C3 G3 C4 E4",
+      "A2 E3 A3 C4",
+      "F2 C3 F3 A3",
+      "G2 D3 G3 B3",
+      "E2 B2 E3 G3",
+      "A2 E3 A3 C4",
+      "F2 C3 F3 A3",
+      "G2 D3 G3 B3",
+    ],
+    melody: "C5 . . G4 C5 . E5 .   E5 . . C5 A4 . C5 .   F5 . E5 . D5 . C5 .   D5 . . . G5 . . .   G5 . . E5 B4 . E5 .   A5 . . G5 E5 . C5 .   F5 . G5 A5 . G5 F5 .   G5 . . D5 G5 . B5 .",
+    bass: "C2 . . . G2 . C2 .   A1 . . . E2 . A1 .   F1 . . . C2 . F1 .   G1 . . . D2 . G1 .   E1 . . . B1 . E1 .   A1 . . . E2 . A1 .   F1 . . . C2 . F1 .   G1 . D2 . G2 . D2 .",
+    bassVol: 0.14,
+    counter: ". . . . G4 . C5 .   . . . . E4 . A4 .   A4 . . . F4 . A4 .   . . B4 . D5 . B4 .   . . . . G4 . B4 .   . . . . C5 . A4 .   A4 . . . C5 . A4 .   . . B4 . D5 . G5 .",
+    counterVol: 0.052,
+    drums: {
+      kick: "x...x...x...x...",
+      snare: "....x.....x.x...",
+      hat: "x.x.x.x.x.x.x.x.",
+    },
   },
-  rival: { // 라이벌 결전(길 건너 가격 전쟁·대회 기간): 긴장감 (Dm – Bb – C – A)
-    label: "라이벌 결전", event: true, step: bpm(108), wave: "square", lead: 0.03, pad: 0.07, drum: true,
-    chords: [chord("D3", "A3", "D4", "F4"), chord("B2", "F3", "B3", "D4"), chord("C3", "G3", "C4", "E4"), chord("A2", "E3", "A3", "C4")],
-    melody: mel(`D5 . F5 . A5 . F5 D5   . . D5 . F5 . . .   E5 . G5 . C6 . G5 E5   . . E5 . C5 . . .`),
+  // 라이벌 결전(길 건너 가격 전쟁·대회 기간): 살짝 긴장, Dm 단조 (12-09 제미나이 3차)
+  rival: {
+    label: "라이벌 결전",
+    event: true,
+    bpm: 108,
+    wave: "triangle",
+    lead: 0.088,
+    pad: 0.065,
+    chords: [
+      "D3 A3 D4 F4",
+      "Bb2 F3 Bb3 D4",
+      "C3 G3 C4 E4",
+      "A2 E3 A3 C4",
+      "G2 D3 G3 Bb3",
+      "A2 E3 A3 C4",
+      "Bb2 F3 Bb3 D4",
+      "C3 G3 C4 E4",
+    ],
+    melody: "D5 . F5 . A5 . F5 D5   . . D5 . F5 . G5 F5   E5 . G5 . C6 . G5 E5   . . E5 . C5 . A4 .   G5 . F5 D5 . Bb4 D5 .   E5 . D5 C5 . A4 C5 .   D5 . F5 G5 . A5 F5 .   G5 . E5 C5 . E5 . .",
+    bass: "D2 . . D2 A2 . F2 .   Bb1 . . Bb1 F2 . D2 .   C2 . . C2 G2 . E2 .   A1 . . A1 E2 . C2 .   G1 . . G1 D2 . Bb1 .   A1 . . A1 E2 . C2 .   Bb1 . . Bb1 F2 . D2 .   C2 . G2 . C2 . E2 .",
+    bassVol: 0.13,
+    arp: "down",
+    arpVol: 0.024,
+    drums: {
+      kick: "x.....x.x.....x.",
+      snare: "....x.......x...",
+      hat: "x.x.x.x.x.x.x.x.",
+    },
   },
-  bell: { // 제야의 종(12/31 밤): 느리고 맑게, 종소리 층은 tycoon-v2.js 의 실제 종이 맡는다
-    label: "제야의 종", event: true, step: bpm(56), wave: "sine", lead: 0.08, pad: 0.08,
-    chords: [chord("C3", "G3", "C4", "E4"), chord("F3", "C4", "F4", "A4"), chord("A2", "E3", "C4", "E4"), chord("G3", "D4", "G4", "B4")],
-    melody: mel(`G5 . . . E5 . . .   F5 . . . C5 . . .   E5 . . . C5 . A4 .   D5 . . . . . . .`),
+  // 제야의 종(12/31 밤): 느리고 맑게, 비워 둠 — 종소리 층은 tycoon-v2.js 의 실제 종이 맡는다 (12-09 제미나이 3차)
+  bell: {
+    label: "제야의 종",
+    event: true,
+    bpm: 56,
+    wave: "sine",
+    lead: 0.075,
+    pad: 0.075,
+    chords: [
+      "C3 G3 C4 E4",
+      "F3 C4 F4 A4",
+      "A2 E3 A3 C4",
+      "G2 D3 G3 B3",
+      "F2 C3 F3 A3",
+      "E2 B2 E3 G3",
+      "D2 A2 D3 F3",
+      "G2 D3 G3 B3",
+    ],
+    melody: "G5 . . . E5 . . .   F5 . . . C5 . . .   E5 . . . C5 . . .   D5 . . . . . . .   A5 . . . F5 . . .   G5 . . . E5 . . .   F5 . . . D5 . . .   D5 . . . . . . .",
+    bass: "C2 . . . . . . .   F2 . . . . . . .   A1 . . . . . . .   G1 . . . . . . .   F1 . . . . . . .   E1 . . . . . . .   D2 . . . . . . .   G1 . . . . . . .",
+    bassVol: 0.085,
   },
 };
 
@@ -128,28 +338,30 @@ export function rivalShowdown(state) {
 // ── 효과음 ───────────────────────────────────────────
 /**
  * tier: light(일상) · medium(중간 사건) · strong(큰 사건). gap: 같은 소리를 다시 낼 수 있는 최소 간격(ms).
- * notes: [주파수, 길이초]. vary: 음높이 흔들기(센트) — 반복 피로 줄이기
+ * notes: [음이름 또는 주파수, 길이초, (음량 배율)]. vary: 음높이 흔들기(센트) — 반복 피로 줄이기
  */
+// 12-08 제미나이 2차: 음은 음이름, 셋째 값 = 그 음 음량 배율, harm = 작은 둘째 음, echo = 마지막 음 메아리 (tycoon-synth.mjs playSfxDef)
 export const SFX = {
-  tap: { tier: "light", wave: "triangle", vol: 0.1, gap: 60, vary: 0, notes: [[N.G5, 0.04], [N.C6, 0.05]] },
-  coin: { tier: "light", wave: "triangle", vol: 0.11, gap: 90, vary: 40, notes: [[N.B5, 0.05], [N.E6, 0.09]] },
-  serve: { tier: "light", wave: "sine", vol: 0.11, gap: 120, vary: 50, notes: [[N.E5, 0.04], [N.A5, 0.07]] },
-  order: { tier: "light", wave: "sine", vol: 0.09, gap: 200, vary: 30, notes: [[N.A5, 0.05], [N.A5, 0.05]] },
-  clean: { tier: "light", wave: "triangle", vol: 0.1, gap: 120, vary: 40, notes: [[N.D5, 0.05], [N.A5, 0.08]], noise: 0.06 },
-  cook: { tier: "light", wave: "triangle", vol: 0.11, gap: 150, vary: 30, notes: [[N.C5, 0.05], [N.E5, 0.05], [N.G5, 0.09]] },
-  heart: { tier: "light", wave: "triangle", vol: 0.11, gap: 150, vary: 30, notes: [[N.E5, 0.05], [N.A5, 0.05], [N.C6, 0.1]] },
-  miss: { tier: "light", wave: "triangle", vol: 0.1, gap: 200, vary: 0, notes: [[311.13, 0.07], [233.08, 0.11]] },
-  notice: { tier: "medium", wave: "triangle", vol: 0.12, gap: 400, vary: 0, notes: [[N.A5, 0.06], [N.D6, 0.1]] },
-  day: { tier: "medium", wave: "triangle", vol: 0.12, gap: 400, vary: 0, notes: [[N.A4, 0.07], [554.37, 0.07], [N.E5, 0.12]] },
-  hire: { tier: "medium", wave: "triangle", vol: 0.12, gap: 300, vary: 0, notes: [[N.G4, 0.06], [N.C5, 0.06], [N.E5, 0.06], [N.G5, 0.12]] },
-  // 해고·내보내기: 부드럽게 내려가는 두 음 (꾸중 느낌 금지)
-  release: { tier: "light", wave: "sine", vol: 0.09, gap: 300, vary: 0, notes: [[N.E5, 0.07], [N.C5, 0.12]] },
-  quest: { tier: "medium", wave: "triangle", vol: 0.12, gap: 300, vary: 0, notes: [[N.C5, 0.05], [N.G5, 0.05], [N.E6, 0.14]] },
-  level: { tier: "medium", wave: "triangle", vol: 0.13, gap: 250, vary: 0, notes: [[N.C5, 0.06], [N.E5, 0.06], [N.G5, 0.06], [N.C6, 0.14]] },
-  rankup: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, notes: [[N.C5, 0.08], [N.E5, 0.08], [N.G5, 0.08], [N.C6, 0.1], [N.G5, 0.06], [N.C6, 0.08], [N.E6, 0.3]], pad: true },
-  title: { tier: "strong", wave: "sine", vol: 0.14, gap: 1500, vary: 0, notes: [[N.G5, 0.07], [N.B5, 0.07], [N.D6, 0.07], [N.G5, 0.05], [N.D6, 0.26]], pad: true },
-  win: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, notes: [[N.G4, 0.07], [N.C5, 0.07], [N.E5, 0.07], [N.G5, 0.1], [N.E5, 0.05], [N.G5, 0.05], [N.C6, 0.32]], pad: true, cheer: true },
-  fanfare: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, notes: [[N.C5, 0.07], [N.E5, 0.07], [N.G5, 0.07], [N.C6, 0.08], [N.G5, 0.05], [N.C6, 0.18]], pad: true },
+  tap: { tier: "light", wave: "triangle", vol: 0.075, gap: 60, vary: 25, notes: [["G5", 0.025, 0.85], ["C6", 0.035, 1]] },
+  coin: { tier: "light", wave: "triangle", vol: 0.095, gap: 90, vary: 45, harm: 2, notes: [["B5", 0.045, 0.9], ["E6", 0.11, 1.05]] },
+  serve: { tier: "light", wave: "sine", vol: 0.09, gap: 120, vary: 45, harm: 1.5, notes: [["E5", 0.04, 0.85], ["G5", 0.04, 0.95], ["C6", 0.08, 1.05]] },
+  order: { tier: "light", wave: "sine", vol: 0.085, gap: 200, vary: 20, harm: 2, notes: [["E6", 0.065, 1], ["C6", 0.13, 0.85]] },
+  clean: { tier: "light", wave: "triangle", vol: 0.095, gap: 120, vary: 40, harm: 1.5, noise: 0.06, notes: [["D5", 0.04, 0.75], ["G5", 0.04, 0.9], ["B5", 0.07, 1]] },
+  cook: { tier: "light", wave: "triangle", vol: 0.1, gap: 150, vary: 30, harm: 1.5, notes: [["C5", 0.04, 0.8], ["E5", 0.04, 0.9], ["G5", 0.045, 1], ["C6", 0.09, 1.1]] },
+  heart: { tier: "light", wave: "sine", vol: 0.1, gap: 150, vary: 30, harm: 1.26, notes: [["G5", 0.045, 0.85], ["B5", 0.05, 0.95], ["D6", 0.11, 1.05]] },
+  // 실수: 사인파로 낮게 내려감 (혼내는 느낌 금지)
+  miss: { tier: "light", wave: "sine", vol: 0.085, gap: 200, vary: 15, notes: [["F4", 0.06, 0.9], ["E4", 0.06, 0.8], ["D4", 0.11, 0.65]] },
+  notice: { tier: "medium", wave: "sine", vol: 0.11, gap: 400, vary: 0, harm: 1.5, echo: 0.12, notes: [["G5", 0.055, 0.9], ["D6", 0.12, 1.05]] },
+  day: { tier: "medium", wave: "triangle", vol: 0.11, gap: 400, vary: 0, harm: 1.5, echo: 0.14, notes: [["A4", 0.065, 0.85], ["C#5", 0.065, 0.95], ["E5", 0.07, 1], ["A5", 0.14, 1.05]] },
+  hire: { tier: "medium", wave: "triangle", vol: 0.115, gap: 300, vary: 0, harm: 1.26, echo: 0.12, notes: [["G4", 0.055, 0.85], ["B4", 0.055, 0.95], ["D5", 0.06, 1], ["G5", 0.13, 1.1]] },
+  // 해고·내보내기: 부드럽게 내려가는 세 음 (꾸중 느낌 금지)
+  release: { tier: "light", wave: "sine", vol: 0.085, gap: 300, vary: 0, notes: [["G5", 0.065, 0.9], ["E5", 0.065, 0.8], ["C5", 0.12, 0.65]] },
+  quest: { tier: "medium", wave: "triangle", vol: 0.12, gap: 300, vary: 0, harm: 1.5, echo: 0.14, notes: [["C5", 0.05, 0.85], ["E5", 0.05, 0.95], ["G5", 0.055, 1], ["E6", 0.15, 1.15]] },
+  level: { tier: "medium", wave: "triangle", vol: 0.115, gap: 250, vary: 0, harm: 1.5, echo: 0.11, notes: [["C5", 0.05, 0.85], ["E5", 0.05, 0.95], ["G5", 0.05, 1], ["C6", 0.13, 1.1]] },
+  rankup: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, harm: 1.5, echo: 0.18, pad: true, notes: [["C5", 0.075, 0.85], ["E5", 0.075, 0.9], ["G5", 0.075, 0.95], ["C6", 0.1, 1.05], ["G5", 0.06, 0.9], ["C6", 0.08, 1.05], ["E6", 0.32, 1.2]] },
+  title: { tier: "strong", wave: "sine", vol: 0.135, gap: 1500, vary: 0, harm: 2, echo: 0.2, pad: true, notes: [["G5", 0.07, 0.85], ["B5", 0.07, 0.95], ["D6", 0.07, 1], ["G6", 0.1, 1.1], ["D6", 0.06, 0.9], ["G6", 0.28, 1.2]] },
+  win: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, harm: 1.5, echo: 0.18, pad: true, cheer: true, notes: [["G4", 0.07, 0.85], ["C5", 0.07, 0.9], ["E5", 0.07, 0.95], ["G5", 0.1, 1.05], ["E5", 0.055, 0.9], ["G5", 0.065, 1.05], ["C6", 0.34, 1.2]] },
+  fanfare: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, harm: 1.26, echo: 0.2, pad: true, notes: [["C5", 0.07, 0.85], ["F5", 0.07, 0.9], ["A5", 0.07, 0.95], ["C6", 0.1, 1.05], ["G5", 0.06, 0.9], ["C6", 0.075, 1.05], ["F6", 0.3, 1.2]] },
 };
 
 /** 예전 이름 → 새 효과음 (엔진 이벤트 sound 값은 그대로 두고 여기서 읽는다) */

@@ -23,3 +23,14 @@ test("게임 파일 입장 확인은 D1 읽기를 한 번 다시 해 본다", ()
   assert.match(gate, /retryOnce\(\(\) => currentSession\(db, request, \{ token, hash: tokenHash \}\)\)/);
   assert.match(gate, /retryOnce\(\(\) => accessMode\(db\)\)/);
 });
+
+test("지킴이: 파일 하나 실패로 바로 판정하지 않고 load 뒤에만 판정, 카드에 원인 한 줄 (12-08 「자꾸 접속이 안 된대」)", () => {
+  assert.doesNotMatch(guard, /setTimeout\(fail, 1500\)/);
+  assert.match(guard, /"원인: " \+ reason/);
+  assert.match(guard, /addEventListener\("load"/);
+});
+
+test("게임 파일 입장 확인: 10분 기억, D1 이 안 되면 입장 쿠키가 있는 사람에겐 파일을 그대로 준다", () => {
+  assert.match(gate, /STATIC_SESSION_TTL_MS = 10 \* 60_000/);
+  assert.match(gate, /if \(wellFormed\) \{[\s\S]*?return null;/);
+});

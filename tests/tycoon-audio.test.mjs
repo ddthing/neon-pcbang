@@ -6,6 +6,7 @@ import {
   BGM_THEMES, SEASON_TONES, SFX, EFFECT_TIERS, timeSlot, pickBgm, rivalShowdown,
   sfxDef, sfxTier, sfxPitch, sfxAllowed, effectFor, normalizeAudioPrefs, DEFAULT_PREFS,
 } from "../public/tycoon-audio.mjs";
+import { normalizeTheme, themeLength, noteFreq, sfxLength, SFX_MAX_LEN } from "../public/tycoon-synth.mjs";
 
 const at = (h, extra = {}) => ({ minutes: h * 60, day: 5, dayPhase: "open", seasonIndex: 0, ...extra });
 
@@ -48,15 +49,32 @@ test("rival showdown music only while the rival runs a price war or tournament d
   assert.equal(pickBgm(null).id, "late"); // 상태가 없어도 깨지지 않는다
 });
 
-test("every track loops cleanly: 4 chords and 32 melody steps", () => {
-  for (const [id, t] of Object.entries(BGM_THEMES)) {
-    assert.equal(t.chords.length, 4, id);
-    assert.ok(t.chords.every((c) => c.length === 4 && c.every((f) => f > 50 && f < 600)), id);
-    assert.equal(t.melody.length, 32, id);
-    assert.ok(t.melody.every((f) => f === 0 || (f > 200 && f < 2000)), id);
+test("every track loops cleanly: melody, chords and bass end on the same step", () => {
+  for (const [id, raw] of Object.entries(BGM_THEMES)) {
+    const t = normalizeTheme(raw);
+    const len = themeLength(t);
+    assert.ok(t.chords.length >= 2 && t.chords.length <= 8, id);
+    assert.ok(t.chords.every((c) => c.length >= 2 && c.length <= 5 && c.every((f) => f > 40 && f < 600)), id);
+    assert.equal(t.melody.length, len, `${id}: 멜로디 = 한 바퀴`);
+    assert.equal(t.chords.length * t.chordSteps, len, `${id}: 화음 = 한 바퀴`);
+    if (t.bass) assert.equal(t.bass.length, len, `${id}: 베이스 = 한 바퀴`);
+    if (t.counter) assert.equal(t.counter.length, len, `${id}: 대선율 = 한 바퀴`);
+    assert.ok(t.melody.every((f) => f === 0 || (f > 190 && f < 2100)), id);
     assert.ok(t.step > 0.2 && t.step < 0.6, id);
     assert.ok(t.lead <= 0.1 && t.pad <= 0.08, `${id}: 음량`);
   }
+  // 시간대 4곡은 12-08 제미나이 1차로 8마디 + 베이스
+  for (const id of ["morning", "day", "evening", "late"]) {
+    const t = normalizeTheme(BGM_THEMES[id]);
+    assert.equal(themeLength(t), 64, id);
+    assert.ok(t.bass, id);
+  }
+  assert.equal(normalizeTheme(BGM_THEMES.evening).drums, null, "저녁·심야는 드럼 없음");
+  assert.equal(normalizeTheme(BGM_THEMES.late).drums, null);
+  // 이벤트 곡 드럼 규칙 (12-09 제미나이 3차): 응원·결승·라이벌만 킥, 기념일은 하이햇만, 방문·제야의 종은 없음
+  for (const id of ["arena", "finals", "rival"]) assert.ok(normalizeTheme(BGM_THEMES[id]).drums?.kick, id);
+  assert.deepEqual(Object.keys(BGM_THEMES.party.drums), ["hat"]);
+  for (const id of ["live", "bell"]) assert.ok(!BGM_THEMES[id].drums && !BGM_THEMES[id].drum, id);
   for (const id of ["arena", "finals", "rival", "party", "live", "bell"]) assert.ok(BGM_THEMES[id].event, id);
   for (const tone of Object.values(SEASON_TONES)) assert.ok(tone.cutoff >= 1000 && tone.cutoff <= 3000);
 });
@@ -64,10 +82,12 @@ test("every track loops cleanly: 4 chords and 32 melody steps", () => {
 test("sound effects are graded light, medium or strong; frequent ones are short and spaced", () => {
   for (const [kind, d] of Object.entries(SFX)) {
     assert.ok(["light", "medium", "strong"].includes(d.tier), kind);
-    const len = d.notes.reduce((a, [, s]) => a + s, 0);
+    const len = sfxLength(d);
+    assert.ok(len <= SFX_MAX_LEN[d.tier], `${kind}: ${d.tier} 길이 ${len}`);
     if (d.tier === "light") {
-      assert.ok(len <= 0.2, `${kind}: 일상 소리는 0.2초 이하 (${len})`);
+      assert.ok(len <= 0.25, `${kind}: 일상 소리는 0.25초 이하 (${len})`);
       assert.ok(d.gap >= 60, kind);
+      assert.ok(!d.echo && !d.pad && !d.cheer, `${kind}: 일상 소리에 메아리·팡파레 없음`);
     }
     assert.ok(d.vol <= 0.14, kind);
   }
@@ -77,11 +97,15 @@ test("sound effects are graded light, medium or strong; frequent ones are short 
   assert.equal(sfxDef("없는소리"), SFX.coin);
   // 해고·퇴직은 부드럽게 내려가는 소리 (일상 등급)
   assert.equal(sfxTier("release"), "light");
-  assert.ok(SFX.release.notes[0][0] > SFX.release.notes[1][0]);
+  const f = (n) => (typeof n === "string" ? noteFreq(n) : n);
+  assert.ok(SFX.release.notes.every((n, i, a) => i === 0 || f(n[0]) < f(a[i - 1][0])), "release 는 내려가는 음");
+  assert.ok(SFX.miss.notes.every((n, i, a) => i === 0 || f(n[0]) < f(a[i - 1][0])), "miss 는 내려가는 음");
+  // 자주 나는 소리는 작게 (12-08 제미나이 2차 규칙)
+  for (const k of ["tap", "coin", "serve", "order"]) assert.ok(SFX[k].vol <= 0.1, k);
 });
 
 test("repeated sounds vary slightly in pitch and are rate-limited", () => {
-  assert.equal(sfxPitch("tap", () => 0), 1);
+  assert.equal(sfxPitch("notice", () => 0), 1); // vary 0 인 소리는 음높이 그대로
   const lo = sfxPitch("coin", () => 0), hi = sfxPitch("coin", () => 1);
   assert.ok(lo < 1 && hi > 1 && hi / lo < 1.06);
   const last = {};

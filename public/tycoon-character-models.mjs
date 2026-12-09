@@ -1,0 +1,752 @@
+// 길모퉁이 PC방 — 캐릭터 부위 모델 (제미나이 리디자인 결과를 차수별로 여기에 넣는다)
+// STYLE_GUIDE.md: NDS Soft Low-Poly Plushie · 1.5~2등신 SD · 순흑/PBR 금지.
+// 렌더러 addCharacter 가 부위마다 CHARACTER_MODELS[id] 가 있으면 그것을, 없으면 지금 코드(기본 모델)를 부른다.
+//
+// 부위 id 와 함수 모양: (b, c, K)
+//   char_torso  몸통(털)            c = { look, sb, bodyY, bodyMat, pick, sitting, walking, t }
+//   char_feet   두 발               c = { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }
+//   char_arm    한쪽 소매 + 손       c = { look, sb, side, sw, az, tilt, sx, sy, sitting, walking }  → 손 위치 { hx, hy, hz } 를 돌려준다
+//   ear_<종>    귀 (머리 기준 좌표)   c = { look, f, inner }
+//   tail_<종>   꼬리                c = { look, sb, bodyY, f, tz, tailWag }
+//   outfit_<스타일> 옷 몸판 + 깃 + 장식  c = { look, sb, bodyY, shape, shell(모양), fz, sub, acc, tie, hasNeckAcc, hasCenterPat, t }
+//   hat_<종류>  모자 (머리 기준, 높이는 c.y(v))  c = { look, col, band, y, species, t }
+//   hair_<0~6>  사람 머리 (머리 덮개 포함)   c = { look, hc, acc, y, hasHat, t }
+//   acc<n>_face 얼굴 소품 (머리 기준, 높이 c.y(v)) c = { look, y, faceZ, species, t }
+//   acc<n>_body 몸 소품                 c = { look, sb, bodyY, fz, sitting, walking, t }
+//   acc<n>_hand 손에 든 소품 (좌우 한 번씩)  c = { look, side, hx, hy, hz, sitting, walking, t }
+//   (acc<n>_* 가 하나라도 있으면 그 소품은 옛 코드를 통째로 건너뛴다)
+// K = { PALETTE }. b.add(geo, mat, hex, x, y, z, sx, sy, sz, ry, rx, rz, pick) 는 가구 모델과 같다 (회전 순서 YXZ).
+// 휜 꼬리(tailCurve) 끝 위치: 꼬리와 같은 크기·회전(YXZ)을 걸어 끝 장식 공이 꼬리에 붙게 한다 (클로드, 18차 반영 때 공이 떠 보여서)
+function curveTip(x0, y0, z0, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
+  const vy = 0.409 * sy, vz = -0.505 * sz; // 꼬리 길이의 92% 지점
+  const x1 = -vy * Math.sin(rz), y1 = vy * Math.cos(rz);
+  const y2 = y1 * Math.cos(rx) - vz * Math.sin(rx), z2 = y1 * Math.sin(rx) + vz * Math.cos(rx);
+  return [x0 + x1 * Math.cos(ry) + z2 * Math.sin(ry), y0 + y2, z0 - x1 * Math.sin(ry) + z2 * Math.cos(ry)];
+}
+
+export const CHARACTER_MODELS = {
+  // ── 17차: 몸통·팔·발 (제미나이 결과, 2026-12-08) ──
+  char_torso(b, c, K) {
+    const { sb } = c;
+    // 공유 몸통을 살짝 더 통통하게(+3.5% 이내). 제미나이의 엉덩이 볼·목 쿠션은 옷에 완전히 가려 뺐다 (클로드, 화면 차이 0.03%)
+    b.add("body", c.bodyMat, c.look.fur, 0, c.bodyY, 0, 0.58 * sb.sx, 0.63 * sb.sy, 0.58 * sb.sz, 0, 0, 0, c.pick);
+  },
+
+  char_feet(b, c, K) {
+    const { sb, pawCol } = c;
+    if (c.sitting) {
+      // 앉은 자세: 앞으로 뻗은 통통한 봉제 발 + 발바닥 젤리 무늬 (최대 4개)
+      const sitRx = -1.32;
+      const fz = 0.32 * sb.sz;
+      for (let s = -1; s <= 1; s += 2) {
+        const fx = s * sb.footX;
+        b.add("foot", "paw", pawCol, fx, 0.24, fz, 0.28, 0.27, 0.33, s * 0.14, sitRx, 0);
+        if (c.hasPawPad) {
+          b.add("sole", "paw_pad", pawCol, fx + s * 0.008, 0.223, fz + 0.066, 0.23, 0.27, 1, s * 0.14, Math.PI / 2 + sitRx, 0);
+        }
+      }
+    } else {
+      // 서기·걷기: 바닥에 닿는 통통한 발(살짝 바깥쪽 팔자). 발목 볼 2개는 옷 껍질에 가려 뺐다 (클로드)
+      b.add("foot", "paw", pawCol, -sb.footX, 0.075 + c.stepYL, c.stepZ + 0.05, 0.28, 0.27, 0.34, -0.14, -c.toeTilt, 0);
+      b.add("foot", "paw", pawCol, sb.footX, 0.075 + c.stepYR, -c.stepZ + 0.05, 0.28, 0.27, 0.34, 0.14, c.toeTilt, 0);
+    }
+  },
+
+  char_arm(b, c, K) {
+    const { side, sw, az, tilt, sx, sy, sitting } = c;
+    const half = 0.155;
+    // 통통한 소매 + 손목 크림 커프스 링 + 크기를 키운 벙어리장갑 손 (한쪽 3개)
+    b.add("pill", "plush", c.look.outfit, sx, sy, az, 0.22, 0.29, 0.22, 0, sw, tilt);
+    const ex = sx + Math.sin(tilt) * half;
+    const ey = sy - Math.cos(tilt) * half * Math.cos(sw);
+    const ez = az + Math.sin(sw) * half;
+    const sitLift = sitting ? 0.06 : 0;
+    const sitFwd = sitting ? 0.1 : 0;
+    b.add("ring", "plush", K.PALETTE.cream, ex, ey + sitLift * 0.35, ez + sitFwd * 0.35, 0.17, 0.17, 0.22, 0, Math.PI / 2 + sw, tilt);
+    b.add("hand", "paw", c.look.fur, ex + side * 0.015, ey - 0.035 + sitLift, ez + 0.025 + sitFwd, 0.235, 0.235, 0.235, 0, sw * 0.6, tilt * 0.5);
+    return { hx: ex + side * 0.04, hy: ey - 0.035 + sitLift, hz: ez + 0.11 + sitFwd };
+  },
+
+  // ── 18차: 종별 귀·꼬리 (제미나이 결과, 2026-12-08) ──
+  // 고양이: 통통한 둥근 삼각 귀 + 긴 휜 꼬리
+  ear_cat(b, c, K) {
+    b.add("earCat", "plush", c.f, -0.31, 1.5, -0.02, 0.48, 0.5, 0.36, 0, 0, 0.32);
+    b.add("earCat", "plush", c.f, 0.31, 1.5, -0.02, 0.48, 0.5, 0.36, 0, 0, -0.32);
+    b.add("earCat", "plush", c.inner, -0.31, 1.48, 0.07, 0.26, 0.3, 0.16, 0, 0, 0.32);
+    b.add("earCat", "plush", c.inner, 0.31, 1.48, 0.07, 0.26, 0.3, 0.16, 0, 0, -0.32);
+  },
+  tail_cat(b, c, K) {
+    b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.1, c.tz, 1.08, 1.12, 1.08, c.tailWag * 1.4, -0.06, c.tailWag * 0.7);
+    const [x, y, z] = curveTip(0, c.bodyY - 0.1, c.tz, 1.08, 1.12, 1.08, c.tailWag * 1.4, -0.06, c.tailWag * 0.7);
+    b.add("ball", "plush", K.PALETTE.white, x, y, z, 0.17, 0.17, 0.17, c.tailWag * 1.4);
+  },
+
+  // 곰: 동그랗고 통통한 테디 귀 + 짧은 폼폼 꼬리
+  ear_bear(b, c, K) {
+    b.add("ball", "plush", c.f, -0.37, 1.46, -0.02, 0.38, 0.36, 0.24);
+    b.add("ball", "plush", c.f, 0.37, 1.46, -0.02, 0.38, 0.36, 0.24);
+    b.add("ball", "plush", c.inner, -0.37, 1.46, 0.06, 0.22, 0.21, 0.14);
+    b.add("ball", "plush", c.inner, 0.37, 1.46, 0.06, 0.22, 0.21, 0.14);
+  },
+  tail_bear(b, c, K) {
+    b.add("ball", "plush", c.f, 0, c.bodyY - 0.09, c.tz - 0.02, 0.28, 0.26, 0.28, c.tailWag);
+  },
+
+  // 토끼: 길게 선 짝짝이 매력 봉제 귀 + 풍성한 흰 솜뭉치 꼬리
+  ear_bunny(b, c, K) {
+    b.add("pill", "plush", c.f, -0.22, 1.72, -0.03, 0.34, 0.72, 0.24, 0, 0, 0.15);
+    b.add("pill", "plush", c.f, 0.23, 1.7, -0.03, 0.34, 0.72, 0.24, 0, 0, -0.24);
+    b.add("pill", "plush", c.inner, -0.22, 1.7, 0.06, 0.17, 0.48, 0.12, 0, 0, 0.15);
+    b.add("pill", "plush", c.inner, 0.23, 1.68, 0.06, 0.17, 0.48, 0.12, 0, 0, -0.24);
+  },
+  tail_bunny(b, c, K) {
+    b.add("ball", "plush", K.PALETTE.white, 0, c.bodyY - 0.08, c.tz - 0.03, 0.32, 0.3, 0.3, c.tailWag);
+    b.add("ball", "plush", "#FFF5F7", 0, c.bodyY + 0.02, c.tz - 0.1, 0.22, 0.2, 0.2, c.tailWag);
+  },
+
+  // 쥐: 커다란 원형 접시 귀 + 가늘고 긴 분홍 꼬리
+  ear_mouse(b, c, K) {
+    b.add("ball", "plush", c.f, -0.4, 1.48, -0.02, 0.5, 0.5, 0.22);
+    b.add("ball", "plush", c.f, 0.4, 1.48, -0.02, 0.5, 0.5, 0.22);
+    b.add("ball", "plush", c.inner, -0.4, 1.48, 0.06, 0.32, 0.32, 0.14);
+    b.add("ball", "plush", c.inner, 0.4, 1.48, 0.06, 0.32, 0.32, 0.14);
+  },
+  tail_mouse(b, c, K) {
+    b.add("tailCurve", "plush", "#F0B8C8", 0, c.bodyY - 0.12, c.tz, 0.56, 1.04, 1.04, c.tailWag * 1.6, -0.3, c.tailWag * 0.6);
+    const [x, y, z] = curveTip(0, c.bodyY - 0.12, c.tz, 0.56, 1.04, 1.04, c.tailWag * 1.6, -0.3, c.tailWag * 0.6);
+    b.add("ball", "plush", "#F0B8C8", x, y, z, 0.11, 0.11, 0.11, c.tailWag * 1.6);
+  },
+
+  // 기린: 옆으로 뻗은 작은 귀 + 정수리 뿔 2개 + 끝 술 달린 꼬리
+  ear_giraffe(b, c, K) {
+    b.add("pill", "plush", c.f, -0.4, 1.42, -0.02, 0.18, 0.3, 0.14, 0, 0, 1.05);
+    b.add("pill", "plush", c.f, 0.4, 1.42, -0.02, 0.18, 0.3, 0.14, 0, 0, -1.05);
+    b.add("pill", "plush", "#B88C54", -0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, 0.12);
+    b.add("pill", "plush", "#B88C54", 0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, -0.12);
+  },
+  tail_giraffe(b, c, K) {
+    b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.06, c.tz, 0.58, 0.8, 0.78, c.tailWag * 1.2, -1.05);
+    b.add("ball", "plush", "#7C5A3C", 0, c.bodyY - 0.24, c.tz - 0.4, 0.18, 0.22, 0.18, c.tailWag);
+  },
+
+  // 여우(내부 키 tiger): 크고 뾰족한 여우 귀 + 흰 끝 굵은 복슬 꼬리
+  ear_tiger(b, c, K) {
+    b.add("earCat", "plush", c.f, -0.32, 1.58, -0.02, 0.48, 0.72, 0.34, 0, 0, 0.26);
+    b.add("earCat", "plush", c.f, 0.32, 1.58, -0.02, 0.48, 0.72, 0.34, 0, 0, -0.26);
+    b.add("earCat", "plush", K.PALETTE.white, -0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, 0.26);
+    b.add("earCat", "plush", K.PALETTE.white, 0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, -0.26);
+  },
+  tail_tiger(b, c, K) {
+    b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.1, c.tz, 1.65, 1.15, 1.55, c.tailWag * 1.3, -0.05, c.tailWag * 0.6);
+    b.add("ball", "plush", c.f, 0, c.bodyY + 0.08, c.tz - 0.44, 0.36, 0.34, 0.36, c.tailWag * 1.1);
+    b.add("ball", "plush", K.PALETTE.white, 0, c.bodyY + 0.28, c.tz - 0.56, 0.28, 0.28, 0.28, c.tailWag * 1.1);
+  },
+
+  // 강아지: 볼 옆으로 축 처진 봉제 귀 + 위로 말린 활기찬 꼬리
+  ear_dog(b, c, K) {
+    // 머리 가로 반지름이 약 0.6이라 x 0.48 귀는 머리 속에 묻혀 끝만 보였다 → 뿌리는 머리 위 옆에 묻고 귀는 머리 밖으로 늘어지게 (클로드, 12-08 사용자 「강아지 귀가 얼굴에 파묻혔어」)
+    b.add("pill", "plush", "#C5A888", -0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, -0.5);
+    b.add("pill", "plush", "#C5A888", 0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, 0.5);
+    b.add("ball", "plush", "#C5A888", -0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
+    b.add("ball", "plush", "#C5A888", 0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
+  },
+  tail_dog(b, c, K) {
+    b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.05, c.tz, 1.18, 0.76, 0.94, c.tailWag * 2.2, -0.15, c.tailWag * 1.1);
+    const [x, y, z] = curveTip(0, c.bodyY - 0.05, c.tz, 1.18, 0.76, 0.94, c.tailWag * 2.2, -0.15, c.tailWag * 1.1);
+    b.add("ball", "plush", K.PALETTE.cream, x, y, z, 0.17, 0.17, 0.17, c.tailWag * 2.2);
+  },
+
+  // 다람쥐: 쫑긋 뾰족 귀 + 몸만 한 3단 풍성 꼬리
+  ear_squirrel(b, c, K) {
+    // 고양이·여우와 같은 뾰족 삼각 귀라 구분이 안 됐다 → 끝이 둥근 세로 타원 귀 (곰의 동그란 귀보다 길게) (클로드, 12-08 사용자 「다람쥐 귀가 왤케 뾰족해」)
+    b.add("ball", "plush", c.f, -0.3, 1.5, -0.03, 0.24, 0.36, 0.15, 0, 0, 0.22);
+    b.add("ball", "plush", c.f, 0.3, 1.5, -0.03, 0.24, 0.36, 0.15, 0, 0, -0.22);
+    b.add("ball", "plush", c.inner, -0.3, 1.49, 0.03, 0.14, 0.24, 0.07, 0, 0, 0.22);
+    b.add("ball", "plush", c.inner, 0.3, 1.49, 0.03, 0.14, 0.24, 0.07, 0, 0, -0.22);
+  },
+  tail_squirrel(b, c, K) {
+    b.add("ball", "plush", c.f, 0, c.bodyY + 0.16, c.tz - 0.14, 0.46, 0.68, 0.42, c.tailWag, -0.28);
+    b.add("ball", "plush", "#EDD0B2", 0, c.bodyY + 0.56, c.tz - 0.22, 0.42, 0.48, 0.38, c.tailWag);
+    b.add("ball", "plush", c.f, 0, c.bodyY + 0.76, c.tz - 0.12, 0.28, 0.26, 0.28, c.tailWag);
+  },
+
+  // 펭귄: 귀 없음 + 작은 꽁지 꼬리
+  ear_penguin(b, c, K) {},
+  tail_penguin(b, c, K) {
+    b.add("earCat", "plush", c.f, 0, c.bodyY - 0.12, c.tz - 0.02, 0.32, 0.32, 0.24, c.tailWag, -1.15);
+    b.add("ball", "plush", K.PALETTE.white, 0, c.bodyY - 0.15, c.tz - 0.04, 0.2, 0.14, 0.18, c.tailWag);
+  },
+
+  // 돌고래: 머리 위 등지느러미 + 넓은 꼬리지느러미
+  ear_dolphin(b, c, K) {
+    b.add("earCat", "plush", c.f, 0, 1.56, -0.14, 0.28, 0.46, 0.36, 0, -0.52, 0);
+    b.add("pill", "plush", K.PALETTE.sky, 0, 1.52, -0.06, 0.12, 0.28, 0.14, 0, -0.52, 0);
+  },
+  tail_dolphin(b, c, K) {
+    b.add("pill", "plush", c.f, 0, c.bodyY - 0.08, c.tz - 0.08, 0.2, 0.38, 0.2, c.tailWag, -0.95);
+    b.add("earCat", "plush", c.f, -0.15, c.bodyY - 0.04, c.tz - 0.3, 0.28, 0.3, 0.14, c.tailWag + 0.55, -1.35);
+    b.add("earCat", "plush", c.f, 0.15, c.bodyY - 0.04, c.tz - 0.3, 0.28, 0.3, 0.14, c.tailWag - 0.55, -1.35);
+  },
+
+  // ── 19차: 옷 13벌 (제미나이 결과, 2026-12-08) — 멜빵 3벌은 재의뢰. 앞·뒤 납작한 상자 판(가슴 덮개·주머니·엠블럼·세일러 깃·망토·요리사 여밈)이
+  //    옆에서 판처럼 튀어나와 몸에 붙는 납작한 공으로 바꿈, 요리사 여밈은 남색 → 크림 (클로드) ──
+  // 캐주얼 후드: 등 뒤 큰 후드 모자 + 목 깃 + 앞 캥거루 주머니 + 버터 시보리 (최대 5개)
+  outfit_hoodie(b, c, K) {
+    const { sb, bodyY, fz, sub, tie } = c;
+    c.shell(c.shape);
+    b.add("ball", "plush", sub, 0, bodyY + 0.18 * sb.sy, -0.32 * sb.sz, 0.42 * sb.sx, 0.24 * sb.sy, 0.26 * sb.sz, 0, 0.28);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", sub, 0, bodyY + 0.2 * sb.sy, -0.02 * sb.sz, 0.56 * sb.sx, 0.56 * sb.sz, 0.48, 0, Math.PI / 2);
+    }
+    if (!c.hasCenterPat) {
+      b.add("pill", "plush", sub, 0, bodyY - 0.13 * sb.sy, fz - 0.01, 0.16 * sb.sy, 0.34 * sb.sx, 0.12, 0, 0, Math.PI / 2);
+    }
+    b.add("ring", "plush", tie, 0, bodyY - 0.2 * sb.sy, 0, 0.66 * sb.sx, 0.64 * sb.sz, 0.36, 0, Math.PI / 2);
+  },
+
+  // 포근한 잠옷: 둥근 크림 카라 + 분홍 파이핑 밑단 + 가슴 주머니 + 등 별 패치 (최대 5개)
+  outfit_pajama(b, c, K) {
+    const { sb, bodyY, fz, acc, tie } = c;
+    c.shell(c.shape);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", acc, 0, bodyY + 0.19 * sb.sy, 0, 0.58 * sb.sx, 0.58 * sb.sz, 0.42, 0, Math.PI / 2);
+    }
+    b.add("ring", "plush", tie, 0, bodyY - 0.21 * sb.sy, 0, 0.68 * sb.sx, 0.66 * sb.sz, 0.34, 0, Math.PI / 2);
+    b.add("ball", "plush", acc, 0.14 * sb.sx, bodyY + 0.02 * sb.sy, fz - 0.05, 0.16 * sb.sx, 0.15 * sb.sy, 0.1);
+    b.add("star", "plush", tie, 0, bodyY + 0.02 * sb.sy, -fz, 0.22, 0.22, 0.1, Math.PI);
+  },
+
+  // 꿈나라 요정: 원피스 껍질 + 등 뒤 요정 날개 한 쌍 + 금빛 허리 띠 + 별 브로치 (최대 5개)
+  outfit_fairy(b, c, K) {
+    const { sb, bodyY, fz, acc, tie } = c;
+    c.shell(c.shape);
+    b.add("earCat", "plush", acc, -0.18 * sb.sx, bodyY + 0.1 * sb.sy, -fz - 0.04, 0.28 * sb.sx, 0.36 * sb.sy, 0.12, 0, -0.2, 0.75);
+    b.add("earCat", "plush", acc, 0.18 * sb.sx, bodyY + 0.1 * sb.sy, -fz - 0.04, 0.28 * sb.sx, 0.36 * sb.sy, 0.12, 0, -0.2, -0.75);
+    b.add("ring", "plush", acc, 0, bodyY - 0.08 * sb.sy, 0, 0.64 * sb.sx, 0.62 * sb.sz, 0.38, 0, Math.PI / 2);
+    if (!c.hasCenterPat) {
+      b.add("star", "plush", tie, 0, bodyY + 0.1 * sb.sy, fz, 0.2, 0.2, 0.1);
+    }
+  },
+
+  // 봄·외출 피크닉: 원피스 + 넓은 크림 케이프 깃 + 초록 허리띠 + 등 큰 리본 (최대 5개)
+  outfit_picnic(b, c, K) {
+    const { sb, bodyY, fz, acc, tie } = c;
+    c.shell(c.shape);
+    if (!c.hasNeckAcc) {
+      b.add("disc", "plush", acc, 0, bodyY + 0.18 * sb.sy, 0, 0.62 * sb.sx, 0.12 * sb.sy, 0.58 * sb.sz);
+    }
+    b.add("ring", "plush", tie, 0, bodyY - 0.04 * sb.sy, 0, 0.66 * sb.sx, 0.64 * sb.sz, 0.44, 0, Math.PI / 2);
+    b.add("ball", "plush", tie, -0.09 * sb.sx, bodyY - 0.04 * sb.sy, -fz - 0.02, 0.15 * sb.sx, 0.13 * sb.sy, 0.12);
+    b.add("ball", "plush", tie, 0.09 * sb.sx, bodyY - 0.04 * sb.sy, -fz - 0.02, 0.15 * sb.sx, 0.13 * sb.sy, 0.12);
+  },
+
+  // 여름 바캉스: 넓은 사각 세일러 뒷깃 + 앞 깃 + 코랄 스카프 + 크림 밑단 (최대 5개)
+  outfit_vacation(b, c, K) {
+    const { sb, bodyY, fz, acc, tie } = c;
+    c.shell(c.shape);
+    b.add("ball", "plush", acc, 0, bodyY + 0.13 * sb.sy, -fz + 0.02, 0.48 * sb.sx, 0.24 * sb.sy, 0.14, 0, 0.3);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", acc, 0, bodyY + 0.18 * sb.sy, 0, 0.56 * sb.sx, 0.56 * sb.sz, 0.42, 0, Math.PI / 2);
+      if (!c.hasCenterPat) {
+        b.add("earCat", "plush", tie, 0, bodyY + 0.06 * sb.sy, fz, 0.22 * sb.sx, 0.22 * sb.sy, 0.1, 0, -0.14, Math.PI);
+      }
+    }
+    b.add("ring", "plush", acc, 0, bodyY - 0.2 * sb.sy, 0, 0.68 * sb.sx, 0.66 * sb.sz, 0.34, 0, Math.PI / 2);
+  },
+
+  // 비 오는 날 우비: 큰 노란 후드 + 라벤더 방수 깃/밑단 + 옆 주머니 (최대 5개)
+  outfit_raincoat(b, c, K) {
+    const { sb, bodyY, fz, sub, acc } = c;
+    c.shell(c.shape);
+    b.add("dome", "plush", c.look.outfit, 0, bodyY + 0.18 * sb.sy, -fz - 0.02, 0.48 * sb.sx, 0.26 * sb.sy, 0.32 * sb.sz, 0, -1.1);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", acc, 0, bodyY + 0.2 * sb.sy, 0, 0.58 * sb.sx, 0.58 * sb.sz, 0.48, 0, Math.PI / 2);
+    }
+    b.add("ring", "plush", acc, 0, bodyY - 0.19 * sb.sy, 0, 0.7 * sb.sx, 0.68 * sb.sz, 0.38, 0, Math.PI / 2);
+    b.add("ball", "plush", sub, 0.14 * sb.sx, bodyY - 0.1 * sb.sy, fz - 0.05, 0.2 * sb.sx, 0.15 * sb.sy, 0.1);
+  },
+
+  // 가을 캠핑·탐험: 붉은 탐험 스카프 + 올리브 벨트 + 등 뒤 침낭 롤 (최대 5개)
+  outfit_camping(b, c, K) {
+    const { sb, bodyY, fz, acc, tie } = c;
+    c.shell(c.shape);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", tie, 0, bodyY + 0.18 * sb.sy, 0, 0.58 * sb.sx, 0.58 * sb.sz, 0.48, 0, Math.PI / 2);
+      if (!c.hasCenterPat) {
+        b.add("earCat", "plush", tie, 0, bodyY + 0.08 * sb.sy, fz, 0.24 * sb.sx, 0.18 * sb.sy, 0.1, 0, -0.15, Math.PI);
+      }
+    }
+    b.add("ring", "plush", acc, 0, bodyY - 0.11 * sb.sy, 0, 0.72 * sb.sx, 0.7 * sb.sz, 0.42, 0, Math.PI / 2);
+    b.add("pill", "plush", acc, 0, bodyY - 0.02 * sb.sy, -fz - 0.04, 0.16 * sb.sy, 0.42 * sb.sx, 0.16, 0, 0, Math.PI / 2);
+  },
+
+  // 겨울 방한복: 도톰한 크림 털 깃/밑단 + 패딩 허리선 + 늘어진 목도리 끝 (최대 5개)
+  outfit_winter(b, c, K) {
+    const { sb, bodyY, fz, sub, acc, tie } = c;
+    c.shell(c.shape);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", acc, 0, bodyY + 0.2 * sb.sy, 0, 0.62 * sb.sx, 0.62 * sb.sz, 0.58, 0, Math.PI / 2);
+      if (!c.hasCenterPat) {
+        b.add("pill", "plush", tie, 0.12 * sb.sx, bodyY + 0.02 * sb.sy, fz + 0.02, 0.12 * sb.sx, 0.26 * sb.sy, 0.1, 0, -0.12, 0.14);
+      }
+    }
+    b.add("ring", "plush", acc, 0, bodyY - 0.18 * sb.sy, 0, 0.76 * sb.sx, 0.74 * sb.sz, 0.58, 0, Math.PI / 2);
+    b.add("ring", "plush", sub, 0, bodyY - 0.01 * sb.sy, 0, 0.75 * sb.sx, 0.74 * sb.sz, 0.34, 0, Math.PI / 2);
+  },
+
+  // 학교 교복: 크림 셔츠 깃 + 또렷한 넥타이 + 교복 엠블럼 + 밑단 띠 (최대 5개)
+  outfit_school(b, c, K) {
+    const { sb, bodyY, fz, sub, acc, tie } = c;
+    c.shell(c.shape);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", acc, 0, bodyY + 0.18 * sb.sy, 0, 0.56 * sb.sx, 0.56 * sb.sz, 0.44, 0, Math.PI / 2);
+      if (!c.hasCenterPat) {
+        b.add("earCat", "plush", tie, 0, bodyY + 0.04 * sb.sy, fz, 0.16 * sb.sx, 0.24 * sb.sy, 0.1, 0, -0.12, Math.PI);
+      }
+    }
+    b.add("ball", "plush", acc, -0.14 * sb.sx, bodyY + 0.05 * sb.sy, fz - 0.05, 0.14 * sb.sx, 0.15 * sb.sy, 0.1);
+    b.add("ring", "plush", sub, 0, bodyY - 0.18 * sb.sy, 0, 0.68 * sb.sx, 0.66 * sb.sz, 0.34, 0, Math.PI / 2);
+  },
+
+  // 꼬마 요리사: 붉은 스카프·매듭 + 이중 여밈 띠 + 앞치마 허리띠 (최대 5개)
+  outfit_chef(b, c, K) {
+    const { sb, bodyY, fz, sub, acc, tie } = c;
+    c.shell(c.shape);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", acc, 0, bodyY + 0.19 * sb.sy, 0, 0.58 * sb.sx, 0.58 * sb.sz, 0.48, 0, Math.PI / 2);
+      b.add("ball", "plush", acc, 0, bodyY + 0.15 * sb.sy, fz, 0.14, 0.12, 0.12);
+    }
+    if (!c.hasCenterPat) {
+      b.add("ball", "plush", sub, 0.08 * sb.sx, bodyY - 0.02 * sb.sy, fz - 0.05, 0.16 * sb.sx, 0.34 * sb.sy, 0.1);
+    }
+    b.add("ring", "plush", sub, 0, bodyY - 0.14 * sb.sy, 0, 0.7 * sb.sx, 0.68 * sb.sz, 0.38, 0, Math.PI / 2);
+  },
+
+  // K-Pop 아이돌: 원피스 + 양쪽 금빛 어깨 견장 + 큰 핑크 리본 + 등 별 장식 (최대 5개)
+  outfit_idol(b, c, K) {
+    const { sb, bodyY, fz, acc, tie } = c;
+    c.shell(c.shape);
+    b.add("ball", "plush", acc, -0.26 * sb.sx, bodyY + 0.18 * sb.sy, 0, 0.18 * sb.sx, 0.12 * sb.sy, 0.18 * sb.sz);
+    b.add("ball", "plush", acc, 0.26 * sb.sx, bodyY + 0.18 * sb.sy, 0, 0.18 * sb.sx, 0.12 * sb.sy, 0.18 * sb.sz);
+    if (!c.hasCenterPat) {
+      b.add("heart", "plush", tie, 0, bodyY + 0.08 * sb.sy, fz, 0.24, 0.2, 0.11);
+    }
+    b.add("star", "plush", acc, 0, bodyY + 0.04 * sb.sy, -fz - 0.02, 0.24, 0.24, 0.11, Math.PI);
+  },
+
+  // 할로윈 축제: 주황 러플 깃 + 등 뒤 마녀 망토 + 호박 브로치 + 금빛 허리띠 (최대 5개)
+  outfit_halloween(b, c, K) {
+    const { sb, bodyY, fz, sub, acc, tie } = c;
+    c.shell(c.shape);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", acc, 0, bodyY + 0.19 * sb.sy, 0, 0.62 * sb.sx, 0.62 * sb.sz, 0.56, 0, Math.PI / 2);
+    }
+    b.add("ball", "plush", sub, 0, bodyY + 0.0 * sb.sy, -fz + 0.02, 0.6 * sb.sx, 0.44 * sb.sy, 0.16, 0, -0.12);
+    if (!c.hasCenterPat) {
+      b.add("ball", "plush", acc, 0, bodyY + 0.12 * sb.sy, fz, 0.16, 0.14, 0.11);
+    }
+    b.add("ring", "plush", tie, 0, bodyY - 0.12 * sb.sy, 0, 0.68 * sb.sx, 0.66 * sb.sz, 0.36, 0, Math.PI / 2);
+  },
+
+  // 크리스마스: 도톰한 흰 털 깃/밑단 + 초록 산타 벨트 + 금빛 별 버클 (최대 5개)
+  outfit_christmas(b, c, K) {
+    const { sb, bodyY, fz, acc, tie } = c;
+    c.shell(c.shape);
+    if (!c.hasNeckAcc) {
+      b.add("ring", "plush", tie, 0, bodyY + 0.2 * sb.sy, 0, 0.62 * sb.sx, 0.62 * sb.sz, 0.6, 0, Math.PI / 2);
+    }
+    b.add("ring", "plush", tie, 0, bodyY - 0.18 * sb.sy, 0, 0.76 * sb.sx, 0.74 * sb.sz, 0.6, 0, Math.PI / 2);
+    b.add("ring", "plush", acc, 0, bodyY - 0.04 * sb.sy, 0, 0.75 * sb.sx, 0.73 * sb.sz, 0.42, 0, Math.PI / 2);
+    if (!c.hasCenterPat) {
+      b.add("star", "plush", K.PALETTE.butter, 0, bodyY - 0.04 * sb.sy, fz + 0.03, 0.18, 0.18, 0.11);
+    }
+  },
+
+  // ── 19-2차: 멜빵 3벌 다시 (제미나이 결과, 2026-12-08) ──
+  // 기본 멜빵: 한 겹 반바지 껍질 + 앞뒤로 감는 굵은 어깨끈 2줄 + 큰 단추 2개 (5개)
+  outfit_overalls(b, c, K) {
+    const { sb, bodyY, fz, sub, tie } = c;
+    c.shell(c.shape);
+    for (let s = -1; s <= 1; s += 2) {
+      b.add("ring", "plush", sub, s * 0.15 * sb.sx, bodyY + 0.04 * sb.sy, 0, 0.66 * sb.sz, 0.46 * sb.sy, 0.95, Math.PI / 2);
+      b.add("ball", "plush", tie, s * 0.15 * sb.sx, bodyY + 0.01 * sb.sy, fz, 0.12, 0.12, 0.11);
+    }
+  },
+
+  // 일상 청멜빵: 긴 청멜빵 껍질 + 앞뒤 어깨끈 2줄 + 통통한 가슴 주머니 + 바지 밑단 띠 (5개)
+  outfit_overalls_daily(b, c, K) {
+    const { sb, bodyY, fz, sub, tie } = c;
+    c.shell({ sx: 0.66, sy: 0.54, sz: 0.66, dy: -0.02 });
+    for (let s = -1; s <= 1; s += 2) {
+      b.add("ring", "plush", sub, s * 0.15 * sb.sx, bodyY + 0.05 * sb.sy, 0, 0.67 * sb.sz, 0.48 * sb.sy, 0.95, Math.PI / 2);
+    }
+    if (!c.hasCenterPat) {
+      b.add("ball", "plush", sub, 0, bodyY - 0.06 * sb.sy, fz - 0.02, 0.3 * sb.sx, 0.18 * sb.sy, 0.13);
+    }
+    b.add("ring", "plush", tie, 0, bodyY - 0.2 * sb.sy, 0, 0.68 * sb.sx, 0.67 * sb.sz, 0.42, 0, Math.PI / 2);
+  },
+
+  // 새싹 가드너: 작업 멜빵 껍질 + 대각선 어깨끈 1줄 + 큰 베이지 앞주머니 + 바지 밑단 + 흙 묻은 무릎 패치 (5개)
+  outfit_gardener(b, c, K) {
+    const { sb, bodyY, fz, sub, acc, tie } = c;
+    c.shell({ sx: 0.66, sy: 0.52, sz: 0.66, dy: -0.04 });
+    b.add("ring", "plush", sub, 0, bodyY + 0.03 * sb.sy, 0, 0.67 * sb.sz, 0.52 * sb.sy, 0.95, Math.PI / 2, 0.52);
+    if (!c.hasCenterPat) {
+      b.add("ball", "plush", acc, 0, bodyY - 0.06 * sb.sy, fz - 0.02, 0.34 * sb.sx, 0.22 * sb.sy, 0.14);
+    }
+    b.add("ring", "plush", tie, 0, bodyY - 0.19 * sb.sy, 0, 0.67 * sb.sx, 0.66 * sb.sz, 0.42, 0, Math.PI / 2);
+    b.add("ball", "plush", K.PALETTE.woodDeep, -0.16 * sb.sx, bodyY - 0.15 * sb.sy, fz - 0.02, 0.18 * sb.sx, 0.14 * sb.sy, 0.12);
+  },
+
+  // ── 20차: 모자 15종 + 사람 머리 7종 (제미나이 결과, 2026-12-08) ──
+  // 게이밍 헤드셋: 밴드 + 각진 이어컵 2개 + 뺨으로 뻗은 붐 마이크 (4개)
+  hat_headset(b, c, K) {
+    b.add("band", "plush", c.band, 0, c.y(1.16), 0, 1.22, 1.16, 1.12);
+    b.add("box", "plush", c.col, -0.62, c.y(1.08), 0, 0.2, 0.34, 0.32);
+    b.add("box", "plush", c.col, 0.62, c.y(1.08), 0, 0.2, 0.34, 0.32);
+    b.add("pill", "plush", c.band, -0.46, c.y(0.96), 0.34, 0.1, 0.42, 0.1, 0.55, Math.PI / 2, 0);
+  },
+
+  // 고양이귀 헤드폰: 밴드 + 관통형 양쪽 이어컵(1개) + 발광 RGB 고양이 귀 2개 (4개)
+  hat_catphone(b, c, K) {
+    const rgb = ["#F4A9C4", "#9ED9C5", "#B8C7F5"][Math.floor(Math.max(0, c.t || 0) * 1.6) % 3];
+    b.add("band", "plush", c.band, 0, c.y(1.18), 0, 1.22, 1.18, 1.12);
+    b.add("pill", "plush", c.col, 0, c.y(1.08), 0, 0.32, 1.38, 0.32, 0, 0, Math.PI / 2);
+    b.add("earCat", "glow", rgb, -0.32, c.y(1.68), 0, 0.3, 0.34, 0.18, 0, 0, 0.3);
+    b.add("earCat", "glow", rgb, 0.32, c.y(1.68), 0, 0.3, 0.34, 0.18, 0, 0, -0.3);
+  },
+
+  // 겨울 방한 귀마개: 얇은 밴드 + 크고 복슬한 양쪽 귀마개 + 윗면 털 띠 (4개)
+  hat_earmuffs(b, c, K) {
+    b.add("band", "plush", c.band, 0, c.y(1.18), 0, 1.24, 1.16, 1.06);
+    b.add("ball", "plush", c.col, -0.64, c.y(1.08), 0, 0.32, 0.4, 0.4);
+    b.add("ball", "plush", c.col, 0.64, c.y(1.08), 0, 0.32, 0.4, 0.4);
+    b.add("ball", "plush", K.PALETTE.cream, 0, c.y(1.64), 0, 0.42, 0.14, 0.22);
+  },
+
+  // 아기자기 베레모: 옆으로 비스듬히 쓴 넓은 베레모 + 테두리 띠 + 꼭지 (3개)
+  hat_beret(b, c, K) {
+    b.add("ring", "plush", c.band, 0, c.y(1.47), -0.02, 0.98, 0.92, 0.38, 0, Math.PI / 2 - 0.1, -0.2);
+    b.add("ball", "plush", c.col, 0.06, c.y(1.58), -0.04, 1.18, 0.34, 1.1, 0, -0.1, -0.24);
+    b.add("pill", "plush", c.band, 0.11, c.y(1.76), -0.06, 0.11, 0.16, 0.11, 0, -0.1, -0.24);
+  },
+
+  // 가을 털 비니: 도톰한 접힘 니트 띠 + 높은 돔 + 큼직한 크림 폼폼 (3개)
+  hat_beanie(b, c, K) {
+    b.add("ring", "plush", c.band, 0, c.y(1.44), -0.03, 1.12, 1.04, 0.64, 0, Math.PI / 2 - 0.08);
+    b.add("dome", "plush", c.col, 0, c.y(1.44), -0.04, 1.06, 0.56, 1.0, 0, -0.08);
+    // 폼폼이 돔 꼭대기(약 1.72) 위로 떠 있어서 돔에 붙임 (클로드)
+    b.add("ball", "plush", K.PALETTE.cream, 0, c.y(1.8), -0.08, 0.3, 0.28, 0.3);
+  },
+
+  // 우비 후드: 머리 뒤·위를 감싸는 노란 후드 + 앞으로 툭 튀어나온 투명감 챙 + 라벤더 테두리 (3개)
+  hat_rainhood(b, c, K) {
+    // 후드가 정수리만 덮어 테두리가 헤드폰처럼 보여서, 후드를 머리 뒤·옆까지 내리고 얼굴 둘레 테두리 + 앞 챙 (클로드)
+    b.add("ball", "plush", c.col, 0, c.y(1.16), -0.16, 1.32, 1.08, 1.16);
+    b.add("disc", "plush", c.col, 0, c.y(1.52), 0.36, 0.84, 0.1, 0.44, 0, 0.32);
+    b.add("ring", "plush", c.band, 0, c.y(1.12), 0.38, 1.14, 0.96, 0.7);
+  },
+
+  // 할로윈 마녀모자: 아주 넓은 챙 + 삐딱한 높은 고깔 + 주황 리본 띠 + 버클 (4개)
+  hat_witch(b, c, K) {
+    b.add("disc", "plush", c.col, 0, c.y(1.5), -0.02, 1.48, 0.11, 1.44, 0, -0.1);
+    b.add("cone", "plush", c.col, -0.04, c.y(1.94), -0.08, 0.82, 0.96, 0.82, 0, -0.22, 0.14);
+    b.add("ring", "plush", c.band, 0, c.y(1.57), -0.02, 0.84, 0.82, 0.42, 0, Math.PI / 2 - 0.1);
+    b.add("box", "plush", K.PALETTE.butter, 0, c.y(1.58), 0.38, 0.18, 0.16, 0.12);
+  },
+
+  // 산타 모자: 두꺼운 흰 털 띠 + 옆으로 꺾인 빨간 모자 + 큰 흰 폼폼 (4개)
+  hat_santa(b, c, K) {
+    b.add("ring", "plush", c.band, 0, c.y(1.48), -0.02, 1.08, 1.04, 0.68, 0, Math.PI / 2 - 0.08);
+    b.add("cone", "plush", c.col, 0.1, c.y(1.8), -0.04, 0.82, 0.72, 0.8, 0, -0.14, -0.42);
+    b.add("pill", "plush", c.col, 0.34, c.y(1.92), -0.08, 0.22, 0.34, 0.22, 0, 0, -1.1);
+    b.add("ball", "plush", c.band, 0.48, c.y(1.84), -0.08, 0.28, 0.26, 0.28);
+  },
+
+  // 수면 나이트캡: 민트 띠 + 뒤로 축 늘어진 긴 고깔 + 등 뒤 폼폼 + 이마 별 (4개)
+  hat_sleepcap(b, c, K) {
+    // 띠가 머리보다 커서 후광처럼 떠 보여 머리 둘레에 맞춤 (클로드)
+    b.add("ring", "plush", c.band, 0, c.y(1.4), -0.02, 0.9, 0.8, 0.5, 0, Math.PI / 2 - 0.12);
+    b.add("cone", "plush", c.col, 0, c.y(1.72), -0.26, 0.78, 0.96, 0.78, 0, -0.82);
+    b.add("ball", "plush", c.band, 0, c.y(1.84), -0.66, 0.24, 0.24, 0.24);
+    b.add("star", "plush", K.PALETTE.butter, 0, c.y(1.56), 0.42, 0.2, 0.2, 0.11);
+  },
+
+  // 새싹 밀짚모자: 넓은 둥근 챙 + 둥근 돔 크라운 + 초록 띠 + 옆 꽃 장식 (4개)
+  hat_strawhat(b, c, K) {
+    b.add("disc", "plush", c.col, 0, c.y(1.5), -0.02, 1.48, 0.11, 1.44, 0, -0.08);
+    b.add("dome", "plush", c.col, 0, c.y(1.52), -0.02, 0.84, 0.38, 0.82, 0, -0.08);
+    b.add("ring", "plush", c.band, 0, c.y(1.58), -0.02, 0.86, 0.84, 0.4, 0, Math.PI / 2 - 0.08);
+    b.add("ball", "plush", K.PALETTE.pink, 0.42, c.y(1.62), 0.18, 0.22, 0.2, 0.2);
+  },
+
+  // 사파리 탐험모: 양옆이 살짝 들린 타원 챙 + 각진 크라운 + 가죽 띠 + 나뭇잎 깃털 (4개)
+  hat_safari(b, c, K) {
+    b.add("disc", "plush", c.col, 0, c.y(1.5), 0, 1.32, 0.11, 1.44, 0, -0.06);
+    b.add("box", "plush", c.col, 0, c.y(1.66), -0.02, 0.74, 0.32, 0.82, 0, -0.06);
+    b.add("ring", "plush", c.band, 0, c.y(1.57), -0.02, 0.86, 0.9, 0.42, 0, Math.PI / 2 - 0.06);
+    b.add("earCat", "plush", K.PALETTE.leaf, -0.44, c.y(1.74), 0.04, 0.18, 0.34, 0.12, 0, 0, 0.42);
+  },
+
+  // 바캉스 버킷햇: 아래로 푹 내려온 종 모양 챙 + 평평한 원통 위판 + 하늘색 띠 (3개)
+  hat_bucket(b, c, K) {
+    b.add("cone", "plush", c.col, 0, c.y(1.52), 0, 1.32, 0.38, 1.28);
+    b.add("cyl", "plush", c.col, 0, c.y(1.68), 0, 0.82, 0.24, 0.8);
+    b.add("ring", "plush", c.band, 0, c.y(1.6), 0, 0.88, 0.86, 0.44, 0, Math.PI / 2);
+  },
+
+  // 봄날 꽃 화관: 초록 잎 화관 띠 + 이마 위 큼직한 파스텔 꽃 3송이 (4개)
+  hat_flower(b, c, K) {
+    // 화관 띠가 머리보다 커서 후광처럼 떠 보여 머리 둘레에 맞추고 꽃도 이마에 붙임 (클로드)
+    b.add("ring", "plush", c.band, 0, c.y(1.4), 0, 0.88, 0.76, 0.42, 0, Math.PI / 2 - 0.08);
+    b.add("ball", "plush", c.col, -0.3, c.y(1.45), 0.3, 0.28, 0.24, 0.24);
+    b.add("ball", "plush", K.PALETTE.butter, 0, c.y(1.47), 0.37, 0.3, 0.26, 0.26);
+    b.add("ball", "plush", c.col, 0.3, c.y(1.45), 0.3, 0.28, 0.24, 0.24);
+  },
+
+  // 꼬마 셰프 모자: 높은 원통 밴드 + 테두리 띠 + 뭉게구름 2단 토크 (4개)
+  hat_chefhat(b, c, K) {
+    b.add("cyl", "plush", c.col, 0, c.y(1.62), 0, 0.74, 0.36, 0.74);
+    b.add("ring", "plush", c.band, 0, c.y(1.52), 0, 0.78, 0.78, 0.36, 0, Math.PI / 2);
+    b.add("ball", "plush", c.col, 0, c.y(1.88), -0.02, 0.98, 0.48, 0.92);
+    b.add("ball", "plush", c.col, 0, c.y(2.06), -0.02, 0.62, 0.32, 0.58);
+  },
+
+  // 아이돌 미니 왕관: 크기를 키운 오각 금관 + 벨벳 쿠션 + 앞면 별 보석 + 꼭대기 구슬 (4개)
+  hat_crown(b, c, K) {
+    // 뾰족한 데가 없어 노란 상자처럼 보여서 낮은 금관 띠 + 앞쪽 뿔 3개로 (클로드)
+    b.add("cyl5", "plush", c.col, 0, c.y(1.56), 0, 0.74, 0.22, 0.72);
+    b.add("cone", "plush", c.col, -0.26, c.y(1.76), 0.16, 0.2, 0.28, 0.2, 0, 0.2, 0.32);
+    b.add("cone", "plush", c.col, 0, c.y(1.82), 0.22, 0.24, 0.36, 0.24, 0, 0.2);
+    b.add("cone", "plush", c.col, 0.26, c.y(1.76), 0.16, 0.2, 0.28, 0.2, 0, 0.2, -0.32);
+  },
+
+  // 0: 내추럴 숏컷 (5개)
+  hair_0(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, -0.18, c.y(1.42), 0.35, 0.38, 0.22, 0.24, 0, 0, 0.18);
+    b.add("ball", "plush", c.hc, 0.2, c.y(1.41), 0.35, 0.34, 0.22, 0.24, 0, 0, -0.18);
+    b.add("pill", "plush", c.hc, -0.44, c.y(1.16), 0.08, 0.16, 0.3, 0.18, 0, 0, 0.1);
+    b.add("pill", "plush", c.hc, 0.44, c.y(1.16), 0.08, 0.16, 0.3, 0.18, 0, 0, -0.1);
+  },
+
+  // 1: 포근 단발뱅 (5개)
+  hair_1(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, 0, c.y(1.41), 0.38, 0.64, 0.22, 0.24);
+    b.add("pill", "plush", c.hc, -0.46, c.y(1.06), -0.04, 0.26, 0.48, 0.32, 0, 0, -0.12);
+    b.add("pill", "plush", c.hc, 0.46, c.y(1.06), -0.04, 0.26, 0.48, 0.32, 0, 0, 0.12);
+    b.add("ball", "plush", c.hc, 0, c.y(0.96), -0.34, 0.64, 0.38, 0.28);
+  },
+
+  // 2: 롱 웨이브 (5개)
+  hair_2(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, 0, c.y(1.42), 0.36, 0.58, 0.22, 0.24);
+    b.add("pill", "plush", c.hc, -0.49, c.y(0.88), -0.1, 0.3, 0.72, 0.3);
+    b.add("pill", "plush", c.hc, 0.49, c.y(0.88), -0.1, 0.3, 0.72, 0.3);
+    b.add("ball", "plush", c.hc, 0, c.y(0.82), -0.36, 0.74, 0.7, 0.34);
+  },
+
+  // 3: 트윈 만두머리 (5개, 모자 쓰면 번 위치를 낮춤)
+  hair_3(b, c, K) {
+    const by = c.hasHat ? 1.24 : 1.54;
+    const bx = c.hasHat ? 0.56 : 0.48;
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, 0, c.y(1.41), 0.36, 0.56, 0.22, 0.24);
+    b.add("ball", "plush", c.hc, -bx, c.y(by), -0.04, 0.36, 0.34, 0.34);
+    b.add("ball", "plush", c.hc, bx, c.y(by), -0.04, 0.36, 0.34, 0.34);
+    b.add("ring", "plush", c.acc, -bx * 0.86, c.y(by - 0.08), -0.04, 0.24, 0.24, 0.24, 0, Math.PI / 2 + 0.4);
+  },
+
+  // 4: 삐죽 숏컷 (5개, 모자 쓰면 정수리 뿔 생략)
+  hair_4(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("earCat", "plush", c.hc, -0.2, c.y(1.41), 0.35, 0.28, 0.28, 0.18, 0, 0, -2.5);
+    b.add("earCat", "plush", c.hc, 0.18, c.y(1.4), 0.35, 0.28, 0.28, 0.18, 0, 0, 2.4);
+    if (!c.hasHat) {
+      b.add("earCat", "plush", c.hc, -0.16, c.y(1.64), -0.04, 0.28, 0.36, 0.22, 0, 0, 0.35);
+      b.add("earCat", "plush", c.hc, 0.18, c.y(1.66), -0.06, 0.28, 0.38, 0.22, 0, -0.1, -0.3);
+    }
+  },
+
+  // 5: 코지 비니 (5개, 모자 쓰면 폼폼 생략)
+  hair_5(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("dome", "plush", "#EDE2D5", 0, c.y(1.32), -0.05, 1.24, 0.48, 1.12);
+    b.add("ring", "plush", "#D8C6B4", 0, c.y(1.31), -0.04, 1.24, 1.08, 1.2, 0, Math.PI / 2);
+    b.add("ball", "plush", c.hc, 0, c.y(1.29), 0.36, 0.56, 0.18, 0.2);
+    if (!c.hasHat) {
+      b.add("ball", "plush", K.PALETTE.cream, 0, c.y(1.8), -0.06, 0.26, 0.24, 0.26);
+    }
+  },
+
+  // 6: 리본 반묶음 (5개)
+  hair_6(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, 0, c.y(1.4), 0.35, 0.56, 0.22, 0.24);
+    b.add("ball", "plush", c.hc, 0, c.y(0.88), -0.34, 0.66, 0.58, 0.3);
+    b.add("ball", "plush", c.hc, 0, c.y(1.38), -0.48, 0.3, 0.26, 0.26);
+    b.add("heart", "plush", c.acc, 0, c.y(1.4), -0.58, 0.3, 0.24, 0.14, Math.PI);
+  },
+  // ── 21차: 소품 15종 (제미나이 결과, 2026-12-08) ──
+  // 1. 동글 안경 (5부품) — 얼굴 반을 덮는 큰 둥근 테 + 귀까지 닿는 안경다리
+  acc1_face(b, c, K) {
+    const col = "#5A4F6B";
+    for (const s of [-1, 1]) {
+      // 검수: 안경다리가 얼굴 옆으로 수염처럼 튀어나와 머리 안쪽 귀 방향으로, 테 두께 0.34 → 0.24 (옆에서 판처럼 보이던 것)
+      b.add("ring", "plush", col, s * 0.21, c.y(1.07), c.faceZ + 0.02, 0.38, 0.38, 0.24);
+      b.add("pill", "plush", col, s * 0.44, c.y(1.08), c.faceZ - 0.24, 0.1, 0.44, 0.1, -s * 0.3, Math.PI / 2, 0);
+    }
+    b.add("pill", "plush", col, 0, c.y(1.09), c.faceZ + 0.03, 0.1, 0.14, 0.1, 0, 0, Math.PI / 2);
+  },
+  // 2. 바캉스 선글라스·튜브 (얼굴 4 + 몸 1 = 5부품)
+  acc2_face(b, c, K) {
+    for (const s of [-1, 1]) {
+      b.add("ring", "plush", K.PALETTE.peach, s * 0.21, c.y(1.07), c.faceZ + 0.02, 0.38, 0.31, 0.34);
+      b.add("disc", "plush", "#4A3E59", s * 0.21, c.y(1.07), c.faceZ + 0.025, 0.33, 0.1, 0.26, 0, Math.PI / 2, 0);
+    }
+  },
+  acc2_body(b, c, K) {
+    b.add("ring", "plush", K.PALETTE.sky, 0, c.bodyY - 0.04 * c.sb.sy, 0, 0.94 * c.sb.sx, 0.94 * c.sb.sz, 0.72, 0, Math.PI / 2, 0);
+  },
+  // 3. 포근 겨울 목도리 (4부품)
+  acc3_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    b.add("ring", "plush", "#C9705F", 0, bodyY + 0.21 * sb.sy, 0, 0.78 * sb.sx, 0.78 * sb.sz, 0.85, 0, Math.PI / 2, 0);
+    b.add("ring", "plush", K.PALETTE.cream, 0, bodyY + 0.22 * sb.sy, 0, 0.8 * sb.sx, 0.8 * sb.sz, 0.28, 0, Math.PI / 2, 0);
+    b.add("pill", "plush", "#C9705F", 0.18 * sb.sx, bodyY - 0.02 * sb.sy, fz + 0.03, 0.24, 0.44, 0.14, 0, -0.14, 0.14);
+    b.add("ball", "plush", K.PALETTE.cream, 0.21 * sb.sx, bodyY - 0.2 * sb.sy, fz + 0.05, 0.22, 0.12, 0.14, 0, -0.14, 0.14);
+  },
+  // 4. 나비넥타이·리본 (4부품)
+  acc4_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    const bow = c.look.tie || K.PALETTE.butter;
+    b.add("ring", "plush", "#5A4F6B", 0, bodyY + 0.2 * sb.sy, 0, 0.66 * sb.sx, 0.66 * sb.sz, 0.3, 0, Math.PI / 2, 0);
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", bow, s * 0.16 * sb.sx, bodyY + 0.18 * sb.sy, fz + 0.02, 0.26, 0.2, 0.13, 0, 0, -s * 0.22);
+    }
+    b.add("ball", "plush", "#5A4F6B", 0, bodyY + 0.18 * sb.sy, fz + 0.05, 0.14, 0.14, 0.12);
+  },
+  // 5. 피크닉 가방·카메라 (5부품)
+  acc5_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    b.add("ball", "plush", "#E3B878", 0, bodyY - 0.01 * sb.sy, -fz - 0.08, 0.48 * sb.sx, 0.42 * sb.sy, 0.24);
+    b.add("ring", "plush", "#7C6A8A", 0, bodyY + 0.08 * sb.sy, 0, 0.74 * sb.sx, 0.72 * sb.sz, 0.16, 0, Math.PI / 2, 0.28);
+    b.add("ball", "plush", "#5A4F6B", 0.11 * sb.sx, bodyY - 0.03 * sb.sy, fz + 0.04, 0.34, 0.24, 0.14, 0, -0.14, 0);
+    b.add("cyl", "plush", "#D9DFEA", 0.11 * sb.sx, bodyY - 0.04 * sb.sy, fz + 0.11, 0.18, 0.12, 0.18, 0, Math.PI / 2 - 0.14, 0);
+    b.add("ball", "glow", K.PALETTE.white, 0.02 * sb.sx, bodyY + 0.05 * sb.sy, fz + 0.09, 0.1, 0.1, 0.1);
+  },
+  // 6. 모험가 배낭 (5부품)
+  acc6_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    b.add("ball", "plush", "#C8936E", 0, bodyY + 0.02 * sb.sy, -fz - 0.12, 0.56 * sb.sx, 0.56 * sb.sy, 0.34);
+    b.add("dome", "plush", "#A87654", 0, bodyY + 0.14 * sb.sy, -fz - 0.13, 0.54 * sb.sx, 0.26 * sb.sy, 0.34, 0, -0.15, 0);
+    b.add("cyl", "plush", K.PALETTE.leaf, 0, bodyY + 0.3 * sb.sy, -fz - 0.11, 0.16, 0.54 * sb.sx, 0.16, 0, 0, Math.PI / 2);
+    b.add("ball", "plush", K.PALETTE.butter, 0, bodyY - 0.08 * sb.sy, -fz - 0.26, 0.34 * sb.sx, 0.22 * sb.sy, 0.14);
+    b.add("ring", "plush", "#7A5E4E", 0, bodyY + 0.1 * sb.sy, -0.02, 0.72 * sb.sx, 0.72 * sb.sz, 0.18, 0, Math.PI / 2, 0);
+  },
+  // 7. K-Pop 마이크 (4부품, 오른손)
+  acc7_hand(b, c, K) {
+    if (c.side <= 0) return;
+    const { hx, hy, hz } = c;
+    b.add("pill", "plush", "#4A3E59", hx, hy + 0.1, hz, 0.13, 0.46, 0.13, 0, 0.28, 0);
+    b.add("ring", "plush", "#F29BB5", hx, hy + 0.32, hz + 0.07, 0.26, 0.26, 0.42, 0, Math.PI / 2 + 0.28, 0);
+    b.add("ball", "plush", "#DCD6E6", hx, hy + 0.44, hz + 0.11, 0.34, 0.34, 0.34);
+    b.add("star", "glow", K.PALETTE.butter, hx + 0.12, hy + 0.54, hz + 0.22, 0.18, 0.18, 0.1, 0, 0, -0.25);
+  },
+  // 8. 뱀파이어 망토·호박 (21-2차 다시, 몸 4 + 왼손 2 = 6부품)
+  acc8_body(b, c, K) {
+    const { sb, bodyY, fz, sitting } = c;
+    const capeH = (sitting ? 0.4 : 0.52) * sb.sy;
+    const capeY = bodyY + (sitting ? 0.06 : 0) * sb.sy;
+    // 어깨를 감싸는 상단 망토 + 아래로 넓게 퍼지는 종 모양 치마(발 위에서 종료)
+    b.add("ball", "plush", "#4A3E59", 0, bodyY + 0.14 * sb.sy, -fz + 0.04, 0.74 * sb.sx, 0.28 * sb.sy, 0.3);
+    b.add("cone", "plush", "#4A3E59", 0, capeY, -fz + 0.01, 0.98 * sb.sx, capeH, 0.34, 0, 0.12, 0);
+    // 목 뒤에서 머리 아래까지 크게 펼쳐지는 붉은 세운 깃 (거꾸로 세운 cone)
+    // 검수: 깃이 머리 높이에 있어 뒷머리를 붉은 초승달처럼 가로질러 목 높이로 내리고 뒤로 눕힘
+    b.add("cone", "plush", "#9C4257", 0, bodyY + 0.25 * sb.sy, -fz - 0.06, 0.94 * sb.sx, 0.28 * sb.sy, 0.24, 0, -0.35, Math.PI);
+    // 목 앞 금색 망토 잠금 장식
+    b.add("ball", "plush", "#E6C265", 0, bodyY + 0.21 * sb.sy, fz + 0.01, 0.16, 0.16, 0.12);
+  },
+
+  acc8_hand(b, c, K) {
+    if (c.side >= 0) return;
+    const { hx, hy, hz } = c;
+    b.add("ball", "plush", "#EDA672", hx, hy - 0.14, hz + 0.04, 0.4, 0.32, 0.4);
+    b.add("arch", "plush", "#5A4F6B", hx, hy + 0.02, hz + 0.04, 0.32, 0.22, 0.12);
+  },
+  // 9. 가을 따뜻한 텀블러 (4부품, 왼손)
+  acc9_hand(b, c, K) {
+    if (c.side >= 0) return;
+    const { hx, hy, hz } = c;
+    b.add("cyl", "plush", "#E39A72", hx, hy + 0.14, hz + 0.05, 0.3, 0.48, 0.3);
+    b.add("cyl", "plush", K.PALETTE.cream, hx, hy + 0.1, hz + 0.05, 0.32, 0.17, 0.32);
+    b.add("cyl", "plush", "#7A5E4E", hx, hy + 0.41, hz + 0.05, 0.27, 0.11, 0.27);
+    b.add("ball", "glow", K.PALETTE.white, hx, hy + 0.56, hz + 0.05, 0.14, 0.18, 0.14);
+  },
+  // 10. 꿈나라 요정 날개 (4부품)
+  acc10_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", "#E4F2FC", s * 0.44 * sb.sx, bodyY + 0.2 * sb.sy, -fz - 0.06, 0.48, 0.34, 0.1, -s * 0.38, 0, -s * 0.32);
+      b.add("ball", "plush", K.PALETTE.lavender, s * 0.34 * sb.sx, bodyY - 0.02 * sb.sy, -fz - 0.07, 0.34, 0.24, 0.1, -s * 0.34, 0, s * 0.26);
+    }
+  },
+  // 11. 사탕 홍조 스파클 (4부품)
+  acc11_face(b, c, K) {
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", "#F59BB4", s * 0.34, c.y(0.95), c.faceZ - 0.09, 0.22, 0.13, 0.08); // 검수: 옆에서 볼 밖으로 혹처럼 튀어나와 안으로
+    }
+    b.add("star", "glow", "#FFE6A3", 0.48, c.y(1.24), c.faceZ - 0.04, 0.24, 0.24, 0.1, 0, 0, -0.25);
+    b.add("star", "plush", "#FFF3C4", -0.48, c.y(1.2), c.faceZ - 0.04, 0.18, 0.18, 0.1, 0, 0, 0.3);
+  },
+  // 12. 하트 선글라스 (5부품)
+  acc12_face(b, c, K) {
+    for (const s of [-1, 1]) {
+      b.add("heart", "plush", "#F29BB5", s * 0.22, c.y(1.07), c.faceZ + 0.02, 0.38, 0.36, 0.12);
+      b.add("heart", "plush", "#694158", s * 0.22, c.y(1.07), c.faceZ + 0.045, 0.28, 0.26, 0.1);
+    }
+    b.add("pill", "plush", "#E6C265", 0, c.y(1.1), c.faceZ + 0.04, 0.1, 0.16, 0.1, 0, 0, Math.PI / 2);
+  },
+  // 13. 골드 앞치마 조끼 (5부품)
+  acc13_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    b.add("ball", "plush", "#F7E3A8", 0, bodyY - 0.03 * sb.sy, fz - 0.04, 0.5 * sb.sx, 0.6 * sb.sy, 0.16, 0, -0.1, 0); // 검수: 둥근 원판 → 세로로 길고 몸에 묻히게
+    for (const s of [-1, 1]) {
+      b.add("pill", "plush", "#E6C265", s * 0.17 * sb.sx, bodyY + 0.16 * sb.sy, fz - 0.02, 0.11, 0.26 * sb.sy, 0.11);
+    }
+    b.add("ball", "plush", "#E6C265", 0, bodyY - 0.14 * sb.sy, fz + 0.04, 0.3 * sb.sx, 0.16 * sb.sy, 0.1, 0, -0.1, 0);
+    b.add("star", "glow", "#FFF3C4", 0, bodyY + 0.08 * sb.sy, fz + 0.05, 0.13, 0.13, 0.1);
+  },
+  // 14. RGB 고양이귀 바이저 (5부품)
+  acc14_face(b, c, K) {
+    const visorCol = ["#F4A9C4", "#9ED9C5", "#B8C7F5"][Math.floor(Math.max(0, c.t) * 1.8) % 3];
+    b.add("pill", "plush", "#5A4F6B", 0, c.y(1.1), c.faceZ + 0.02, 0.24, 0.72, 0.16, 0, 0, Math.PI / 2);
+    b.add("pill", "glow", visorCol, 0, c.y(1.1), c.faceZ + 0.05, 0.14, 0.6, 0.12, 0, 0, Math.PI / 2);
+    b.add("band", "plush", "#5A4F6B", 0, c.y(1.18), 0, 1.22, 1.12, 1.14);
+    for (const s of [-1, 1]) {
+      b.add("earCat", "plush", visorCol, s * 0.36, c.y(1.58), 0.12, 0.32, 0.34, 0.16, 0, 0, -s * 0.32);
+    }
+  },
+  // 15. VIP 사장님 제복 (12-08 사용자 「앞판만 있어? 뒤도 없고 디테일도 떨어져, VIP 건데」 → 클로드가 다시 짬, 11부품. 옷 장식은 렌더러가 숨기고 소매는 재킷 색)
+  // 옷 위에 몸 전체를 감싸는 짙은 보라 재킷 껍질 + 흰 셔츠 V + 금단추 + 금 견장·깃·밑단 + 앞뒤로 감기는 분홍 띠 + 별 훈장
+  acc15_body(b, c, K) {
+    const { sb, bodyY, fz } = c;
+    const navy = "#4A3E59", gold = "#E6C265";
+    b.add("outfitShell", "plush", navy, 0, bodyY - 0.015 * sb.sy, 0, 0.77 * sb.sx, 0.6 * sb.sy, 0.77 * sb.sz);
+    b.add("ring", "plush", gold, 0, bodyY - 0.2 * sb.sy, 0, 0.83 * sb.sx, 0.83 * sb.sz, 0.12, 0, Math.PI / 2, 0);
+    b.add("ring", "plush", gold, 0, bodyY + 0.2 * sb.sy, 0, 0.58 * sb.sx, 0.58 * sb.sz, 0.22, 0, Math.PI / 2, 0);
+    b.add("earCat", "plush", K.PALETTE.cream, 0, bodyY + 0.1 * sb.sy, fz + 0.01, 0.22, 0.24, 0.1, 0, -0.1, Math.PI);
+    for (const s of [-1, 1]) {
+      b.add("pill", "plush", gold, s * 0.36 * sb.sx, bodyY + 0.2 * sb.sy, 0, 0.16, 0.28 * sb.sx, 0.18, 0, 0, s * 1.45);
+      b.add("ball", "plush", gold, s * 0.07 * sb.sx, bodyY - 0.08 * sb.sy, fz + 0.04, 0.1, 0.1, 0.08);
+    }
+    // 어깨띠: 곧은 막대 2개는 둥근 몸을 못 따라가 밑단·옆구리로 뚫고 나와(사용자 12-08) 몸을 비스듬히 한 바퀴 감는 고리 하나로
+    b.add("ring", "plush", "#DB7A8C", 0, bodyY + 0.02 * sb.sy, 0, 0.73 * sb.sz, 0.7 * sb.sx, 0.36, Math.PI / 2, Math.PI / 2 - 0.6, 0); // ry 90° 후 rx 로 기울여 고리 면이 앞뒤로 비스듬히
+    b.add("star", "plush", K.PALETTE.butter, -0.16 * sb.sx, bodyY + 0.05 * sb.sy, fz + 0.06, 0.17, 0.17, 0.1);
+  },
+
+
+
+};
