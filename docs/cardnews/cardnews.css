@@ -1,0 +1,17 @@
+/* 길모퉁이 PC방 카드뉴스 공통 틀 (docs/cardnews/README.md)
+   카드 1장 = 1080×1350. 바깥 여백 64px. 제목 = 마비옛체(.mb), 본문 = Noto Sans KR.
+   색은 아래 변수만 쓴다. 이벤트마다 포인트색 한두 개(--ever·--coral·--bean 등)를 배경으로 깐다. 이 파일은 함부로 고치지 않는다. */
+@font-face { font-family: "MabinogiClassic"; src: url(../../public/fonts/MabinogiClassicR.woff2) format("woff2"); }
+:root { --paper:#f9f8f5; --tile:#f0ede7; --line:#e4dfd7; --ink:#23211f; --soft:#5b544d; --mute:#8f877e;
+  --ever:#3f7d5d; --ever2:#e6efe8; --coral:#e2706f; --coral2:#fbe7e4; --bean:#8c5a4e; --bean2:#f3e9e1; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:#bdbab5; font-family:"Noto Sans KR",sans-serif; color:var(--ink); word-break:keep-all; }
+.card { width:1080px; height:1350px; position:relative; overflow:hidden; background:var(--paper); margin:0 auto 24px; }
+.mb { font-family:"MabinogiClassic",sans-serif; font-weight:400; }
+.abs { position:absolute; }
+.center { left:0; right:0; text-align:center; }
+.badge { display:inline-flex; align-items:center; gap:12px; font-size:28px; font-weight:900; padding:14px 30px; border-radius:99px; }
+.badge img { width:40px; }
+.brand { position:absolute; top:60px; left:64px; font-family:"MabinogiClassic"; font-size:26px; opacity:.85; }
+.pg { position:absolute; top:62px; right:64px; font-size:24px; font-weight:700; opacity:.6; }
+.circle { border-radius:50%; display:flex; align-items:center; justify-content:center; }
