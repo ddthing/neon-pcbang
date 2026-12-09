@@ -71,6 +71,10 @@ test("every track loops cleanly: melody, chords and bass end on the same step", 
   }
   assert.equal(normalizeTheme(BGM_THEMES.evening).drums, null, "저녁·심야는 드럼 없음");
   assert.equal(normalizeTheme(BGM_THEMES.late).drums, null);
+  // 이벤트 곡 드럼 규칙 (12-09 제미나이 3차): 응원·결승·라이벌만 킥, 기념일은 하이햇만, 방문·제야의 종은 없음
+  for (const id of ["arena", "finals", "rival"]) assert.ok(normalizeTheme(BGM_THEMES[id]).drums?.kick, id);
+  assert.deepEqual(Object.keys(BGM_THEMES.party.drums), ["hat"]);
+  for (const id of ["live", "bell"]) assert.ok(!BGM_THEMES[id].drums && !BGM_THEMES[id].drum, id);
   for (const id of ["arena", "finals", "rival", "party", "live", "bell"]) assert.ok(BGM_THEMES[id].event, id);
   for (const tone of Object.values(SEASON_TONES)) assert.ok(tone.cutoff >= 1000 && tone.cutoff <= 3000);
 });

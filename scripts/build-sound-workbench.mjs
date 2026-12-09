@@ -107,7 +107,7 @@ const ROUNDS = [
     ],
   },
   {
-    n: 3, title: "이벤트 배경음 6곡", kind: "BGM", ids: ["party", "live", "arena", "finals", "rival", "bell"],
+    n: 3, title: "이벤트 배경음 6곡", kind: "BGM", ids: ["party", "live", "arena", "finals", "rival", "bell"], done: "12-09 반영 — 「지금 코드」가 제미나이 3차 결과다. 다시 고칠 때만 쓴다.",
     goal: "특별한 날에만 나오는 곡. 시간대 곡보다 개성 있게 해도 되지만 큰 소리·날카로운 소리는 피한다.",
     rules: [
       "멜로디 64스텝, bass 필수. drums 는 arena·finals·rival 만 (snare·hat 써도 됨), party 는 hat 만, live·bell 은 없음.",

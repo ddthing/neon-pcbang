@@ -4,6 +4,8 @@
 
 **먼저 `docs/gemini/sound-brief.md`(공통 규칙·형식)를 같이 붙여 넣는다.**
 
+> ✅ 12-09 반영 — 「지금 코드」가 제미나이 3차 결과다. 다시 고칠 때만 쓴다.
+
 ## 이번 차수 목표
 
 특별한 날에만 나오는 곡. 시간대 곡보다 개성 있게 해도 되지만 큰 소리·날카로운 소리는 피한다.
@@ -30,34 +32,57 @@
 ```js
 const BGM = {
   party: { // 가게 기념일
-    label: "가게 기념일", event: true, bpm: 96, wave: "triangle", lead: 0.09, pad: 0.07,
-    chords: ["C3 G3 C4 E4", "F3 F3 A3 C4", "G3 D3 B3 D4", "C3 G3 C4 E4"],
-    melody: "C5 E5 G5 . E5 G5 C6 .   A5 . F5 A5 . F5 D5 .   D5 G5 B5 . G5 . D5 E5   G5 . E5 C5 . E5 G5 C6",
+    label: "가게 기념일", event: true, bpm: 98, wave: "triangle", lead: 0.085, pad: 0.065,
+    chords: ["C3 G3 C4 E4", "F2 C3 F3 A3", "G2 D3 G3 B3", "C3 G3 C4 E4", "A2 E3 A3 C4", "D2 A2 D3 F3", "G2 D3 F3 B3", "C3 G3 C4 E4"],
+    melody: "C5 E5 G5 . E5 G5 C6 .   A5 . F5 A5 . G5 F5 .   D5 G5 B5 . A5 . G5 F5   E5 . G5 . C6 . . .   E5 A5 C6 . B5 A5 G5 .   F5 . A5 . D6 . C6 A5   B5 . G5 D5 . G5 B5 .   C6 . G5 E5 . G5 . .",
+    bass: "C2 . G2 . C2 . G2 .   F2 . C2 . F2 . C2 .   G2 . D2 . G2 . D2 .   C2 . G2 . C2 . B1 .   A1 . E2 . A1 . E2 .   D2 . A2 . D2 . A2 .   G2 . D2 . G2 . B1 .   C2 . G2 . C2 . . .",
+    bassVol: 0.12,
+    arp: "up", arpVol: 0.025,
+    drums: {"hat":"..x...x...x...x."},
   },
   live: { // 예고형 방문
-    label: "예고형 방문", event: true, bpm: 104, wave: "square", lead: 0.035, pad: 0.07,
-    chords: ["A2 E3 C4 E4", "F3 F3 A3 C4", "C3 G3 C4 E4", "G3 D3 B3 D4"],
-    melody: "E5 E5 . G5 . E5 D5 .   C5 . D5 E5 . . A4 C5   E5 . G5 . A5 G5 E5 .   D5 . B4 D5 . G5 . .",
+    label: "예고형 방문", event: true, bpm: 104, wave: "triangle", lead: 0.088, pad: 0.065,
+    chords: ["A2 E3 A3 C4", "F2 C3 F3 A3", "C3 G3 C4 E4", "G2 D3 G3 B3", "F2 C3 E3 A3", "G2 D3 G3 B3", "E2 B2 D3 G3", "G2 D3 F3 B3"],
+    melody: "E5 . G5 . A5 . G5 E5   C5 . D5 E5 . . A4 C5   E5 . G5 . A5 G5 E5 .   D5 . B4 D5 . G5 . .   A5 . G5 E5 . F5 A5 .   B5 . A5 G5 . D5 G5 .   G5 . E5 D5 . B4 D5 E5   D5 . G5 . B5 . G5 .",
+    bass: "A1 . . A1 E2 . A1 .   F2 . . F2 C2 . F2 .   C2 . . C2 G2 . C2 .   G2 . . G2 D2 . G2 .   F2 . . F2 C3 . F2 .   G2 . . G2 D2 . G2 .   E2 . . E2 B2 . E2 .   G2 . D2 . G2 . B1 .",
+    bassVol: 0.125,
+    arp: "updown", arpVol: 0.028,
   },
   arena: { // 아레나 경기
-    label: "아레나 경기", event: true, bpm: 120, wave: "square", lead: 0.032, pad: 0.075, drum: true,
-    chords: ["A2 E3 A3 C4", "G3 D3 G3 B3", "F3 C3 F3 A3", "E3 B2 E3 G3"],
-    melody: "A4 . A4 C5 . E5 . A5   G5 . E5 . D5 . B4 .   C5 . C5 F5 . A5 . F5   E5 . . B4 . E5 . .",
+    label: "아레나 경기", event: true, bpm: 120, wave: "square", lead: 0.04, pad: 0.068,
+    chords: ["A2 E3 A3 C4", "G2 D3 G3 B3", "F2 C3 F3 A3", "E2 B2 E3 G3", "F2 C3 F3 A3", "G2 D3 G3 B3", "A2 E3 A3 C4", "E2 B2 D3 G3"],
+    melody: "A4 . C5 . E5 . G5 A5   G5 . E5 . D5 . B4 .   C5 . F5 . A5 . G5 F5   E5 . . B4 . E5 . .   F5 . A5 . C6 . A5 G5   B5 . G5 . D5 . G5 .   A5 . G5 E5 . C5 E5 .   G5 . E5 . B4 . E5 .",
+    bass: "A1 . A2 . E2 . A1 .   G1 . G2 . D2 . G1 .   F1 . F2 . C2 . F1 .   E1 . E2 . B1 . E1 .   F1 . F2 . C2 . F1 .   G1 . G2 . D2 . G1 .   A1 . A2 . E2 . A1 .   E1 . B1 . E2 . G1 .",
+    bassVol: 0.14,
+    counter: ". . . . C5 . . .   . . . . . G4 B4 .   . . . . C5 . . .   . . . . G4 . B4 .   . . . . A4 . . .   . . . . . B4 D5 .   . . . . C5 . . .   . . . . . G4 B4 .",
+    counterVol: 0.048,
+    drums: {"kick":"x...x...x...x...","snare":"....x.......x...","hat":"x.x.x.x.x.x.x.x."},
   },
   finals: { // 결승 관람
-    label: "결승 관람", event: true, bpm: 112, wave: "sawtooth", lead: 0.025, pad: 0.08, drum: true,
-    chords: ["C3 G3 C4 E4", "A2 E3 A3 C4", "F3 C4 F4 A4", "G3 D4 G4 B4"],
-    melody: "C5 . . G4 C5 . E5 .   E5 . . C5 A4 . C5 .   F5 . E5 . D5 . C5 .   D5 . . . G5 . . .",
+    label: "결승 관람", event: true, bpm: 112, wave: "triangle", lead: 0.09, pad: 0.075,
+    chords: ["C3 G3 C4 E4", "A2 E3 A3 C4", "F2 C3 F3 A3", "G2 D3 G3 B3", "E2 B2 E3 G3", "A2 E3 A3 C4", "F2 C3 F3 A3", "G2 D3 G3 B3"],
+    melody: "C5 . . G4 C5 . E5 .   E5 . . C5 A4 . C5 .   F5 . E5 . D5 . C5 .   D5 . . . G5 . . .   G5 . . E5 B4 . E5 .   A5 . . G5 E5 . C5 .   F5 . G5 A5 . G5 F5 .   G5 . . D5 G5 . B5 .",
+    bass: "C2 . . . G2 . C2 .   A1 . . . E2 . A1 .   F1 . . . C2 . F1 .   G1 . . . D2 . G1 .   E1 . . . B1 . E1 .   A1 . . . E2 . A1 .   F1 . . . C2 . F1 .   G1 . D2 . G2 . D2 .",
+    bassVol: 0.14,
+    counter: ". . . . G4 . C5 .   . . . . E4 . A4 .   A4 . . . F4 . A4 .   . . B4 . D5 . B4 .   . . . . G4 . B4 .   . . . . C5 . A4 .   A4 . . . C5 . A4 .   . . B4 . D5 . G5 .",
+    counterVol: 0.052,
+    drums: {"kick":"x...x...x...x...","snare":"....x.....x.x...","hat":"x.x.x.x.x.x.x.x."},
   },
   rival: { // 라이벌 결전
-    label: "라이벌 결전", event: true, bpm: 108, wave: "square", lead: 0.03, pad: 0.07, drum: true,
-    chords: ["D3 A3 D4 F4", "B2 F3 B3 D4", "C3 G3 C4 E4", "A2 E3 A3 C4"],
-    melody: "D5 . F5 . A5 . F5 D5   . . D5 . F5 . . .   E5 . G5 . C6 . G5 E5   . . E5 . C5 . . .",
+    label: "라이벌 결전", event: true, bpm: 108, wave: "triangle", lead: 0.088, pad: 0.065,
+    chords: ["D3 A3 D4 F4", "Bb2 F3 Bb3 D4", "C3 G3 C4 E4", "A2 E3 A3 C4", "G2 D3 G3 Bb3", "A2 E3 A3 C4", "Bb2 F3 Bb3 D4", "C3 G3 C4 E4"],
+    melody: "D5 . F5 . A5 . F5 D5   . . D5 . F5 . G5 F5   E5 . G5 . C6 . G5 E5   . . E5 . C5 . A4 .   G5 . F5 D5 . Bb4 D5 .   E5 . D5 C5 . A4 C5 .   D5 . F5 G5 . A5 F5 .   G5 . E5 C5 . E5 . .",
+    bass: "D2 . . D2 A2 . F2 .   Bb1 . . Bb1 F2 . D2 .   C2 . . C2 G2 . E2 .   A1 . . A1 E2 . C2 .   G1 . . G1 D2 . Bb1 .   A1 . . A1 E2 . C2 .   Bb1 . . Bb1 F2 . D2 .   C2 . G2 . C2 . E2 .",
+    bassVol: 0.13,
+    arp: "down", arpVol: 0.024,
+    drums: {"kick":"x.....x.x.....x.","snare":"....x.......x...","hat":"x.x.x.x.x.x.x.x."},
   },
   bell: { // 제야의 종
-    label: "제야의 종", event: true, bpm: 56, wave: "sine", lead: 0.08, pad: 0.08,
-    chords: ["C3 G3 C4 E4", "F3 C4 F4 A4", "A2 E3 C4 E4", "G3 D4 G4 B4"],
-    melody: "G5 . . . E5 . . .   F5 . . . C5 . . .   E5 . . . C5 . A4 .   D5 . . . . . . .",
+    label: "제야의 종", event: true, bpm: 56, wave: "sine", lead: 0.075, pad: 0.075,
+    chords: ["C3 G3 C4 E4", "F3 C4 F4 A4", "A2 E3 A3 C4", "G2 D3 G3 B3", "F2 C3 F3 A3", "E2 B2 E3 G3", "D2 A2 D3 F3", "G2 D3 G3 B3"],
+    melody: "G5 . . . E5 . . .   F5 . . . C5 . . .   E5 . . . C5 . . .   D5 . . . . . . .   A5 . . . F5 . . .   G5 . . . E5 . . .   F5 . . . D5 . . .   D5 . . . . . . .",
+    bass: "C2 . . . . . . .   F2 . . . . . . .   A1 . . . . . . .   G1 . . . . . . .   F1 . . . . . . .   E1 . . . . . . .   D2 . . . . . . .   G1 . . . . . . .",
+    bassVol: 0.085,
   },
 };
 ```
