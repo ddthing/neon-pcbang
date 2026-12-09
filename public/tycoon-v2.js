@@ -4337,7 +4337,7 @@ function initTycoonV2() {
         const w = Math.max(18, Math.round((price / maxPrice) * 100));
         const costPct = price ? Math.round((ingr / price) * 100) : 0;
         card.title = rec.desc;
-        card.innerHTML = `<div class="tv2-menu-top"><span class="tv2-menu-pic" aria-hidden="true">${iconSVG(menuIcon(rec), 2.6)}</span><div class="tv2-item-head"><span>${rec.name}</span><span>${lv ? `Lv.${lv}/5` : ""}</span></div></div>`
+        card.innerHTML = `<div class="tv2-menu-top"><span class="tv2-menu-pic" aria-hidden="true">${iconSVG(menuIcon(rec), 2.6)}</span><div class="tv2-item-head"><span>${rec.limited ? rec.name.replace(/ \(.*\)$/, "") : rec.name}</span><span>${lv ? `Lv.${lv}/5` : ""}</span></div></div>`
           + `<div class="tv2-mbar-wrap" role="img" aria-label="판매가 ${price}G, 원가 ${ingr}G, 마진 ${price - ingr}G${lv ? "" : ", 레벨 1 기준"}. ${rec.desc}">`
           + `<b class="tv2-mbar-price">${price}G${lv ? "" : "<small>Lv.1</small>"}</b>`
           + `<span class="tv2-mbar-track" style="width:${w}%"><span class="tv2-mbar"><i class="is-cost" style="width:${costPct}%"></i><i class="is-margin"></i></span>`
@@ -4367,7 +4367,8 @@ function initTycoonV2() {
         });
         if (rec.hidden) card.querySelector(".tv2-item-head")?.after(mk("small", "tv2-menu-limited is-hidden", "숨은 레시피"));
         if (rec.limited) {
-          const tag = mk("small", "tv2-menu-limited", `${limitedLabel(rec)} · 지금 판매 중`);
+          // 카드 목록엔 판매 중인 한정 메뉴만 나오므로 「지금 판매 중」은 빼고, 이름 뒤 (봄 한정)도 떼서 배지 한 번만 (12-09 사용자 「한 번 더 쓸 이유가 있어?」)
+          const tag = mk("small", "tv2-menu-limited", limitedLabel(rec));
           card.querySelector(".tv2-item-head")?.after(tag);
         }
         // 메뉴 숙련도: 누적 판매로 ★ 단계가 오르고, ★2부터 단골이 알아보는 맛
