@@ -63,7 +63,7 @@ import {
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
-  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, titleCondition, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, unlockablePerkCount, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
+  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, titleCondition, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, unlockablePerkCount, newPerkPointCount, markPerkPointsSeen, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
   shopRankSummary, shopRankBonus, ownerNameBesideTitle, SHOP_RANKS,
   grantEarlyTester, grantBetaGraduate, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
@@ -2058,9 +2058,10 @@ function initTycoonV2() {
     renderTaskbar();
     if (activeNpc) renderDlgWhy(activeNpc);
     renderHudPortrait();
+    renderAchvBadge(); // 게시판 배지와 프로필 점은 늘 같이 맞춘다
     const profDot = document.getElementById("tv2-profile-dot");
     if (profDot) {
-      const showDot = (state.meta?.perks?.points || 0) > 0 || !state.meta?.hints?.profileSeen;
+      const showDot = newPerkPointCount(state) > 0 || !state.meta?.hints?.profileSeen;
       profDot.hidden = !showDot;
       profDot.classList.toggle("is-new", showDot);
     }
@@ -2820,7 +2821,7 @@ function initTycoonV2() {
   function renderAchvBadge() {
     const badge = document.getElementById("tv2-achv-badge");
     if (!badge) return;
-    const pts = unlockablePerkCount(state);
+    const pts = newPerkPointCount(state);
     badge.hidden = pts <= 0;
     badge.textContent = String(pts);
   }
@@ -3149,12 +3150,15 @@ function initTycoonV2() {
     }
     if (activeNpc) closeDialogue();
     if (tabId === "wardrobe") wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
-    if (tabId === "profile") {
+    if (tabId === "profile" || tabId === "achv") {
+      // 열어 봤으면 알림은 끈다 — 포인트를 새로 받아야 다시 뜬다
       if (!state.meta.hints) state.meta.hints = {};
-      if (!state.meta.hints.profileSeen) {
-        state.meta.hints.profileSeen = true;
+      let seenNow = markPerkPointsSeen(state);
+      if (tabId === "profile" && !state.meta.hints.profileSeen) { state.meta.hints.profileSeen = true; seenNow = true; }
+      if (seenNow) {
         persistLocalSave(state);
         renderHud();
+        renderAchvBadge();
       }
     }
     const wasOpen = Boolean(activeTab);
