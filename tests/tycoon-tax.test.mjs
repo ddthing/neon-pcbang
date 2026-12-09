@@ -88,13 +88,25 @@ test("tax: auto-filed at the end of day 3 without deductions", () => {
   assert.equal(s.gold, gold - 630);
 });
 
-test("tax: never pushes the shop into debt (pays only what's in the till)", () => {
+// 12-09 사용자 A안: 한 번 낼 때 잔고의 15%까지만 (넘는 몫 면제) → 빚도 안 지고 잔고가 뭉텅 깎이지도 않는다
+test("tax: one filing takes at most 15% of the till, the rest is waived", () => {
+  assert.equal(TAX.cap, 0.15);
   const s = fresh(100);
-  season(s, { rev: 3000, net: 1000 });
+  season(s, { rev: 3000, net: 1000 }); // 세금 630
+  const a = billAmount(s);
+  assert.deepEqual([a.full, a.capCut, a.due], [630, 615, 15]);
   const r = fileTax(s);
-  assert.equal(r.paid, 100);
-  assert.equal(r.waived, 530);
-  assert.equal(s.gold, 0);
+  assert.equal(r.paid, 15);
+  assert.equal(r.waived, 615);
+  assert.equal(s.gold, 85);
+  const rich = fresh(50_000);
+  season(rich, { rev: 3000, net: 1000 });
+  assert.equal(billAmount(rich).capCut, 0); // 넉넉한 가게는 그대로
+  assert.equal(fileTax(rich).paid, 630);
+  const poor = fresh(-300);
+  season(poor, { rev: 3000, net: 1000 });
+  assert.equal(fileTax(poor).paid, 0);
+  assert.equal(poor.gold, -300);
 });
 
 test("tax: loyal refund after 4 honest seasons, evasion resets it", () => {

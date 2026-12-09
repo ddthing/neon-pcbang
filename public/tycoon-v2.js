@@ -6290,6 +6290,7 @@ function initTycoonV2() {
       if (a.deduct) line(`공제 ${a.picks}칸`, `−${fmtG(a.deduct)}`, "is-up");
       if (a.books) line(`장부 정리 환급 (흑자 ${TAX.books.profitDays}일 이상)`, `−${fmtG(a.books)}`, "is-up");
       if (a.evaded) line("줄여 적은 매출", `−${fmtG(a.evaded)}`, "is-warn");
+      if (a.capCut) line(`잔고의 ${pct(TAX.cap)} 한도라 면제`, `−${fmtG(a.capCut)}`, "is-up");
       line("낼 세금", fmtG(a.due), "is-total");
       card.append(rows);
       if (a.base > 0) {
@@ -6344,7 +6345,7 @@ function initTycoonV2() {
       line("이번 시즌 순이익", fmtG(c.net));
       line("지금 세율", pct(sum.rate));
       line("성실 납세", `${t.streak % TAX.loyal.seasons}/${TAX.loyal.seasons}시즌`);
-      card.append(rows, mk("small", "tv2-tax-note", `세율: 시즌 매출 1만G 미만 0% · 2만G 미만 6% · 3만G 미만 10% · 그 이상 15%. 적자 시즌은 0원`));
+      card.append(rows, mk("small", "tv2-tax-note", `세율: 시즌 매출 1만G 미만 0% · 2만G 미만 6% · 3만G 미만 10% · 그 이상 15%. 적자 시즌은 0원. 한 번에 잔고의 ${pct(TAX.cap)}까지만 내요`));
       if (t.last) card.append(mk("small", "tv2-tax-note", `지난 신고: ${taxSeasonName(t.last)} ${fmtG(t.last.paid + t.last.fee + t.last.penalty)}${t.last.auto ? " (자동)" : ""}${t.last.penalty ? " · 가산세 포함" : ""}`));
     }
     // 문어 세무사 고용 (동네 명소부터)
