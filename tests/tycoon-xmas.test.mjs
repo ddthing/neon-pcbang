@@ -1,6 +1,7 @@
 // 크리스마스 시즌 (12-09): 제미나이 모델 파츠 6 + 데코 5, 팔지 않고 12/18~12/31 영업 마감 선물로만
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createCleanState, completeDay, FURNITURE_CATALOG, isFurnitureUnlocked } from "../public/tycoon-engine.mjs";
 import { XMAS_GIFTS, XMAS_FURNITURE, XMAS_FURNITURE_HEIGHT, xmasSeasonYear, grantXmasDayGift, xmasGiftsLeft } from "../public/tycoon-xmas.mjs";
 import { COSMETIC_PART_BY_ID, drawCosmeticPartsHead, drawCosmeticPartsBody } from "../public/tycoon-cosmetic-parts.mjs";
@@ -77,14 +78,15 @@ function mockBatch() {
   return { calls, add: (geo, mat, hex, x, y, z, sx = 1, sy = 1, sz = 1) => calls.push({ geo, mat, hex, x, y, z, sx, sy, sz }) };
 }
 
-test("xmas: parts ≤ 9 primitives on every species, glow only on the Rudolph nose", () => {
+test("xmas: parts ≤ 9 primitives on every species (snowman hat ≤ 11), glow only on the Rudolph nose", () => {
   const sb = { sx: 1, sy: 1, sz: 1, armX: 0.34, footX: 0.14, tailZ: -0.3 };
   for (const id of PARTS) {
     for (const species of ["human", "bunny", "bear", "cat", "penguin", "tiger", "squirrel"]) {
       const b = mockBatch();
       drawCosmeticPartsHead(b, [id], { species }, 0, 0);
       drawCosmeticPartsBody(b, [id], { species }, 0.42, sb, 0);
-      assert.ok(b.calls.length > 0 && b.calls.length <= 9, `${id}@${species}: ${b.calls.length}`);
+      const cap = id === "cp_xmas_snowman_hat" ? 11 : 9; // 눈 더미 공이 늘어 모자만 11개 (12-09 재의뢰)
+      assert.ok(b.calls.length > 0 && b.calls.length <= cap, `${id}@${species}: ${b.calls.length}`);
       const glow = b.calls.filter((c) => c.mat === "glow").length;
       assert.equal(glow, id === "cp_xmas_rudolph_nose" ? 1 : 0, id);
     }
@@ -108,4 +110,11 @@ test("xmas: decor models stay in their footprint and near the planned height, �
     const top = Math.max(...b.calls.map((c) => c.y + c.sy / 2));
     assert.ok(Math.abs(top - XMAS_FURNITURE_HEIGHT[f.id]) <= XMAS_FURNITURE_HEIGHT[f.id] * 0.15, `${f.id} top ${top.toFixed(2)}`);
   }
+});
+
+test("xmas: snowman · Rudolph suits hide the base outfit under the suit (12-09)", () => {
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  assert.match(src, /const FULL_SUIT_SLEEVE = \{ cp_xmas_snowman_suit: "#FFFDF8", cp_xmas_rudolph_suit: "#9E6E4C" \}/);
+  assert.match(src, /const outfitFn = [^\n]*!suitSleeve/);
+  assert.match(src, /suitSleeve \? \{ \.\.\.look, outfit: suitSleeve \}/);
 });
