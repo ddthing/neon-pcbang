@@ -1,6 +1,7 @@
 // 컨텐츠 확장 축 3 — 기간 한정 메뉴(달력 이벤트 연동)와 메뉴 숙련도(누적 판매로 성장, 단골 선호와 연결).
 // 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
 import { calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
+import { coopMenuOpen } from "./tycoon-coop.mjs";
 
 // ── 기간 한정 메뉴 ─────────────────────────────────────────
 // RECIPES 의 limited: { event?, season?, label? } — 그 달력 이벤트(날씨 포함)·계절이 열린 날에만 주문·강화할 수 있다.
@@ -9,7 +10,7 @@ import { calendarEventsForDay, CALENDAR_EVENTS } from "./tycoon-events.mjs";
 
 // 축 14-5 복각: 실제 달력 날짜에만 여는 메뉴는 그날을 놓치면 1년을 기다려야 해서 메뉴 도감을 못 채울 수 있다.
 // 아직 한 번도 못 판 사장님에게는 게임 속 그 계절(REAL_RERUN)에도 연다. 한 번 팔면 다시 실제 날짜에만 연다.
-export const REAL_RERUN = Object.freeze({ newyear: "winter", daeboreum: "winter", dongji: "winter" });
+export const REAL_RERUN = Object.freeze({ newyear: "winter", daeboreum: "winter", dongji: "winter", coop: "winter" });
 const SEASON_KO = { spring: "봄", summer: "여름", autumn: "가을", winter: "겨울" };
 /** 복각 계절 이름 ("겨울") 또는 "" */
 export function realRerunSeason(def) {
@@ -27,6 +28,7 @@ export function limitedActive(state, def) {
   const lim = def?.limited;
   if (!lim) return true;
   if (lim.real === "newyear" && (Boolean(state?.newYear?.week) || state?.kdays?.active === "seol")) return true; // 설 연휴에도 떡국 // 실제 달력 1/1~1/7 (tycoon-newyear.mjs)
+  if (lim.real === "coop" && coopMenuOpen(def.id)) return true; // 서버 공동 목표 기간 (tycoon-coop.mjs, 실제 달력 KST)
   if (lim.real && state?.kdays?.active === lim.real) return true; // 실제 달력 날짜 이벤트 (tycoon-kdays.mjs)
   if (lim.real) return realRerunOpen(state, def);
   if (lim.event === "esports_season" && state?.kdays?.active === "finals") return true; // 협곡 결승 날엔 응원 메뉴도 판다

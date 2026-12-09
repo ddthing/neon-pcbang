@@ -58,7 +58,7 @@ test("S5-1: 비현금 광고 보상 6종 효과 및 직접 골드 미지급 검�
 });
 
 test("S5-2: 정산 감면권 상한 (이자 최대 50G · 알바 급여 최대 150G) 및 조건부 자격 검증", () => {
-  const s = createCleanState({ dayPhase: "closing" });
+  const s = createCleanState({ dayPhase: "prep" }); // 고용은 정산 대기 전에 (12-09 정산 대기 중 구매 금지)
   s.day = 5;
   s.ads.day = 5;
   s.gold = 5000;
@@ -68,6 +68,7 @@ test("S5-2: 정산 감면권 상한 (이자 최대 50G · 알바 급여 최대 1
   assert.equal(hireAdditionalStaff(s, "bear_cleaner").ok, true);
   assert.equal(hireAdditionalStaff(s, "cat_server").ok, true);
   s.gold = -1500; // 큰 마이너스 잔고로 이자 발생
+  s.dayPhase = "closing";
 
   assert.equal(canWatchAd(s, "interest_waiver", 10_000, { hasInterest: false }).reason, "no_interest");
   assert.equal(canWatchAd(s, "wage_waiver", 10_000, { hasWage: false }).reason, "no_wage");

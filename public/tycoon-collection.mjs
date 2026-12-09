@@ -2,7 +2,7 @@
 // 모두 state.meta·friendships(폐업 뒤에도 남는 기록)만 읽으므로 가게를 새로 열어도 도감은 이어진다.
 // 엔진·업적과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다 (함수 안에서만).
 import { RECIPES, TOWN_CHARACTERS } from "./tycoon-engine.mjs";
-import { TITLES, regularIds } from "./tycoon-achievements.mjs";
+import { TITLES, regularIds, titleCondition } from "./tycoon-achievements.mjs";
 import { menuMastery, limitedLabel, realRerunSeason } from "./tycoon-menu.mjs";
 import { DEX_BOOKS, DEX_STAGES, DEX_TITLES, DEX_TITLE_EXCLUDE } from "./tycoon-collection-data.mjs";
 import { pickJosa } from "./tycoon-ko.mjs";
@@ -35,7 +35,7 @@ export function dexEntries(state, bookId) {
   }
   if (bookId === "title") {
     const owned = new Set(state?.meta?.unlocks?.titles || []);
-    return dexTitlePool().map((t) => ({ id: t.id, name: t.name, got: owned.has(t.id), hint: t.hidden ? "조건은 비밀" : t.desc || "", secret: Boolean(t.hidden) }));
+    return dexTitlePool().map((t) => ({ id: t.id, name: t.name, got: owned.has(t.id), hint: titleCondition(t.id, { owned: owned.has(t.id) }), secret: Boolean(t.hidden) }));
   }
   return [];
 }

@@ -57,6 +57,7 @@ export function canExperiment(state, picks) {
 
 /** 실험 조리. 결과: { ok, found?: id, known?: id, close?: boolean, refund? } */
 export function runExperiment(state, picks) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canExperiment(state, picks);
   if (!chk.ok) return chk;
   const lab = labOf(state);

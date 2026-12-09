@@ -208,6 +208,7 @@ export function canBuildRankZone(state, id) {
 }
 
 export function buildRankZone(state, id) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canBuildRankZone(state, id);
   if (!chk.ok) return chk;
   const z = RANK_FLOOR_BY_ID[id];
@@ -272,6 +273,7 @@ export function canExpandRankZone(state, id) {
 
 /** 스튜디오 방송 부스 +2 · 아레나 관람석 +8 */
 export function expandRankZone(state, id) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canExpandRankZone(state, id);
   if (!chk.ok) return chk;
   const z = RANK_FLOOR_BY_ID[id];
@@ -505,6 +507,7 @@ export function canUnlockStall(state, id) {
 }
 
 export function unlockStall(state, id) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canUnlockStall(state, id);
   if (!chk.ok) return chk;
   const st = ARENA_STALL_BY_ID[id];

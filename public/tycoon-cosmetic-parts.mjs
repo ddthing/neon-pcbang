@@ -328,7 +328,89 @@ export const COSMETIC_PARTS_CATALOG = [
     limited: true,
     desc: "2027 새해 기념. 금빛 끈으로 목에 건 통통한 다홍 복주머니",
   },
+  // ── 크리스마스 한정 6종 (제미나이 모델 12-09, 클로드 통합): 팔지 않고 12/18~12/31 영업 마감마다 하나씩 받는다 (tycoon-xmas.mjs) ──
+  {
+    id: "cp_xmas_snowman_hat",
+    name: "눈사람 모자",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 0,
+    limited: true,
+    desc: "눈 뭉치 위에 얹은 큰 자두색 실크햇. 호랑가시 잎과 열매 장식",
+  },
+  {
+    id: "cp_xmas_carrot_nose",
+    name: "당근 코",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "face",
+    anchor: "head",
+    suggestedCost: 0,
+    limited: true,
+    desc: "얼굴에 쏙 꽂은 눈사람 당근 코",
+  },
+  {
+    id: "cp_xmas_snowman_suit",
+    name: "눈사람 옷",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 0,
+    limited: true,
+    desc: "눈덩이 몸통에 자두색 단추 셋, 코랄·민트 줄무늬 목도리",
+  },
+  {
+    id: "cp_xmas_antler_band",
+    name: "루돌프 뿔 머리띠",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 0,
+    limited: true,
+    desc: "코랄 머리띠에 세 갈래 사슴뿔과 금방울",
+  },
+  {
+    id: "cp_xmas_rudolph_nose",
+    name: "루돌프 빨간 코",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "face",
+    anchor: "head",
+    suggestedCost: 0,
+    limited: true,
+    desc: "어두운 밤에도 빛나는 동그란 빨간 코",
+  },
+  {
+    id: "cp_xmas_rudolph_suit",
+    name: "루돌프 옷",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 0,
+    limited: true,
+    desc: "따뜻한 갈색 순록 옷에 크림 배털, 금빛 방울 목줄",
+  },
 ];
+
+/** 귀를 모자 속에 넣는 파츠 (12-09 사용자: 옆에서 보면 긴·뾰족한 귀가 실크햇을 뚫고 나옴). 종족 → 숨김 */
+export const PART_HIDES_EARS = Object.freeze({
+  cp_xmas_snowman_hat: new Set(["bunny", "cat", "tiger"]),
+});
+export function partsHideEars(partIds, species) {
+  if (!Array.isArray(partIds)) return false;
+  return partIds.some((p) => PART_HIDES_EARS[typeof p === "string" ? p : p?.id]?.has(species));
+}
 
 export const COSMETIC_PART_BY_ID = new Map(COSMETIC_PARTS_CATALOG.map((p) => [p.id, p]));
 export const COSMETIC_UNIVERSAL_PARTS = COSMETIC_PARTS_CATALOG.filter((p) => p.scope === "universal");
@@ -530,6 +612,28 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         b.add("star", "plush", C.sky, 0.42 * sb.sx, bodyY - 0.04 * sb.sy, 0.38 * sb.sz, 0.22, 0.22, 0.12, 0, 0, 0.2);
         break;
       }
+      case "cp_xmas_snowman_suit": {
+        // 하얀 눈덩이 몸통 + 세로 자두색 단추 3개 + 코랄·민트 줄무늬 목도리
+        b.add("outfitShell", "plush", C.white, 0, bodyY, 0, 0.78 * sb.sx, 0.6 * sb.sy, 0.78 * sb.sz);
+        b.add("ball", "plush", C.plum, 0, bodyY + 0.08 * sb.sy, fz * 1.03, 0.11, 0.11, 0.09);
+        b.add("ball", "plush", C.plum, 0, bodyY - 0.03 * sb.sy, fz * 1.1, 0.11, 0.11, 0.09);
+        b.add("ball", "plush", C.plum, 0, bodyY - 0.14 * sb.sy, fz * 1.16, 0.11, 0.11, 0.09);
+        b.add("ring", "plush", "#E2706F", 0, bodyY + 0.2 * sb.sy, 0, 0.68 * sb.sx, 0.68 * sb.sz, 0.72, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", C.mint, 0, bodyY + 0.205 * sb.sy, 0, 0.7 * sb.sx, 0.7 * sb.sz, 0.24, 0, Math.PI / 2, 0);
+        b.add("pill", "plush", "#E2706F", 0.17 * sb.sx, bodyY + 0.02 * sb.sy, fz * 1.07, 0.18, 0.36 * sb.sy, 0.11, 0.3, -0.24, 0.12);
+        b.add("ball", "plush", C.mint, 0.19 * sb.sx, bodyY - 0.11 * sb.sy, fz * 1.13, 0.16, 0.09, 0.1, 0.3, -0.24, 0.12);
+        break;
+      }
+
+      case "cp_xmas_rudolph_suit": {
+        // 따뜻한 갈색 순록 몸통 + 크림 배털 + 코랄 목줄과 큰 금빛 방울
+        b.add("outfitShell", "plush", "#9E6E4C", 0, bodyY, 0, 0.77 * sb.sx, 0.6 * sb.sy, 0.77 * sb.sz);
+        b.add("ball", "plush", C.cream, 0, bodyY - 0.04 * sb.sy, fz * 0.92, 0.48 * sb.sx, 0.42 * sb.sy, 0.24, 0, -0.2, 0);
+        b.add("ring", "plush", "#E2706F", 0, bodyY + 0.2 * sb.sy, 0, 0.67 * sb.sx, 0.67 * sb.sz, 0.45, 0, Math.PI / 2, 0);
+        b.add("ball", "plush", C.gold, 0, bodyY + 0.15 * sb.sy, fz * 1.03, 0.17, 0.17, 0.16);
+        b.add("ball", "plush", C.plum, 0, bodyY + 0.11 * sb.sy, fz * 1.16, 0.08, 0.08, 0.08);
+        break;
+      }
       default:
         break;
     }
@@ -701,6 +805,47 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
           b.add("cone", "plush", C.ice, s * 0.28, y(1.72), 0.02, 0.18, 0.36, 0.18, 0, 0, -s * 0.45);
           b.add("ball", "glow", C.iceGlow, s * 0.34, y(1.86), 0.02, 0.11, 0.11, 0.11);
         }
+        break;
+      }
+      case "cp_xmas_snowman_hat": {
+        // 정수리를 덮는 하얀 눈 덮개 + 귀 사이에 얹은 큰 자두색 실크햇(높이 0.44)
+        b.add("dome", "plush", C.white, 0, y(1.36), 0.02, 0.96, 0.22, 0.82);
+        b.add("disc", "plush", C.plum, 0, y(1.57), 0.06, 0.58, 0.08, 0.58, 0, 0.06, 0);
+        b.add("cyl", "plush", C.plum, 0, y(1.79), 0.08, 0.38, 0.44, 0.38, 0, 0.06, 0);
+        b.add("cyl", "plush", "#E2706F", 0, y(1.64), 0.07, 0.4, 0.1, 0.4, 0, 0.06, 0);
+        // 띠 옆 호랑가시 잎 2장 + 코랄 열매 2알
+        b.add("earCat", "plush", "#6FAE88", 0.18, y(1.66), 0.26, 0.14, 0.18, 0.08, 0.3, 0, -0.75);
+        b.add("earCat", "plush", "#6FAE88", 0.16, y(1.62), 0.27, 0.14, 0.16, 0.08, 0.3, 0, -1.45);
+        b.add("ball", "plush", "#E2706F", 0.14, y(1.65), 0.29, 0.09, 0.09, 0.09);
+        b.add("ball", "plush", "#E2706F", 0.21, y(1.63), 0.28, 0.09, 0.09, 0.09);
+        break;
+      }
+
+      case "cp_xmas_carrot_nose": {
+        // 얼굴 면에 꽂혀 앞으로 쭉 뻗은 당근 코 + 뿌리 쪽 짧은 초록 꼭지
+        b.add("cone", "plush", C.carrot, 0, y(0.98), faceZ + 0.13, 0.15, 0.32, 0.15, 0, Math.PI / 2, 0);
+        for (const s of [-1, 1]) {
+          b.add("earCat", "plush", C.carrotLeaf, s * 0.04, y(1.04), faceZ + 0.01, 0.09, 0.12, 0.08, 0, 0.2, -s * 0.45);
+        }
+        break;
+      }
+
+      case "cp_xmas_antler_band": {
+        // 코랄 머리띠 + 동물 귀 바깥(x ±0.48)으로 뻗은 3갈래 사슴뿔 + 밑동 금방울
+        b.add("band", "plush", "#E2706F", 0, y(1.16), 0.04, 1.22, 1.12, 1.06);
+        for (const s of [-1, 1]) {
+          b.add("pill", "plush", C.cocoa, s * 0.48, y(1.68), 0.04, 0.12, 0.48, 0.12, 0, 0, -s * 0.38);
+          b.add("pill", "plush", C.woodDeep, s * 0.46, y(1.86), 0.06, 0.09, 0.24, 0.09, 0, 0.15, s * 0.35);
+          b.add("pill", "plush", C.woodDeep, s * 0.61, y(1.74), 0.04, 0.09, 0.24, 0.09, 0, 0, -s * 0.92);
+          b.add("ball", "plush", C.gold, s * 0.41, y(1.49), 0.1, 0.12, 0.12, 0.12);
+        }
+        break;
+      }
+
+      case "cp_xmas_rudolph_nose": {
+        // 앞으로 볼록 튀어나온 빛나는 빨간 코 + 위쪽 하얀 반사점
+        b.add("ball", "glow", "#E2706F", 0, y(0.98), faceZ + 0.06, 0.21, 0.2, 0.2);
+        b.add("ball", "plush", C.white, -0.04, y(1.03), faceZ + 0.13, 0.08, 0.08, 0.08);
         break;
       }
       default:

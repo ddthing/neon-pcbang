@@ -14,6 +14,7 @@ import {
   drawCosmeticPartsTail,
   drawCosmeticPartsHead,
   drawCosmeticPartsEar,
+  partsHideEars,
 } from "../public/tycoon-cosmetic-parts.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -56,8 +57,8 @@ function assertValidCalls(calls, validGeos, validMats, label) {
 }
 
 test("cosmetic catalog defines 8 universal (300-800G) and 12 non-limited species parts (500-1200G)", () => {
-  assert.equal(COSMETIC_PARTS_CATALOG.length, 24); // 상시 20 + 신년 한정 2 + 설 한정 1 + 국경일 1
-  assert.equal(COSMETIC_PART_BY_ID.size, 24);
+  assert.equal(COSMETIC_PARTS_CATALOG.length, 30); // 상시 20 + 신년 한정 2 + 설 한정 1 + 국경일 1 + 크리스마스 한정 6
+  assert.equal(COSMETIC_PART_BY_ID.size, 30);
   assert.equal(COSMETIC_UNIVERSAL_PARTS.filter((p) => !p.limited).length, 8);
   assert.equal(COSMETIC_SPECIES_PARTS.length, 12);
 
@@ -71,7 +72,7 @@ test("cosmetic catalog defines 8 universal (300-800G) and 12 non-limited species
     assert.ok(!seenIds.has(p.id), `duplicate id ${p.id}`);
     seenIds.add(p.id);
     assert.equal(COSMETIC_PART_BY_ID.get(p.id), p);
-    assert.equal(p.limited, /^cp_(newyear|seol|national)_/.test(p.id), `${p.id} limited only for holiday gifts`);
+    assert.equal(p.limited, /^cp_(newyear|seol|national|xmas)_/.test(p.id), `${p.id} limited only for holiday gifts`);
     assert.ok(validSlots.has(p.slot), `${p.id} invalid slot ${p.slot}`);
     assert.ok(validAnchors.has(p.anchor), `${p.id} invalid anchor ${p.anchor}`);
     assert.ok(p.name && p.desc);
@@ -167,4 +168,20 @@ test("cosmetic module obeys STYLE_GUIDE rules and addCharacter hook order preser
   const earCosPos = addCharBody.indexOf("drawCosmeticPartsEar(b, cosmeticParts");
   assert.ok(hairPos > 0 && headCosPos > hairPos && earLagPos > headCosPos, "head cosmetics must precede earLagY");
   assert.ok(earPartsPos > earLagPos && earCosPos > earPartsPos, "ear cosmetics must follow earParts inside earLagY");
+});
+
+test("snowman top hat tucks long ears, bust widens for head parts, HUD portrait shows parts (12-09)", () => {
+  assert.equal(partsHideEars(["cp_xmas_snowman_hat"], "bunny"), true);
+  assert.equal(partsHideEars([{ id: "cp_xmas_snowman_hat" }], "cat"), true);
+  assert.equal(partsHideEars(["cp_xmas_snowman_hat"], "tiger"), true);
+  assert.equal(partsHideEars(["cp_xmas_snowman_hat"], "bear"), false);
+  assert.equal(partsHideEars(["cp_xmas_antler_band"], "bunny"), false);
+  assert.equal(partsHideEars(null, "bunny"), false);
+  const renderer = read("public/tycoon-renderer.js");
+  assert.match(renderer, /partsHideEars\(cosmeticParts, look\.species\)/);
+  assert.match(renderer, /BUST_FRAME_TALL/);
+  const v2 = read("public/tycoon-v2.js");
+  const hud = v2.slice(v2.indexOf("function renderHudPortrait"), v2.indexOf("function renderHudPortrait") + 1500);
+  assert.match(hud, /cosmeticParts: parts/);
+  assert.match(hud, /parts\.join/);
 });

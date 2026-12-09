@@ -2,9 +2,10 @@
 // 업적·해금 특성·해금 가구·단골은 state.meta 에 두어 폐업(새 매장) 후에도 유지된다.
 import { BALANCE } from "./tycoon-balance.mjs";
 import { STAFF_TYPES, computeDecorScore, TOWN_CHARACTERS, ZONES } from "./tycoon-engine.mjs";
-import { DEX_TITLES } from "./tycoon-collection-data.mjs";
+import { DEX_TITLES, DEX_BOOKS } from "./tycoon-collection-data.mjs";
 import { SCENARIOS } from "./tycoon-scenarios.mjs";
 import { evaluateCollections } from "./tycoon-collection.mjs";
+import { COOP_TITLES } from "./tycoon-coop.mjs";
 
 // ── 특성 ──────────────────────────────────────────────────
 export const PERKS = [
@@ -65,6 +66,7 @@ export const TITLE_LADDER = [
   { id: "라면 장인", line: "work", tier: "legendary", goal: 5000, desc: "메뉴 하나만 5,000개 팔기", value: bestMenuSold },
   // 손님
   { id: "풀하우스", line: "guest", tier: "normal", goal: 1, desc: "모든 자리가 꽉 찬 날 하루", value: (s) => st(s, "fullHouseDays") },
+  { id: "단골 제조기", line: "guest", tier: "normal", goal: 5, desc: "단골 5명 만들기", value: (s) => regularCount(s) },
   { id: "단골 부자", line: "guest", tier: "rare", goal: 10, desc: "단골 10명 만들기", value: (s) => regularCount(s) },
   { id: "동네 명물", line: "guest", tier: "legendary", goal: 14, desc: "동네 주민 14명 모두 단골로", value: (s) => regularCount(s) },
   // 경쟁 (우위 1승 = 옆 가게보다 손님을 더 끈 하루, 점유율 60% 이상)
@@ -77,12 +79,14 @@ export const TITLE_LADDER = [
     value: (s) => (hitRockBottom(s) && ((s.gold || 0) >= 0 || s.meta?.achv?.done?.["H-02"]) ? 1 : 0) },
   { id: "불사조", line: "survive", tier: "legendary", goal: 1, desc: "잔고 −400G 아래로 떨어졌던 가게를 전국구로 키우기",
     value: (s) => (hitRockBottom(s) && rankTier(s) >= 4 ? 1 : 0) },
-  // 패턴·숨은 (야행성 사장은 기존 판정 그대로 둔다)
-  { id: "야행성 사장", line: "pattern", tier: "normal", goal: 3, desc: "자정 넘겨 영업한 날 3일", value: (s) => st(s, "nightDays") },
+  // 패턴·숨은 (야행성 사장 3일 → 10일: 12-09 사용자 확정, 밤샘 장인 50일의 아래 단계)
+  { id: "야행성 사장", line: "pattern", tier: "normal", goal: 10, desc: "자정 넘겨 영업한 날 10일", value: (s) => st(s, "nightDays") },
   { id: "밤샘 장인", line: "pattern", tier: "rare", goal: 50, desc: "자정 넘겨 영업한 날 50일", value: (s) => st(s, "nightDays") },
   { id: "정전 극복자", line: "pattern", tier: "rare", goal: 5, desc: "정전 5번 복구하기", value: (s) => st(s, "blackoutFixed") },
   { id: "무대출의 왕", line: "pattern", tier: "legendary", hidden: true, goal: 1, desc: "대출 없이 전국구까지 키우기",
     value: (s) => (!s.econ?.loanUsed && rankTier(s) >= 4 ? 1 : 0) },
+  // 축 11 세금 (12-09 사용자 채택, 수치는 시뮬 기준: 보통 손놀림 50~57일·느슨하게 71일째)
+  { id: "성실 납세자", line: "pattern", tier: "rare", goal: 6, desc: "세금 붙은 시즌을 탈세 없이 직접 신고 6번 (줄여 적으면 처음부터)", value: (s) => s.tax?.honest || 0 },
   { id: "진상 킬러", line: "pattern", tier: "legendary", hidden: true, goal: 30, desc: "진상 손님 30번 해결하기", value: (s) => st(s, "rudeSolved") },
   // 시즌·기념 (시즌 칭호는 grantSeasonAwards, 베타 졸업생은 정식 전환 때 서버가 알려 주면 grantBetaGraduate)
   { id: "시즌 입상자", line: "season", tier: "rare", goal: 1, desc: "시즌 랭킹 상위 10% 안에 들기", value: (s) => Object.keys(s.meta?.seasonTop || {}).length },
@@ -90,12 +94,15 @@ export const TITLE_LADDER = [
     value: (s) => Object.values(s.meta?.seasonAwards || {}).filter((r) => Number(r) === 1).length },
   { id: "베타 졸업생", line: "season", tier: "normal", goal: 1, desc: "정식 오픈 때 베타 참여 사장님 모두에게", value: (s) => (s.meta?.betaGraduate === true ? 1 : 0) },
 ];
-export const HIDDEN_TITLE_DESC = "조건은 비밀";
+// 숨은 전설 2종(무대출의 왕·진상 킬러)만 조건을 「???」로 가린다 (12-09 사용자 확정: 나머지는 전부 조건·지급 문구 표시)
+export const HIDDEN_TITLE_DESC = "???";
 for (const t of TITLE_LADDER) {
   TITLES.push({ id: t.id, name: t.id, tier: t.tier, desc: t.hidden ? HIDDEN_TITLE_DESC : t.desc, line: t.line, hidden: Boolean(t.hidden) });
 }
 // 축 14-2 시나리오 완료 칭호
 for (const sc of SCENARIOS) TITLES.push({ id: sc.title.id, name: sc.title.id, tier: sc.title.tier, desc: sc.title.desc, line: "scenario" });
+// 축 14-8 서버 공동 목표 100% 칭호 (지급은 tycoon-coop.mjs claimCoopStages, 기간 한정이라 칭호 도감 분모에서 뺀다)
+for (const t of COOP_TITLES) TITLES.push({ id: t.id, name: t.id, tier: "rare", desc: t.desc, line: "coop" });
 // 축 14-5 도감 완성 보상 칭호 (판정은 tycoon-collection.mjs evaluateCollections)
 for (const t of DEX_TITLES) TITLES.push({ id: t.id, name: t.id, tier: t.tier, desc: t.desc, line: "dex" });
 
@@ -568,6 +575,35 @@ export const SHOP_RANKS = [
     bonus: { spawnMult: 1.5, capBonus: 14, heartsPerDay: 3 },
   },
 ];
+
+// ── 칭호 획득 조건 한 줄 (12-09 사용자 지적: 어떤 칭호는 조건이 있고 어떤 건 없었다) ──────────
+// 칭호 목록·도감은 이 문구를 똑같이 보여 준다. 조건은 판정하는 곳(업적·가게 등급·사다리·시나리오·도감)에서 그대로 끌어온다.
+const GRANTED_TITLE_COND = {
+  "초보 사장님": "처음 가게를 연 사장님 모두에게 지급",
+  "얼리 테스터": "베타 기간에 플레이한 사장님에게 지급 (정식 공개 후에는 얻을 수 없음)",
+  "럭키 박스 오너": "광고 보상 「깜짝 코스메틱 상자」로 액세서리를 다 모은 뒤 한 번 더 열기",
+};
+const grantsTitle = (reward, id) => Boolean(reward) && ((reward.type === "title" && reward.id === id) || grantsTitle(reward.also, id));
+/** 칭호 획득 조건 한 줄. 숨은 전설은 얻기 전까지 「???」, 모르는 칭호는 「특별 해금 칭호」 */
+export function titleCondition(id, { owned = false } = {}) {
+  const ladder = TITLE_LADDER.find((t) => t.id === id);
+  if (ladder) return ladder.hidden && !owned ? HIDDEN_TITLE_DESC : ladder.desc;
+  if (GRANTED_TITLE_COND[id]) return GRANTED_TITLE_COND[id];
+  const achv = ACHIEVEMENTS.find((a) => grantsTitle(a.reward, id));
+  if (achv) return achv.desc;
+  const rank = SHOP_RANKS.find((r) => grantsTitle(r.reward, id));
+  if (rank) return `가게를 ${rank.name} PC방으로 키우기`;
+  const coop = COOP_TITLES.find((t) => t.id === id);
+  if (coop) return coop.desc;
+  const sc = SCENARIOS.find((x) => x.title.id === id);
+  if (sc) return `시나리오 「${sc.name}」 깨기`;
+  const dex = DEX_TITLES.find((t) => t.id === id);
+  if (dex) {
+    const book = DEX_BOOKS.find((b) => b.id === dex.book);
+    return `${book?.name || "도감"} ${dex.pct === 100 ? "모두" : `${dex.pct}%`} 채우기`;
+  }
+  return "특별 해금 칭호";
+}
 
 export function shopRankDef(id) {
   return SHOP_RANKS.find((r) => r.id === id) || SHOP_RANKS[0];

@@ -137,6 +137,7 @@ export function floor2DailyUpkeep(state) {
 
 /** 2층 복합 놀이공간 개방 (가챠샵 Lv.1 기본 포함) */
 export function unlockFloor2(state) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const check = canUnlockFloor2(state);
   if (!check.ok) return check;
   const f2 = ensureFloors(state);
@@ -162,6 +163,7 @@ export function unlockFloor2(state) {
 
 /** 2층 시설 설치/업그레이드 (Lv.0 -> Lv.3) */
 export function upgradeFloor2Facility(state, facilityId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const f2 = ensureFloors(state);
   if (!f2.unlocked) return { ok: false, reason: "locked" };
   const def = FLOOR2_FACILITIES.find((f) => f.id === facilityId);

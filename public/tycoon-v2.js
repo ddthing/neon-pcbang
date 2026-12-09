@@ -63,7 +63,7 @@ import {
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
-  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, unlockablePerkCount, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
+  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, titleCondition, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, unlockablePerkCount, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
   shopRankSummary, shopRankBonus, ownerNameBesideTitle, SHOP_RANKS,
   grantEarlyTester, grantBetaGraduate, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
@@ -83,6 +83,7 @@ import {
   MENU_PRICE_RANGE, menuPriceMult, setMenuPrice, menuSalesSummary,
 } from "./tycoon-snackbar.mjs";
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
+import { normalizeCoopView, claimCoopStages, coopDaysLeft } from "./tycoon-coop.mjs";
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
 import { KDAYS, SEOL, BOREUM, NATIONAL, FINALS, finalsWatching, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue, finalsMatch, finalsTeams, finalsNotice } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
@@ -121,6 +122,7 @@ import {
 } from "./tycoon-feedback.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
+const SETTLING_MSG = "정산 대기 중이라 지금은 살 수 없어요. 정산을 먼저 확정해 주세요";
 const TOTAL_SEAT_SLOTS = ZONES.reduce((count, zone) => count + zoneSeatSlots(zone).length, 0);
 /** 구역 카드 소음 칩: 내보내는 소음·견디는 소음 (해금 전에도 보이게 — 뮤즈 재검수 12-07: 1인 부스 허용 소음 수치가 안 보임) */
 function zoneNoiseChips(zoneId) {
@@ -712,15 +714,17 @@ function initTycoonV2() {
     const cvs = document.getElementById("tv2-portrait");
     if (!cvs) return;
     const catBoss = bossSkin(state) === "cat";
-    const key = `${state.avatar}|${catBoss}|${hudPortraitSize}`;
+    // 12-09 사용자: HUD 얼굴에도 낀 꾸미기 파츠를 그린다 (바꾸면 다시 그리게 키에 포함)
+    const parts = equippedParts(state);
+    const key = `${state.avatar}|${catBoss}|${hudPortraitSize}|${parts.join(",")}`;
     if (key === hudChibiKey) return;
     hudChibiKey = key;
     try {
       hudChibi = hudChibi || createChibiPreview(cvs);
       fitPreviewCanvas(cvs, 52, 52);
       hudPortraitSize = cvs.width;
-      hudChibiKey = `${state.avatar}|${catBoss}|${hudPortraitSize}`;
-      hudChibi.render(state.avatar, { role: "boss", catBoss, dir: "down", pose: "idle", framing: "bust" });
+      hudChibiKey = `${state.avatar}|${catBoss}|${hudPortraitSize}|${parts.join(",")}`;
+      hudChibi.render(state.avatar, { role: "boss", catBoss, dir: "down", pose: "idle", framing: "bust", cosmeticParts: parts });
     } catch {}
   }
   /** 옷장·온보딩 미리보기: 느린 숨쉬기(약 12fps). 캔버스가 문서에서 빠지면 스스로 멈춘다 */
@@ -793,6 +797,21 @@ function initTycoonV2() {
     const best = fresh.reduce((a, b) => (b.rank < a.rank ? b : a));
     spawnToast(`지난 시즌 ${best.rank}위! 「${best.title}」 칭호는 옷장에서 달 수 있어요`, "crown");
   }
+  // 서버 공동 목표 (축 14-8): 서버가 준 게이지 한 줄. 도달 구간 보상은 처음 볼 때 한 번 (무임승차 허용)
+  let cloudCoop = null;
+  function takeCoop(raw) {
+    cloudCoop = normalizeCoopView(raw);
+    if (!cloudCoop || rootEl?.classList.contains("is-pregame")) return;
+    const fresh = claimCoopStages(state, cloudCoop);
+    if (!fresh.length) return;
+    persistLocalSave(state);
+    renderHud();
+    const top = fresh[fresh.length - 1];
+    const hearts = fresh.reduce((a, s) => a + s.hearts, 0);
+    spawnToast(top.title
+      ? `공동 목표 100% 달성! 인기도 +${hearts} · 「${top.title}」 칭호는 옷장에서 달 수 있어요`
+      : `공동 목표 ${top.pct}% 달성! 다 같이 받은 인기도 +${hearts}`, top.title ? "crown" : "party");
+  }
   let lastRankingFetch = 0;
   let rankingFetchInFlight = null;
   /** 랭킹 행이 내 가게인지: 서버가 준 isMine(우선) 또는 store_id/이름으로 판단한다. */
@@ -812,6 +831,7 @@ function initTycoonV2() {
         lastRankingFetch = Date.now();
         cloudRankings = data.rankings;
         takeSeason(data.season);
+        takeCoop(data.coop);
         if (activeTab === "stats" || activeTab === "board") renderSheet();
       }
       return cloudRankings;
@@ -1636,7 +1656,7 @@ function initTycoonV2() {
         if (m) tickerAdd(Number(m[1]));
         else if (ev.icon === "warn" && ev.text) spawnFloat(ev.x, ev.y, ev.text, "heart", "warn");
       } else if (ev.text) spawnFloat(ev.x, ev.y, ev.text, ev.kind, ev.icon);
-      if (ev.toast) spawnToast(ev.toast, "gold");
+      if (ev.toast) spawnToast(ev.toast, ev.kind === "toast" ? ev.icon || "gold" : "gold");
       if (ev.levelUp) showLevelUp(ev.levelUp);
       // 소리 + 반짝임(+ 큰 사건이면 화면 가장자리 빛)을 한 번에. 월드 좌표를 넘기면 렌더러가 그릴 때 변환한다
       const snd = soundOf(ev);
@@ -1799,6 +1819,7 @@ function initTycoonV2() {
       if (res.ok && data) {
         if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
         if (data.season) takeSeason(data.season);
+        if ("coop" in data) takeCoop(data.coop);
         if (Number.isFinite(data.resetAt) && (!Number.isFinite(knownServerResetAt) || data.resetAt > knownServerResetAt)) {
           knownServerResetAt = data.resetAt;
           writeServerResetAt(knownServerResetAt);
@@ -2173,6 +2194,9 @@ function initTycoonV2() {
     if (fn) list.push({ kind: "finals", key: "finals", title: `${FINALS.title} · 단체 관람 (11월 ${fn.day}일)`, dday: fn.dday });
     const rn = releaseNotice(state);
     if (rn) { const g = gameDef(rn.game); list.push({ kind: "release", key: rn.game, title: `신작 출시 · ${g.name} (PC Lv.${g.minTier})`, dday: rn.dday }); }
+    // 서버 공동 목표 (축 14-8): 기간 중엔 진행률 한 줄, 끝난 뒤 보상 기간엔 결과 한 줄 (눌러서 게이지·내 기여)
+    if (cloudCoop) list.push({ kind: "coop", key: `${cloudCoop.id}:${cloudCoop.pct}`, dday: 0,
+      title: `공동 목표 · ${cloudCoop.goal.short} ${cloudCoop.pct}%${cloudCoop.phase === "claim" ? " (끝)" : ""}` });
     // 세금 신고 기간이면 배너 한 줄 (눌러서 열린 시트에서 경영 탭으로)
     const tx = taxSummary(state);
     if (tx.kind === "bill") list.push({ kind: "tax", title: `세금 신고 · ${tx.daysLeft}일 안에`, dday: 0, due: tx.due });
@@ -2217,7 +2241,7 @@ function initTycoonV2() {
     const top = list.find((f) => f.kind !== "buff") || list[0];
     const when = top.kind === "buff" ? `${top.left}일 남음` : top.dday === 0 ? "오늘" : `D-${top.dday}`;
     const more = list.length > 1 ? ` 외 ${list.length - 1}` : "";
-    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : top.kind === "tax" ? "stats" : top.kind === "release" || top.kind === "finals" ? "joystick" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
+    el.replaceChildren(iconEl(top.kind === "visit" ? "star" : top.kind === "story" ? "chat" : top.kind === "season" ? "spring" : top.kind === "tax" ? "stats" : top.kind === "coop" ? "party" : top.kind === "release" || top.kind === "finals" ? "joystick" : "party", 1), mk("b", null, when), mk("span", null, `${top.title}${more}`));
     el.classList.toggle("is-today", top.dday === 0 && top.kind !== "buff");
     el.title = "눌러서 기념일 · 방문 예고 보기";
   }
@@ -2279,6 +2303,24 @@ function initTycoonV2() {
         card.append(row, mk("p", "tv2-pl-note", f.dday > 0 ? `${f.intro} 내일부터 ${who?.name || "단골"}님이 찾아와요.`
           : f.pending ? `오늘 ${who?.name || "단골"}님이 오면 눌러서 이야기를 들어 보세요. 못 봐도 다음 날 이어져요.`
             : "오늘 장면은 봤어요. 다음 장면은 내일 이어져요."));
+      } else if (f.kind === "coop" && cloudCoop) {
+        const v = cloudCoop;
+        const bar = mk("div", "tv2-progress tv2-coop-bar");
+        const fill = mk("i");
+        fill.style.width = `${v.pct}%`;
+        bar.append(fill);
+        const row = mk("div", "tv2-stat-row");
+        row.innerHTML = v.goal.stages.map((s) => statChip(`${s.pct}% · 인기도 +${s.hearts}${s.title ? ` · 칭호 「${s.title}」` : ""}`, v.reached >= s.pct ? "is-up" : "", v.reached >= s.pct ? "check" : "heart")).join("");
+        const recipe = RECIPES.find((r) => r.id === v.goal.recipeId);
+        const left = coopDaysLeft(v.goal);
+        card.append(
+          mk("p", "tv2-pl-note", `서버의 모든 사장님이 함께 ${v.goal.title.replace(/ 다 같이 굽기$/, "")}를 채워요. 지금 ${v.total.toLocaleString("ko-KR")} / ${v.target.toLocaleString("ko-KR")}개.`),
+          bar, row,
+          mk("p", "tv2-pl-note", `내가 보탠 것: ${v.mine.toLocaleString("ko-KR")}개. 기여하지 않아도 구간 보상은 모두가 받아요. 못 채워도 손해는 없어요.`),
+          mk("p", "tv2-pl-note", v.phase === "active"
+            ? `${recipe ? `매점에서 「${recipe.name.replace(/ \(.*\)$/, "")}」를 무료로 열고 팔면 보태져요. ` : ""}${left > 0 ? `${left}일 남았어요.` : ""}`
+            : "기간이 끝났어요. 달성한 구간 보상은 들어오면 자동으로 받아요."),
+        );
       } else if (f.kind === "tax") {
         const go = mk("button", "tv2-btn is-pink", `경영 탭에서 신고하기 (낼 세금 ${fmtG(f.due)})`);
         go.type = "button";
@@ -2464,7 +2506,7 @@ function initTycoonV2() {
       const cost = staff.length * SEOL.sebaePerStaff;
       const btn = mkBtn(`알바 ${staff.length}명에게 세뱃돈 (${cost}G)`, "tv2-btn", () => {
         const r = giveSebae(state);
-        if (!r.ok) { spawnToast(r.reason === "gold" ? "골드가 모자라요" : "지금은 줄 수 없어요", "warn"); return; }
+        if (!r.ok) { spawnToast(r.reason === "settling" ? SETTLING_MSG : r.reason === "gold" ? "골드가 모자라요" : "지금은 줄 수 없어요", "warn"); return; }
         playChime("heart");
         spawnToast(`세뱃돈 -${r.cost}G · 알바 ${r.count}명 피로 0`, "heart");
         persistLocalSave(state); renderHud(); renderSheet();
@@ -3592,6 +3634,7 @@ function initTycoonV2() {
       button("취소", () => selectFurniture());
       button(moving ? "이동 확정" : coupon ? "놓기 · 쿠폰 1장" : def.cost ? `놓기 · ${fmtG(def.cost)}` : "놓기 · 무료", () => {
         const offPath = def.absorb && noisePathSegments(state).length && !partitionPaths(state, def.id, tile.tx, tile.ty, rot).length;
+        if (!moving && blockedBySettling()) return;
         const result = moving ? moveFurniture(state, uid, tile.tx, tile.ty, rot) : placeFurniture(state, itemId, tile.tx, tile.ty, { rot });
         if (result.ok && offPath) spawnToast(`${def.name}: 노란 점선 밖이라 소음을 못 막아요. 눌러서 옮겨 주세요`, "warn");
         if (result.ok) { finishDecorationChange(); selectFurniture(); }
@@ -3619,6 +3662,7 @@ function initTycoonV2() {
 
   /** 좌석 증설 (건설 시트 버튼 · 매장의 「+2석」 배지 공용). 성공하면 true */
   function tryExpandSeats(zoneId, wx = null, wy = null) {
+    if (blockedBySettling()) return false;
     const res = expandZoneSeats(state, zoneId);
     if (res.ok) {
       flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
@@ -3910,6 +3954,20 @@ function initTycoonV2() {
     // 제목줄 오른쪽 도구 칸 (가게 탭의 배치 모드·돋보기). 탭마다 새로 채운다
     const sheetTools = document.getElementById("tv2-sheet-tools");
     sheetTools?.replaceChildren();
+    // 정산 대기 중엔 어느 시트에서든 구매가 막힌다는 걸 맨 위 한 줄로 (엔진도 reason "settling" 으로 거절)
+    if (state.dayPhase === "closing" && !["settings", "feedback", "profile"].includes(activeTab)) {
+      const note = document.createElement("div");
+      note.className = "tv2-item-card tv2-settling-note";
+      const p = document.createElement("p");
+      p.textContent = SETTLING_MSG;
+      const go = document.createElement("button");
+      go.type = "button";
+      go.className = "tv2-btn is-mint";
+      go.textContent = "정산 확정하러 가기";
+      go.addEventListener("click", () => { closeSheet(); requestDaySettlement(); });
+      note.append(p, go);
+      body.append(note);
+    }
 
     if (activeTab === "build") {
       title.textContent = "가게 꾸리기";
@@ -6251,6 +6309,7 @@ function initTycoonV2() {
       if (a.deduct) line(`공제 ${a.picks}칸`, `−${fmtG(a.deduct)}`, "is-up");
       if (a.books) line(`장부 정리 환급 (흑자 ${TAX.books.profitDays}일 이상)`, `−${fmtG(a.books)}`, "is-up");
       if (a.evaded) line("줄여 적은 매출", `−${fmtG(a.evaded)}`, "is-warn");
+      if (a.capCut) line(`잔고의 ${pct(TAX.cap)} 한도라 면제`, `−${fmtG(a.capCut)}`, "is-up");
       line("낼 세금", fmtG(a.due), "is-total");
       card.append(rows);
       if (a.base > 0) {
@@ -6305,7 +6364,7 @@ function initTycoonV2() {
       line("이번 시즌 순이익", fmtG(c.net));
       line("지금 세율", pct(sum.rate));
       line("성실 납세", `${t.streak % TAX.loyal.seasons}/${TAX.loyal.seasons}시즌`);
-      card.append(rows, mk("small", "tv2-tax-note", `세율: 시즌 매출 1만G 미만 0% · 2만G 미만 6% · 3만G 미만 10% · 그 이상 15%. 적자 시즌은 0원`));
+      card.append(rows, mk("small", "tv2-tax-note", `세율: 시즌 매출 1만G 미만 0% · 2만G 미만 6% · 3만G 미만 10% · 그 이상 15%. 적자 시즌은 0원. 한 번에 잔고의 ${pct(TAX.cap)}까지만 내요`));
       if (t.last) card.append(mk("small", "tv2-tax-note", `지난 신고: ${taxSeasonName(t.last)} ${fmtG(t.last.paid + t.last.fee + t.last.penalty)}${t.last.auto ? " (자동)" : ""}${t.last.penalty ? " · 가산세 포함" : ""}`));
     }
     // 문어 세무사 고용 (동네 명소부터)
@@ -8027,7 +8086,8 @@ function initTycoonV2() {
         const lockTxt = ladder && !td.hidden ? `${ladder.cur.toLocaleString("ko-KR")}/${ladder.goal.toLocaleString("ko-KR")}` : "잠김";
         const stTxt = mk("small", null, equipped ? "장착 중" : owned ? "장착하기" : lockTxt);
         btn.append(tag, label, stTxt);
-        if (ladder) btn.append(mk("span", "tv2-title-cond", td.desc));
+        // 획득 조건은 칭호마다 한 줄씩 똑같이 (숨은 전설만 「???」). 이미 가진 칭호도 어떻게 받았는지 보인다
+        btn.append(mk("span", "tv2-title-cond", titleCondition(td.id, { owned })));
         if (owned) {
           btn.addEventListener("click", () => {
             const keepScroll = body.scrollTop;
@@ -8061,7 +8121,7 @@ function initTycoonV2() {
       for (const a of AVATAR_WARDROBE.accessories) if (a.id) add("accessory", a.name);
       for (const part of partsForSpecies(species, state)) add(partTab(part), part.name, PART_SLOT_LABEL[part.slot] || "");
       const owned = new Set(state.meta?.unlocks?.titles || []);
-      for (const td of TITLES) add("title", td.name, !td.hidden || owned.has(td.id) ? td.desc : "");
+      for (const td of TITLES) add("title", td.name, !td.hidden || owned.has(td.id) ? titleCondition(td.id, { owned: true }) : "");
       return out;
     };
     let dressPoolCache = null;
@@ -9175,7 +9235,14 @@ function initTycoonV2() {
     return false;
   }
   // 1층 구역 구매: 영업 준비 중에만, 밀어서 확정 (run = 확정 뒤 실제 구매)
+  /** 정산 대기 중(closing)엔 구매를 막는다 (12-09: 화면 잔고는 고정비를 빼기 전 금액이라 쓰고 나서 확정하면 폐업). 막았으면 true */
+  function blockedBySettling() {
+    if (state.dayPhase !== "closing") return false;
+    spawnToast(SETTLING_MSG, "warn");
+    return true;
+  }
   function confirmZoneBuy(zoneId, x, y, run) {
+    if (blockedBySettling()) return false;
     const z = ZONES.find((zz) => zz.id === zoneId);
     if (!z) return false;
     const guard = () => {
@@ -9286,6 +9353,7 @@ function initTycoonV2() {
       return res.ok;
     }
     if (target.kind === "floor2-upgrade") {
+      if (blockedBySettling()) return false;
       const res = upgradeFloor2Facility(state, target.facilityId);
       if (res.ok) { flushEvents(); persistLocalSave(state); renderHud(); }
       else if (res.reason === "gold") spawnFloat(target.x, target.y, "골드가 부족해요", "heart");
@@ -9674,6 +9742,7 @@ function initTycoonV2() {
       return;
     }
     if (hit?.kind === "floor2-upgrade") {
+      if (blockedBySettling()) return;
       const res = upgradeFloor2Facility(state, hit.facilityId);
       if (res.ok) {
         flushEvents(); persistLocalSave(state); renderHud();
@@ -9912,6 +9981,7 @@ function initTycoonV2() {
   });
   function dismissLedger() {
     hideLedgerModal();
+    if (state.dayPhase === "closing") spawnToast(SETTLING_MSG, "warn");
     renderHud();
     document.getElementById("tv2-open-shop-btn")?.focus();
   }
@@ -10251,6 +10321,18 @@ function initTycoonV2() {
   }
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
+    {
+      version: "qa5p",
+      date: "2026-12-09",
+      title: "크리스마스 · 공동 목표 · 세금 개선",
+      items: [
+        "[신규] 12/18~31 영업일마다 크리스마스 한정 꾸미기·가구 선물이 와요",
+        "[신규] 연말 서버 공동 목표에 함께하면 칭호 「산타의 일손」을 받아요",
+        "[개선] 세금은 한 번에 잔고의 15%까지만 내고, 하루 전에 미리 알려 줘요",
+        "[수정] 정산 확정 전에 물건을 사서 폐업되던 문제를 막았어요",
+        "[신규] 칭호 「성실 납세자」가 생기고, 머리 꾸미기가 초상화에도 보여요",
+      ],
+    },
     {
       version: "qa5o",
       date: "2026-12-08",
@@ -10618,6 +10700,7 @@ function initTycoonV2() {
       else if (decision === "mark") { cloudAt = data.save.updated_at; writeCloudAt(cloudAt); }
       else if (decision === "newer") markCloudNewer();
       takeSeason(data.season); // 저장을 받아 온 뒤에 시즌 칭호를 얹는다
+      takeCoop(data.coop); // 공동 목표 구간 보상도 저장을 받아 온 뒤에
     });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {

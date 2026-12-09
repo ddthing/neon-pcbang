@@ -88,13 +88,49 @@ test("tax: auto-filed at the end of day 3 without deductions", () => {
   assert.equal(s.gold, gold - 630);
 });
 
-test("tax: never pushes the shop into debt (pays only what's in the till)", () => {
+// 12-09 사용자 A안: 한 번 낼 때 잔고의 15%까지만 (넘는 몫 면제) → 빚도 안 지고 잔고가 뭉텅 깎이지도 않는다
+test("tax: one filing takes at most 15% of the till, the rest is waived", () => {
+  assert.equal(TAX.cap, 0.15);
   const s = fresh(100);
-  season(s, { rev: 3000, net: 1000 });
+  season(s, { rev: 3000, net: 1000 }); // 세금 630
+  const a = billAmount(s);
+  assert.deepEqual([a.full, a.capCut, a.due], [630, 615, 15]);
   const r = fileTax(s);
-  assert.equal(r.paid, 100);
-  assert.equal(r.waived, 530);
-  assert.equal(s.gold, 0);
+  assert.equal(r.paid, 15);
+  assert.equal(r.waived, 615);
+  assert.equal(s.gold, 85);
+  const rich = fresh(50_000);
+  season(rich, { rev: 3000, net: 1000 });
+  assert.equal(billAmount(rich).capCut, 0); // 넉넉한 가게는 그대로
+  assert.equal(fileTax(rich).paid, 630);
+  const poor = fresh(-300);
+  season(poor, { rev: 3000, net: 1000 });
+  assert.equal(fileTax(poor).paid, 0);
+  assert.equal(poor.gold, -300);
+});
+
+// 12-09 사용자: 정산서 오기 전날 마감 때 예상 세금 한 줄 (낼 세금이 있을 때만, 시즌마다 1번)
+test("tax: one-line heads-up at the close before the bill day", () => {
+  const toasts = (s) => (s.events || []).filter((e) => /세금 정산서가 와요/.test(e.text || e.toast || "")).length;
+  const s = fresh(50_000);
+  s.day = 6;
+  ensureTax(s);
+  Object.assign(s.tax.cur, { rev: 15_000, net: 6_000, days: 5 });
+  completeDay(s);
+  assert.equal(s.day, 7);
+  assert.equal(toasts(s), 1);
+  const quiet = fresh(50_000);
+  quiet.day = 5;
+  ensureTax(quiet);
+  Object.assign(quiet.tax.cur, { rev: 15_000, net: 6_000, days: 4 });
+  completeDay(quiet); // 이틀 전엔 조용
+  assert.equal(toasts(quiet), 0);
+  const none = fresh(50_000);
+  none.day = 6;
+  ensureTax(none);
+  Object.assign(none.tax.cur, { rev: 3_000, net: 1_000, days: 5 }); // 세율 0 구간
+  completeDay(none);
+  assert.equal(toasts(none), 0);
 });
 
 test("tax: loyal refund after 4 honest seasons, evasion resets it", () => {
@@ -105,6 +141,29 @@ test("tax: loyal refund after 4 honest seasons, evasion resets it", () => {
   season(s2, { rev: 3000, net: 1000, rankTier: 2 }); fileTax(s2);
   season(s2, { rev: 3000, net: 1000, rankTier: 2 }); acceptEvasion(s2); fileTax(s2, { rand: () => 0.99 });
   assert.equal(s2.tax.streak, 0);
+});
+
+// 12-09 「성실 납세자」 칭호 (희귀, 6번): 세금 붙은 시즌을 직접·정직하게 신고한 횟수. 자동 신고·세금 0은 안 세고 안 끊음, 탈세하면 0
+test("tax: 성실 납세자 counts direct honest taxed filings, evasion resets", async () => {
+  const { evaluateTitleLadder, ensureMeta } = await import("../public/tycoon-achievements.mjs");
+  const s = fresh();
+  ensureMeta(s);
+  season(s, { rev: 3000, net: 1000 }); fileTax(s); // 21,000 매출 · 세금 붙음
+  assert.equal(s.tax.honest, 1);
+  season(s, { rev: 1000, net: 500 }); fileTax(s); // 7,000 매출 → 세율 0
+  assert.equal(s.tax.honest, 1);
+  season(s, { rev: 3000, net: 1000 }); fileTax(s, { auto: true });
+  assert.equal(s.tax.honest, 1);
+  season(s, { rev: 3000, net: 1000, rankTier: 2 }); acceptEvasion(s); fileTax(s, { rand: () => 0.99 });
+  assert.equal(s.tax.honest, 0);
+  for (let k = 0; k < 5; k++) { season(s, { rev: 3000, net: 1000 }); fileTax(s, { rand: () => 0.99 }); }
+  assert.equal(s.tax.honest, 5);
+  evaluateTitleLadder(s, { quiet: true });
+  assert.ok(!s.meta.unlocks.titles.includes("성실 납세자"));
+  season(s, { rev: 3000, net: 1000 }); fileTax(s, { rand: () => 0.99 });
+  evaluateTitleLadder(s, { quiet: true });
+  assert.ok(s.meta.unlocks.titles.includes("성실 납세자"));
+  assert.equal(ensureTax({ day: 1, tax: { honest: "x" } }).honest, 0);
 });
 
 test("tax: octopus offer (from 동네 명소), evasion halves tax, risk stacks, caught = 3x", () => {

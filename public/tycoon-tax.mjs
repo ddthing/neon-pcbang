@@ -12,7 +12,13 @@ export const TAX = Object.freeze({
   loyal: Object.freeze({ seasons: 4, refund: 0.10 }),
   evade: Object.freeze({ cut: 0.5, risk: 0.2, penalty: 3 }),
   octopus: Object.freeze({ minRankTier: 2, hire: 3000, fee: 150 }),
+  cap: 0.15, // 한 번 낼 때 그때 잔고의 15%까지만 (넘는 몫은 면제) — 12-09 사용자 A안: 번 돈을 재투자한 뒤 정산서가 잔고를 뭉텅 깎는 부담 완화
 });
+
+/** 지금 잔고로 한 번에 낼 수 있는 세금 한도 */
+export function taxCap(state) {
+  return Math.max(0, Math.floor(Math.max(0, Number(state?.gold) || 0) * TAX.cap));
+}
 
 export const TAX_DEDUCTIONS = [
   { id: "invest", name: "PC·구역 투자", desc: "PC 업그레이드·구역 확장·좌석 증설·장비 정비" },
@@ -44,6 +50,7 @@ export function ensureTax(state) {
     hired: Boolean(raw.hired),
     paidTotal: Math.max(0, num(raw.paidTotal)),
     filings: Math.max(0, num(raw.filings) | 0),
+    honest: Math.max(0, num(raw.honest) | 0), // 「성실 납세자」 칭호: 탈세 없이 직접 신고한, 세금이 붙은 시즌 수
     last: isObj(raw.last) ? raw.last : null,
   };
   if (t.bill) {
@@ -85,7 +92,9 @@ export function billAmount(state, bill = state.tax?.bill) {
   let due = base - deduct - books;
   const evaded = bill.evaded ? Math.round(due * TAX.evade.cut) : 0;
   due -= evaded;
-  return { base, deduct, picks, books, evaded, due: Math.max(0, due) };
+  const full = Math.max(0, due);
+  const capCut = Math.max(0, full - taxCap(state));
+  return { base, deduct, picks, books, evaded, full, capCut, due: full - capCut };
 }
 
 /** 하루가 넘어간 뒤(completeDay, day += 1 이후): 기한 지난 정산서 자동 신고 → 새 시즌이면 정산서 발행 */
@@ -146,6 +155,7 @@ export function canHireOctopus(state, rankTier) {
   return { ok: true };
 }
 export function hireOctopus(state, rankTier) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canHireOctopus(state, rankTier);
   if (!chk.ok) return chk;
   state.gold -= TAX.octopus.hire;
@@ -154,7 +164,7 @@ export function hireOctopus(state, rankTier) {
   return { ok: true };
 }
 
-/** 신고(직접 또는 자동). 낼 돈이 잔고보다 많으면 잔고만큼만 낸다(세금 때문에 폐업하지 않게). 가산세는 예외 */
+/** 신고(직접 또는 자동). 낼 돈은 잔고의 15%까지만(billAmount.capCut 만큼 면제, 세금 때문에 폐업하지 않게). 가산세는 예외 */
 export function fileTax(state, { auto = false, rand = Math.random } = {}) {
   const t = ensureTax(state);
   const b = t.bill;
@@ -178,9 +188,12 @@ export function fileTax(state, { auto = false, rand = Math.random } = {}) {
     t.evadedSum += a.evaded;
     t.streak = 0;
     t.loyalSum = 0;
+    t.honest = 0;
   } else {
     t.streak += 1;
     t.loyalSum += paid;
+    // 자동 신고·세금 0 시즌은 세지 않지만 끊지도 않는다 (매 시즌 챙기라는 압박 없이 누적)
+    if (!auto && a.base > 0) t.honest += 1;
   }
   // 성실 납세: 4시즌 연속(탈세 없이) 신고하면 그 4시즌 세금의 10% 환급
   let loyal = 0;
@@ -193,7 +206,7 @@ export function fileTax(state, { auto = false, rand = Math.random } = {}) {
   t.filings += 1;
   t.last = {
     week: b.week, season: b.season, auto, rate: b.rate, rev: b.rev, net: b.net,
-    base: a.base, deduct: a.deduct, books: a.books, evaded: a.evaded, paid, waived: a.due - paid,
+    base: a.base, deduct: a.deduct, books: a.books, evaded: a.evaded, paid, waived: a.full - paid, capCut: a.capCut,
     fee, penalty, loyal, streak: t.streak,
   };
   t.bill = null;
@@ -208,6 +221,7 @@ export function taxSummary(state) {
     return { kind: "bill", due: a.due, daysLeft: Math.max(0, t.bill.dueDay - state.day + 1), bill: t.bill, amount: a };
   }
   const c = t.cur;
-  const est = Math.round(Math.max(0, c.net) * taxRate(c.rev));
-  return { kind: "season", estimate: est, rate: taxRate(c.rev), daysToBill: 7 - ((Math.max(1, state.day | 0) - 1) % 7), cur: c };
+  const raw = Math.round(Math.max(0, c.net) * taxRate(c.rev));
+  const est = Math.min(raw, taxCap(state)); // 지금 잔고 기준 (한도 적용)
+  return { kind: "season", estimate: est, estimateRaw: raw, rate: taxRate(c.rev), daysToBill: 7 - ((Math.max(1, state.day | 0) - 1) % 7), cur: c };
 }

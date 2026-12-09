@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { TITLE_LADDER, TITLES, titleDef, titleLadderProgress, evaluateTitleLadder, evaluateAchievements, grantSeasonAwards, grantBetaGraduate, ensureMeta, HIDDEN_TITLE_DESC } from "../public/tycoon-achievements.mjs";
+import { TITLE_LADDER, TITLES, titleDef, titleLadderProgress, evaluateTitleLadder, evaluateAchievements, grantSeasonAwards, grantBetaGraduate, ensureMeta, HIDDEN_TITLE_DESC, titleCondition } from "../public/tycoon-achievements.mjs";
 import { createCleanState, resolveSeatAction, getUnlockedSeats, restoreBlackout, TOWN_CHARACTERS } from "../public/tycoon-engine.mjs";
 import { triggerCrisisEvent, chooseEvent } from "../public/tycoon-events.mjs";
 import { serializeSave, migrateSave } from "../public/tycoon-save.mjs";
@@ -25,15 +25,16 @@ test("칭호 사다리: 동네 명물 목표는 동네 주민 수와 같다 (달
   assert.equal(TITLE_LADDER.find((t) => t.id === "동네 명물").goal, TOWN_CHARACTERS.length);
 });
 
-test("칭호 사다리: 24종 목표 수치가 확정안과 같다", () => {
+// 12-09 사용자 확정: 야행성 사장 3 → 10일, 단골 제조기(단골 5명) 신설
+test("칭호 사다리: 26종 목표 수치가 확정안과 같다", () => {
   const goals = Object.fromEntries(TITLE_LADDER.map((t) => [t.id, t.goal]));
   assert.deepEqual(goals, {
     "흑자 장인": 7, "동네 부자": 100000, "백만장자 사장": 1000000,
     "청소부 사장": 100, "서빙왕": 1000, "청소왕": 500, "라면 장인": 5000,
-    "풀하우스": 1, "단골 부자": 10, "동네 명물": 14,
+    "풀하우스": 1, "단골 제조기": 5, "단골 부자": 10, "동네 명물": 14,
     "옆집 울리기": 1, "상권 깡패": 10, "상권 제패자": 30,
     "무사고 사장": 7, "존버 사장": 1, "불사조": 1,
-    "야행성 사장": 3, "밤샘 장인": 50, "정전 극복자": 5, "무대출의 왕": 1, "진상 킬러": 30,
+    "야행성 사장": 10, "밤샘 장인": 50, "정전 극복자": 5, "무대출의 왕": 1, "성실 납세자": 6, "진상 킬러": 30,
     "시즌 입상자": 1, "시즌 챔피언": 1, "베타 졸업생": 1,
   });
 });
@@ -150,4 +151,21 @@ test("칭호 사다리: 베타 졸업생은 정식 전환 때 얼리 테스터�
   assert.ok(s.meta.unlocks.titles.includes("베타 졸업생"));
   const back = migrateSave(JSON.parse(serializeSave(s))).state;
   assert.ok(back.meta.betaGraduate === true && back.meta.unlocks.titles.includes("베타 졸업생"));
+});
+
+// 12-09 사용자 지적: 칭호 목록에 조건이 있는 것과 없는 것이 섞여 있었다
+test("칭호 표기 통일: 모든 칭호가 조건·지급 문구를 갖고, 숨은 전설 2종만 「???」", () => {
+  assert.equal(HIDDEN_TITLE_DESC, "???");
+  for (const t of TITLES) {
+    const cond = titleCondition(t.id);
+    assert.ok(cond && cond !== "특별 해금 칭호", `${t.id} 조건 없음`);
+    if (t.hidden) assert.equal(cond, "???", t.id);
+    else assert.notEqual(cond, "???", t.id);
+  }
+  assert.equal(TITLES.filter((t) => titleCondition(t.id) === "???").map((t) => t.id).sort().join(), ["무대출의 왕", "진상 킬러"].sort().join());
+  assert.equal(titleCondition("진상 킬러", { owned: true }), "진상 손님 30번 해결하기", "얻은 뒤에는 조건이 보인다");
+  assert.equal(titleCondition("수다왕"), "주민 한 명과 친밀도 5 달성", "수다왕은 실제 판정(H-03) 기준");
+  assert.match(titleCondition("얼리 테스터"), /베타 기간에 플레이한 사장님에게 지급/);
+  assert.equal(titleCondition("야행성 사장"), "자정 넘겨 영업한 날 10일");
+  assert.equal(titleCondition("단골 제조기"), "단골 5명 만들기");
 });

@@ -55,7 +55,9 @@ import {
 } from "./tycoon-floors.mjs";
 import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen, isRankZoneActive } from "./tycoon-rank-floor.mjs";
 import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup } from "./tycoon-esports.mjs";
-import { taxAddDay, taxRollover, taxSeasonName } from "./tycoon-tax.mjs";
+import { taxAddDay, taxRollover, taxSeasonName, taxSummary } from "./tycoon-tax.mjs";
+import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
+import { XMAS_FURNITURE, grantXmasDayGift } from "./tycoon-xmas.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility,
@@ -257,6 +259,8 @@ export const FURNITURE_CATALOG = [
   // ── 단골 연재 스토리 선물 (tycoon-stories.mjs · 떠나는 결말에서 해금, 무료, 1개) ──
   ...STORY_FURNITURE,
   ...DEX_FURNITURE,
+  // ── 크리스마스 한정 데코 (tycoon-xmas.mjs · 12/18~12/31 영업 마감 선물로만 해금, 무료, 1개씩) ──
+  ...XMAS_FURNITURE,
   // ── 가게 등급 전용 세트 (3D 원본 tycoon-rank-art.mjs · 해당 등급에 오르면 판매) ──
   ...RANK_FURNITURE_ITEMS.map((it) => ({
     id: it.id, name: it.name, category: it.category, cost: it.suggestedCost, decor: it.decor, w: it.w, h: it.h,
@@ -481,6 +485,15 @@ export const RECIPES = [
     cookSteps: [["mix", "팥물"], ["pudding", "새알심"], ["berry", "고명"]], cookTimeLimit: 8,
   },
   {
+    // 크리스마스 한정 (서버 공동 목표 축 14-8 첫 회): 공동 목표 기간(실제 달력 KST 12/18~12/31)에만 연다. 해금비 없음.
+    // 한 조각 팔 때마다 서버 공동 목표 「크리스마스 케이크 다 같이 굽기」에 +1 (tycoon-coop.mjs)
+    id: "xmas_cake", name: "크리스마스 케이크 (크리스마스 한정)", unlockCost: 0, basePrice: 58, baseExp: 24,
+    limited: { real: "coop", label: "크리스마스" },
+    desc: "생크림 위에 딸기를 듬뿍 올린 크리스마스 케이크 한 조각. 팔 때마다 서버 공동 목표에 보태져요",
+    cookMode: "sequence", cookIcon: "berry", cookHint: "시트, 생크림, 딸기 순서로 올려요",
+    cookSteps: [["mix", "시트"], ["pudding", "생크림"], ["berry", "딸기"]], cookTimeLimit: 8,
+  },
+  {
     // 신년 한정 (제야의 종 행): 실제 달력 1/1~1/7 에만 연다. 해금비 없이 누구나 판다 (밤 영업을 못 한 가게도 따라잡게)
     id: "newyear_tteokguk", name: "새해 떡국 (새해 첫 주 한정)", unlockCost: 0, basePrice: NEWYEAR.tteokgukPrice, baseExp: 26,
     limited: { real: "newyear", label: "새해 첫 주" },
@@ -683,6 +696,7 @@ export function sebaeStaff(state) {
   return [...new Set(roster)];
 }
 export function giveSebae(state) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!sebaeDue(state)) return { ok: false, reason: "closed" };
   const keys = sebaeStaff(state);
   if (!keys.length) return { ok: false, reason: "no-staff" };
@@ -776,6 +790,7 @@ function seatBox(seat) {
 const boxesOverlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 /** 좌석 증설 구매: 2석 + 동시 손님 +1. 그 자리에 가구가 있으면 먼저 치워야 한다 */
 export function expandZoneSeats(state, zoneId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const zone = getZoneDef(zoneId);
   if (!zone || !state.unlockedZones.includes(zoneId)) return { ok: false, reason: "locked" };
   const info = seatExpansionInfo(state, zoneId);
@@ -1054,10 +1069,14 @@ function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y =
   }
   if (x !== null && y !== null && text) {
     addEvent(state, { kind: gold > 0 ? "gold" : "heart", icon, x, y, text, sound, ...(auto ? { auto: true } : {}), ...(fx ? { fx } : {}), ...(toast ? { toast } : {}) });
+  } else if (toast) {
+    // 위치 없는 알림만 있는 보상(세금 정산서·제야의 종·주간 미션 등): 예전엔 이벤트가 안 만들어져 알림이 뜨지 않았다 (12-09 수정)
+    addEvent(state, { kind: "toast", icon, toast, ...(sound ? { sound } : {}) });
   }
 }
 
 export function unlockZone(state, zoneId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const zone = getZoneDef(zoneId);
   if (!zone || state.unlockedZones.includes(zoneId)) return { ok: false, reason: "already" };
   if (state.gold < zone.cost) return { ok: false, reason: "gold" };
@@ -1139,6 +1158,7 @@ function refreshFurniturePaths(state, item) {
 
 /** 쿠폰이 있으면 다음 가구 1개 무료 */
 export function placeFurniture(state, itemId, tx, ty, { rot = 0 } = {}) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
   if (!item) return { ok: false, reason: "invalid" };
   if (!isFurnitureUnlocked(state, item)) return { ok: false, reason: "locked" };
@@ -1209,6 +1229,7 @@ export function removeFurniture(state, uid) {
 }
 
 export function upgradeZonePcs(state, zoneId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!state.unlockedZones.includes(zoneId)) return { ok: false, reason: "locked" };
   const tier = state.zonePcTier[zoneId] || 1;
   if (tier >= 3) return { ok: false, reason: "max" };
@@ -1230,6 +1251,7 @@ export function zoneServiceCost(state, zoneId) {
 }
 
 export function serviceZonePcs(state, zoneId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!state.unlockedZones.includes(zoneId)) return { ok: false, reason: "locked" };
   if (!canService(state, zoneId)) return { ok: false, reason: "fresh" };
   const cost = zoneServiceCost(state, zoneId);
@@ -1262,6 +1284,7 @@ export function serviceAllZonePcs(state) {
 }
 
 export function unlockOrUpgradeRecipe(state, recipeId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = RECIPES.find((r) => r.id === recipeId);
   if (!def) return { ok: false };
   if (!isRecipeAvailable(state, def)) return { ok: false, reason: "locked" };
@@ -1341,6 +1364,7 @@ export function staffFireSeverance(state, uid) {
 }
 
 export function hireAdditionalStaff(state, typeId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = STAFF_TYPES.find((s) => s.id === typeId);
   if (!def) return { ok: false, reason: "invalid" };
   if (scenarioRule(state, "noStaff")) return { ok: false, reason: "scenario" }; // 시나리오 「알바 없이 일주일」
@@ -1378,6 +1402,7 @@ export function hireAdditionalStaff(state, typeId) {
 }
 
 export function upgradeStaffInstance(state, uid) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   ensureStaffRoster(state);
   const entry = state.staffRoster.find((r) => r.uid === uid);
   if (!entry) return { ok: false, reason: "invalid" };
@@ -1398,6 +1423,7 @@ export function upgradeStaffInstance(state, uid) {
 }
 
 export function fireStaff(state, uid) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   ensureStaffRoster(state);
   const idx = state.staffRoster.findIndex((r) => r.uid === uid);
   if (idx < 0) return { ok: false, reason: "invalid" };
@@ -1520,6 +1546,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     recordMenuSale(state, rec.id, gold, { bySet: wasSet });
     // 메뉴 숙련도 (축 3): 누적 판매로 단계가 오르고, 잘 키운 메뉴는 단골이 알아본다
     recordDongjiBowl(state, rec.id); // 동지 팥죽: 액운 방지 (그날 PC 고장 확률 감소)
+    recordCoopSale(state, rec.id, now); // 서버 공동 목표 (축 14-8): 그 기간 목표 메뉴를 팔면 내 기여 +1
     const mastery = recordMenuMastery(state, rec.id);
     if (mastery.leveledUp) {
       award(state, { toast: `${rec.name} 메뉴 숙련도 ★${mastery.lv} 「${mastery.label}」!`, hearts: 3 + mastery.lv, x: seat.x, y: seat.y - 40, text: `★${mastery.lv} ${mastery.label}`, icon: "star", sound: "level" });
@@ -1616,6 +1643,7 @@ export function talkToNpc(state, townId) {
 }
 
 export function giftNpc(state, townId) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (state.gold < 25) return { ok: false, reason: "gold" };
   if (!state.friendships[townId]) state.friendships[townId] = { hearts: 1, talkedDay: 0, giftedDay: 0 };
   const f = state.friendships[townId];
@@ -1718,6 +1746,7 @@ export function hasAutoCheckout(state) {
 
 /** 무인 결제 키오스크 구매 -> 즉시 자동 정산 전환 */
 export function buyAutoKiosk(state) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!state.upgrades) state.upgrades = { autoKiosk: false };
   if (state.upgrades.autoKiosk) return { ok: false, reason: "already" };
   const cost = BALANCE.autoKioskCost || 450;
@@ -1742,6 +1771,7 @@ export function buyAutoKiosk(state) {
 
 /** 백업 회선 구매 (장애 지속 시간 60분 -> 10분) */
 export function buyBackupLine(state) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (!state.licenses) state.licenses = { night: false, backupLine: false };
   if (state.licenses.backupLine) return { ok: false, reason: "already" };
   const cost = BALANCE.events.outage.backupLineCost;
@@ -1754,6 +1784,7 @@ export function buyBackupLine(state) {
 
 /** 이웃 PC방 간식 구매 (방명록 연동) */
 export function buyNeighborSnack(state, cost = 20) {
+  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (state.gold < cost) return { ok: false, reason: "gold" };
   state.gold -= cost;
   state.hearts += 2;
@@ -3229,6 +3260,14 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
     award(state, { toast: f.paid + f.fee + f.penalty > 0 ? `세금 자동 신고 완료 · −${f.paid + f.fee + f.penalty}G${f.penalty ? " (가산세 포함)" : ""}` : "세금 자동 신고 완료 · 낼 세금 없음", icon: "stats" });
   }
   if (tax.billed) award(state, { toast: `${taxSeasonName(tax.billed)} 세금 정산서가 왔어요. 3일 안에 경영 탭에서 신고하세요`, icon: "stats" });
+  // 정산서 오기 전날 한 줄 예고 (12-09 사용자): 시즌마다 1번, 낼 세금이 있을 때만. 예상은 지금 잔고 기준(15% 한도 적용)
+  const taxNext = taxSummary(state);
+  if (taxNext.kind === "season" && taxNext.daysToBill === 1 && taxNext.estimate > 0) {
+    award(state, { toast: `내일 마감 때 세금 정산서가 와요 · 예상 약 ${taxNext.estimate}G`, icon: "stats" });
+  }
+  // 크리스마스 시즌(실제 12/18~12/31): 영업 마감마다 한정 파츠·데코를 하나씩 (팔지 않음)
+  const xmas = grantXmasDayGift(state);
+  if (xmas) award(state, { toast: `크리스마스 선물 · ${xmas.name}${xmas.kind === "part" ? " (옷장)" : " (배치 탭)"}${xmas.left ? ` · 남은 선물 ${xmas.left}개` : " · 선물을 모두 받았어요"}`, icon: "party" });
   state.quests = rollQuests(state.level, state.day, summary, questFeatures(state));
   // 주가 바뀌면 달성하고 못 받은 주간 미션 보상을 지급하고 새 주 미션을 뽑는다
   const weekly = weeklyRollover(state);
@@ -3243,7 +3282,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
-    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax, scenario,
+    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax, xmas, scenario,
   };
 }
 

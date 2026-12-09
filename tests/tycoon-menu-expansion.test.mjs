@@ -22,7 +22,7 @@ function at(seasonIndex, dayInSeason = 0) {
 
 test("limited menus: every limited recipe has a category and a real calendar event", () => {
   const limited = RECIPES.filter((r) => r.limited);
-  assert.equal(limited.length, 18); // 오곡밥 포함 · 방학·대회 4종 + 축 10 계절 시즌 4종 + 매점 확장 ② 7종 + 새해 떡국 + 동지 팥죽
+  assert.equal(limited.length, 19); // 오곡밥 포함 · 방학·대회 4종 + 축 10 계절 시즌 4종 + 매점 확장 ② 7종 + 새해 떡국 + 동지 팥죽 + 크리스마스 케이크(공동 목표)
   for (const r of limited) {
     assert.ok(RECIPE_CATEGORY[r.id], `${r.id} category`);
     assert.ok(limitedLabel(r).endsWith("한정"), r.id);
