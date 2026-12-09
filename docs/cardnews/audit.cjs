@@ -4,6 +4,7 @@
 // ③ 글자 줄끼리 겹치거나, 글자가 그림 위에 겹치면 알림
 // ④ 모든 장에 머리글(.brand 길모퉁이 PC방, .pg 기간)이 있는지
 // ⑤ 내용이 위로 몰려 아래가 200px 넘게 비었는지
+// ⑦ 12자 이하 짧은 글이 칸이 좁아 두 줄로 꺾였는지
 // ⑥ 마침표로 끝난 문장 뒤에 다음 문장이 같은 줄에 이어지는지 (문장마다 <br>로 줄을 바꾼다)
 const { chromium } = require('playwright'); const path = require('path');
 (async () => { const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1080, height: 1350 } });
@@ -33,6 +34,9 @@ const { chromium } = require('playwright'); const path = require('path');
       for (const t of textLines) if (hit(r, t) && !im.parentElement.contains(t.el)) out.push(`그림이 글자 덮음: ${im.getAttribute('src').split('/').pop()} / "${t.txt}"`); }
     // ⑥ 마침표 뒤에 다음 문장이 같은 줄에 이어지면 (한국어 카드는 문장마다 줄을 바꾼다)
     for (const t of textLines) if (/[.!?]\s+\S/.test(t.el.textContent) && !/\d\.\d/.test(t.el.textContent.replace(/[.!?]\s+\S/, ''))) out.push(`문장 뒤 줄바꿈 필요: "${t.el.textContent.trim().slice(0, 24)}"`);
+    // ⑦ 짧은 글(띄어쓰기 포함 12자 이하)이 칸이 좁아 저절로 두 줄로 꺾였는지
+    for (const el of card.querySelectorAll('*')) { if (el.children.length) continue; const tx = el.textContent.trim(); if (!tx || tx.length > 12) continue;
+      const rg = document.createRange(); rg.selectNodeContents(el); const tops = new Set([...rg.getClientRects()].map(r => Math.round(r.top))); if (tops.size > 1) out.push(`짧은 글이 두 줄로 꺾임: "${tx}"`); }
     // ④ 머리글(길모퉁이 PC방·기간)이 모든 장에 있는지
     if (!card.querySelector('.brand')) out.push('머리글 없음: .brand(길모퉁이 PC방)');
     if (!card.querySelector('.pg')) out.push('머리글 없음: .pg(기간)');

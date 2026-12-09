@@ -16,13 +16,13 @@
 
 /* 2 선물 */
 #c2 { background:var(--coral2); }
-#c2 .gift { left:50%; top:110px; width:190px; height:190px; transform:translateX(-50%); background:var(--paper); }
+#c2 .gift { left:50%; top:120px; width:210px; height:210px; transform:translateX(-50%); background:var(--paper); }
 #c2 .gift img { width:62%; }
-#c2 h1 { top:322px; font-size:76px; line-height:1.2; }
-#c2 .sub { top:516px; line-height:1.45; font-size:36px; font-weight:500; color:var(--soft); }
-.path { left:64px; right:64px; top:660px; display:grid; grid-template-columns:repeat(4,1fr); gap:18px 16px; }
+#c2 h1 { top:360px; font-size:76px; line-height:1.2; }
+#c2 .sub { top:470px; line-height:1.45; font-size:36px; font-weight:500; color:var(--soft); }
+.path { left:64px; right:64px; top:580px; display:grid; grid-template-columns:repeat(4,1fr); gap:18px 16px; }
 .node { display:flex; flex-direction:column; align-items:center; }
-.node .circle { width:140px; height:140px; background:var(--paper); position:relative; }
+.node .circle { width:160px; height:160px; background:var(--paper); position:relative; }
 .node .circle img { max-width:76%; max-height:76%; object-fit:contain; }
 .node .circle b { position:absolute; top:-4px; left:-4px; width:48px; height:48px; border-radius:50%; background:var(--ink); color:var(--paper); font-family:"MabinogiClassic"; font-weight:400; font-size:26px; display:flex; align-items:center; justify-content:center; }
 .node span { font-size:28px; font-weight:900; margin-top:8px; white-space:nowrap; }
@@ -48,11 +48,11 @@
 /* 4 데코 */
 #c4 { background:var(--ever2); }
 #c4 h1 { left:64px; top:150px; font-size:84px; line-height:1.15; }
-#c4 .tree { left:64px; top:430px; width:500px; height:850px; background:var(--paper); border-radius:48px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding-bottom:40px; }
-#c4 .tree img { height:580px; }
-#c4 .item { right:64px; width:404px; background:var(--paper); border-radius:40px; display:flex; align-items:center; gap:18px; padding:0 28px; }
-#c4 .item img { width:140px; height:150px; object-fit:contain; flex:none; }
-#c4 h4 { font-size:36px; font-weight:900; } #c4 p { font-size:28px; color:var(--mute); margin-top:4px; font-weight:700; }
+#c4 .tree { left:64px; top:290px; width:500px; height:996px; background:var(--paper); border-radius:48px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding-bottom:40px; }
+#c4 .tree img { height:680px; }
+#c4 .item { right:64px; width:404px; background:var(--paper); border-radius:40px; display:flex; align-items:center; gap:16px; padding:0 22px; }
+#c4 .item img { width:140px; height:180px; object-fit:contain; flex:none; }
+#c4 h4 { font-size:36px; font-weight:900; white-space:nowrap; } #c4 p { font-size:28px; color:var(--mute); margin-top:4px; font-weight:700; }
 #c4 .tree h4 { font-size:44px; margin-top:16px; } #c4 .tree p { font-size:30px; }
 
 /* 5 케이크 */
@@ -132,8 +132,8 @@
 <section class="card" id="c2">
   <span class="brand">길모퉁이 PC방</span><span class="pg">12.18 – 12.31</span>
   <div class="abs gift circle cx"><img src="img/svg_gift.svg"></div>
-  <h1 class="abs center mb">문 닫을 때마다<br>선물 하나</h1>
-  <p class="abs center sub">하루 영업을 마치면 상자가 와요.<br>순서대로 11개예요.</p>
+  <h1 class="abs center mb">문 닫을 때마다 선물 하나</h1>
+  <p class="abs center sub">하루 영업을 마치면 상자가 와요.</p>
   <div class="abs path">
     <div class="node first"><div class="circle"><b>1</b><img src="img/xmas_tree.png"></div><span>트리</span></div>
     <div class="node"><div class="circle"><b>2</b><img src="img/p_cp_xmas_carrot_nose.png"></div><span>당근 코</span></div>
@@ -170,12 +170,12 @@
 <!-- 4 데코 -->
 <section class="card" id="c4">
   <span class="brand">길모퉁이 PC방</span><span class="pg">12.18 – 12.31</span>
-  <h1 class="abs mb">가게에도<br>크리스마스</h1>
+  <h1 class="abs mb">가게에도 크리스마스</h1>
   <div class="abs tree"><img src="img/xmas_tree.png"><h4>크리스마스 트리</h4><p>2×2칸 · 첫 선물</p></div>
-  <div class="abs item" style="top:430px;height:196px"><img src="img/xmas_garland_arch.png"><div><h4>전구 아치</h4><p>2×1칸</p></div></div>
-  <div class="abs item" style="top:648px;height:196px"><img src="img/xmas_snowman.png"><div><h4>눈사람 장식</h4><p>1칸</p></div></div>
-  <div class="abs item" style="top:866px;height:196px"><img src="img/xmas_gift_pile.png"><div><h4>선물 더미</h4><p>1칸</p></div></div>
-  <div class="abs item" style="top:1084px;height:196px"><img src="img/xmas_wreath_stand.png"><div><h4>리스 이젤</h4><p>1칸</p></div></div>
+  <div class="abs item" style="top:290px;height:234px"><img src="img/xmas_garland_arch.png"><div><h4>전구 아치</h4><p>2×1칸</p></div></div>
+  <div class="abs item" style="top:544px;height:234px"><img src="img/xmas_snowman.png"><div><h4>눈사람 장식</h4><p>1칸</p></div></div>
+  <div class="abs item" style="top:798px;height:234px"><img src="img/xmas_gift_pile.png"><div><h4>선물 더미</h4><p>1칸</p></div></div>
+  <div class="abs item" style="top:1052px;height:234px"><img src="img/xmas_wreath_stand.png"><div><h4>리스 이젤</h4><p>1칸</p></div></div>
 </section>
 
 <!-- 5 케이크 -->
