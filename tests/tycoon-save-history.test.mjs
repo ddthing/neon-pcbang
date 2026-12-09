@@ -231,3 +231,52 @@ test("운영 배포는 마이그레이션 직전에 DB 북마크를 남긴다", 
   assert.match(yml, /GITHUB_STEP_SUMMARY/);
   assert.ok(read("docs/rollback-runbook.md").includes("time-travel restore"));
 });
+
+test("되돌린 가게: 아직 안 불러온 기기는 「이 기기 걸로 계속」(force)도 거절, 불러온 뒤엔 저장된다", async () => {
+  const { sqlite, db } = makeDb();
+  const member = "56565656-5656-4656-8656-565656565656";
+  const id = await memberHash(member);
+  await save(db, id, T0, 52, 60, 40);
+  await save(db, id, T0 + HOUR, 55, -5007, 40);
+  const good = (await listTycoonSaveHistory(db, id)).find((h) => h.gold === 60);
+  const restoredAt = T0 + 2 * HOUR;
+  await restoreTycoonSave(db, id, good.id, restoredAt);
+
+  const post = async (body, at) => {
+    const res = await tycoonApi(new Request(origin + "/api/tycoon", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ member, ...body }),
+    }), db, at);
+    return { status: res.status, body: await res.json() };
+  };
+  const gold = () => sqlite.prepare("SELECT gold FROM cafe_tycoon_saves WHERE member_id = ?").get(id).gold;
+
+  const load = await post({ action: "load" }, restoredAt + MIN);
+  assert.equal(load.body.restoredAt, restoredAt, "불러오기 응답이 되돌린 시각을 알려 준다(화면이 버튼을 숨긴다)");
+  assert.equal((await post({ action: "peek" }, restoredAt + MIN)).body.restoredAt, restoredAt);
+
+  for (const extra of [{ baseAt: T0 + HOUR, force: true }, { force: true }, { baseAt: null, force: true }]) {
+    const r = await post({ action: "save", ...payload(55, -5007, 40), ...extra }, restoredAt + 2 * MIN);
+    assert.equal(r.status, 409, JSON.stringify(extra));
+    assert.equal(r.body.error, "stale");
+    assert.equal(r.body.restored, true);
+  }
+  assert.equal(gold(), 60, "망가진 기기가 덮어쓰지 못했다");
+
+  // 불러온 기기는 baseAt = 되돌린 시각 → 정상 저장
+  const ok = await post({ action: "save", ...payload(52, 80, 40), baseAt: restoredAt }, restoredAt + 3 * MIN);
+  assert.equal(ok.status, 200);
+  assert.equal(gold(), 80);
+
+  // 유저가 스스로 초기화하면 표시도 지운다
+  await resetTycoonSave(db, id);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM cafe_tycoon_meta WHERE key LIKE 'restored:%'").get().n, 0);
+});
+
+test("화면: 운영자가 되돌린 가게면 칩에서 「이 기기 걸로 계속」을 숨긴다", () => {
+  const src = read("public/tycoon-v2.js");
+  assert.match(src, /if \(cloudRestored\) chip\.append\(text, load\);\s*else chip\.append\(text, load, keep\);/);
+  assert.match(src, /markCloudNewer\(data\?\.restored === true\)/, "저장 거절(stale·restored)에서 되돌림 모드로");
+  assert.match(src, /decision === "newer"\) markCloudNewer\(restoredSince\(data\.restoredAt\)\)/, "불러오기 응답에서 되돌림 모드로");
+  assert.match(src, /markCloudNewer\(restoredSince\(r\.data\.restoredAt\)\)/, "탭 복귀 확인(peek)에서도");
+});
