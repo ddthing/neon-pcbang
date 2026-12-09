@@ -36,6 +36,8 @@ const adminLife = 12 * 3600_000;
 const enc = new TextEncoder();
 const entryStylesheet = "/invite-entry.css";
 const entryBackdrop = "/invite-hall-3d.webp";
+// 레티나·큰 화면용 2880px (12-09 사용자 「고화질로」). 작은 화면은 1800px 그대로
+const entryBackdropHi = "/invite-hall-3d-2x.webp";
 // 링크 공유 미리보기 이미지 — 초대 전(쿠키 없는) 크롤러도 받아야 하므로 입장 전 허용 목록에 넣는다
 const shareImage = "/og-image.jpg";
 const SHARE_TITLE = "길모퉁이 PC방";
@@ -347,7 +349,7 @@ function entryDocument(title: string, body: string, status: number, origin = "ht
   <link rel="stylesheet" href="${entryStylesheet}">
 </head>
 <body${variant === "legal" ? ' class="is-legal"' : ""}>
-  ${variant === "legal" ? "" : `<img class="entry-art" src="${entryBackdrop}" width="1800" height="1125" fetchpriority="high" alt="">`}
+  ${variant === "legal" ? "" : `<img class="entry-art" src="${entryBackdrop}" srcset="${entryBackdrop} 1800w, ${entryBackdropHi} 2880w" sizes="100vw" width="1800" height="1125" fetchpriority="high" alt="">`}
   <header class="entry-bar">
     <span class="entry-brand">길모퉁이 PC방</span>
     <span class="entry-tag"><i aria-hidden="true"></i> 베타 테스트 · 초대제</span>
@@ -975,7 +977,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
   const path = url.pathname;
   // Only the invitation screen's decorative assets are needed before admission.
   if ((request.method === "GET" || request.method === "HEAD") &&
-      (path === entryStylesheet || path === entryBackdrop || path === shareImage)) return null;
+      (path === entryStylesheet || path === entryBackdrop || path === entryBackdropHi || path === shareImage)) return null;
   // 이용약관·개인정보처리방침은 입장 전에도 읽을 수 있어야 한다 (초대코드 화면의 동의 체크에서 연결)
   if ((request.method === "GET" || request.method === "HEAD") && (path === "/terms" || path === "/privacy")) {
     const kind = path === "/terms" ? "terms" : "privacy";
