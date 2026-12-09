@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캐릭터 작업대</title>
+<style>
+  :root { --ink: #23211f; --muted: #6b655e; --line: #e4ded6; --bg: #f7f4ef; --card: #fffdf9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; }
+  h1 { font-size: 18px; margin: 0; }
+  .sub { color: var(--muted); margin: 2px 0 0; font-size: 13px; }
+  #list { display: flex; flex-wrap: wrap; gap: 6px; }
+  #list:empty { display: none; }
+  #list button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 5px 12px; font: 12px ui-monospace, Menlo, monospace; cursor: pointer; }
+  #list button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px 14px; font-size: 13px; }
+  .ctl select { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 3px 6px; }
+  .pane { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; }
+  .pane h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  .views { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; flex: 1 1 600px; }
+  figure { margin: 0; }
+  figure canvas { width: 100%; height: auto; display: block; border-radius: 10px; background: #f1ece6; }
+  figcaption { text-align: center; font-size: 12px; color: var(--muted); }
+  .small { display: flex; gap: 4px; align-items: flex-end; padding: 6px 8px; background: #f1ece6; border-radius: 10px; }
+  .small canvas { width: 46px; height: 56px; display: block; }
+  .small-wrap { font-size: 12px; color: var(--muted); text-align: center; }
+  #err { color: #9b4b55; font-size: 13px; margin: 0; }
+  textarea { width: 100%; min-height: 220px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); color: var(--ink); }
+  #apply { border: 0; background: var(--ink); color: #fff; border-radius: 999px; padding: 8px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  #status, #done { color: var(--muted); font-size: 13px; }
+  @media (max-width: 720px) { .views { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>캐릭터 작업대</h1>
+    <p class="sub">웹 제미나이가 만든 캐릭터 부위 코드(옷·귀·꼬리·몸)를 아래에 붙여 넣고 「적용」을 누르면, 게임과 같은 셰이더로 지금 모습과 위아래로 비교해요. 오른쪽 끝 작은 그림이 게임 속 실제 크기예요. <span id="done"></span></p>
+  </header>
+  <nav id="list" aria-label="새 부위 목록"></nav>
+  <div class="ctl">
+    <label>종 <select id="skin"></select></label>
+    <label>옷 <select id="outfit"></select></label>
+    <label>머리 <select id="hair"></select></label>
+    <label>모자 <select id="headset"></select></label>
+    <label>소품 <select id="accessory"></select></label>
+    <label>무늬 <select id="pattern"></select></label>
+  </div>
+  <section class="pane" id="before"><h2>지금 모습</h2><div class="row"><div class="views"></div><div class="small-wrap"><div class="small"></div>게임 크기</div></div></section>
+  <section class="pane" id="after"><h2>새 코드</h2><div class="row"><div class="views"></div><div class="small-wrap"><div class="small"></div>게임 크기</div></div></section>
+  <p id="err" hidden></p>
+  <section>
+    <textarea id="code" spellcheck="false" placeholder="const MODELS = {&#10;  outfit_chef(b, c, K) { c.shell(c.shape); ... },&#10;};"></textarea>
+    <div class="row"><button id="apply" type="button">적용</button><span id="status"></span></div>
+  </section>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

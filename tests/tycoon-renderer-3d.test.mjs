@@ -203,7 +203,8 @@ test("3D renderer: supports body patterns, enlarged facial expressions, and 2D c
   // 몸 무늬는 몸통 표면 텍스처(UV 에 감김) — 몸 앞에 따로 떠 있는 패치 도형이 아니다
   assert.match(src, /export function drawBodyPattern\(ctx, w, h, pat/);
   for (let p = 0; p < 6; p++) assert.ok(src.includes(`body${p}: createBodyPatternTexture(${p})`), `pattern ${p} texture`);
-  assert.match(src, /b\.add\("body", `body_p\$\{pat\}`/);
+  assert.match(src, /bodyMat: `body_p\$\{pat\}`/);
+  assert.match(src, /b\.add\("body", c\.bodyMat/);
   assert.ok(!src.includes("function bodyPatternParts("), "no floating pattern patches");
   // 손발: 평평한 바닥 발 · 벙어리장갑 손 + 박음선 텍스처 (그냥 구 X)
   assert.match(src, /b\.add\("foot", "paw"/);
@@ -240,7 +241,7 @@ test("3D renderer: outfit fabric atlas (16 garments, multiply on outfit colour, 
   // 셰이더: 옷 껍질만 USE_FABRIC, 인스턴스마다 instFabric, 옷 색에 곱하기
   assert.match(src, /attribute float instFabric;/);
   assert.match(src, /color \*= mix\(vec3\(1\.0\), fab, 0\.9\);/);
-  assert.match(src, /shell_p\$\{i\}`, nds\(\{[^}]*faceMap: tex\[`body\$\{i\}`\][^}]*fabricMap: tex\.fabric/);
+  assert.match(src, /shell_p\$\{i\}`, nds\(\{[^}]*faceMap: tex\[`shell\$\{i\}`\][^}]*fabricMap: tex\.fabric/);
   assert.match(src, /b\.fabric = outfitFabricIndex\(look\.outfitStyle\);/);
   // 바느질·천 결 레이어는 기존 텍스처에 얹기만 한다 (새 텍스처 슬롯은 옷감 아틀라스 하나)
   assert.match(src, /if \(base\) drawBodyDetailLayer\(ctx, w, h\);/);
@@ -284,4 +285,21 @@ test("조명: 시간대 색보정 표 + 구역 빛 웅덩이 (PC 찬 빛 · 매�
   assert.match(src, /uniform vec4 uZoneLight\[ZL_MAX\]/);
   assert.match(src, /\.\.\.NDS_SHARED_UNIFORMS/);
   assert.ok(!/EffectComposer|WebGLRenderTarget/.test(src), "색보정은 셰이더 안에서 (모바일 추가 패스 없음)");
+});
+
+test("3D renderer: character body parts go through CHARACTER_MODELS slots (Gemini redesign hooks)", async () => {
+  const { CHARACTER_MODELS } = await import("../public/tycoon-character-models.mjs");
+  assert.equal(typeof CHARACTER_MODELS, "object");
+  for (const id of Object.keys(CHARACTER_MODELS)) assert.match(id, /^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d|acc\d+_(face|body|hand))$/, `known slot ${id}`);
+  assert.match(src, /\(charModel\("char_torso"\) \|\| defaultTorso\)\(b, \{/);
+  assert.match(src, /\(charModel\("char_feet"\) \|\| defaultFeet\)\(b, \{/);
+  assert.match(src, /const \{ hx, hy, hz \} = \(charModel\("char_arm"\) \|\| defaultArm\)\(b, \{/);
+  assert.match(src, /charModel\(`tail_\$\{look\.species\}`\)/);
+  assert.match(src, /charModel\(`ear_\$\{look\.species\}`\)/);
+  assert.match(src, /charModel\(`outfit_\$\{look\.outfitStyle\}`\)/);
+  assert.match(src, /charModel\(`hat_\$\{hat\.kind\}`\)/);
+  assert.match(src, /charModel\(`hair_\$\{hs\}`\)/);
+  for (const ph of ["face", "body", "hand"]) assert.match(src, new RegExp(`charModel\\(\`acc\\$\\{accN\\}_${ph}\`\\)`), ph);
+  // 작업대 덮어쓰기는 비어 있을 때 CHARACTER_MODELS 그대로
+  assert.match(src, /const charModel = \(id\) => \(CHARACTER_MODEL_OVERRIDES\.size && CHARACTER_MODEL_OVERRIDES\.get\(id\)\) \|\| CHARACTER_MODELS\[id\];/);
 });

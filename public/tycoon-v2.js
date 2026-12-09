@@ -108,7 +108,9 @@ import {
   createTycoonRenderer, createChibiPreview, createFurniturePreview, renderFurnitureDataUrl,
   lookForStaff, lookForPlayer, GAME_SCREEN, drawBodyPattern, drawCuteFace,
 } from "./tycoon-renderer.js";
-import { iconEl, iconSVG, setIconLabel, hydrateIcons } from "./ui-icons.mjs";
+import { iconEl, iconSVG, setIconLabel, hydrateIcons, hasIcon } from "./ui-icons.mjs";
+// 메뉴 그림: 메뉴 전용 그림(food_<메뉴 id>, ui-icons.mjs)이 있으면 그것, 없으면 조리 아이콘
+const menuIcon = (rec) => (hasIcon(`food_${rec.id}`) ? `food_${rec.id}` : rec.cookIcon || "bowl");
 import {
   FEEDBACK_CATEGORIES,
   FEEDBACK_MAX_LENGTH,
@@ -124,7 +126,11 @@ function zoneNoiseChips(zoneId) {
   const { emit, tol } = zoneNoiseProfile(zoneId);
   const emitWord = emit <= 0 ? "조용함" : emit <= 2 ? "약함" : emit <= 4 ? "보통" : "시끄러움";
   const tolWord = tol <= 2 ? "예민함" : tol <= 3 ? "보통" : "잘 견딤";
-  return `<div class="tv2-stat-row"><span class="tv2-stat-chip">내는 소음 ${emit} · ${emitWord}</span><span class="tv2-stat-chip">허용 소음 ${tol} · ${tolWord}</span></div>`;
+  // 글 칩 두 개 대신 6칸 눈금 두 줄 (사용자 12-08 「긴 설명을 시각화」). 내는 소음이 이웃 구역의 견딤보다 크면 시끄럽다
+  const bar = (n, cls) => `<span class="tv2-meter ${cls}" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i${i < n ? ' class="on"' : ""}></i>`).join("")}</span>`;
+  return `<div class="tv2-noise-meters" role="img" aria-label="내는 소음 ${emit} ${emitWord}, 견디는 소음 ${tol} ${tolWord}">`
+    + `<span class="tv2-noise-row"><b>내는 소음</b>${bar(emit, "is-emit")}<em>${emitWord}</em></span>`
+    + `<span class="tv2-noise-row"><b>견디는 소음</b>${bar(tol, "is-tol")}<em>${tolWord}</em></span></div>`;
 }
 
 /** 숫자 칩 (글 설명 대신 그림·수치로 — 사용자 피드백 12-07: 줄글이 많다). cls: is-up / is-down / is-key */
@@ -1143,7 +1149,7 @@ function initTycoonV2() {
   /** 전설 칭호 획득 축하 (일반·희귀는 토스트만). 레벨업 카드 모양을 금색 테두리로 재사용 */
   function showLegendTitle(name) {
     // name 이 객체면 같은 카드 틀을 쓰는 다른 축하 (가게 기념일 등): { kicker, title, lines, chime }
-    const card = typeof name === "string" ? { kicker: "전설 칭호", title: name, lines: ["꾸미기에서 달 수 있어요"], chime: "title" } : name;
+    const card = typeof name === "string" ? { kicker: "전설 칭호", title: name, lines: ["꾸미기에서 달 수 있어요"], chime: "title", theme: "legend", icon: "crown" } : name;
     if (levelUpBlocked() || giftWaiting()) { if (!pendingLegendTitles.includes(name)) pendingLegendTitles.push(name); return; }
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
@@ -1154,12 +1160,58 @@ function initTycoonV2() {
     if (card.gift) { showGiftCard(layer, el, card); return; }
     el.append(mk("small", null, card.kicker), mk("strong", "tv2-levelup-num", card.title), mk("ul", null, ""));
     for (const line of card.lines || []) el.querySelector("ul").append(mk("li", null, line));
+    themeEventCard(el, card);
     if (card.chime) feedback(card.chime);
     el.addEventListener("click", () => el.remove());
     el.style.setProperty("--levelup-ms", "5200ms");
     layer.append(el);
     setTimeout(() => el.remove(), 5200);
     if (state.boss) renderer.spawnFx("unlock", state.boss.x, state.boss.y);
+  }
+
+  /**
+   * 행사 카드 테마 (사용자 12-08 「시즈널 이벤트 팝업창들이 평범하지 않아?」): 행사마다 위쪽 무늬 띠·바탕·테두리·
+   * 선물 상자 색과 둥근 문장(아이콘)이 다르다. 색만 바꾸고 움직임은 더하지 않는다 (tycoon-v2.css 「행사 카드 테마」).
+   */
+  function themeEventCard(el, card) {
+    if (!card.theme) return;
+    el.dataset.theme = card.theme;
+    if (card.flag) {
+      const flag = mk("span", "tv2-ev-flag");
+      flag.setAttribute("role", "img");
+      flag.setAttribute("aria-label", "태극기");
+      flag.innerHTML = taegukgiSVG();
+      el.prepend(flag);
+    } else if (card.icon) {
+      const emblem = mk("span", "tv2-ev-emblem");
+      emblem.setAttribute("aria-hidden", "true");
+      emblem.append(iconEl(card.icon, 1));
+      el.prepend(emblem);
+    }
+  }
+
+  /**
+   * 태극기 (국기법 시행령 비율: 가로:세로 3:2, 태극 지름 = 세로의 1/2, 괘 길이 = 지름의 1/2, 막대 두께 = 지름의 1/12,
+   * 괘와 태극 사이 = 지름의 1/4). 태극과 괘는 깃면 대각선을 따라 기울어 있다. 건(☰) 왼위 · 곤(☷) 오른아래 · 감(☵) 오른위 · 리(☲) 왼아래.
+   */
+  function taegukgiSVG() {
+    const D = 24, r = D / 2, t = D / 12, g = D / 24, len = D / 2;
+    const ang = (Math.atan2(2, 3) * 180) / Math.PI; // 깃면 대각선 기울기
+    const inner = r + D / 4;
+    // kinds: 1 = 이어진 막대, 0 = 끊어진 막대 (태극에서 먼 쪽부터)
+    const tri = (rot, dir, kinds) => {
+      let bars = "";
+      kinds.forEach((solid, i) => {
+        const x = dir > 0 ? inner + i * (t + g) : -(inner + i * (t + g)) - t;
+        if (solid) bars += `<rect x="${x}" y="${-len / 2}" width="${t}" height="${len}"/>`;
+        else bars += `<rect x="${x}" y="${-len / 2}" width="${t}" height="${len / 2 - g / 2}"/><rect x="${x}" y="${g / 2}" width="${t}" height="${len / 2 - g / 2}"/>`;
+      });
+      return `<g transform="rotate(${rot.toFixed(3)})">${bars}</g>`;
+    };
+    return `<svg viewBox="-36 -24 72 48" xmlns="http://www.w3.org/2000/svg"><rect x="-36" y="-24" width="72" height="48" fill="#fff"/>`
+      + `<g transform="rotate(${ang.toFixed(3)})"><circle r="${r}" fill="#0047a0"/>`
+      + `<path fill="#cd2e3a" d="M${-r} 0A${r} ${r} 0 0 1 ${r} 0A${r / 2} ${r / 2} 0 0 0 0 0A${r / 2} ${r / 2} 0 0 1 ${-r} 0Z"/></g>`
+      + `<g fill="#000">${tri(ang, -1, [1, 1, 1])}${tri(ang, 1, [0, 0, 0])}${tri(-ang, 1, [0, 1, 0])}${tri(-ang, -1, [1, 0, 1])}</g></svg>`;
   }
 
   /**
@@ -1179,6 +1231,7 @@ function initTycoonV2() {
     list.hidden = true;
     for (const line of card.lines || []) list.append(mk("li", null, line));
     el.append(mk("small", null, card.kicker), mk("strong", "tv2-levelup-num", card.title), box, hint, list);
+    themeEventCard(el, card);
     let closeTimer = 0;
     const close = () => {
       clearTimeout(closeTimer);
@@ -2386,13 +2439,13 @@ function initTycoonV2() {
       showLegendTitle({
         kicker: FINALS.title, title: `${t.home} vs ${t.away}`,
         lines: ev.hearts ? [`한국 팀이 결승에 올랐어요. 손님들이 다 같이 응원해요`, `인기도 +${ev.hearts}`] : ["손님들이 모여서 결승을 봐요"],
-        chime: "fanfare",
+        chime: "fanfare", theme: "finals", icon: "joystick",
       });
     } else {
       showLegendTitle({
         kicker: `${FINALS.title} 결과`, title: `${t.winner} 우승`,
         lines: ev.hearts ? ["가게가 떠나가라 환호했어요", `인기도 +${ev.hearts}`] : ev.match.korea ? ["아쉽게 졌어요. 내년에 또 봐요"] : ["좋은 경기였어요"],
-        chime: ev.hearts ? "win" : "heart",
+        chime: ev.hearts ? "win" : "heart", theme: "finals", icon: "crown",
       });
     }
   }
@@ -2638,9 +2691,9 @@ function initTycoonV2() {
     if (syncKdays(state, wall).active) renderOccasionBanner(state.dayPhase !== "open"); // 팥죽 그릇 수에 따라 배너 숫자 갱신
     const kevs = drainKdays(state);
     for (const ev of kevs) {
-      if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart", gift: true });
+      if (ev.kind === "national-gift") showLegendTitle({ kicker: ev.title, title: "태극기를 달았어요", lines: ["손 태극기를 받았어요"], chime: "heart", gift: true, theme: "national", flag: true });
       else if (ev.kind === "finals-start" || ev.kind === "finals-result") showFinalsCard(ev);
-      else if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare", gift: true });
+      else if (ev.kind === "seol-gift" && ev.parts.length) showLegendTitle({ kicker: `${ev.year} 설`, title: "설 선물", lines: ["설빔 저고리를 받았어요", "연휴 동안 떡국을 팔 수 있어요"], chime: "fanfare", gift: true, theme: "seol", icon: "party" });
     }
     if (kevs.length) { flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud(); if (activeTab === "occasions") renderSheet(); }
     if (!n.eve && !n.week && !n.queue.length) return;
@@ -2651,7 +2704,7 @@ function initTycoonV2() {
       if (ev.kind === "bell") { showBell(ev); nyBellUntil = nowMs + (ev.short ? 2 : 5) * 1500 + 1700; }
       else if (ev.kind === "gift" && ev.parts.length) {
         // 타종 연출과 겹치면 종이 끝난 뒤에 보여 준다
-        const card = { kicker: `${ev.year} ${zodiacOf(ev.year)}의 해`, title: "새해 선물", lines: ["복주머니 · 양털 모자를 받았어요", "새해 첫 주에는 떡국을 팔 수 있어요"], chime: "fanfare", gift: true };
+        const card = { kicker: `${ev.year} ${zodiacOf(ev.year)}의 해`, title: "새해 선물", lines: ["복주머니 · 양털 모자를 받았어요", "새해 첫 주에는 떡국을 팔 수 있어요"], chime: "fanfare", gift: true, theme: "newyear", icon: "moon" };
         const wait = Math.max(0, nyBellUntil - nowMs, evs.some((e) => e.kind === "bell") ? 9200 : 0);
         if (wait) setTimeout(() => showLegendTitle(card), wait); else showLegendTitle(card);
       }
@@ -2664,13 +2717,13 @@ function initTycoonV2() {
   function announceOccasions(oc) {
     if (!oc) return;
     for (const st of oc.started || []) {
-      showLegendTitle({ kicker: "가게 기념일", title: st.title, lines: [`인기도 +${st.hearts}`, "기념 액자를 받았어요", "오늘은 단골이 더 자주 와요"], chime: "fanfare", gift: true });
+      showLegendTitle({ kicker: "가게 기념일", title: st.title, lines: [`인기도 +${st.hearts}`, "기념 액자를 받았어요", "오늘은 단골이 더 자주 와요"], chime: "fanfare", gift: true, theme: "anniv", icon: "party" });
     }
     for (const en of oc.ended || []) {
       if (en.kind === "visit") {
         showLegendTitle({
           kicker: `${en.role} 방문 결과`, title: `준비 ${en.score}/3`,
-          lines: [`인기도 +${en.hearts}`, `${en.buffDays}일 동안 손님 +${en.buffPct}%`, ...(en.joined ? [`${en.name}님이 단골이 됐어요`] : [])], chime: "fanfare",
+          lines: [`인기도 +${en.hearts}`, `${en.buffDays}일 동안 손님 +${en.buffPct}%`, ...(en.joined ? [`${en.name}님이 단골이 됐어요`] : [])], chime: "fanfare", theme: "visit", icon: "star",
         });
       } else if (en.kind === "anniv" && en.notes?.length) {
         spawnToast(`방명록 · ${en.notes[0]}`, "heart");
@@ -3738,6 +3791,33 @@ function initTycoonV2() {
     return row;
   }
   const showCat = (cat) => buildCategory === "all" || buildCategory === cat;
+  /**
+   * 가게 시트 분류 탭 (사용자 12-08 「카테고리 분류·필터링·긴 설명을 시각화」): 「전체」에 구역·설비·가구·바닥재가
+   * 한 줄로 다 쏟아져 폰에서 2만 px였다 → 시트는 한 번에 한 분류만, 칩에 개수. 전체에서 찾기는 돋보기가 한다.
+   * 꾸미기 모드 아래 가구 줄(buildCategory)과는 따로 기억한다.
+   */
+  const SHOP_CATS = [["zone", "구역"], ["furniture", "가구"], ["facility", "설비"], ["decor", "데코"], ["finish", "인테리어"]];
+  const SHOP_CAT_KEY = "tv2.shopCategory";
+  let shopCategory = (() => { try { const v = localStorage.getItem(SHOP_CAT_KEY); return SHOP_CATS.some(([id]) => id === v) ? v : "zone"; } catch { return "zone"; } })();
+  function shopCategoryTabs(counts, onPick) {
+    const row = mk("div", "tv2-interior-chips tv2-shop-cats");
+    row.setAttribute("role", "tablist");
+    row.setAttribute("aria-label", "가게 분류");
+    for (const [id, name] of SHOP_CATS) {
+      const chip = mkBtn("", id === shopCategory ? "is-mint" : "", () => {
+        if (id === shopCategory) return;
+        shopCategory = id;
+        try { localStorage.setItem(SHOP_CAT_KEY, id); } catch { /* 저장 불가 기기 */ }
+        onPick();
+      });
+      chip.setAttribute("role", "tab");
+      chip.setAttribute("aria-selected", String(id === shopCategory));
+      chip.append(mk("span", null, name));
+      if (counts[id] != null) chip.append(mk("small", "tv2-cat-count", String(counts[id])));
+      row.append(chip);
+    }
+    return row;
+  }
 
   // ── 아이템 검색 (배치 탭·꾸미기 공용, 12-08 사용자 「아이템 늘어나기 전에 검색」) ──
   // 이름 부분 일치 · 초성(ㅅㅍ → 소파) · 용도 태그. 글자를 칠 때마다 화면을 다시 그리지 않고 제자리에서 거른다 (한글 조합 입력이 끊기지 않게)
@@ -3838,6 +3918,14 @@ function initTycoonV2() {
     renderBuildBar();
   }
 
+  /** 가게 › 데코 세부: all / rug / prop / rank */
+  let decorSub = "all";
+  /** 경영 시트 소분류: today / trend / grow / ops */
+  let statsView = "today";
+  /** 매점 시트: 「판매 중」 / 「개발 가능」 */
+  let menuView = "sell";
+  /** 인테리어 안 「바닥 · 벽지 · 조명」 중 지금 보는 것 (세 목록을 한 줄로 쌓지 않는다) */
+  let interiorPart = "floor";
   function renderInteriorShop(body) {
     const head = document.createElement("h3");
     head.className = "tv2-section-title";
@@ -3845,68 +3933,71 @@ function initTycoonV2() {
     head.textContent = `바닥·벽지·조명 시공 · 인테리어 +${interiorDecor(state)}점`;
     const areas = interiorAreas().filter((a) => a.id === "lobby" || state.unlockedZones.includes(a.id));
     if (!areas.some((a) => a.id === interiorArea)) interiorArea = "lobby";
+    if (interiorPart === "light" && interiorArea === "lobby") interiorArea = areas.find((a) => a.id !== "lobby")?.id || "lobby";
+    // 바닥 · 벽지 · 조명 나눔 탭
+    const parts = mk("div", "tv2-seg tv2-interior-parts");
+    parts.setAttribute("role", "tablist");
+    for (const [id, name, n] of [["floor", "바닥", FLOOR_STYLES.length], ["wall", "벽지", WALL_STYLES.length], ["light", "조명", LIGHT_STYLES.length]]) {
+      const b = mkBtn("", id === interiorPart ? "is-on" : "", () => { if (id !== interiorPart) { interiorPart = id; renderSheet(); } });
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(id === interiorPart));
+      b.append(mk("span", null, name), mk("small", "tv2-cat-count", String(n)));
+      parts.append(b);
+    }
+    // 구역 고르기 (벽지는 매장 전체라 없음, 조명은 로비 없음)
     const chips = document.createElement("div");
-    chips.className = "tv2-interior-chips";
+    chips.className = "tv2-interior-chips tv2-area-chips";
     for (const a of areas) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "tv2-btn" + (a.id === interiorArea ? " is-mint" : "");
-      chip.textContent = `${a.name} · ${FLOOR_STYLES.find((f) => f.id === floorOf(state, a.id))?.name}`;
-      chip.addEventListener("click", () => { interiorArea = a.id; renderSheet(); });
+      if (interiorPart === "light" && a.id === "lobby") continue;
+      const cur = interiorPart === "light" ? LIGHT_STYLES.find((l) => l.id === lightOf(state, a.id)) : FLOOR_STYLES.find((f) => f.id === floorOf(state, a.id));
+      const sw = interiorPart === "light" ? LIGHT_SWATCH[cur?.id] : SWATCH[cur?.id];
+      const chip = mkBtn("", a.id === interiorArea ? "is-mint" : "", () => { interiorArea = a.id; renderSheet(); });
+      chip.title = `${a.name} · 지금 ${cur?.name || ""}`;
+      chip.append(Object.assign(mk("i", "tv2-area-dot"), { style: `background:${sw || "#eee"}` }), mk("span", null, a.name));
       chips.append(chip);
     }
-    const card = (name, price, decor, desc, swatch, current, onPreview, def = null) => {
-      const c = document.createElement("div");
+    /** 색 견본 타일: 견본 · 이름 · 값 · 데코 점수만. 긴 설명은 길게 누르거나 마우스를 올리면 (title) */
+    const tile = (name, price, decor, desc, swatch, current, onPreview, def = null) => {
       const locked = def && !styleUnlocked(state, def);
-      c.className = "tv2-item-card tv2-interior-card" + (current ? " is-current" : "") + (def?.premium ? " is-premium" : "");
-      c.innerHTML = `<div class="tv2-swatch" style="background:${swatch}"></div><div class="tv2-item-head"><span>${name}</span><span>${price ? price.toLocaleString("ko-KR") + "G" : "무료"}</span></div><p>${def?.premium ? "<b>프리미엄</b> · " : ""}${desc}${decor ? ` (+데코 ${decor})` : ""}</p>`;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "tv2-btn is-pink";
-      btn.textContent = locked ? styleLockText(def) : current ? "사용 중 · 보기" : "미리보기";
-      btn.disabled = upstairs() || locked;
-      btn.addEventListener("click", onPreview);
-      c.append(btn);
-      return c;
+      const t = document.createElement("button");
+      t.type = "button";
+      t.className = "tv2-swatch-tile" + (current ? " is-current" : "") + (locked ? " is-locked" : "") + (def?.premium ? " is-premium" : "");
+      t.title = `${name} · ${desc}${locked ? ` · ${styleLockText(def)}` : ""}`;
+      t.setAttribute("aria-label", `${name}, ${price ? `${price.toLocaleString("ko-KR")}G` : "무료"}, 데코 +${decor || 0}${current ? ", 사용 중" : ""}${locked ? `, ${styleLockText(def)}` : ""}. ${desc}`);
+      t.disabled = upstairs() || locked;
+      const sw = mk("i", "tv2-swatch-tile-sw");
+      sw.style.background = swatch;
+      if (current) sw.append(mk("b", "tv2-swatch-tag", "사용 중"));
+      else if (def?.premium) sw.append(mk("b", "tv2-swatch-tag is-premium", "프리미엄"));
+      if (locked) sw.append(Object.assign(mk("span", "tv2-swatch-lock"), { innerHTML: iconSVG("lock", 1) }));
+      const meta = mk("span", "tv2-swatch-meta");
+      meta.append(mk("strong", null, name), mk("span", "tv2-swatch-price", price ? `${price.toLocaleString("ko-KR")}G` : "무료"));
+      if (decor) meta.append(mk("span", "tv2-swatch-decor", `+${decor}`));
+      t.append(sw, meta);
+      t.addEventListener("click", onPreview);
+      return t;
     };
     const area = areas.find((a) => a.id === interiorArea);
-    const fNote = document.createElement("p");
-    fNote.className = "tv2-interior-note";
-    fNote.textContent = `${area.name} 바닥 ${area.tiles}칸 · 넓을수록 시공비가 비싸요`;
-    const fGrid = document.createElement("div");
-    fGrid.className = "tv2-grid";
-    for (const f of FLOOR_STYLES) {
-      fGrid.append(card(f.name, floorPrice(f.id, interiorArea), f.decor, f.desc, SWATCH[f.id], floorOf(state, interiorArea) === f.id,
-        () => previewFinish(interiorArea, f.id), f));
-    }
-    const wNote = document.createElement("p");
-    wNote.className = "tv2-interior-note";
-    wNote.textContent = "벽지 (매장 전체)";
-    const wGrid = document.createElement("div");
-    wGrid.className = "tv2-grid";
-    for (const w of WALL_STYLES) {
-      wGrid.append(card(w.name, wallPrice(w.id), w.decor, w.desc, WALL_SWATCH[w.id], wallOf(state) === w.id,
-        () => previewFinish(null, w.id), w));
-    }
-    // 조명 (구역마다, 로비는 없음)
-    const lNote = document.createElement("p");
-    lNote.className = "tv2-interior-note";
-    const lGrid = document.createElement("div");
-    lGrid.className = "tv2-grid";
-    if (interiorArea === "lobby") lNote.textContent = "조명은 구역마다 달아요. 위에서 구역을 골라 주세요";
-    else {
-      lNote.textContent = `${area.name} 조명 · 밤이 되면 분위기가 달라져요`;
-      for (const l of LIGHT_STYLES) {
-        lGrid.append(card(l.name, lightPrice(l.id), l.decor, l.desc, LIGHT_SWATCH[l.id], lightOf(state, interiorArea) === l.id,
-          () => previewFinish(interiorArea, l.id, "light"), l));
-      }
+    const note = mk("p", "tv2-interior-note", "");
+    const grid = mk("div", "tv2-swatch-grid");
+    if (interiorPart === "floor") {
+      note.textContent = `${area.name} 바닥 ${area.tiles}칸 · 넓을수록 시공비가 비싸요`;
+      for (const f of FLOOR_STYLES) grid.append(tile(f.name, floorPrice(f.id, interiorArea), f.decor, f.desc, SWATCH[f.id], floorOf(state, interiorArea) === f.id, () => previewFinish(interiorArea, f.id), f));
+    } else if (interiorPart === "wall") {
+      note.textContent = "벽지는 매장 전체에 발라요";
+      for (const w of WALL_STYLES) grid.append(tile(w.name, wallPrice(w.id), w.decor, w.desc, WALL_SWATCH[w.id], wallOf(state) === w.id, () => previewFinish(null, w.id), w));
+    } else if (interiorArea === "lobby") {
+      note.textContent = "조명은 구역마다 달아요. 구역을 열면 고를 수 있어요";
+    } else {
+      note.textContent = `${area.name} 조명 · 밤이 되면 분위기가 달라져요`;
+      for (const l of LIGHT_STYLES) grid.append(tile(l.name, lightPrice(l.id), l.decor, l.desc, LIGHT_SWATCH[l.id], lightOf(state, interiorArea) === l.id, () => previewFinish(interiorArea, l.id, "light"), l));
     }
     // 프리미엄 세트: 한 줄만 (완성했으면 완성, 아니면 규칙)
     const done = completedSet(state);
     const setNote = mk("p", "tv2-interior-note", done
       ? `세트 완성 · ${done.name} (인테리어 +${SET_BONUS})`
       : `프리미엄 세트: 벽 + 한 구역의 바닥·조명을 같은 라인(${PREMIUM_SETS.map((x) => x.name).join(" · ")})으로 맞추면 인테리어 +${SET_BONUS}`);
-    body.append(head, setNote, chips, fNote, fGrid, wNote, wGrid, lNote, lGrid);
+    body.append(head, parts, ...(interiorPart === "wall" ? [] : [chips]), note, grid, setNote);
   }
 
   function renderSheet() {
@@ -3915,9 +4006,12 @@ function initTycoonV2() {
     if (!title || !body || !activeTab) return;
     if (activeTab !== "wardrobe" && activeTab !== "profile") idleChibi?.stop();
     body.replaceChildren();
+    // 제목줄 오른쪽 도구 칸 (가게 탭의 배치 모드·돋보기). 탭마다 새로 채운다
+    const sheetTools = document.getElementById("tv2-sheet-tools");
+    sheetTools?.replaceChildren();
 
     if (activeTab === "build") {
-      title.textContent = "구역 확장 · 가구 배치 · PC 업그레이드";
+      title.textContent = "가게 꾸리기";
       const zHead = document.createElement("h3");
       zHead.className = "tv2-section-title";
       zHead.textContent = `매장 구역 확장 · 좌석 증설 (최대 ${TOTAL_SEAT_SLOTS}석)`;
@@ -4017,13 +4111,13 @@ function initTycoonV2() {
         if (item.anniv && !unlockedItem) continue; // 기념 액자는 기념일에 받은 것만 보인다
         const card = document.createElement("div");
         card.className = "tv2-item-card" + (item.reward ? " tv2-achv-card" + (unlockedItem ? "" : " is-hidden") : "");
-        const chipsHtml = Array.isArray(item.stats) && item.stats.length
-          ? `<div class="tv2-stat-row">${item.stats.map((s) => `<span class="tv2-stat-chip">${s}</span>`).join("")}</div>`
-          : "";
+        // 긴 설명은 카드에 쓰지 않고 3D 미리보기 창·마우스 올림(title)으로 (사용자 12-08 「텍스트가 너무 많다」). 카드엔 효과 칩만
+        const chipsHtml = `<div class="tv2-stat-row">${item.decor ? statChip(`데코 +${item.decor}`, "is-key", "star") : ""}${(Array.isArray(item.stats) ? item.stats : []).map((s, i) => `<span class="tv2-stat-chip${i === 0 && item.reqRankTier != null ? " tv2-set-chip" : ""}">${s}</span>`).join("")}</div>`;
         // 이미 산 가구인지 보이게 보유 수량 표시 (뮤즈 오후 제보: 산 가구도 재구매 버튼만 켜져 보임)
         const owned = state.placedFurniture.filter((f) => f.itemId === item.id).length;
         const ownedHtml = owned ? ` <span class="tv2-owned-tag">보유 ${owned}개</span>` : "";
-        card.innerHTML = `<div class="tv2-item-head"><span>${item.name}${ownedHtml}</span><span>${item.cost ? `${item.cost}G` : "무료"}</span></div>${chipsHtml}<p>${item.desc} (+데코 ${item.decor})</p>`;
+        card.innerHTML = `<div class="tv2-item-head"><span>${item.name}${ownedHtml}</span><span>${item.cost ? `${item.cost}G` : "무료"}</span></div>${chipsHtml}`;
+        card.title = item.desc;
         card.querySelector(".tv2-item-head > span:last-child").append(pinButton(item.id, item.name, () => filterFurn()));
         const thumbBtn = document.createElement("button");
         thumbBtn.type = "button";
@@ -4044,20 +4138,23 @@ function initTycoonV2() {
         btn.className = "tv2-btn is-pink";
         if (!unlockedItem && item.reqRankTier != null) {
           const rk = SHOP_RANKS.find((r) => r.tier === item.reqRankTier);
-          btn.textContent = `가게 등급 「${rk?.name || "상위"}」에서 열려요`;
+          btn.textContent = `「${rk?.name || "상위"}」 등급`;
+          btn.setAttribute("aria-label", `가게 등급 「${rk?.name || "상위"}」에서 열려요`);
           btn.disabled = true;
           card.classList.add("tv2-rank-locked");
         } else if (!unlockedItem) {
           const src = ACHIEVEMENTS.find((a) => a.reward?.id === item.id || a.reward?.also?.id === item.id);
-          btn.textContent = src ? `업적 보상 · ${src.cat === "hidden" ? "???" : src.title}` : "업적 보상";
+          btn.textContent = "업적 보상";
+          if (src) btn.title = `업적 「${src.cat === "hidden" ? "???" : src.title}」을 달성하면 받아요`;
           btn.disabled = true;
         } else if (item.limit && owned >= item.limit) {
-          btn.textContent = "이미 놓았어요. 꾸미기 모드에서 옮길 수 있어요";
+          btn.textContent = "배치됨";
+          btn.title = "이미 놓았어요. 꾸미기 모드에서 옮길 수 있어요";
           btn.disabled = true;
         } else if (!item.cost) {
-          btn.textContent = "바닥에 배치하기 (무료)";
+          btn.textContent = "배치";
         } else {
-          btn.textContent = coupons ? "쿠폰으로 무료 배치" : owned ? "하나 더 배치하기" : "바닥에 배치하기";
+          btn.textContent = coupons ? "쿠폰 배치" : owned ? "더 놓기" : "배치";
           btn.disabled = !coupons && state.gold < item.cost;
           goldShort(btn, item.cost);
         }
@@ -4069,18 +4166,51 @@ function initTycoonV2() {
       }
       const fHeadText = fHead.textContent;
       const fEmpty = mk("p", "tv2-search-empty", "");
+      // 데코 안 세부 칩: 러그 · 소품 · 등급 세트 (사용자 12-08 데코 31개가 한 줄로 길다)
+      const decorKind = (def) => (def.reqRankTier != null ? "rank" : def.category === "rug" && def.id !== "garland_set" ? "rug" : "prop");
+      const decorChips = mk("div", "tv2-chips tv2-decor-sub");
+      decorChips.setAttribute("role", "group");
+      decorChips.setAttribute("aria-label", "데코 세부 분류");
+      const decorDefs = furnCards.filter((x) => furnitureCategory(x.def) === "decor");
+      for (const [id, label] of [["all", "전체"], ["rug", "러그"], ["prop", "소품"], ["rank", "등급 세트"]]) {
+        const n = id === "all" ? decorDefs.length : decorDefs.filter((x) => decorKind(x.def) === id).length;
+        const c = mkBtn("", "tv2-chip", () => { decorSub = id; filterFurn(); });
+        c.dataset.sub = id;
+        c.append(mk("span", null, label), mk("small", "tv2-cat-count", String(n)));
+        decorChips.append(c);
+      }
       const buildOther = document.createElement("div");
       buildOther.className = "tv2-contents";
       // 검색 중엔 가구 결과만 (구역·설비·마감재 칸은 잠깐 접는다). 핀 꽂은 가구는 늘 맨 앞
       function filterFurn() {
         const q = itemQuery.furn;
         const order = searchItems(furnCards, q, { nameOf: (x) => x.def.name, tagsOf: (x) => furnTags(x.def), isPinned: (x) => itemPins.furn.includes(x.def.id) });
-        const shown = new Set(q ? order : order.filter((x) => showCat(furnitureCategory(x.def))));
+        const inDecor = !q && shopCategory === "decor";
+        const shown = new Set(q ? order : order.filter((x) => furnitureCategory(x.def) === shopCategory && (!inDecor || decorSub === "all" || decorKind(x.def) === decorSub)));
         for (const x of order) fGrid.append(x.el);
         for (const x of furnCards) { x.el.hidden = !shown.has(x); if (!shown.has(x)) fGrid.append(x.el); }
+        decorChips.hidden = !inDecor;
+        for (const c of decorChips.children) c.setAttribute("aria-pressed", String(c.dataset.sub === decorSub));
+        // 등급 세트는 세트마다 제목 줄 (세트 이름 · 여는 등급 · 잠김)
+        fGrid.querySelectorAll(".tv2-set-head").forEach((h) => h.remove());
+        // 세트 머리줄이 있을 땐 카드마다 되풀이되던 세트 이름 칩은 숨긴다 (검색 결과에선 보인다)
+        fGrid.querySelectorAll(".tv2-set-chip").forEach((c) => { c.hidden = inDecor; });
+        if (inDecor) {
+          let lastTier = null;
+          for (const x of order) {
+            if (!shown.has(x) || x.def.reqRankTier == null || x.def.reqRankTier === lastTier) continue;
+            lastTier = x.def.reqRankTier;
+            const rk = SHOP_RANKS.find((r) => r.tier === lastTier);
+            const locked = !isFurnitureUnlocked(state, x.def);
+            const h = mk("div", "tv2-set-head" + (locked ? " is-locked" : ""));
+            if (locked) h.append(iconEl("lock", 1));
+            h.append(mk("strong", null, x.def.stats?.[0] || "등급 세트"), mk("span", "tv2-tag", `「${rk?.name || "상위"}」${locked ? "에서 열려요" : " 등급"}`));
+            x.el.before(h);
+          }
+        }
         buildOther.hidden = Boolean(q);
-        sheetChips.hidden = Boolean(q); // 검색은 분류와 상관없이 전체에서 찾는다
-        fHead.hidden = fGrid.hidden = !q && buildCategory === "finish";
+        // 검색은 분류와 상관없이 전체에서 찾는다 (분류 탭 줄은 검색칸으로 바뀐다)
+        fHead.hidden = fGrid.hidden = !q && (shopCategory === "zone" || shopCategory === "finish");
         fHead.textContent = q ? `가구 검색 결과 ${shown.size}개` : fHeadText;
         fEmpty.hidden = !q || shown.size > 0;
         fEmpty.textContent = `「${q}」에 맞는 가구가 없어요 · 이름 일부, 초성(ㅅㅍ), 용도(조명·러그)로 찾아보세요`;
@@ -4230,24 +4360,30 @@ function initTycoonV2() {
         }
       }
 
-      const decoBtn = mkBtn("꾸미기", "is-mint", () => enterBuildMode(), upstairs());
+      // 배치 모드(놓인 가구를 여러 개 옮기기·돌리기·넣기) 들어가기 + 돋보기는 제목줄 오른쪽 도구 칸으로 (사용자 12-08
+      // 「꾸미기 버튼이 꼭 있어야 해?」: 한 줄을 통째로 쓰고 아래 독의 「꾸미기」(옷장)와 이름이 같았다)
+      const decoBtn = mkBtn("옮기기", "is-mint tv2-mode-btn", () => enterBuildMode(), upstairs());
       decoBtn.dataset.guide = "decor";
+      decoBtn.setAttribute("aria-label", "가구 옮기기 모드: 매장에 놓인 가구를 여러 개 옮기고 돌리기");
+      decoBtn.title = "매장에 놓인 가구를 옮기고 돌려요";
+      setIconLabel(decoBtn, "build", "옮기기");
       const adEntryBtn = mkBtn("광고 보고 혜택", "", () => { activeTab = null; openSheet("ads"); });
-      setIconLabel(decoBtn, "build", "꾸미기");
       setIconLabel(adEntryBtn, "gift", "광고 보고 혜택");
       const topBuildRow = document.createElement("div");
       topBuildRow.className = "tv2-build-top"; // 필터 칩이 아니라 실행 버튼 — 칩 줄과 모양을 구분한다
-      topBuildRow.append(decoBtn);
       if (ADS_ENABLED) topBuildRow.append(adEntryBtn); // 광고 심사 승인 전엔 숨김
-      const sheetChips = buildCategoryChips(renderSheet);
-      // 돋보기는 꾸미기 버튼 줄 오른쪽 끝 (칩 줄에 두면 폰 360px에서 두 줄로 밀린다). 열면 꾸미기 버튼 자리에 검색칸
-      itemSearchBox("furn", filterFurn, "가구 이름·초성(ㅅㅍ)·용도", topBuildRow);
-      body.append(topBuildRow, sheetChips, buildOther);
-      if (showCat("facility")) {
+      const catCounts = { zone: ZONES.length, finish: FLOOR_STYLES.length + WALL_STYLES.length + LIGHT_STYLES.length };
+      for (const x of furnCards) { const c = furnitureCategory(x.def); catCounts[c] = (catCounts[c] || 0) + 1; }
+      const sheetChips = shopCategoryTabs(catCounts, renderSheet);
+      // 돋보기 단추는 제목줄 도구 칸에, 검색칸은 분류 탭 줄 자리에 열린다
+      const furnSearch = itemSearchBox("furn", filterFurn, "가구 이름·초성(ㅅㅍ)·용도", sheetChips);
+      sheetTools?.append(furnSearch.toggle, decoBtn);
+      body.append(...(ADS_ENABLED ? [topBuildRow] : []), sheetChips, decorChips, buildOther);
+      if (shopCategory === "zone") {
         buildOther.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
         renderNoisePanel(buildOther);
       }
-      if (showCat("finish")) renderInteriorShop(buildOther);
+      if (shopCategory === "finish") renderInteriorShop(buildOther);
       body.append(fHead, fEmpty, fGrid);
       filterFurn();
     } else if (activeTab === "menu") {
@@ -4257,12 +4393,37 @@ function initTycoonV2() {
       const modeLabels = { timing: "불조절", pour: "붓기", sequence: "3콤보" };
       renderSnackOps(body);
       body.append(infoNote("snack-rev", "실제 매출 ≠ 판매가 × 개수", "조리 PERFECT 140% · 실패 60%에 VIP·단골·세트 배율, 알바 자동 서빙 75%까지 곱해져요. 한 건씩 얼마 벌었는지는 서빙할 때 뜨는 「판매 +nG」로 보면 돼요."));
+      // 판매 중 / 개발 가능 나눔 (사용자 12-08 「분류·필터·긴 설명 시각화」): 못 파는 메뉴까지 한 줄로 길게 쌓이던 것
       const laterMenus = [];
+      const menuList = [];
       for (const rec of RECIPES) {
         // 쉬는 중인 한정 메뉴는 카드 대신 아래 「다시 열리는 한정 메뉴」 줄로 모은다. 비밀 레시피만 숨긴다
         const limitedOff = Boolean(rec.limited) && !limitedActive(state, rec);
         if (limitedOff) { laterMenus.push(rec); continue; }
         if (!isRecipeAvailable(state, rec)) continue;
+        menuList.push(rec);
+      }
+      const sellCount = menuList.filter((r) => (state.recipes[r.id] || 0) > 0).length;
+      if (menuView === "sell" && !sellCount) menuView = "dev";
+      const seg = mk("div", "tv2-seg tv2-menu-seg");
+      seg.setAttribute("role", "tablist");
+      for (const [id, name, n] of [["sell", "판매 중", sellCount], ["dev", "개발 가능", menuList.length - sellCount]]) {
+        const b = mkBtn("", id === menuView ? "is-on" : "", () => { if (id !== menuView) { menuView = id; renderSheet(); } });
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(id === menuView));
+        b.append(mk("span", null, name), mk("small", "tv2-cat-count", String(n)));
+        seg.append(b);
+      }
+      // 카드마다 되풀이되던 「PERFECT 140% · 실패 60%」와 가격 막대 읽는 법은 위에 한 번만
+      const legend = mk("div", "tv2-menu-legend");
+      legend.innerHTML = `<span><i class="tv2-mbar-key is-cost"></i>원가</span><span><i class="tv2-mbar-key is-margin"></i>마진</span>`
+        + `<span class="tv2-menu-legend-cook">${iconSVG("sparkle", 1)}PERFECT ×1.4</span><span class="tv2-menu-legend-cook">${iconSVG("poof", 1)}실패 ×0.6</span>`;
+      body.append(seg, legend);
+      const maxPrice = Math.max(1, ...menuList.map((r) => recipeSellPrice(r, Math.max(1, state.recipes[r.id] || 0)) * (state.recipes[r.id] ? menuPriceMult(state, r.id) : 1)));
+      const shownMenus = menuList.filter((r) => ((state.recipes[r.id] || 0) > 0) === (menuView === "sell"));
+      if (menuView === "dev") shownMenus.sort((a, b) => recipeUpgradeCost(a, 0) - recipeUpgradeCost(b, 0));
+      grid.classList.add("is-menu");
+      for (const rec of shownMenus) {
         const lv = state.recipes[rec.id] || 0;
         const cost = recipeUpgradeCost(rec, lv);
         const card = document.createElement("div");
@@ -4271,7 +4432,16 @@ function initTycoonV2() {
         // 판매가는 가격 조정 배율까지 반영, 원가는 기본가 기준 (엔진과 같은 규칙)
         const price = Math.round(basePrice * (lv > 0 ? menuPriceMult(state, rec.id) : 1));
         const ingr = Math.round(basePrice * cogsRate(state, rec.id));
-        card.innerHTML = `<div class="tv2-item-head"><span>${iconSVG(rec.cookIcon || "bowl", 1)} ${rec.name}</span><span>${lv ? `Lv.${lv}/5` : "미개발"}</span></div><p class="tv2-menu-price"><b>판매가 ${price}G</b><span>원가 ${ingr}G</span><span>마진 ${price - ingr}G</span>${lv ? "" : "<small>(Lv.1 기준)</small>"}</p><p>${rec.desc}</p><div class="tv2-stat-row">${statChip(`조리 ${modeLabels[rec.cookMode] || "기본"}`, "is-key", "pan")}${statChip("PERFECT 140%", "is-up", "sparkle")}${statChip("실패 60%", "is-down", "poof")}</div>`;
+        // 판매가 = 원가 + 마진 막대 (가장 비싼 메뉴 = 꽉 찬 막대). 설명 글은 마우스 올림·aria 로
+        const w = Math.max(18, Math.round((price / maxPrice) * 100));
+        const costPct = price ? Math.round((ingr / price) * 100) : 0;
+        card.title = rec.desc;
+        card.innerHTML = `<div class="tv2-menu-top"><span class="tv2-menu-pic" aria-hidden="true">${iconSVG(menuIcon(rec), 2.6)}</span><div class="tv2-item-head"><span>${rec.name}</span><span>${lv ? `Lv.${lv}/5` : ""}</span></div></div>`
+          + `<div class="tv2-mbar-wrap" role="img" aria-label="판매가 ${price}G, 원가 ${ingr}G, 마진 ${price - ingr}G${lv ? "" : ", 레벨 1 기준"}. ${rec.desc}">`
+          + `<b class="tv2-mbar-price">${price}G${lv ? "" : "<small>Lv.1</small>"}</b>`
+          + `<span class="tv2-mbar-track" style="width:${w}%"><span class="tv2-mbar"><i class="is-cost" style="width:${costPct}%"></i><i class="is-margin"></i></span>`
+          + `<span class="tv2-mbar-nums"><span>${ingr}</span><span>+${price - ingr}</span></span></span></div>`
+          + `<div class="tv2-stat-row">${statChip(modeLabels[rec.cookMode] || "기본", "is-key", "pan")}</div>`;
         // 응원 에이드: 팀을 창단했으면 우리 팀 색 컵 (값은 그대로)
         if (rec.id === "cheer_ade" && state.esports?.founded) {
           const col = TEAM_COLORS.find((c) => c.id === state.esports.color) || TEAM_COLORS[0];
@@ -4285,7 +4455,8 @@ function initTycoonV2() {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tv2-btn" + (lv > 0 ? " is-pink" : "");
-        btn.textContent = lv >= 5 ? "마스터 레시피 ★" : lv === 0 ? `레시피 해금 (${cost} G)` : `레시피 강화 (${cost} G)`;
+        btn.textContent = lv >= 5 ? "마스터 ★" : lv === 0 ? `해금 · ${cost}G` : `강화 · ${cost}G`;
+        btn.setAttribute("aria-label", lv >= 5 ? "마스터 레시피" : `${rec.name} 레시피 ${lv === 0 ? "해금" : "강화"} ${cost}G`);
         btn.disabled = lv >= 5 || state.gold < cost;
         goldShort(btn, cost);
         btn.addEventListener("click", () => {
@@ -4309,7 +4480,11 @@ function initTycoonV2() {
             ? `메뉴 숙련도 ★${ms.lv} ${ms.label} · 누적 ${ms.qty}개`
             : `메뉴 숙련도 ★${ms.lv} ${ms.label} · 누적 ${ms.qty}/${ms.nextQty}개`;
           const msPerk = ms.lv > 0 ? ` · 주문 +${Math.round(MASTERY_ORDER_PER_LV * ms.lv * 100)}%${ms.lv >= MASTERY_REGULAR_LV ? " · 단골 만족 +" + MASTERY_REGULAR_SAT : ""}` : "";
-          card.append(mk("small", "tv2-menu-mastery", msText + msPerk), msBar);
+          // 글 한 줄 대신 별 + 막대 + 숫자. 긴 문장은 title 로
+          const msRow = mk("div", "tv2-menu-mastery");
+          msRow.title = msText + msPerk;
+          msRow.append(mk("b", null, `★${ms.lv}`), msBar, mk("small", null, ms.nextQty === null ? `${ms.qty}` : `${ms.qty}/${ms.nextQty}`));
+          card.append(msRow);
         }
         card.append(btn);
         grid.append(card);
@@ -4322,7 +4497,7 @@ function initTycoonV2() {
         for (const rec of laterMenus) {
           const lv = state.recipes[rec.id] || 0;
           const chip = mk("span", "tv2-stat-chip tv2-fact");
-          chip.innerHTML = `${iconSVG(rec.cookIcon || "bowl", 1)}`;
+          chip.innerHTML = `${iconSVG(menuIcon(rec), 1)}`;
           chip.append(mk("span", null, `${rec.name.replace(/ \(.*\)$/, "")} · ${limitedLabel(rec).replace(/ 한정$/, "")}${lv ? ` · Lv.${lv}` : ""}`));
           row.append(chip);
         }
@@ -4447,7 +4622,7 @@ function initTycoonV2() {
     } else if (activeTab === "wardrobe") {
       renderDressroomTab(title, body);
     } else if (activeTab === "stats" || activeTab === "board") {
-      title.textContent = activeTab === "board" ? "게시판 · 이웃 · 명예의 전당" : "가게 · 경영 통계 · 손익";
+      title.textContent = activeTab === "board" ? "게시판 · 이웃 · 명예의 전당" : "가게 경영";
       const grid = document.createElement("div");
       grid.className = "tv2-ledger-grid";
       const unlockedSeatsCount = ZONES.filter((z) => state.unlockedZones.includes(z.id)).reduce((a, z) => a + activeZoneSeats(state, z).length, 0);
@@ -4644,18 +4819,33 @@ function initTycoonV2() {
         rBox.append(mk("p", null, seasonMode ? "이번 시즌 기록이 아직 없어요. 영업을 정산하면 순위에 올라가요." : "영업을 정산하면 랭킹에 자동으로 올라가요. 경제 개편 뒤 매출로 세요."));
       }
 
-      renderBriefing(body);
-      renderPlayingCard(body);
-      renderShopRankCard(body);
-      renderDexCard(body);
-      renderScenarioCard(body);
-      renderMarketingOps(body);
-      renderPricingOps(body);
-      renderRivalCard(body);
-      renderTaxCard(body);
-      body.append(mk("h3", "tv2-section-title", "오늘의 장부"), grid);
-      renderTrendChart(body);
-      body.append(histTitle, histBox, actionRow, loanInfo);
+      // 경영 탭 소분류 (사용자 12-08 「분류·필터링」): 브리핑·등급·도감·마케팅·세금·장부·추이가 한 장에 쌓여 폰에서 길었다
+      // → 오늘 / 추이 / 성장 / 운영 네 칸 중 하나만 그린다. 각 render 함수는 받은 칸에 붙인다
+      const statSecs = { today: mk("div", "tv2-contents"), trend: mk("div", "tv2-contents"), grow: mk("div", "tv2-contents"), ops: mk("div", "tv2-contents") };
+      {
+        const body = statSecs.today;
+        renderBriefing(body);
+        renderPlayingCard(body);
+        body.append(mk("h3", "tv2-section-title", "오늘의 장부"), grid, actionRow, loanInfo);
+      }
+      {
+        const body = statSecs.grow;
+        renderShopRankCard(body);
+        renderDexCard(body);
+        renderScenarioCard(body);
+      }
+      {
+        const body = statSecs.ops;
+        renderMarketingOps(body);
+        renderPricingOps(body);
+        renderRivalCard(body);
+        renderTaxCard(body);
+      }
+      {
+        const body = statSecs.trend;
+        renderTrendChart(body);
+        body.append(histTitle, histBox);
+      }
       // ── 1단계 비동기 소셜: 동네 PC방 놀러가기 ──
       const vTitle = document.createElement("h3");
       vTitle.className = "tv2-section-title";
@@ -5024,7 +5214,20 @@ function initTycoonV2() {
 
       // 게시판 탭은 이웃 방문·방명록·명예의 전당만, 경영 탭은 장부·추이·운영만 (하단 5탭 재편)
       if (activeTab === "board") body.replaceChildren(vTitle, vWrap, rTitle, rBox);
-      else body.append(...(legacyBox ? [legacyBox] : []), sTitle, sRow);
+      else {
+        if (legacyBox) statSecs.grow.append(legacyBox);
+        statSecs.ops.append(sTitle, sRow);
+        const seg = mk("div", "tv2-seg tv2-stats-seg");
+        seg.setAttribute("role", "tablist");
+        for (const [id, name, icon] of [["today", "오늘", "stats"], ["trend", "추이", "gold"], ["grow", "성장", "crown"], ["ops", "운영", "gear"]]) {
+          const b = mkBtn("", id === statsView ? "is-on" : "", () => { if (id !== statsView) { statsView = id; renderSheet(); } });
+          b.setAttribute("role", "tab");
+          b.setAttribute("aria-selected", String(id === statsView));
+          setIconLabel(b, icon, name);
+          seg.append(b);
+        }
+        body.append(seg, statSecs[statsView] || statSecs.today);
+      }
       if (activeTab === "board") {
         body.append(buildFeedbackEntryCard("board"));
       }
@@ -5321,7 +5524,7 @@ function initTycoonV2() {
     }
     renderSubtabs(body);
     // 보는 화면(탭·필터)이 바뀌었을 때만 내용이 살짝 올라오며 바뀐다. 구매 등으로 같은 화면을 다시 그릴 때는 그대로 둔다
-    const viewKey = [activeTab, buildCategory, achvFilter, dressroomCat, interiorArea].join("|");
+    const viewKey = [activeTab, buildCategory, shopCategory, interiorPart, menuView, statsView, achvFilter, dressroomCat, interiorArea].join("|");
     if (viewKey !== lastSheetView) {
       body.classList.remove("is-swap");
       void body.offsetWidth;
@@ -8005,6 +8208,13 @@ function initTycoonV2() {
   }
 
   // ── 업적 도감 ──
+  /** 업적 보상 → 아이콘 (글 대신 그림, 사용자 12-08 「긴 설명 시각화」). 자세한 글은 길게 누르기 */
+  const REWARD_ICON = { perk: "star", slot: "star", perkUnlock: "star", furniture: "build", regular: "heart", bestFriendRegular: "heart", buff: "fire", recipe: "bowl", cosmetic: "wardrobe", title: "crown" };
+  function rewardIcons(reward) {
+    if (!reward) return [];
+    const ids = [REWARD_ICON[reward.type], reward.also && REWARD_ICON[reward.also.type], reward.cosmetic && "wardrobe"].filter(Boolean);
+    return [...new Set(ids)].slice(0, 2);
+  }
   function renderAchievementsTab(title, body) {
     const sum = achievementSummary(state);
     title.textContent = `업적 도감 (${sum.done}/${sum.total})`;
@@ -8013,7 +8223,8 @@ function initTycoonV2() {
     const perkBanner = document.createElement("div");
     perkBanner.className = "tv2-achv-perk-banner";
     const pts = m.perks?.points || 0;
-    const bannerTxt = mk("span", null, `영구 특성 슬롯 ${state.perksEquipped.length}/${perkSlots(state)}${pts > 0 ? ` · 미사용 포인트 ${pts}` : ""}. 왼쪽 위 사장님 프로필에서 바꿀 수 있어요.`);
+    const bannerTxt = mk("span", null, `특성 슬롯 ${state.perksEquipped.length}/${perkSlots(state)}${pts > 0 ? ` · 남은 포인트 ${pts}` : ""}`);
+    bannerTxt.title = "영구 특성은 왼쪽 위 사장님 프로필에서 바꿀 수 있어요";
     const goProf = document.createElement("button");
     goProf.type = "button";
     goProf.className = "tv2-btn is-mint";
@@ -8021,27 +8232,34 @@ function initTycoonV2() {
     goProf.addEventListener("click", () => openSheet("profile"));
     perkBanner.append(bannerTxt, goProf);
 
-    // 업적 목록
-    const aHead = document.createElement("h3");
-    aHead.className = "tv2-section-title";
-    aHead.textContent = "업적";
+    // 분류 칩: 달성/전체 개수
+    const progs = new Map(ACHIEVEMENTS.map((d) => [d.id, achievementProgress(state, d)]));
     const chips = document.createElement("div");
-    chips.className = "tv2-chips";
+    chips.className = "tv2-chips tv2-achv-filter";
     for (const [id, label] of [["all", "전체"], ["milestone", "마일스톤"], ["challenge", "챌린지"], ["hidden", "히든"]]) {
+      const list = ACHIEVEMENTS.filter((d) => id === "all" || d.cat === id);
       const c = document.createElement("button");
       c.type = "button";
       c.className = "tv2-chip";
-      c.textContent = label;
+      c.append(mk("span", null, label), mk("small", "tv2-cat-count", `${list.filter((d) => progs.get(d.id).done).length}/${list.length}`));
       c.setAttribute("aria-pressed", String(achvFilter === id));
       c.addEventListener("click", () => { achvFilter = id; renderSheet(); });
       chips.append(c);
     }
+    const legend = mk("p", "tv2-achv-legend", "가까운 목표부터 · 길게 누르면 조건과 보상");
     const aGrid = document.createElement("div");
-    aGrid.className = "tv2-grid";
+    aGrid.className = "tv2-achv-grid";
     const catLabel = { milestone: "마일스톤", challenge: "챌린지", hidden: "히든" };
-    for (const def of ACHIEVEMENTS) {
-      if (achvFilter !== "all" && def.cat !== achvFilter) continue;
-      const prog = achievementProgress(state, def);
+    // 가까운 목표 먼저: 진행 중(높은 % 순) → 아직 0 → 숨은 업적 → 달성
+    const rank = (d) => {
+      const p = progs.get(d.id);
+      if (p.done) return 3;
+      if (d.cat === "hidden") return 2;
+      return p.cur > 0 ? -p.cur / p.goal : 1;
+    };
+    const defs = ACHIEVEMENTS.filter((d) => achvFilter === "all" || d.cat === achvFilter).sort((a, b) => rank(a) - rank(b));
+    for (const def of defs) {
+      const prog = progs.get(def.id);
       const secret = def.cat === "hidden" && !prog.done;
       const card = document.createElement("div");
       // 빛나며 풀리는 업적 배지 (Lucian UX/UI Prompt #386 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#386)
@@ -8056,29 +8274,26 @@ function initTycoonV2() {
           fresh = true;
         } else achvFresh.delete(def.id);
       }
-      card.className = "tv2-item-card tv2-achv-card" + (prog.done ? " is-done" : "") + (secret ? " is-hidden" : "") + (fresh ? " is-fresh" : "");
+      card.className = "tv2-achv-card tv2-achv-tile is-" + def.cat + (prog.done ? " is-done" : "") + (secret ? " is-hidden" : "") + (fresh ? " is-fresh" : "");
       if (fresh) card.style.setProperty("--shine-delay", `${Math.round(250 - (performance.now() - achvFresh.get(def.id)))}ms`);
-      const head = document.createElement("div");
-      head.className = "tv2-item-head";
-      head.innerHTML = `<span></span><span class="tv2-tag"></span>`;
-      head.children[0].textContent = secret ? "???" : `${prog.done ? "✓ " : ""}${def.title}`;
-      head.children[1].textContent = catLabel[def.cat];
-      const desc = document.createElement("p");
-      desc.textContent = secret ? `힌트: ${def.hint || "조건을 찾아보세요"}` : def.desc;
-      const bar = document.createElement("div");
-      bar.className = "tv2-progress";
-      const fill = document.createElement("i");
-      fill.style.width = `${Math.round((prog.cur / prog.goal) * 100)}%`;
-      bar.append(fill);
-      const meta = document.createElement("div");
-      meta.className = "tv2-quest-meta";
-      const pr = document.createElement("span");
-      pr.textContent = prog.done ? `${m.achv.done[def.id]}일차 달성` : def.progress ? `${prog.cur.toLocaleString("ko-KR")} / ${prog.goal.toLocaleString("ko-KR")}` : "정산 때 판정";
-      meta.append(pr);
-      const reward = document.createElement("span");
-      reward.className = "tv2-reward";
-      reward.textContent = secret ? "보상: ???" : `보상: ${rewardLabel(def.reward)}`;
-      card.append(head, desc, ...(secret ? [] : [bar]), meta, reward);
+      const pct = prog.done ? 100 : Math.round((prog.cur / prog.goal) * 100);
+      const name = secret ? "???" : def.title;
+      const cond = secret ? `힌트: ${def.hint || "조건을 찾아보세요"}` : def.desc;
+      const reward = secret ? "???" : rewardLabel(def.reward);
+      const when = prog.done ? `${m.achv.done[def.id]}일차 달성` : def.progress ? `${prog.cur.toLocaleString("ko-KR")} / ${prog.goal.toLocaleString("ko-KR")}` : "정산 때 판정";
+      card.title = `${name} (${catLabel[def.cat]})\n${cond}\n보상: ${reward}`;
+      card.setAttribute("role", "img");
+      card.setAttribute("aria-label", `${name}, ${catLabel[def.cat]}, ${when}. ${cond}. 보상: ${reward}`);
+      // 진행 고리 + 가운데 보상 아이콘
+      const ring = mk("span", "tv2-achv-ring");
+      ring.style.setProperty("--p", `${pct}%`);
+      const core = mk("span", "tv2-achv-core");
+      if (secret) core.append(mk("b", null, "?"));
+      else for (const ic of rewardIcons(def.reward)) core.append(iconEl(ic, 1));
+      ring.append(core);
+      if (prog.done) ring.append(mk("i", "tv2-achv-check", "✓"));
+      const shortWhen = prog.done ? `${m.achv.done[def.id]}일차` : def.progress ? (prog.goal >= 1000 ? `${pct}%` : `${prog.cur}/${prog.goal}`) : "정산 판정";
+      card.append(ring, mk("strong", "tv2-achv-name", name), mk("small", "tv2-achv-when", shortWhen));
       if (prog.done) {
         const hasTitle = def.reward?.type === "title" || def.reward?.also?.type === "title";
         const hasCosmetic = def.reward?.type === "cosmetic" || def.reward?.also?.type === "cosmetic";
@@ -8086,17 +8301,19 @@ function initTycoonV2() {
           const goBtn = document.createElement("button");
           goBtn.type = "button";
           goBtn.className = "tv2-btn is-mint";
-          goBtn.textContent = hasCosmetic ? "드레스룸에서 착용" : "드레스룸에서 칭호 장착";
+          goBtn.textContent = hasCosmetic ? "착용" : "장착";
+          goBtn.setAttribute("aria-label", hasCosmetic ? "드레스룸에서 착용" : "드레스룸에서 칭호 장착");
           goBtn.addEventListener("click", () => {
             dressroomCat = hasCosmetic ? "accessory" : "title";
             openSheet("wardrobe");
           });
           card.append(goBtn);
+          card.removeAttribute("role");
         }
       }
       aGrid.append(card);
     }
-    body.append(perkBanner, aHead, chips, aGrid);
+    body.append(perkBanner, chips, legend, aGrid);
   }
 
   const HEART_REACTIONS = [
@@ -8719,7 +8936,7 @@ function initTycoonV2() {
     closeSheet();
     const spec = getCookingSpecFor(state, ss.recipeId);
     const modeTagMap = { timing: ["fire", "불조절"], pour: ["ice", "붓기"], sequence: ["mix", "3콤보"] };
-    document.getElementById("tv2-cook-icon").replaceChildren(iconEl(spec.cookIcon || "bowl", 2));
+    document.getElementById("tv2-cook-icon").replaceChildren(iconEl(menuIcon({ id: ss.recipeId, cookIcon: spec.cookIcon }), 2));
     document.getElementById("tv2-cook-name").textContent = spec.name;
     setIconLabel(document.getElementById("tv2-cook-mode"), ...(modeTagMap[spec.cookMode] || ["pan", "조리"]), 1);
     const timeLimit = spec.cookMode === "sequence" ? spec.cookTimeLimit : 10;
@@ -9687,6 +9904,51 @@ function initTycoonV2() {
   }
   document.getElementById("tv2-settings-btn")?.addEventListener("click", () => openSheet("settings"));
   document.getElementById("tv2-sheet-settings")?.addEventListener("click", () => openSheet("settings"));
+  /**
+   * 길게 누르면 설명 (사용자 12-08 「길게 누르면 뜨게 해야지」): 시트 안에서 글을 줄이고 title 로 옮긴 설명
+   * (견본 타일·가구·메뉴 카드 등)을 폰에서도 본다. 마우스는 원래 title 풍선이 있어 터치·펜만.
+   * 0.45초 누르면 그 칸 위에 말풍선, 손을 떼도 2.5초 남고 다른 곳을 누르면 닫힌다. 길게 누른 뒤의 클릭(구매·미리보기)은 막는다.
+   */
+  (() => {
+    const sheet = document.getElementById("tv2-sheet");
+    if (!sheet) return;
+    let timer = 0, startX = 0, startY = 0, swallow = false, tipEl = null, hideTimer = 0;
+    const hide = () => { clearTimeout(hideTimer); tipEl?.remove(); tipEl = null; };
+    const show = (el) => {
+      hide();
+      const text = el.getAttribute("title");
+      if (!text) return;
+      tipEl = mk("div", "tv2-longtip", text);
+      tipEl.setAttribute("role", "tooltip");
+      document.body.append(tipEl);
+      const r = el.getBoundingClientRect();
+      const tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+      const left = Math.min(window.innerWidth - tw - 8, Math.max(8, r.left + r.width / 2 - tw / 2));
+      const top = r.top - th - 8 >= 8 ? r.top - th - 8 : Math.min(window.innerHeight - th - 8, r.bottom + 8);
+      tipEl.style.left = `${left}px`;
+      tipEl.style.top = `${top}px`;
+      navigator.vibrate?.(8);
+    };
+    sheet.addEventListener("pointerdown", (e) => {
+      hide();
+      swallow = false;
+      if (e.pointerType === "mouse") return;
+      const el = e.target.closest?.("#tv2-sheet-body [title]");
+      if (!el) return;
+      startX = e.clientX; startY = e.clientY;
+      clearTimeout(timer);
+      timer = setTimeout(() => { swallow = true; show(el); }, 450);
+    });
+    sheet.addEventListener("pointermove", (e) => {
+      if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 10) { clearTimeout(timer); timer = 0; }
+    });
+    const end = () => { clearTimeout(timer); timer = 0; if (tipEl) hideTimer = setTimeout(hide, 2500); };
+    sheet.addEventListener("pointerup", end);
+    sheet.addEventListener("pointercancel", end);
+    sheet.addEventListener("click", (e) => { if (swallow) { e.preventDefault(); e.stopPropagation(); swallow = false; } }, true);
+    sheet.addEventListener("contextmenu", (e) => { if (e.target.closest?.("#tv2-sheet-body [title]")) e.preventDefault(); });
+    document.getElementById("tv2-sheet-body")?.addEventListener("scroll", hide, { passive: true });
+  })();
   document.getElementById("tv2-view-btn")?.addEventListener("click", (e) => {
     hideBadges = !hideBadges;
     e.currentTarget.setAttribute("aria-pressed", String(hideBadges));

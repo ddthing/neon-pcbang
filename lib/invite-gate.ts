@@ -9,6 +9,7 @@ import {
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
 import { clientIpKey } from "./security-headers.mjs";
+import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave } from "./cafe-tycoon.mjs";
 import { LEGAL_DOCS, LEGAL_VERSION, legalPageBody } from "./legal-page.mjs";
 import {
   FEEDBACK_STATUSES,
@@ -92,7 +93,8 @@ async function pageWithForm(
   await db.prepare("DELETE FROM invite_form_tokens WHERE expires_at <= ?").bind(now).run();
   await db.prepare("INSERT INTO invite_form_tokens (token_hash, expires_at) VALUES (?, ?)")
     .bind(await formTokenHash(purpose, token), now + 30 * 60_000).run();
-  const safeHtml = html.replace(/(<form\b[^>]*>)/gi,
+  // GET 검색 양식에는 넣지 않는다 (토큰이 주소·방문 기록에 남지 않게)
+  const safeHtml = html.replace(/(<form\b[^>]*\bmethod="post"[^>]*>)/gi,
     '$1<input type="hidden" name="csrf" value="' + token + '">');
   return render(title, safeHtml, status);
 }
@@ -443,6 +445,48 @@ function inviteStatus(item: Pick<InviteRow, "revoked_at" | "expires_at" | "max_u
 const seoulDate = new Intl.DateTimeFormat("ko-KR", {
   timeZone: "Asia/Seoul", year: "numeric", month: "numeric", day: "numeric",
 });
+const seoulDateTime = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+});
+
+type SaveRow = { member_id: string; shop_name: string; owner_name: string; level: number; day: number; total_earned: number; updated_at: number };
+const SAVE_MOVE_MSG: Record<string, [string, boolean]> = {
+  moved: ["옮겼어요. 테스터에게 새로고침 후 「그 가게 불러오기」를 누르라고 알려 주세요.", true],
+  confirm: ["확인 체크를 해 주세요.", false],
+  same: ["옛 가게와 새 가게로 같은 저장을 골랐어요.", false],
+  missing: ["고른 저장을 찾지 못했어요. 다시 검색해 주세요.", false],
+  id: ["옛 가게와 새 가게를 하나씩 골라 주세요.", false],
+};
+// 관리자 전용: 브라우저 데이터를 지워 기기 ID를 잃은 테스터의 가게를 새 기기로 옮긴다
+async function renderSaveMoveSection(db: DB, url: URL) {
+  const fromName = (url.searchParams.get("moveFrom") || "").trim().slice(0, SAVE_MOVE.nameMax);
+  const toName = (url.searchParams.get("moveTo") || "").trim().slice(0, SAVE_MOVE.nameMax);
+  const msg = SAVE_MOVE_MSG[url.searchParams.get("moveMsg") || ""];
+  const [fromRows, toRows] = fromName && toName
+    ? await Promise.all([findTycoonSavesByShop(db, fromName), findTycoonSavesByShop(db, toName)]) as [SaveRow[], SaveRow[]]
+    : [[], []];
+  const table = (rows: SaveRow[], field: string, label: string) => rows.length
+    ? `<div class="table-wrap" tabindex="0" role="region" aria-label="${label}"><table><thead><tr><th scope="col">선택</th><th scope="col">사장 이름</th><th scope="col">레벨</th><th scope="col">일차</th><th scope="col">누적 매출</th><th scope="col">마지막 저장</th></tr></thead><tbody>
+      ${rows.map((r, i) => `<tr><td><input type="radio" name="${field}" value="${esc(r.member_id)}" aria-label="${esc(r.owner_name)} 선택" style="width:auto"${rows.length === 1 && i === 0 ? " checked" : ""} required></td>
+        <td>${esc(r.owner_name)}</td><td>${Number(r.level) || 0}</td><td>${Number(r.day) || 0}</td>
+        <td>${(Number(r.total_earned) || 0).toLocaleString("ko-KR")}</td><td>${seoulDateTime.format(Number(r.updated_at) || 0)}</td></tr>`).join("")}
+      </tbody></table></div>`
+    : `<p class="error">「${esc(label)}」 이름의 저장이 없어요.</p>`;
+  const results = fromName && toName ? `<form method="post" action="/auth/admin-save-move">
+      <h3 style="font-size:14px;margin:14px 0 6px">옛 가게 · ${esc(fromName)}</h3>${table(fromRows, "from", fromName)}
+      <h3 style="font-size:14px;margin:14px 0 6px">새 임시 가게 · ${esc(toName)}</h3>${table(toRows, "to", toName)}
+      ${fromRows.length && toRows.length ? `<label class="check-row"><input type="checkbox" name="confirm" value="yes" required> 사장 이름·레벨·일차를 테스터에게 확인했어요. 새 임시 가게는 지워져요.</label>
+      <button type="submit">저장 옮기기</button>` : ""}
+    </form>` : "";
+  return `<section id="save-move"><h2>가게 저장 옮기기</h2>
+  <p class="hint">브라우저 데이터를 지워 가게를 잃은 테스터용이에요. 테스터가 겹치지 않는 이름으로 임시 가게를 개업하면, 옛 가게를 그 기기로 옮겨요. 가게 이름은 누구나 같게 지을 수 있으니 사장 이름·레벨·일차를 꼭 확인하세요.</p>
+  ${msg ? `<p class="${msg[1] ? "fb-notice" : "error"}" role="status">${esc(msg[0])}</p>` : ""}
+  <form method="get" action="/admin#save-move"><div class="admin-fields" style="grid-template-columns:1fr 1fr auto">
+    <div><label for="move-from">옛 가게 이름</label><input id="move-from" name="moveFrom" maxlength="${SAVE_MOVE.nameMax}" value="${esc(fromName)}" required></div>
+    <div><label for="move-to">새 임시 가게 이름</label><input id="move-to" name="moveTo" maxlength="${SAVE_MOVE.nameMax}" value="${esc(toName)}" required></div>
+    <div><button type="submit" class="quiet">찾기</button></div></div></form>
+  ${results}</section>`;
+}
 const inviteIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function inviteMessage(origin: string, code: string) {
@@ -805,6 +849,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
       </form>
     </div></details>` : ""}</section>
   ${renderFeedbackSection(feedbackData, ntfyCfg, lastNotify, fbMsgParam, fbOpenNtfy)}
+  ${await renderSaveMoveSection(db, url)}
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"
     ? `<p class="hint">정식 공개로 바꾸면 누구나 초대코드 없이 들어올 수 있어요.</p>
@@ -1085,6 +1130,12 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         }
         invalidateGateCache(db);
         return go("/admin");
+      }
+      if (path === "/auth/admin-save-move") {
+        const back = (m: string) => go(`/admin?moveMsg=${m}#save-move`);
+        if (input.get("confirm") !== "yes") return back("confirm");
+        const moved = await moveTycoonSave(db, input.get("from") || "", input.get("to") || "");
+        return back(moved.ok ? "moved" : moved.error || "id");
       }
       if (path.startsWith("/auth/feedback-")) {
         const rawFilter = String(input.get("fbStatus") || "all");
