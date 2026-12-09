@@ -11,7 +11,7 @@
 //   스토브리그에 NPC 팀 이적 제안(팔면 목돈)과 상대 팀 에이스 이적 시장.
 // 유저 배틀은 다음 차수.
 import { isRankFloorOpen, isRankZoneBuilt, TOURNAMENT_EVERY } from "./tycoon-rank-floor.mjs";
-import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { recordOutsideCash, buyGuard } from "./tycoon-economy.mjs";
 import { checkName } from "./tycoon-names.mjs";
 import { FINALS } from "./tycoon-kdays.mjs";
 
@@ -301,6 +301,7 @@ export function foundTeam(state, rng = Math.random, color = null) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canFoundTeam(state);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, ESPORTS.foundCost); if (guard) return guard; }
   const e = ensureEsports(state);
   if (TEAM_COLOR_BY_ID[color]) e.color = color;
   state.gold -= ESPORTS.foundCost;
@@ -358,6 +359,7 @@ export function recruit(state, kind, talentId = null, rng = Math.random) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canRecruit(state, kind, talentId);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, chk.cost); if (guard) return guard; }
   const e = state.esports;
   let p;
   if (kind === "talent") {
@@ -415,6 +417,7 @@ export function buyGear(state, id) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canBuyGear(state, id);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, chk.cost); if (guard) return guard; }
   const g = gearInfo(state, id);
   state.gold -= chk.cost;
   recordOutsideCash(state, "e스포츠 팀 장비", -chk.cost);
@@ -735,6 +738,7 @@ export function signFreeAgent(state, id) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canSignFreeAgent(state, id);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, chk.cost); if (guard) return guard; }
   const e = state.esports;
   const i = e.stove.fa.findIndex((x) => x.id === id);
   const { kind, fee, ...rest } = e.stove.fa[i];
@@ -768,6 +772,7 @@ export function runCamp(state, id) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canRunCamp(state, id);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, chk.cost); if (guard) return guard; }
   const e = state.esports;
   const c = ESPORTS.stove.camps.find((x) => x.id === id);
   state.gold -= chk.cost;
@@ -860,6 +865,7 @@ export function buyFeast(state) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canBuyFeast(state);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, chk.cost); if (guard) return guard; }
   const e = state.esports;
   state.gold -= chk.cost;
   recordOutsideCash(state, "e스포츠 선수단 회식", -chk.cost);

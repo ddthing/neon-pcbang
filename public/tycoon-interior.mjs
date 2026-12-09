@@ -1,7 +1,7 @@
 // 바닥·벽지 상점: 새 매장은 수수한 흰 바닥·흰 벽에서 시작하고, 구역마다 바닥재를, 매장 전체에 벽지를 사서 꾸민다.
 // 순수 모듈 (DOM 없음). 엔진과 서로 import 하지만 최상위에서는 엔진 값을 쓰지 않는다 (ZONES 는 호출 시점에 읽음).
 import { ZONES, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX } from "./tycoon-engine.mjs";
-import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { recordOutsideCash, buyGuard } from "./tycoon-economy.mjs";
 import { shopRankDef } from "./tycoon-achievements.mjs";
 
 /**
@@ -194,6 +194,7 @@ export function buyFloor(state, areaId, styleId) {
   if (!styleUnlocked(state, def)) return { ok: false, reason: "rank" };
   const cost = floorPrice(styleId, areaId);
   if (state.gold < cost) return { ok: false, reason: "gold", cost };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   spend(state, cost, "바닥 시공");
   if (!state.interior) state.interior = freshInterior();
   state.interior.floors = { ...state.interior.floors, [areaId]: styleId };
@@ -208,6 +209,7 @@ export function buyWallpaper(state, styleId) {
   if (!styleUnlocked(state, def)) return { ok: false, reason: "rank" };
   const cost = wallPrice(styleId);
   if (state.gold < cost) return { ok: false, reason: "gold", cost };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   spend(state, cost, "벽지 시공");
   if (!state.interior) state.interior = freshInterior();
   state.interior.wall = styleId;
@@ -225,6 +227,7 @@ export function buyLight(state, areaId, styleId) {
   if (!styleUnlocked(state, def)) return { ok: false, reason: "rank" };
   const cost = def.price;
   if (state.gold < cost) return { ok: false, reason: "gold", cost };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   if (cost) spend(state, cost, "조명 시공");
   if (!state.interior) state.interior = freshInterior();
   const lights = { ...(state.interior.lights || {}) };

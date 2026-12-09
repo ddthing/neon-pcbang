@@ -1,7 +1,7 @@
 // 가게 이름 바꾸기 (축 14-7 이름변경권, 2026-12-08 사용자 확정: 가게 이름만 유료, e스포츠 이름은 계속 무료)
 // 능력치·수익에 영향 없는 편의 소모품 = 남는 G를 흡수하는 골드 싱크.
 // 첫 변경은 무료, 두 번째부터 유료. 횟수는 계정(meta)에 남아 자발적 폐업 뒤에도 이어진다.
-import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { recordOutsideCash, buyGuard } from "./tycoon-economy.mjs";
 
 export const SHOP_RENAME = Object.freeze({
   // 가격(12-08 사용자 확정: 계단식): 무료 → 500 → 1,000 → 2,000G, 그 뒤로는 2,000G.
@@ -57,6 +57,7 @@ export function renameShop(state, raw) {
   if (!c.ok) return c;
   const cost = shopRenameCost(state);
   if ((state.gold || 0) < cost) return { ok: false, reason: "gold", cost };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   if (cost > 0) {
     state.gold -= cost;
     recordOutsideCash(state, "가게 이름 변경", -cost);

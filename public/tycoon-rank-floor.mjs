@@ -6,7 +6,7 @@
 import { BALANCE } from "./tycoon-balance.mjs";
 import { RANK_ZONE_PROPOSALS } from "./tycoon-rank-art.mjs";
 import { shopRankDef } from "./tycoon-achievements.mjs";
-import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { recordOutsideCash, buyGuard } from "./tycoon-economy.mjs";
 import { FINALS, finalsWatching } from "./tycoon-kdays.mjs";
 
 const TILE = 16;
@@ -211,6 +211,7 @@ export function buildRankZone(state, id) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canBuildRankZone(state, id);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, RANK_FLOOR_BY_ID[id].cost); if (guard) return guard; }
   const z = RANK_FLOOR_BY_ID[id];
   const f3 = ensureRankFloor(state);
   state.gold -= z.cost;
@@ -276,6 +277,7 @@ export function expandRankZone(state, id) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canExpandRankZone(state, id);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, rankExpandInfo(state, id).cost); if (guard) return guard; }
   const z = RANK_FLOOR_BY_ID[id];
   const f3 = ensureRankFloor(state);
   state.gold -= z.expand.cost;
@@ -510,6 +512,7 @@ export function unlockStall(state, id) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canUnlockStall(state, id);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, chk.cost); if (guard) return guard; }
   const st = ARENA_STALL_BY_ID[id];
   const f3 = ensureRankFloor(state);
   state.gold -= st.cost;

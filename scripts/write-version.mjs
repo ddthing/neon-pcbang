@@ -14,6 +14,16 @@ function resolveVersion() {
 
 export const RELEASE_NOTES = [
   {
+    version: "qa5q",
+    date: "2026-12-09",
+    title: "정산 미리 보기",
+    items: [
+      "[개선] 골드 밑 얇은 막대로 정산 때 나갈 돈을 미리 보여 줘요",
+      "[개선] 사면 정산 후 마이너스가 되는 구매는 한 번 더 물어봐요",
+      "[수정] 사면 폐업선 아래로 떨어지는 구매는 막아요",
+    ],
+  },
+  {
     version: "qa5p",
     date: "2026-12-09",
     title: "크리스마스 · 공동 목표 · 세금 개선",
