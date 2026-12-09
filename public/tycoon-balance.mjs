@@ -39,8 +39,8 @@ export const BALANCE = Object.freeze({
 
   // ── 지출 (일일) ───────────────────────────────────────
   rent: { starter: 160, solo: 70, couple: 90, guild: 120, island: 160, vip: 240 },
-  powerBasePerSeat: [4, 6, 9],
-  powerPerSession: [2.0, 3.5, 5.5],
+  // 전기: 좌석당 하루 정액 (12-09: 손님 1명당 사용량 2/3.5/5.5G를 합침 — 시뮬 실측 좌석당 하루 약 6/10/10G. 예전 기본료 4/6/9)
+  powerBasePerSeat: [10, 16, 19],
   maintPerSeat: [3, 5, 8],
   wage: { cat_server: 65, bear_cleaner: 50, tech_squirrel: 65, dog_manager: 110 },
   wageLvStep: 0.4,
@@ -68,12 +68,11 @@ export const BALANCE = Object.freeze({
 
   // ── 부채·폐업 (v1.1) ─────────────────────────────────
   debtLimit: -500,
-  negInterestRate: 0.05,
   loan: { amount: 400, perDay: 60, days: 8 },
 
   // ── 유예 ─────────────────────────────────────────────
   /** 새 매장 n일차 임대료 배율 (index 0 = 1일차) */
-  newStoreRentFactor: [0, 0, 0.4, 0.8],
+  newStoreRentFactor: [0, 0, 0], // 첫 3일 임대료 없음, 4일차부터 전액 (12-09: 40%·80% 단계 삭제)
   /** v2 마이그레이션 후 n번째 정산의 고정비 배율 */
   migrationCostFactor: [0.5, 0.75],
 

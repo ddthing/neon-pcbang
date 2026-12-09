@@ -149,7 +149,7 @@ test("pricing: level gate, price/demand elasticity, happy hour and tournament", 
   assert.equal(feeMult(t, "starter"), 1);
 });
 
-test("night operations: license gate, day ends at 02:00, power and wage surcharges, night revenue", () => {
+test("night operations: license gate, day ends at 02:00, night wage allowance paid at midnight, night revenue", () => {
   const s = lateGame();
   assert.equal(setNightOps(s, true).reason, "license");
   s.level = BALANCE.unlockLevel.night - 1;
@@ -160,11 +160,20 @@ test("night operations: license gate, day ends at 02:00, power and wage surcharg
   assert.equal(dayEndMinutes(s), 26 * 60);
   hireOrUpgradeStaff(s, "bear_cleaner");
   const dayWage = computeFixedCosts(s).wage;
-  s.minutes = 24 * 60 - 0.01;
+  s.minutes = 23 * 60;
   s.speed = 1;
-  stepSimulation(s, 0.1, 1);
+  stepSimulation(s, 0.1, 1); // 첫 걸음: 오늘 운영비(일급 포함)를 낸다
+  assert.equal(s.ledger.exp.wage, dayWage);
+  s.minutes = 24 * 60 - 0.01;
+  const beforeNight = s.gold;
+  stepSimulation(s, 0.1, 2);
   assert.equal(s.ledger.nightRan, true);
-  assert.equal(computeFixedCosts(s).wage, Math.round(dayWage * 1.2));
+  // 자정을 넘기는 순간 심야 수당(일급의 20%)을 한 번만 낸다
+  assert.equal(s.ledger.exp.wage, dayWage + Math.round(dayWage * 0.2));
+  assert.equal(beforeNight - s.gold, Math.round(dayWage * 0.2));
+  stepSimulation(s, 0.1, 3);
+  assert.equal(s.ledger.exp.wage, dayWage + Math.round(dayWage * 0.2));
+  assert.equal(computeFixedCosts(s).wage, dayWage, "내일 운영비 미리보기는 심야 수당과 무관");
   // 심야 손님 매출 집계 → C-08
   s.ledger.nightInc = 1200;
   s.minutes = 26 * 60;

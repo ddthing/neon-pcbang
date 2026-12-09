@@ -30,9 +30,10 @@ test("step 1 points at the open button, and opening checks it without a gold rew
   const s = fresh();
   assert.equal(guideFocus(s).target, "open-btn");
   const gold = s.gold;
-  startBusinessDay(s);
+  const opened = startBusinessDay(s);
+  assert.ok(opened.paid > 0, "opening pays the day's running costs");
   assert.deepEqual(updateGuide(s), ["open"]);
-  assert.equal(s.gold, gold);
+  assert.equal(s.gold, gold - opened.paid);
   assert.notEqual(guideFocus(s).target, "open-btn");
 });
 

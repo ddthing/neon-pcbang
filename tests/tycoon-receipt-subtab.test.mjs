@@ -15,10 +15,12 @@ test("시트 작은 탭: 알약이 직전 자리에서 미끄러지고, 시트�
   assert.match(css, /prefers-reduced-motion: reduce\) \{ \.tv2-subtab-pill \{ transition: none; \}/);
 });
 
-test("정산 영수증: 합계만 보이다가 눌러야 항목이 펼쳐지고, 창을 열 때마다 접힌 채 시작한다 (#200)", () => {
+test("정산 영수증: 계산 5줄만 보이다가 눌러야 항목이 펼쳐지고, 창을 열 때마다 접힌 채 시작한다 (#200)", () => {
   assert.match(ui, /uxui-prompt\/#200/);
-  assert.match(ui, /totalLine\("수입 합계"/);
-  assert.match(ui, /totalLine\("지출 합계"/);
+  // 합계는 위 「오늘의 계산」 줄(번 돈·운영비)이 맡는다
+  assert.match(ui, /calcRow\("\+", "번 돈", sum\.incTotal\)/);
+  assert.match(ui, /calcRow\("−", "운영비", sum\.expTotal\)/);
+  assert.match(ui, /box\.append\(calc, net, receipt\)/);
   assert.match(ui, /foldInner\.append\(cols\)/);
   assert.match(ui, /fold\.inert = !ledgerReceiptOpen/);
   assert.match(ui, /aria-expanded", String\(ledgerReceiptOpen\)/);

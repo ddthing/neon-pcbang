@@ -61,8 +61,10 @@ test("QA5-2: 장부 변동 내역 합계가 실제 보유 골드와 일치하고
   assert.equal(sum.repairRefundGold, s.ledger.repairRefundGold);
   assert.equal(Math.round(sum.ledgerTrailTotal), Math.round(sum.cashBeforeSettlement));
   const ui = read("public/tycoon-v2.js");
-  assert.match(ui, /내역 합계 = 현재 보유 골드/);
-  assert.doesNotMatch(ui, /subRow\("오늘 영업 순이익"/, "아직 안 낸 비용까지 뺀 순이익을 더하면 합이 안 맞는다");
+  // 12-09: 화면은 한 줄 식 — 시작 잔고 + 번 돈 − 운영비 − 산 것 + 그 밖에 받은 돈 = 오늘 잔고
+  assert.equal(Math.round(sum.openingGold + sum.incTotal - sum.expTotal - sum.outsideSpent + sum.outsideGot), sum.projectedGold);
+  assert.match(ui, /calcRow\("=", "오늘 잔고", sum\.projectedGold/);
+  assert.match(ui, /calcRow\("−", "산 것", sum\.outsideSpent\)/);
 });
 
 test("QA5-3: 붓기는 누른 실제 시간으로 게이지를 채우고 결과를 토스트로 남긴다", () => {

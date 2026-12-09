@@ -1,7 +1,7 @@
 // 바닥·벽지 상점: 새 매장은 수수한 흰 바닥·흰 벽에서 시작하고, 구역마다 바닥재를, 매장 전체에 벽지를 사서 꾸민다.
 // 순수 모듈 (DOM 없음). 엔진과 서로 import 하지만 최상위에서는 엔진 값을 쓰지 않는다 (ZONES 는 호출 시점에 읽음).
 import { ZONES, TILE, GRID_COLS, GRID_ROWS, COUNTER_BOX } from "./tycoon-engine.mjs";
-import { recordOutsideCash, buyGuard } from "./tycoon-economy.mjs";
+import { recordOutsideCash } from "./tycoon-economy.mjs";
 import { shopRankDef } from "./tycoon-achievements.mjs";
 
 /**
@@ -185,7 +185,6 @@ const spend = (state, cost, label = "인테리어") => {
 
 /** 바닥 시공: 구역은 열려 있어야 한다. 같은 바닥이면 아무것도 안 함, 기본 흰 타일로 되돌리기는 무료 */
 export function buyFloor(state, areaId, styleId) {
-  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = floorDef(styleId);
   const area = interiorAreas().find((a) => a.id === areaId);
   if (!def || !area) return { ok: false, reason: "invalid" };
@@ -194,7 +193,6 @@ export function buyFloor(state, areaId, styleId) {
   if (!styleUnlocked(state, def)) return { ok: false, reason: "rank" };
   const cost = floorPrice(styleId, areaId);
   if (state.gold < cost) return { ok: false, reason: "gold", cost };
-  { const guard = buyGuard(state, cost); if (guard) return guard; }
   spend(state, cost, "바닥 시공");
   if (!state.interior) state.interior = freshInterior();
   state.interior.floors = { ...state.interior.floors, [areaId]: styleId };
@@ -202,14 +200,12 @@ export function buyFloor(state, areaId, styleId) {
 }
 
 export function buyWallpaper(state, styleId) {
-  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = wallDef(styleId);
   if (!def) return { ok: false, reason: "invalid" };
   if (wallOf(state) === styleId) return { ok: false, reason: "same" };
   if (!styleUnlocked(state, def)) return { ok: false, reason: "rank" };
   const cost = wallPrice(styleId);
   if (state.gold < cost) return { ok: false, reason: "gold", cost };
-  { const guard = buyGuard(state, cost); if (guard) return guard; }
   spend(state, cost, "벽지 시공");
   if (!state.interior) state.interior = freshInterior();
   state.interior.wall = styleId;
@@ -218,7 +214,6 @@ export function buyWallpaper(state, styleId) {
 
 /** 구역 조명 달기: 구역은 열려 있어야 한다. 기본 천장등으로 되돌리기는 무료 */
 export function buyLight(state, areaId, styleId) {
-  if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const def = lightDef(styleId);
   const area = lightAreas().find((a) => a.id === areaId);
   if (!def || !area) return { ok: false, reason: "invalid" };
@@ -227,7 +222,6 @@ export function buyLight(state, areaId, styleId) {
   if (!styleUnlocked(state, def)) return { ok: false, reason: "rank" };
   const cost = def.price;
   if (state.gold < cost) return { ok: false, reason: "gold", cost };
-  { const guard = buyGuard(state, cost); if (guard) return guard; }
   if (cost) spend(state, cost, "조명 시공");
   if (!state.interior) state.interior = freshInterior();
   const lights = { ...(state.interior.lights || {}) };

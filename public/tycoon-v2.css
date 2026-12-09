@@ -175,7 +175,7 @@ body.tycoon-v2-mode :is(
   font-weight: 400;
   letter-spacing: 0;
 }
-body.tycoon-v2-mode :is(.tv2-pill b, .tv2-clock, .tv2-pl-row b, .tv2-pl-sum, .tv2-pl-net strong, .tv2-receipt-line b, .tv2-ticker, .tv2-lv-badge, .tv2-ledger-cell strong, .tv2-ops-line b, .tv2-char-count) {
+body.tycoon-v2-mode :is(.tv2-pill b, .tv2-clock, .tv2-pl-row b, .tv2-pl-sum, .tv2-pl-net strong, .tv2-calc-row b, .tv2-ticker, .tv2-lv-badge, .tv2-ledger-cell strong, .tv2-ops-line b, .tv2-char-count) {
   font-variant-numeric: tabular-nums;
 }
 body.tycoon-v2-mode :is(.tv2-item-card p, .tv2-dlg-text, .tv2-pl-note, .tv2-event p, .tv2-notice-body p, .tv2-cook-hint, .tv2-diag li, .tv2-modal > p) {
@@ -556,19 +556,6 @@ html.tv2-reduce-fx .tv2-exp-bar > i { transition: none; }
 .tv2-pill .lp-icon svg { width: 15px; height: 15px; }
 .tv2-pill-gold.is-debt { background: var(--hud-bad-soft); border-color: rgba(180, 75, 82, 0.22); }
 .tv2-pill-gold.is-debt b { color: var(--hud-bad); }
-/* 정산 때 빠질 몫: 골드 밑 2px 막대, 왼쪽 진한 칸 = 쓸 수 있는 돈, 오른쪽 옅은 칸 = 정산 몫 (12-09) */
-.tv2-pill-gold { position: relative; }
-.tv2-pill-gold.has-reserve::after {
-  content: "";
-  position: absolute;
-  left: 9px; right: 9px; bottom: 2px;
-  height: 2px;
-  border-radius: 1px;
-  background: linear-gradient(to right, rgba(35, 33, 31, 0.55) calc((1 - var(--reserve, 0)) * 100%), rgba(35, 33, 31, 0.14) 0);
-  pointer-events: none;
-}
-.tv2-pill-gold.is-short b { color: var(--hud-warn, #b07a2a); }
-.tv2-pill-gold.is-short::after { background: rgba(176, 122, 42, 0.45); }
 
 .tv2-ticker { margin-left: 3px; color: var(--hud-good); font-size: 11px; font-weight: 600; }
 .tv2-ticker.is-pop { animation: tv2-tick .5s ease-out; }
@@ -1890,7 +1877,6 @@ html.tv2-reduce-fx .tv2-otp-cell.is-pop { animation: none; }
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), 96% 100%, 92% calc(100% - 6px), 88% 100%, 84% calc(100% - 6px), 80% 100%, 76% calc(100% - 6px), 72% 100%, 68% calc(100% - 6px), 64% 100%, 60% calc(100% - 6px), 56% 100%, 52% calc(100% - 6px), 48% 100%, 44% calc(100% - 6px), 40% 100%, 36% calc(100% - 6px), 32% 100%, 28% calc(100% - 6px), 24% 100%, 20% calc(100% - 6px), 16% 100%, 12% calc(100% - 6px), 8% 100%, 4% calc(100% - 6px), 0 100%);
 }
-.tv2-receipt-totals { display: grid; gap: 4px; }
 .tv2-receipt-line { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .tv2-receipt-line span { color: var(--ink-muted); }
 .tv2-receipt-toggle {
@@ -1908,6 +1894,23 @@ html.tv2-reduce-fx .tv2-otp-cell.is-pop { animation: none; }
 .tv2-receipt-fold .tv2-pl-cols { padding-top: 10px; }
 html.tv2-reduce-fx .tv2-receipt-fold, html.tv2-reduce-fx .tv2-receipt-toggle::after { transition: none; }
 @media (prefers-reduced-motion: reduce) { .tv2-receipt-fold, .tv2-receipt-toggle::after { transition: none; } }
+/* 오늘의 계산: 시작 잔고 + 번 돈 − 운영비 − 산 것 = 오늘 잔고 (세로 덧셈식) */
+.tv2-calc {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--hud-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-canvas);
+}
+.tv2-calc-row { display: grid; grid-template-columns: 14px 1fr auto; align-items: baseline; gap: 6px; font-size: 13px; }
+.tv2-calc-row i { font-style: normal; color: var(--ink-muted); text-align: center; }
+.tv2-calc-row span { color: var(--ink-muted); }
+.tv2-calc-row b { font-variant-numeric: tabular-nums; }
+.tv2-calc-row.is-total { border-top: 1px solid var(--ink-primary); padding-top: 8px; margin-top: 2px; font-size: 15px; }
+.tv2-calc-row.is-total span, .tv2-calc-row.is-total i { color: var(--ink-primary); font-weight: 700; }
+.tv2-calc-row.is-total b { font-size: 18px; }
+.tv2-calc-row.is-total.is-loss b { color: var(--hud-bad); }
 .tv2-pl-net {
   display: flex;
   align-items: center;
@@ -4327,7 +4330,3 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 /* 서버 공동 목표 게이지 (축 14-8): 예고 시트 카드 안 한 줄. 움직임 없이 채운 만큼만 */
 .tv2-coop-bar { height: 8px; margin: 6px 0 8px; }
 
-/* 정산 대기 중 구매 금지 안내 (12-09) — 시트 맨 위 한 줄 + 확정 버튼 */
-.tv2-settling-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
-.tv2-settling-note p { margin: 0; font-size: 13px; line-height: 1.4; }
-.tv2-settling-note .tv2-btn { flex: none; }

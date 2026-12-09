@@ -62,7 +62,8 @@ test("long run (50 days): skill decides the rival fight — full play wins fast,
     const r = summarizeLong(runLong({ days: 30, seed, play: "half" }).rows).rivals[0];
     return r?.closeDay ? r.closeDay - r.openDay : 99;
   }).sort((a, b) => a - b);
-  assert.ok(halfDays[2] >= 10, `half #1 takes clearly longer (median of 5 seeds): ${halfDays.join(",")}`);
+  // 12-09 운영비 선불 개편 뒤 시드 10개 실측: 완벽 6~7일, 절반 9~13일(둘은 30일 안에 못 이김)
+  assert.ok(halfDays[2] >= 9 && halfDays[2] > r1.closeDay - r1.openDay + 1, `half #1 takes clearly longer (median of 5 seeds): ${halfDays.join(",")}`);
   // 2호점: 절반 플레이는 못 이기거나, 이겨도 완벽 플레이보다 확실히 오래 걸린다 (끈기 있게 버티면 결국 이길 수는 있다)
   const f2 = full.rivals[1], h2 = half.rivals[1];
   if (h2?.closeDay) assert.ok(h2.closeDay - h2.openDay >= (f2.closeDay - f2.openDay) + 5, `half #2 ${JSON.stringify(h2)} vs full #2 ${JSON.stringify(f2)}`);
