@@ -2096,15 +2096,6 @@ const CHAR_LOD = { ball: "ballTiny", pill: "pillTiny", ring: "ringTiny", band: "
 const CHAR_HI = { ball: "ballHi", pill: "pillHi" };
 export const CHAR_LOD_TINY = 0.1;
 export const CHAR_HI_MIN = 0.25;
-/**
- * 매장 가구·설비 경량판 (12-08 성능 점검: 가구 새단장으로 시작 화면 삼각형 15만 → 25만).
- * 두께 0.06 미만의 가는 캡슐 막대(울타리 가로대·전선·펜·꽃줄기)는 화면에서 1~2픽셀이라 둥근 끝이 안 보인다 →
- * 이미 정적 묶음에 있는 원통(cyl, 144 → 40 삼각형)으로. 새 경량 도형을 쓰면 도형×재질 묶음(그리기 호출)이 늘어나
- * 작은 구·고리는 그대로 둔다 (ballTiny 등으로 바꾸면 삼각형 -6%에 그리기 호출 +7).
- */
-export function furnLodGeo(geoName, sx, sy, sz) {
-  return geoName === "pill" && Math.min(Math.abs(sx), Math.abs(sz)) * 0.64 < 0.06 ? "cyl" : geoName;
-}
 // 매끈판(ballHi·pillHi)은 캐릭터가 크게 보일 때만: 게임 화면에서 1유닛이 이 픽셀 이상(캐릭터 키 약 85px)일 때.
 // 기본 줌(폰 약 15, PC 약 31 px/유닛)에선 각짐이 안 보이는데 손님 30명 기준 삼각형이 운영판보다 +23% 늘어 (12-08 성능 점검)
 export const CHAR_HI_PX_PER_UNIT = 45;
@@ -2152,7 +2143,6 @@ class Batch {
     this.furnitureGhost = false;
     this.charLod = false; // addCharacter 가 그리는 동안만 true (CHAR_LOD)
     this.charHi = true; // 매끈판 사용 (미리보기는 늘 true, 게임 화면은 줌에 따라)
-    this.furnLod = false; // 매장 가구·설비를 그리는 동안만 true (furnLodGeo)
     this.fabric = -1; // 옷 껍질(shell_p*)에 넣을 옷감 칸 (addCharacter 가 정함)
   }
 
@@ -2620,9 +2610,7 @@ function positionedFurniture(b, def, tx, ty, rot, mat = "std", pick = null, seas
   b.parent = _root;
   b.furniturePick = pick;
   b.furnitureGhost = mat === "ghost";
-  b.furnLod = true;
   furnitureModel(b, def.id, 0, 0, def.w, def.h, mat, seasonIdx);
-  b.furnLod = false;
   b.parent = null;
   b.furniturePick = null;
   b.furnitureGhost = false;
@@ -2947,9 +2935,7 @@ function modelAt(b, itemId, x, z, ry = 0, pick = null) {
   compose(_root, x, 0, z, 1, 1, 1, ry);
   b.parent = _root;
   b.furniturePick = pick;
-  b.furnLod = true;
   fn(b, 0, 0, def.w, def.h, "std", "plush", FURNITURE_KIT, 0);
-  b.furnLod = false;
   b.parent = null;
   b.furniturePick = null;
   return true;
@@ -3461,9 +3447,7 @@ function drawFixture(b, id, x, z, pick = null, o = {}, ry = 0, w = FIXTURE_MODEL
   compose(_root, x, y0, z, 1, 1, 1, ry);
   b.parent = _root;
   b.furniturePick = pick;
-  b.furnLod = true;
   fixtureFn(id)(b, 0, 0, w, d, "std", "plush", FURNITURE_KIT, 0, o);
-  b.furnLod = false;
   b.parent = null;
   b.furniturePick = null;
 }

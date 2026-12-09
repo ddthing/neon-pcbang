@@ -4360,15 +4360,18 @@ export const FURNITURE_MODELS = {
     const seed = o.seed || 0;
     if (M === "std") K.softShadow(b, cx, cz, 2.3, 2.3, 0.015);
     // 보호석/흙 둔덕 + 뿌리 + 줄기 + 옆가지 + 4덩이 다층 수관 (총 8개)
-    // 먼 나무(약 55그루)는 흙 둔덕·옆가지를 빼서 가볍게 (삼각형 나무당 약 900 → 620)
+    // 먼 나무(약 55그루)는 흙 둔덕·옆가지·작은 수관 두 덩이를 빼서 가볍게
     if (o.hi) b.add("disc", M, "#D4BEA6", cx, 0.025, cz, 1.34, 0.05, 1.34);
     b.add("cone", M, "#B08668", cx, 0.24, cz, 0.52, 0.46, 0.52);
     b.add("cyl", M, "#C2997A", cx, 1.0, cz, 0.28, 1.85, 0.28);
     if (o.hi) b.add("pill", M, "#B58A68", cx + 0.26, 1.62, cz - 0.08, 0.14, 0.72, 0.14, seed * 0.5, 0, -0.55);
     b.add(bush, P, K.PALETTE.leafDeep, cx, 2.15, cz, 2.05, 1.55, 2.05, seed);
     b.add(bush, P, K.PALETTE.leaf, cx + 0.42, 2.55, cz + 0.24, 1.38, 1.12, 1.38, seed * 1.7);
-    b.add(bush, P, "#9AD0B2", cx - 0.42, 2.48, cz - 0.22, 1.3, 1.05, 1.3, seed * 2.3);
-    b.add(bush, P, "#BDE3C8", cx + 0.06, 2.98, cz - 0.05, 1.12, 0.86, 1.12, seed * 3.1);
+    // 먼 나무는 큰 두 덩이만, 가까운 나무의 작은 두 덩이는 매끈판(bushHi) 대신 보통 bush
+    // (12-09 성능 점검: 4덩이 × 매끈판으로 삼각형이 가로수에서만 약 4만 늘었다)
+    if (!o.hi) return;
+    b.add("bush", P, "#9AD0B2", cx - 0.42, 2.48, cz - 0.22, 1.3, 1.05, 1.3, seed * 2.3);
+    b.add("bush", P, "#BDE3C8", cx + 0.06, 2.98, cz - 0.05, 1.12, 0.86, 1.12, seed * 3.1);
   },
 
   street_lamp(b, cx, cz, w, d, M, P, K, season, o = {}) {
