@@ -3516,6 +3516,7 @@ function faceMatFor(look, blinking = false) {
 
 // 우비 후드 위 귀: 그 동물 귀 모양 그대로, 털 색만 우비 색으로 (프레임마다 새 객체를 만들지 않게 모양·색별로 기억)
 const HOOD_EAR_SCALE = 1.3;
+const CHEF_HAT_HIDES_EARS = new Set(["cat", "tiger"]);
 const HOOD_EAR_LIFT = 0.02;
 const HOOD_EAR_LOOKS = new Map();
 function hoodEarLook(look) {
@@ -4246,6 +4247,8 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     const hoodLook = hoodEarLook(look);
     if (earFn) earFn(b, { look: hoodLook, f: hoodLook.fur, inner: hoodLook.earInnerOverride, hood: true }, CHAR_KIT);
     else earParts(b, hoodLook);
+  } else if (look.hat?.kind === "chefhat" && CHEF_HAT_HIDES_EARS.has(look.species)) {
+    // 셰프 모자는 원통이라 고양이·여우 귀가 모자 옆을 반쯤 뚫고 나왔다 (12-09 요리사옷 점검) → 모자 속에 넣는다. 곰·쥐·강아지 귀는 모자 밖이라 그대로
   } else if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
   else earParts(b, look);
   if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);

@@ -317,9 +317,13 @@ export const CHARACTER_MODELS = {
       b.add("ball", "plush", acc, 0, bodyY + 0.15 * sb.sy, fz, 0.14, 0.12, 0.12);
     }
     if (!c.hasCenterPat) {
-      b.add("ball", "plush", sub, 0.08 * sb.sx, bodyY - 0.02 * sb.sy, fz - 0.05, 0.16 * sb.sx, 0.34 * sb.sy, 0.1);
+      // 12-09 사용자 「요리사옷도 테스트」: 가슴 오른쪽 회색 타원이 비스듬히 날개처럼 튀어나와 → 요리사 재킷 두 줄 단추 4개로
+      for (const sx of [-1, 1]) for (const dy of [0.06, -0.08]) {
+        b.add("ball", "plush", sub, sx * 0.09 * sb.sx, bodyY + dy * sb.sy, fz - 0.01, 0.075, 0.075, 0.05);
+      }
     }
-    b.add("ring", "plush", sub, 0, bodyY - 0.14 * sb.sy, 0, 0.7 * sb.sx, 0.68 * sb.sz, 0.38, 0, Math.PI / 2);
+    // 밑단 띠: 몸통 앞뒤가 좌우보다 얇아 둥근 고리가 앞뒤로 훌라후프처럼 떠 보여서 앞뒤를 줄여 옷에 붙임
+    b.add("ring", "plush", sub, 0, bodyY - 0.14 * sb.sy, 0, 0.7 * sb.sx, 0.62 * sb.sz, 0.38, 0, Math.PI / 2);
   },
 
   // K-Pop 아이돌: 원피스 + 양쪽 금빛 어깨 견장 + 큰 핑크 리본 + 등 별 장식 (최대 5개)
@@ -518,7 +522,8 @@ export const CHARACTER_MODELS = {
   // 꼬마 셰프 모자: 높은 원통 밴드 + 테두리 띠 + 뭉게구름 2단 토크 (4개)
   hat_chefhat(b, c, K) {
     b.add("cyl", "plush", c.col, 0, c.y(1.62), 0, 0.74, 0.36, 0.74);
-    b.add("ring", "plush", c.band, 0, c.y(1.52), 0, 0.78, 0.78, 0.36, 0, Math.PI / 2);
+    // 띠가 모자보다 넓은 얇은 고리라 후광처럼 떠 보여서(12-09 요리사옷 점검) 모자 밑동을 감싸는 도톰한 띠로
+    b.add("cyl", "plush", c.band, 0, c.y(1.5), 0, 0.79, 0.14, 0.79);
     b.add("ball", "plush", c.col, 0, c.y(1.88), -0.02, 0.98, 0.48, 0.92);
     b.add("ball", "plush", c.col, 0, c.y(2.06), -0.02, 0.62, 0.32, 0.58);
   },
