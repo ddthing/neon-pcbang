@@ -3,7 +3,9 @@
 
 @font-face {
   font-family: "MabinogiClassic";
-  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2207-01@1.0/MabinogiClassicR.woff2") format("woff2");
+  /* 우리 서버 파일 먼저 (외부 CDN 이 느리거나 막히면 제목이 일반 글꼴로 나왔다, 12-09) */
+  src: url("/fonts/MabinogiClassicR.woff2") format("woff2"),
+       url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2207-01@1.0/MabinogiClassicR.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -99,6 +101,7 @@ body::before {
   -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 24px 60px rgba(35, 33, 31, 0.14);
 }
+.entry-logo { display: block; width: 150px; height: auto; margin: -6px auto 14px; }
 .entry-eyebrow { color: var(--soft); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; }
 .entry-card h1 { margin: 8px 0 10px; font: 400 clamp(28px, 4vw, 36px)/1.2 var(--font-accent); }
 .entry-description { color: var(--muted); font-size: 14px; line-height: 1.65; word-break: keep-all; }

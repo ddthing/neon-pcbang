@@ -81,6 +81,9 @@ test("beta invitation and public launch use one-time database-backed form tokens
   assert.equal((await gate(get("/api/presence"), env)).status, 401);
   assert.equal(await gate(get("/invite-entry.css"), env), null);
   assert.equal(await gate(get("/invite-hall-3d.webp"), env), null);
+  assert.equal(await gate(get("/invite-hall-3d-2x.webp"), env), null);
+  assert.equal(await gate(get("/logo.webp"), env), null);
+  assert.equal(await gate(get("/fonts/MabinogiClassicR.woff2"), env), null);
   assert.equal(await gate(get("/og-image.jpg"), env), null);
   assert.equal((await gate(get("/pcbang-cozy-hall.png"), env)).headers.get("Location"), "/invite");
   const entryHtml = await refreshForm("/invite");
