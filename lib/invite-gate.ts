@@ -210,6 +210,9 @@ export function renewUserCookie(request: Request) {
   return /^u_[a-f0-9]{64}$/.test(token) ? cookie(token, request, Math.floor(userLife / 1000)) : null;
 }
 const GATE_CACHE_TTL_MS = 15_000;
+// 게임 파일 입장 확인 결과는 10분 기억한다. 파일 수십 개가 새로고침마다 D1 을 다시 읽다 하나라도 실패하면
+// 화면이 안 켜졌다(12-08 「자꾸 접속이 안 된대」). 코드 회수는 invalidateGateCache 가 바로 지우고, API 는 매번 확인한다.
+const STATIC_SESSION_TTL_MS = 10 * 60_000;
 const STATIC_SESSION_CACHE_MAX = 200;
 const accessModeCache = new WeakMap<DB, { mode: "invite" | "public"; expiresAt: number }>();
 const staticSessionCache = new WeakMap<DB, Map<string, number>>();
@@ -233,7 +236,7 @@ function setCachedStaticSession(db: DB, tokenHash: string, now = Date.now()) {
     const oldest = map.keys().next().value;
     if (oldest !== undefined) map.delete(oldest);
   }
-  map.set(tokenHash, now + GATE_CACHE_TTL_MS);
+  map.set(tokenHash, now + STATIC_SESSION_TTL_MS);
 }
 
 function hasCachedStaticSession(db: DB, tokenHash: string, now = Date.now()) {
@@ -955,15 +958,26 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
     const cacheableStatic = isCacheableStaticAsset(request.method, path);
     if (cacheableStatic && !isAuthRoute) {
       const now = Date.now();
-      const cachedMode = getCachedAccessMode(db, now);
-      const mode = cachedMode ?? await retryOnce(() => accessMode(db));
-      if (mode === "public") return null;
       const token = getCookie(request);
-      if (!/^[ua]_[a-f0-9]{64}$/.test(token)) return go("/invite");
-      const tokenHash = await digest(token);
-      if (hasCachedStaticSession(db, tokenHash, now)) return null;
-      const session = await retryOnce(() => currentSession(db, request, { token, hash: tokenHash }));
-      return session ? null : go("/invite");
+      const wellFormed = /^[ua]_[a-f0-9]{64}$/.test(token);
+      try {
+        const cachedMode = getCachedAccessMode(db, now);
+        const mode = cachedMode ?? await retryOnce(() => accessMode(db));
+        if (mode === "public") return null;
+        if (!wellFormed) return go("/invite");
+        const tokenHash = await digest(token);
+        if (hasCachedStaticSession(db, tokenHash, now)) return null;
+        const session = await retryOnce(() => currentSession(db, request, { token, hash: tokenHash }));
+        return session ? null : go("/invite");
+      } catch (error) {
+        // D1 이 잠깐 안 되면, 입장 쿠키를 가진 사람에게는 게임 파일(코드·그림)만 그대로 준다.
+        // 첫 화면(/)과 API 는 여전히 매번 확인하므로 개인 데이터는 열리지 않는다.
+        if (wellFormed) {
+          console.error("Static gate D1 failure, serving file", error instanceof Error ? error.message : "D1 error");
+          return null;
+        }
+        throw error;
+      }
     }
 
     const mode = await accessMode(db);
