@@ -112,9 +112,9 @@ test("xmas: decor models stay in their footprint and near the planned height, â‰
   }
 });
 
-test("xmas: snowman suit hides the base outfit inside the snowball (12-09)", () => {
+test("xmas: snowman Â· Rudolph suits hide the base outfit under the suit (12-09)", () => {
   const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
-  assert.match(src, /function hasSnowballBody\(parts\)/);
-  assert.match(src, /const outfitFn = [^\n]*!snowBody/);
-  assert.match(src, /snowBody \? \{ \.\.\.look, outfit: SNOWBALL_SLEEVE \}/);
+  assert.match(src, /const FULL_SUIT_SLEEVE = \{ cp_xmas_snowman_suit: "#FFFDF8", cp_xmas_rudolph_suit: "#9E6E4C" \}/);
+  assert.match(src, /const outfitFn = [^\n]*!suitSleeve/);
+  assert.match(src, /suitSleeve \? \{ \.\.\.look, outfit: suitSleeve \}/);
 });

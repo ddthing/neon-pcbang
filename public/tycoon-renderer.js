@@ -3611,12 +3611,13 @@ function hasHanbokTop(parts) {
   for (const p of parts) if ((p?.id ?? p) === "cp_seol_hanbok") return true;
   return false;
 }
-// 눈사람 옷(12-09 재의뢰): 몸 전체를 큰 눈덩이 공으로 감싸므로 원래 옷 장식은 빼고 껍질은 공 안에 숨긴다 (밑단이 삐져나와 네모나 보이던 것)
-const SNOWBALL_SLEEVE = "#FFFDF8";
-function hasSnowballBody(parts) {
-  if (!parts?.length) return false;
-  for (const p of parts) if ((p?.id ?? p) === "cp_xmas_snowman_suit") return true;
-  return false;
+// 몸 전체를 덮는 크리스마스 옷(12-09): 원래 옷 장식(소매 색·멜빵·밑단)이 겉옷 밖으로 튀어나오지 않게
+// 장식은 빼고 껍질은 겉옷 안쪽 크기로 숨긴다. 값 = 소매 색 (눈사람 = 눈덩이 흰색, 루돌프 = 몸통 갈색)
+const FULL_SUIT_SLEEVE = { cp_xmas_snowman_suit: "#FFFDF8", cp_xmas_rudolph_suit: "#9E6E4C" };
+function fullSuitSleeve(parts) {
+  if (!parts?.length) return null;
+  for (const p of parts) { const c = FULL_SUIT_SLEEVE[p?.id ?? p]; if (c) return c; }
+  return null;
 }
 
 function earParts(b, look) {
@@ -4181,10 +4182,10 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const shell = (sh, hex = look.outfit) => b.add(sh.hem ? "outfitDress" : "outfitShell", `shell_p${pat}`, hex, 0, bodyY + (sh.dy - 0.015) * sb.sy, 0, sh.sx * sb.sx, sh.sy * sb.sy, sh.sz * sb.sz, 0, 0, 0, pick);
   // VIP 제복(소품 15)은 옷 전체를 덮는 재킷이라 옷 장식(멜빵 끈·후드 등)이 재킷 밖으로 뚫고 나오지 않게 껍질만 (클릭 판정용)
   const vipCoat = ((look.accessory | 0) === 15 && accHasModel(15)) || hasHanbokTop(cosmeticParts); // 설빔 저고리도 몸판을 덮어 멜빵이 뚫고 나왔다 (12-09)
-  const snowBody = !vipCoat && hasSnowballBody(cosmeticParts);
-  const outfitFn = !look.apron && !vipCoat && !snowBody && charModel(`outfit_${look.outfitStyle}`);
-  if (snowBody) {
-    shell({ sx: 0.6, sy: 0.5, sz: 0.6, dy: 0.04 }); // 클릭 판정용 껍질만, 눈덩이 공 안쪽 크기
+  const suitSleeve = vipCoat ? null : fullSuitSleeve(cosmeticParts);
+  const outfitFn = !look.apron && !vipCoat && !suitSleeve && charModel(`outfit_${look.outfitStyle}`);
+  if (suitSleeve) {
+    shell({ sx: 0.6, sy: 0.5, sz: 0.6, dy: 0.04 }); // 클릭 판정용 껍질만, 겉옷 안쪽 크기
   } else if (vipCoat) {
     shell(shape);
   } else if (outfitFn) {
@@ -4268,7 +4269,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const pawCol = look.species === "human" ? shoe : look.species === "penguin" ? "#F0B26A" : f;
   const hasPawPad = look.species !== "human" && look.species !== "penguin" && look.species !== "dolphin";
   (charModel("char_feet") || defaultFeet)(b, { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }, CHAR_KIT);
-  const armLookVip = vipCoat ? { ...look, outfit: (look.accessory | 0) === 15 && accHasModel(15) ? "#4A3E59" : HANBOK_SLEEVE } : snowBody ? { ...look, outfit: SNOWBALL_SLEEVE } : null; // VIP 제복·설빔 저고리·눈사람 옷 소매도 겉옷 색 (드문 경우만 새 객체)
+  const armLookVip = vipCoat ? { ...look, outfit: (look.accessory | 0) === 15 && accHasModel(15) ? "#4A3E59" : HANBOK_SLEEVE } : suitSleeve ? { ...look, outfit: suitSleeve } : null; // VIP 제복·설빔 저고리·크리스마스 옷 소매도 겉옷 색 (드문 경우만 새 객체)
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
   for (const side of [-1, 1]) {
     const sw = side < 0 ? armSwing : -armSwing;
