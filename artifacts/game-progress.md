@@ -2,7 +2,7 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-09)
 
-- **[12-09 클로드] 정식 오픈 예약 (사용자 「베타 데이터 12월 13일 00시 초기화, 정식 오픈 칭호 '개업 공신'」)**: `lib/cafe-tycoon.mjs` `LAUNCH_AT`(2026-12-13 00:00 한국 시간)·`applyLaunchReset` — 그 시각 뒤 첫 `/api/tycoon` 요청에서 한 번만(`cafe_tycoon_meta.launch_reset_done`) 가게 저장·저장 이력·기기 연결·시즌 순위·공동 목표·대항전을 비우고 `play_reset_at`·`launched_at`을 넣는다. 베타 참여 명단(`cafe_early_testers`)·초대·건의·약관 동의는 남는다. 칭호 「베타 졸업생」→「개업 공신」(코드 이름 `betaGraduate`는 그대로). 초대제 → 정식 공개 전환은 관리자 화면에서 따로 해야 한다. 테스트 서버도 같은 시각에 비워진다. `tests/tycoon-launch-reset.test.mjs`.
+- **[12-09 클로드] 정식 오픈 예약 (사용자 「베타 데이터 12월 13일 00시 초기화, 정식 오픈 칭호 '개업 공신'」)**: `lib/cafe-tycoon.mjs` `LAUNCH_AT`(2026-12-13 00:00 한국 시간)·`applyLaunchReset` — 그 시각 뒤 첫 `/api/tycoon` 요청에서 한 번만(`cafe_tycoon_meta.launch_reset_done`) 가게 저장·저장 이력·기기 연결·시즌 순위·공동 목표·대항전을 비우고 `play_reset_at`·`launched_at`을 넣는다. 베타 참여 명단(`cafe_early_testers`)·초대·건의·약관 동의는 남는다. 지우기 직전 가게 저장은 `cafe_beta_backup_saves` 표에 복사된다(게임은 안 읽음, 자동 삭제 없음 — 오픈 안정 뒤 지울 시점은 사용자 결정). 칭호 「베타 졸업생」→「개업 공신」(희귀 등급, 코드 이름 `betaGraduate`는 그대로). 초대제 → 정식 공개 전환은 관리자 화면에서 따로 해야 한다. 테스트 서버도 같은 시각에 비워진다. `tests/tycoon-launch-reset.test.mjs`.
 
 - **[12-09 클로드] 업적 알림 버그**: 게시판 배지·프로필 빨간 점이 「안 쓴 포인트」가 있으면 계속 떠 있었다 → 프로필이나 업적 탭을 한 번 열면 꺼지고, 포인트를 새로 받아야 다시 뜬다(`newPerkPointCount`·`markPerkPointsSeen`, `meta.hints.perkPointsSeen`). 프로필 점도 게시판과 같은 기준. 운영 배포됨(`0893338`). 같은 배포부터 업데이트 팝업·새로고침 안내는 **새 패치노트 버전을 추가한 배포에서만** 뜬다.
 

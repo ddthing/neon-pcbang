@@ -57,6 +57,8 @@ test("오픈 뒤 첫 요청에서 한 번만 비우고, 베타 참여 명단은 
   assert.equal(await applyLaunchReset(db, t, LAUNCH_AT + 0.5), true);
   assert.equal(count(sqlite, "cafe_tycoon_saves"), 0);
   assert.equal(count(sqlite, "cafe_early_testers"), 1, "개업 공신을 받을 명단");
+  assert.equal(count(sqlite, "cafe_beta_backup_saves"), 1, "지우기 전 가게 저장 백업");
+  assert.equal(sqlite.prepare("SELECT shop_name FROM cafe_beta_backup_saves WHERE member_id = 'm1'").get().shop_name, "가게");
   assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM cafe_tycoon_meta WHERE key LIKE 'coop_reached:%'`).get().n, 0);
   assert.equal(await loadServerResetAt(db), t, "기기에 남은 베타 저장이 다시 올라오지 못한다");
   assert.equal(await loadLaunched(db), true);
@@ -64,11 +66,12 @@ test("오픈 뒤 첫 요청에서 한 번만 비우고, 베타 참여 명단은 
   sqlite.prepare(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, state_json, updated_at) VALUES ('m2', '새 가게', '사장', '{}', ?)`).run(t + 1);
   assert.equal(await applyLaunchReset(db, t + 60_000, LAUNCH_AT + 0.5), false);
   assert.equal(count(sqlite, "cafe_tycoon_saves"), 1);
+  assert.equal(count(sqlite, "cafe_beta_backup_saves"), 1, "백업은 처음 것 그대로");
 });
 
 test("정식 오픈 칭호 이름은 「개업 공신」, 운영 경로만 예약 초기화를 켠다", () => {
   assert.equal(BETA_GRADUATE_TITLE, "개업 공신");
-  assert.ok(TITLES.some((t) => t.id === "개업 공신"));
+  assert.equal(TITLES.find((t) => t.id === "개업 공신")?.tier, "rare");
   assert.ok(!TITLES.some((t) => t.id === "베타 졸업생"));
   const route = readFileSync(new URL("../app/api/tycoon/route.ts", import.meta.url), "utf8");
   assert.equal(route.match(/launchAt: LAUNCH_AT/g)?.length, 2);
