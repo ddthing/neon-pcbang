@@ -3605,6 +3605,7 @@ function hoodEarLook(look) {
   return v;
 }
 
+const HANBOK_SLEEVE = "#F7E3A8"; // 설빔 저고리 연노랑 (cp_seol_hanbok 몸판과 같은 색)
 function hasHanbokTop(parts) {
   if (!parts?.length) return false;
   for (const p of parts) if ((p?.id ?? p) === "cp_seol_hanbok") return true;
@@ -4257,7 +4258,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const pawCol = look.species === "human" ? shoe : look.species === "penguin" ? "#F0B26A" : f;
   const hasPawPad = look.species !== "human" && look.species !== "penguin" && look.species !== "dolphin";
   (charModel("char_feet") || defaultFeet)(b, { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }, CHAR_KIT);
-  const armLookVip = vipCoat && (look.accessory | 0) === 15 ? { ...look, outfit: "#4A3E59" } : null; // VIP 제복 소매도 재킷 색 (드문 경우만 새 객체)
+  const armLookVip = vipCoat ? { ...look, outfit: (look.accessory | 0) === 15 && accHasModel(15) ? "#4A3E59" : HANBOK_SLEEVE } : null; // VIP 제복·설빔 저고리 소매도 겉옷 색 (드문 경우만 새 객체)
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
   for (const side of [-1, 1]) {
     const sw = side < 0 ? armSwing : -armSwing;
