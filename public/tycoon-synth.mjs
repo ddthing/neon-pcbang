@@ -182,7 +182,8 @@ export function playSfxDef(ctx, out, def, pitch = 1, t0 = ctx.currentTime) {
   for (const n of def.notes) {
     const f = (typeof n[0] === "string" ? noteFreq(n[0]) : n[0]) * pitch;
     const d = n[1];
-    const v = vol * cap(n[2], 1.5, 1);
+    // 음량 배율을 곱해도 한 음이 상한(0.14)을 넘지 않게 — 큰 사건도 0.14 이하 (QA3 규칙)
+    const v = Math.min(SYNTH_CAPS.sfx, vol * cap(n[2], 1.5, 1));
     tone(ctx, out, f, t, d, v, def.wave, 0.008, 0.001);
     if (def.harm) tone(ctx, out, f * def.harm, t, d, v * 0.35, "sine", 0.008, 0.001);
     lastF = f;

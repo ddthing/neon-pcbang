@@ -44,8 +44,9 @@ function themeCode(id, t) {
 }
 
 function sfxCode(id, d) {
-  const extra = [d.noise ? ` noise: ${d.noise},` : "", d.pad ? " pad: true," : "", d.cheer ? " cheer: true," : ""].join("");
-  return `  ${id}: { tier: ${JSON.stringify(d.tier)}, wave: ${JSON.stringify(d.wave)}, vol: ${d.vol}, gap: ${d.gap}, vary: ${d.vary},${extra} notes: [${d.notes.map(([f, s]) => `[${JSON.stringify(freqName(f))}, ${s}]`).join(", ")}] },`;
+  const extra = [d.harm ? ` harm: ${d.harm},` : "", d.echo ? ` echo: ${d.echo},` : "", d.noise ? ` noise: ${d.noise},` : "", d.pad ? " pad: true," : "", d.cheer ? " cheer: true," : ""].join("");
+  const note = ([f, s, v]) => `[${JSON.stringify(typeof f === "string" ? f : freqName(f))}, ${s}${v != null ? `, ${v}` : ""}]`;
+  return `  ${id}: { tier: ${JSON.stringify(d.tier)}, wave: ${JSON.stringify(d.wave)}, vol: ${d.vol}, gap: ${d.gap}, vary: ${d.vary},${extra} notes: [${d.notes.map(note).join(", ")}] },`;
 }
 
 // 언제 나는 소리인지 (제미나이가 분위기를 잡도록)
@@ -95,7 +96,7 @@ const ROUNDS = [
     ],
   },
   {
-    n: 2, title: "효과음 18종", kind: "SFX", ids: Object.keys(SFX),
+    n: 2, title: "효과음 18종", kind: "SFX", ids: Object.keys(SFX), done: "12-08 반영 — 「지금 코드」가 제미나이 2차 결과다. 다시 고칠 때만 쓴다.",
     goal: "효과음을 조금 더 「맛있게」. 동전은 동전답게, 주문 띵동은 띵동답게. 하지만 **짧게 한 번**, 자주 나는 소리일수록 더 작고 짧게.",
     rules: [
       "tier·gap 은 바꾸지 않는다. 길이 상한: 일상(light) 0.35초 · 중간(medium) 0.6초 · 큰 사건(strong) 1.6초.",

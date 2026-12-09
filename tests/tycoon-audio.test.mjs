@@ -6,7 +6,7 @@ import {
   BGM_THEMES, SEASON_TONES, SFX, EFFECT_TIERS, timeSlot, pickBgm, rivalShowdown,
   sfxDef, sfxTier, sfxPitch, sfxAllowed, effectFor, normalizeAudioPrefs, DEFAULT_PREFS,
 } from "../public/tycoon-audio.mjs";
-import { normalizeTheme, themeLength } from "../public/tycoon-synth.mjs";
+import { normalizeTheme, themeLength, noteFreq, sfxLength, SFX_MAX_LEN } from "../public/tycoon-synth.mjs";
 
 const at = (h, extra = {}) => ({ minutes: h * 60, day: 5, dayPhase: "open", seasonIndex: 0, ...extra });
 
@@ -78,10 +78,12 @@ test("every track loops cleanly: melody, chords and bass end on the same step", 
 test("sound effects are graded light, medium or strong; frequent ones are short and spaced", () => {
   for (const [kind, d] of Object.entries(SFX)) {
     assert.ok(["light", "medium", "strong"].includes(d.tier), kind);
-    const len = d.notes.reduce((a, [, s]) => a + s, 0);
+    const len = sfxLength(d);
+    assert.ok(len <= SFX_MAX_LEN[d.tier], `${kind}: ${d.tier} 길이 ${len}`);
     if (d.tier === "light") {
-      assert.ok(len <= 0.2, `${kind}: 일상 소리는 0.2초 이하 (${len})`);
+      assert.ok(len <= 0.25, `${kind}: 일상 소리는 0.25초 이하 (${len})`);
       assert.ok(d.gap >= 60, kind);
+      assert.ok(!d.echo && !d.pad && !d.cheer, `${kind}: 일상 소리에 메아리·팡파레 없음`);
     }
     assert.ok(d.vol <= 0.14, kind);
   }
@@ -91,11 +93,15 @@ test("sound effects are graded light, medium or strong; frequent ones are short 
   assert.equal(sfxDef("없는소리"), SFX.coin);
   // 해고·퇴직은 부드럽게 내려가는 소리 (일상 등급)
   assert.equal(sfxTier("release"), "light");
-  assert.ok(SFX.release.notes[0][0] > SFX.release.notes[1][0]);
+  const f = (n) => (typeof n === "string" ? noteFreq(n) : n);
+  assert.ok(SFX.release.notes.every((n, i, a) => i === 0 || f(n[0]) < f(a[i - 1][0])), "release 는 내려가는 음");
+  assert.ok(SFX.miss.notes.every((n, i, a) => i === 0 || f(n[0]) < f(a[i - 1][0])), "miss 는 내려가는 음");
+  // 자주 나는 소리는 작게 (12-08 제미나이 2차 규칙)
+  for (const k of ["tap", "coin", "serve", "order"]) assert.ok(SFX[k].vol <= 0.1, k);
 });
 
 test("repeated sounds vary slightly in pitch and are rate-limited", () => {
-  assert.equal(sfxPitch("tap", () => 0), 1);
+  assert.equal(sfxPitch("notice", () => 0), 1); // vary 0 인 소리는 음높이 그대로
   const lo = sfxPitch("coin", () => 0), hi = sfxPitch("coin", () => 1);
   assert.ok(lo < 1 && hi > 1 && hi / lo < 1.06);
   const last = {};

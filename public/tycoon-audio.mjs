@@ -208,28 +208,30 @@ export function rivalShowdown(state) {
 // ── 효과음 ───────────────────────────────────────────
 /**
  * tier: light(일상) · medium(중간 사건) · strong(큰 사건). gap: 같은 소리를 다시 낼 수 있는 최소 간격(ms).
- * notes: [주파수, 길이초]. vary: 음높이 흔들기(센트) — 반복 피로 줄이기
+ * notes: [음이름 또는 주파수, 길이초, (음량 배율)]. vary: 음높이 흔들기(센트) — 반복 피로 줄이기
  */
+// 12-08 제미나이 2차: 음은 음이름, 셋째 값 = 그 음 음량 배율, harm = 작은 둘째 음, echo = 마지막 음 메아리 (tycoon-synth.mjs playSfxDef)
 export const SFX = {
-  tap: { tier: "light", wave: "triangle", vol: 0.1, gap: 60, vary: 0, notes: [[N.G5, 0.04], [N.C6, 0.05]] },
-  coin: { tier: "light", wave: "triangle", vol: 0.11, gap: 90, vary: 40, notes: [[N.B5, 0.05], [N.E6, 0.09]] },
-  serve: { tier: "light", wave: "sine", vol: 0.11, gap: 120, vary: 50, notes: [[N.E5, 0.04], [N.A5, 0.07]] },
-  order: { tier: "light", wave: "sine", vol: 0.09, gap: 200, vary: 30, notes: [[N.A5, 0.05], [N.A5, 0.05]] },
-  clean: { tier: "light", wave: "triangle", vol: 0.1, gap: 120, vary: 40, notes: [[N.D5, 0.05], [N.A5, 0.08]], noise: 0.06 },
-  cook: { tier: "light", wave: "triangle", vol: 0.11, gap: 150, vary: 30, notes: [[N.C5, 0.05], [N.E5, 0.05], [N.G5, 0.09]] },
-  heart: { tier: "light", wave: "triangle", vol: 0.11, gap: 150, vary: 30, notes: [[N.E5, 0.05], [N.A5, 0.05], [N.C6, 0.1]] },
-  miss: { tier: "light", wave: "triangle", vol: 0.1, gap: 200, vary: 0, notes: [[311.13, 0.07], [233.08, 0.11]] },
-  notice: { tier: "medium", wave: "triangle", vol: 0.12, gap: 400, vary: 0, notes: [[N.A5, 0.06], [N.D6, 0.1]] },
-  day: { tier: "medium", wave: "triangle", vol: 0.12, gap: 400, vary: 0, notes: [[N.A4, 0.07], [554.37, 0.07], [N.E5, 0.12]] },
-  hire: { tier: "medium", wave: "triangle", vol: 0.12, gap: 300, vary: 0, notes: [[N.G4, 0.06], [N.C5, 0.06], [N.E5, 0.06], [N.G5, 0.12]] },
-  // 해고·내보내기: 부드럽게 내려가는 두 음 (꾸중 느낌 금지)
-  release: { tier: "light", wave: "sine", vol: 0.09, gap: 300, vary: 0, notes: [[N.E5, 0.07], [N.C5, 0.12]] },
-  quest: { tier: "medium", wave: "triangle", vol: 0.12, gap: 300, vary: 0, notes: [[N.C5, 0.05], [N.G5, 0.05], [N.E6, 0.14]] },
-  level: { tier: "medium", wave: "triangle", vol: 0.13, gap: 250, vary: 0, notes: [[N.C5, 0.06], [N.E5, 0.06], [N.G5, 0.06], [N.C6, 0.14]] },
-  rankup: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, notes: [[N.C5, 0.08], [N.E5, 0.08], [N.G5, 0.08], [N.C6, 0.1], [N.G5, 0.06], [N.C6, 0.08], [N.E6, 0.3]], pad: true },
-  title: { tier: "strong", wave: "sine", vol: 0.14, gap: 1500, vary: 0, notes: [[N.G5, 0.07], [N.B5, 0.07], [N.D6, 0.07], [N.G5, 0.05], [N.D6, 0.26]], pad: true },
-  win: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, notes: [[N.G4, 0.07], [N.C5, 0.07], [N.E5, 0.07], [N.G5, 0.1], [N.E5, 0.05], [N.G5, 0.05], [N.C6, 0.32]], pad: true, cheer: true },
-  fanfare: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, notes: [[N.C5, 0.07], [N.E5, 0.07], [N.G5, 0.07], [N.C6, 0.08], [N.G5, 0.05], [N.C6, 0.18]], pad: true },
+  tap: { tier: "light", wave: "triangle", vol: 0.075, gap: 60, vary: 25, notes: [["G5", 0.025, 0.85], ["C6", 0.035, 1]] },
+  coin: { tier: "light", wave: "triangle", vol: 0.095, gap: 90, vary: 45, harm: 2, notes: [["B5", 0.045, 0.9], ["E6", 0.11, 1.05]] },
+  serve: { tier: "light", wave: "sine", vol: 0.09, gap: 120, vary: 45, harm: 1.5, notes: [["E5", 0.04, 0.85], ["G5", 0.04, 0.95], ["C6", 0.08, 1.05]] },
+  order: { tier: "light", wave: "sine", vol: 0.085, gap: 200, vary: 20, harm: 2, notes: [["E6", 0.065, 1], ["C6", 0.13, 0.85]] },
+  clean: { tier: "light", wave: "triangle", vol: 0.095, gap: 120, vary: 40, harm: 1.5, noise: 0.06, notes: [["D5", 0.04, 0.75], ["G5", 0.04, 0.9], ["B5", 0.07, 1]] },
+  cook: { tier: "light", wave: "triangle", vol: 0.1, gap: 150, vary: 30, harm: 1.5, notes: [["C5", 0.04, 0.8], ["E5", 0.04, 0.9], ["G5", 0.045, 1], ["C6", 0.09, 1.1]] },
+  heart: { tier: "light", wave: "sine", vol: 0.1, gap: 150, vary: 30, harm: 1.26, notes: [["G5", 0.045, 0.85], ["B5", 0.05, 0.95], ["D6", 0.11, 1.05]] },
+  // 실수: 사인파로 낮게 내려감 (혼내는 느낌 금지)
+  miss: { tier: "light", wave: "sine", vol: 0.085, gap: 200, vary: 15, notes: [["F4", 0.06, 0.9], ["E4", 0.06, 0.8], ["D4", 0.11, 0.65]] },
+  notice: { tier: "medium", wave: "sine", vol: 0.11, gap: 400, vary: 0, harm: 1.5, echo: 0.12, notes: [["G5", 0.055, 0.9], ["D6", 0.12, 1.05]] },
+  day: { tier: "medium", wave: "triangle", vol: 0.11, gap: 400, vary: 0, harm: 1.5, echo: 0.14, notes: [["A4", 0.065, 0.85], ["C#5", 0.065, 0.95], ["E5", 0.07, 1], ["A5", 0.14, 1.05]] },
+  hire: { tier: "medium", wave: "triangle", vol: 0.115, gap: 300, vary: 0, harm: 1.26, echo: 0.12, notes: [["G4", 0.055, 0.85], ["B4", 0.055, 0.95], ["D5", 0.06, 1], ["G5", 0.13, 1.1]] },
+  // 해고·내보내기: 부드럽게 내려가는 세 음 (꾸중 느낌 금지)
+  release: { tier: "light", wave: "sine", vol: 0.085, gap: 300, vary: 0, notes: [["G5", 0.065, 0.9], ["E5", 0.065, 0.8], ["C5", 0.12, 0.65]] },
+  quest: { tier: "medium", wave: "triangle", vol: 0.12, gap: 300, vary: 0, harm: 1.5, echo: 0.14, notes: [["C5", 0.05, 0.85], ["E5", 0.05, 0.95], ["G5", 0.055, 1], ["E6", 0.15, 1.15]] },
+  level: { tier: "medium", wave: "triangle", vol: 0.115, gap: 250, vary: 0, harm: 1.5, echo: 0.11, notes: [["C5", 0.05, 0.85], ["E5", 0.05, 0.95], ["G5", 0.05, 1], ["C6", 0.13, 1.1]] },
+  rankup: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, harm: 1.5, echo: 0.18, pad: true, notes: [["C5", 0.075, 0.85], ["E5", 0.075, 0.9], ["G5", 0.075, 0.95], ["C6", 0.1, 1.05], ["G5", 0.06, 0.9], ["C6", 0.08, 1.05], ["E6", 0.32, 1.2]] },
+  title: { tier: "strong", wave: "sine", vol: 0.135, gap: 1500, vary: 0, harm: 2, echo: 0.2, pad: true, notes: [["G5", 0.07, 0.85], ["B5", 0.07, 0.95], ["D6", 0.07, 1], ["G6", 0.1, 1.1], ["D6", 0.06, 0.9], ["G6", 0.28, 1.2]] },
+  win: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, harm: 1.5, echo: 0.18, pad: true, cheer: true, notes: [["G4", 0.07, 0.85], ["C5", 0.07, 0.9], ["E5", 0.07, 0.95], ["G5", 0.1, 1.05], ["E5", 0.055, 0.9], ["G5", 0.065, 1.05], ["C6", 0.34, 1.2]] },
+  fanfare: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, harm: 1.26, echo: 0.2, pad: true, notes: [["C5", 0.07, 0.85], ["F5", 0.07, 0.9], ["A5", 0.07, 0.95], ["C6", 0.1, 1.05], ["G5", 0.06, 0.9], ["C6", 0.075, 1.05], ["F6", 0.3, 1.2]] },
 };
 
 /** 예전 이름 → 새 효과음 (엔진 이벤트 sound 값은 그대로 두고 여기서 읽는다) */

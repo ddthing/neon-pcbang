@@ -4,6 +4,8 @@
 
 **먼저 `docs/gemini/sound-brief.md`(공통 규칙·형식)를 같이 붙여 넣는다.**
 
+> ✅ 12-08 반영 — 「지금 코드」가 제미나이 2차 결과다. 다시 고칠 때만 쓴다.
+
 ## 이번 차수 목표
 
 효과음을 조금 더 「맛있게」. 동전은 동전답게, 주문 띵동은 띵동답게. 하지만 **짧게 한 번**, 자주 나는 소리일수록 더 작고 짧게.
@@ -43,24 +45,24 @@
 
 ```js
 const SFX = {
-  tap: { tier: "light", wave: "triangle", vol: 0.1, gap: 60, vary: 0, notes: [["G5", 0.04], ["C6", 0.05]] },
-  coin: { tier: "light", wave: "triangle", vol: 0.11, gap: 90, vary: 40, notes: [["B5", 0.05], ["E6", 0.09]] },
-  serve: { tier: "light", wave: "sine", vol: 0.11, gap: 120, vary: 50, notes: [["E5", 0.04], ["A5", 0.07]] },
-  order: { tier: "light", wave: "sine", vol: 0.09, gap: 200, vary: 30, notes: [["A5", 0.05], ["A5", 0.05]] },
-  clean: { tier: "light", wave: "triangle", vol: 0.1, gap: 120, vary: 40, noise: 0.06, notes: [["D5", 0.05], ["A5", 0.08]] },
-  cook: { tier: "light", wave: "triangle", vol: 0.11, gap: 150, vary: 30, notes: [["C5", 0.05], ["E5", 0.05], ["G5", 0.09]] },
-  heart: { tier: "light", wave: "triangle", vol: 0.11, gap: 150, vary: 30, notes: [["E5", 0.05], ["A5", 0.05], ["C6", 0.1]] },
-  miss: { tier: "light", wave: "triangle", vol: 0.1, gap: 200, vary: 0, notes: [["D#4", 0.07], ["A#3", 0.11]] },
-  notice: { tier: "medium", wave: "triangle", vol: 0.12, gap: 400, vary: 0, notes: [["A5", 0.06], ["D6", 0.1]] },
-  day: { tier: "medium", wave: "triangle", vol: 0.12, gap: 400, vary: 0, notes: [["A4", 0.07], ["C#5", 0.07], ["E5", 0.12]] },
-  hire: { tier: "medium", wave: "triangle", vol: 0.12, gap: 300, vary: 0, notes: [["G4", 0.06], ["C5", 0.06], ["E5", 0.06], ["G5", 0.12]] },
-  release: { tier: "light", wave: "sine", vol: 0.09, gap: 300, vary: 0, notes: [["E5", 0.07], ["C5", 0.12]] },
-  quest: { tier: "medium", wave: "triangle", vol: 0.12, gap: 300, vary: 0, notes: [["C5", 0.05], ["G5", 0.05], ["E6", 0.14]] },
-  level: { tier: "medium", wave: "triangle", vol: 0.13, gap: 250, vary: 0, notes: [["C5", 0.06], ["E5", 0.06], ["G5", 0.06], ["C6", 0.14]] },
-  rankup: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, pad: true, notes: [["C5", 0.08], ["E5", 0.08], ["G5", 0.08], ["C6", 0.1], ["G5", 0.06], ["C6", 0.08], ["E6", 0.3]] },
-  title: { tier: "strong", wave: "sine", vol: 0.14, gap: 1500, vary: 0, pad: true, notes: [["G5", 0.07], ["B5", 0.07], ["D6", 0.07], ["G5", 0.05], ["D6", 0.26]] },
-  win: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, pad: true, cheer: true, notes: [["G4", 0.07], ["C5", 0.07], ["E5", 0.07], ["G5", 0.1], ["E5", 0.05], ["G5", 0.05], ["C6", 0.32]] },
-  fanfare: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, pad: true, notes: [["C5", 0.07], ["E5", 0.07], ["G5", 0.07], ["C6", 0.08], ["G5", 0.05], ["C6", 0.18]] },
+  tap: { tier: "light", wave: "triangle", vol: 0.075, gap: 60, vary: 25, notes: [["G5", 0.025, 0.85], ["C6", 0.035, 1]] },
+  coin: { tier: "light", wave: "triangle", vol: 0.095, gap: 90, vary: 45, harm: 2, notes: [["B5", 0.045, 0.9], ["E6", 0.11, 1.05]] },
+  serve: { tier: "light", wave: "sine", vol: 0.09, gap: 120, vary: 45, harm: 1.5, notes: [["E5", 0.04, 0.85], ["G5", 0.04, 0.95], ["C6", 0.08, 1.05]] },
+  order: { tier: "light", wave: "sine", vol: 0.085, gap: 200, vary: 20, harm: 2, notes: [["E6", 0.065, 1], ["C6", 0.13, 0.85]] },
+  clean: { tier: "light", wave: "triangle", vol: 0.095, gap: 120, vary: 40, harm: 1.5, noise: 0.06, notes: [["D5", 0.04, 0.75], ["G5", 0.04, 0.9], ["B5", 0.07, 1]] },
+  cook: { tier: "light", wave: "triangle", vol: 0.1, gap: 150, vary: 30, harm: 1.5, notes: [["C5", 0.04, 0.8], ["E5", 0.04, 0.9], ["G5", 0.045, 1], ["C6", 0.09, 1.1]] },
+  heart: { tier: "light", wave: "sine", vol: 0.1, gap: 150, vary: 30, harm: 1.26, notes: [["G5", 0.045, 0.85], ["B5", 0.05, 0.95], ["D6", 0.11, 1.05]] },
+  miss: { tier: "light", wave: "sine", vol: 0.085, gap: 200, vary: 15, notes: [["F4", 0.06, 0.9], ["E4", 0.06, 0.8], ["D4", 0.11, 0.65]] },
+  notice: { tier: "medium", wave: "sine", vol: 0.11, gap: 400, vary: 0, harm: 1.5, echo: 0.12, notes: [["G5", 0.055, 0.9], ["D6", 0.12, 1.05]] },
+  day: { tier: "medium", wave: "triangle", vol: 0.11, gap: 400, vary: 0, harm: 1.5, echo: 0.14, notes: [["A4", 0.065, 0.85], ["C#5", 0.065, 0.95], ["E5", 0.07, 1], ["A5", 0.14, 1.05]] },
+  hire: { tier: "medium", wave: "triangle", vol: 0.115, gap: 300, vary: 0, harm: 1.26, echo: 0.12, notes: [["G4", 0.055, 0.85], ["B4", 0.055, 0.95], ["D5", 0.06, 1], ["G5", 0.13, 1.1]] },
+  release: { tier: "light", wave: "sine", vol: 0.085, gap: 300, vary: 0, notes: [["G5", 0.065, 0.9], ["E5", 0.065, 0.8], ["C5", 0.12, 0.65]] },
+  quest: { tier: "medium", wave: "triangle", vol: 0.12, gap: 300, vary: 0, harm: 1.5, echo: 0.14, notes: [["C5", 0.05, 0.85], ["E5", 0.05, 0.95], ["G5", 0.055, 1], ["E6", 0.15, 1.15]] },
+  level: { tier: "medium", wave: "triangle", vol: 0.115, gap: 250, vary: 0, harm: 1.5, echo: 0.11, notes: [["C5", 0.05, 0.85], ["E5", 0.05, 0.95], ["G5", 0.05, 1], ["C6", 0.13, 1.1]] },
+  rankup: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, harm: 1.5, echo: 0.18, pad: true, notes: [["C5", 0.075, 0.85], ["E5", 0.075, 0.9], ["G5", 0.075, 0.95], ["C6", 0.1, 1.05], ["G5", 0.06, 0.9], ["C6", 0.08, 1.05], ["E6", 0.32, 1.2]] },
+  title: { tier: "strong", wave: "sine", vol: 0.135, gap: 1500, vary: 0, harm: 2, echo: 0.2, pad: true, notes: [["G5", 0.07, 0.85], ["B5", 0.07, 0.95], ["D6", 0.07, 1], ["G6", 0.1, 1.1], ["D6", 0.06, 0.9], ["G6", 0.28, 1.2]] },
+  win: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, harm: 1.5, echo: 0.18, pad: true, cheer: true, notes: [["G4", 0.07, 0.85], ["C5", 0.07, 0.9], ["E5", 0.07, 0.95], ["G5", 0.1, 1.05], ["E5", 0.055, 0.9], ["G5", 0.065, 1.05], ["C6", 0.34, 1.2]] },
+  fanfare: { tier: "strong", wave: "triangle", vol: 0.13, gap: 1500, vary: 0, harm: 1.26, echo: 0.2, pad: true, notes: [["C5", 0.07, 0.85], ["F5", 0.07, 0.9], ["A5", 0.07, 0.95], ["C6", 0.1, 1.05], ["G5", 0.06, 0.9], ["C6", 0.075, 1.05], ["F6", 0.3, 1.2]] },
 };
 ```
 

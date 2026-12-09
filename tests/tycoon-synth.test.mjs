@@ -129,3 +129,21 @@ test("Gemini round briefs show the current data in a form the workbench reads ba
     for (const [id, d] of Object.entries(pack.SFX)) assert.equal(d.notes.length, SFX[id].notes.length, id);
   }
 });
+
+test("one note never goes over the effect volume cap even with a volume multiplier", () => {
+  const vols = [];
+  const param = (rec) => ({ setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime(v) { if (rec) vols.push(v); } });
+  const ctx = { currentTime: 0, sampleRate: 8000,
+    createOscillator: () => ({ type: "", frequency: param(false), connect() {}, start() {}, stop() {} }),
+    createGain: () => ({ gain: param(true), connect() {} }),
+    createBuffer: () => ({ getChannelData: () => new Float32Array(8) }),
+    createBufferSource: () => ({ connect() {}, start() {} }),
+    createBiquadFilter: () => ({ type: "", frequency: { value: 0 }, connect() {} }) };
+  playSfxDef(ctx, null, { wave: "sine", vol: 0.13, notes: [["C5", 0.1, 1.2]] });
+  assert.ok(Math.max(...vols) <= SYNTH_CAPS.sfx + 1e-12);
+  for (const [id, d] of Object.entries(SFX)) {
+    vols.length = 0;
+    playSfxDef(ctx, null, d);
+    assert.ok(Math.max(...vols) <= SYNTH_CAPS.sfx + 1e-12, id);
+  }
+});
