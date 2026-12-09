@@ -99,6 +99,7 @@ body::before {
   -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 24px 60px rgba(35, 33, 31, 0.14);
 }
+.entry-logo { display: block; width: 150px; height: auto; margin: -6px auto 14px; }
 .entry-eyebrow { color: var(--soft); font-size: 12px; font-weight: 600; letter-spacing: 0.12em; }
 .entry-card h1 { margin: 8px 0 10px; font: 400 clamp(28px, 4vw, 36px)/1.2 var(--font-accent); }
 .entry-description { color: var(--muted); font-size: 14px; line-height: 1.65; word-break: keep-all; }
