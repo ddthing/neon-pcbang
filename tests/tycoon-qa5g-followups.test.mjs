@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 import { tycoonApi } from "../lib/cafe-tycoon.mjs";
-import { clearUserInviteSession, gate } from "../lib/invite-gate.ts";
+import { clearUserInviteSession, gate, invalidateGateCache } from "../lib/invite-gate.ts";
 import { createCleanState } from "../public/tycoon-engine.mjs";
 import { serializeSave } from "../public/tycoon-save.mjs";
 
@@ -182,6 +182,8 @@ test("저장 데이터 완전 초기화(action: reset)는 일반 베타 사용�
 
   // 5) 정식 공개(public) 모드 전환 시 게이트 없이 통과되고, route.ts에 clearUserInviteSession이 연결돼 있다
   sqlite.prepare("UPDATE invite_settings SET value = 'public' WHERE key = 'site_access'").run();
+  // DB 를 직접 바꿨으므로 기억해 둔 접속 모드(15초)를 비운다 (관리자 화면 전환은 스스로 비운다)
+  invalidateGateCache(db);
   assert.equal(await gate(get("/"), env), null);
   const routeTs = read("app/api/tycoon/route.ts");
   assert.match(routeTs, /clearUserInviteSession/);

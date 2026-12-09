@@ -2145,6 +2145,8 @@ class Batch {
     this.scene = scene;
     this.dynamic = dynamic;
     this.parts = new Map();
+    // geo → (mat → 부품). 예전엔 add() 마다 `${geo}|${mat}` 문자열을 만들어 프레임당 수천 개가 쌓였다 (12-09 성능 점검)
+    this.partIndex = new Map();
     this.parent = null; // 계층 변환 (캐릭터 루트)
     this.furniturePick = null;
     this.furnitureGhost = false;
@@ -2155,11 +2157,13 @@ class Batch {
   }
 
   part(geoName, matName) {
-    const key = `${geoName}|${matName}`;
-    let p = this.parts.get(key);
+    let byMat = this.partIndex.get(geoName);
+    if (!byMat) { byMat = new Map(); this.partIndex.set(geoName, byMat); }
+    let p = byMat.get(matName);
     if (!p) {
       p = { geoName, matName, mesh: null, cap: 0, count: 0, prevCount: 0, picks: [], geo: null, fab: null };
-      this.parts.set(key, p);
+      byMat.set(matName, p);
+      this.parts.set(`${geoName}|${matName}`, p);
     }
     return p;
   }
@@ -2184,6 +2188,14 @@ class Batch {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     mesh.frustumCulled = !this.dynamic;
+    if (this.dynamic) {
+      // 동적 묶음은 매 프레임 움직이므로 경계 구를 다시 재지 않고 월드 전체를 덮는 구 하나로 고정한다.
+      // (null 로 비우면 three 가 그릴 순서를 정할 때마다 모든 인스턴스를 돌며 다시 계산했다, 12-09 성능 점검)
+      mesh.count = 0;
+      mesh.computeBoundingSphere();
+      mesh.boundingSphere.center.set(0, 0, 0);
+      mesh.boundingSphere.radius = 1e5;
+    }
     mesh.renderOrder = p.matName === "shade" ? 1 : p.matName === "glass" || p.matName === "ghost" ? 2 : 0;
     mesh.userData.part = p;
     if (p.mesh) {
@@ -2232,9 +2244,11 @@ class Batch {
       p.mesh.instanceMatrix.needsUpdate = true;
       if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true;
       if (p.fab) p.fab.needsUpdate = true;
-      p.mesh.boundingSphere = null;
-      p.mesh.boundingBox = null;
-      if (!this.dynamic && p.count > 0) p.mesh.computeBoundingSphere();
+      if (!this.dynamic) {
+        p.mesh.boundingSphere = null;
+        p.mesh.boundingBox = null;
+        if (p.count > 0) p.mesh.computeBoundingSphere();
+      }
     }
   }
 
@@ -2253,6 +2267,7 @@ class Batch {
       p.geo?.dispose();
     }
     this.parts.clear();
+    this.partIndex.clear();
   }
 }
 
@@ -5768,25 +5783,29 @@ export function createTycoonRenderer(canvas, opts = {}) {
     { road: "side", lane: 36.5, dir: -1, enter: 48.6, slot: 20, hex: "#B8E0D2" },
   ];
   const CAR_WHEELS = [[-0.52, 0.62], [0.52, 0.62], [-0.52, -0.68], [0.52, -0.68]];
+  const CAR_LAMPS = [-0.34, 0.34];
+  // 차 부품 위치는 배열을 새로 만들지 않고 이 두 칸에 써서 돌려쓴다 (매 프레임 차 4대 × 부품 9개, 12-09 성능 점검)
+  let carPx = 0, carPz = 0;
   function car(b, x, z, yaw, hex, night) {
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    const at = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    const at = (lx, lz) => { carPx = x + lx * c + lz * s; carPz = z - lx * s + lz * c; };
     const y = -0.12; // 차도 윗면
     b.add("plane", "shade", "#FFFFFF", x, y + 0.012, z, 1.5, 1, 2.6, yaw);
     b.add("box", "plush", hex, x, y + 0.5, z, 1.1, 0.55, 2.1, yaw);
-    let [px, pz] = at(0, -0.15);
-    b.add("box", "plush", hex, px, y + 0.98, pz, 0.98, 0.46, 1.15, yaw);
-    b.add("box", "glass", "#E8F3FF", px, y + 0.98, pz, 1.0, 0.34, 1.0, yaw);
-    b.add("box", "plush", PALETTE.cream, px, y + 1.22, pz, 0.9, 0.06, 1.05, yaw);
-    for (const [lx, lz] of CAR_WHEELS) {
-      [px, pz] = at(lx, lz);
-      b.add("ball", "std", "#6E6488", px, y + 0.22, pz, 0.18, 0.44, 0.44, yaw);
+    at(0, -0.15);
+    b.add("box", "plush", hex, carPx, y + 0.98, carPz, 0.98, 0.46, 1.15, yaw);
+    b.add("box", "glass", "#E8F3FF", carPx, y + 0.98, carPz, 1.0, 0.34, 1.0, yaw);
+    b.add("box", "plush", PALETTE.cream, carPx, y + 1.22, carPz, 0.9, 0.06, 1.05, yaw);
+    for (let i = 0; i < CAR_WHEELS.length; i++) {
+      at(CAR_WHEELS[i][0], CAR_WHEELS[i][1]);
+      b.add("ball", "std", "#6E6488", carPx, y + 0.22, carPz, 0.18, 0.44, 0.44, yaw);
     }
-    for (const lx of [-0.34, 0.34]) {
-      [px, pz] = at(lx, 1.06);
-      b.add("ball", night ? "glow" : "std", night ? "#FFF1C4" : PALETTE.white, px, y + 0.52, pz, 0.2, 0.16, 0.06, yaw);
-      [px, pz] = at(lx, -1.06);
-      b.add("ball", night ? "glow" : "std", "#F28B9B", px, y + 0.52, pz, 0.2, 0.12, 0.06, yaw);
+    for (let i = 0; i < CAR_LAMPS.length; i++) {
+      const lx = CAR_LAMPS[i];
+      at(lx, 1.06);
+      b.add("ball", night ? "glow" : "std", night ? "#FFF1C4" : PALETTE.white, carPx, y + 0.52, carPz, 0.2, 0.16, 0.06, yaw);
+      at(lx, -1.06);
+      b.add("ball", night ? "glow" : "std", "#F28B9B", carPx, y + 0.52, carPz, 0.2, 0.12, 0.06, yaw);
     }
   }
   function streetLife(b, t, night) {
@@ -6729,14 +6748,14 @@ export function createTycoonRenderer(canvas, opts = {}) {
     deferredBadges = state.dayPhase === "closing" && bubbles.some((bb) => bb.kind === "clean") ? [] : null;
 
     // 1) 정적 디오라마 (상태 키가 바뀔 때만 재구성)
+    //    골드로 살 수 있는지(노란 표시)는 매 프레임 그리는 해금 배지만 쓰므로 키에 넣지 않는다
+    //    (넣으면 골드가 구역 가격을 넘나들 때마다 정적 장면 전체를 다시 지었다, 12-09 성능 점검)
     let unlockedMask = 0;
-    let affordBits = 0;
     let tierKey = "";
     const zTiers = state.zonePcTier;
     for (let i = 0; i < ZONES.length; i++) {
       const z = ZONES[i];
       if (unlockedSet.has(z.id)) unlockedMask |= 1 << i;
-      else if (state.gold >= z.cost) affordBits |= 1 << i;
       tierKey += `${zTiers?.[z.id] || 1}${seatExpansionLevel(state, z)}`;
     }
     const f2 = state.floors?.[2];
@@ -6785,7 +6804,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${season}|${unlockedMask}|${affordBits}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)

@@ -1,6 +1,7 @@
 import handler from "vinext/server/fetch-handler";
 import { gate, renewUserCookie } from "../lib/invite-gate";
 import { applySecurityHeaders, MAIN_HTML_CSP } from "../lib/security-headers.mjs";
+import { VERSIONED_PATH, versionGameHtml } from "../lib/versioned-assets.mjs";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
@@ -35,11 +36,25 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
       return applySecurityHeaders(resp, { isHtml: true });
     }
     if (pathname !== "/" && pathname !== "/world.js" && !pathname.startsWith("/api/") && /\.[a-z0-9]+$/i.test(pathname) && env.ASSETS) {
+      // 버전 주소(/_v/<빌드>/파일): 첫 화면 HTML 이 게임 코드를 이 주소로 부른다. 파일 안의 상대 import 도
+      // 같은 접두어를 따라가므로, 배포마다 주소가 바뀌고 그 사이엔 한 번도 다시 확인하지 않는다(immutable).
+      // 예전엔 게임 코드 60여 개를 새로고침마다 no-cache 로 다시 확인했다(12-09 성능 점검).
+      const versioned = VERSIONED_PATH.exec(pathname);
+      if (versioned) {
+        const assetUrl = new URL(request.url);
+        assetUrl.pathname = "/" + versioned[2];
+        const assetResponse = await env.ASSETS.fetch(new Request(assetUrl, request));
+        if (assetResponse.status !== 200 && assetResponse.status !== 304) return applySecurityHeaders(assetResponse);
+        // 옛 화면이 옛 버전 주소로 부르면 지금 파일을 주되 오래 기억시키지 않는다
+        const current = versioned[1] === await buildVersion(env);
+        return applySecurityHeaders(assetResponse, { cacheControl: current ? "private, max-age=31536000, immutable" : "private, no-cache" });
+      }
       const assetResponse = await env.ASSETS.fetch(request);
       if (pathname === "/version.json" && assetResponse.status === 200) {
         return applySecurityHeaders(assetResponse, { cacheControl: "no-cache, no-store, must-revalidate" });
       }
-      if (assetResponse.status === 200) {
+      // 304 에도 같은 캐시 규칙을 붙인다 (안 붙이면 다시 확인한 뒤 플랫폼 기본값 max-age=0 으로 바뀌어 7일 캐시가 풀렸다)
+      if (assetResponse.status === 200 || assetResponse.status === 304) {
         const longLived = pathname.startsWith("/vendor/three/") || pathname.startsWith("/fonts/");
         // 게임 코드(js·mjs·css)는 주소에 버전이 없어, 배포 직후 옛 파일이 최대 하루까지 쓰일 수 있었다
         // (뮤즈 검수 12-07: 고친 클릭 안내가 테스트 서버에서 안 보임). 매번 확인하고 안 바뀌었으면 304로 가볍게 받는다.
@@ -74,7 +89,7 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     // Refresh the long-lived admission cookie when the member actually visits the PC bang.
     // Always disable HTML caching on GET / so deployed bundle updates take effect immediately.
     if (request.method === "GET" && pathname === "/" && response.status === 200) {
-      const secResp = applySecurityHeaders(response, { isHtml: true, cacheControl: "private, no-cache, no-store, must-revalidate" });
+      const secResp = applySecurityHeaders(await versionGamePage(response, env), { isHtml: true, cacheControl: "private, no-cache, no-store, must-revalidate" });
       const renewed = renewUserCookie(request);
       if (renewed) secResp.headers.append("Set-Cookie", renewed);
       return secResp;
@@ -82,6 +97,29 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     const isHtml = (response.headers.get("Content-Type") || "").toLowerCase().includes("text/html");
     return applySecurityHeaders(response, { isHtml });
   }
+}
+
+let buildVersionPromise: Promise<string> | null = null;
+/** 이 배포의 빌드 이름(version.json, 워커와 같은 배포에 묶여 있다). 못 읽으면 "" (그럼 주소를 바꾸지 않는다) */
+function buildVersion(env: Cloudflare.Env): Promise<string> {
+  if (!env.ASSETS) return Promise.resolve("");
+  buildVersionPromise ??= env.ASSETS.fetch(new Request("https://assets.local/version.json"))
+    .then(async (res) => {
+      const v = res.ok ? String(((await res.json()) as { version?: unknown }).version || "") : "";
+      return /^[a-z0-9]{1,40}$/i.test(v) ? v.toLowerCase() : "";
+    })
+    .catch(() => "")
+    .then((v) => { if (!v) buildVersionPromise = null; return v; });
+  return buildVersionPromise;
+}
+async function versionGamePage(response: Response, env: Cloudflare.Env) {
+  const version = await buildVersion(env);
+  if (!version) return response;
+  const html = versionGameHtml(await response.text(), version);
+  const headers = new Headers(response.headers);
+  headers.delete("Content-Length");
+  headers.delete("ETag");
+  return new Response(html, { status: response.status, statusText: response.statusText, headers });
 }
 
 export default worker;

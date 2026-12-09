@@ -31,7 +31,7 @@ try {
     try {
       const page = await request("/", { headers });
       assert.equal(page.status, 200, "Authenticated URL must serve the game page");
-      assert.match(await page.text(), /src="\.\/app\.js" type="module"/, "Game page must load the cafe entry point");
+      assert.match(await page.text(), /src="(?:\.|\/_v\/[a-z0-9]+)\/app\.js" type="module"/, "Game page must load the cafe entry point");
       await Promise.all([
         "style.css", "motion.css", "lucian-motion.css", "merge.css", "lucian-corner.css", "corner-shop.css",
         "cafe-interface.css", "game-shell.css", "audio-engine.js", "lucian-motion.js", "boot-guard.js",

@@ -2,11 +2,11 @@
    본문·수치·일반 UI: Noto Sans KR / 포인트 타이틀·간판·배지·헤더·주요 CTA: MabinogiClassic(마비옛체) 영구 고정
    3D 봉제인형 캐릭터만 귀엽게 돋보이고 UI는 극도로 절제된 뉴트럴 95% + 차콜(#23211f) 단일 강조. */
 
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
+/* Noto Sans KR 은 app/cafe.html 의 <link> 로 부른다 (@import 는 CSS 를 다 받은 뒤에야 시작돼 느렸다) */
 
 @font-face {
   font-family: "MabinogiClassic";
-  src: url("./fonts/MabinogiClassicR.woff2") format("woff2"),
+  src: url("/fonts/MabinogiClassicR.woff2") format("woff2"),
        url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2207-01@1.0/MabinogiClassicR.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
