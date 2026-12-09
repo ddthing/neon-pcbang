@@ -1916,6 +1916,15 @@ html.tv2-reduce-fx .tv2-receipt-fold, html.tv2-reduce-fx .tv2-receipt-toggle::af
 .tv2-paper-line.is-loss b { color: var(--hud-bad); }
 .tv2-paper > * { animation: tv2-paper-print 140ms ease-out both; animation-delay: calc(var(--i, 0) * 45ms); }
 @keyframes tv2-paper-print { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* 팝업 = 종이 한 장: 창 상자(테두리·바탕·제목줄·겹테)를 감추고 종이만 남긴다. 제목은 화면 낭독기용으로만 */
+#tv2-notice.is-paper .tv2-modal { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; outline: 0 !important; width: auto; max-width: none; overflow: visible; }
+#tv2-notice.is-paper .tv2-modal::before, #tv2-notice.is-paper .tv2-modal::after { display: none !important; }
+#tv2-notice.is-paper #tv2-notice-title { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; background: none; }
+#tv2-notice.is-paper #tv2-notice-actions { display: none; }
+#tv2-notice.is-paper .tv2-paper { width: min(300px, calc(100vw - 48px)); max-width: none; margin: 0; padding: 26px 24px 34px; }
+.tv2-paper-actions { display: grid; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed #a09b88; }
+.tv2-paper-actions .tv2-btn { width: 100%; min-height: 42px; }
+.tv2-paper-actions .tv2-btn:not(.is-mint) { order: 2; min-height: 34px; background: none; border: 0; box-shadow: none; color: #6a665b; font-size: 12.5px; }
 html.tv2-reduce-fx .tv2-paper > * { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tv2-paper > * { animation: none; } }
 /* 오늘의 계산: 시작 잔고 + 번 돈 − 운영비 − 산 것 = 오늘 잔고 (세로 덧셈식) */
