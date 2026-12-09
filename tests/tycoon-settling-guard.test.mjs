@@ -56,3 +56,45 @@ test("settling UI: sheet banner, toast on closing the ledger, map/build buy path
   assert.match(v2, /function confirmZoneBuy\(zoneId, x, y, run\) \{\n    if \(blockedBySettling\(\)\) return false;/);
   assert.match(v2, /function tryExpandSeats\(zoneId, wx = null, wy = null\) \{\n    if \(blockedBySettling\(\)\) return false;/);
 });
+
+test("gold pill shows the settlement reserve as a thin bar, no popups (12-09 「순이익인데 마이너스」)", () => {
+  const v2 = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  assert.match(v2, /function settleDue\(\)/);
+  assert.match(v2, /computeDaySummary\(state\)\.remainingExpenses/);
+  assert.match(v2, /goldPill\.style\.setProperty\("--reserve"/);
+  assert.match(v2, /classList\.toggle\("is-short"/);
+  assert.match(css, /\.tv2-pill-gold\.has-reserve::after/);
+  assert.doesNotMatch(css.slice(css.indexOf(".tv2-pill-gold.has-reserve")), /^[^}]*animation/);
+});
+
+test("buy guard: a buy that leaves settlement negative asks once, a buy past the closure line is refused (12-09)", async () => {
+  const { buyGuard } = await import("../public/tycoon-economy.mjs");
+  const s = E.createCleanState({ dayPhase: "prep" });
+  s.level = 30;
+  const due = E.computeDaySummary(s).remainingExpenses;
+  assert.ok(due > 0);
+  const zone = E.ZONES.find((z) => !s.unlockedZones.includes(z.id));
+  // 넉넉하면 바로 산다
+  s.gold = zone.cost + due + 100;
+  assert.equal(buyGuard(s, zone.cost), null);
+  // 사면 정산 후 마이너스 → 처음엔 알림(toast)만, 같은 구매를 다시 누르면 산다
+  s.gold = zone.cost + Math.max(1, Math.floor(due / 2));
+  s.events = [];
+  const first = E.unlockZone(s, zone.id);
+  assert.equal(first.reason, "negative");
+  assert.equal(s.events.at(-1).kind, "toast");
+  assert.match(s.events.at(-1).toast, /한 번 더 눌러/);
+  assert.equal(E.unlockZone(s, zone.id).ok, true);
+  // 폐업선(−500G) 아래로 떨어지는 구매는 몇 번 눌러도 막는다 (잔고는 그대로)
+  const s2 = E.createCleanState({ dayPhase: "prep" });
+  s2.level = 30;
+  s2.gold = 400;
+  s2.events = [];
+  for (let i = 0; i < 2; i += 1) assert.equal(buyGuard(s2, 1000)?.reason, "bankrupt");
+  assert.match(s2.events.at(-1).toast, /폐업선/);
+  assert.equal(s2.gold, 400);
+  // 느긋 모드는 폐업이 없어 막지 않는다 (마이너스 알림만)
+  s2.relaxed = true;
+  assert.equal(buyGuard(s2, 1000)?.reason, "negative");
+});

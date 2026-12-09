@@ -3,7 +3,7 @@
 // 맞는 조합이면 숨은 레시피 해금(Lv.1, 사장님 기록 meta.unlocks.recipes 라 새 가게에도 남음),
 // 아니면 「오늘의 실험작」으로 싸게 팔려 15G가 돌아온다(피로도 금지: 실패가 억울하지 않게).
 // 엔진을 import 하지 않는다(레시피 정의는 tycoon-engine.mjs RECIPES 의 secret + hidden).
-import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { recordOutsideCash, buyGuard } from "./tycoon-economy.mjs";
 
 export const LAB = Object.freeze({ cost: 30, perDay: 3, failRefund: 15, minPick: 2, maxPick: 3 });
 
@@ -60,6 +60,7 @@ export function runExperiment(state, picks) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canExperiment(state, picks);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, LAB.cost); if (guard) return guard; }
   const lab = labOf(state);
   lab.tries += 1;
   state.gold -= LAB.cost;

@@ -85,6 +85,7 @@ test("mid-term guidance advances immediately after onboarding, opening a zone, a
   assert.ok(first.progressPct >= 0 && first.progressPct < 100);
   state.gold = 3000;
   assert.equal(nextMilestoneGoal(state).progressPct, 100, "affording a room does not skip the purchase");
+  state.gold = 20_000; // 정산 몫까지 넉넉히 (12-09 buyGuard)
   assert.equal(unlockZone(state, "guild").ok, true);
   assert.equal(nextMilestoneGoal(state).id, "pc_tier_2");
   assert.equal(upgradeZonePcs(state, "starter").ok, true);

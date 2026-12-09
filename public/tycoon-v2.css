@@ -556,6 +556,19 @@ html.tv2-reduce-fx .tv2-exp-bar > i { transition: none; }
 .tv2-pill .lp-icon svg { width: 15px; height: 15px; }
 .tv2-pill-gold.is-debt { background: var(--hud-bad-soft); border-color: rgba(180, 75, 82, 0.22); }
 .tv2-pill-gold.is-debt b { color: var(--hud-bad); }
+/* 정산 때 빠질 몫: 골드 밑 2px 막대, 왼쪽 진한 칸 = 쓸 수 있는 돈, 오른쪽 옅은 칸 = 정산 몫 (12-09) */
+.tv2-pill-gold { position: relative; }
+.tv2-pill-gold.has-reserve::after {
+  content: "";
+  position: absolute;
+  left: 9px; right: 9px; bottom: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to right, rgba(35, 33, 31, 0.55) calc((1 - var(--reserve, 0)) * 100%), rgba(35, 33, 31, 0.14) 0);
+  pointer-events: none;
+}
+.tv2-pill-gold.is-short b { color: var(--hud-warn, #b07a2a); }
+.tv2-pill-gold.is-short::after { background: rgba(176, 122, 42, 0.45); }
 
 .tv2-ticker { margin-left: 3px; color: var(--hud-good); font-size: 11px; font-weight: 600; }
 .tv2-ticker.is-pop { animation: tv2-tick .5s ease-out; }

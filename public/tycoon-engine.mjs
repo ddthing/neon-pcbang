@@ -3,7 +3,7 @@
 import { BALANCE, SAVE_VERSION } from "./tycoon-balance.mjs";
 import {
   freshLedger, freshEcon, ledgerIncome, payLive, accrue, recordOutsideCash, cogsRate, staffDailyWage, powerPerSession,
-  previewBooks, applyBooks, averageSat, recordPriceWalkout, buildDailyTargets,
+  previewBooks, applyBooks, averageSat, recordPriceWalkout, buildDailyTargets, buyGuard, withoutBuyGuard,
 } from "./tycoon-economy.mjs";
 export { cogsRate };
 import {
@@ -702,6 +702,7 @@ export function giveSebae(state) {
   if (!keys.length) return { ok: false, reason: "no-staff" };
   const cost = keys.length * SEOL.sebaePerStaff;
   if ((state.gold || 0) < cost) return { ok: false, reason: "gold", cost };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   state.gold -= cost;
   recordOutsideCash(state, "설 세뱃돈", -cost);
   for (const key of keys) {
@@ -802,6 +803,7 @@ export function expandZoneSeats(state, zoneId) {
     if (info.seats.some((s) => boxesOverlap(fb, seatBox(s)))) return { ok: false, reason: "blocked", uid: f.uid };
   }
   if (state.gold < info.cost) return { ok: false, reason: "gold", cost: info.cost };
+  { const guard = buyGuard(state, info.cost); if (guard) return guard; }
   state.gold -= info.cost;
   recordOutsideCash(state, "좌석 증설", -info.cost);
   state.seatExpansions = { ...(state.seatExpansions || {}), [zoneId]: info.level + 1 };
@@ -1080,6 +1082,7 @@ export function unlockZone(state, zoneId) {
   const zone = getZoneDef(zoneId);
   if (!zone || state.unlockedZones.includes(zoneId)) return { ok: false, reason: "already" };
   if (state.gold < zone.cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, zone.cost); if (guard) return guard; }
   state.gold -= zone.cost;
   recordOutsideCash(state, "구역 확장", -zone.cost);
   state.unlockedZones.push(zoneId);
@@ -1165,6 +1168,7 @@ export function placeFurniture(state, itemId, tx, ty, { rot = 0 } = {}) {
   if (item.limit && (state.placedFurniture || []).filter((f) => f.itemId === itemId).length >= item.limit) return { ok: false, reason: "limit" };
   const useCoupon = item.cost > 0 && (state.meta?.coupons || 0) > 0; // 무료 기념품에는 쿠폰을 쓰지 않는다
   if (!useCoupon && state.gold < item.cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, useCoupon ? 0 : item.cost); if (guard) return guard; }
   if (!canPlaceFurniture(state, itemId, tx, ty, { rot })) return { ok: false, reason: "blocked" };
   if (useCoupon) state.meta.coupons -= 1;
   else {
@@ -1236,6 +1240,7 @@ export function upgradeZonePcs(state, zoneId) {
   const zone = getZoneDef(zoneId);
   const cost = pcUpgradeCost(zone, tier);
   if (state.gold < cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   state.gold -= cost;
   recordOutsideCash(state, "PC 업그레이드", -cost);
   state.zonePcTier[zoneId] = tier + 1;
@@ -1256,6 +1261,7 @@ export function serviceZonePcs(state, zoneId) {
   if (!canService(state, zoneId)) return { ok: false, reason: "fresh" };
   const cost = zoneServiceCost(state, zoneId);
   if (state.gold < cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   const zone = getZoneDef(zoneId);
   state.gold -= cost;
   recordOutsideCash(state, "장비 정비", -cost);
@@ -1279,7 +1285,8 @@ export function serviceAllZonePcs(state) {
   const plan = serviceAllPlan(state);
   if (!plan.zones.length) return { ok: false, reason: "fresh" };
   if (state.gold < plan.total) return { ok: false, reason: "gold", total: plan.total };
-  for (const z of plan.zones) serviceZonePcs(state, z.id);
+  { const guard = buyGuard(state, plan.total); if (guard) return guard; }
+  withoutBuyGuard(() => { for (const z of plan.zones) serviceZonePcs(state, z.id); });
   return { ok: true, total: plan.total, count: plan.zones.length };
 }
 
@@ -1292,6 +1299,7 @@ export function unlockOrUpgradeRecipe(state, recipeId) {
   if (lv >= 5) return { ok: false, reason: "max" };
   const cost = recipeUpgradeCost(def, lv);
   if (state.gold < cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   state.gold -= cost;
   recordOutsideCash(state, "레시피 강화", -cost);
   state.recipes[recipeId] = lv + 1;
@@ -1376,6 +1384,7 @@ export function hireAdditionalStaff(state, typeId) {
   const mult = STAFF_MULTI_MULT[list.length] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1];
   const cost = Math.round(def.baseCost * mult);
   if (state.gold < cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   state.gold -= cost;
   recordOutsideCash(state, "직원 채용·강화", -cost);
   const hasDefaultMgmt = list.some((r) => r.mgmtKey === typeId);
@@ -1413,6 +1422,7 @@ export function upgradeStaffInstance(state, uid) {
   const mult = STAFF_MULTI_MULT[rank] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1];
   const cost = Math.round((def.baseCost + entry.lv * def.stepCost) * mult);
   if (state.gold < cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   state.gold -= cost;
   recordOutsideCash(state, "직원 채용·강화", -cost);
   entry.lv += 1;
@@ -1645,6 +1655,7 @@ export function talkToNpc(state, townId) {
 export function giftNpc(state, townId) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (state.gold < 25) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, 25); if (guard) return guard; }
   if (!state.friendships[townId]) state.friendships[townId] = { hearts: 1, talkedDay: 0, giftedDay: 0 };
   const f = state.friendships[townId];
   if (f.giftedDay >= state.day) return { ok: false, reason: "today" };
@@ -1751,6 +1762,7 @@ export function buyAutoKiosk(state) {
   if (state.upgrades.autoKiosk) return { ok: false, reason: "already" };
   const cost = BALANCE.autoKioskCost || 450;
   if (state.gold < cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   state.gold -= cost;
   recordOutsideCash(state, "무인 키오스크", -cost);
   state.upgrades.autoKiosk = true;
@@ -1776,6 +1788,7 @@ export function buyBackupLine(state) {
   if (state.licenses.backupLine) return { ok: false, reason: "already" };
   const cost = BALANCE.events.outage.backupLineCost;
   if (state.gold < cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   state.gold -= cost;
   recordOutsideCash(state, "백업 회선", -cost);
   state.licenses.backupLine = true;
@@ -1786,6 +1799,7 @@ export function buyBackupLine(state) {
 export function buyNeighborSnack(state, cost = 20) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   if (state.gold < cost) return { ok: false, reason: "gold" };
+  { const guard = buyGuard(state, cost); if (guard) return guard; }
   state.gold -= cost;
   state.hearts += 2;
   recordOutsideCash(state, "이웃 매장 간식", -cost);

@@ -154,6 +154,8 @@ test("marketing charges once, boosts arrivals during the active dates and awaits
     assert.deepEqual(launchMarketing(state, id), { ok: false, reason: "gold" });
     assert.equal(state.ledger.outsideLog.length, 0);
     state.gold = action.cost;
+    // 잔고를 다 쓰면 정산 때 마이너스라 처음엔 알림만, 한 번 더 누르면 산다 (12-09 buyGuard)
+    assert.equal(launchMarketing(state, id).reason, "negative");
     const launched = launchMarketing(state, id);
     assert.deepEqual(launched, {
       ok: true, cost: action.cost, untilDay: 1 + action.durationDays,
@@ -174,6 +176,7 @@ test("marketing charges once, boosts arrivals during the active dates and awaits
     assert.deepEqual(launchMarketing(state, id), { ok: false, reason: "cooldown" });
     assert.equal(state.gold, action.cost);
     state.day += 1;
+    assert.equal(launchMarketing(state, id).reason, "negative");
     assert.equal(launchMarketing(state, id).ok, true);
     assert.equal(state.ledger.outsideLog[0].amt, -2 * action.cost);
   }

@@ -122,6 +122,8 @@ import {
 } from "./tycoon-feedback.mjs";
 
 const QUALITY_ICON = { perfect: "sparkle", good: "check", miss: "poof" };
+// 정산 후 마이너스(한 번 더 누르면 삼)·폐업선(막음) 알림은 엔진이 toast 이벤트로 이미 띄운다 → 화면 문구를 겹쳐 띄우지 않는다
+const BUY_GUARD_REASONS = new Set(["negative", "bankrupt"]);
 const SETTLING_MSG = "정산 대기 중이라 지금은 살 수 없어요. 정산을 먼저 확정해 주세요";
 const TOTAL_SEAT_SLOTS = ZONES.reduce((count, zone) => count + zoneSeatSlots(zone).length, 0);
 /** 구역 카드 소음 칩: 내보내는 소음·견디는 소음 (해금 전에도 보이게 — 뮤즈 재검수 12-07: 1인 부스 허용 소음 수치가 안 보임) */
@@ -1960,6 +1962,17 @@ function initTycoonV2() {
     return wrap;
   }
 
+  /** 정산 때 아직 빠질 비용(임대료·급여·전기·정비·이자 등). 계산이 무거워 0.8초마다만 다시 잰다 */
+  let settleDueCache = { at: 0, gold: NaN, day: -1, phase: "", due: 0 };
+  function settleDue() {
+    const t = performance.now();
+    const c = settleDueCache;
+    if (c.day === state.day && c.phase === state.dayPhase && c.gold === state.gold && t - c.at < 800) return c.due;
+    let due = 0;
+    try { if (!state.closure) due = Math.max(0, Math.round(computeDaySummary(state).remainingExpenses || 0)); } catch {}
+    settleDueCache = { at: t, gold: state.gold, day: state.day, phase: state.dayPhase, due };
+    return due;
+  }
   let previousRating = null;
   function renderHud() {
     flushPendingLevelUp();
@@ -1976,9 +1989,17 @@ function initTycoonV2() {
     const goldPill = document.getElementById("tv2-gold-pill");
     if (goldPill) {
       goldPill.classList.toggle("is-debt", state.gold < 0);
+      // 12-09 사용자 「순이익인데 정산하면 마이너스」: 화면 잔고엔 정산 때 빠질 임대료·급여가 아직 들어 있다.
+      // 골드 밑 얇은 막대로 그 몫(오른쪽 옅은 칸)만 보여 주고, 쓸 수 있는 돈이 모자라면 숫자 색만 바꾼다 (문구·창 없음)
+      const due = settleDue();
+      const spendable = Math.round(state.gold - due);
+      const reserve = state.gold > 0 && due > 0 ? Math.min(1, due / state.gold) : 0;
+      goldPill.style.setProperty("--reserve", reserve.toFixed(3));
+      goldPill.classList.toggle("has-reserve", reserve > 0);
+      goldPill.classList.toggle("is-short", state.gold >= 0 && due > 0 && spendable < 0);
       goldPill.title = state.gold < 0
         ? (state.relaxed ? "적자 상태 · 느긋 모드라 폐업은 없어요" : `적자 상태 · 정산 후 ${fmtG(BALANCE.debtLimit)} 이하면 폐업`)
-        : "보유 골드";
+        : due > 0 ? `보유 골드 · 정산 때 나갈 돈 약 ${fmtG(due)} · ${spendable < 0 ? `${fmtG(-spendable)} 모자라요` : `쓸 수 있는 돈 ${fmtG(spendable)}`}` : "보유 골드";
     }
     document.getElementById("tv2-hearts").textContent = String(state.hearts);
     const factors = reputationFactors(state);
@@ -2514,7 +2535,7 @@ function initTycoonV2() {
       const cost = staff.length * SEOL.sebaePerStaff;
       const btn = mkBtn(`알바 ${staff.length}명에게 세뱃돈 (${cost}G)`, "tv2-btn", () => {
         const r = giveSebae(state);
-        if (!r.ok) { spawnToast(r.reason === "settling" ? SETTLING_MSG : r.reason === "gold" ? "골드가 모자라요" : "지금은 줄 수 없어요", "warn"); return; }
+        if (!r.ok) { if (!BUY_GUARD_REASONS.has(r.reason)) spawnToast(r.reason === "settling" ? SETTLING_MSG : r.reason === "gold" ? "골드가 모자라요" : "지금은 줄 수 없어요", "warn"); return; }
         playChime("heart");
         spawnToast(`세뱃돈 -${r.cost}G · 알바 ${r.count}명 피로 0`, "heart");
         persistLocalSave(state); renderHud(); renderSheet();
@@ -7497,7 +7518,7 @@ function initTycoonV2() {
       : `변경 비용 ${fmtG(cost)} · 보유 ${fmtG(state.gold)} · 다음 변경은 ${fmtG(shopRenameCostAt(shopRenameCount(state) + 1))} · ${SHOP_RENAME.maxLen}자까지`);
     const submit = () => {
       const r = renameShop(state, input.value);
-      if (!r.ok) { spawnToast(SHOP_RENAME_ERROR_TEXT[r.reason] || "바꿀 수 없어요", "warn"); return; }
+      if (!r.ok) { if (!BUY_GUARD_REASONS.has(r.reason)) spawnToast(SHOP_RENAME_ERROR_TEXT[r.reason] || "바꿀 수 없어요", "warn"); return; }
       shopRenameOpen = false; shopRenameDraft = null;
       if (r.cost > 0) playChime("coin");
       spawnToast(`새 간판을 달았어요: ${r.name}${r.cost > 0 ? ` (-${fmtG(r.cost)})` : ""}`, "store");
@@ -10329,6 +10350,16 @@ function initTycoonV2() {
   }
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
+    {
+      version: "qa5q",
+      date: "2026-12-09",
+      title: "정산 미리 보기",
+      items: [
+        "[개선] 골드 밑 얇은 막대로 정산 때 나갈 돈을 미리 보여 줘요",
+        "[개선] 사면 정산 후 마이너스가 되는 구매는 한 번 더 물어봐요",
+        "[수정] 사면 폐업선 아래로 떨어지는 구매는 막아요",
+      ],
+    },
     {
       version: "qa5p",
       date: "2026-12-09",

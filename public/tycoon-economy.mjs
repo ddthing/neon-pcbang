@@ -75,6 +75,46 @@ export function recordOutsideCash(state, label, amt) {
   else state.ledger.outsideLog.push({ label, amt });
 }
 
+/**
+ * 구매 전 정산 확인 (12-09 사용자 「순이익인데 정산하면 마이너스」):
+ * 화면 잔고엔 정산 때 빠질 임대료·급여가 아직 들어 있어, 다 쓰고 나면 정산 때 마이너스·폐업이 된다.
+ * - 사고 나면 정산 후 잔고가 폐업선(debtLimit) 이하 → 막는다 (reason "bankrupt", 느긋 모드는 폐업이 없어 해당 없음)
+ * - 사고 나면 정산 후 잔고가 마이너스 → 처음 누를 땐 알림만, 10초 안에 같은 구매를 다시 누르면 산다 (reason "negative")
+ * 알림은 toast 이벤트로 내보내 화면 어디서 샀든 같은 자리에 한 번 뜬다. 오늘 앞으로 벌 돈은 셈하지 않는다.
+ */
+let buyGuardOff = 0;
+let buyGuardArmed = null;
+const fmtGold = (n) => `${n < 0 ? "−" : ""}${Math.abs(Math.round(n)).toLocaleString("ko-KR")}G`;
+function guardToast(state, toast) {
+  if (!Array.isArray(state.events)) state.events = [];
+  state.events.push({ id: "ev-" + (++state.nextUid), kind: "toast", icon: "warn", toast });
+}
+/** 여러 구매를 한 번에 묶을 때(전 구역 정비) 안쪽 구매는 다시 묻지 않는다 */
+export function withoutBuyGuard(fn) {
+  buyGuardOff += 1;
+  try { return fn(); } finally { buyGuardOff -= 1; }
+}
+export function buyGuard(state, cost) {
+  const c = Math.round(Number(cost) || 0);
+  if (buyGuardOff || c <= 0 || !state?.ledger || state.closure) return null;
+  const gold = state.gold;
+  let p;
+  try { state.gold = gold - c; p = previewBooks(state, []); } catch { return null; } finally { state.gold = gold; }
+  if (p.closure) {
+    guardToast(state, `사면 정산 때 ${fmtGold(p.projectedGold)}로 폐업선 아래예요. 지금은 살 수 없어요`);
+    return { ok: false, reason: "bankrupt", cost: c, projected: p.projectedGold };
+  }
+  if (p.projectedGold < 0) {
+    const key = `${state.storeId || ""}|${state.day}|${state.dayPhase}|${c}`;
+    const now = Date.now();
+    if (buyGuardArmed?.key === key && now - buyGuardArmed.at < 10_000) { buyGuardArmed = null; return null; }
+    buyGuardArmed = { key, at: now };
+    guardToast(state, `사면 정산 때 약 ${fmtGold(p.projectedGold)}가 돼요. 그래도 사려면 한 번 더 눌러 주세요`);
+    return { ok: false, reason: "negative", cost: c, projected: p.projectedGold };
+  }
+  return null;
+}
+
 /** 주문 엔진은 가격 때문에 포기한 손님당 한 번 호출한다. */
 export function recordPriceWalkout(state, _details = {}) {
   const ledger = state.ledger ??= freshLedger();

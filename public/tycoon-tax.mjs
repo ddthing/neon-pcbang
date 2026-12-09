@@ -2,7 +2,7 @@
 // 시즌(7일)마다 정산서 → 3일 안에 신고(안 하면 3일째 마감 때 자동 신고).
 // 세율은 시즌 매출 구간으로 정하고, 세금은 그 시즌 순이익(0 초과)에만 매긴다 → 적자 시즌은 세금 0.
 // 절세(공제 3칸)·장부 정리 환급·성실 납세 환급은 보너스, 탈세는 문어 세무사가 건네는 선택형 위험.
-import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { recordOutsideCash, buyGuard } from "./tycoon-economy.mjs";
 
 export const TAX = Object.freeze({
   brackets: Object.freeze([[10_000, 0], [20_000, 0.06], [30_000, 0.10], [Infinity, 0.15]]),
@@ -158,6 +158,7 @@ export function hireOctopus(state, rankTier) {
   if (state?.dayPhase === "closing") return { ok: false, reason: "settling" }; // 정산 대기 중 구매 금지 (12-09: 화면 잔고는 고정비 차감 전이라 쓰면 확정 때 폐업)
   const chk = canHireOctopus(state, rankTier);
   if (!chk.ok) return chk;
+  { const guard = buyGuard(state, TAX.octopus.hire); if (guard) return guard; }
   state.gold -= TAX.octopus.hire;
   recordOutsideCash(state, "문어 세무사 고용", -TAX.octopus.hire);
   state.tax.hired = true;
