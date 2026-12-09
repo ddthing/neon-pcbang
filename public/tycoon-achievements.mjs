@@ -92,7 +92,7 @@ export const TITLE_LADDER = [
   { id: "시즌 입상자", line: "season", tier: "rare", goal: 1, desc: "시즌 랭킹 상위 10% 안에 들기", value: (s) => Object.keys(s.meta?.seasonTop || {}).length },
   { id: "시즌 챔피언", line: "season", tier: "legendary", goal: 1, desc: "시즌 랭킹 1위 하기",
     value: (s) => Object.values(s.meta?.seasonAwards || {}).filter((r) => Number(r) === 1).length },
-  { id: "개업 공신", line: "season", tier: "normal", goal: 1, desc: "정식 오픈 때 베타 참여 사장님 모두에게", value: (s) => (s.meta?.betaGraduate === true ? 1 : 0) },
+  { id: "개업 공신", line: "season", tier: "rare", goal: 1, desc: "정식 오픈 때 베타 참여 사장님 모두에게", value: (s) => (s.meta?.betaGraduate === true ? 1 : 0) },
 ];
 // 숨은 전설 2종(무대출의 왕·진상 킬러)만 조건을 「???」로 가린다 (12-09 사용자 확정: 나머지는 전부 조건·지급 문구 표시)
 export const HIDDEN_TITLE_DESC = "???";
