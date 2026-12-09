@@ -40,6 +40,8 @@ const entryBackdrop = "/invite-hall-3d.webp";
 const entryBackdropHi = "/invite-hall-3d-2x.webp";
 // 로고 (12-09 사용자 B안 「캐릭터 + 이름표」, 하트 없이). 600×448 투명 배경
 const entryLogo = "/logo.webp";
+// 입장 화면 제목 글꼴(마비옛체). 입장 전에도 받아야 하므로 허용 목록에 넣는다
+const entryFont = "/fonts/MabinogiClassicR.woff2";
 // 링크 공유 미리보기 이미지 — 초대 전(쿠키 없는) 크롤러도 받아야 하므로 입장 전 허용 목록에 넣는다
 const shareImage = "/og-image.jpg";
 const SHARE_TITLE = "길모퉁이 PC방";
@@ -348,6 +350,7 @@ function entryDocument(title: string, body: string, status: number, origin = "ht
   <meta name="robots" content="noindex,nofollow">
   ${shareMeta(origin)}
   <title>${esc(title)} · 길모퉁이 PC방</title>
+  <link rel="preload" href="${entryFont}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="${entryStylesheet}">
 </head>
 <body${variant === "legal" ? ' class="is-legal"' : ""}>
@@ -358,7 +361,7 @@ function entryDocument(title: string, body: string, status: number, origin = "ht
   </header>
   <main class="${variant === "legal" ? "legal-layout" : "entry-layout"}">${body}</main>
 </body>
-</html>`, status, "style-src 'self' https://fonts.googleapis.com; img-src 'self'; font-src https://cdn.jsdelivr.net https://fonts.gstatic.com");
+</html>`, status, "style-src 'self' https://fonts.googleapis.com; img-src 'self'; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com");
 }
 
 async function invitePage(secret: string, message = "", status = 200, origin?: string) {
@@ -980,7 +983,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
   const path = url.pathname;
   // Only the invitation screen's decorative assets are needed before admission.
   if ((request.method === "GET" || request.method === "HEAD") &&
-      (path === entryStylesheet || path === entryBackdrop || path === entryBackdropHi || path === entryLogo || path === shareImage)) return null;
+      (path === entryStylesheet || path === entryBackdrop || path === entryBackdropHi || path === entryLogo || path === entryFont || path === shareImage)) return null;
   // 이용약관·개인정보처리방침은 입장 전에도 읽을 수 있어야 한다 (초대코드 화면의 동의 체크에서 연결)
   if ((request.method === "GET" || request.method === "HEAD") && (path === "/terms" || path === "/privacy")) {
     const kind = path === "/terms" ? "terms" : "privacy";
