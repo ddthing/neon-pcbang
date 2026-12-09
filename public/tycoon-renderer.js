@@ -3585,9 +3585,35 @@ function faceMatFor(look, blinking = false) {
   return "face_cute";
 }
 
+// 우비 후드 위 귀: 그 동물 귀 모양 그대로, 털 색만 우비 색으로 (프레임마다 새 객체를 만들지 않게 모양·색별로 기억)
+const HOOD_EAR_SCALE = 1.3;
+const CHEF_HAT_HIDES_EARS = new Set(["cat", "tiger"]);
+const HOOD_EAR_LIFT = 0.02;
+const HOOD_EAR_LOOKS = new Map();
+function hoodEarLook(look) {
+  const key = `${look.species}|${look.hat.color}`;
+  let v = HOOD_EAR_LOOKS.get(key);
+  if (!v) {
+    // 귀 안쪽은 우비 색을 흰색 쪽으로 40% 밝혀 귀 모양이 보이게
+    const base = parseInt(String(look.hat.color).slice(1), 16) || 0;
+    const lit = [16, 8, 0].map((sh) => { const ch = (base >> sh) & 255; return Math.round(ch + (255 - ch) * 0.4); });
+    v = { ...look, fur: look.hat.color, earInnerOverride: `#${lit.map((n) => n.toString(16).padStart(2, "0")).join("")}` };
+    if (HOOD_EAR_LOOKS.size > 64) HOOD_EAR_LOOKS.clear();
+    HOOD_EAR_LOOKS.set(key, v);
+  }
+  return v;
+}
+
+const HANBOK_SLEEVE = "#F7E3A8"; // 설빔 저고리 연노랑 (cp_seol_hanbok 몸판과 같은 색)
+function hasHanbokTop(parts) {
+  if (!parts?.length) return false;
+  for (const p of parts) if ((p?.id ?? p) === "cp_seol_hanbok") return true;
+  return false;
+}
+
 function earParts(b, look) {
   const f = look.fur;
-  const inner = EAR_INNER[look.species] || "#F5C6D4";
+  const inner = look.earInnerOverride || EAR_INNER[look.species] || "#F5C6D4";
   switch (look.species) {
     case "bunny":
       // 토끼: 길고 보들보들한 봉제 귀 (pill) + 핑크 귀 안쪽
@@ -4146,7 +4172,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   // 치마형(hem)은 껍질과 자락이 한 조각인 원피스 껍질 — 무늬가 위아래로 끊기지 않는다
   const shell = (sh, hex = look.outfit) => b.add(sh.hem ? "outfitDress" : "outfitShell", `shell_p${pat}`, hex, 0, bodyY + (sh.dy - 0.015) * sb.sy, 0, sh.sx * sb.sx, sh.sy * sb.sy, sh.sz * sb.sz, 0, 0, 0, pick);
   // VIP 제복(소품 15)은 옷 전체를 덮는 재킷이라 옷 장식(멜빵 끈·후드 등)이 재킷 밖으로 뚫고 나오지 않게 껍질만 (클릭 판정용)
-  const vipCoat = (look.accessory | 0) === 15 && accHasModel(15);
+  const vipCoat = ((look.accessory | 0) === 15 && accHasModel(15)) || hasHanbokTop(cosmeticParts); // 설빔 저고리도 몸판을 덮어 멜빵이 뚫고 나왔다 (12-09)
   const outfitFn = !look.apron && !vipCoat && charModel(`outfit_${look.outfitStyle}`);
   if (vipCoat) {
     shell(shape);
@@ -4231,7 +4257,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const pawCol = look.species === "human" ? shoe : look.species === "penguin" ? "#F0B26A" : f;
   const hasPawPad = look.species !== "human" && look.species !== "penguin" && look.species !== "dolphin";
   (charModel("char_feet") || defaultFeet)(b, { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }, CHAR_KIT);
-  const armLookVip = vipCoat ? { ...look, outfit: "#4A3E59" } : null; // VIP 제복 소매도 재킷 색 (드문 경우만 새 객체)
+  const armLookVip = vipCoat ? { ...look, outfit: (look.accessory | 0) === 15 && accHasModel(15) ? "#4A3E59" : HANBOK_SLEEVE } : null; // VIP 제복·설빔 저고리 소매도 겉옷 색 (드문 경우만 새 객체)
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
   for (const side of [-1, 1]) {
     const sw = side < 0 ? armSwing : -armSwing;
@@ -4239,7 +4265,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     // 소매 (옷 색, 어깨에서 비스듬히 내려옴) — 손은 소매 끝에 정확히 겹쳐 붙인다
     const tilt = side * 0.42;
     const sx = side * sb.armX, sy = bodyY + 0.08 * sb.sy;
-    const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, { look: vipCoat ? armLookVip : look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
+    const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, { look: armLookVip || look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
     // 손에 드는 악세사리 (업무 도구를 들고 있으면 생략): 오른손 마이크, 왼손 텀블러·호박 바구니 (12-07, 그리는 코드가 없어 안 보이던 것)
     if (!opts.tool) {
       if (accNew) {
@@ -4291,7 +4317,17 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const earLagY = walking ? Math.sin((t - 0.14) * 22.0) * 0.025 : Math.sin((t - 0.14) * 2.6) * 0.008;
   compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale, z, scale, scale, scale, yaw + lookAround, 0, headRoll * 1.35);
   const earFn = charModel(`ear_${look.species}`);
-  if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
+  // 우비 후드를 쓰면 진짜 귀는 후드 안에 넣고, 그 동물 귀 모양을 우비 색으로 후드 위에 단다 (12-09 사용자
+  // 「귀 모양은 살리되 우비 재질과 색으로 그 위에」). 후드가 머리보다 커서 귀를 머리 중심 기준으로 키워 후드 겉에 얹는다. 토끼 긴 귀는 그대로 밖으로
+  if (look.hat?.kind === "rainhood" && look.species !== "bunny") {
+    const k = HOOD_EAR_SCALE;
+    compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale + 1.06 * scale * (1 - k) + HOOD_EAR_LIFT * scale, z, scale * k, scale * k, scale * k, yaw + lookAround, 0, headRoll * 1.35);
+    const hoodLook = hoodEarLook(look);
+    if (earFn) earFn(b, { look: hoodLook, f: hoodLook.fur, inner: hoodLook.earInnerOverride, hood: true }, CHAR_KIT);
+    else earParts(b, hoodLook);
+  } else if (look.hat?.kind === "chefhat" && CHEF_HAT_HIDES_EARS.has(look.species)) {
+    // 셰프 모자는 원통이라 고양이·여우 귀가 모자 옆을 반쯤 뚫고 나왔다 (12-09 요리사옷 점검) → 모자 속에 넣는다. 곰·쥐·강아지 귀는 모자 밖이라 그대로
+  } else if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
   else earParts(b, look);
   if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);
   compose(_root, x, bounce, z, scale, scale, scale, yaw);

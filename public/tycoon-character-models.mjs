@@ -6,7 +6,7 @@
 //   char_torso  몸통(털)            c = { look, sb, bodyY, bodyMat, pick, sitting, walking, t }
 //   char_feet   두 발               c = { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }
 //   char_arm    한쪽 소매 + 손       c = { look, sb, side, sw, az, tilt, sx, sy, sitting, walking }  → 손 위치 { hx, hy, hz } 를 돌려준다
-//   ear_<종>    귀 (머리 기준 좌표)   c = { look, f, inner }
+//   ear_<종>    귀 (머리 기준 좌표)   c = { look, f, inner, hood }  (hood: 우비 후드 위에 우비 색으로 그릴 때 true — 고정 색 대신 f·inner)
 //   tail_<종>   꼬리                c = { look, sb, bodyY, f, tz, tailWag }
 //   outfit_<스타일> 옷 몸판 + 깃 + 장식  c = { look, sb, bodyY, shape, shell(모양), fz, sub, acc, tie, hasNeckAcc, hasCenterPat, t }
 //   hat_<종류>  모자 (머리 기준, 높이는 c.y(v))  c = { look, col, band, y, species, t }
@@ -121,8 +121,8 @@ export const CHARACTER_MODELS = {
   ear_giraffe(b, c, K) {
     b.add("pill", "plush", c.f, -0.4, 1.42, -0.02, 0.18, 0.3, 0.14, 0, 0, 1.05);
     b.add("pill", "plush", c.f, 0.4, 1.42, -0.02, 0.18, 0.3, 0.14, 0, 0, -1.05);
-    b.add("pill", "plush", "#B88C54", -0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, 0.12);
-    b.add("pill", "plush", "#B88C54", 0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, -0.12);
+    b.add("pill", "plush", c.hood ? c.f : "#B88C54", -0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, 0.12);
+    b.add("pill", "plush", c.hood ? c.f : "#B88C54", 0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, -0.12);
   },
   tail_giraffe(b, c, K) {
     b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.06, c.tz, 0.58, 0.8, 0.78, c.tailWag * 1.2, -1.05);
@@ -133,8 +133,8 @@ export const CHARACTER_MODELS = {
   ear_tiger(b, c, K) {
     b.add("earCat", "plush", c.f, -0.32, 1.58, -0.02, 0.48, 0.72, 0.34, 0, 0, 0.26);
     b.add("earCat", "plush", c.f, 0.32, 1.58, -0.02, 0.48, 0.72, 0.34, 0, 0, -0.26);
-    b.add("earCat", "plush", K.PALETTE.white, -0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, 0.26);
-    b.add("earCat", "plush", K.PALETTE.white, 0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, -0.26);
+    b.add("earCat", "plush", c.hood ? c.inner : K.PALETTE.white, -0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, 0.26);
+    b.add("earCat", "plush", c.hood ? c.inner : K.PALETTE.white, 0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, -0.26);
   },
   tail_tiger(b, c, K) {
     b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.1, c.tz, 1.65, 1.15, 1.55, c.tailWag * 1.3, -0.05, c.tailWag * 0.6);
@@ -145,10 +145,10 @@ export const CHARACTER_MODELS = {
   // 강아지: 볼 옆으로 축 처진 봉제 귀 + 위로 말린 활기찬 꼬리
   ear_dog(b, c, K) {
     // 머리 가로 반지름이 약 0.6이라 x 0.48 귀는 머리 속에 묻혀 끝만 보였다 → 뿌리는 머리 위 옆에 묻고 귀는 머리 밖으로 늘어지게 (클로드, 12-08 사용자 「강아지 귀가 얼굴에 파묻혔어」)
-    b.add("pill", "plush", "#C5A888", -0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, -0.5);
-    b.add("pill", "plush", "#C5A888", 0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, 0.5);
-    b.add("ball", "plush", "#C5A888", -0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
-    b.add("ball", "plush", "#C5A888", 0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
+    b.add("pill", "plush", c.hood ? c.f : "#C5A888", -0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, -0.5);
+    b.add("pill", "plush", c.hood ? c.f : "#C5A888", 0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, 0.5);
+    b.add("ball", "plush", c.hood ? c.f : "#C5A888", -0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
+    b.add("ball", "plush", c.hood ? c.f : "#C5A888", 0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
   },
   tail_dog(b, c, K) {
     b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.05, c.tz, 1.18, 0.76, 0.94, c.tailWag * 2.2, -0.15, c.tailWag * 1.1);
@@ -180,7 +180,7 @@ export const CHARACTER_MODELS = {
   // 돌고래: 머리 위 등지느러미 + 넓은 꼬리지느러미
   ear_dolphin(b, c, K) {
     b.add("earCat", "plush", c.f, 0, 1.56, -0.14, 0.28, 0.46, 0.36, 0, -0.52, 0);
-    b.add("pill", "plush", K.PALETTE.sky, 0, 1.52, -0.06, 0.12, 0.28, 0.14, 0, -0.52, 0);
+    b.add("pill", "plush", c.hood ? c.inner : K.PALETTE.sky, 0, 1.52, -0.06, 0.12, 0.28, 0.14, 0, -0.52, 0);
   },
   tail_dolphin(b, c, K) {
     b.add("pill", "plush", c.f, 0, c.bodyY - 0.08, c.tz - 0.08, 0.2, 0.38, 0.2, c.tailWag, -0.95);
@@ -317,9 +317,13 @@ export const CHARACTER_MODELS = {
       b.add("ball", "plush", acc, 0, bodyY + 0.15 * sb.sy, fz, 0.14, 0.12, 0.12);
     }
     if (!c.hasCenterPat) {
-      b.add("ball", "plush", sub, 0.08 * sb.sx, bodyY - 0.02 * sb.sy, fz - 0.05, 0.16 * sb.sx, 0.34 * sb.sy, 0.1);
+      // 12-09 사용자 「요리사옷도 테스트」: 가슴 오른쪽 회색 타원이 비스듬히 날개처럼 튀어나와 → 요리사 재킷 두 줄 단추 4개로
+      for (const sx of [-1, 1]) for (const dy of [0.06, -0.08]) {
+        b.add("ball", "plush", sub, sx * 0.09 * sb.sx, bodyY + dy * sb.sy, fz - 0.01, 0.075, 0.075, 0.05);
+      }
     }
-    b.add("ring", "plush", sub, 0, bodyY - 0.14 * sb.sy, 0, 0.7 * sb.sx, 0.68 * sb.sz, 0.38, 0, Math.PI / 2);
+    // 밑단 띠: 몸통 앞뒤가 좌우보다 얇아 둥근 고리가 앞뒤로 훌라후프처럼 떠 보여서 앞뒤를 줄여 옷에 붙임
+    b.add("ring", "plush", sub, 0, bodyY - 0.14 * sb.sy, 0, 0.7 * sb.sx, 0.62 * sb.sz, 0.38, 0, Math.PI / 2);
   },
 
   // K-Pop 아이돌: 원피스 + 양쪽 금빛 어깨 견장 + 큰 핑크 리본 + 등 별 장식 (최대 5개)
@@ -518,7 +522,8 @@ export const CHARACTER_MODELS = {
   // 꼬마 셰프 모자: 높은 원통 밴드 + 테두리 띠 + 뭉게구름 2단 토크 (4개)
   hat_chefhat(b, c, K) {
     b.add("cyl", "plush", c.col, 0, c.y(1.62), 0, 0.74, 0.36, 0.74);
-    b.add("ring", "plush", c.band, 0, c.y(1.52), 0, 0.78, 0.78, 0.36, 0, Math.PI / 2);
+    // 띠가 모자보다 넓은 얇은 고리라 후광처럼 떠 보여서(12-09 요리사옷 점검) 모자 밑동을 감싸는 도톰한 띠로
+    b.add("cyl", "plush", c.band, 0, c.y(1.5), 0, 0.79, 0.14, 0.79);
     b.add("ball", "plush", c.col, 0, c.y(1.88), -0.02, 0.98, 0.48, 0.92);
     b.add("ball", "plush", c.col, 0, c.y(2.06), -0.02, 0.62, 0.32, 0.58);
   },
@@ -725,11 +730,12 @@ export const CHARACTER_MODELS = {
   // 13. 골드 앞치마 조끼 (5부품)
   acc13_body(b, c, K) {
     const { sb, bodyY, fz } = c;
-    b.add("ball", "plush", "#F7E3A8", 0, bodyY - 0.03 * sb.sy, fz - 0.04, 0.5 * sb.sx, 0.6 * sb.sy, 0.16, 0, -0.1, 0); // 검수: 둥근 원판 → 세로로 길고 몸에 묻히게
+    // 12-09 점검: 납작한 원판이라 옆에서 보면 배 앞에 판자처럼 떠 있었다 → 앞뒤로 두툼하게 해 배 곡면을 따라 감기게 (클로드)
+    b.add("ball", "plush", "#F7E3A8", 0, bodyY - 0.03 * sb.sy, fz - 0.15, 0.5 * sb.sx, 0.6 * sb.sy, 0.38, 0, -0.1, 0); // 검수: 둥근 원판 → 세로로 길고 몸에 묻히게
     for (const s of [-1, 1]) {
       b.add("pill", "plush", "#E6C265", s * 0.17 * sb.sx, bodyY + 0.16 * sb.sy, fz - 0.02, 0.11, 0.26 * sb.sy, 0.11);
     }
-    b.add("ball", "plush", "#E6C265", 0, bodyY - 0.14 * sb.sy, fz + 0.04, 0.3 * sb.sx, 0.16 * sb.sy, 0.1, 0, -0.1, 0);
+    b.add("ball", "plush", "#E6C265", 0, bodyY - 0.14 * sb.sy, fz - 0.02, 0.3 * sb.sx, 0.16 * sb.sy, 0.12, 0, -0.1, 0);
     b.add("star", "glow", "#FFF3C4", 0, bodyY + 0.08 * sb.sy, fz + 0.05, 0.13, 0.13, 0.1);
   },
   // 14. RGB 고양이귀 바이저 (5부품)
