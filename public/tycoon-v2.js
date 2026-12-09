@@ -59,7 +59,7 @@ import {
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
-  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue,
+  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts,
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
@@ -9824,10 +9824,40 @@ function initTycoonV2() {
       requestDaySettlement();
       return;
     }
+    // 낼 운영비가 있으면 영수증부터 보여 주고, 창 안의 버튼으로 영업을 시작한다 (12-09 사용자 「영수증 기입하는 것처럼」)
+    if (openingDue(state) > 0) { showOpeningReceipt(); return; }
+    beginBusinessDay();
+  });
+  /** 영업 시작 전 영수증: 지금 골드 − 임대료 − 전기세 − 유지비 − 일급 − 대출 상환 = 남는 골드. 적힌 만큼만 빠진다 */
+  function showOpeningReceipt() {
+    if (noticeOpen || state.dayPhase !== "prep" || state.closure) return;
+    const c = openingCosts(state);
+    const left = Math.round(state.gold - c.total);
+    showNotice("오늘 운영비 영수증", [], [
+      { label: "취소" },
+      { label: `영업 시작 −${fmtG(c.total)}`, cls: "is-mint", onClick: beginBusinessDay },
+    ]);
+    const calc = mk("div", "tv2-calc tv2-open-receipt");
+    const row = (sign, label, amount, cls = "") => {
+      const r = mk("div", `tv2-calc-row ${cls}`);
+      r.append(mk("i", null, sign), mk("span", null, label), mk("b", null, fmtG(amount)));
+      calc.append(r);
+    };
+    row("", "지금 골드", state.gold);
+    row("−", c.rent > 0 || c.fixed.grace.rent > 0 ? EXPENSE_LABELS.rent : `${EXPENSE_LABELS.rent} (개업 첫 3일 면제)`, c.rent);
+    row("−", EXPENSE_LABELS.power, c.power);
+    row("−", EXPENSE_LABELS.maint, c.maint);
+    if (c.wage > 0) row("−", EXPENSE_LABELS.wage, c.wage);
+    if (c.loan > 0) row("−", EXPENSE_LABELS.loan, c.loan);
+    row("=", "남는 골드", left, "is-total" + (left < 0 ? " is-loss" : ""));
+    document.getElementById("tv2-notice-body")?.replaceChildren(calc);
+    document.getElementById("tv2-notice-actions")?.lastElementChild?.focus();
+  }
+  function beginBusinessDay() {
+    if (decoration || ledgerOpen || state.closure || state.dayPhase !== "prep") return;
     const opened = startBusinessDay(state);
     if (!opened.ok) return;
     playChime("level");
-    if (opened.paid > 0) spawnToast(`오늘 운영비 −${fmtG(opened.paid)}`, "gold");
     // 방학·대회가 오늘 시작하면 알려 준다 (뮤즈 4차 검수: 이름 붙은 달력 이벤트가 안 보임)
     for (const ev of calendarAhead(state, 1)[0]?.events || []) {
       if (calendarAhead(state, 1)[0].starts.includes(ev.id)) spawnToast(`오늘부터 ${ev.name}! ${CALENDAR_EVENTS[ev.id]?.desc || ""}`, ev.icon || "party");
@@ -9838,7 +9868,7 @@ function initTycoonV2() {
     syncCloud("save");
     userSpeed = 1;
     spawnToast(`${state.day}일차 영업 시작!`, "play");
-  });
+  }
   const profBtn = document.getElementById("tv2-profile-btn");
   if (profBtn) {
     profBtn.addEventListener("click", () => openSheet("profile"));
@@ -10301,7 +10331,7 @@ function initTycoonV2() {
       date: "2026-12-09",
       title: "쉬운 계산",
       items: [
-        "[개선] 하루 운영비는 영업 시작 버튼에 적힌 만큼 그때 한 번만 빠져요",
+        "[개선] 영업 시작을 누르면 운영비 영수증을 보고 그만큼만 내요",
         "[개선] 정산 때 더 빠지는 돈이 없어요. 화면의 골드가 그대로 내 돈이에요",
         "[개선] 정산이 어제 잔고 + 번 돈 − 운영비 − 산 것 = 오늘 잔고 한 줄이에요",
         "[개선] 마이너스 이자가 없어지고 개업 첫 3일은 임대료가 없어요",

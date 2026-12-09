@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import * as E from "../public/tycoon-engine.mjs";
 import { BALANCE } from "../public/tycoon-balance.mjs";
 import { openingCosts, openingDue, payOpeningCosts, computeFixedCosts } from "../public/tycoon-economy.mjs";
+import { readFileSync } from "node:fs";
 import { migrateSave, serializeSave } from "../public/tycoon-save.mjs";
 
 const runDay = (s) => {
@@ -126,4 +127,17 @@ test("relaxed mode never drops to the closure line; normal mode closes at ≤ �
     assert.equal(out.closure, !relaxed);
     if (relaxed) assert.equal(s.gold, BALANCE.debtLimit + 1);
   }
+});
+
+test("opening receipt: the open button shows the cost lines first, and only the button inside starts the day", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /if \(openingDue\(state\) > 0\) \{ showOpeningReceipt\(\); return; \}/);
+  assert.match(ui, /label: `영업 시작 −\$\{fmtG\(c\.total\)\}`, cls: "is-mint", onClick: beginBusinessDay/);
+  assert.match(ui, /row\("=", "남는 골드", left/);
+  // 영수증에 적힌 합계 = 실제로 빠지는 돈
+  const s = E.createCleanState({ dayPhase: "prep" });
+  s.day = 10;
+  const c = openingCosts(s);
+  assert.equal(c.total, c.rent + c.power + c.maint + c.wage + c.loan);
+  assert.equal(E.startBusinessDay(s).paid, c.total);
 });
