@@ -4093,7 +4093,7 @@ function initTycoonV2() {
         decorChips.hidden = !inDecor;
         for (const c of decorChips.children) c.setAttribute("aria-pressed", String(c.dataset.sub === decorSub));
         // 등급 세트는 세트마다 제목 줄 (세트 이름 · 여는 등급 · 잠김)
-        fGrid.querySelectorAll(".tv2-set-head").forEach((h) => h.remove());
+        fGrid.querySelectorAll(".tv2-deco-set-head").forEach((h) => h.remove());
         // 세트 머리줄이 있을 땐 카드마다 되풀이되던 세트 이름 칩은 숨긴다 (검색 결과에선 보인다)
         fGrid.querySelectorAll(".tv2-set-chip").forEach((c) => { c.hidden = inDecor; });
         if (inDecor) {
@@ -4103,7 +4103,7 @@ function initTycoonV2() {
             lastTier = x.def.reqRankTier;
             const rk = SHOP_RANKS.find((r) => r.tier === lastTier);
             const locked = !isFurnitureUnlocked(state, x.def);
-            const h = mk("div", "tv2-set-head" + (locked ? " is-locked" : ""));
+            const h = mk("div", "tv2-deco-set-head" + (locked ? " is-locked" : ""));
             if (locked) h.append(iconEl("lock", 1));
             h.append(mk("strong", null, x.def.stats?.[0] || "등급 세트"), mk("span", "tv2-tag", `「${rk?.name || "상위"}」${locked ? "에서 열려요" : " 등급"}`));
             x.el.before(h);
