@@ -730,11 +730,12 @@ export const CHARACTER_MODELS = {
   // 13. 골드 앞치마 조끼 (5부품)
   acc13_body(b, c, K) {
     const { sb, bodyY, fz } = c;
-    b.add("ball", "plush", "#F7E3A8", 0, bodyY - 0.03 * sb.sy, fz - 0.04, 0.5 * sb.sx, 0.6 * sb.sy, 0.16, 0, -0.1, 0); // 검수: 둥근 원판 → 세로로 길고 몸에 묻히게
+    // 12-09 점검: 납작한 원판이라 옆에서 보면 배 앞에 판자처럼 떠 있었다 → 앞뒤로 두툼하게 해 배 곡면을 따라 감기게 (클로드)
+    b.add("ball", "plush", "#F7E3A8", 0, bodyY - 0.03 * sb.sy, fz - 0.15, 0.5 * sb.sx, 0.6 * sb.sy, 0.38, 0, -0.1, 0); // 검수: 둥근 원판 → 세로로 길고 몸에 묻히게
     for (const s of [-1, 1]) {
       b.add("pill", "plush", "#E6C265", s * 0.17 * sb.sx, bodyY + 0.16 * sb.sy, fz - 0.02, 0.11, 0.26 * sb.sy, 0.11);
     }
-    b.add("ball", "plush", "#E6C265", 0, bodyY - 0.14 * sb.sy, fz + 0.04, 0.3 * sb.sx, 0.16 * sb.sy, 0.1, 0, -0.1, 0);
+    b.add("ball", "plush", "#E6C265", 0, bodyY - 0.14 * sb.sy, fz - 0.02, 0.3 * sb.sx, 0.16 * sb.sy, 0.12, 0, -0.1, 0);
     b.add("star", "glow", "#FFF3C4", 0, bodyY + 0.08 * sb.sy, fz + 0.05, 0.13, 0.13, 0.1);
   },
   // 14. RGB 고양이귀 바이저 (5부품)
