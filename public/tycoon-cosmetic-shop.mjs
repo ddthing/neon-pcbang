@@ -22,7 +22,7 @@ export function partsForSpecies(species, state = null) {
 /** 다른 종족 전용이라 지금 목록에 안 보이는 파츠 수 (뮤즈 검수 12-07: 10개만 보이는 이유 안내) */
 export function hiddenSpeciesPartCount(species, tab = null) {
   return COSMETIC_PARTS_CATALOG.filter((p) => !p.limited && p.species && !isPartCompatibleWithSpecies(p, species)
-    && (!tab || (p.slot === "head" ? "headset" : "accessory") === tab)).length;
+    && (!tab || partTab(p) === tab)).length;
 }
 
 export function ownsPart(state, id) {
@@ -94,10 +94,10 @@ export const ACCESSORY_PART_SLOT = Object.freeze({
   10: "back", 11: "face", 12: "face", 13: "body", 14: "face", 15: "body",
 });
 
-/** 파츠가 들어갈 드레스룸 탭: 머리 → 모자, 나머지(얼굴·목·등·몸·귀·꼬리) → 악세사리 */
+/** 파츠가 들어갈 드레스룸 탭: 머리 → 모자, 몸 → 의상(12-09: 설빔·루돌프·눈사람 옷이 악세사리에 섞여 있던 것), 나머지(얼굴·목·등·귀·꼬리) → 악세사리 */
 export function partTab(partOrId) {
   const part = typeof partOrId === "string" ? COSMETIC_PART_BY_ID.get(partOrId) : partOrId;
-  return part?.slot === "head" ? "headset" : "accessory";
+  return part?.slot === "head" ? "headset" : part?.slot === "body" ? "outfit" : "accessory";
 }
 
 /** 이 자리에 낀 파츠를 뺀다 (모자·악세사리를 고를 때) */
