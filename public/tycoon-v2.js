@@ -2831,6 +2831,7 @@ function initTycoonV2() {
     const wrap = document.getElementById("tv2-notice");
     if (!wrap) return;
     noticeOpen = true;
+    wrap.classList.remove("is-paper"); // 종이 영수증 팝업 표시는 다른 알림에 남기지 않는다
     document.getElementById("tv2-notice-title").textContent = title;
     const body = document.getElementById("tv2-notice-body");
     body.replaceChildren(...paragraphs.map((t) => {
@@ -2920,7 +2921,7 @@ function initTycoonV2() {
   function hideNotice() {
     noticeOpen = false;
     const wrap = document.getElementById("tv2-notice");
-    if (wrap) wrap.hidden = true;
+    if (wrap) { wrap.hidden = true; wrap.classList.remove("is-paper"); }
     renderHud();
     if (pendingPatchNotes) setTimeout(() => { if (pendingPatchNotes) openPatchNotesModal({ force: false }); }, 150);
   }
@@ -9858,8 +9859,13 @@ function initTycoonV2() {
     line("합계", c.total, "is-total");
     line("지금 골드", state.gold, "is-sub");
     line("내고 남는 골드", left, left < 0 ? "is-loss" : "");
+    // 팝업 = 종이 한 장 (12-09 사용자 「네모 안에 영수증을 넣지 말고 종이만」): 창 상자·제목줄은 감추고 버튼도 종이 안에 둔다
+    const actions = document.getElementById("tv2-notice-actions");
+    const foot = put(mk("div", "tv2-paper-actions"));
+    foot.append(...(actions?.children || []));
     document.getElementById("tv2-notice-body")?.replaceChildren(paper);
-    document.getElementById("tv2-notice-actions")?.lastElementChild?.focus();
+    document.getElementById("tv2-notice")?.classList.add("is-paper");
+    foot.lastElementChild?.focus();
   }
   function beginBusinessDay() {
     if (decoration || ledgerOpen || state.closure || state.dayPhase !== "prep") return;

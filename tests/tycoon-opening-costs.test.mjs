@@ -148,3 +148,13 @@ test("opening receipt: the open button shows the cost lines first, and only the 
   assert.equal(c.total, c.rent + c.power + c.maint + c.wage + c.loan);
   assert.equal(E.startBusinessDay(s).paid, c.total);
 });
+
+test("opening receipt popup is a bare sheet of paper: no dialog box, buttons on the paper, flag cleared on close", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  assert.match(ui, /classList\.add\("is-paper"\)/);
+  assert.match(ui, /wrap\.hidden = true; wrap\.classList\.remove\("is-paper"\);/);
+  assert.match(ui, /foot\.append\(\.\.\.\(actions\?\.children \|\| \[\]\)\)/);
+  assert.match(css, /#tv2-notice\.is-paper \.tv2-modal \{ background: none !important; border: 0 !important;/);
+  assert.match(css, /#tv2-notice\.is-paper #tv2-notice-actions \{ display: none; \}/);
+});
