@@ -678,8 +678,8 @@ test("ranking guard: only real game titles reach the ranking board, and the serv
   assert.equal(await titleOf("라면 마스터"), "라면 마스터");
   assert.equal(await titleOf("운영자"), "");
   assert.equal(await titleOf("2026년 12월 시즌 1위!"), "");
-  // 정식 전환 전에는 베타 졸업생을 달 수 없다
-  assert.equal(await titleOf("베타 졸업생"), "");
+  // 정식 전환 전에는 개업 공신을 달 수 없다
+  assert.equal(await titleOf("개업 공신"), "");
   // \\u 이스케이프로 얼리 테스터 검사를 피해 가던 경로 (명단에 없는 기기)
   const escaped = `{"version":3,"level":1,"day":1,"totalEarned":0,"equippedTitle":"\\uc5bc\\ub9ac \\ud14c\\uc2a4\\ud130"}`;
   assert.equal(JSON.parse(escaped).equippedTitle, "얼리 테스터");

@@ -1,11 +1,11 @@
 import { env } from "cloudflare:workers";
-import { tycoonApi } from "../../../lib/cafe-tycoon.mjs";
+import { tycoonApi, LAUNCH_AT } from "../../../lib/cafe-tycoon.mjs";
 import { clearUserInviteSession, earlyTesterInvite } from "../../../lib/invite-gate";
 
 export const dynamic = "force-dynamic";
 
 export function GET(request: Request) {
-  return tycoonApi(request, env.DB, Date.now(), { linkSecret: (env as { NEON_INVITE_VAULT_KEY?: string }).NEON_INVITE_VAULT_KEY || "" });
+  return tycoonApi(request, env.DB, Date.now(), { linkSecret: (env as { NEON_INVITE_VAULT_KEY?: string }).NEON_INVITE_VAULT_KEY || "", launchAt: LAUNCH_AT });
 }
 
 export function POST(request: Request) {
@@ -13,5 +13,6 @@ export function POST(request: Request) {
     linkSecret: (env as { NEON_INVITE_VAULT_KEY?: string }).NEON_INVITE_VAULT_KEY || "",
     onReset: () => clearUserInviteSession(env.DB, request),
     earlyInvite: () => earlyTesterInvite(env.DB, request),
+    launchAt: LAUNCH_AT,
   });
 }

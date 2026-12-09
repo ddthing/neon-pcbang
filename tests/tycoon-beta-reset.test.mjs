@@ -306,7 +306,7 @@ test("syntax check and tycoon-v2.js server reset markers", () => {
   const css = read("public/tycoon-v2.css");
   assert.match(ui, /SERVER_RESET_AT_KEY/);
   assert.match(ui, /SERVER_RESET_NOTICE_KEY/);
-  assert.match(ui, /베타 테스트가 새로 시작됐어요/);
+  assert.match(ui, /정식 오픈했어요 · 베타 기록을 비우고/);
   assert.match(ui, /if \(now - lastSave > 8000\) \{[\s\S]{0,120}!rootEl\?\.classList\.contains\("is-pregame"\)[\s\S]{0,60}persistLocalSave\(state\)/);
   assert.match(ui, /tv2-beta-reset-banner/);
   assert.match(css, /\.tv2-beta-reset-banner\s*\{/);

@@ -10315,7 +10315,7 @@ function initTycoonV2() {
   renderQuests();
   renderAchvBadge();
   if (consumeServerResetNotice()) {
-    const msg = "베타 테스트가 새로 시작됐어요 · 이전 테스트 기록을 비우고 새 매장을 준비했어요";
+    const msg = "정식 오픈했어요 · 베타 기록을 비우고 새 매장을 준비했어요";
     spawnToast(msg, "party");
     const obModal = onb?.querySelector(".tv2-ob-modal");
     if (needsOnboarding && obModal && !obModal.querySelector("#tv2-beta-reset-banner")) {
@@ -10742,7 +10742,7 @@ function initTycoonV2() {
         if (data.betaGraduate === true && grantBetaGraduate(state)) {
           if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
           renderHud();
-          spawnToast("정식 오픈까지 함께해 줘서 고마워요. 「베타 졸업생」 칭호를 드려요", "party");
+          spawnToast("정식 오픈까지 함께해 줘서 고마워요. 「개업 공신」 칭호를 드려요", "party");
         }
       }
       // 개업 카드가 아직 떠 있으면 이 기기에는 가게가 없는 것
