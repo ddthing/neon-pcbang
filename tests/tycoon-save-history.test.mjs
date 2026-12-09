@@ -214,9 +214,9 @@ test("관리자 화면 「세이브 되돌리기」: 검색 → 이력 → 확�
   assert.match(after.html, /되돌리기 직전/);
 });
 
-test("마이그레이션 0023 과 런타임 표 생성이 같은 열을 만든다", async () => {
+test("마이그레이션 0024 와 런타임 표 생성이 같은 열을 만든다", async () => {
   const fromMigration = new DatabaseSync(":memory:");
-  fromMigration.exec(read("drizzle/0023_tycoon_save_history.sql"));
+  fromMigration.exec(read("drizzle/0024_tycoon_save_history.sql"));
   const { sqlite, db } = makeDb();
   await searchTycoonSaves(db, "준비"); // 런타임 표 생성
   const cols = (s) => s.prepare("PRAGMA table_info(cafe_tycoon_save_history)").all().map((c) => `${c.name}:${c.type}:${c.notnull}`);
