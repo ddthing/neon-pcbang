@@ -63,7 +63,7 @@ import {
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
-  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, unlockablePerkCount, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
+  ACHIEVEMENTS, PERKS, TITLES, titleDef, titleLadderProgress, titleCondition, getAchievement, achievementProgress, achievementSummary, rewardLabel, unlockPerk, unlockablePerkCount, equipPerk, unequipPerk, perkSlots, evaluateAchievements,
   shopRankSummary, shopRankBonus, ownerNameBesideTitle, SHOP_RANKS,
   grantEarlyTester, grantBetaGraduate, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
@@ -8027,7 +8027,8 @@ function initTycoonV2() {
         const lockTxt = ladder && !td.hidden ? `${ladder.cur.toLocaleString("ko-KR")}/${ladder.goal.toLocaleString("ko-KR")}` : "잠김";
         const stTxt = mk("small", null, equipped ? "장착 중" : owned ? "장착하기" : lockTxt);
         btn.append(tag, label, stTxt);
-        if (ladder) btn.append(mk("span", "tv2-title-cond", td.desc));
+        // 획득 조건은 칭호마다 한 줄씩 똑같이 (숨은 전설만 「???」). 이미 가진 칭호도 어떻게 받았는지 보인다
+        btn.append(mk("span", "tv2-title-cond", titleCondition(td.id, { owned })));
         if (owned) {
           btn.addEventListener("click", () => {
             const keepScroll = body.scrollTop;
@@ -8061,7 +8062,7 @@ function initTycoonV2() {
       for (const a of AVATAR_WARDROBE.accessories) if (a.id) add("accessory", a.name);
       for (const part of partsForSpecies(species, state)) add(partTab(part), part.name, PART_SLOT_LABEL[part.slot] || "");
       const owned = new Set(state.meta?.unlocks?.titles || []);
-      for (const td of TITLES) add("title", td.name, !td.hidden || owned.has(td.id) ? td.desc : "");
+      for (const td of TITLES) add("title", td.name, !td.hidden || owned.has(td.id) ? titleCondition(td.id, { owned: true }) : "");
       return out;
     };
     let dressPoolCache = null;
