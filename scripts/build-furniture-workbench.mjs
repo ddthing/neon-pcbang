@@ -315,8 +315,25 @@ const RANK_THEMES = {
   9: "- 이번 등급 테마:\n  - 명소: 사진 찍고 싶은 포토스팟. 플라워 포토월·봉제인형 쇼케이스·풍선 기둥·케이크 쇼케이스. 파스텔·꽃·풍선.\n  - 지역 대표: 크리에이터 스튜디오. 트로피 진열탑·링라이트 촬영대·캡슐 휴식 포드·엠블럼 배너. 금색 포인트·조명.\n",
   10: "- 이번 등급 테마:\n  - 전국구: 플래그십 아레나. 별빛 분수대·챔피언 게이트 아치·홀로그램 전광판·로열 캐노피 소파. 가장 화려하게(금색·빛나는 포인트), 그래도 파스텔 톤 유지.\n",
 };
+const STREET_NOTE = `### 이번 차수만 다른 점 — 꼭 읽기
+
+- 카탈로그 가구가 아니라 게임이 **늘 깔아 두는 배경 소품 6종**이다. 지금은 네모 상자·막대뿐이라 새로 다듬은 가구 옆에서 허전하고 어색해 보인다.
+  - 잠긴 구역 소품 4종(천 덮인 책상·사다리·톱질 받침대·PC 박스): 처음 시작하면 잠긴 구역마다 보인다. "곧 열릴 공간"이 기대되게 만든다.
+  - 길가 2종(가로수·가로등): 매장 밖 보도와 동네에 깔린다.
+- 함수 모양은 다른 가구와 같다: \`street_tree(b, cx, cz, w, d, M, P, K, season, o)\`. **앞 = +Z**, 바닥 = y 0 (길가 소품은 게임이 보도 높이로 올려 준다).
+- **옵션 \`o\`**:
+  - \`build_cover_desk\`: \`o.tarp\` = 구역 타프 색(연보라·연분홍·하늘·민트·크림 등). 덮개 천에 쓴다. \`w\`·\`d\` = 책상 크기로 바뀌어 오니 숫자를 고정하지 말고 \`w\`·\`d\` 비율로 그린다.
+  - \`build_pcbox\`: \`o.deck\` = 구역 포장 띠 색.
+  - \`street_tree\`: \`o.hi\`가 참이면 화면 가까운 보도 나무다. 둥근 잎 덩어리는 **\`o.hi ? "bushHi" : "bush"\`** 도형을 쓴다(\`bushHi\` = 더 매끈한 \`bush\`). \`o.seed\`(아무 숫자)로 잎 덩어리 \`ry\`를 돌려 나무마다 조금씩 다르게 한다. \`Math.random\`은 쓰지 않는다.
+  - \`street_lamp\`: \`o.night\`가 참이면 등을 \`"glow"\` 재질 + 따뜻한 색(\`#FFE7B0\`)으로, 낮에는 \`P\` + 크림색으로.
+- **다리·기둥은 위로 갈수록 모인다** (톱질 받침대·사다리처럼 기울어진 다리): 다리 윗부분이 가운데로 오도록 기울인다. 위가 벌어지면 안 된다.
+- 각 소품 \`b.add\` 최대: 가로수·가로등 **8개**(한 화면에 60그루·12개), 책상·사다리·받침대·박스 **14개**(구역마다 여러 개). 부품 수를 적게 하고 모양으로 승부한다.
+- 결과는 \`const MODELS = { build_cover_desk(...) {...}, build_ladder(...) {...}, build_sawhorse(...) {...}, build_pcbox(...) {...}, street_tree(...) {...}, street_lamp(...) {...} }\`.
+
+`;
 const ROUND_NOTES = { 4: PC_SEAT_NOTE, 5: KITCHEN_NOTE, 6: LOUNGE_NOTE, 7: BUILD_NOTE, 11: MEMORIAL_NOTE, 12: F2_NOTE, 13: WALL_NOTE, 14: ENTRY_NOTE, 15: TOWN_NOTE };
 ROUND_NOTES[16] = TOWN2_NOTE();
+ROUND_NOTES[17] = STREET_NOTE;
 for (const no of Object.keys(RANK_THEMES)) ROUND_NOTES[no] = RANK_NOTE.replace("${THEMES}", RANK_THEMES[no]);
 
 const ANNIV_SRC = `${(renderer.match(/^const ANNIV_FRAME_TONES = .*$/m) || [""])[0]}\n${functionSource(renderer, "annivFrame").replace(/\n  const shared = .*\n  if \(shared\) .*/, "")}`;

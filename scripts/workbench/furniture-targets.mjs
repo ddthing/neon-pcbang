@@ -87,6 +87,7 @@ export const ROUNDS = [
   { no: 14, title: "입구·왼쪽 벽·계단·배전반", ids: ["shop_entrance", "shop_pc_sign", "wall_shelf", "wall_case", "shop_stairs", "shop_fusebox"] },
   { no: 15, title: "매장 둘레 이웃 건물", ids: ["town_flower", "town_mart", "town_snack", "town_laundry", "town_cafe", "town_academy", "town_house", "town_bathhouse", "town_villa", "town_rooftop", "town_brick", "town_post", "town_hanok"] },
   { no: 16, title: "새 이웃 건물 — 빵집·교회·약국·서점", ids: ["town_bakery", "town_church", "town_pharmacy", "town_bookstore"] },
+  { no: 17, title: "잠긴 구역 소품·길가", ids: ["build_cover_desk", "build_ladder", "build_sawhorse", "build_pcbox", "street_tree", "street_lamp"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */
@@ -144,4 +145,10 @@ export const FIXTURES = {
   wall_case: { name: "왼쪽 벽 유리 콜렉터블 진열장", size: "2.86×0.7", height: 2.15, desc: "바닥에 서는 유리장 안 피규어 4쌍", fn: "wallCaseModel" },
   shop_stairs: { name: "층 계단 (4단 + 난간)", size: "2.2×1.9", height: 1.25, desc: "1층 → 2층, 2·3층 → 1층. 누르면 층 이동", fn: "shopStairsModel" },
   shop_fusebox: { name: "뒷벽 배전반", size: "0.8×0.3", height: 2.0, desc: "정전 때 사장님이 가서 고치는 상자 (누름)", fn: "shopFuseboxModel" },
+  build_cover_desk: { name: "천 덮인 책상 (앞으로 놓일 PC 자리)", size: "w×d = 책상 크기 (보통 2×1.5, 1.5~2.2×0.9~1.5로 옴)", height: 0.85, desc: "잠긴 구역 좌석 자리마다 하나씩. 구역 타프 색 o.tarp", fn: "buildCoverDeskModel" },
+  build_ladder: { name: "공사 사다리 (벽에 기대 세움)", size: "0.72×0.6", height: 2.2, desc: "잠긴 구역마다 하나. 뒤(-Z)로 기울어 기댐", fn: "buildLadderModel" },
+  build_sawhorse: { name: "톱질 받침대 (긴 판 + 다리 4)", size: "1.8×0.6", height: 0.8, desc: "잠긴 구역마다 하나", fn: "buildSawhorseModel" },
+  build_pcbox: { name: "포장된 새 PC 박스 더미", size: "1.7×0.75", height: 1.25, desc: "잠긴 구역마다 하나. 구역 포장 띠 색 o.deck", fn: "buildPcBoxModel" },
+  street_tree: { name: "가로수", size: "2.2×2.2 (수관 지름 약 2)", height: 3.3, desc: "매장 밖 보도·동네에 약 60그루. o.hi = 가까운 보도 나무, o.seed = 나무마다 다른 값", fn: "streetTreeModel" },
+  street_lamp: { name: "가로등", size: "0.9×0.9", height: 3.5, desc: "보도·뒷길·공원에 12개. o.night = 밤(등이 켜짐)", fn: "streetLampModel" },
 };
