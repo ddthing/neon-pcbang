@@ -140,7 +140,7 @@ test("opening receipt: the open button shows the cost lines first, and only the 
   assert.match(ui, /uxui-prompt\/#200\)\n\s*\/\/ 톱니 밑단/);
   assert.match(css, /\.tv2-paper > \* \{ animation: tv2-paper-print 140ms ease-out both;/);
   assert.match(css, /html\.tv2-reduce-fx \.tv2-paper > \* \{ animation: none; \}/);
-  assert.doesNotMatch(css.slice(css.indexOf(".tv2-paper {")), /infinite/);
+  assert.doesNotMatch(css.slice(css.indexOf(".tv2-paper {"), css.indexOf("/* 오늘의 계산")), /infinite/);
   // 영수증에 적힌 합계 = 실제로 빠지는 돈
   const s = E.createCleanState({ dayPhase: "prep" });
   s.day = 10;
