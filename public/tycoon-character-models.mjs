@@ -6,7 +6,7 @@
 //   char_torso  몸통(털)            c = { look, sb, bodyY, bodyMat, pick, sitting, walking, t }
 //   char_feet   두 발               c = { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }
 //   char_arm    한쪽 소매 + 손       c = { look, sb, side, sw, az, tilt, sx, sy, sitting, walking }  → 손 위치 { hx, hy, hz } 를 돌려준다
-//   ear_<종>    귀 (머리 기준 좌표)   c = { look, f, inner }
+//   ear_<종>    귀 (머리 기준 좌표)   c = { look, f, inner, hood }  (hood: 우비 후드 위에 우비 색으로 그릴 때 true — 고정 색 대신 f·inner)
 //   tail_<종>   꼬리                c = { look, sb, bodyY, f, tz, tailWag }
 //   outfit_<스타일> 옷 몸판 + 깃 + 장식  c = { look, sb, bodyY, shape, shell(모양), fz, sub, acc, tie, hasNeckAcc, hasCenterPat, t }
 //   hat_<종류>  모자 (머리 기준, 높이는 c.y(v))  c = { look, col, band, y, species, t }
@@ -121,8 +121,8 @@ export const CHARACTER_MODELS = {
   ear_giraffe(b, c, K) {
     b.add("pill", "plush", c.f, -0.4, 1.42, -0.02, 0.18, 0.3, 0.14, 0, 0, 1.05);
     b.add("pill", "plush", c.f, 0.4, 1.42, -0.02, 0.18, 0.3, 0.14, 0, 0, -1.05);
-    b.add("pill", "plush", "#B88C54", -0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, 0.12);
-    b.add("pill", "plush", "#B88C54", 0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, -0.12);
+    b.add("pill", "plush", c.hood ? c.f : "#B88C54", -0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, 0.12);
+    b.add("pill", "plush", c.hood ? c.f : "#B88C54", 0.14, 1.6, -0.02, 0.15, 0.32, 0.15, 0, 0, -0.12);
   },
   tail_giraffe(b, c, K) {
     b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.06, c.tz, 0.58, 0.8, 0.78, c.tailWag * 1.2, -1.05);
@@ -133,8 +133,8 @@ export const CHARACTER_MODELS = {
   ear_tiger(b, c, K) {
     b.add("earCat", "plush", c.f, -0.32, 1.58, -0.02, 0.48, 0.72, 0.34, 0, 0, 0.26);
     b.add("earCat", "plush", c.f, 0.32, 1.58, -0.02, 0.48, 0.72, 0.34, 0, 0, -0.26);
-    b.add("earCat", "plush", K.PALETTE.white, -0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, 0.26);
-    b.add("earCat", "plush", K.PALETTE.white, 0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, -0.26);
+    b.add("earCat", "plush", c.hood ? c.inner : K.PALETTE.white, -0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, 0.26);
+    b.add("earCat", "plush", c.hood ? c.inner : K.PALETTE.white, 0.32, 1.55, 0.07, 0.26, 0.46, 0.16, 0, 0, -0.26);
   },
   tail_tiger(b, c, K) {
     b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.1, c.tz, 1.65, 1.15, 1.55, c.tailWag * 1.3, -0.05, c.tailWag * 0.6);
@@ -145,10 +145,10 @@ export const CHARACTER_MODELS = {
   // 강아지: 볼 옆으로 축 처진 봉제 귀 + 위로 말린 활기찬 꼬리
   ear_dog(b, c, K) {
     // 머리 가로 반지름이 약 0.6이라 x 0.48 귀는 머리 속에 묻혀 끝만 보였다 → 뿌리는 머리 위 옆에 묻고 귀는 머리 밖으로 늘어지게 (클로드, 12-08 사용자 「강아지 귀가 얼굴에 파묻혔어」)
-    b.add("pill", "plush", "#C5A888", -0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, -0.5);
-    b.add("pill", "plush", "#C5A888", 0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, 0.5);
-    b.add("ball", "plush", "#C5A888", -0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
-    b.add("ball", "plush", "#C5A888", 0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
+    b.add("pill", "plush", c.hood ? c.f : "#C5A888", -0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, -0.5);
+    b.add("pill", "plush", c.hood ? c.f : "#C5A888", 0.6, 1.1, -0.02, 0.32, 0.56, 0.28, 0, 0, 0.5);
+    b.add("ball", "plush", c.hood ? c.f : "#C5A888", -0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
+    b.add("ball", "plush", c.hood ? c.f : "#C5A888", 0.71, 0.87, -0.02, 0.28, 0.24, 0.24);
   },
   tail_dog(b, c, K) {
     b.add("tailCurve", "plush", c.f, 0, c.bodyY - 0.05, c.tz, 1.18, 0.76, 0.94, c.tailWag * 2.2, -0.15, c.tailWag * 1.1);
@@ -180,7 +180,7 @@ export const CHARACTER_MODELS = {
   // 돌고래: 머리 위 등지느러미 + 넓은 꼬리지느러미
   ear_dolphin(b, c, K) {
     b.add("earCat", "plush", c.f, 0, 1.56, -0.14, 0.28, 0.46, 0.36, 0, -0.52, 0);
-    b.add("pill", "plush", K.PALETTE.sky, 0, 1.52, -0.06, 0.12, 0.28, 0.14, 0, -0.52, 0);
+    b.add("pill", "plush", c.hood ? c.inner : K.PALETTE.sky, 0, 1.52, -0.06, 0.12, 0.28, 0.14, 0, -0.52, 0);
   },
   tail_dolphin(b, c, K) {
     b.add("pill", "plush", c.f, 0, c.bodyY - 0.08, c.tz - 0.08, 0.2, 0.38, 0.2, c.tailWag, -0.95);

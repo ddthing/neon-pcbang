@@ -3514,9 +3514,27 @@ function faceMatFor(look, blinking = false) {
   return "face_cute";
 }
 
+// 우비 후드 위 귀: 그 동물 귀 모양 그대로, 털 색만 우비 색으로 (프레임마다 새 객체를 만들지 않게 모양·색별로 기억)
+const HOOD_EAR_SCALE = 1.3;
+const HOOD_EAR_LIFT = 0.02;
+const HOOD_EAR_LOOKS = new Map();
+function hoodEarLook(look) {
+  const key = `${look.species}|${look.hat.color}`;
+  let v = HOOD_EAR_LOOKS.get(key);
+  if (!v) {
+    // 귀 안쪽은 우비 색을 흰색 쪽으로 40% 밝혀 귀 모양이 보이게
+    const base = parseInt(String(look.hat.color).slice(1), 16) || 0;
+    const lit = [16, 8, 0].map((sh) => { const ch = (base >> sh) & 255; return Math.round(ch + (255 - ch) * 0.4); });
+    v = { ...look, fur: look.hat.color, earInnerOverride: `#${lit.map((n) => n.toString(16).padStart(2, "0")).join("")}` };
+    if (HOOD_EAR_LOOKS.size > 64) HOOD_EAR_LOOKS.clear();
+    HOOD_EAR_LOOKS.set(key, v);
+  }
+  return v;
+}
+
 function earParts(b, look) {
   const f = look.fur;
-  const inner = EAR_INNER[look.species] || "#F5C6D4";
+  const inner = look.earInnerOverride || EAR_INNER[look.species] || "#F5C6D4";
   switch (look.species) {
     case "bunny":
       // 토끼: 길고 보들보들한 봉제 귀 (pill) + 핑크 귀 안쪽
@@ -4220,10 +4238,15 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const earLagY = walking ? Math.sin((t - 0.14) * 22.0) * 0.025 : Math.sin((t - 0.14) * 2.6) * 0.008;
   compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale, z, scale, scale, scale, yaw + lookAround, 0, headRoll * 1.35);
   const earFn = charModel(`ear_${look.species}`);
-  // 우비 후드를 쓰면 귀는 후드 안에 넣는다 (12-09 사용자 「고양이 귀도 후드로 덮어」). 토끼 긴 귀만 후드 밖으로
-  const earsInHood = look.hat?.kind === "rainhood" && look.species !== "bunny";
-  if (earsInHood) { /* 후드 안 */ }
-  else if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
+  // 우비 후드를 쓰면 진짜 귀는 후드 안에 넣고, 그 동물 귀 모양을 우비 색으로 후드 위에 단다 (12-09 사용자
+  // 「귀 모양은 살리되 우비 재질과 색으로 그 위에」). 후드가 머리보다 커서 귀를 머리 중심 기준으로 키워 후드 겉에 얹는다. 토끼 긴 귀는 그대로 밖으로
+  if (look.hat?.kind === "rainhood" && look.species !== "bunny") {
+    const k = HOOD_EAR_SCALE;
+    compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale + 1.06 * scale * (1 - k) + HOOD_EAR_LIFT * scale, z, scale * k, scale * k, scale * k, yaw + lookAround, 0, headRoll * 1.35);
+    const hoodLook = hoodEarLook(look);
+    if (earFn) earFn(b, { look: hoodLook, f: hoodLook.fur, inner: hoodLook.earInnerOverride, hood: true }, CHAR_KIT);
+    else earParts(b, hoodLook);
+  } else if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
   else earParts(b, look);
   if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);
   compose(_root, x, bounce, z, scale, scale, scale, yaw);
