@@ -41,7 +41,7 @@ test("패치노트: 자동 팝업은 최신 1개(최대 5줄)+자세히, 전체�
   assert.match(ui, /NOTES_SEEN_KEY/);
   const latest = RELEASE_NOTES[0];
   assert.ok(latest.items.length >= 3 && latest.items.length <= 5, "최신 노트는 3~5줄");
-  for (const line of latest.items) assert.match(line, /^\[(신규|개선|수정)\] .{4,48}$/, line);
+  for (const line of latest.items) assert.match(line, /^\[(신규|개선|수정|안내|선물|소식|인사)\] .{4,48}$/, line);
 });
 
 test("호랑이 스킨은 여우로 보이고 드레스룸 귀 이름이 동물 이름이다", () => {

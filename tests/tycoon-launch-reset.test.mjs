@@ -76,3 +76,15 @@ test("정식 오픈 칭호 이름은 「개업 공신」, 운영 경로만 예�
   const route = readFileSync(new URL("../app/api/tycoon/route.ts", import.meta.url), "utf8");
   assert.equal(route.match(/launchAt: LAUNCH_AT/g)?.length, 2);
 });
+
+test("정식 오픈 안내 팝업: 초기화·칭호·공식 계정(누르면 열림)·인사", async () => {
+  const { RELEASE_NOTES } = await import("../scripts/write-version.mjs");
+  const n = RELEASE_NOTES[0];
+  assert.equal(n.version, "launch");
+  const text = n.items.join("\n");
+  for (const re of [/12월 13일 0시/, /처음부터 다시/, /개업 공신/, /X\(트위터\) @motoong_pc/, /많이 즐겨/]) assert.match(text, re);
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /a\.href = `https:\/\/x\.com\/\$\{h\[3\]\}`/);
+  assert.match(ui, /a\.rel = "noopener noreferrer"/);
+  assert.match(ui, /version: "launch"/, "오프라인 대비 목록에도 같은 안내");
+});

@@ -10359,6 +10359,18 @@ function initTycoonV2() {
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
     {
+      version: "launch",
+      date: "2026-12-09",
+      title: "정식 오픈 안내",
+      items: [
+        "[안내] 12월 13일 0시에 정식 오픈해요",
+        "[안내] 정식 오픈과 함께 베타 기록(가게·순위)은 모두 처음부터 다시 시작해요",
+        "[선물] 베타에 함께해 주신 사장님께는 「개업 공신」 칭호를 드려요",
+        "[소식] 공식 계정이 생겼어요. X(트위터) @motoong_pc",
+        "[인사] 지금까지 함께해 주셔서 고마워요. 정식 오픈 뒤에도 많이 즐겨 주세요",
+      ],
+    },
+    {
       version: "qa5r",
       date: "2026-12-09",
       title: "쉬운 계산",
@@ -10621,7 +10633,19 @@ function initTycoonV2() {
       for (const raw of (n.items || []).slice(0, max)) {
         const m = /^\[([^\]]{1,4})\]\s*(.*)$/.exec(raw);
         const li = document.createElement("li");
-        if (m) li.append(mk("span", "tv2-patch-tag", m[1]), mk("span", null, m[2]));
+        if (m) {
+          // 「X(트위터) @계정」은 눌러서 새 창으로 열 수 있게 한다
+          const body = mk("span", null, "");
+          const h = /^(.*X\(트위터\) )(@([A-Za-z0-9_]{1,15}))(.*)$/.exec(m[2]);
+          if (h) {
+            const a = mk("a", "tv2-patch-link", h[2]);
+            a.href = `https://x.com/${h[3]}`;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            body.append(h[1], a, h[4]);
+          } else body.textContent = m[2];
+          li.append(mk("span", "tv2-patch-tag", m[1]), body);
+        }
         else li.textContent = raw;
         ul.append(li);
       }
