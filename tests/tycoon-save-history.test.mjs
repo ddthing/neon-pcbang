@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { gate } from "../lib/invite-gate.ts";
 import {
   SAVE_HISTORY, memberHash, upsertTycoonSave, listTycoonSaveHistory, restoreTycoonSave,
-  resetTycoonSave, moveTycoonSave, searchTycoonSaves, tycoonApi,
+  resetTycoonSave, moveTycoonSave, searchTycoonSaves, tycoonApi, listAdminActions, ADMIN_ACTIONS,
 } from "../lib/cafe-tycoon.mjs";
 
 const origin = "https://pcbang.example.test";
@@ -125,6 +125,12 @@ test("되돌리기: 고른 시점으로 돌리고, 저장 시각을 올려 망�
   assert.equal(hist[0].reason, "restore");
   assert.equal(hist[0].gold, -5007, "되돌리기 직전 상태도 남아 다시 되돌릴 수 있다");
 
+  // 관리자 작업 기록: 성공한 되돌리기만 한 줄, 무엇에서 무엇으로 돌렸는지
+  const log = await listAdminActions(db);
+  assert.equal(log.length, 1);
+  assert.deepEqual([log[0].action, log[0].member_id, log[0].from_id, log[0].at], ["restore", id, "", now]);
+  assert.match(log[0].detail, /^레벨 55 · 골드 -5,007 · \d+일차 → 레벨 52 · 골드 60 · \d+일차 \(\d\d\/\d\d \d\d:\d\d 저장분\)$/);
+
   // 망가진 저장을 들고 있는 기기가 옛 baseAt 으로 다시 올리면 거절된다
   const res = await tycoonApi(new Request(origin + "/api/tycoon", {
     method: "POST", headers: { "Content-Type": "application/json" },
@@ -152,6 +158,29 @@ test("되돌리기: 초기화로 지워진 저장은 이력도 함께 지워진�
 
   await resetTycoonSave(db, b);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM cafe_tycoon_save_history").get().n, 0);
+  // 작업 기록은 시각·종류만 남기고 그 유저를 가리키는 값은 비운다
+  assert.deepEqual(sqlite.prepare("SELECT at, action, member_id, from_id, shop_name, owner_name, detail FROM cafe_admin_actions").all()
+    .map((r) => ({ ...r })), [{ at: T0 + 2 * MIN, action: "move", member_id: "", from_id: "", shop_name: "", owner_name: "", detail: "" }]);
+});
+
+test("관리자 작업 기록: 보관 기간이 지난 줄은 다음 기록 때 지운다, 마이그레이션 0026 과 런타임 표가 같다", async () => {
+  const { sqlite, db } = makeDb();
+  const a = await memberHash("abababab-abab-4bab-8bab-abababababab");
+  await save(db, a, T0, 3, 100);
+  await save(db, a, T0 + MIN, 4, 200);
+  const snap = (await listTycoonSaveHistory(db, a))[0];
+  sqlite.prepare(`INSERT INTO cafe_admin_actions (at, action, member_id, from_id, shop_name, owner_name, detail)
+    VALUES (?, 'move', ?, '', '옛', '옛', ''), (?, 'move', ?, '', '최근', '최근', '')`)
+    .run(T0 - ADMIN_ACTIONS.keepMs - HOUR, a, T0 - ADMIN_ACTIONS.keepMs + 2 * HOUR, a);
+  assert.deepEqual(await restoreTycoonSave(db, a, snap.id, T0 + HOUR), { ok: true });
+  assert.deepEqual((await listAdminActions(db)).map((r) => r.action + ":" + r.shop_name), ["restore:길모퉁이 PC방 테스트점", "move:최근"]);
+
+  const fromMigration = new DatabaseSync(":memory:");
+  fromMigration.exec(read("drizzle/0026_admin_actions.sql"));
+  const cols = (s) => s.prepare("PRAGMA table_info(cafe_admin_actions)").all().map((c) => `${c.name}:${c.type}:${c.notnull}`);
+  assert.deepEqual(cols(sqlite), cols(fromMigration));
+  const idx = (s) => s.prepare("PRAGMA index_list(cafe_admin_actions)").all().map((i) => i.name);
+  assert.deepEqual(idx(sqlite), idx(fromMigration));
 });
 
 test("관리자 검색: 가게 이름 일부·사장 이름으로 찾고, LIKE 특수문자는 글자 그대로", async () => {
