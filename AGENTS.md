@@ -13,6 +13,7 @@
   - 글자(간판·해금 안내·말풍선·이름표·플로팅 숫자)는 캔버스가 아니라 `.tv3-*` HTML 배지(`public/tycoon-v2.css`).
   - 렌더러가 새 THREE 클래스를 쓰면 `scripts/three-vendor-entry.mjs`에 추가하고 `node scripts/build-three-vendor.mjs`로 `public/vendor/three/three.min.js`를 다시 만든다.
   - 로컬 화면 확인: `node scripts/dev/static-preview.mjs "$(pwd)" 8791` (초대 게이트·D1 없이 타이쿤 화면 실행, `/world.js`·`/api/*`는 404). 디버그 핸들 `window.tycoonV2`(`getState`, `camera`, `layerStats`, `hitTest`, `project`).
+- **카드뉴스(인스타·트위터 캐러셀)는 `docs/cardnews/` 틀로 만든다.** 공통 CSS·정렬 검수·PNG 뽑기·게임 그림 뽑기 스크립트와 규칙은 `docs/cardnews/README.md`, 예시는 `docs/cardnews/2026-xmas/`.
 - 타이쿤 v3 시스템(경제·손익·업적·소음·거시 경영·픽셀 아이콘)의 설계와 실측 수치는 `docs/tycoon-v3-design.md`.
 - 타이쿤 v4 시스템(손님별 게임·손님층·시간대·상권·주간 유행·전용석·경쟁 PC방·운영 방식 특성·느긋 모드·만족도 원인)의 설계와 수치는 `docs/tycoon-v4-market.md`. 만족도를 바꿀 때는 `c.sat`을 직접 고치지 말고 `bumpSat(state, c, key, delta)`를 쓴다(원인이 화면에 표시된다).
 - **롤백**: 유저 한 명은 관리자 화면 「세이브 되돌리기」(세이브 이력 7일), 그 밖은 `docs/rollback-runbook.md`(D1 Time Travel). 되돌린 저장은 `updated_at`을 지금으로 올려야 유저 기기가 다시 덮어쓰지 않는다.

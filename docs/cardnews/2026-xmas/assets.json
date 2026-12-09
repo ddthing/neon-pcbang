@@ -1,0 +1,19 @@
+{
+  "chars": [
+    { "name": "rud_bunny", "code": "30000000", "parts": ["cp_xmas_antler_band", "cp_xmas_rudolph_nose", "cp_xmas_rudolph_suit"] },
+    { "name": "rud_cat", "code": "10000000", "parts": ["cp_xmas_antler_band", "cp_xmas_rudolph_nose", "cp_xmas_rudolph_suit"] },
+    { "name": "snow_cat", "code": "10000000", "parts": ["cp_xmas_snowman_hat", "cp_xmas_carrot_nose", "cp_xmas_snowman_suit"] },
+    { "name": "snow_bear", "code": "20000001", "parts": ["cp_xmas_snowman_hat", "cp_xmas_carrot_nose", "cp_xmas_snowman_suit"] },
+    { "name": "p_cp_xmas_antler_band", "code": "10000000", "parts": ["cp_xmas_antler_band"], "framing": "bust" },
+    { "name": "p_cp_xmas_rudolph_nose", "code": "10000000", "parts": ["cp_xmas_rudolph_nose"], "framing": "bust" },
+    { "name": "p_cp_xmas_rudolph_suit", "code": "10000000", "parts": ["cp_xmas_rudolph_suit"], "canvas": [600, 600] },
+    { "name": "p_cp_xmas_snowman_hat", "code": "10000000", "parts": ["cp_xmas_snowman_hat"], "framing": "bust" },
+    { "name": "p_cp_xmas_carrot_nose", "code": "10000000", "parts": ["cp_xmas_carrot_nose"], "framing": "bust" },
+    { "name": "p_cp_xmas_snowman_suit", "code": "10000000", "parts": ["cp_xmas_snowman_suit"], "canvas": [600, 600] }
+  ],
+  "furniture": [
+    { "itemId": "xmas_tree" }, { "itemId": "xmas_snowman" }, { "itemId": "xmas_gift_pile" },
+    { "itemId": "xmas_wreath_stand" }, { "itemId": "xmas_garland_arch" }
+  ],
+  "icons": ["gift", "heart", "crown", "check", "food_xmas_cake", "food_dongji_patjuk"]
+}

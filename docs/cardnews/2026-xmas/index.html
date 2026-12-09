@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="../cardnews.css">
+<style>
+/* 이 이벤트 카드들만의 배치. 새 카드뉴스는 이 블록을 복사해 고친다. */
+/* 1 표지 */
+#c1 { background:var(--ever); color:var(--paper); }
+#c1 .date { top:255px; font-size:136px; line-height:1; letter-spacing:-.02em; }
+#c1 .date small { font-size:60px; margin:0 14px; vertical-align:30px; opacity:.6; }
+#c1 h1 { top:420px; font-size:70px; line-height:1.25; }
+#c1 .floor { left:-120px; right:-120px; bottom:-380px; height:820px; border-radius:50%; background:var(--paper); }
+#c1 .snow i { position:absolute; width:14px; height:14px; border-radius:50%; background:rgba(249,248,245,.35); }
+
+/* 2 선물 */
+#c2 { background:var(--coral2); }
+#c2 .gift { left:50%; top:120px; width:210px; height:210px; transform:translateX(-50%); background:var(--paper); }
+#c2 .gift img { width:62%; }
+#c2 h1 { top:356px; font-size:76px; line-height:1.2; }
+#c2 .sub { top:556px; font-size:36px; font-weight:500; color:var(--soft); }
+.path { left:64px; right:64px; top:640px; display:grid; grid-template-columns:repeat(4,1fr); gap:18px 16px; }
+.node { display:flex; flex-direction:column; align-items:center; }
+.node .circle { width:150px; height:150px; background:var(--paper); position:relative; }
+.node .circle img { max-width:76%; max-height:76%; object-fit:contain; }
+.node .circle b { position:absolute; top:-4px; left:-4px; width:48px; height:48px; border-radius:50%; background:var(--ink); color:var(--paper); font-family:"MabinogiClassic"; font-weight:400; font-size:26px; display:flex; align-items:center; justify-content:center; }
+.node span { font-size:28px; font-weight:900; margin-top:8px; white-space:nowrap; }
+.node.first .circle { background:var(--coral); } .node.first span { color:var(--coral); }
+.node.end .circle { background:var(--ink); } .node.end .circle img { width:46%; }
+
+/* 3 세트 */
+#c3 { display:grid; grid-template-columns:1fr 1fr; }
+#c3 .half { position:relative; display:flex; flex-direction:column; align-items:center; padding-top:160px; }
+#c3 .half.r { background:var(--coral2); } #c3 .half.s { background:var(--ever2); }
+#c3 .half h2 { font-size:78px; }
+#c3 .half .tag { font-size:30px; font-weight:700; color:var(--soft); margin-top:8px; }
+#c3 .half .hero { height:520px; margin-top:20px; }
+#c3 .chips { display:flex; gap:14px; margin-top:24px; }
+#c3 .chips > div { width:140px; display:flex; flex-direction:column; align-items:center; }
+#c3 .chips .circle { width:124px; height:124px; background:var(--paper); }
+#c3 .chips .circle img { max-width:80%; max-height:80%; }
+#c3 .chips span { font-size:26px; font-weight:900; margin-top:8px; text-align:center; line-height:1.3; }
+#c3 .vs { left:50%; top:540px; width:110px; height:110px; transform:translateX(-50%); background:var(--ink); color:var(--paper); font-family:"MabinogiClassic"; font-size:36px; z-index:2; }
+#c3 .ttl { top:56px; font-size:40px; font-weight:900; z-index:2; }
+
+/* 4 데코 */
+#c4 { background:var(--ever2); }
+#c4 h1 { left:64px; top:150px; font-size:84px; line-height:1.15; }
+#c4 .tree { left:64px; top:430px; width:500px; height:850px; background:var(--paper); border-radius:48px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding-bottom:40px; }
+#c4 .tree img { height:580px; }
+#c4 .item { right:64px; width:404px; background:var(--paper); border-radius:40px; display:flex; align-items:center; gap:18px; padding:0 28px; }
+#c4 .item img { width:140px; height:150px; object-fit:contain; flex:none; }
+#c4 h4 { font-size:36px; font-weight:900; } #c4 p { font-size:28px; color:var(--mute); margin-top:4px; font-weight:700; }
+#c4 .tree h4 { font-size:44px; margin-top:16px; } #c4 .tree p { font-size:30px; }
+
+/* 5 케이크 */
+#c5 { background:var(--ink); color:var(--paper); }
+#c5 .cake { left:50%; top:130px; width:380px; height:380px; transform:translateX(-50%); background:rgba(226,112,111,.16); }
+#c5 .cake img { width:70%; }
+#c5 h1 { top:540px; font-size:78px; line-height:1.2; }
+#c5 .sub { top:735px; font-size:36px; font-weight:500; color:#d9d2c9; line-height:1.55; }
+.stages { left:64px; right:64px; top:900px; display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+.stages div { background:rgba(249,248,245,.07); border-radius:30px; height:260px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:34px !important; gap:10px; padding:0 10px; text-align:center; }
+.stages img { width:76px; }
+.stages b { font-family:"MabinogiClassic"; font-weight:400; font-size:46px; }
+.stages span { font-size:28px; color:#d9d2c9; font-weight:900; line-height:1.3; }
+.stages .goal { background:var(--coral); } .stages .goal span { color:var(--paper); }
+#c5 .foot { bottom:64px; font-size:30px; font-weight:500; color:#bfb7ae; }
+
+/* 6 동지 */
+#c6 { background:var(--bean2); }
+#c6 .date { top:160px; font-size:150px; color:var(--bean); line-height:1; }
+#c6 .date small { font-size:44px; color:var(--ink); display:block; margin-bottom:20px; font-family:"Noto Sans KR"; font-weight:900; }
+#c6 .bowl { left:50%; top:420px; width:480px; height:480px; transform:translateX(-50%); background:var(--paper); }
+#c6 .bowl img { width:66%; }
+#c6 h1 { top:960px; font-size:72px; }
+#c6 .sub { top:1070px; font-size:38px; font-weight:500; color:var(--soft); line-height:1.5; }
+
+/* 7 마지막 */
+#c7 { background:var(--coral); color:var(--paper); }
+#c7 h1 { top:190px; font-size:92px; line-height:1.2; }
+#c7 .url { top:470px; left:50%; transform:translateX(-50%); background:var(--paper); color:var(--ink); font-family:"MabinogiClassic"; font-size:66px; padding:26px 56px; border-radius:99px; white-space:nowrap; }
+#c7 .pts { top:640px; display:flex; justify-content:center; gap:16px; }
+#c7 .pts span { font-size:32px; font-weight:900; padding:14px 28px; border-radius:99px; background:rgba(249,248,245,.2); }
+#c7 .floor { left:-120px; right:-120px; bottom:-420px; height:820px; border-radius:50%; background:var(--paper); }
+</style>
+</head>
+<body>
+
+<!-- 1 표지 -->
+<section class="card" id="c1">
+  <div class="snow"><i style="left:120px;top:150px"></i><i style="left:930px;top:120px"></i><i style="left:840px;top:330px;width:10px;height:10px"></i><i style="left:200px;top:380px;width:10px;height:10px"></i><i style="left:70px;top:560px"></i><i style="left:990px;top:560px;width:18px;height:18px"></i><i style="left:520px;top:110px;width:8px;height:8px"></i></div>
+  <div class="abs center" style="top:130px"><span class="badge" style="background:var(--coral);color:var(--paper)"><img src="img/svg_gift.svg">크리스마스 이벤트</span></div>
+  <div class="abs center date mb">12.18 — 12.31</div>
+  <h1 class="abs center mb">길모퉁이 PC방에도<br>크리스마스가 와요</h1>
+  <div class="abs floor"></div>
+  <img class="abs" src="img/xmas_tree.png" style="left:50%; bottom:110px; height:560px; transform:translateX(-50%)">
+  <img class="abs" src="img/rud_bunny.png" style="left:120px; bottom:110px; height:330px">
+  <img class="abs" src="img/snow_cat.png" style="right:120px; bottom:110px; height:330px">
+</section>
+
+<!-- 2 선물 -->
+<section class="card" id="c2">
+  <span class="brand">길모퉁이 PC방</span><span class="pg">12.18 – 12.31</span>
+  <div class="abs gift circle"><img src="img/svg_gift.svg"></div>
+  <h1 class="abs center mb">문 닫을 때마다<br>선물 하나</h1>
+  <p class="abs center sub">하루 영업을 마치면 상자가 와요. 순서대로 11개.</p>
+  <div class="abs path">
+    <div class="node first"><div class="circle"><b>1</b><img src="img/xmas_tree.png"></div><span>트리</span></div>
+    <div class="node"><div class="circle"><b>2</b><img src="img/p_cp_xmas_carrot_nose.png"></div><span>당근 코</span></div>
+    <div class="node"><div class="circle"><b>3</b><img src="img/p_cp_xmas_snowman_hat.png"></div><span>눈사람 모자</span></div>
+    <div class="node"><div class="circle"><b>4</b><img src="img/xmas_snowman.png"></div><span>눈사람 장식</span></div>
+    <div class="node"><div class="circle"><b>5</b><img src="img/p_cp_xmas_snowman_suit.png"></div><span>눈사람 옷</span></div>
+    <div class="node"><div class="circle"><b>6</b><img src="img/xmas_gift_pile.png"></div><span>선물 더미</span></div>
+    <div class="node"><div class="circle"><b>7</b><img src="img/p_cp_xmas_rudolph_nose.png"></div><span>빨간 코</span></div>
+    <div class="node"><div class="circle"><b>8</b><img src="img/p_cp_xmas_antler_band.png"></div><span>뿔 머리띠</span></div>
+    <div class="node"><div class="circle"><b>9</b><img src="img/xmas_wreath_stand.png"></div><span>리스 이젤</span></div>
+    <div class="node"><div class="circle"><b>10</b><img src="img/p_cp_xmas_rudolph_suit.png"></div><span>루돌프 옷</span></div>
+    <div class="node"><div class="circle"><b>11</b><img src="img/xmas_garland_arch.png"></div><span>전구 아치</span></div>
+    <div class="node end"><div class="circle"><img src="img/svg_check.svg"></div><span>다 모았다!</span></div>
+  </div>
+</section>
+
+<!-- 3 세트 -->
+<section class="card" id="c3">
+  <div class="abs center ttl">사장님 겨울옷, 어느 쪽?</div>
+  <div class="half r">
+    <h2 class="mb">루돌프</h2><span class="tag">뿔 머리띠 · 빨간 코 · 옷</span>
+    <img class="hero" src="img/rud_bunny.png">
+    <div class="chips"><div><div class="circle"><img src="img/p_cp_xmas_antler_band.png"></div><span>뿔 머리띠</span></div><div><div class="circle"><img src="img/p_cp_xmas_rudolph_nose.png"></div><span>빨간 코</span></div><div><div class="circle"><img src="img/p_cp_xmas_rudolph_suit.png"></div><span>루돌프 옷</span></div></div>
+  </div>
+  <div class="half s">
+    <h2 class="mb">눈사람</h2><span class="tag">모자 · 당근 코 · 옷</span>
+    <img class="hero" src="img/snow_cat.png">
+    <div class="chips"><div><div class="circle"><img src="img/p_cp_xmas_snowman_hat.png"></div><span>눈사람 모자</span></div><div><div class="circle"><img src="img/p_cp_xmas_carrot_nose.png"></div><span>당근 코</span></div><div><div class="circle"><img src="img/p_cp_xmas_snowman_suit.png"></div><span>눈사람 옷</span></div></div>
+  </div>
+  <div class="abs vs circle">VS</div>
+</section>
+
+<!-- 4 데코 -->
+<section class="card" id="c4">
+  <span class="brand">길모퉁이 PC방</span><span class="pg">12.18 – 12.31</span>
+  <h1 class="abs mb">가게에도<br>크리스마스</h1>
+  <div class="abs tree"><img src="img/xmas_tree.png"><h4>크리스마스 트리</h4><p>2×2칸 · 첫 선물</p></div>
+  <div class="abs item" style="top:430px;height:196px"><img src="img/xmas_garland_arch.png"><div><h4>전구 아치</h4><p>2×1칸</p></div></div>
+  <div class="abs item" style="top:648px;height:196px"><img src="img/xmas_snowman.png"><div><h4>눈사람 장식</h4><p>1칸</p></div></div>
+  <div class="abs item" style="top:866px;height:196px"><img src="img/xmas_gift_pile.png"><div><h4>선물 더미</h4><p>1칸</p></div></div>
+  <div class="abs item" style="top:1084px;height:196px"><img src="img/xmas_wreath_stand.png"><div><h4>리스 이젤</h4><p>1칸</p></div></div>
+</section>
+
+<!-- 5 케이크 -->
+<section class="card" id="c5">
+  <span class="brand">길모퉁이 PC방</span><span class="pg">12.18 – 12.31</span>
+  <div class="abs cake circle"><img src="img/svg_food_xmas_cake.svg"></div>
+  <h1 class="abs center mb">케이크는<br>다 같이 구워요</h1>
+  <p class="abs center sub">매점에서 크리스마스 케이크를 팔면<br>모든 가게의 판매량이 한곳에 모여요.</p>
+  <div class="abs stages">
+    <div><img src="img/svg_heart.svg"><b>25%</b><span>하트</span></div>
+    <div><img src="img/svg_heart.svg"><b>50%</b><span>하트</span></div>
+    <div><img src="img/svg_heart.svg"><b>75%</b><span>하트</span></div>
+    <div class="goal"><img src="img/svg_crown.svg"><b>100%</b><span>칭호<br>「산타의 일손」</span></div>
+  </div>
+  <p class="abs center foot">보상은 1월 7일까지 받아 갈 수 있어요</p>
+</section>
+
+<!-- 6 동지 -->
+<section class="card" id="c6">
+  <span class="brand">길모퉁이 PC방</span>
+  <div class="abs center date mb"><small>동지</small>12.21 — 23</div>
+  <div class="abs bowl circle"><img src="img/svg_food_dongji_patjuk.svg"></div>
+  <h1 class="abs center mb">사흘만, 팥죽 한 그릇</h1>
+  <p class="abs center sub">한 그릇 팔 때마다<br>그날은 PC 고장이 조금씩 줄어요.</p>
+</section>
+
+<!-- 7 마지막 -->
+<section class="card" id="c7">
+  <span class="brand">길모퉁이 PC방</span>
+  <h1 class="abs center mb">18일 전에<br>가게 열어 두세요</h1>
+  <div class="abs url">motoongpc.com</div>
+  <div class="abs center pts"><span>설치 없이</span><span>가입 없이</span><span>폰·PC 이어 하기</span></div>
+  <div class="abs floor"></div>
+  <img class="abs" src="img/rud_cat.png" style="left:200px; bottom:90px; height:380px">
+  <img class="abs" src="img/xmas_gift_pile.png" style="left:50%; bottom:100px; height:200px; transform:translateX(-50%)">
+  <img class="abs" src="img/snow_bear.png" style="right:200px; bottom:90px; height:380px">
+</section>
+
+</body>
+</html>
