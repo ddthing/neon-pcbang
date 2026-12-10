@@ -218,6 +218,8 @@ let localSaveFrozen = false;
 
 const fmtG = (n) => `${Math.round(n).toLocaleString("ko-KR")} G`;
 const signedG = (n) => `${n >= 0 ? "+" : "−"}${Math.abs(Math.round(n)).toLocaleString("ko-KR")} G`;
+/** 나가는 돈 표시: 언제나 − 를 붙인다 (12-10 사용자 「돈 소비하는건 무조건 -」). 0 은 부호 없이 */
+const spentG = (n) => (Math.round(n) ? `−${fmtG(Math.abs(n))}` : fmtG(0));
 function localDateStr(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -8239,14 +8241,14 @@ function initTycoonV2() {
         } else if (k === "wage" && sum.wageWaiverAmt > 0) {
           labelText += ` (급여 지원 −${fmtG(sum.wageWaiverAmt)})`;
         }
-        row.append(el("span", null, labelText), el("b", null, fmtG(v)));
+        row.append(el("span", null, labelText), el("b", null, cls === "is-exp" ? spentG(v) : fmtG(v)));
         const bar = el("i");
         bar.style.width = `${Math.round((v / maxItem) * 100)}%`;
         row.append(bar);
         col.append(row);
       }
       const total_ = el("div", "tv2-pl-sum");
-      total_.append(el("span", null, "합계"), el("span", null, fmtG(total)));
+      total_.append(el("span", null, "합계"), el("span", null, cls === "is-exp" ? spentG(total) : fmtG(total)));
       col.append(total_);
       return col;
     };
@@ -8330,7 +8332,9 @@ function initTycoonV2() {
     const calc = el("div", "tv2-calc");
     const calcRow = (sign, label, amount, cls = "") => {
       const row = el("div", `tv2-calc-row ${cls}`);
-      row.append(el("i", null, sign), el("span", null, label), el("b", null, fmtG(amount)));
+      // 부호는 금액 앞에 붙인다 (12-10 사용자 「돈 소비하는건 무조건 -」): 나간 돈 −78 G, 들어온 돈 +○ G. 왼쪽 칸엔 = 만
+      const shown = sign === "−" ? spentG(amount) : sign === "+" ? signedG(amount) : fmtG(amount);
+      row.append(el("i", null, sign === "=" ? "=" : ""), el("span", null, label), el("b", null, shown));
       calc.append(row);
     };
     if (sum.openingGold !== null) {
@@ -9507,7 +9511,8 @@ function initTycoonV2() {
     const left = Math.round(state.gold - c.total);
     showNotice("오늘 운영비 영수증", [], [
       { label: "취소" },
-      { label: `영업 시작 −${fmtG(c.total)}`, cls: "is-mint", onClick: beginBusinessDay },
+      // 버튼 글자는 짧게 고정 (금액은 바로 위 합계 줄에 있다. 후반 2,000 G 넘는 금액이 버튼 폭을 넘지 않게)
+      { label: "영업 시작", cls: "is-mint", onClick: beginBusinessDay },
     ]);
     // 종이 영수증 (Lucian UX/UI Prompt #200 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#200)
     // 톱니 밑단·점선·그림자는 #200 그대로, 글꼴·색은 STYLE_GUIDE. 창이 뜰 때 줄이 위에서부터 한 번 찍힌다 (흔들림 줄이기면 바로 다 보임)
@@ -9515,9 +9520,9 @@ function initTycoonV2() {
     const paper = mk("div", "tv2-paper tv2-open-receipt");
     let printed = 0;
     const put = (node) => { node.style.setProperty("--i", String(printed++)); paper.append(node); return node; };
-    const line = (label, amount, cls = "") => {
+    const line = (label, amount, cls = "", spent = true) => {
       const r = mk("div", `tv2-paper-line ${cls}`);
-      r.append(mk("span", null, label), mk("b", null, fmtG(amount)));
+      r.append(mk("span", null, label), mk("b", null, spent ? spentG(amount) : fmtG(amount)));
       return put(r);
     };
     put(mk("h3", "tv2-paper-shop", state.shopName));
@@ -9534,12 +9539,13 @@ function initTycoonV2() {
       const sg = (n) => `${n > 0 ? "+" : "−"}${fmtG(Math.abs(n))}`;
       put(mk("p", "tv2-paper-meta", `어제보다 ${sg(change.total)} · ${change.parts.map((x) => `${x.label.replace(/ \(.*\)$/, "")} ${sg(x.delta)}`).join(" · ")}`));
     }
-    line("지금 골드", state.gold, "is-sub");
-    line("내고 남는 골드", left, left < 0 ? "is-loss" : "");
+    line("지금 골드", state.gold, "is-sub", false);
+    line("내고 남는 골드", left, left < 0 ? "is-loss" : "", false);
     // 팝업 = 종이 한 장 (12-09 사용자 「네모 안에 영수증을 넣지 말고 종이만」): 창 상자·제목줄은 감추고 버튼도 종이 안에 둔다
     const actions = document.getElementById("tv2-notice-actions");
     const foot = put(mk("div", "tv2-paper-actions"));
     foot.append(...(actions?.children || []));
+    foot.lastElementChild?.setAttribute("aria-label", `영업 시작, 운영비 ${spentG(c.total)}`);
     document.getElementById("tv2-notice-body")?.replaceChildren(paper);
     document.getElementById("tv2-notice")?.classList.add("is-paper");
     foot.lastElementChild?.focus();

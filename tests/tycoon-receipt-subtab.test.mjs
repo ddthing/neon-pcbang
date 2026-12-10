@@ -89,3 +89,10 @@ test("설정 스위치: 켜면 소리 크기가 펼쳐지고, 시트를 다시 �
   assert.match(css, /\.tv2-set-row\.is-on \.tv2-set-fold \{ grid-template-rows: 1fr; \}/);
   assert.match(css, /html\.tv2-reduce-fx \.tv2-set-fold/);
 });
+
+test("나가는 돈은 언제나 − 를 붙인다 (12-10 사용자 「돈 소비하는건 무조건 -」)", () => {
+  assert.match(ui, /const spentG = \(n\) => \(Math\.round\(n\) \? `−\$\{fmtG\(Math\.abs\(n\)\)\}` : fmtG\(0\)\);/);
+  assert.match(ui, /const shown = sign === "−" \? spentG\(amount\)/);
+  assert.match(ui, /cls === "is-exp" \? spentG\(v\) : fmtG\(v\)/);
+  assert.match(ui, /mk\("b", null, spent \? spentG\(amount\) : fmtG\(amount\)\)/);
+});

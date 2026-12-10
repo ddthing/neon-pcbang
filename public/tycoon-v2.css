@@ -1805,9 +1805,10 @@ html.tv2-reduce-fx .tv2-receipt-fold, html.tv2-reduce-fx .tv2-receipt-toggle::af
 #tv2-notice.is-paper #tv2-notice-title { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; background: none; }
 #tv2-notice.is-paper #tv2-notice-actions { display: none; }
 #tv2-notice.is-paper .tv2-paper { width: min(300px, calc(100vw - 48px)); max-width: none; margin: 0; padding: 26px 24px 34px; }
-.tv2-paper-actions { display: grid; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed #a09b88; }
-.tv2-paper-actions .tv2-btn { width: 100%; min-height: 42px; }
-.tv2-paper-actions .tv2-btn:not(.is-mint) { order: 2; min-height: 34px; background: none; border: 0; box-shadow: none; color: #6a665b; font-size: 12.5px; }
+/* 취소 · 영업 시작을 한 줄에 같은 폭으로 (12-10 사용자 「영업시작과 취소도 한 라인에」). 글자는 한 줄 고정 */
+.tv2-paper-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed #a09b88; }
+.tv2-paper-actions .tv2-btn { width: 100%; min-height: 42px; padding-inline: 8px; white-space: nowrap; font-size: 13px; }
+.tv2-paper-actions .tv2-btn:not(.is-mint) { background: none; border: 1px solid #c9c3b3; box-shadow: none; color: #6a665b; }
 html.tv2-reduce-fx .tv2-paper > * { animation: none; }
 @media (prefers-reduced-motion: reduce) { .tv2-paper > * { animation: none; } }
 /* 오늘의 계산: 시작 잔고 + 번 돈 − 운영비 − 산 것 = 오늘 잔고 (세로 덧셈식) */
