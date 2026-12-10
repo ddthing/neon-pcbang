@@ -92,19 +92,8 @@ test("Round 2 Section 4: card-style guestbook snapshots, avatar cache, ranking c
   const ui = read("public/tycoon-v2.js");
   assert.match(ui, /function getCachedChibiDataUrl\(/);
   assert.match(ui, /CHIBI_URL_CACHE/);
-  assert.match(ui, /이 모습으로 방명록에 남아요/);
-  assert.match(ui, /snapshot:\s*\{\s*ownerName:/);
-
-  // Every seeded neighbor shop title resolves cleanly to a real TITLES definition
-  const nbSrc = ui.slice(ui.indexOf("const NEIGHBOR_SHOPS ="), ui.indexOf("function createFallbackRenderer("));
-  const titleIds = new Set(TITLES.map((t) => t.id));
-  const seedMatches = [...nbSrc.matchAll(/title:\s*"([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(seedMatches.length >= 4);
-  for (const t of seedMatches) assert.ok(titleIds.has(t), `valid seeded title: ${t}`);
-
-  const css = read("public/tycoon-v2.css");
-  assert.match(css, /\.tv2-gb-card/);
-  assert.match(css, /@media \(max-width:\s*560px\)[\s\S]{0,180}\.tv2-gb-avatar img\s*\{\s*object-fit:\s*cover;\s*object-position:\s*top center/);
+  // 놀러가기·방명록 화면과 가상 이웃 가게는 없앴다 (12-10). 옛 저장의 방문 기록은 읽을 수만 있으면 된다
+  assert.doesNotMatch(ui, /NEIGHBOR_SHOPS|이 모습으로 방명록에 남아요/);
 
   // Save size stays safely below SAVE_SOFT_LIMIT with full guestbook snapshots, replies, and likes
   const s = createCleanState();

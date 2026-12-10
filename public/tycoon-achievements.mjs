@@ -390,8 +390,7 @@ export const ACHIEVEMENTS = [
   { id: "C-11", cat: "challenge", title: "24시 무정전", desc: "전 구역 최고사양(PC Lv.3) 풀세팅으로 고장·컴플레인 없이 하루 완주", goal: 1,
     dayCheck: (s, d) => ZONES.every((z) => s.unlockedZones.includes(z.id) && (s.zonePcTier?.[z.id] || 1) >= 3) && d.lostBy.repair === 0 && (d.noiseComplaints || 0) === 0,
     reward: { type: "perk", also: { type: "title", id: "24시 무정전" } } },
-  { id: "C-12", cat: "challenge", title: "골목 단골손님", desc: "경영 탭 「동네 PC방 놀러가기」에서 10곳에 방명록 남기기", goal: 10,
-    progress: (s) => s.meta.stats.alleyVisits || 0, reward: { type: "perk", also: { type: "title", id: "골목 단골손님" } } },
+  // C-12 「골목 단골손님」(동네 PC방 놀러가기)은 기능과 함께 없앴다 (12-10). 이미 받은 칭호·기록은 그대로 둔다
   // v4: 경쟁 PC방 (첫 승리의 특성 포인트는 폐업 소식과 함께 바로 지급된다)
   { id: "C-13", cat: "challenge", title: "골목의 승자", desc: "길 건너 경쟁 PC방을 폐업시키기", goal: 1,
     progress: (s) => s.meta.stats.rivalsBeaten || 0, reward: { type: "title", id: "골목의 승자" } },
@@ -603,6 +602,7 @@ export const SHOP_RANKS = [
 // 칭호 목록·도감은 이 문구를 똑같이 보여 준다. 조건은 판정하는 곳(업적·가게 등급·사다리·시나리오·도감)에서 그대로 끌어온다.
 const GRANTED_TITLE_COND = {
   "초보 사장님": "처음 가게를 연 사장님 모두에게 지급",
+  "골목 단골손님": "예전 「동네 PC방 놀러가기」로 받은 칭호 (지금은 얻을 수 없음)",
   "얼리 테스터": "베타 기간에 플레이한 사장님에게 지급 (정식 공개 후에는 얻을 수 없음)",
   "럭키 박스 오너": "광고 보상 「깜짝 코스메틱 상자」로 액세서리를 다 모은 뒤 한 번 더 열기",
 };

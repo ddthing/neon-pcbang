@@ -221,8 +221,8 @@ test("situational achievements C-06, C-09, C-10, C-11, C-12 trigger under expect
   assert.equal(Boolean(dState.meta.achv.done["C-06"]), true);
   assert.equal(Boolean(dState.meta.achv.done["C-11"]), true);
 
-  // C-12: 골목 단골손님 (동네 PC방 10곳 방문 및 방명록 작성)
+  // C-12 골목 단골손님은 놀러가기와 함께 없앴다 (12-10)
   dState.meta.stats.alleyVisits = 10;
   evaluateAchievements(dState);
-  assert.equal(Boolean(dState.meta.achv.done["C-12"]), true);
+  assert.equal(dState.meta.achv.done["C-12"], undefined);
 });

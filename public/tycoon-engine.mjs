@@ -1771,15 +1771,6 @@ export function buyBackupLine(state) {
   return { ok: true, cost };
 }
 
-/** 이웃 PC방 간식 구매 (방명록 연동) */
-export function buyNeighborSnack(state, cost = 20) {
-  if (state.gold < cost) return { ok: false, reason: "gold" };
-  state.gold -= cost;
-  state.hearts += 2;
-  recordOutsideCash(state, "이웃 매장 간식", -cost);
-  return { ok: true, cost };
-}
-
 /** 서빙 알바 숙련도 팁 보너스 (가장 숙련된 고양이 서버 기준) */
 function serverTipBonus(state) {
   const keys = (state.staffRoster || []).filter((r) => r.type === "cat_server").map((r) => r.mgmtKey || r.type);

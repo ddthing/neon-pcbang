@@ -2,7 +2,7 @@
 import { migrateSave } from "./tycoon-save.mjs";
 
 /** 서버 state_json 한도. 넘으면 서버가 저장을 받지 않으므로 보내지 않는다 */
-export const CLOUD_STATE_LIMIT = 24_000;
+export const CLOUD_STATE_LIMIT = 80_000; // lib/cafe-tycoon.mjs STATE_JSON_LIMIT 과 같아야 한다
 export const LINK_CODE_LENGTH = 6;
 
 /**

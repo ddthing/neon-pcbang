@@ -75,7 +75,7 @@ test("하단 5탭(가게·매점·직원·꾸미기·게시판)과 묶음 칩, �
   assert.ok(!dock.includes("tv2-view-btn"));
   assert.match(html, /tv2-ctrl-row[\s\S]*id="tv2-view-btn"/);
   assert.match(ui, /function renderSubtabs\(body\)/);
-  assert.match(ui, /if \(activeTab === "board"\) body\.replaceChildren\(vTitle, vWrap, rTitle, rBox\)/);
+  assert.match(ui, /if \(activeTab === "board"\) body\.replaceChildren\(rTitle, rBox\)/);
 });
 
 test("달력 명명 이벤트: 계절별 이름, 7일 달력, 시작일 표시", async () => {

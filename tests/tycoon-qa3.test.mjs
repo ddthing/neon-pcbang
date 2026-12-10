@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   createCleanState, startBusinessDay, stepSimulation, maxGuests,
   placeFurniture, removeFurniture, upgradeZonePcs, hireOrUpgradeStaff,
-  buyBackupLine, buyNeighborSnack, COOK_QUALITY, STAFF_TYPES, TOWN_CHARACTERS,
+  buyBackupLine, COOK_QUALITY, STAFF_TYPES, TOWN_CHARACTERS,
   resolveCounterCheckout, getCookingSpec,
 } from "../public/tycoon-engine.mjs";
 import { computeFixedCosts, previewBooks, takeLoan } from "../public/tycoon-economy.mjs";
@@ -43,12 +43,10 @@ test("QA3 P0-2: non-operating cash flows itemize cleanly into outsideItems and m
   assert.ok(upgradeZonePcs(s, "starter").ok);
   assert.ok(hireOrUpgradeStaff(s, "bear_cleaner").ok);
   assert.ok(buyBackupLine(s).ok);
-  assert.ok(buyNeighborSnack(s, 20).ok);
   const books = previewBooks(s);
   const itemSum = books.outsideItems.reduce((a, x) => a + x.amt, 0);
   assert.equal(itemSum, books.outsideLedger, "itemized outside cash sum matches outsideLedger exactly");
   assert.ok(books.outsideItems.some((x) => x.label === "백업 회선"));
-  assert.ok(books.outsideItems.some((x) => x.label === "이웃 매장 간식"));
   assert.ok(!books.outsideItems.some((x) => x.label === "기타 현금 변동"), "no unexplained fallback bucket");
 
   s.gold = -100;
@@ -104,7 +102,7 @@ test("QA3 P0-6 & A1: ledger focuses next button, handles Enter/Escape, and closi
   assert.match(ui, /e\.key === "Escape"[\s\S]{0,80}dismissLedger\(\)/);
   assert.match(ui, /e\.key === "Enter"[\s\S]{0,120}tv2-ledger-next/);
   assert.doesNotMatch(ui, /isOverlayOpen\s*=\s*\(\)\s*=>\s*Boolean\([^)]*dayPhase === "closing"/, "closing phase no longer locks canvas pointer");
-  assert.match(ui, /buyNeighborSnack\(state/);
+  assert.doesNotMatch(ui, /buyNeighborSnack|NEIGHBOR_SHOPS|놀러가기"/, "놀러가기는 없앴다 (12-10)");
   assert.match(ui, /buyBackupLine\(state\)/);
 });
 

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  createCleanState, spawnCustomerAt, stepSimulation, computeDaySummary, buyNeighborSnack, ZONES,
+  createCleanState, spawnCustomerAt, stepSimulation, computeDaySummary, buyBackupLine, ZONES,
 } from "../public/tycoon-engine.mjs";
 import { ownerNameBesideTitle } from "../public/tycoon-achievements.mjs";
 import { BALANCE } from "../public/tycoon-balance.mjs";
@@ -21,7 +21,7 @@ test("QA5-1: 기본 이름 + 칭호가 「초보 사장님 사장님」으로 �
   const renderer = read("public/tycoon-renderer.js");
   assert.match(renderer, /ownerNameBesideTitle\(state\.ownerName, state\.equippedTitle\)/);
   const ui = read("public/tycoon-v2.js");
-  assert.ok((ui.match(/ownerNameBesideTitle\(/g) || []).length >= 3, "프로필·방명록·랭킹에서 같은 규칙을 쓴다");
+  assert.ok((ui.match(/ownerNameBesideTitle\(/g) || []).length >= 2, "프로필·랭킹에서 같은 규칙을 쓴다");
 });
 
 test("QA5-1: 랭킹은 서버 isMine 으로 내 가게를 구분하고 store_id 를 노출하지 않으며 「내 가게」 배지를 단다", () => {
@@ -55,7 +55,7 @@ test("QA5-2: 장부 변동 내역 합계가 실제 보유 골드와 일치하고
   assert.equal(s.ledger.lostBy.repair, 1);
   assert.ok(s.ledger.repairRefundGold > 0, "환불한 요금이 금액으로 기록된다");
   // 영업 외 현금 변동이 섞여도 합계가 맞아야 한다
-  buyNeighborSnack(s, 20);
+  buyBackupLine(s);
   s.gold += 7; // 기록 안 된 변동 → 「기타 현금 변동」으로 잡힌다
   const sum = computeDaySummary(s);
   assert.equal(sum.repairRefundGold, s.ledger.repairRefundGold);
@@ -80,7 +80,6 @@ test("QA5 중: 패치노트·이웃 간식·매점 가격·이벤트 시한·정
   const ui = read("public/tycoon-v2.js");
   const css = read("public/tycoon-v2.css");
   assert.match(ui, /openPatchNotesModal\(\{ force: true, returnTo: "settings" \}\)/);
-  assert.match(ui, /사먹기 · \$\{NB_SNACK_COST\}G/);
   assert.doesNotMatch(ui, /note: "자리 편하고 라면 최고예요!"/, "간식 구매가 방명록을 대신 쓰지 않는다");
   assert.match(ui, /<b class="tv2-mbar-price">\$\{price\}G/);
   assert.match(ui, /function holdEventDeadlineWhileInteracting\(\)/);

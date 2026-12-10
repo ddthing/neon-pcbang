@@ -41,8 +41,6 @@ test("하: 배경 음악·속도·레벨업·답글·매니저·잠긴 미리보
   assert.match(ui, /state\.speed = Math\.max\(1, userSpeed\)/);
   assert.match(ui, /function showLevelUp\(lv\)/);
   assert.match(read("public/tycoon-engine.mjs"), /levelUp: state\.level/);
-  assert.match(ui, /답글 내용을 먼저 적어 주세요/);
-  assert.match(ui, /GUESTBOOK_DEFAULT_NOTE/);
   assert.match(ui, /data-staff="dog_manager"/);
   assert.match(ui, /"tv2-dr-preview-tag", "미리보기"/);
   assert.ok((ui.match(/goldShort\(/g) || []).length >= 15, "골드 부족 사유를 주요 구매 버튼에 붙인다");

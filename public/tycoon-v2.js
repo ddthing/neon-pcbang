@@ -18,7 +18,7 @@ import {
   hasAutoCheckout, buyAutoKiosk, resolveCounterCheckout,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue, restoreBlackout,
   expandZoneSeats, seatExpansionInfo, activeZoneSeats, zoneSeatSlots, getSeatDef,
-  buyBackupLine, buyNeighborSnack, equipTitle, calendarNow,
+  buyBackupLine, equipTitle, calendarNow,
   shopRankTier,
 } from "./tycoon-engine.mjs";
 import { furnitureRotation } from "./tycoon-pathfind.mjs";
@@ -202,8 +202,6 @@ const EARLY_PROOF_KEY = "gilmotungi-early-proof";
 const EARLY_FLAG_KEY = "gilmotungi-early-tester";
 const SFX_KEY = "gilmotungi-tycoon-v2-sfx";
 const BGM_KEY = "gilmotungi-tycoon-v2-bgm";
-/** 방명록을 비워 두고 남길 때 모든 가게에서 같은 기본 문구 */
-const GUESTBOOK_DEFAULT_NOTE = "포근한 동네 PC방 잘 놀다 가요!";
 const RESET_AT_KEY = "gilmotungi-tycoon-v2-reset-at";
 const SERVER_RESET_AT_KEY = "gilmotungi-tycoon-v2-server-reset-at";
 const SERVER_RESET_NOTICE_KEY = "gilmotungi-tycoon-v2-beta-reset-notice";
@@ -566,42 +564,6 @@ function thumbFraming(slot, accessoryIdx = -1) {
   return "full";
 }
 
-const NEIGHBOR_SHOPS = [
-  {
-    id: "nb-star", shop_name: "별빛골목 PC방", owner_name: "루나",
-    avatar: "10043101", title: "골목 단골손님", level: 4, rep: 4.8,
-    spec: "16석 커플·길드석 운영 중", snack: "김치 컵라면",
-    guestbook: [
-      { id: "nb-star-1", author: "하늘곰", avatar: "20019301", title: "라면 마스터", level: 5, stars: 5, note: "커플석 모니터 색감 좋고 라면 국물이 끝내줘요!", minsAgo: 42, likes: 3 },
-      { id: "nb-star-2", author: "모카", avatar: "02354100", title: "초보 사장님", level: 2, stars: 5, note: "조명 따뜻해서 밤샘하기 좋아요.", minsAgo: 310, likes: 1 },
-    ],
-  },
-  {
-    id: "nb-mint", shop_name: "민트초코 e스포츠", owner_name: "민트",
-    avatar: "80022700", title: "체인점 킬러", level: 6, rep: 4.9,
-    spec: "25석 풀옵션 파티 라운지", snack: "아샷추 라지",
-    guestbook: [
-      { id: "nb-mint-1", author: "보리냥", avatar: "1002f404", title: "길모퉁이 재벌", level: 8, stars: 5, note: "프레임 드롭 1도 없이 팀전 쾌적하게 했어요!", minsAgo: 18, likes: 5 },
-    ],
-  },
-  {
-    id: "nb-cozy", shop_name: "모퉁이 24시 본점", owner_name: "코코",
-    avatar: "30035103", title: "초보 사장님", level: 3, rep: 4.5,
-    spec: "1인 집중 부스 방음 특화", snack: "치즈볶이",
-    guestbook: [
-      { id: "nb-cozy-1", author: "쪼꼬미", avatar: "70001400", title: "심야의 제왕", level: 7, stars: 5, note: "1인실 방음 잘 돼서 혼자 게임하기 최고예요.", minsAgo: 125, likes: 2 },
-    ],
-  },
-  {
-    id: "nb-honey", shop_name: "꿀밤 라면카페", owner_name: "달곰",
-    avatar: "200b6301", title: "라면 마스터", level: 5, rep: 4.7,
-    spec: "매점 전 레시피 Lv.5 달성", snack: "바삭 붕어빵",
-    guestbook: [
-      { id: "nb-honey-1", author: "루나", avatar: "10043101", title: "골목 단골손님", level: 4, stars: 5, note: "붕어빵 굽는 냄새 때문에 매번 두 개씩 시켜요.", minsAgo: 780, likes: 4 },
-    ],
-  },
-];
-
 function createFallbackRenderer() {
   const noop = () => {};
   return {
@@ -655,7 +617,6 @@ function initTycoonV2() {
   let showNoise = false;
   let hideBadges = false;
   let reopenOnboardingAfterSheet = false;
-  let visitingShopId = null;
 
   hydrateIcons(rootEl || document);
   const forceWebglFail = typeof location !== "undefined" && /[?&]force_webgl_fail=1\b/.test(location.search || "");
@@ -3055,7 +3016,7 @@ function initTycoonV2() {
   }
 
   /** 하단 5탭 묶음: 한 탭 안의 화면은 시트 위 칩으로 오간다 */
-  const SUBTAB_LABEL = { build: "배치", stats: "경영", board: "이웃·랭킹", achv: "업적", staff: "알바", esports: "e스포츠 팀" };
+  const SUBTAB_LABEL = { build: "배치", stats: "경영", board: "랭킹", achv: "업적", staff: "알바", esports: "e스포츠 팀" };
   const tabGroupOf = (btn) => (btn?.dataset.group || "").split(" ").filter(Boolean);
   function sheetGroup(tabId) {
     const btn = [...document.querySelectorAll(".tv2-dock [data-group]")].find((t) => tabGroupOf(t).includes(tabId));
@@ -4591,7 +4552,7 @@ function initTycoonV2() {
     } else if (activeTab === "wardrobe") {
       renderDressroomTab(title, body);
     } else if (activeTab === "stats" || activeTab === "board") {
-      title.textContent = activeTab === "board" ? "게시판 · 이웃 · 명예의 전당" : "가게 경영";
+      title.textContent = activeTab === "board" ? "게시판 · 명예의 전당" : "가게 경영";
       const grid = document.createElement("div");
       grid.className = "tv2-ledger-grid";
       const unlockedSeatsCount = ZONES.filter((z) => state.unlockedZones.includes(z.id)).reduce((a, z) => a + activeZoneSeats(state, z).length, 0);
@@ -4815,374 +4776,8 @@ function initTycoonV2() {
         renderTrendChart(body);
         body.append(histTitle, histBox);
       }
-      // ── 1단계 비동기 소셜: 동네 PC방 놀러가기 ──
-      const vTitle = document.createElement("h3");
-      vTitle.className = "tv2-section-title";
-      vTitle.textContent = "동네 PC방 놀러가기 (방문 · 간식 구매 · 방명록)";
-      const neighborList = [];
-      const seenNames = new Set([state.shopName]);
-      for (const rk of cloudRankings) {
-        if (!rk?.shop_name || seenNames.has(rk.shop_name)) continue;
-        seenNames.add(rk.shop_name);
-        neighborList.push({
-          id: `rk-${rk.shop_name}`,
-          shop_name: rk.shop_name,
-          owner_name: rk.owner_name || "사장님",
-          avatar: rk.avatar || DEFAULT_AVATAR,
-          title: rk.equipped_title || "",
-          level: rk.level || 1,
-          rep: rk.reputation || 4.0,
-          spec: `누적 매출 ${Number(rk.total_earned || 0).toLocaleString("ko-KR")} G`, // total_earned 는 누적 (시즌 매출 아님)
-          snack: "김치 컵라면",
-          guestbook: [],
-        });
-      }
-      for (const nb of NEIGHBOR_SHOPS) {
-        if (!seenNames.has(nb.shop_name)) neighborList.push(nb);
-      }
-      const vWrap = document.createElement("div");
-      vWrap.className = "tv2-grid is-visit";
-      const visitRecords = state.meta?.visitedShops || (state.meta.visitedShops = {});
-      const socialState = visitRecords._social || (visitRecords._social = { likes: {}, replies: {} });
-      const relTimeText = (ts, minsAgo = null) => {
-        const diffMin = typeof minsAgo === "number" ? minsAgo : Math.max(0, Math.floor((Date.now() - Number(ts || Date.now())) / 60000));
-        if (diffMin < 1) return "방금 전";
-        if (diffMin < 60) return `${diffMin}분 전`;
-        if (diffMin < 1440) return `${Math.floor(diffMin / 60)}시간 전`;
-        return `${Math.floor(diffMin / 1440)}일 전`;
-      };
-      const buildGbCard = ({
-        entryId, author, avatar, catBoss = false, titleId = "", level = 1, stars = 5,
-        note = "", badgeText = "", timeText = "방금 전", baseLikes = 0,
-        liked = false, replies = [], onLike = null, onAddReply = null,
-      }) => {
-        const gbCard = document.createElement("div");
-        gbCard.className = "tv2-gb-card";
-        const avBox = document.createElement("div");
-        avBox.className = "tv2-gb-avatar";
-        const avImg = document.createElement("img");
-        avImg.src = getCachedChibiDataUrl(avatar, { role: "boss", catBoss, framing: "full", w: 96, h: 128 });
-        avImg.alt = `${author} 아바타`;
-        avBox.append(avImg);
-
-        const main = document.createElement("div");
-        main.className = "tv2-gb-main";
-        const top = document.createElement("div");
-        top.className = "tv2-gb-top";
-        top.append(mk("strong", null, author));
-        const td = titleId ? titleDef(titleId) : null;
-        if (td) {
-          const tTag = document.createElement("em");
-          tTag.className = `tv3-title-tag is-${td.tier || "normal"}`;
-          tTag.textContent = td.name;
-          top.append(tTag);
-        }
-        top.append(mk("span", "tv2-tag", `Lv.${level}`), mk("span", "tv2-gb-stars", `★ ${stars}`));
-
-        const bubble = document.createElement("div");
-        bubble.className = "tv2-gb-bubble";
-        bubble.append(mk("p", null, note));
-        if (badgeText) bubble.append(mk("span", "tv2-stat-chip", badgeText));
-
-        const foot = document.createElement("div");
-        foot.className = "tv2-gb-foot";
-        foot.append(mk("small", "tv2-gb-time", timeText));
-
-        const likeBtn = document.createElement("button");
-        likeBtn.type = "button";
-        likeBtn.className = "tv2-gb-act" + (liked ? " is-liked" : "");
-        likeBtn.setAttribute("aria-pressed", String(Boolean(liked)));
-        likeBtn.append(iconEl(liked ? "heart" : "heart_empty", 0.9), mk("span", null, String(baseLikes + (liked ? 1 : 0))));
-        if (onLike) likeBtn.addEventListener("click", onLike);
-
-        const replyBox = document.createElement("div");
-        replyBox.className = "tv2-gb-reply-wrap";
-        replyBox.hidden = true;
-        const replyBtn = document.createElement("button");
-        replyBtn.type = "button";
-        replyBtn.className = "tv2-gb-act";
-        replyBtn.setAttribute("aria-expanded", "false");
-        replyBtn.append(iconEl("chat", 0.9), mk("span", null, replies.length ? `답글 ${replies.length}` : "답글"));
-        replyBtn.addEventListener("click", () => {
-          replyBox.hidden = !replyBox.hidden;
-          replyBtn.setAttribute("aria-expanded", String(!replyBox.hidden));
-          if (!replyBox.hidden) replyBox.querySelector("input")?.focus();
-        });
-        foot.append(likeBtn, replyBtn);
-
-        main.append(top, bubble, foot);
-        if (replies.length) {
-          const rpList = document.createElement("div");
-          rpList.className = "tv2-gb-replies";
-          for (const rp of replies) {
-            const row = document.createElement("div");
-            row.className = "tv2-gb-reply-item";
-            row.append(mk("strong", null, rp.author || "사장님"), mk("span", null, rp.text), mk("small", null, relTimeText(rp.at)));
-            rpList.append(row);
-          }
-          main.append(rpList);
-        }
-        if (onAddReply) {
-          const rInput = document.createElement("input");
-          rInput.type = "text";
-          rInput.className = "tv2-input";
-          rInput.maxLength = 60;
-          rInput.placeholder = "답글 남기기...";
-          rInput.setAttribute("aria-label", `${author} 방명록 답글`);
-          const rSend = document.createElement("button");
-          rSend.type = "button";
-          rSend.className = "tv2-mini-btn";
-          rSend.textContent = "등록";
-          const submitReply = () => {
-            const txt = rInput.value.trim();
-            if (!txt) {
-              // 빈 답글은 조용히 무시하지 않고 알려 준다 (뮤즈 QA5 하)
-              rInput.placeholder = "답글 내용을 먼저 적어 주세요";
-              rInput.classList.add("is-invalid");
-              rInput.focus();
-              spawnToast("답글 내용을 먼저 적어 주세요", "chat");
-              return;
-            }
-            onAddReply(txt);
-          };
-          rSend.addEventListener("click", submitReply);
-          rInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitReply(); } });
-          replyBox.append(rInput, rSend);
-          main.append(replyBox);
-        }
-
-        gbCard.dataset.entryId = entryId;
-        gbCard.append(avBox, main);
-        return gbCard;
-      };
-
-      for (const nb of neighborList) {
-        const card = document.createElement("div");
-        card.className = "tv2-item-card tv2-visit-card";
-        const rec = visitRecords[nb.id];
-        const ownerHead = document.createElement("div");
-        ownerHead.className = "tv2-gb-shop-head";
-        const nbImg = document.createElement("img");
-        nbImg.className = "tv2-gb-shop-thumb";
-        nbImg.src = getCachedChibiDataUrl(nb.avatar || DEFAULT_AVATAR, { role: "boss", catBoss: false, framing: "bust", w: 64, h: 64 });
-        nbImg.alt = "";
-        const ownerText = document.createElement("div");
-        ownerText.className = "tv2-gb-shop-meta";
-        const titleRow = document.createElement("div");
-        titleRow.className = "tv2-item-head";
-        titleRow.append(mk("span", null, nb.shop_name), mk("span", null, `Lv.${nb.level} · ★ ${Number(nb.rep || 4.5).toFixed(1)}`));
-        const subRow = document.createElement("p");
-        const nbTd = nb.title ? titleDef(nb.title) : null;
-        if (nbTd) {
-          const nbTag = document.createElement("em");
-          nbTag.className = `tv3-title-tag is-${nbTd.tier || "normal"}`;
-          nbTag.textContent = nbTd.name;
-          subRow.append(nbTag, document.createTextNode(` ${nb.owner_name} 사장님 · ${nb.spec}`));
-        } else {
-          subRow.textContent = `${nb.owner_name} 사장님 · ${nb.spec}`;
-        }
-        ownerText.append(titleRow, subRow);
-        ownerHead.append(nbImg, ownerText);
-        card.append(ownerHead);
-
-        const gbList = document.createElement("div");
-        gbList.className = "tv2-gb-list";
-        if (rec && !rec.note && rec.bought) {
-          gbList.append(mk("p", "tv2-gb-bought-note", `${nb.snack} 사 먹었어요 · 방명록은 아직 안 남겼어요`));
-        } else if (rec) {
-          const snap = rec.snapshot || {
-            ownerName: state.ownerName || "사장님",
-            avatar: state.avatar || DEFAULT_AVATAR,
-            catBoss: bossSkin(state) === "cat",
-            title: state.equippedTitle || "",
-            level: state.level || 1,
-          };
-          gbList.append(buildGbCard({
-            entryId: `${nb.id}:me`,
-            author: snap.ownerName,
-            avatar: snap.avatar,
-            catBoss: Boolean(snap.catBoss),
-            titleId: snap.title || "",
-            level: snap.level || 1,
-            stars: rec.stars || 5,
-            note: rec.note || "",
-            badgeText: rec.bought ? `${nb.snack} 구매 완료` : "",
-            timeText: relTimeText(rec.at),
-            baseLikes: rec.likes || 0,
-            liked: Boolean(rec.liked),
-            replies: Array.isArray(rec.replies) ? rec.replies : [],
-            onLike: () => {
-              const keepScroll = body.scrollTop;
-              rec.liked = !rec.liked;
-              persistLocalSave(state); renderSheet();
-              body.scrollTop = keepScroll;
-            },
-            onAddReply: (txt) => {
-              const keepScroll = body.scrollTop;
-              rec.replies = [...(Array.isArray(rec.replies) ? rec.replies : []), { author: state.ownerName || "사장님", text: txt, at: Date.now() }].slice(-3);
-              persistLocalSave(state); renderSheet();
-              body.scrollTop = keepScroll;
-            },
-          }));
-        }
-        for (const seed of (nb.guestbook || [])) {
-          const sLiked = Boolean(socialState.likes?.[seed.id]);
-          const sReplies = Array.isArray(socialState.replies?.[seed.id]) ? socialState.replies[seed.id] : [];
-          gbList.append(buildGbCard({
-            entryId: seed.id,
-            author: seed.author,
-            avatar: seed.avatar,
-            catBoss: false,
-            titleId: seed.title || "",
-            level: seed.level || 1,
-            stars: seed.stars || 5,
-            note: seed.note,
-            timeText: relTimeText(null, seed.minsAgo),
-            baseLikes: seed.likes || 0,
-            liked: sLiked,
-            replies: sReplies,
-            onLike: () => {
-              const keepScroll = body.scrollTop;
-              if (!socialState.likes) socialState.likes = {};
-              socialState.likes[seed.id] = !sLiked;
-              persistLocalSave(state); renderSheet();
-              body.scrollTop = keepScroll;
-            },
-            onAddReply: (txt) => {
-              const keepScroll = body.scrollTop;
-              if (!socialState.replies) socialState.replies = {};
-              const keys = Object.keys(socialState.replies);
-              if (keys.length >= 20 && !socialState.replies[seed.id]) delete socialState.replies[keys[0]];
-              socialState.replies[seed.id] = [...sReplies, { author: state.ownerName || "사장님", text: txt, at: Date.now() }].slice(-3);
-              persistLocalSave(state); renderSheet();
-              body.scrollTop = keepScroll;
-            },
-          }));
-        }
-        if (gbList.childElementCount) card.append(gbList);
-
-        if (visitingShopId === nb.id) {
-          let chosenStars = rec?.stars || 5;
-          const previewBox = document.createElement("div");
-          previewBox.className = "tv2-gb-preview";
-          const pvAv = document.createElement("div");
-          pvAv.className = "tv2-gb-avatar";
-          const pvImg = document.createElement("img");
-          pvImg.src = getCachedChibiDataUrl(state.avatar, { role: "boss", catBoss: bossSkin(state) === "cat", framing: "full", w: 96, h: 128 });
-          pvImg.alt = "내 캐릭터 스냅샷 미리보기";
-          pvAv.append(pvImg);
-          const pvInfo = document.createElement("div");
-          pvInfo.className = "tv2-gb-preview-meta";
-          const pvTop = document.createElement("div");
-          pvTop.className = "tv2-gb-top";
-          const curMyTitle = state.equippedTitle ? titleDef(state.equippedTitle) : null;
-          if (curMyTitle) {
-            const pTag = document.createElement("em");
-            pTag.className = `tv3-title-tag is-${curMyTitle.tier || "normal"}`;
-            pTag.textContent = curMyTitle.name;
-            pvTop.append(pTag);
-          }
-          const pvName = ownerNameBesideTitle(state.ownerName, state.equippedTitle);
-          if (pvName) pvTop.append(mk("strong", null, pvName));
-          pvTop.append(mk("span", "tv2-tag", `Lv.${state.level}`));
-          pvInfo.append(pvTop, mk("small", null, "이 모습으로 방명록에 남아요"));
-          previewBox.append(pvAv, pvInfo);
-
-          const starRow = document.createElement("div");
-          starRow.className = "tv2-visit-row";
-          const starBox = document.createElement("div");
-          starBox.className = "tv2-visit-stars";
-          const starBtns = [1, 2, 3, 4, 5].map((st) => {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = "tv2-mini-btn";
-            b.textContent = `★${st}`;
-            b.setAttribute("aria-pressed", String(chosenStars === st));
-            b.addEventListener("click", () => {
-              chosenStars = st;
-              starBtns.forEach((x, idx) => x.setAttribute("aria-pressed", String(idx + 1 === chosenStars)));
-            });
-            return b;
-          });
-          starBox.append(...starBtns);
-          const snackBtn = document.createElement("button");
-          snackBtn.type = "button";
-          snackBtn.className = "tv2-btn";
-          const NB_SNACK_COST = 20;
-          snackBtn.textContent = state.gold < NB_SNACK_COST ? `${nb.snack} 사먹기 · ${NB_SNACK_COST}G (골드 부족)` : `${nb.snack} 사먹기 · ${NB_SNACK_COST}G`;
-          snackBtn.disabled = state.gold < NB_SNACK_COST;
-          snackBtn.addEventListener("click", () => {
-            if (!buyNeighborSnack(state, NB_SNACK_COST).ok) return;
-            // 구매만 기록한다. 방명록은 「방명록 · 별점 남기기」를 눌렀을 때만 쓴다.
-            const curRec = visitRecords[nb.id] || { note: "", likes: 0, liked: false, replies: [] };
-            visitRecords[nb.id] = { ...curRec, bought: true, boughtAt: Date.now() };
-            playChime("coin");
-            persistLocalSave(state); renderHud(); renderSheet();
-            spawnToast(`${nb.shop_name}에서 ${nb.snack} 구매 · −${NB_SNACK_COST}G`, "bowl");
-          });
-          starRow.append(starBox, snackBtn);
-          const noteInput = document.createElement("input");
-          noteInput.type = "text";
-          noteInput.className = "tv2-input";
-          noteInput.maxLength = 40;
-          noteInput.value = rec?.note || "";
-          noteInput.placeholder = `비워 두면 「${GUESTBOOK_DEFAULT_NOTE}」로 남겨요`;
-          const actRow = document.createElement("div");
-          actRow.className = "tv2-visit-row";
-          const submitBtn = document.createElement("button");
-          submitBtn.type = "button";
-          submitBtn.className = "tv2-btn is-mint";
-          submitBtn.textContent = "방명록 · 별점 남기기";
-          submitBtn.addEventListener("click", () => {
-            const firstVisit = !visitRecords[nb.id]?.note;
-            const cleanNote = noteInput.value.trim() || GUESTBOOK_DEFAULT_NOTE;
-            visitRecords[nb.id] = {
-              stars: chosenStars,
-              note: cleanNote,
-              bought: Boolean(visitRecords[nb.id]?.bought),
-              at: Date.now(),
-              likes: visitRecords[nb.id]?.likes || 0,
-              liked: Boolean(visitRecords[nb.id]?.liked),
-              replies: Array.isArray(visitRecords[nb.id]?.replies) ? visitRecords[nb.id].replies : [],
-              snapshot: {
-                ownerName: state.ownerName || "사장님",
-                avatar: state.avatar || DEFAULT_AVATAR,
-                catBoss: bossSkin(state) === "cat",
-                title: state.equippedTitle || "",
-                level: state.level || 1,
-              },
-            };
-            if (firstVisit) {
-              state.meta.stats.alleyVisits = (state.meta.stats.alleyVisits || 0) + 1;
-              state.hearts += 3;
-              evaluateAchievements(state);
-              flushEvents();
-            }
-            visitingShopId = null;
-            playChime("heart");
-            persistLocalSave(state); renderHud(); renderAchvBadge(); renderSheet();
-            spawnToast(`${nb.shop_name} 방명록을 남겼어요`, "star");
-          });
-          const cancelBtn = document.createElement("button");
-          cancelBtn.type = "button";
-          cancelBtn.className = "tv2-btn";
-          cancelBtn.textContent = "닫기";
-          cancelBtn.addEventListener("click", () => { visitingShopId = null; renderSheet(); });
-          actRow.append(submitBtn, cancelBtn);
-          card.append(previewBox, starRow, noteInput, actRow);
-        } else {
-          const visitBtn = document.createElement("button");
-          visitBtn.type = "button";
-          visitBtn.className = "tv2-btn is-mint";
-          visitBtn.textContent = rec ? "다시 놀러가기" : "놀러가기";
-          visitBtn.addEventListener("click", () => { visitingShopId = nb.id; renderSheet(); });
-          card.append(visitBtn);
-        }
-        vWrap.append(card);
-      }
-
-      // 게시판 탭은 이웃 방문·방명록·명예의 전당만, 경영 탭은 장부·추이·운영만 (하단 5탭 재편)
-      if (activeTab === "board") body.replaceChildren(vTitle, vWrap, rTitle, rBox);
+      // 게시판 탭은 명예의 전당(실제 사장님 순위)만, 경영 탭은 장부·추이·운영만. 놀러가기·가상 이웃 가게는 없앴다 (12-10 사용자 지시)
+      if (activeTab === "board") body.replaceChildren(rTitle, rBox);
       else {
         if (legacyBox) statSecs.grow.append(legacyBox);
         statSecs.ops.append(sTitle, sRow);
