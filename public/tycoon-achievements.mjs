@@ -32,7 +32,6 @@ export const TITLES = [
   { id: "럭키 박스 오너", name: "럭키 박스 오너", tier: "normal", desc: "행운의 코스메틱 상자에서 찾아낸 칭호" },
   { id: "단호한 사장님", name: "단호한 사장님", tier: "rare", desc: "진상 손님을 단호하게 퇴장시킨 강단" },
   { id: "라면 마스터", name: "라면 마스터", tier: "rare", desc: "피크타임 라면 5연속 30초 컷" },
-  { id: "골목 단골손님", name: "골목 단골손님", tier: "rare", desc: "동네 PC방 10곳에 발자국을 남김" },
   { id: "골목의 승자", name: "골목의 승자", tier: "rare", desc: "길 건너 경쟁점을 이겨낸 주인장" },
   { id: "수다왕", name: "수다왕", tier: "rare", desc: "주민과 깊은 우정을 나눈 이야기꾼" },
   { id: "무인 매장", name: "무인 매장", tier: "rare", desc: "손 하나 까딱 않고 흑자를 낸 자동화의 달인" },
@@ -195,6 +194,8 @@ export function ownerNameBesideTitle(ownerName, titleId) {
   return tName === name || tName.endsWith(` ${name}`) ? "" : name;
 }
 
+/** 기능과 함께 없앤 칭호. 옛 저장에 남아 있으면 ensureMeta 가 지운다 */
+export const RETIRED_TITLES = Object.freeze(["골목 단골손님"]);
 export const EARLY_TESTER_TITLE = "얼리 테스터";
 
 /**
@@ -266,6 +267,11 @@ export function ensureMeta(state) {
   if (state.meta.earlyTester !== true) {
     state.meta.unlocks.titles = state.meta.unlocks.titles.filter((t) => t !== EARLY_TESTER_TITLE);
     if (state.equippedTitle === EARLY_TESTER_TITLE) state.equippedTitle = "초보 사장님";
+  }
+  // 없앤 칭호(놀러가기 「골목 단골손님」, 12-10)는 받았던 저장에서도 뺀다 — 누구는 있고 누구는 없으면 안 된다
+  for (const gone of RETIRED_TITLES) {
+    if (state.meta.unlocks.titles.includes(gone)) state.meta.unlocks.titles = state.meta.unlocks.titles.filter((t) => t !== gone);
+    if (state.equippedTitle === gone) state.equippedTitle = "초보 사장님";
   }
   if (!Array.isArray(state.perksEquipped)) state.perksEquipped = [];
   return state.meta;
@@ -390,7 +396,7 @@ export const ACHIEVEMENTS = [
   { id: "C-11", cat: "challenge", title: "24시 무정전", desc: "전 구역 최고사양(PC Lv.3) 풀세팅으로 고장·컴플레인 없이 하루 완주", goal: 1,
     dayCheck: (s, d) => ZONES.every((z) => s.unlockedZones.includes(z.id) && (s.zonePcTier?.[z.id] || 1) >= 3) && d.lostBy.repair === 0 && (d.noiseComplaints || 0) === 0,
     reward: { type: "perk", also: { type: "title", id: "24시 무정전" } } },
-  // C-12 「골목 단골손님」(동네 PC방 놀러가기)은 기능과 함께 없앴다 (12-10). 이미 받은 칭호·기록은 그대로 둔다
+  // C-12 「골목 단골손님」(동네 PC방 놀러가기)은 기능과 함께 없앴다 (12-10). 칭호도 없앴고, 받았던 저장에서는 ensureMeta 가 뺀다
   // v4: 경쟁 PC방 (첫 승리의 특성 포인트는 폐업 소식과 함께 바로 지급된다)
   { id: "C-13", cat: "challenge", title: "골목의 승자", desc: "길 건너 경쟁 PC방을 폐업시키기", goal: 1,
     progress: (s) => s.meta.stats.rivalsBeaten || 0, reward: { type: "title", id: "골목의 승자" } },
@@ -602,7 +608,6 @@ export const SHOP_RANKS = [
 // 칭호 목록·도감은 이 문구를 똑같이 보여 준다. 조건은 판정하는 곳(업적·가게 등급·사다리·시나리오·도감)에서 그대로 끌어온다.
 const GRANTED_TITLE_COND = {
   "초보 사장님": "처음 가게를 연 사장님 모두에게 지급",
-  "골목 단골손님": "예전 「동네 PC방 놀러가기」로 받은 칭호 (지금은 얻을 수 없음)",
   "얼리 테스터": "베타 기간에 플레이한 사장님에게 지급 (정식 공개 후에는 얻을 수 없음)",
   "럭키 박스 오너": "광고 보상 「깜짝 코스메틱 상자」로 액세서리를 다 모은 뒤 한 번 더 열기",
 };

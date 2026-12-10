@@ -11,7 +11,7 @@ import {
   SEASONS, RECIPES, ZONES, createCleanState, resolveSeatAction, stepSimulation, spawnCustomerAt, getSeatDef, completeDay,
 } from "../public/tycoon-engine.mjs";
 import { chooseEvent, triggerCrisisEvent } from "../public/tycoon-events.mjs";
-import { evaluateAchievements } from "../public/tycoon-achievements.mjs";
+import { evaluateAchievements, ensureMeta, TITLES } from "../public/tycoon-achievements.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -225,4 +225,11 @@ test("situational achievements C-06, C-09, C-10, C-11, C-12 trigger under expect
   dState.meta.stats.alleyVisits = 10;
   evaluateAchievements(dState);
   assert.equal(dState.meta.achv.done["C-12"], undefined);
+  // 칭호도 없다: 예전에 받은 저장에서도 빠지고, 달고 있었으면 기본 칭호로 돌아간다
+  assert.ok(!TITLES.some((t) => t.id === "골목 단골손님"));
+  dState.meta.unlocks.titles.push("골목 단골손님");
+  dState.equippedTitle = "골목 단골손님";
+  ensureMeta(dState);
+  assert.ok(!dState.meta.unlocks.titles.includes("골목 단골손님"));
+  assert.equal(dState.equippedTitle, "초보 사장님");
 });
