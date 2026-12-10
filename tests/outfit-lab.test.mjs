@@ -51,3 +51,9 @@ test("게임 화면은 미리보기 통로를 쓰지 않고, 미리보기 페이
   assert.match(worker, /pathname\.startsWith\("\/outfit-lab"\) && !isOutfitLabHost/);
   assert.match(worker, /hostname\.startsWith\("neon-pcbang-staging\."\)/);
 });
+
+test("테스트 서버 미리보기는 초대 로그인 없이 열리되, API·world.js 는 그대로 막힌다", () => {
+  const worker = readFileSync(new URL("../worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /const access = labOpen \? null : await gate\(request, env\)/);
+  assert.match(worker, /isOutfitLabHost\(reqUrl\.hostname\)\s*&& \(reqUrl\.pathname\.startsWith\("\/outfit-lab"\) \|\| \(!reqUrl\.pathname\.startsWith\("\/api\/"\) && reqUrl\.pathname !== "\/world\.js"/);
+});

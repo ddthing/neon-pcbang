@@ -21,12 +21,17 @@ const worker = {
 
 async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
   {
-    const access = await gate(request, env);
+    const reqUrl = new URL(request.url);
+    // 의상 미리보기는 테스트 서버에선 초대 로그인 없이 연다(12-10 사용자: 테스트 서버 로그인이 없어 초대 페이지로 넘어감).
+    // 저장·API 없이 그 브라우저에서만 도는 도구라, 페이지와 그 페이지가 부르는 게임 코드 파일(js·css·글꼴)만 통과시킨다
+    const labOpen = isOutfitLabHost(reqUrl.hostname)
+      && (reqUrl.pathname.startsWith("/outfit-lab") || (!reqUrl.pathname.startsWith("/api/") && reqUrl.pathname !== "/world.js" && /\.(?:m?js|css|woff2?)$/i.test(reqUrl.pathname)));
+    const access = labOpen ? null : await gate(request, env);
     if (access) return applySecurityHeaders(access);
     // When Worker-first static asset routing is enabled, explicitly forward assets.
-    const pathname = new URL(request.url).pathname;
+    const pathname = reqUrl.pathname;
     // 의상 미리보기(붙여 넣은 제미나이 코드를 그 브라우저에서 돌려 보는 도구)는 테스트 서버·로컬에서만 연다
-    if (pathname.startsWith("/outfit-lab") && !isOutfitLabHost(new URL(request.url).hostname)) {
+    if (pathname.startsWith("/outfit-lab") && !isOutfitLabHost(reqUrl.hostname)) {
       return applySecurityHeaders(new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
     }
     if ((pathname === "/renewal-slice" || pathname === "/renewal-slice.html") && env.ASSETS) {
