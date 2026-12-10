@@ -77,3 +77,61 @@ test("한도를 넘는 저장은 여전히 멀쩡한 서버 저장을 덮어쓰�
   assert.equal(huge.status, 400);
   assert.equal(sanitizeStateJson("x".repeat(STATE_JSON_LIMIT + 1)), "{}");
 });
+
+// ── 저장 응답을 못 받은 뒤 (통신 끊김·저장 중 탭 닫기) ─────────────────────────────
+const { saveSig, isOwnSave } = await import("../public/tycoon-save-sig.mjs");
+async function rawSave(db, state, extra, now) {
+  const req = new Request("https://motoongpc.com/api/tycoon", { method: "POST", headers: { "CF-Connecting-IP": "10.0.0.9" }, body: JSON.stringify({
+    member: A, action: "save", seenResetAt: 9e15, shopName: "가게", ownerName: "사장님", avatar: "000000", level: 9, day: state.day, totalEarned: state.totalEarned,
+    stateJson: JSON.stringify(state), ...extra,
+  }) });
+  const res = await tycoonApi(req, db, now);
+  return { status: res.status, body: await res.json() };
+}
+
+test("지문: 같은 내용이면 같고, 한 글자만 달라도 다르다", () => {
+  assert.equal(saveSig('{"a":1}'), saveSig('{"a":1}'));
+  assert.notEqual(saveSig('{"a":1}'), saveSig('{"a":2}'));
+  assert.equal(saveSig(""), "");
+  assert.equal(isOwnSave('{"a":1}', [saveSig('{"a":1}')]), true);
+  assert.equal(isOwnSave('{"a":1}', []), false);
+  assert.equal(isOwnSave('{"a":1}', "x"), false);
+});
+
+test("응답을 못 받은 내 저장 뒤에도 다음 저장이 들어간다 (예전엔 「다른 기기」로 계속 거절)", async () => {
+  const db = makeDb();
+  const t = Date.UTC(2026, 11, 10, 3);
+  const s1 = { version: 3, day: 5, level: 9, totalEarned: 5000 };
+  const s2 = { version: 3, day: 6, level: 9, totalEarned: 6000 };
+  const s3 = { version: 3, day: 7, level: 9, totalEarned: 7000 };
+  const first = await rawSave(db, s1, { ownSigs: [saveSig(JSON.stringify(s1))] }, t);
+  const baseAt = first.body.saved.updatedAt;
+  // 두 번째 저장: 서버에는 들어갔지만 기기는 응답을 못 받아 baseAt 이 그대로다
+  await rawSave(db, s2, { baseAt, ownSigs: [saveSig(JSON.stringify(s2)), saveSig(JSON.stringify(s1))] }, t + 300_000);
+  const third = await rawSave(db, s3, { baseAt, ownSigs: [saveSig(JSON.stringify(s3)), saveSig(JSON.stringify(s2)), saveSig(JSON.stringify(s1))] }, t + 600_000);
+  assert.equal(third.status, 200, JSON.stringify(third.body));
+  assert.equal(third.body.saved.totalEarned, 7000);
+});
+
+test("정말 다른 기기가 저장했으면 여전히 거절한다", async () => {
+  const db = makeDb();
+  const t = Date.UTC(2026, 11, 10, 3);
+  const s1 = { version: 3, day: 5, level: 9, totalEarned: 5000 };
+  const other = { version: 3, day: 6, level: 9, totalEarned: 6400 };
+  const mine = { version: 3, day: 6, level: 9, totalEarned: 6000 };
+  const first = await rawSave(db, s1, { ownSigs: [saveSig(JSON.stringify(s1))] }, t);
+  const baseAt = first.body.saved.updatedAt;
+  await rawSave(db, other, { baseAt, ownSigs: [saveSig(JSON.stringify(other))] }, t + 300_000); // 다른 기기
+  const stale = await rawSave(db, mine, { baseAt, ownSigs: [saveSig(JSON.stringify(mine)), saveSig(JSON.stringify(s1))] }, t + 600_000);
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.error, "stale");
+  // 지문을 안 보내는 옛 화면도 예전처럼 거절
+  const legacy = await rawSave(db, mine, { baseAt }, t + 700_000);
+  assert.equal(legacy.status, 409);
+});
+
+test("기기: 보내기 직전에 지문을 적고, 새로 보이는 서버 저장이 내 것이면 조용히 맞춘다", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /payload\.ownSigs = noteOwnSig\(saveSig\(payload\.stateJson\)\);\s*const res = await fetch\("\.\/api\/tycoon"/);
+  assert.match(ui, /isOwnSave\(save\?\.state_json, readOwnSigs\(\)\)\) \{\s*cloudAt = save\.updated_at;/);
+});

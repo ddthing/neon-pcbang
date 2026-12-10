@@ -309,8 +309,11 @@ test("화면: 운영자가 되돌린 가게면 칩에서 「이 기기 걸로 �
   const src = read("public/tycoon-v2.js");
   assert.match(src, /if \(cloudRestored\) chip\.append\(text, load\);\s*else chip\.append\(text, load, keep\);/);
   assert.match(src, /markCloudNewer\(data\?\.restored === true\)/, "저장 거절(stale·restored)에서 되돌림 모드로");
-  assert.match(src, /decision === "newer"\) markCloudNewer\(restoredSince\(data\.restoredAt\)\)/, "불러오기 응답에서 되돌림 모드로");
-  assert.match(src, /markCloudNewer\(restoredSince\(r\.data\.restoredAt\)\)/, "탭 복귀 확인(peek)에서도");
+  assert.match(src, /decision === "newer"\) noteNewerCloudSave\(data\.save, data\.restoredAt\)/, "불러오기 응답에서 되돌림 모드로");
+  assert.match(src, /if \(restoredSince\(r\.data\.restoredAt\)\) \{ markCloudNewer\(true\); return; \}/, "탭 복귀 확인(peek)에서도");
+  // 되돌린 저장은 「내가 보낸 저장」 판정보다 먼저 본다 (지문이 같아도 조용히 넘기지 않는다)
+  assert.match(src, /if \(!restoredSince\(restoredAt\) && isOwnSave\(/);
+  assert.match(src, /markCloudNewer\(restoredSince\(restoredAt\)\);\s*\}/);
 });
 
 test("마이그레이션 0025: 저장 테이블에 restored_at 플래그 열 (기본 0), 런타임 보정과 같다", async () => {

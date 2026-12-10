@@ -45,7 +45,7 @@ try {
         "knit-unravel.js", "knit-unravel-engine.mjs", "tycoon-wardrobe.mjs", "pvp-ai.mjs", "pvp.js",
         "omok-rules.mjs", "merge.js", "merge-board.js", "sudoku-board.js", "tetris.js", "tycoons.js", "acidrain.js", "game.js",
         "tycoon-engine.mjs", "tycoon-renderer.js", "vendor/three/three.min.js", "tycoon-v2.js", "tycoon-v2.css",
-        "tycoon-balance.mjs", "tycoon-economy.mjs", "tycoon-achievements.mjs", "tycoon-quests.mjs", "tycoon-save.mjs",
+        "tycoon-balance.mjs", "tycoon-economy.mjs", "tycoon-achievements.mjs", "tycoon-quests.mjs", "tycoon-save.mjs", "tycoon-save-sig.mjs",
         "tycoon-noise.mjs", "tycoon-pricing.mjs", "tycoon-staffmgmt.mjs", "tycoon-snackbar.mjs", "tycoon-events.mjs", "tycoon-menu.mjs", "tycoon-weekly.mjs",
         "tycoon-ko.mjs", "tycoon-pathfind.mjs", "tycoon-floors.mjs", "tycoon-interior.mjs", "tycoon-market.mjs", "tycoon-rival.mjs", "tycoon-rival-art.mjs", "tycoon-occasions.mjs", "tycoon-collection.mjs", "tycoon-collection-data.mjs", "tycoon-chatter.mjs", "tycoon-search.mjs", "tycoon-furniture-models.mjs", "tycoon-character-models.mjs", "tycoon-scenarios.mjs", "tycoon-stories.mjs", "tycoon-newyear.mjs", "tycoon-kdays.mjs", "tycoon-coop.mjs", "tycoon-xmas.mjs", "tycoon-lab.mjs", "tycoon-tax.mjs", "tycoon-guide.mjs", "tycoon-cloud.mjs", "tycoon-ads.mjs", "tycoon-rank-art.mjs", "tycoon-cosmetic-parts.mjs", "tycoon-fabric.mjs", "tycoon-cosmetic-shop.mjs", "tycoon-shop-rename.mjs", "tycoon-scaling.mjs", "tycoon-feedback.mjs", "tycoon-rank-floor.mjs", "tycoon-esports.mjs", "tycoon-names.mjs", "tycoon-audio.mjs", "tycoon-synth.mjs",
         "ui-icons.mjs", "pixel-icons.mjs",

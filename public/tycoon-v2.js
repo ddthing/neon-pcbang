@@ -89,6 +89,7 @@ import { KDAYS, SEOL, BOREUM, NATIONAL, FINALS, finalsWatching, crackDue, syncKd
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent, releaseNotice } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
+import { saveSig, isOwnSave } from "./tycoon-save-sig.mjs";
 import {
   CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, shouldResetLocalForServer, effectiveResetAt,
   cleanLinkCode, formatLinkCode, formatRemain, linkErrorText,
@@ -209,6 +210,7 @@ const VERSION_SEEN_KEY = "gilmotungi-tycoon-v2-ver";
 const NOTES_SEEN_KEY = "gilmotungi-tycoon-v2-notes-seen";
 // 이 기기가 마지막으로 확인한 서버 저장 시각(서버 시계). 다른 기기가 더 진행했는지 가리는 기준
 const CLOUD_AT_KEY = "gilmotungi-tycoon-v2-cloud-at";
+const OWN_SIGS_KEY = "gilmotungi-tycoon-v2-own-sigs"; // 이 기기가 서버로 보낸 최근 저장 지문 (응답을 못 받은 저장을 알아보는 용도)
 // 다른 기기의 가게를 불러오기 직전, 이 기기에 있던 가게의 1회 백업
 const PRELINK_KEY = "gilmotungi-tycoon-v2-save.prelink";
 // 다른 가게로 바꾸고 새로고침하는 사이에 옛 가게가 다시 저장되지 않게 막는다
@@ -225,7 +227,7 @@ const canSwapPerks = (s) => s.dayPhase === "prep" || s.minutes < 10 * 60;
 function clearAllPlayRecords() {
   try {
     const keys = [
-      SAVE_KEY, BACKUP_KEY, CLEAN_FLAG, MEMBER_KEY, CLOUD_AT_KEY, PRELINK_KEY, RESET_AT_KEY,
+      SAVE_KEY, BACKUP_KEY, CLEAN_FLAG, MEMBER_KEY, CLOUD_AT_KEY, OWN_SIGS_KEY, PRELINK_KEY, RESET_AT_KEY,
       "neon-cafe-tycoon-v1", "neon-cafe-avatar-v2", "neon-cafe-nickname",
       "neon-cafe-onboarded-v2", "corner-cafe-member", "neon-cafe-mute",
       "neon-cafe-mute-all", "neon-cafe-focus", "corner-cafe-best",
@@ -315,6 +317,22 @@ function readCloudAt() {
   } catch {
     return null;
   }
+}
+
+function readOwnSigs() {
+  try {
+    const list = JSON.parse(localStorage.getItem(OWN_SIGS_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((x) => typeof x === "string").slice(0, 4) : [];
+  } catch {
+    return [];
+  }
+}
+/** 보내기 직전에 적는다 — 응답을 못 받아도 남아 있어야 한다 */
+function noteOwnSig(sig) {
+  if (!sig) return readOwnSigs();
+  const list = [sig, ...readOwnSigs().filter((x) => x !== sig)].slice(0, 4);
+  try { localStorage.setItem(OWN_SIGS_KEY, JSON.stringify(list)); } catch {}
+  return list;
 }
 
 function writeCloudAt(n) {
@@ -1739,7 +1757,26 @@ function initTycoonV2() {
     const r = await tycoonPost({ action: "peek" });
     if (!r.ok || localSaveFrozen) return;
     if (syncServerResetAt(r.data.resetAt)) return;
-    if (Number.isFinite(cloudAt) && Number.isFinite(r.data.updatedAt) && r.data.updatedAt > cloudAt) markCloudNewer(restoredSince(r.data.restoredAt));
+    if (Number.isFinite(cloudAt) && Number.isFinite(r.data.updatedAt) && r.data.updatedAt > cloudAt) {
+      if (restoredSince(r.data.restoredAt)) { markCloudNewer(true); return; }
+      // 서버 저장이 내가 보낸 것(응답만 못 받음)인지 내용을 받아 확인한다
+      const full = await tycoonPost({ action: "load" });
+      if (!full.ok || localSaveFrozen) return;
+      if (full.data.save) noteNewerCloudSave(full.data.save, full.data.restoredAt);
+    }
+  }
+
+  /**
+   * 서버 저장이 이 기기가 아는 것보다 새로울 때: 이 기기가 보낸 저장이면(응답만 못 받은 경우) 조용히 맞추고,
+   * 아니면 「다른 기기에서 더 진행했어요」를 띄운다. 운영자가 되돌린 저장은 늘 알린다.
+   */
+  function noteNewerCloudSave(save, restoredAt) {
+    if (!restoredSince(restoredAt) && isOwnSave(save?.state_json, readOwnSigs())) {
+      cloudAt = save.updated_at;
+      writeCloudAt(cloudAt);
+      return;
+    }
+    markCloudNewer(restoredSince(restoredAt));
   }
 
   let oversizeWarned = false;
@@ -1779,6 +1816,7 @@ function initTycoonV2() {
         }
         return false;
       }
+      if (action === "save") payload.ownSigs = noteOwnSig(saveSig(payload.stateJson));
       const res = await fetch("./api/tycoon", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -10388,7 +10426,7 @@ function initTycoonV2() {
       });
       if (decision === "adopt") adoptCloudSave(data.save);
       else if (decision === "mark") { cloudAt = data.save.updated_at; writeCloudAt(cloudAt); }
-      else if (decision === "newer") markCloudNewer(restoredSince(data.restoredAt));
+      else if (decision === "newer") noteNewerCloudSave(data.save, data.restoredAt);
       takeSeason(data.season); // 저장을 받아 온 뒤에 시즌 칭호를 얹는다
       takeCoop(data.coop); // 공동 목표 구간 보상도 저장을 받아 온 뒤에
     });

@@ -293,7 +293,7 @@ test("UI wiring: settings section, onboarding entry, overwrite confirm, frozen s
   assert.match(ui, /action: "link-create"/);
   assert.match(ui, /action: "link-use", code, dropOld/);
   assert.match(ui, /사라지고 코드의 가게로 바뀌어요/, "overwrite is confirmed before the code is spent");
-  assert.match(ui, /CLOUD_AT_KEY, PRELINK_KEY/, "full reset clears the link bookkeeping too");
+  assert.match(ui, /CLOUD_AT_KEY, OWN_SIGS_KEY, PRELINK_KEY/, "full reset clears the link bookkeeping too");
   assert.match(ui, /if \(TEST_SERVER_NO_SAVE \|\| localSaveFrozen\) return;/, "the old shop cannot be re-saved during the reload");
   assert.match(ui, /localStorage\.setItem\(PRELINK_KEY, prev\)/, "the replaced shop is backed up once");
   assert.match(ui, /visibilitychange[\s\S]{0,120}peekCloud/);
