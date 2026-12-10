@@ -59,7 +59,7 @@ import {
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
-  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts,
+  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts, openingCostChange, OPENING_COST_KEYS,
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
@@ -8336,7 +8336,11 @@ function initTycoonV2() {
     if (sum.openingGold !== null) {
       calcRow("", sum.day <= 1 ? "시작 잔고" : "어제 잔고", sum.openingGold);
       calcRow("+", "번 돈", sum.incTotal);
-      calcRow("−", "운영비", sum.expTotal);
+      // 운영비는 영업 시작 때 이미 낸 돈이라고 적는다 (12-10 뮤즈 리포트: 다음 날 영수증과 겹쳐 두 번 내는 것처럼 보임).
+      // 매점 원가·이벤트 비용은 영업 중에 나간 돈이라 따로 한 줄. 두 줄의 합은 예전 「운영비」(expTotal)와 같다
+      const openPart = OPENING_COST_KEYS.reduce((a, k) => a + (sum.exp?.[k] || 0), 0);
+      calcRow("−", "영업 시작 때 낸 운영비", openPart);
+      if (sum.expTotal - openPart) calcRow("−", "매점 원가·이벤트 비용", sum.expTotal - openPart);
       if (sum.outsideSpent > 0) calcRow("−", "산 것", sum.outsideSpent);
       if (sum.outsideGot > 0) calcRow("+", "그 밖에 받은 돈", sum.outsideGot);
     } else {
@@ -9524,6 +9528,12 @@ function initTycoonV2() {
     if (c.wage > 0) line(EXPENSE_LABELS.wage, c.wage);
     if (c.loan > 0) line(EXPENSE_LABELS.loan, c.loan);
     line("합계", c.total, "is-total");
+    // 어제와 달라진 항목 한 줄 (시설을 늘린 날 유지비·전기세가 오른 이유가 보이게)
+    const change = openingCostChange(state, c);
+    if (change) {
+      const sg = (n) => `${n > 0 ? "+" : "−"}${fmtG(Math.abs(n))}`;
+      put(mk("p", "tv2-paper-meta", `어제보다 ${sg(change.total)} · ${change.parts.map((x) => `${x.label.replace(/ \(.*\)$/, "")} ${sg(x.delta)}`).join(" · ")}`));
+    }
     line("지금 골드", state.gold, "is-sub");
     line("내고 남는 골드", left, left < 0 ? "is-loss" : "");
     // 팝업 = 종이 한 장 (12-09 사용자 「네모 안에 영수증을 넣지 말고 종이만」): 창 상자·제목줄은 감추고 버튼도 종이 안에 둔다

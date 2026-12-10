@@ -19,7 +19,8 @@ test("정산 영수증: 계산 5줄만 보이다가 눌러야 항목이 펼쳐�
   assert.match(ui, /uxui-prompt\/#200/);
   // 합계는 위 「오늘의 계산」 줄(번 돈·운영비)이 맡는다
   assert.match(ui, /calcRow\("\+", "번 돈", sum\.incTotal\)/);
-  assert.match(ui, /calcRow\("−", "운영비", sum\.expTotal\)/);
+  assert.match(ui, /calcRow\("−", "영업 시작 때 낸 운영비", openPart\)/);
+  assert.match(ui, /calcRow\("−", "매점 원가·이벤트 비용", sum\.expTotal - openPart\)/);
   assert.match(ui, /box\.append\(calc, net, receipt\)/);
   assert.match(ui, /foldInner\.append\(cols\)/);
   assert.match(ui, /fold\.inert = !ledgerReceiptOpen/);

@@ -356,6 +356,26 @@ export function openingCosts(state) {
   };
 }
 
+/** 영업 시작 때 내는 운영비 항목 (정산서·영수증이 같은 묶음을 쓴다) */
+export const OPENING_COST_KEYS = ["rent", "power", "maint", "wage", "loan"];
+
+/**
+ * 오늘 운영비가 어제 낸 것과 얼마나 다른지 (12-10 뮤즈 리포트: 유지비가 430G → 504G 로 왜 올랐는지 안 보임).
+ * 어제 장부(econ.history 마지막 줄이 어제일 때)가 없거나 같으면 null. parts 는 달라진 항목만.
+ */
+export function openingCostChange(state, c = openingCosts(state)) {
+  const last = state?.econ?.history?.at?.(-1);
+  if (!last || last.d !== (state.day || 0) - 1 || !Array.isArray(last.e)) return null;
+  const parts = [];
+  for (const key of OPENING_COST_KEYS) {
+    const before = Math.round(last.e[EXPENSE_KEYS.indexOf(key)] || 0);
+    const delta = Math.round(c[key] || 0) - before;
+    if (delta) parts.push({ key, label: EXPENSE_LABELS[key], delta });
+  }
+  if (!parts.length) return null;
+  return { total: parts.reduce((a, x) => a + x.delta, 0), parts };
+}
+
 /** 오늘 운영비를 이미 냈으면 0, 아니면 낼 금액 (HUD 「영업 시작」 버튼용) */
 export function openingDue(state) {
   if (!state?.ledger || state.ledger.openPaid || state.closure) return 0;
