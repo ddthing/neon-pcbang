@@ -10,7 +10,7 @@
 //   tail_<종>   꼬리                c = { look, sb, bodyY, f, tz, tailWag }
 //   outfit_<스타일> 옷 몸판 + 깃 + 장식  c = { look, sb, bodyY, shape, shell(모양), fz, sub, acc, tie, hasNeckAcc, hasCenterPat, t }
 //   hat_<종류>  모자 (머리 기준, 높이는 c.y(v))  c = { look, col, band, y, species, t }
-//   hair_<0~6>  사람 머리 (머리 덮개 포함)   c = { look, hc, acc, y, hasHat, t }
+//   hair_<0~13> 사람 머리 (머리 덮개 포함)   c = { look, hc, acc, y, hasHat, t }
 //   acc<n>_face 얼굴 소품 (머리 기준, 높이 c.y(v)) c = { look, y, faceZ, species, t }
 //   acc<n>_body 몸 소품                 c = { look, sb, bodyY, fz, sitting, walking, t }
 //   acc<n>_hand 손에 든 소품 (좌우 한 번씩)  c = { look, side, hx, hy, hz, sitting, walking, t }
@@ -713,6 +713,96 @@ export const CHARACTER_MODELS = {
     b.add("ball", "plush", c.hc, 0, c.y(0.88), -0.34, 0.66, 0.58, 0.3);
     b.add("ball", "plush", c.hc, 0, c.y(1.38), -0.48, 0.3, 0.26, 0.26);
     b.add("heart", "plush", c.acc, 0, c.y(1.4), -0.58, 0.3, 0.24, 0.14, Math.PI);
+  },
+
+  // ── 23차: 사람 헤어 7종 (제미나이 결과, 2026-12-10 · 투블럭 댄디는 보류) ──
+  // 7: 하이 포니테일 (6개, 모자 쓰면 묶은 위치 낮춤)
+  hair_7(b, c, K) {
+    const ty = c.hasHat ? 1.22 : 1.54;
+    const tz = c.hasHat ? -0.44 : -0.36;
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, 0, c.y(1.42), 0.36, 0.56, 0.22, 0.24);
+    b.add("ring", "plush", c.acc, 0, c.y(ty), tz, 0.26, 0.26, 0.32, 0, Math.PI / 2 - 0.55);
+    b.add("ball", "plush", c.hc, 0, c.y(ty - 0.04), tz - 0.14, 0.34, 0.34, 0.34);
+    b.add("pill", "plush", c.hc, 0, c.y(c.hasHat ? 0.88 : 1.12), c.hasHat ? -0.52 : -0.5, 0.34, c.hasHat ? 0.56 : 0.68, 0.34, 0, -0.18);
+    b.add("earCat", "plush", c.hc, 0, c.y(c.hasHat ? 0.58 : 0.74), c.hasHat ? -0.54 : -0.53, 0.24, 0.26, 0.2, 0, 0.15, Math.PI);
+  },
+
+  // 8: 히메 롱 스트레이트 (7개, 모서리 없는 둥근 pill로 일자 앞머리·턱선 옆머리·곧은 뒷머리)
+  hair_8(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("pill", "plush", c.hc, 0, c.y(1.41), 0.36, 0.28, 0.62, 0.24, 0, 0, Math.PI / 2);
+    for (const s of [-1, 1]) {
+      b.add("pill", "plush", c.hc, s * 0.46, c.y(1.1), 0.16, 0.28, 0.42, 0.26);
+      b.add("pill", "plush", c.hc, s * 0.46, c.y(0.84), -0.14, 0.28, 0.64, 0.24);
+    }
+    b.add("pill", "plush", c.hc, 0, c.y(0.84), -0.35, 1.12, 0.64, 0.26);
+  },
+
+  // 9: 똥머리 (6개, 모자 쓰면 뒷목 낮은 번으로 이동)
+  hair_9(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, 0, c.y(1.42), 0.35, 0.54, 0.2, 0.22);
+    for (const s of [-1, 1]) {
+      b.add("pill", "plush", c.hc, s * 0.46, c.y(1.14), 0.12, 0.14, 0.26, 0.14);
+    }
+    if (c.hasHat) {
+      b.add("ball", "plush", c.hc, 0, c.y(1.18), -0.46, 0.42, 0.36, 0.38);
+      b.add("ring", "plush", c.acc, 0, c.y(1.18), -0.34, 0.32, 0.32, 0.32);
+    } else {
+      b.add("ball", "plush", c.hc, 0, c.y(1.74), -0.06, 0.48, 0.42, 0.46);
+      b.add("ring", "plush", c.acc, 0, c.y(1.58), -0.06, 0.34, 0.34, 0.34, 0, Math.PI / 2);
+    }
+  },
+
+  // 10: 양갈래 땋기 (8개, 귀 뒤에서 어깨 앞으로 내려오는 굵은 3단 공 + 끝 c.acc 머리끈)
+  hair_10(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, 0, c.y(1.42), 0.35, 0.56, 0.22, 0.24);
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", c.hc, s * 0.54, c.y(1.04), -0.02, 0.28, 0.28, 0.28);
+      b.add("ball", "plush", c.hc, s * 0.5, c.y(0.84), 0.12, 0.25, 0.26, 0.25);
+      b.add("ball", "plush", c.acc, s * 0.45, c.y(0.67), 0.22, 0.2, 0.2, 0.2);
+    }
+  },
+
+  // 11: 뽀글 아프로 (8개, 모자 쓰면 정수리 구름 생략)
+  hair_11(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, 0, c.y(1.48), 0.26, 0.72, 0.34, 0.42);
+    for (const s of [-1, 1]) {
+      b.add("ball", "plush", c.hc, s * 0.54, c.y(1.44), -0.02, 0.54, 0.54, 0.54);
+      b.add("ball", "plush", c.hc, s * 0.56, c.y(1.06), -0.08, 0.52, 0.5, 0.52);
+    }
+    b.add("ball", "plush", c.hc, 0, c.y(1.24), -0.34, 0.86, 0.76, 0.5);
+    if (!c.hasHat) {
+      b.add("ball", "plush", c.hc, 0, c.y(1.62), -0.06, 0.76, 0.46, 0.66);
+    }
+  },
+
+  // 12: 트윈테일 (8개, 모자 쓰면 묶은 위치 낮추고 바깥으로)
+  hair_12(b, c, K) {
+    const ty = c.hasHat ? 1.2 : 1.48;
+    const tx = c.hasHat ? 0.58 : 0.54;
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("ball", "plush", c.hc, 0, c.y(1.41), 0.36, 0.58, 0.22, 0.24);
+    for (const s of [-1, 1]) {
+      b.add("ring", "plush", c.acc, s * tx, c.y(ty), -0.06, 0.24, 0.24, 0.34, Math.PI / 2, 0, -s * 0.45);
+      b.add("ball", "plush", c.hc, s * (tx + 0.14), c.y(ty - 0.04), -0.08, 0.3, 0.3, 0.3);
+      b.add("pill", "plush", c.hc, s * (tx + 0.2), c.y(ty - 0.34), -0.08, 0.34, c.hasHat ? 0.46 : 0.58, 0.32, 0, 0, s * 0.12);
+    }
+  },
+
+  // 13: 울프 레이어드 (8개, 모자 간섭 없음)
+  hair_13(b, c, K) {
+    b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    b.add("earCat", "plush", c.hc, -0.2, c.y(1.41), 0.36, 0.28, 0.24, 0.18, 0, 0, -2.45);
+    b.add("earCat", "plush", c.hc, 0.2, c.y(1.41), 0.36, 0.28, 0.24, 0.18, 0, 0, 2.45);
+    b.add("ball", "plush", c.hc, 0, c.y(0.94), -0.34, 0.68, 0.48, 0.3);
+    for (const s of [-1, 1]) {
+      b.add("earCat", "plush", c.hc, s * 0.5, c.y(0.84), -0.02, 0.26, 0.34, 0.2, 0, 0, -s * 2.3);
+      b.add("earCat", "plush", c.hc, s * 0.3, c.y(0.76), -0.38, 0.28, 0.34, 0.22, s * 0.5, -0.45, -s * 2.5);
+    }
   },
   // ── 21차: 소품 15종 (제미나이 결과, 2026-12-08) ──
   // 1. 동글 안경 (5부품) — 얼굴 반을 덮는 큰 둥근 테 + 귀까지 닿는 안경다리

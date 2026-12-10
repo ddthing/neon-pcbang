@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>캐릭터 작업대</title>
+<meta name="claude:search" content="게임 캐릭터 부위 미리보기 작업대. 3D 캐릭터의 옷·귀·꼬리·머리 모델 코드를 붙여 넣으면 지금 모습과 새 모습을 앞·뒤·옆·앉기·걷기와 실제 게임 크기로 나란히 비교한다. 종·옷·머리·머리색·모자·소품을 골라 볼 수 있는 파스텔 봉제인형 캐릭터 뷰어.">
 <style>
   :root { --ink: #23211f; --muted: #6b655e; --line: #e4ded6; --bg: #f7f4ef; --card: #fffdf9; }
   * { box-sizing: border-box; }
@@ -38,13 +39,14 @@
 <main>
   <header>
     <h1>캐릭터 작업대</h1>
-    <p class="sub">웹 제미나이가 만든 캐릭터 부위 코드(옷·귀·꼬리·몸)를 아래에 붙여 넣고 「적용」을 누르면, 게임과 같은 셰이더로 지금 모습과 위아래로 비교해요. 오른쪽 끝 작은 그림이 게임 속 실제 크기예요. <span id="done"></span></p>
+    <p class="sub">웹 제미나이가 만든 캐릭터 부위 코드(옷·귀·꼬리·몸·머리, 머리색 HAIR_COLORS 포함)를 아래에 붙여 넣고 「적용」을 누르면, 게임과 같은 셰이더로 지금 모습과 위아래로 비교해요. 오른쪽 끝 작은 그림이 게임 속 실제 크기예요. <span id="done"></span></p>
   </header>
   <nav id="list" aria-label="새 부위 목록"></nav>
   <div class="ctl">
     <label>종 <select id="skin"></select></label>
     <label>옷 <select id="outfit"></select></label>
     <label>머리 <select id="hair"></select></label>
+    <label>머리색 <select id="hairColor"></select></label>
     <label>모자 <select id="headset"></select></label>
     <label>소품 <select id="accessory"></select></label>
     <label>무늬 <select id="pattern"></select></label>

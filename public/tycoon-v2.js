@@ -525,6 +525,13 @@ const HEAD_PRESETS = [
   { label: "사람 · 삐죽 숏컷", skin: 0, hair: 4 },
   { label: "사람 · 코지 비니", skin: 0, hair: 5 },
   { label: "사람 · 리본 반묶음", skin: 0, hair: 6 },
+  { label: "사람 · 하이 포니테일", skin: 0, hair: 7 },
+  { label: "사람 · 히메 롱 스트레이트", skin: 0, hair: 8 },
+  { label: "사람 · 똥머리", skin: 0, hair: 9 },
+  { label: "사람 · 양갈래 땋기", skin: 0, hair: 10 },
+  { label: "사람 · 뽀글 아프로", skin: 0, hair: 11 },
+  { label: "사람 · 트윈테일", skin: 0, hair: 12 },
+  { label: "사람 · 울프 레이어드", skin: 0, hair: 13 },
 ];
 
 const ACC_PRESETS = [
