@@ -56,11 +56,12 @@ function assertValidCalls(calls, validGeos, validMats, label) {
   }
 }
 
-test("cosmetic catalog defines 8 universal (300-800G) and 12 non-limited species parts (500-1200G)", () => {
-  assert.equal(COSMETIC_PARTS_CATALOG.length, 30); // 상시 20 + 신년 한정 2 + 설 한정 1 + 국경일 1 + 크리스마스 한정 6
-  assert.equal(COSMETIC_PART_BY_ID.size, 30);
-  assert.equal(COSMETIC_UNIVERSAL_PARTS.filter((p) => !p.limited).length, 8);
-  assert.equal(COSMETIC_SPECIES_PARTS.length, 12);
+test("cosmetic catalog defines 38 universal (300-900G) and 11 non-limited species parts (500-1200G)", () => {
+  // 상시 20 + 신년 한정 2 + 설 한정 1 + 국경일 1 + 크리스마스 한정 6 + 의상 1~4차 29 (12-10, 도토리 모자는 전 종족판으로 공용 전환)
+  assert.equal(COSMETIC_PARTS_CATALOG.length, 59);
+  assert.equal(COSMETIC_PART_BY_ID.size, 59);
+  assert.equal(COSMETIC_UNIVERSAL_PARTS.filter((p) => !p.limited).length, 38);
+  assert.equal(COSMETIC_SPECIES_PARTS.length, 11);
 
   const validSpecies = new Set(AVATAR_WARDROBE.skins.map((s) => s.species));
   const validSlots = new Set(["head", "face", "neck", "back", "body", "ear", "tail"]);
@@ -81,7 +82,7 @@ test("cosmetic catalog defines 8 universal (300-800G) and 12 non-limited species
       assert.equal(p.species, null);
       assert.equal(p.speciesLabel, "공용");
       if (p.limited) assert.equal(p.suggestedCost, 0, `${p.id} limited gifts are not sold`);
-      else assert.ok(p.suggestedCost >= 300 && p.suggestedCost <= 800, `${p.id} universal price out of range: ${p.suggestedCost}`);
+      else assert.ok(p.suggestedCost >= 300 && p.suggestedCost <= 900, `${p.id} universal price out of range: ${p.suggestedCost}`);
     } else {
       assert.equal(p.scope, "species");
       assert.ok(validSpecies.has(p.species), `${p.id} unknown species ${p.species}`);
@@ -184,4 +185,23 @@ test("snowman top hat tucks long ears, bust widens for head parts, HUD portrait 
   const hud = v2.slice(v2.indexOf("function renderHudPortrait"), v2.indexOf("function renderHudPortrait") + 1500);
   assert.match(hud, /cosmeticParts: parts/);
   assert.match(hud, /parts\.join/);
+});
+
+test("의상 1~4차 30파츠: 전 종족 골드 상시 판매, 후드는 귀·꼬리 코트는 종족 꼬리를 숨기고 몸 옷은 소매색이 있다", async () => {
+  const P = await import("../public/tycoon-cosmetic-parts.mjs");
+  const ids = P.COSMETIC_PARTS_CATALOG.filter((p) => /^cp_(win|spr|sea|aut)_/.test(p.id) || p.id === "cp_squirrel_acorn_beret");
+  assert.equal(ids.length, 30);
+  for (const p of ids) {
+    assert.equal(p.limited, false, p.id);
+    assert.equal(p.species, null, p.id);
+    assert.ok(p.suggestedCost >= 450 && p.suggestedCost <= 900, p.id);
+    if (p.slot === "body") assert.match(P.partSleeve(p.id), /^#[0-9A-F]{6}$/i, `${p.id} 소매색`);
+    else assert.equal(P.partSleeve(p.id), null, p.id);
+  }
+  for (const sp of ["human", "bunny", "tiger"]) assert.equal(P.partsHideEars(["cp_sea_whale_hood"], sp), true);
+  assert.equal(P.partsHideEars(["cp_aut_eringi_hat"], "bunny"), false);
+  assert.equal(P.partsHideTail(["cp_aut_fox_cloak"]), true);
+  assert.equal(P.partsHideTail(["cp_aut_maple_cape"]), false);
+  const src = (await import("node:fs")).readFileSync(new URL("../public/tycoon-cosmetic-parts.mjs", import.meta.url), "utf8");
+  for (const p of ids) assert.match(src, new RegExp(`case "${p.id}": \\{`), `${p.id} 그리기 코드`);
 });

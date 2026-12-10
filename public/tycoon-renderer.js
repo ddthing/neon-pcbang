@@ -52,7 +52,7 @@ import {
 } from "./tycoon-rank-floor.mjs";
 import { finalsWatching } from "./tycoon-kdays.mjs";
 import {
-  drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar, partsHideEars, COSMETIC_PART_BY_ID,
+  drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar, partsHideEars, partsHideTail, partSleeve, COSMETIC_PART_BY_ID,
 } from "./tycoon-cosmetic-parts.mjs";
 import {
   getRivalSeats, rivalClerkSpot, rivalVisitorSpots, rivalHalfWidth, rivalDepth, rivalGuestCount, drawRivalBuildingModel, RIVAL_SCALE, RIVAL_ORIGIN,
@@ -1847,6 +1847,8 @@ function shared() {
     ringLite: new THREE.TorusGeometry(0.5, 0.06, 4, 12),
     ballLite: new THREE.SphereGeometry(0.5, 8, 6),
     domeLite: createPlushDomeGeometry(7),
+    domeMid: createPlushDomeGeometry(16), // 캐릭터 후드 (기본 줌)
+    domeHi: createPlushDomeGeometry(22), // 캐릭터 후드 (크게 보일 때·미리보기)
     bushLite: createPlushBushGeometry(7),
   };
 
@@ -2102,7 +2104,11 @@ export const CHAR_HI_MIN = 0.25;
 export const CHAR_HI_PX_PER_UNIT = 45;
 // 캐릭터가 작게 보일 때(매끈판을 안 쓸 때) 머리·손발·귀·휜 꼬리는 분할이 적은 판 (운영판과 같은 분할)
 const CHAR_LO = { head: "headLo", foot: "footLo", hand: "handLo", tailCurve: "tailCurveLo", earCat: "earCatLo" };
+// 의상 후드처럼 머리를 감싸는 큰 반구(가장 긴 축 1 이상)는 10분할이면 뒷모습 외곽이 10각으로 각져 보인다 (12-10 사용자
+// 「후드 뒷모습 매끄럽게」). 큰 반구만 분할을 올린다 — 작은 반구(단추·모자 꼭지·소품)는 그대로라 그리기 호출은 최대 +1.
+export const CHAR_DOME_BIG = 1;
 export function charLodGeo(geoName, sx, sy, sz, hi = true) {
+  if (geoName === "dome") return Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) >= CHAR_DOME_BIG ? (hi ? "domeHi" : "domeMid") : geoName;
   if (!hi && CHAR_LO[geoName]) return CHAR_LO[geoName];
   const lod = CHAR_LOD[geoName];
   if (!lod) return geoName;
@@ -2132,6 +2138,17 @@ export function propLodGeo(geoName, sx, sy, sz) {
 /**
  * 부품(geometry × material)별 InstancedMesh 묶음. 정적 디오라마는 상태가 바뀔 때만, 캐릭터·이펙트는 매 프레임 다시 채운다.
  */
+/** 조각 하나(단위 도형 × 변환 행렬)의 대략 경계 = 중심 ± 가장 긴 축의 반 */
+function growBounds(bd, e) {
+  const r = 0.5 * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
+  if (e[12] - r < bd.minX) bd.minX = e[12] - r;
+  if (e[12] + r > bd.maxX) bd.maxX = e[12] + r;
+  if (e[13] - r < bd.minY) bd.minY = e[13] - r;
+  if (e[13] + r > bd.maxY) bd.maxY = e[13] + r;
+  if (e[14] - r < bd.minZ) bd.minZ = e[14] - r;
+  if (e[14] + r > bd.maxZ) bd.maxZ = e[14] + r;
+}
+
 class Batch {
   constructor(scene, { dynamic = false } = {}) {
     this.scene = scene;
@@ -2145,6 +2162,8 @@ class Batch {
     this.charLod = false; // addCharacter 가 그리는 동안만 true (CHAR_LOD)
     this.charHi = true; // 매끈판 사용 (미리보기는 늘 true, 게임 화면은 줌에 따라)
     this.fabric = -1; // 옷 껍질(shell_p*)에 넣을 옷감 칸 (addCharacter 가 정함)
+    this.mute = false; // true 면 add() 를 버린다 (드레스룸 「아이템만」 썸네일: 몸은 빼고 아이템만)
+    this.bounds = null; // { minX, minY, minZ, maxX, maxY, maxZ } 를 주면 그린 조각들의 대략 경계를 넓힌다 (아이템 구도 맞추기)
   }
 
   part(geoName, matName) {
@@ -2207,6 +2226,7 @@ class Batch {
 
   /** 상자/원통 등 한 조각 추가. pick 이 있으면 Raycaster 피킹 대상 */
   add(geoName, matName, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null) {
+    if (this.mute) return;
     if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz, this.charHi);
     else if (!this.dynamic) {
       geoName = propLodGeo(geoName, sx, sy, sz);
@@ -2218,6 +2238,7 @@ class Batch {
     if (this.parent) _world.multiplyMatrices(this.parent, _local);
     else _world.copy(_local);
     p.mesh.setMatrixAt(p.count, _world);
+    if (this.bounds) growBounds(this.bounds, _world.elements);
     p.mesh.setColorAt(p.count, col(hex));
     if (p.fab) p.fab.array[p.count] = this.fabric;
     p.picks[p.count] = this.furniturePick || pick;
@@ -3616,7 +3637,7 @@ function hasHanbokTop(parts) {
 const FULL_SUIT_SLEEVE = { cp_xmas_snowman_suit: "#FFFDF8", cp_xmas_rudolph_suit: "#9E6E4C" };
 function fullSuitSleeve(parts) {
   if (!parts?.length) return null;
-  for (const p of parts) { const c = FULL_SUIT_SLEEVE[p?.id ?? p]; if (c) return c; }
+  for (const p of parts) { const id = p?.id ?? p; const c = FULL_SUIT_SLEEVE[id] || partSleeve(id); if (c) return c; }
   return null;
 }
 
@@ -4155,6 +4176,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const bodySx = 1 / Math.sqrt(bodySy);
   const waddle = walking ? Math.sin(walkPhase) * 0.075 : 0;
 
+  itemZone(b, opts, null); // 아이템만 그릴 땐 그림자·몸부터 버린다
   // 부드러운 원형 그라데이션 바닥 그림자
   if (!opts.noShadow) {
     b.parent = null;
@@ -4184,6 +4206,9 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const vipCoat = ((look.accessory | 0) === 15 && accHasModel(15)) || hasHanbokTop(cosmeticParts); // 설빔 저고리도 몸판을 덮어 멜빵이 뚫고 나왔다 (12-09)
   const suitSleeve = vipCoat ? null : fullSuitSleeve(cosmeticParts);
   const outfitFn = !look.apron && !vipCoat && !suitSleeve && charModel(`outfit_${look.outfitStyle}`);
+  itemZone(b, opts, "outfit");
+  // 의상 방식으로 다시 그린 기본 옷(plainCloth)은 짠 옷감 무늬 없이 매트 단색 (12-10 사용자 「기본옷 느낌이 너무 달라」). 고른 몸 무늬는 그대로
+  if (outfitFn?.plainCloth) b.fabric = -1;
   if (suitSleeve) {
     shell({ sx: 0.6, sy: 0.5, sz: 0.6, dy: 0.04 }); // 클릭 판정용 껍질만, 겉옷 안쪽 크기
   } else if (vipCoat) {
@@ -4204,6 +4229,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     b.add("ball", "plush", PALETTE.butter, -0.11 * sb.sx, bodyY + 0.08, 0.35 * sb.sz, 0.09, 0.09, 0.05);
   }
   // 목도리 · 나비넥타이 · 배낭 · 요정 날개 소품
+  itemZone(b, opts, "acc");
   const accN = look.accessory | 0;
   const accNew = accHasModel(accN);
   if (accNew) charModel(`acc${accN}_body`)?.(b, { look, sb, bodyY, fz: 0.33 * sb.sz, sitting, walking, t }, CHAR_KIT);
@@ -4259,7 +4285,9 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     }
     b.add("pill", "plush", "#DB7A8C", 0.04 * sb.sx, bodyY + 0.04 * sb.sy, 0.33 * sb.sz, 0.07, 0.42 * sb.sy, 0.05, 0, -0.14, 0.38);
   }
+  itemZone(b, opts, "parts");
   if (cosmeticParts?.length) drawCosmeticPartsBody(b, cosmeticParts, look, bodyY, sb, t);
+  itemZone(b, opts, null);
 
   // 2) 봉제 발 (앉은 자세 젤리 발바닥 패드 포함) & 팔 (옷소매 + 털색 벙어리장갑 손)
   const stepZ = walking ? Math.sin(walkPhase) * 0.17 : 0;
@@ -4279,6 +4307,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     const sx = side * sb.armX, sy = bodyY + 0.08 * sb.sy;
     const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, { look: armLookVip || look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
     // 손에 드는 악세사리 (업무 도구를 들고 있으면 생략): 오른손 마이크, 왼손 텀블러·호박 바구니 (12-07, 그리는 코드가 없어 안 보이던 것)
+    itemZone(b, opts, "acc");
     if (!opts.tool) {
       if (accNew) {
         charModel(`acc${accN}_hand`)?.(b, { look, side, hx, hy, hz, sitting, walking, t }, CHAR_KIT);
@@ -4300,14 +4329,19 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
         b.add("ball", "plush", "#4A3E59", hx, hy - 0.1, hz + 0.14, 0.05, 0.04, 0.02);
       }
     }
+    itemZone(b, opts, null);
   }
 
   // 3) 보들보들한 종별 꼬리 (걷기/대기 미세 흔들림)
   const tailWag = walking ? Math.sin(walkPhase) * 0.14 : Math.sin(t * 2.8) * 0.06;
   const tailFn = charModel(`tail_${look.species}`);
-  if (tailFn) tailFn(b, { look, sb, bodyY, f: look.fur, tz: sb.tailZ, tailWag }, CHAR_KIT);
+  if (partsHideTail(cosmeticParts)) {
+    // 의상이 자기 꼬리를 그리면 종족 꼬리는 숨긴다 (의상 미리보기 파츠)
+  } else if (tailFn) tailFn(b, { look, sb, bodyY, f: look.fur, tz: sb.tailZ, tailWag }, CHAR_KIT);
   else tailParts(b, look, bodyY, sb, tailWag);
+  itemZone(b, opts, "parts");
   if (cosmeticParts?.length) drawCosmeticPartsTail(b, cosmeticParts, look, bodyY, sb, tailWag, t);
+  itemZone(b, opts, null);
 
   // 4) 1.5~2등신 큰 만두형 머리 + 2차 지연 모션 + 눈 깜빡임 + 대기 두리번거림
   const lagT = t - 0.085;
@@ -4321,9 +4355,13 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const headY = (sitting ? 1.04 : 1.06) + (sb.sy - 1) * 0.22;
 
   compose(_root, x, bounce + headLagY * scale, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw + lookAround, 0, headRoll);
+  if (opts.itemOnly) b.mute = !opts.itemShowHead; // 후드 썸네일은 얼굴을 같이 (후드 안쪽 면이 막혀 있어 머리 없이는 공처럼 보인다)
   b.add("head", faceMatFor(look, blinking), f, 0, headY, 0, 0.62, 0.62, 0.62, 0, 0, 0, pick);
+  itemZone(b, opts, opts.itemOnly === "hat" ? "hat" : "acc"); // 아이템만: 미리보기가 머리카락을 빼고 넘긴다 → 모자·얼굴 소품만
   hairAndHatParts(b, look, t, headY - 1.06);
+  itemZone(b, opts, "parts");
   if (cosmeticParts?.length) drawCosmeticPartsHead(b, cosmeticParts, look, t, headY - 1.06);
+  itemZone(b, opts, null);
 
   // 5) 동물 귀 (한 박자 더 늦은 2차 지연 모션)
   const earLagY = walking ? Math.sin((t - 0.14) * 22.0) * 0.025 : Math.sin((t - 0.14) * 2.6) * 0.008;
@@ -4343,7 +4381,9 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     // 눈사람 실크햇: 토끼·고양이·여우 귀가 옆에서 모자를 뚫어서 모자 속에 넣는다 (12-09 사용자)
   } else if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
   else earParts(b, look);
+  itemZone(b, opts, "parts");
   if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);
+  itemZone(b, opts, null);
   compose(_root, x, bounce, z, scale, scale, scale, yaw);
 
   // 6) 업무 도구: 빗자루(청소) / 쟁반(서빙)
@@ -4359,7 +4399,13 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     b.add("ball", "glow", "#FFFDF8", 0.1, 2.34, 0.06, 0.09, 0.14, 0.09);
   }
   b.parent = null;
+  b.mute = false;
   b.charLod = false;
+}
+
+/** 드레스룸 「아이템만」 썸네일(opts.itemOnly = "outfit" | "hat" | "acc" | "parts"): 그 구역만 그리고 나머지(몸·머리·팔다리)는 버린다. 게임 화면은 itemOnly 가 없어 아무 일 없음 */
+function itemZone(b, opts, zone) {
+  if (opts.itemOnly) b.mute = !zone || zone !== opts.itemOnly;
 }
 
 // ── HUD·옷장·온보딩용 3D 봉제인형 치비 미리보기 ────────────────────────────────
@@ -4435,14 +4481,28 @@ const BUST_FRAME = Object.freeze({ half: 0.88, camX: 0.9, camY: 1.8, lookY: 1.15
 const BUST_FRAME_TALL = Object.freeze({ half: 1.06, camX: 0.9, camY: 1.98, lookY: 1.33, yaw: 0.16 });
 const BODY_FRAME = Object.freeze({ half: 0.72, camX: 0.9, camY: 1.1, lookY: 0.5, yaw: 0.28 });
 
+const ITEM_BOUNDS = { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
+/** 아이템만 그린 썸네일: 그린 조각들의 경계 구에 맞춰 같은 각도(전신 구도와 같은 방향)에서 꽉 차게 */
+function fitItemCamera(cam, bd, aspect) {
+  const cx = (bd.minX + bd.maxX) / 2, cy = (bd.minY + bd.maxY) / 2, cz = (bd.minZ + bd.maxZ) / 2;
+  const r = 0.5 * Math.hypot(bd.maxX - bd.minX, bd.maxY - bd.minY, bd.maxZ - bd.minZ);
+  const half = Math.max(0.25, r * 0.9) / Math.min(1, aspect);
+  cam.left = -half * aspect; cam.right = half * aspect; cam.top = half; cam.bottom = -half;
+  cam.position.set(cx + 1.3, cy + 1.0, cz + 6);
+  cam.lookAt(cx, cy, cz);
+  cam.updateProjectionMatrix();
+}
+
 export function createChibiPreview(canvas) {
   previewUsers += 1;
   let alive = true;
   const ctx = canvas.getContext("2d");
   return {
-    render(code, { role = "customer", catBoss = false, dir = "down", pose = "idle", t = 0, framing = "full", look = null, cosmeticParts = null } = {}) {
+    render(code, { role = "customer", catBoss = false, dir = "down", pose = "idle", t = 0, framing = "full", look = null, cosmeticParts = null, itemOnly = null } = {}) {
       if (!alive || !ctx) return false;
-      const resolvedLook = look || lookForAvatar(code, role, catBoss);
+      let resolvedLook = look || lookForAvatar(code, role, catBoss);
+      // 아이템만(드레스룸 썸네일, 12-10 사용자 「입힌 모습은 위에 크게 뜨니 아래는 아이템 자체만」): 그 아이템만 남기고 머리카락·사장님 리본은 뺀다
+      if (itemOnly) resolvedLook = { ...resolvedLook, hair: null, isBoss: false, hat: itemOnly === "hat" ? resolvedLook.hat : null, accessory: itemOnly === "acc" ? resolvedLook.accessory : 0 };
       const forcedFail = typeof location !== "undefined" && /[?&]force_webgl_fail=1\b/.test(location.search || "");
       try {
         if (forcedFail) throw new Error("forced_webgl_fail");
@@ -4466,7 +4526,16 @@ export function createChibiPreview(canvas) {
         syncNdsLighting(0.45, 0.78, 0.65, "#FFFFFF", 0.75, 0.71, 0.82);
         const b = kit.batch;
         b.begin();
-        addCharacter(b, resolvedLook, 0, 0, (DIR_YAW[dir] ?? 0) + (zoom ? zoom.yaw : 0.28), pose, t, { noShadow: Boolean(zoom), cosmeticParts });
+        if (itemOnly) {
+          const bd = ITEM_BOUNDS;
+          bd.minX = bd.minY = bd.minZ = Infinity; bd.maxX = bd.maxY = bd.maxZ = -Infinity;
+          b.bounds = bd;
+        }
+        // 후드는 안쪽 면이 막혀 있어 머리 없이 그리면 동그란 공 → 얼굴(머리)을 같이 그려 「쓴 머리」로
+        const hoodItem = itemOnly && ((itemOnly === "parts" && partsHideEars(cosmeticParts, "human")) || (itemOnly === "hat" && resolvedLook.hat?.kind === "rainhood"));
+        addCharacter(b, resolvedLook, 0, 0, (DIR_YAW[dir] ?? 0) + (zoom && !itemOnly ? zoom.yaw : 0.28) , pose, t, { noShadow: Boolean(zoom) || Boolean(itemOnly), cosmeticParts, itemOnly, itemShowHead: Boolean(hoodItem) });
+        b.bounds = null;
+        if (itemOnly && ITEM_BOUNDS.maxX > ITEM_BOUNDS.minX) fitItemCamera(kit.cam, ITEM_BOUNDS, aspect);
         b.end();
         kit.gl.render(kit.scene, kit.cam);
         ctx.clearRect(0, 0, canvas.width, canvas.height);

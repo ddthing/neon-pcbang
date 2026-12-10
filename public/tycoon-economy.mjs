@@ -356,6 +356,40 @@ export function openingCosts(state) {
   };
 }
 
+/**
+ * 폐업선 (12-10 사용자 「비례형 A」): 하루 운영비(임대료·전기·유지비·일급) 1일치, 최소 BALANCE.debtLimit(−500G).
+ * 후반 하루 운영비가 2,000G대인데 −500G는 그 4분의 1도 안 돼, 손님이 준 날 이틀이면 폐업했다(파산 점검 시뮬).
+ * 초반(하루 78~238G)은 −500G 그대로. 시나리오 판은 설계한 고정 −500G 를 쓴다.
+ * 반환은 음수(예: −2,180).
+ */
+export function debtLimitFor(state) {
+  const base = BALANCE.debtLimit;
+  if (!state || state.scenario) return base;
+  const f = computeFixedCosts(state);
+  const daily = Math.round((f.rent || 0) + (f.powerBase || 0) + (f.maint || 0) + (f.wage || 0));
+  return Math.min(base, -daily);
+}
+
+/** 영업 시작 때 내는 운영비 항목 (정산서·영수증이 같은 묶음을 쓴다) */
+export const OPENING_COST_KEYS = ["rent", "power", "maint", "wage", "loan"];
+
+/**
+ * 오늘 운영비가 어제 낸 것과 얼마나 다른지 (12-10 뮤즈 리포트: 유지비가 430G → 504G 로 왜 올랐는지 안 보임).
+ * 어제 장부(econ.history 마지막 줄이 어제일 때)가 없거나 같으면 null. parts 는 달라진 항목만.
+ */
+export function openingCostChange(state, c = openingCosts(state)) {
+  const last = state?.econ?.history?.at?.(-1);
+  if (!last || last.d !== (state.day || 0) - 1 || !Array.isArray(last.e)) return null;
+  const parts = [];
+  for (const key of OPENING_COST_KEYS) {
+    const before = Math.round(last.e[EXPENSE_KEYS.indexOf(key)] || 0);
+    const delta = Math.round(c[key] || 0) - before;
+    if (delta) parts.push({ key, label: EXPENSE_LABELS[key], delta });
+  }
+  if (!parts.length) return null;
+  return { total: parts.reduce((a, x) => a + x.delta, 0), parts };
+}
+
 /** 오늘 운영비를 이미 냈으면 0, 아니면 낼 금액 (HUD 「영업 시작」 버튼용) */
 export function openingDue(state) {
   if (!state?.ledger || state.ledger.openPaid || state.closure) return 0;
@@ -440,6 +474,8 @@ export function previewBooks(state, closeQuests = []) {
   const liveAlready = L.paidLive || 0;
   const remainingExpenses = expTotal - liveAlready; // 평소 0 (급여 지원을 받으면 음수 = 환급, 운영비를 아직 안 냈으면 그만큼)
   const projected = Math.round(state.gold + questGold - remainingExpenses);
+  const debtLimit = debtLimitFor(state);
+  // 느긋 모드는 예전처럼 −499G 아래로 내려가지 않는다 (빚이 깊어지지 않게)
   const projectedGold = state.relaxed ? Math.max(projected, BALANCE.debtLimit + 1) : projected;
   const openingGold = Number.isFinite(L.openingGold) ? L.openingGold : null;
   const outsideLedger = openingGold === null ? null : state.gold - openingGold - sum(L.inc) + liveAlready;
@@ -491,7 +527,8 @@ export function previewBooks(state, closeQuests = []) {
     beforeInterest: projected,
     debtAdjustment: projectedGold - projected,
     projectedGold,
-    closure: !state.relaxed && projected <= BALANCE.debtLimit,
+    closure: !state.relaxed && projected <= debtLimit,
+    debtLimit,
     relaxed: Boolean(state.relaxed),
     prevNet: state.econ?.history?.length ? state.econ.history[state.econ.history.length - 1].net : null,
     menuSales: menuSalesSummary(state),
