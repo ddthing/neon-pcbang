@@ -753,14 +753,20 @@ export const CHARACTER_MODELS = {
     }
     b.add("ball", "plush", "#5A4F6B", 0, bodyY + 0.18 * sb.sy, fz + 0.05, 0.14, 0.14, 0.12);
   },
-  // 5. 피크닉 가방·카메라 (5부품)
+  // 5. 피크닉 가방·카메라 (5차 제미나이 다시: 가슴 큰 카메라 2 + 왼손 바구니 3 = 5부품)
   acc5_body(b, c, K) {
     const { sb, bodyY, fz } = c;
-    b.add("ball", "plush", "#E3B878", 0, bodyY - 0.01 * sb.sy, -fz - 0.08, 0.48 * sb.sx, 0.42 * sb.sy, 0.24);
-    b.add("ring", "plush", "#7C6A8A", 0, bodyY + 0.08 * sb.sy, 0, 0.74 * sb.sx, 0.72 * sb.sz, 0.16, 0, Math.PI / 2, 0.28);
-    b.add("ball", "plush", "#5A4F6B", 0.11 * sb.sx, bodyY - 0.03 * sb.sy, fz + 0.04, 0.34, 0.24, 0.14, 0, -0.14, 0);
-    b.add("cyl", "plush", "#D9DFEA", 0.11 * sb.sx, bodyY - 0.04 * sb.sy, fz + 0.11, 0.18, 0.12, 0.18, 0, Math.PI / 2 - 0.14, 0);
-    b.add("ball", "glow", K.PALETTE.white, 0.02 * sb.sx, bodyY + 0.05 * sb.sy, fz + 0.09, 0.1, 0.1, 0.1);
+    // 가슴 큰 파스텔 카메라 본체 + 앞으로 튀어나온 큰 렌즈 (2개, 끈 생략)
+    b.add("ball", "plush", K.PALETTE.wall, 0.04 * sb.sx, bodyY + 0.01 * sb.sy, fz + 0.05, 0.46, 0.3, 0.18, 0, -0.14, 0);
+    b.add("cyl", "plush", K.PALETTE.plum, 0.04 * sb.sx, bodyY, fz + 0.15, 0.25, 0.14, 0.25, 0, Math.PI / 2 - 0.14, 0);
+  },
+  acc5_hand(b, c, K) {
+    if (c.side > 0) return;
+    const { hx, hy, hz } = c;
+    // 왼손에 든 피크닉 바구니: 버들색 몸통 + 아치 손잡이 + 위로 살짝 보이는 체크 천 (3개)
+    b.add("ball", "plush", "#DFB88C", hx, hy - 0.19, hz + 0.04, 0.28, 0.22, 0.24);
+    b.add("band", "plush", K.PALETTE.woodDeep, hx, hy - 0.1, hz + 0.04, 0.26, 0.22, 0.22);
+    b.add("ball", "plush", "#ED8E96", hx, hy - 0.1, hz + 0.04, 0.22, 0.11, 0.18);
   },
   // 6. 모험가 배낭 (5부품)
   acc6_body(b, c, K) {
@@ -810,13 +816,15 @@ export const CHARACTER_MODELS = {
     b.add("cyl", "plush", "#7A5E4E", hx, hy + 0.41, hz + 0.05, 0.27, 0.11, 0.27);
     b.add("ball", "glow", K.PALETTE.white, hx, hy + 0.56, hz + 0.05, 0.14, 0.18, 0.14);
   },
-  // 10. 꿈나라 요정 날개 (4부품)
+  // 10. 꿈나라 요정 날개 (5차 제미나이 다시: 나비 날개 4 + 매듭 = 5부품)
   acc10_body(b, c, K) {
     const { sb, bodyY, fz } = c;
+    // 어깨 밖으로 크게 펼친 하늘·라벤더 나비 날개 4장 + 등 가운데 버터 매듭 (5개)
     for (const s of [-1, 1]) {
-      b.add("ball", "plush", "#E4F2FC", s * 0.44 * sb.sx, bodyY + 0.2 * sb.sy, -fz - 0.06, 0.48, 0.34, 0.1, -s * 0.38, 0, -s * 0.32);
-      b.add("ball", "plush", K.PALETTE.lavender, s * 0.34 * sb.sx, bodyY - 0.02 * sb.sy, -fz - 0.07, 0.34, 0.24, 0.1, -s * 0.34, 0, s * 0.26);
+      b.add("earCat", "plush", K.PALETTE.sky, s * 0.46 * sb.sx, bodyY + 0.2 * sb.sy, -fz - 0.06, 0.44 * sb.sx, 0.62 * sb.sy, 0.1, -s * 0.25, -0.15, -s * 1.05);
+      b.add("earCat", "plush", K.PALETTE.lavender, s * 0.36 * sb.sx, bodyY - 0.04 * sb.sy, -fz - 0.07, 0.32 * sb.sx, 0.44 * sb.sy, 0.1, -s * 0.22, -0.1, -s * 2.15);
     }
+    b.add("ball", "plush", K.PALETTE.butter, 0, bodyY + 0.08 * sb.sy, -fz - 0.06, 0.2 * sb.sx, 0.22 * sb.sy, 0.14);
   },
   // 11. 사탕 홍조 스파클 (4부품)
   acc11_face(b, c, K) {
@@ -834,26 +842,27 @@ export const CHARACTER_MODELS = {
     }
     b.add("pill", "plush", "#E6C265", 0, c.y(1.1), c.faceZ + 0.04, 0.1, 0.16, 0.1, 0, 0, Math.PI / 2);
   },
-  // 13. 골드 앞치마 조끼 (5부품)
+  // 13. 골드 앞치마 조끼 → 5차 PC방 알바 앞치마 (5부품)
   acc13_body(b, c, K) {
     const { sb, bodyY, fz } = c;
-    // 12-09 점검: 납작한 원판이라 옆에서 보면 배 앞에 판자처럼 떠 있었다 → 앞뒤로 두툼하게 해 배 곡면을 따라 감기게 (클로드)
-    b.add("ball", "plush", "#F7E3A8", 0, bodyY - 0.03 * sb.sy, fz - 0.15, 0.5 * sb.sx, 0.6 * sb.sy, 0.38, 0, -0.1, 0); // 검수: 둥근 원판 → 세로로 길고 몸에 묻히게
+    // PC방 알바 앞치마: 버터 앞치마 판 + 목 끈 2줄 + 배 큰 금색 주머니 + 가슴 큰 별 배지 (5개)
+    b.add("ball", "plush", "#F7E3A8", 0, bodyY - 0.04 * sb.sy, fz * 0.58, 0.52 * sb.sx, 0.56 * sb.sy, 0.46 * sb.sz, 0, -0.1, 0);
     for (const s of [-1, 1]) {
-      b.add("pill", "plush", "#E6C265", s * 0.17 * sb.sx, bodyY + 0.16 * sb.sy, fz - 0.02, 0.11, 0.26 * sb.sy, 0.11);
+      b.add("pill", "plush", "#E6C265", s * 0.15 * sb.sx, bodyY + 0.16 * sb.sy, fz * 0.98, 0.11, 0.22 * sb.sy, 0.08, s * 0.2, -0.22, s * 0.22);
     }
-    b.add("ball", "plush", "#E6C265", 0, bodyY - 0.14 * sb.sy, fz - 0.02, 0.3 * sb.sx, 0.16 * sb.sy, 0.12, 0, -0.1, 0);
-    b.add("star", "glow", "#FFF3C4", 0, bodyY + 0.08 * sb.sy, fz + 0.05, 0.13, 0.13, 0.1);
+    b.add("ball", "plush", "#E6C265", 0, bodyY - 0.15 * sb.sy, fz * 1.18, 0.36 * sb.sx, 0.18 * sb.sy, 0.14 * sb.sz, 0, -0.1, 0);
+    b.add("star", "plush", "#E5A54B", 0, bodyY + 0.06 * sb.sy, fz * 1.3, 0.22, 0.22, 0.1, 0, -0.12, 0);
   },
-  // 14. RGB 고양이귀 바이저 (5부품)
+  // 14. 고양이귀 바이저 (5차 제미나이 원안 그대로 — 사용자 「눈 가리는 게 멋있다」, 색 고정 7부품)
   acc14_face(b, c, K) {
-    const visorCol = ["#F4A9C4", "#9ED9C5", "#B8C7F5"][Math.floor(Math.max(0, c.t) * 1.8) % 3];
-    b.add("pill", "plush", "#5A4F6B", 0, c.y(1.1), c.faceZ + 0.02, 0.24, 0.72, 0.16, 0, 0, Math.PI / 2);
-    b.add("pill", "glow", visorCol, 0, c.y(1.1), c.faceZ + 0.05, 0.14, 0.6, 0.12, 0, 0, Math.PI / 2);
-    b.add("band", "plush", "#5A4F6B", 0, c.y(1.18), 0, 1.22, 1.12, 1.14);
+    // 머리에 밀착한 라벤더 머리띠 + 바깥 라벤더·안쪽 분홍 2겹 고양이 귀 + 눈을 덮는 네모 바이저 (7개)
+    b.add("band", "plush", K.PALETTE.lavender, 0, c.y(1.08), 0.04, 1.18, 0.94, 0.85);
     for (const s of [-1, 1]) {
-      b.add("earCat", "plush", visorCol, s * 0.36, c.y(1.58), 0.12, 0.32, 0.34, 0.16, 0, 0, -s * 0.32);
+      b.add("earCat", "plush", K.PALETTE.lavender, s * 0.38, c.y(1.58), 0.04, 0.36, 0.36, 0.16, 0, 0, -s * 0.34);
+      b.add("earCat", "plush", K.PALETTE.pink, s * 0.38, c.y(1.56), 0.1, 0.2, 0.21, 0.1, 0, 0, -s * 0.34);
     }
+    b.add("box", "plush", K.PALETTE.lavender, 0, c.y(1.12), c.faceZ - 0.03, 0.92, 0.28, 0.22);
+    b.add("box", "glow", K.PALETTE.mint, 0, c.y(1.12), c.faceZ + 0.01, 0.82, 0.19, 0.18);
   },
   // 15. VIP 사장님 제복 (12-08 사용자 「앞판만 있어? 뒤도 없고 디테일도 떨어져, VIP 건데」 → 클로드가 다시 짬, 11부품. 옷 장식은 렌더러가 숨기고 소매는 재킷 색)
   // 옷 위에 몸 전체를 감싸는 짙은 보라 재킷 껍질 + 흰 셔츠 V + 금단추 + 금 견장·깃·밑단 + 앞뒤로 감기는 분홍 띠 + 별 훈장
