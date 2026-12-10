@@ -15,7 +15,7 @@
   </header>
 
   <section class="lab-input">
-    <textarea id="paste" spellcheck="false" placeholder="제미나이 답 전체를 여기에 붙여 넣기 (코드 블록 두 개 + 표)"></textarea>
+    <textarea id="paste" spellcheck="false" placeholder="제미나이 답 전체를 여기에 붙여 넣기 (코드 블록 + 표)"></textarea>
     <div class="lab-row">
       <button id="apply" type="button" class="primary">입혀 보기</button>
       <button id="clear" type="button">비우기</button>
@@ -39,6 +39,10 @@
       <button type="button" data-pose="idle" class="on">서기</button>
       <button type="button" data-pose="sit">앉기</button>
       <button type="button" data-pose="walk">걷기</button>
+    </div>
+    <div class="lab-row seg" role="group" aria-label="기본 옷 비교">
+      <button type="button" data-current="0" class="on">새 코드</button>
+      <button type="button" data-current="1">지금 옷</button>
     </div>
     <div class="lab-row seg" role="group" aria-label="크기">
       <button type="button" data-size="big" class="on">크게</button>

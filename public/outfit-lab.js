@@ -1,7 +1,7 @@
 // 의상 미리보기 (테스트 서버 전용 /outfit-lab.html). 웹 제미나이가 그린 꾸미기 파츠 case 코드를 붙여 넣으면
 // 실제 게임 캐릭터 렌더러(createChibiPreview)로 11종에 입혀 보여 준다. 저장·서버 호출 없음.
 // 붙여 넣은 코드는 이 브라우저 안에서만 실행된다(그린 사람이 자기 화면에서 보는 용도).
-import { createChibiPreview } from "./tycoon-renderer.js";
+import { createChibiPreview, setCharacterModelOverrides } from "./tycoon-renderer.js";
 import { AVATAR_WARDROBE } from "./tycoon-wardrobe.mjs";
 import { setOutfitLab, COSMETIC_PALETTE } from "./tycoon-cosmetic-parts.mjs";
 
@@ -22,9 +22,8 @@ const LOOKS = AVATAR_WARDROBE.skins.map((skin) => ({
 
 // ── 붙여 넣은 답 읽기 ─────────────────────────────────────────────────────
 /** `case "id": { ... }` 를 괄호 짝으로 잘라 [{ id, inner }] 로 */
-export function splitCases(text) {
+export function splitCases(text, re = /case\s+"([^"]+)"\s*:\s*\{/g) {
   const out = [];
-  const re = /case\s+"([^"]+)"\s*:\s*\{/g;
   let m;
   while ((m = re.exec(text))) {
     let depth = 1, i = re.lastIndex, quote = null;
@@ -79,11 +78,39 @@ const BODY_ARGS = ["b", "C", "bodyY", "sb", "fz", "bz", "look", "t"];
 /** 몸 쪽 코드인지: 몸 변수(bodyY·sb)를 쓰면 몸, 아니면 머리 */
 const isBodyCode = (inner) => /\bbodyY\b|\bsb\.s[xyz]\b/.test(inner);
 
-let parts = []; // { id, anchor, kind, sleeve, hideEars, hideTail, on, fn, err }
+let parts = []; // { id, anchor, kind, sleeve, hideEars, hideTail, on, fn, err } · 기본 옷은 anchor "base", style
+
+// 기본 옷 다시 그리기(outfit_<스타일>(b, c, K) { ... }): 게임의 기본 옷 자리에 끼워 11종에 입혀 본다
+const BASE_RE = /\boutfit_([a-z_]+)\s*\(\s*b\s*,\s*c\s*,\s*K\s*\)\s*\{/g;
+const OUTFIT_BY_STYLE = new Map(AVATAR_WARDROBE.outfits.map((o) => [o.style, o]));
+export function splitBaseOutfits(text) {
+  return splitCases(text, new RegExp(BASE_RE.source, "g")).map(({ id, inner }) => ({ style: id, inner }));
+}
+const partCount = new Map(); // 기본 옷 id → 마지막으로 그린 부품 수 (껍질 포함)
+
+function readBase(bases) {
+  const list = [];
+  const errors = [];
+  for (const { style, inner } of bases) {
+    const id = `outfit_${style}`;
+    if (list.some((p) => p.id === id)) continue;
+    let fn = null, err = null;
+    if (!OUTFIT_BY_STYLE.has(style)) { err = "게임에 없는 옷 id"; errors.push(`${id}: 게임에 없는 옷 id예요`); }
+    else {
+      try { fn = new Function("b", "c", "K", inner); } catch (e) { err = e.message; errors.push(`${id}: ${e.message}`); }
+    }
+    list.push({ id, style, anchor: "base", kind: "기본 옷", fn, err, on: false });
+  }
+  const first = list.find((p) => p.fn);
+  if (first) first.on = true;
+  return { list, errors };
+}
 
 function readAnswer(text) {
+  const bases = splitBaseOutfits(text);
+  if (bases.length) return readBase(bases);
   const cases = splitCases(text);
-  if (!cases.length) throw new Error("case \"...\": { ... } 모양의 코드를 찾지 못했어요. 제미나이 답의 코드 블록을 그대로 붙여 넣어 주세요.");
+  if (!cases.length) throw new Error("case \"...\": { ... } 또는 outfit_이름(b, c, K) { ... } 모양의 코드를 찾지 못했어요. 제미나이 답의 코드 블록을 그대로 붙여 넣어 주세요.");
   const table = parseTable(text);
   const seen = new Set();
   const list = [];
@@ -127,6 +154,21 @@ function call(p, args) {
 }
 function register() {
   const byId = new Map(parts.map((p) => [p.id, p]));
+  // 기본 옷: 「지금 옷」 보기가 아니면 붙여 넣은 함수로 바꿔 그리고 부품 수를 센다
+  const overrides = {};
+  if (!view.current) {
+    for (const p of parts) {
+      if (p.anchor !== "base" || !p.fn) continue;
+      overrides[p.id] = Object.assign((b, c, K) => {
+        let n = 0;
+        const cb = { ...c, shell: (...a) => { n++; c.shell(...a); } };
+        const bb = { add: (...a) => { n++; b.add(...a); } };
+        try { p.fn(bb, cb, K); } catch (e) { drawErrors.set(p.id, e.message); }
+        partCount.set(p.id, n);
+      }, { plainCloth: true }); // 다시 그린 기본 옷은 게임에서도 옷감 무늬 없이 (렌더러 plainCloth)
+    }
+  }
+  setCharacterModelOverrides(overrides);
   setOutfitLab({
     parts: parts.filter((p) => p.fn).map((p) => ({ id: p.id, anchor: p.anchor, sleeve: p.sleeve, hideEars: p.hideEars, hideTail: p.hideTail })),
     head: (b, C, y, faceZ, look, id, t) => { const p = byId.get(id); if (p) call(p, [b, C, y, faceZ, look, t]); },
@@ -135,7 +177,7 @@ function register() {
 }
 
 // ── 화면 ─────────────────────────────────────────────────────────────────
-const view = { dir: "down", pose: "idle", size: "big" };
+const view = { dir: "down", pose: "idle", size: "big", current: false };
 const cells = LOOKS.map(({ name, look }) => {
   const cell = document.createElement("div");
   cell.className = "cell";
@@ -154,9 +196,18 @@ function sizeCanvases() {
 }
 
 function draw(t = 0) {
-  const worn = parts.filter((p) => p.on && p.fn).map((p) => p.id);
+  const worn = parts.filter((p) => p.on && p.fn && p.anchor !== "base").map((p) => p.id);
+  const base = parts.find((p) => p.on && p.anchor === "base" && p.fn);
+  const o = base && OUTFIT_BY_STYLE.get(base.style);
   drawErrors.clear();
-  for (const c of cells) c.preview.render(null, { look: c.look, dir: view.dir, pose: view.pose, t, cosmeticParts: worn });
+  for (const c of cells) {
+    const look = o ? { ...c.look, outfit: o.hi || o.body, outfitStyle: o.style, outfitSub: o.sub, accent: o.accent, tie: o.tie } : c.look;
+    c.preview.render(null, { look, dir: view.dir, pose: view.pose, t, cosmeticParts: worn });
+  }
+  if (base && !view.current) {
+    const tag = document.querySelector(`[data-count="${base.id}"]`);
+    if (tag) tag.textContent = `기본 옷 · 부품 ${partCount.get(base.id) ?? "?"}개`;
+  }
   if (drawErrors.size) setMsg([...drawErrors].map(([id, e]) => `${id} 그리다 오류: ${e}`).join("\n"), true);
 }
 
@@ -190,15 +241,24 @@ function renderParts() {
     const on = document.createElement("label");
     const cb = document.createElement("input");
     cb.type = "checkbox"; cb.checked = p.on; cb.disabled = !p.fn;
-    cb.addEventListener("change", () => { p.on = cb.checked; redraw(); });
+    cb.addEventListener("change", () => {
+      // 기본 옷은 한 번에 한 벌만
+      if (p.anchor === "base" && cb.checked) for (const q of parts) if (q !== p && q.anchor === "base") q.on = false;
+      p.on = cb.checked;
+      if (p.anchor === "base") renderParts();
+      redraw();
+    });
     const code = document.createElement("code");
     code.textContent = p.id;
     on.append(cb, code);
     const tag = document.createElement("span");
     tag.className = "tag";
     tag.textContent = p.err ? "코드 오류" : p.kind;
+    if (p.anchor === "base") tag.dataset.count = p.id;
     row.append(on, tag);
-    if (p.anchor === "body") {
+    if (p.anchor === "base") {
+      // 기본 옷은 소매·꼬리·귀 설정이 없다 (소매는 팔 함수가 옷 색으로, 종족 꼬리·귀는 그대로)
+    } else if (p.anchor === "body") {
       const sl = document.createElement("label");
       const color = document.createElement("input");
       color.type = "color"; color.value = p.sleeve || "#c9c3b3";
@@ -234,8 +294,10 @@ $("apply").addEventListener("click", () => {
     renderParts();
     redraw();
     const head = list.filter((p) => p.anchor === "head").length;
-    const body = list.length - head;
-    setMsg(errors.length ? `코드 오류가 있어요 (제미나이에게 그대로 보여 주세요)\n${errors.join("\n")}` : `파츠 ${list.length}개를 읽었어요 (머리 ${head} · 몸 ${body}). 체크한 것만 입혀요.`, errors.length > 0);
+    const base = list.filter((p) => p.anchor === "base").length;
+    const body = list.length - head - base;
+    const ok = base ? `기본 옷 ${base}벌을 읽었어요. 체크한 한 벌을 11종에 입혀요(「지금 옷」으로 바꾸면 게임의 지금 모습과 비교).` : `파츠 ${list.length}개를 읽었어요 (머리 ${head} · 몸 ${body}). 체크한 것만 입혀요.`;
+    setMsg(errors.length ? `코드 오류가 있어요 (제미나이에게 그대로 보여 주세요)\n${errors.join("\n")}` : ok, errors.length > 0);
   } catch (e) {
     setMsg(e.message, true);
   }
@@ -248,6 +310,14 @@ $("clear").addEventListener("click", () => {
   redraw();
   setMsg("");
 });
+for (const btn of document.querySelectorAll("[data-current]")) {
+  btn.addEventListener("click", () => {
+    view.current = btn.getAttribute("data-current") === "1";
+    for (const x of document.querySelectorAll("[data-current]")) x.classList.toggle("on", x === btn);
+    register();
+    redraw();
+  });
+}
 for (const [key, attr] of [["dir", "data-dir"], ["pose", "data-pose"], ["size", "data-size"]]) {
   const btns = document.querySelectorAll(`[${attr}]`);
   for (const btn of btns) {

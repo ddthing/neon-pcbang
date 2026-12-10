@@ -4190,6 +4190,8 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const vipCoat = ((look.accessory | 0) === 15 && accHasModel(15)) || hasHanbokTop(cosmeticParts); // 설빔 저고리도 몸판을 덮어 멜빵이 뚫고 나왔다 (12-09)
   const suitSleeve = vipCoat ? null : fullSuitSleeve(cosmeticParts);
   const outfitFn = !look.apron && !vipCoat && !suitSleeve && charModel(`outfit_${look.outfitStyle}`);
+  // 의상 방식으로 다시 그린 기본 옷(plainCloth)은 짠 옷감 무늬 없이 매트 단색 (12-10 사용자 「기본옷 느낌이 너무 달라」). 고른 몸 무늬는 그대로
+  if (outfitFn?.plainCloth) b.fabric = -1;
   if (suitSleeve) {
     shell({ sx: 0.6, sy: 0.5, sz: 0.6, dy: 0.04 }); // 클릭 판정용 껍질만, 겉옷 안쪽 크기
   } else if (vipCoat) {

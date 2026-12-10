@@ -57,3 +57,18 @@ test("테스트 서버 미리보기는 초대 로그인 없이 열리되, API·w
   assert.match(worker, /const access = labOpen \? null : await gate\(request, env\)/);
   assert.match(worker, /isOutfitLabHost\(reqUrl\.hostname\)\s*&& \(reqUrl\.pathname\.startsWith\("\/outfit-lab"\) \|\| \(!reqUrl\.pathname\.startsWith\("\/api\/"\) && reqUrl\.pathname !== "\/world\.js"/);
 });
+
+test("outfit lab reads base-outfit methods and renderer honours plainCloth", async () => {
+  const fs = await import("node:fs");
+  const lab = fs.readFileSync(new URL("../public/outfit-lab.js", import.meta.url), "utf8");
+  assert.match(lab, /outfit_\(\[a-z_\]\+\)/, "기본 옷 메서드 모양을 읽는다");
+  assert.match(lab, /setCharacterModelOverrides\(overrides\)/);
+  assert.match(lab, /plainCloth: true/);
+  const r = fs.readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  assert.match(r, /if \(outfitFn\?\.plainCloth\) b\.fabric = -1;/);
+  for (const n of ["1-daily", "2-outing", "3-life", "4-festival"]) {
+    const doc = fs.readFileSync(new URL(`../docs/gemini/outfit-base-round-${n}.md`, import.meta.url), "utf8");
+    assert.match(doc, /껍질\(`c\.shell`\) 포함 8개/);
+    assert.equal((doc.match(/^\| `outfit_[a-z_]+` \|/gm) || []).length, 4, `${n}: 4벌`);
+  }
+});
