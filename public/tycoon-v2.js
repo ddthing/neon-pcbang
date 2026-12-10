@@ -3285,7 +3285,7 @@ function initTycoonV2() {
       onbEl.hidden = true;
     }
     if (activeNpc) closeDialogue();
-    if (tabId === "wardrobe") wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
+    if (tabId === "wardrobe") { wardrobeCfg = normalizeAvatarCode(state.avatar, 0); partPreviewId = null; }
     if (tabId === "profile" || tabId === "achv") {
       // 열어 봤으면 알림은 끈다 — 포인트를 새로 받아야 다시 뜬다
       if (!state.meta.hints) state.meta.hints = {};
@@ -7514,7 +7514,10 @@ function initTycoonV2() {
     const previewDir = wardrobeDir;
     const species = AVATAR_WARDROBE.skins[wardrobeCfg.skin % AVATAR_WARDROBE.skins.length]?.species || "human";
     // 꾸미기 파츠는 「모자」(머리 파츠)·「악세사리」(나머지) 탭에 섞여 있다 (12-07 사용자 요청으로 별도 탭 통합)
-    if (partPreviewId && partTab(partPreviewId) !== dressroomCat) partPreviewId = null;
+    // 눌러 본 파츠는 다른 탭(헤어·머리색 등)으로 가도 유지한다 — 탭을 옮길 때마다 지우면 헤어를 바꾸는 순간
+    // 미리보던 모자가 원래 모자로 되돌아갔다 (12-10 뮤즈 검수·사용자). 시트를 다시 열거나, 지금 종족이 못 쓰는 파츠면 지운다
+    if (partPreviewId && !partsForSpecies(species, state).some((p) => p.id === partPreviewId)) partPreviewId = null;
+    const previewHere = Boolean(partPreviewId) && partTab(partPreviewId) === dressroomCat;
     const previewParts = partPreviewId ? withPart(equippedParts(state), partPreviewId) : equippedParts(state);
     // 같은 자리는 하나만: 미리보기에서도 파츠와 겹치는 모자·악세사리는 벗긴 모습으로 보여 준다
     const previewCode = encodeAvatarCode(resolveWardrobeConflicts(wardrobeCfg, previewParts));
@@ -7597,7 +7600,6 @@ function initTycoonV2() {
 
     // 꾸미기 파츠 칸 + 고른 파츠 장착 카드 (모자·의상·악세사리 탭 공용)
     const appendPartTiles = (tabParts, worn) => {
-      if (partPreviewId && !tabParts.some((p) => p.id === partPreviewId)) partPreviewId = null;
       for (const part of tabParts) {
         const owned = ownsPart(state, part.id);
         // 썸네일 = 그 파츠 하나만, 몸 없이 아이템 자체 (입은 모습은 위 큰 미리보기, 12-10 사용자). 등·꼬리 파츠는 뒷모습
@@ -7610,7 +7612,7 @@ function initTycoonV2() {
         });
         const btn = makeItem({
           label: `${part.name}${part.species ? " · 전용" : ""}`,
-          active: partPreviewId ? partPreviewId === part.id : worn.includes(part.id),
+          active: previewHere ? partPreviewId === part.id : worn.includes(part.id),
           locked: !owned,
           lockReason: owned ? "" : `${partPrice(part).toLocaleString("ko-KR")}G에 살 수 있어요`,
           thumb,
@@ -7699,7 +7701,7 @@ function initTycoonV2() {
       AVATAR_WARDROBE.outfits.forEach((o, idx) => {
         const locked = !isCosmeticUnlocked(state, o);
         const lockReason = lockTextFor(o);
-        const active = !partPreviewId && !wornHere.length && (wardrobeCfg.outfit || 0) === idx;
+        const active = !previewHere && !wornHere.length && (wardrobeCfg.outfit || 0) === idx;
         if (active && locked) lockBannerMsg = `${o.name} — ${lockReason}`;
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d";
@@ -7796,7 +7798,7 @@ function initTycoonV2() {
         const lockReason = lockTextFor(h);
         const current = (wardrobeCfg[key] || 0) === idx;
         // 「해제」는 이 탭에 낀 게 하나도 없을 때만 눌린 상태
-        const active = !partPreviewId && current && (idx !== 0 || !wornHere.length);
+        const active = !previewHere && current && (idx !== 0 || !wornHere.length);
         if (current && locked) lockBannerMsg = `${h.name} — ${lockReason}`;
         const thumb = document.createElement("span");
         const isNone = isHat ? !h.kind : !h.id;
@@ -7883,6 +7885,12 @@ function initTycoonV2() {
       }
     }
 
+    if (partPreviewId && !previewHere) {
+      // 다른 탭에서 눌러 본 파츠를 입혀 보는 중 — 장착·구매한 것으로 착각하지 않게 한 줄
+      const p = partsForSpecies(species, state).find((x) => x.id === partPreviewId);
+      const where = p && (DRESSROOM_CATS.find((c) => c.id === partTab(p))?.label || "모자");
+      if (p) body.append(mk("p", "tv2-pl-note", `${p.name} 미리보기 중 · ${ownsPart(state, p.id) ? "장착은" : "구매는"} ${where} 탭에서`));
+    }
     if (lockBannerMsg) {
       const lockNote = document.createElement("div");
       lockNote.className = "tv2-wardrobe-lock";
