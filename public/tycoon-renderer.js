@@ -1847,6 +1847,8 @@ function shared() {
     ringLite: new THREE.TorusGeometry(0.5, 0.06, 4, 12),
     ballLite: new THREE.SphereGeometry(0.5, 8, 6),
     domeLite: createPlushDomeGeometry(7),
+    domeMid: createPlushDomeGeometry(16), // 캐릭터 후드 (기본 줌)
+    domeHi: createPlushDomeGeometry(22), // 캐릭터 후드 (크게 보일 때·미리보기)
     bushLite: createPlushBushGeometry(7),
   };
 
@@ -2102,7 +2104,11 @@ export const CHAR_HI_MIN = 0.25;
 export const CHAR_HI_PX_PER_UNIT = 45;
 // 캐릭터가 작게 보일 때(매끈판을 안 쓸 때) 머리·손발·귀·휜 꼬리는 분할이 적은 판 (운영판과 같은 분할)
 const CHAR_LO = { head: "headLo", foot: "footLo", hand: "handLo", tailCurve: "tailCurveLo", earCat: "earCatLo" };
+// 의상 후드처럼 머리를 감싸는 큰 반구(가장 긴 축 1 이상)는 10분할이면 뒷모습 외곽이 10각으로 각져 보인다 (12-10 사용자
+// 「후드 뒷모습 매끄럽게」). 큰 반구만 분할을 올린다 — 작은 반구(단추·모자 꼭지·소품)는 그대로라 그리기 호출은 최대 +1.
+export const CHAR_DOME_BIG = 1;
 export function charLodGeo(geoName, sx, sy, sz, hi = true) {
+  if (geoName === "dome") return Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) >= CHAR_DOME_BIG ? (hi ? "domeHi" : "domeMid") : geoName;
   if (!hi && CHAR_LO[geoName]) return CHAR_LO[geoName];
   const lod = CHAR_LOD[geoName];
   if (!lod) return geoName;

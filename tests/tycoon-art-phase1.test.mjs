@@ -58,7 +58,7 @@ test("Item 3: seven human hairstyles and 3D dressroom previews", () => {
   assert.match(hair, /\/\/ 6: /);
   assert.equal(AVATAR_WARDROBE.hairs.length, 7);
   assert.match(ui, /dressroomCat === "head" \|\| dressroomCat === "outfit"( \|\| dressroomCat === "[a-z]+")* \? " is-previews"/);
-  assert.ok((ui.match(/getCachedChibiDataUrl\(previewHex/g) || []).length >= 2, "head + outfit previews");
+  assert.ok((ui.match(/fillChibiThumb\(thumb, previewHex/g) || []).length >= 2, "head + outfit previews (나눠 그리기)");
   for (const sel of [".tv2-dr-grid.is-previews", ".tv2-dr-thumb.is-3d", ".tv2-dr-preview-img"]) assert.ok(css.includes(sel), sel);
 });
 

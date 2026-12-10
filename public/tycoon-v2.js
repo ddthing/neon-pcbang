@@ -545,13 +545,18 @@ const ACC_PRESETS = [
 ];
 
 const CHIBI_URL_CACHE = new Map();
+const CHIBI_URL_CACHE_MAX = 400;
 let CHIBI_CACHE_CANVAS = null;
 let CHIBI_CACHE_PREV = null;
+
+function chibiCacheKey(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null } = {}) {
+  return `${code || DEFAULT_AVATAR}|${role}|${catBoss ? 1 : 0}|${dir}|${framing}|${w}x${h}|${(cosmeticParts || []).join(",")}`;
+}
 
 /** 아바타 코드+포즈별 3D 치비 스냅샷을 1회만 렌더하고 Data URL로 캐시한다. */
 function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null } = {}) {
   const safeCode = code || DEFAULT_AVATAR;
-  const key = `${safeCode}|${role}|${catBoss ? 1 : 0}|${dir}|${framing}|${w}x${h}|${(cosmeticParts || []).join(",")}`;
+  const key = chibiCacheKey(code, { role, catBoss, dir, framing, w, h, cosmeticParts });
   const hit = CHIBI_URL_CACHE.get(key);
   if (hit) return hit;
   if (typeof document === "undefined") return "";
@@ -566,8 +571,54 @@ function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "do
   }
   CHIBI_CACHE_PREV.render(safeCode, { role, catBoss, dir, pose: "idle", framing, cosmeticParts });
   const url = CHIBI_CACHE_CANVAS.toDataURL("image/png");
+  // 종족·옷을 여러 번 바꾸면 조합마다 새 그림이 쌓인다 → 오래된 것부터 버린다 (한 장 약 10KB)
+  if (CHIBI_URL_CACHE.size >= CHIBI_URL_CACHE_MAX) CHIBI_URL_CACHE.delete(CHIBI_URL_CACHE.keys().next().value);
   CHIBI_URL_CACHE.set(key, url);
   return url;
+}
+
+// 드레스룸 썸네일 나눠 그리기 (12-10 사용자 「아이템이 계속 늘어날 텐데 무거워져서 끊기면 안 돼」).
+// 썸네일 한 장 = 3D 렌더 + PNG 읽기(헤드리스 실측 약 3~9ms). 탭을 열 때 전부 한 번에 그리면 파츠 수에 비례해
+// 화면이 멈췄다(악세사리 23장 202ms). 캐시에 있으면 바로, 없으면 탭을 연 순간엔 앞쪽 몇 장(CHIBI_THUMB_SYNC_MS)만
+// 그리고 나머지는 다음 프레임들에 한 프레임 CHIBI_THUMB_FRAME_MS 씩 나눠 채운다. 시트를 다시 그려 떨어진 칸은 건너뛴다.
+const CHIBI_THUMB_SYNC_MS = 12;
+const CHIBI_THUMB_FRAME_MS = 6;
+const chibiThumbQueue = [];
+let chibiThumbBurstEnd = 0;
+let chibiThumbPumping = false;
+function putChibiImg(thumb, url) {
+  const img = document.createElement("img");
+  img.className = "tv2-dr-preview-img";
+  img.src = url;
+  img.alt = "";
+  thumb.replaceChildren(img);
+}
+function pumpChibiThumbs() {
+  const end = performance.now() + CHIBI_THUMB_FRAME_MS;
+  while (chibiThumbQueue.length && performance.now() < end) {
+    const job = chibiThumbQueue.shift();
+    if (!job.thumb.isConnected) continue;
+    const url = getCachedChibiDataUrl(job.code, job.opts);
+    if (url) putChibiImg(job.thumb, url);
+  }
+  if (chibiThumbQueue.length) requestAnimationFrame(pumpChibiThumbs);
+  else chibiThumbPumping = false;
+}
+/** 썸네일 칸에 3D 미리보기를 넣는다(캐시·즉시·나눠 그리기). 그리기 전엔 칸에 있던 글자·아이콘이 보인다. */
+function fillChibiThumb(thumb, code, opts) {
+  if (typeof document === "undefined") return;
+  const now = performance.now();
+  if (!chibiThumbBurstEnd) {
+    chibiThumbBurstEnd = now + CHIBI_THUMB_SYNC_MS;
+    queueMicrotask(() => { chibiThumbBurstEnd = 0; });
+  }
+  if (now < chibiThumbBurstEnd || CHIBI_URL_CACHE.has(chibiCacheKey(code, opts))) {
+    const url = getCachedChibiDataUrl(code, opts);
+    if (url) putChibiImg(thumb, url);
+    return;
+  }
+  chibiThumbQueue.push({ thumb, code, opts });
+  if (!chibiThumbPumping) { chibiThumbPumping = true; requestAnimationFrame(pumpChibiThumbs); }
 }
 
 /** 정면에서 잘 안 보여 뒷모습으로 미리보기하는 꾸미기 파츠 부위 */
@@ -7464,19 +7515,11 @@ function initTycoonV2() {
         // 썸네일 = 그 파츠 하나만 입힌 3D 모습 (겹치는 모자·악세사리는 벗김). 등·꼬리 파츠는 뒷모습
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d tv2-part-thumb";
-        const url = getCachedChibiDataUrl(encodeAvatarCode(wardrobeWithoutConflict(wardrobeCfg, part)), {
+        thumb.textContent = PART_SLOT_LABEL[part.slot] || "파츠";
+        fillChibiThumb(thumb, encodeAvatarCode(wardrobeWithoutConflict(wardrobeCfg, part)), {
           role: "boss", catBoss: false, framing: thumbFraming(part.slot), w: 96, h: 112,
           dir: PART_BACK_SLOTS.has(part.slot) ? "up" : "down", cosmeticParts: [part.id],
         });
-        if (url) {
-          const img = document.createElement("img");
-          img.className = "tv2-dr-preview-img";
-          img.src = url;
-          img.alt = "";
-          thumb.append(img);
-        } else {
-          thumb.textContent = PART_SLOT_LABEL[part.slot] || "파츠";
-        }
         const btn = makeItem({
           label: `${part.name}${part.species ? " · 전용" : ""}`,
           active: partPreviewId ? partPreviewId === part.id : worn.includes(part.id),
@@ -7537,14 +7580,7 @@ function initTycoonV2() {
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d";
         const previewHex = encodeAvatarCode({ ...wardrobeCfg, skin: p.skin, hair: p.hair, headset: 0, accessory: 0 });
-        const url = getCachedChibiDataUrl(previewHex, { role: "boss", catBoss: false, framing: "bust", w: 96, h: 96 });
-        if (url) {
-          const img = document.createElement("img");
-          img.className = "tv2-dr-preview-img";
-          img.src = url;
-          img.alt = "";
-          thumb.append(img);
-        }
+        fillChibiThumb(thumb, previewHex, { role: "boss", catBoss: false, framing: "bust", w: 96, h: 96 });
         const active = wardrobeCfg.skin === p.skin && (p.skin !== 0 || wardrobeCfg.hair === p.hair);
         grid.append(makeItem({
           label: p.label.replace(/^사람 · /, ""),
@@ -7580,14 +7616,7 @@ function initTycoonV2() {
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d";
         const previewHex = encodeAvatarCode({ ...wardrobeCfg, outfit: idx, headset: 0 });
-        const url = getCachedChibiDataUrl(previewHex, { role: "boss", catBoss: false, framing: "full", w: 96, h: 112 });
-        if (url) {
-          const img = document.createElement("img");
-          img.className = "tv2-dr-preview-img";
-          img.src = url;
-          img.alt = "";
-          thumb.append(img);
-        }
+        fillChibiThumb(thumb, previewHex, { role: "boss", catBoss: false, framing: "full", w: 96, h: 112 });
         grid.append(makeItem({
           label: o.name,
           active,
@@ -7684,20 +7713,12 @@ function initTycoonV2() {
         const thumb = document.createElement("span");
         const isNone = isHat ? !h.kind : !h.id;
         // 모자·악세사리도 의상·파츠처럼 그것 하나만 걸친 3D 썸네일 (예전엔 아이콘이었다 · 사용자 피드백 12-07)
-        const thumbUrl = isNone ? "" : getCachedChibiDataUrl(
-          encodeAvatarCode({ ...wardrobeCfg, headset: isHat ? idx : 0, accessory: isHat ? 0 : idx }),
-          { role: "boss", catBoss: false, framing: isHat ? "full" : thumbFraming(baseSlotOf(idx), idx), w: 96, h: 112, dir: PART_BACK_SLOTS.has(baseSlotOf(idx)) ? "up" : "down", cosmeticParts: [] },
-        );
-        if (thumbUrl) {
-          thumb.className = "tv2-dr-thumb is-3d";
-          const img = document.createElement("img");
-          img.className = "tv2-dr-preview-img";
-          img.src = thumbUrl;
-          img.alt = "";
-          thumb.append(img);
-        } else {
-          thumb.className = "tv2-dr-thumb";
-          thumb.append(iconEl(isNone ? "none_slot" : isHat ? (HEADSET_ICONS[h.kind] || "hat_beret") : (ACCESSORY_ICONS[h.id] || "sparkle"), 1.1));
+        // 그리기 전(나눠 그리기 대기)엔 아이콘이 보이다가 3D 그림으로 바뀐다
+        thumb.className = isNone ? "tv2-dr-thumb" : "tv2-dr-thumb is-3d";
+        thumb.append(iconEl(isNone ? "none_slot" : isHat ? (HEADSET_ICONS[h.kind] || "hat_beret") : (ACCESSORY_ICONS[h.id] || "sparkle"), 1.1));
+        if (!isNone) {
+          fillChibiThumb(thumb, encodeAvatarCode({ ...wardrobeCfg, headset: isHat ? idx : 0, accessory: isHat ? 0 : idx }),
+            { role: "boss", catBoss: false, framing: isHat ? "full" : thumbFraming(baseSlotOf(idx), idx), w: 96, h: 112, dir: PART_BACK_SLOTS.has(baseSlotOf(idx)) ? "up" : "down", cosmeticParts: [] });
         }
         grid.append(makeItem({
           label: isNone ? "해제" : h.name,
