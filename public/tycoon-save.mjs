@@ -18,6 +18,7 @@ import { ensureMarket, migrateGameId } from "./tycoon-market.mjs";
 import { freshRival, ensureRival } from "./tycoon-rival.mjs";
 import { normalizeInterior } from "./tycoon-interior.mjs";
 import { normalizeGuide } from "./tycoon-guide.mjs";
+import { normalizeUnlockSeen } from "./tycoon-unlock-guide.mjs";
 import { furnitureRotation, furnitureFootprint } from "./tycoon-pathfind.mjs";
 import { ensureAdState } from "./tycoon-ads.mjs";
 
@@ -234,6 +235,10 @@ export function normalizeV3(raw) {
   delete s.boss.cookingSeatId; // 조리 미니게임 잠금은 저장하지 않는다
   ensureMeta(s);
   ensureShopRank(s);
+  // 해금 안내 본 기록 (tycoon-unlock-guide.mjs). 없거나 망가졌으면 비워 두고, 게임 화면이 처음 볼 때 준비한다
+  const unlockSeen = normalizeUnlockSeen(s.meta.unlockSeen);
+  if (unlockSeen) s.meta.unlockSeen = unlockSeen;
+  else delete s.meta.unlockSeen;
   if (typeof raw.equippedTitle !== "string") s.equippedTitle = "초보 사장님";
   else if (raw.equippedTitle && !s.meta.unlocks.titles.includes(raw.equippedTitle)) s.equippedTitle = "초보 사장님";
   else s.equippedTitle = raw.equippedTitle;

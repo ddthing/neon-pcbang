@@ -103,6 +103,7 @@ import {
   ADS_ENABLED, AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
 } from "./tycoon-ads.mjs";
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
+import { pendingUnlockGuides, markUnlockSeen, seenUnlockGuides } from "./tycoon-unlock-guide.mjs";
 import {
   FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
   LIGHT_STYLES, PREMIUM_SETS, SET_BONUS, lightPrice, lightOf, buyLight, completedSet, styleUnlocked, styleLockText,
@@ -1343,6 +1344,7 @@ function initTycoonV2() {
     if (state.dayPhase === "open" && isAutoPausedSafe()) return;
     if (document.getElementById("tv2-onboarding")?.hidden === false) return; // 온보딩 중엔 띄우지 않는다
     if (tourEl) return; // 화면 둘러보기 중에도 쉰다
+    if (unlockEl) return; // 해금 안내 카드가 떠 있으면 그 뒤로
     // 시트·요리·대화·정산이 열려 있으면 그 뒤에 가려진 채 사라지므로 닫힐 때까지 미룬다
     if (activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen) return;
     const meta = state.meta;
@@ -1378,6 +1380,65 @@ function initTycoonV2() {
     coachTimer = setTimeout(close, 14000);
   }
   const isAutoPausedSafe = () => { try { return isAutoPaused(); } catch { return false; } };
+
+  /**
+   * 해금 안내 (tycoon-unlock-guide.mjs, 노션 「[PC방] 해금 안내 시스템」 12-10). 기능·행사가 열리면 그 기능만 카드 한 장.
+   * 영업 흐름을 끊지 않게 영업 준비 중에만, 다른 창·축하 카드가 없을 때 하나씩 띄운다. 「확인」·「열어 보기」·「모두 건너뛰기」를
+   * 눌러야 본 것으로 남는다(저절로 사라지지 않음). 지나간 안내는 설정 「해금 안내 모아보기」.
+   * 차분한 UI 원칙: 나타날 때 코치 카드와 같은 0.22초 한 번, 반복 움직임 없음.
+   */
+  let unlockEl = null;
+  let unlockMore = false;
+  let unlockShown = 0; // 이번 묶음에서 이미 넘긴 장 수 (「2/6」 표시용, 다 보면 0)
+  function closeUnlockCard() { unlockEl?.remove(); unlockEl = null; unlockMore = false; }
+  function checkUnlockGuides() {
+    if (unlockEl || coachEl || tourEl || decoration) return;
+    if (state.dayPhase !== "prep" || state.scenario) return;
+    if (rootEl?.classList.contains("is-pregame")) return;
+    if (document.getElementById("tv2-onboarding")?.hidden === false) return;
+    if (activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen || state.closure) return;
+    if (guideActive(state)) return;
+    if (document.querySelector("#tv2-fx-layer .tv2-levelup")) return; // 레벨업·축하 카드가 먼저
+    const list = pendingUnlockGuides(state);
+    if (!list.length) { unlockShown = 0; return; }
+    showUnlockCard(list);
+  }
+  function showUnlockCard(list) {
+    const root = document.getElementById("tycoon-v2-root");
+    if (!root) return;
+    const { key, guide } = list[0];
+    const done = (keys) => { markUnlockSeen(state, keys); persistLocalSave(state); closeUnlockCard(); };
+    unlockEl = document.createElement("aside");
+    unlockEl.className = "tv2-card tv2-coach tv2-unlock";
+    unlockEl.setAttribute("role", "dialog");
+    unlockEl.setAttribute("aria-label", `새로 열림: ${guide.title}`);
+    const head = mk("div", "tv2-coach-head");
+    head.append(iconEl(guide.icon, 1), mk("strong", null, guide.title), mk("small", "tv2-unlock-count", unlockShown + list.length > 1 ? `새로 열림 · ${unlockShown + 1}/${unlockShown + list.length}` : "새로 열림"));
+    const line = mk("p", null, guide.line);
+    const more = mk("ul", "tv2-unlock-more");
+    for (const t of guide.detail || []) more.append(mk("li", null, t));
+    more.hidden = !unlockMore;
+    const actions = mk("div", "tv2-coach-actions");
+    // 건너뛰기는 늘 둔다(스펙): 남은 안내까지 모두 본 것으로 (모아보기에서 다시 볼 수 있다)
+    const skip = mkBtn("건너뛰기", "tv2-unlock-skip", () => { unlockShown = 0; done(list.map((x) => x.key)); });
+    skip.setAttribute("aria-label", list.length > 1 ? `남은 안내 ${list.length}개 모두 건너뛰기` : "건너뛰기");
+    actions.append(skip);
+    if (guide.detail?.length) {
+      const toggle = mkBtn(unlockMore ? "접기" : "자세히", "", () => {
+        unlockMore = !unlockMore;
+        more.hidden = !unlockMore;
+        toggle.textContent = unlockMore ? "접기" : "자세히";
+        toggle.setAttribute("aria-expanded", String(unlockMore));
+      });
+      toggle.setAttribute("aria-expanded", String(unlockMore));
+      actions.append(toggle);
+    }
+    if (guide.tab) actions.append(mkBtn("열어 보기", "", () => { unlockShown += 1; done(key); openSheet(guide.tab); }));
+    const ok = mkBtn("확인", "tv2-cta", () => { unlockShown += 1; done(key); checkUnlockGuides(); });
+    actions.append(ok);
+    unlockEl.append(head, line, more, actions);
+    root.append(unlockEl);
+  }
 
   /**
    * 첫날 화면 둘러보기 — 개업 직후 한 번, 설정에서 다시 보기.
@@ -4961,6 +5022,25 @@ function initTycoonV2() {
       submitBtn.disabled = feedbackUi.sending;
       wrap.append(submitBtn);
       body.append(backBtn, wrap);
+    } else if (activeTab === "unlocks") {
+      // 해금 안내 모아보기: 지금까지 받은 안내 (기존 가게라 자동으로 「본 것」이 된 것도 포함)
+      setIconLabel(title, "sparkle", "해금 안내 모아보기", 1);
+      const back = mkBtn("← 설정으로", "", () => { activeTab = null; openSheet("settings"); });
+      body.append(back);
+      const seen = seenUnlockGuides(state);
+      if (!seen.length) body.append(mk("p", "tv2-pl-note", "아직 열린 기능이 없어요. 레벨이나 가게 등급이 오르면 여기에 모여요."));
+      for (const { guide } of seen) {
+        const item = mk("details", "tv2-item-card tv2-unlock-log");
+        const sum = mk("summary");
+        sum.append(iconEl(guide.icon, 1), mk("strong", null, guide.title));
+        item.append(sum, mk("p", null, guide.line));
+        if (guide.detail?.length) {
+          const ul = mk("ul", "tv2-unlock-more");
+          for (const t of guide.detail) ul.append(mk("li", null, t));
+          item.append(ul);
+        }
+        body.append(item);
+      }
     } else if (activeTab === "licenses") {
       setIconLabel(title, "gear", "오픈소스 라이선스", 1);
       const back = mkBtn("← 설정으로", "", () => { activeTab = null; openSheet("settings"); });
@@ -5033,6 +5113,7 @@ function initTycoonV2() {
       });
       const resetCamera = mkBtn("카메라 기본 위치", "", () => { renderer.resetSmartCamera(); closeSheet(); });
       const tourBtn = mkBtn("화면 안내 다시 보기", "", () => { closeSheet(); setTimeout(() => startTour(), 300); });
+      const unlockLogBtn = mkBtn("해금 안내 모아보기", "", () => { activeTab = null; openSheet("unlocks"); });
       // 볼륨(효과음·배경음)과 흔들림·번쩍임 줄이기 — 새 탭 없이 설정 안에서
       const volRow = (label, key, apply) => {
         const row = mk("label", "tv2-vol-row");
@@ -5136,7 +5217,7 @@ function initTycoonV2() {
       };
       const legalRow = mk("div", "tv2-legal-links");
       legalRow.append(legalLink("/terms", "quest", "이용약관"), legalLink("/privacy", "lock", "개인정보처리방침"));
-      body.append(setList, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, patchBtn,
+      body.append(setList, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, unlockLogBtn, patchBtn,
         mk("h3", "tv2-section-title", "약관 및 정책"), legalRow,
         mk("h3", "tv2-section-title tv2-danger-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
@@ -10520,6 +10601,7 @@ function initTycoonV2() {
       renderHud();
       renderQuests();
       renderGuide();
+      checkUnlockGuides();
       checkCoachHints();
     }
     if (now - lastSave > 8000) {
