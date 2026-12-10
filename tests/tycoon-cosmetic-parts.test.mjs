@@ -162,7 +162,7 @@ test("cosmetic module obeys STYLE_GUIDE rules and addCharacter hook order preser
 
   const addCharStart = rendererSrc.indexOf("function addCharacter(");
   const addCharBody = rendererSrc.slice(addCharStart, rendererSrc.indexOf("// 6) 업무 도구", addCharStart));
-  const hairPos = addCharBody.indexOf("hairAndHatParts(b, look, t, headY - 1.06)");
+  const hairPos = addCharBody.indexOf("hairAndHatParts(b, look, t, headY - 1.06");
   const headCosPos = addCharBody.indexOf("drawCosmeticPartsHead(b, cosmeticParts");
   const earLagPos = addCharBody.indexOf("const earLagY =");
   const earPartsPos = addCharBody.indexOf("earParts(b, look)");

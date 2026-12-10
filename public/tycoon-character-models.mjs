@@ -10,7 +10,7 @@
 //   tail_<종>   꼬리                c = { look, sb, bodyY, f, tz, tailWag }
 //   outfit_<스타일> 옷 몸판 + 깃 + 장식  c = { look, sb, bodyY, shape, shell(모양), fz, sub, acc, tie, hasNeckAcc, hasCenterPat, t }
 //   hat_<종류>  모자 (머리 기준, 높이는 c.y(v))  c = { look, col, band, y, species, t }
-//   hair_<0~13> 사람 머리 (머리 덮개 포함)   c = { look, hc, acc, y, hasHat, t }
+//   hair_<0~13> 사람 머리 (머리 덮개 포함)   c = { look, hc, acc, y, hasHat, headPart, hood, t }  (headPart: 꾸미기 머리 파츠, hood: 머리를 감싸는 후드)
 //   acc<n>_face 얼굴 소품 (머리 기준, 높이 c.y(v)) c = { look, y, faceZ, species, t }
 //   acc<n>_body 몸 소품                 c = { look, sb, bodyY, fz, sitting, walking, t }
 //   acc<n>_hand 손에 든 소품 (좌우 한 번씩)  c = { look, side, hx, hy, hz, sitting, walking, t }
@@ -766,18 +766,33 @@ export const CHARACTER_MODELS = {
     }
   },
 
-  // 11: 뽀글 아프로 (8개, 모자 쓰면 정수리 구름 생략)
+  // 11: 뽀글 아프로 (8개 · 모자·캡이면 정수리 구름 빼고 낮춤 7개 · 후드면 이마·볼 곱슬만 4개)
   hair_11(b, c, K) {
     b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
+    // 12-10 뮤즈 검수: 우비 후드 밖으로 곱슬이 삐져나오고, 프로펠러 캡(꾸미기 파츠)은 hasHat 에 안 잡혀 정수리 구름 위에 떠 보였다 (클로드)
+    if (c.hood) {
+      // 후드 안: 이마 곱슬 + 얼굴 옆으로 살짝 보이는 볼 곱슬만
+      b.add("ball", "plush", c.hc, 0, c.y(1.36), 0.36, 0.62, 0.24, 0.26);
+      for (const s of [-1, 1]) b.add("ball", "plush", c.hc, s * 0.36, c.y(1.0), 0.3, 0.24, 0.26, 0.22);
+      return;
+    }
+    if (c.hasHat || c.headPart) {
+      // 모자·캡 아래: 정수리 구름을 빼고 옆·뒤 곱슬을 모자 챙 아래로 낮춰 모자가 머리에 앉게
+      b.add("ball", "plush", c.hc, 0, c.y(1.42), 0.3, 0.7, 0.3, 0.36);
+      for (const s of [-1, 1]) {
+        b.add("ball", "plush", c.hc, s * 0.5, c.y(1.3), -0.02, 0.42, 0.42, 0.44);
+        b.add("ball", "plush", c.hc, s * 0.52, c.y(1.0), -0.08, 0.46, 0.44, 0.46);
+      }
+      b.add("ball", "plush", c.hc, 0, c.y(1.12), -0.34, 0.8, 0.66, 0.46);
+      return;
+    }
     b.add("ball", "plush", c.hc, 0, c.y(1.48), 0.26, 0.72, 0.34, 0.42);
     for (const s of [-1, 1]) {
       b.add("ball", "plush", c.hc, s * 0.54, c.y(1.44), -0.02, 0.54, 0.54, 0.54);
       b.add("ball", "plush", c.hc, s * 0.56, c.y(1.06), -0.08, 0.52, 0.5, 0.52);
     }
     b.add("ball", "plush", c.hc, 0, c.y(1.24), -0.34, 0.86, 0.76, 0.5);
-    if (!c.hasHat) {
-      b.add("ball", "plush", c.hc, 0, c.y(1.62), -0.06, 0.76, 0.46, 0.66);
-    }
+    b.add("ball", "plush", c.hc, 0, c.y(1.62), -0.06, 0.76, 0.46, 0.66);
   },
 
   // 12: 트윈테일 (8개, 모자 쓰면 묶은 위치 낮추고 바깥으로)

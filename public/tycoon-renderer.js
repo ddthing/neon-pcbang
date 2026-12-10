@@ -3729,14 +3729,15 @@ function earParts(b, look) {
   }
 }
 
-function hairAndHatParts(b, look, t = 0, dy = 0) {
+function hairAndHatParts(b, look, t = 0, dy = 0, cover = null) {
   const y = (v) => v + dy;
   if (look.hair) {
     // 인간 캐릭터 헤어(0~13)별 고유 3D 실루엣 — 모델은 tycoon-character-models.mjs, 아래 분기는 모델이 없을 때 대비 + 몽글 앞머리
     const hs = look.hairStyle | 0;
     const hAcc = look.accent || PALETTE.pink;
     const hairFn = charModel(`hair_${hs}`);
-    if (hairFn) hairFn(b, { look, hc: look.hair, acc: hAcc, y, hasHat: Boolean(look.hat), t }, CHAR_KIT);
+    // headPart: 꾸미기 머리 파츠(프로펠러 캡 등)를 씀, hood: 우비 후드·후드 파츠처럼 머리를 감쌈 — 지금은 뽀글 아프로만 본다 (12-10 뮤즈 검수)
+    if (hairFn) hairFn(b, { look, hc: look.hair, acc: hAcc, y, hasHat: Boolean(look.hat), headPart: Boolean(cover?.headPart), hood: Boolean(cover?.hood), t }, CHAR_KIT);
     else b.add("head", "plush", look.hair, 0, y(1.145), -0.05, 0.665, 0.65, 0.655);
     if (hairFn) {
     } else if (hs === 0) {
@@ -4358,7 +4359,10 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   if (opts.itemOnly) b.mute = !opts.itemShowHead; // 후드 썸네일은 얼굴을 같이 (후드 안쪽 면이 막혀 있어 머리 없이는 공처럼 보인다)
   b.add("head", faceMatFor(look, blinking), f, 0, headY, 0, 0.62, 0.62, 0.62, 0, 0, 0, pick);
   itemZone(b, opts, opts.itemOnly === "hat" ? "hat" : "acc"); // 아이템만: 미리보기가 머리카락을 빼고 넘긴다 → 모자·얼굴 소품만
-  hairAndHatParts(b, look, t, headY - 1.06);
+  hairAndHatParts(b, look, t, headY - 1.06, look.hair ? {
+    headPart: Boolean(cosmeticParts?.some((p) => COSMETIC_PART_BY_ID.get(typeof p === "string" ? p : p?.id)?.slot === "head")),
+    hood: look.hat?.kind === "rainhood" || partsHideEars(cosmeticParts, "human"),
+  } : null);
   itemZone(b, opts, "parts");
   if (cosmeticParts?.length) drawCosmeticPartsHead(b, cosmeticParts, look, t, headY - 1.06);
   itemZone(b, opts, null);
