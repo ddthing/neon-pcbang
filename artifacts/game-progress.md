@@ -2,6 +2,7 @@
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-09)
 
+- **[12-10 클로드] 의상 미리보기 (테스트 서버 전용 `/outfit-lab.html`)**: 웹 제미나이 답(코드 블록 + 표)을 붙여 넣으면 실제 캐릭터 11종에 입혀 앞·옆·뒤·앉기·걷기·게임 크기로 보여 줌. `tycoon-cosmetic-parts.mjs` `setOutfitLab`(임시 파츠 등록, 비우면 원상복구)·`labSleeve`·`partsHideTail`, 렌더러는 소매색·종족 꼬리 숨김만 연결. 워커가 운영 도메인에선 404(`isOutfitLabHost`). 지시서 `docs/gemini/outfit-round-1~4-*.md`. 테스트 `tests/outfit-lab.test.mjs`.
 - **[12-10 클로드] 테스트 서버 배포**: 이 브랜치(`b761ef2`, 보안·초기화 3건 + 정산서 표기 + 폐업선 비례형) staging 배포 성공. 뮤즈 검수 후 12-13 00:00 전 main 병합(사용자 승인 필요).
 - **[12-10 클로드] 폐업선 비례형 + 경쟁점 공사 안내 (사용자 「비례형 A 시뮬 돌리고 D까지」, 패치노트 qa5s)**: `debtLimitFor(state)`(`tycoon-economy.mjs`) = −max(500, 하루 운영비(임대료·전기·유지비·일급)). 정산 `previewBooks`가 `debtLimit`을 싣고 폐업 판정에 씀, `state.closure.debtLimit`에 그날 값. 시나리오 판은 고정 −500G, 느긋 모드 바닥은 그대로 −499G. 화면 문구 5곳이 이 값을 씀. 시뮬(`scripts/sim-bankruptcy.mjs`, 위험 유형 4개×시드 10): 60일 폐업 9 → 0, 90일 23 → 8(남은 건 63~88일차, 다수는 다시 흑자). D: 경쟁점 공사 소식(`rivalNewsText` announce)에 「문을 열면 며칠은 손님이 줄어드니, 큰 구역·증설 같은 큰 구매는 그 뒤로 미루는 게 안전해요」.
 

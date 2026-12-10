@@ -409,10 +409,48 @@ export const PART_HIDES_EARS = Object.freeze({
 });
 export function partsHideEars(partIds, species) {
   if (!Array.isArray(partIds)) return false;
-  return partIds.some((p) => PART_HIDES_EARS[typeof p === "string" ? p : p?.id]?.has(species));
+  return partIds.some((p) => {
+    const id = typeof p === "string" ? p : p?.id;
+    return PART_HIDES_EARS[id]?.has(species) || LAB.hideEars.has(id);
+  });
 }
 
 export const COSMETIC_PART_BY_ID = new Map(COSMETIC_PARTS_CATALOG.map((p) => [p.id, p]));
+
+/**
+ * 의상 미리보기(테스트 서버 /outfit-lab.html) 전용 임시 파츠. 웹 제미나이가 그린 case 코드를 붙여 넣으면
+ * 그 페이지가 setOutfitLab 으로 등록해 실제 캐릭터 11종에 입혀 본다. 게임 화면은 이 함수를 부르지 않는다(비어 있으면 아무 일 없음).
+ * parts: [{ id, anchor: "head" | "body", sleeve?: "#hex", hideEars?: bool, hideTail?: bool }]
+ * head(b, C, y, faceZ, look, id, t) / body(b, C, bodyY, sb, fz, bz, look, id, t): 붙여 넣은 case 묶음을 감싼 함수
+ */
+const LAB = { head: null, body: null, ids: new Set(), saved: new Map(), sleeve: new Map(), hideEars: new Set(), hideTail: new Set() };
+export function setOutfitLab({ parts = [], head = null, body = null } = {}) {
+  for (const id of LAB.ids) {
+    if (LAB.saved.has(id)) COSMETIC_PART_BY_ID.set(id, LAB.saved.get(id));
+    else COSMETIC_PART_BY_ID.delete(id);
+  }
+  LAB.ids.clear(); LAB.saved.clear(); LAB.sleeve.clear(); LAB.hideEars.clear(); LAB.hideTail.clear();
+  LAB.head = head;
+  LAB.body = body;
+  for (const p of parts) {
+    if (!p?.id || (p.anchor !== "head" && p.anchor !== "body")) continue;
+    if (COSMETIC_PART_BY_ID.has(p.id)) LAB.saved.set(p.id, COSMETIC_PART_BY_ID.get(p.id));
+    COSMETIC_PART_BY_ID.set(p.id, { id: p.id, name: p.id, scope: "universal", species: null, slot: p.anchor, anchor: p.anchor, suggestedCost: 0, limited: true, desc: "" });
+    LAB.ids.add(p.id);
+    if (p.sleeve) LAB.sleeve.set(p.id, p.sleeve);
+    if (p.hideEars) LAB.hideEars.add(p.id);
+    if (p.hideTail) LAB.hideTail.add(p.id);
+  }
+}
+/** 미리보기 파츠의 소매색 (없으면 null) */
+export function labSleeve(id) {
+  return LAB.sleeve.get(id) || null;
+}
+/** 의상 꼬리를 그린 파츠를 끼면 종족 꼬리를 숨긴다 (지금은 미리보기 파츠만) */
+export function partsHideTail(partIds) {
+  if (!Array.isArray(partIds) || !LAB.hideTail.size) return false;
+  return partIds.some((p) => LAB.hideTail.has(typeof p === "string" ? p : p?.id));
+}
 export const COSMETIC_UNIVERSAL_PARTS = COSMETIC_PARTS_CATALOG.filter((p) => p.scope === "universal");
 export const COSMETIC_SPECIES_PARTS = COSMETIC_PARTS_CATALOG.filter((p) => p.scope === "species");
 
@@ -466,6 +504,10 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
   const bz = -0.36 * sb.sz;
 
   for (const part of parts) {
+    if (LAB.ids.has(part.id)) {
+      LAB.body?.(b, C, bodyY, sb, fz, bz, look, part.id, t);
+      continue;
+    }
     switch (part.id) {
       case "cp_univ_cloud_cape": {
         // 어깨 양옆 바깥으로 크게 뻗는 6개 구름 칼라 + 등 뒤 부채꼴 구름 망토
@@ -682,6 +724,10 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
   const faceZ = look?.species === "penguin" ? 0.54 : 0.505;
 
   for (const part of parts) {
+    if (LAB.ids.has(part.id)) {
+      LAB.head?.(b, C, y, faceZ, look, part.id, t);
+      continue;
+    }
     switch (part.id) {
       case "cp_univ_star_halo": {
         // 모든 종 귀/모자 위로 또렷이 떠 있는 헤일로 링 + 상단 별 + 양옆 미니 별

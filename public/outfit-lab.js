@@ -1,0 +1,265 @@
+// 의상 미리보기 (테스트 서버 전용 /outfit-lab.html). 웹 제미나이가 그린 꾸미기 파츠 case 코드를 붙여 넣으면
+// 실제 게임 캐릭터 렌더러(createChibiPreview)로 11종에 입혀 보여 준다. 저장·서버 호출 없음.
+// 붙여 넣은 코드는 이 브라우저 안에서만 실행된다(그린 사람이 자기 화면에서 보는 용도).
+import { createChibiPreview } from "./tycoon-renderer.js";
+import { AVATAR_WARDROBE } from "./tycoon-wardrobe.mjs";
+import { setOutfitLab, COSMETIC_PALETTE } from "./tycoon-cosmetic-parts.mjs";
+
+const $ = (id) => document.getElementById(id);
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+
+// ── 캐릭터 11종 (기본 멜빵 옷, 모자·악세사리 없음) ──────────────────────────
+const OUTFIT = AVATAR_WARDROBE.outfits[0];
+const LOOKS = AVATAR_WARDROBE.skins.map((skin) => ({
+  name: skin.name,
+  look: Object.freeze({
+    species: skin.species, fur: skin.base,
+    outfit: OUTFIT.hi || OUTFIT.body, outfitStyle: OUTFIT.style, outfitSub: OUTFIT.sub, accent: OUTFIT.accent, tie: OUTFIT.tie,
+    hat: null, hair: skin.species === "human" ? AVATAR_WARDROBE.hairColors[0].base : null,
+    hairStyle: 0, accessory: 0, pattern: 0, expression: 0, isBoss: false,
+  }),
+}));
+
+// ── 붙여 넣은 답 읽기 ─────────────────────────────────────────────────────
+/** `case "id": { ... }` 를 괄호 짝으로 잘라 [{ id, inner }] 로 */
+export function splitCases(text) {
+  const out = [];
+  const re = /case\s+"([^"]+)"\s*:\s*\{/g;
+  let m;
+  while ((m = re.exec(text))) {
+    let depth = 1, i = re.lastIndex, quote = null;
+    for (; i < text.length && depth > 0; i++) {
+      const ch = text[i];
+      if (quote) { if (ch === "\\") i++; else if (ch === quote) quote = null; continue; }
+      if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+      else if (ch === "/" && text[i + 1] === "/") { const nl = text.indexOf("\n", i); i = nl < 0 ? text.length : nl; }
+      else if (ch === "{") depth++;
+      else if (ch === "}") depth--;
+    }
+    if (depth !== 0) break;
+    out.push({ id: m[1], inner: text.slice(re.lastIndex, i - 1) });
+    re.lastIndex = i;
+  }
+  return out;
+}
+
+const yes = (s) => /예|있|yes|o\b|✅/i.test(s || "") && !/아니|없|no\b|❌/i.test(s || "");
+
+/** 표에서 id 별 소매색·꼬리·귀 숨김 */
+export function parseTable(text) {
+  const rows = text.split("\n").filter((l) => l.trim().startsWith("|"));
+  const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+  const header = rows.find((l) => /소매/.test(l));
+  const h = header ? cells(header) : [];
+  const col = (re, fallback) => { const i = h.findIndex((c) => re.test(c)); return i >= 0 ? i : fallback; };
+  const iSleeve = col(/소매/, 2), iTail = col(/꼬리/, 3), iEar = col(/귀/, 4);
+  const info = new Map();
+  for (const l of rows) {
+    if (l === header || /^\|\s*-/.test(l.trim())) continue;
+    const c = cells(l);
+    const id = (c[0] || "").replace(/[`*]/g, "").trim();
+    if (!id) continue;
+    info.set(id, {
+      sleeve: (c[iSleeve] || "").match(/#[0-9a-f]{6}/i)?.[0] || null,
+      tail: yes(c[iTail]),
+      ears: yes(c[iEar]),
+    });
+  }
+  return info;
+}
+
+function shellColor(inner) {
+  const m = inner.match(/["']outfitShell["']\s*,\s*["']\w+["']\s*,\s*(?:["'](#[0-9a-fA-F]{6})["']|C\.(\w+))/);
+  if (!m) return null;
+  return m[1] || COSMETIC_PALETTE[m[2]] || null;
+}
+
+const HEAD_ARGS = ["b", "C", "y", "faceZ", "look", "t"];
+const BODY_ARGS = ["b", "C", "bodyY", "sb", "fz", "bz", "look", "t"];
+/** 몸 쪽 코드인지: 몸 변수(bodyY·sb)를 쓰면 몸, 아니면 머리 */
+const isBodyCode = (inner) => /\bbodyY\b|\bsb\.s[xyz]\b/.test(inner);
+
+let parts = []; // { id, anchor, kind, sleeve, hideEars, hideTail, on, fn, err }
+
+function readAnswer(text) {
+  const cases = splitCases(text);
+  if (!cases.length) throw new Error("case \"...\": { ... } 모양의 코드를 찾지 못했어요. 제미나이 답의 코드 블록을 그대로 붙여 넣어 주세요.");
+  const table = parseTable(text);
+  const seen = new Set();
+  const list = [];
+  const errors = [];
+  for (const { id, inner } of cases) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const anchor = isBodyCode(inner) ? "body" : "head";
+    let fn = null, err = null;
+    try {
+      // case 안의 break 가 그대로 돌도록 switch 로 감싼다
+      fn = new Function(...(anchor === "body" ? BODY_ARGS : HEAD_ARGS), `switch (0) { default: {\n${inner}\n} }`);
+    } catch (e) {
+      err = e.message;
+      errors.push(`${id}: ${e.message}`);
+    }
+    const t = table.get(id) || {};
+    const sleeve = anchor === "body" ? (t.sleeve || shellColor(inner)) : null;
+    const hood = /dome[^\n]*-Math\.PI\s*\/\s*2/.test(inner);
+    list.push({
+      id, anchor, fn, err,
+      kind: anchor === "head" ? "머리" : sleeve ? "몸 옷" : "목·소품",
+      sleeve,
+      hideEars: anchor === "head" ? (table.has(id) ? Boolean(t.ears) : hood) : false,
+      hideTail: anchor === "body" ? Boolean(t.tail) : false,
+      on: false,
+    });
+  }
+  // 처음엔 머리 하나 + 몸 옷 하나를 입힌다
+  const firstHead = list.find((p) => p.anchor === "head" && p.fn);
+  if (firstHead) firstHead.on = true;
+  const firstBody = list.find((p) => p.kind === "몸 옷" && p.fn) || list.find((p) => p.anchor === "body" && p.fn);
+  if (firstBody) firstBody.on = true;
+  return { list, errors };
+}
+
+// ── 렌더러에 등록 ─────────────────────────────────────────────────────────
+const drawErrors = new Map();
+function call(p, args) {
+  try { p.fn(...args); } catch (e) { drawErrors.set(p.id, e.message); }
+}
+function register() {
+  const byId = new Map(parts.map((p) => [p.id, p]));
+  setOutfitLab({
+    parts: parts.filter((p) => p.fn).map((p) => ({ id: p.id, anchor: p.anchor, sleeve: p.sleeve, hideEars: p.hideEars, hideTail: p.hideTail })),
+    head: (b, C, y, faceZ, look, id, t) => { const p = byId.get(id); if (p) call(p, [b, C, y, faceZ, look, t]); },
+    body: (b, C, bodyY, sb, fz, bz, look, id, t) => { const p = byId.get(id); if (p) call(p, [b, C, bodyY, sb, fz, bz, look, t]); },
+  });
+}
+
+// ── 화면 ─────────────────────────────────────────────────────────────────
+const view = { dir: "down", pose: "idle", size: "big" };
+const cells = LOOKS.map(({ name, look }) => {
+  const cell = document.createElement("div");
+  cell.className = "cell";
+  const canvas = document.createElement("canvas");
+  const label = document.createElement("span");
+  label.textContent = name;
+  cell.append(canvas, label);
+  $("grid").append(cell);
+  return { look, canvas, preview: createChibiPreview(canvas) };
+});
+
+function sizeCanvases() {
+  const [w, h] = view.size === "game" ? [46, 60] : [140, 180];
+  for (const c of cells) { c.canvas.width = Math.round(w * DPR); c.canvas.height = Math.round(h * DPR); }
+  $("grid").classList.toggle("game", view.size === "game");
+}
+
+function draw(t = 0) {
+  const worn = parts.filter((p) => p.on && p.fn).map((p) => p.id);
+  drawErrors.clear();
+  for (const c of cells) c.preview.render(null, { look: c.look, dir: view.dir, pose: view.pose, t, cosmeticParts: worn });
+  if (drawErrors.size) setMsg([...drawErrors].map(([id, e]) => `${id} 그리다 오류: ${e}`).join("\n"), true);
+}
+
+let raf = 0;
+function redraw() {
+  cancelAnimationFrame(raf);
+  if (view.pose !== "walk") { draw(0); return; }
+  const start = performance.now();
+  const loop = (now) => { draw((now - start) / 1000); raf = requestAnimationFrame(loop); };
+  raf = requestAnimationFrame(loop);
+}
+
+function setMsg(text, err = false) {
+  $("msg").textContent = text;
+  $("msg").classList.toggle("err", err);
+}
+
+function renderParts() {
+  const box = $("parts");
+  box.replaceChildren();
+  if (!parts.length) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = "아직 붙여 넣은 파츠가 없어요.";
+    box.append(p);
+    return;
+  }
+  for (const p of parts) {
+    const row = document.createElement("div");
+    row.className = "part";
+    const on = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = p.on; cb.disabled = !p.fn;
+    cb.addEventListener("change", () => { p.on = cb.checked; redraw(); });
+    const code = document.createElement("code");
+    code.textContent = p.id;
+    on.append(cb, code);
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = p.err ? "코드 오류" : p.kind;
+    row.append(on, tag);
+    if (p.anchor === "body") {
+      const sl = document.createElement("label");
+      const color = document.createElement("input");
+      color.type = "color"; color.value = p.sleeve || "#c9c3b3";
+      const use = document.createElement("input");
+      use.type = "checkbox"; use.checked = Boolean(p.sleeve);
+      const sync = () => { p.sleeve = use.checked ? color.value : null; register(); redraw(); };
+      color.addEventListener("input", () => { use.checked = true; sync(); });
+      use.addEventListener("change", sync);
+      sl.append(use, "소매색", color);
+      const tl = document.createElement("label");
+      const tail = document.createElement("input");
+      tail.type = "checkbox"; tail.checked = p.hideTail;
+      tail.addEventListener("change", () => { p.hideTail = tail.checked; register(); redraw(); });
+      tl.append(tail, "종족 꼬리 숨김");
+      row.append(sl, tl);
+    } else {
+      const el = document.createElement("label");
+      const ears = document.createElement("input");
+      ears.type = "checkbox"; ears.checked = p.hideEars;
+      ears.addEventListener("change", () => { p.hideEars = ears.checked; register(); redraw(); });
+      el.append(ears, "종족 귀 숨김");
+      row.append(el);
+    }
+    box.append(row);
+  }
+}
+
+$("apply").addEventListener("click", () => {
+  try {
+    const { list, errors } = readAnswer($("paste").value);
+    parts = list;
+    register();
+    renderParts();
+    redraw();
+    const head = list.filter((p) => p.anchor === "head").length;
+    const body = list.length - head;
+    setMsg(errors.length ? `코드 오류가 있어요 (제미나이에게 그대로 보여 주세요)\n${errors.join("\n")}` : `파츠 ${list.length}개를 읽었어요 (머리 ${head} · 몸 ${body}). 체크한 것만 입혀요.`, errors.length > 0);
+  } catch (e) {
+    setMsg(e.message, true);
+  }
+});
+$("clear").addEventListener("click", () => {
+  $("paste").value = "";
+  parts = [];
+  register();
+  renderParts();
+  redraw();
+  setMsg("");
+});
+for (const [key, attr] of [["dir", "data-dir"], ["pose", "data-pose"], ["size", "data-size"]]) {
+  const btns = document.querySelectorAll(`[${attr}]`);
+  for (const btn of btns) {
+    btn.addEventListener("click", () => {
+      view[key] = btn.getAttribute(attr);
+      for (const x of btns) x.classList.toggle("on", x === btn);
+      if (key === "size") sizeCanvases();
+      redraw();
+    });
+  }
+}
+
+sizeCanvases();
+renderParts();
+redraw();

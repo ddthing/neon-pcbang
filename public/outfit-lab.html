@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>의상 미리보기 · 테스트 서버</title>
+<link rel="stylesheet" href="/outfit-lab.css">
+</head>
+<body>
+<main class="lab">
+  <header class="lab-head">
+    <h1>의상 미리보기</h1>
+    <p>웹 제미나이 답을 통째로 붙여 넣고 「입혀 보기」를 누르면 게임 캐릭터 11종에 입혀 보여요. 테스트 서버 전용이고 저장되지 않아요.</p>
+  </header>
+
+  <section class="lab-input">
+    <textarea id="paste" spellcheck="false" placeholder="제미나이 답 전체를 여기에 붙여 넣기 (코드 블록 두 개 + 표)"></textarea>
+    <div class="lab-row">
+      <button id="apply" type="button" class="primary">입혀 보기</button>
+      <button id="clear" type="button">비우기</button>
+    </div>
+    <p id="msg" class="msg" role="status"></p>
+  </section>
+
+  <section class="lab-parts" aria-label="파츠">
+    <h2>파츠 <small>(같은 자리는 하나씩만 입혀 보세요)</small></h2>
+    <div id="parts" class="parts"></div>
+  </section>
+
+  <section class="lab-view">
+    <div class="lab-row seg" role="group" aria-label="방향">
+      <button type="button" data-dir="down" class="on">앞</button>
+      <button type="button" data-dir="right">옆</button>
+      <button type="button" data-dir="up">뒤</button>
+      <button type="button" data-dir="left">반대 옆</button>
+    </div>
+    <div class="lab-row seg" role="group" aria-label="자세">
+      <button type="button" data-pose="idle" class="on">서기</button>
+      <button type="button" data-pose="sit">앉기</button>
+      <button type="button" data-pose="walk">걷기</button>
+    </div>
+    <div class="lab-row seg" role="group" aria-label="크기">
+      <button type="button" data-size="big" class="on">크게</button>
+      <button type="button" data-size="game">게임 크기</button>
+    </div>
+    <div id="grid" class="grid"></div>
+  </section>
+</main>
+<script type="module" src="/outfit-lab.js"></script>
+</body>
+</html>

@@ -52,7 +52,7 @@ import {
 } from "./tycoon-rank-floor.mjs";
 import { finalsWatching } from "./tycoon-kdays.mjs";
 import {
-  drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar, partsHideEars, COSMETIC_PART_BY_ID,
+  drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar, partsHideEars, partsHideTail, labSleeve, COSMETIC_PART_BY_ID,
 } from "./tycoon-cosmetic-parts.mjs";
 import {
   getRivalSeats, rivalClerkSpot, rivalVisitorSpots, rivalHalfWidth, rivalDepth, rivalGuestCount, drawRivalBuildingModel, RIVAL_SCALE, RIVAL_ORIGIN,
@@ -3616,7 +3616,7 @@ function hasHanbokTop(parts) {
 const FULL_SUIT_SLEEVE = { cp_xmas_snowman_suit: "#FFFDF8", cp_xmas_rudolph_suit: "#9E6E4C" };
 function fullSuitSleeve(parts) {
   if (!parts?.length) return null;
-  for (const p of parts) { const c = FULL_SUIT_SLEEVE[p?.id ?? p]; if (c) return c; }
+  for (const p of parts) { const id = p?.id ?? p; const c = FULL_SUIT_SLEEVE[id] || labSleeve(id); if (c) return c; }
   return null;
 }
 
@@ -4305,7 +4305,9 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   // 3) 보들보들한 종별 꼬리 (걷기/대기 미세 흔들림)
   const tailWag = walking ? Math.sin(walkPhase) * 0.14 : Math.sin(t * 2.8) * 0.06;
   const tailFn = charModel(`tail_${look.species}`);
-  if (tailFn) tailFn(b, { look, sb, bodyY, f: look.fur, tz: sb.tailZ, tailWag }, CHAR_KIT);
+  if (partsHideTail(cosmeticParts)) {
+    // 의상이 자기 꼬리를 그리면 종족 꼬리는 숨긴다 (의상 미리보기 파츠)
+  } else if (tailFn) tailFn(b, { look, sb, bodyY, f: look.fur, tz: sb.tailZ, tailWag }, CHAR_KIT);
   else tailParts(b, look, bodyY, sb, tailWag);
   if (cosmeticParts?.length) drawCosmeticPartsTail(b, cosmeticParts, look, bodyY, sb, tailWag, t);
 

@@ -1,0 +1,53 @@
+// 의상 미리보기(테스트 서버 /outfit-lab.html) 통로: 붙여 넣은 파츠를 임시로 등록하고, 지우면 원래대로 돌아간다
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  setOutfitLab, labSleeve, partsHideTail, partsHideEars, COSMETIC_PART_BY_ID,
+  drawCosmeticPartsHead, drawCosmeticPartsBody,
+} from "../public/tycoon-cosmetic-parts.mjs";
+
+const fakeBatch = () => { const calls = []; return { calls, add: (...a) => calls.push(a) }; };
+
+test("미리보기 파츠를 등록하면 전 종족에 그려지고, 비우면 사라진다", () => {
+  const seen = [];
+  setOutfitLab({
+    parts: [{ id: "cp_lab_hood", anchor: "head", hideEars: true }, { id: "cp_lab_coat", anchor: "body", sleeve: "#A87A52", hideTail: true }],
+    head: (b, C, y, faceZ, look, id) => { seen.push(id); b.add("dome", "plush", "#B5855A", 0, y(1.13), 0.15, 1, 1, 1); },
+    body: (b, C, bodyY, sb, fz, bz, look, id) => { seen.push(id); b.add("outfitShell", "plush", "#B5855A", 0, bodyY, 0, sb.sx, sb.sy, sb.sz); },
+  });
+  for (const species of ["bunny", "bear", "penguin", "human"]) {
+    const b = fakeBatch();
+    assert.equal(drawCosmeticPartsHead(b, ["cp_lab_hood"], { species }, 0, 0), 1);
+    assert.equal(drawCosmeticPartsBody(b, ["cp_lab_coat"], { species }, 0.42, { sx: 1, sy: 1, sz: 1 }, 0), 1);
+    assert.equal(b.calls.length, 2);
+    assert.equal(partsHideEars(["cp_lab_hood"], species), true);
+  }
+  assert.deepEqual([...new Set(seen)], ["cp_lab_hood", "cp_lab_coat"]);
+  assert.equal(labSleeve("cp_lab_coat"), "#A87A52");
+  assert.equal(partsHideTail(["cp_lab_coat"]), true);
+
+  setOutfitLab();
+  assert.equal(COSMETIC_PART_BY_ID.has("cp_lab_hood"), false);
+  assert.equal(labSleeve("cp_lab_coat"), null);
+  assert.equal(partsHideTail(["cp_lab_coat"]), false);
+  assert.equal(partsHideEars(["cp_lab_hood"], "bunny"), false);
+});
+
+test("기존 파츠를 미리보기로 덮어써도 비우면 원래 파츠로 돌아간다", () => {
+  const original = COSMETIC_PART_BY_ID.get("cp_squirrel_acorn_beret");
+  assert.equal(original.species, "squirrel");
+  setOutfitLab({ parts: [{ id: "cp_squirrel_acorn_beret", anchor: "head" }], head: () => {} });
+  assert.equal(COSMETIC_PART_BY_ID.get("cp_squirrel_acorn_beret").species, null);
+  setOutfitLab();
+  assert.equal(COSMETIC_PART_BY_ID.get("cp_squirrel_acorn_beret"), original);
+});
+
+test("게임 화면은 미리보기 통로를 쓰지 않고, 미리보기 페이지는 운영 도메인에서 막힌다", () => {
+  const renderer = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  const v2 = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.equal(/setOutfitLab/.test(renderer) || /setOutfitLab/.test(v2), false);
+  const worker = readFileSync(new URL("../worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /pathname\.startsWith\("\/outfit-lab"\) && !isOutfitLabHost/);
+  assert.match(worker, /hostname\.startsWith\("neon-pcbang-staging\."\)/);
+});
