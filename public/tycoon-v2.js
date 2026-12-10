@@ -1196,6 +1196,21 @@ function initTycoonV2() {
     // 뒤에서 기다리던 알림이 앞으로 나오면, 그때부터 읽을 시간을 센다
     if (toasts[0]) { toasts[0].left = Math.max(toasts[0].left, 1500); toastRun(toasts[0]); }
   }
+  /**
+   * 알림은 상단 HUD(가게 정보·시계 줄)와 그 아래 알약(미션·피크·행사)을 가리지 않게 그 밑에 띄운다
+   * (12-10 사용자 제보: 모바일에서 시계·속도 버튼을 덮고, 어두운 버튼과 겹쳐 잘 안 보였다).
+   * HUD 가 숨겨져 있으면(보기 모드) CSS 기본 위치를 쓴다.
+   */
+  function placeToastStack(stack) {
+    let bottom = 0;
+    for (const el of document.querySelectorAll(".tv2-topbar, #tv2-quests.is-collapsed, #tv2-peak, #tv2-occasion")) {
+      if (el.hidden) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.bottom < window.innerHeight * 0.5) bottom = Math.max(bottom, r.bottom);
+    }
+    stack.style.top = bottom > 0 ? `${Math.round(bottom + 8)}px` : "";
+  }
+
   function spawnToast(text, icon = "sparkle") {
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
@@ -1207,6 +1222,7 @@ function initTycoonV2() {
       stack.setAttribute("aria-live", "polite");
       layer.append(stack);
     }
+    placeToastStack(stack);
     const ms = toastMs(text);
     const same = toasts.find((t) => t.text === String(text));
     if (same) { same.left = ms; toastRun(same); return; }

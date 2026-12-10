@@ -135,3 +135,16 @@ test("기기: 보내기 직전에 지문을 적고, 새로 보이는 서버 저�
   assert.match(ui, /payload\.ownSigs = noteOwnSig\(saveSig\(payload\.stateJson\)\);\s*const res = await fetch\("\.\/api\/tycoon"/);
   assert.match(ui, /isOwnSave\(save\?\.state_json, readOwnSigs\(\)\)\) \{\s*cloudAt = save\.updated_at;/);
 });
+
+test("알림은 상단 HUD 밑에 띄운다 (12-10 모바일에서 시계·속도 버튼을 덮던 문제)", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /function placeToastStack\(stack\)/);
+  assert.match(ui, /\.tv2-topbar, #tv2-quests\.is-collapsed, #tv2-peak, #tv2-occasion/);
+  assert.match(ui, /placeToastStack\(stack\);\s*const ms = toastMs\(text\);/);
+});
+
+test("같은 IP 저장 한도: 정상 유저 여러 명이 몰려도 안 걸리게", async () => {
+  const { RATE_LIMITS } = await import("../lib/cafe-tycoon.mjs");
+  assert.equal(RATE_LIMITS.writeMax, 120);
+  assert.equal(RATE_LIMITS.newStoreMax, 30);
+});
