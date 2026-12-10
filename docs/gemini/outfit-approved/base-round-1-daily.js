@@ -1,20 +1,21 @@
 // 기본 옷 다시 그리기 1차 「일상」 4벌 통과 (12-10). 게임에 넣을 때 CHARACTER_MODELS 에 넣고 함수에 plainCloth = true 를 단다(옷감 무늬 끔).
-// 웹 제미나이가 그리고 테스트 서버 의상 미리보기로 11종 앞·옆·뒤 확인. 4벌 모두 통과(기본 멜빵은 1회 수정).
+// 웹 제미나이가 그리고 테스트 서버 의상 미리보기로 11종 앞·옆·뒤 확인. 4벌 모두 통과(기본 멜빵은 1회 수정). 12-10 클로드: 멜빵 2벌의 세로 고리 끈이 어깨 앞뒤로 튀어나와 다른 옷 위로 비쳐서 몸에 붙는 납작한 띠(pill)로 바꿈.
 
 outfit_overalls(b, c, K) {
   const { sb, bodyY, fz, sub, acc, tie } = c;
   // 위 밝은 티셔츠 껍질(어깨·윗가슴 넓게 노출) + 아래 짧은 멜빵바지 껍질 (2겹)
   c.shell({ sx: 0.68, sy: 0.56, sz: 0.68, dy: 0.02 }, acc);
   c.shell({ sx: 0.72, sy: 0.28, sz: 0.72, dy: -0.14 });
-  // 작고 낮춘 가슴 앞판 (폭 0.3, 높이 0.2, 중심 bodyY - 0.04)
+  // 작고 낮춘 가슴 앞판
   if (!c.hasCenterPat) {
     b.add("ball", "plush", c.look.outfit, 0, bodyY - 0.04 * sb.sy, fz * 0.96, 0.3 * sb.sx, 0.2 * sb.sy, 0.22 * sb.sz);
   }
-  // 티셔츠 위를 지나 앞판 윗모서리에서 끝나는 멜빵 끈 2줄 + 모서리 단추 2개
+  // 멜빵 끈: 고리 대신 몸에 붙는 납작한 띠 — 앞 2줄(앞판 모서리 → 어깨) + 등 1줄(Y자 뒤판) (클로드: 고리가 어깨 앞뒤로 동그랗게 튀어나와서)
   for (let s = -1; s <= 1; s += 2) {
-    b.add("ring", "plush", sub, s * 0.13 * sb.sx, bodyY + 0.06 * sb.sy, 0, 0.66 * sb.sz, 0.34 * sb.sy, 0.9, Math.PI / 2);
-    b.add("ball", "plush", tie, s * 0.13 * sb.sx, bodyY + 0.04 * sb.sy, fz * 1.18, 0.13, 0.13, 0.11);
+    b.add("pill", "plush", sub, s * 0.13 * sb.sx, bodyY + 0.13 * sb.sy, 0.26 * sb.sz, 0.17, 0.3 * sb.sy, 0.08, 0, -0.55, 0);
+    b.add("ball", "plush", tie, s * 0.13 * sb.sx, bodyY + 0.04 * sb.sy, fz * 1.1, 0.13, 0.13, 0.1);
   }
+  b.add("pill", "plush", sub, 0, bodyY + 0.06 * sb.sy, -0.31 * sb.sz, 0.2, 0.38 * sb.sy, 0.08, 0, 0.3, 0);
 },
 
 outfit_overalls_daily(b, c, K) {
@@ -25,9 +26,10 @@ outfit_overalls_daily(b, c, K) {
   // 허리 구분 띠 + 치마 밑단 포인트 띠
   b.add("ring", "plush", sub, 0, bodyY + 0.03 * sb.sy, 0, 0.75 * sb.sx, 0.75 * sb.sz, 0.5, 0, Math.PI / 2);
   b.add("ring", "plush", tie, 0, bodyY - 0.24 * sb.sy, 0, 0.84 * sb.sx, 0.84 * sb.sz, 0.55, 0, Math.PI / 2);
-  // 비대칭 한쪽 어깨끈 + 큰 단추
-  b.add("ring", "plush", sub, 0.16 * sb.sx, bodyY + 0.06 * sb.sy, 0, 0.72 * sb.sz, 0.46 * sb.sy, 1.25, Math.PI / 2, 0, -0.14);
-  b.add("ball", "plush", tie, 0.16 * sb.sx, bodyY + 0.08 * sb.sy, fz * 1.18, 0.15, 0.15, 0.12);
+  // 비대칭 한쪽 어깨끈(몸에 붙는 납작한 띠: 앞 1줄 + 등 1줄, 클로드: 고리가 어깨 앞뒤로 튀어나와서) + 큰 단추
+  b.add("pill", "plush", sub, 0.16 * sb.sx, bodyY + 0.13 * sb.sy, 0.26 * sb.sz, 0.17, 0.3 * sb.sy, 0.08, 0, -0.55, -0.1);
+  b.add("pill", "plush", sub, 0.12 * sb.sx, bodyY + 0.06 * sb.sy, -0.31 * sb.sz, 0.2, 0.38 * sb.sy, 0.08, 0, 0.3, 0.25);
+  b.add("ball", "plush", tie, 0.16 * sb.sx, bodyY + 0.08 * sb.sy, fz * 1.1, 0.15, 0.15, 0.1);
   // 큰 둥근 주머니 (가슴 중앙 무늬가 있으면 옆으로 비킴)
   const px = c.hasCenterPat ? -0.16 * sb.sx : 0;
   const pz = c.hasCenterPat ? fz * 1.02 : fz * 1.1;

@@ -108,8 +108,10 @@ function readBase(bases) {
 
 function readAnswer(text) {
   const bases = splitBaseOutfits(text);
-  if (bases.length) return readBase(bases);
   const cases = splitCases(text);
+  if (bases.length && !cases.length) return readBase(bases);
+  // 기본 옷 + 꾸미기 파츠를 같이 붙이면 둘 다 읽는다 (겉옷 아래 기본 옷이 뚫고 나오는지 보기)
+  const baseRead = bases.length ? readBase(bases) : { list: [], errors: [] };
   if (!cases.length) throw new Error("case \"...\": { ... } 또는 outfit_이름(b, c, K) { ... } 모양의 코드를 찾지 못했어요. 제미나이 답의 코드 블록을 그대로 붙여 넣어 주세요.");
   const table = parseTable(text);
   const seen = new Set();
@@ -144,7 +146,7 @@ function readAnswer(text) {
   if (firstHead) firstHead.on = true;
   const firstBody = list.find((p) => p.kind === "몸 옷" && p.fn) || list.find((p) => p.anchor === "body" && p.fn);
   if (firstBody) firstBody.on = true;
-  return { list, errors };
+  return { list: [...baseRead.list, ...list], errors: [...baseRead.errors, ...errors] };
 }
 
 // ── 렌더러에 등록 ─────────────────────────────────────────────────────────

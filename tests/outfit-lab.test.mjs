@@ -64,11 +64,13 @@ test("outfit lab reads base-outfit methods and renderer honours plainCloth", asy
   assert.match(lab, /outfit_\(\[a-z_\]\+\)/, "기본 옷 메서드 모양을 읽는다");
   assert.match(lab, /setCharacterModelOverrides\(overrides\)/);
   assert.match(lab, /plainCloth: true/);
+  assert.match(lab, /list: \[\.\.\.baseRead\.list, \.\.\.list\]/, "기본 옷 + 꾸미기 파츠를 같이 붙이면 둘 다 읽는다");
   const r = fs.readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
   assert.match(r, /if \(outfitFn\?\.plainCloth\) b\.fabric = -1;/);
   for (const n of ["1-daily", "2-outing", "3-life", "4-festival"]) {
     const doc = fs.readFileSync(new URL(`../docs/gemini/outfit-base-round-${n}.md`, import.meta.url), "utf8");
     assert.match(doc, /껍질\(`c\.shell`\) 포함 8개/);
+    assert.match(doc, /세운 고리\(`ring` 세로\)로 만들지 않는다/, `${n}: 멜빵 고리 금지 규칙`);
     assert.equal((doc.match(/^\| `outfit_[a-z_]+` \|/gm) || []).length, 4, `${n}: 4벌`);
   }
 });
