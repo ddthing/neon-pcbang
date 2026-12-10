@@ -1,5 +1,21 @@
-// 기본 옷 다시 그리기 1차 「일상」 통과분 (12-10). 게임에 넣을 때 CHARACTER_MODELS 에 넣고 함수에 plainCloth = true 를 단다(옷감 무늬 끔).
-// 웹 제미나이가 그리고 테스트 서버 의상 미리보기로 11종 앞·옆·뒤 확인. outfit_overalls 는 수정 요청 중.
+// 기본 옷 다시 그리기 1차 「일상」 4벌 통과 (12-10). 게임에 넣을 때 CHARACTER_MODELS 에 넣고 함수에 plainCloth = true 를 단다(옷감 무늬 끔).
+// 웹 제미나이가 그리고 테스트 서버 의상 미리보기로 11종 앞·옆·뒤 확인. 4벌 모두 통과(기본 멜빵은 1회 수정).
+
+outfit_overalls(b, c, K) {
+  const { sb, bodyY, fz, sub, acc, tie } = c;
+  // 위 밝은 티셔츠 껍질(어깨·윗가슴 넓게 노출) + 아래 짧은 멜빵바지 껍질 (2겹)
+  c.shell({ sx: 0.68, sy: 0.56, sz: 0.68, dy: 0.02 }, acc);
+  c.shell({ sx: 0.72, sy: 0.28, sz: 0.72, dy: -0.14 });
+  // 작고 낮춘 가슴 앞판 (폭 0.3, 높이 0.2, 중심 bodyY - 0.04)
+  if (!c.hasCenterPat) {
+    b.add("ball", "plush", c.look.outfit, 0, bodyY - 0.04 * sb.sy, fz * 0.96, 0.3 * sb.sx, 0.2 * sb.sy, 0.22 * sb.sz);
+  }
+  // 티셔츠 위를 지나 앞판 윗모서리에서 끝나는 멜빵 끈 2줄 + 모서리 단추 2개
+  for (let s = -1; s <= 1; s += 2) {
+    b.add("ring", "plush", sub, s * 0.13 * sb.sx, bodyY + 0.06 * sb.sy, 0, 0.66 * sb.sz, 0.34 * sb.sy, 0.9, Math.PI / 2);
+    b.add("ball", "plush", tie, s * 0.13 * sb.sx, bodyY + 0.04 * sb.sy, fz * 1.18, 0.13, 0.13, 0.11);
+  }
+},
 
 outfit_overalls_daily(b, c, K) {
   const { sb, bodyY, fz, sub, acc, tie } = c;
