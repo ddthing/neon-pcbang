@@ -433,8 +433,8 @@ export function achievementProgress(state, def) {
 
 const COSMETIC_REWARD_NAMES = {
   heart_shades: "하트 선글라스",
-  gold_apron: "골드 앞치마 조끼",
-  rgb_visor: "RGB 고양이귀 바이저",
+  gold_apron: "PC방 알바 앞치마",
+  rgb_visor: "고양이귀 게이밍 바이저",
   vip_uniform: "VIP 사장님 제복",
 };
 
