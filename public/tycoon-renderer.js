@@ -3732,7 +3732,7 @@ function earParts(b, look) {
 function hairAndHatParts(b, look, t = 0, dy = 0) {
   const y = (v) => v + dy;
   if (look.hair) {
-    // 인간 캐릭터 7종 헤어(0~6)별 고유 3D 실루엣 + 몽글 앞머리
+    // 인간 캐릭터 헤어(0~13)별 고유 3D 실루엣 — 모델은 tycoon-character-models.mjs, 아래 분기는 모델이 없을 때 대비 + 몽글 앞머리
     const hs = look.hairStyle | 0;
     const hAcc = look.accent || PALETTE.pink;
     const hairFn = charModel(`hair_${hs}`);

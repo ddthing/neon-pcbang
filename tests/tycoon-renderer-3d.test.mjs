@@ -290,7 +290,7 @@ test("조명: 시간대 색보정 표 + 구역 빛 웅덩이 (PC 찬 빛 · 매�
 test("3D renderer: character body parts go through CHARACTER_MODELS slots (Gemini redesign hooks)", async () => {
   const { CHARACTER_MODELS } = await import("../public/tycoon-character-models.mjs");
   assert.equal(typeof CHARACTER_MODELS, "object");
-  for (const id of Object.keys(CHARACTER_MODELS)) assert.match(id, /^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d|acc\d+_(face|body|hand))$/, `known slot ${id}`);
+  for (const id of Object.keys(CHARACTER_MODELS)) assert.match(id, /^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d+|acc\d+_(face|body|hand))$/, `known slot ${id}`);
   assert.match(src, /\(charModel\("char_torso"\) \|\| defaultTorso\)\(b, \{/);
   assert.match(src, /\(charModel\("char_feet"\) \|\| defaultFeet\)\(b, \{/);
   assert.match(src, /const \{ hx, hy, hz \} = \(charModel\("char_arm"\) \|\| defaultArm\)\(b, \{/);
