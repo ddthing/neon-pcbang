@@ -64,7 +64,7 @@ function payload(level, gold, day) {
 // 랭킹 시간 제한(clampRankProgress)을 피하려고 일차는 그대로 두고 골드·레벨만 바꾼다
 const save = (db, id, at, level, gold, day = 10) => upsertTycoonSave(db, id, payload(level, gold, day), at, { prev: null });
 
-test("이력: 덮어쓰기 직전 행을 30분에 한 번 남긴다", async () => {
+test("이력: 덮어쓰기 직전 행을 1시간에 한 번 남긴다", async () => {
   const { sqlite, db } = makeDb();
   const id = await memberHash("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   await save(db, id, T0, 10, 100);
@@ -75,7 +75,7 @@ test("이력: 덮어쓰기 직전 행을 30분에 한 번 남긴다", async () =
   assert.equal(hist[0].gold, 100, "덮어쓰기 직전(첫 저장) 값이 남는다");
   assert.equal(hist[0].saved_at, T0);
   await save(db, id, T0 + 10 * MIN, 12, 300);
-  assert.equal((await listTycoonSaveHistory(db, id)).length, 1, "30분 안에는 더 남기지 않는다");
+  assert.equal((await listTycoonSaveHistory(db, id)).length, 1, "1시간 안에는 더 남기지 않는다");
   await save(db, id, T0 + MIN + SAVE_HISTORY.everyMs + 1, 13, 400);
   hist = await listTycoonSaveHistory(db, id);
   assert.equal(hist.length, 2);
@@ -92,7 +92,7 @@ test("이력 정리: 24시간 안은 전부, 7일까지는 한국 날짜당 1개
   const last = rows.at(-1).taken_at;
   assert.ok(rows.every((r) => r.taken_at >= last - SAVE_HISTORY.keepMs), "7일 넘은 이력은 없다");
   const recent = rows.filter((r) => r.taken_at >= last - SAVE_HISTORY.recentMs);
-  assert.ok(recent.length >= 45, `최근 24시간은 30분 단위로 남는다 (${recent.length})`);
+  assert.ok(recent.length >= 22 && recent.length <= 26, `최근 24시간은 1시간 단위로 남는다 (${recent.length})`);
   const older = rows.filter((r) => r.taken_at < last - SAVE_HISTORY.recentMs);
   const days = older.map((r) => Math.floor((r.taken_at + 9 * HOUR) / DAY));
   assert.equal(new Set(days).size, days.length, "24시간 넘은 이력은 하루 1개");
