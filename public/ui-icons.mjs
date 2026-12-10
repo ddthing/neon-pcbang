@@ -217,6 +217,16 @@ export const ICONS = {
   food_hidden_cheese_bomb: [bowlBody(K.coral), P(K.butter, pts(4, 11, 7, 7.4, 17, 7.4, 20, 11, 18.8, 15.2, 15.2, 13.5, 12, 16.6, 8.8, 13.5, 5.2, 15.2), { cx: 12, cy: 11 }), P(K.honey, pts(7.5, 9.5, 12, 8, 16.5, 9.5, 12, 12), { o: false }), D(K.coral, 12, 9.6, 1.1), L(K.woodDeep, pts(15, 6.8, 20.5, 2.4), 1.5)],
   food_hidden_buldak_coolpis: [P(K.coral, pts(3, 12.5, 15, 12.5, 13.6, 20.5, 4.4, 20.5)), P(K.apricot, pts(5.2, 12.5, 7.5, 7.2, 9.2, 9.6, 11.2, 6, 13, 12.5), { cx: 9, cy: 10.5 }), P(K.butter, pts(7.4, 12.5, 9, 9.2, 10.8, 12.5), { o: false }), P(K.peach, rect(15.2, 9.5, 6.2, 11)), P(K.ivory, pts(15.2, 9.5, 16.6, 6.8, 20, 6.8, 21.4, 9.5)), F(K.butter, rect(15.6, 13.5, 5.4, 3.2))],
   food_hidden_egg_ramen: [P(K.coral, pts(2.5, 11.5, 15.5, 11.5, 14, 20.2, 4, 20.2)), P(K.apricot, pts(3.2, 11.5, 5.5, 8.8, 12.5, 8.8, 14.8, 11.5), { o: false }), P(K.ivory, ngon(9, 9.4, 3.2, 8, 0, 2.2)), D(K.honey, 9, 9.2, 1.4), P(K.ivory, ngon(18.5, 17.2, 4, 8, 0, 2.6)), P(K.butter, rect(16.6, 16, 3.6, 2)), L(K.woodDeep, pts(11.5, 7.5, 17.5, 2.5), 1.5)],
+
+  // 오락기 미니게임 「알바냥의 매점 러시」 재료·메뉴 (2026-12-10, 옛 16px 픽셀 음식 그림·이모지 대체)
+  mg_jjajang: [L(K.woodDeep, pts(13.5, 9.5, 20.5, 2.2), 1.6), bowlBody(K.ivory), P("#6E4B3A", pts(4.4, 11, 7, 8.4, 17, 8.4, 19.6, 11), { o: false }), L(K.butter, pts(7, 10.4, 9.5, 9.4, 12, 10.4, 14.5, 9.4, 17, 10.4), 1.1), D(K.mintDeep, 13.8, 9.2, 0.8)],
+  mg_tteok: [P(K.cream, ngon(12, 15.5, 10, 10, 0, 5.2)), P(K.coral, ngon(12, 14.8, 7.6, 10, 0, 3.6), { o: false }), P(K.ivory, ngon(8, 13.6, 2.9, 8, 0, 1.4)), P(K.ivory, ngon(13.2, 12.6, 2.9, 8, 0.3, 1.4)), P(K.ivory, ngon(12.6, 16.4, 2.9, 8, -0.2, 1.4)), D(K.mintDeep, 16.6, 15, 0.8)],
+  mg_skewer: [L(K.woodDeep, pts(4, 20, 20.5, 3.5), 1.5), P(K.ivory, ngon(7.8, 16.2, 2.8, 8, 0.8, 2)), P(K.coral, ngon(11.4, 12.6, 3, 8, 0.8, 2.1)), P(K.ivory, ngon(15, 9, 2.8, 8, 0.8, 2)), D(K.apricot, 11.8, 11.8, 0.9)],
+  mg_cheese: [P(K.butter, pts(3, 17.5, 20, 7, 21, 17.5), { cx: 15, cy: 14 }), F(K.honey, pts(3, 17.5, 21, 17.5, 21, 20.5, 3, 20.5)), D(K.honey, 13.5, 14.5, 1.3), D(K.honey, 17.8, 12.2, 1), D(K.honey, 18, 16, 0.8)],
+  mg_cider: [P(K.mint, pts(8, 5.5, 16, 5.5, 16.5, 20.5, 7.5, 20.5)), P(K.mintDeep, rect(9.6, 2.6, 4.8, 3)), F(K.ivory, pts(8.1, 10, 15.9, 10, 16.1, 14, 7.9, 14)), D(K.sky, 10.5, 17, 0.9), D(K.sky, 13.2, 18.2, 0.7), D(K.sky, 12.6, 16, 0.6)],
+  mg_peachtea: [L(K.inkSoft, pts(14, 7, 16.5, 2), 1.6), P(K.sky, pts(6, 7, 18, 7, 16.5, 21.5, 7.5, 21.5)), P(K.peach, pts(6.8, 10, 17.2, 10, 16.2, 20.8, 7.8, 20.8), { o: false }), P(K.apricot, ngon(18.4, 8, 3.2, 8)), L(K.mintDeep, pts(18.4, 4.8, 19.6, 3.4), 1.3)],
+  mg_cheese_tteok: [bowlBody(K.coral), P(K.apricot, pts(4.4, 11, 7, 8.4, 17, 8.4, 19.6, 11), { o: false }), P(K.ivory, ngon(8.8, 9.8, 2.6, 8, 0, 1.3)), P(K.ivory, ngon(14.6, 9.6, 2.6, 8, 0.3, 1.3)), P(K.butter, pts(9, 8.2, 13, 7.4, 16, 8.6, 13.4, 11.4, 11.6, 10, 10, 11.2), { cx: 12.4, cy: 9.2 })],
+  mg_cheese_skewer: [L(K.woodDeep, pts(4, 20, 20.5, 3.5), 1.5), P(K.ivory, ngon(7.8, 16.2, 2.8, 8, 0.8, 2)), P(K.coral, ngon(11.4, 12.6, 3, 8, 0.8, 2.1)), P(K.ivory, ngon(15, 9, 2.8, 8, 0.8, 2)), P(K.butter, pts(9, 10.6, 16.8, 6.4, 15.8, 11.4, 13.6, 10.4, 12.8, 14.6, 11.4, 12), { cx: 13, cy: 10.4 })],
 };
 
 /** 큰 아이콘(독바·시트 제목) — 기본 크기 차이만 있고 그리는 방식은 같다 */

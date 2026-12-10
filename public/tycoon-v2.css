@@ -1523,6 +1523,126 @@ html.tv2-reduce-fx .tv2-otp-cell.is-pop { animation: none; }
   background: var(--hud-surface-solid);
   color: var(--ink-primary);
 }
+
+/* ── 미니게임 창 겉 UI를 본게임 결로 (2026-12-10 노션 「미니게임 11종 스타일 정리」 1단계) ──
+   옛 카페 창의 갈색 2px 테두리·네모 버튼·보라 주요 버튼·민트 숫자를 본게임 팝업 규칙(STYLE_GUIDE §6:
+   뉴트럴 + 차콜 #23211f 단일 강조, 누르는 키 버튼, 크림 띠 제목줄)으로 맞춘다.
+   게임판 안(캔버스·블록·카드·철판)은 오락기 컨셉으로 그대로 둔다 — 여기선 창 머리·버튼·숫자·랭킹 상자만.
+   옛 규칙(.cafe-fullscreen dialog :is(…, #order-menu))이 아이디 우선순위를 가져서 여기도 :is(#…)로 맞춘다. */
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) {
+  --mg-key: 0 1px 2px rgba(35, 33, 31, 0.06), inset 0 -2px 0 rgba(35, 33, 31, 0.07);
+  font-family: var(--font-body);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) .dialog-head {
+  padding-bottom: 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--pop-band-line, rgba(35, 33, 31, 0.1));
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) :is(.walk-button, .secondary, select) {
+  border: 1px solid var(--hud-border-strong);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink-primary);
+  font-family: var(--font-body);
+  font-weight: 600;
+  box-shadow: var(--mg-key);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) :is(.walk-button, .secondary):hover:not(:disabled) {
+  background: #f8f6f2;
+  color: var(--ink-primary);
+  border-color: rgba(35, 33, 31, 0.22);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) :is(.walk-button.stage-key, .walk-button[aria-pressed="true"]) {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #fff;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.32);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) .primary {
+  border: 1px solid var(--ink-primary);
+  border-radius: 12px;
+  background: var(--ink-primary);
+  color: #fff;
+  font-family: var(--tv2-font-display);
+  font-weight: 400;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.32), 0 1px 2px rgba(35, 33, 31, 0.12);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) .primary:hover:not(:disabled) {
+  background: #3a3734;
+  color: #fff;
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) :is(.primary, .walk-button, .secondary):disabled {
+  background: var(--hud-subtle);
+  border-color: transparent;
+  color: var(--ink-muted);
+  box-shadow: none;
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) :is(.primary, .walk-button, .secondary, .close):active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 1px rgba(35, 33, 31, 0.08);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) .dialog-head .close {
+  border: 1px solid var(--hud-border-strong);
+  background: #fff;
+  color: var(--ink-primary);
+  box-shadow: var(--mg-key);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) .dialog-head .close:hover {
+  background: #f8f6f2;
+  color: var(--ink-primary);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) :is(button, select, input, textarea, summary, canvas, [tabindex]):focus-visible {
+  outline: 2px solid var(--ink-primary);
+  outline-offset: 2px;
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) input:is([type="radio"], [type="checkbox"]) {
+  accent-color: var(--ink-primary);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) :is(.game-hud, .mine-hud, .merge-hud) {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) :is(.game-hud, .mine-hud, .merge-hud) strong {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) :is(.game-status, .dialog-note, .panel-copy) {
+  color: var(--ink-muted);
+}
+/* 매장 랭킹 상자: 붕어빵 포차·매점 러시만 옛 검정 상자로 남아 있던 것 포함, 전부 크림 카드로 */
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) .arcade-rank-box {
+  border: 1px solid var(--pop-band-line, rgba(35, 33, 31, 0.1));
+  border-radius: 12px;
+  background: var(--pop-band, #f6efe4);
+  color: var(--ink-primary);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) .arcade-rank-box :is(summary, li, em) {
+  color: var(--ink-primary);
+}
+body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit) .arcade-rank-list li {
+  border-radius: 8px;
+  background: #fff;
+}
+/* 매점 러시·붕어빵 포차 음식 그림 = 본게임 매점 로우폴리 아이콘 (ui-icons.mjs) */
+.game-food-icon { display: inline-flex; flex: none; width: 22px; height: 22px; vertical-align: middle; }
+.game-food-icon svg { width: 100%; height: 100%; }
+body.tycoon-v2-mode #snack-tycoon .tycoon-ing { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+body.tycoon-v2-mode dialog:is(#bungeoppang, #snack-tycoon) :is(.tycoon-order-banner, .tycoon-tray-box) {
+  border: 1px solid var(--pop-band-line, rgba(35, 33, 31, 0.1));
+  border-radius: 12px;
+  background: var(--pop-band, #f6efe4);
+  color: var(--ink-primary);
+}
+body.tycoon-v2-mode #snack-tycoon .tycoon-ticket {
+  border: 1px solid var(--hud-border-strong);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink-primary);
+}
+body.tycoon-v2-mode #snack-tycoon .tycoon-ticket.is-next {
+  border: 1.5px solid var(--ink-primary);
+  background: var(--pop-band, #f6efe4);
+}
 .tv2-credits a { color: var(--ink-primary); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ═════════ 모달 (온보딩 · 손익계산서 · 알림) ═════════ */
