@@ -59,7 +59,7 @@ import {
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
-  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts,
+  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts, openingCostChange, OPENING_COST_KEYS, debtLimitFor,
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
@@ -218,6 +218,8 @@ let localSaveFrozen = false;
 
 const fmtG = (n) => `${Math.round(n).toLocaleString("ko-KR")} G`;
 const signedG = (n) => `${n >= 0 ? "+" : "−"}${Math.abs(Math.round(n)).toLocaleString("ko-KR")} G`;
+/** 나가는 돈 표시: 언제나 − 를 붙인다 (12-10 사용자 「돈 소비하는건 무조건 -」). 0 은 부호 없이 */
+const spentG = (n) => (Math.round(n) ? `−${fmtG(Math.abs(n))}` : fmtG(0));
 function localDateStr(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -543,13 +545,18 @@ const ACC_PRESETS = [
 ];
 
 const CHIBI_URL_CACHE = new Map();
+const CHIBI_URL_CACHE_MAX = 400;
 let CHIBI_CACHE_CANVAS = null;
 let CHIBI_CACHE_PREV = null;
 
+function chibiCacheKey(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null, itemOnly = null } = {}) {
+  return `${code || DEFAULT_AVATAR}|${role}|${catBoss ? 1 : 0}|${dir}|${framing}|${w}x${h}|${(cosmeticParts || []).join(",")}|${itemOnly || ""}`;
+}
+
 /** 아바타 코드+포즈별 3D 치비 스냅샷을 1회만 렌더하고 Data URL로 캐시한다. */
-function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null } = {}) {
+function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null, itemOnly = null } = {}) {
   const safeCode = code || DEFAULT_AVATAR;
-  const key = `${safeCode}|${role}|${catBoss ? 1 : 0}|${dir}|${framing}|${w}x${h}|${(cosmeticParts || []).join(",")}`;
+  const key = chibiCacheKey(code, { role, catBoss, dir, framing, w, h, cosmeticParts, itemOnly });
   const hit = CHIBI_URL_CACHE.get(key);
   if (hit) return hit;
   if (typeof document === "undefined") return "";
@@ -562,10 +569,56 @@ function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "do
     CHIBI_CACHE_CANVAS.width = w;
     CHIBI_CACHE_CANVAS.height = h;
   }
-  CHIBI_CACHE_PREV.render(safeCode, { role, catBoss, dir, pose: "idle", framing, cosmeticParts });
+  CHIBI_CACHE_PREV.render(safeCode, { role, catBoss, dir, pose: "idle", framing, cosmeticParts, itemOnly });
   const url = CHIBI_CACHE_CANVAS.toDataURL("image/png");
+  // 종족·옷을 여러 번 바꾸면 조합마다 새 그림이 쌓인다 → 오래된 것부터 버린다 (한 장 약 10KB)
+  if (CHIBI_URL_CACHE.size >= CHIBI_URL_CACHE_MAX) CHIBI_URL_CACHE.delete(CHIBI_URL_CACHE.keys().next().value);
   CHIBI_URL_CACHE.set(key, url);
   return url;
+}
+
+// 드레스룸 썸네일 나눠 그리기 (12-10 사용자 「아이템이 계속 늘어날 텐데 무거워져서 끊기면 안 돼」).
+// 썸네일 한 장 = 3D 렌더 + PNG 읽기(헤드리스 실측 약 3~9ms). 탭을 열 때 전부 한 번에 그리면 파츠 수에 비례해
+// 화면이 멈췄다(악세사리 23장 202ms). 캐시에 있으면 바로, 없으면 탭을 연 순간엔 앞쪽 몇 장(CHIBI_THUMB_SYNC_MS)만
+// 그리고 나머지는 다음 프레임들에 한 프레임 CHIBI_THUMB_FRAME_MS 씩 나눠 채운다. 시트를 다시 그려 떨어진 칸은 건너뛴다.
+const CHIBI_THUMB_SYNC_MS = 12;
+const CHIBI_THUMB_FRAME_MS = 6;
+const chibiThumbQueue = [];
+let chibiThumbBurstEnd = 0;
+let chibiThumbPumping = false;
+function putChibiImg(thumb, url) {
+  const img = document.createElement("img");
+  img.className = "tv2-dr-preview-img";
+  img.src = url;
+  img.alt = "";
+  thumb.replaceChildren(img);
+}
+function pumpChibiThumbs() {
+  const end = performance.now() + CHIBI_THUMB_FRAME_MS;
+  while (chibiThumbQueue.length && performance.now() < end) {
+    const job = chibiThumbQueue.shift();
+    if (!job.thumb.isConnected) continue;
+    const url = getCachedChibiDataUrl(job.code, job.opts);
+    if (url) putChibiImg(job.thumb, url);
+  }
+  if (chibiThumbQueue.length) requestAnimationFrame(pumpChibiThumbs);
+  else chibiThumbPumping = false;
+}
+/** 썸네일 칸에 3D 미리보기를 넣는다(캐시·즉시·나눠 그리기). 그리기 전엔 칸에 있던 글자·아이콘이 보인다. */
+function fillChibiThumb(thumb, code, opts) {
+  if (typeof document === "undefined") return;
+  const now = performance.now();
+  if (!chibiThumbBurstEnd) {
+    chibiThumbBurstEnd = now + CHIBI_THUMB_SYNC_MS;
+    queueMicrotask(() => { chibiThumbBurstEnd = 0; });
+  }
+  if (now < chibiThumbBurstEnd || CHIBI_URL_CACHE.has(chibiCacheKey(code, opts))) {
+    const url = getCachedChibiDataUrl(code, opts);
+    if (url) putChibiImg(thumb, url);
+    return;
+  }
+  chibiThumbQueue.push({ thumb, code, opts });
+  if (!chibiThumbPumping) { chibiThumbPumping = true; requestAnimationFrame(pumpChibiThumbs); }
 }
 
 /** 정면에서 잘 안 보여 뒷모습으로 미리보기하는 꾸미기 파츠 부위 */
@@ -2004,7 +2057,7 @@ function initTycoonV2() {
       goldPill.classList.toggle("is-debt", state.gold < 0);
       // 화면의 골드가 그대로 내 돈이다 (하루 운영비는 영업 시작 때 이미 냈다)
       goldPill.title = state.gold < 0
-        ? (state.relaxed ? "적자 상태 · 느긋 모드라 폐업은 없어요" : `적자 상태 · ${fmtG(BALANCE.debtLimit)} 이하로 하루를 마치면 폐업`)
+        ? (state.relaxed ? "적자 상태 · 느긋 모드라 폐업은 없어요" : `적자 상태 · ${fmtG(debtLimitFor(state))} 이하로 하루를 마치면 폐업`)
         : "보유 골드";
     }
     document.getElementById("tv2-hearts").textContent = String(state.hearts);
@@ -2976,7 +3029,7 @@ function initTycoonV2() {
   function showClosure() {
     playChime("miss");
     if (state.scenario) { announceScenario({ status: "failed" }); return; } // 시나리오 판은 새 매장을 열지 않는다
-    openNewStore(`잔고가 부채 한도(${fmtG(BALANCE.debtLimit)})에 닿아 ${state.closure?.day || state.day}일차에 폐업했어요. 마지막 잔고 ${fmtG(state.gold)}.`);
+    openNewStore(`잔고가 부채 한도(${fmtG(state.closure?.debtLimit ?? BALANCE.debtLimit)})에 닿아 ${state.closure?.day || state.day}일차에 폐업했어요. 마지막 잔고 ${fmtG(state.gold)}.`);
   }
 
   function showDebtWarning() {
@@ -2991,7 +3044,7 @@ function initTycoonV2() {
     if (canTakeShark(state).ok) actions.push({ label: SHARK_TEXT.name, onClick: confirmShark });
     actions.push({ label: "대출 없이 버티기", cls: "is-mint" });
     showNotice("적자 경고", [
-      `잔고가 ${fmtG(state.gold)}예요. ${fmtG(BALANCE.debtLimit)} 이하로 하루를 마치면 문을 닫아야 해요.`,
+      `잔고가 ${fmtG(state.gold)}예요. ${fmtG(debtLimitFor(state))} 이하로 하루를 마치면 문을 닫아야 해요.`,
       canTakeLoan(state)
         ? `긴급 대출은 매장마다 한 번 받을 수 있어요. +${BALANCE.loan.amount}G를 받고 ${BALANCE.loan.days}일 동안 영업을 시작할 때마다 ${BALANCE.loan.perDay}G씩 갚아요.`
         : "이 매장에서는 긴급 대출을 이미 사용했어요.",
@@ -4685,7 +4738,7 @@ function initTycoonV2() {
       const loan = state.econ?.loan;
       loanInfo.textContent = [
         state.relaxed ? "느긋 모드: 빚이 쌓여도 문 닫지 않아요"
-          : state.gold < 0 ? `적자 ${fmtG(state.gold)} · ${fmtG(BALANCE.debtLimit)}에 닿으면 폐업` : `부채 한도 ${fmtG(BALANCE.debtLimit)}`,
+          : state.gold < 0 ? `적자 ${fmtG(state.gold)} · ${fmtG(debtLimitFor(state))}에 닿으면 폐업` : `부채 한도 ${fmtG(debtLimitFor(state))} (하루 운영비 1일치, 최소 500G)`,
         loan ? `대출 상환 남음 ${fmtG(loan.remaining)} (영업 시작 때 하루 ${loan.perDay}G)` : (state.econ?.loanUsed ? "긴급 대출 사용함" : "긴급 대출 미사용 (매장당 1회)"),
       ].join(" · ");
 
@@ -7459,22 +7512,14 @@ function initTycoonV2() {
       if (partPreviewId && !tabParts.some((p) => p.id === partPreviewId)) partPreviewId = null;
       for (const part of tabParts) {
         const owned = ownsPart(state, part.id);
-        // 썸네일 = 그 파츠 하나만 입힌 3D 모습 (겹치는 모자·악세사리는 벗김). 등·꼬리 파츠는 뒷모습
+        // 썸네일 = 그 파츠 하나만, 몸 없이 아이템 자체 (입은 모습은 위 큰 미리보기, 12-10 사용자). 등·꼬리 파츠는 뒷모습
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d tv2-part-thumb";
-        const url = getCachedChibiDataUrl(encodeAvatarCode(wardrobeWithoutConflict(wardrobeCfg, part)), {
+        thumb.textContent = PART_SLOT_LABEL[part.slot] || "파츠";
+        fillChibiThumb(thumb, encodeAvatarCode(wardrobeWithoutConflict(wardrobeCfg, part)), {
           role: "boss", catBoss: false, framing: thumbFraming(part.slot), w: 96, h: 112,
-          dir: PART_BACK_SLOTS.has(part.slot) ? "up" : "down", cosmeticParts: [part.id],
+          dir: PART_BACK_SLOTS.has(part.slot) ? "up" : "down", cosmeticParts: [part.id], itemOnly: "parts",
         });
-        if (url) {
-          const img = document.createElement("img");
-          img.className = "tv2-dr-preview-img";
-          img.src = url;
-          img.alt = "";
-          thumb.append(img);
-        } else {
-          thumb.textContent = PART_SLOT_LABEL[part.slot] || "파츠";
-        }
         const btn = makeItem({
           label: `${part.name}${part.species ? " · 전용" : ""}`,
           active: partPreviewId ? partPreviewId === part.id : worn.includes(part.id),
@@ -7535,14 +7580,7 @@ function initTycoonV2() {
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d";
         const previewHex = encodeAvatarCode({ ...wardrobeCfg, skin: p.skin, hair: p.hair, headset: 0, accessory: 0 });
-        const url = getCachedChibiDataUrl(previewHex, { role: "boss", catBoss: false, framing: "bust", w: 96, h: 96 });
-        if (url) {
-          const img = document.createElement("img");
-          img.className = "tv2-dr-preview-img";
-          img.src = url;
-          img.alt = "";
-          thumb.append(img);
-        }
+        fillChibiThumb(thumb, previewHex, { role: "boss", catBoss: false, framing: "bust", w: 96, h: 96 });
         const active = wardrobeCfg.skin === p.skin && (p.skin !== 0 || wardrobeCfg.hair === p.hair);
         grid.append(makeItem({
           label: p.label.replace(/^사람 · /, ""),
@@ -7578,14 +7616,7 @@ function initTycoonV2() {
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d";
         const previewHex = encodeAvatarCode({ ...wardrobeCfg, outfit: idx, headset: 0 });
-        const url = getCachedChibiDataUrl(previewHex, { role: "boss", catBoss: false, framing: "full", w: 96, h: 112 });
-        if (url) {
-          const img = document.createElement("img");
-          img.className = "tv2-dr-preview-img";
-          img.src = url;
-          img.alt = "";
-          thumb.append(img);
-        }
+        fillChibiThumb(thumb, previewHex, { role: "boss", catBoss: false, framing: "full", w: 96, h: 112, itemOnly: "outfit" });
         grid.append(makeItem({
           label: o.name,
           active,
@@ -7682,20 +7713,12 @@ function initTycoonV2() {
         const thumb = document.createElement("span");
         const isNone = isHat ? !h.kind : !h.id;
         // 모자·악세사리도 의상·파츠처럼 그것 하나만 걸친 3D 썸네일 (예전엔 아이콘이었다 · 사용자 피드백 12-07)
-        const thumbUrl = isNone ? "" : getCachedChibiDataUrl(
-          encodeAvatarCode({ ...wardrobeCfg, headset: isHat ? idx : 0, accessory: isHat ? 0 : idx }),
-          { role: "boss", catBoss: false, framing: isHat ? "full" : thumbFraming(baseSlotOf(idx), idx), w: 96, h: 112, dir: PART_BACK_SLOTS.has(baseSlotOf(idx)) ? "up" : "down", cosmeticParts: [] },
-        );
-        if (thumbUrl) {
-          thumb.className = "tv2-dr-thumb is-3d";
-          const img = document.createElement("img");
-          img.className = "tv2-dr-preview-img";
-          img.src = thumbUrl;
-          img.alt = "";
-          thumb.append(img);
-        } else {
-          thumb.className = "tv2-dr-thumb";
-          thumb.append(iconEl(isNone ? "none_slot" : isHat ? (HEADSET_ICONS[h.kind] || "hat_beret") : (ACCESSORY_ICONS[h.id] || "sparkle"), 1.1));
+        // 그리기 전(나눠 그리기 대기)엔 아이콘이 보이다가 3D 그림으로 바뀐다
+        thumb.className = isNone ? "tv2-dr-thumb" : "tv2-dr-thumb is-3d";
+        thumb.append(iconEl(isNone ? "none_slot" : isHat ? (HEADSET_ICONS[h.kind] || "hat_beret") : (ACCESSORY_ICONS[h.id] || "sparkle"), 1.1));
+        if (!isNone) {
+          fillChibiThumb(thumb, encodeAvatarCode({ ...wardrobeCfg, headset: isHat ? idx : 0, accessory: isHat ? 0 : idx }),
+            { role: "boss", catBoss: false, framing: isHat ? "full" : thumbFraming(baseSlotOf(idx), idx), w: 96, h: 112, dir: PART_BACK_SLOTS.has(baseSlotOf(idx)) ? "up" : "down", cosmeticParts: [], itemOnly: isHat ? "hat" : "acc" });
         }
         grid.append(makeItem({
           label: isNone ? "해제" : h.name,
@@ -8239,14 +8262,14 @@ function initTycoonV2() {
         } else if (k === "wage" && sum.wageWaiverAmt > 0) {
           labelText += ` (급여 지원 −${fmtG(sum.wageWaiverAmt)})`;
         }
-        row.append(el("span", null, labelText), el("b", null, fmtG(v)));
+        row.append(el("span", null, labelText), el("b", null, cls === "is-exp" ? spentG(v) : fmtG(v)));
         const bar = el("i");
         bar.style.width = `${Math.round((v / maxItem) * 100)}%`;
         row.append(bar);
         col.append(row);
       }
       const total_ = el("div", "tv2-pl-sum");
-      total_.append(el("span", null, "합계"), el("span", null, fmtG(total)));
+      total_.append(el("span", null, "합계"), el("span", null, cls === "is-exp" ? spentG(total) : fmtG(total)));
       col.append(total_);
       return col;
     };
@@ -8296,7 +8319,7 @@ function initTycoonV2() {
 
     const notes = [];
     if (sum.grace.fixed < 1) notes.push(["", `v3 전환 유예: 고정비 ${Math.round(sum.grace.fixed * 100)}%만 부과`]);
-    if (sum.closure) notes.push(["is-warn", `오늘 잔고가 ${fmtG(BALANCE.debtLimit)} 이하라 문을 닫아요.`]);
+    if (sum.closure) notes.push(["is-warn", `오늘 잔고가 ${fmtG(sum.debtLimit ?? BALANCE.debtLimit)} 이하라 문을 닫아요.`]);
 
     const diag = el("ul", "tv2-diag");
     for (const d of sum.diagnostics) diag.append(el("li", null, d));
@@ -8330,13 +8353,19 @@ function initTycoonV2() {
     const calc = el("div", "tv2-calc");
     const calcRow = (sign, label, amount, cls = "") => {
       const row = el("div", `tv2-calc-row ${cls}`);
-      row.append(el("i", null, sign), el("span", null, label), el("b", null, fmtG(amount)));
+      // 부호는 금액 앞에 붙인다 (12-10 사용자 「돈 소비하는건 무조건 -」): 나간 돈 −78 G, 들어온 돈 +○ G. 왼쪽 칸엔 = 만
+      const shown = sign === "−" ? spentG(amount) : sign === "+" ? signedG(amount) : fmtG(amount);
+      row.append(el("i", null, sign === "=" ? "=" : ""), el("span", null, label), el("b", null, shown));
       calc.append(row);
     };
     if (sum.openingGold !== null) {
       calcRow("", sum.day <= 1 ? "시작 잔고" : "어제 잔고", sum.openingGold);
       calcRow("+", "번 돈", sum.incTotal);
-      calcRow("−", "운영비", sum.expTotal);
+      // 운영비는 영업 시작 때 이미 낸 돈이라고 적는다 (12-10 뮤즈 리포트: 다음 날 영수증과 겹쳐 두 번 내는 것처럼 보임).
+      // 매점 원가·이벤트 비용은 영업 중에 나간 돈이라 따로 한 줄. 두 줄의 합은 예전 「운영비」(expTotal)와 같다
+      const openPart = OPENING_COST_KEYS.reduce((a, k) => a + (sum.exp?.[k] || 0), 0);
+      calcRow("−", "영업 시작 때 낸 운영비", openPart);
+      if (sum.expTotal - openPart) calcRow("−", "매점 원가·이벤트 비용", sum.expTotal - openPart);
       if (sum.outsideSpent > 0) calcRow("−", "산 것", sum.outsideSpent);
       if (sum.outsideGot > 0) calcRow("+", "그 밖에 받은 돈", sum.outsideGot);
     } else {
@@ -9503,7 +9532,8 @@ function initTycoonV2() {
     const left = Math.round(state.gold - c.total);
     showNotice("오늘 운영비 영수증", [], [
       { label: "취소" },
-      { label: `영업 시작 −${fmtG(c.total)}`, cls: "is-mint", onClick: beginBusinessDay },
+      // 버튼 글자는 짧게 고정 (금액은 바로 위 합계 줄에 있다. 후반 2,000 G 넘는 금액이 버튼 폭을 넘지 않게)
+      { label: "영업 시작", cls: "is-mint", onClick: beginBusinessDay },
     ]);
     // 종이 영수증 (Lucian UX/UI Prompt #200 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#200)
     // 톱니 밑단·점선·그림자는 #200 그대로, 글꼴·색은 STYLE_GUIDE. 창이 뜰 때 줄이 위에서부터 한 번 찍힌다 (흔들림 줄이기면 바로 다 보임)
@@ -9511,9 +9541,9 @@ function initTycoonV2() {
     const paper = mk("div", "tv2-paper tv2-open-receipt");
     let printed = 0;
     const put = (node) => { node.style.setProperty("--i", String(printed++)); paper.append(node); return node; };
-    const line = (label, amount, cls = "") => {
+    const line = (label, amount, cls = "", spent = true) => {
       const r = mk("div", `tv2-paper-line ${cls}`);
-      r.append(mk("span", null, label), mk("b", null, fmtG(amount)));
+      r.append(mk("span", null, label), mk("b", null, spent ? spentG(amount) : fmtG(amount)));
       return put(r);
     };
     put(mk("h3", "tv2-paper-shop", state.shopName));
@@ -9524,12 +9554,19 @@ function initTycoonV2() {
     if (c.wage > 0) line(EXPENSE_LABELS.wage, c.wage);
     if (c.loan > 0) line(EXPENSE_LABELS.loan, c.loan);
     line("합계", c.total, "is-total");
-    line("지금 골드", state.gold, "is-sub");
-    line("내고 남는 골드", left, left < 0 ? "is-loss" : "");
+    // 어제와 달라진 항목 한 줄 (시설을 늘린 날 유지비·전기세가 오른 이유가 보이게)
+    const change = openingCostChange(state, c);
+    if (change) {
+      const sg = (n) => `${n > 0 ? "+" : "−"}${fmtG(Math.abs(n))}`;
+      put(mk("p", "tv2-paper-meta", `어제보다 ${sg(change.total)} · ${change.parts.map((x) => `${x.label.replace(/ \(.*\)$/, "")} ${sg(x.delta)}`).join(" · ")}`));
+    }
+    line("지금 골드", state.gold, "is-sub", false);
+    line("내고 남는 골드", left, left < 0 ? "is-loss" : "", false);
     // 팝업 = 종이 한 장 (12-09 사용자 「네모 안에 영수증을 넣지 말고 종이만」): 창 상자·제목줄은 감추고 버튼도 종이 안에 둔다
     const actions = document.getElementById("tv2-notice-actions");
     const foot = put(mk("div", "tv2-paper-actions"));
     foot.append(...(actions?.children || []));
+    foot.lastElementChild?.setAttribute("aria-label", `영업 시작, 운영비 ${spentG(c.total)}`);
     document.getElementById("tv2-notice-body")?.replaceChildren(paper);
     document.getElementById("tv2-notice")?.classList.add("is-paper");
     foot.lastElementChild?.focus();
@@ -10017,6 +10054,17 @@ function initTycoonV2() {
         "[선물] 베타에 함께해 주신 사장님께는 「개업 공신」 칭호를 드려요",
         "[소식] 공식 계정이 생겼어요. X(트위터) @motoong_pc",
         "[인사] 지금까지 함께해 주셔서 고마워요. 정식 오픈 뒤에도 많이 즐겨 주세요",
+      ],
+    },
+    {
+      version: "qa5s",
+      date: "2026-12-10",
+      title: "버티는 힘",
+      items: [
+        "[개선] 문 닫는 선이 하루 운영비 1일치로 바뀌어요 (최소 500G). 큰 가게일수록 버틸 여유가 커요",
+        "[개선] 길 건너 경쟁점 공사 소식에 큰 구매를 미루라는 안내가 붙어요",
+        "[개선] 정산서에 영업 시작 때 낸 운영비가 따로 보이고, 나간 돈엔 모두 − 가 붙어요",
+        "[개선] 영업 시작 영수증에 어제보다 달라진 운영비가 한 줄로 보여요",
       ],
     },
     {

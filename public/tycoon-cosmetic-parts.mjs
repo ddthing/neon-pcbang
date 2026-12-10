@@ -186,9 +186,9 @@ export const COSMETIC_PARTS_CATALOG = [
   {
     id: "cp_squirrel_acorn_beret",
     name: "도토리 껍질 모자",
-    scope: "species",
-    species: "squirrel",
-    speciesLabel: "다람쥐",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
     slot: "head",
     anchor: "head",
     suggestedCost: 640,
@@ -401,18 +401,434 @@ export const COSMETIC_PARTS_CATALOG = [
     limited: true,
     desc: "따뜻한 갈색 순록 옷에 크림 배털, 금빛 방울 목줄",
   },
+  // ── 의상 1~4차 30파츠 (웹 제미나이 + 의상 미리보기 통과, 12-10) — 전 종족 공용, 골드 상시 판매. 원본 docs/gemini/outfit-approved/round-1~4-*.js ──
+  {
+    id: "cp_win_sheep_hood",
+    name: "양 후드",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 750,
+    limited: false,
+    desc: "말린 뿔과 처진 귀가 달린 복슬 양 후드",
+  },
+  {
+    id: "cp_win_bear_hood",
+    name: "곰 후드",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 750,
+    limited: false,
+    desc: "동그란 곰 귀가 달린 갈색 후드",
+  },
+  {
+    id: "cp_win_nordic_knit",
+    name: "노르딕 니트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "초록 니트에 크림 무늬 띠와 눈꽃 무늬",
+  },
+  {
+    id: "cp_win_ribbon_cape",
+    name: "리본 케이프",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "크림 원피스에 짧은 케이프와 큰 코랄 리본",
+  },
+  {
+    id: "cp_win_sheep_coat",
+    name: "양 꽃자수 코트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "몽글몽글 크림 털 코트에 코랄 꽃 자수",
+  },
+  {
+    id: "cp_win_ginger_knit",
+    name: "진저브레드 니트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "귀리색 니트 가슴에 큰 진저브레드맨",
+  },
+  {
+    id: "cp_win_check_muffler",
+    name: "체크 머플러",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "neck",
+    anchor: "body",
+    suggestedCost: 450,
+    limited: false,
+    desc: "목에 두 번 감은 코랄·크림 줄무늬 머플러",
+  },
+  {
+    id: "cp_win_bear_duffle",
+    name: "곰 더플코트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "토글 단추 갈색 더플코트, 뒤에 동그란 곰 꼬리",
+  },
+  {
+    id: "cp_spr_berry_hood",
+    name: "산딸기 후드",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 750,
+    limited: false,
+    desc: "씨앗 점과 초록 꼭지가 달린 산딸기 후드",
+  },
+  {
+    id: "cp_spr_frog_hood",
+    name: "개구리 후드",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 750,
+    limited: false,
+    desc: "큰 눈이 정수리에 앉은 개구리 후드",
+  },
+  {
+    id: "cp_spr_daisy_coat",
+    name: "마거리트 카라 코트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "하얀 꽃잎 칼라가 목을 두른 하늘색 코트",
+  },
+  {
+    id: "cp_spr_lily_dress",
+    name: "은방울꽃 원피스",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "종 모양 치마에 방울꽃이 매달린 원피스",
+  },
+  {
+    id: "cp_spr_gingham_dress",
+    name: "깅엄 원피스",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "하얀 둥근 칼라의 연분홍 깅엄 원피스",
+  },
+  {
+    id: "cp_spr_frog_poncho",
+    name: "개구리 우비 망토",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "물방울 무늬 연두 판초에 노란 끈 매듭",
+  },
+  {
+    id: "cp_sea_whale_hood",
+    name: "고래 후드",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 750,
+    limited: false,
+    desc: "정수리에서 물줄기가 솟은 파랑 고래 후드",
+  },
+  {
+    id: "cp_sea_orca_hood",
+    name: "범고래 후드",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 750,
+    limited: false,
+    desc: "하얀 눈 무늬와 등지느러미의 범고래 후드",
+  },
+  {
+    id: "cp_sea_otter_hood",
+    name: "해달 후드",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 750,
+    limited: false,
+    desc: "크림 얼굴 털 테두리의 밤색 해달 후드",
+  },
+  {
+    id: "cp_sea_penguin_hood",
+    name: "펭귄 후드",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 750,
+    limited: false,
+    desc: "노란 부리 챙이 달린 펭귄 후드",
+  },
+  {
+    id: "cp_sea_whale_coat",
+    name: "고래 코트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "크림 배 줄무늬와 꼬리지느러미의 고래 코트",
+  },
+  {
+    id: "cp_sea_orca_coat",
+    name: "범고래 코트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "하얀 배 무늬와 큰 꼬리지느러미의 범고래 코트",
+  },
+  {
+    id: "cp_sea_turtle_coat",
+    name: "바다거북 코트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "등에 큰 등껍질을 멘 민트 바다거북 코트",
+  },
+  {
+    id: "cp_sea_otter_coat",
+    name: "해달 코트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "가슴에 조개를 꼭 안은 해달 코트",
+  },
+  {
+    id: "cp_sea_penguin_coat",
+    name: "펭귄 코트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "하얀 배와 노란 나비넥타이의 펭귄 코트",
+  },
+  {
+    id: "cp_aut_redcap_hat",
+    name: "빨간 버섯 모자",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 600,
+    limited: false,
+    desc: "크림 물방울 점이 박힌 큰 빨간 버섯 갓",
+  },
+  {
+    id: "cp_aut_eringi_hat",
+    name: "새송이 모자",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 520,
+    limited: false,
+    desc: "정수리에 얹은 작고 납작한 새송이 갓",
+  },
+  {
+    id: "cp_aut_eringi_coat",
+    name: "새송이 몸통 옷",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "주름 칼라가 달린 하얀 새송이 기둥 코트",
+  },
+  {
+    id: "cp_aut_squirrel_coat",
+    name: "다람쥐 도토리 코트",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "도토리 단추와 위로 말린 큰 꼬리의 코트",
+  },
+  {
+    id: "cp_aut_maple_cape",
+    name: "단풍 망토",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "큰 단풍잎 세 장을 얹은 다홍 원피스",
+  },
+  {
+    id: "cp_aut_fox_cloak",
+    name: "여우 꽃망토",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 850,
+    limited: false,
+    desc: "하얀 꽃과 길고 복슬한 여우 꼬리의 주황 망토",
+  },
 ];
 
 /** 귀를 모자 속에 넣는 파츠 (12-09 사용자: 옆에서 보면 긴·뾰족한 귀가 실크햇을 뚫고 나옴). 종족 → 숨김 */
 export const PART_HIDES_EARS = Object.freeze({
   cp_xmas_snowman_hat: new Set(["bunny", "cat", "tiger"]),
 });
+/** 후드·넓은 버섯 갓: 모든 종족의 귀를 숨긴다 (의상 1~4차, 12-10) */
+export const PART_HIDES_EARS_ALL = new Set(["cp_aut_redcap_hat", "cp_sea_orca_hood", "cp_sea_otter_hood", "cp_sea_penguin_hood", "cp_sea_whale_hood", "cp_spr_berry_hood", "cp_spr_frog_hood", "cp_win_bear_hood", "cp_win_sheep_hood"]);
+/** 의상이 자기 꼬리를 그려서 종족 꼬리를 숨기는 파츠 (의상 1~4차, 12-10) */
+export const PART_HIDES_TAIL = new Set(["cp_aut_fox_cloak", "cp_aut_squirrel_coat", "cp_sea_orca_coat", "cp_sea_otter_coat", "cp_sea_penguin_coat", "cp_sea_whale_coat", "cp_win_bear_duffle"]);
+/** 몸 전체를 덮는 의상의 소매색 (= 겉옷 껍질 색). 끼면 원래 옷 장식은 빠지고 껍질은 겉옷 안으로 숨는다 */
+export const PART_SLEEVE = Object.freeze({
+  cp_win_nordic_knit: "#5E8F78",
+  cp_win_ribbon_cape: "#FFF7EB",
+  cp_win_sheep_coat: "#EADCC6",
+  cp_win_ginger_knit: "#EAD9C0",
+  cp_win_bear_duffle: "#B5855A",
+  cp_spr_daisy_coat: "#BBE2F5",
+  cp_spr_lily_dress: "#DCEFE3",
+  cp_spr_gingham_dress: "#F4B4CB",
+  cp_spr_frog_poncho: "#9BCF8A",
+  cp_sea_whale_coat: "#8FC2DE",
+  cp_sea_orca_coat: "#2E2A33",
+  cp_sea_turtle_coat: "#8FC99E",
+  cp_sea_otter_coat: "#9C7458",
+  cp_sea_penguin_coat: "#5B4E6B",
+  cp_aut_eringi_coat: "#FFF7EB",
+  cp_aut_squirrel_coat: "#D9A856",
+  cp_aut_maple_cape: "#D9776A",
+  cp_aut_fox_cloak: "#EFA45E"
+});
 export function partsHideEars(partIds, species) {
   if (!Array.isArray(partIds)) return false;
-  return partIds.some((p) => PART_HIDES_EARS[typeof p === "string" ? p : p?.id]?.has(species));
+  return partIds.some((p) => {
+    const id = typeof p === "string" ? p : p?.id;
+    return PART_HIDES_EARS[id]?.has(species) || PART_HIDES_EARS_ALL.has(id) || LAB.hideEars.has(id);
+  });
 }
 
 export const COSMETIC_PART_BY_ID = new Map(COSMETIC_PARTS_CATALOG.map((p) => [p.id, p]));
+
+/**
+ * 의상 미리보기(테스트 서버 /outfit-lab.html) 전용 임시 파츠. 웹 제미나이가 그린 case 코드를 붙여 넣으면
+ * 그 페이지가 setOutfitLab 으로 등록해 실제 캐릭터 11종에 입혀 본다. 게임 화면은 이 함수를 부르지 않는다(비어 있으면 아무 일 없음).
+ * parts: [{ id, anchor: "head" | "body", sleeve?: "#hex", hideEars?: bool, hideTail?: bool }]
+ * head(b, C, y, faceZ, look, id, t) / body(b, C, bodyY, sb, fz, bz, look, id, t): 붙여 넣은 case 묶음을 감싼 함수
+ */
+const LAB = { head: null, body: null, ids: new Set(), saved: new Map(), sleeve: new Map(), hideEars: new Set(), hideTail: new Set() };
+export function setOutfitLab({ parts = [], head = null, body = null } = {}) {
+  for (const id of LAB.ids) {
+    if (LAB.saved.has(id)) COSMETIC_PART_BY_ID.set(id, LAB.saved.get(id));
+    else COSMETIC_PART_BY_ID.delete(id);
+  }
+  LAB.ids.clear(); LAB.saved.clear(); LAB.sleeve.clear(); LAB.hideEars.clear(); LAB.hideTail.clear();
+  LAB.head = head;
+  LAB.body = body;
+  for (const p of parts) {
+    if (!p?.id || (p.anchor !== "head" && p.anchor !== "body")) continue;
+    if (COSMETIC_PART_BY_ID.has(p.id)) LAB.saved.set(p.id, COSMETIC_PART_BY_ID.get(p.id));
+    COSMETIC_PART_BY_ID.set(p.id, { id: p.id, name: p.id, scope: "universal", species: null, slot: p.anchor, anchor: p.anchor, suggestedCost: 0, limited: true, desc: "" });
+    LAB.ids.add(p.id);
+    if (p.sleeve) LAB.sleeve.set(p.id, p.sleeve);
+    if (p.hideEars) LAB.hideEars.add(p.id);
+    if (p.hideTail) LAB.hideTail.add(p.id);
+  }
+}
+/** 미리보기 파츠의 소매색 (없으면 null) */
+export function labSleeve(id) {
+  return LAB.sleeve.get(id) || null;
+}
+/** 몸 전체 의상의 소매색 (판매 파츠 + 미리보기 파츠, 없으면 null) */
+export function partSleeve(id) {
+  return PART_SLEEVE[id] || LAB.sleeve.get(id) || null;
+}
+/** 의상 꼬리를 그린 파츠를 끼면 종족 꼬리를 숨긴다 */
+export function partsHideTail(partIds) {
+  if (!Array.isArray(partIds) || !partIds.length) return false;
+  return partIds.some((p) => { const id = typeof p === "string" ? p : p?.id; return PART_HIDES_TAIL.has(id) || LAB.hideTail.has(id); });
+}
 export const COSMETIC_UNIVERSAL_PARTS = COSMETIC_PARTS_CATALOG.filter((p) => p.scope === "universal");
 export const COSMETIC_SPECIES_PARTS = COSMETIC_PARTS_CATALOG.filter((p) => p.scope === "species");
 
@@ -466,7 +882,270 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
   const bz = -0.36 * sb.sz;
 
   for (const part of parts) {
+    if (LAB.ids.has(part.id)) {
+      LAB.body?.(b, C, bodyY, sb, fz, bz, look, part.id, t);
+      continue;
+    }
     switch (part.id) {
+      // ── 의상 1~4차 (12-10) ──
+      case "cp_win_nordic_knit": {
+        // 크림 띠 앞면(z ≈ 0.43 * sb.sz) 바깥으로 코랄 눈꽃 3개·진분홍 하트 2개를 확실히 돌출
+        b.add("outfitShell", "plush", "#5E8F78", 0, bodyY, 0, 0.78 * sb.sx, 0.6 * sb.sy, 0.78 * sb.sz);
+        b.add("ring", "plush", C.cream, 0, bodyY + 0.2 * sb.sy, 0, 0.66 * sb.sx, 0.66 * sb.sz, 0.72, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", C.cream, 0, bodyY + 0.04 * sb.sy, 0, 0.77 * sb.sx, 0.77 * sb.sz, 1.15, 0, Math.PI / 2, 0);
+        b.add("star", "plush", "#E2706F", 0, bodyY + 0.04 * sb.sy, 0.465 * sb.sz, 0.16, 0.16, 0.06);
+        for (const s of [-1, 1]) {
+          b.add("heart", "plush", C.pinkDeep, s * 0.16 * sb.sx, bodyY + 0.04 * sb.sy, 0.44 * sb.sz, 0.15, 0.15, 0.06, s * 0.36, 0, 0);
+          b.add("star", "plush", "#E2706F", s * 0.3 * sb.sx, bodyY + 0.04 * sb.sy, 0.37 * sb.sz, 0.15, 0.15, 0.06, s * 0.72, 0, 0);
+        }
+        b.add("ring", "plush", C.cream, 0, bodyY - 0.19 * sb.sy, 0, 0.86 * sb.sx, 0.86 * sb.sz, 0.45, 0, Math.PI / 2, 0);
+        break;
+      }
+      case "cp_win_ribbon_cape": {
+        // 크림 원피스 위에 라벤더 짧은 케이프로 확실히 구분 + 리본 끝에 밀착한 하얀 폼폼 2개
+        b.add("outfitShell", "plush", C.cream, 0, bodyY - 0.02 * sb.sy, 0, 0.82 * sb.sx, 0.65 * sb.sy, 0.82 * sb.sz);
+        b.add("outfitShell", "plush", C.lavender, 0, bodyY + 0.11 * sb.sy, 0, 0.9 * sb.sx, 0.3 * sb.sy, 0.88 * sb.sz);
+        b.add("ring", "plush", C.white, 0, bodyY + 0.01 * sb.sy, 0, 0.96 * sb.sx, 0.96 * sb.sz, 0.32, 0, Math.PI / 2, 0);
+        b.add("ball", "plush", "#E2706F", 0, bodyY + 0.17 * sb.sy, fz * 1.08, 0.15, 0.14, 0.12);
+        for (const s of [-1, 1]) {
+          b.add("earCat", "plush", "#ED8E96", s * 0.16 * sb.sx, bodyY + 0.17 * sb.sy, fz * 1.06, 0.24, 0.24, 0.1, s * 0.3, -0.2, -s * 1.35);
+          b.add("pill", "plush", "#E2706F", s * 0.1 * sb.sx, bodyY + 0.02 * sb.sy, fz * 1.1, 0.1, 0.26 * sb.sy, 0.08, s * 0.28, -0.2, s * 0.28);
+          b.add("ball", "plush", C.white, s * 0.14 * sb.sx, bodyY - 0.1 * sb.sy, fz * 1.14, 0.12, 0.12, 0.12);
+        }
+        break;
+      }
+      case "cp_win_sheep_coat": {
+        // 한 톤 진한 크림(#EADCC6) 코트 바탕 위에 밝은 흰색 양털 뭉치 5개로 대비 + 코랄 꽃 자수·리본
+        b.add("outfitShell", "plush", "#EADCC6", 0, bodyY, 0, 0.8 * sb.sx, 0.62 * sb.sy, 0.8 * sb.sz);
+        b.add("ball", "plush", C.white, 0, bodyY - 0.18 * sb.sy, fz * 1.12, 0.28 * sb.sx, 0.18 * sb.sy, 0.2 * sb.sz);
+        for (const s of [-1, 1]) {
+          b.add("ball", "plush", C.white, s * 0.28 * sb.sx, bodyY + 0.15 * sb.sy, 0.04 * sb.sz, 0.24 * sb.sx, 0.18 * sb.sy, 0.24 * sb.sz);
+          b.add("ball", "plush", C.white, s * 0.26 * sb.sx, bodyY - 0.17 * sb.sy, fz * 0.86, 0.26 * sb.sx, 0.18 * sb.sy, 0.22 * sb.sz);
+          b.add("star", "plush", "#ED8E96", s * 0.16 * sb.sx, bodyY - 0.01 * sb.sy, fz * 1.07, 0.16, 0.16, 0.06, s * 0.42, -0.22, 0);
+          b.add("ball", "plush", C.butter, s * 0.16 * sb.sx, bodyY - 0.01 * sb.sy, fz * 1.12, 0.08, 0.08, 0.06);
+          b.add("earCat", "plush", "#E2706F", s * 0.11 * sb.sx, bodyY + 0.19 * sb.sy, fz * 1.01, 0.18, 0.18, 0.09, s * 0.2, -0.2, -s * 1.35);
+        }
+        break;
+      }
+      case "cp_win_ginger_knit": {
+        // 귀리색 니트 + 코랄 칼라 + 가슴 폭 절반을 채우는 큰 진저브레드맨과 아이싱 단추 2개
+        b.add("outfitShell", "plush", "#EAD9C0", 0, bodyY, 0, 0.78 * sb.sx, 0.6 * sb.sy, 0.78 * sb.sz);
+        b.add("ring", "plush", "#E2706F", 0, bodyY + 0.2 * sb.sy, 0, 0.66 * sb.sx, 0.66 * sb.sz, 0.68, 0, Math.PI / 2, 0);
+        b.add("ball", "plush", "#C98B5A", 0, bodyY + 0.08 * sb.sy, fz * 1.05, 0.18 * sb.sx, 0.17 * sb.sy, 0.09);
+        b.add("pill", "plush", "#C98B5A", 0, bodyY - 0.04 * sb.sy, fz * 1.11, 0.19 * sb.sx, 0.18 * sb.sy, 0.09, 0, -0.22, 0);
+        for (const s of [-1, 1]) {
+          b.add("pill", "plush", "#C98B5A", s * 0.14 * sb.sx, bodyY - 0.01 * sb.sy, fz * 1.05, 0.09, 0.18 * sb.sx, 0.07, s * 0.35, -0.2, -s * 1.15);
+          b.add("pill", "plush", "#C98B5A", s * 0.08 * sb.sx, bodyY - 0.14 * sb.sy, fz * 1.14, 0.09, 0.16 * sb.sy, 0.07, s * 0.2, -0.22, -s * 0.35);
+        }
+        b.add("ball", "plush", C.white, 0, bodyY - 0.01 * sb.sy, fz * 1.18, 0.08, 0.08, 0.06);
+        b.add("ball", "plush", C.white, 0, bodyY - 0.08 * sb.sy, fz * 1.21, 0.08, 0.08, 0.06);
+        break;
+      }
+      case "cp_win_check_muffler": {
+        // 코트·니트 위에 넉넉히 감기는 2중 코랄·크림 머플러 + 길이 다른 끝자락 2개·술
+        b.add("ring", "plush", "#E2706F", 0, bodyY + 0.18 * sb.sy, 0, 0.76 * sb.sx, 0.76 * sb.sz, 0.76, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", C.cream, 0, bodyY + 0.22 * sb.sy, 0, 0.74 * sb.sx, 0.74 * sb.sz, 0.62, 0, Math.PI / 2, 0);
+        b.add("pill", "plush", "#E2706F", 0.15 * sb.sx, bodyY - 0.01 * sb.sy, fz * 1.16, 0.18, 0.38 * sb.sy, 0.1, 0.35, -0.22, 0.16);
+        b.add("pill", "plush", C.cream, -0.08 * sb.sx, bodyY + 0.03 * sb.sy, fz * 1.15, 0.17, 0.28 * sb.sy, 0.1, -0.18, -0.24, -0.22);
+        b.add("box", "plush", C.cream, 0.16 * sb.sx, bodyY - 0.03 * sb.sy, fz * 1.18, 0.13, 0.09, 0.09, 0.35, -0.22, 0.16);
+        b.add("box", "plush", C.cream, 0.19 * sb.sx, bodyY - 0.17 * sb.sy, fz * 1.22, 0.13, 0.08, 0.08, 0.35, -0.22, 0.16);
+        b.add("box", "plush", "#E2706F", -0.12 * sb.sx, bodyY - 0.09 * sb.sy, fz * 1.2, 0.12, 0.08, 0.08, -0.18, -0.24, -0.22);
+        break;
+      }
+      case "cp_win_bear_duffle": {
+        // 갈색 더플코트 + 가로 크림 토글 단추·고리 3쌍 + 밑단 2줄 체크 띠 + 뒤 크림 곰 꼬리
+        b.add("outfitShell", "plush", C.woodDeep, 0, bodyY - 0.01 * sb.sy, 0, 0.8 * sb.sx, 0.63 * sb.sy, 0.8 * sb.sz);
+        const rows = [
+          [0.11, 1.03, 1.08],
+          [0, 1.1, 1.15],
+          [-0.11, 1.17, 1.22],
+        ];
+        for (const [dy, z1, z2] of rows) {
+          b.add("pill", "plush", C.cocoa, 0, bodyY + dy * sb.sy, fz * z1, 0.08, 0.22 * sb.sx, 0.06, 0, -0.22, Math.PI / 2);
+          b.add("pill", "plush", C.cream, 0, bodyY + dy * sb.sy, fz * z2, 0.09, 0.15 * sb.sx, 0.08, 0, -0.22, Math.PI / 2);
+        }
+        b.add("ring", "plush", C.cocoa, 0, bodyY - 0.16 * sb.sy, 0, 0.87 * sb.sx, 0.87 * sb.sz, 0.52, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", C.cream, 0, bodyY - 0.2 * sb.sy, 0, 0.89 * sb.sx, 0.89 * sb.sz, 0.42, 0, Math.PI / 2, 0);
+        b.add("ball", "plush", C.cream, 0, bodyY - 0.1 * sb.sy, bz - 0.06 * sb.sz, 0.22, 0.22, 0.22);
+        break;
+      }
+      case "cp_spr_daisy_coat": {
+        // 하늘색 코트 + 작은 하얀 둥근 칼라 2장 + 가슴 큰 데이지(별 2장 겹쳐 10꽃잎, 지름 0.42) + 밑단 작은 데이지 2송이
+        b.add("outfitShell", "plush", C.sky, 0, bodyY, 0, 0.78 * sb.sx, 0.61 * sb.sy, 0.78 * sb.sz);
+        for (const s of [-1, 1]) {
+          b.add("ball", "plush", C.white, s * 0.13 * sb.sx, bodyY + 0.18 * sb.sy, fz * 0.98, 0.22 * sb.sx, 0.13 * sb.sy, 0.1, s * 0.35, -0.24, -s * 0.25);
+        }
+        // 가슴 정중앙 큰 데이지 (지름 0.42, 하얀 꽃잎 10장 효과 + 노란 꽃심)
+        b.add("star", "plush", C.white, 0, bodyY + 0.01 * sb.sy, fz * 1.12, 0.42, 0.42, 0.06, 0, -0.22, 0);
+        b.add("star", "plush", C.white, 0, bodyY + 0.01 * sb.sy, fz * 1.12, 0.42, 0.42, 0.06, 0, -0.22, Math.PI / 5);
+        b.add("ball", "plush", C.butter, 0, bodyY + 0.01 * sb.sy, fz * 1.17, 0.14, 0.14, 0.08);
+        // 밑단 양옆 작은 데이지 2송이 (5꽃잎 별 + 노란 꽃심)
+        for (const s of [-1, 1]) {
+          b.add("star", "plush", C.white, s * 0.24 * sb.sx, bodyY - 0.14 * sb.sy, fz * 1.12, 0.2, 0.2, 0.06, s * 0.52, -0.22, 0);
+          b.add("ball", "plush", C.butter, s * 0.24 * sb.sx, bodyY - 0.14 * sb.sy, fz * 1.16, 0.08, 0.08, 0.06);
+        }
+        break;
+      }
+      case "cp_spr_lily_dress": {
+        // 연한 민트 종 모양 원피스 + 하얀 물결 밑단 5개 + 어깨 초록 잎 2장 + 휘어진 줄기로 이은 방울꽃 3송이
+        b.add("outfitShell", "plush", "#DCEFE3", 0, bodyY - 0.02 * sb.sy, 0, 0.88 * sb.sx, 0.66 * sb.sy, 0.88 * sb.sz);
+        for (const a of [-1.3, -0.65, 0, 0.65, 1.3]) {
+          b.add("ball", "plush", C.white, Math.sin(a) * 0.45 * sb.sx, bodyY - 0.2 * sb.sy, Math.cos(a) * 0.45 * sb.sz, 0.22 * sb.sx, 0.16 * sb.sy, 0.2 * sb.sz);
+        }
+        for (const s of [-1, 1]) {
+          b.add("earCat", "plush", C.leafGreen, s * 0.24 * sb.sx, bodyY + 0.06 * sb.sy, fz * 0.98, 0.22 * sb.sx, 0.34 * sb.sy, 0.09, s * 0.54, -0.22, -s * 2.75);
+        }
+        b.add("pill", "plush", "#6FAE88", 0, bodyY + 0.05 * sb.sy, fz * 1.17, 0.08, 0.32 * sb.sy, 0.07, 0, -0.24, 0.24);
+        const bells = [
+          [-0.08, 0.12, 1.15],
+          [0.07, 0.03, 1.2],
+          [-0.04, -0.06, 1.24],
+        ];
+        for (const [bx, by, bzMul] of bells) {
+          b.add("ball", "plush", C.white, bx * sb.sx, bodyY + by * sb.sy, fz * bzMul, 0.15, 0.15, 0.12);
+          b.add("dome", "plush", "#6FAE88", bx * sb.sx, bodyY + (by + 0.05) * sb.sy, fz * bzMul, 0.16, 0.08, 0.13);
+        }
+        break;
+      }
+      case "cp_spr_gingham_dress": {
+        // 퍼진 A라인 연분홍 깅엄 원피스 + 하얀 가로·세로 체크 띠 + 둥근 칼라 + 작은 코랄 리본
+        b.add("outfitShell", "plush", C.pink, 0, bodyY - 0.02 * sb.sy, 0, 0.84 * sb.sx, 0.65 * sb.sy, 0.84 * sb.sz);
+        b.add("ring", "plush", C.white, 0, bodyY - 0.04 * sb.sy, 0, 0.85 * sb.sx, 0.85 * sb.sz, 0.42, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", C.white, 0, bodyY - 0.16 * sb.sy, 0, 0.91 * sb.sx, 0.91 * sb.sz, 0.42, 0, Math.PI / 2, 0);
+        for (const s of [-1, 1]) {
+          b.add("pill", "plush", C.white, s * 0.14 * sb.sx, bodyY - 0.09 * sb.sy, fz * 1.15, 0.08, 0.28 * sb.sy, 0.05, s * 0.32, -0.26, 0);
+          b.add("ball", "plush", C.white, s * 0.14 * sb.sx, bodyY + 0.17 * sb.sy, fz * 0.98, 0.24 * sb.sx, 0.14 * sb.sy, 0.1, s * 0.35, -0.24, -s * 0.25);
+          b.add("earCat", "plush", "#ED8E96", s * 0.1 * sb.sx, bodyY + 0.15 * sb.sy, fz * 1.05, 0.14, 0.14, 0.08, s * 0.25, -0.22, -s * 1.35);
+        }
+        b.add("ball", "plush", "#E2706F", 0, bodyY + 0.15 * sb.sy, fz * 1.07, 0.1, 0.1, 0.08);
+        break;
+      }
+      case "cp_spr_frog_poncho": {
+        // 넓게 퍼진 연두 판초 + 밑단 물결 5개 + 목 노란 끈·매듭 + 하늘색 물방울 무늬 3개
+        b.add("outfitShell", "plush", "#9BCF8A", 0, bodyY - 0.01 * sb.sy, 0, 0.9 * sb.sx, 0.62 * sb.sy, 0.9 * sb.sz);
+        for (const a of [-1.3, -0.65, 0, 0.65, 1.3]) {
+          b.add("ball", "plush", "#85BE78", Math.sin(a) * 0.46 * sb.sx, bodyY - 0.19 * sb.sy, Math.cos(a) * 0.46 * sb.sz, 0.22 * sb.sx, 0.14 * sb.sy, 0.2 * sb.sz);
+        }
+        b.add("ball", "plush", C.butter, 0, bodyY + 0.17 * sb.sy, fz * 1.06, 0.12, 0.11, 0.1);
+        for (const s of [-1, 1]) {
+          b.add("pill", "plush", C.butter, s * 0.07 * sb.sx, bodyY + 0.06 * sb.sy, fz * 1.12, 0.08, 0.22 * sb.sy, 0.07, s * 0.18, -0.26, s * 0.22);
+        }
+        b.add("ball", "plush", C.sky, -0.18 * sb.sx, bodyY, fz * 1.12, 0.11, 0.14, 0.06, -0.42, -0.25, 0);
+        b.add("ball", "plush", C.sky, 0.17 * sb.sx, bodyY - 0.04 * sb.sy, fz * 1.15, 0.11, 0.14, 0.06, 0.42, -0.25, 0);
+        b.add("ball", "plush", C.sky, 0, bodyY - 0.11 * sb.sy, fz * 1.24, 0.11, 0.14, 0.06, 0, -0.25, 0);
+        break;
+      }
+      case "cp_sea_whale_coat": {
+        // 파랑 고래 코트 + 앞면 크림 배 줄무늬 3줄 + 뒤쪽 수평 V자 고래 꼬리지느러미
+        b.add("outfitShell", "plush", "#8FC2DE", 0, bodyY, 0, 0.78 * sb.sx, 0.6 * sb.sy, 0.78 * sb.sz);
+        b.add("pill", "plush", C.cream, 0, bodyY + 0.08 * sb.sy, 0.38 * sb.sz, 0.09, 0.42 * sb.sx, 0.07, 0, -0.22, Math.PI / 2);
+        b.add("pill", "plush", C.cream, 0, bodyY - 0.03 * sb.sy, 0.41 * sb.sz, 0.09, 0.46 * sb.sx, 0.07, 0, -0.22, Math.PI / 2);
+        b.add("pill", "plush", C.cream, 0, bodyY - 0.14 * sb.sy, 0.44 * sb.sz, 0.09, 0.48 * sb.sx, 0.07, 0, -0.22, Math.PI / 2);
+        b.add("pill", "plush", "#8FC2DE", 0, bodyY - 0.12 * sb.sy, bz - 0.08 * sb.sz, 0.15, 0.24 * sb.sz, 0.14, 0, Math.PI / 2 - 0.2, 0);
+        for (const s of [-1, 1]) {
+          b.add("earCat", "plush", "#78AFCF", s * 0.18 * sb.sx, bodyY - 0.14 * sb.sy, bz - 0.24 * sb.sz, 0.24 * sb.sx, 0.32 * sb.sz, 0.09, -s * 0.75, -Math.PI / 2 + 0.15, 0);
+        }
+        break;
+      }
+      case "cp_sea_orca_coat": {
+        // 먹색 범고래 코트 + 앞면 큰 하얀 배 타원 + 뒤쪽 뾰족한 수평 V자 꼬리지느러미
+        b.add("outfitShell", "plush", "#2E2A33", 0, bodyY, 0, 0.78 * sb.sx, 0.6 * sb.sy, 0.78 * sb.sz);
+        b.add("ball", "plush", C.white, 0, bodyY - 0.03 * sb.sy, fz * 0.96, 0.48 * sb.sx, 0.44 * sb.sy, 0.22, 0, -0.22, 0);
+        b.add("pill", "plush", "#2E2A33", 0, bodyY - 0.12 * sb.sy, bz - 0.08 * sb.sz, 0.14, 0.26 * sb.sz, 0.13, 0, Math.PI / 2 - 0.2, 0);
+        for (const s of [-1, 1]) {
+          b.add("earCat", "plush", "#2E2A33", s * 0.19 * sb.sx, bodyY - 0.14 * sb.sy, bz - 0.26 * sb.sz, 0.2 * sb.sx, 0.36 * sb.sz, 0.09, -s * 0.8, -Math.PI / 2 + 0.15, 0);
+        }
+        break;
+      }
+      case "cp_sea_turtle_coat": {
+        // 연두 바다거북 코트 + 앞면 크림 배판 + 등 뒤 갈색 등껍질·크림 테두리·밝은 등판 5개
+        b.add("outfitShell", "plush", C.leafGreen, 0, bodyY, 0, 0.78 * sb.sx, 0.6 * sb.sy, 0.78 * sb.sz);
+        b.add("ball", "plush", C.cream, 0, bodyY - 0.02 * sb.sy, fz * 0.98, 0.42 * sb.sx, 0.46 * sb.sy, 0.18, 0, -0.22, 0);
+        b.add("pill", "plush", "#E6D5B8", 0, bodyY - 0.02 * sb.sy, fz * 1.15, 0.08, 0.34 * sb.sx, 0.06, 0, -0.22, Math.PI / 2);
+        b.add("dome", "plush", C.woodDeep, 0, bodyY, bz + 0.06 * sb.sz, 0.68 * sb.sx, 0.44 * sb.sz, 0.56 * sb.sy, 0, -Math.PI / 2, 0);
+        b.add("ring", "plush", C.cream, 0, bodyY, bz + 0.02 * sb.sz, 0.72 * sb.sx, 0.6 * sb.sy, 0.42);
+        b.add("disc", "plush", C.woodWarm, 0, bodyY, bz - 0.16 * sb.sz, 0.22 * sb.sx, 0.06, 0.2 * sb.sy, 0, Math.PI / 2, 0);
+        for (const s of [-1, 1]) {
+          for (const dy of [0.14, -0.14]) {
+            b.add("disc", "plush", C.woodWarm, s * 0.18 * sb.sx, bodyY + dy * sb.sy, bz - 0.12 * sb.sz, 0.17 * sb.sx, 0.06, 0.16 * sb.sy, -s * 0.42, Math.PI / 2 + dy * 2.2, 0);
+          }
+        }
+        break;
+      }
+      case "cp_sea_otter_coat": {
+        // 밤색 해달 코트 + 크림 가슴털 + 가슴에 안은 분홍 조개(반구 2개) + 뒤쪽 짧은 통통 꼬리
+        b.add("outfitShell", "plush", "#9C7458", 0, bodyY, 0, 0.78 * sb.sx, 0.6 * sb.sy, 0.78 * sb.sz);
+        b.add("ball", "plush", C.cream, 0, bodyY + 0.01 * sb.sy, fz * 0.94, 0.5 * sb.sx, 0.44 * sb.sy, 0.22, 0, -0.22, 0);
+        b.add("dome", "plush", C.pink, 0, bodyY - 0.02 * sb.sy, fz * 1.24, 0.26, 0.14, 0.24, 0, Math.PI / 2 - 0.2, 0);
+        b.add("dome", "plush", C.pinkDeep, 0, bodyY - 0.02 * sb.sy, fz * 1.24, 0.26, 0.12, 0.24, 0, -Math.PI / 2 - 0.2, 0);
+        b.add("ball", "plush", C.pinkDeep, 0, bodyY - 0.12 * sb.sy, fz * 1.28, 0.12, 0.08, 0.08);
+        b.add("pill", "plush", "#9C7458", 0, bodyY - 0.12 * sb.sy, bz - 0.1 * sb.sz, 0.2 * sb.sx, 0.34 * sb.sz, 0.18, 0, Math.PI / 2 + 0.25, 0);
+        break;
+      }
+      case "cp_sea_penguin_coat": {
+        // 자두색 펭귄 코트 + 세로로 긴 하얀 배 + 가슴 위 노란 나비넥타이 + 뒤쪽 짧은 삼각 꼬리
+        b.add("outfitShell", "plush", C.plum, 0, bodyY, 0, 0.78 * sb.sx, 0.6 * sb.sy, 0.78 * sb.sz);
+        b.add("ball", "plush", C.white, 0, bodyY - 0.02 * sb.sy, fz * 0.96, 0.44 * sb.sx, 0.5 * sb.sy, 0.22, 0, -0.22, 0);
+        b.add("ball", "plush", "#F0B26A", 0, bodyY + 0.14 * sb.sy, fz * 1.22, 0.11, 0.1, 0.08);
+        for (const s of [-1, 1]) {
+          b.add("earCat", "plush", C.butter, s * 0.12 * sb.sx, bodyY + 0.14 * sb.sy, fz * 1.2, 0.16, 0.16, 0.08, s * 0.25, -0.2, -s * 1.35);
+        }
+        b.add("earCat", "plush", C.plum, 0, bodyY - 0.14 * sb.sy, bz - 0.08 * sb.sz, 0.2 * sb.sx, 0.22 * sb.sy, 0.12, 0, -0.85, Math.PI);
+        break;
+      }
+      case "cp_aut_eringi_coat": {
+        // 곧은 크림 버섯 기둥 코트 + 겹친 주름살 칼라 + 앞면 세로 결 2줄 (6개)
+        b.add("outfitShell", "plush", C.cream, 0, bodyY, 0, 0.74 * sb.sx, 0.64 * sb.sy, 0.74 * sb.sz);
+        b.add("ring", "plush", "#E8D8BE", 0, bodyY + 0.21 * sb.sy, 0, 0.68 * sb.sx, 0.68 * sb.sz, 0.55, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", "#D9B98F", 0, bodyY + 0.15 * sb.sy, 0, 0.74 * sb.sx, 0.74 * sb.sz, 0.55, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", "#E8D8BE", 0, bodyY - 0.23 * sb.sy, 0, 0.8 * sb.sx, 0.8 * sb.sz, 0.5, 0, Math.PI / 2, 0);
+        for (const s of [-1, 1]) {
+          b.add("pill", "plush", "#C8A276", s * 0.14 * sb.sx, bodyY - 0.05 * sb.sy, fz * 1.07, 0.08 * sb.sx, 0.38 * sb.sy, 0.08 * sb.sz, 0, -0.14, 0);
+        }
+        break;
+      }
+      case "cp_aut_squirrel_coat": {
+        // 겨자 코트 + 앞 도토리 단추 2개 + 갈색 테두리 + 위로 말린 큰 다람쥐 꼬리 (10개)
+        b.add("outfitShell", "plush", "#D9A856", 0, bodyY, 0, 0.8 * sb.sx, 0.62 * sb.sy, 0.8 * sb.sz);
+        b.add("ring", "plush", C.acornCap, 0, bodyY + 0.21 * sb.sy, 0, 0.68 * sb.sx, 0.68 * sb.sz, 0.5, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", C.acornCap, 0, bodyY - 0.23 * sb.sy, 0, 0.86 * sb.sx, 0.86 * sb.sz, 0.55, 0, Math.PI / 2, 0);
+        for (const [by, bzBtn] of [
+          [bodyY + 0.06 * sb.sy, fz * 1.12],
+          [bodyY - 0.1 * sb.sy, fz * 1.18],
+        ]) {
+          b.add("ball", "plush", C.woodDeep, 0, by, bzBtn, 0.15, 0.15, 0.1);
+          b.add("dome", "plush", C.cocoa, 0, by + 0.02, bzBtn + 0.01, 0.17, 0.15, 0.12);
+        }
+        b.add("pill", "plush", C.woodDeep, 0, bodyY - 0.08 * sb.sy, bz - 0.14 * sb.sz, 0.34, 0.38, 0.34, 0, 0.72, 0);
+        b.add("pill", "plush", C.woodDeep, 0, bodyY + 0.14 * sb.sy, bz - 0.26 * sb.sz, 0.42, 0.44, 0.42, 0, 0.18, 0);
+        b.add("pill", "plush", C.cream, 0, bodyY + 0.36 * sb.sy, bz - 0.2 * sb.sz, 0.38, 0.36, 0.38, 0, -0.58, 0);
+        break;
+      }
+      case "cp_aut_maple_cape": {
+        // 팥빛 다홍 원피스 + 가슴 양옆 단풍잎 2장 + 등 위쪽 큰 단풍잎 1장(꼬리와 안 겹치게, 클로드 위치 보정) + 목 앞 금빛 브로치 (7개)
+        b.add("outfitShell", "plush", "#D9776A", 0, bodyY - 0.02 * sb.sy, 0, 0.84 * sb.sx, 0.65 * sb.sy, 0.84 * sb.sz);
+        b.add("ring", "plush", C.cream, 0, bodyY + 0.21 * sb.sy, 0, 0.66 * sb.sx, 0.66 * sb.sz, 0.45, 0, Math.PI / 2, 0);
+        b.add("ring", "plush", "#C25F54", 0, bodyY - 0.25 * sb.sy, 0, 0.9 * sb.sx, 0.9 * sb.sz, 0.5, 0, Math.PI / 2, 0);
+        b.add("star", "plush", C.butter, 0.21 * sb.sx, bodyY + 0.02 * sb.sy, fz * 1.04, 0.26, 0.26, 0.08, 0.45, -0.15, 0.3);
+        b.add("star", "plush", C.carrot, -0.21 * sb.sx, bodyY + 0.02 * sb.sy, fz * 1.04, 0.26, 0.26, 0.08, -0.45, -0.15, -0.3);
+        b.add("star", "plush", C.carrot, 0, bodyY + 0.1 * sb.sy, bz * 1.06, 0.4 * sb.sx, 0.4 * sb.sy, 0.1, Math.PI, 0.12, 0);
+        b.add("star", "plush", C.gold, 0, bodyY + 0.15 * sb.sy, fz * 1.12, 0.18, 0.18, 0.09, 0, -0.15, 0);
+        break;
+      }
+      case "cp_aut_fox_cloak": {
+        // 주황 플레어 드레스 + 가슴 하얀 꽃 2송이 + 목 다홍 리본·폼폼 + 옆·아래로 긴 여우 꼬리 (12개)
+        b.add("outfitShell", "plush", "#EFA45E", 0, bodyY - 0.03 * sb.sy, 0, 0.88 * sb.sx, 0.66 * sb.sy, 0.88 * sb.sz);
+        b.add("ring", "plush", C.white, 0, bodyY - 0.26 * sb.sy, 0, 0.94 * sb.sx, 0.94 * sb.sz, 0.5, 0, Math.PI / 2, 0);
+        for (const s of [-1, 1]) {
+          b.add("star", "plush", C.white, s * 0.17 * sb.sx, bodyY - 0.05 * sb.sy, fz * 1.12, 0.21, 0.21, 0.08, s * 0.32, -0.15, 0);
+          b.add("ball", "plush", C.butter, s * 0.18 * sb.sx, bodyY - 0.05 * sb.sy, fz * 1.17, 0.09, 0.09, 0.07);
+          b.add("earCat", "plush", "#E2706F", s * 0.1 * sb.sx, bodyY + 0.16 * sb.sy, fz * 1.08, 0.13, 0.18, 0.08, 0, -0.1, s * 1.25);
+          b.add("ball", "plush", C.white, s * 0.12 * sb.sx, bodyY + 0.08 * sb.sy, fz * 1.12, 0.1, 0.1, 0.1);
+        }
+        b.add("pill", "plush", "#EFA45E", -0.16 * sb.sx, bodyY - 0.14 * sb.sy, bz - 0.2 * sb.sz, 0.42, 0.58, 0.42, 0.55, -1.75, 0);
+        b.add("ball", "plush", C.white, -0.34 * sb.sx, bodyY - 0.2 * sb.sy, bz - 0.48 * sb.sz, 0.34, 0.3, 0.34);
+        break;
+      }
       case "cp_univ_cloud_cape": {
         // 어깨 양옆 바깥으로 크게 뻗는 6개 구름 칼라 + 등 뒤 부채꼴 구름 망토
         for (let i = 0; i < 6; i++) {
@@ -682,7 +1361,117 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
   const faceZ = look?.species === "penguin" ? 0.54 : 0.505;
 
   for (const part of parts) {
+    if (LAB.ids.has(part.id)) {
+      LAB.head?.(b, C, y, faceZ, look, part.id, t);
+      continue;
+    }
     switch (part.id) {
+      // ── 의상 1~4차 (12-10) ──
+      case "cp_win_sheep_hood": {
+        // 진한 크림(#EADCC6) 후드 + 밝은 흰색 테두리·이마 털 뭉치로 대비 + 바깥(x ±0.74)으로 꺼낸 처진 양 귀·연분홍 안쪽
+        b.add("dome", "plush", "#EADCC6", 0, y(1.13), 0.15, 1.52, 1.76, 1.34, 0, -Math.PI / 2, 0);
+        b.add("ring", "plush", C.white, 0, y(1.13), 0.17, 1.42, 1.24, 0.9);
+        b.add("ball", "plush", C.white, 0, y(1.74), 0.15, 0.44, 0.26, 0.28);
+        for (const s of [-1, 1]) {
+          b.add("ring", "plush", "#D9B98F", s * 0.72, y(1.26), 0.02, 0.34, 0.34, 0.55, s * 1.15, 0, 0);
+          b.add("earCat", "plush", "#EADCC6", s * 0.74, y(0.96), 0.05, 0.28, 0.36, 0.14, s * 0.25, 0, -s * 2.4);
+          b.add("earCat", "plush", C.pink, s * 0.75, y(0.96), 0.11, 0.16, 0.22, 0.08, s * 0.25, 0, -s * 2.4);
+        }
+        break;
+      }
+      case "cp_win_bear_hood": {
+        // 따뜻한 갈색 곰 후드 + 얼굴 크림 테두리 + 후드 겉면 둥근 곰 귀 2개
+        b.add("dome", "plush", C.woodDeep, 0, y(1.13), 0.15, 1.52, 1.76, 1.34, 0, -Math.PI / 2, 0);
+        b.add("ring", "plush", C.cream, 0, y(1.13), 0.17, 1.42, 1.24, 0.9);
+        for (const s of [-1, 1]) {
+          b.add("ball", "plush", C.woodDeep, s * 0.46, y(1.64), -0.04, 0.36, 0.34, 0.24, 0, 0, -s * 0.25);
+          b.add("ball", "plush", C.cream, s * 0.46, y(1.63), 0.05, 0.21, 0.2, 0.12, 0, 0, -s * 0.25);
+        }
+        break;
+      }
+      case "cp_spr_berry_hood": {
+        // 코랄빛 산딸기 후드 + 크림 얼굴 테두리 + 정수리 별 모양 초록 꼭지 잎·줄기 + 씨앗 점 5개
+        b.add("dome", "plush", "#E2706F", 0, y(1.13), 0.15, 1.52, 1.76, 1.34, 0, -Math.PI / 2, 0);
+        b.add("ring", "plush", C.cream, 0, y(1.13), 0.17, 1.42, 1.24, 0.9);
+        b.add("star", "plush", "#7AC08B", 0, y(1.78), -0.08, 0.72, 0.72, 0.16, 0, Math.PI / 2, 0);
+        b.add("pill", "plush", "#6FAE88", 0, y(1.9), -0.08, 0.11, 0.22, 0.11, 0, 0.12, -0.15);
+        for (const s of [-1, 1]) {
+          b.add("ball", "plush", C.cream, s * 0.42, y(1.62), -0.02, 0.09, 0.11, 0.08);
+          b.add("ball", "plush", C.cream, s * 0.68, y(1.32), -0.05, 0.09, 0.11, 0.08);
+        }
+        b.add("ball", "plush", C.cream, 0, y(1.66), -0.46, 0.09, 0.11, 0.08);
+        break;
+      }
+      case "cp_spr_frog_hood": {
+        // 연두 개구리 후드 + 노란 얼굴 테두리 + 정수리 앞쪽 큰 개구리 눈 2개(눈두덩·흰자·눈동자)
+        b.add("dome", "plush", "#9BCF8A", 0, y(1.13), 0.15, 1.52, 1.76, 1.34, 0, -Math.PI / 2, 0);
+        b.add("ring", "plush", C.butter, 0, y(1.13), 0.17, 1.42, 1.24, 0.9);
+        for (const s of [-1, 1]) {
+          b.add("ball", "plush", "#9BCF8A", s * 0.32, y(1.74), 0.04, 0.38, 0.36, 0.36);
+          b.add("ball", "plush", C.white, s * 0.32, y(1.75), 0.12, 0.3, 0.3, 0.26);
+          b.add("ball", "plush", C.plum, s * 0.32, y(1.75), 0.22, 0.15, 0.15, 0.1);
+        }
+        break;
+      }
+      case "cp_sea_whale_hood": {
+        // 하늘·파랑 고래 후드 + 크림 테두리 + 정수리 위로 부채꼴 물줄기 3갈래·물방울
+        b.add("dome", "plush", "#8FC2DE", 0, y(1.13), 0.15, 1.52, 1.76, 1.34, 0, -Math.PI / 2, 0);
+        b.add("ring", "plush", C.cream, 0, y(1.13), 0.17, 1.42, 1.24, 0.9);
+        b.add("pill", "plush", C.white, 0, y(1.94), -0.04, 0.13, 0.34, 0.13);
+        for (const s of [-1, 1]) {
+          b.add("pill", "plush", C.sky, s * 0.18, y(1.92), -0.04, 0.12, 0.3, 0.12, 0, 0, -s * 0.62);
+        }
+        b.add("ball", "plush", C.iceGlow, 0, y(2.11), -0.04, 0.14, 0.11, 0.12);
+        break;
+      }
+      case "cp_sea_orca_hood": {
+        // 먹색 범고래 후드 + 옆머리 하얀 눈 무늬 2개(클로드가 위치·색 보정) + 뒤로 젖힌 큰 등지느러미
+        b.add("dome", "plush", "#2E2A33", 0, y(1.13), 0.15, 1.52, 1.76, 1.34, 0, -Math.PI / 2, 0);
+        b.add("ring", "plush", C.white, 0, y(1.13), 0.17, 1.42, 1.24, 0.9);
+        for (const s of [-1, 1]) {
+          b.add("ball", "plush", C.white, s * 0.7, y(1.5), 0.12, 0.1, 0.17, 0.28, 0, 0, -s * 0.3);
+        }
+        b.add("earCat", "plush", "#2E2A33", 0, y(1.86), -0.34, 0.34, 0.46, 0.14, Math.PI / 2, 0, -0.35);
+        break;
+      }
+      case "cp_sea_otter_hood": {
+        // 따뜻한 밤색 해달 후드 + 넓은 크림 얼굴 털 테두리 + 옆면 낮은 둥근 귀 2개
+        b.add("dome", "plush", "#9C7458", 0, y(1.13), 0.15, 1.52, 1.76, 1.34, 0, -Math.PI / 2, 0);
+        b.add("ring", "plush", C.cream, 0, y(1.13), 0.18, 1.44, 1.26, 1.25);
+        for (const s of [-1, 1]) {
+          b.add("ball", "plush", "#9C7458", s * 0.64, y(1.42), -0.02, 0.24, 0.22, 0.18);
+          b.add("ball", "plush", C.cream, s * 0.64, y(1.42), 0.06, 0.13, 0.12, 0.1);
+        }
+        break;
+      }
+      case "cp_sea_penguin_hood": {
+        // 자두색 펭귄 후드 + 하얀 테두리 + 이마 위로 앞으로 튀어나온 노란 부리 챙
+        b.add("dome", "plush", C.plum, 0, y(1.13), 0.15, 1.52, 1.76, 1.34, 0, -Math.PI / 2, 0);
+        b.add("ring", "plush", C.white, 0, y(1.13), 0.17, 1.42, 1.24, 0.9);
+        b.add("cone", "plush", "#F0B26A", 0, y(1.66), 0.34, 0.42, 0.36, 0.2, 0, Math.PI / 2 + 0.15, 0);
+        b.add("ball", "plush", C.butter, 0, y(1.69), 0.24, 0.26, 0.12, 0.18);
+        break;
+      }
+      case "cp_aut_redcap_hat": {
+        // 큰 코랄 버섯 갓 + 갓 밑 크림 주름 테두리 + 갓 위 크림 점 6개 (8개)
+        b.add("dome", "plush", "#E2706F", 0, y(1.34), -0.02, 1.36, 1.08, 1.32);
+        b.add("ring", "plush", C.cream, 0, y(1.35), -0.02, 1.24, 1.2, 0.75, 0, Math.PI / 2, 0);
+        b.add("ball", "plush", C.cream, 0, y(1.79), 0.34, 0.24, 0.18, 0.24);
+        b.add("ball", "plush", C.cream, 0, y(1.78), -0.4, 0.22, 0.18, 0.22);
+        for (const s of [-1, 1]) {
+          b.add("ball", "plush", C.cream, s * 0.42, y(1.66), 0.32, 0.22, 0.18, 0.22);
+          b.add("ball", "plush", C.cream, s * 0.44, y(1.66), -0.34, 0.22, 0.18, 0.22);
+        }
+        break;
+      }
+      case "cp_aut_eringi_hat": {
+        // 정수리 위 작은 납작 연갈색 새송이 갓 + 볼록 중심 + 크림 테두리·밑동 (4개)
+        b.add("cyl", "plush", C.cream, 0, y(1.48), 0.06, 0.22, 0.12, 0.22);
+        b.add("ring", "plush", C.cream, 0, y(1.52), 0.06, 0.36, 0.36, 0.45, 0, Math.PI / 2, 0);
+        b.add("dome", "plush", "#D9B98F", 0, y(1.52), 0.06, 0.38, 0.22, 0.38);
+        b.add("dome", "plush", "#C8A276", 0, y(1.6), 0.06, 0.22, 0.14, 0.22);
+        break;
+      }
       case "cp_univ_star_halo": {
         // 모든 종 귀/모자 위로 또렷이 떠 있는 헤일로 링 + 상단 별 + 양옆 미니 별
         const bob = Math.sin(t * 2.8) * 0.03;
@@ -776,14 +1565,14 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
         break;
       }
       case "cp_squirrel_acorn_beret": {
-        // 도토리 껍질 돔 모자 + 굵은 꼭지 + 왼쪽 위로 뻗은 참나무 잎
-        b.add("dome", "plush", C.acornCap, 0.02, y(1.6), -0.02, 0.68, 0.48, 0.66, 0, 0, -0.14);
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2;
-          b.add("ball", "plush", C.cocoa, Math.cos(a) * 0.3, y(1.6), Math.sin(a) * 0.28 - 0.02, 0.16, 0.13, 0.16);
+        // 전 종족 호환 소형 도토리 껍질 모자 (귀·지느러미 회피, 7개)
+        b.add("dome", "plush", C.acornCap, 0.01, y(1.51), 0.1, 0.38, 0.34, 0.38, 0, 0, -0.12);
+        for (let i = 0; i < 4; i++) {
+          const a = Math.PI / 4 + (i * Math.PI) / 2;
+          b.add("ball", "plush", C.cocoa, Math.cos(a) * 0.16 + 0.01, y(1.51), Math.sin(a) * 0.16 + 0.1, 0.11, 0.09, 0.11);
         }
-        b.add("pill", "plush", C.woodDeep, 0.06, y(1.95), -0.02, 0.12, 0.3, 0.12, 0, 0, -0.22);
-        b.add("earCat", "plush", C.leafGreen, -0.28, y(1.9), 0.04, 0.24, 0.38, 0.11, 0, 0, 1.18);
+        b.add("pill", "plush", C.woodDeep, 0.04, y(1.73), 0.1, 0.09, 0.2, 0.09, 0, 0, -0.22);
+        b.add("earCat", "plush", C.leafGreen, -0.12, y(1.7), 0.15, 0.15, 0.24, 0.08, 0, 0, 1.15);
         break;
       }
       case "cp_fox_spirit_mask": {

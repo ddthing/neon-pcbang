@@ -43,3 +43,10 @@ test("in-game, smooth parts only when characters are shown large (zoom)", () => 
   assert.match(src, /b\.charHi = 1 \/ worldPerPixel\(\) >= CHAR_HI_PX_PER_UNIT/, "게임 화면은 줌으로 정한다");
   assert.match(src, /this\.charHi = true;/, "미리보기는 늘 촘촘한 판");
 });
+
+test("charLodGeo smooths only big domes (outfit hoods)", async () => {
+  const { charLodGeo: f } = await import("../public/tycoon-renderer.js");
+  assert.equal(f("dome", 1.52, 1.76, 1.34, true), "domeHi", "후드: 크게 보일 때 매끈판");
+  assert.equal(f("dome", 1.52, 1.76, 1.34, false), "domeMid", "후드: 기본 줌도 16분할");
+  assert.equal(f("dome", 0.17, 0.15, 0.12, true), "dome", "단추 같은 작은 반구는 그대로");
+});

@@ -66,7 +66,7 @@ test("S4-2: 업적 달성 시 기존 보상 유지 + 연동 코스메틱 4종 �
   assert.equal(isCosmeticUnlocked(s, AVATAR_WARDROBE.accessories[12]), true);
   assert.equal(isCosmeticUnlocked(s, AVATAR_WARDROBE.accessories[14]), true);
   assert.ok(s.meta.unlocks.titles.includes("심야의 제왕"));
-  assert.ok(rewardLabel(getAchievement("M-02").reward).includes("골드 앞치마 조끼"));
+  assert.ok(rewardLabel(getAchievement("M-02").reward).includes("PC방 알바 앞치마"));
 });
 
 test("S4-3: 3등급 칭호 장착 검증 및 세이브·새 매장 이월 보존", () => {

@@ -19,7 +19,8 @@ test("정산 영수증: 계산 5줄만 보이다가 눌러야 항목이 펼쳐�
   assert.match(ui, /uxui-prompt\/#200/);
   // 합계는 위 「오늘의 계산」 줄(번 돈·운영비)이 맡는다
   assert.match(ui, /calcRow\("\+", "번 돈", sum\.incTotal\)/);
-  assert.match(ui, /calcRow\("−", "운영비", sum\.expTotal\)/);
+  assert.match(ui, /calcRow\("−", "영업 시작 때 낸 운영비", openPart\)/);
+  assert.match(ui, /calcRow\("−", "매점 원가·이벤트 비용", sum\.expTotal - openPart\)/);
   assert.match(ui, /box\.append\(calc, net, receipt\)/);
   assert.match(ui, /foldInner\.append\(cols\)/);
   assert.match(ui, /fold\.inert = !ledgerReceiptOpen/);
@@ -87,4 +88,11 @@ test("설정 스위치: 켜면 소리 크기가 펼쳐지고, 시트를 다시 �
   assert.match(ui, /setList\.append\(sfxRow, bgmRow, fxRow, relaxRow\)/);
   assert.match(css, /\.tv2-set-row\.is-on \.tv2-set-fold \{ grid-template-rows: 1fr; \}/);
   assert.match(css, /html\.tv2-reduce-fx \.tv2-set-fold/);
+});
+
+test("나가는 돈은 언제나 − 를 붙인다 (12-10 사용자 「돈 소비하는건 무조건 -」)", () => {
+  assert.match(ui, /const spentG = \(n\) => \(Math\.round\(n\) \? `−\$\{fmtG\(Math\.abs\(n\)\)\}` : fmtG\(0\)\);/);
+  assert.match(ui, /const shown = sign === "−" \? spentG\(amount\)/);
+  assert.match(ui, /cls === "is-exp" \? spentG\(v\) : fmtG\(v\)/);
+  assert.match(ui, /mk\("b", null, spent \? spentG\(amount\) : fmtG\(amount\)\)/);
 });

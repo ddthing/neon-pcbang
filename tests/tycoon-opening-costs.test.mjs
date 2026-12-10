@@ -132,7 +132,9 @@ test("relaxed mode never drops to the closure line; normal mode closes at ≤ �
 test("opening receipt: the open button shows the cost lines first, and only the button inside starts the day", () => {
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(ui, /if \(openingDue\(state\) > 0\) \{ showOpeningReceipt\(\); return; \}/);
-  assert.match(ui, /label: `영업 시작 −\$\{fmtG\(c\.total\)\}`, cls: "is-mint", onClick: beginBusinessDay/);
+  // 12-10 사용자 「영업시작과 취소도 한 라인에」: 버튼 글자는 고정, 금액은 합계 줄·aria-label
+  assert.match(ui, /label: "영업 시작", cls: "is-mint", onClick: beginBusinessDay/);
+  assert.match(ui, /setAttribute\("aria-label", `영업 시작, 운영비 \$\{spentG\(c\.total\)\}`\)/);
   assert.match(ui, /line\("합계", c\.total, "is-total"\)/);
   assert.match(ui, /line\("내고 남는 골드", left/);
   // 종이 영수증(#200): 줄이 한 번만 찍히고, 흔들림 줄이기면 움직임 없음
@@ -152,6 +154,7 @@ test("opening receipt: the open button shows the cost lines first, and only the 
 test("opening receipt popup is a bare sheet of paper: no dialog box, buttons on the paper, flag cleared on close", () => {
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  assert.match(css, /\.tv2-paper-actions \{ display: grid; grid-template-columns: 1fr 1fr;/);
   assert.match(ui, /classList\.add\("is-paper"\)/);
   assert.match(ui, /wrap\.hidden = true; wrap\.classList\.remove\("is-paper"\);/);
   assert.match(ui, /foot\.append\(\.\.\.\(actions\?\.children \|\| \[\]\)\)/);

@@ -21,10 +21,30 @@ const worker = {
 
 async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
   {
-    const access = await gate(request, env);
+    const reqUrl = new URL(request.url);
+    // 의상 미리보기는 테스트 서버에선 초대 로그인 없이 연다(12-10 사용자: 테스트 서버 로그인이 없어 초대 페이지로 넘어감).
+    // 저장·API 없이 그 브라우저에서만 도는 도구라, 페이지와 그 페이지가 부르는 게임 코드 파일(js·css·글꼴)만 통과시킨다
+    const labOpen = isOutfitLabHost(reqUrl.hostname)
+      && (reqUrl.pathname.startsWith("/outfit-lab") || (!reqUrl.pathname.startsWith("/api/") && reqUrl.pathname !== "/world.js" && /\.(?:m?js|css|woff2?)$/i.test(reqUrl.pathname)));
+    const access = labOpen ? null : await gate(request, env);
     if (access) return applySecurityHeaders(access);
     // When Worker-first static asset routing is enabled, explicitly forward assets.
-    const pathname = new URL(request.url).pathname;
+    const pathname = reqUrl.pathname;
+    // 의상 미리보기(붙여 넣은 제미나이 코드를 그 브라우저에서 돌려 보는 도구)는 테스트 서버·로컬에서만 연다
+    if (pathname.startsWith("/outfit-lab") && !isOutfitLabHost(reqUrl.hostname)) {
+      return applySecurityHeaders(new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
+    }
+    if ((pathname === "/outfit-lab" || pathname === "/outfit-lab.html") && env.ASSETS) {
+      // 정적 자산이 .html 을 확장자 없는 주소로 돌려보내서(307) 파일을 직접 받아 준다. 붙여 넣은 코드를 new Function 으로
+      // 돌리므로 이 페이지만 script-src 에 'unsafe-eval' 을 더한다(그 밖의 보안 헤더는 게임 첫 화면과 같다)
+      const resp = await env.ASSETS.fetch(new Request(new URL("/outfit-lab.html", request.url), { method: "GET", headers: request.headers, redirect: "manual" }));
+      const body = resp.status === 200 ? resp : await env.ASSETS.fetch(new Request(new URL("/outfit-lab", request.url), { method: "GET", headers: request.headers, redirect: "manual" }));
+      const headers = new Headers(body.headers);
+      headers.delete("location");
+      headers.set("Content-Security-Policy", MAIN_HTML_CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"));
+      headers.set("Cache-Control", "private, no-cache");
+      return applySecurityHeaders(new Response(body.body, { status: body.status === 200 ? 200 : body.status, headers }), { isHtml: true });
+    }
     if ((pathname === "/renewal-slice" || pathname === "/renewal-slice.html") && env.ASSETS) {
       let resp = await env.ASSETS.fetch(request);
       const loc = resp.headers.get("location");
@@ -101,6 +121,11 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
 
 let buildVersionPromise: Promise<string> | null = null;
 /** 이 배포의 빌드 이름(version.json, 워커와 같은 배포에 묶여 있다). 못 읽으면 "" (그럼 주소를 바꾸지 않는다) */
+/** 의상 미리보기를 여는 주소: 테스트 서버 워커(neon-pcbang-staging.*.workers.dev)와 로컬만. 운영 도메인은 404 */
+function isOutfitLabHost(hostname: string): boolean {
+  return hostname.startsWith("neon-pcbang-staging.") || hostname === "localhost" || hostname === "127.0.0.1";
+}
+
 function buildVersion(env: Cloudflare.Env): Promise<string> {
   if (!env.ASSETS) return Promise.resolve("");
   buildVersionPromise ??= env.ASSETS.fetch(new Request("https://assets.local/version.json"))

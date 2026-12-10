@@ -3197,7 +3197,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   const scenarioRescuable = closure && scenario?.status === "bankrupt" && canRescue(state);
 
   if (closure && !scenarioRescuable) {
-    state.closure = { reason: "debt", day: state.day, gold: state.gold };
+    state.closure = { reason: "debt", day: state.day, gold: state.gold, debtLimit: summary.debtLimit };
     state.speed = 0;
     return { summary, closure: true, achievements, rankUps: [], scenario };
   }

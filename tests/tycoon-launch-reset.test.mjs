@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { LAUNCH_AT, applyLaunchReset, loadLaunched, loadServerResetAt, BETA_GRADUATE_TITLE } from "../lib/cafe-tycoon.mjs";
+import { LAUNCH_AT, applyLaunchReset, loadLaunched, loadServerResetAt, BETA_GRADUATE_TITLE, launchResetPending, resetTycoonSave, resolveEarlyTester, tycoonApi } from "../lib/cafe-tycoon.mjs";
 import { TITLES } from "../public/tycoon-achievements.mjs";
 
 function makeDb() {
@@ -87,4 +87,54 @@ test("정식 오픈 안내 팝업: 초기화·칭호·공식 계정(누르면 �
   assert.match(ui, /a\.href = `https:\/\/x\.com\/\$\{h\[3\]\}`/);
   assert.match(ui, /a\.rel = "noopener noreferrer"/);
   assert.match(ui, /version: "launch"/, "오프라인 대비 목록에도 같은 안내");
+});
+
+// 12-10 정식 오픈 전 보안·초기화 확인 (노션 작업 보드)
+test("초대 코드를 한 번이라도 쓴 사람은 모두 「개업 공신」 명단에 오른다 (12-07 명단 도입 전 참여자 포함)", async () => {
+  const { sqlite, db } = makeDb();
+  seed(sqlite);
+  const code = (id, uses) => sqlite.prepare(`INSERT INTO invite_codes (id, code_hash, created_at, expires_at, max_uses, uses) VALUES (?, ?, 1, 9, 5, ?)`).run(id, `h-${id}`, uses);
+  code("used-old", 1);
+  code("unused", 0);
+  assert.equal(await applyLaunchReset(db, LAUNCH_AT + 5_000, LAUNCH_AT + 0.25), true);
+  const keys = sqlite.prepare("SELECT key FROM cafe_early_testers ORDER BY key").all().map((r) => r.key);
+  assert.deepEqual(keys, ["i:used-old", "m:abc"]);
+  // 초기화 뒤 기기 ID 가 새로 바뀌어도, 그 초대 세션으로 들어오면 명단에서 찾는다 (공개 전환 뒤 open: false)
+  assert.equal(await resolveEarlyTester(db, "new-device", null, { inviteId: "used-old", open: false }), true);
+  assert.equal(await resolveEarlyTester(db, "new-device", null, { inviteId: "unused", open: false }), false);
+});
+
+test("다른 요청이 초기화하는 동안 들어온 저장은 받지 않는다 (지운 뒤에 베타 저장이 다시 써지지 않게)", async () => {
+  const { sqlite, db } = makeDb();
+  seed(sqlite);
+  const launchAt = LAUNCH_AT + 0.75;
+  const t = LAUNCH_AT + 5_000;
+  assert.equal(await launchResetPending(db, LAUNCH_AT - 1, launchAt), false, "오픈 전");
+  // 다른 요청이 표시만 잡고 아직 지우는 중
+  sqlite.prepare(`INSERT INTO cafe_tycoon_meta (key, value) VALUES ('launch_reset_done', ?)`).run(String(t));
+  assert.equal(await launchResetPending(db, t, launchAt), true);
+  const save = () => tycoonApi(new Request("https://x.test/api/tycoon", {
+    method: "POST",
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.9" },
+    body: JSON.stringify({ member: "11111111-2222-4333-8444-555555555555", action: "save", shopName: "가게", ownerName: "사장", stateJson: "{}", seenResetAt: 1 }),
+  }), db, t, { launchAt });
+  const res = await save();
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, "busy");
+  assert.equal(count(sqlite, "cafe_tycoon_saves"), 1, "베타 저장을 새로 쓰지 않음");
+  // 초기화가 끝나면(launched_at) 더는 막지 않고, 옛 기기의 저장은 초기화 시각으로 거절된다
+  sqlite.prepare(`INSERT INTO cafe_tycoon_meta (key, value) VALUES ('launched_at', ?)`).run(String(launchAt));
+  assert.equal(await launchResetPending(db, t, launchAt), false);
+  sqlite.prepare(`INSERT INTO cafe_tycoon_meta (key, value) VALUES ('play_reset_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(String(t));
+  assert.equal((await save()).status, 409);
+});
+
+test("「저장 데이터 완전 초기화」는 정식 오픈 때 남긴 베타 백업에서도 그 유저 저장을 지운다", async () => {
+  const { sqlite, db } = makeDb();
+  seed(sqlite);
+  await resetTycoonSave(db, "m0"); // 백업 표가 아직 없어도 오류 없음
+  assert.equal(await applyLaunchReset(db, LAUNCH_AT + 5_000, LAUNCH_AT + 0.125), true);
+  assert.equal(count(sqlite, "cafe_beta_backup_saves"), 1);
+  await resetTycoonSave(db, "m1");
+  assert.equal(count(sqlite, "cafe_beta_backup_saves"), 0);
 });
