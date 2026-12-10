@@ -64,7 +64,7 @@ test("outfit lab reads base-outfit methods and renderer honours plainCloth", asy
   assert.match(lab, /outfit_\(\[a-z_\]\+\)/, "기본 옷 메서드 모양을 읽는다");
   assert.match(lab, /setCharacterModelOverrides\(overrides\)/);
   assert.match(lab, /plainCloth: true/);
-  assert.match(lab, /list: \[\.\.\.baseRead\.list, \.\.\.list\]/, "기본 옷 + 꾸미기 파츠를 같이 붙이면 둘 다 읽는다");
+  assert.match(lab, /list: \[\.\.\.baseRead\.list, \.\.\.accRead\.list, \.\.\.list\]/, "기본 옷 + 악세사리 + 꾸미기 파츠를 같이 붙이면 다 읽는다");
   const r = fs.readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
   assert.match(r, /if \(outfitFn\?\.plainCloth\) b\.fabric = -1;/);
   for (const n of ["1-daily", "2-outing", "3-life", "4-festival"]) {
@@ -97,4 +97,16 @@ test("기본 옷 16벌은 다시 그린 통과본이 게임에 들어가고 옷�
     assert.match(fn, /"pill", "plush", sub/, `${id}: 납작한 띠 끈`);
   }
   assert.doesNotMatch(src, /19차: 옷 13벌/);
+});
+
+test("의상 미리보기는 악세사리 acc<n>_* 답도 읽고, 5차 지시서는 4종·금지 규칙을 담는다", async () => {
+  const fs = await import("node:fs");
+  const lab = fs.readFileSync(new URL("../public/outfit-lab.js", import.meta.url), "utf8");
+  assert.match(lab, /acc\\d\+_\(\?:face\|body\|hand\)/, "acc 메서드 모양을 읽는다");
+  assert.match(lab, /look = \{ \.\.\.look, accessory: acc\.accN \}/, "고른 악세사리 번호를 입혀 그린다");
+  const doc = fs.readFileSync(new URL("../docs/gemini/outfit-round-5-accessories.md", import.meta.url), "utf8");
+  for (const n of ["acc5_body", "acc10_body", "acc13_body", "acc14_face"]) assert.match(doc, new RegExp(n));
+  assert.match(doc, /모든 함수 합쳐 5개/);
+  assert.match(doc, /세운 고리\(`ring` 세로\)로 끈·띠를 만들지 않는다/);
+  assert.match(doc, /`c\.t`로 색을 바꾸지 않는다/);
 });

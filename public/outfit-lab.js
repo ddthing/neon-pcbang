@@ -87,6 +87,7 @@ export function splitBaseOutfits(text) {
   return splitCases(text, new RegExp(BASE_RE.source, "g")).map(({ id, inner }) => ({ style: id, inner }));
 }
 const partCount = new Map(); // 기본 옷 id → 마지막으로 그린 부품 수 (껍질 포함)
+const accCount = { n: 0 }; // 악세사리: 지금 그리는 캐릭터 한 명의 부품 수
 
 function readBase(bases) {
   const list = [];
@@ -106,13 +107,37 @@ function readBase(bases) {
   return { list, errors };
 }
 
+// 악세사리 다시 그리기(acc<번호>_face|body|hand(b, c, K) { ... }): 게임의 악세사리 자리에 끼워 11종에 입혀 본다
+const ACC_RE = /\b(acc\d+_(?:face|body|hand))\s*\(\s*b\s*,\s*c\s*,\s*K\s*\)\s*\{/g;
+const ACC_NAME = new Map(AVATAR_WARDROBE.accessories.map((a, i) => [i, a.name]));
+export function readAcc(text) {
+  const byN = new Map();
+  const errors = [];
+  for (const { id, inner } of splitCases(text, new RegExp(ACC_RE.source, "g"))) {
+    const [, n, phase] = id.match(/^acc(\d+)_(\w+)$/);
+    const accN = Number(n);
+    if (!byN.has(accN)) byN.set(accN, { id: `acc${accN}`, accN, anchor: "acc", kind: ACC_NAME.get(accN) || "악세사리", fns: {}, fn: null, err: null, on: false });
+    const p = byN.get(accN);
+    if (!ACC_NAME.has(accN) || accN === 0) { p.err = "게임에 없는 악세사리 번호"; errors.push(`${id}: 게임에 없는 악세사리 번호예요`); continue; }
+    try { p.fns[phase] = new Function("b", "c", "K", inner); p.fn = p.fn || p.fns[phase]; } catch (e) { p.err = e.message; errors.push(`${id}: ${e.message}`); }
+  }
+  const list = [...byN.values()];
+  const first = list.find((p) => p.fn);
+  if (first) first.on = true;
+  return { list, errors };
+}
+
 function readAnswer(text) {
   const bases = splitBaseOutfits(text);
+  const accRead = readAcc(text);
   const cases = splitCases(text);
-  if (bases.length && !cases.length) return readBase(bases);
+  if ((bases.length || accRead.list.length) && !cases.length) {
+    const br = bases.length ? readBase(bases) : { list: [], errors: [] };
+    return { list: [...br.list, ...accRead.list], errors: [...br.errors, ...accRead.errors] };
+  }
   // 기본 옷 + 꾸미기 파츠를 같이 붙이면 둘 다 읽는다 (겉옷 아래 기본 옷이 뚫고 나오는지 보기)
   const baseRead = bases.length ? readBase(bases) : { list: [], errors: [] };
-  if (!cases.length) throw new Error("case \"...\": { ... } 또는 outfit_이름(b, c, K) { ... } 모양의 코드를 찾지 못했어요. 제미나이 답의 코드 블록을 그대로 붙여 넣어 주세요.");
+  if (!cases.length) throw new Error("case \"...\": { ... } · outfit_이름(b, c, K) { ... } · acc번호_face(b, c, K) { ... } 모양의 코드를 찾지 못했어요. 제미나이 답의 코드 블록을 그대로 붙여 넣어 주세요.");
   const table = parseTable(text);
   const seen = new Set();
   const list = [];
@@ -146,7 +171,7 @@ function readAnswer(text) {
   if (firstHead) firstHead.on = true;
   const firstBody = list.find((p) => p.kind === "몸 옷" && p.fn) || list.find((p) => p.anchor === "body" && p.fn);
   if (firstBody) firstBody.on = true;
-  return { list: [...baseRead.list, ...list], errors: [...baseRead.errors, ...errors] };
+  return { list: [...baseRead.list, ...accRead.list, ...list], errors: [...baseRead.errors, ...accRead.errors, ...errors] };
 }
 
 // ── 렌더러에 등록 ─────────────────────────────────────────────────────────
@@ -168,6 +193,16 @@ function register() {
         try { p.fn(bb, cb, K); } catch (e) { drawErrors.set(p.id, e.message); }
         partCount.set(p.id, n);
       }, { plainCloth: true }); // 다시 그린 기본 옷은 게임에서도 옷감 무늬 없이 (렌더러 plainCloth)
+    }
+    // 악세사리: 얼굴·몸·손 함수를 바꿔 그리고 한 캐릭터에 그린 부품 수를 센다(손은 양손마다 불림)
+    for (const p of parts) {
+      if (p.anchor !== "acc" || !p.fn) continue;
+      for (const [phase, fn] of Object.entries(p.fns)) {
+        overrides[`acc${p.accN}_${phase}`] = (b, c, K) => {
+          const bb = { add: (...a) => { accCount.n++; b.add(...a); } };
+          try { fn(bb, c, K); } catch (e) { drawErrors.set(p.id, e.message); }
+        };
+      }
     }
   }
   setCharacterModelOverrides(overrides);
@@ -198,13 +233,22 @@ function sizeCanvases() {
 }
 
 function draw(t = 0) {
-  const worn = parts.filter((p) => p.on && p.fn && p.anchor !== "base").map((p) => p.id);
+  const worn = parts.filter((p) => p.on && p.fn && p.anchor !== "base" && p.anchor !== "acc").map((p) => p.id);
   const base = parts.find((p) => p.on && p.anchor === "base" && p.fn);
   const o = base && OUTFIT_BY_STYLE.get(base.style);
+  const acc = parts.find((p) => p.on && p.anchor === "acc" && p.fn);
   drawErrors.clear();
+  let accParts = null;
   for (const c of cells) {
-    const look = o ? { ...c.look, outfit: o.hi || o.body, outfitStyle: o.style, outfitSub: o.sub, accent: o.accent, tie: o.tie } : c.look;
+    let look = o ? { ...c.look, outfit: o.hi || o.body, outfitStyle: o.style, outfitSub: o.sub, accent: o.accent, tie: o.tie } : c.look;
+    if (acc) look = { ...look, accessory: acc.accN };
+    accCount.n = 0;
     c.preview.render(null, { look, dir: view.dir, pose: view.pose, t, cosmeticParts: worn });
+    if (accParts === null) accParts = accCount.n;
+  }
+  if (acc && !view.current) {
+    const tag = document.querySelector(`[data-count="${acc.id}"]`);
+    if (tag) tag.textContent = `${acc.kind} · 부품 ${accParts}개`;
   }
   if (base && !view.current) {
     const tag = document.querySelector(`[data-count="${base.id}"]`);
@@ -245,9 +289,10 @@ function renderParts() {
     cb.type = "checkbox"; cb.checked = p.on; cb.disabled = !p.fn;
     cb.addEventListener("change", () => {
       // 기본 옷은 한 번에 한 벌만
-      if (p.anchor === "base" && cb.checked) for (const q of parts) if (q !== p && q.anchor === "base") q.on = false;
+      const single = p.anchor === "base" || p.anchor === "acc"; // 기본 옷·악세사리는 한 번에 하나만
+      if (single && cb.checked) for (const q of parts) if (q !== p && q.anchor === p.anchor) q.on = false;
       p.on = cb.checked;
-      if (p.anchor === "base") renderParts();
+      if (single) renderParts();
       redraw();
     });
     const code = document.createElement("code");
@@ -256,10 +301,10 @@ function renderParts() {
     const tag = document.createElement("span");
     tag.className = "tag";
     tag.textContent = p.err ? "코드 오류" : p.kind;
-    if (p.anchor === "base") tag.dataset.count = p.id;
+    if (p.anchor === "base" || p.anchor === "acc") tag.dataset.count = p.id;
     row.append(on, tag);
-    if (p.anchor === "base") {
-      // 기본 옷은 소매·꼬리·귀 설정이 없다 (소매는 팔 함수가 옷 색으로, 종족 꼬리·귀는 그대로)
+    if (p.anchor === "base" || p.anchor === "acc") {
+      // 기본 옷·악세사리는 소매·꼬리·귀 설정이 없다 (소매는 팔 함수가 옷 색으로, 종족 꼬리·귀는 그대로)
     } else if (p.anchor === "body") {
       const sl = document.createElement("label");
       const color = document.createElement("input");
@@ -297,8 +342,9 @@ $("apply").addEventListener("click", () => {
     redraw();
     const head = list.filter((p) => p.anchor === "head").length;
     const base = list.filter((p) => p.anchor === "base").length;
-    const body = list.length - head - base;
-    const ok = base ? `기본 옷 ${base}벌을 읽었어요. 체크한 한 벌을 11종에 입혀요(「지금 옷」으로 바꾸면 게임의 지금 모습과 비교).` : `파츠 ${list.length}개를 읽었어요 (머리 ${head} · 몸 ${body}). 체크한 것만 입혀요.`;
+    const accN = list.filter((p) => p.anchor === "acc").length;
+    const body = list.length - head - base - accN;
+    const ok = accN && !base && !body && !head ? `악세사리 ${accN}개를 읽었어요. 체크한 하나를 11종에 입혀요(「지금 옷」으로 바꾸면 게임의 지금 모습과 비교).` : base ? `기본 옷 ${base}벌을 읽었어요. 체크한 한 벌을 11종에 입혀요(「지금 옷」으로 바꾸면 게임의 지금 모습과 비교).` : `파츠 ${list.length}개를 읽었어요 (머리 ${head} · 몸 ${body}). 체크한 것만 입혀요.`;
     setMsg(errors.length ? `코드 오류가 있어요 (제미나이에게 그대로 보여 주세요)\n${errors.join("\n")}` : ok, errors.length > 0);
   } catch (e) {
     setMsg(e.message, true);
