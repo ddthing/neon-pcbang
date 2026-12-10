@@ -549,14 +549,14 @@ const CHIBI_URL_CACHE_MAX = 400;
 let CHIBI_CACHE_CANVAS = null;
 let CHIBI_CACHE_PREV = null;
 
-function chibiCacheKey(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null } = {}) {
-  return `${code || DEFAULT_AVATAR}|${role}|${catBoss ? 1 : 0}|${dir}|${framing}|${w}x${h}|${(cosmeticParts || []).join(",")}`;
+function chibiCacheKey(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null, itemOnly = null } = {}) {
+  return `${code || DEFAULT_AVATAR}|${role}|${catBoss ? 1 : 0}|${dir}|${framing}|${w}x${h}|${(cosmeticParts || []).join(",")}|${itemOnly || ""}`;
 }
 
 /** 아바타 코드+포즈별 3D 치비 스냅샷을 1회만 렌더하고 Data URL로 캐시한다. */
-function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null } = {}) {
+function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "down", framing = "full", w = 96, h = 128, cosmeticParts = null, itemOnly = null } = {}) {
   const safeCode = code || DEFAULT_AVATAR;
-  const key = chibiCacheKey(code, { role, catBoss, dir, framing, w, h, cosmeticParts });
+  const key = chibiCacheKey(code, { role, catBoss, dir, framing, w, h, cosmeticParts, itemOnly });
   const hit = CHIBI_URL_CACHE.get(key);
   if (hit) return hit;
   if (typeof document === "undefined") return "";
@@ -569,7 +569,7 @@ function getCachedChibiDataUrl(code, { role = "boss", catBoss = false, dir = "do
     CHIBI_CACHE_CANVAS.width = w;
     CHIBI_CACHE_CANVAS.height = h;
   }
-  CHIBI_CACHE_PREV.render(safeCode, { role, catBoss, dir, pose: "idle", framing, cosmeticParts });
+  CHIBI_CACHE_PREV.render(safeCode, { role, catBoss, dir, pose: "idle", framing, cosmeticParts, itemOnly });
   const url = CHIBI_CACHE_CANVAS.toDataURL("image/png");
   // 종족·옷을 여러 번 바꾸면 조합마다 새 그림이 쌓인다 → 오래된 것부터 버린다 (한 장 약 10KB)
   if (CHIBI_URL_CACHE.size >= CHIBI_URL_CACHE_MAX) CHIBI_URL_CACHE.delete(CHIBI_URL_CACHE.keys().next().value);
@@ -7512,13 +7512,13 @@ function initTycoonV2() {
       if (partPreviewId && !tabParts.some((p) => p.id === partPreviewId)) partPreviewId = null;
       for (const part of tabParts) {
         const owned = ownsPart(state, part.id);
-        // 썸네일 = 그 파츠 하나만 입힌 3D 모습 (겹치는 모자·악세사리는 벗김). 등·꼬리 파츠는 뒷모습
+        // 썸네일 = 그 파츠 하나만, 몸 없이 아이템 자체 (입은 모습은 위 큰 미리보기, 12-10 사용자). 등·꼬리 파츠는 뒷모습
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d tv2-part-thumb";
         thumb.textContent = PART_SLOT_LABEL[part.slot] || "파츠";
         fillChibiThumb(thumb, encodeAvatarCode(wardrobeWithoutConflict(wardrobeCfg, part)), {
           role: "boss", catBoss: false, framing: thumbFraming(part.slot), w: 96, h: 112,
-          dir: PART_BACK_SLOTS.has(part.slot) ? "up" : "down", cosmeticParts: [part.id],
+          dir: PART_BACK_SLOTS.has(part.slot) ? "up" : "down", cosmeticParts: [part.id], itemOnly: "parts",
         });
         const btn = makeItem({
           label: `${part.name}${part.species ? " · 전용" : ""}`,
@@ -7616,7 +7616,7 @@ function initTycoonV2() {
         const thumb = document.createElement("span");
         thumb.className = "tv2-dr-thumb is-3d";
         const previewHex = encodeAvatarCode({ ...wardrobeCfg, outfit: idx, headset: 0 });
-        fillChibiThumb(thumb, previewHex, { role: "boss", catBoss: false, framing: "full", w: 96, h: 112 });
+        fillChibiThumb(thumb, previewHex, { role: "boss", catBoss: false, framing: "full", w: 96, h: 112, itemOnly: "outfit" });
         grid.append(makeItem({
           label: o.name,
           active,
@@ -7718,7 +7718,7 @@ function initTycoonV2() {
         thumb.append(iconEl(isNone ? "none_slot" : isHat ? (HEADSET_ICONS[h.kind] || "hat_beret") : (ACCESSORY_ICONS[h.id] || "sparkle"), 1.1));
         if (!isNone) {
           fillChibiThumb(thumb, encodeAvatarCode({ ...wardrobeCfg, headset: isHat ? idx : 0, accessory: isHat ? 0 : idx }),
-            { role: "boss", catBoss: false, framing: isHat ? "full" : thumbFraming(baseSlotOf(idx), idx), w: 96, h: 112, dir: PART_BACK_SLOTS.has(baseSlotOf(idx)) ? "up" : "down", cosmeticParts: [] });
+            { role: "boss", catBoss: false, framing: isHat ? "full" : thumbFraming(baseSlotOf(idx), idx), w: 96, h: 112, dir: PART_BACK_SLOTS.has(baseSlotOf(idx)) ? "up" : "down", cosmeticParts: [], itemOnly: isHat ? "hat" : "acc" });
         }
         grid.append(makeItem({
           label: isNone ? "해제" : h.name,
