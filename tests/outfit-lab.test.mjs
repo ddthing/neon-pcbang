@@ -74,3 +74,27 @@ test("outfit lab reads base-outfit methods and renderer honours plainCloth", asy
     assert.equal((doc.match(/^\| `outfit_[a-z_]+` \|/gm) || []).length, 4, `${n}: 4벌`);
   }
 });
+
+test("기본 옷 16벌은 다시 그린 통과본이 게임에 들어가고 옷감 무늬를 끈다", async () => {
+  const { CHARACTER_MODELS, PLAIN_CLOTH_OUTFITS } = await import("../public/tycoon-character-models.mjs");
+  assert.equal(PLAIN_CLOTH_OUTFITS.length, 16);
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../public/tycoon-character-models.mjs", import.meta.url), "utf8");
+  for (const id of PLAIN_CLOTH_OUTFITS) {
+    assert.equal(typeof CHARACTER_MODELS[id], "function", id);
+    assert.equal(CHARACTER_MODELS[id].plainCloth, true, id);
+    // 부품 수 상한: 손님 30명이 입으므로 껍질 포함 8개 이하
+    let n = 0;
+    const b = { add: () => n++ };
+    const c = { look: { outfit: "#fff" }, sb: { sx: 1, sy: 1, sz: 1 }, bodyY: 0.5, fz: 0.4, sub: "#eee", acc: "#ddd", tie: "#ccc", shell: () => n++, hasNeckAcc: false, hasCenterPat: false, t: 0 };
+    CHARACTER_MODELS[id](b, c, { PALETTE: { cream: "#fff", butter: "#ff0", leafDeep: "#0a0" } });
+    assert.ok(n <= 8, `${id}: 부품 ${n}개`);
+  }
+  // 멜빵 끈을 세운 고리로 만들지 않는다 (겉옷 위로 튀어나옴, 12-10 사용자)
+  for (const id of ["outfit_overalls", "outfit_overalls_daily", "outfit_gardener"]) {
+    const fn = String(CHARACTER_MODELS[id]);
+    assert.equal(/"ring"[^;]*Math\.PI \/ 2\);/.test(fn) && /"ring", "plush", sub, s \*/.test(fn), false, id);
+    assert.match(fn, /"pill", "plush", sub/, `${id}: 납작한 띠 끈`);
+  }
+  assert.doesNotMatch(src, /19차: 옷 13벌/);
+});
