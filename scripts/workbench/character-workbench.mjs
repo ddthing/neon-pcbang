@@ -16,6 +16,9 @@ const VIEWS = [
 const SMALL = [{ dir: "down", pose: "idle" }, { dir: "up", pose: "walk", t: 0.21 }, { dir: "right", pose: "sit" }];
 const sel = { skin: 2, hair: 0, hairColor: 0, outfit: 0, headset: 0, accessory: 0, pattern: 0, expression: 0 };
 let models = {};
+// 23차 헤어: 붙여 넣은 hair_7~ 와 HAIR_COLORS 는 이 작업대에서만 옷장 목록 뒤에 잠깐 붙인다 (게임 목록은 그대로)
+const BASE_HAIRS = W.hairs.length;
+const BASE_HAIR_COLORS = W.hairColors.length;
 let current = null;
 
 function fill(id, list, key, label = (x) => x.name) {
@@ -27,6 +30,13 @@ function fill(id, list, key, label = (x) => x.name) {
 fill("#skin", W.skins, "skin");
 fill("#outfit", W.outfits, "outfit");
 fill("#hair", W.hairs, "hair");
+fill("#hairColor", W.hairColors, "hairColor");
+function refill(id, list, key) {
+  const el = $(id);
+  el.replaceChildren(...list.map((x, i) => Object.assign(document.createElement("option"), { value: i, textContent: x.name })));
+  if (sel[key] >= list.length) sel[key] = 0;
+  el.value = sel[key];
+}
 fill("#headset", W.headsets, "headset");
 fill("#accessory", W.accessories, "accessory");
 fill("#pattern", W.patterns, "pattern");
@@ -58,13 +68,13 @@ function focus(id) {
   if (m) { const i = W.skins.findIndex((s) => s.species === m[2]); if (i >= 0) sel.skin = i; }
   const h = /^hat_(\w+)$/.exec(id);
   if (h) { const i = W.headsets.findIndex((s) => s.kind === h[1]); if (i >= 0) sel.headset = i; }
-  const hr = /^hair_(\d)$/.exec(id);
+  const hr = /^hair_(\d+)$/.exec(id);
   if (hr) { sel.hair = Number(hr[1]); sel.skin = 0; }
   const ac = /^acc(\d+)_/.exec(id);
   if (ac) sel.accessory = Number(ac[1]);
   const o = /^outfit_(\w+)$/.exec(id);
   if (o) { const i = W.outfits.findIndex((s) => s.style === o[1]); if (i >= 0) sel.outfit = i; }
-  $("#skin").value = sel.skin; $("#outfit").value = sel.outfit; $("#headset").value = sel.headset; $("#hair").value = sel.hair; $("#accessory").value = sel.accessory;
+  $("#skin").value = sel.skin; $("#outfit").value = sel.outfit; $("#headset").value = sel.headset; $("#hair").value = sel.hair; $("#hairColor").value = sel.hairColor; $("#accessory").value = sel.accessory;
   draw();
 }
 
@@ -90,13 +100,17 @@ function parse(src) {
   src = String(src || "").replace(/^\s*export\s+(const|function|default)\s/gm, "$1 ");
   if (!src.trim()) return {};
   // 붙여 넣은 코드는 이 브라우저에서만 돈다 (작업대 전용)
-  const out = new Function(`"use strict";\n${src}\n;return typeof MODELS !== "undefined" ? MODELS : null;`)();
-  if (!out || typeof out !== "object") throw new Error("MODELS 객체를 찾지 못했어요. const MODELS = { outfit_chef(b, c, K) { ... } } 모양으로 붙여 주세요.");
-  return out;
+  const out = new Function(`"use strict";\n${src}\n;return { models: typeof MODELS !== "undefined" ? MODELS : null, colors: typeof HAIR_COLORS !== "undefined" ? HAIR_COLORS : null };`)();
+  if (Array.isArray(out.colors)) extraColors = out.colors.filter((x) => x && /^#[0-9a-f]{6}$/i.test(x.base || "")).map((x) => ({ name: x.name || "새 색", base: x.base, hi: x.hi || x.base, sh: x.sh || x.base }));
+  if (!out.models && extraColors.length) return {};
+  if (!out.models || typeof out.models !== "object") throw new Error("MODELS 객체를 찾지 못했어요. const MODELS = { outfit_chef(b, c, K) { ... } } 모양으로 붙여 주세요.");
+  return out.models;
 }
+let extraColors = [];
 
 function apply() {
   const src = $("#code").value;
+  extraColors = [];
   try {
     models = parse(src);
     localStorage.setItem(STORE_KEY, src);
@@ -105,8 +119,17 @@ function apply() {
     $("#status").textContent = `코드 오류: ${e?.message || e}`;
   }
   const ids = Object.keys(models).filter((k) => typeof models[k] === "function");
-  const bad = ids.filter((k) => !/^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d|acc\d+_(face|body|hand))$/.test(k));
+  const bad = ids.filter((k) => !/^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d+|acc\d+_(face|body|hand))$/.test(k));
   if (ids.length || !$("#status").textContent.startsWith("코드 오류")) $("#status").textContent = ids.length ? `새 부위 ${ids.length}개 적용${bad.length ? ` · 모르는 id: ${bad.join(", ")}` : ""}` : "붙여 넣은 코드가 없어서 왼쪽·오른쪽이 같아요";
+  // 새 헤어 id·머리색을 고를 수 있게 목록을 늘린다 (아바타 코드는 한 칸 16진수라 15번까지)
+  W.hairs.length = BASE_HAIRS;
+  const maxHair = Math.min(15, Math.max(BASE_HAIRS - 1, ...ids.map((k) => /^hair_(\d+)$/.exec(k)).filter(Boolean).map((m) => Number(m[1]))));
+  for (let i = BASE_HAIRS; i <= maxHair; i++) W.hairs.push({ id: i, name: `새 헤어 ${i}` });
+  W.hairColors.length = BASE_HAIR_COLORS;
+  for (const c of extraColors.slice(0, 16 - BASE_HAIR_COLORS)) W.hairColors.push({ id: W.hairColors.length, ...c });
+  refill("#hair", W.hairs, "hair");
+  refill("#hairColor", W.hairColors, "hairColor");
+  if (extraColors.length) $("#status").textContent += ` · 새 머리색 ${extraColors.length}개 (머리색 목록 맨 뒤)`;
   const list = $("#list");
   list.replaceChildren();
   for (const id of ids) {
