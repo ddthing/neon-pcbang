@@ -222,7 +222,6 @@ test("situational achievements C-06, C-09, C-10, C-11, C-12 trigger under expect
   assert.equal(Boolean(dState.meta.achv.done["C-11"]), true);
 
   // C-12 골목 단골손님은 놀러가기와 함께 없앴다 (12-10)
-  dState.meta.stats.alleyVisits = 10;
   evaluateAchievements(dState);
   assert.equal(dState.meta.achv.done["C-12"], undefined);
   // 칭호도 없다: 예전에 받은 저장에서도 빠지고, 달고 있었으면 기본 칭호로 돌아간다

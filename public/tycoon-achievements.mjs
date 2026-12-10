@@ -234,7 +234,7 @@ export function freshMeta() {
       guests: 0, served: 0, cleaned: 0, repaired: 0, earned: 0, days: 0,
       catDays: 0, cleanPeakDays: 0, perfectRun: 0, maxPerfectRun: 0, stores: 1,
       quietDays: 0, midnightRamen: 0,
-      ramenMaster: 0, strictEvicts: 0, alleyVisits: 0,
+      ramenMaster: 0, strictEvicts: 0,
       rivalsBeaten: 0,
       // 칭호 사다리용 (12-07)
       bestDayGuests: 0, leadDays: 0, noLossDays: 0, nightDays: 0, blackoutWins: 0,
@@ -268,7 +268,10 @@ export function ensureMeta(state) {
     state.meta.unlocks.titles = state.meta.unlocks.titles.filter((t) => t !== EARLY_TESTER_TITLE);
     if (state.equippedTitle === EARLY_TESTER_TITLE) state.equippedTitle = "초보 사장님";
   }
-  // 없앤 칭호(놀러가기 「골목 단골손님」, 12-10)는 받았던 저장에서도 뺀다 — 누구는 있고 누구는 없으면 안 된다
+  // 없앤 기능(놀러가기, 12-10)의 기록·칭호는 옛 저장에서도 뺀다 — 누구는 있고 누구는 없으면 안 된다.
+  // 12-13 정식 오픈 초기화 뒤에는 이런 저장이 없으니 이 블록과 RETIRED_TITLES 를 지워도 된다
+  delete state.meta.visitedShops;
+  delete state.meta.stats.alleyVisits;
   for (const gone of RETIRED_TITLES) {
     if (state.meta.unlocks.titles.includes(gone)) state.meta.unlocks.titles = state.meta.unlocks.titles.filter((t) => t !== gone);
     if (state.equippedTitle === gone) state.equippedTitle = "초보 사장님";

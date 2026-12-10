@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createCleanState, furniturePlacementIssue, findPlacedFurnitureAt, TILE } from "../public/tycoon-engine.mjs";
 import { serializeSave, SAVE_SOFT_LIMIT } from "../public/tycoon-save.mjs";
-import { TITLES } from "../public/tycoon-achievements.mjs";
+import { TITLES, ensureMeta } from "../public/tycoon-achievements.mjs";
 import { RANKING_SQL } from "../lib/cafe-tycoon.mjs";
 import { createFurniturePreview, renderFurnitureDataUrl } from "../public/tycoon-renderer.js";
 
@@ -92,20 +92,15 @@ test("Round 2 Section 4: card-style guestbook snapshots, avatar cache, ranking c
   const ui = read("public/tycoon-v2.js");
   assert.match(ui, /function getCachedChibiDataUrl\(/);
   assert.match(ui, /CHIBI_URL_CACHE/);
-  // 놀러가기·방명록 화면과 가상 이웃 가게는 없앴다 (12-10). 옛 저장의 방문 기록은 읽을 수만 있으면 된다
-  assert.doesNotMatch(ui, /NEIGHBOR_SHOPS|이 모습으로 방명록에 남아요/);
-
-  // Save size stays safely below SAVE_SOFT_LIMIT with full guestbook snapshots, replies, and likes
+  // 놀러가기·방명록 화면과 가상 이웃 가게는 없앴다 (12-10). 옛 저장에 남은 방문 기록은 저장할 때 버린다
+  assert.doesNotMatch(ui, /NEIGHBOR_SHOPS|이 모습으로 방명록에 남아요|visitedShops/);
+  assert.doesNotMatch(read("public/tycoon-v2.css"), /tv2-gb-|tv2-visit|is-visit\b/);
   const s = createCleanState();
-  s.meta.visitedShops = {
-    _social: { likes: { "nb-star-1": true, "nb-mint-1": true }, replies: { "nb-star-1": [{ author: "루나", text: "감사합니다!", at: 1733300000000 }] } },
-    "nb-star": { stars: 5, note: "조명 좋고 쾌적해요!", bought: true, at: 1733300000000, likes: 1, liked: true, replies: [{ author: "나", text: "또 올게요", at: 1733300100000 }], snapshot: { ownerName: "사장님", avatar: "30241032", catBoss: false, title: "초보 사장님", level: 3 } },
-    "nb-mint": { stars: 5, note: "최고예요", bought: false, at: 1733300000000, likes: 0, liked: false, replies: [], snapshot: { ownerName: "사장님", avatar: "10023100", catBoss: false, title: "얼리 테스터", level: 4 } },
-    "nb-cozy": { stars: 4, note: "조용해요", bought: true, at: 1733300000000, likes: 0, liked: false, replies: [], snapshot: { ownerName: "사장님", avatar: "20014200", catBoss: false, title: "얼리 테스터", level: 4 } },
-    "nb-honey": { stars: 5, note: "붕어빵 맛집", bought: true, at: 1733300000000, likes: 0, liked: false, replies: [], snapshot: { ownerName: "사장님", avatar: "20014200", catBoss: false, title: "얼리 테스터", level: 4 } },
-  };
+  s.meta.visitedShops = { "nb-star": { stars: 5, note: "조명 좋고 쾌적해요!", bought: true } };
+  ensureMeta(s); // 불러올 때 지운다
   const serialized = serializeSave(s);
-  assert.ok(serialized.length < SAVE_SOFT_LIMIT, `save length ${serialized.length} < ${SAVE_SOFT_LIMIT}`);
+  assert.doesNotMatch(serialized, /visitedShops|nb-star/);
+  assert.ok(serialized.length < SAVE_SOFT_LIMIT);
 
   let DatabaseSync;
   try { ({ DatabaseSync } = await import("node:sqlite")); } catch { return; }

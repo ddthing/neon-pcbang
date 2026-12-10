@@ -553,22 +553,6 @@ test("late-game save serialization compacts below SAVE_SOFT_LIMIT and round-trip
   s.seatStates["st-0"] = { occupantId: "c1", need: "order", recipeId: "cup_ramen", vip: false, dirty: true, progress: 0.3 };
   s.placedFurniture = Array.from({ length: 40 }, (_, i) => ({ uid: `f-${i}`, itemId: "bear_rug", tx: 10 + (i % 10), ty: 10 + Math.floor(i / 10), rot: 0 }));
   s.econ.history = Array.from({ length: 30 }, (_, d) => ({ day: d + 1, inc: 3000 + d * 10, exp: 1200, net: 1800, guests: 35, rating: 4.5 }));
-  s.meta.visitedShops = {
-    _social: { likes: { s1: true, s2: true }, replies: { s1: [{ author: "나", text: "감사합니다", at: 1700000000000 }] } },
-  };
-  for (let i = 0; i < 10; i++) {
-    s.meta.visitedShops[`shop-${i}`] = {
-      stars: 5,
-      note: `이웃 PC방 ${i} 방문 후기입니다. 인테리어가 멋지고 음식이 맛있어요!`,
-      bought: true,
-      visitedDay: i + 1,
-      snackBought: true,
-      at: 1700000000000 + i,
-      entries: Array.from({ length: 5 }, (_, j) => ({ author: `손님${j}`, text: `응원 남기고 갑니다 ${j}`, at: 1700000000000 })),
-      replies: Array.from({ length: 3 }, (_, j) => ({ author: "사장님", text: `답글 ${j}`, at: 1700000000000 })),
-      snapshot: { ownerName: `사장${i}`, avatar: "30241032", catBoss: false, title: "전설의 사장님", level: 20, bio: "최고의 매장" },
-    };
-  }
   s.customers = Array.from({ length: 20 }, (_, i) => ({
     id: `c-${i}`, townId: "mina", name: `손님${i}`, avatar: "10023100", state: "sitting",
     seatId: i === 0 ? "st-0" : `g-${i}`, x: 120, y: 120, sat: 82.4, lines: ["긴 대사".repeat(10)], path: [{ x: 1, y: 2 }], why: { game: 2.4 },

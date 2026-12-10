@@ -21,7 +21,7 @@ import { normalizeGuide } from "./tycoon-guide.mjs";
 import { furnitureRotation, furnitureFootprint } from "./tycoon-pathfind.mjs";
 import { ensureAdState } from "./tycoon-ads.mjs";
 
-/** 이보다 커지면 추이 기록·옛 방명록부터 줄인다. 서버 한도(80,000자)보다 여유를 둔다 */
+/** 이보다 커지면 추이 기록부터 줄인다. 서버 한도(80,000자)보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 60_000;
 
 const STORE_FIELDS = [
@@ -368,62 +368,22 @@ function compactSeatStates(seatStates) {
   return out;
 }
 
-function compactVisitedShops(visitedShops, mode) {
-  if (!isObj(visitedShops) || mode === "full") return visitedShops;
-  const out = {};
-  if (mode === "compact") {
-    if (isObj(visitedShops._social)) {
-      const replies = {};
-      if (isObj(visitedShops._social.replies)) {
-        for (const [k, list] of Object.entries(visitedShops._social.replies)) {
-          if (Array.isArray(list) && list.length) replies[k] = list.slice(-1);
-        }
-      }
-      out._social = { likes: isObj(visitedShops._social.likes) ? visitedShops._social.likes : {}, replies };
-    }
-    let kept = 0;
-    for (const [k, v] of Object.entries(visitedShops)) {
-      if (k === "_social" || !isObj(v)) continue;
-      if (kept >= 8) break;
-      kept += 1;
-      out[k] = Array.isArray(v.entries) ? { ...v, entries: v.entries.slice(-1) } : v;
-    }
-    return out;
-  }
-  for (const [k, v] of Object.entries(visitedShops)) {
-    if (k === "_social" || !isObj(v)) continue;
-    out[k] = {
-      ...(v.visitedDay !== undefined ? { visitedDay: v.visitedDay } : {}),
-      ...(v.snackBought ? { snackBought: true } : {}),
-    };
-  }
-  return out;
-}
-
-/** 저장용 직렬화: 이벤트·손님 대사·빈 좌석 상태 제거, 한도 초과 시 히스토리·방명록 축소 */
+/** 저장용 직렬화: 이벤트·손님 대사·빈 좌석 상태 제거, 한도 초과 시 추이 기록 축소 */
 export function serializeSave(state) {
   const cleanSeats = compactSeatStates(state.seatStates);
-  const pack = (histLen, visitMode = "full") => {
-    const meta = state.meta && visitMode !== "full" && state.meta.visitedShops
-      ? { ...state.meta, visitedShops: compactVisitedShops(state.meta.visitedShops, visitMode) }
-      : state.meta;
-    return JSON.stringify({
-      ...state,
-      events: [],
-      meta,
-      seatStates: cleanSeats,
-      boss: state.boss ? { x: state.boss.x, y: state.boss.y, dir: state.boss.dir, targetX: state.boss.targetX, targetY: state.boss.targetY, task: state.boss.task || null } : state.boss,
-      customers: (state.customers || []).map(({ lines, path, why, ...c }) => ({ ...c, why: roundMap(why) })),
-      ledger: state.ledger ? { ...state.ledger, satWhy: roundMap(state.ledger.satWhy) } : state.ledger,
-      staffEntities: (state.staffEntities || []).map(({ path, ...st }) => st),
-      floors: state.floors ? { 2: { ...state.floors[2], guests: [] }, ...(state.floors[3] ? { 3: state.floors[3] } : {}) } : state.floors,
-      econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
-    });
-  };
-  let out = pack(14, "full");
-  if (out.length > SAVE_SOFT_LIMIT) out = pack(7, "full");
-  if (out.length > SAVE_SOFT_LIMIT) out = pack(0, "full");
-  if (out.length > SAVE_SOFT_LIMIT) out = pack(0, "compact");
-  if (out.length > SAVE_SOFT_LIMIT) out = pack(0, "strip");
+  const pack = (histLen) => JSON.stringify({
+    ...state,
+    events: [],
+    seatStates: cleanSeats,
+    boss: state.boss ? { x: state.boss.x, y: state.boss.y, dir: state.boss.dir, targetX: state.boss.targetX, targetY: state.boss.targetY, task: state.boss.task || null } : state.boss,
+    customers: (state.customers || []).map(({ lines, path, why, ...c }) => ({ ...c, why: roundMap(why) })),
+    ledger: state.ledger ? { ...state.ledger, satWhy: roundMap(state.ledger.satWhy) } : state.ledger,
+    staffEntities: (state.staffEntities || []).map(({ path, ...st }) => st),
+    floors: state.floors ? { 2: { ...state.floors[2], guests: [] }, ...(state.floors[3] ? { 3: state.floors[3] } : {}) } : state.floors,
+    econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
+  });
+  let out = pack(14);
+  if (out.length > SAVE_SOFT_LIMIT) out = pack(7);
+  if (out.length > SAVE_SOFT_LIMIT) out = pack(0);
   return out;
 }
