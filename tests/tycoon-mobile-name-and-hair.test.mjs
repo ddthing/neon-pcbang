@@ -31,7 +31,7 @@ test("human hair attaches to the exact head transform matrix with dome clearance
   const src = read("public/tycoon-renderer.js");
 
   // 1) hairAndHatParts accepts dy offset and increases base hair dome above 0.62 skin head
-  assert.match(src, /function hairAndHatParts\(b, look, t = 0, dy = 0\)/);
+  assert.match(src, /function hairAndHatParts\(b, look, t = 0, dy = 0(, cover = null)?\)/);
   const domeMatch = src.match(/b\.add\("head",\s*"plush",\s*look\.hair,\s*0,\s*y\(1\.145\),\s*-0\.05,\s*([0-9.]+),\s*([0-9.]+),\s*([0-9.]+)\)/);
   assert.ok(domeMatch, "hair base dome uses y(1.145) offset and explicit dimensions");
   assert.ok(Number(domeMatch[1]) >= 0.65 && Number(domeMatch[2]) >= 0.65 && Number(domeMatch[3]) >= 0.65);
@@ -40,7 +40,7 @@ test("human hair attaches to the exact head transform matrix with dome clearance
   const addCharStart = src.indexOf("function addCharacter(");
   const addCharBody = src.slice(addCharStart, src.indexOf("// 6) 업무 도구", addCharStart));
   const headPos = addCharBody.indexOf('b.add("head", faceMatFor(look, blinking)');
-  const hairCallPos = addCharBody.indexOf("hairAndHatParts(b, look, t, headY - 1.06)");
+  const hairCallPos = addCharBody.indexOf("hairAndHatParts(b, look, t, headY - 1.06");
   const earLagPos = addCharBody.indexOf("const earLagY =");
   assert.ok(headPos > 0 && hairCallPos > headPos && earLagPos > hairCallPos,
     "hairAndHatParts must stay on the stretched head transform prior to secondary earLagY compose()");
