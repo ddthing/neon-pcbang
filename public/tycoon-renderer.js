@@ -52,7 +52,7 @@ import {
 } from "./tycoon-rank-floor.mjs";
 import { finalsWatching } from "./tycoon-kdays.mjs";
 import {
-  drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar, partsHideEars, partsHideTail, labSleeve, COSMETIC_PART_BY_ID,
+  drawCosmeticPartsBody, drawCosmeticPartsTail, drawCosmeticPartsHead, drawCosmeticPartsEar, partsHideEars, partsHideTail, partSleeve, COSMETIC_PART_BY_ID,
 } from "./tycoon-cosmetic-parts.mjs";
 import {
   getRivalSeats, rivalClerkSpot, rivalVisitorSpots, rivalHalfWidth, rivalDepth, rivalGuestCount, drawRivalBuildingModel, RIVAL_SCALE, RIVAL_ORIGIN,
@@ -3622,7 +3622,7 @@ function hasHanbokTop(parts) {
 const FULL_SUIT_SLEEVE = { cp_xmas_snowman_suit: "#FFFDF8", cp_xmas_rudolph_suit: "#9E6E4C" };
 function fullSuitSleeve(parts) {
   if (!parts?.length) return null;
-  for (const p of parts) { const id = p?.id ?? p; const c = FULL_SUIT_SLEEVE[id] || labSleeve(id); if (c) return c; }
+  for (const p of parts) { const id = p?.id ?? p; const c = FULL_SUIT_SLEEVE[id] || partSleeve(id); if (c) return c; }
   return null;
 }
 

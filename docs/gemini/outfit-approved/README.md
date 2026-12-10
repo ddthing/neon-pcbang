@@ -18,4 +18,4 @@
 | `base-round-3-life.js` | 겨울 패딩·교복·요리사·가드너 | 같음 · 가드너 멜빵 끈 클로드 보정 |
 | `base-round-4-festival.js` | 요정·아이돌·할로윈·크리스마스 | 같음 |
 
-남은 것: 꾸미기 30파츠 가격·얻는 방법 사용자 결정, 기본 옷 16벌 게임 반영(`tycoon-character-models.mjs`) → 뮤즈 검수.
+게임 반영(12-10): 꾸미기 30파츠 = `tycoon-cosmetic-parts.mjs` 카탈로그(전 종족 공용·골드 상시 판매: 후드 750G·몸 옷 850G·머플러 450G·빨간 버섯 600G·새송이 520G·도토리 640G) + 그리기 case + `PART_HIDES_EARS_ALL`·`PART_HIDES_TAIL`·`PART_SLEEVE`. 기본 옷 16벌 = `tycoon-character-models.mjs`(`PLAIN_CLOTH_OUTFITS`). 남은 것: 뮤즈 검수.

@@ -35,12 +35,12 @@ test("미리보기 파츠를 등록하면 전 종족에 그려지고, 비우면 
 });
 
 test("기존 파츠를 미리보기로 덮어써도 비우면 원래 파츠로 돌아간다", () => {
-  const original = COSMETIC_PART_BY_ID.get("cp_squirrel_acorn_beret");
-  assert.equal(original.species, "squirrel");
-  setOutfitLab({ parts: [{ id: "cp_squirrel_acorn_beret", anchor: "head" }], head: () => {} });
-  assert.equal(COSMETIC_PART_BY_ID.get("cp_squirrel_acorn_beret").species, null);
+  const original = COSMETIC_PART_BY_ID.get("cp_cat_fish_hat");
+  assert.equal(original.species, "cat");
+  setOutfitLab({ parts: [{ id: "cp_cat_fish_hat", anchor: "head" }], head: () => {} });
+  assert.equal(COSMETIC_PART_BY_ID.get("cp_cat_fish_hat").species, null);
   setOutfitLab();
-  assert.equal(COSMETIC_PART_BY_ID.get("cp_squirrel_acorn_beret"), original);
+  assert.equal(COSMETIC_PART_BY_ID.get("cp_cat_fish_hat"), original);
 });
 
 test("게임 화면은 미리보기 통로를 쓰지 않고, 미리보기 페이지는 운영 도메인에서 막힌다", () => {
