@@ -356,6 +356,20 @@ export function openingCosts(state) {
   };
 }
 
+/**
+ * 폐업선 (12-10 사용자 「비례형 A」): 하루 운영비(임대료·전기·유지비·일급) 1일치, 최소 BALANCE.debtLimit(−500G).
+ * 후반 하루 운영비가 2,000G대인데 −500G는 그 4분의 1도 안 돼, 손님이 준 날 이틀이면 폐업했다(파산 점검 시뮬).
+ * 초반(하루 78~238G)은 −500G 그대로. 시나리오 판은 설계한 고정 −500G 를 쓴다.
+ * 반환은 음수(예: −2,180).
+ */
+export function debtLimitFor(state) {
+  const base = BALANCE.debtLimit;
+  if (!state || state.scenario) return base;
+  const f = computeFixedCosts(state);
+  const daily = Math.round((f.rent || 0) + (f.powerBase || 0) + (f.maint || 0) + (f.wage || 0));
+  return Math.min(base, -daily);
+}
+
 /** 영업 시작 때 내는 운영비 항목 (정산서·영수증이 같은 묶음을 쓴다) */
 export const OPENING_COST_KEYS = ["rent", "power", "maint", "wage", "loan"];
 
@@ -460,6 +474,8 @@ export function previewBooks(state, closeQuests = []) {
   const liveAlready = L.paidLive || 0;
   const remainingExpenses = expTotal - liveAlready; // 평소 0 (급여 지원을 받으면 음수 = 환급, 운영비를 아직 안 냈으면 그만큼)
   const projected = Math.round(state.gold + questGold - remainingExpenses);
+  const debtLimit = debtLimitFor(state);
+  // 느긋 모드는 예전처럼 −499G 아래로 내려가지 않는다 (빚이 깊어지지 않게)
   const projectedGold = state.relaxed ? Math.max(projected, BALANCE.debtLimit + 1) : projected;
   const openingGold = Number.isFinite(L.openingGold) ? L.openingGold : null;
   const outsideLedger = openingGold === null ? null : state.gold - openingGold - sum(L.inc) + liveAlready;
@@ -511,7 +527,8 @@ export function previewBooks(state, closeQuests = []) {
     beforeInterest: projected,
     debtAdjustment: projectedGold - projected,
     projectedGold,
-    closure: !state.relaxed && projected <= BALANCE.debtLimit,
+    closure: !state.relaxed && projected <= debtLimit,
+    debtLimit,
     relaxed: Boolean(state.relaxed),
     prevNet: state.econ?.history?.length ? state.econ.history[state.econ.history.length - 1].net : null,
     menuSales: menuSalesSummary(state),

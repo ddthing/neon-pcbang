@@ -373,7 +373,7 @@ export function rivalNewsText(ev) {
   switch (ev.kind) {
     case "announce": {
       const st = RIVAL_STYLES[ev.style];
-      return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤에 문을 연대요. ${st ? `${st.name} 가게라는 소문이에요. ${st.desc}. ` : ""}이제부터는 평점, 요금, PC 사양을 보고 손님이 갈라져요. 점유율은 경영 탭에서 볼 수 있어요.`;
+      return `길 건너 건물에 '${n}'이(가) 입점 공사를 시작했어요. ${RIVAL.buildDays}일 뒤에 문을 연대요. ${st ? `${st.name} 가게라는 소문이에요. ${st.desc}. ` : ""}문을 열면 며칠은 손님이 줄어드니, 큰 구역·증설 같은 큰 구매는 그 뒤로 미루는 게 안전해요. 이제부터는 평점, 요금, PC 사양을 보고 손님이 갈라져요. 점유율은 경영 탭에서 볼 수 있어요.`;
     }
     case "tourney": return `'${n}'에서 ${RIVAL.tourney.days}일 동안 유행 게임 대회를 열어요. 손님이 그쪽으로 확 쏠릴 거예요. 같은 날 요금제 탭에서 우리도 대회 이벤트를 열면 맞불을 놓을 수 있어요.`;
     case "mishap": return `'${n}' 소식: ${ev.note || "사고가 났어요"}. ${RIVAL.mishap.days}일 동안은 손님이 우리 쪽으로 넘어와요. 우위를 쌓아 둘 때예요.`;

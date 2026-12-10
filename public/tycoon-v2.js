@@ -59,7 +59,7 @@ import {
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import {
-  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts, openingCostChange, OPENING_COST_KEYS,
+  INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts, openingCostChange, OPENING_COST_KEYS, debtLimitFor,
   periodTrend,
 } from "./tycoon-economy.mjs";
 import {
@@ -2006,7 +2006,7 @@ function initTycoonV2() {
       goldPill.classList.toggle("is-debt", state.gold < 0);
       // 화면의 골드가 그대로 내 돈이다 (하루 운영비는 영업 시작 때 이미 냈다)
       goldPill.title = state.gold < 0
-        ? (state.relaxed ? "적자 상태 · 느긋 모드라 폐업은 없어요" : `적자 상태 · ${fmtG(BALANCE.debtLimit)} 이하로 하루를 마치면 폐업`)
+        ? (state.relaxed ? "적자 상태 · 느긋 모드라 폐업은 없어요" : `적자 상태 · ${fmtG(debtLimitFor(state))} 이하로 하루를 마치면 폐업`)
         : "보유 골드";
     }
     document.getElementById("tv2-hearts").textContent = String(state.hearts);
@@ -2978,7 +2978,7 @@ function initTycoonV2() {
   function showClosure() {
     playChime("miss");
     if (state.scenario) { announceScenario({ status: "failed" }); return; } // 시나리오 판은 새 매장을 열지 않는다
-    openNewStore(`잔고가 부채 한도(${fmtG(BALANCE.debtLimit)})에 닿아 ${state.closure?.day || state.day}일차에 폐업했어요. 마지막 잔고 ${fmtG(state.gold)}.`);
+    openNewStore(`잔고가 부채 한도(${fmtG(state.closure?.debtLimit ?? BALANCE.debtLimit)})에 닿아 ${state.closure?.day || state.day}일차에 폐업했어요. 마지막 잔고 ${fmtG(state.gold)}.`);
   }
 
   function showDebtWarning() {
@@ -2993,7 +2993,7 @@ function initTycoonV2() {
     if (canTakeShark(state).ok) actions.push({ label: SHARK_TEXT.name, onClick: confirmShark });
     actions.push({ label: "대출 없이 버티기", cls: "is-mint" });
     showNotice("적자 경고", [
-      `잔고가 ${fmtG(state.gold)}예요. ${fmtG(BALANCE.debtLimit)} 이하로 하루를 마치면 문을 닫아야 해요.`,
+      `잔고가 ${fmtG(state.gold)}예요. ${fmtG(debtLimitFor(state))} 이하로 하루를 마치면 문을 닫아야 해요.`,
       canTakeLoan(state)
         ? `긴급 대출은 매장마다 한 번 받을 수 있어요. +${BALANCE.loan.amount}G를 받고 ${BALANCE.loan.days}일 동안 영업을 시작할 때마다 ${BALANCE.loan.perDay}G씩 갚아요.`
         : "이 매장에서는 긴급 대출을 이미 사용했어요.",
@@ -4687,7 +4687,7 @@ function initTycoonV2() {
       const loan = state.econ?.loan;
       loanInfo.textContent = [
         state.relaxed ? "느긋 모드: 빚이 쌓여도 문 닫지 않아요"
-          : state.gold < 0 ? `적자 ${fmtG(state.gold)} · ${fmtG(BALANCE.debtLimit)}에 닿으면 폐업` : `부채 한도 ${fmtG(BALANCE.debtLimit)}`,
+          : state.gold < 0 ? `적자 ${fmtG(state.gold)} · ${fmtG(debtLimitFor(state))}에 닿으면 폐업` : `부채 한도 ${fmtG(debtLimitFor(state))} (하루 운영비 1일치, 최소 500G)`,
         loan ? `대출 상환 남음 ${fmtG(loan.remaining)} (영업 시작 때 하루 ${loan.perDay}G)` : (state.econ?.loanUsed ? "긴급 대출 사용함" : "긴급 대출 미사용 (매장당 1회)"),
       ].join(" · ");
 
@@ -8298,7 +8298,7 @@ function initTycoonV2() {
 
     const notes = [];
     if (sum.grace.fixed < 1) notes.push(["", `v3 전환 유예: 고정비 ${Math.round(sum.grace.fixed * 100)}%만 부과`]);
-    if (sum.closure) notes.push(["is-warn", `오늘 잔고가 ${fmtG(BALANCE.debtLimit)} 이하라 문을 닫아요.`]);
+    if (sum.closure) notes.push(["is-warn", `오늘 잔고가 ${fmtG(sum.debtLimit ?? BALANCE.debtLimit)} 이하라 문을 닫아요.`]);
 
     const diag = el("ul", "tv2-diag");
     for (const d of sum.diagnostics) diag.append(el("li", null, d));
@@ -10033,6 +10033,17 @@ function initTycoonV2() {
         "[선물] 베타에 함께해 주신 사장님께는 「개업 공신」 칭호를 드려요",
         "[소식] 공식 계정이 생겼어요. X(트위터) @motoong_pc",
         "[인사] 지금까지 함께해 주셔서 고마워요. 정식 오픈 뒤에도 많이 즐겨 주세요",
+      ],
+    },
+    {
+      version: "qa5s",
+      date: "2026-12-10",
+      title: "버티는 힘",
+      items: [
+        "[개선] 문 닫는 선이 하루 운영비 1일치로 바뀌어요 (최소 500G). 큰 가게일수록 버틸 여유가 커요",
+        "[개선] 길 건너 경쟁점 공사 소식에 큰 구매를 미루라는 안내가 붙어요",
+        "[개선] 정산서에 영업 시작 때 낸 운영비가 따로 보이고, 나간 돈엔 모두 − 가 붙어요",
+        "[개선] 영업 시작 영수증에 어제보다 달라진 운영비가 한 줄로 보여요",
       ],
     },
     {
