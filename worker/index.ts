@@ -34,6 +34,17 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     if (pathname.startsWith("/outfit-lab") && !isOutfitLabHost(reqUrl.hostname)) {
       return applySecurityHeaders(new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
     }
+    if ((pathname === "/outfit-lab" || pathname === "/outfit-lab.html") && env.ASSETS) {
+      // 정적 자산이 .html 을 확장자 없는 주소로 돌려보내서(307) 파일을 직접 받아 준다. 붙여 넣은 코드를 new Function 으로
+      // 돌리므로 이 페이지만 script-src 에 'unsafe-eval' 을 더한다(그 밖의 보안 헤더는 게임 첫 화면과 같다)
+      const resp = await env.ASSETS.fetch(new Request(new URL("/outfit-lab.html", request.url), { method: "GET", headers: request.headers, redirect: "manual" }));
+      const body = resp.status === 200 ? resp : await env.ASSETS.fetch(new Request(new URL("/outfit-lab", request.url), { method: "GET", headers: request.headers, redirect: "manual" }));
+      const headers = new Headers(body.headers);
+      headers.delete("location");
+      headers.set("Content-Security-Policy", MAIN_HTML_CSP.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'"));
+      headers.set("Cache-Control", "private, no-cache");
+      return applySecurityHeaders(new Response(body.body, { status: body.status === 200 ? 200 : body.status, headers }), { isHtml: true });
+    }
     if ((pathname === "/renewal-slice" || pathname === "/renewal-slice.html") && env.ASSETS) {
       let resp = await env.ASSETS.fetch(request);
       const loc = resp.headers.get("location");
