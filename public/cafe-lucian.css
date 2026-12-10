@@ -176,7 +176,6 @@ body[data-cafe-light="night"] :is(.cafe-game-difficulty,.cafe-game-options,.cafe
 }
 body[data-cafe-light="night"] .u093-again { color: #403147; }
 
-.game-food-pixel { display: inline-block; vertical-align: middle; width: 24px; height: 24px; background: var(--food-pixel) center / contain no-repeat; image-rendering: pixelated; }
 
 .cafe-game-difficulty.u416, .cafe-game-options.u433 { width: auto; height: auto; min-width: 0; }
 .cafe-game-difficulty .u416-tl { width: 100%; max-width: 304px; }

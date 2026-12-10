@@ -3,12 +3,25 @@
 // 2. initSnackTycoon() - 알바냥의 매점 러시 (Korean PC Bang open-kitchen recipe tycoon)
 import { mountLeaderboardBox, submitArcadeScore } from "./arcade-leaderboard.js";
 import { showCafeGameResult } from "./cafe-game-result.js";
-import { setFoodPixel } from "./food-pixels.js";
+import { iconSVG } from "./ui-icons.mjs";
 
+// 음식 그림 = 본게임 매점과 같은 로우폴리 아이콘(ui-icons.mjs). 옛 16px 픽셀 PNG 그림은 2026-12-10에 뺐다.
+const FOOD_ICON = {
+  bungeoppang: "food_bungeoppang",
+  jjagyechi: "food_jjagyechi", eolbaksa: "food_eolbaksa", ashatchu: "food_ashatchu",
+  rabokki: "mg_cheese_tteok", cheeseskewer: "mg_cheese_skewer",
+  jjajang: "mg_jjajang", tteok: "mg_tteok", skewer: "mg_skewer", cheese: "mg_cheese", egg: "pan",
+  ice: "ice", bacchus: "food_energy_drink", cider: "mg_cider", peachtea: "mg_peachtea", shot: "coffee",
+};
+export function foodIconId(id) {
+  return FOOD_ICON[id] || null;
+}
 function foodIcon(id) {
   const icon = document.createElement("span");
-  icon.className = "game-food-pixel";
-  setFoodPixel(icon, id);
+  icon.className = "game-food-icon";
+  icon.setAttribute("aria-hidden", "true");
+  const iconId = foodIconId(id);
+  if (iconId) icon.innerHTML = iconSVG(iconId, 1);
   return icon;
 }
 
@@ -162,7 +175,7 @@ export function initBungeoppang() {
     if (customer) {
       const parts = Object.entries(customer.req).filter(([, n]) => n > 0).map(([k, n]) => `${FILLINGS[k].badge} ×${n}`);
       orderEl.innerHTML = `<strong>${customer.who}</strong><span>주문: ${parts.join(" + ")}</span>`;
-      orderEl.firstElementChild.prepend(foodIcon("pastry"), " ");
+      orderEl.firstElementChild.prepend(foodIcon("bungeoppang"), " ");
       const exact = Object.keys(FILLINGS).every((k) => bag[k] >= customer.req[k]);
       serveBtn.disabled = !running || !exact;
     } else {
@@ -304,16 +317,16 @@ export function initSnackTycoon() {
   mountLeaderboardBox(dialog, "tycoon", () => "standard", (s, m) => `${s.toLocaleString()}점${m ? ` (${m})` : ""}`);
 
   const INGREDIENTS = [
-    { id: "jjajang", label: "🍜 짜장면" },
-    { id: "tteok", label: "🌶️ 떡볶이" },
-    { id: "skewer", label: "🍢 소떡꼬치" },
-    { id: "cheese", label: "🧀 치즈" },
-    { id: "egg", label: "🍳 반숙계란" },
-    { id: "ice", label: "🧊 얼음컵" },
-    { id: "bacchus", label: "⚡ 박카스" },
-    { id: "cider", label: "🫧 사이다" },
-    { id: "peachtea", label: "🍑 복숭아티" },
-    { id: "shot", label: "☕ 샷추가" },
+    { id: "jjajang", name: "짜장면" },
+    { id: "tteok", name: "떡볶이" },
+    { id: "skewer", name: "소떡꼬치" },
+    { id: "cheese", name: "치즈" },
+    { id: "egg", name: "반숙계란" },
+    { id: "ice", name: "얼음컵" },
+    { id: "bacchus", name: "박카스" },
+    { id: "cider", name: "사이다" },
+    { id: "peachtea", name: "복숭아티" },
+    { id: "shot", name: "샷추가" },
   ];
 
   const RECIPES = [
@@ -341,9 +354,7 @@ export function initSnackTycoon() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "walk-button tycoon-ing";
-    const sprite = { skewer: "skewer", cheese: "cheese", cider: "cider", peachtea: "peach", shot: "coffee" }[ing.id];
-    if (sprite) btn.append(foodIcon(sprite));
-    btn.append(sprite ? ing.label.split(" ").slice(1).join(" ") : ing.label);
+    btn.append(foodIcon(ing.id), ing.name);
     btn.addEventListener("click", () => {
       if (!running) {
         statusEl.textContent = "[알바 시작]을 누르면 주방이 열려요.";
@@ -366,12 +377,12 @@ export function initSnackTycoon() {
       const card = document.createElement("div");
       card.className = "tycoon-ticket" + (idx === 0 ? " is-next" : "");
       card.innerHTML = `<span class="mono">${t.seat}</span><strong>${t.recipe.name}</strong><small>${t.recipe.hint}</small>`;
-      card.querySelector("strong").prepend(foodIcon(t.recipe.id === "cheeseskewer" ? "skewer" : t.recipe.id), " ");
+      card.querySelector("strong").prepend(foodIcon(t.recipe.id), " ");
       return card;
     }));
 
     trayEl.textContent = tray.length
-      ? "현재 조리대: " + tray.map((i) => i.label).join(" → ")
+      ? "현재 조리대: " + tray.map((i) => i.name).join(" → ")
       : "조리대가 비어 있어요. 재료는 순서 상관없이 담으면 돼요.";
 
     serveBtn.disabled = !running || tray.length === 0;

@@ -6,7 +6,7 @@ import test from "node:test";
 import { arcadeLeaderboard } from "../lib/cafe-arcade.mjs";
 import { simulateAlkkagiShot } from "../lib/cafe-pvp.mjs";
 import { AVATAR_WARDROBE } from "../public/tycoon-wardrobe.mjs";
-import { setFoodPixel } from "../public/food-pixels.js";
+import { hasIcon } from "../public/ui-icons.mjs";
 import { chooseAlkkagiAiShot, chooseOmokAiMove, hasFiveInARow } from "../public/pvp-ai.mjs";
 import {
   canAutoComplete,
@@ -312,7 +312,7 @@ test("Cute pixel avatars support 11 species within 6-nibble hex bounds", () => {
   }
 });
 
-test("Every food icon the 붕어빵·매점 러시 minigames request resolves to a tracked PNG sprite", () => {
+test("Every food icon the 붕어빵·매점 러시 minigames request is a low-poly ui-icons icon (no pixel PNG)", () => {
   const publicRoot = new URL("../public/", import.meta.url);
   const catalog = JSON.parse(readFileSync(new URL("snack-menu.json", publicRoot)));
   const dishes = [...catalog.categories.flatMap(({ items }) => items), catalog.reward];
@@ -320,20 +320,30 @@ test("Every food icon the 붕어빵·매점 러시 minigames request resolves to
   assert.ok(dishes.every(({ price }) => Number.isInteger(price) && price >= 0));
   const isPng = (path) => readFileSync(new URL(path, publicRoot)).subarray(1, 4).toString() === "PNG";
   const tycoons = readFileSync(new URL("tycoons.js", publicRoot), "utf8");
+  assert.doesNotMatch(tycoons, /food-pixels|setFoodPixel|game-food-pixel/, "옛 16px 픽셀 음식 그림은 쓰지 않는다 (2026-12-10)");
+  const map = Object.fromEntries([.../const FOOD_ICON = \{([\s\S]*?)\};/.exec(tycoons)[1].matchAll(/([a-z]+): "([a-z_]+)"/g)].map((m) => [m[1], m[2]]));
   const requested = new Set([
     ...[...tycoons.matchAll(/foodIcon\("([a-z]+)"\)/g)].map((m) => m[1]),
-    ...[.../\{ skewer: "skewer"[^}]*\}/.exec(tycoons)[0].matchAll(/: "([a-z]+)"/g)].map((m) => m[1]),
-    ...[...tycoons.matchAll(/\{ id: "([a-z]+)", name:/g)].map((m) => m[1]).filter((id) => id !== "cheeseskewer"),
+    ...[...tycoons.matchAll(/\{ id: "([a-z]+)", name:/g)].map((m) => m[1]),
   ]);
-  assert.ok(requested.size >= 9, "minigame food icon ids were extracted");
+  assert.ok(requested.size >= 15, "minigame food icon ids were extracted");
   for (const id of requested) {
-    const styles = new Map();
-    setFoodPixel({ style: { setProperty: (key, value) => styles.set(key, value) }, setAttribute() {}, toggleAttribute() {} }, id);
-    const path = styles.get("--food-pixel")?.slice(7, -2);
-    assert.ok(path && isPng(path), `food icon for ${id} must be a tracked PNG (${path})`);
+    assert.ok(map[id], `${id} has a FOOD_ICON entry`);
+    assert.ok(hasIcon(map[id]), `${id} → ${map[id]} must exist in ui-icons.mjs`);
   }
+  assert.doesNotMatch(tycoons, /label: "[^"]*[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u, "재료 버튼은 이모지 대신 아이콘");
   const launcherCss = readFileSync(new URL("cafe-lucian.css", publicRoot), "utf8");
   for (const [, path] of launcherCss.matchAll(/url\("\.\/(assets\/[^"]+)"\)/g)) assert.ok(isPng(path), path);
+});
+
+test("미니게임 창 겉 UI가 본게임 결(차콜 단일 강조·누르는 키·크림 랭킹 상자)로 덮인다", () => {
+  const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  const ids = "#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidrain, #mines, #arcade, #merge, #sudoku, #solitaire, #knit";
+  for (const sel of [" :is(.walk-button, .secondary, select) {", " .primary {", " .arcade-rank-box {", " .dialog-head .close {"]) {
+    assert.ok(css.includes(`body.tycoon-v2-mode dialog:is(${ids})${sel}`), sel);
+  }
+  const primary = css.slice(css.indexOf(`dialog:is(${ids}) .primary {`)).split("}")[0];
+  assert.match(primary, /background: var\(--ink-primary\)/);
 });
 
 test("Knit Unravel keeps blocked neighbors locked and reports pair_needs_two when only 1 dock slot remains", () => {
