@@ -3716,7 +3716,7 @@ function loungeSofaModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
   boxAt(b, hex, cx, cz - 0.35, w, 0.58, 0.24, 0.32, 0, null, P);
   for (const sx of SIDE_PAIR) b.add("pill", P, hex, cx + sx * (w / 2 - 0.11), 0.54, cz, 0.36, 0.78, 0.46, 0, Math.PI / 2, 0);
   const seatW = w / 2 - 0.18;
-  for (const sx of SIDE_PAIR) {
+  for (const sx of [-1, 1]) {
     boxAt(b, PALETTE.cream, cx + sx * w / 4, cz + 0.04, seatW, 0.12, 0.72, 0.38, 0, null, P);
     b.add("ball", P, PALETTE.white, cx + sx * w / 4, 0.62, cz - 0.14, seatW * 0.9, 0.34, 0.32, 0, 0.2, 0);
   }
@@ -7923,7 +7923,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
     const weather = weatherOf(state);
-    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}${state.upgrades?.autoKiosk ? "k" : ""}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${state.upgrades?.autoKiosk ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)

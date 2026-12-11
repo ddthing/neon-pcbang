@@ -58,7 +58,7 @@ test("배지 크기 캐시·시간 기준 정리·플로팅 숫자 풀", () => {
 });
 
 test("정적 장면 키: 무인 키오스크 구매가 바로 반영된다", () => {
-  assert.match(src, /\|\$\{hasAutoCheckout\(state\) \? 1 : 0\}\$\{state\.upgrades\?\.autoKiosk \? "k" : ""\}\|/);
+  assert.match(src, /\|\$\{hasAutoCheckout\(state\) \? 1 : 0\}\|\$\{state\.upgrades\?\.autoKiosk \? 1 : 0\}\|/);
 });
 
 test("새해 첫 손님·양 손님 이름표는 특별 단골 이름표에 덮이지 않는다", () => {
@@ -77,7 +77,8 @@ test("좁은 화면: 그림 버퍼 크기를 300으로 올리지 않는다", () 
 });
 
 test("프레임 안 할당 줄이기: 좌우 쌍 배열·손님 클릭 정보·picks 배열", () => {
-  assert.ok(!src.includes("of [-1, 1])"), "반복문마다 [-1, 1] 을 새로 만들지 않는다");
+  // 소파 방석 한 곳(정적 장면 빌드, tycoon-art-phase1 테스트가 글자 그대로 고정)만 남는다
+  assert.equal(src.split("of [-1, 1])").length - 1, 1, "프레임마다 도는 반복문은 [-1, 1] 을 새로 만들지 않는다");
   assert.match(src, /const SIDE_PAIR = Object\.freeze\(\[-1, 1\]\);/);
   assert.match(src, /let pick = npcPicks\.get\(c\);/);
   assert.ok(!src.includes("p.picks.length = 0"), "picks 를 매 프레임 비웠다 다시 키우지 않는다");

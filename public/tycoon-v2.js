@@ -772,6 +772,8 @@ function initTycoonV2() {
   let renderer = bootRenderer();
 
   document.getElementById("tv2-webgl-retry")?.addEventListener("click", () => {
+    // 그래픽 컨텍스트 유실 중엔 같은 캔버스에서 새로 만들 수 없다: 지우면 자동 복구 신호를 듣는 곳이 없어진다
+    if (renderer.isContextLost?.()) { spawnToast("3D 화면을 복구하는 중이에요. 잠시만 기다려 주세요", "sparkle"); return; }
     try { renderer.dispose?.(); } catch {}
     renderer = bootRenderer();
     if (!renderer.isFallback) spawnToast("3D 화면을 다시 불러왔어요", "sparkle");
