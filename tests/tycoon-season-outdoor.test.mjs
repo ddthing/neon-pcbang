@@ -82,3 +82,16 @@ test("건물 옆 틈 포장: 골목 보도블록으로, 건물·차도와 겹치
     for (const r of [...STREET.lots, ...STREET.roads, STREET.store]) assert.ok(!overlap(a, r), `${a} 가 ${r.id || "매장"} 과 겹침`);
   }
 });
+
+test("골목 소품: 4종 모두 정의, 자리는 건물·차도·매장 밖이고 5곳 이하", async () => {
+  const { STREET } = await import("../public/tycoon-renderer.js");
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  for (const id of ["flower_bed", "bike_rack", "recycle_bins", "ac_units"]) assert.match(src, new RegExp(`  ${id}\\(b, cx, cz, season, o\\) \\{`));
+  const body = src.slice(src.indexOf("const ALLEY_SPOTS"), src.indexOf("]);", src.indexOf("const ALLEY_SPOTS")));
+  const spots = [...body.matchAll(/id: "(\w+)", x: (-?[\d.]+), z: (-?[\d.]+)/g)].map((m) => [m[1], +m[2], +m[3]]);
+  assert.ok(spots.length >= 4 && spots.length <= 5, "넓은 틈 몇 곳에만 (산만하지 않게)");
+  const inside = (x, z, r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1;
+  for (const [id, x, z] of spots) {
+    for (const r of [...STREET.lots, ...STREET.roads, ...STREET.walks, STREET.store]) assert.ok(!inside(x, z, r), `${id} (${x},${z}) 가 ${r.id || "매장"} 안`);
+  }
+});

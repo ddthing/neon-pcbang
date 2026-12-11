@@ -3802,7 +3802,7 @@ function weatherFall(b, weather, t, cx, cz) {
 const LOT_SIDE_PAVES = Object.freeze([
   { x0: 23.5, x1: 25.55, z0: -26.5, z1: -18.5 }, // 뽀송 세탁소 오른쪽 → 옆 보도
   { x0: -30.5, x1: -29.5, z0: -16.5, z1: -4 },   // 크림 카페 앞 → 왼쪽 골목
-  { x0: -38.5, x1: -30.5, z0: 14, z1: 17.8 },    // 별빛 학원 앞 → 앞 보도
+  { x0: -38.5, x1: -29.5, z0: 14, z1: 17.8 },    // 별빛 학원 앞 → 앞 보도 (옆 띠와 만나는 모퉁이까지)
   { x0: -30.5, x1: -29.5, z0: -1, z1: 14 },      // 별빛 학원 옆 → 왼쪽 골목
   { x0: 25, x1: 25.55, z0: -43, z1: -33 },       // 안길 건너 옥탑 다세대 오른쪽 → 옆 보도
   { x0: -43, x1: -32, z0: -34, z1: -33 },        // 한옥 앞 → 안길
@@ -3825,6 +3825,138 @@ const TACTILE_PADS = Object.freeze([
   { x0: 30.1, x1: 31.1, z0: 18.2, z1: 22.6 },  // 앞 보도 모퉁이 → 옆 차도
   { x0: 38.5, x1: 39.5, z0: 18.2, z1: 22.6 },  // 공원 쪽 보도 → 옆 차도
 ]);
+/**
+ * 골목 생활 소품 4종 (제미나이 의뢰 outdoor-alley-props-round-4, 원본 docs/gemini/outdoor-alley-props-round-4-answer.js).
+ * 건물 옆 틈 중 넓은 곳 4군데에만 1~2개씩 (많으면 산만하다). 정면 = +z, ry 로 돌린다. 정적 장면.
+ */
+const ALLEY_MODELS = Object.freeze({
+  // A-1 벽돌 화단 (최대 12조각, 2.34×0.88, 키 0.82, 4계절 분기)
+  flower_bed(b, cx, cz, season, o) {
+    const seed = (o && o.seed) || 0;
+    // 벽돌 화단 틀 + 윗테두리 + 흙 (3조각)
+    b.add("box", "std", "#D99E86", cx, 0.16, cz, 2.26, 0.32, 0.82);
+    b.add("box", "std", "#E8C9B8", cx, 0.33, cz, 2.34, 0.06, 0.88);
+    b.add("box", "plush", "#A88974", cx, 0.35, cz, 2.06, 0.06, 0.64);
+
+    if (season === "spring") {
+      // 봄: 연두 풀 + 연분홍·노랑 꽃 (9조각)
+      b.add("bush", "plush", "#A8D5B9", cx - 0.66, 0.52, cz, 0.72, 0.38, 0.56, seed);
+      b.add("bush", "plush", "#85BE9E", cx, 0.54, cz, 0.82, 0.42, 0.6, seed + 1.1);
+      b.add("bush", "plush", "#A8D5B9", cx + 0.66, 0.52, cz, 0.72, 0.38, 0.56, seed + 2.2);
+      b.add("ball", "plush", "#F7CAD6", cx - 0.76, 0.7, cz + 0.12, 0.18, 0.18, 0.18);
+      b.add("ball", "plush", "#F7D478", cx - 0.42, 0.72, cz - 0.08, 0.18, 0.18, 0.18);
+      b.add("ball", "plush", "#EFA9BE", cx - 0.08, 0.76, cz + 0.14, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#F7D478", cx + 0.22, 0.74, cz - 0.1, 0.18, 0.18, 0.18);
+      b.add("ball", "plush", "#F7CAD6", cx + 0.54, 0.71, cz + 0.12, 0.18, 0.18, 0.18);
+      b.add("ball", "plush", "#EFA9BE", cx + 0.8, 0.69, cz - 0.06, 0.17, 0.17, 0.17);
+      return;
+    }
+
+    if (season === "summer") {
+      // 여름: 풍성한 초록 풀 + 보라 꽃 (8조각)
+      b.add("bush", "plush", "#85BE9E", cx - 0.66, 0.56, cz, 0.76, 0.46, 0.6, seed);
+      b.add("bush", "plush", "#A8D5B9", cx, 0.58, cz, 0.86, 0.5, 0.62, seed + 1.3);
+      b.add("bush", "plush", "#85BE9E", cx + 0.66, 0.56, cz, 0.76, 0.46, 0.6, seed + 2.5);
+      b.add("ball", "plush", "#C8B6E2", cx - 0.7, 0.78, cz + 0.1, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#A895D1", cx - 0.22, 0.82, cz - 0.08, 0.2, 0.2, 0.2);
+      b.add("ball", "plush", "#C8B6E2", cx + 0.14, 0.8, cz + 0.14, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#A895D1", cx + 0.56, 0.79, cz - 0.06, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#C8B6E2", cx + 0.82, 0.74, cz + 0.1, 0.17, 0.17, 0.17);
+      return;
+    }
+
+    if (season === "autumn") {
+      // 가을: 차분한 풀 + 살구·다홍·노랑 국화 (9조각)
+      b.add("bush", "plush", "#9AB082", cx - 0.66, 0.52, cz, 0.72, 0.38, 0.56, seed);
+      b.add("bush", "plush", "#B8A97C", cx, 0.54, cz, 0.8, 0.42, 0.58, seed + 0.9);
+      b.add("bush", "plush", "#9AB082", cx + 0.66, 0.52, cz, 0.72, 0.38, 0.56, seed + 1.9);
+      b.add("ball", "plush", "#E9906F", cx - 0.74, 0.7, cz + 0.1, 0.2, 0.2, 0.2);
+      b.add("ball", "plush", "#EBC36A", cx - 0.4, 0.72, cz - 0.08, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#F2B27A", cx - 0.06, 0.75, cz + 0.12, 0.2, 0.2, 0.2);
+      b.add("ball", "plush", "#E9906F", cx + 0.24, 0.73, cz - 0.1, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#EBC36A", cx + 0.56, 0.71, cz + 0.12, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#F2B27A", cx + 0.8, 0.68, cz - 0.06, 0.18, 0.18, 0.18);
+      return;
+    }
+
+    // 겨울: 짚 덮개 + 크림 화이트 눈 더미 (6조각)
+    b.add("dome", "plush", "#DFC698", cx - 0.64, 0.36, cz, 0.74, 0.34, 0.56);
+    b.add("dome", "plush", "#D2B784", cx, 0.36, cz, 0.82, 0.38, 0.58);
+    b.add("dome", "plush", "#DFC698", cx + 0.64, 0.36, cz, 0.74, 0.34, 0.56);
+    b.add("dome", "plush", "#F6F7F4", cx - 0.52, 0.48, cz + 0.04, 0.58, 0.26, 0.46);
+    b.add("dome", "plush", "#E9EEF2", cx + 0.12, 0.5, cz - 0.04, 0.66, 0.28, 0.48);
+    b.add("dome", "plush", "#F6F7F4", cx + 0.68, 0.46, cz + 0.06, 0.5, 0.24, 0.42);
+  },
+
+  // A-2 자전거 거치대 + 자전거 2대 (14조각, 2.24×0.9, 키 0.72)
+  bike_rack(b, cx, cz, season, o) {
+    const seed = (o && o.seed) || 0;
+    const alt = Math.abs(Math.floor(seed * 5)) % 2;
+    const col1 = alt === 0 ? "#9BC3E6" : "#ED8E96";
+    const col2 = alt === 0 ? "#F2D98A" : "#A8D5B9";
+
+    // 바닥 거치 레일 + 아치 거치대 3개 (4조각)
+    b.add("box", "std", "#B5A8CC", cx, 0.03, cz - 0.12, 2.24, 0.06, 0.14);
+    for (const dx of [-0.75, 0, 0.75]) {
+      b.add("arch", "plush", "#8E84A4", cx + dx, 0.06, cz - 0.12, 0.54, 0.62, 0.45, Math.PI / 2);
+    }
+
+    // 세워 둔 자전거 2대 (각 5조각 = 10조각)
+    for (const [dx, col] of [
+      [-0.4, col1],
+      [0.4, col2],
+    ]) {
+      const bx = cx + dx;
+      b.add("ring", "plush", "#5B4E6B", bx, 0.22, cz + 0.24, 0.42, 0.42, 0.45, Math.PI / 2);
+      b.add("ring", "plush", "#5B4E6B", bx, 0.22, cz - 0.24, 0.42, 0.42, 0.45, Math.PI / 2);
+      b.add("pill", "plush", col, bx, 0.44, cz, 0.11, 0.56, 0.11, 0, Math.PI / 2 - 0.15, 0);
+      b.add("pill", "plush", "#C9D3E0", bx, 0.66, cz + 0.18, 0.1, 0.42, 0.1, 0, 0, Math.PI / 2);
+      b.add("ball", "plush", "#C89F7B", bx, 0.6, cz - 0.16, 0.14, 0.09, 0.22);
+    }
+  },
+
+  // A-3 분리수거함 세트 + 묶은 종이 상자 더미 (12조각, 2.16×0.58, 키 0.84)
+  recycle_bins(b, cx, cz, season, o) {
+    const seed = (o && o.seed) || 0;
+    const alt = Math.abs(Math.floor(seed * 7)) % 2;
+    const cols = ["#9BC3E6", "#F2D98A", alt === 0 ? "#A8D5B9" : "#ED8E96"];
+    const lidCol = season === "winter" ? "#F6F7F4" : "#FFF8F0";
+
+    // 파스텔 뚜껑 분리수거함 3개 (각 3조각 = 9조각)
+    for (let i = 0; i < 3; i++) {
+      const bx = cx - 0.72 + i * 0.56;
+      b.add("box", "plush", cols[i], bx, 0.36, cz, 0.48, 0.72, 0.52);
+      b.add("dome", "plush", lidCol, bx, 0.72, cz, 0.5, 0.24, 0.54);
+      b.add("box", "plush", "#5B4E6B", bx, 0.56, cz + 0.26, 0.28, 0.09, 0.04);
+    }
+
+    // 옆에 묶어 둔 종이 상자 더미 (3조각)
+    b.add("box", "plush", "#DFB88C", cx + 0.88, 0.14, cz + 0.04, 0.4, 0.28, 0.46, 0.08);
+    b.add("box", "plush", "#D2A77B", cx + 0.88, 0.36, cz + 0.02, 0.36, 0.18, 0.42, -0.1);
+    b.add("box", "plush", "#F7EFE5", cx + 0.88, 0.26, cz + 0.03, 0.42, 0.44, 0.06, 0.04);
+  },
+
+  // A-4 에어컨 실외기 2대 (10조각, 1.88×0.56, 키 0.79)
+  ac_units(b, cx, cz, season, o) {
+    const topCol = season === "winter" ? "#F6F7F4" : "#C9D3E0";
+    for (const dx of [-0.5, 0.5]) {
+      const ux = cx + dx;
+      b.add("box", "std", "#8E84A4", ux, 0.05, cz, 0.76, 0.1, 0.54);
+      b.add("box", "plush", "#DCE4EE", ux, 0.42, cz, 0.86, 0.64, 0.52);
+      b.add("disc", "plush", "#8E84A4", ux - 0.12, 0.42, cz + 0.265, 0.44, 0.04, 0.44, 0, Math.PI / 2, 0);
+      b.add("ball", "plush", "#5B4E6B", ux - 0.12, 0.42, cz + 0.28, 0.14, 0.14, 0.06);
+      b.add("box", "plush", topCol, ux, 0.76, cz, 0.88, 0.06, 0.54);
+    }
+  },
+});
+/** 골목 소품 자리 (장면 좌표). w·d = 그림자 크기 */
+const ALLEY_SPOTS = Object.freeze([
+  { id: "bike_rack", x: -34.5, z: 16.1, ry: 0, seed: 1, w: 2.4, d: 1.0 },              // 별빛 학원 앞 (학생 자전거)
+  { id: "ac_units", x: 24.05, z: -22.5, ry: Math.PI / 2, seed: 0, w: 2.0, d: 0.7 },     // 뽀송 세탁소 옆벽
+  { id: "recycle_bins", x: -53, z: 15.2, ry: 0, seed: 2, w: 2.2, d: 0.8 },             // 왼쪽 빌라 앞
+  { id: "flower_bed", x: -48.4, z: 15.3, ry: 0, seed: 3, w: 2.4, d: 0.9 },             // 왼쪽 빌라 앞
+  { id: "flower_bed", x: -27.75, z: -19.4, ry: 0, seed: 5, w: 2.4, d: 0.9 },           // 꽃집·주택 사이 마당
+]);
 /** 계절 바닥 흩뿌림 자리 (보도 가장자리·잔디·안길, 건물·차도 밖) */
 const SEASON_GROUND_SPOTS = Object.freeze([
   [-24, 19.4], [-15, 21.8], [-6, 19.6], [2, 21.8], [13, 19.4], [22, 21.8],
@@ -3839,8 +3971,8 @@ function seasonIdOf(state) {
   return SEASONS[(state.seasonIndex || 0) % SEASONS.length].id;
 }
 /** 계절 모양 함수(원점 기준)를 (x, y0, z)에 옮겨 그린다 — drawFixture 와 같은 방식 */
-function seasonAt(b, x, z, y0, fn) {
-  compose(_root, x, y0, z, 1, 1, 1, 0);
+function seasonAt(b, x, z, y0, fn, ry = 0) {
+  compose(_root, x, y0, z, 1, 1, 1, ry);
   b.parent = _root;
   fn(b);
   b.parent = null;
@@ -6083,6 +6215,14 @@ export function createTycoonRenderer(canvas, opts = {}) {
       seasonAt(b, x, z, y0, (bb) => SEASON_MODELS.ground(bb, 0, 0, season, i));
     }
     seasonAt(b, SEASON_LANDMARK[0], SEASON_LANDMARK[1], y0, (bb) => SEASON_MODELS.landmark(bb, 0, 0, season));
+    // 건물 옆 골목 생활 소품 (화단은 계절마다 꽃이 바뀐다)
+    for (let i = 0; i < ALLEY_SPOTS.length; i++) {
+      const sp = ALLEY_SPOTS[i];
+      seasonAt(b, sp.x, sp.z, y0, (bb) => {
+        softShadow(bb, 0, 0, sp.w, sp.d, 0.015);
+        ALLEY_MODELS[sp.id](bb, 0, 0, season, sp);
+      }, sp.ry);
+    }
     // 비·눈 오는 날 바닥 (물웅덩이 · 길가 눈 둔덕) — 계절 흩뿌림과 겹치지 않게 1.4칸 옆
     if (weather === "rainy_day" || weather === "snowy_day") {
       for (let i = 0; i < SEASON_GROUND_SPOTS.length; i++) {
