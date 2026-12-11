@@ -226,6 +226,8 @@ export const ICONS = {
   mg_cider: [P(K.mint, pts(8, 5.5, 16, 5.5, 16.5, 20.5, 7.5, 20.5)), P(K.mintDeep, rect(9.6, 2.6, 4.8, 3)), F(K.ivory, pts(8.1, 10, 15.9, 10, 16.1, 14, 7.9, 14)), D(K.sky, 10.5, 17, 0.9), D(K.sky, 13.2, 18.2, 0.7), D(K.sky, 12.6, 16, 0.6)],
   mg_peachtea: [L(K.inkSoft, pts(14, 7, 16.5, 2), 1.6), P(K.sky, pts(6, 7, 18, 7, 16.5, 21.5, 7.5, 21.5)), P(K.peach, pts(6.8, 10, 17.2, 10, 16.2, 20.8, 7.8, 20.8), { o: false }), P(K.apricot, ngon(18.4, 8, 3.2, 8)), L(K.mintDeep, pts(18.4, 4.8, 19.6, 3.4), 1.3)],
   mg_cheese_tteok: [bowlBody(K.coral), P(K.apricot, pts(4.4, 11, 7, 8.4, 17, 8.4, 19.6, 11), { o: false }), P(K.ivory, ngon(8.8, 9.8, 2.6, 8, 0, 1.3)), P(K.ivory, ngon(14.6, 9.6, 2.6, 8, 0.3, 1.3)), P(K.butter, pts(9, 8.2, 13, 7.4, 16, 8.6, 13.4, 11.4, 11.6, 10, 10, 11.2), { cx: 12.4, cy: 9.2 })],
+  mg_redbean: [bowlBody(K.cream), P("#8C4A44", pts(4.4, 11, 7, 7.6, 17, 7.6, 19.6, 11), { o: false }), D("#B4655C", 8.6, 9.6, 1.3), D("#B4655C", 12, 8.6, 1.3), D("#B4655C", 15.4, 9.6, 1.3), D(K.ivory, 11.4, 8.2, 0.5, 4)],
+  mg_flip: [L(K.lavenderDeep, arc(12, 12, 7.5, 200, 340, 7), 2.4), P(K.lavenderDeep, pts(19.8, 7.2, 20.6, 13.4, 15.2, 10.6)), L(K.mintDeep, arc(12, 12, 7.5, 20, 160, 7), 2.4), P(K.mintDeep, pts(4.2, 16.8, 3.4, 10.6, 8.8, 13.4))],
   mg_cheese_skewer: [L(K.woodDeep, pts(4, 20, 20.5, 3.5), 1.5), P(K.ivory, ngon(7.8, 16.2, 2.8, 8, 0.8, 2)), P(K.coral, ngon(11.4, 12.6, 3, 8, 0.8, 2.1)), P(K.ivory, ngon(15, 9, 2.8, 8, 0.8, 2)), P(K.butter, pts(9, 10.6, 16.8, 6.4, 15.8, 11.4, 13.6, 10.4, 12.8, 14.6, 11.4, 12), { cx: 13, cy: 10.4 })],
 };
 

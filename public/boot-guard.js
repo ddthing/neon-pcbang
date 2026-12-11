@@ -67,3 +67,52 @@
   // 게임 모듈은 load 전에 실행을 마치므로, load 뒤 10초에도 tycoonV2 가 없으면 진짜로 못 켠 것이다.
   window.addEventListener("load", function () { setTimeout(function () { if (!booted()) fail(); }, 10000); });
 })();
+
+// 첫 로딩 화면 (2026-12-11 노션 「첫 로딩 화면 추가」 — 아이보리 빈 화면을 오류로 알고 끄던 것).
+// 화면은 app/cafe.html 맨 위 #tv2-loading (인라인 CSS·SVG). 여기서는 막대만 채운다:
+// 시간이 갈수록 90%까지 천천히 차고(실제 다운로드 양은 브라우저가 알려 주지 않는다), 페이지 load 에서 한 번 당기고,
+// 게임이 켜지면(tycoonV2) 100% 로 채우고 0.3초 만에 사라진다. 8초가 넘으면 「조금만 기다려 주세요」.
+(function () {
+  "use strict";
+  var start = Date.now();
+  var floor = 0; // load 이벤트 등으로 당겨 둔 최소값
+  var shown = -1;
+  var timer = 0;
+  function el() { return document.getElementById("tv2-loading"); }
+  function ready() { return !!(window.tycoonV2 && window.tycoonV2.ready); }
+  function set(p) {
+    var box = el();
+    if (!box) return;
+    var pct = Math.round(p * 100);
+    if (pct === shown) return;
+    shown = pct;
+    box.style.setProperty("--p", String(p));
+    var label = box.querySelector(".ld-pct");
+    if (label) label.textContent = pct + "%";
+  }
+  function message(text) {
+    var m = el() && el().querySelector(".ld-msg");
+    if (m && m.textContent !== text) m.textContent = text;
+  }
+  function finish() {
+    clearInterval(timer);
+    set(1);
+    var box = el();
+    if (!box) return;
+    box.setAttribute("aria-busy", "false");
+    setTimeout(function () {
+      box.classList.add("is-done");
+      setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 400);
+    }, 150);
+  }
+  function tick() {
+    if (ready()) { finish(); return; }
+    var t = (Date.now() - start) / 1000;
+    var eased = 0.9 * (1 - Math.exp(-t / 5)); // 5초면 약 57%, 12초면 약 82%
+    set(Math.max(floor, eased));
+    if (document.getElementById("tv2-boot-fail")) { clearInterval(timer); message("불러오지 못했어요"); return; }
+    if (t > 8) message("조금만 기다려 주세요 · 처음엔 시간이 좀 걸려요");
+  }
+  window.addEventListener("load", function () { floor = Math.max(floor, 0.8); tick(); });
+  timer = setInterval(tick, 120);
+})();
