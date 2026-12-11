@@ -4205,8 +4205,6 @@ const reducedMotionMq = typeof matchMedia === "function" ? matchMedia("(prefers-
 /** 「흔들림 줄이기」 설정이나 기기의 움직임 줄이기가 켜져 있나 (비·눈과 같은 조건 — 계절 입자·말풍선·기분 배지도 이걸 본다) */
 const motionReduced = () => typeof document !== "undefined"
   && (document.documentElement.classList.contains("tv2-reduce-fx") || Boolean(reducedMotionMq?.matches));
-/** 계절 입자 색 (프레임마다 새로 만들지 않게 밖에 둔다) */
-const SEASON_PARTICLE = Object.freeze({ spring: ["#F5A8C2", "#FAD4E2"], summer: ["#FFE680", "#FFF3B0"], autumn: ["#E69864", "#DF7E66"], winter: [PALETTE.white, "#DCE6F4"] });
 /** 매장 건물 바닥(장면 좌표) — 비·눈은 이 안쪽에 내리지 않는다 */
 const SHOP_ROOF = Object.freeze({ x0: -26, x1: 26, z0: -14, z1: 18.4 });
 const overShop = (x, z) => x > SHOP_ROOF.x0 && x < SHOP_ROOF.x1 && z > SHOP_ROOF.z0 && z < SHOP_ROOF.z1;
@@ -8245,16 +8243,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
     }
 
-    // 계절 파티클 (봄 꽃잎 · 여름 반딧불 · 가을 낙엽 · 겨울 눈 — 부드럽게 시야에 잡히는 크기)
-    // 흔들림 줄이기면 그리지 않는다 (비·눈과 같은 기준: 공중에 멈춘 입자 대신 입자 없는 풍경)
-    const sp = SEASON_PARTICLE[season];
-    for (let i = 0; i < 24 && !calm; i++) {
-      const fall = season === "summer" ? 0 : (t * (0.55 + (i % 4) * 0.18) + i * 1.7) % 4.6;
-      const x = -22 + ((i * 7.3 + Math.sin(t * 0.6 + i) * 1.8) % 44 + 44) % 44;
-      const z = SZ(BACK_WALL_Y) + 1 + ((i * 5.1) % 28);
-      const y = season === "summer" ? 1.2 + Math.sin(t * 1.3 + i) * 0.5 : 4.6 - fall;
-      b.add(season === "summer" ? "ball" : "disc", season === "summer" ? "glow" : "plush", sp[i % 2], x, y, z, 0.2, season === "summer" ? 0.2 : 0.04, 0.18, t + i, t * 0.8 + i);
-    }
+    // 매장 안 계절 파티클(꽃잎·반딧불·낙엽·눈)은 뺐다 (12-11 사용자 결정: 상시 움직임 금지, 계절감은 매장 바깥 풍경과 비·눈이 맡는다)
 
     // 상호작용 하이라이트 링 · 조리 대기 표시
     if (nearestInteractable && !decorate && !hideBadges) {

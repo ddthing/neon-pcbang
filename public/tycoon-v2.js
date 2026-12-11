@@ -7491,7 +7491,7 @@ function initTycoonV2() {
     }
     body.append(nightRow);
     if (state.licenses.night) {
-      body.append(infoNote("night", "심야 24–02시", `전기 ×${BALANCE.night.powerMult}, 알바 일급 +${Math.round(BALANCE.night.wageAllowance * 100)}%. 정액권은 오래 머무는 대신 시간당 요금 ×${BALANCE.night.passFeeMult}, 유입 ×${BALANCE.night.passSpawnMult}.`));
+      body.append(infoNote("night", "심야 24–02시", `알바 일급 +${Math.round(BALANCE.night.wageAllowance * 100)}%. 정액권은 오래 머무는 대신 시간당 요금 ×${BALANCE.night.passFeeMult}, 유입 ×${BALANCE.night.passSpawnMult}.`));
     }
   }
 

@@ -260,7 +260,7 @@ export function restoreBlackout(state, { how = "minigame", x, y } = {}) {
 // ── 달력 이벤트 (방학·대회 시즌·날씨) ───────────────────────
 // (state.day, state.seasonIndex) 만으로 정해지는 결정적 효과. 난수 상태를 쓰지 않는다.
 // 효과 키: spawnMult(손님 유입), stayMult(체류), drinkMult(음료 선호), noodleMult(면류 선호),
-// powerMult(전기세), bluescreenMult(고장), crowdMult(손님층별 유입 배율)
+// powerMult(전기세 — 달력·날씨 값은 운영비에 쓰지 않는다: 12-11 안내 문구에서도 뺌. 운영비에 드는 것은 폭염 이벤트뿐), bluescreenMult(고장), crowdMult(손님층별 유입 배율)
 const NEUTRAL_FX = () => ({
   spawnMult: 1, stayMult: 1, drinkMult: 1, noodleMult: 1, powerMult: 1, bluescreenMult: 1, crowdMult: {}, zoneFee: {},
 });
@@ -308,7 +308,7 @@ export const CALENDAR_EVENTS = {
   },
   sunny_day: { kind: "weather", title: "맑음", icon: "spring", desc: "평범하게 맑은 날.", fx: {} },
   hot_day: {
-    kind: "weather", title: "무더위", icon: "summer", desc: "시원한 음료가 잘 팔리고 에어컨 전기가 더 들어요.",
+    kind: "weather", title: "무더위", icon: "summer", desc: "시원한 음료가 잘 팔려요.",
     fx: { drinkMult: 1.3, powerMult: 1.1 },
   },
   rainy_day: {
@@ -316,7 +316,7 @@ export const CALENDAR_EVENTS = {
     fx: { spawnMult: 0.9, stayMult: 1.2, noodleMult: 1.5, drinkMult: 0.9 },
   },
   snowy_day: {
-    kind: "weather", title: "눈", icon: "winter", desc: "추워서 손님은 적어도 한번 오면 오래 있어요. 따뜻한 면이 잘 나가고 난방비가 더 들어요.",
+    kind: "weather", title: "눈", icon: "winter", desc: "추워서 손님은 적어도 한번 오면 오래 있어요. 따뜻한 면이 잘 나가요.",
     fx: { spawnMult: 0.85, stayMult: 1.25, noodleMult: 1.6, drinkMult: 0.85, powerMult: 1.15 },
   },
 };

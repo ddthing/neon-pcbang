@@ -16,12 +16,11 @@ const rule = (selector) => {
 test("흔들림 줄이기: 계절 입자·말풍선·기분 배지가 비·눈과 같은 조건을 본다", () => {
   assert.match(src, /const motionReduced = \(\) => typeof document !== "undefined"\n {2}&& \(document\.documentElement\.classList\.contains\("tv2-reduce-fx"\) \|\| Boolean\(reducedMotionMq\?\.matches\)\);/);
   assert.match(src, /const calm = motionReduced\(\);/);
-  assert.match(src, /for \(let i = 0; i < 24 && !calm; i\+\+\) \{/, "계절 입자는 흔들림 줄이기면 그리지 않는다");
+  assert.ok(!/SEASON_PARTICLE/.test(src), "매장 안 계절 입자는 뺐다 (12-11 사용자 결정: 상시 움직임 금지)");
   assert.match(src, /const bob = motionReduced\(\) \? 0 : Math\.sin\(now \/ 260\) \* 3;/, "말풍선 흔들림");
   assert.match(src, /dy: calm \? 0 : Math\.floor\(now \/ 420\) % 2/, "이야기 배지");
   assert.match(src, /dy: calm \? 0 : Math\.floor\(now \/ 320 \+ idx\) % 2/, "땀 배지");
   assert.match(src, /dy: calm \? 0 : Math\.sin\(now \/ 190\) \* 3/, "조리 배지");
-  assert.ok(!/const sp = \{ spring:/.test(src), "계절 입자 색 표를 프레임마다 새로 만들지 않는다");
 });
 
 test("배지 경고 링: 계속 깜빡이지 않고 한 번 퍼진 뒤 남는다, 흔들림 줄이기면 움직임 없음", () => {

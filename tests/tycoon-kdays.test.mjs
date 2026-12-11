@@ -62,17 +62,19 @@ test("save round trip and broken saves", () => {
 });
 
 // ── 설 연휴 (수치 사용자 확정 2026-12-07) ──
-test("seol: lunar date table gives 2027-02-05..08 (substitute holiday) and reopens each listed year", async () => {
+test("seol: lunar date table gives 2027-02-06..09 (substitute holiday, Korean date) and reopens each listed year", async () => {
   const { lunarHoliday, seolPhase, LUNAR_DATES } = await import("../public/tycoon-kdays.mjs");
-  assert.equal(kdayActive(at(2027, 2, 4, 23)), "");
-  for (const d of [5, 6, 7, 8]) assert.equal(kdayActive(at(2027, 2, d)), "seol");
-  assert.equal(kdayActive(at(2027, 2, 9, 0)), "");
-  assert.equal(seolPhase(at(2027, 2, 6)).main, true);
-  assert.equal(seolPhase(at(2027, 2, 5)).main, false);
-  assert.equal(seolPhase(at(2027, 2, 5)).until, "2월 8일까지");
-  const h28 = lunarHoliday("seol", 2028); // 1/25(화)~1/27(목): 일요일 없음 → 사흘
+  assert.equal(kdayActive(at(2027, 2, 5, 23)), "");
+  for (const d of [6, 7, 8, 9]) assert.equal(kdayActive(at(2027, 2, d)), "seol");
+  assert.equal(kdayActive(at(2027, 2, 10, 0)), "");
+  assert.equal(seolPhase(at(2027, 2, 7)).main, true); // 한국 설날은 2/7(일) — 중국 달력의 2/6 이 아니다
+  assert.equal(seolPhase(at(2027, 2, 6)).main, false);
+  assert.equal(seolPhase(at(2027, 2, 6)).until, "2월 9일까지");
+  const h28 = lunarHoliday("seol", 2028); // 1/26(수)~1/28(금): 일요일 없음 → 사흘
   assert.equal((h28.to - h28.from) / 86400000, 2);
-  assert.equal(kdayActive(at(2028, 1, 26)), "seol");
+  assert.equal(kdayActive(at(2028, 1, 28)), "seol");
+  assert.equal(seolPhase(at(2028, 1, 27)).main, true);
+  assert.equal(kdayActive(at(2028, 1, 25)), "");
   assert.equal(lunarHoliday("seol", 2026), null); // 표에 없는 해는 열리지 않는다
   assert.ok(LUNAR_DATES.chuseok[2027]); // 추석은 날짜만
 });
@@ -86,7 +88,7 @@ test("seol: inflow x1.15, main-day crowd x1.3, tteokguk reopens, hanbok gifted o
   assert.deepEqual([kdayEffects(s).spawnMult, Object.keys(kdayEffects(s).crowdMult).length], [1, 0]);
   const tteok = RECIPES.find((r) => r.id === "newyear_tteokguk");
   assert.equal(limitedActive(s, tteok), false);
-  syncKdays(s, at(2027, 2, 5));
+  syncKdays(s, at(2027, 2, 6));
   assert.equal(kdayEffects(s).spawnMult, SEOL.spawnMult);
   assert.equal(SEOL.spawnMult, 1.15);
   assert.equal(kdayEffects(s).crowdMult.student, undefined);
@@ -94,7 +96,7 @@ test("seol: inflow x1.15, main-day crowd x1.3, tteokguk reopens, hanbok gifted o
   assert.equal(limitedActive(s, patjuk), false);
   assert.ok(s.meta.unlocks.cosmetics.includes("cp_seol_hanbok"));
   assert.deepEqual(drainKdays(s).map((e) => e.kind), ["seol-gift"]);
-  syncKdays(s, at(2027, 2, 6));
+  syncKdays(s, at(2027, 2, 7));
   assert.deepEqual(kdayEffects(s).crowdMult, { student: 1.3, worker: 1.3 });
   assert.equal(drainKdays(s).length, 0);
   assert.equal(s.meta.unlocks.cosmetics.filter((x) => x === "cp_seol_hanbok").length, 1);
@@ -127,7 +129,7 @@ test("seol: sebae costs 100G per hired staff once per holiday, clears fatigue an
   assert.equal(giveSebae(s).reason, "closed"); // 연휴 중 1번
   const back = normalizeV3(JSON.parse(JSON.stringify(s)));
   assert.equal(back.kdays.seol.sebae, true);
-  syncKdays(back, at(2028, 1, 26)); // 다음 해 설에는 다시
+  syncKdays(back, at(2028, 1, 27)); // 다음 해 설에는 다시
   assert.equal(back.kdays.seol.sebae, false);
 });
 
@@ -150,17 +152,17 @@ test("seol: the first regular of the holiday leaves one deokdam (+30) and it nev
 test("daeboreum: one real day 14 days after seol; ogokbap 58G; cracking once gives +30 and -10% PC trouble that day only", async () => {
   const { BOREUM, boreumYear, boreumWard, crackDue } = await import("../public/tycoon-kdays.mjs");
   const { crackBureom } = await import("../public/tycoon-engine.mjs");
-  assert.equal(kdayActive(at(2027, 2, 19, 23)), "");
-  assert.equal(kdayActive(at(2027, 2, 20)), "daeboreum");
-  assert.equal(kdayActive(at(2027, 2, 21, 0)), "");
-  assert.deepEqual([boreumYear(at(2028, 2, 9)), boreumYear(at(2029, 2, 27)), boreumYear(at(2026, 3, 3))], [2028, 2029, 0]);
+  assert.equal(kdayActive(at(2027, 2, 20, 23)), "");
+  assert.equal(kdayActive(at(2027, 2, 21)), "daeboreum");
+  assert.equal(kdayActive(at(2027, 2, 22, 0)), "");
+  assert.deepEqual([boreumYear(at(2028, 2, 10)), boreumYear(at(2029, 2, 27)), boreumYear(at(2026, 3, 3))], [2028, 2029, 0]);
   const rice = RECIPES.find((r) => r.id === "boreum_ogokbap");
   assert.deepEqual([rice.basePrice, rice.unlockCost, BOREUM.price], [58, 0, 58]);
   const s = createCleanState();
-  syncKdays(s, at(2027, 2, 19));
+  syncKdays(s, at(2027, 2, 20));
   assert.equal(limitedActive(s, rice), false);
   assert.equal(crackBureom(s).ok, false);
-  syncKdays(s, at(2027, 2, 20));
+  syncKdays(s, at(2027, 2, 21));
   assert.equal(limitedActive(s, rice), true);
   assert.equal(kdayBluescreenMult(s), 1); // 안 깨도 손해 없음
   assert.equal(kdayBanner(s).text, "부럼 깨기 · 오곡밥 판매");
@@ -171,9 +173,9 @@ test("daeboreum: one real day 14 days after seol; ogokbap 58G; cracking once giv
   assert.equal(Math.round(kdayBluescreenMult(s) * 100), 90);
   const back = normalizeV3(JSON.parse(JSON.stringify(s)));
   assert.equal(back.kdays.boreum.cracked, true);
-  syncKdays(back, at(2027, 2, 21));
+  syncKdays(back, at(2027, 2, 22));
   assert.deepEqual([boreumWard(back), kdayBluescreenMult(back)], [0, 1]); // 다음 날엔 효과 없음
-  syncKdays(back, at(2028, 2, 9));
+  syncKdays(back, at(2028, 2, 10));
   assert.equal(crackDue(back), true); // 다음 해 다시
 });
 
