@@ -6,6 +6,7 @@
 // 목록.json 예시 (2026-xmas/assets.json 참고):
 // {
 //   "chars": [ { "name": "rud_bunny", "code": "30000000", "parts": ["cp_xmas_antler_band"], "dir": "down", "framing": "bust", "canvas": [600, 600] } ],
+//   (itemOnly: "outfit" | "hat" | "acc" | "parts" = 모델 없이 그 아이템만. 드레스룸 썸네일과 같은 모드)
 //   (canvas 생략 = 600×720, bust면 600×600. 캔버스가 작을수록 그림이 크게 잡힌다)
 //   "furniture": [ { "name": "xmas_tree", "itemId": "xmas_tree" } ],
 //   "icons": [ "gift", "heart", "food_xmas_cake" ]
@@ -26,7 +27,7 @@ const PORT = process.env.PORT || 8791;
       for (let y = 0; y < t.height; y++) for (let x2 = 0; x2 < t.width; x2++) if (d[(y * t.width + x2) * 4 + 3] > 8) { if (x2 < l) l = x2; if (x2 > r) r = x2; if (y < tp) tp = y; if (y > bt) bt = y; }
       if (r < l) return t.toDataURL(); const z = document.createElement('canvas'); z.width = r - l + 1; z.height = bt - tp + 1; z.getContext('2d').drawImage(t, -l, -tp); return z.toDataURL(); };
     for (const c of list.chars || []) { const cv = document.createElement('canvas'); cv.width = c.canvas?.[0] || 600; cv.height = c.canvas?.[1] || (c.framing === 'bust' ? 600 : 720);
-      R.createChibiPreview(cv).render(c.code, { role: 'boss', dir: c.dir || 'down', framing: c.framing, cosmeticParts: c.parts || [] }); o[c.name + '.png'] = trim(cv); }
+      R.createChibiPreview(cv).render(c.code, { role: 'boss', dir: c.dir || 'down', framing: c.framing, cosmeticParts: c.parts || [], itemOnly: c.itemOnly || null }); o[c.name + '.png'] = trim(cv); }
     for (const f of list.furniture || []) { const cv = document.createElement('canvas'); cv.width = 800; cv.height = 800;
       R.createFurniturePreview(cv).render({ itemId: f.itemId, withBoss: !!f.withBoss, bossCode: f.bossCode }); o[(f.name || f.itemId) + '.png'] = trim(cv); }
     for (const id of list.icons || []) o['svg_' + id + '.svg'] = I.iconSVG(id, 12);

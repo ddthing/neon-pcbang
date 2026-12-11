@@ -1,0 +1,397 @@
+{
+ "chars": [
+  {
+   "name": "io0",
+   "code": "00300000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io1",
+   "code": "00310000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io2",
+   "code": "00320000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io3",
+   "code": "00330000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io4",
+   "code": "00340000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io5",
+   "code": "00350000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io6",
+   "code": "00360000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io7",
+   "code": "00370000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io8",
+   "code": "00380000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io9",
+   "code": "00390000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io10",
+   "code": "003a0000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io11",
+   "code": "003b0000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io12",
+   "code": "003c0000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io13",
+   "code": "003d0000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io14",
+   "code": "003e0000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "io15",
+   "code": "003f0000",
+   "itemOnly": "outfit",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih1",
+   "code": "00001000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih2",
+   "code": "00002000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih3",
+   "code": "00003000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih4",
+   "code": "00004000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih5",
+   "code": "00005000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih6",
+   "code": "00006000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih7",
+   "code": "00007000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih8",
+   "code": "00008000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih9",
+   "code": "00009000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih10",
+   "code": "0000a000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih11",
+   "code": "0000b000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih12",
+   "code": "0000c000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih13",
+   "code": "0000d000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih14",
+   "code": "0000e000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ih15",
+   "code": "0000f000",
+   "itemOnly": "hat",
+   "canvas": [
+    600,
+    600
+   ]
+  },
+  {
+   "name": "ia1",
+   "code": "00000100",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "down"
+  },
+  {
+   "name": "ia2",
+   "code": "00000200",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "down"
+  },
+  {
+   "name": "ia3",
+   "code": "00000300",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "down"
+  },
+  {
+   "name": "ia4",
+   "code": "00000400",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "down"
+  },
+  {
+   "name": "ia5",
+   "code": "00000500",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "down"
+  },
+  {
+   "name": "ia6",
+   "code": "00000600",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "up"
+  },
+  {
+   "name": "ia7",
+   "code": "00000700",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "down"
+  },
+  {
+   "name": "ia8",
+   "code": "00000800",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "down"
+  },
+  {
+   "name": "ia9",
+   "code": "00000900",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "down"
+  },
+  {
+   "name": "ia10",
+   "code": "00000a00",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "up"
+  },
+  {
+   "name": "ia11",
+   "code": "00000b00",
+   "itemOnly": "acc",
+   "canvas": [
+    600,
+    600
+   ],
+   "dir": "down"
+  }
+ ],
+ "icons": [
+  "heart",
+  "check"
+ ]
+}
