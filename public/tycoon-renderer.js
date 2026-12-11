@@ -2692,6 +2692,8 @@ class Batch {
     this.furn = false; // 가구를 그리는 동안 true: std·plush 조각을 결 있는 가구 재질(furn·furnPlush)로 보낸다
     this.mute = false; // true 면 add() 를 버린다 (드레스룸 「아이템만」 썸네일: 몸은 빼고 아이템만)
     this.bounds = null; // { minX, minY, minZ, maxX, maxY, maxZ } 를 주면 그린 조각들의 대략 경계를 넓힌다 (아이템 구도 맞추기)
+    this.rec = null; // 조각 기억(앉은 캐릭터): 값이 있으면 add() 가 넣은 조각을 여기에도 적는다 (addSeatedCharacter)
+    this.gen = 0; // dispose() 마다 올린다 — 옛 묶음의 부품을 가리키는 기억을 버리게
   }
 
   part(geoName, matName) {
@@ -2791,6 +2793,37 @@ class Batch {
     p.picks[p.count] = pk;
     if (pk) p.hasPick = true;
     p.count += 1;
+    const rec = this.rec;
+    if (rec) {
+      const i = rec.n;
+      if (i >= rec.cap) growCharRecord(rec);
+      rec.parts[i] = p;
+      rec.picks[i] = pk;
+      rec.f[i] = this.fabric;
+      const c = col(hex), m = rec.m, e = _world.elements, o = i * 16;
+      rec.c[i * 3] = c.r; rec.c[i * 3 + 1] = c.g; rec.c[i * 3 + 2] = c.b;
+      for (let k = 0; k < 16; k++) m[o + k] = e[k];
+      rec.n = i + 1;
+    }
+  }
+
+  /** 기억해 둔 조각들을 변환 계산 없이 그대로 다시 넣는다 (같은 순서 · 같은 부품) */
+  replay(rec) {
+    const parts = rec.parts, picks = rec.picks, m = rec.m, c = rec.c, f = rec.f;
+    for (let i = 0, n = rec.n; i < n; i++) {
+      const p = parts[i];
+      if (p.count >= p.cap) this.ensure(p, p.count + 1);
+      const at = p.count, dst = p.mesh.instanceMatrix.array, o = at * 16, s = i * 16;
+      for (let k = 0; k < 16; k++) dst[o + k] = m[s + k];
+      const dc = p.mesh.instanceColor.array;
+      dc[at * 3] = c[i * 3]; dc[at * 3 + 1] = c[i * 3 + 1]; dc[at * 3 + 2] = c[i * 3 + 2];
+      if (p.fab) p.fab.array[at] = f[i];
+      if (p.det) p.det.array[at] = 0;
+      const pk = picks[i];
+      p.picks[at] = pk;
+      if (pk) p.hasPick = true;
+      p.count = at + 1;
+    }
   }
 
   end() {
@@ -2830,6 +2863,7 @@ class Batch {
     }
     this.parts.clear();
     this.partIndex.clear();
+    this.gen += 1;
   }
 }
 
@@ -5115,6 +5149,57 @@ function defaultArm(b, c) {
   return { hx: ex + side * 0.03, hy: ey - 0.04 + sitLift, hz: ez + 0.1 + (sitting ? 0.1 : 0) };
 }
 
+/** 눈 깜빡임(2.6~4.7초 간격, 0.14초 동안). 감은 눈 표정은 깜빡이지 않는다 */
+function charBlinking(t, lookSeed, look) {
+  const blinkPeriod = 2.6 + (lookSeed % 2.1);
+  const blinkPhase = ((t + lookSeed) % blinkPeriod + blinkPeriod) % blinkPeriod;
+  return blinkPhase < 0.14 && !CLOSED_EYE_EXPRESSIONS.has(look.expression);
+}
+
+/**
+ * 앉은 캐릭터 조각 기억 (2026-12-11 성능 점검 4-1). 앉은 손님은 자리·방향·옷이 그대로인데도 매 프레임 조각 60여 개의
+ * 변환 행렬을 다시 계산했다(후반 매장에서 렌더 JS 의 대부분). 한 번 그린 조각(행렬·색·옷감 칸·클릭 대상)을 적어 두고
+ * 같은 조건이면 그대로 다시 넣는다. 앉은 자세에서 시간에 따라 움직이는 것은 꼬리 살랑(±0.06rad)·귀 흔들림(±0.008)·
+ * 헤드셋 불빛 색뿐이라 SEATED_REFRESH 프레임에 한 번(캐릭터마다 엇갈리게)만 새로 계산한다 — 기본 줌에서 0.1px 미만.
+ * 눈 깜빡임·자리·방향·크기·줌 단계(LOD)가 바뀌면 그 프레임에 바로 다시 계산한다. 걷는 캐릭터는 늘 매 프레임.
+ * 기억은 렌더러가 가진 WeakMap(손님 객체 → 기억)에만 둔다 — state 에는 쓰지 않는다.
+ */
+export const SEATED_REFRESH = Object.freeze({ lo: 3, hi: 2 });
+const CHAR_REC_START = 96;
+let charRecSeq = 0;
+function newCharRecord() {
+  return {
+    b: null, gen: -1, n: 0, cap: CHAR_REC_START, phase: charRecSeq++, parts: [], picks: [],
+    m: new Float32Array(CHAR_REC_START * 16), c: new Float32Array(CHAR_REC_START * 3), f: new Float32Array(CHAR_REC_START),
+    look: null, x: 0, z: 0, yaw: 0, scale: 0, y: 0, hi: false, blink: false, pick: null,
+  };
+}
+function growCharRecord(rec) {
+  const cap = rec.cap * 2;
+  const m = new Float32Array(cap * 16), c = new Float32Array(cap * 3), f = new Float32Array(cap);
+  m.set(rec.m); c.set(rec.c); f.set(rec.f);
+  rec.m = m; rec.c = c; rec.f = f; rec.cap = cap;
+}
+const _seatOpts = { pick: null, scale: 1, blinkSeed: 0, y: 0 };
+function addSeatedCharacter(b, cache, owner, frame, look, x, z, yaw, t, scale, blinkSeed, y = 0, pick = null) {
+  let rec = cache.get(owner);
+  if (!rec) { rec = newCharRecord(); cache.set(owner, rec); }
+  const blink = charBlinking(t, blinkSeed, look);
+  const every = b.charHi ? SEATED_REFRESH.hi : SEATED_REFRESH.lo;
+  if (rec.b === b && rec.gen === b.gen && (frame + rec.phase) % every !== 0 && rec.look === look && rec.x === x && rec.z === z && rec.yaw === yaw
+    && rec.scale === scale && rec.y === y && rec.hi === b.charHi && rec.blink === blink && rec.pick === pick) {
+    b.replay(rec);
+    return;
+  }
+  rec.b = b; rec.gen = b.gen; rec.look = look; rec.x = x; rec.z = z; rec.yaw = yaw; rec.scale = scale; rec.y = y; rec.hi = b.charHi; rec.blink = blink; rec.pick = pick;
+  rec.n = 0;
+  _seatOpts.pick = pick; _seatOpts.scale = scale; _seatOpts.blinkSeed = blinkSeed; _seatOpts.y = y;
+  b.rec = rec;
+  addCharacter(b, look, x, z, yaw, "sit", t, _seatOpts);
+  b.rec = null;
+  if (rec.parts.length > rec.n) { rec.parts.length = rec.n; rec.picks.length = rec.n; } // 조각이 줄었으면 꼬리를 자른다 (사라진 대상을 붙잡지 않게)
+}
+
 /**
  * 1.5~2등신 봉제인형 캐릭터 한 명을 배치 b 에 추가. pose: walk | idle | sit, tool: broom | tray | null
  */
@@ -5303,9 +5388,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const headRoll = walking ? Math.sin(lagT * 11.0) * 0.055 : 0;
   const lookSeed = opts.blinkSeed ?? (hashStr(`${look.species}:${look.fur}`) % 97) * 0.13;
   const lookAround = (!walking && !sitting && Math.sin(t * 0.72 + lookSeed) > 0.76) ? Math.sin((t + lookSeed) * 3.1) * 0.2 : 0;
-  const blinkPeriod = 2.6 + (lookSeed % 2.1); // 2.6~4.7초 간격 자연스러운 깜빡임
-  const blinkPhase = ((t + lookSeed) % blinkPeriod + blinkPeriod) % blinkPeriod;
-  const blinking = blinkPhase < 0.14 && !CLOSED_EYE_EXPRESSIONS.has(look.expression); // 감은 눈 표정은 깜빡이지 않는다
+  const blinking = charBlinking(t, lookSeed, look); // 2.6~4.7초 간격 자연스러운 깜빡임 (감은 눈 표정은 깜빡이지 않는다)
   const headY = (sitting ? 1.04 : 1.06) + (sb.sy - 1) * 0.22;
 
   compose(_root, x, bounce + headLagY * scale, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw + lookAround, 0, headRoll);
@@ -6129,6 +6212,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
   const layerStats = { staticBuilds: 0, lastBuildMs: 0, frames: 0, lastFrameMs: 0, avgFrameMs: 0, drawCalls: 0, triangles: 0 };
   let staticKey = "";
   const staffLooks = {};
+  // 앉은 캐릭터 조각 기억: 손님 객체(1층) · 좌석 정의(3층) · 회식 방석 자리 → 기억 (state 에 쓰지 않는다)
+  const seatedRecs = new WeakMap();
   let bossPose = null;
   let disposed = false;
   let lastNow = null;
@@ -8094,8 +8179,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
           const L = SEAT_LAYOUT.get(c.seatId);
           // 제야의 종: 타종 순간 손님들이 자리에서 들썩이며 함께 새해를 맞는다
           // (모니터를 본 채 앉은 자세 그대로 자리에서 들썩인다 — 돌아서거나 의자 위에 서면 의자를 뚫는다)
-          if (cheering) addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71, y: Math.abs(Math.sin(t * 5.5 + idx * 1.3)) * 0.3 });
-          else addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71 });
+          // 앉은 손님은 조각 기억을 다시 넣는다 (들썩일 때는 높이가 매 프레임 달라 기억이 안 맞으니 늘 새로 계산)
+          addSeatedCharacter(b, seatedRecs, c, layerStats.frames, look, L.chair.x, L.chair.z, L.faceDesk, t + idx, 0.9, idx * 0.71, cheering ? Math.abs(Math.sin(t * 5.5 + idx * 1.3)) * 0.3 : 0, pick);
           if (c.sheep) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           else if (c.firstGuest) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${c.firstGuest}년 첫 손님 ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           const storyNow = storyPending(state) && storyDef(state.stories.active.id).townId === c.townId;
@@ -8143,7 +8228,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
           const sp = z.seats[i];
           const player = team && z.id === "esports_arena" && i < 5 ? team.players[i] : null;
           const look = player ? lookForPlayer(player.avatar, team.color, teamPattern(team)) : lookForAvatar(occ.avatar || "300545", "customer");
-          addCharacter(b, look, SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, { scale: 0.9, blinkSeed: (i + 1) * 0.37 + zi, y: sp.seatY });
+          addSeatedCharacter(b, seatedRecs, sp, layerStats.frames, look, SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, t + i * 0.6 + zi, 0.9, (i + 1) * 0.37 + zi, sp.seatY || 0);
         }
       }
       // 선수단 회식: 우리 팀 선수 5명이 상 둘레 방석에 앉는다
@@ -8151,7 +8236,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const e = state.esports, fx = SX(F3_FEAST[0]), fz = SZ(F3_FEAST[1]);
         for (let i = 0; i < FEAST_SEAT_OFFSETS.length; i++) {
           const off = FEAST_SEAT_OFFSETS[i], p = e.players[i];
-          addCharacter(b, lookForPlayer(p.avatar, e.color, teamPattern(e)), fx + off.x, fz + off.z, off.ry, "sit", t + i * 0.7, { scale: 0.9, blinkSeed: (i + 1) * 0.53, y: 0.06 });
+          addSeatedCharacter(b, seatedRecs, off, layerStats.frames, lookForPlayer(p.avatar, e.color, teamPattern(e)), fx + off.x, fz + off.z, off.ry, t + i * 0.7, 0.9, (i + 1) * 0.53, 0.06);
         }
       }
       f3Motion(b, state, now, t);

@@ -210,7 +210,7 @@ test("유저 배틀 성능: 상대 후보는 최근 저장 200곳만 읽는다 (
   for (const sql of BATTLE_SCHEMA) db.exec(sql);
   const code = readFileSync(new URL("../lib/cafe-esports-battle.mjs", import.meta.url), "utf8");
   const sql = code.match(/SELECT member_id, shop_name, day, state_json FROM \(([\s\S]*?)LIMIT \?`/)[0].replace(/`$/, "");
-  const plan = db.prepare("EXPLAIN QUERY PLAN " + sql).all(14, 0, 200, "x", 5, 60).map((r) => r.detail).join(" | ");
+  const plan = db.prepare("EXPLAIN QUERY PLAN " + sql).all(14, 0, 200, 5, 61).map((r) => r.detail).join(" | ");
   assert.match(plan, /cafe_tycoon_saves_updated/);
   assert.doesNotMatch(plan, /TEMP B-TREE/);
 });

@@ -8,7 +8,7 @@ import { SHOP_RENAME, SHOP_RENAME_ERROR_TEXT, shopRenameCost, shopRenameCostAt, 
 import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
-  createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
+  createCleanState, expForLevel, unlockZone, furniturePlacementIssue, furnitureCutsRoute, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, upgradeAllPlan, upgradeAllZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, newYearBell, makeNewYearWish, crackBureom, giveSebae, sebaeStaff, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
@@ -161,6 +161,7 @@ const FURNITURE_ISSUES = {
   "locked-zone": "구역 개방 후 배치할 수 있어요",
   furniture: "기존 가구와 겹침", occupied: "사람이 있는 자리",
   fixture: "매점·주방 설비와 겹침",
+  route: "손님이 지나갈 길이 막혀요",
 };
 
 const feedbackUi = { category: "suggestion", text: "", sending: false, error: "", done: false, backTab: "settings" };
@@ -682,6 +683,45 @@ function fillChibiThumb(thumb, code, opts) {
   if (!chibiThumbPumping) { chibiThumbPumping = true; requestAnimationFrame(pumpChibiThumbs); }
 }
 
+// 가구 썸네일도 드레스룸처럼 나눠 굽는다 (12-11 검수 5-6: 가게 시트를 처음 열 때 59장을 한 번에 구워 0.3~1초 멈췄다).
+// 한 번 구운 그림은 렌더러가 캐시하므로 바로 넣고, 처음이면 같은 크기의 빈 그림을 먼저 두었다가(칸 크기가 안 바뀌게) 프레임마다 조금씩 채운다.
+const furnThumbBaked = new Set();
+const furnThumbQueue = [];
+let furnThumbBurstEnd = 0;
+let furnThumbPumping = false;
+const furnThumbBlank = (w, h) => `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`;
+function bakeFurnThumb(job) {
+  const url = renderFurnitureDataUrl(job.itemId, { seasonIndex: job.seasonIndex, w: job.w, h: job.h });
+  furnThumbBaked.add(job.key);
+  if (url) job.img.src = url;
+}
+function pumpFurnThumbs() {
+  const end = performance.now() + CHIBI_THUMB_FRAME_MS;
+  while (furnThumbQueue.length && performance.now() < end) {
+    const job = furnThumbQueue.shift();
+    if (job.img.isConnected) bakeFurnThumb(job);
+  }
+  if (furnThumbQueue.length) requestAnimationFrame(pumpFurnThumbs);
+  else furnThumbPumping = false;
+}
+/** 가구 썸네일 <img>: 구운 적 있으면 바로, 없으면 빈 그림 → 다음 프레임들에 채움. 시트를 다시 그려 떨어진 칸은 건너뛴다 */
+function furnThumbImg(itemId, seasonIndex, w, h) {
+  const img = document.createElement("img");
+  img.alt = "";
+  if (typeof renderFurnitureDataUrl !== "function") return img;
+  const job = { img, itemId, seasonIndex, w, h, key: `${itemId}|${seasonIndex}|${w}x${h}` };
+  const now = performance.now();
+  if (!furnThumbBurstEnd) {
+    furnThumbBurstEnd = now + CHIBI_THUMB_SYNC_MS;
+    queueMicrotask(() => { furnThumbBurstEnd = 0; });
+  }
+  if (furnThumbBaked.has(job.key) || now < furnThumbBurstEnd) { bakeFurnThumb(job); return img; }
+  img.src = furnThumbBlank(w, h);
+  furnThumbQueue.push(job);
+  if (!furnThumbPumping) { furnThumbPumping = true; requestAnimationFrame(pumpFurnThumbs); }
+  return img;
+}
+
 /** 정면에서 잘 안 보여 뒷모습으로 미리보기하는 꾸미기 파츠 부위 */
 const PART_BACK_SLOTS = new Set(["back", "tail"]);
 /** 손에 드는 악세사리 번호 (마이크·텀블러): 자리 없이 몸통 확대로 찍는다 */
@@ -929,7 +969,13 @@ function initTycoonV2() {
         cloudRankings = data.rankings;
         takeSeason(data.season);
         takeCoop(data.coop);
-        if (activeTab === "stats" || activeTab === "board") renderSheet();
+        if (activeTab === "stats" || activeTab === "board") {
+          // 순위가 늦게 도착해 다시 그려도 보던 위치는 그대로 둔다
+          const sb = document.getElementById("tv2-sheet-body");
+          const top = sb?.scrollTop || 0;
+          renderSheet();
+          if (sb) sb.scrollTop = top;
+        }
       }
       return cloudRankings;
     }).finally(() => {
@@ -3252,6 +3298,7 @@ function initTycoonV2() {
   }
 
   let pendingPatchNotes = false;
+  let noticeLocked = false; // 기록 삭제처럼 끝날 때까지 닫으면 안 되는 안내 (ESC·바깥 누르기로 닫히지 않는다)
   function hideNotice() {
     noticeOpen = false;
     const wrap = document.getElementById("tv2-notice");
@@ -3586,6 +3633,9 @@ function initTycoonV2() {
     if (sheet) {
       sheet.hidden = true;
       sheet.classList.remove("is-dressroom");
+      // 닫힌 시트가 내용(가게 시트는 2,700 노드)을 계속 들고 있지 않게 비운다. 닫힘 애니메이션이 없고, 다시 열면 늘 새로 그리며 맨 위에서 시작한다
+      document.getElementById("tv2-sheet-body")?.replaceChildren();
+      document.getElementById("tv2-sheet-tools")?.replaceChildren();
     }
     if (reopenOnboardingAfterSheet) {
       reopenOnboardingAfterSheet = false;
@@ -3872,8 +3922,20 @@ function initTycoonV2() {
     if (!tile || !["place", "move"].includes(decoration?.action)) return null;
     const { itemId, uid, rot } = decoration;
     const def = FURNITURE_CATALOG.find((f) => f.id === itemId);
-    const issue = furniturePlacementIssue(state, itemId, tile.tx, tile.ty, { rot, ignoreUid: uid });
+    const issue = furniturePlacementIssue(state, itemId, tile.tx, tile.ty, { rot, ignoreUid: uid })
+      || (draftCutsRoute(itemId, tile.tx, tile.ty, rot, uid) ? "route" : null);
     return { ...tile, def, rot, issue, valid: !issue };
+  }
+  // 「놓기」를 누르기 전에 길 막힘을 미리 보여 준다 (엔진은 확정 때 거절한다 · 12-11 검수).
+  // 길 찾기는 무거워서 놓을 칸·방향이 바뀔 때만 한 번 돌리고 결과를 기억한다 (이 함수는 매 프레임 불린다)
+  let routeDraftCache = null;
+  function draftCutsRoute(itemId, tx, ty, rot, uid) {
+    const c = routeDraftCache;
+    if (c && c.state === state && c.itemId === itemId && c.tx === tx && c.ty === ty && c.rot === rot && c.uid === uid
+      && c.count === state.placedFurniture.length && c.zones === state.unlockedZones.length) return c.cut;
+    const cut = furnitureCutsRoute(state, itemId, tx, ty, { rot, ignoreUid: uid });
+    routeDraftCache = { state, itemId, tx, ty, rot, uid, count: state.placedFurniture.length, zones: state.unlockedZones.length, cut };
+    return cut;
   }
 
   /** 파티션을 놓을 수 있는 소음 길목 칸 중 지금 칸에서 가장 가까운 곳 → { dist, label } | null */
@@ -3899,6 +3961,7 @@ function initTycoonV2() {
   }
 
   function finishDecorationChange() {
+    routeDraftCache = null; // 가구가 바뀌었으니 길 막힘은 다시 계산
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); syncCloud("save");
   }
 
@@ -3999,14 +4062,9 @@ function initTycoonV2() {
       for (const def of FURNITURE_CATALOG) {
         if (!isFurnitureUnlocked(state, def)) continue;
         const entry = mkBtn("", def.id === itemId ? "is-mint" : "", () => selectFurniture(def.id));
-        const imgUrl = renderFurnitureDataUrl(def.id, { seasonIndex: state.seasonIndex || 0, w: 64, h: 48 });
-        if (imgUrl) {
-          const thumb = document.createElement("img");
-          thumb.className = "tv2-tray-thumb";
-          thumb.src = imgUrl;
-          thumb.alt = "";
-          entry.append(thumb);
-        }
+        const thumb = furnThumbImg(def.id, state.seasonIndex || 0, 64, 48);
+        thumb.className = "tv2-tray-thumb";
+        entry.append(thumb);
         const ownedN = state.placedFurniture.filter((f) => f.itemId === def.id).length;
         entry.append(mk("span", null, ownedN ? `${def.name} · ${ownedN}개` : def.name));
         entry.setAttribute("aria-pressed", String(def.id === itemId));
@@ -4489,9 +4547,9 @@ function initTycoonV2() {
       const fGrid = document.createElement("div");
       fGrid.className = "tv2-grid";
       const furnCards = [];
-      for (const item of FURNITURE_CATALOG) {
+      // 카드는 보이는 분류·검색 결과만 그때 만든다 (12-11 검수 5-6: 59장을 다 만들면 HTML 82만 자·2,700 노드)
+      const buildFurnCard = (item) => {
         const unlockedItem = isFurnitureUnlocked(state, item);
-        if (item.anniv && !unlockedItem) continue; // 기념 액자는 기념일에 받은 것만 보인다
         const card = document.createElement("div");
         card.className = "tv2-item-card" + (item.reward ? " tv2-achv-card" + (unlockedItem ? "" : " is-hidden") : "");
         // 긴 설명은 카드에 쓰지 않고 3D 미리보기 창·마우스 올림(title)으로 (사용자 12-08 「텍스트가 너무 많다」). 카드엔 효과 칩만
@@ -4506,14 +4564,7 @@ function initTycoonV2() {
         thumbBtn.type = "button";
         thumbBtn.className = "tv2-furn-thumb";
         thumbBtn.setAttribute("aria-label", `${item.name} 3D 크게 보기`);
-        const thumbUrl = renderFurnitureDataUrl(item.id, { seasonIndex: state.seasonIndex || 0, w: 160, h: 112 });
-        if (thumbUrl) {
-          const thumbImg = document.createElement("img");
-          thumbImg.src = thumbUrl;
-          thumbImg.alt = "";
-          thumbBtn.append(thumbImg);
-        }
-        thumbBtn.append(mk("span", "tv2-furn-thumb-tag", "3D 보기"));
+        thumbBtn.append(furnThumbImg(item.id, state.seasonIndex || 0, 160, 112), mk("span", "tv2-furn-thumb-tag", "3D 보기"));
         thumbBtn.addEventListener("click", () => openFurniturePreviewModal(item));
         card.prepend(thumbBtn);
         const btn = document.createElement("button");
@@ -4544,8 +4595,11 @@ function initTycoonV2() {
         btn.disabled ||= upstairs();
         btn.addEventListener("click", () => enterBuildMode(item.id));
         card.append(btn);
-        fGrid.append(card);
-        furnCards.push({ def: item, el: card });
+        return card;
+      };
+      for (const item of FURNITURE_CATALOG) {
+        if (item.anniv && !isFurnitureUnlocked(state, item)) continue; // 기념 액자는 기념일에 받은 것만 보인다
+        furnCards.push({ def: item, el: null });
       }
       const fHeadText = fHead.textContent;
       const fEmpty = mk("p", "tv2-search-empty", "");
@@ -4570,8 +4624,8 @@ function initTycoonV2() {
         const order = searchItems(furnCards, q, { nameOf: (x) => x.def.name, tagsOf: (x) => furnTags(x.def), isPinned: (x) => itemPins.furn.includes(x.def.id) });
         const inDecor = !q && shopCategory === "decor";
         const shown = new Set(q ? order : order.filter((x) => furnitureCategory(x.def) === shopCategory && (!inDecor || decorSub === "all" || decorKind(x.def) === decorSub)));
-        for (const x of order) fGrid.append(x.el);
-        for (const x of furnCards) { x.el.hidden = !shown.has(x); if (!shown.has(x)) fGrid.append(x.el); }
+        for (const x of order) if (shown.has(x)) fGrid.append(x.el ||= buildFurnCard(x.def));
+        for (const x of furnCards) { if (!x.el) continue; x.el.hidden = !shown.has(x); if (!shown.has(x)) fGrid.append(x.el); }
         decorChips.hidden = !inDecor;
         for (const c of decorChips.children) c.setAttribute("aria-pressed", String(c.dataset.sub === decorSub));
         // 등급 세트는 세트마다 제목 줄 (세트 이름 · 여는 등급 · 잠김)
@@ -5347,16 +5401,19 @@ function initTycoonV2() {
         renderSheet();
         const res = await submitFeedbackPost(checked.category, checked.content, memberId);
         feedbackUi.sending = false;
+        // 보내는 사이 다른 시트로 갔으면 그 시트를 다시 그리지 않는다 (결과는 알림으로, 건의함에 돌아오면 상태가 보인다)
+        const redraw = () => { if (activeTab === "feedback") renderSheet(); };
         if (!res.ok) {
           feedbackUi.error = res.error;
-          renderSheet();
+          if (activeTab !== "feedback") spawnToast("건의를 보내지 못했어요. 건의함에서 다시 보내 주세요", "warn");
+          redraw();
           return;
         }
         feedbackUi.text = "";
         feedbackUi.error = "";
         feedbackUi.done = true;
         spawnToast("건의를 보냈어요. 고마워요", "check");
-        renderSheet();
+        redraw();
       });
       submitBtn.disabled = feedbackUi.sending;
       wrap.append(submitBtn);
@@ -5416,6 +5473,9 @@ function initTycoonV2() {
         showNotice("저장 데이터를 모두 초기화할까요?", ["지금 매장과 업적·특성이 전부 지워지고, 되돌릴 수 없어요. 베타 초대제 기간에는 초대 인증도 같이 풀려요."], [
           { label: "취소" },
           { label: "모든 기록 삭제", cls: "is-mint", onClick: async () => {
+            // 서버 응답을 기다리는 동안(느리면 몇 초) 닫을 수 없는 안내를 띄워 둔다: 진행 중인 게 보이고, 그사이 게임을 만질 수 없다
+            noticeLocked = true;
+            showNotice("기록을 지우는 중이에요", ["잠시만 기다려 주세요. 끝나면 처음 화면으로 돌아가요."], []);
             localSaveFrozen = true;
             syncEpoch += 1;
             let ok = await syncCloud("reset");
@@ -5632,7 +5692,17 @@ function initTycoonV2() {
     if (TEST_SERVER_NO_SAVE) return [];
     const title = mk("h3", "tv2-section-title", "다른 기기에서 이어하기");
     const box = mk("div", "tv2-link");
-    const rerender = () => { if (activeTab === "settings") renderSheet(); };
+    // 다시 그려도 보던 위치와 코드 입력칸의 포커스를 지킨다 (코드를 치는 중에 「코드 받기」 응답·만료 타이머가 오면 포커스가 날아갔다)
+    const rerender = () => {
+      if (activeTab !== "settings") return;
+      const sb = document.getElementById("tv2-sheet-body");
+      const top = sb?.scrollTop || 0;
+      const typing = document.activeElement?.classList?.contains("tv2-link-input");
+      renderSheet();
+      if (sb) sb.scrollTop = top;
+      const again = typing ? sb?.querySelector(".tv2-link-input") : null;
+      if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(again.value.length, again.value.length); } catch { /* 일부 브라우저 */ } }
+    };
 
     // ① 이 가게를 다른 기기에서 열기
     // 남은 시간은 기기 시계가 아니라 「코드를 받은 뒤 흐른 시간」으로 센다 (시계가 틀린 기기에서도 코드가 보이게)
@@ -6791,8 +6861,10 @@ function initTycoonV2() {
     new_shop: "서버에 처음 저장한 지 3일이 지나면 유저 배틀에 나갈 수 있어요",
     cloud_newer: "다른 기기 저장이 더 최신이에요. 위 안내에서 가게를 먼저 골라 주세요",
   };
+  // 서버 응답을 기다리는 사이 다른 탭·시트로 갔으면 그 화면을 다시 그리지 않는다 (치던 글·스크롤이 날아가지 않게). 결과는 저장해 두고 e스포츠 탭에 돌아오면 보인다
+  const battleRefresh = () => { if (activeTab === "esports") after(true); else { flushEvents(); persistLocalSave(state); renderHud(); } };
   async function battleCall(payload) {
-    battleUi.busy = true; battleUi.err = ""; after(true);
+    battleUi.busy = true; battleUi.err = ""; battleRefresh();
     await syncCloud("save"); // 서버는 마지막 저장 기준으로 판정한다
     // 다른 기기 저장이 더 최신이면 이 기기 팀이 서버에 안 올라가 예전 팀으로 판정된다 → 가게를 고르기 전엔 도전하지 않는다
     if (cloudNewer) {
@@ -6808,12 +6880,12 @@ function initTycoonV2() {
   async function battleFind() {
     const r = await battleCall({ action: "battle-list" });
     if (r.ok) { battleUi.list = r.data; battleUi.result = null; }
-    after(true);
+    battleRefresh();
   }
   async function battleFight(ref) {
     const forState = state; // 기다리는 사이 다른 가게를 불러오면 상금을 그 가게에 주지 않는다 (12-07 검수)
     const r = await battleCall({ action: "battle-fight", ref });
-    if (r.ok && forState !== state) { battleUi.list = null; battleUi.result = null; after(true); return; }
+    if (r.ok && forState !== state) { battleUi.list = null; battleUi.result = null; battleRefresh(); return; }
     if (r.ok) {
       const d = r.data;
       const got = applyBattleReward(state, d.reward);
@@ -6828,7 +6900,7 @@ function initTycoonV2() {
       persistLocalSave(state);
     } else if (r.data.error === "limit" && battleUi.list) battleUi.list.left = 0;
     else if (r.data.error === "gone" || r.data.error === "again") battleUi.list = null; // 목록이 낡음 → 다시 찾기
-    after(true);
+    battleRefresh();
   }
   function battleSection(e) {
     const box = mk("div", "tv2-battle");
@@ -6903,6 +6975,14 @@ function initTycoonV2() {
   let esportsNamesOpen = false;
   let esportsNamesGroup = "mine"; // mine · 0 · 1 · 2 (리그 단계)
   let esportsResetArm = 0;
+  let esportsNamesDirty = false; // 이름을 바꿨지만 아직 시트를 다시 그리지 않음 (다음 이름 칸으로 바로 넘어간 경우)
+  function flushEsportsNames() {
+    if (!esportsNamesDirty) return;
+    const el = document.activeElement;
+    if (el?.tagName === "INPUT" && el.closest(".tv2-esp-names")) return; // 아직 이름을 고치는 중
+    esportsNamesDirty = false;
+    if (activeTab === "esports") after(true);
+  }
   function esportsNameInput(label, value, kind, id, sub = "") {
     const row = mk("label", `tv2-esp-rename${kind === "team" || kind === "league" ? " is-team" : ""}`);
     const lab = mk("span", null, label);
@@ -6913,13 +6993,29 @@ function initTycoonV2() {
     input.value = value;
     input.maxLength = NAME_MAX * 2; // 글자 수는 checkName이 셈 (조합 중 한글이 잘리지 않게 여유)
     input.setAttribute("aria-label", `${label} 이름`);
-    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") input.blur(); });
+    // 한글 조합 중 Enter(글자 확정)는 넘긴다: 여기서 blur 하면 마지막 글자가 빠지거나 두 번 들어간다
+    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229) input.blur(); });
     input.addEventListener("change", () => {
       if (input.value.trim() === value) return;
       const r = renameEsports(state, kind, id, input.value);
       if (!r.ok) { spawnToast(NAME_ERROR_TEXT[r.reason] || "바꿀 수 없어요", "warn"); input.value = value; return; }
-      after(true);
+      value = input.value.trim();
+      persistLocalSave(state);
+      // 바로 다시 그리면 지금 누르고 있는 다음 이름 칸·버튼이 사라져 한 번 더 눌러야 했다.
+      // → 그 탭(click)이 끝난 뒤에 그리고, 다른 이름 칸으로 넘어갔으면 그 칸을 벗어날 때까지 미룬다
+      esportsNamesDirty = true;
+      let ran = false;
+      const run = () => {
+        if (ran) return;
+        ran = true;
+        document.removeEventListener("click", onClick, true);
+        flushEsportsNames();
+      };
+      const onClick = () => setTimeout(run);
+      document.addEventListener("click", onClick, true);
+      setTimeout(run, 400); // 키보드(Enter)로 끝낸 경우
     });
+    input.addEventListener("blur", () => setTimeout(flushEsportsNames, 400));
     row.append(lab, input);
     return row;
   }
@@ -7498,11 +7594,22 @@ function initTycoonV2() {
   /** 돌발 이벤트 카드 (화면 상단) */
   let lastCardKey = "";
   /** 선택 카드에 포인터·포커스가 있는 동안은 선택 시한이 끝나지 않게 2초씩 미룬다 (누르려는 순간 사라짐 방지) */
+  // 터치 화면에서는 :hover 가 손을 뗀 뒤에도 다음 탭까지 남아 시한이 계속 멈춰 있었다 (12-11 검수 5-11)
+  // → 마우스는 올라와 있는 동안, 터치·펜은 카드를 누른 뒤 2초 동안만 붙잡는다
+  let eventCardMouseOver = false;
+  let eventCardTouchUntil = 0;
+  {
+    const box = document.getElementById("tv2-event");
+    box?.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") eventCardMouseOver = true; });
+    box?.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") eventCardMouseOver = false; });
+    box?.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") eventCardTouchUntil = performance.now() + 2000; });
+  }
   function holdEventDeadlineWhileInteracting() {
     const ev = state.event;
     if (!ev || ev.status !== "prompt" || ev.day !== state.day || !Number.isFinite(ev.deadline)) return;
     const box = document.getElementById("tv2-event");
-    if (!box || box.hidden || !(box.matches(":hover") || box.contains(document.activeElement))) return;
+    if (!box || box.hidden) { eventCardMouseOver = false; return; }
+    if (!(eventCardMouseOver || performance.now() < eventCardTouchUntil || box.contains(document.activeElement))) return;
     ev.deadline = Math.max(ev.deadline, state.minutes + BALANCE.gameMinPerSec * 2);
   }
   function renderEventCard() {
@@ -7581,7 +7688,8 @@ function initTycoonV2() {
       spawnToast(`새 간판을 달았어요: ${r.name}${r.cost > 0 ? ` (-${fmtG(r.cost)})` : ""}`, "store");
       persistLocalSave(state); renderHud(); renderSheet(); syncCloud("save");
     };
-    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
+    // 한글 조합 중 Enter(글자 확정)로는 바꾸지 않는다 (유료 변경이 조합 중인 이름으로 확정되지 않게)
+    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); submit(); } });
     const row = mk("div", "tv2-row");
     row.append(
       mkBtn("취소", "", () => { shopRenameOpen = false; shopRenameDraft = null; renderSheet(); }),
@@ -7705,7 +7813,10 @@ function initTycoonV2() {
         btn.addEventListener("click", () => { if (unlockPerk(state, p.id).ok) { persistLocalSave(state); renderHud(); renderAchvBadge(); renderSheet(); } });
       } else {
         btn.textContent = equipped ? "장착 해제" : "장착";
-        btn.disabled = !canSwapPerks(state) || (!equipped && state.perksEquipped.length >= perkSlots(state));
+        // 영업 시작 때 운영비를 깎아 준 특성은 그날 마감 전엔 뺄 수 없다 (엔진이 거절한다 → 누르기 전에 미리 보여 준다)
+        const appliedToday = equipped && state.dayPhase === "open" && Boolean(state.ledger?.openPaid && state.ledger.open?.costPerks?.includes(p.id));
+        btn.disabled = appliedToday || !canSwapPerks(state) || (!equipped && state.perksEquipped.length >= perkSlots(state));
+        if (appliedToday) { btn.textContent = "마감 뒤 해제"; btn.title = "오늘 운영비에 이미 적용된 특성이에요. 마감 뒤에 바꿀 수 있어요"; }
         btn.addEventListener("click", () => {
           const r = equipped ? unequipPerk(state, p.id) : equipPerk(state, p.id);
           if (r.ok) { persistLocalSave(state); renderHud(); renderSheet(); }
@@ -9092,6 +9203,7 @@ function initTycoonV2() {
     }
 
     closeSheet();
+    if (cookSession?.pourTimer) clearInterval(cookSession.pourTimer); // 앞 조리가 안 끝난 채 새로 열려도 붓기 타이머가 남지 않게
     const spec = getCookingSpecFor(state, ss.recipeId);
     const modeTagMap = { timing: ["fire", "불조절"], pour: ["ice", "붓기"], sequence: ["mix", "3콤보"] };
     document.getElementById("tv2-cook-icon").replaceChildren(iconEl(menuIcon({ id: ss.recipeId, cookIcon: spec.cookIcon }), 2));
@@ -9588,11 +9700,24 @@ function initTycoonV2() {
     return Boolean((cookSession && !cookSession.done) || noticeOpen || ledgerOpen || state.closure || (onbEl && !onbEl.hidden));
   };
 
-  window.addEventListener("blur", () => { pressedKeys.clear(); });
+  // 붓기를 누른 채 창·탭을 벗어나면 뗀 신호가 안 와서 돌아왔을 때 컵이 넘쳐 있었다 → 판정 없이 붓기만 멈춘다 (다시 누르면 이어서 붓는다)
+  const pausePour = () => {
+    const cs = cookSession;
+    if (!cs || cs.mode !== "pour" || cs.done || !cs.holding) return;
+    syncPourFill(cs);
+    if (cs.done) return;
+    cs.holding = false;
+    clearInterval(cs.pourTimer);
+    const btn = document.querySelector("#tv2-cook-stage .tv2-cook-action-btn");
+    if (btn) { btn.classList.remove("is-holding"); setIconLabel(btn, "ice", "꾹 눌러서 붓기 (Space)"); }
+  };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pausePour(); });
+  window.addEventListener("blur", () => { pressedKeys.clear(); pausePour(); });
   window.addEventListener("keydown", (e) => {
     // 오락기 게임 창이 열려 있으면 키 입력은 게임 몫 (Space·방향키가 사장님 이동·상호작용으로 새지 않게, ESC 는 창이 닫는다)
     if (arcadeGameOpen()) { pressedKeys.clear(); return; }
     if (tourEl) { pressedKeys.clear(); return; } // 화면 안내 중엔 게임 단축키를 쉰다
+    if (noticeLocked) return;
     if (e.key === "Escape") {
       if (ledgerOpen) { e.preventDefault(); if (!e.repeat) dismissLedger(); return; }
       if (cookSession && !cookSession.done) { e.preventDefault(); closeCookingMinigame(); return; }
@@ -9674,7 +9799,7 @@ function initTycoonV2() {
     if (e.target === e.currentTarget && cookSession && !cookSession.done) closeCookingMinigame();
   });
   document.getElementById("tv2-notice")?.addEventListener("click", (e) => {
-    if (e.target === e.currentTarget && noticeOpen && !state.closure) hideNotice();
+    if (e.target === e.currentTarget && noticeOpen && !state.closure && !noticeLocked) hideNotice();
   });
   const backdropEl = document.getElementById("tv2-backdrop");
   backdropEl?.addEventListener("pointerdown", (e) => { e.stopPropagation(); });
@@ -11132,11 +11257,15 @@ function initTycoonV2() {
   }
   function tick(now) {
     const slow = isAutoPaused() && !decoration && !(cookSession && !cookSession.done);
-    if (now - lastFrameAt < (slow ? 1000 / 30 : 1000 / 60) - 2) {
+    // 시간 기준 상한: 지난 프레임 「시각」이 아니라 목표 간격만큼만 앞으로 당겨, 90Hz·144Hz 화면에서도 평균 60fps(멈춤 중 30fps)가 나온다
+    // (예전엔 주사율의 약수로만 떨어져 90Hz → 45fps, 144Hz → 48fps였다 · 12-11 검수)
+    const frameGap = slow ? 1000 / 30 : 1000 / 60;
+    const sinceFrame = now - lastFrameAt;
+    if (sinceFrame < frameGap - 1) {
       rafId = requestAnimationFrame(tick);
       return;
     }
-    lastFrameAt = now;
+    lastFrameAt = sinceFrame > frameGap * 2 ? now : lastFrameAt + frameGap;
     const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
     const paused = isAutoPaused();
