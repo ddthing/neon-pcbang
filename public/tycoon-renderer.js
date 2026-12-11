@@ -194,6 +194,10 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
     uniform sampler2D uFabricMotif;
     varying float vFabric;
   #endif
+  #ifdef USE_GROUND_TILE
+    uniform sampler2D uGround;   // 보도블록·점자블록 무늬 (2×2 단위마다 반복, 월드 좌표 기준)
+    uniform vec3 uGroundAvg;     // 무늬 평균 색: 인스턴스 색(평소 색·비/눈 날 색)에 무늬 결만 곱한다
+  #endif
 
   void main() {
     vec3 N = normalize(vNormal);
@@ -209,6 +213,9 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
     float shade = mix(1.0 - uShadowStrength, 1.0, softLight * (0.72 + 0.28 * ao));
 
     vec3 baseCol = uUseInstColor > 0.5 ? (uBaseColor * vInstColor) : uBaseColor;
+    #ifdef USE_GROUND_TILE
+      if (N.y > 0.5) baseCol *= texture2D(uGround, vWorldPos.xz * 0.5).rgb / max(uGroundAvg, vec3(0.05));
+    #endif
     // 파스텔 음영: 검은색을 섞지 않고 채도를 살짝 유지하면서 명도만 낮춘다
     vec3 instShadow = pow(max(baseCol, vec3(0.0001)), vec3(1.26)) * uShadowTint;
     vec3 shadowCol = uUseInstColor > 0.5 ? instShadow : uShadowColor;
@@ -301,9 +308,10 @@ export function createNdsMatteMaterial({
   instanced = false,
   rimStrength = 0.07,
   fabricMap = null,
+  groundMap = null,
 } = {}) {
   return new THREE.ShaderMaterial({
-    defines: { ZL_MAX: ZONE_LIGHT_MAX, ...(fabricMap ? { USE_FABRIC: "" } : {}) },
+    defines: { ZL_MAX: ZONE_LIGHT_MAX, ...(fabricMap ? { USE_FABRIC: "" } : {}), ...(groundMap ? { USE_GROUND_TILE: "" } : {}) },
     uniforms: {
       uBaseColor:      { value: new THREE.Color(baseColor) },
       uShadowColor:    { value: new THREE.Color(shadowColor) },
@@ -321,6 +329,7 @@ export function createNdsMatteMaterial({
       uStoreBounds:    { value: [STREET.store.x0, STREET.store.z0, STREET.store.x1, STREET.store.z1] },
       ...NDS_SHARED_UNIFORMS,
       ...(fabricMap ? { uFabric: { value: fabricMap.cloth }, uFabricMotif: { value: fabricMap.motif } } : {}),
+      ...(groundMap ? { uGround: { value: groundMap }, uGroundAvg: { value: groundMap.userData.avg } } : {}),
     },
     vertexShader: NDS_VERTEX_SHADER,
     fragmentShader: NDS_FRAGMENT_SHADER,
@@ -756,6 +765,119 @@ function createPawStitchTexture() {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// ── 한국 보도블록 바닥 무늬 (제미나이 의뢰 outdoor-paver-round-3, 원본 docs/gemini/outdoor-paver-round-3-answer.js) ──
+// 인도(walk)·골목(alley)·횡단보도 앞 점자블록(tactile). 128px 한 장이 바닥 2×2 단위를 덮고, 셰이더가 월드 x·z 로 반복한다.
+const PAVER_LOOK = Object.freeze({
+  // 큰길 인도: 기존 #EFE6DC 평균 명도 유지 + 은은한 장밋빛 포인트 블록
+  walk: {
+    blocks: ["#F1E8DF", "#EFE6DC", "#ECE2D8", "#F3EBE2"],
+    accent: "#EAD8D3",
+    grout: "#DDD2C6",
+  },
+  // 동네 골목: 기존 #E6DBD0 평균 명도 유지 + 연한 살구 포인트 블록
+  alley: {
+    blocks: ["#E8DDD2", "#E6DBD0", "#E2D6CA", "#EBE1D6"],
+    accent: "#E5D0BD",
+    grout: "#D4C7BA",
+  },
+  // 점자블록: 차분한 파스텔 버터색 바탕 + 한 톤 진한 점·이음매
+  tactile: {
+    base: "#F0D98E",
+    dot: "#E2C46F",
+    grout: "#D6BC70",
+  },
+});
+
+// P-1 보도블록 타일 (4×8 반 칸 엇갈림 벽돌 쌓기, 상하좌우 이음새 없음)
+function drawPaverTile(ctx, S, look) {
+  const cols = 4;
+  const rows = 8;
+  const bw = S / cols;
+  const bh = S / rows;
+  const g = S / 64;
+  const halfG = g / 2;
+
+  ctx.fillStyle = look.grout;
+  ctx.fillRect(0, 0, S, S);
+
+  for (let row = 0; row < rows; row++) {
+    const shift = (row % 2) * (bw / 2);
+    const y = row * bh + halfG;
+    for (let col = 0; col < cols; col++) {
+      const x = col * bw + shift;
+      const isAccent = (row === 2 && col === 1) || (row === 6 && col === 3);
+      ctx.fillStyle = isAccent
+        ? look.accent
+        : look.blocks[(row * 3 + col * 5) % look.blocks.length];
+
+      ctx.fillRect(x + halfG, y, bw - g, bh - g);
+      // 홀수 줄 오른쪽 경계를 넘는 블록은 왼쪽 끝에도 같은 색으로 이어 그리기
+      if (x + bw > S) {
+        ctx.fillRect(x - S + halfG, y, bw - g, bh - g);
+      }
+    }
+  }
+}
+
+// P-2 노란 점형 점자블록 타일 (2×2 정사각 블록, 블록당 4×4 둥근 점)
+function drawTactileTile(ctx, S, look) {
+  const cells = 2;
+  const dots = 4;
+  const cell = S / cells;
+  const g = S / 64;
+  const halfG = g / 2;
+  const inner = cell - g;
+  const step = inner / dots;
+  const r = step * 0.27;
+
+  ctx.fillStyle = look.grout;
+  ctx.fillRect(0, 0, S, S);
+
+  for (let cy = 0; cy < cells; cy++) {
+    for (let cx = 0; cx < cells; cx++) {
+      const bx = cx * cell + halfG;
+      const by = cy * cell + halfG;
+
+      ctx.fillStyle = look.base;
+      ctx.fillRect(bx, by, inner, inner);
+
+      ctx.fillStyle = look.dot;
+      for (let dr = 0; dr < dots; dr++) {
+        for (let dc = 0; dc < dots; dc++) {
+          ctx.beginPath();
+          ctx.arc(bx + (dc + 0.5) * step, by + (dr + 0.5) * step, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+}
+
+/** 바닥 무늬 텍스처 (브라우저 밖이면 null → 무늬 없이 단색). userData.avg = 평균 색 (인스턴스 색에 결만 곱하려고) */
+function createGroundTileTexture(draw, look) {
+  if (typeof document === "undefined") return null;
+  const S = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  draw(ctx, S, look);
+  const px = ctx.getImageData(0, 0, S, S).data;
+  let r = 0, g = 0, bl = 0;
+  for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; bl += px[i + 2]; }
+  const n = (px.length / 4) * 255;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4; // 비스듬히 내려다봐도 줄눈이 뭉개지거나 지글거리지 않게
+  // 셰이더는 sRGB 텍스처를 선형으로 읽는다 → 평균도 선형으로
+  texture.userData.avg = new THREE.Color().setRGB(r / n, g / n, bl / n, THREE.SRGBColorSpace);
   texture.needsUpdate = true;
   return texture;
 }
@@ -1881,12 +2003,19 @@ function shared() {
     faceStarry: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64, style: "boss", expression: "starry" }),
     faceOcto: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 140, 168", blushAlpha: 0.6, style: "octo", topTint: "236, 138, 164" }),
     faceSurprised: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "surprised" }),
+    paverWalk: createGroundTileTexture(drawPaverTile, PAVER_LOOK.walk),
+    paverAlley: createGroundTileTexture(drawPaverTile, PAVER_LOOK.alley),
+    paverTactile: createGroundTileTexture(drawTactileTile, PAVER_LOOK.tactile),
   };
 
   const nds = (extra = {}) => createNdsMatteMaterial({ baseColor: "#FFFFFF", instanced: true, ...extra });
   const mat = {
     std: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045 }),
     plush: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08 }),
+    // 보도·골목·점자블록 바닥 (std 와 같은 명암 + 윗면에 보도블록 무늬). 무늬가 없으면(브라우저 밖) std 와 같다
+    paverWalk: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045, groundMap: tex.paverWalk }),
+    paverAlley: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045, groundMap: tex.paverAlley }),
+    paverTactile: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045, groundMap: tex.paverTactile }),
     // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다) · 손발 박음선 · 발바닥 젤리 패드
     body_p0: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body0 }),
     body_p1: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body1 }),
@@ -3382,7 +3511,118 @@ function buildPcBoxModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
     b.add("box", M, o.deck || PALETTE.butter, bx, by, bz, 0.82, 0.1, 0.62, 0.1 * i);
   }
 }
-/** 가로수. o.seed = 수관을 돌리는 값(나무마다 다르게), o.hi = 가까운 길가 나무(매끈한 bushHi + 나무 밑 흙 원판) */
+/**
+ * 매장 바깥 4계절 풍경 (제미나이 의뢰 outdoor-season-round-1, 원본 docs/gemini/outdoor-season-round-1-answer.js).
+ * 색표 SEASON_OUTDOOR = 잔디·생울타리, SEASON_MODELS = 바닥 흩뿌림(꽃잎·낙엽·눈 더미) · 공원 소품 1개.
+ * 가로수 계절 색은 지금 나무 모양(tycoon-furniture-models.mjs street_tree)에 제미나이 색을 입혀 그쪽에 둔다.
+ * 여름은 예전 모습 그대로. 정적 장면이라 계절이 바뀔 때(주 1회)만 다시 짓는다 — 움직임 없음.
+ */
+const SEASON_OUTDOOR = Object.freeze({
+  spring: { grass: "#DFEAD3", leafDeep: "#96C7A3", leaf: "#B9DFB8" },
+  summer: { grass: "#D5E6CF", leafDeep: "#85BE9E", leaf: "#A8D5B9" },
+  autumn: { grass: "#E5DEC7", leafDeep: "#CC966E", leaf: "#E4B584" },
+  winter: { grass: "#E4EBF0", leafDeep: "#8FA8A8", leaf: "#DCE5EB" },
+});
+
+const SEASON_MODELS = {
+  // C-3 바닥 흩뿌림 소품 (최대 4조각, 발자국 1.2×1.2, 높이 0.15 이하)
+  ground(b, cx, cz, season, i) {
+    if (season === "summer") return;
+    const v = i % 3;
+    const r = (i * 1.37) % 6.28;
+
+    if (season === "spring") {
+      // 떨어진 벚꽃잎 3~4장
+      b.add("earCat", "plush", "#F7CAD6", cx - 0.22, 0.02, cz - 0.14, 0.22, 0.24, 0.03, r, Math.PI / 2, 0);
+      b.add("earCat", "plush", "#EFA9BE", cx + 0.24, 0.02, cz + 0.1, 0.2, 0.22, 0.03, r + 1.8, Math.PI / 2, 0);
+      b.add("disc", "plush", "#FBE2E9", cx + 0.02, 0.015, cz + 0.28, 0.22, 0.02, 0.18, r + 0.9);
+      if (v !== 2) {
+        b.add("earCat", "plush", "#F7CAD6", cx - 0.06, 0.02, cz - 0.34, 0.18, 0.2, 0.03, r + 3.4, Math.PI / 2, 0);
+      }
+      return;
+    }
+
+    if (season === "autumn") {
+      // 떨어진 파스텔 낙엽 3~4장
+      b.add("earCat", "plush", "#E9906F", cx - 0.2, 0.02, cz + 0.12, 0.26, 0.28, 0.03, r, Math.PI / 2, 0);
+      b.add("earCat", "plush", "#EBC36A", cx + 0.24, 0.02, cz - 0.16, 0.24, 0.26, 0.03, r + 2.1, Math.PI / 2, 0);
+      b.add("earCat", "plush", "#F2B27A", cx + 0.04, 0.02, cz + 0.28, 0.22, 0.24, 0.03, r + 4.0, Math.PI / 2, 0);
+      if (v === 0) {
+        b.add("earCat", "plush", "#DFAC62", cx - 0.26, 0.02, cz - 0.24, 0.2, 0.22, 0.03, r + 1.1, Math.PI / 2, 0);
+      }
+      return;
+    }
+
+    // 겨울: 납작한 눈 더미 (높이 0.14 이하)
+    b.add("disc", "plush", "#E9EEF2", cx, 0.015, cz, 0.92, 0.03, 0.82, r);
+    b.add("dome", "plush", "#F6F7F4", cx - 0.12, 0.02, cz + 0.06, 0.62, 0.22, 0.56, r);
+    if (v !== 1) {
+      b.add("dome", "plush", "#F6F7F4", cx + 0.22, 0.02, cz - 0.14, 0.42, 0.16, 0.38, r + 1.2);
+    }
+  },
+
+  // C-4 공원 계절 상징 소품 (최대 12조각, 발자국 2.5×2.5, 키 2.5 이하)
+  landmark(b, cx, cz, season) {
+    if (season === "spring") {
+      // 벚꽃 피크닉 돗자리 + 바구니 + 꽃 화분 (10조각)
+      b.add("box", "std", "#F7CAD6", cx, 0.02, cz, 2.0, 0.04, 1.7, 0.15);
+      b.add("box", "std", "#FFF8F0", cx, 0.042, cz, 1.56, 0.02, 1.26, 0.15);
+      b.add("ball", "plush", "#DFB88C", cx - 0.42, 0.24, cz - 0.24, 0.62, 0.42, 0.48, 0.3);
+      b.add("dome", "plush", "#C89F7B", cx - 0.42, 0.38, cz - 0.24, 0.58, 0.24, 0.44, 0.3);
+      b.add("pill", "plush", "#B5855A", cx - 0.42, 0.54, cz - 0.24, 0.12, 0.42, 0.12, 0.3, 0, Math.PI / 2);
+      b.add("cyl", "plush", "#E6A48C", cx + 0.52, 0.2, cz + 0.18, 0.42, 0.36, 0.42);
+      b.add("bush", "plush", "#A8D5B9", cx + 0.52, 0.48, cz + 0.18, 0.58, 0.4, 0.58, 0.5);
+      b.add("ball", "plush", "#F7CAD6", cx + 0.42, 0.7, cz + 0.26, 0.2, 0.2, 0.2);
+      b.add("ball", "plush", "#F7D478", cx + 0.64, 0.72, cz + 0.2, 0.2, 0.2, 0.2);
+      b.add("ball", "plush", "#EFA9BE", cx + 0.52, 0.74, cz + 0.04, 0.2, 0.2, 0.2);
+      return;
+    }
+
+    if (season === "summer") {
+      // 파스텔 파라솔 + 돗자리 + 수박 & 수박 조각 (9조각)
+      b.add("disc", "plush", "#D4BEA6", cx, 0.04, cz, 0.72, 0.08, 0.72);
+      b.add("cyl", "plush", "#C89F7B", cx, 1.05, cz, 0.12, 2.0, 0.12);
+      b.add("cone", "plush", "#9BD5F2", cx, 2.0, cz, 2.2, 0.68, 2.2);
+      b.add("dome", "plush", "#FFF8F0", cx, 2.02, cz, 1.15, 0.48, 1.15);
+      b.add("ball", "plush", "#FFF8F0", cx, 2.36, cz, 0.18, 0.18, 0.18);
+      b.add("disc", "std", "#F7EFE5", cx + 0.35, 0.02, cz + 0.38, 1.1, 0.03, 1.1);
+      b.add("ball", "plush", "#7CB79C", cx + 0.38, 0.24, cz + 0.36, 0.46, 0.42, 0.46);
+      b.add("pill", "plush", "#5B7D6A", cx + 0.38, 0.47, cz + 0.36, 0.08, 0.14, 0.08, 0, 0, 0.25);
+      b.add("dome", "plush", "#ED8E96", cx + 0.68, 0.14, cz + 0.56, 0.32, 0.26, 0.12, 0.5, 0, 0.2);
+      return;
+    }
+
+    if (season === "autumn") {
+      // 풍성한 단풍 낙엽 더미 + 기댄 나무 갈퀴 (10조각)
+      b.add("bush", "plush", "#E9906F", cx - 0.1, 0.42, cz, 1.8, 0.92, 1.7, 0.4);
+      b.add("bush", "plush", "#EBC36A", cx + 0.38, 0.32, cz + 0.24, 1.25, 0.72, 1.15, 1.9);
+      b.add("bush", "plush", "#F2B27A", cx - 0.28, 0.62, cz - 0.18, 1.05, 0.62, 1.0, 3.1);
+      b.add("earCat", "plush", "#E9906F", cx - 0.85, 0.03, cz + 0.46, 0.28, 0.3, 0.04, 0.6, Math.PI / 2, 0);
+      b.add("earCat", "plush", "#EBC36A", cx + 0.75, 0.03, cz + 0.62, 0.26, 0.28, 0.04, 2.2, Math.PI / 2, 0);
+      b.add("cyl", "plush", "#C89F7B", cx + 0.52, 0.85, cz - 0.22, 0.09, 1.75, 0.09, 0.3, 0, -0.35);
+      b.add("box", "plush", "#A67C5B", cx + 0.82, 0.14, cz - 0.22, 0.62, 0.1, 0.12, 0.3, 0, -0.35);
+      for (const s of [-1, 0, 1]) {
+        b.add("pill", "plush", "#A67C5B", cx + 0.82 + s * 0.2, 0.08, cz - 0.22 - s * 0.06, 0.08, 0.18, 0.08, 0.3, 0, -0.35);
+      }
+      return;
+    }
+
+    // 겨울: 목도리·비니 쓴 봉제 눈사람 (12조각, 눈·단추 자두색, 코 살구색)
+    b.add("disc", "plush", "#E9EEF2", cx, 0.03, cz, 1.7, 0.06, 1.7);
+    b.add("ball", "plush", "#F6F7F4", cx, 0.54, cz, 1.18, 1.06, 1.18);
+    b.add("ball", "plush", "#F6F7F4", cx, 1.32, cz, 0.84, 0.78, 0.84);
+    b.add("cyl", "plush", "#ED8E96", cx, 0.98, cz, 0.72, 0.18, 0.72);
+    b.add("pill", "plush", "#ED8E96", cx + 0.28, 0.78, cz + 0.34, 0.2, 0.42, 0.14, 0.2, -0.25, -0.22);
+    b.add("cone", "plush", "#F2A874", cx, 1.32, cz + 0.48, 0.16, 0.34, 0.16, 0, Math.PI / 2, 0);
+    b.add("ball", "plush", "#5B4E6B", cx - 0.16, 1.42, cz + 0.38, 0.11, 0.11, 0.11);
+    b.add("ball", "plush", "#5B4E6B", cx + 0.16, 1.42, cz + 0.38, 0.11, 0.11, 0.11);
+    b.add("ball", "plush", "#5B4E6B", cx, 0.68, cz + 0.56, 0.12, 0.12, 0.12);
+    b.add("ball", "plush", "#5B4E6B", cx, 0.46, cz + 0.58, 0.12, 0.12, 0.12);
+    b.add("dome", "plush", "#9BD5F2", cx, 1.62, cz, 0.72, 0.52, 0.72);
+    b.add("ball", "plush", "#F6F7F4", cx, 1.94, cz, 0.22, 0.22, 0.22);
+  },
+};
+/** 가로수 (게임에선 tycoon-furniture-models.mjs 의 street_tree 가 덮어쓴다 — 계절 색도 그쪽). o.seed = 수관을 돌리는 값, o.hi = 가까운 길가 나무 */
 function streetTreeModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
   const bush = o.hi ? "bushHi" : "bush", seed = o.seed || 0;
   softShadow(b, cx, cz, 2.2, 2.2, 0.015);
@@ -3465,6 +3705,279 @@ const FIXTURE_MODELS = {
 };
 const fixtureFn = (id) => FURNITURE_MODEL_OVERRIDES.get(id) || FURNITURE_MODELS[id] || FIXTURE_MODELS[id].fn;
 /** 매장 고정 설비를 (x, z) 에 그린다. ry = 방향(기본 0), w·d = 크기(기본은 표 값), y0 = 바닥 높이(길가 = 보도) */
+/**
+ * 매장 바깥 날씨 (제미나이 의뢰 outdoor-weather-round-2, 원본 docs/gemini/outdoor-weather-round-2-answer.js).
+ * 비·눈 오는 날만: 보도·차도·잔디 색 + 바닥 물웅덩이/눈 둔덕(정적, 그날 고정) + 바깥에만 내리는 비·눈(동적).
+ * 내리는 효과는 차분한 UI 원칙 ①의 예외(12-11 사용자 결정): 성기고 느리게, 1층 바깥만,
+ * 「흔들림 줄이기」·prefers-reduced-motion 이면 내림 없이 멈춘 풍경만.
+ */
+const WEATHER_OUTDOOR = Object.freeze({
+  // 비: 한 톤 차갑고 촉촉한 연회청·라벤더 톤 (보도·차도 명도 차 유지)
+  rainy_day: { walk: "#DFDCE3", road: "#A7A2B8", grass: "#C4D5CE" },
+  // 눈: 눈 덮여 한 톤 밝은 크림 화이트 톤 (차도는 살짝 눌러 길 구분 유지)
+  snowy_day: { walk: "#F2F3F0", road: "#C9C9D6", grass: "#EEF1F3" },
+});
+
+const WEATHER_MODELS = {
+  // A-2 비 오는 날 바닥: 납작한 물웅덩이 (최대 3조각, 발자국 1.6×1.6, 높이 0.04 이하)
+  rainSpot(b, cx, cz, i) {
+    const v = i % 3;
+    const r = (i * 1.61) % 6.28;
+    const w = v === 0 ? 1.18 : v === 1 ? 0.96 : 1.08;
+    const d = v === 0 ? 0.9 : v === 1 ? 0.84 : 0.78;
+    b.add("disc", "std", "#B9C6D8", cx, 0.012, cz, w, 0.02, d, r);
+    b.add("disc", "std", "#C9D3E0", cx + (v - 1) * 0.24, 0.015, cz + 0.16, w * 0.58, 0.02, d * 0.56, r + 1.2);
+    if (v !== 2) {
+      b.add("disc", "std", "#D6DEE8", cx - 0.14, 0.024, cz - 0.08, w * 0.34, 0.012, d * 0.26, r + 0.4);
+    }
+  },
+
+  // A-3 눈 오는 날 바닥: 길가에 치워 쌓은 둥근 눈 둔덕 (최대 4조각, 발자국 1.6×1.6, 높이 0.35 이하)
+  snowSpot(b, cx, cz, i) {
+    const v = i % 3;
+    const r = (i * 1.37) % 6.28;
+    b.add("disc", "plush", "#E9EEF2", cx, 0.02, cz, 1.38, 0.04, 1.24, r);
+    b.add("dome", "plush", "#F6F7F4", cx - 0.08, 0.03, cz + 0.04, 1.04, 0.54, 0.92, r);
+    b.add("dome", "plush", "#F6F7F4", cx + 0.32, 0.03, cz - 0.16, 0.68, 0.4, 0.64, r + 1.1);
+    if (v !== 1) {
+      b.add("bush", "plush", "#E9EEF2", cx - 0.32, 0.14, cz + 0.18, 0.48, 0.3, 0.44, r + 2.3);
+    }
+  },
+
+  // B-1 빗방울 한 알 (1조각, 가벼운 box, 회전·계산 없음)
+  rainDrop(b, x, y, z) {
+    // 게임 화면 확인 뒤 조정(클로드): 반투명 재질에 밝은 회청은 밝은 바닥 위에서 안 보여 한 톤 진하게·조금 굵게
+    b.add("box", "ghost", "#8E9BB8", x, y, z, 0.05, 0.5, 0.05);
+  },
+
+  // B-2 눈송이 한 알 (1조각, 가벼운 ballTiny)
+  snowFlake(b, x, y, z) {
+    // 게임 화면 확인 뒤 조정(클로드): 반투명 흰색은 눈 덮인 바닥에서 사라져 매트 재질로(그늘이 져서 보인다)
+    b.add("ballTiny", "plush", "#F6F7F4", x, y, z, 0.17, 0.17, 0.17);
+  },
+};
+
+// B-3 내리는 비·눈 권장 수치 (성기고 차분한 쪽)
+const WEATHER_FALL = Object.freeze({
+  rain: { count: 48, speed: 6.8, drift: 0.35, top: 10 },
+  snow: { count: 38, speed: 1.0, drift: 0.22, top: 10 },
+});
+let weatherKey = "", weatherIdCache = "";
+/** 오늘 날씨 id (rainy_day · snowy_day · hot_day · sunny_day). 같은 날엔 다시 계산하지 않는다 */
+function weatherOf(state) {
+  const key = `${state.day}|${state.seasonIndex}`;
+  if (key !== weatherKey) { weatherKey = key; weatherIdCache = calendarEventsForDay(state).weather || ""; }
+  return weatherIdCache;
+}
+const reducedMotionMq = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+/** 매장 건물 바닥(장면 좌표) — 비·눈은 이 안쪽에 내리지 않는다 */
+const SHOP_ROOF = Object.freeze({ x0: -26, x1: 26, z0: -14, z1: 18.4 });
+const overShop = (x, z) => x > SHOP_ROOF.x0 && x < SHOP_ROOF.x1 && z > SHOP_ROOF.z0 && z < SHOP_ROOF.z1;
+/** 바깥에 내리는 비·눈. 카메라 중심 둘레 창(2W×2W)에 고정 개수, 위치는 번호 해시로 정해져 새 객체 없이 되풀이 */
+function weatherFall(b, weather, t, cx, cz) {
+  const rain = weather === "rainy_day";
+  const F = rain ? WEATHER_FALL.rain : WEATHER_FALL.snow;
+  const W = 24, span = W * 2; // 기본 줌 화면을 덮는 정도 (넓히면 같은 개수가 더 성기게 보인다)
+  for (let i = 0; i < F.count; i++) {
+    const h1 = Math.sin(i * 12.9898) * 43758.5453, h2 = Math.sin(i * 78.233) * 12345.6789, h3 = Math.sin(i * 39.425) * 24634.6345;
+    const fx = h1 - Math.floor(h1), fz = h2 - Math.floor(h2), fp = h3 - Math.floor(h3);
+    const fall = t * F.speed * (0.85 + fp * 0.3) + fp * F.top;
+    const y = F.top - (fall % F.top);
+    const sway = rain ? t * F.drift : t * F.drift + Math.sin(t * 0.8 + i) * 0.35;
+    let x = cx - W + (((fx * span + sway) % span) + span) % span;
+    let z = cz - W + (((fz * span) % span) + span) % span;
+    if (overShop(x, z)) continue;
+    // 아이소 화면에선 높이 떠 있는 알이 뒤쪽 바닥과 겹쳐 보인다 → 화면상 매장 위에 보이는 알도 뺀다 (카메라 고도 0.74rad, 방위 45°)
+    const back = y * 0.77;
+    if (overShop(x - back, z - back)) continue;
+    if (rain) WEATHER_MODELS.rainDrop(b, x, y, z);
+    else WEATHER_MODELS.snowFlake(b, x, y, z);
+  }
+}
+/**
+ * 건물 옆 애매한 잔디 틈 포장 (12-11 사용자 「건물 옆에 애매하게 남은 공간」).
+ * 이웃 건물 대지와 보도·골목 사이에 좁게 남은 띠를 골목 보도블록으로 채워 「건물 옆 통로」처럼 보이게 한다.
+ * 건물과 건물 사이 마당(나무가 있는 곳)은 그대로 잔디. 장면 좌표, 끝은 맞닿는 보도·골목·경쟁점 대지 가장자리에 맞춘다.
+ */
+const LOT_SIDE_PAVES = Object.freeze([
+  { x0: 23.5, x1: 25.55, z0: -26.5, z1: -18.5 }, // 뽀송 세탁소 오른쪽 → 옆 보도
+  { x0: -30.5, x1: -29.5, z0: -16.5, z1: -4 },   // 크림 카페 앞 → 왼쪽 골목
+  { x0: -38.5, x1: -29.5, z0: 14, z1: 17.8 },    // 별빛 학원 앞 → 앞 보도 (옆 띠와 만나는 모퉁이까지)
+  { x0: -30.5, x1: -29.5, z0: -1, z1: 14 },      // 별빛 학원 옆 → 왼쪽 골목
+  { x0: 25, x1: 25.55, z0: -43, z1: -33 },       // 안길 건너 옥탑 다세대 오른쪽 → 옆 보도
+  { x0: -43, x1: -32, z0: -34, z1: -33 },        // 한옥 앞 → 안길
+  { x0: -58, x1: -47, z0: -34, z1: -33 },        // 책방 앞 → 안길
+  { x0: -56, x1: -46, z0: 14, z1: 17.8 },        // 왼쪽 빌라 앞 → 앞 보도
+  { x0: -57, x1: -46, z0: -26.5, z1: -24 },      // 왼쪽 벽돌집 뒤 → 안길
+  { x0: -25, x1: -16.5, z0: 32.9, z1: 34.5 },    // 길 건너 주택1 앞 → 건너 보도
+  { x0: -16.5, x1: -13.5, z0: 34.5, z1: 41 },    // 길 건너 주택1 옆 → 경쟁점 대지
+  { x0: -38, x1: -28.5, z0: 32.9, z1: 34.5 },    // 길 건너 주택2 앞 → 건너 보도
+  { x0: -17.5, x1: -13.5, z0: 44.5, z1: 51 },    // 뒤 주택3 옆 → 경쟁점 대지
+  { x0: 43.5, x1: 55.5, z0: 32.9, z1: 35 },      // 교회 앞 → 모퉁이 보도
+  { x0: 41.6, x1: 43.5, z0: 35, z1: 47 },        // 교회 옆 → 모퉁이 옆 보도
+  { x0: 22.5, x1: 25.55, z0: 44.5, z1: 52 },     // 뒤 다세대 오른쪽 → 건너 옆 보도
+  { x0: 4.7, x1: 8.5, z0: 44.5, z1: 52 },        // 뒤 다세대 왼쪽 → 경쟁점 대지
+]);
+/** 횡단보도 앞 점자블록 (장면 좌표). 앞 차도 횡단보도 x 26.4~30.8 · 옆 차도 횡단보도 z 18.2~22.6, 연석 안쪽 깊이 1칸 */
+const TACTILE_PADS = Object.freeze([
+  { x0: 26.4, x1: 30.0, z0: 21.9, z1: 22.9 },  // 앞 보도 → 앞 차도 (모퉁이 패드와 안 겹치게 30.0까지)
+  { x0: 26.4, x1: 30.8, z0: 30.3, z1: 31.3 },  // 길 건너 보도 → 앞 차도
+  { x0: 30.1, x1: 31.1, z0: 18.2, z1: 22.6 },  // 앞 보도 모퉁이 → 옆 차도
+  { x0: 38.5, x1: 39.5, z0: 18.2, z1: 22.6 },  // 공원 쪽 보도 → 옆 차도
+]);
+/**
+ * 골목 생활 소품 4종 (제미나이 의뢰 outdoor-alley-props-round-4, 원본 docs/gemini/outdoor-alley-props-round-4-answer.js).
+ * 건물 옆 틈 중 넓은 곳 4군데에만 1~2개씩 (많으면 산만하다). 정면 = +z, ry 로 돌린다. 정적 장면.
+ */
+const ALLEY_MODELS = Object.freeze({
+  // A-1 벽돌 화단 (최대 12조각, 2.34×0.88, 키 0.82, 4계절 분기)
+  flower_bed(b, cx, cz, season, o) {
+    const seed = (o && o.seed) || 0;
+    // 벽돌 화단 틀 + 윗테두리 + 흙 (3조각)
+    b.add("box", "std", "#D99E86", cx, 0.16, cz, 2.26, 0.32, 0.82);
+    b.add("box", "std", "#E8C9B8", cx, 0.33, cz, 2.34, 0.06, 0.88);
+    b.add("box", "plush", "#A88974", cx, 0.35, cz, 2.06, 0.06, 0.64);
+
+    if (season === "spring") {
+      // 봄: 연두 풀 + 연분홍·노랑 꽃 (9조각)
+      b.add("bush", "plush", "#A8D5B9", cx - 0.66, 0.52, cz, 0.72, 0.38, 0.56, seed);
+      b.add("bush", "plush", "#85BE9E", cx, 0.54, cz, 0.82, 0.42, 0.6, seed + 1.1);
+      b.add("bush", "plush", "#A8D5B9", cx + 0.66, 0.52, cz, 0.72, 0.38, 0.56, seed + 2.2);
+      b.add("ball", "plush", "#F7CAD6", cx - 0.76, 0.7, cz + 0.12, 0.18, 0.18, 0.18);
+      b.add("ball", "plush", "#F7D478", cx - 0.42, 0.72, cz - 0.08, 0.18, 0.18, 0.18);
+      b.add("ball", "plush", "#EFA9BE", cx - 0.08, 0.76, cz + 0.14, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#F7D478", cx + 0.22, 0.74, cz - 0.1, 0.18, 0.18, 0.18);
+      b.add("ball", "plush", "#F7CAD6", cx + 0.54, 0.71, cz + 0.12, 0.18, 0.18, 0.18);
+      b.add("ball", "plush", "#EFA9BE", cx + 0.8, 0.69, cz - 0.06, 0.17, 0.17, 0.17);
+      return;
+    }
+
+    if (season === "summer") {
+      // 여름: 풍성한 초록 풀 + 보라 꽃 (8조각)
+      b.add("bush", "plush", "#85BE9E", cx - 0.66, 0.56, cz, 0.76, 0.46, 0.6, seed);
+      b.add("bush", "plush", "#A8D5B9", cx, 0.58, cz, 0.86, 0.5, 0.62, seed + 1.3);
+      b.add("bush", "plush", "#85BE9E", cx + 0.66, 0.56, cz, 0.76, 0.46, 0.6, seed + 2.5);
+      b.add("ball", "plush", "#C8B6E2", cx - 0.7, 0.78, cz + 0.1, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#A895D1", cx - 0.22, 0.82, cz - 0.08, 0.2, 0.2, 0.2);
+      b.add("ball", "plush", "#C8B6E2", cx + 0.14, 0.8, cz + 0.14, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#A895D1", cx + 0.56, 0.79, cz - 0.06, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#C8B6E2", cx + 0.82, 0.74, cz + 0.1, 0.17, 0.17, 0.17);
+      return;
+    }
+
+    if (season === "autumn") {
+      // 가을: 차분한 풀 + 살구·다홍·노랑 국화 (9조각)
+      b.add("bush", "plush", "#9AB082", cx - 0.66, 0.52, cz, 0.72, 0.38, 0.56, seed);
+      b.add("bush", "plush", "#B8A97C", cx, 0.54, cz, 0.8, 0.42, 0.58, seed + 0.9);
+      b.add("bush", "plush", "#9AB082", cx + 0.66, 0.52, cz, 0.72, 0.38, 0.56, seed + 1.9);
+      b.add("ball", "plush", "#E9906F", cx - 0.74, 0.7, cz + 0.1, 0.2, 0.2, 0.2);
+      b.add("ball", "plush", "#EBC36A", cx - 0.4, 0.72, cz - 0.08, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#F2B27A", cx - 0.06, 0.75, cz + 0.12, 0.2, 0.2, 0.2);
+      b.add("ball", "plush", "#E9906F", cx + 0.24, 0.73, cz - 0.1, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#EBC36A", cx + 0.56, 0.71, cz + 0.12, 0.19, 0.19, 0.19);
+      b.add("ball", "plush", "#F2B27A", cx + 0.8, 0.68, cz - 0.06, 0.18, 0.18, 0.18);
+      return;
+    }
+
+    // 겨울: 짚 덮개 + 크림 화이트 눈 더미 (6조각)
+    b.add("dome", "plush", "#DFC698", cx - 0.64, 0.36, cz, 0.74, 0.34, 0.56);
+    b.add("dome", "plush", "#D2B784", cx, 0.36, cz, 0.82, 0.38, 0.58);
+    b.add("dome", "plush", "#DFC698", cx + 0.64, 0.36, cz, 0.74, 0.34, 0.56);
+    b.add("dome", "plush", "#F6F7F4", cx - 0.52, 0.48, cz + 0.04, 0.58, 0.26, 0.46);
+    b.add("dome", "plush", "#E9EEF2", cx + 0.12, 0.5, cz - 0.04, 0.66, 0.28, 0.48);
+    b.add("dome", "plush", "#F6F7F4", cx + 0.68, 0.46, cz + 0.06, 0.5, 0.24, 0.42);
+  },
+
+  // A-2 자전거 거치대 + 자전거 2대 (14조각, 2.24×0.9, 키 0.72)
+  bike_rack(b, cx, cz, season, o) {
+    const seed = (o && o.seed) || 0;
+    const alt = Math.abs(Math.floor(seed * 5)) % 2;
+    const col1 = alt === 0 ? "#9BC3E6" : "#ED8E96";
+    const col2 = alt === 0 ? "#F2D98A" : "#A8D5B9";
+
+    // 바닥 거치 레일 + 아치 거치대 3개 (4조각)
+    b.add("box", "std", "#B5A8CC", cx, 0.03, cz - 0.12, 2.24, 0.06, 0.14);
+    for (const dx of [-0.75, 0, 0.75]) {
+      b.add("arch", "plush", "#8E84A4", cx + dx, 0.06, cz - 0.12, 0.54, 0.62, 0.45, Math.PI / 2);
+    }
+
+    // 세워 둔 자전거 2대 (각 5조각 = 10조각)
+    for (const [dx, col] of [
+      [-0.4, col1],
+      [0.4, col2],
+    ]) {
+      const bx = cx + dx;
+      b.add("ring", "plush", "#5B4E6B", bx, 0.22, cz + 0.24, 0.42, 0.42, 0.45, Math.PI / 2);
+      b.add("ring", "plush", "#5B4E6B", bx, 0.22, cz - 0.24, 0.42, 0.42, 0.45, Math.PI / 2);
+      b.add("pill", "plush", col, bx, 0.44, cz, 0.11, 0.56, 0.11, 0, Math.PI / 2 - 0.15, 0);
+      b.add("pill", "plush", "#C9D3E0", bx, 0.66, cz + 0.18, 0.1, 0.42, 0.1, 0, 0, Math.PI / 2);
+      b.add("ball", "plush", "#C89F7B", bx, 0.6, cz - 0.16, 0.14, 0.09, 0.22);
+    }
+  },
+
+  // A-3 분리수거함 세트 + 묶은 종이 상자 더미 (12조각, 2.16×0.58, 키 0.84)
+  recycle_bins(b, cx, cz, season, o) {
+    const seed = (o && o.seed) || 0;
+    const alt = Math.abs(Math.floor(seed * 7)) % 2;
+    const cols = ["#9BC3E6", "#F2D98A", alt === 0 ? "#A8D5B9" : "#ED8E96"];
+    const lidCol = season === "winter" ? "#F6F7F4" : "#FFF8F0";
+
+    // 파스텔 뚜껑 분리수거함 3개 (각 3조각 = 9조각)
+    for (let i = 0; i < 3; i++) {
+      const bx = cx - 0.72 + i * 0.56;
+      b.add("box", "plush", cols[i], bx, 0.36, cz, 0.48, 0.72, 0.52);
+      b.add("dome", "plush", lidCol, bx, 0.72, cz, 0.5, 0.24, 0.54);
+      b.add("box", "plush", "#5B4E6B", bx, 0.56, cz + 0.26, 0.28, 0.09, 0.04);
+    }
+
+    // 옆에 묶어 둔 종이 상자 더미 (3조각)
+    b.add("box", "plush", "#DFB88C", cx + 0.88, 0.14, cz + 0.04, 0.4, 0.28, 0.46, 0.08);
+    b.add("box", "plush", "#D2A77B", cx + 0.88, 0.36, cz + 0.02, 0.36, 0.18, 0.42, -0.1);
+    b.add("box", "plush", "#F7EFE5", cx + 0.88, 0.26, cz + 0.03, 0.42, 0.44, 0.06, 0.04);
+  },
+
+  // A-4 에어컨 실외기 2대 (10조각, 1.88×0.56, 키 0.79)
+  ac_units(b, cx, cz, season, o) {
+    const topCol = season === "winter" ? "#F6F7F4" : "#C9D3E0";
+    for (const dx of [-0.5, 0.5]) {
+      const ux = cx + dx;
+      b.add("box", "std", "#8E84A4", ux, 0.05, cz, 0.76, 0.1, 0.54);
+      b.add("box", "plush", "#DCE4EE", ux, 0.42, cz, 0.86, 0.64, 0.52);
+      b.add("disc", "plush", "#8E84A4", ux - 0.12, 0.42, cz + 0.265, 0.44, 0.04, 0.44, 0, Math.PI / 2, 0);
+      b.add("ball", "plush", "#5B4E6B", ux - 0.12, 0.42, cz + 0.28, 0.14, 0.14, 0.06);
+      b.add("box", "plush", topCol, ux, 0.76, cz, 0.88, 0.06, 0.54);
+    }
+  },
+});
+/** 골목 소품 자리 (장면 좌표). w·d = 그림자 크기 */
+const ALLEY_SPOTS = Object.freeze([
+  { id: "bike_rack", x: -34.5, z: 16.1, ry: 0, seed: 1, w: 2.4, d: 1.0 },              // 별빛 학원 앞 (학생 자전거)
+  { id: "ac_units", x: 24.05, z: -22.5, ry: Math.PI / 2, seed: 0, w: 2.0, d: 0.7 },     // 뽀송 세탁소 옆벽
+  { id: "recycle_bins", x: -53, z: 15.2, ry: 0, seed: 2, w: 2.2, d: 0.8 },             // 왼쪽 빌라 앞
+  { id: "flower_bed", x: -48.4, z: 15.3, ry: 0, seed: 3, w: 2.4, d: 0.9 },             // 왼쪽 빌라 앞
+  { id: "flower_bed", x: -27.75, z: -19.4, ry: 0, seed: 5, w: 2.4, d: 0.9 },           // 꽃집·주택 사이 마당
+]);
+/** 계절 바닥 흩뿌림 자리 (보도 가장자리·잔디·안길, 건물·차도 밖) */
+const SEASON_GROUND_SPOTS = Object.freeze([
+  [-24, 19.4], [-15, 21.8], [-6, 19.6], [2, 21.8], [13, 19.4], [22, 21.8],
+  [27.4, 6], [29.8, -6], [27.4, -17],
+  [46.5, -20], [52, -10], [47.5, 9],
+  [-22, 32.6], [-4, 32.4], [14, 32.8],
+  [-20, -29.4], [6, -30], [-42.6, -18], [-41.6, 0], [-34, -29.4],
+]);
+/** 공원 계절 소품 자리 (옆 차도 건너 공원 잔디) */
+const SEASON_LANDMARK = Object.freeze([50.5, -12.5]);
+function seasonIdOf(state) {
+  return SEASONS[(state.seasonIndex || 0) % SEASONS.length].id;
+}
+/** 계절 모양 함수(원점 기준)를 (x, y0, z)에 옮겨 그린다 — drawFixture 와 같은 방식 */
+function seasonAt(b, x, z, y0, fn, ry = 0) {
+  compose(_root, x, y0, z, 1, 1, 1, ry);
+  b.parent = _root;
+  fn(b);
+  b.parent = null;
+}
+
 function drawFixture(b, id, x, z, pick = null, o = {}, ry = 0, w = FIXTURE_MODELS[id].w, d = FIXTURE_MODELS[id].d, y0 = 0) {
   compose(_root, x, y0, z, 1, 1, 1, ry);
   b.parent = _root;
@@ -5645,22 +6158,24 @@ export function createTycoonRenderer(canvas, opts = {}) {
   const tileInside = (px, py, r) => px - 8 >= r.x && px + 8 <= r.x + r.w && py - 8 >= r.y && py + 8 <= r.y + r.h;
 
   /** 매장 밖 "길모퉁이": 앞·오른쪽 보도 + 차도 + 횡단보도 + 가로수·가로등 + 이웃 건물 (허공 대신 장소감) */
-  function exterior(b, phase, y0 = 0) {
+  function exterior(b, phase, y0 = 0, season = "summer", weather = "") {
     const night = phase === "night";
+    const sea = SEASON_OUTDOOR[season] || SEASON_OUTDOOR.summer;
+    const wx = WEATHER_OUTDOOR[weather] || null; // 비·눈 오는 날 보도·차도·잔디 색
     // 지면 (세이지 잔디) · 차도 · 보도 · 골목 — 전부 STREET 표 한 곳에서 (건물이 길 위에 올라가지 않게)
-    b.add("box", "std", "#D5E6CF", 0, y0 - 0.45, 0, 600, 0.5, 600);
-    const rect = (r, hex, y, hgt) => b.add("box", "std", hex, (r.x0 + r.x1) / 2, y0 + y, (r.z0 + r.z1) / 2, r.x1 - r.x0, hgt, r.z1 - r.z0);
-    for (const r of STREET.roads) rect(r, "#BDB4C8", -0.17, 0.1);
-    for (const r of STREET.walks) rect(r, "#EFE6DC", -0.12, 0.24);
-    for (const r of STREET.alleys) rect(r, "#E6DBD0", -0.1, 0.2);
+    b.add("box", "std", wx ? wx.grass : sea.grass, 0, y0 - 0.45, 0, 600, 0.5, 600);
+    const rect = (r, hex, y, hgt, m = "std") => b.add("box", m, hex, (r.x0 + r.x1) / 2, y0 + y, (r.z0 + r.z1) / 2, r.x1 - r.x0, hgt, r.z1 - r.z0);
+    for (const r of STREET.roads) rect(r, wx ? wx.road : "#BDB4C8", -0.17, 0.1);
+    // 인도·골목: 한국 보도블록 무늬 (제미나이 3차). 비·눈 오는 날 색은 무늬 위에 덮인다
+    for (const r of STREET.walks) rect(r, wx ? wx.walk : "#EFE6DC", -0.12, 0.24, "paverWalk");
+    for (const r of STREET.alleys) rect(r, "#E6DBD0", -0.1, 0.2, "paverAlley");
+    for (const r of LOT_SIDE_PAVES) rect(r, "#E6DBD0", -0.1, 0.2, "paverAlley"); // 건물 옆 틈 포장
+    // 횡단보도 앞 노란 점형 점자블록 (연석 바로 안쪽, 횡단보도 폭만큼)
+    for (const r of TACTILE_PADS) rect(r, PAVER_LOOK.tactile.base, 0.006, 0.01, "paverTactile");
     // 차선 (교차로 안은 비운다)
     for (let x = -150; x <= 160; x += 3.2) if (x < 29.5 || x > 40) b.add("box", "std", PALETTE.butter, x, y0 - 0.11, 26.6, 1.6, 0.02, 0.18);
     for (let z = -150; z <= 160; z += 3.2) if (z < 21.5 || z > 31.7) b.add("box", "std", PALETTE.butter, 34.8, y0 - 0.11, z, 0.18, 0.02, 1.6);
-    // 보도 블록 줄눈 + 연석 (차도와 닿는 보도 가장자리마다)
-    for (let x = -27; x <= 30; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.005, 20.4, 0.06, 0.02, 5.1);
-    for (let z = -30; z <= 16; z += 2) b.add("box", "std", "#E2D6CA", 28.6, y0 + 0.005, z, 5.1, 0.02, 0.06);
-    for (let x = -58; x <= 25; x += 2.4) b.add("box", "std", "#DCCFC2", x, y0 + 0.105, -29.75, 0.06, 0.02, 6.5); // 안길 줄눈
-    for (let z = -25; z <= 17; z += 2.4) b.add("box", "std", "#DCCFC2", -42.25, y0 + 0.105, z, 7.5, 0.02, 0.06);
+    // 연석 (차도와 닿는 보도 가장자리마다). 보도 줄눈은 보도블록 무늬가 대신한다 (옛 줄눈 상자 약 70개 제거)
     const curb = (x0, x1, z0, z1) => b.add("box", "std", PALETTE.cream, (x0 + x1) / 2, y0 - 0.06, (z0 + z1) / 2, Math.max(0.2, x1 - x0), 0.12, Math.max(0.2, z1 - z0));
     curb(-300, 31.2, 23, 23); curb(38.4, 300, 23, 23); curb(-300, 31.2, 30.2, 30.2); curb(38.4, 300, 30.2, 30.2);
     curb(31.2, 31.2, -300, 23); curb(31.2, 31.2, 30.2, 300); curb(38.4, 38.4, -300, 23); curb(38.4, 38.4, 30.2, 300);
@@ -5669,7 +6184,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     for (let i = 0; i < 8; i++) b.add("box", "std", PALETTE.white, 31.8 + i * 0.85, y0 - 0.1, 20.4, 0.45, 0.02, 4.4);
     // 가로수 · 가로등 (부드러운 몽글 봉제 수관 + 원형 접지 그림자)
     for (const [x, z] of [[-20, 20.8], [-11, 20.8], [9, 20.8], [18, 20.8], [28.8, 10], [28.8, -2], [28.8, -12]]) {
-      drawFixture(b, "street_tree", x, z, null, { hi: true, seed: x }, 0, 2.2, 2.2, y0);
+      drawFixture(b, "street_tree", x, z, null, { hi: true, seed: x, season }, 0, 2.2, 2.2, y0);
     }
     for (const [x, z] of [[-15.5, 22.4], [4.5, 22.4], [24, 22.4], [30.6, 4], [30.6, -8],
       // 동네 안길 가로등 (샛길 어귀 · 왼쪽 안길)
@@ -5679,9 +6194,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
       [-50, -47], [-38, -46.5], [-28, -47], [-18, -48], [-7, -47], [3, -48], [13, -47], [23, -48],
       // 안길 마당 나무 (건물 사이 빈 마당 · 왼쪽 모퉁이)
       [-7, -38.5], [10.5, -37], [-45, -36], [-29.5, -40.5], [-52, -30], [-51, -2], [-60, -14], [-60, 8]]) {
-      drawFixture(b, "street_tree", x, z, null, { seed: x }, 0, 2.2, 2.2, y0);
+      drawFixture(b, "street_tree", x, z, null, { seed: x, season }, 0, 2.2, 2.2, y0);
     }
-    for (let i = 0; i < 26; i++) b.add("bush", "plush", i % 2 ? PALETTE.leaf : PALETTE.leafDeep, 42.6, y0 + 0.5, -26 + i * 1.6, 1.4, 1.0, 1.4, i);
+    for (let i = 0; i < 26; i++) b.add("bush", "plush", i % 2 ? sea.leaf : sea.leafDeep, 42.6, y0 + 0.5, -26 + i * 1.6, 1.4, 1.0, 1.4, i);
     for (const [x, z, hex] of [[46.5, -1, PALETTE.pink], [47.4, -0.4, PALETTE.butter], [46.9, 0.2, PALETTE.lavender], [51, 6, PALETTE.pink], [51.8, 6.6, PALETTE.butter]]) {
       b.add("disc", "plush", "#C9A98A", x, y0 + 0.06, z, 1.1, 0.1, 1.1);
       b.add("ball", "plush", hex, x, y0 + 0.32, z, 0.5, 0.42, 0.5);
@@ -5693,7 +6208,28 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", PALETTE.woodWarm, 29.6, y0 + 0.5, 13.2, 0.5, 0.1, 2.4);
     b.add("cyl", "std", "#8E84A4", 30.7, y0 + 1.3, 15.5, 0.06, 2.6, 0.06);
     b.add("cyl", "std", PALETTE.mint, 30.7, y0 + 2.6, 15.5, 0.5, 0.06, 0.5, 0, Math.PI / 2);
-    farSide(b, y0, night);
+    farSide(b, y0, night, sea, wx ? wx.walk : "#EFE6DC");
+    // 계절 바닥 흩뿌림(꽃잎·낙엽·눈 더미, 여름은 없음) · 공원 계절 소품 1개
+    for (let i = 0; i < SEASON_GROUND_SPOTS.length; i++) {
+      const [x, z] = SEASON_GROUND_SPOTS[i];
+      seasonAt(b, x, z, y0, (bb) => SEASON_MODELS.ground(bb, 0, 0, season, i));
+    }
+    seasonAt(b, SEASON_LANDMARK[0], SEASON_LANDMARK[1], y0, (bb) => SEASON_MODELS.landmark(bb, 0, 0, season));
+    // 건물 옆 골목 생활 소품 (화단은 계절마다 꽃이 바뀐다)
+    for (let i = 0; i < ALLEY_SPOTS.length; i++) {
+      const sp = ALLEY_SPOTS[i];
+      seasonAt(b, sp.x, sp.z, y0, (bb) => {
+        softShadow(bb, 0, 0, sp.w, sp.d, 0.015);
+        ALLEY_MODELS[sp.id](bb, 0, 0, season, sp);
+      }, sp.ry);
+    }
+    // 비·눈 오는 날 바닥 (물웅덩이 · 길가 눈 둔덕) — 계절 흩뿌림과 겹치지 않게 1.4칸 옆
+    if (weather === "rainy_day" || weather === "snowy_day") {
+      for (let i = 0; i < SEASON_GROUND_SPOTS.length; i++) {
+        const [x, z] = SEASON_GROUND_SPOTS[i];
+        seasonAt(b, x + 1.4, z, y0, (bb) => (weather === "rainy_day" ? WEATHER_MODELS.rainSpot : WEATHER_MODELS.snowSpot)(bb, 0, 0, i));
+      }
+    }
     // 골목 너머 상가 (뒤·왼쪽) — 정면이 카메라 쪽을 향하는 1층 가게 + 위층
     for (const s of STREET.lots) drawTownLot(b, s, y0, night);
   }
@@ -5702,17 +6238,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
    * 길 건너 동네 풍경 (앞 차도 건너편, 경쟁 PC방 자리 양옆·뒤). 건물은 STREET.lots 의 far* 칸이 그리고,
    * 여기서는 그 사이를 채우는 낮은 것들만: 뒷길 · 쌈지공원(연못·벤치·꽃밭) · 주차장 · 생울타리 · 가로등.
    */
-  function farSide(b, y0, night) {
-    const flat = (x0, x1, z0, z1, hex, y = 0.012) => b.add("plane", "std", hex, (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, x1 - x0, 1, z1 - z0);
+  function farSide(b, y0, night, sea = SEASON_OUTDOOR.summer, walk = "#EFE6DC") {
+    const flat = (x0, x1, z0, z1, hex, y = 0.012, m = "std") => b.add("plane", m, hex, (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, x1 - x0, 1, z1 - z0);
     const R = STREET.rival;
     // 경쟁점 대지: 건물이 작을 때 남는 자리는 타일 깔린 앞마당 (레벨이 오르면 건물이 채운다)
     flat(R.x0, R.x1, R.z0, R.z1, "#EDE4DA", 0.006);
     for (let x = R.x0 + 1.3; x < R.x1; x += 2.6) b.add("box", "std", "#E2D6CA", x, y0 + 0.012, (R.z0 + R.z1) / 2, 0.06, 0.02, R.z1 - R.z0);
     // 뒷길 (대지 뒤 보행로) + 대지 양옆 샛길
-    flat(-41, 25.5, 52.4, 55, "#EFE6DC");
+    flat(-41, 25.5, 52.4, 55, walk, 0.012, "paverWalk");
     for (let x = -40; x <= 25; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.02, 53.7, 0.06, 0.02, 2.5);
-    flat(-16, -14, 32.9, 52.4, "#EFE6DC");
-    flat(5.2, 6.8, 32.9, 52.4, "#EFE6DC");
+    flat(-16, -14, 32.9, 52.4, walk, 0.012, "paverWalk");
+    flat(5.2, 6.8, 32.9, 52.4, walk, 0.012, "paverWalk");
     // 쌈지공원 (경쟁점 오른쪽): 흙길 원 + 연못 + 벤치 + 꽃밭
     const px = 11.8, pz = 37.5;
     flat(7.2, 16.4, 33.6, 41.4, "#DCEBD2");
@@ -5737,8 +6273,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     car(b, 19.1, 36.2, 0, "#BFE6F5", false);
     car(b, 23.5, 36.2, Math.PI, PALETTE.butter, false);
     // 생울타리: 공원·주차장 뒤 · 주택 마당 앞
-    for (let i = 0; i < 11; i++) b.add("bush", "plush", i % 2 ? PALETTE.leaf : PALETTE.leafDeep, 7.6 + i * 1.65, y0 + 0.42, 42, 1.3, 0.84, 1.1, i);
-    for (let i = 0; i < 14; i++) b.add("bush", "plush", i % 2 ? PALETTE.leafDeep : PALETTE.leaf, -38.4 + i * 1.6, y0 + 0.42, 33.6, 1.3, 0.84, 1.0, i);
+    for (let i = 0; i < 11; i++) b.add("bush", "plush", i % 2 ? sea.leaf : sea.leafDeep, 7.6 + i * 1.65, y0 + 0.42, 42, 1.3, 0.84, 1.1, i);
+    for (let i = 0; i < 14; i++) b.add("bush", "plush", i % 2 ? sea.leafDeep : sea.leaf, -38.4 + i * 1.6, y0 + 0.42, 33.6, 1.3, 0.84, 1.0, i);
     // 주택 마당 우편함
     for (const [x, z, hex] of [[-20.8, 41.7, PALETTE.coral], [-33.2, 41.7, PALETTE.lavender], [-22.2, 51.7, PALETTE.butter]]) {
       b.add("cyl", "std", "#8E84A4", x, y0 + 0.5, z, 0.08, 1.0, 0.08);
@@ -6560,7 +7096,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     staticBatch.begin();
     const b = staticBatch;
     if (state.activeFloor === 2 || state.activeFloor === 3) {
-      exterior(b, phase, -WALL_H);
+      exterior(b, phase, -WALL_H, seasonIdOf(state), weatherOf(state));
       // 2층 아래 1층 외벽 (지면에서 2층 바닥까지)
       b.add("box", "std", "#F3E7EE", 0, -WALL_H / 2 - 0.2, (SZ(BACK_WALL_Y) + 17.5) / 2, 51, WALL_H - 0.3, 17.5 - SZ(BACK_WALL_Y) + 1);
       b.add("box", "std", PALETTE.lavender, 0, -0.32, 18.05, 51.2, 0.2, 0.3);
@@ -6569,7 +7105,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       // 3층은 별빛 벽지로 고정 (1·2층과 다른 층이라는 게 한눈에 보이게)
       shellWalls(b, phase, null, state.activeFloor === 3 ? "stars" : wallOf(state));
     } else {
-      exterior(b, phase, 0);
+      exterior(b, phase, 0, seasonIdOf(state), weatherOf(state));
       if (state.occasions?.anniv?.day === (state.day || 1)) anniversaryProps(b, phase === "night"); // 가게 기념일 당일 축하 소품
       seasonThemeProps(b, entranceTheme(state), phase === "night"); // 계절 시즌(또는 새해 첫 주) 현수막·소품
       rivalBuilding(b, state.rival, phase === "night", state.day || 1);
@@ -6879,7 +7415,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${season}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const weather = weatherOf(state);
+    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)
@@ -7223,6 +7760,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
       badge("cook", "tv3-label is-gold", `${ico("pan")}<span>조리</span>`, SX(cb.x + 40), 1.6, SZ(cb.y + 62), { dy: Math.sin(now / 190) * 3 });
     }
 
+    // 바깥 비·눈 (1층, 흔들림 줄이기·움직임 줄이기면 없음)
+    if (floor === 1 && (weather === "rainy_day" || weather === "snowy_day")
+      && !document.documentElement.classList.contains("tv2-reduce-fx") && !reducedMotionMq?.matches) {
+      weatherFall(b, weather, now / 1000, camera.target.x, camera.target.z);
+    }
     stepParticles(dt, b);
     stepCoins(b, now);
     b.end();

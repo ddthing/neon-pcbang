@@ -3,6 +3,24 @@
 // 시그니처: (b, cx, cz, w, d, M, P, K, season) — b.add로만 그리고, K = 렌더러 FURNITURE_KIT(PALETTE·boxAt·softShadow·plant).
 // 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표) · 10차: 등급 가구(전국구) · 11차: 기념 액자·이야기 선물 · 12차: 잠긴 구역 소품·길가.
 
+/**
+ * 가로수 계절 색 (렌더러가 o.season 으로 넘긴다, 계절은 1주마다 바뀜). c = [아래 큰 수관, 위 수관, 왼쪽 작은 수관, 꼭대기 수관].
+ * 제미나이 outdoor-season-round-1 색표 (원본 docs/gemini/outdoor-season-round-1-answer.js). 여름 = 예전 색 그대로.
+ * 가을은 seed 로 살구·은행·다홍 3갈래, 겨울은 상록 위에 크림 화이트 눈 모자.
+ */
+function streetTreeColors(season, seed, K) {
+  if (season === "spring") return { trunk: "#B88D74", soil: "#D4BEA6", c: ["#EFA9BE", "#F7CAD6", "#A8D5B9", "#FBE2E9"] };
+  if (season === "autumn") {
+    const v = Math.abs(Math.floor(seed * 7)) % 3;
+    const main = v === 0 ? "#E9906F" : v === 1 ? "#DFAC62" : "#D98A6C";
+    const top = v === 0 ? "#F2B27A" : v === 1 ? "#EBC878" : "#EBC36A";
+    const sub = v === 1 ? "#E9906F" : "#EBC36A";
+    return { trunk: "#AE8468", soil: "#D1B696", c: [main, top, sub, top] };
+  }
+  if (season === "winter") return { trunk: "#A48370", soil: "#E9EEF2", c: ["#8DA8A4", "#F6F7F4", "#E9EEF2", "#F6F7F4"] };
+  return { trunk: "#C2997A", soil: "#D4BEA6", c: [K.PALETTE.leafDeep, K.PALETTE.leaf, "#9AD0B2", "#BDE3C8"] };
+}
+
 export const FURNITURE_MODELS = {
   bear_rug(b, cx, cz, w, d, M, P, K, season) {
     if (M === "std") K.softShadow(b, cx, cz, w * 0.92, d * 0.9);
@@ -4358,20 +4376,22 @@ export const FURNITURE_MODELS = {
   street_tree(b, cx, cz, w, d, M, P, K, season, o = {}) {
     const bush = o.hi ? "bushHi" : "bush";
     const seed = o.seed || 0;
+    // 계절 색 (o.season, 없으면 여름). 모양·조각 수는 그대로, 색만 — 제미나이 outdoor-season-round-1 색
+    const T = streetTreeColors(o.season, seed, K);
     if (M === "std") K.softShadow(b, cx, cz, 2.3, 2.3, 0.015);
     // 보호석/흙 둔덕 + 뿌리 + 줄기 + 옆가지 + 4덩이 다층 수관 (총 8개)
     // 먼 나무(약 55그루)는 흙 둔덕·옆가지·작은 수관 두 덩이를 빼서 가볍게
-    if (o.hi) b.add("disc", M, "#D4BEA6", cx, 0.025, cz, 1.34, 0.05, 1.34);
+    if (o.hi) b.add("disc", M, T.soil, cx, 0.025, cz, 1.34, 0.05, 1.34);
     b.add("cone", M, "#B08668", cx, 0.24, cz, 0.52, 0.46, 0.52);
-    b.add("cyl", M, "#C2997A", cx, 1.0, cz, 0.28, 1.85, 0.28);
+    b.add("cyl", M, T.trunk, cx, 1.0, cz, 0.28, 1.85, 0.28);
     if (o.hi) b.add("pill", M, "#B58A68", cx + 0.26, 1.62, cz - 0.08, 0.14, 0.72, 0.14, seed * 0.5, 0, -0.55);
-    b.add(bush, P, K.PALETTE.leafDeep, cx, 2.15, cz, 2.05, 1.55, 2.05, seed);
-    b.add(bush, P, K.PALETTE.leaf, cx + 0.42, 2.55, cz + 0.24, 1.38, 1.12, 1.38, seed * 1.7);
+    b.add(bush, P, T.c[0], cx, 2.15, cz, 2.05, 1.55, 2.05, seed);
+    b.add(bush, P, T.c[1], cx + 0.42, 2.55, cz + 0.24, 1.38, 1.12, 1.38, seed * 1.7);
     // 먼 나무는 큰 두 덩이만, 가까운 나무의 작은 두 덩이는 매끈판(bushHi) 대신 보통 bush
     // (12-09 성능 점검: 4덩이 × 매끈판으로 삼각형이 가로수에서만 약 4만 늘었다)
     if (!o.hi) return;
-    b.add("bush", P, "#9AD0B2", cx - 0.42, 2.48, cz - 0.22, 1.3, 1.05, 1.3, seed * 2.3);
-    b.add("bush", P, "#BDE3C8", cx + 0.06, 2.98, cz - 0.05, 1.12, 0.86, 1.12, seed * 3.1);
+    b.add("bush", P, T.c[2], cx - 0.42, 2.48, cz - 0.22, 1.3, 1.05, 1.3, seed * 2.3);
+    b.add("bush", P, T.c[3], cx + 0.06, 2.98, cz - 0.05, 1.12, 0.86, 1.12, seed * 3.1);
   },
 
   street_lamp(b, cx, cz, w, d, M, P, K, season, o = {}) {
