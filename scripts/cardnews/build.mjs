@@ -12,6 +12,8 @@ import { createRequire } from "node:module";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
 export const MAX_SLIDES = 20; // 트위터 게시물 하나에 올릴 수 있는 사진 수 (2026-12 기준)
+/** 표지 바탕 은은한 색 (cardnews.css .cover.tone-*). spec.coverTone, 없으면 sage */
+export const COVER_TONES = ["sage", "pink", "lavender", "butter", "sky"];
 export const LIMITS = { cover: 8, compare: 12, grid: 12, look: 3, summary: 16 };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -60,7 +62,7 @@ export function renderHtml(spec, { imgBase, htmlDir }) {
   const cell = (x) => `<div class="cell"><img src="${src(x.img)}"><span>${esc(cleanName(x.name))}</span></div>`;
   const body = spec.slides.map((s, i) => {
     if (s.type === "cover") {
-      return `<section class="card dark cover">${top(spec.account, i)}<h1>${esc(s.title).replace(/\n/g, "<br>")}</h1>`
+      return `<section class="card dark cover tone-${COVER_TONES.includes(spec.coverTone) ? spec.coverTone : "sage"}">${top(spec.account, i)}<h1>${esc(s.title).replace(/\n/g, "<br>")}</h1>`
         + (s.lead ? `<p class="lead">${esc(s.lead).replace(/\n/g, "<br>")}</p>` : "")
         + `<div class="crowd">${(s.images || []).map((f) => `<img src="${src(f)}">`).join("")}</div></section>`;
     }

@@ -55,3 +55,9 @@ h2 { font-family: Mabi, "Noto Sans KR"; font-weight: 400; font-size: 64px; line-
 .crowd.few img:nth-child(1) { left: 14%; } .crowd.few img:nth-child(2) { left: 38%; bottom: 14px; }
 .crowd.few img:nth-child(3) { left: 62%; } .crowd.few img:nth-child(4) { left: 86%; bottom: 14px; }
 .end .crowd + .list { margin-top: 24px; }
+/* 표지만 은은한 포인트색 (사용자 12-11 「표지는 베이지 말고 은은한 색, 그린·핑크·보라 등」). spec의 coverTone으로 고른다. 본문·뒷표지는 #f4f3f0 */
+.cover.tone-sage { background: #e6efe8; }
+.cover.tone-pink { background: #f9e6e8; }
+.cover.tone-lavender { background: #ece8f5; }
+.cover.tone-butter { background: #f7efd9; }
+.cover.tone-sky { background: #e3edf5; }
