@@ -7353,12 +7353,12 @@ function initTycoonV2() {
   function renderDressroomTab(title, body) {
     setIconLabel(title, "wardrobe", "꾸미기 · 드레스룸", 1);
     const DRESSROOM_CATS = [
+      // 머리 → 발 순서 (12-11 사용자). 「무늬」 탭은 의상 무늬인지 얼굴 무늬인지 헷갈려서 뺐다(몸 무늬는 더 그리지 않음)
       { id: "head", label: "종족·헤어" },
       { id: "hairColor", label: "머리색" },
-      { id: "outfit", label: "의상" },
-      { id: "pattern", label: "무늬" },
-      { id: "expression", label: "표정" },
       { id: "headset", label: "모자" },
+      { id: "expression", label: "얼굴" },
+      { id: "outfit", label: "의상" },
       { id: "accessory", label: "악세사리" },
       { id: "title", label: "칭호" },
     ];
@@ -7642,35 +7642,6 @@ function initTycoonV2() {
         }));
       });
       appendPartTiles(tabParts, worn);
-    } else if (dressroomCat === "pattern") {
-      AVATAR_WARDROBE.patterns.forEach((p, idx) => {
-        const thumb = document.createElement("span");
-        thumb.className = "tv2-dr-thumb";
-        if (!p.id) {
-          thumb.append(iconEl("none_slot", 1));
-        } else {
-          const c = document.createElement("canvas");
-          c.width = 46; c.height = 36;
-          const ctx = c.getContext("2d");
-          if (ctx) {
-            ctx.fillStyle = curOutfit?.hi || curOutfit?.body || "#f5ece4";
-            ctx.fillRect(0, 0, 46, 36);
-            ctx.save();
-            ctx.translate(23, 18);
-            ctx.scale(0.42, 0.42);
-            ctx.translate(-128, -128);
-            drawBodyPattern(ctx, 256, 256, p.id, { base: false });
-            ctx.restore();
-          }
-          thumb.append(c);
-        }
-        grid.append(makeItem({
-          label: p.id ? p.name : "해제",
-          active: (wardrobeCfg.pattern || 0) === idx,
-          thumb,
-          onClick: () => { wardrobeCfg.pattern = idx; commitWardrobe(); },
-        }));
-      });
     } else if (dressroomCat === "expression") {
       AVATAR_WARDROBE.expressions.forEach((e, idx) => {
         const thumb = document.createElement("span");
@@ -7825,7 +7796,6 @@ function initTycoonV2() {
       for (const p of HEAD_PRESETS) add("head", p.label.replace(/^사람 · /, ""));
       for (const hc of AVATAR_WARDROBE.hairColors) add("hairColor", hc.name);
       for (const o of AVATAR_WARDROBE.outfits) add("outfit", o.name);
-      for (const pt of AVATAR_WARDROBE.patterns) if (pt.id) add("pattern", pt.name);
       for (const ex of AVATAR_WARDROBE.expressions) add("expression", ex.name);
       for (const h of AVATAR_WARDROBE.headsets) if (h.kind) add("headset", h.name);
       for (const a of AVATAR_WARDROBE.accessories) if (a.id) add("accessory", a.name);
@@ -9869,17 +9839,9 @@ function initTycoonV2() {
         step(() => { obCfg.outfit = (obCfg.outfit + 1) % nOut; }),
         { kind: "color", color: curOutfit.hi || curOutfit.body });
 
-      // 몸 무늬: 「없음」도 순환 선택지 중 하나 (ON/OFF 토글 없이 화살표만)
-      const nPat = AVATAR_WARDROBE.patterns.length;
-      const patIdx = (obCfg.pattern || 0) % nPat;
-      makeRow("pattern", "몸 무늬", AVATAR_WARDROBE.patterns[patIdx].name, patIdx, nPat,
-        step(() => { obCfg.pattern = (patIdx - 1 + nPat) % nPat; }),
-        step(() => { obCfg.pattern = (patIdx + 1) % nPat; }),
-        { kind: "pattern", pat: patIdx, color: curOutfit.hi || curOutfit.body });
-
       const nExpr = AVATAR_WARDROBE.expressions.length;
       const exprIdx = (obCfg.expression || 0) % nExpr;
-      makeRow("expression", "표정", AVATAR_WARDROBE.expressions[exprIdx].name, exprIdx, nExpr,
+      makeRow("expression", "얼굴", AVATAR_WARDROBE.expressions[exprIdx].name, exprIdx, nExpr,
         step(() => { obCfg.expression = (exprIdx - 1 + nExpr) % nExpr; }),
         step(() => { obCfg.expression = (exprIdx + 1) % nExpr; }),
         { kind: "expression", expr: AVATAR_WARDROBE.expressions[exprIdx].style, color: headSkin?.base || "#f7ecee" });

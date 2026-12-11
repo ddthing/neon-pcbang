@@ -162,7 +162,8 @@ test("P0 WebGL crash isolation, pregame HUD guard, and P1 5-part onboarding cust
   assert.match(ui, /setPregame\(needsOnboarding\)/);
   // 몸 무늬는 「없음」을 포함해 화살표로만 고른다 (ON/OFF 토글 제거) · 옵션 칸은 이름 글자 대신 견본 + n/N
   assert.ok(!ui.includes("tv2-ob-pattern-toggle"), "no separate pattern ON/OFF toggle");
-  assert.match(ui, /makeRow\("pattern", "몸 무늬"/);
+  assert.doesNotMatch(ui, /makeRow\("pattern"/, "몸 무늬 줄은 12-11에 뺐다");
+  assert.match(ui, /makeRow\("expression", "얼굴"/);
   assert.match(ui, /function optionVisual\(titleText, labelText, index, total, visual/);
   assert.match(ui, /visual\?\.kind === "expression"/);
   assert.match(ui, /visual\?\.kind === "icon"/);

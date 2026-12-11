@@ -1243,6 +1243,12 @@ html.tv2-reduce-fx .tv2-achv-card.is-fresh::after { animation: none; display: no
   padding: 2px 0;
 }
 .tv2-dr-tabs .tv2-chip { flex: none; padding: 5px 12px; font-size: 12px; }
+/* 좁은 화면: 탭 7개 + 돋보기 = 4칸 × 2줄 바둑판 (12-11 「2줄이 삐뚤고 왼쪽이 잘려」) */
+@media (max-width: 560px) {
+  .tv2-dr-tabs:not(.is-searching) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .tv2-dr-tabs:not(.is-searching) .tv2-chip { min-width: 0; padding: 5px 4px; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tv2-dr-tabs:not(.is-searching) .tv2-search-toggle { width: auto; min-width: 0; margin-left: 0; }
+}
 .tv2-dr-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
