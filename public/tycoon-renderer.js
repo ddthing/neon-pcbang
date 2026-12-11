@@ -654,9 +654,13 @@ export function drawCuteFace(ctx, w, h, {
       else ctx.arc(cx, cy + 9.6, 3.6, 0.1 * Math.PI, 0.9 * Math.PI);
       ctx.stroke();
     } else if (expr === "pout") {
-      // 삐짐: 작게 오므린 동그라미 입
-      ctx.lineWidth = 2.1;
-      oval(cx, cy + 12, 1.9, 2.8);
+      // 삐짐: 「-(」 입 — 일자 선 오른쪽 끝에 작은 괄호 (12-11 사용자 스케치)
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 5.5, cy + 11.5);
+      ctx.lineTo(cx + 2.3, cy + 11.5);
+      ctx.moveTo(cx + 4.6, cy + 6.8);
+      ctx.quadraticCurveTo(cx + 0.2, cy + 11.5, cx + 4.6, cy + 16.2);
       ctx.stroke();
     } else if (expr === "teary") {
       // 울먹: 작게, 입꼬리가 내려간 입
