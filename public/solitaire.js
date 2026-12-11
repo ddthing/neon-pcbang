@@ -14,7 +14,7 @@ import {
   wasteFanCount,
 } from "./solitaire-engine.mjs";
 import { mountLeaderboardBox, submitArcadeScore } from "./arcade-leaderboard.js";
-import { clearCafeGameResult, showCafeGameResult } from "./cafe-game-result.js";
+import { clearCafeGameResult, createPlayClock, showCafeGameResult } from "./cafe-game-result.js";
 
 export function initSolitaire() {
   const dialog = document.getElementById("solitaire");
@@ -35,9 +35,9 @@ export function initSolitaire() {
   let game = createSolitaireGame({ drawCount });
   let selected = null;
   let hintPair = null;
-  let startedAt = 0;
+  // 창이 열려 있고 탭이 보일 때만 흐르는 시계 (닫아 둔 시간이 시간 보너스를 깎지 않게)
+  const clock = createPlayClock();
   let elapsedSec = 0;
-  let baseElapsedSec = 0;
   let clockId = 0;
   let autoTimer = 0;
   let wonHandled = false;
@@ -48,12 +48,19 @@ export function initSolitaire() {
 
   function startClock() {
     clearInterval(clockId);
-    startedAt = performance.now();
+    if (!dialog.open || document.hidden || wonHandled) return;
+    clock.resume();
     clockId = setInterval(() => {
-      if (!dialog.open || document.hidden || isSolitaireWon(game)) return;
-      elapsedSec = baseElapsedSec + Math.floor((performance.now() - startedAt) / 1000);
+      if (isSolitaireWon(game)) return;
+      elapsedSec = Math.floor(clock.ms() / 1000);
       timeEl.textContent = formatSec(elapsedSec);
     }, 500);
+  }
+
+  function pauseClock() {
+    clock.pause();
+    clearInterval(clockId);
+    elapsedSec = Math.floor(clock.ms() / 1000);
   }
 
   function cardEl(card, source, isSelected, isHint) {
@@ -86,7 +93,7 @@ export function initSolitaire() {
 
   function handleCardClick(source, card) {
     hintPair = null;
-    if (!startedAt) startClock();
+    if (!clock.running) startClock();
     if (!card.faceUp) return;
     if (selected) {
       const sameSource = selected.kind === source.kind && selected.index === source.index && selected.cardIndex === source.cardIndex;
@@ -124,7 +131,7 @@ export function initSolitaire() {
 
   function handleEmptySlotClick(target) {
     hintPair = null;
-    if (!startedAt) startClock();
+    if (!clock.running) startClock();
     if (!selected) return;
     if (moveCards(game, selected, target)) {
       selected = null;
@@ -171,7 +178,7 @@ export function initSolitaire() {
     stockBtn.addEventListener("click", () => {
       selected = null;
       hintPair = null;
-      if (!startedAt) startClock();
+      if (!clock.running) startClock();
       if (drawFromStock(game)) window.cafeAudioPlay?.("tick");
       render();
     });
@@ -248,7 +255,7 @@ export function initSolitaire() {
 
     if (isSolitaireWon(game) && !wonHandled) {
       wonHandled = true;
-      clearInterval(clockId);
+      pauseClock();
       clearInterval(autoTimer);
       window.cafeAudioPlay?.("chime");
       const bonus = Math.max(0, 600 - elapsedSec * 2);
@@ -271,9 +278,8 @@ export function initSolitaire() {
     game = createSolitaireGame({ drawCount });
     selected = null;
     hintPair = null;
-    startedAt = 0;
+    clock.reset();
     elapsedSec = 0;
-    baseElapsedSec = 0;
     wonHandled = false;
     window.cafeWorld?.setActivity("game:solitaire");
     statusEl.textContent = "카드를 고르고 옮길 칸을 누르세요. 같은 카드를 한 번 더 누르면 알아서 올라가요.";
@@ -312,21 +318,21 @@ export function initSolitaire() {
   });
 
   dialog.addEventListener("close", () => {
-    if (startedAt) {
-      baseElapsedSec += Math.floor((performance.now() - startedAt) / 1000);
-      elapsedSec = baseElapsedSec;
-      startedAt = 0;
-    }
-    clearInterval(clockId);
+    pauseClock();
     clearInterval(autoTimer);
     window.cafeWorld?.setActivity("");
   });
   new MutationObserver(() => {
     if (dialog.open && game.moves > 0 && !wonHandled) {
       window.cafeWorld?.setActivity("game:solitaire");
-      if (!startedAt) startClock();
+      if (!clock.running) startClock();
     }
   }).observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  // 탭이 숨으면 시계를 세우고, 돌아오면 두던 판만 다시 흐르게 한다
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pauseClock();
+    else if (dialog.open && game.moves > 0 && !wonHandled) startClock();
+  });
 
   reset(3);
 }

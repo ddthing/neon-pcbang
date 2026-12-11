@@ -4,7 +4,7 @@
 import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES, STAFF_TYPES, STAFF_MULTI_MULT, FURNITURE_CATALOG, activeZoneSeats } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
-import { wageFactor } from "./tycoon-staffmgmt.mjs";
+import { wageFactor, shiftWageFactor, shiftBlocks } from "./tycoon-staffmgmt.mjs";
 import { floor2DailyUpkeep } from "./tycoon-floors.mjs";
 import { rankFloorDailyUpkeep } from "./tycoon-rank-floor.mjs";
 import { esportsDailySalary } from "./tycoon-esports.mjs";
@@ -126,6 +126,23 @@ export function graceFactors(state) {
   return { rent: Math.min(rent, fixed), fixed };
 }
 
+/** 알바별 관리 키와 하루 기본 일급 (다중 고용 누진 포함, 교대·결근 배율 적용 전) */
+export function staffWageRows(state) {
+  const rows = [];
+  for (const s of STAFF_TYPES) {
+    const entries = (state.staffRoster || []).filter((r) => r.type === s.id);
+    if (entries.length > 0) {
+      entries.forEach((r, idx) => {
+        const mult = STAFF_MULTI_MULT[idx] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1];
+        rows.push({ key: r.mgmtKey || s.id, base: Math.round(staffDailyWage(s.id, r.lv || 1) * mult) });
+      });
+    } else {
+      rows.push({ key: s.id, base: staffDailyWage(s.id, state.staffHired?.[s.id] || 0) });
+    }
+  }
+  return rows;
+}
+
 /** 하루 고정비 (임대료·전기·유지비·일급). 영업 시작 때 한 번에 낸다 (payOpeningCosts) */
 export function computeFixedCosts(state) {
   const unlocked = new Set(state.unlockedZones || ["starter"]);
@@ -151,17 +168,7 @@ export function computeFixedCosts(state) {
 
   // 일급: 로스터 다중 고용 누진 배율(1.0 / 1.5 / 2.0) · 교대 · 결근 · 당일 해고자 일급 보전 · 심야 영업 수당
   let wage = state.firedWageToday || 0;
-  for (const s of STAFF_TYPES) {
-    const entries = (state.staffRoster || []).filter((r) => r.type === s.id);
-    if (entries.length > 0) {
-      entries.forEach((r, idx) => {
-        const mult = STAFF_MULTI_MULT[idx] || STAFF_MULTI_MULT[STAFF_MULTI_MULT.length - 1];
-        wage += Math.round(staffDailyWage(s.id, r.lv || 1) * mult) * wageFactor(state, r.mgmtKey || s.id);
-      });
-    } else {
-      wage += staffDailyWage(s.id, state.staffHired?.[s.id] || 0) * wageFactor(state, s.id);
-    }
-  }
+  for (const row of staffWageRows(state)) wage += row.base * wageFactor(state, row.key);
   const staffWage = wage; // 심야 수당 기준 (선수 연봉 제외)
   wage += esportsDailySalary(state); // e스포츠 선수 연봉
 
@@ -419,7 +426,15 @@ export function payOpeningCosts(state) {
     rentFactors: c.fixed.rentFactors, rentDiscountAmt: c.fixed.rentDiscountAmt || 0,
     powerFactors: c.fixed.powerFactors, powerDiscountAmt: c.fixed.powerDiscountAmt || 0,
     scenarioCharges: c.scenarioCharges,
+    // 문 열 때 값을 치른 것: 알바별 교대 배율·근무 블록(영업 중 교대를 늘리면 차액을 받는다), 운영비를 깎아 준 특성(오늘은 못 뺀다)
+    wageFactor: {}, wageBlocks: {},
+    costPerks: ["lease", "bios"].filter((id) => hasPerk(state, id)),
   };
+  for (const row of staffWageRows(state)) {
+    if (!row.base) continue;
+    L.open.wageFactor[row.key] = shiftWageFactor(state, row.key);
+    L.open.wageBlocks[row.key] = shiftBlocks(state, row.key);
+  }
   if (c.scenarioCharges.total) applyScenarioCharges(state, c.scenarioCharges);
   const loan = state.econ?.loan;
   if (loan && c.bank) {

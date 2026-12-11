@@ -189,7 +189,8 @@ export function initBungeoppang() {
 
   function renderUi() {
     scoreEl.textContent = score.toLocaleString();
-    timeEl.textContent = remaining + "초";
+    // 0.5초씩 줄어드므로 올림해서 보여 준다 (「63.5초」 표시 방지)
+    timeEl.textContent = Math.ceil(remaining) + "초";
     comboEl.textContent = combo + "콤보";
     const bagText = Object.keys(FILLINGS).map((k) => `${k}:${bag[k]}`).join("|");
     if (bagEl.dataset.v !== bagText) {

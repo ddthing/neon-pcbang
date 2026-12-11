@@ -70,7 +70,7 @@ test("chatter: same day + same guest = same line; reading never changes numbers"
 
 test("chatter: dialogue uses the pool and its buttons keep fixed short labels", () => {
   const js = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(js, /c\._reply \|\| `"\$\{chatterLine\(state, c\)\.text\}"`/);
+  assert.match(js, /npcReply\.get\(c\) \|\| `"\$\{chatterLine\(state, c\)\.text\}"`/);
   assert.match(js, /chatterLine\(state, activeNpc, \{ salt: 1 \}\)/);
   assert.match(js, /setIconLabel\(talkBtn, "chat", "수다 떨기"\);/);
   assert.match(js, /setIconLabel\(giftBtn, "gift", "간식 선물"\);/);

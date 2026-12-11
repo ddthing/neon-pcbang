@@ -472,13 +472,17 @@ html.tv2-reduce-fx .tv2-float.is-toast { transition: none; }
   box-shadow: 0 2px 6px rgba(180, 75, 82, 0.35);
   pointer-events: none;
 }
+/* 새 알림 점: 한 번만 커지고 살짝 큰 채로 멈춘다 (예전엔 1.7초 주기로 계속 뛰었다 — 차분한 UI 원칙 ① 상시 반복 금지) */
 .tv2-profile-dot.is-new {
-  animation: tv2-profile-pulse 1.7s ease-in-out infinite;
+  transform: scale(1.22);
+  animation: tv2-profile-pulse 0.35s ease-out 1 both;
 }
 @keyframes tv2-profile-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.22); }
+  from { transform: scale(0.7); }
+  to { transform: scale(1.22); }
 }
+html.tv2-reduce-fx .tv2-profile-dot.is-new { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-profile-dot.is-new { animation: none; } }
 .tv2-portrait-frame {
   position: relative;
   flex: none;
@@ -686,6 +690,8 @@ html.tv2-reduce-fx .tv2-exp-bar > i { transition: none; }
   display: grid;
   gap: 6px;
 }
+/* 시트·확인 창·대화 창이 열린 동안은 숨긴다 (제목·닫기 버튼을 가리거나 시트 위에서 눌리지 않게). 그동안 가게 시간도 멈춰 있어 선택 시한은 줄지 않는다 */
+.tv2-event.is-covered { visibility: hidden; pointer-events: none; }
 .tv2-event strong { font-size: 13px; }
 .tv2-event p { margin: 0; font-size: 12px; color: var(--ink-muted); }
 .tv2-event small { font-size: 11px; color: var(--ink-muted); }
@@ -2865,8 +2871,12 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   #tycoon-v2-root *,
-  .tv2-fx-layer * { animation-duration: 1ms !important; animation-iteration-count: 1ms !important; transition: none !important; }
+  .tv2-fx-layer * { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+  /* 타종 카드는 끝이 「사라짐」인 애니메이션이라, 위 규칙만 두면 뜨자마자 안 보인다 → 움직임 없이 떠 있다가 타이머로 닫힌다 */
+  .tv2-fx-layer .tv2-bell { animation: none !important; }
 }
+/* 게임 안 「흔들림 줄이기」도 같게: 반복 애니메이션 없이 마지막 모습만 */
+html.tv2-reduce-fx .tv2-bell, html.tv2-reduce-fx .tv2-bell strong { animation: none; }
 
 /* ═════════ v4: 시간대 필 · 원인 칩 · 브리핑 · 경쟁점 · 상권 ═════════ */
 .tv2-peak { cursor: pointer; font-family: inherit; gap: 6px; max-width: min(320px, calc(100vw - 24px)); }

@@ -94,7 +94,8 @@ export function chooseOmokAiMove(board, difficulty = "hard", aiStone = 2, restri
   const legal = (idx) => !omokForbiddenMove(board, idx, aiStone, restrictWhite);
   const candidates = getCandidateCells(board).filter(legal);
   if (!candidates.length) return board.findIndex((stone, idx) => stone === 0 && legal(idx));
-  if (candidates.length === 1 && board[112] === 0) return 112;
+  // 후보가 하나면 그 자리. 예전엔 여기서 무조건 정중앙(112)을 돌려줘 금수 자리를 두는 일이 있었다
+  if (candidates.length === 1) return candidates[0];
 
   // Immediate forced win / block check (all levels check obvious 5-in-a-row)
   for (const idx of candidates) {
@@ -179,7 +180,8 @@ export function chooseAlkkagiAiShot(stones, simulateFn, difficulty = "hard", aiO
         const ux = Math.cos(ang);
         const uy = Math.sin(ang);
         for (const pwr of powers) {
-          const sim = simulateFn(stones, shooter.id, ux * pwr, uy * pwr);
+          // 탐색 중에는 연출용 프레임을 만들지 않는다(5번째 인자 false). 고른 한 발만 아래에서 다시 계산
+          const sim = simulateFn(stones, shooter.id, ux * pwr, uy * pwr, false);
           if (!sim?.stones) continue;
           const nextAi = sim.stones.filter((s) => s.owner === aiOwner && s.alive);
           const nextPlayer = sim.stones.filter((s) => s.owner === playerOwner && s.alive);
@@ -207,11 +209,11 @@ export function chooseAlkkagiAiShot(stones, simulateFn, difficulty = "hard", aiO
 
   shots.sort((a, b) => b.score - a.score);
   if (!shots.length) return null;
-  if (difficulty === "hard") return shots[0];
-  if (difficulty === "medium") {
-    const pool = shots.slice(0, Math.min(2, shots.length));
-    return pool[Math.floor(Math.random() * pool.length)];
+  let pick = shots[0];
+  if (difficulty !== "hard") {
+    const pool = shots.slice(0, Math.min(difficulty === "medium" ? 2 : 4, shots.length));
+    pick = pool[Math.floor(Math.random() * pool.length)];
   }
-  const pool = shots.slice(0, Math.min(4, shots.length));
-  return pool[Math.floor(Math.random() * pool.length)];
+  // 물리 계산은 결과가 늘 같으므로 프레임을 붙여 다시 돌려도 같은 수다
+  return { ...pick, sim: simulateFn(stones, pick.stoneId, pick.vx, pick.vy, true) || pick.sim };
 }

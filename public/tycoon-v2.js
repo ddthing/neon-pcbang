@@ -93,6 +93,7 @@ import { saveSig, isOwnSave } from "./tycoon-save-sig.mjs";
 import {
   CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, shouldResetLocalForServer, effectiveResetAt,
   cleanLinkCode, formatLinkCode, formatRemain, linkErrorText,
+  linkRemainMs, shouldYieldTab, isTabStale, mergeSaveOpts,
 } from "./tycoon-cloud.mjs";
 import {
   GAMES, CROWDS, DISTRICTS, DAY_PARTS, FIT, TREND, SAT_REASONS, gameDef, dayPartAt, districtOf, partRate, crowdWeights,
@@ -214,6 +215,21 @@ const CLOUD_AT_KEY = "gilmotungi-tycoon-v2-cloud-at";
 const OWN_SIGS_KEY = "gilmotungi-tycoon-v2-own-sigs"; // 이 기기가 서버로 보낸 최근 저장 지문 (응답을 못 받은 저장을 알아보는 용도)
 // 다른 기기의 가게를 불러오기 직전, 이 기기에 있던 가게의 1회 백업
 const PRELINK_KEY = "gilmotungi-tycoon-v2-save.prelink";
+// 읽지 못한(깨진) 저장 원문의 1회 백업. 이미 있으면 덮어쓰지 않는다
+const CORRUPT_KEY = "gilmotungi-tycoon-v2-save.corrupt";
+// 같은 브라우저의 어느 창이 지금 저장하는 주인인지 ({ id, at }). 두 창이 서로 덮어쓰는 것을 막는다
+const TAB_OWNER_KEY = "gilmotungi-tycoon-v2-tab";
+const TAB_ID = (() => {
+  try { return crypto.randomUUID(); } catch { return `t${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`; }
+})();
+let tabOwnerClaimed = false;
+// 이 창이 마지막으로 읽거나 쓴 본 저장 원문 (뒤로·앞으로 캐시에서 되살아났을 때 그사이 바뀌었는지 비교)
+let lastLocalRaw = null;
+// 부팅 때 저장이 있었지만 읽지 못했다 → 새 유저처럼 넘기지 않고 안내한다
+let localSaveCorrupt = false;
+// localStorage 쓰기가 연달아 실패한 횟수와, 2번째에 한 번 부르는 알림
+let saveFailStreak = 0;
+let onSaveFail = null;
 // 다른 가게로 바꾸고 새로고침하는 사이에 옛 가게가 다시 저장되지 않게 막는다
 let localSaveFrozen = false;
 
@@ -231,6 +247,7 @@ function clearAllPlayRecords() {
   try {
     const keys = [
       SAVE_KEY, BACKUP_KEY, CLEAN_FLAG, MEMBER_KEY, CLOUD_AT_KEY, OWN_SIGS_KEY, PRELINK_KEY, RESET_AT_KEY,
+      SCENARIO_KEY, CORRUPT_KEY, // 시나리오 판·깨진 저장 백업도 「모든 기록」에 든다
       "neon-cafe-tycoon-v1", "neon-cafe-avatar-v2", "neon-cafe-nickname",
       "neon-cafe-onboarded-v2", "corner-cafe-member", "neon-cafe-mute",
       "neon-cafe-mute-all", "neon-cafe-focus", "corner-cafe-best",
@@ -301,16 +318,27 @@ function ensureMemberId() {
 /** v2 세이브는 v3로 마이그레이션 (원본은 .bak 에 1회 백업). 테스트 서버 모드에선 항상 초기화 */
 function loadLocalSave() {
   if (TEST_SERVER_NO_SAVE) return null;
+  let raw = null;
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
+    lastLocalRaw = raw;
     const res = migrateSave(JSON.parse(raw));
-    if (!res) return null;
+    if (!res) { keepCorruptSave(raw); return null; }
     if (res.migratedFrom && !localStorage.getItem(BACKUP_KEY)) localStorage.setItem(BACKUP_KEY, raw);
     return res.state;
   } catch {
+    if (raw) keepCorruptSave(raw);
     return null;
   }
+}
+
+/** 읽지 못한 저장 원문을 따로 남긴다 (곧 새 저장이 덮어쓰기 전에). 백업 칸은 하나, 먼저 남긴 것을 지킨다 */
+function keepCorruptSave(raw) {
+  localSaveCorrupt = true;
+  try {
+    if (!localStorage.getItem(CORRUPT_KEY)) localStorage.setItem(CORRUPT_KEY, raw);
+  } catch {}
 }
 
 function readCloudAt() {
@@ -396,14 +424,26 @@ function consumeServerResetNotice() {
 function adoptCloudSave(save, member = null) {
   const next = parseCloudSave(save);
   if (!next) return false;
+  let prev = null;
+  let wrote = false;
   try {
-    const prev = localStorage.getItem(SAVE_KEY);
+    prev = localStorage.getItem(SAVE_KEY);
     if (prev) localStorage.setItem(PRELINK_KEY, prev);
-    if (member) localStorage.setItem(MEMBER_KEY, member);
+    // 큰 저장을 먼저 쓴다. 여기서 실패하면 기기 ID는 아직 옛 것이라 「옛 가게 + 새 기기 ID」로 섞이지 않는다
     localStorage.setItem(SAVE_KEY, serializeSave(next));
-    writeCloudAt(save.updated_at);
+    wrote = true;
+    if (member) localStorage.setItem(MEMBER_KEY, member);
+    localStorage.setItem(CLOUD_AT_KEY, String(save.updated_at));
+    localStorage.removeItem(RESET_AT_KEY); // 받아 온 가게에 예전 초기화 시각 표시가 남지 않게
     localStorage.setItem(CLEAN_FLAG, "1");
   } catch {
+    // 중간에 실패하면 저장을 원래대로 돌려 반쯤 바뀐 상태를 남기지 않는다
+    if (wrote) {
+      try {
+        if (prev) localStorage.setItem(SAVE_KEY, prev);
+        else localStorage.removeItem(SAVE_KEY);
+      } catch {}
+    }
     return false;
   }
   localSaveFrozen = true;
@@ -413,10 +453,23 @@ function adoptCloudSave(save, member = null) {
 
 function persistLocalSave(state) {
   if (TEST_SERVER_NO_SAVE || localSaveFrozen) return;
+  let raw;
+  try { raw = serializeSave(state); } catch { return; }
   try {
     localStorage.setItem(CLEAN_FLAG, "1");
-    localStorage.setItem(state?.scenario ? SCENARIO_KEY : SAVE_KEY, serializeSave(state));
-  } catch {}
+    // 처음 저장할 때 「이 창이 주인」이라고 적는다 → 먼저 열려 있던 다른 창은 물러난다
+    if (!tabOwnerClaimed) {
+      localStorage.setItem(TAB_OWNER_KEY, JSON.stringify({ id: TAB_ID, at: Date.now() }));
+      tabOwnerClaimed = true;
+    }
+    localStorage.setItem(state?.scenario ? SCENARIO_KEY : SAVE_KEY, raw);
+    if (!state?.scenario) lastLocalRaw = raw;
+    saveFailStreak = 0;
+  } catch {
+    // 용량 부족·사생활 보호 모드 등: 두 번 연달아 실패하면 한 번만 알린다
+    saveFailStreak += 1;
+    if (saveFailStreak === 2) onSaveFail?.();
+  }
 }
 
 const NAME_VALID_RE = /^[\p{L}\p{N} _·\-!]*$/u;
@@ -806,6 +859,8 @@ function initTycoonV2() {
   let activeTab = null;
   let decoration = null;
   let activeNpc = null;
+  // 대화 창에 띄운 마지막 대답. 손님 상태 객체에 적으면 저장 데이터에 섞이므로 화면 쪽에만 둔다
+  const npcReply = new WeakMap();
   // 1층이 아닌 층(2층 놀이공간·3층 프로층)에서는 1층 전용 기능(꾸미기·가구 배치·손님 말풍선)을 쉰다
   const upstairs = () => (state.activeFloor || 1) !== 1;
   const FLOOR_TOAST = { 1: "1층 PC방", 2: "2층 복합 놀이공간", 3: "3층 프로층" };
@@ -888,7 +943,7 @@ function initTycoonV2() {
   let cloudRestored = false;
   let lastPeek = 0;
   let syncEpoch = 0;
-  let linkUi = { code: "", expiresAt: 0, input: "", msg: "", busy: false, armed: false, timer: 0 };
+  let linkUi = { code: "", gotAt: 0, input: "", msg: "", busy: false, armed: false, timer: 0 };
 
   let lastChime = -Infinity;
   // 사운드 설정: 볼륨(효과음·배경음)과 흔들림·번쩍임 줄이기. 켜기/끄기는 예전 키(SFX_KEY·BGM_KEY) 그대로
@@ -1801,12 +1856,25 @@ function initTycoonV2() {
   }
 
   /** /api/tycoon POST. 기기 ID는 본문에만 싣는다 (주소에 넣지 않는다) */
+  /** 요청 시간 제한: 느린 망에서 응답이 영영 안 와 버튼이 굳는 것을 막는다 (8초 뒤 실패로 처리) */
+  function timeoutSignal(ms = 8000) {
+    try {
+      if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+      const ctl = new AbortController();
+      setTimeout(() => ctl.abort(), ms);
+      return ctl.signal;
+    } catch {
+      return undefined;
+    }
+  }
+
   async function tycoonPost(payload) {
     try {
       const res = await fetch("./api/tycoon", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ member: memberId, ...(earlyProof ? { earlyProof } : {}), ...payload }),
+        signal: timeoutSignal(),
       });
       const data = await res.json().catch(() => null);
       return { ok: res.ok && Boolean(data?.ok), status: res.status, data: data || {} };
@@ -1921,8 +1989,113 @@ function initTycoonV2() {
     markCloudNewer(restoredSince(restoredAt));
   }
 
+  // ── 같은 브라우저의 다른 창 (12-11 검수 2-1) ──
+  // 다른 창이 저장을 쓰면 이 창은 물러난다: 저장·서버 올리기·시뮬레이션을 멈추고 새로고침만 받는다.
+  let tabYielded = false;
+  function yieldTab() {
+    if (tabYielded || TEST_SERVER_NO_SAVE) return;
+    tabYielded = true;
+    localSaveFrozen = true; // 낡은 상태가 새 저장을 덮지 못하게
+    syncEpoch += 1;
+    const cover = document.createElement("div");
+    cover.id = "tv2-tab-cover";
+    cover.className = "tv2-maint-cover";
+    cover.setAttribute("role", "alertdialog");
+    cover.setAttribute("aria-modal", "true");
+    const card = document.createElement("div");
+    card.className = "tv2-maint-card";
+    const h = document.createElement("h2");
+    h.textContent = "다른 창에서 게임이 열려 있어요";
+    const msg = document.createElement("p");
+    msg.textContent = "두 창이 서로 덮어쓰지 않게 이 창은 잠시 멈췄어요. 여기서 하려면 아래 버튼을 눌러 주세요.";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tv2-btn tv2-cta";
+    btn.textContent = "여기서 이어하기";
+    btn.addEventListener("click", () => location.reload());
+    card.append(h, msg, btn);
+    cover.append(card);
+    document.body.append(cover);
+    btn.focus();
+  }
+  if (!TEST_SERVER_NO_SAVE) {
+    window.addEventListener("storage", (e) => {
+      let local = null;
+      try { local = localStorage; } catch {}
+      if (e.storageArea && e.storageArea !== local) return;
+      if (shouldYieldTab({ key: e.key, newValue: e.newValue, saveKeys: [SAVE_KEY, SCENARIO_KEY], ownerKey: TAB_OWNER_KEY, tabId: TAB_ID })) yieldTab();
+    });
+    // 뒤로·앞으로 캐시에서 되살아난 창은 storage 이벤트를 못 받았을 수 있어 직접 견줘 본다
+    window.addEventListener("pageshow", (e) => {
+      if (!e.persisted || tabYielded) return;
+      try {
+        if (isTabStale({ ownerRaw: localStorage.getItem(TAB_OWNER_KEY), tabId: TAB_ID, storedRaw: localStorage.getItem(SAVE_KEY), knownRaw: lastLocalRaw })) yieldTab();
+      } catch {}
+    });
+  }
+  // 이 브라우저에 저장이 안 될 때 (12-11 검수 2-10): 세션에 한 번만 알린다
+  let saveFailWarned = false;
+  onSaveFail = () => {
+    if (saveFailWarned) return;
+    saveFailWarned = true;
+    spawnToast("이 브라우저에 저장이 안 되고 있어요. 저장 공간이나 사생활 보호 모드를 확인해 주세요", "warn");
+  };
+
+  // ── 서버 저장은 한 번에 하나만 (12-11 검수 2-9·5-9) ──
+  // 보내는 중에 또 부르면 「가장 최신 상태로 한 번 더」만 예약한다 → 가구 연타에도 요청이 쌓이지 않고 도착 순서가 뒤집히지 않는다.
+  let cloudBusy = null;
+  let cloudNext = null; // { opts, promise, resolve }
+  let cloudNetFail = false; // 방금 저장이 망·서버 문제로 실패했는가 (거절·건너뜀과 구분)
+  let cloudRetryTimer = 0;
+  let lastCloudSig = ""; // 서버가 마지막으로 받은 저장의 지문 (탭을 숨길 때 바뀐 게 있는지 본다)
+  function syncCloud(action = "save", opts = {}) {
+    if (tabYielded) return Promise.resolve(false);
+    if (action === "save" && cloudBusy) {
+      if (!cloudNext) {
+        let resolve;
+        const promise = new Promise((r) => { resolve = r; });
+        cloudNext = { opts: {}, promise, resolve };
+      }
+      cloudNext.opts = { ...mergeSaveOpts(cloudNext.opts, opts), keepalive: Boolean(opts.keepalive) };
+      return cloudNext.promise;
+    }
+    const isRetry = opts.retry === true;
+    const run = () => syncCloudNow(action, opts);
+    // 초기화는 보내던 저장이 끝난 뒤에 보낸다 (초기화 뒤에 옛 저장이 도착하지 않게). 예약해 둔 저장은 버린다
+    if (action !== "save" && cloudNext) { cloudNext.resolve(false); cloudNext = null; }
+    const p = (cloudBusy ? cloudBusy.then(run, run) : run()).then((ok) => {
+      // 뒤에서 조용히 보낸 저장이 망 문제로 실패하면 15초 뒤 한 번만 다시 보낸다 (재시도의 재시도는 없음)
+      if (action === "save" && !ok && cloudNetFail && !isRetry && !cloudRetryTimer) {
+        cloudRetryTimer = setTimeout(() => { cloudRetryTimer = 0; if (!document.hidden) syncCloud("save", { retry: true }); }, 15_000);
+      }
+      return ok;
+    });
+    cloudBusy = p;
+    p.finally(() => {
+      if (cloudBusy === p) cloudBusy = null;
+      const next = cloudNext;
+      if (next && !cloudBusy) {
+        cloudNext = null;
+        syncCloud("save", next.opts).then(next.resolve, () => next.resolve(false));
+      }
+    });
+    return p;
+  }
+
+  /** 탭을 숨기거나 닫을 때: 마지막 서버 저장 뒤로 바뀐 게 있으면 한 번 올린다 (12-11 검수 2-7) */
+  function pushCloudOnHide() {
+    if (TEST_SERVER_NO_SAVE || tabYielded || localSaveFrozen || cloudBusy) return;
+    if (rootEl?.classList.contains("is-pregame") || state.scenario || cloudNewer) return;
+    let sig = "";
+    try { sig = saveSig(serializeSave(state)); } catch { return; }
+    if (!sig || sig === lastCloudSig) return;
+    syncCloud("save", { keepalive: true });
+  }
+
   let oversizeWarned = false;
-  async function syncCloud(action = "save", { force = false, newShop = false } = {}) {
+  async function syncCloudNow(action = "save", { force = false, newShop = false, keepalive = false } = {}) {
+    cloudNetFail = false;
+    if (tabYielded) return false;
     if (TEST_SERVER_NO_SAVE && action !== "reset") return false;
     if (state.scenario && action !== "reset") return false; // 시나리오 판은 서버·랭킹에 올리지 않는다
     // 다른 기기가 더 진행한 상태에서는 사용자가 고르기 전까지 올리지 않는다 (서버가 어차피 거절한다)
@@ -1958,14 +2131,28 @@ function initTycoonV2() {
         }
         return false;
       }
-      if (action === "save") payload.ownSigs = noteOwnSig(saveSig(payload.stateJson));
-      const res = await fetch("./api/tycoon", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const sig = action === "save" ? saveSig(payload.stateJson) : "";
+      if (action === "save") payload.ownSigs = noteOwnSig(sig);
+      const body = JSON.stringify(payload);
+      // keepalive 요청은 본문 64KB 한도가 있다. 넘으면 보통 요청으로 보낸다 (닫히는 중이면 못 갈 수 있지만 로컬 저장은 이미 됐다)
+      const canKeepalive = keepalive && typeof TextEncoder === "function" && new TextEncoder().encode(body).length < 60_000;
+      let res;
+      try {
+        res = await fetch("./api/tycoon", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body,
+          signal: timeoutSignal(),
+          ...(canKeepalive ? { keepalive: true } : {}),
+        });
+      } catch (err) {
+        cloudNetFail = true;
+        throw err;
+      }
+      if (res.status >= 500) cloudNetFail = true;
       const data = await res.json().catch(() => null);
       if (res.ok && data) {
+        if (action === "save") lastCloudSig = sig;
         if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
         if (data.season) takeSeason(data.season);
         if ("coop" in data) takeCoop(data.coop);
@@ -1990,8 +2177,11 @@ function initTycoonV2() {
 
   // 영업 중 속도: 사장님이 고르는 일시정지(0)·1배속·2배속 (뮤즈 QA5 하). 엔진은 state.speed 0/1/2를 그대로 쓴다
   let userSpeed = 1;
+  let maintPhase = "off"; // 서버 점검 단계 (아래 「서버 점검 안내」가 바꾼다). 멈춤 판단에 쓰려고 여기서 선언
   const isAutoPaused = () => {
     const onbEl = document.getElementById("tv2-onboarding");
+    // 점검 덮개·다른 창 안내·손님 대화·화면 둘러보기 중에도 가게 시간이 흐르지 않는다 (12-11 검수 2-8·5-10)
+    if (maintPhase === "on" || tabYielded || activeNpc || tourEl) return true;
     return Boolean((userSpeed === 0 && state.dayPhase === "open") || decoration || activeTab || noticeOpen || (cookSession && !cookSession.done) || (fuseSession && !fuseSession.done) || state.dayPhase === "closing" || (onbEl && !onbEl.hidden) || state.closure || arcadeGameOpen());
   };
 
@@ -4144,7 +4334,31 @@ function initTycoonV2() {
     body.append(head, parts, ...(interiorPart === "wall" ? [] : [chips]), note, grid, setNote);
   }
 
+  // ── 연타 방지 (12-11 검수 5-5) ──
+  // 돈·재화를 쓴 탭이 시트를 다시 그리면, 0.35초 동안 시트 안 입력을 버린다.
+  // 더블탭의 두 번째 탭이 방금 새로 생긴 다른 버튼(강화 한 번 더·해고)에 떨어지지 않게 하는 공통 장치. 버튼마다 넣지 않는다.
+  const SPEND_GUARD_MS = 350;
+  let sheetRenderSeq = 0;
+  let sheetGuardUntil = 0;
+  const spendSig = () => `${state.gold}|${state.hearts}|${state.meta?.coupons || 0}|${state.staff?.length || 0}`;
+  {
+    const sheetEl = document.getElementById("tv2-sheet");
+    const swallow = (e) => {
+      if (performance.now() < sheetGuardUntil) { e.stopImmediatePropagation(); e.preventDefault(); return true; }
+      return false;
+    };
+    sheetEl?.addEventListener("pointerdown", swallow, true);
+    sheetEl?.addEventListener("click", (e) => {
+      if (swallow(e)) return;
+      const seq = sheetRenderSeq;
+      const sig = spendSig();
+      // 이 탭의 처리가 다 끝난 직후(마이크로태스크는 버튼 처리보다 먼저 돌 수 있어 타이머로): 시트가 다시 그려졌고 재화가 바뀌었으면 잠깐 막는다
+      setTimeout(() => { if (sheetRenderSeq !== seq && spendSig() !== sig) sheetGuardUntil = performance.now() + SPEND_GUARD_MS; });
+    }, true);
+  }
+
   function renderSheet() {
+    sheetRenderSeq += 1;
     const title = document.getElementById("tv2-sheet-title");
     const body = document.getElementById("tv2-sheet-body");
     if (!title || !body || !activeTab) return;
@@ -4181,10 +4395,14 @@ function initTycoonV2() {
           btn.textContent = `구역 해금 (${z.cost} G)`;
           btn.disabled = state.gold < z.cost;
           goldShort(btn, z.cost);
+          // 매장 바닥의 구역 표지와 같은 규칙: 영업 준비 중에만, 밀어서 확정 (12-11 검수 5-1. 시트 뒤 플로팅 글자는 안 보여 토스트로 알린다)
           btn.addEventListener("click", () => {
-            if (unlockZone(state, z.id).ok) {
-              flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderSheet();
-            }
+            if (state.dayPhase === "open") { spawnToast("구역 구매는 영업 준비 시간에 할 수 있어요", "warn"); return; }
+            confirmZoneBuy(z.id, WORLD_W / 2, 200, () => {
+              if (unlockZone(state, z.id).ok) {
+                flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderSheet(); syncCloud("save");
+              }
+            });
           });
         } else if (tier < 3) {
           btn.textContent = `PC Lv.${tier + 1} 업그레이드 (${upgCost} G)`;
@@ -4233,7 +4451,10 @@ function initTycoonV2() {
               sb.textContent = `좌석 +${info.seats.length}석 증설 (${info.cost.toLocaleString("ko-KR")} G · 손님 유입 +${Math.round(BALANCE.seatExpansion.spawnPerStep * 100)}% · 좌석당 전기·유지비)`;
               sb.disabled = state.gold < info.cost;
               goldShort(sb, info.cost);
-              sb.addEventListener("click", () => { if (tryExpandSeats(z.id)) renderSheet(); });
+              sb.addEventListener("click", () => {
+                if (state.dayPhase === "open") { spawnToast("좌석 증설은 영업 준비 시간에 할 수 있어요", "warn"); return; }
+                confirmSeatExpand(z.id, WORLD_W / 2, 200, () => { if (tryExpandSeats(z.id)) renderSheet(); });
+              });
             }
             card.append(sb);
           }
@@ -5395,12 +5616,14 @@ function initTycoonV2() {
     const rerender = () => { if (activeTab === "settings") renderSheet(); };
 
     // ① 이 가게를 다른 기기에서 열기
-    const live = linkUi.code && linkUi.expiresAt > Date.now();
+    // 남은 시간은 기기 시계가 아니라 「코드를 받은 뒤 흐른 시간」으로 센다 (시계가 틀린 기기에서도 코드가 보이게)
+    const linkLeft = () => linkRemainMs(linkUi.gotAt, performance.now());
+    const live = linkUi.code && linkLeft() > 0;
     if (live) {
       const card = mk("div", "tv2-link-code");
       const codeEl = mk("b", "tv2-link-code-text", formatLinkCode(linkUi.code));
       codeEl.setAttribute("aria-label", `연결 코드 ${linkUi.code.split("").join(" ")}`);
-      const remain = mk("span", "tv2-link-remain", `${formatRemain(linkUi.expiresAt - Date.now())} 남음`);
+      const remain = mk("span", "tv2-link-remain", `${formatRemain(linkLeft())} 남음`);
       const copy = mkBtn("복사", "", async () => {
         try { await navigator.clipboard.writeText(formatLinkCode(linkUi.code)); spawnToast("코드를 복사했어요", "check"); }
         catch { spawnToast("복사하지 못했어요. 코드를 직접 적어 주세요", "warn"); }
@@ -5409,7 +5632,7 @@ function initTycoonV2() {
       box.append(card, mk("p", "tv2-pl-note", "다른 기기에 입력 · 10분 · 1회용"));
       stopLinkTimer();
       linkUi.timer = setInterval(() => {
-        const left = linkUi.expiresAt - Date.now();
+        const left = linkLeft();
         if (left <= 0 || activeTab !== "settings") { stopLinkTimer(); if (left <= 0) { linkUi.code = ""; rerender(); } return; }
         if (remain.isConnected) remain.textContent = `${formatRemain(left)} 남음`;
       }, 1000);
@@ -5423,7 +5646,7 @@ function initTycoonV2() {
           : !saved ? { ok: false, data: { error: "network" } }
           : await tycoonPost({ action: "link-create" });
         linkUi.busy = false;
-        if (r.ok) { linkUi.code = r.data.code; linkUi.expiresAt = r.data.expiresAt; }
+        if (r.ok) { linkUi.code = r.data.code; linkUi.gotAt = performance.now(); }
         else linkUi.msg = linkErrorText(r.data.error);
         rerender();
       }, Boolean(linkUi.busy)));
@@ -8109,7 +8332,7 @@ function initTycoonV2() {
         const res = advanceStory(state, i);
         if (!res.ok) return;
         playChime("tap");
-        c._reply = `"${res.reply}"`;
+        npcReply.set(c, `"${res.reply}"`);
         flushEvents(); persistLocalSave(state); lastOccasionKey = ""; renderHud();
         if (res.ending) {
           const e = res.ending;
@@ -8138,7 +8361,7 @@ function initTycoonV2() {
     const heartsEl = document.getElementById("tv2-dlg-hearts");
     heartsEl.replaceChildren(...Array.from({ length: 5 }, (_, i) => iconEl(i < f.hearts ? "heart" : "heart_empty", 1)));
     heartsEl.setAttribute("aria-label", `친밀도 ${Math.min(5, f.hearts)}/5, 눌러서 손님 반응 보기`);
-    document.getElementById("tv2-dlg-text").textContent = c._reply || `"${chatterLine(state, c).text}"`; // 축 14-3: 가게·날씨·시간대·같이 온 단골에 반응하는 대사
+    document.getElementById("tv2-dlg-text").textContent = npcReply.get(c) || `"${chatterLine(state, c).text}"`; // 축 14-3: 가게·날씨·시간대·같이 온 단골에 반응하는 대사
     renderDlgStory(c);
     const talkBtn = document.getElementById("tv2-dlg-talk");
     if (talkBtn) {
@@ -9939,8 +10162,8 @@ function initTycoonV2() {
     if (!activeNpc) return;
     const f = state.friendships[activeNpc.townId] || { hearts: 1, talkedDay: 0, giftedDay: 0 };
     const idx = Math.max(0, Math.min(HEART_REACTIONS.length - 1, (f.hearts || 1) - 1));
-    activeNpc._reply = `${HEART_REACTIONS[idx]} (친밀도 ${Math.min(5, f.hearts)}/5)`;
-    document.getElementById("tv2-dlg-text").textContent = activeNpc._reply;
+    npcReply.set(activeNpc, `${HEART_REACTIONS[idx]} (친밀도 ${Math.min(5, f.hearts)}/5)`);
+    document.getElementById("tv2-dlg-text").textContent = npcReply.get(activeNpc);
     const heartsEl = document.getElementById("tv2-dlg-hearts");
     if (heartsEl) {
       heartsEl.classList.remove("is-pop");
@@ -9959,7 +10182,7 @@ function initTycoonV2() {
       return;
     }
     renderer.queueBossPose("happy_chat");
-    activeNpc._reply = `"${chatterLine(state, activeNpc, { salt: 1 }).text}" · 친밀도 ${res.hearts}/5`;
+    npcReply.set(activeNpc, `"${chatterLine(state, activeNpc, { salt: 1 }).text}" · 친밀도 ${res.hearts}/5`);
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); showNpcDialogue(activeNpc);
   });
   document.getElementById("tv2-dlg-gift")?.addEventListener("click", () => {
@@ -9967,7 +10190,7 @@ function initTycoonV2() {
     const res = giftNpc(state, activeNpc.townId);
     if (res.ok) {
       renderer.queueBossPose("happy_chat");
-      activeNpc._reply = `"헐 이거 저 주시는 거예요? 감동…" · 친밀도 ${res.hearts}/5`;
+      npcReply.set(activeNpc, `"헐 이거 저 주시는 거예요? 감동…" · 친밀도 ${res.hearts}/5`);
       flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); showNpcDialogue(activeNpc);
     }
   });
@@ -10287,6 +10510,24 @@ function initTycoonV2() {
       obModal.prepend(notice);
     }
   }
+  // 저장이 있었는데 읽지 못했다 (12-11 검수 2-6): 새 유저처럼 조용히 넘기지 않고 서버 저장을 권한다
+  function showCorruptSaveNotice() {
+    showNotice("저장된 가게를 읽지 못했어요", [
+      "이 기기에 있던 저장이 손상돼 열 수 없었어요. 원본은 따로 남겨 뒀어요.",
+      "서버에 올라간 가게가 있으면 불러올 수 있어요.",
+    ], [
+      {
+        label: "서버 저장 불러오기", cls: "is-mint", onClick: async () => {
+          const r = await tycoonPost({ action: "load" });
+          if (r.ok && adoptCloudSave(r.data.save)) return;
+          spawnToast(r.ok ? "서버에 올라간 가게가 없어요" : "불러오지 못했어요. 잠시 뒤 다시 해 주세요", "warn");
+          if (!r.ok) showCorruptSaveNotice();
+        },
+      },
+      { label: "새로 시작하기" },
+    ]);
+  }
+  if (localSaveCorrupt && !TEST_SERVER_NO_SAVE) showCorruptSaveNotice();
   if (!needsOnboarding) {
     if (state.closure) showClosure();
     else if (state.meta?.migrationNotice) showMigrationNotice();
@@ -10708,7 +10949,6 @@ function initTycoonV2() {
   // ── 서버 점검 안내 (12-11 노션 「서버 점검 모드」): /api/status 를 1분마다 묻는다 ──
   // 예고(notice): 위쪽에 「HH:MM부터 점검」 띠 한 줄 + 저장 한 번 더(시작 1분 전에도 한 번). 점검 중(on): 화면을 덮는 안내 카드.
   // 움직임 없음(차분한 UI 원칙). 서버가 점검 중엔 저장을 통째로 거절하므로 반쯤 써진 저장은 생기지 않는다.
-  let maintPhase = "off";
   let maintSavedAt = 0;
   let maintTimer = 0;
   const kstClock = (ms) => {
@@ -10788,6 +11028,7 @@ function initTycoonV2() {
   const versionPollId = setInterval(() => { if (!document.hidden) checkAppVersion(); }, 4 * 60_000);
   window.addEventListener("pagehide", (e) => {
     if (!localSaveFrozen && !rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
+    pushCloudOnHide();
     if (!e.persisted) clearInterval(versionPollId);
   });
   // 모바일: 뒤로·앞으로 캐시에서 되살아나거나(iOS 사파리) 앱 전환으로 돌아올 때 visibilitychange 가 안 오는 경우가 있어 같이 확인한다
@@ -10796,6 +11037,7 @@ function initTycoonV2() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       if (!localSaveFrozen && !rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
+      pushCloudOnHide(); // 다른 기기에서 바로 이어 할 수 있게 서버에도 한 번
     } else if (document.visibilityState === "visible") {
       checkAppVersion();
     }
@@ -10828,7 +11070,8 @@ function initTycoonV2() {
         save: data.save,
         resetAt: effectiveResetAt(readResetAt(), knownServerResetAt),
       });
-      if (decision === "adopt") adoptCloudSave(data.save);
+      // 저장이 깨져 안내를 띄운 경우엔 자동으로 바꾸지 않고 사용자가 고른다
+      if (decision === "adopt") { if (!localSaveCorrupt) adoptCloudSave(data.save); }
       else if (decision === "mark") { cloudAt = data.save.updated_at; writeCloudAt(cloudAt); }
       else if (decision === "newer") noteNewerCloudSave(data.save, data.restoredAt);
       takeSeason(data.season); // 저장을 받아 온 뒤에 시즌 칭호를 얹는다

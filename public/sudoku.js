@@ -1,6 +1,6 @@
 import { clearSudokuPeerNotes, makeSudoku, restoreSudokuPeerNotes, sudokuPeers } from "./sudoku-board.js";
 import { mountLeaderboardBox, submitArcadeScore } from "./arcade-leaderboard.js";
-import { clearCafeGameResult, showCafeGameResult } from "./cafe-game-result.js";
+import { clearCafeGameResult, createPlayClock, showCafeGameResult } from "./cafe-game-result.js";
 
 export function initSudoku() {
   const dialog = document.getElementById("sudoku");
@@ -12,7 +12,10 @@ export function initSudoku() {
   const erase = document.getElementById("sudoku-erase");
   const undoBtn = document.getElementById("sudoku-undo");
   const arrows = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
-  let givens, values, notes, active, pencil = false, finished = false, startedAt = 0;
+  let givens, values, notes, active, pencil = false, finished = false;
+  // 창이 열려 있고 탭이 보일 때만 흐르는 시계 (닫아 둔 시간이 점수를 깎지 않게)
+  const clock = createPlayClock();
+  const syncClock = () => { if (dialog.open && !document.hidden && !finished) clock.resume(); else clock.pause(); };
   let history = [];
   // 칸 번호 -> 그 칸에 숫자를 넣으면서 메모가 정리된 주변 칸 목록 (지우면 되살리기 위함)
   let clearedByEntry = new Map();
@@ -95,7 +98,7 @@ export function initSudoku() {
     if (!empty && !hasConflict && !finished) {
       finished = true;
       window.cafeAudioPlay?.("chime");
-      const sec = Math.max(10, Math.floor((performance.now() - startedAt) / 1000));
+      const sec = Math.max(10, Math.floor(clock.ms() / 1000));
       const pts = Math.max(100, (55 - Number(level.value)) * 80 - sec);
       window.cafeRewardGameEnd?.("sudoku", pts, { winBonus: true, label: "스도쿠 퍼즐 완성" });
       const metric = `${Math.floor(sec / 60)}분 ${sec % 60}초`;
@@ -133,7 +136,8 @@ export function initSudoku() {
     clearedByEntry = new Map();
     active = values.indexOf(0);
     pencil = finished = false;
-    startedAt = performance.now();
+    clock.reset();
+    syncClock();
     window.cafeWorld?.setActivity("game:sudoku");
     render();
     if (moveFocus && cells[active]) cells[active].focus();
@@ -223,5 +227,7 @@ export function initSudoku() {
   level.addEventListener("change", () => start(true));
   document.getElementById("sudoku-new").addEventListener("click", () => start(true));
   dialog.addEventListener("close", () => window.cafeWorld?.setActivity(""));
+  new MutationObserver(syncClock).observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  document.addEventListener("visibilitychange", syncClock);
   start();
 }

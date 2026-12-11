@@ -197,7 +197,7 @@ export function initAcidRain() {
     elapsedActiveMs += dt * 1000;
 
     const earlyMul = elapsedActiveMs < 15000 ? 0.6 : 1;
-    const speedMul = (now < slowUntil ? 0.42 : 1) * earlyMul;
+    const speedMul = (elapsedActiveMs < slowUntil ? 0.42 : 1) * earlyMul;
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnDrop();
@@ -210,8 +210,8 @@ export function initAcidRain() {
       if (d.y >= canvas.height - 22) {
         burstAt(d.x, canvas.height - 24, "#ff5c70");
         drops.splice(i, 1);
-        if (now >= hitInvulnUntil) {
-          hitInvulnUntil = now + 800;
+        if (elapsedActiveMs >= hitInvulnUntil) {
+          hitInvulnUntil = elapsedActiveMs + 800;
           hp--;
           window.cafeAudioPlay?.("thud");
           updateHud();
@@ -235,11 +235,14 @@ export function initAcidRain() {
     raf = requestAnimationFrame(loop);
   }
 
+  // 타건 소리는 input 이벤트에서 낸다: 한글 조합·모바일 자판은 keydown 의 key 가 "Process"/"Unidentified" 라 소리가 안 났다.
+  // keydown 은 글자가 바뀌지 않는 Enter 만 맡아서 데스크톱에서도 소리가 겹치지 않는다
   input.addEventListener("input", () => {
+    playSwitchSound();
     if (state === "playing") draw();
   });
   input.addEventListener("keydown", (e) => {
-    if (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter") playSwitchSound();
+    if (e.key === "Enter" && !e.isComposing) playSwitchSound();
   });
 
   form.addEventListener("submit", (e) => {
@@ -274,7 +277,7 @@ export function initAcidRain() {
         window.cafeAudioPlay?.("chime");
         statusEl.textContent = "⚡ 백신 가동! 산성비를 싹 지웠어요";
       } else if (hit.kind === "slow") {
-        slowUntil = performance.now() + 5500;
+        slowUntil = elapsedActiveMs + 5500;
         window.cafeAudioPlay?.("chime");
         statusEl.textContent = "⏳ 5.5초 동안 산성비가 천천히 떨어져요";
       } else if (hit.kind === "heal") {

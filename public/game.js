@@ -1,5 +1,5 @@
 import { mountLeaderboardBox, submitArcadeScore } from "./arcade-leaderboard.js";
-import { clearCafeGameResult, showCafeGameResult } from "./cafe-game-result.js";
+import { cafeReduceMotion, clearCafeGameResult, showCafeGameResult } from "./cafe-game-result.js";
 
 export function initArcade() {
   const arcade = document.getElementById("arcade");
@@ -12,7 +12,6 @@ export function initArcade() {
   const paddle = { x: width / 2, y: height - 23, width: 84, baseWidth: 84, height: 8, wideUntil: 0 };
   const palette = ["#e8748c", "#c7aeb3", "#89c4e1", "#f6cf73", "#8ea147"];
   const keys = new Set();
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const scoreKey = "neon-pcbang-arcade-best";
   const hud = Object.fromEntries(["score", "lives", "game-round", "game-best", "game-combo"]
     .map((id) => [id, document.getElementById(id)]));
@@ -209,7 +208,7 @@ export function initArcade() {
           best = score;
           try { localStorage.setItem(scoreKey, String(best)); } catch {}
         }
-        if (!reducedMotion.matches) {
+        if (!cafeReduceMotion()) {
           sparks.splice(0, Math.max(0, sparks.length - 56));
           for (let index = 0; index < 10; index++) {
             sparks.push({

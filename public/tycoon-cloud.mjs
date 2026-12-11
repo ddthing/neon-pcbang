@@ -69,6 +69,56 @@ export function formatLinkCode(code) {
   return c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c;
 }
 
+/** 연결 코드 수명. lib/cafe-tycoon.mjs LINK.lifeMs 와 같아야 한다 */
+export const LINK_CODE_LIFE_MS = 10 * 60_000;
+
+/**
+ * 연결 코드가 얼마나 남았는지. 기기 시계(Date.now)가 틀려도 맞도록, 응답을 받은 순간부터 흐른 시간
+ * (performance.now 같은 단조 시계)만으로 센다. 서버 응답에는 서버 현재 시각이 없어 수명 상수를 쓴다.
+ */
+export function linkRemainMs(receivedAt, now, lifeMs = LINK_CODE_LIFE_MS) {
+  if (!Number.isFinite(receivedAt) || !Number.isFinite(now)) return 0;
+  return Math.max(0, lifeMs - Math.max(0, now - receivedAt));
+}
+
+/**
+ * 같은 브라우저의 다른 창이 저장을 건드렸을 때 이 창이 물러나야 하는지 (storage 이벤트용).
+ * storage 이벤트는 「다른 창」이 쓴 것만 오므로, 저장 키가 바뀌었거나 주인 표시가 남의 것이면 물러난다.
+ * 물러난 창은 저장·서버 올리기를 멈추고 「여기서 이어하기」(새로고침)만 받는다.
+ */
+export function shouldYieldTab({ key, newValue = null, saveKeys = [], ownerKey = "", tabId = "" }) {
+  if (key === null || key === undefined) return true; // localStorage.clear()
+  if (saveKeys.includes(key)) return true;
+  if (key === ownerKey) return tabOwner(newValue) !== tabId;
+  return false;
+}
+
+/** 주인 표시 문자열에서 창 ID만 꺼낸다. 없거나 깨졌으면 "" */
+export function tabOwner(raw) {
+  if (typeof raw !== "string" || !raw) return "";
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v.id === "string" ? v.id : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 뒤로·앞으로 캐시에서 되살아난 창이 그사이 낡았는지. 주인 표시가 남의 것이거나,
+ * 저장된 내용이 이 창이 마지막으로 읽거나 쓴 것과 다르면 낡은 것이다.
+ */
+export function isTabStale({ ownerRaw, tabId, storedRaw = null, knownRaw = null }) {
+  const owner = tabOwner(ownerRaw);
+  if (owner && owner !== tabId) return true;
+  return typeof knownRaw === "string" && typeof storedRaw === "string" && storedRaw !== knownRaw;
+}
+
+/** 서버 저장을 한 번에 하나만 보내기 위한 대기 칸 합치기: 뒤에 온 요청이 앞 요청의 force·newShop 을 잃지 않게 */
+export function mergeSaveOpts(a = {}, b = {}) {
+  return { force: Boolean(a.force || b.force), newShop: Boolean(a.newShop || b.newShop) };
+}
+
 /** 남은 시간 「9:05」 */
 export function formatRemain(ms) {
   const sec = Math.max(0, Math.ceil(ms / 1000));

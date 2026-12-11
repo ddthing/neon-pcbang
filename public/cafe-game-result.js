@@ -1,11 +1,39 @@
 /* Lucian UX/UI Prompt #093 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#093 */
 
 const colors = ["#93c7aa", "#6fa88c", "#f4cb79", "#e79bb3", "#bda6da", "#9db9d8"];
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const panels = new WeakMap();
 
+let motionQuery = null;
+/** 움직임을 줄여야 하나: 기기 「동작 줄이기」 또는 타이쿤 설정 「흔들림 줄이기」(html.tv2-reduce-fx). 미니게임 공용 */
+export function cafeReduceMotion() {
+  try {
+    if (document.documentElement.classList.contains("tv2-reduce-fx")) return true;
+    motionQuery ||= matchMedia("(prefers-reduced-motion: reduce)");
+    return motionQuery.matches;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 실제로 플레이한 시간만 세는 시계. 창을 닫거나 탭이 숨으면 pause, 돌아오면 resume 한다
+ * (닫아 둔 시간이 기록·점수에 섞이지 않게).
+ */
+export function createPlayClock(now = () => performance.now()) {
+  let banked = 0;
+  let since = null;
+  return {
+    get running() { return since !== null; },
+    resume() { if (since === null) since = now(); },
+    pause() { if (since !== null) { banked += now() - since; since = null; } },
+    reset() { banked = 0; since = null; },
+    ms() { return banked + (since === null ? 0 : now() - since); },
+  };
+}
+
 function confetti(root, canvas) {
-  if (reducedMotion.matches) return () => {};
+  // 줄이기 설정이면 컨페티 없이 결과 패널(최종 상태)만 보여 준다
+  if (cafeReduceMotion()) return () => {};
   const width = root.offsetWidth;
   const height = root.offsetHeight;
   const dpr = Math.min(2, devicePixelRatio || 1);

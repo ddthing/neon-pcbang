@@ -1,25 +1,40 @@
 // Spatial WebAudio Soundscape, Zone Filter & Mechanical Switch Synthesizer for Gilmotungi PC Bang
 (() => {
-  const sfxKey = "neon-pcbang-sfx-enabled";
-  let sfxEnabled = true;
-  try {
-    const stored = localStorage.getItem(sfxKey);
-    if (stored !== null) sfxEnabled = stored !== "0";
-  } catch {}
+  // 타이쿤 설정(효과음 켜기/끄기·볼륨)을 읽기만 한다. 설정 화면이 값을 바꾸면 다음 소리부터 따라간다
+  const SFX_KEY = "gilmotungi-tycoon-v2-sfx";
+  const AUDIO_PREFS_KEY = "gilmotungi-tycoon-v2-audio";
+  const DEFAULT_SFX_VOL = 0.8;
+  function sfxSettings() {
+    let enabled = true;
+    let volume = DEFAULT_SFX_VOL;
+    try {
+      enabled = localStorage.getItem(SFX_KEY) !== "0";
+      const vol = Number(JSON.parse(localStorage.getItem(AUDIO_PREFS_KEY) || "null")?.sfxVol);
+      if (Number.isFinite(vol)) volume = Math.min(1, Math.max(0, vol));
+    } catch {}
+    return { enabled: enabled && volume > 0, volume };
+  }
 
   let ctx = null;
+  let sfxEnabled = true;
+  // 타이쿤 기본 볼륨(0.8)일 때 예전 크기 그대로 나도록 비율로 곱한다
+  let volumeScale = 1;
   let humNode = null;
   let humGain = null;
-  let currentZone = "hall";
 
   function ensureCtx() {
+    const settings = sfxSettings();
+    sfxEnabled = settings.enabled;
+    volumeScale = settings.volume / DEFAULT_SFX_VOL;
     if (!sfxEnabled) return null;
     const AudioEngine = window.AudioContext || window.webkitAudioContext;
     if (!AudioEngine) return null;
+    if (ctx?.state === "closed") { ctx = null; humNode = null; humGain = null; }
     if (!ctx) {
       try { ctx = new AudioEngine(); } catch { return null; }
     }
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    // iOS 는 화면 잠금·전화 뒤 "interrupted" 가 된다. "suspended" 만 깨우면 영영 무음
+    if (ctx.state !== "running") ctx.resume().catch(() => {});
     return ctx;
   }
 
@@ -33,7 +48,7 @@
     osc.frequency.setValueAtTime(freq, now);
     if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainPeak * volumeScale), now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain).connect(audio.destination);
     osc.start(now);
@@ -94,7 +109,6 @@
 
   // Subtle negative-pressure exhaust fan hum inside Smoking Booth & night breeze on Terrace
   function syncZoneAmbience(zone) {
-    currentZone = zone;
     window.cafeAudioPlay?.("door");
     if (!ctx || !sfxEnabled) return;
     if (zone === "booth") {
@@ -118,27 +132,4 @@
 
   window.cafeAudioSetZone = syncZoneAmbience;
 
-  document.addEventListener("DOMContentLoaded", () => {
-    const btn = document.getElementById("sfx-toggle");
-    if (!btn) return;
-    const icon = btn.querySelector("use");
-    const renderBtn = () => {
-      btn.setAttribute("aria-pressed", String(sfxEnabled));
-      icon.setAttribute("href", sfxEnabled ? "./icons.svg#pixel-sound" : "./icons.svg#pixel-mute");
-      btn.title = sfxEnabled ? "효과음 켜짐 (누르면 끄기)" : "효과음 꺼짐 (누르면 켜기)";
-    };
-    renderBtn();
-    btn.addEventListener("click", () => {
-      sfxEnabled = !sfxEnabled;
-      try { localStorage.setItem(sfxKey, sfxEnabled ? "1" : "0"); } catch {}
-      if (!sfxEnabled && humGain && ctx) {
-        humGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.1);
-      } else if (sfxEnabled) {
-        ensureCtx();
-        tone(659.25, 0.08, "sine", 0.06, 880);
-        if (currentZone === "booth") syncZoneAmbience("booth");
-      }
-      renderBtn();
-    });
-  });
 })();

@@ -64,6 +64,9 @@ export function initKnitUnravel() {
   let hintCell = null;
   let wonHandled = false;
   let lastPullAt = 0;
+  // 마지막으로 실이 풀렸거나 입력이 있던 때. 이 뒤로 잠깐 아무것도 안 풀리면(막힌 상태) 그리기 루프를 세운다
+  let lastProgressAt = 0;
+  const IDLE_STOP_MS = 400;
   let rafId = 0;
   // Smooth 60fps interpolated yarn threads & flying knit stitches
   let flyingBeads = [];
@@ -415,6 +418,7 @@ export function initKnitUnravel() {
       lastPullAt = now;
       const pulled = stepKnitUnravel(game, 1);
       if (pulled.length) {
+        lastProgressAt = now;
         window.cafeAudioPlay?.("tick");
         for (const p of pulled) {
           flyingBeads.push({ ...p, start: now, duration: 220, phase: Math.random() * 6 });
@@ -438,7 +442,8 @@ export function initKnitUnravel() {
     }
     drawLoom(now);
     const activeDock = game.dock.some((s, i) => i < game.dockCapacity && s && s.remaining > 0);
-    if (flyingBeads.length || sparks.length || (!wonHandled && activeDock)) {
+    const mayPull = !wonHandled && activeDock && now - lastProgressAt < IDLE_STOP_MS;
+    if (flyingBeads.length || sparks.length || mayPull) {
       rafId = requestAnimationFrame(tickLoop);
     } else {
       rafId = 0;
@@ -446,6 +451,7 @@ export function initKnitUnravel() {
   }
 
   function startLoop() {
+    lastProgressAt = performance.now();
     if (!rafId && dialog.open && !document.hidden) {
       rafId = requestAnimationFrame(tickLoop);
     }
@@ -488,6 +494,8 @@ export function initKnitUnravel() {
       renderDockAndHud();
       renderTray();
       drawLoom();
+      // 되돌린 뒤에도 도크의 실이 이어서 풀리게 루프를 다시 켠다 (전에는 다음 클릭까지 멈춰 있었다)
+      startLoop();
     }
   });
   hintBtn.addEventListener("click", () => {
@@ -506,6 +514,7 @@ export function initKnitUnravel() {
       statusEl.textContent = "위쪽 도크가 한 칸 늘었어요.";
       renderDockAndHud();
       renderTray();
+      startLoop();
     }
   });
   gloveBoostBtn.addEventListener("click", () => {
@@ -529,6 +538,7 @@ export function initKnitUnravel() {
       statusEl.textContent = "✂️ 도크 실타래 하나를 싹둑 잘랐어요.";
       renderDockAndHud();
       drawLoom();
+      startLoop();
     }
   });
 

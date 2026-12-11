@@ -1,10 +1,11 @@
 // Seat-to-Seat Real-Time Multiplayer Arena (Omok 15x15 & Alkkagi Physics + Cat Clerk AI)
-import { mountLeaderboardBox, submitArcadeScore } from "./arcade-leaderboard.js";
-import { clearCafeGameResult, showCafeGameResult } from "./cafe-game-result.js";
+import { cafeDeviceToken, cafePlayerName, mountLeaderboardBox, submitArcadeScore } from "./arcade-leaderboard.js";
+import { cafeReduceMotion, clearCafeGameResult, showCafeGameResult } from "./cafe-game-result.js";
 import { chooseAlkkagiAiShot, chooseOmokAiMove } from "./pvp-ai.mjs";
 import { hasFiveInARow, omokForbiddenMessage, omokForbiddenMove } from "./omok-rules.mjs";
 
-function stepLocalAlkkagi(stonesInput, stoneId, rawVx, rawVy) {
+// withFrames=false 면 연출용 프레임을 만들지 않는다 (AI 탐색이 수백 번 부르므로)
+export function stepLocalAlkkagi(stonesInput, stoneId, rawVx, rawVy, withFrames = true) {
   const R = 4.2;
   const stones = stonesInput.map((s) => ({ ...s, vx: 0, vy: 0 }));
   const shooter = stones.find((s) => s.id === stoneId && s.alive);
@@ -42,7 +43,7 @@ function stepLocalAlkkagi(stonesInput, stoneId, rawVx, rawVy) {
         }
       }
     }
-    if (tick % 2 === 0) frames.push(stones.map((s) => ({ ...s })));
+    if (withFrames && tick % 2 === 0) frames.push(stones.map((s) => ({ ...s })));
     if (!moving) break;
   }
   const hostAlive = stones.filter((s) => s.owner === "host" && s.alive).length;
@@ -65,7 +66,6 @@ export function initPvp() {
   let keyboardStone = 0;
   let keyboardAngle = 0;
   let keyboardPower = 10;
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   modeSelect.addEventListener("change", () => {
     whiteRule.parentElement.hidden = modeSelect.value !== "omok";
   });
@@ -86,12 +86,38 @@ export function initPvp() {
   let activeMatch = null;
   let matchId = "";
   let pollTimer = 0;
+  let pollSeq = 0;
+  let pollFails = 0;
+  // 판 번호: 새 판·나가기마다 올린다. 늦게 도착한 AI 수·알까기 연출이 다른 판에 끼어들지 않게 한다
+  let roundSerial = 0;
   let dragShot = null;
   let animFrames = null;
   let hoverCell = -1;
 
+  // 토큰은 기기에 하나만 저장한다. 요청마다 새로 만들면 서버가 방 주인을 못 알아봐 본인이 「관전 중」이 됐다
   function profile() {
-    return window.cafeWorld?.getProfile?.() || { name: "손님", token: crypto.randomUUID() };
+    return { name: cafePlayerName(), token: cafeDeviceToken("gilmotungi-pvp-token") };
+  }
+
+  function newRound() {
+    roundSerial++;
+    animFrames = null;
+    dragShot = null;
+  }
+
+  const lobbyHint = "게임을 고르고 상대를 부르거나 AI랑 둬 보세요.";
+  function backToLobby(message = lobbyHint) {
+    newRound();
+    clearCafeGameResult(dialog);
+    mode = "lobby";
+    matchId = "";
+    activeMatch = null;
+    leaveBtn.hidden = true;
+    if (resignBtn) resignBtn.hidden = true;
+    roomsList.hidden = false;
+    window.cafeWorld?.setActivity?.("");
+    statusEl.textContent = message;
+    drawBoard();
   }
 
   async function api(action, extra = {}) {
@@ -142,6 +168,7 @@ export function initPvp() {
   function startAiMatch() {
     clearCafeGameResult(dialog);
     const game = modeSelect.value;
+    newRound();
     keyboardCell = 112;
     keyboardStone = 0;
     keyboardAngle = 0;
@@ -154,7 +181,7 @@ export function initPvp() {
     activeMatch = {
       game,
       status: "playing",
-      hostName: profile().name || "나",
+      hostName: cafePlayerName() || "나",
       guestName: "고양이 알바 AI 🐱",
       role: "host",
       turn: "host",
@@ -178,8 +205,11 @@ export function initPvp() {
   function runAiTurn() {
     if (mode !== "ai" || !activeMatch || activeMatch.status !== "playing" || activeMatch.turn !== "guest") return;
     const difficulty = aiLevelSelect?.value || "hard";
+    const serial = roundSerial;
     setTimeout(() => {
-      if (mode !== "ai" || !activeMatch || activeMatch.status !== "playing") return;
+      // 생각하는 사이 새 판이 시작됐으면 이 수는 버린다 (새 판에 AI 돌이 먼저 놓이던 문제)
+      if (serial !== roundSerial) return;
+      if (mode !== "ai" || !activeMatch || activeMatch.status !== "playing" || activeMatch.turn !== "guest") return;
       if (activeMatch.game === "omok") {
         const { restrictWhite } = activeMatch.state;
         const idx = chooseOmokAiMove(activeMatch.state.board, difficulty, 2, restrictWhite);
@@ -235,10 +265,13 @@ export function initPvp() {
   }
 
   function playAlkkagiAnimation(sim, onDone) {
-    if (reducedMotion.matches || !sim?.frames?.length) { onDone(); return; }
+    if (cafeReduceMotion() || !sim?.frames?.length) { onDone(); return; }
     window.cafeAudioPlay?.("pop");
+    const serial = roundSerial;
     animFrames = sim.frames.slice();
     function stepAnim() {
+      // 연출 도중 판이 바뀌면 결과를 새 판에 적용하지 않는다
+      if (serial !== roundSerial) return;
       if (!animFrames?.length) {
         animFrames = null;
         onDone();
@@ -392,20 +425,21 @@ export function initPvp() {
       btn.textContent = r.isMine ? "내 대국 보기" : r.status === "waiting" ? "참가하기" : "관전";
       btn.addEventListener("click", async () => {
         try {
+          const res = r.status === "waiting" && !r.isMine
+            ? await api("join", { matchId: r.id })
+            : await api("lobby", { matchId: r.id });
+          if (!res.match) throw new Error("gone");
+          newRound();
+          clearCafeGameResult(dialog);
           mode = "online";
-          if (r.status === "waiting" && !r.isMine) {
-            const res = await api("join", { matchId: r.id });
-            activeMatch = res.match;
-          } else {
-            const res = await api("lobby", { matchId: r.id });
-            activeMatch = res.match;
-          }
+          activeMatch = res.match;
           matchId = r.id;
           leaveBtn.hidden = false;
           if (resignBtn) resignBtn.hidden = true;
           roomsList.hidden = false;
           window.cafeWorld?.setActivity("game:pvp");
           syncMatchUi();
+          pollLobby();
         } catch {
           statusEl.textContent = "방에 못 들어갔어요.";
         }
@@ -447,26 +481,50 @@ export function initPvp() {
     drawBoard();
   }
 
+  // 폴링하던 방이 서버에서 사라졌다(15분 만료·상대가 방을 닫음)
+  function roomGone() {
+    const wasLive = activeMatch && activeMatch.status !== "finished";
+    matchId = "";
+    // 끝난 판은 결과 화면을 그대로 둔다. 기다리던·두던 방만 닫혔다고 알린다
+    if (wasLive) backToLobby("방이 닫혔어요. 새로 만들거나 다른 방에 들어가 보세요.");
+  }
+
   async function pollLobby() {
     clearTimeout(pollTimer);
+    // 겹쳐 부른 폴링은 마지막 것만 다음 타이머를 건다 (타이머가 둘로 불어나지 않게)
+    const seq = ++pollSeq;
     if (!dialog.open || document.hidden) return;
+    let failed = false;
     if (mode !== "ai") {
+      const askedId = matchId;
       try {
-        const res = await api("lobby", matchId ? { matchId } : {});
+        const res = await api("lobby", askedId ? { matchId: askedId } : {});
+        if (seq !== pollSeq) return;
         renderLobbyRooms(res.rooms || []);
-        if (matchId && res.match) {
-          activeMatch = res.match;
-          syncMatchUi();
+        if (askedId && askedId === matchId) {
+          if (res.match) {
+            activeMatch = res.match;
+            syncMatchUi();
+          } else {
+            roomGone();
+          }
         }
-      } catch {}
+      } catch {
+        if (seq !== pollSeq) return;
+        failed = true;
+      }
     }
-    pollTimer = setTimeout(pollLobby, matchId ? 1300 : 3200);
+    // 오류가 이어지면 간격을 두 배씩 늘린다(최대 10초). 성공하면 원래 간격으로
+    pollFails = failed ? pollFails + 1 : 0;
+    const base = matchId && activeMatch?.status !== "finished" ? 1300 : 3200;
+    pollTimer = setTimeout(pollLobby, Math.min(10_000, base * 2 ** pollFails));
   }
 
   createBtn.addEventListener("click", async () => {
     clearCafeGameResult(dialog);
     try {
       const res = await api("create", { game: modeSelect.value, targetSeat: seatInviteSelect.value, restrictWhite: whiteRule.checked });
+      newRound();
       mode = "online";
       activeMatch = res.match;
       matchId = res.match.id;
@@ -484,6 +542,7 @@ export function initPvp() {
   resignBtn?.addEventListener("click", () => {
     if (!activeMatch || activeMatch.status !== "playing") return;
     if (mode === "ai") {
+      newRound();
       activeMatch.status = "finished";
       activeMatch.winner = "guest";
       statusEl.textContent = "기권했어요. 고양이 알바 AI 승리 🐱";
@@ -494,19 +553,11 @@ export function initPvp() {
     }
   });
 
-  leaveBtn.addEventListener("click", async () => {
+  leaveBtn.addEventListener("click", () => {
     if (mode === "online" && matchId) {
       api("leave", { matchId }).catch(() => {});
     }
-    mode = "lobby";
-    matchId = "";
-    activeMatch = null;
-    leaveBtn.hidden = true;
-    if (resignBtn) resignBtn.hidden = true;
-    roomsList.hidden = false;
-    window.cafeWorld?.setActivity?.("");
-    statusEl.textContent = "게임을 고르고 상대를 부르거나 AI랑 둬 보세요.";
-    drawBoard();
+    backToLobby();
     pollLobby();
   });
 
@@ -689,16 +740,34 @@ export function initPvp() {
     }
   }
 
-  new MutationObserver(() => {
-    if (dialog.open) {
-      populateSeatInvite();
-      drawBoard();
-      pollLobby();
-    } else {
-      clearTimeout(pollTimer);
-      window.cafeWorld?.setActivity("");
+  function onOpen() {
+    populateSeatInvite();
+    drawBoard();
+    pollLobby();
+  }
+
+  function onClose() {
+    clearTimeout(pollTimer);
+    pollSeq++;
+    window.cafeWorld?.setActivity("");
+    // 자리에 앉은 채 창을 닫으면 방이 15분 남아 상대가 계속 기다린다 → 나간다고 알리고 대국장으로 돌려 둔다
+    if (mode === "online" && matchId && activeMatch && activeMatch.role !== "spectator" && activeMatch.status !== "finished") {
+      api("leave", { matchId }).catch(() => {});
+      backToLobby();
     }
+  }
+
+  new MutationObserver(() => {
+    if (dialog.open) onOpen();
+    else onClose();
   }).observe(dialog, { attributes: true, attributeFilter: ["open"] });
 
+  // 다른 탭에 다녀오면 폴링이 멈춰 있다 → 돌아오면 바로 다시 받는다
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && dialog.open) pollLobby();
+  });
+
   drawBoard();
+  // 처음 열 때는 창이 먼저 열리고 이 코드가 나중에 불려서 위 감시가 울리지 않는다 → 한 번 직접 실행
+  if (dialog.open) onOpen();
 }

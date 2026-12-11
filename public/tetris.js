@@ -117,6 +117,8 @@ export function initTetris() {
       const swap = holdType;
       holdType = currentType;
       active = makePiece(swap);
+      // 홀드에서 꺼낸 조각도 새 조각처럼 자리가 막혔으면 게임 끝
+      if (collides(active)) finishGame();
     }
     canHold = false;
     drawSidePanels();
@@ -331,6 +333,7 @@ export function initTetris() {
   }
 
   function pauseGame() {
+    padRepeatStops.forEach((stop) => stop());
     if (state !== "playing") return;
     state = "paused";
     cancelAnimationFrame(raf);
@@ -365,6 +368,7 @@ export function initTetris() {
     else if (e.code === "KeyC" || e.code === "ShiftLeft") { e.preventDefault(); holdPiece(); draw(); }
   });
 
+  const padRepeatStops = [];
   dialog.querySelectorAll("[data-tetris-cmd]").forEach((btn) => {
     const runCmd = () => {
       if (state !== "playing") return;
@@ -377,13 +381,32 @@ export function initTetris() {
       else if (cmd === "hold") { holdPiece(); draw(); }
     };
     let touched = false;
+    // 이동·내리기는 길게 누르면 반복한다(처음 170ms 뒤 50ms 간격). 회전·드롭·홀드는 한 번만
+    const repeats = ["left", "right", "down"].includes(btn.dataset.tetrisCmd);
+    let repeatDelay = 0, repeatTick = 0;
+    const stopRepeat = () => {
+      clearTimeout(repeatDelay);
+      clearInterval(repeatTick);
+      repeatDelay = repeatTick = 0;
+    };
+    padRepeatStops.push(stopRepeat);
     btn.addEventListener("pointerdown", (e) => {
       if (e.pointerType !== "mouse") {
         e.preventDefault();
         touched = true;
         runCmd();
+        stopRepeat();
+        if (repeats) {
+          repeatDelay = setTimeout(() => {
+            repeatTick = setInterval(() => {
+              if (state !== "playing" || !dialog.open) stopRepeat();
+              else runCmd();
+            }, 50);
+          }, 170);
+        }
       }
     });
+    for (const type of ["pointerup", "pointercancel", "pointerleave", "contextmenu"]) btn.addEventListener(type, stopRepeat);
     btn.addEventListener("click", () => {
       if (touched) { touched = false; return; }
       runCmd();

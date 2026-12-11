@@ -1,20 +1,34 @@
 // Shared Real-Time Hall Leaderboard Client Widget & Score Submitter
 import { iconSVG } from "./ui-icons.mjs";
 function getMemberToken() {
+  return cafeDeviceToken("corner-cafe-member");
+}
+
+/**
+ * 순위·대국에 보일 이름: 타이쿤 저장의 사장님 이름을 읽기만 한다 (타이쿤 코드는 불러오지 않는다).
+ * 서버가 받는 글자(글자·숫자·공백·_·-, 12자)만 남기고, 없으면 "" → 서버가 「단골 XXXX」를 붙인다.
+ */
+export function cafePlayerName(storage) {
   try {
-    let token = localStorage.getItem("corner-cafe-member");
-    if (!token) {
-      token = crypto.randomUUID();
-      localStorage.setItem("corner-cafe-member", token);
-    }
-    return token;
+    const save = JSON.parse((storage || localStorage).getItem("gilmotungi-tycoon-v2-save") || "null");
+    const raw = typeof save?.ownerName === "string" ? save.ownerName : "";
+    return raw.replace(/[^\p{L}\p{N} _·-]/gu, "").trim().slice(0, 12).trim();
   } catch {
-    return crypto.randomUUID();
+    return "";
   }
 }
 
-function getNickname() {
-  try { return (localStorage.getItem("neon-cafe-nickname") || "").trim(); } catch { return ""; }
+const uuidRe = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const memoryTokens = new Map();
+/** 기기마다 하나뿐인 익명 토큰. 저장소를 못 쓰면 이 페이지가 열려 있는 동안만 같은 값을 돌려준다 */
+export function cafeDeviceToken(key, storage) {
+  let token = "";
+  try { token = (storage || localStorage).getItem(key) || ""; } catch {}
+  if (uuidRe.test(token)) return token;
+  token = memoryTokens.get(key) || crypto.randomUUID();
+  memoryTokens.set(key, token);
+  try { (storage || localStorage).setItem(key, token); } catch {}
+  return token;
 }
 
 export async function fetchLeaderboard(game, mode = "standard") {
@@ -39,7 +53,7 @@ export async function submitArcadeScore(game, score, { mode = "standard", metric
         game,
         mode,
         member: getMemberToken(),
-        nickname: getNickname(),
+        nickname: cafePlayerName(),
         score,
         metric,
       }),
@@ -87,17 +101,30 @@ export function mountLeaderboardBox(dialogEl, game, getMode = () => "standard", 
     }));
   }
 
+  // getMode 가 게임의 나중에 선언되는 변수를 읽을 수 있어 여기서 미리 부르지 않는다
+  let lastMode = null;
+  let requestSeq = 0;
   async function refresh() {
+    lastMode = getMode();
     if (!dialogEl.open || !details.open) return;
+    const seq = ++requestSeq;
     try {
-      const data = await fetchLeaderboard(game, getMode());
-      renderEntries(data.entries);
+      const data = await fetchLeaderboard(game, lastMode);
+      // 불러오는 사이 모드가 또 바뀌었으면 늦게 온 응답은 버린다
+      if (seq === requestSeq) renderEntries(data.entries);
     } catch {
-      list.innerHTML = `<li class="empty">오프라인 상태예요.</li>`;
+      if (seq === requestSeq) list.innerHTML = `<li class="empty">오프라인 상태예요.</li>`;
     }
   }
+  // 난이도·모드를 바꾸면 그 모드 순위로 다시 불러온다 (전에는 이전 모드 순위가 그대로 남았다)
+  const refreshIfModeChanged = () => { if (lastMode !== null && getMode() !== lastMode) refresh(); };
 
   details.addEventListener("toggle", () => { if (details.open) refresh(); });
+  dialogEl.addEventListener("change", refreshIfModeChanged);
+  dialogEl.addEventListener("click", refreshIfModeChanged);
+  document.addEventListener("arcade-leaderboard-mode-changed", ({ detail }) => {
+    if (detail?.game === game) refreshIfModeChanged();
+  });
   document.addEventListener("arcade-leaderboard-updated", ({ detail }) => {
     if (detail.game === game && detail.mode === getMode()) renderEntries(detail.data.entries);
   });

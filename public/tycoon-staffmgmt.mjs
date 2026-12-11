@@ -1,6 +1,6 @@
 // 타이쿤 v3 Phase 2 — 알바 피로도, 근무 교대, 교육(특성), 결근.
 import { BALANCE } from "./tycoon-balance.mjs";
-import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { recordOutsideCash, payLive, staffWageRows } from "./tycoon-economy.mjs";
 import { STAFF_TYPES } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 
@@ -172,6 +172,11 @@ export function blockWageFactor(state, blocks) {
 /** 오늘 일급 배율 (교대 · 결근) */
 export function wageFactor(state, typeId) {
   if (isAbsent(state, typeId)) return 0;
+  return shiftWageFactor(state, typeId);
+}
+
+/** 교대 편성만 본 일급 배율 (결근 무시) */
+export function shiftWageFactor(state, typeId) {
   const shift = staffRecord(state, typeId).shift;
   const fixed = S().shiftWage[shift] ?? EXTRA_SHIFT_WAGE[shift];
   if (fixed != null) return fixed;
@@ -192,14 +197,55 @@ export function continuousWorkMinutes(state, typeId) {
   return Math.max(0, m - start);
 }
 
+/** 블록 묶음의 일급 배율: 프리셋과 같은 묶음이면 프리셋 값, 아니면 시간 비례 */
+function blocksWageFactor(state, blocks) {
+  const ordered = ALL_BLOCKS.filter((id) => blocks.includes(id));
+  const preset = Object.keys(SHIFT_PRESET_BLOCKS).find((k) => !SHIFTS[k]?.legacy
+    && SHIFT_PRESET_BLOCKS[k].length === ordered.length && SHIFT_PRESET_BLOCKS[k].every((id, i) => id === ordered[i]));
+  const fixed = preset ? (S().shiftWage[preset] ?? EXTRA_SHIFT_WAGE[preset]) : null;
+  if (fixed != null) return fixed;
+  return blockWageFactor(state, ordered);
+}
+
+/**
+ * 영업 중 교대 변경 정산. 일급은 문 열 때 그 순간의 편성으로 한 번 내므로, 짧은 교대로 열고 나서 늘리면 공짜 근무가 된다.
+ * 문 열 때 값을 치른 블록(ledger.open.wageBlocks)에 아직 안 끝난 새 블록이 더해지면 그 차액을 바로 낸다. 줄일 때 환불은 없다.
+ * 골드가 모자라면 편성을 되돌리고 { ok:false, reason:"gold", cost } 를 돌려준다. 영업 준비 중·마감 뒤 변경은 무료.
+ */
+function settleShiftRaise(state, key, rec, prev) {
+  const L = state.ledger;
+  const open = L?.open;
+  if (!L?.openPaid || state.dayPhase !== "open" || !open?.wageFactor || !(key in open.wageFactor)) return null;
+  const paidBlocks = open.wageBlocks?.[key] || [];
+  const now = shiftBlocks(state, key);
+  const left = SHIFT_BLOCKS.filter((b) => b.to * 60 > state.minutes).map((b) => b.id); // 이미 지난 시간대 몫은 받지 않는다
+  const union = ALL_BLOCKS.filter((id) => paidBlocks.includes(id) || (now.includes(id) && left.includes(id)));
+  if (union.length === paidBlocks.length) return null;
+  const target = blocksWageFactor(state, union);
+  const base = staffWageRows(state).find((r) => r.key === key)?.base || 0;
+  const due = Math.max(0, Math.round(base * (target - open.wageFactor[key]) * (open.grace?.fixed ?? 1)));
+  if (due > 0 && !isAbsent(state, key)) {
+    if (state.gold < due) {
+      rec.shift = prev.shift;
+      if (prev.blocks) rec.blocks = prev.blocks; else delete rec.blocks;
+      return { ok: false, reason: "gold", cost: due };
+    }
+    payLive(state, "wage", due);
+  } else if (due > 0) return null; // 오늘 결근이면 일하지 않으니 받지 않는다 (기록도 그대로)
+  open.wageFactor[key] = Math.max(open.wageFactor[key], target);
+  (open.wageBlocks ||= {})[key] = union;
+  return due > 0 ? { ok: true, charged: due } : null;
+}
+
 export function setShift(state, typeId, shift) {
   if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) return { ok: false, reason: "level" };
   if (!SHIFTS[shift]) return { ok: false };
   if (!resolveHiredLv(state, typeId)) return { ok: false, reason: "hire" };
   const rec = staffRecord(state, typeId);
+  const prev = { shift: rec.shift, blocks: rec.blocks };
   if (shift === "custom") rec.blocks = shiftBlocks(state, typeId);
   rec.shift = shift;
-  return { ok: true };
+  return settleShiftRaise(state, typeId, rec, prev) || { ok: true };
 }
 
 /** 시간대 막대에서 블록 하나를 켜고 끈다. 최소 한 블록은 남긴다. */
@@ -214,9 +260,12 @@ export function toggleShiftBlock(state, typeId, blockId) {
   const ordered = ALL_BLOCKS.filter((id) => next.includes(id));
   const preset = Object.keys(SHIFT_PRESET_BLOCKS).find((k) => !SHIFTS[k]?.legacy
     && SHIFT_PRESET_BLOCKS[k].length === ordered.length && SHIFT_PRESET_BLOCKS[k].every((id, i) => id === ordered[i]));
+  const prev = { shift: rec.shift, blocks: rec.blocks };
   rec.shift = preset || "custom";
   if (preset) delete rec.blocks; else rec.blocks = ordered;
-  return { ok: true, shift: rec.shift };
+  const settled = settleShiftRaise(state, typeId, rec, prev);
+  if (settled && !settled.ok) return settled;
+  return { ok: true, shift: rec.shift, ...(settled ? { charged: settled.charged } : {}) };
 }
 
 export function trainCost(state, typeId) {

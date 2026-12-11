@@ -166,7 +166,9 @@ export function moveCards(game, source, target) {
     game.score += 15;
   } else {
     for (const c of moving) game.tableau[target.index].push(c);
-    if (source.kind !== "tableau") game.score += 5;
+    // 완성 칸에서 내리면 올릴 때 받은 15점을 돌려받는다(클론다이크 표준 −15). 왕복으로 점수가 불어나지 않게
+    if (source.kind === "foundation") game.score = Math.max(0, game.score - 15);
+    else if (source.kind !== "tableau") game.score += 5;
   }
   game.moves++;
   return true;

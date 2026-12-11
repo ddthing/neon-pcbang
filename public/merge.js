@@ -3,7 +3,7 @@
 /* Lucian UX/UI Prompt #093 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#093 */
 import { BOARD_SIZE, createMergeBoard, moveMergeBoard, canMoveMergeBoard } from "./merge-board.js";
 import { mountLeaderboardBox, submitArcadeScore } from "./arcade-leaderboard.js";
-import { showCafeGameResult } from "./cafe-game-result.js";
+import { cafeReduceMotion, showCafeGameResult } from "./cafe-game-result.js";
 
 const goal = 2048;
 const bestKey = "neon-pcbang-merge-best";
@@ -143,7 +143,7 @@ export function initMerge() {
 
   // Lucian #093 starts the confetti loop once, when the target is reached.
   function celebrate() {
-    if (motion.matches || document.hidden) return;
+    if (cafeReduceMotion() || document.hidden) return;
     const dpr = Math.min(2, devicePixelRatio || 1);
     const width = board.offsetWidth;
     const height = board.offsetHeight;
@@ -279,7 +279,7 @@ export function initMerge() {
     finished = !canMoveMergeBoard(values);
     const settle = () => {
       paint();
-      if (motion.matches) return;
+      if (cafeReduceMotion()) return;
       for (const index of result.merged) {
         const { tile, number } = cells[index];
         tile.querySelector(".u022")?.remove();
@@ -298,7 +298,7 @@ export function initMerge() {
         );
       }
     };
-    if (motion.matches || document.hidden || !result.slides.length) settle();
+    if (cafeReduceMotion() || document.hidden || !result.slides.length) settle();
     else startSlide(result.slides, settle);
     if (won) {
       reachedGoal = true;
