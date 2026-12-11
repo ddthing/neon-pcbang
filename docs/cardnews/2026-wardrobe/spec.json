@@ -1,245 +1,375 @@
 {
  "account": "길모퉁이 PC방",
- "kicker": "드레스룸 · 상시판매",
+ "kicker": "드레스룸 추천 코디 · 상시판매",
  "imgDir": "img43",
- "post": "[안내]\n길모퉁이 PC방 드레스룸 기본 아이템 42가지 👕\n\n옷 16벌, 모자 15종, 소품 11종을\n언제든 골라 입을 수 있어요.\n\n오늘은 어떤 옷으로 가게 문을 열까요?\n#길모퉁이PC방",
+ "post": "[안내]\n길모퉁이 PC방 드레스룸 룩북 👕\n\n옷 16벌로 만든 코디 16가지.\n모자 15종, 소품 11종이 전부 나와요.\n\n오늘은 어떤 룩으로 가게 문을 열까요?\n#길모퉁이PC방",
  "slides": [
   {
    "type": "cover",
-   "title": "드레스룸\n기본 아이템 42",
-   "lead": "옷 16벌, 모자 15종, 소품 11종.\n언제든 골라 입을 수 있어요.",
+   "title": "드레스룸\n룩북 16",
+   "lead": "옷 16벌로 만든 코디 16가지.\n모자 15종, 소품 11종이 다 나와요.",
    "images": [
-    "io13.png",
-    "ih4.png",
-    "ia2.png",
-    "io8.png",
-    "ih15.png",
-    "ia7.png",
-    "io3.png",
-    "ih6.png"
+    "../look/l0.png",
+    "../look/l13.png",
+    "../look/l6.png",
+    "../look/l9.png",
+    "../look/l2.png",
+    "../look/l14.png",
+    "../look/l11.png",
+    "../look/l15.png"
    ]
   },
   {
-   "type": "grid",
-   "title": "매일 입는 옷",
-   "sub": "옷 16벌 ① · 가게 문 열 때 입는 옷",
+   "type": "look",
+   "title": "기본 멜빵",
+   "sub": "헤드셋 쓰고 카운터에 앉는 날",
+   "model": "../look/l0.png",
    "items": [
     {
+     "kind": "옷",
      "name": "기본 멜빵",
      "img": "io0.png"
     },
     {
-     "name": "일상 멜빵",
-     "img": "io1.png"
-    },
-    {
-     "name": "캐주얼 후드",
-     "img": "io2.png"
-    },
-    {
-     "name": "포근한 잠옷",
-     "img": "io3.png"
-    }
-   ]
-  },
-  {
-   "type": "grid",
-   "title": "계절과 날씨",
-   "sub": "옷 16벌 ② · 봄 · 여름 · 비 · 가을 · 겨울",
-   "cols": 3,
-   "items": [
-    {
-     "name": "봄·외출 피크닉",
-     "img": "io5.png"
-    },
-    {
-     "name": "여름 바캉스",
-     "img": "io6.png"
-    },
-    {
-     "name": "비 오는 날 우비",
-     "img": "io7.png"
-    },
-    {
-     "name": "가을 캠핑·탐험",
-     "img": "io8.png"
-    },
-    {
-     "name": "겨울 방한복",
-     "img": "io9.png"
-    }
-   ]
-  },
-  {
-   "type": "grid",
-   "title": "꿈과 축제",
-   "sub": "옷 16벌 ③ · 되고 싶은 모습, 축제 날의 옷",
-   "cols": 4,
-   "items": [
-    {
-     "name": "학교 교복",
-     "img": "io10.png"
-    },
-    {
-     "name": "꼬마 요리사",
-     "img": "io11.png"
-    },
-    {
-     "name": "새싹 가드너",
-     "img": "io12.png"
-    },
-    {
-     "name": "K-Pop 아이돌",
-     "img": "io13.png"
-    },
-    {
-     "name": "꿈나라 요정",
-     "img": "io4.png"
-    },
-    {
-     "name": "할로윈 축제",
-     "img": "io14.png"
-    },
-    {
-     "name": "크리스마스",
-     "img": "io15.png"
-    }
-   ]
-  },
-  {
-   "type": "grid",
-   "title": "모자 ①",
-   "sub": "모자 15종 · 헤드셋과 계절 모자",
-   "items": [
-    {
+     "kind": "모자",
      "name": "게이밍 헤드셋",
      "img": "ih1.png"
     },
     {
-     "name": "고양이귀 헤드폰",
-     "img": "ih2.png"
-    },
-    {
-     "name": "아기자기 베레모",
-     "img": "ih3.png"
-    },
-    {
-     "name": "봄날 꽃 화관",
-     "img": "ih4.png"
-    },
-    {
-     "name": "수면 나이트캡",
-     "img": "ih5.png"
-    },
-    {
-     "name": "꼬마 셰프 모자",
-     "img": "ih6.png"
-    },
-    {
-     "name": "새싹 밀짚모자",
-     "img": "ih7.png"
-    },
-    {
-     "name": "사파리 탐험모",
-     "img": "ih8.png"
+     "kind": "소품",
+     "name": "동글 안경",
+     "img": "ia1.png"
     }
    ]
   },
   {
-   "type": "grid",
-   "title": "모자 ②",
-   "sub": "모자 15종 · 축제와 바캉스",
+   "type": "look",
+   "title": "일상 멜빵",
+   "sub": "따뜻한 음료 한 잔 들고 출근",
+   "model": "../look/l1.png",
    "items": [
     {
+     "kind": "옷",
+     "name": "일상 멜빵",
+     "img": "io1.png"
+    },
+    {
+     "kind": "모자",
      "name": "가을 털 비니",
      "img": "ih9.png"
     },
     {
-     "name": "겨울 방한 귀마개",
-     "img": "ih10.png"
-    },
-    {
-     "name": "할로윈 마녀모자",
-     "img": "ih11.png"
-    },
-    {
-     "name": "산타 모자",
-     "img": "ih12.png"
-    },
-    {
-     "name": "바캉스 버킷햇",
-     "img": "ih13.png"
-    },
-    {
-     "name": "우비 후드",
-     "img": "ih14.png"
-    },
-    {
-     "name": "아이돌 미니 왕관",
-     "img": "ih15.png"
+     "kind": "소품",
+     "name": "가을 따뜻한 텀블러",
+     "img": "ia9.png"
     }
    ]
   },
   {
-   "type": "grid",
-   "title": "소품",
-   "sub": "소품 11종 · 안경부터 날개까지",
-   "cols": 4,
+   "type": "look",
+   "title": "캐주얼 후드",
+   "sub": "편하게, 그래도 귀엽게",
+   "model": "../look/l2.png",
    "items": [
     {
-     "name": "동글 안경",
-     "img": "ia1.png"
+     "kind": "옷",
+     "name": "캐주얼 후드",
+     "img": "io2.png"
     },
     {
-     "name": "바캉스 선글라스·튜브",
-     "img": "ia2.png"
+     "kind": "모자",
+     "name": "고양이귀 헤드폰",
+     "img": "ih2.png"
     },
     {
-     "name": "포근 겨울 목도리",
-     "img": "ia3.png"
-    },
-    {
-     "name": "나비넥타이·리본",
-     "img": "ia4.png"
-    },
-    {
-     "name": "피크닉 가방·카메라",
-     "img": "ia5.png"
-    },
-    {
-     "name": "모험가 배낭",
-     "img": "ia6.png"
-    },
-    {
-     "name": "K-Pop 마이크",
-     "img": "ia7.png"
-    },
-    {
-     "name": "뱀파이어 망토·호박",
-     "img": "ia8.png"
-    },
-    {
-     "name": "가을 따뜻한 텀블러",
-     "img": "ia9.png"
-    },
-    {
-     "name": "꿈나라 요정 날개",
-     "img": "ia10.png"
-    },
-    {
+     "kind": "소품",
      "name": "사탕 홍조 스파클",
      "img": "ia11.png"
     }
    ]
   },
   {
+   "type": "look",
+   "title": "포근한 잠옷",
+   "sub": "늦은 밤 영업도 포근하게",
+   "model": "../look/l3.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "포근한 잠옷",
+     "img": "io3.png"
+    },
+    {
+     "kind": "모자",
+     "name": "수면 나이트캡",
+     "img": "ih5.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "꿈나라 요정",
+   "sub": "날개 달고 가게를 한 바퀴",
+   "model": "../look/l4.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "꿈나라 요정",
+     "img": "io4.png"
+    },
+    {
+     "kind": "소품",
+     "name": "꿈나라 요정 날개",
+     "img": "ia10.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "봄·외출 피크닉",
+   "sub": "꽃 화관 쓰고 봄 소풍",
+   "model": "../look/l5.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "봄·외출 피크닉",
+     "img": "io5.png"
+    },
+    {
+     "kind": "모자",
+     "name": "봄날 꽃 화관",
+     "img": "ih4.png"
+    },
+    {
+     "kind": "소품",
+     "name": "피크닉 가방·카메라",
+     "img": "ia5.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "여름 바캉스",
+   "sub": "튜브 끼고 여름 가게",
+   "model": "../look/l6.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "여름 바캉스",
+     "img": "io6.png"
+    },
+    {
+     "kind": "모자",
+     "name": "바캉스 버킷햇",
+     "img": "ih13.png"
+    },
+    {
+     "kind": "소품",
+     "name": "바캉스 선글라스·튜브",
+     "img": "ia2.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "비 오는 날 우비",
+   "sub": "빗소리 들으며 손님 맞이",
+   "model": "../look/l7.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "비 오는 날 우비",
+     "img": "io7.png"
+    },
+    {
+     "kind": "모자",
+     "name": "우비 후드",
+     "img": "ih14.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "가을 캠핑·탐험",
+   "sub": "배낭 메고 가을 탐험",
+   "model": "../look/l8.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "가을 캠핑·탐험",
+     "img": "io8.png"
+    },
+    {
+     "kind": "모자",
+     "name": "사파리 탐험모",
+     "img": "ih8.png"
+    },
+    {
+     "kind": "소품",
+     "name": "모험가 배낭",
+     "img": "ia6.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "겨울 방한복",
+   "sub": "귀까지 따뜻하게",
+   "model": "../look/l9.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "겨울 방한복",
+     "img": "io9.png"
+    },
+    {
+     "kind": "모자",
+     "name": "겨울 방한 귀마개",
+     "img": "ih10.png"
+    },
+    {
+     "kind": "소품",
+     "name": "포근 겨울 목도리",
+     "img": "ia3.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "학교 교복",
+   "sub": "리본 매고 등굣길",
+   "model": "../look/l10.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "학교 교복",
+     "img": "io10.png"
+    },
+    {
+     "kind": "모자",
+     "name": "아기자기 베레모",
+     "img": "ih3.png"
+    },
+    {
+     "kind": "소품",
+     "name": "나비넥타이·리본",
+     "img": "ia4.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "꼬마 요리사",
+   "sub": "오늘의 매점 담당",
+   "model": "../look/l11.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "꼬마 요리사",
+     "img": "io11.png"
+    },
+    {
+     "kind": "모자",
+     "name": "꼬마 셰프 모자",
+     "img": "ih6.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "새싹 가드너",
+   "sub": "화분에 물 주는 날",
+   "model": "../look/l12.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "새싹 가드너",
+     "img": "io12.png"
+    },
+    {
+     "kind": "모자",
+     "name": "새싹 밀짚모자",
+     "img": "ih7.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "K-Pop 아이돌",
+   "sub": "마이크 잡고 무대 위로",
+   "model": "../look/l13.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "K-Pop 아이돌",
+     "img": "io13.png"
+    },
+    {
+     "kind": "모자",
+     "name": "아이돌 미니 왕관",
+     "img": "ih15.png"
+    },
+    {
+     "kind": "소품",
+     "name": "K-Pop 마이크",
+     "img": "ia7.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "할로윈 축제",
+   "sub": "망토 두르고 호박 들고",
+   "model": "../look/l14.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "할로윈 축제",
+     "img": "io14.png"
+    },
+    {
+     "kind": "모자",
+     "name": "할로윈 마녀모자",
+     "img": "ih11.png"
+    },
+    {
+     "kind": "소품",
+     "name": "뱀파이어 망토·호박",
+     "img": "ia8.png"
+    }
+   ]
+  },
+  {
+   "type": "look",
+   "title": "크리스마스",
+   "sub": "산타 모자에 목도리 하나",
+   "model": "../look/l15.png",
+   "items": [
+    {
+     "kind": "옷",
+     "name": "크리스마스",
+     "img": "io15.png"
+    },
+    {
+     "kind": "모자",
+     "name": "산타 모자",
+     "img": "ih12.png"
+    },
+    {
+     "kind": "소품",
+     "name": "포근 겨울 목도리",
+     "img": "ia3.png"
+    }
+   ]
+  },
+  {
    "type": "summary",
-   "title": "오늘은 뭘 입고\n가게 문을 열까요",
+   "title": "오늘은 어떤 룩으로\n가게 문을 열까요",
    "images": [
-    "io11.png",
-    "ih12.png",
-    "ia3.png",
-    "io15.png"
+    "../look/l5.png",
+    "../look/l8.png",
+    "../look/l10.png",
+    "../look/l4.png"
    ],
    "rows": [
     [

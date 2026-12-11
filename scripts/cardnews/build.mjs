@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../..");
 export const MAX_SLIDES = 20; // 트위터 게시물 하나에 올릴 수 있는 사진 수 (2026-12 기준)
-export const LIMITS = { cover: 8, compare: 12, grid: 12, summary: 16 };
+export const LIMITS = { cover: 8, compare: 12, grid: 12, look: 3, summary: 16 };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 /** 가구·소품 이름의 괄호 설명은 카드에 넣지 않는다 (「매점 조리 라인 (스토브 3구…)」 → 「매점 조리 라인」) */
@@ -45,6 +45,7 @@ export function validateSpec(spec) {
     const n = (s.type === "cover" ? s.images : s.type === "summary" ? s.rows : s.items)?.length || 0;
     if (n > LIMITS[s.type]) errs.push(`${at}: 항목 ${n} > ${LIMITS[s.type]}`);
     if (s.type === "summary" && (s.images?.length || 0) > 4) errs.push(`${at}: 그림 ${s.images.length} > 4`);
+    if (s.type === "look" && !s.model) errs.push(`${at}: model(모델 그림) 필요`);
     if (s.type === "compare" && !(s.hero?.before && s.hero?.after && s.hero?.name)) errs.push(`${at}: hero {name, before, after} 필요`);
     if (s.type !== "cover" && s.type !== "summary" && String(s.title).length > 16) errs.push(`${at}: 제목 16자 초과 (한 줄에 안 들어감)`);
   });
@@ -69,6 +70,9 @@ export function renderHtml(spec, { imgBase, htmlDir }) {
         + `<div class="list${(s.rows || []).length <= 4 ? " few" : ""}">${(s.rows || []).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></section>`;
     }
     const head = `${top(spec.kicker, i)}<h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ""}`;
+    // look: 왼쪽 모델 크게 + 오른쪽 그 룩의 아이템 칸(옷·모자·소품, 최대 3)
+    if (s.type === "look") return `<section class="card">${head}<div class="look"><div class="model"><img src="${src(s.model)}"></div>`
+      + `<div class="parts">${s.items.map((x) => `<div class="part"><span class="lab">${esc(x.kind || "")}</span><img src="${src(x.img)}"><b>${esc(cleanName(x.name))}</b></div>`).join("")}</div></div></section>`;
     // grid: 4개 이하는 2×2로 크게, 그보다 많으면 전/후 없이 칸 격자만 세로 가운데에 (cols로 열 수 지정 가능)
     if (s.type === "grid" && s.items.length <= 4) return `<section class="card">${head}<div class="big">${s.items.map(cell).join("")}</div></section>`;
     if (s.type === "grid") return `<section class="card">${head}<div class="grid" style="grid-template-columns:repeat(${s.cols || cols(s.items.length)},1fr);margin:auto 0">${s.items.map(cell).join("")}</div></section>`;

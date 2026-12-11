@@ -1,0 +1,148 @@
+{
+ "chars": [
+  {
+   "name": "l0",
+   "code": "10001101",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l1",
+   "code": "20019901",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l2",
+   "code": "30022b04",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l3",
+   "code": "90035003",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l4",
+   "code": "06440a05",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l5",
+   "code": "40054501",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l6",
+   "code": "a006d201",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l7",
+   "code": "7007e001",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l8",
+   "code": "60088601",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l9",
+   "code": "8009a301",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l10",
+   "code": "071a3402",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l11",
+   "code": "500b6001",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l12",
+   "code": "200c7001",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l13",
+   "code": "0c8df704",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l14",
+   "code": "100eb801",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  },
+  {
+   "name": "l15",
+   "code": "300fc301",
+   "dir": "down",
+   "canvas": [
+    720,
+    864
+   ]
+  }
+ ]
+}
