@@ -20,17 +20,17 @@ h2 { font-family: Mabi, "Noto Sans KR"; font-weight: 400; font-size: 64px; line-
 .cell span { display: block; font-size: 19px; font-weight: 500; line-height: 1.25; color: #4a4642; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
 .big { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 30px auto 0; width: 800px; }
 .big .cell span { font-size: 24px; }
-.dark { background: #23211f; color: #f4f3f0; }
-.dark .top { color: #a9a39b; }
+.dark { background: #f4f3f0; color: #23211f; } /* 표지·마무리도 밝게 (사용자 12-11 「까만 배경 부담스러워」) */
+.dark .top { color: #6f6a64; }
 .cover h1 { font-family: Mabi, "Noto Sans KR"; font-weight: 400; font-size: 112px; line-height: 1.05; margin-top: 36px; }
-.cover .lead { font-size: 34px; margin-top: 22px; color: #d9d4cc; line-height: 1.45; }
+.cover .lead { font-size: 34px; margin-top: 22px; color: #6f6a64; line-height: 1.45; }
 .mosaic { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: auto; }
-.mosaic div { background: #f4f3f0; border-radius: 18px; }
+.mosaic div { background: #fff; border-radius: 18px; }
 .mosaic img { width: 100%; aspect-ratio: 4/3; object-fit: contain; display: block; }
 .end h1 { font-family: Mabi, "Noto Sans KR"; font-weight: 400; font-size: 80px; line-height: 1.12; margin-top: 30px; }
 .list { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 40px; font-size: 24px; }
-.list div { display: flex; justify-content: space-between; border-bottom: 1px solid #3a3835; padding: 6px 0; }
-.list b { font-variant-numeric: tabular-nums; color: #fff; }
+.list div { display: flex; justify-content: space-between; border-bottom: 1px solid #dcd8d2; padding: 6px 0; }
+.list b { font-variant-numeric: tabular-nums; color: #23211f; }
 .list.few { grid-template-columns: 1fr; font-size: 34px; gap: 8px; }
 .list.few div { padding: 14px 0; }
 .end .mosaic + .list { margin-top: 28px; }
