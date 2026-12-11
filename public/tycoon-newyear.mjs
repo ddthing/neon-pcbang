@@ -1,9 +1,11 @@
-// 제야의 종 + 신년 한정 (한국 특화 날짜 이벤트). 게임 속 날짜가 아니라 실제 달력(기기 현지 시각)에 맞춘다.
+// 제야의 종 + 신년 한정 (한국 특화 날짜 이벤트). 게임 속 날짜가 아니라 실제 달력(한국 시각)에 맞춘다.
 //   · 12/31 18시 ~ 1/1 06시(제야): 게임 속 자정을 넘기면 타종. 심야 영업을 안 하는 가게는 그날 마감 정산 때 짧게.
 //     실제 0시 정각에 접속해 있으면 그때도 한 번 울린다 (보상은 해마다 한 번).
 //   · 1/1 ~ 1/7(새해 첫 주): 떡국 한정 메뉴 · 복주머니/양털 모자 자동 지급 · 양 손님 하루 1번 방문 · 새해 소원 한 줄.
 // 벌칙 없음: 밤 영업을 못 했어도 새해 첫 주에 파츠·메뉴·양 손님으로 따라잡는다. 수치는 사용자 확정(2026-12-07).
 // 순수 ESM (브라우저·Node 테스트 공용, 시스템 이모지 금지). 엔진과 서로 import 하지 않는다.
+
+import { kstClock } from "./tycoon-kdays.mjs";
 
 export const NEWYEAR = {
   eveFromHour: 18, // 12/31 이 시각부터
@@ -47,7 +49,7 @@ const two = (n) => String(n).padStart(2, "0");
  * 1/1 새벽(06시 전)은 eve 와 week 가 둘 다 참이다.
  */
 export function newYearPhase(now = Date.now()) {
-  const d = new Date(now);
+  const d = kstClock(now);
   const m = d.getMonth(), day = d.getDate(), h = d.getHours();
   const dateKey = `${d.getFullYear()}-${two(m + 1)}-${two(day)}`;
   if (m === 11 && day === 31 && h >= NEWYEAR.eveFromHour) {

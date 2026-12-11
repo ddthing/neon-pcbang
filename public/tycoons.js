@@ -389,7 +389,11 @@ export function initSnackTycoon() {
         statusEl.textContent = "[알바 시작]을 누르면 주방이 열려요.";
         return;
       }
-      if (tray.length >= 4) return;
+      if (tray.length >= 4) {
+        // 말없이 무시하지 않는다: 왜 안 담기는지 알려 준다
+        statusEl.textContent = "조리대가 꽉 찼어요. [배달 출발!]을 누르거나 조리대를 비워 주세요.";
+        return;
+      }
       tray.push(ing);
       window.cafeAudioPlay?.("tick");
       render();

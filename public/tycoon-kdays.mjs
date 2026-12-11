@@ -1,4 +1,4 @@
-// 한국 특화 날짜 이벤트 (축 10 보강). 게임 속 날짜가 아니라 실제 달력(기기 현지 시각)에 맞추고, 해마다 같은 날짜에 다시 열린다.
+// 한국 특화 날짜 이벤트 (축 10 보강). 게임 속 날짜가 아니라 실제 달력(한국 시각, kstClock)에 맞추고, 해마다 같은 날짜에 다시 열린다.
 // 전부 자동 연출형: 챙기지 않아도 손해가 없고 챙기면 보너스만 붙는다. 제야의 종·신년은 tycoon-newyear.mjs.
 //   · 동지(12/21~12/23): 팥죽 한정 메뉴. 팥죽을 팔 때마다 그날(게임 하루) PC 고장 확률이 조금 줄어든다 (액운 방지).
 //   · 정월대보름(음력 1/15 하루 = 설 14일 뒤): 오곡밥 한정 메뉴, 부럼 깨기 1번(인기도 + 그날 PC 고장 소폭 감소).
@@ -9,6 +9,15 @@
 //     아레나가 있으면 관람석 만석·응원 매대 매출 2배·중계 수입 1.5배, 없으면 입구 큰 스크린 + 손님 유입 +10%.
 //     대회 시즌 응원 메뉴도 그날은 판다. 한국 팀이 결승에 오르면(70%) 손님들이 환호하고 인기도 +30, 이기면 +30 더.
 // 수치는 사용자 확정(2026-12-07). 순수 ESM (브라우저·Node 테스트 공용, 시스템 이모지 금지). 엔진과 서로 import 하지 않는다.
+
+/**
+ * 한국 시각(UTC+9 고정)의 달력·시계를 현지 getter(getFullYear·getHours…)로 읽을 수 있는 Date.
+ * 해외·기기 시간대가 달라도 날짜 이벤트가 한국 날짜에 열리고 닫힌다 (한국 기기에서는 그대로).
+ */
+export function kstClock(now = Date.now()) {
+  const d = new Date(now);
+  return new Date(d.getTime() + (d.getTimezoneOffset() + 540) * 60000);
+}
 
 export const KDAYS = {
   dongji: {
@@ -101,7 +110,7 @@ export function finalsTeams(match, koreanNames) {
 
 /** 결승 예고: 그날 전 1~3일이면 { dday, day }, 아니면 null */
 export function finalsNotice(now = Date.now()) {
-  const d = new Date(now);
+  const d = kstClock(now);
   const y = d.getFullYear();
   const target = new Date(y, FINALS.month - 1, finalsDay(y));
   const today = new Date(y, d.getMonth(), d.getDate());
@@ -126,7 +135,7 @@ export const SEOL_DEOKDAM = [
 const two = (n) => String(n).padStart(2, "0");
 const DAY_MS = 86400000;
 
-/** 그 해 명절 연휴: 당일 앞뒤 하루, 사흘 중 일요일이 있으면 하루 더(대체공휴일). { from, to, main } (현지 0시 ms) 또는 null */
+/** 그 해 명절 연휴: 당일 앞뒤 하루, 사흘 중 일요일이 있으면 하루 더(대체공휴일). { from, to, main } (kstClock 기준 0시 ms) 또는 null */
 export function lunarHoliday(kind, year) {
   const md = LUNAR_DATES[kind]?.[year];
   if (!md) return null;
@@ -137,7 +146,7 @@ export function lunarHoliday(kind, year) {
 
 /** 실제 시각의 설 연휴 상태. { year, main(설 당일인지), until } 또는 null */
 export function seolPhase(now = Date.now()) {
-  const d = new Date(now);
+  const d = kstClock(now);
   const h = lunarHoliday("seol", d.getFullYear());
   if (!h) return null;
   const today = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -148,7 +157,7 @@ export function seolPhase(now = Date.now()) {
 
 /** 실제 시각이 정월대보름(설 14일 뒤)이면 그 해, 아니면 0 */
 export function boreumYear(now = Date.now()) {
-  const d = new Date(now);
+  const d = kstClock(now);
   const md = LUNAR_DATES.seol[d.getFullYear()];
   if (!md) return 0;
   const b = new Date(d.getFullYear(), md[0] - 1, md[1] + 14);
@@ -157,7 +166,7 @@ export function boreumYear(now = Date.now()) {
 
 /** 실제 시각에 열려 있는 날짜 이벤트 id ("" = 없음) */
 export function kdayActive(now = Date.now()) {
-  const d = new Date(now);
+  const d = kstClock(now);
   const m = d.getMonth() + 1, day = d.getDate();
   for (const k of Object.values(KDAYS)) if (m === k.month && day >= k.fromDay && day <= k.toDay) return k.id;
   for (const n of Object.values(NATIONAL)) if (m === n.month && day === n.day) return n.id;
@@ -232,7 +241,7 @@ export function syncKdays(state, now = Date.now()) {
     }
   }
   if (cacheId === "finals") {
-    const y = new Date(now).getFullYear();
+    const y = kstClock(now).getFullYear();
     if (k.finals.year !== y) k.finals = freshFinals(y); // 해마다 결승을 새로
   }
   if (cacheBoreum && k.boreum.year !== cacheBoreum) k.boreum = { year: cacheBoreum, cracked: false }; // 해마다 부럼을 새로
@@ -292,7 +301,7 @@ export function stepFinals(state) {
   if (!k || k.active !== "finals" || state.dayPhase !== "open") return null;
   const f = k.finals;
   const hour = Math.floor((state.minutes || 0) / 60) % 24;
-  const m = finalsMatch(f.year || new Date().getFullYear());
+  const m = finalsMatch(f.year || kstClock().getFullYear());
   if (!f.cheered && hour >= FINALS.watchHours[0] && hour < FINALS.watchHours[1]) {
     f.cheered = true;
     const hearts = m.korea ? FINALS.cheerHearts : 0;

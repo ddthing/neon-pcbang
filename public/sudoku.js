@@ -100,7 +100,6 @@ export function initSudoku() {
       window.cafeAudioPlay?.("chime");
       const sec = Math.max(10, Math.floor(clock.ms() / 1000));
       const pts = Math.max(100, (55 - Number(level.value)) * 80 - sec);
-      window.cafeRewardGameEnd?.("sudoku", pts, { winBonus: true, label: "스도쿠 퍼즐 완성" });
       const metric = `${Math.floor(sec / 60)}분 ${sec % 60}초`;
       const record = submitArcadeScore("sudoku", pts, { mode: level.value, metric });
       showCafeGameResult(dialog, { title: "스도쿠 완성", metric: `${pts.toLocaleString()}점 · ${metric}`, win: true, record, action: "sudoku-new" });
@@ -138,7 +137,6 @@ export function initSudoku() {
     pencil = finished = false;
     clock.reset();
     syncClock();
-    window.cafeWorld?.setActivity("game:sudoku");
     render();
     if (moveFocus && cells[active]) cells[active].focus();
   }
@@ -226,7 +224,6 @@ export function initSudoku() {
   undoBtn?.addEventListener("click", undo);
   level.addEventListener("change", () => start(true));
   document.getElementById("sudoku-new").addEventListener("click", () => start(true));
-  dialog.addEventListener("close", () => window.cafeWorld?.setActivity(""));
   new MutationObserver(syncClock).observe(dialog, { attributes: true, attributeFilter: ["open"] });
   document.addEventListener("visibilitychange", syncClock);
   start();

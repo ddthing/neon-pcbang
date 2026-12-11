@@ -313,13 +313,12 @@
   <dialog id="pvp" aria-labelledby="pvp-title">
     <div class="dialog-inner">
       <div class="dialog-head"><h2 id="pvp-title">모퉁이 대국장 (오목 · 알까기)</h2><button class="close" type="button" data-close aria-label="대국장 닫기">×</button></div>
-      <p class="panel-copy">다른 좌석 손님이나 알바냥 AI와 대전할 수 있어요.</p>
+      <p class="panel-copy">다른 사장님이나 알바냥 AI와 대전할 수 있어요.</p>
       <div class="pvp-toolbar">
         <select id="pvp-game-type" aria-label="대전 종목">
           <option value="omok">⚫ 정통 15줄 오목</option>
           <option value="alkkagi">🎯 물리 바둑돌 알까기</option>
         </select>
-        <select id="pvp-invite-seat" aria-label="초대할 좌석"></select>
         <button class="walk-button stage-key" id="pvp-create" type="button">대국방 만들기</button>
         <select id="pvp-ai-level" aria-label="AI 난이도">
           <option value="hard">고수 AI</option>
@@ -606,10 +605,5 @@
     </div>
   </dialog>
 
-  <div class="ux u070">
-    <div class="u070-zone" role="region" aria-label="PC방 알림" tabindex="-1">
-      <div class="u070-live" aria-live="polite"></div>
-    </div>
-  </div>
 </body>
 </html>

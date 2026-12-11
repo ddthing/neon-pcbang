@@ -19,8 +19,6 @@
   let sfxEnabled = true;
   // 타이쿤 기본 볼륨(0.8)일 때 예전 크기 그대로 나도록 비율로 곱한다
   let volumeScale = 1;
-  let humNode = null;
-  let humGain = null;
 
   function ensureCtx() {
     const settings = sfxSettings();
@@ -29,7 +27,7 @@
     if (!sfxEnabled) return null;
     const AudioEngine = window.AudioContext || window.webkitAudioContext;
     if (!AudioEngine) return null;
-    if (ctx?.state === "closed") { ctx = null; humNode = null; humGain = null; }
+    if (ctx?.state === "closed") ctx = null;
     if (!ctx) {
       try { ctx = new AudioEngine(); } catch { return null; }
     }
@@ -94,11 +92,6 @@
         tone(440, 0.07, "triangle", 0.07, 660);
         setTimeout(() => tone(587, 0.08, "triangle", 0.07, 784), 85);
         break;
-      case "door":
-        // Sliding glass booth / terrace door swoosh + latch
-        tone(310, 0.12, "sine", 0.05, 190);
-        setTimeout(() => tone(820, 0.04, "triangle", 0.035, 620), 90);
-        break;
       case "chime":
         [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
           setTimeout(() => tone(f, 0.16, "sine", 0.065), idx * 70);
@@ -106,30 +99,4 @@
         break;
     }
   };
-
-  // Subtle negative-pressure exhaust fan hum inside Smoking Booth & night breeze on Terrace
-  function syncZoneAmbience(zone) {
-    window.cafeAudioPlay?.("door");
-    if (!ctx || !sfxEnabled) return;
-    if (zone === "booth") {
-      if (!humNode) {
-        humNode = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.value = 160;
-        humGain = ctx.createGain();
-        humGain.gain.value = 0.0001;
-        humNode.type = "sawtooth";
-        humNode.frequency.value = 68;
-        humNode.connect(filter).connect(humGain).connect(ctx.destination);
-        humNode.start();
-      }
-      humGain.gain.setTargetAtTime(0.022, ctx.currentTime, 0.25);
-    } else if (humGain && ctx) {
-      humGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.2);
-    }
-  }
-
-  window.cafeAudioSetZone = syncZoneAmbience;
-
 })();

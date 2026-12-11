@@ -260,12 +260,11 @@ export function initSolitaire() {
       window.cafeAudioPlay?.("chime");
       const bonus = Math.max(0, 600 - elapsedSec * 2);
       const total = game.score + bonus;
-      const reward = window.cafeRewardGameEnd?.("solitaire", total, { winBonus: true, label: "코지 솔리테어 클리어" });
       const record = submitArcadeScore("solitaire", total, {
         mode: drawCount === 3 ? "draw3" : "draw1",
         metric: `${formatSec(elapsedSec)} · ${game.moves}수`,
       });
-      statusEl.textContent = `🎉 솔리테어 완성! 최종 ${total.toLocaleString()}점 (${formatSec(elapsedSec)})${reward ? ` · +${reward.awarded} G` : ""}`;
+      statusEl.textContent = `🎉 솔리테어 완성! 최종 ${total.toLocaleString()}점 (${formatSec(elapsedSec)})`;
       showCafeGameResult(dialog, { title: "솔리테어 완성", metric: `${total.toLocaleString()}점 · ${game.moves}수`, win: true, record: total > 0 ? record : null, action: newBtn });
     }
   }
@@ -281,7 +280,6 @@ export function initSolitaire() {
     clock.reset();
     elapsedSec = 0;
     wonHandled = false;
-    window.cafeWorld?.setActivity("game:solitaire");
     statusEl.textContent = "카드를 고르고 옮길 칸을 누르세요. 같은 카드를 한 번 더 누르면 알아서 올라가요.";
     render();
   }
@@ -320,11 +318,9 @@ export function initSolitaire() {
   dialog.addEventListener("close", () => {
     pauseClock();
     clearInterval(autoTimer);
-    window.cafeWorld?.setActivity("");
   });
   new MutationObserver(() => {
     if (dialog.open && game.moves > 0 && !wonHandled) {
-      window.cafeWorld?.setActivity("game:solitaire");
       if (!clock.running) startClock();
     }
   }).observe(dialog, { attributes: true, attributeFilter: ["open"] });

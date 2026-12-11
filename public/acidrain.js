@@ -156,9 +156,7 @@ export function initAcidRain() {
     startBtn.textContent = "다시 도전";
     if (pauseBtn) pauseBtn.hidden = true;
     const cpmText = cpmEl.textContent;
-    const reward = window.cafeRewardGameEnd?.("acidrain", score, { label: "네온 산성비 방어" });
-    const gText = reward ? ` · +${reward.awarded} G` : "";
-    statusEl.textContent = `방화벽이 뚫렸어요. ${score.toLocaleString()}점 (${cpmText})${gText}`;
+    statusEl.textContent = `방화벽이 뚫렸어요. ${score.toLocaleString()}점 (${cpmText})`;
     const record = submitArcadeScore("acidrain", score, { metric: `${cpmText} · W${wave}` });
     showCafeGameResult(dialog, { title: "방어 종료", metric: `${score.toLocaleString()}점 · ${cpmText}`, record: score > 0 ? record : null, action: startBtn });
   }
@@ -184,7 +182,6 @@ export function initAcidRain() {
       pauseBtn.textContent = "일시정지";
     }
     statusEl.textContent = "단어를 치고 Enter.";
-    window.cafeWorld?.setActivity("game:acidrain");
     input.focus({ preventScroll: true });
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(loop);
@@ -311,7 +308,6 @@ export function initAcidRain() {
       pauseBtn.textContent = "일시정지";
     }
     statusEl.textContent = "단어를 치고 Enter. 민트·노란·분홍 단어는 아이템이에요.";
-    window.cafeWorld?.setActivity("game:acidrain");
     updateHud();
     input.value = "";
     input.focus({ preventScroll: true });
@@ -326,7 +322,6 @@ export function initAcidRain() {
 
   dialog.addEventListener("close", () => {
     pauseGame();
-    window.cafeWorld?.setActivity("");
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden || !dialog.open) {

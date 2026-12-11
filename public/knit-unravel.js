@@ -224,7 +224,6 @@ export function initKnitUnravel() {
     gloveBoostBtn.disabled = game.boosters.glove <= 0;
     scissorsBoostBtn.disabled = game.boosters.scissors <= 0 || game.dock.every((s) => !s);
     gloveBoostBtn.setAttribute("aria-pressed", String(game.armedBooster === "glove"));
-    scissorsBoostBtn.setAttribute("aria-pressed", String(game.armedBooster === "scissors"));
 
     const slots = [];
     for (let i = 0; i < game.dockCapacity; i++) {
@@ -242,18 +241,6 @@ export function initKnitUnravel() {
         num.className = "knit-dock-rem";
         num.textContent = String(slot.remaining);
         btn.append(spool, num);
-        btn.addEventListener("click", () => {
-          if (game.armedBooster === "scissors") {
-            const res = useKnitBooster(game, "scissors", { dockIndex: i });
-            if (res.ok) {
-              window.cafeAudioPlay?.("pop");
-              statusEl.textContent = "가위로 도크 실타래 하나를 잘라 냈어요.";
-              renderDockAndHud();
-              renderTray();
-              drawLoom();
-            }
-          }
-        });
       } else {
         btn.disabled = true;
         btn.setAttribute("aria-label", `빈 도크 ${i + 1}번`);
@@ -283,9 +270,7 @@ export function initKnitUnravel() {
     if (isKnitWon(game) && !wonHandled) {
       wonHandled = true;
       window.cafeAudioPlay?.("chime");
-      const reward = window.cafeRewardGameEnd?.("knit", game.score, { winBonus: true, label: "뜨개 실풀기 완성" });
-      const gText = reward ? ` · +${reward.awarded} G` : "";
-      statusEl.textContent = `🎉 ${game.stage}단계 「${game.patternName}」 완성! (+${game.score}점${gText})`;
+      statusEl.textContent = `🎉 ${game.stage}단계 「${game.patternName}」 완성! (+${game.score}점)`;
       const record = submitArcadeScore("knit", game.score, { mode: rankMode(), metric: `${game.stage}탄 ${doneRatio}%` });
       showCafeGameResult(dialog, { title: `${game.stage}단계 실풀기 완성`, metric: `${game.patternName} · ${game.score.toLocaleString()}점`, win: true, record: game.score > 0 ? record : null, action: resetBtn });
     } else if (!wonHandled && isKnitStuck(game)) {
@@ -526,12 +511,6 @@ export function initKnitUnravel() {
     renderTray();
   });
   scissorsBoostBtn.addEventListener("click", () => {
-    if (game.armedBooster === "scissors") {
-      game.armedBooster = null;
-      statusEl.textContent = "가위 선택을 취소했어요.";
-      renderDockAndHud();
-      return;
-    }
     const firstActive = game.dock.findIndex((s, i) => i < game.dockCapacity && s);
     if (firstActive >= 0 && useKnitBooster(game, "scissors", { dockIndex: firstActive }).ok) {
       window.cafeAudioPlay?.("pop");
@@ -553,7 +532,6 @@ export function initKnitUnravel() {
 
   const observer = new MutationObserver(() => {
     if (dialog.open) {
-      window.cafeWorld?.setActivity("game:knit");
       renderDockAndHud();
       renderTray();
       drawLoom();
@@ -563,7 +541,6 @@ export function initKnitUnravel() {
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
-      window.cafeWorld?.setActivity("");
     }
   });
   observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
@@ -573,7 +550,6 @@ export function initKnitUnravel() {
       cancelAnimationFrame(rafId);
       rafId = 0;
     }
-    window.cafeWorld?.setActivity("");
   });
 
   loadStage(1);

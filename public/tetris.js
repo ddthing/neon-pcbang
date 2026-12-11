@@ -213,9 +213,7 @@ export function initTetris() {
     state = "over";
     cancelAnimationFrame(raf);
     actionBtn.textContent = "다시 시작";
-    const reward = window.cafeRewardGameEnd?.("tetris", score, { label: "테트리스 플레이" });
-    const gText = reward ? ` · +${reward.awarded} G${reward.hasBuff ? " (버프)" : ""}` : "";
-    statusEl.textContent = `게임 오버. ${score.toLocaleString()}점, ${lines}줄${gText}`;
+    statusEl.textContent = `게임 오버. ${score.toLocaleString()}점, ${lines}줄`;
     const record = submitArcadeScore("tetris", score, { metric: `${lines}줄 · Lv.${level}` });
     showCafeGameResult(dialog, { title: "블록 드롭 종료", metric: `${score.toLocaleString()}점 · ${lines}줄`, record: score > 0 ? record : null, action: actionBtn });
   }
@@ -352,7 +350,6 @@ export function initTetris() {
     dropTimer = 0;
     actionBtn.textContent = "일시 정지";
     statusEl.textContent = "← → 이동 · ↑ 회전 · Space 하드드롭 · C 홀드";
-    window.cafeWorld?.setActivity("game:tetris");
     canvas.focus({ preventScroll: true });
     raf = requestAnimationFrame(loop);
   });
@@ -415,7 +412,6 @@ export function initTetris() {
 
   dialog.addEventListener("close", () => {
     pauseGame();
-    window.cafeWorld?.setActivity("");
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden || !dialog.open) pauseGame();

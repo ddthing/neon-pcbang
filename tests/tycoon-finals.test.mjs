@@ -12,7 +12,8 @@ import { limitedActive } from "../public/tycoon-menu.mjs";
 import { RECIPES } from "../public/tycoon-engine.mjs";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
+// 날짜 이벤트는 한국 시각 기준이다 (기기 시간대와 무관하게 같은 결과)
+const at = (y, m, d, h = 12) => Date.UTC(y, m - 1, d, h - 9);
 
 test("날짜: 11월 첫째 토요일 하루, 3일 전부터 예고", () => {
   assert.equal(FINALS.month, 11);

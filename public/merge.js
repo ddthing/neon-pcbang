@@ -67,7 +67,7 @@ export function initMerge() {
   scoreDisplay.replaceChildren(spokenScore);
   const columns = [];
   let best = readBest();
-  let values, score, finished, reachedGoal, rewarded, swipe;
+  let values, score, finished, reachedGoal, swipe;
   let confettiFrame = 0;
 
   // Lucian #018 rolls a strip of ten digits per place value.
@@ -252,7 +252,7 @@ export function initMerge() {
     board.querySelectorAll(".u022").forEach((effect) => effect.remove());
     values = createMergeBoard();
     score = 0;
-    reachedGoal = finished = rewarded = false;
+    reachedGoal = finished = false;
     status.textContent = "타일을 한쪽으로 밀어 보세요.";
     paint();
   }
@@ -308,10 +308,6 @@ export function initMerge() {
       const max = Math.max(...values);
       const record = score >= 256 ? submitArcadeScore("merge", score, { metric: `최대 ${max}` }) : null;
       showCafeGameResult(dialog, { title: won ? "2048 달성" : "2048 종료", metric: `${score.toLocaleString()}점 · 최고 타일 ${max}`, win: won, record, action: "merge-reset" });
-      if (!rewarded) {
-        rewarded = true;
-        window.cafeRewardGameEnd?.("merge", score, { winBonus: won, label: won ? "2048 달성 보너스" : "2048 플레이" });
-      }
     }
     status.textContent = won
       ? (finished ? "2048 달성! 더 움직일 수 없어요." : "2048 달성! 더 큰 타일도 노려 봐요.")
