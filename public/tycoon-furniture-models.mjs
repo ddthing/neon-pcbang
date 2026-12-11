@@ -1,7 +1,7 @@
 // 기본 가구 3D 모델 (품질 업그레이드판). 웹 제미나이가 docs/gemini/furniture-brief.md 규칙으로 만들고
 // 작업대(scripts/workbench)에서 사용자가 확인한 모델이다. 렌더러 furnitureModel()이 여기 있는 id를 먼저 그린다.
 // 시그니처: (b, cx, cz, w, d, M, P, K, season) — b.add로만 그리고, K = 렌더러 FURNITURE_KIT(PALETTE·boxAt·softShadow·plant).
-// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표) · 10차: 등급 가구(전국구) · 11차: 기념 액자·이야기 선물 · 12차: 잠긴 구역 소품·길가.
+// 1차(2026-12-08): 바닥 깔개·장식 10종 · 2차: 손님 가구 9종 · 3차: 설비 9종 · 4차: PC 자리 · 5차: 매점 주방 · 6차: 매점 먹자리 · 7차: 공사 소품·3층 라운지 · 8차: 등급 가구(골목·동네) · 9차: 등급 가구(명소·지역 대표) · 10차: 등급 가구(전국구) · 11차: 기념 액자·이야기 선물 · 12차: 잠긴 구역 소품·길가 · 18차(12-11): 소파·안마의자·자판기·파티션·먹자리 테이블·라운지 소파 부품 디테일(손잡이·다리·테두리·단추).
 
 /**
  * 가로수 계절 색 (렌더러가 o.season 으로 넘긴다, 계절은 1주마다 바뀜). c = [아래 큰 수관, 위 수관, 왼쪽 작은 수관, 꼭대기 수관].
@@ -615,17 +615,18 @@ export const FURNITURE_MODELS = {
     const GL = M === "std" ? "glass" : M;
     if (M === "std") K.softShadow(b, cx, cz, 0.9, 1.78);
     const vz = cz - 0.18;
-    // 받침 발 4개 + 파스텔 핑크 본체 + 상단 크림 캡
+    // 받침 발 4개 + 바닥 고무발 4개 + 파스텔 핑크 본체 + 상단 크림 캡
     for (let sx = -1; sx <= 1; sx += 2) {
       for (let sz = -1; sz <= 1; sz += 2) {
         b.add("cyl", M, K.PALETTE.plum, cx + sx * 0.32, 0.035, vz + sz * 0.26, 0.09, 0.07, 0.09);
+        b.add("disc", M, K.PALETTE.ink, cx + sx * 0.32, 0.008, vz + sz * 0.26, 0.12, 0.016, 0.12);
       }
     }
     b.add("box", M, "#F4B8CC", cx, 0.87, vz, 0.86, 1.62, 0.72);
     b.add("box", M, K.PALETTE.white, cx, 1.71, vz, 0.88, 0.08, 0.74);
     b.add("box", G, "#FFE8A3", cx, 1.61, vz + 0.365, 0.66, 0.09, 0.03);
     // 내부 조명 진열창 + 유리창 + 3단 음료 캔 진열
-    b.add("box", G, "#EEF8FF", cx - 0.1, 1.08, vz + 0.335, 0.54, 0.88, 0.06); // 몸통 앞면(vz+0.36)보다 5mm 앞, 선반 띠(vz+0.375)보다 뒤 — 같은 면이면 깜빡인다
+    b.add("box", G, "#EEF8FF", cx - 0.1, 1.08, vz + 0.335, 0.54, 0.88, 0.06);
     b.add("box", GL, K.PALETTE.sky, cx - 0.1, 1.08, vz + 0.38, 0.56, 0.9, 0.02);
     const rowCols = [
       ["#F4A7B9", K.PALETTE.mint, K.PALETTE.butter],
@@ -639,14 +640,18 @@ export const FURNITURE_MODELS = {
         b.add("cyl", P, rowCols[r][i], cx - 0.25 + i * 0.15, cy, vz + 0.355, 0.09, 0.16, 0.09);
       }
     }
-    // 우측 결제 패널 (액정 · 카드 패드 · 투입구)
+    // 우측 결제 패널 + 상하 테두리 띠 + 동전 투입구 홈
     b.add("box", M, K.PALETTE.cream, cx + 0.29, 1.02, vz + 0.365, 0.18, 0.56, 0.04);
+    b.add("box", M, "#B8B4C8", cx + 0.29, 1.31, vz + 0.37, 0.2, 0.025, 0.05);
+    b.add("box", M, "#B8B4C8", cx + 0.29, 0.73, vz + 0.37, 0.2, 0.025, 0.05);
     b.add("box", G, K.PALETTE.mint, cx + 0.29, 1.2, vz + 0.388, 0.12, 0.09, 0.02);
     b.add("box", M, K.PALETTE.lavender, cx + 0.29, 1.02, vz + 0.388, 0.12, 0.14, 0.02);
     b.add("disc", M, K.PALETTE.plum, cx + 0.29, 0.85, vz + 0.388, 0.07, 0.02, 0.07, 0, Math.PI / 2, 0);
-    // 하단 음료 꺼내는 칸
+    b.add("box", M, K.PALETTE.ink, cx + 0.29, 0.85, vz + 0.402, 0.015, 0.045, 0.012);
+    // 하단 음료 꺼내는 칸 + 덮개 손잡이
     b.add("box", M, K.PALETTE.cream, cx - 0.08, 0.32, vz + 0.365, 0.56, 0.24, 0.05);
     b.add("box", M, K.PALETTE.plum, cx - 0.08, 0.31, vz + 0.39, 0.46, 0.14, 0.03);
+    b.add("pill", M, "#B8B4C8", cx - 0.08, 0.35, vz + 0.41, 0.03, 0.28, 0.03, 0, 0, Math.PI / 2);
     // 지붕 위 마스코트 미니 음료캔 장식
     b.add("cyl", M, K.PALETTE.mint, cx - 0.22, 1.82, vz, 0.14, 0.16, 0.14);
     b.add("disc", M, K.PALETTE.white, cx - 0.22, 1.905, vz, 0.12, 0.016, 0.12);
@@ -663,27 +668,31 @@ export const FURNITURE_MODELS = {
 
   rest_sofa(b, cx, cz, w, d, M, P, K, season) {
     if (M === "std") K.softShadow(b, cx, cz, 1.84, 0.88);
-    // 원목 다리 4개 + 하부 원목 프레임
+    // 원목 다리 4개 + 둥근 다리 캡 4개 + 하부 원목 프레임
     for (let sx = -1; sx <= 1; sx += 2) {
       for (let sz = -1; sz <= 1; sz += 2) {
         b.add("cyl", M, "#B58A68", cx + sx * 0.74, 0.055, cz + sz * 0.29, 0.09, 0.11, 0.09);
+        b.add("dome", M, "#8C624A", cx + sx * 0.74, 0.005, cz + sz * 0.29, 0.11, 0.05, 0.11);
       }
     }
     b.add("box", M, "#D6B28E", cx, 0.14, cz, 1.7, 0.07, 0.76);
-    // 민트 패브릭 몸통 + 둥근 등받이
+    // 민트 패브릭 몸통 + 둥근 등받이 + 앞단·등받이 파이핑
     b.add("box", P, "#A9D8C7", cx, 0.28, cz, 1.72, 0.22, 0.78);
     b.add("box", P, K.PALETTE.mint, cx, 0.58, cz - 0.28, 1.68, 0.48, 0.22);
     b.add("pill", P, "#C7E8DC", cx, 0.84, cz - 0.28, 0.24, 1.68, 0.24, 0, 0, Math.PI / 2);
+    b.add("pill", P, "#85BE9E", cx, 0.39, cz + 0.39, 0.04, 1.36, 0.04, 0, 0, Math.PI / 2);
+    b.add("pill", P, "#85BE9E", cx, 0.78, cz - 0.17, 0.035, 1.56, 0.035, 0, 0, Math.PI / 2);
     // 좌우 둥근 팔걸이
     for (let s = -1; s <= 1; s += 2) {
       b.add("box", P, "#A9D8C7", cx + s * 0.77, 0.44, cz + 0.02, 0.18, 0.26, 0.74);
       b.add("pill", P, K.PALETTE.mint, cx + s * 0.77, 0.58, cz + 0.02, 0.26, 0.74, 0.26, 0, Math.PI / 2, 0);
     }
-    // 2인 크림 좌석 방석 + 볼록한 등쿠션과 단추
+    // 2인 크림 좌석 방석(단추 추가) + 볼록한 등쿠션과 단추
     for (let s = -1; s <= 1; s += 2) {
       const qx = cx + s * 0.34;
       b.add("box", P, K.PALETTE.cream, qx, 0.43, cz + 0.06, 0.66, 0.12, 0.62);
       b.add("dome", P, K.PALETTE.white, qx, 0.48, cz + 0.06, 0.62, 0.06, 0.58);
+      b.add("dome", P, "#DFD3C3", qx, 0.51, cz + 0.06, 0.07, 0.03, 0.07);
       b.add("dome", P, K.PALETTE.white, qx, 0.58, cz - 0.1, 0.6, 0.28, 0.24, 0, 0.35, 0);
       b.add("ball", P, K.PALETTE.butter, qx, 0.66, cz - 0.06, 0.06, 0.06, 0.04);
     }
@@ -710,13 +719,14 @@ export const FURNITURE_MODELS = {
       b.add("pill", M, K.PALETTE.lavender, cx + s * 0.52, 0.92, cz - 0.02, 0.18, 1.08, 0.18, 0, Math.PI / 2, 0);
       b.add("pill", G, K.PALETTE.sky, cx + s * 0.6, 0.58, cz + 0.04, 0.04, 0.76, 0.04, 0, Math.PI / 2, 0);
     }
-    // 좌석 퀼팅 쿠션 + 리클라이닝 등받이 3단 롤러
+    // 좌석 퀼팅 쿠션 + 리클라이닝 등받이 3단 롤러 + 박음선 단추 3개
     b.add("box", P, "#D8C9EE", cx, 0.38, cz + 0.08, 0.88, 0.26, 0.86);
     b.add("pill", P, "#E8DFF5", cx, 0.5, cz + 0.22, 0.14, 0.82, 0.14, 0, 0, Math.PI / 2);
     b.add("pill", P, "#E8DFF5", cx, 0.5, cz - 0.02, 0.14, 0.82, 0.14, 0, 0, Math.PI / 2);
     b.add("box", P, K.PALETTE.lavender, cx, 0.76, cz - 0.38, 0.88, 0.86, 0.26, 0, -0.28, 0);
     for (let i = 0; i < 3; i++) {
       b.add("pill", P, "#E8DFF5", cx, 0.62 + i * 0.2, cz - 0.22 - i * 0.06, 0.14, 0.78, 0.14, 0, 0, Math.PI / 2);
+      b.add("dome", P, "#B5A0D0", cx, 0.65 + i * 0.2, cz - 0.16 - i * 0.06, 0.07, 0.035, 0.07, 0, Math.PI / 2 - 0.28, 0);
     }
     // 헤드 쿠션 + 양쪽 어깨 에어백 포드
     b.add("dome", P, K.PALETTE.white, cx, 1.14, cz - 0.46, 0.46, 0.14, 0.26, 0, 0.2, 0);
@@ -724,7 +734,7 @@ export const FURNITURE_MODELS = {
     b.add("ball", P, K.PALETTE.cream, cx + 0.24, 1.16, cz - 0.42, 0.16, 0.14, 0.16);
     b.add("pill", P, "#B5A0D0", cx - 0.44, 0.94, cz - 0.24, 0.18, 0.36, 0.22, 0, -0.25, 0);
     b.add("pill", P, "#B5A0D0", cx + 0.44, 0.94, cz - 0.24, 0.18, 0.36, 0.22, 0, -0.25, 0);
-    // 팔걸이 안마 채널 + 우측 리모컨 거치대
+    // 팔걸이 안마 채널 + 우측 리모컨 거치대(하단 버튼 2개 추가)
     for (let s = -1; s <= 1; s += 2) {
       b.add("box", P, "#D8C9EE", cx + s * 0.42, 0.62, cz + 0.16, 0.16, 0.18, 0.62);
       b.add("pill", P, K.PALETTE.cream, cx + s * 0.42, 0.72, cz + 0.16, 0.12, 0.56, 0.12, 0, Math.PI / 2, 0);
@@ -733,8 +743,12 @@ export const FURNITURE_MODELS = {
     b.add("box", G, K.PALETTE.mint, cx + 0.54, 0.795, cz + 0.33, 0.1, 0.015, 0.1, 0, 0.25, 0);
     b.add("ball", M, K.PALETTE.pink, cx + 0.51, 0.79, cz + 0.41, 0.03, 0.02, 0.03);
     b.add("ball", M, K.PALETTE.butter, cx + 0.57, 0.79, cz + 0.41, 0.03, 0.02, 0.03);
-    // 종아리 · 발 안마기 유닛
+    b.add("dome", M, K.PALETTE.sky, cx + 0.51, 0.78, cz + 0.445, 0.028, 0.02, 0.028);
+    b.add("dome", M, K.PALETTE.white, cx + 0.57, 0.78, cz + 0.445, 0.028, 0.02, 0.028);
+    // 종아리 · 발 안마기 유닛 + 상하 금속 테두리 띠 2줄
     b.add("box", M, "#DFD2EC", cx, 0.3, cz + 0.56, 0.84, 0.42, 0.34, 0, 0.32, 0);
+    b.add("pill", M, "#B8B4C8", cx, 0.47, cz + 0.67, 0.04, 0.84, 0.04, 0, 0, Math.PI / 2);
+    b.add("pill", M, "#B8B4C8", cx, 0.14, cz + 0.69, 0.04, 0.84, 0.04, 0, 0, Math.PI / 2);
     for (let s = -1; s <= 1; s += 2) {
       b.add("cyl", M, K.PALETTE.plum, cx + s * 0.2, 0.34, cz + 0.6, 0.22, 0.34, 0.22, 0, 0.32, 0);
       b.add("ring", P, K.PALETTE.cream, cx + s * 0.2, 0.48, cz + 0.64, 0.24, 0.24, 0.22, 0, Math.PI / 2 + 0.32, 0);
@@ -1126,19 +1140,25 @@ export const FURNITURE_MODELS = {
   partition(b, cx, cz, w, d, M, P, K, season) {
     const GL = M === "std" ? "glass" : M;
     if (M === "std") K.softShadow(b, cx, cz, 0.72, 1.82);
-    // 이동식 자립 칸막이: T자형 다리 2개 + 바퀴 4개
+    // 이동식 자립 칸막이: T자형 다리 2개 + 바닥 받침 발 2개 + 바퀴 4개
     for (let sz = -1; sz <= 1; sz += 2) {
       b.add("box", M, K.PALETTE.cream, cx, 0.075, cz + sz * 0.66, 0.66, 0.06, 0.14);
+      b.add("box", M, "#8E84A4", cx, 0.035, cz + sz * 0.66, 0.42, 0.03, 0.16);
       for (let sx = -1; sx <= 1; sx += 2) {
         b.add("cyl", M, K.PALETTE.plum, cx + sx * 0.26, 0.03, cz + sz * 0.66, 0.07, 0.06, 0.07);
       }
     }
-    // 크림 알루미늄 외곽 프레임 (기둥 2 + 상하/중간 가로대 3)
+    // 크림 알루미늄 외곽 프레임 + 상단 캡·기둥 끝 캡 3개 + 중간 이음 띠 2줄
     b.add("pill", M, K.PALETTE.cream, cx, 0.88, cz - 0.82, 0.12, 1.62, 0.12);
     b.add("pill", M, K.PALETTE.cream, cx, 0.88, cz + 0.82, 0.12, 1.62, 0.12);
+    b.add("dome", M, "#B8B4C8", cx, 1.71, cz - 0.82, 0.14, 0.08, 0.14);
+    b.add("dome", M, "#B8B4C8", cx, 1.71, cz + 0.82, 0.14, 0.08, 0.14);
     b.add("box", M, K.PALETTE.cream, cx, 0.14, cz, 0.14, 0.08, 1.68);
     b.add("box", M, K.PALETTE.cream, cx, 1.18, cz, 0.15, 0.07, 1.66);
+    b.add("box", M, "#B8B4C8", cx + 0.075, 1.18, cz, 0.02, 0.04, 1.62);
+    b.add("box", M, "#B8B4C8", cx - 0.075, 1.18, cz, 0.02, 0.04, 1.62);
     b.add("box", M, K.PALETTE.cream, cx, 1.68, cz, 0.14, 0.08, 1.68);
+    b.add("box", M, "#B8B4C8", cx, 1.725, cz, 0.16, 0.025, 1.68);
     // 하단 파스텔 핑크 패브릭 흡음 보드 + 세로 퀼팅 리브 4줄
     b.add("box", P, "#F4B8CC", cx, 0.66, cz, 0.12, 0.96, 1.56);
     for (let i = 0; i < 4; i++) {
@@ -1839,13 +1859,15 @@ export const FURNITURE_MODELS = {
   snack_table(b, cx, cz, w, d, M, P, K, season) {
     const GL = M === "std" ? "glass" : M;
     if (M === "std") K.softShadow(b, cx, cz, 1.15, 1.15, 0.02);
-    // 높은 원형 비스트로 테이블 (2단 원목 받침 · 브라스 발판 링 · 원목 테두리 크림 상판)
+    // 높은 원형 비스트로 테이블 + 상판 가장자리 진한 원목 띠 + 기둥 상단 링
     b.add("disc", M, "#A97E5D", cx, 0.025, cz, 0.62, 0.05, 0.62);
     b.add("disc", M, "#E6BE68", cx, 0.065, cz, 0.26, 0.04, 0.26);
     b.add("cyl", M, K.PALETTE.woodDeep, cx, 0.49, cz, 0.13, 0.84, 0.13);
     b.add("ring", M, "#E6BE68", cx, 0.22, cz, 0.48, 0.48, 0.18, 0, Math.PI / 2, 0);
+    b.add("ring", M, "#A97E5D", cx, 0.87, cz, 0.24, 0.24, 0.22, 0, Math.PI / 2, 0);
     b.add("disc", M, "#B58A68", cx, 0.894, cz, 0.56, 0.04, 0.56);
     b.add("disc", M, K.PALETTE.woodWarm, cx, 0.93, cz, 1.08, 0.06, 1.08);
+    b.add("ring", M, "#A97E5D", cx, 0.945, cz, 1.09, 1.09, 0.22, 0, Math.PI / 2, 0);
     b.add("disc", P, K.PALETTE.cream, cx, 0.955, cz, 0.98, 0.04, 0.98);
     // 상판 소품 (중앙 냅킨/미니 화병 · 좌측 음료컵 · 우측 디저트 접시)
     b.add("box", M, K.PALETTE.woodDeep, cx - 0.08, 1.03, cz - 0.12, 0.22, 0.12, 0.16);
@@ -1857,7 +1879,7 @@ export const FURNITURE_MODELS = {
     b.add("cyl", M, K.PALETTE.pink, cx - 0.2, 1.19, cz + 0.14, 0.016, 0.1, 0.016, 0, 0, -0.2);
     b.add("disc", M, K.PALETTE.white, cx + 0.2, 0.985, cz + 0.14, 0.3, 0.025, 0.3);
     b.add("dome", P, K.PALETTE.peach, cx + 0.2, 0.998, cz + 0.14, 0.2, 0.11, 0.2);
-    // 좌우 원형 스툴 2개 (x = cx ± 0.75 유지)
+    // 좌우 원형 스툴 2개 + 방석 하단 원목 지지 링 2개 (x = cx ± 0.75 유지)
     const seats = [[-0.75, K.PALETTE.butter], [0.75, K.PALETTE.lavender]];
     for (let i = 0; i < 2; i++) {
       const sx = cx + seats[i][0];
@@ -1866,6 +1888,7 @@ export const FURNITURE_MODELS = {
       b.add("disc", M, "#B58A68", sx, 0.02, cz, 0.38, 0.04, 0.38);
       b.add("cyl", M, K.PALETTE.woodDeep, sx, 0.32, cz, 0.07, 0.6, 0.07);
       b.add("ring", M, "#E6BE68", sx, 0.2, cz, 0.34, 0.34, 0.16, 0, Math.PI / 2, 0);
+      b.add("ring", M, "#A97E5D", sx, 0.585, cz, 0.36, 0.36, 0.18, 0, Math.PI / 2, 0);
       b.add("cyl", P, col, sx, 0.64, cz, 0.42, 0.1, 0.42);
       b.add("ring", P, K.PALETTE.white, sx, 0.64, cz, 0.43, 0.43, 0.18, 0, Math.PI / 2, 0);
       b.add("dome", P, col, sx, 0.68, cz, 0.4, 0.07, 0.4);
@@ -1935,22 +1958,26 @@ export const FURNITURE_MODELS = {
       }
     }
     b.add("box", M, K.PALETTE.woodDeep, cx, 0.13, cz, w - 0.06, 0.07, 0.82);
-    // 본체 + 둥근 등받이 + 양쪽 말린 팔걸이
+    // 본체 + 앞단 파이핑 + 둥근 등받이(양끝 마감 캡 2개) + 양쪽 말린 팔걸이(끝 단차 2개)
     b.add("box", P, hex, cx, 0.27, cz, w - 0.04, 0.22, 0.84);
+    b.add("pill", P, K.PALETTE.cream, cx, 0.38, cz + 0.42, 0.038, w - 0.42, 0.038, 0, 0, Math.PI / 2);
     b.add("box", P, hex, cx, 0.58, cz - 0.32, w - 0.08, 0.5, 0.22);
     b.add("pill", P, hex, cx, 0.84, cz - 0.32, 0.24, w - 0.08, 0.24, 0, 0, Math.PI / 2);
     for (let s = -1; s <= 1; s += 2) {
       const ax = cx + s * (w / 2 - 0.11);
+      b.add("dome", P, K.PALETTE.cream, cx + s * (w / 2 - 0.04), 0.84, cz - 0.32, 0.18, 0.05, 0.18, 0, 0, -s * Math.PI / 2);
       b.add("box", P, hex, ax, 0.44, cz + 0.02, 0.2, 0.26, 0.78);
       b.add("pill", P, hex, ax, 0.58, cz + 0.02, 0.28, 0.78, 0.28, 0, Math.PI / 2, 0);
+      b.add("disc", P, K.PALETTE.white, ax, 0.58, cz + 0.415, 0.22, 0.03, 0.22, 0, Math.PI / 2, 0);
       b.add("pill", P, K.PALETTE.cream, ax, 0.58, cz + 0.4, 0.08, 0.16, 0.08, 0, 0, Math.PI / 2);
     }
-    // 3인 크림 방석 + 단추 달린 등쿠션
+    // 3인 크림 방석(중앙 단추 3개 추가) + 단추 달린 등쿠션
     const cw = (w - 0.42) / 3;
     for (let i = -1; i <= 1; i++) {
       const qx = cx + i * cw;
       b.add("box", P, K.PALETTE.cream, qx, 0.43, cz + 0.07, cw - 0.04, 0.12, 0.64);
       b.add("dome", P, K.PALETTE.white, qx, 0.48, cz + 0.07, cw - 0.08, 0.06, 0.6);
+      b.add("dome", P, "#DFD3C3", qx, 0.51, cz + 0.07, 0.07, 0.03, 0.07);
       b.add("dome", P, K.PALETTE.white, qx, 0.58, cz - 0.12, cw - 0.08, 0.28, 0.24, 0, 0.32, 0);
       b.add("ball", P, K.PALETTE.butter, qx, 0.66, cz - 0.08, 0.06, 0.06, 0.04);
     }
