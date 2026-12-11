@@ -4,6 +4,7 @@ const fs = require('fs'); const path = require('path');
 const { openGame, launch } = require('./lib.cjs');
 const SCENES = require('./scenes.cjs');
 const FPS = 30;
+const SLOW = 0.6; // 게임 시간 0.6배 (12-11 사용자: 손님·시간이 너무 빨리 흘러 정신없음)
 const [,, id, mode] = process.argv;
 const sc = SCENES.find((s) => s.id === id); if (!sc) throw new Error('no scene ' + id);
 const outDir = path.join(process.cwd(), 'frames', id); fs.rmSync(outDir, { recursive: true, force: true }); fs.mkdirSync(outDir, { recursive: true });
@@ -33,11 +34,12 @@ function subAt(sub, t) {
 function followAt(list, t) {
   if (!list) return null;
   const i = list.findIndex((e) => t >= e.t0 && t < e.t1); if (i < 0) return null;
-  const e = list[i]; return { type: e.type, zoom: e.zoom + (e.zoomTo != null ? (e.zoomTo - e.zoom) * ((t - e.t0) / (e.t1 - e.t0)) : 0), snap: t - e.t0 < 1 / FPS };
+  const e = list[i]; return { type: e.type, k: e.k, zoom: e.zoom + (e.zoomTo != null ? (e.zoomTo - e.zoom) * ((t - e.t0) / (e.t1 - e.t0)) : 0), snap: t - e.t0 < 1 / FPS };
 }
 (async () => {
   const b = await launch();
-  const { p } = await openGame(b, { state: sc.state, date: sc.date, hud: sc.hud !== false, quiet: !!sc.quiet });
+  const { p } = await openGame(b, { state: sc.state, date: sc.date, hud: sc.hud !== false, quiet: !!sc.quiet, slow: sc.slow ?? SLOW });
+  const STEP = 1000 / FPS * (sc.slow ?? SLOW);
   await p.evaluate(({ sub, big, top }) => {
     // 자막 한 겹
     const st = document.createElement('style');
@@ -61,8 +63,9 @@ function followAt(list, t) {
   // 미리 돌리기: 첫 카메라 위치를 이때부터 고정해 녹화 시작 때 카메라가 미끄러져 들어오지 않게 한다
   const cam0 = camAt(sc.cam, 0);
   for (let i = 0; i < Math.max(60, sc.warm ?? 60); i++) {
-    if (cam0) await p.evaluate((cam) => { const C = window.tycoonV2.R.camera; Object.assign(C, { userZoom: true, centered: true, followBoss: false, zoomInit: true }); C.target.x = (cam.x - 400) / 16; C.target.z = (cam.y - 280) / 16; C.zoom = C.zoomGoal = cam.zoom; }, cam0);
-    await p.clock.runFor(1000 / FPS);
+    if (sc.followBoss || sc.follow) await p.evaluate(({ fb, ft }) => { const V = window.tycoonV2; const C = V.R.camera; const s = V.getState(); const en = fb ? s.boss : (s.staffEntities || []).find((e) => e.type === ft.type); if (!en) return; Object.assign(C, { userZoom: true, centered: true, followBoss: false, zoomInit: true }); C.target.x = (en.x - 400) / 16; C.target.z = (en.y - 8 - 280) / 16; C.zoom = C.zoomGoal = fb ? fb.zoom : ft.zoom; }, { fb: sc.followBoss || null, ft: sc.follow?.[0] || null });
+    else if (cam0) await p.evaluate((cam) => { const C = window.tycoonV2.R.camera; Object.assign(C, { userZoom: true, centered: true, followBoss: false, zoomInit: true }); C.target.x = (cam.x - 400) / 16; C.target.z = (cam.y - 280) / 16; C.zoom = C.zoomGoal = cam.zoom; }, cam0);
+    await p.clock.runFor(STEP);
   }
 
   const N = Math.round(sc.dur * FPS);
@@ -72,7 +75,7 @@ function followAt(list, t) {
   for (let f = 0; f < N; f++) {
     const t = f / FPS;
     while (ai < acts.length && acts[ai].at <= t) { await acts[ai].fn(p); ai++; }
-    await p.evaluate(({ cam, sub, dim, ov, auto, follow, clk }) => {
+    await p.evaluate(({ cam, sub, dim, ov, auto, follow, clk, fboss }) => {
       const V = window.tycoonV2; const C = V.R.camera;
       if (clk != null) { const st = V.getState(); st.minutes = clk; }
       if (cam) {
@@ -104,12 +107,16 @@ function followAt(list, t) {
           }
         }
       }
+      if (fboss) {
+        const s = V.getState(); Object.assign(C, { userZoom: true, centered: true, followBoss: false, zoomInit: true });
+        const tx = (s.boss.x - 400) / 16, tz = (s.boss.y - 8 - 280) / 16; C.target.x += (tx - C.target.x) * fboss.k; C.target.z += (tz - C.target.z) * fboss.k; C.zoom = C.zoomGoal = fboss.zoom;
+      }
           if (follow) {
         const s = V.getState(); const en = (s.staffEntities || []).find((e) => e.type === follow.type);
-        if (en) { Object.assign(C, { userZoom: true, centered: true, followBoss: false, zoomInit: true }); const tx = (en.x - 400) / 16, tz = (en.y - 8 - 280) / 16; const k = follow.snap ? 1 : 0.12; C.target.x += (tx - C.target.x) * k; C.target.z += (tz - C.target.z) * k; C.zoom = C.zoomGoal = follow.zoom; }
+        if (en) { Object.assign(C, { userZoom: true, centered: true, followBoss: false, zoomInit: true }); const tx = (en.x - 400) / 16, tz = (en.y - 8 - 280) / 16; const k = follow.snap ? 1 : (follow.k ?? 0.06); C.target.x += (tx - C.target.x) * k; C.target.z += (tz - C.target.z) * k; C.zoom = C.zoomGoal = follow.zoom; }
       }
-    }, { clk: sc.clock ? sc.clock(t) : null, follow: followAt(sc.follow, t), cam: (sc.camUntil == null || t < sc.camUntil) ? camAt(sc.cam, t) : (sc.cam2 ? camAt(sc.cam2, t) : null), sub: subAt(sc.sub, t), dim: sc.dim ? sc.dim(t) : 0, ov: sc.overlay ? { t, ...(sc.overlay.at ? sc.overlay.at(t) : {}) } : null, auto: sc.auto || null });
-    await p.clock.runFor(1000 / FPS);
+    }, { clk: sc.clock ? sc.clock(t) : null, follow: followAt(sc.follow, t), cam: (sc.camUntil == null || t < sc.camUntil) ? camAt(sc.cam, t) : (sc.cam2 ? camAt(sc.cam2, t) : null), sub: subAt(sc.sub, t), dim: sc.dim ? sc.dim(t) : 0, ov: sc.overlay ? { t, ...(sc.overlay.at ? sc.overlay.at(t) : {}) } : null, auto: sc.auto || null, fboss: sc.followBoss ? { k: sc.followBoss.k ?? 0.06, zoom: sc.followBoss.zoom + ((sc.followBoss.zoomTo ?? sc.followBoss.zoom) - sc.followBoss.zoom) * (t / sc.dur) } : null });
+    await p.clock.runFor(STEP);
     await p.evaluate(() => { const now = performance.now(); for (const a of document.getAnimations()) { if (a.__s == null) { a.__s = now - (a.currentTime || 0); a.pause(); } try { a.currentTime = now - a.__s; } catch {} } });
     if (process.env.DBG && shotAt?.has(f)) console.log('t', t.toFixed(2), await p.evaluate(() => { const e = document.querySelector('.tv2-bell'); return (e ? 'bell ' + getComputedStyle(e).opacity : 'nobell') + ' min=' + Math.round(window.tycoonV2.getState().minutes) + ' phase=' + window.tycoonV2.getState().dayPhase + ' speed=' + window.tycoonV2.getState().speed; }));
     if (!shotAt || shotAt.has(f)) await p.screenshot({ path: path.join(outDir, `${String(f).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 93 });
