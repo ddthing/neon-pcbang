@@ -17,9 +17,8 @@
 | 대상 | 원본 파일 | 연동 소비처 (수정 시 반드시 함께 확인) |
 | --- | --- | --- |
 | 타이쿤 존·좌석·가구·길찾기 | [public/tycoon-engine.mjs](public/tycoon-engine.mjs), [public/tycoon-pathfind.mjs](public/tycoon-pathfind.mjs) | [public/tycoon-renderer.js](public/tycoon-renderer.js) (3D 렌더링), [public/tycoon-v2.js](public/tycoon-v2.js) (HUD·시트) |
-| 서버 좌석 예약·월드 충돌 (API 전용) | [public/cafe-map.mjs](public/cafe-map.mjs)·[lib/cafe-world.mjs](lib/cafe-world.mjs) (운영 시 `/world.js`로 서빙) | `lib/cafe-*.mjs` 서버 API |
 
-- 사용 중인 서버 좌석 키(`hall:0..21`, `solo:0..3`, `duo:0..3`, `team:0..4`, `squad:0..5`)는 D1 예약과 주문에 연결됩니다.
+- 옛 2D 카페 서버(좌석 예약·걷기 월드·매점 주문·채팅·게시판, `lib/cafe-world.mjs` 등)는 2026-12-11에 삭제했습니다. `/api/presence`·`/api/snacks`·`/api/cafe-board`·`/api/weather`·`/world.js`는 옛 화면용으로 410만 돌려줍니다. D1의 옛 표(마이그레이션 0001~0010)는 그대로 둡니다.
 
 ---
 
@@ -148,4 +147,3 @@ npm start
 
 로컬 관리자 로그인에는 `NEON_ADMIN_PASSWORD`(16자 이상)가 필요하며, 새 코드를 발급하려면 로컬 전용 `NEON_INVITE_VAULT_KEY`도 Worker 실행 환경에 지정하세요.
 
-매점 메뉴는 [snack-menu.json](public/snack-menu.json)에서 관리합니다. 새 항목은 고유한 `id`를 사용하고, 품절은 `"available": false`로 표시합니다.
