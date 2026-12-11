@@ -129,12 +129,19 @@ export const NDS_VERTEX_SHADER = /* glsl */ `
     attribute float instFabric;
     varying float vFabric;
   #endif
+  #ifdef USE_DETAIL
+    attribute float instDetail;
+    varying float vDetail;
+  #endif
 
   void main() {
     vUv = uv;
     vLocalPos = position;
     #ifdef USE_FABRIC
       vFabric = instFabric;
+    #endif
+    #ifdef USE_DETAIL
+      vDetail = instDetail;
     #endif
     #ifdef USE_INSTANCING
       vec4 worldPos = modelMatrix * (instanceMatrix * vec4(position, 1.0));
@@ -194,6 +201,11 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
     uniform sampler2D uFabricMotif;
     varying float vFabric;
   #endif
+  #ifdef USE_DETAIL
+    uniform sampler2D uWood;
+    uniform sampler2D uWeave;
+    varying float vDetail;
+  #endif
 
   void main() {
     vec3 N = normalize(vNormal);
@@ -232,6 +244,24 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
           fab = mix(fab, motif.rgb, motif.a);
         }
         color *= mix(vec3(1.0), fab, 0.9);
+      }
+    #endif
+
+    // 3.6) 가구 결 (12-11 노션 「가구 디테일 보강」): 나무 색 조각은 나뭇결, 쿠션 조각은 천 짜임을 옅게 곱한다.
+    //      UV 대신 월드 좌표 3면 투영이라 길쭉한 조각에서도 결이 늘어나지 않는다. 1 = 나무, 2 = 천, 0 = 없음
+    #ifdef USE_DETAIL
+      if (vDetail > 0.5) {
+        vec3 tw = pow(abs(N), vec3(4.0));
+        tw /= (tw.x + tw.y + tw.z);
+        float dk;
+        if (vDetail < 1.5) {
+          vec3 p = vWorldPos * 0.62;
+          dk = texture2D(uWood, p.zy).r * tw.x + texture2D(uWood, p.xz).r * tw.y + texture2D(uWood, p.xy).r * tw.z;
+        } else {
+          vec3 p = vWorldPos * 0.9;
+          dk = texture2D(uWeave, p.zy).r * tw.x + texture2D(uWeave, p.xz).r * tw.y + texture2D(uWeave, p.xy).r * tw.z;
+        }
+        color *= mix(1.0, dk, vDetail < 1.5 ? 0.9 : 0.55);
       }
     #endif
 
@@ -301,9 +331,10 @@ export function createNdsMatteMaterial({
   instanced = false,
   rimStrength = 0.07,
   fabricMap = null,
+  detailMap = null,
 } = {}) {
   return new THREE.ShaderMaterial({
-    defines: { ZL_MAX: ZONE_LIGHT_MAX, ...(fabricMap ? { USE_FABRIC: "" } : {}) },
+    defines: { ZL_MAX: ZONE_LIGHT_MAX, ...(fabricMap ? { USE_FABRIC: "" } : {}), ...(detailMap ? { USE_DETAIL: "" } : {}) },
     uniforms: {
       uBaseColor:      { value: new THREE.Color(baseColor) },
       uShadowColor:    { value: new THREE.Color(shadowColor) },
@@ -321,6 +352,7 @@ export function createNdsMatteMaterial({
       uStoreBounds:    { value: [STREET.store.x0, STREET.store.z0, STREET.store.x1, STREET.store.z1] },
       ...NDS_SHARED_UNIFORMS,
       ...(fabricMap ? { uFabric: { value: fabricMap.cloth }, uFabricMotif: { value: fabricMap.motif } } : {}),
+      ...(detailMap ? { uWood: { value: detailMap.wood }, uWeave: { value: detailMap.weave } } : {}),
     },
     vertexShader: NDS_VERTEX_SHADER,
     fragmentShader: NDS_FRAGMENT_SHADER,
@@ -734,6 +766,74 @@ function createBodyPatternTexture(pat, opts) {
 }
 
 /** 손·발 앞쪽 박음선 (손가락·발가락 구분) — 봉제인형 손발 */
+/**
+ * 가구 결 텍스처 (흰 바탕 회색조, 128px 이음매 없는 타일). 색에 곱해 옅은 손그림 결만 남긴다 — 사진 질감·과한 디테일 금지.
+ * 나무: 가로로 흐르는 물결 결 몇 줄 + 작은 옹이 하나. 천: 16px 간격 리넨 짜임.
+ */
+function seededRand(seed) {
+  let t = seed >>> 0;
+  return () => { t = (t * 1664525 + 1013904223) >>> 0; return t / 4294967296; };
+}
+function createWoodGrainTexture() {
+  const S = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = S; canvas.height = S;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, S, S);
+  const r = seededRand(7);
+  ctx.lineCap = "round";
+  for (let i = 0; i < 9; i++) {
+    const y0 = (i + 0.3 + r() * 0.5) * S / 9;
+    const amp = 1.2 + r() * 2.2, ph = r() * Math.PI * 2, per = 1 + Math.floor(r() * 2);
+    ctx.strokeStyle = `rgba(90, 70, 50, ${0.07 + r() * 0.06})`;
+    ctx.lineWidth = 0.9 + r() * 1.3;
+    for (const dy of [-S, 0, S]) {
+      ctx.beginPath();
+      for (let x = 0; x <= S; x += 4) {
+        const y = y0 + dy + Math.sin(x / S * Math.PI * 2 * per + ph) * amp;
+        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+  // 옹이: 가운데 근처 작은 타원 두 겹 (가장자리에 안 닿아 이음매가 안 생긴다)
+  ctx.strokeStyle = "rgba(90, 70, 50, 0.12)";
+  ctx.lineWidth = 1.1;
+  for (const [rx, ry] of [[7, 3.2], [3.6, 1.6]]) { ctx.beginPath(); ctx.ellipse(78, 60, rx, ry, 0, 0, Math.PI * 2); ctx.stroke(); }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+function createClothWeaveTexture() {
+  const S = 128, C = 16;
+  const canvas = document.createElement("canvas");
+  canvas.width = S; canvas.height = S;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, S, S);
+  const r = seededRand(11);
+  // 리넨 짜임: 가로·세로 실 줄이 살짝 흔들리며 겹친다 (16px 간격, 아주 옅게)
+  ctx.lineCap = "round";
+  for (const vertical of [false, true]) {
+    for (let i = 0; i < S / C; i++) {
+      const o = i * C + C / 2 + (r() - 0.5) * 3;
+      ctx.strokeStyle = `rgba(80, 70, 80, ${0.07 + r() * 0.04})`;
+      ctx.lineWidth = 2.2 + r() * 1.4;
+      ctx.beginPath();
+      for (let t = 0; t <= S; t += 8) {
+        const w = Math.sin(t / S * Math.PI * 2 * 2 + i) * 0.8;
+        if (vertical) { if (t === 0) ctx.moveTo(o + w, t); else ctx.lineTo(o + w, t); }
+        else { if (t === 0) ctx.moveTo(t, o + w); else ctx.lineTo(t, o + w); }
+      }
+      ctx.stroke();
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
 function createPawStitchTexture() {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
@@ -1857,6 +1957,8 @@ function shared() {
     taegeuk: createTaegeukTexture(),
     paw: createPawStitchTexture(),
     fabric: createOutfitFabricPair(),
+    wood: createWoodGrainTexture(),
+    weave: createClothWeaveTexture(),
     pawPad: createPawPadTexture(),
     body0: createBodyPatternTexture(0),
     body1: createBodyPatternTexture(1),
@@ -1887,6 +1989,9 @@ function shared() {
   const mat = {
     std: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045 }),
     plush: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08 }),
+    // 가구 전용 (Batch.furn 일 때 std·plush 대신): 같은 명암에 인스턴스마다 결 종류(instDetail)만 더한다
+    furn: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045, detailMap: { wood: tex.wood, weave: tex.weave } }),
+    furnPlush: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, detailMap: { wood: tex.wood, weave: tex.weave } }),
     // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다) · 손발 박음선 · 발바닥 젤리 패드
     body_p0: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body0 }),
     body_p1: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body1 }),
@@ -2067,6 +2172,33 @@ function col(hex) {
   return c;
 }
 
+/** 가구 조각 색이 나무 색(주황·갈색 계열, 너무 진하거나 너무 연하지 않음)이면 1 = 나뭇결, 아니면 0. 색마다 한 번만 계산 */
+const WOOD_CACHE = new Map();
+const _hsl = { h: 0, s: 0, l: 0 };
+function woodDetail(hex) {
+  let v = WOOD_CACHE.get(hex);
+  if (v === undefined) {
+    col(hex).getHSL(_hsl);
+    const deg = _hsl.h * 360;
+    v = deg >= 16 && deg <= 46 && _hsl.s >= 0.18 && _hsl.s <= 0.72 && _hsl.l >= 0.3 && _hsl.l <= 0.86 ? 1 : 0;
+    WOOD_CACHE.set(hex, v);
+  }
+  return v;
+}
+
+/** 쿠션(plush) 조각은 천 짜임 2. 다만 초록(화분 잎)은 천이 아니라 0 */
+const CLOTH_CACHE = new Map();
+function clothDetail(hex) {
+  let v = CLOTH_CACHE.get(hex);
+  if (v === undefined) {
+    col(hex).getHSL(_hsl);
+    const deg = _hsl.h * 360;
+    v = deg >= 75 && deg <= 170 && _hsl.s >= 0.15 ? 0 : 2;
+    CLOTH_CACHE.set(hex, v);
+  }
+  return v;
+}
+
 // 재사용 임시 객체 (프레임 루프 안 new 금지)
 const _pos = new THREE.Vector3();
 const _scl = new THREE.Vector3();
@@ -2162,6 +2294,7 @@ class Batch {
     this.charLod = false; // addCharacter 가 그리는 동안만 true (CHAR_LOD)
     this.charHi = true; // 매끈판 사용 (미리보기는 늘 true, 게임 화면은 줌에 따라)
     this.fabric = -1; // 옷 껍질(shell_p*)에 넣을 옷감 칸 (addCharacter 가 정함)
+    this.furn = false; // 가구를 그리는 동안 true: std·plush 조각을 결 있는 가구 재질(furn·furnPlush)로 보낸다
     this.mute = false; // true 면 add() 를 버린다 (드레스룸 「아이템만」 썸네일: 몸은 빼고 아이템만)
     this.bounds = null; // { minX, minY, minZ, maxX, maxY, maxZ } 를 주면 그린 조각들의 대략 경계를 넓힌다 (아이템 구도 맞추기)
   }
@@ -2171,7 +2304,7 @@ class Batch {
     if (!byMat) { byMat = new Map(); this.partIndex.set(geoName, byMat); }
     let p = byMat.get(matName);
     if (!p) {
-      p = { geoName, matName, mesh: null, cap: 0, count: 0, prevCount: 0, picks: [], geo: null, fab: null };
+      p = { geoName, matName, mesh: null, cap: 0, count: 0, prevCount: 0, picks: [], geo: null, fab: null, det: null };
       byMat.set(matName, p);
       this.parts.set(`${geoName}|${matName}`, p);
     }
@@ -2192,6 +2325,17 @@ class Batch {
       p.geo = partGeo.clone();
       p.geo.setAttribute("instFabric", fab);
       p.fab = fab;
+      partGeo = p.geo;
+    }
+    // 가구 결 재질은 인스턴스마다 결 종류(instDetail)가 필요하다 (옷감과 같은 방식)
+    if (mat[p.matName]?.defines?.USE_DETAIL !== undefined) {
+      const det = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
+      det.setUsage(THREE.DynamicDrawUsage);
+      if (p.det) det.array.set(p.det.array.subarray(0, p.count));
+      p.geo?.dispose();
+      p.geo = partGeo.clone();
+      p.geo.setAttribute("instDetail", det);
+      p.det = det;
       partGeo = p.geo;
     }
     const mesh = new THREE.InstancedMesh(partGeo, mat[p.matName], cap);
@@ -2232,6 +2376,11 @@ class Batch {
       geoName = propLodGeo(geoName, sx, sy, sz);
       if (geoName === "rod") { geoName = "cyl"; sx *= PILL_TO_CYL_R; sy *= PILL_TO_CYL_H; sz *= PILL_TO_CYL_R; }
     }
+    let detail = 0;
+    if (this.furn && !this.furnitureGhost && (matName === "std" || matName === "plush")) {
+      detail = matName === "plush" ? clothDetail(hex) : woodDetail(hex);
+      matName = matName === "plush" ? "furnPlush" : "furn";
+    }
     const p = this.part(geoName, this.furnitureGhost ? "ghost" : matName);
     this.ensure(p, p.count + 1);
     compose(_local, x, y, z, sx, sy, sz, ry, rx, rz);
@@ -2241,6 +2390,7 @@ class Batch {
     if (this.bounds) growBounds(this.bounds, _world.elements);
     p.mesh.setColorAt(p.count, col(hex));
     if (p.fab) p.fab.array[p.count] = this.fabric;
+    if (p.det) p.det.array[p.count] = detail;
     p.picks[p.count] = this.furniturePick || pick;
     p.count += 1;
   }
@@ -2256,6 +2406,7 @@ class Batch {
       p.mesh.instanceMatrix.needsUpdate = true;
       if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true;
       if (p.fab) p.fab.needsUpdate = true;
+      if (p.det) p.det.needsUpdate = true;
       if (!this.dynamic) {
         p.mesh.boundingSphere = null;
         p.mesh.boundingBox = null;
@@ -2632,7 +2783,9 @@ function positionedFurniture(b, def, tx, ty, rot, mat = "std", pick = null, seas
   b.parent = _root;
   b.furniturePick = pick;
   b.furnitureGhost = mat === "ghost";
+  b.furn = true;
   furnitureModel(b, def.id, 0, 0, def.w, def.h, mat, seasonIdx);
+  b.furn = false;
   b.parent = null;
   b.furniturePick = null;
   b.furnitureGhost = false;
@@ -2944,7 +3097,9 @@ function drawPcSeat(b, L, o) {
   compose(_root, L.desk.x, 0, L.desk.z, 1, 1, 1, L.faceSeat);
   b.parent = _root;
   b.furniturePick = L.pick;
+  b.furn = true;
   fixtureFn("pc_seat")(b, 0, 0, L.span, L.depth, "std", "plush", FURNITURE_KIT, 0, o);
+  b.furn = false;
   b.parent = null;
   b.furniturePick = null;
 }
@@ -2957,7 +3112,9 @@ function modelAt(b, itemId, x, z, ry = 0, pick = null) {
   compose(_root, x, 0, z, 1, 1, 1, ry);
   b.parent = _root;
   b.furniturePick = pick;
+  b.furn = true;
   fn(b, 0, 0, def.w, def.h, "std", "plush", FURNITURE_KIT, 0);
+  b.furn = false;
   b.parent = null;
   b.furniturePick = null;
   return true;
@@ -3469,7 +3626,9 @@ function drawFixture(b, id, x, z, pick = null, o = {}, ry = 0, w = FIXTURE_MODEL
   compose(_root, x, y0, z, 1, 1, 1, ry);
   b.parent = _root;
   b.furniturePick = pick;
+  b.furn = !id.startsWith("street_"); // 가로수·가로등은 가구가 아니다
   fixtureFn(id)(b, 0, 0, w, d, "std", "plush", FURNITURE_KIT, 0, o);
+  b.furn = false;
   b.parent = null;
   b.furniturePick = null;
 }
