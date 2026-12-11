@@ -4047,7 +4047,7 @@ function initTycoonV2() {
         const result = moving ? moveFurniture(state, uid, tile.tx, tile.ty, rot) : placeFurniture(state, itemId, tile.tx, tile.ty, { rot });
         if (result.ok && offPath) spawnToast(`${def.name}: 노란 점선 밖이라 소음을 못 막아요. 눌러서 옮겨 주세요`, "warn");
         if (result.ok) { finishDecorationChange(); selectFurniture(); }
-        else renderBuildBar();
+        else { if (result.issue === "route") spawnToast("손님이 지나갈 길이 막혀요. 다른 자리에 놓아 주세요", "warn"); renderBuildBar(); }
       }, !draft?.valid || !affordable, true);
     } else if (action === "selected" || action === "sell") {
       const entry = state.placedFurniture.find((f) => f.uid === uid);
@@ -7338,6 +7338,12 @@ function initTycoonV2() {
   }
 
   /** 직원 탭 카드: 피로도 · 교대 · 교육 */
+  // 영업 중에 근무 시간을 늘리면 그만큼 일급 차액을 바로 낸다 (개점 뒤 교대를 바꿔 일급을 피하던 것, 12-11 검수)
+  function shiftChanged(r) {
+    if (r.ok && r.charged > 0) spawnToast(`근무 시간이 늘어 일급 ${fmtG(r.charged)}을 더 냈어요`, "staff");
+    else if (!r.ok && r.reason === "gold") spawnToast(`골드가 모자라요. 일급 차액 ${fmtG(r.cost)}이 필요해요`, "warn");
+    return r.ok;
+  }
   function renderStaffOps(card, st) {
     const rec = staffRecord(state, st.id);
     const absent = isAbsent(state, st.id);
@@ -7372,7 +7378,7 @@ function initTycoonV2() {
       b.type = "button";
       b.title = def.desc;
       b.setAttribute("aria-pressed", String(rec.shift === id));
-      b.addEventListener("click", () => after(setShift(state, st.id, id).ok));
+      b.addEventListener("click", () => after(shiftChanged(setShift(state, st.id, id))));
       shifts.append(b);
     }
     // 근무 시간표: 시간대 블록 막대 (폭 = 시간, 누르면 켜고 끔 → 직접 편성)
@@ -7390,7 +7396,7 @@ function initTycoonV2() {
       seg.style.flexGrow = String(blk.to - blk.from);
       seg.title = `${blk.name} ${blk.from}:00–${blk.to}:00${blk.from >= 22 ? ` · 심야 수당 ×${NIGHT_WAGE_MULT}` : ""} · 눌러서 ${on ? "빼기" : "넣기"}`;
       seg.setAttribute("aria-pressed", String(on));
-      seg.addEventListener("click", () => after(toggleShiftBlock(state, st.id, blk.id).ok));
+      seg.addEventListener("click", () => after(shiftChanged(toggleShiftBlock(state, st.id, blk.id))));
       line.append(seg);
     }
     const wf = staffWageFactor(state, st.id);
@@ -7703,6 +7709,7 @@ function initTycoonV2() {
         btn.addEventListener("click", () => {
           const r = equipped ? unequipPerk(state, p.id) : equipPerk(state, p.id);
           if (r.ok) { persistLocalSave(state); renderHud(); renderSheet(); }
+          else if (r.reason === "applied") spawnToast("오늘 운영비에 이미 적용된 특성이에요. 마감 뒤에 바꿀 수 있어요", "warn");
         });
       }
       pCard.append(head, desc, btn);
@@ -9827,7 +9834,7 @@ function initTycoonV2() {
         if (movedRes.ok) {
           finishDecorationChange();
           Object.assign(decoration, { action: "selected", tile: dropTile });
-        }
+        } else if (movedRes.issue === "route") spawnToast("손님이 지나갈 길이 막혀요. 다른 자리에 놓아 주세요", "warn");
         renderBuildBar();
         return;
       }
