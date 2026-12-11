@@ -406,15 +406,6 @@ async function currentSession(db: DB, request: Request, precomputed?: { token: s
   else staticSessionCache.get(db)?.delete(hash);
   return row;
 }
-// Scope chat throttles to a real invitation session across browser tabs.
-// Public mode falls back to the visitor token used by cafe-presence.
-export async function cafeChatSessionId(request: Request, db: DB | undefined) {
-  if (!db) return null;
-  const session = await currentSession(db, request);
-  if (!session || session.role !== "user") return null;
-  return digest("cafe-chat-session:" + session.id);
-}
-
 async function createSession(db: DB, role: "admin" | "user", inviteId: string | null, request: Request, consentAt?: number) {
   const token = (role === "user" ? "u_" : "a_") +
     Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, "0")).join("");
@@ -1002,10 +993,6 @@ async function blockedLogin(db: DB, request: Request, scope = "admin-login", lim
 // 초대코드 입력은 IP당 15분에 10번까지 틀릴 수 있다 (무작위 대입 방지)
 const REDEEM_SCOPE = "invite-redeem";
 const REDEEM_LIMIT = 10;
-/** Returns a response for access-controlled routes, or null to continue normal routing. */
-export async function cafeBoardAdmin(request: Request, db: DB | undefined) {
-  return Boolean(db && (await currentSession(db, request))?.role === "admin");
-}
 export async function feedbackInviteSession(db: DB | undefined, request: Request) {
   if (!db) return null;
   const session = await currentSession(db, request);

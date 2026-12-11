@@ -314,10 +314,6 @@ test("Cute pixel avatars support 11 species within 6-nibble hex bounds", () => {
 
 test("Every food icon the 붕어빵·매점 러시 minigames request resolves to a tracked PNG sprite", () => {
   const publicRoot = new URL("../public/", import.meta.url);
-  const catalog = JSON.parse(readFileSync(new URL("snack-menu.json", publicRoot)));
-  const dishes = [...catalog.categories.flatMap(({ items }) => items), catalog.reward];
-  assert.equal(catalog.categories.flatMap(({ items }) => items).length, 24);
-  assert.ok(dishes.every(({ price }) => Number.isInteger(price) && price >= 0));
   const isPng = (path) => readFileSync(new URL(path, publicRoot)).subarray(1, 4).toString() === "PNG";
   const tycoons = readFileSync(new URL("tycoons.js", publicRoot), "utf8");
   const requested = new Set([

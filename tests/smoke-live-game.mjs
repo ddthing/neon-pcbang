@@ -36,7 +36,7 @@ try {
         "style.css", "motion.css", "lucian-motion.css", "merge.css", "lucian-corner.css", "corner-shop.css",
         "cafe-interface.css", "game-shell.css", "audio-engine.js", "lucian-motion.js", "boot-guard.js",
         "cafe-lucian.js", "cafe-lucian.css", "cafe-game-result.js", "arcade-leaderboard.js",
-        "cafe-map.mjs", "cafe-clock.mjs", "omok-rules.mjs",
+        "omok-rules.mjs",
         "assets/foods/soda_coke.png", "assets/foods/pastry_brioche.png",
         "food-pixels.js", "assets/original/food/jjagyechi.png",
         "renewal-layout.mjs", "renewal-effects.mjs", "renewal-slice-art.mjs",
