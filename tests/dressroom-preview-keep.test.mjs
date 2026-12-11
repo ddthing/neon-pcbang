@@ -23,7 +23,7 @@ test("다른 탭에선 「미리보기 중」 한 줄로 알려 준다", () => {
 test("드레스룸 탭: 머리→발 순서, 「얼굴」, 무늬 탭 없음, 좁은 화면 4칸 바둑판 (12-11)", () => {
   const cats = /const DRESSROOM_CATS = \[([\s\S]*?)\];/.exec(src)[1];
   const labels = [...cats.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(labels, ["종족·헤어", "머리색", "모자", "얼굴", "의상", "악세사리", "칭호"]);
+  assert.deepEqual(labels, ["종족·헤어", "머리색", "모자", "얼굴", "의상", "액세서리", "칭호"]);
   assert.doesNotMatch(src, /dressroomCat === "pattern"/);
   const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
   assert.match(css, /\.tv2-dr-tabs:not\(\.is-searching\) \{ display: grid; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);

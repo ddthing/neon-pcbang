@@ -7440,7 +7440,7 @@ function initTycoonV2() {
       { id: "headset", label: "모자" },
       { id: "expression", label: "얼굴" },
       { id: "outfit", label: "의상" },
-      { id: "accessory", label: "악세사리" },
+      { id: "accessory", label: "액세서리" },
       { id: "title", label: "칭호" },
     ];
     if (!DRESSROOM_CATS.some((c) => c.id === dressroomCat)) dressroomCat = "outfit";
@@ -9929,7 +9929,7 @@ function initTycoonV2() {
 
       const nAcc = ACC_PRESETS.length;
       const curAcc = ACC_PRESETS[accIdx % nAcc];
-      makeRow("accessory", "악세사리", curAcc.label, accIdx % nAcc, nAcc,
+      makeRow("accessory", "액세서리", curAcc.label, accIdx % nAcc, nAcc,
         step(() => { accIdx = (accIdx - 1 + nAcc) % nAcc; obCfg.headset = ACC_PRESETS[accIdx].headset; obCfg.accessory = ACC_PRESETS[accIdx].accessory; }),
         step(() => { accIdx = (accIdx + 1) % nAcc; obCfg.headset = ACC_PRESETS[accIdx].headset; obCfg.accessory = ACC_PRESETS[accIdx].accessory; }),
         { kind: "icon", icon: accPresetIcon(curAcc), empty: !curAcc.headset && !curAcc.accessory });
