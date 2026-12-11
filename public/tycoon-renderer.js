@@ -345,8 +345,6 @@ export function applyNdsMatteToGltf(root, { shadowTint = 0.78, shadowStrength = 
 
 /** 고를 수 있는 표정 (옷장 expressions 의 style). 12-11 노션: 9종 추가 → 16종 (아바타 코드 한 칸 = 최대 16) */
 export const FACE_EXPRESSIONS = new Set(["happy", "cool", "sleepy", "wink", "starry", "surprised", "heart", "laugh", "tongue", "goofy", "pout", "teary", "sob", "snooze", "angry"]);
-/** 볼터치 세기: 없음(0) · 약하게 · 기본 · 진하게 */
-const FACE_BLUSH = { goofy: 0, sob: 0, snooze: 0, angry: 0, teary: 0.5 };
 
 /** 256×256 저해상도 2D 봉제인형 얼굴 그리기 (3D 텍스처 및 표정 견본 공용) */
 export function drawCuteFace(ctx, w, h, {
@@ -388,26 +386,20 @@ export function drawCuteFace(ctx, w, h, {
   }
 
   // 2) 은은한 파스텔 볼터치
-  const blushBoost = expr === "happy" || expr === "starry" || expr === "wink" || expr === "laugh" ? 0.1 : 0;
-  const blushMul = FACE_BLUSH[expr] ?? 1;
-  for (const dx of blushMul ? [-20.5, 20.5] : []) {
+  const blushBoost = expr === "happy" || expr === "starry" || expr === "wink" ? 0.1 : 0;
+  // 새 9종은 볼터치를 기본 얼굴과 똑같이 (12-11 사용자 「볼터치 다 다르게 하지 말고」)
+  for (const dx of [-20.5, 20.5]) {
     ctx.save();
     ctx.translate(cx + dx, cy + 9.5);
     ctx.scale(1, 1.45);
     const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 11.8);
-    g.addColorStop(0, `rgba(${blushRgba}, ${Math.min(0.74, (blushAlpha + 0.06 + blushBoost) * blushMul)})`);
+    g.addColorStop(0, `rgba(${blushRgba}, ${Math.min(0.74, blushAlpha + 0.06 + blushBoost)})`);
     g.addColorStop(1, `rgba(${blushRgba}, 0)`);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, 11.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-  }
-
-  if (expr === "pout") {
-    // 삐짐: 부풀린 볼 (볼터치 위에 옅은 분홍 원)
-    ctx.fillStyle = "rgba(244, 156, 180, 0.42)";
-    for (const dx of [-21, 21]) { oval(cx + dx, cy + 9, 7.5, 11); ctx.fill(); }
   }
 
   // 3) 확대된 콩알 눈 + 다중 화이트 하이라이트 + 표정/깜빡임 바리에이션
@@ -594,33 +586,6 @@ export function drawCuteFace(ctx, w, h, {
       ctx.quadraticCurveTo(x, cy + 26.5, x - 1.8, cy + 24);
       ctx.quadraticCurveTo(x - 3.4, cy + 16, x - 2.6, cy + 3);
       ctx.fill();
-    }
-  }
-  if (expr === "snooze") {
-    // 쿨쿨: 오른쪽 위 작은 Z 두 개
-    ctx.strokeStyle = "rgba(150, 136, 160, 0.95)";
-    ctx.lineWidth = 2.2;
-    ctx.lineJoin = "miter";
-    for (const [zx, zy, z] of [[cx + 22, cy - 14, 4.2], [cx + 33, cy - 29, 3.2]]) {
-      ctx.beginPath();
-      ctx.moveTo(zx - z, zy - z * 1.3);
-      ctx.lineTo(zx + z, zy - z * 1.3);
-      ctx.lineTo(zx - z, zy + z * 1.3);
-      ctx.lineTo(zx + z, zy + z * 1.3);
-      ctx.stroke();
-    }
-  }
-  if (expr === "angry") {
-    // 화남: 이마 한쪽 핏대 표시 (둥근 모서리 네 개가 마주 보는 십자 모양)
-    ctx.strokeStyle = "#E0607A";
-    ctx.lineWidth = 2.9;
-    ctx.lineCap = "round";
-    const ax = cx + 25, ay = cy - 25;
-    for (const [sx1, sy1] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      ctx.beginPath();
-      ctx.moveTo(ax + sx1 * 1.6, ay + sy1 * 9);
-      ctx.quadraticCurveTo(ax + sx1 * 1.6, ay + sy1 * 2.4, ax + sx1 * 6, ay + sy1 * 2.4);
-      ctx.stroke();
     }
   }
 
@@ -2123,11 +2088,11 @@ function shared() {
     starry: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64 },
     surprised: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
     // 12-11 추가 9종 (노션 「얼굴 10종 추가」 중 「진지 단호」 제외 — 화남과 구분이 약함)
-    heart: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.6 },
-    laugh: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.6 },
+    heart: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
+    laugh: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
     tongue: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
     goofy: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
-    pout: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.58 },
+    pout: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
     teary: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
     sob: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
     snooze: { lineColor: "#4a4339", noseColor: "#e69da8", blushRgba: "242, 166, 179" },
@@ -3799,7 +3764,7 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
 // ── NDS 소프트 로우폴리 봉제인형 캐릭터 (1.5~2등신 SD · 2D 얼굴 텍스처 · 부드러운 실루엣) ──
 const EXPR_MATS = [null, "face_happy", "face_cool", "face_sleepy", "face_wink", "face_starry", "face_surprised",
   "face_heart", "face_laugh", "face_tongue", "face_goofy", "face_pout", "face_teary", "face_sob", "face_snooze", "face_angry"];
-/** 눈을 감고 있는 표정 (졸린 멍때림 · 빵 터진 웃음 · 눈물 폭포 · 쿨쿨 수면) — 깜빡임 텍스처로 바꾸면 눈이 떠 보인다 */
+/** 눈을 감고 있는 표정 (졸림 · 깔깔 · 엉엉 · 쿨쿨) — 깜빡임 텍스처로 바꾸면 눈이 떠 보인다 */
 const CLOSED_EYE_EXPRESSIONS = new Set([3, 8, 13, 14]);
 const MUZZLE_SPECIES = new Set(["bear", "dog", "squirrel", "tiger", "giraffe"]);
 function faceMatFor(look, blinking = false) {

@@ -42,3 +42,11 @@ test("감은 눈 표정(졸림·빵 터짐·눈물 폭포·쿨쿨)은 깜빡이�
     assert.ok(["sleepy", "laugh", "sob", "snooze"].includes(AVATAR_WARDROBE.expressions[id].style));
   }
 });
+
+test("12-11 사용자: 이름은 짧게, 볼터치는 모두 같게, 졸림·화남에 Z·핏대 같은 부가 요소 없음", () => {
+  for (const e of AVATAR_WARDROBE.expressions) assert.ok(e.name.length <= 3, e.name);
+  assert.doesNotMatch(renderer, /FACE_BLUSH|blushMul|부풀린 볼/);
+  const face = renderer.slice(renderer.indexOf("export function drawCuteFace"), renderer.indexOf("export function drawCuteFace") + 40000);
+  assert.doesNotMatch(face, /expr === "snooze"\) \{\n\s*\/\/ 쿨쿨: 오른쪽 위 작은 Z/);
+  assert.doesNotMatch(face, /핏대/);
+});
