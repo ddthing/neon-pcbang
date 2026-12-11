@@ -58,7 +58,12 @@ function followAt(list, t) {
   // 화면 위 다른 오버레이(엔딩 로고 등)
   if (sc.overlay) await p.evaluate(sc.overlay.html);
   if (sc.setup) await sc.setup(p);
-  for (let i = 0; i < (sc.warm ?? 30); i++) await p.clock.runFor(1000 / FPS);
+  // 미리 돌리기: 첫 카메라 위치를 이때부터 고정해 녹화 시작 때 카메라가 미끄러져 들어오지 않게 한다
+  const cam0 = camAt(sc.cam, 0);
+  for (let i = 0; i < Math.max(60, sc.warm ?? 60); i++) {
+    if (cam0) await p.evaluate((cam) => { const C = window.tycoonV2.R.camera; Object.assign(C, { userZoom: true, centered: true, followBoss: false, zoomInit: true }); C.target.x = (cam.x - 400) / 16; C.target.z = (cam.y - 280) / 16; C.zoom = C.zoomGoal = cam.zoom; }, cam0);
+    await p.clock.runFor(1000 / FPS);
+  }
 
   const N = Math.round(sc.dur * FPS);
   const acts = [...(sc.actions || [])].sort((a, b) => a.at - b.at); let ai = 0;

@@ -12,9 +12,17 @@ async function openGame(browser, { state, date, hud = true, quiet = false }) {
     src = src.replace('ready: () => true,', 'ready: () => true, R: renderer, showBell: (ev) => showBell(ev), nyTick: (n) => newYearTick(n),');
     route.fulfill({ body: src, contentType: 'text/javascript' });
   });
+  // 캡처 때만: window.__trCamLock 이면 사장님 따라가기를 끈다 (카메라 고정 샷)
+  await p.route('**/tycoon-renderer.js', async (route) => {
+    const src = fs.readFileSync(REPO + '/public/tycoon-renderer.js', 'utf8');
+    const hook = '} else if (!decorate && (camera.followBoss || bossMoving)) {';
+    if (!src.includes(hook)) throw new Error('renderer camera hook not found');
+    route.fulfill({ body: src.replace(hook, '} else if (!window.__trCamLock && !decorate && (camera.followBoss || bossMoving)) {'), contentType: 'text/javascript' });
+  });
   await p.route('**/__tr/**', (route) => route.fulfill({ path: path.join(process.cwd(), path.basename(new URL(route.request().url()).pathname)) }));
   await p.clock.install({ time: new Date(date) });
   await p.addInitScript(({ save, ver, note }) => {
+    window.__trCamLock = true;
     // 렌더 1회 = 1/30초 (가짜 시계 위 setTimeout)
     window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 1000 / 30);
     window.cancelAnimationFrame = (id) => clearTimeout(id);
