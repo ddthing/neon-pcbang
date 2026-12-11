@@ -41,10 +41,10 @@ test("Item 1: cluttered street/plaza props are gone and lounge props are gated",
   assert.match(src, /\|\$\{hasAutoCheckout\(state\) \? 1 : 0\}\|/, "static rebuild tracks kiosk gate");
 });
 
-test("Item 2: seven distinct expressions in wardrobe, textures and face drawing", () => {
-  assert.deepEqual(AVATAR_WARDROBE.expressions.map((e) => e.style), ["cute", "happy", "cool", "sleepy", "wink", "starry", "surprised"]);
-  assert.equal(new Set(AVATAR_WARDROBE.expressions.map((e) => e.name)).size, 7);
-  assert.match(src, /const EXPR_MATS = \[null, "face_happy", "face_cool", "face_sleepy", "face_wink", "face_starry", "face_surprised"\]/);
+test("Item 2: distinct expressions (first seven; 12-11 grew to 16) in wardrobe, textures and face drawing", () => {
+  assert.deepEqual(AVATAR_WARDROBE.expressions.slice(0, 7).map((e) => e.style), ["cute", "happy", "cool", "sleepy", "wink", "starry", "surprised"]);
+  assert.equal(new Set(AVATAR_WARDROBE.expressions.map((e) => e.name)).size, AVATAR_WARDROBE.expressions.length);
+  assert.match(src, /const EXPR_MATS = \[null, "face_happy", "face_cool", "face_sleepy", "face_wink", "face_starry", "face_surprised",/);
   for (const k of ["face_wink:", "face_starry:", "face_surprised:", "faceWink:", "faceStarry:", "faceSurprised:"]) assert.ok(src.includes(k), k);
   const face = fnBody("drawCuteFace");
   for (const e of ["wink", "starry", "surprised"]) assert.ok(face.includes(`expr === "${e}"`), `drawCuteFace draws ${e}`);

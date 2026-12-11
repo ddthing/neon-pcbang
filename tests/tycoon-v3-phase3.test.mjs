@@ -176,7 +176,7 @@ test("P0 WebGL crash isolation, pregame HUD guard, and P1 5-part onboarding cust
 
 test("wardrobe supports 6-hex legacy compatibility and 8-hex pattern + expression codes", () => {
   assert.equal(AVATAR_WARDROBE.patterns.length, 6);
-  assert.equal(AVATAR_WARDROBE.expressions.length, 7);
+  assert.equal(AVATAR_WARDROBE.expressions.length, 16); // 12-11 얼굴 9종 추가
   assert.equal(encodeAvatarCode(normalizeAvatarCode("302410")), "302410");
   assert.equal(encodeAvatarCode(normalizeAvatarCode("30241024")), "30241024");
   assert.equal(encodeAvatarCode(normalizeAvatarCode("30241026")), "30241026");

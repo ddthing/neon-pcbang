@@ -343,6 +343,11 @@ export function applyNdsMatteToGltf(root, { shadowTint = 0.78, shadowStrength = 
   });
 }
 
+/** 고를 수 있는 표정 (옷장 expressions 의 style). 12-11 노션: 9종 추가 → 16종 (아바타 코드 한 칸 = 최대 16) */
+export const FACE_EXPRESSIONS = new Set(["happy", "cool", "sleepy", "wink", "starry", "surprised", "heart", "laugh", "tongue", "goofy", "pout", "teary", "sob", "snooze", "angry"]);
+/** 볼터치 세기: 없음(0) · 약하게 · 기본 · 진하게 */
+const FACE_BLUSH = { goofy: 0, sob: 0, snooze: 0, angry: 0, teary: 0.5 };
+
 /** 256×256 저해상도 2D 봉제인형 얼굴 그리기 (3D 텍스처 및 표정 견본 공용) */
 export function drawCuteFace(ctx, w, h, {
   lineColor = "#3e4452",
@@ -358,7 +363,7 @@ export function drawCuteFace(ctx, w, h, {
   const cx = 128;
   const cy = 122; // 42° 아이소메트릭 시점과 정면 초상화 모두에서 눈·볼·입이 또렷하게 배치
   const nose = noseColor || lineColor;
-  const rawExpr = expression || (style === "happy" || style === "cool" || style === "sleepy" || style === "wink" || style === "starry" || style === "surprised" || style === "sparkle" || style === "blink" ? style : "cute");
+  const rawExpr = expression || (FACE_EXPRESSIONS.has(style) || style === "sparkle" || style === "blink" ? style : "cute");
   const expr = rawExpr === "sparkle" ? "wink" : rawExpr;
 
   // 구면 UV 보정: 경도(360°) 대비 위도(180°) 및 만두형 가로폭(1.16/0.92)을 고려해 세로 비율 보정
@@ -383,19 +388,26 @@ export function drawCuteFace(ctx, w, h, {
   }
 
   // 2) 은은한 파스텔 볼터치
-  const blushBoost = expr === "happy" || expr === "starry" || expr === "wink" ? 0.1 : 0;
-  for (const dx of [-20.5, 20.5]) {
+  const blushBoost = expr === "happy" || expr === "starry" || expr === "wink" || expr === "laugh" ? 0.1 : 0;
+  const blushMul = FACE_BLUSH[expr] ?? 1;
+  for (const dx of blushMul ? [-20.5, 20.5] : []) {
     ctx.save();
     ctx.translate(cx + dx, cy + 9.5);
     ctx.scale(1, 1.45);
     const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 11.8);
-    g.addColorStop(0, `rgba(${blushRgba}, ${Math.min(0.74, blushAlpha + 0.06 + blushBoost)})`);
+    g.addColorStop(0, `rgba(${blushRgba}, ${Math.min(0.74, (blushAlpha + 0.06 + blushBoost) * blushMul)})`);
     g.addColorStop(1, `rgba(${blushRgba}, 0)`);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(0, 0, 11.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  if (expr === "pout") {
+    // 삐짐: 부풀린 볼 (볼터치 위에 옅은 분홍 원)
+    ctx.fillStyle = "rgba(244, 156, 180, 0.42)";
+    for (const dx of [-21, 21]) { oval(cx + dx, cy + 9, 7.5, 11); ctx.fill(); }
   }
 
   // 3) 확대된 콩알 눈 + 다중 화이트 하이라이트 + 표정/깜빡임 바리에이션
@@ -461,6 +473,41 @@ export function drawCuteFace(ctx, w, h, {
       ctx.fillStyle = "#fffdf8";
       oval(cx + dx - 0.8, cy - 3.4, 1.0, 1.4);
       ctx.fill();
+    } else if (expr === "heart") {
+      // 하트 눈: 눈 자리에 분홍 하트 (하이라이트 없음)
+      const hx = cx + dx, hy = cy - 2;
+      ctx.fillStyle = "#EE8FA6";
+      ctx.beginPath();
+      ctx.moveTo(hx, hy + 9.5);
+      ctx.bezierCurveTo(hx - 9, hy + 2, hx - 7, hy - 9.5, hx, hy - 4);
+      ctx.bezierCurveTo(hx + 7, hy - 9.5, hx + 9, hy + 2, hx, hy + 9.5);
+      ctx.fill();
+    } else if (expr === "laugh" || expr === "sob" || (expr === "tongue" && dx > 0)) {
+      // > < 꽉 감은 눈 (눈꼬리가 안쪽으로 모인다). 메롱은 오른쪽만 「<」
+      const side = Math.sign(dx);
+      ctx.lineWidth = 2.9;
+      ctx.beginPath();
+      ctx.moveTo(cx + dx + 4.4 * side, cy - 5.4);
+      ctx.lineTo(cx + dx - 4.4 * side, cy - 1.2);
+      ctx.lineTo(cx + dx + 4.4 * side, cy + 3.0);
+      ctx.stroke();
+    } else if (expr === "goofy") {
+      // 사시: 흰자 + 왼쪽 동공은 위, 오른쪽 동공은 아래
+      ctx.fillStyle = "#fffdf8";
+      oval(cx + dx, cy - 2, 6.2, 9.2);
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.fillStyle = lineColor;
+      oval(cx + dx + (dx < 0 ? 1.2 : -1.2), cy - 2 + (dx < 0 ? -4.2 : 4.2), 2.9, 4.4);
+      ctx.fill();
+    } else if (expr === "snooze") {
+      // 쿨쿨: 완전히 감은 일자 눈
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + dx - 5.4, cy);
+      ctx.lineTo(cx + dx + 5.4, cy);
+      ctx.stroke();
     } else if (expr === "starry") {
       ctx.fillStyle = lineColor;
       oval(cx + dx, cy - 2, eyeRx, eyeRy);
@@ -483,13 +530,14 @@ export function drawCuteFace(ctx, w, h, {
       oval(cx + dx + 1.8, cy + 3.2, 1.3, 1.8);
       ctx.fill();
     } else {
+      const ey = expr === "pout" ? 1.5 : 0; // 삐짐: 눈을 살짝 아래로
       ctx.fillStyle = lineColor;
-      oval(cx + dx, cy - 2, eyeRx, eyeRy);
+      oval(cx + dx, cy - 2 + ey, eyeRx, eyeRy);
       ctx.fill();
       ctx.fillStyle = "#fffdf8";
-      oval(cx + dx - 1.3, cy - 5.4, eyeRx * 0.4, eyeRy * 0.34);
+      oval(cx + dx - 1.3, cy - 5.4 + ey, eyeRx * 0.4, eyeRy * 0.34);
       ctx.fill();
-      oval(cx + dx + 1.4, cy + 2.2, eyeRx * 0.22, eyeRy * 0.2);
+      oval(cx + dx + 1.4, cy + 2.2 + ey, eyeRx * 0.22, eyeRy * 0.2);
       ctx.fill();
       if (style === "boss") {
         oval(cx + dx + 1.8, cy - 4.8, 1.0, 1.6);
@@ -506,7 +554,89 @@ export function drawCuteFace(ctx, w, h, {
     ctx.fill();
   }
 
+  if (expr === "pout" || expr === "angry") {
+    // 역팔자 눈썹 (안쪽이 아래로). 화남은 더 세게·굵게
+    const k = expr === "angry" ? 1 : 0.55;
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = expr === "angry" ? 3.0 : 2.4;
+    // 펭귄은 흰 얼굴 안쪽에 오도록 조금 낮게·짧게 (짙은 털 위에선 눈썹이 안 보였다)
+    const by = style === "penguin" ? cy - 15.5 : cy - 18;
+    const bw = style === "penguin" ? 4.4 : 5.6;
+    for (const dx of [-13.5, 13.5]) {
+      const side = Math.sign(dx);
+      ctx.beginPath();
+      ctx.moveTo(cx + dx + bw * side, by - 3.2 * k);
+      ctx.lineTo(cx + dx - (bw - 0.4) * side, by + 3.4 * k);
+      ctx.stroke();
+    }
+  }
+  if (expr === "teary") {
+    // 울먹: 눈 아래 물방울 하나씩
+    ctx.fillStyle = "#9ECFEA";
+    for (const dx of [-13.5, 13.5]) {
+      const x = cx + dx + Math.sign(dx) * 2, y = cy + 9;
+      ctx.beginPath();
+      ctx.moveTo(x, y - 4.5);
+      ctx.quadraticCurveTo(x + 3.2, y + 1.5, x, y + 3.6);
+      ctx.quadraticCurveTo(x - 3.2, y + 1.5, x, y - 4.5);
+      ctx.fill();
+    }
+  }
+  if (expr === "sob") {
+    // 눈물 폭포: 감은 눈 아래로 줄줄 흐르는 굵은 눈물 줄기
+    ctx.fillStyle = "rgba(158, 207, 234, 0.95)";
+    for (const dx of [-13.5, 13.5]) {
+      const x = cx + dx;
+      ctx.beginPath();
+      ctx.moveTo(x - 2.6, cy + 3);
+      ctx.lineTo(x + 2.6, cy + 3);
+      ctx.quadraticCurveTo(x + 3.4, cy + 16, x + 1.8, cy + 24);
+      ctx.quadraticCurveTo(x, cy + 26.5, x - 1.8, cy + 24);
+      ctx.quadraticCurveTo(x - 3.4, cy + 16, x - 2.6, cy + 3);
+      ctx.fill();
+    }
+  }
+  if (expr === "snooze") {
+    // 쿨쿨: 오른쪽 위 작은 Z 두 개
+    ctx.strokeStyle = "rgba(150, 136, 160, 0.95)";
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = "miter";
+    for (const [zx, zy, z] of [[cx + 22, cy - 14, 4.2], [cx + 33, cy - 29, 3.2]]) {
+      ctx.beginPath();
+      ctx.moveTo(zx - z, zy - z * 1.3);
+      ctx.lineTo(zx + z, zy - z * 1.3);
+      ctx.lineTo(zx - z, zy + z * 1.3);
+      ctx.lineTo(zx + z, zy + z * 1.3);
+      ctx.stroke();
+    }
+  }
+  if (expr === "angry") {
+    // 화남: 이마 한쪽 핏대 표시 (둥근 모서리 네 개가 마주 보는 십자 모양)
+    ctx.strokeStyle = "#E0607A";
+    ctx.lineWidth = 2.9;
+    ctx.lineCap = "round";
+    const ax = cx + 25, ay = cy - 25;
+    for (const [sx1, sy1] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      ctx.beginPath();
+      ctx.moveTo(ax + sx1 * 1.6, ay + sy1 * 9);
+      ctx.quadraticCurveTo(ax + sx1 * 1.6, ay + sy1 * 2.4, ax + sx1 * 6, ay + sy1 * 2.4);
+      ctx.stroke();
+    }
+  }
+
   // 4) 코와 귀여운 입 (펭귄은 둥근 주황 부리)
+  const tongue = (x, y, rx, ry) => {
+    ctx.fillStyle = "#EE8FA6";
+    oval(x, y, rx, ry);
+    ctx.fill();
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y - ry * 0.55);
+    ctx.lineTo(x, y + ry * 0.35);
+    ctx.stroke();
+  };
   if (style === "penguin") {
     ctx.fillStyle = "#f0b26a";
     oval(cx, cy + 6, 5.6, 6.6);
@@ -514,6 +644,9 @@ export function drawCuteFace(ctx, w, h, {
     ctx.fillStyle = "#f8d39c";
     oval(cx, cy + 4, 3.0, 2.4);
     ctx.fill();
+    // 펭귄은 부리 아래로 혀만 내민다 (메롱·개그 멍청이)
+    if (expr === "tongue") tongue(cx, cy + 15, 2.6, 4.4);
+    if (expr === "goofy") tongue(cx + 1, cy + 18, 3.0, 7.5);
   } else if (style === "octo") {
     // 문어: 코·웃는 입 대신 3D 주둥이(렌더러 addTaxman)가 붙는 자리에 은은한 그림자만
     const g = ctx.createRadialGradient(cx, cy + 16, 1, cx, cy + 16, 11);
@@ -533,6 +666,62 @@ export function drawCuteFace(ctx, w, h, {
       ctx.fillStyle = "#E8889E";
       oval(cx, cy + 12.2, 2.8, 4.4);
       ctx.fill();
+      ctx.stroke();
+    } else if (expr === "laugh") {
+      // 크게 벌린 웃음: 어두운 입 속 + 아래쪽 혀
+      ctx.fillStyle = "#6E4656";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 11, 5.2, 7.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = "#EE8FA6";
+      oval(cx, cy + 17, 4.6, 4.2);
+      ctx.fill();
+      ctx.restore();
+      ctx.stroke();
+    } else if (expr === "tongue" || expr === "goofy") {
+      // 메롱: 살짝 벌린 입 + 짧은 혀 / 개그 멍청이: 일자 입 + 길게 내민 혀
+      tongue(cx + (expr === "goofy" ? 1 : 0), expr === "goofy" ? cy + 17 : cy + 14.5, expr === "goofy" ? 3.0 : 2.6, expr === "goofy" ? 7.5 : 4.4);
+      ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      if (expr === "goofy") { ctx.moveTo(cx - 4.5, cy + 10.4); ctx.lineTo(cx + 4.5, cy + 10.4); }
+      else ctx.arc(cx, cy + 9.6, 3.6, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+    } else if (expr === "pout") {
+      // 삐짐: 작게 오므린 동그라미 입
+      ctx.lineWidth = 2.1;
+      oval(cx, cy + 12, 1.9, 2.8);
+      ctx.stroke();
+    } else if (expr === "teary") {
+      // 울먹: 작게, 입꼬리가 내려간 입
+      ctx.lineWidth = 2.2;
+      ctx.save();
+      ctx.translate(cx, cy + 13.5);
+      ctx.scale(1, 1.45);
+      ctx.beginPath();
+      ctx.arc(0, 1.6, 3.2, 1.15 * Math.PI, 1.85 * Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    } else if (expr === "sob") {
+      // 눈물 폭포: 작게 벌린 ㅁ 입
+      ctx.fillStyle = "#6E4656";
+      ctx.beginPath();
+      ctx.rect(cx - 3.2, cy + 9, 6.4, 7.6);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else if (expr === "snooze") {
+      // 쿨쿨: 작게 벌린 동그라미 입
+      ctx.lineWidth = 2;
+      oval(cx, cy + 12, 2.0, 2.9);
+      ctx.stroke();
+    } else if (expr === "angry") {
+      // 화남: 꾹 다문 굵은 일자 입
+      ctx.lineWidth = 3.0;
+      ctx.beginPath();
+      ctx.moveTo(cx - 4.2, cy + 11);
+      ctx.lineTo(cx + 4.2, cy + 11);
       ctx.stroke();
     } else if (expr === "starry") {
       ctx.fillStyle = "#E8889E";
@@ -1933,7 +2122,22 @@ function shared() {
     wink: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62 },
     starry: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64 },
     surprised: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
+    // 12-11 추가 9종 (노션 「얼굴 10종 추가」 중 「진지 단호」 제외 — 화남과 구분이 약함)
+    heart: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.6 },
+    laugh: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.6 },
+    tongue: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
+    goofy: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
+    pout: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.58 },
+    teary: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
+    sob: { lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179" },
+    snooze: { lineColor: "#4a4339", noseColor: "#e69da8", blushRgba: "242, 166, 179" },
+    angry: { lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179" },
   };
+  // 추가 9종의 기본(무늬 없는 종) 얼굴 재질 — 예전 7종은 위에서 하나씩 만든다
+  for (const expr of ["heart", "laugh", "tongue", "goofy", "pout", "teary", "sob", "snooze", "angry"]) {
+    tex[`face_${expr}`] = createCuteFaceTexture({ ...EXPR_FACE_OPTS[expr], expression: expr });
+    mat[`face_${expr}`] = nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[`face_${expr}`], rimStrength: 0.075 });
+  }
   for (const [expr, opts] of Object.entries(EXPR_FACE_OPTS)) {
     for (const variant of ["penguin", "muzzle"]) {
       const key = `face_${expr}_${variant}`;
@@ -3593,7 +3797,10 @@ function furnitureModel(b, itemId, cx, cz, w, d, mat = "std", seasonIdx = 0) {
 }
 
 // ── NDS 소프트 로우폴리 봉제인형 캐릭터 (1.5~2등신 SD · 2D 얼굴 텍스처 · 부드러운 실루엣) ──
-const EXPR_MATS = [null, "face_happy", "face_cool", "face_sleepy", "face_wink", "face_starry", "face_surprised"];
+const EXPR_MATS = [null, "face_happy", "face_cool", "face_sleepy", "face_wink", "face_starry", "face_surprised",
+  "face_heart", "face_laugh", "face_tongue", "face_goofy", "face_pout", "face_teary", "face_sob", "face_snooze", "face_angry"];
+/** 눈을 감고 있는 표정 (졸린 멍때림 · 빵 터진 웃음 · 눈물 폭포 · 쿨쿨 수면) — 깜빡임 텍스처로 바꾸면 눈이 떠 보인다 */
+const CLOSED_EYE_EXPRESSIONS = new Set([3, 8, 13, 14]);
 const MUZZLE_SPECIES = new Set(["bear", "dog", "squirrel", "tiger", "giraffe"]);
 function faceMatFor(look, blinking = false) {
   // 종족 얼굴 무늬가 있는 종은 표정·깜빡임에서도 무늬를 유지한다
@@ -4352,7 +4559,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const lookAround = (!walking && !sitting && Math.sin(t * 0.72 + lookSeed) > 0.76) ? Math.sin((t + lookSeed) * 3.1) * 0.2 : 0;
   const blinkPeriod = 2.6 + (lookSeed % 2.1); // 2.6~4.7초 간격 자연스러운 깜빡임
   const blinkPhase = ((t + lookSeed) % blinkPeriod + blinkPeriod) % blinkPeriod;
-  const blinking = blinkPhase < 0.14 && look.expression !== 3;
+  const blinking = blinkPhase < 0.14 && !CLOSED_EYE_EXPRESSIONS.has(look.expression); // 감은 눈 표정은 깜빡이지 않는다
   const headY = (sitting ? 1.04 : 1.06) + (sb.sy - 1) * 0.22;
 
   compose(_root, x, bounce + headLagY * scale, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw + lookAround, 0, headRoll);

@@ -117,6 +117,16 @@ export const AVATAR_WARDROBE = {
     { id: 4, name: "윙크 찡긋", style: "wink" },
     { id: 5, name: "반짝 별눈", style: "starry" },
     { id: 6, name: "놀람·당황", style: "surprised" },
+    // 12-11 노션 「얼굴 추가」: 9종 (「진지 단호」는 화남과 구분이 약해 뺌). 아바타 코드 한 칸(16진수)이라 16종이 끝
+    { id: 7, name: "하트 눈", style: "heart" },
+    { id: 8, name: "빵 터진 웃음", style: "laugh" },
+    { id: 9, name: "메롱 장난", style: "tongue" },
+    { id: 10, name: "개그 멍청이", style: "goofy" },
+    { id: 11, name: "삐짐 토라짐", style: "pout" },
+    { id: 12, name: "울먹", style: "teary" },
+    { id: 13, name: "눈물 폭포", style: "sob" },
+    { id: 14, name: "쿨쿨 수면", style: "snooze" },
+    { id: 15, name: "화남 불끈", style: "angry" },
   ],
 };
 
