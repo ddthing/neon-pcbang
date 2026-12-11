@@ -2180,7 +2180,7 @@ function woodDetail(hex) {
   if (v === undefined) {
     col(hex).getHSL(_hsl);
     const deg = _hsl.h * 360;
-    v = deg >= 16 && deg <= 46 && _hsl.s >= 0.18 && _hsl.s <= 0.72 && _hsl.l >= 0.3 && _hsl.l <= 0.86 ? 1 : 0;
+    v = deg >= 16 && deg <= 46 && _hsl.s >= 0.18 && _hsl.s <= 0.7 && _hsl.l >= 0.3 && _hsl.l <= 0.86 ? 1 : 0;
     WOOD_CACHE.set(hex, v);
   }
   return v;
