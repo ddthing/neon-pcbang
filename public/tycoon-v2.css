@@ -3734,7 +3734,8 @@ html.tv2-reduce-fx .tv2-subtab-pill { transition: none; }
 }
 
 /* 장비 일괄 정비 버튼: 구역 카드 목록 위 한 줄 */
-.tv2-service-all { width: 100%; margin: 0 0 10px; white-space: normal; }
+.tv2-service-all, .tv2-upgrade-all { width: 100%; margin: 0 0 10px; white-space: normal; }
+.tv2-upgrade-all-note { margin: -6px 0 10px; font-size: 12px; line-height: 1.5; color: var(--ink-muted); word-break: keep-all; }
 
 /* ═════════ 축 10 장기 이벤트: 예고 배너 · 기념일/방문 시트 · 가게 연표 ═════════ */
 .tv2-occasion { top: calc(max(12px, env(safe-area-inset-top)) + 104px); }

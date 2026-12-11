@@ -46,7 +46,7 @@ test("bulk service does nothing when gold is short of the total", () => {
 
 test("shop tab offers the bulk service button with a confirm step", () => {
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(src, /buildOther\.append\(zHead, zNote, \.\.\.serviceAllRow\(\), zGrid/);
+  assert.match(src, /buildOther\.append\(zHead, zNote, \.\.\.upgradeAllRow\(\), \.\.\.serviceAllRow\(\), zGrid/);
   assert.match(src, /showNotice\("장비를 한 번에 정비할까요\?"/);
   assert.match(src, /goldShort\(btn, plan\.total\)/);
 });

@@ -9,7 +9,7 @@ import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
   pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
-  upgradeZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
+  upgradeZonePcs, upgradeAllPlan, upgradeAllZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, newYearBell, makeNewYearWish, crackBureom, giveSebae, sebaeStaff, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
   isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
@@ -3138,6 +3138,40 @@ function initTycoonV2() {
     }
     return [btn];
   }
+  // PC 일괄 업그레이드 (12-11 노션, 사용자 결정 「PC 일괄만」): 2개 구역 이상 올릴 수 있을 때만 보인다.
+  // 사고 나서 「올린 뒤 하루 운영비」만큼은 남아야 누를 수 있다 (잔고 바닥 방지)
+  function upgradeAllRow() {
+    const plan = upgradeAllPlan(state);
+    if (plan.reason === "max" || plan.reason === "single") return [];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tv2-btn tv2-upgrade-all";
+    btn.textContent = `PC 일괄 업그레이드 · ${plan.zones.length}개 구역 (${fmtG(plan.total)})`;
+    btn.disabled = !plan.ok;
+    // 모자란 돈은 「합계 + 하루 운영비」 기준 (툴팁·스크린리더)
+    if (plan.reason === "reserve") goldShort(btn, plan.total + plan.reserve);
+    btn.addEventListener("click", confirmUpgradeAll);
+    if (plan.reason !== "reserve") return [btn];
+    const note = document.createElement("p");
+    note.className = "tv2-upgrade-all-note";
+    note.textContent = `사고 나서 하루 운영비 ${fmtG(plan.reserve)}는 남아야 해요 (지금 ${fmtG(Math.max(0, plan.total + plan.reserve - state.gold))} 모자라요)`;
+    return [btn, note];
+  }
+  function confirmUpgradeAll() {
+    const plan = upgradeAllPlan(state);
+    if (!plan.ok) { renderSheet(); return; }
+    showNotice("PC를 한 번에 업그레이드할까요?", [
+      ...plan.zones.map((z) => `${z.name} · Lv.${z.from} → Lv.${z.to} · ${fmtG(z.cost)}`),
+      `합계 ${fmtG(plan.total)} · 산 뒤 잔고 ${fmtG(plan.left)}`,
+      `내일부터 하루 운영비 ${fmtG(plan.reserve)} (전기·유지비 +${fmtG(plan.dailyUp)})`,
+    ], [
+      { label: "취소" },
+      { label: `${plan.zones.length}개 구역 업그레이드`, cls: "is-mint", onClick: () => {
+        if (!upgradeAllZonePcs(state).ok) { renderSheet(); return; }
+        flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderSheet();
+      } },
+    ]);
+  }
   function confirmServiceAll() {
     const plan = serviceAllPlan(state);
     if (!plan.zones.length || state.gold < plan.total) { renderSheet(); return; }
@@ -4484,7 +4518,7 @@ function initTycoonV2() {
       sheetTools?.append(furnSearch.toggle, decoBtn);
       body.append(...(ADS_ENABLED ? [topBuildRow] : []), sheetChips, decorChips, buildOther);
       if (shopCategory === "zone") {
-        buildOther.append(zHead, zNote, ...serviceAllRow(), zGrid, eHead, eGrid);
+        buildOther.append(zHead, zNote, ...upgradeAllRow(), ...serviceAllRow(), zGrid, eHead, eGrid);
         renderNoisePanel(buildOther);
       }
       if (shopCategory === "finish") renderInteriorShop(buildOther);
