@@ -1,0 +1,115 @@
+// 트레일러 장면 렌더: node render.cjs <sceneId> [preview]
+// 실제 게임(로컬 정적 미리보기)을 가짜 시계로 1/30초씩 돌리며 1920×1080 프레임 저장. 자막은 게임 페이지 위 HTML 한 겹.
+const fs = require('fs'); const path = require('path');
+const { openGame, launch } = require('./lib.cjs');
+const SCENES = require('./scenes.cjs');
+const FPS = 30;
+const [,, id, mode] = process.argv;
+const sc = SCENES.find((s) => s.id === id); if (!sc) throw new Error('no scene ' + id);
+const outDir = path.join(process.cwd(), 'frames', id); fs.rmSync(outDir, { recursive: true, force: true }); fs.mkdirSync(outDir, { recursive: true });
+
+// ── 이징 (GSAP 같은 식) ──
+const back = (x, s = 1.7) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
+const p3o = (x) => 1 - Math.pow(1 - x, 3);
+const p3io = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+function camAt(keys, t) {
+  if (!keys) return null;
+  if (t <= keys[0].t) return keys[0];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t <= b.t) { const k = p3io((t - a.t) / (b.t - a.t)); const o = {}; for (const f of ['x', 'y', 'zoom', 'az']) if (a[f] != null && b[f] != null) o[f] = a[f] + (b[f] - a[f]) * k; else if (a[f] != null) o[f] = a[f]; return o; }
+  }
+  return keys[keys.length - 1];
+}
+// 자막 상태: 덩어리마다 등장(back.out 0.45초, 0.12초 시차), 퇴장(power3.inOut 0.35초)
+function subAt(sub, t) {
+  if (!sub) return null;
+  const chunks = sub.chunks.map((c, i) => { const k = clamp((t - sub.in - i * 0.12) / 0.45); return { o: clamp(k * 1.6), y: (1 - back(k)) * 26, s: 0.94 + 0.06 * back(k) }; });
+  const ko = clamp((t - sub.out) / 0.35); const out = p3io(ko);
+  return { chunks, outO: 1 - out, outY: -10 * out };
+}
+
+function followAt(list, t) {
+  if (!list) return null;
+  const i = list.findIndex((e) => t >= e.t0 && t < e.t1); if (i < 0) return null;
+  const e = list[i]; return { type: e.type, zoom: e.zoom + (e.zoomTo != null ? (e.zoomTo - e.zoom) * ((t - e.t0) / (e.t1 - e.t0)) : 0), snap: t - e.t0 < 1 / FPS };
+}
+(async () => {
+  const b = await launch();
+  const { p } = await openGame(b, { state: sc.state, date: sc.date, hud: sc.hud !== false, quiet: !!sc.quiet });
+  await p.evaluate(({ sub, big, top }) => {
+    // 자막 한 겹
+    const st = document.createElement('style');
+    st.textContent = `#tr-sub{position:fixed;left:0;right:0;${top ? 'top:124px' : `bottom:${big ? 118 : 132}px`};display:flex;justify-content:center;z-index:2147483000;pointer-events:none}
+      #tr-sub .pill{display:flex;gap:.32em;align-items:baseline;padding:${big ? '20px 46px 22px' : '16px 38px 18px'};border-radius:999px;background:rgba(35,33,31,.84);box-shadow:0 10px 30px rgba(35,33,31,.22);color:#fffdf8;white-space:nowrap}
+      #tr-sub .pill.mabi{font-family:TrMabi;font-size:${big ? 68 : 60}px;letter-spacing:.01em}
+      #tr-sub .pill.pret{font-family:TrPret;font-weight:700;font-size:52px;letter-spacing:-.01em}
+      #tr-sub span{display:inline-block;will-change:transform}
+      #tr-dim{position:fixed;inset:0;background:#1d1b19;pointer-events:none;z-index:2147482000;opacity:0}`;
+    document.head.append(st);
+    const dim = document.createElement('div'); dim.id = 'tr-dim'; document.body.append(dim);
+    if (!sub) return;
+    const w = document.createElement('div'); w.id = 'tr-sub';
+    const pill = document.createElement('div'); pill.className = 'pill ' + (sub.font || 'pret');
+    for (const c of sub.chunks) { const s = document.createElement('span'); s.textContent = c; pill.append(s); }
+    w.append(pill); document.body.append(w);
+  }, { sub: sc.sub || null, big: sc.sub?.font === 'mabi', top: sc.sub?.pos === 'top' });
+  // 화면 위 다른 오버레이(엔딩 로고 등)
+  if (sc.overlay) await p.evaluate(sc.overlay.html);
+  if (sc.setup) await sc.setup(p);
+  for (let i = 0; i < (sc.warm ?? 30); i++) await p.clock.runFor(1000 / FPS);
+
+  const N = Math.round(sc.dur * FPS);
+  const acts = [...(sc.actions || [])].sort((a, b) => a.at - b.at); let ai = 0;
+  const shotAt = mode === 'preview' ? new Set((sc.previewAt || [0.5, sc.dur / 2, sc.dur - 0.6]).map((x) => Math.round(x * FPS))) : null;
+  const t0 = Date.now();
+  for (let f = 0; f < N; f++) {
+    const t = f / FPS;
+    while (ai < acts.length && acts[ai].at <= t) { await acts[ai].fn(p); ai++; }
+    await p.evaluate(({ cam, sub, dim, ov, auto, follow, clk }) => {
+      const V = window.tycoonV2; const C = V.R.camera;
+      if (clk != null) { const st = V.getState(); st.minutes = clk; }
+      if (cam) {
+        Object.assign(C, { userZoom: true, centered: true, followBoss: false, zoomInit: true });
+        if (cam.x != null) { C.target.x = (cam.x - 400) / 16; C.target.z = (cam.y - 280) / 16; }
+        if (cam.zoom != null) { C.zoom = C.zoomGoal = cam.zoom; }
+        if (cam.az != null) C.az = cam.az;
+      }
+      const el = document.getElementById('tr-sub');
+      if (el && sub) {
+        el.style.opacity = String(sub.outO); el.style.transform = `translateY(${sub.outY}px)`;
+        const pill = el.firstChild; const spans = pill.children;
+        const first = sub.chunks[0]; pill.style.opacity = String(Math.min(1, first.o * 1.2)); pill.style.transform = `translateY(${first.y * 0.6}px) scale(${first.s})`;
+        sub.chunks.forEach((c, i) => { spans[i].style.opacity = String(c.o); spans[i].style.transform = `translateY(${c.y}px)`; });
+      }
+      document.getElementById('tr-dim').style.opacity = String(dim || 0);
+      if (ov) window.__trOverlay?.(ov);
+      // 사장님 자동 플레이: 일이 없으면 가까운 주문 서빙 → 더러운 자리 청소 → 수리
+      if (auto && window.__E) {
+        const s = V.getState(); const E = window.__E;
+        if (!s.boss.task && !(s.boss.path?.length)) {
+          const kinds = auto === 'clean' ? ['clean', 'deliver_order', 'repair'] : ['deliver_order', 'clean', 'repair'];
+          const seats = Object.entries(s.seatStates);
+          const dist = (id) => { const d = E.getSeatDef(id); return d ? Math.hypot(d.x - s.boss.x, d.y - s.boss.y) : 1e9; };
+          const want = window.__trZone;
+          outer: for (const k of kinds) {
+            const cand = seats.filter(([id, ss]) => (k === 'clean' ? ss.dirty && !ss.occupantId : k === 'repair' ? ss.need === 'repair' : ss.need === 'order') && (!want || E.getSeatDef(id)?.zoneId === want)).sort((a, b2) => dist(a[0]) - dist(b2[0]));
+            for (const [id] of cand) { const r = E.assignBossTask(s, { kind: k, seatId: id, cookQuality: 'perfect' }); if (r.ok) break outer; }
+          }
+        }
+      }
+          if (follow) {
+        const s = V.getState(); const en = (s.staffEntities || []).find((e) => e.type === follow.type);
+        if (en) { Object.assign(C, { userZoom: true, centered: true, followBoss: false, zoomInit: true }); const tx = (en.x - 400) / 16, tz = (en.y - 8 - 280) / 16; const k = follow.snap ? 1 : 0.12; C.target.x += (tx - C.target.x) * k; C.target.z += (tz - C.target.z) * k; C.zoom = C.zoomGoal = follow.zoom; }
+      }
+    }, { clk: sc.clock ? sc.clock(t) : null, follow: followAt(sc.follow, t), cam: (sc.camUntil == null || t < sc.camUntil) ? camAt(sc.cam, t) : (sc.cam2 ? camAt(sc.cam2, t) : null), sub: subAt(sc.sub, t), dim: sc.dim ? sc.dim(t) : 0, ov: sc.overlay ? { t, ...(sc.overlay.at ? sc.overlay.at(t) : {}) } : null, auto: sc.auto || null });
+    await p.clock.runFor(1000 / FPS);
+    await p.evaluate(() => { const now = performance.now(); for (const a of document.getAnimations()) { if (a.__s == null) { a.__s = now - (a.currentTime || 0); a.pause(); } try { a.currentTime = now - a.__s; } catch {} } });
+    if (process.env.DBG && shotAt?.has(f)) console.log('t', t.toFixed(2), await p.evaluate(() => { const e = document.querySelector('.tv2-bell'); return (e ? 'bell ' + getComputedStyle(e).opacity : 'nobell') + ' min=' + Math.round(window.tycoonV2.getState().minutes) + ' phase=' + window.tycoonV2.getState().dayPhase + ' speed=' + window.tycoonV2.getState().speed; }));
+    if (!shotAt || shotAt.has(f)) await p.screenshot({ path: path.join(outDir, `${String(f).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 93 });
+    if (f % 60 === 0) console.log(id, f, '/', N, ((Date.now() - t0) / 1000).toFixed(0) + 's');
+  }
+  await b.close();
+  console.log('done', id);
+})().catch((e) => { console.error(e); process.exit(1); });
