@@ -190,6 +190,9 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uGradeLift;
   uniform vec3 uGradeGain;
   uniform float uGradeSat;
+  // 매장 바깥 빛 (12-11 노션 「계절별 배경」 조명): 계절·시간대·날씨 빛 색을 곱하고, 매장에서 멀수록 옅은 안개를 섞는다
+  uniform vec3 uOutTint;
+  uniform vec4 uOutHaze;               // 안개 색 rgb, 가장 먼 곳 세기 a
 
   varying vec3 vNormal;
   varying vec3 vWorldPos;
@@ -304,6 +307,14 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
       float fade = smoothstep(0.0, 2.0, max(outside.x, outside.y));
       color *= mix(vec3(1.0), vec3(0.46, 0.53, 0.75), fade);
     }
+    {
+      vec2 outD = max(uStoreBounds.xy - vWorldPos.xz, vWorldPos.xz - uStoreBounds.zw);
+      float od = max(outD.x, outD.y);
+      float ofade = smoothstep(0.0, 2.0, od);
+      color *= mix(vec3(1.0), uOutTint, ofade);
+      // 안개: 가게 앞 길은 또렷하게 두고 4~28칸에 걸쳐 짙어진다 (원근감)
+      color = mix(color, uOutHaze.rgb, uOutHaze.a * smoothstep(4.0, 28.0, od));
+    }
 
     // 6) 시간대 색보정 (발광·유리 재질은 제외라 등·간판 빛은 그대로 또렷하다)
     float lum = dot(color, vec3(0.299, 0.587, 0.114));
@@ -326,6 +337,8 @@ const NDS_SHARED_UNIFORMS = {
   uGradeLift: { value: new THREE.Vector3(0, 0, 0) },
   uGradeGain: { value: new THREE.Vector3(1, 1, 1) },
   uGradeSat: { value: 1 },
+  uOutTint: { value: new THREE.Vector3(1, 1, 1) },
+  uOutHaze: { value: new THREE.Vector4(1, 1, 1, 0) },
 };
 
 export function createNdsMatteMaterial({
@@ -1261,6 +1274,28 @@ function createShadowDiscTexture() {
   g.addColorStop(0, "rgba(110, 100, 96, 0.34)");
   g.addColorStop(0.55, "rgba(110, 100, 96, 0.16)");
   g.addColorStop(1, "rgba(110, 100, 96, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** 가로등 빛 웅덩이: 가운데 따뜻한 빛이 가장자리로 사라지는 원 (128px) */
+function createLampPoolTexture() {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  g.addColorStop(0, "rgba(255, 228, 170, 0.66)");
+  g.addColorStop(0.45, "rgba(255, 218, 160, 0.32)");
+  g.addColorStop(1, "rgba(255, 210, 150, 0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
   const texture = new THREE.CanvasTexture(canvas);
@@ -2234,6 +2269,7 @@ function shared() {
 
   const tex = {
     shadow: createShadowDiscTexture(),
+    lampPool: createLampPoolTexture(),
     taegeuk: createTaegeukTexture(),
     paw: createPawStitchTexture(),
     fabric: createOutfitFabricPair(),
@@ -2310,6 +2346,8 @@ function shared() {
     ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }),
     // groundContact: 부드러운 원형 그라데이션 디스크 그림자 (하드 섀도우 대체)
     shade: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.shadow, transparent: true, opacity: 0.95, depthWrite: false }),
+    // 밤 가로등 아래 따뜻한 빛 웅덩이 (바닥에 얹는 둥근 그라데이션, 조명·톤매핑 안 탐)
+    lampPool: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.lampPool, transparent: true, depthWrite: false, toneMapped: false }),
     // 태극기 천 (국경일): 색이 틀어지지 않게 조명·톤매핑을 타지 않는다
     flag: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.taegeuk, side: THREE.DoubleSide, toneMapped: false }),
     // 입구 게양대 태극기: 밤 거리(uNightExterior)엔 살짝 어둡게 (syncNdsLighting)
@@ -2371,6 +2409,8 @@ function syncNdsLighting(lx, ly, lz, tintHex, shR, shG, shB, nightExterior = 0) 
   U.uGradeLift.value.set(0, 0, 0);
   U.uGradeGain.value.set(1, 1, 1);
   U.uGradeSat.value = 1;
+  U.uOutTint.value.set(1, 1, 1);
+  U.uOutHaze.value.w = 0;
   for (const m of SHARED.ndsMats) {
     m.uniforms.uLightDir.value.set(lx, ly, lz).normalize();
     m.uniforms.uSceneTint.value.copy(tint);
@@ -2388,6 +2428,10 @@ function syncNdsGrade(g, zoneCount) {
   U.uGradeSat.value = g.sat;
   U.uZoneLightStrength.value = g.zone;
   U.uZoneLightCount.value = zoneCount;
+  if (g.outTint) {
+    U.uOutTint.value.set(g.outTint[0], g.outTint[1], g.outTint[2]);
+    U.uOutHaze.value.set(g.outHaze[0], g.outHaze[1], g.outHaze[2], g.outHaze[3]);
+  }
 }
 
 /**
@@ -2404,6 +2448,51 @@ export const GRADES = Object.freeze({
   arena:    { bg: "#4C4666", dir: [-0.3, 0.84, 0.5],   tint: "#C9C1E2", sh: [0.44, 0.4, 0.58],  ext: 1, lift: [0.012, 0, 0.034], gain: [0.92, 0.9, 0.99],   sat: 1,    zone: 0.7 },
   blackout: { bg: "#3D3752", dir: [-0.35, 0.78, 0.52], tint: "#746C90", sh: [0.48, 0.44, 0.64], ext: 0, lift: [0, 0, 0.02],       gain: [0.95, 0.95, 1],     sat: 0.75, zone: 0 },
 });
+
+/**
+ * 매장 바깥 빛 (12-11 노션 「계절별 배경 변화」 조명, 사용자 결정: 실외만).
+ * 시간대마다 바깥 빛 색(tint)과 먼 곳 안개(haze, 세기 a)를 정하고, 계절·날씨가 그 위에 옅게 얹힌다.
+ * 매장 안은 그대로다(셰이더가 매장 밖에서만 건다). 번개·반딧불이 같은 움직이는 효과는 없다 (차분한 UI 원칙)
+ */
+export const OUTDOOR_LIGHT = Object.freeze({
+  morning:   { tint: [0.99, 1.0, 1.03],  haze: "#EEF2F6", a: 0.32 }, // 아침 옅은 안개
+  day:       { tint: [1, 1, 1],          haze: "#F3F1EC", a: 0.1 },
+  dusk:      { tint: [1.03, 0.97, 0.92], haze: "#F4D6C8", a: 0.2 },  // 노을빛
+  night:     { tint: [1, 1, 1],          haze: "#5E5A80", a: 0.24 }, // 밤 감광은 uNightExterior 가 따로 건다
+  latenight: { tint: [0.96, 0.97, 1.0],  haze: "#4E4A6C", a: 0.3 },
+});
+/** 계절 빛 색 (낮 기준, 노을엔 50%·밤엔 35%만): 봄 분홍빛 · 여름 쨍한 볕 · 가을 금빛 · 겨울 푸르고 차갑게 */
+export const SEASON_LIGHT = Object.freeze({
+  spring: [1.03, 0.97, 0.99],
+  summer: [1.04, 1.03, 0.94],
+  autumn: [1.05, 0.96, 0.86],
+  winter: [0.93, 0.97, 1.06],
+});
+/** 날씨 빛: 비 = 흐리고 회색 안개, 눈 = 희고 차가운 안개, 더운 날 = 따뜻한 아지랑이 */
+export const WEATHER_LIGHT = Object.freeze({
+  rainy_day: { tint: [0.86, 0.89, 0.95], haze: "#B9BFCB", a: 0.26 },
+  snowy_day: { tint: [0.98, 1.0, 1.04],  haze: "#F1F4F8", a: 0.18 },
+  hot_day:   { tint: [1.03, 1.01, 0.95], haze: "#F7EBD9", a: 0.06 },
+});
+const SEASON_LIGHT_WEIGHT = { morning: 1, day: 1, dusk: 0.5, night: 0.35, latenight: 0.35 };
+/** 바깥 빛 목표값 { tint:[r,g,b], haze:[r,g,b,a] } (색은 렌더러 작업 색공간). out 을 주면 거기에 채운다 */
+export function outdoorLight({ phase, hour, season = "summer", weather = "" }, out = { tint: [1, 1, 1], haze: [1, 1, 1, 0] }) {
+  const g = phase === "night" ? (hour < 6 ? "latenight" : "night") : phase === "dusk" ? "dusk" : hour < 10 ? "morning" : "day";
+  const base = OUTDOOR_LIGHT[g];
+  const sl = SEASON_LIGHT[season] || SEASON_LIGHT.summer, w = SEASON_LIGHT_WEIGHT[g];
+  const wx = WEATHER_LIGHT[weather];
+  const night = g === "night" || g === "latenight";
+  const hz = col(base.haze);
+  let hr = hz.r, hg = hz.g, hb = hz.b, a = base.a;
+  for (let i = 0; i < 3; i++) out.tint[i] = Math.min(1.1, base.tint[i] * (1 + (sl[i] - 1) * w) * (wx ? 1 + (wx.tint[i] - 1) * (night ? 0.5 : 1) : 1));
+  if (wx) {
+    const wc = col(wx.haze), m = night ? 0.4 : 0.8;
+    hr += (wc.r - hr) * m; hg += (wc.g - hg) * m; hb += (wc.b - hb) * m;
+    a += wx.a * (night ? 0.6 : 1);
+  }
+  out.haze[0] = hr; out.haze[1] = hg; out.haze[2] = hb; out.haze[3] = Math.min(0.5, a);
+  return out;
+}
 
 /** 지금 화면에 걸 색보정 이름 (아침 / 낮 / 노을 / 밤 / 심야 / 아레나 경기 / 정전) */
 export function gradeName({ phase, hour, blackout = false, arenaShow = false }) {
@@ -4033,6 +4122,11 @@ const FIXTURE_MODELS = {
   street_tree: { fn: streetTreeModel, w: 2.2, d: 2.2 },
   street_lamp: { fn: streetLampModel, w: 0.9, d: 0.9 },
 };
+/** 길가 가로등 + 밤엔 등 아래 바닥에 따뜻한 빛 웅덩이(지름 5칸, 12-11 바깥 조명) */
+function streetLamp(b, x, z, night, y0) {
+  drawFixture(b, "street_lamp", x, z, null, { night }, 0, 0.9, 0.9, y0);
+  if (night) b.add("disc", "lampPool", "#FFFFFF", x, y0 + 0.035, z, 5, 0.005, 5);
+}
 const fixtureFn = (id) => FURNITURE_MODEL_OVERRIDES.get(id) || FURNITURE_MODELS[id] || FIXTURE_MODELS[id].fn;
 /** 매장 고정 설비를 (x, z) 에 그린다. ry = 방향(기본 0), w·d = 크기(기본은 표 값), y0 = 바닥 높이(길가 = 보도) */
 /**
@@ -6523,7 +6617,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
     for (const [x, z] of [[-15.5, 22.4], [4.5, 22.4], [24, 22.4], [30.6, 4], [30.6, -8],
       // 동네 안길 가로등 (샛길 어귀 · 왼쪽 안길)
-      [-13.5, -27.2], [0, -27.2], [12, -27.2], [-28, -32.4], [-39.2, -10], [-39.2, 6]]) drawFixture(b, "street_lamp", x, z, null, { night }, 0, 0.9, 0.9, y0);
+      [-13.5, -27.2], [0, -27.2], [12, -27.2], [-28, -32.4], [-39.2, -10], [-39.2, 6]]) streetLamp(b, x, z, night, y0);
     // 길 건너 보도 가로수 (경쟁점 자리 앞은 비운다) · 옆 차도 건너 작은 공원
     for (const [x, z] of [[-26, 31.6], [-17, 31.6], [10, 31.6], [20, 31.6], ...FAR_TREES, [45, -16], [48.5, -6], [44.8, 4], [50, 12], [53, -24],
       [-50, -47], [-38, -46.5], [-28, -47], [-18, -48], [-7, -47], [3, -48], [13, -47], [23, -48],
@@ -6616,7 +6710,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       b.add("box", "plush", hex, x, y0 + 1.08, z, 0.5, 0.36, 0.36);
     }
     // 가로등 (뒷길 · 샛길 · 공원)
-    for (const [x, z] of [[-27, 52.8], [-15, 52.8], [6, 52.8], [17, 52.8], [6, 43], [-15, 42], [px, 33.9]]) drawFixture(b, "street_lamp", x, z, null, { night }, 0, 0.9, 0.9, y0);
+    for (const [x, z] of [[-27, 52.8], [-15, 52.8], [6, 52.8], [17, 52.8], [6, 43], [-15, 42], [px, 33.9]]) streetLamp(b, x, z, night, y0);
   }
 
   /**
@@ -7653,17 +7747,22 @@ export function createTycoonRenderer(canvas, opts = {}) {
   const unlockedSet = new Set();
 
   // 시간대 색보정 현재값 (목표 GRADES 항목으로 지수 보간 — 프레임당 alloc 0)
-  const gradeNow = { dir: [0, 0, 0], sh: [0, 0, 0], lift: [0, 0, 0], gain: [1, 1, 1], sat: 1, zone: 0, ext: 0 };
+  const gradeNow = { dir: [0, 0, 0], sh: [0, 0, 0], lift: [0, 0, 0], gain: [1, 1, 1], sat: 1, zone: 0, ext: 0, outTint: [1, 1, 1], outHaze: [1, 1, 1, 0] };
+  const outTarget = { tint: [1, 1, 1], haze: [1, 1, 1, 0] };
   const gradeTint = new THREE.Color("#FFFFFF");
   let gradeReady = false;
   let zoneLightN = 0;
-  function stepGrade(g, dt) {
+  function stepGrade(g, dt, o = null) {
     const k = gradeReady ? 1 - Math.exp(-3 * dt) : 1;
     gradeReady = true;
     const lerp3 = (a, b) => { a[0] += (b[0] - a[0]) * k; a[1] += (b[1] - a[1]) * k; a[2] += (b[2] - a[2]) * k; };
     lerp3(gradeNow.dir, g.dir); lerp3(gradeNow.sh, g.sh); lerp3(gradeNow.lift, g.lift); lerp3(gradeNow.gain, g.gain);
     gradeNow.sat += (g.sat - gradeNow.sat) * k;
     gradeNow.zone += (g.zone - gradeNow.zone) * k;
+    if (o) {
+      lerp3(gradeNow.outTint, o.tint);
+      for (let i = 0; i < 4; i++) gradeNow.outHaze[i] += (o.haze[i] - gradeNow.outHaze[i]) * k;
+    }
     gradeNow.ext = g.ext; // 매장 밖 밤 감광은 정적 장면(가로등 불빛)과 같이 바뀌어야 해서 바로 건다
     gradeTint.lerp(col(g.tint), k);
     scene.background.lerp(col(g.bg), k);
@@ -7759,7 +7858,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     //    정적 장면은 낮·노을·밤 3단계로만 다시 짓고(간판·창 불빛), 나머지는 GRADES 표 하나를 1초쯤에 걸쳐 부드럽게 옮겨 간다
     const blackout = Boolean(state.blackout);
     const arenaShow = floor === 3 && isMatchLive(state);
-    stepGrade(GRADES[gradeName({ phase, hour, blackout, arenaShow })], dt);
+    stepGrade(GRADES[gradeName({ phase, hour, blackout, arenaShow })], dt, outdoorLight({ phase, hour, season, weather }, outTarget));
 
     // 3) 카메라: 사장님 추적 Lerp + 부드러운 줌
     const boss = state.boss;
