@@ -3576,6 +3576,95 @@ const FIXTURE_MODELS = {
 };
 const fixtureFn = (id) => FURNITURE_MODEL_OVERRIDES.get(id) || FURNITURE_MODELS[id] || FIXTURE_MODELS[id].fn;
 /** 매장 고정 설비를 (x, z) 에 그린다. ry = 방향(기본 0), w·d = 크기(기본은 표 값), y0 = 바닥 높이(길가 = 보도) */
+/**
+ * 매장 바깥 날씨 (제미나이 의뢰 outdoor-weather-round-2, 원본 docs/gemini/outdoor-weather-round-2-answer.js).
+ * 비·눈 오는 날만: 보도·차도·잔디 색 + 바닥 물웅덩이/눈 둔덕(정적, 그날 고정) + 바깥에만 내리는 비·눈(동적).
+ * 내리는 효과는 차분한 UI 원칙 ①의 예외(12-11 사용자 결정): 성기고 느리게, 1층 바깥만,
+ * 「흔들림 줄이기」·prefers-reduced-motion 이면 내림 없이 멈춘 풍경만.
+ */
+const WEATHER_OUTDOOR = Object.freeze({
+  // 비: 한 톤 차갑고 촉촉한 연회청·라벤더 톤 (보도·차도 명도 차 유지)
+  rainy_day: { walk: "#DFDCE3", road: "#A7A2B8", grass: "#C4D5CE" },
+  // 눈: 눈 덮여 한 톤 밝은 크림 화이트 톤 (차도는 살짝 눌러 길 구분 유지)
+  snowy_day: { walk: "#F2F3F0", road: "#C9C9D6", grass: "#EEF1F3" },
+});
+
+const WEATHER_MODELS = {
+  // A-2 비 오는 날 바닥: 납작한 물웅덩이 (최대 3조각, 발자국 1.6×1.6, 높이 0.04 이하)
+  rainSpot(b, cx, cz, i) {
+    const v = i % 3;
+    const r = (i * 1.61) % 6.28;
+    const w = v === 0 ? 1.18 : v === 1 ? 0.96 : 1.08;
+    const d = v === 0 ? 0.9 : v === 1 ? 0.84 : 0.78;
+    b.add("disc", "std", "#B9C6D8", cx, 0.012, cz, w, 0.02, d, r);
+    b.add("disc", "std", "#C9D3E0", cx + (v - 1) * 0.24, 0.015, cz + 0.16, w * 0.58, 0.02, d * 0.56, r + 1.2);
+    if (v !== 2) {
+      b.add("disc", "std", "#D6DEE8", cx - 0.14, 0.024, cz - 0.08, w * 0.34, 0.012, d * 0.26, r + 0.4);
+    }
+  },
+
+  // A-3 눈 오는 날 바닥: 길가에 치워 쌓은 둥근 눈 둔덕 (최대 4조각, 발자국 1.6×1.6, 높이 0.35 이하)
+  snowSpot(b, cx, cz, i) {
+    const v = i % 3;
+    const r = (i * 1.37) % 6.28;
+    b.add("disc", "plush", "#E9EEF2", cx, 0.02, cz, 1.38, 0.04, 1.24, r);
+    b.add("dome", "plush", "#F6F7F4", cx - 0.08, 0.03, cz + 0.04, 1.04, 0.54, 0.92, r);
+    b.add("dome", "plush", "#F6F7F4", cx + 0.32, 0.03, cz - 0.16, 0.68, 0.4, 0.64, r + 1.1);
+    if (v !== 1) {
+      b.add("bush", "plush", "#E9EEF2", cx - 0.32, 0.14, cz + 0.18, 0.48, 0.3, 0.44, r + 2.3);
+    }
+  },
+
+  // B-1 빗방울 한 알 (1조각, 가벼운 box, 회전·계산 없음)
+  rainDrop(b, x, y, z) {
+    // 게임 화면 확인 뒤 조정(클로드): 반투명 재질에 밝은 회청은 밝은 바닥 위에서 안 보여 한 톤 진하게·조금 굵게
+    b.add("box", "ghost", "#8E9BB8", x, y, z, 0.05, 0.5, 0.05);
+  },
+
+  // B-2 눈송이 한 알 (1조각, 가벼운 ballTiny)
+  snowFlake(b, x, y, z) {
+    // 게임 화면 확인 뒤 조정(클로드): 반투명 흰색은 눈 덮인 바닥에서 사라져 매트 재질로(그늘이 져서 보인다)
+    b.add("ballTiny", "plush", "#F6F7F4", x, y, z, 0.17, 0.17, 0.17);
+  },
+};
+
+// B-3 내리는 비·눈 권장 수치 (성기고 차분한 쪽)
+const WEATHER_FALL = Object.freeze({
+  rain: { count: 48, speed: 6.8, drift: 0.35, top: 10 },
+  snow: { count: 38, speed: 1.0, drift: 0.22, top: 10 },
+});
+let weatherKey = "", weatherIdCache = "";
+/** 오늘 날씨 id (rainy_day · snowy_day · hot_day · sunny_day). 같은 날엔 다시 계산하지 않는다 */
+function weatherOf(state) {
+  const key = `${state.day}|${state.seasonIndex}`;
+  if (key !== weatherKey) { weatherKey = key; weatherIdCache = calendarEventsForDay(state).weather || ""; }
+  return weatherIdCache;
+}
+const reducedMotionMq = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+/** 매장 건물 바닥(장면 좌표) — 비·눈은 이 안쪽에 내리지 않는다 */
+const SHOP_ROOF = Object.freeze({ x0: -26, x1: 26, z0: -14, z1: 18.4 });
+const overShop = (x, z) => x > SHOP_ROOF.x0 && x < SHOP_ROOF.x1 && z > SHOP_ROOF.z0 && z < SHOP_ROOF.z1;
+/** 바깥에 내리는 비·눈. 카메라 중심 둘레 창(2W×2W)에 고정 개수, 위치는 번호 해시로 정해져 새 객체 없이 되풀이 */
+function weatherFall(b, weather, t, cx, cz) {
+  const rain = weather === "rainy_day";
+  const F = rain ? WEATHER_FALL.rain : WEATHER_FALL.snow;
+  const W = 24, span = W * 2; // 기본 줌 화면을 덮는 정도 (넓히면 같은 개수가 더 성기게 보인다)
+  for (let i = 0; i < F.count; i++) {
+    const h1 = Math.sin(i * 12.9898) * 43758.5453, h2 = Math.sin(i * 78.233) * 12345.6789, h3 = Math.sin(i * 39.425) * 24634.6345;
+    const fx = h1 - Math.floor(h1), fz = h2 - Math.floor(h2), fp = h3 - Math.floor(h3);
+    const fall = t * F.speed * (0.85 + fp * 0.3) + fp * F.top;
+    const y = F.top - (fall % F.top);
+    const sway = rain ? t * F.drift : t * F.drift + Math.sin(t * 0.8 + i) * 0.35;
+    let x = cx - W + (((fx * span + sway) % span) + span) % span;
+    let z = cz - W + (((fz * span) % span) + span) % span;
+    if (overShop(x, z)) continue;
+    // 아이소 화면에선 높이 떠 있는 알이 뒤쪽 바닥과 겹쳐 보인다 → 화면상 매장 위에 보이는 알도 뺀다 (카메라 고도 0.74rad, 방위 45°)
+    const back = y * 0.77;
+    if (overShop(x - back, z - back)) continue;
+    if (rain) WEATHER_MODELS.rainDrop(b, x, y, z);
+    else WEATHER_MODELS.snowFlake(b, x, y, z);
+  }
+}
 /** 계절 바닥 흩뿌림 자리 (보도 가장자리·잔디·안길, 건물·차도 밖) */
 const SEASON_GROUND_SPOTS = Object.freeze([
   [-24, 19.4], [-15, 21.8], [-6, 19.6], [2, 21.8], [13, 19.4], [22, 21.8],
@@ -5777,14 +5866,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
   const tileInside = (px, py, r) => px - 8 >= r.x && px + 8 <= r.x + r.w && py - 8 >= r.y && py + 8 <= r.y + r.h;
 
   /** 매장 밖 "길모퉁이": 앞·오른쪽 보도 + 차도 + 횡단보도 + 가로수·가로등 + 이웃 건물 (허공 대신 장소감) */
-  function exterior(b, phase, y0 = 0, season = "summer") {
+  function exterior(b, phase, y0 = 0, season = "summer", weather = "") {
     const night = phase === "night";
     const sea = SEASON_OUTDOOR[season] || SEASON_OUTDOOR.summer;
+    const wx = WEATHER_OUTDOOR[weather] || null; // 비·눈 오는 날 보도·차도·잔디 색
     // 지면 (세이지 잔디) · 차도 · 보도 · 골목 — 전부 STREET 표 한 곳에서 (건물이 길 위에 올라가지 않게)
-    b.add("box", "std", sea.grass, 0, y0 - 0.45, 0, 600, 0.5, 600);
+    b.add("box", "std", wx ? wx.grass : sea.grass, 0, y0 - 0.45, 0, 600, 0.5, 600);
     const rect = (r, hex, y, hgt) => b.add("box", "std", hex, (r.x0 + r.x1) / 2, y0 + y, (r.z0 + r.z1) / 2, r.x1 - r.x0, hgt, r.z1 - r.z0);
-    for (const r of STREET.roads) rect(r, "#BDB4C8", -0.17, 0.1);
-    for (const r of STREET.walks) rect(r, "#EFE6DC", -0.12, 0.24);
+    for (const r of STREET.roads) rect(r, wx ? wx.road : "#BDB4C8", -0.17, 0.1);
+    for (const r of STREET.walks) rect(r, wx ? wx.walk : "#EFE6DC", -0.12, 0.24);
     for (const r of STREET.alleys) rect(r, "#E6DBD0", -0.1, 0.2);
     // 차선 (교차로 안은 비운다)
     for (let x = -150; x <= 160; x += 3.2) if (x < 29.5 || x > 40) b.add("box", "std", PALETTE.butter, x, y0 - 0.11, 26.6, 1.6, 0.02, 0.18);
@@ -5826,13 +5916,20 @@ export function createTycoonRenderer(canvas, opts = {}) {
     b.add("box", "std", PALETTE.woodWarm, 29.6, y0 + 0.5, 13.2, 0.5, 0.1, 2.4);
     b.add("cyl", "std", "#8E84A4", 30.7, y0 + 1.3, 15.5, 0.06, 2.6, 0.06);
     b.add("cyl", "std", PALETTE.mint, 30.7, y0 + 2.6, 15.5, 0.5, 0.06, 0.5, 0, Math.PI / 2);
-    farSide(b, y0, night, sea);
+    farSide(b, y0, night, sea, wx ? wx.walk : "#EFE6DC");
     // 계절 바닥 흩뿌림(꽃잎·낙엽·눈 더미, 여름은 없음) · 공원 계절 소품 1개
     for (let i = 0; i < SEASON_GROUND_SPOTS.length; i++) {
       const [x, z] = SEASON_GROUND_SPOTS[i];
       seasonAt(b, x, z, y0, (bb) => SEASON_MODELS.ground(bb, 0, 0, season, i));
     }
     seasonAt(b, SEASON_LANDMARK[0], SEASON_LANDMARK[1], y0, (bb) => SEASON_MODELS.landmark(bb, 0, 0, season));
+    // 비·눈 오는 날 바닥 (물웅덩이 · 길가 눈 둔덕) — 계절 흩뿌림과 겹치지 않게 1.4칸 옆
+    if (weather === "rainy_day" || weather === "snowy_day") {
+      for (let i = 0; i < SEASON_GROUND_SPOTS.length; i++) {
+        const [x, z] = SEASON_GROUND_SPOTS[i];
+        seasonAt(b, x + 1.4, z, y0, (bb) => (weather === "rainy_day" ? WEATHER_MODELS.rainSpot : WEATHER_MODELS.snowSpot)(bb, 0, 0, i));
+      }
+    }
     // 골목 너머 상가 (뒤·왼쪽) — 정면이 카메라 쪽을 향하는 1층 가게 + 위층
     for (const s of STREET.lots) drawTownLot(b, s, y0, night);
   }
@@ -5841,17 +5938,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
    * 길 건너 동네 풍경 (앞 차도 건너편, 경쟁 PC방 자리 양옆·뒤). 건물은 STREET.lots 의 far* 칸이 그리고,
    * 여기서는 그 사이를 채우는 낮은 것들만: 뒷길 · 쌈지공원(연못·벤치·꽃밭) · 주차장 · 생울타리 · 가로등.
    */
-  function farSide(b, y0, night, sea = SEASON_OUTDOOR.summer) {
+  function farSide(b, y0, night, sea = SEASON_OUTDOOR.summer, walk = "#EFE6DC") {
     const flat = (x0, x1, z0, z1, hex, y = 0.012) => b.add("plane", "std", hex, (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, x1 - x0, 1, z1 - z0);
     const R = STREET.rival;
     // 경쟁점 대지: 건물이 작을 때 남는 자리는 타일 깔린 앞마당 (레벨이 오르면 건물이 채운다)
     flat(R.x0, R.x1, R.z0, R.z1, "#EDE4DA", 0.006);
     for (let x = R.x0 + 1.3; x < R.x1; x += 2.6) b.add("box", "std", "#E2D6CA", x, y0 + 0.012, (R.z0 + R.z1) / 2, 0.06, 0.02, R.z1 - R.z0);
     // 뒷길 (대지 뒤 보행로) + 대지 양옆 샛길
-    flat(-41, 25.5, 52.4, 55, "#EFE6DC");
+    flat(-41, 25.5, 52.4, 55, walk);
     for (let x = -40; x <= 25; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.02, 53.7, 0.06, 0.02, 2.5);
-    flat(-16, -14, 32.9, 52.4, "#EFE6DC");
-    flat(5.2, 6.8, 32.9, 52.4, "#EFE6DC");
+    flat(-16, -14, 32.9, 52.4, walk);
+    flat(5.2, 6.8, 32.9, 52.4, walk);
     // 쌈지공원 (경쟁점 오른쪽): 흙길 원 + 연못 + 벤치 + 꽃밭
     const px = 11.8, pz = 37.5;
     flat(7.2, 16.4, 33.6, 41.4, "#DCEBD2");
@@ -6699,7 +6796,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     staticBatch.begin();
     const b = staticBatch;
     if (state.activeFloor === 2 || state.activeFloor === 3) {
-      exterior(b, phase, -WALL_H, seasonIdOf(state));
+      exterior(b, phase, -WALL_H, seasonIdOf(state), weatherOf(state));
       // 2층 아래 1층 외벽 (지면에서 2층 바닥까지)
       b.add("box", "std", "#F3E7EE", 0, -WALL_H / 2 - 0.2, (SZ(BACK_WALL_Y) + 17.5) / 2, 51, WALL_H - 0.3, 17.5 - SZ(BACK_WALL_Y) + 1);
       b.add("box", "std", PALETTE.lavender, 0, -0.32, 18.05, 51.2, 0.2, 0.3);
@@ -6708,7 +6805,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       // 3층은 별빛 벽지로 고정 (1·2층과 다른 층이라는 게 한눈에 보이게)
       shellWalls(b, phase, null, state.activeFloor === 3 ? "stars" : wallOf(state));
     } else {
-      exterior(b, phase, 0, seasonIdOf(state));
+      exterior(b, phase, 0, seasonIdOf(state), weatherOf(state));
       if (state.occasions?.anniv?.day === (state.day || 1)) anniversaryProps(b, phase === "night"); // 가게 기념일 당일 축하 소품
       seasonThemeProps(b, entranceTheme(state), phase === "night"); // 계절 시즌(또는 새해 첫 주) 현수막·소품
       rivalBuilding(b, state.rival, phase === "night", state.day || 1);
@@ -7018,7 +7115,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
       }
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
-    const key = `${floor}|${phase}|${season}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const weather = weatherOf(state);
+    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)
@@ -7362,6 +7460,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
       badge("cook", "tv3-label is-gold", `${ico("pan")}<span>조리</span>`, SX(cb.x + 40), 1.6, SZ(cb.y + 62), { dy: Math.sin(now / 190) * 3 });
     }
 
+    // 바깥 비·눈 (1층, 흔들림 줄이기·움직임 줄이기면 없음)
+    if (floor === 1 && (weather === "rainy_day" || weather === "snowy_day")
+      && !document.documentElement.classList.contains("tv2-reduce-fx") && !reducedMotionMq?.matches) {
+      weatherFall(b, weather, now / 1000, camera.target.x, camera.target.z);
+    }
     stepParticles(dt, b);
     stepCoins(b, now);
     b.end();

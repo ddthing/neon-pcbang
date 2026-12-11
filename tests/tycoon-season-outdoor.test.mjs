@@ -33,9 +33,24 @@ test("렌더러: 계절 색표·바닥 소품·공원 소품이 바깥에만 연
   assert.match(src, /summer: \{ grass: "#D5E6CF", leafDeep: "#85BE9E", leaf: "#A8D5B9" \}/);
   for (const s of ["spring", "autumn", "winter"]) assert.match(src, new RegExp(`${s}: \\{ grass: "#`));
   assert.match(src, /ground\(b, cx, cz, season, i\) \{\n    if \(season === "summer"\) return;/);
-  assert.match(src, /exterior\(b, phase, 0, seasonIdOf\(state\)\)/);
-  assert.match(src, /exterior\(b, phase, -WALL_H, seasonIdOf\(state\)\)/);
-  assert.match(src, /b\.add\("box", "std", sea\.grass, 0, y0 - 0\.45/);
+  assert.match(src, /exterior\(b, phase, 0, seasonIdOf\(state\), weatherOf\(state\)\)/);
+  assert.match(src, /exterior\(b, phase, -WALL_H, seasonIdOf\(state\), weatherOf\(state\)\)/);
+  assert.match(src, /b\.add\("box", "std", wx \? wx\.grass : sea\.grass, 0, y0 - 0\.45/);
   // 정적 장면 키에 계절이 들어 있어 계절이 바뀔 때만 다시 짓는다
-  assert.match(src, /const key = `\$\{floor\}\|\$\{phase\}\|\$\{season\}\|/);
+  assert.match(src, /const key = `\$\{floor\}\|\$\{phase\}\|\$\{season\}\|\$\{weather\}\|/);
+});
+
+test("날씨: 비·눈 오는 날만 바닥·색이 바뀌고, 내리는 효과는 1층 바깥·흔들림 줄이기 아닐 때만", () => {
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  assert.match(src, /rainy_day: \{ walk: "#/);
+  assert.match(src, /snowy_day: \{ walk: "#/);
+  assert.match(src, /if \(weather === "rainy_day" \|\| weather === "snowy_day"\) \{\n      for \(let i = 0; i < SEASON_GROUND_SPOTS\.length/);
+  assert.match(src, /if \(floor === 1 && \(weather === "rainy_day" \|\| weather === "snowy_day"\)\n      && !document\.documentElement\.classList\.contains\("tv2-reduce-fx"\) && !reducedMotionMq\?\.matches\) \{\n      weatherFall\(/);
+  // 성기게: 권장 범위의 적은 쪽, 매장 지붕 안쪽 제외, 프레임 안에서 new 없음
+  const fall = src.slice(src.indexOf("function weatherFall("), src.indexOf("/** 계절 바닥 흩뿌림 자리"));
+  assert.ok(!/new /.test(fall));
+  assert.match(fall, /overShop\(x, z\)/);
+  assert.match(fall, /overShop\(x - back, z - back\)/); // 화면상 매장 위에 겹쳐 보이는 알도 뺀다
+  const m = src.match(/rain: \{ count: (\d+), speed: ([\d.]+)[^}]*\},\n  snow: \{ count: (\d+), speed: ([\d.]+)/);
+  assert.ok(m && +m[1] <= 65 && +m[3] <= 50 && +m[4] <= 1.6, "비 ≤65, 눈 ≤50개, 눈 느리게");
 });
