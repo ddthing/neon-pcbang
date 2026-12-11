@@ -2408,6 +2408,25 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
 @keyframes tv2CookShake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .tv2-cook-action-btn { min-height: 44px; font-size: 13px; }
 .tv2-cook-action-btn.is-holding { background: var(--hud-active-bg); color: var(--hud-active-ink); }
+/* 정전 두꺼비집 스위치 맞추기 (12-11 노션). 조리 창 틀을 그대로 쓰고 스위치 세 칸만 더한다 */
+.tv2-fuse-switches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tv2-fuse-switch {
+  display: grid; justify-items: center; gap: 4px; padding: 8px 4px;
+  border: 1px solid var(--hud-border); border-radius: 12px; background: var(--bg-canvas);
+}
+.tv2-fuse-switch.is-current { border-color: var(--ink-primary); }
+.tv2-fuse-switch small { font-size: 11px; color: var(--ink-muted); }
+.tv2-fuse-switch.is-on small { color: var(--hud-good); }
+.tv2-fuse-lever { position: relative; width: 18px; height: 34px; border-radius: 9px; background: var(--hud-subtle-hover); border: 1px solid var(--hud-border-strong); }
+.tv2-fuse-lever i { position: absolute; left: 2px; right: 2px; bottom: 2px; height: 14px; border-radius: 6px; background: var(--ink-muted); transition: bottom 200ms ease, background 200ms ease; }
+.tv2-fuse-switch.is-on .tv2-fuse-lever i { bottom: 16px; background: var(--hud-good); }
+.tv2-fuse-switch.is-wrong { background: var(--hud-bad-soft); animation: tv2CookShake 220ms ease-in-out; }
+.tv2-fuse-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.tv2-fuse-wait i { display: block; height: 100%; width: 0%; background: var(--ink-primary); }
+@media (prefers-reduced-motion: reduce) {
+  .tv2-fuse-lever i { transition: none; }
+  .tv2-fuse-switch.is-wrong { animation: none; }
+}
 .tv2-cook-result {
   display: flex;
   align-items: center;

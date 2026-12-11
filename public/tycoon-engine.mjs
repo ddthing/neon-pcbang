@@ -2643,12 +2643,12 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       if (!state.blackout) {
         state.boss.task = null;
       } else if (bossReached || Math.hypot(FUSEBOX_POINT.x - state.boss.x, FUSEBOX_POINT.y - state.boss.y) <= 28) {
-        const res = restoreBlackout(state);
+        // 도착하면 두꺼비집 미니게임을 연다 (조리와 같은 결). 화면이 없으면(시뮬·테스트) 바로 올린다
         state.boss.task = null;
         state.boss.path = [];
         state.boss.targetX = state.boss.x;
         state.boss.targetY = state.boss.y;
-        if (res.ok) addEvent(state, { kind: "bossPose", pose: "serve_clean" });
+        addEvent(state, { kind: "openFusebox" });
       }
     } else if (kind === "cook_order") {
       const ss = state.seatStates[seatId];
@@ -2981,6 +2981,29 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       staffRest(state, mgmtKey, gameMin, { offShift: true });
       continue;
     }
+
+    // 수리 다람쥐: 정전이면 좌석 수리보다 먼저 두꺼비집을 올리러 간다 (출근한 첫 다람쥐 한 마리만)
+    if (stf.type === "tech_squirrel" && state.blackout && (state.activeFloor || 1) === 1
+      && (state.staffEntities || []).find((o) => o.type === "tech_squirrel" && !isAbsent(state, o.mgmtKey || o.type) && onShift(state, o.mgmtKey || o.type)) === stf) {
+      if (stf.targetSeatId) {
+        if (state.seatStates[stf.targetSeatId]?.repairLockedBy === "tech_squirrel") state.seatStates[stf.targetSeatId].repairLockedBy = null;
+        stf.targetSeatId = null;
+        stf.path = [];
+      }
+      const near = Math.hypot(FUSEBOX_POINT.x - stf.x, FUSEBOX_POINT.y - stf.y) <= 28;
+      if (!near && (!stf.fuseGo || !Array.isArray(stf.path) || stf.path.length === 0)) {
+        stf.fuseGo = true;
+        stf.path = findPath(navGrid, stf.x, stf.y, FUSEBOX_POINT.x, FUSEBOX_POINT.y);
+      }
+      if (near || stepAlongPath(stf, spd, effDt)) {
+        stf.fuseGo = false;
+        stf.path = [];
+        stf.idleTimer = 3.0;
+        restoreBlackout(state, { how: "staff", x: stf.x, y: stf.y });
+      }
+      continue;
+    }
+    if (stf.fuseGo) { stf.fuseGo = false; stf.path = []; }
 
     if (stf.type === "dog_manager") {
       const PATROL_POINTS = [
