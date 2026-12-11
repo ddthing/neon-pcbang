@@ -194,6 +194,10 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
     uniform sampler2D uFabricMotif;
     varying float vFabric;
   #endif
+  #ifdef USE_GROUND_TILE
+    uniform sampler2D uGround;   // 보도블록·점자블록 무늬 (2×2 단위마다 반복, 월드 좌표 기준)
+    uniform vec3 uGroundAvg;     // 무늬 평균 색: 인스턴스 색(평소 색·비/눈 날 색)에 무늬 결만 곱한다
+  #endif
 
   void main() {
     vec3 N = normalize(vNormal);
@@ -209,6 +213,9 @@ export const NDS_FRAGMENT_SHADER = /* glsl */ `
     float shade = mix(1.0 - uShadowStrength, 1.0, softLight * (0.72 + 0.28 * ao));
 
     vec3 baseCol = uUseInstColor > 0.5 ? (uBaseColor * vInstColor) : uBaseColor;
+    #ifdef USE_GROUND_TILE
+      if (N.y > 0.5) baseCol *= texture2D(uGround, vWorldPos.xz * 0.5).rgb / max(uGroundAvg, vec3(0.05));
+    #endif
     // 파스텔 음영: 검은색을 섞지 않고 채도를 살짝 유지하면서 명도만 낮춘다
     vec3 instShadow = pow(max(baseCol, vec3(0.0001)), vec3(1.26)) * uShadowTint;
     vec3 shadowCol = uUseInstColor > 0.5 ? instShadow : uShadowColor;
@@ -301,9 +308,10 @@ export function createNdsMatteMaterial({
   instanced = false,
   rimStrength = 0.07,
   fabricMap = null,
+  groundMap = null,
 } = {}) {
   return new THREE.ShaderMaterial({
-    defines: { ZL_MAX: ZONE_LIGHT_MAX, ...(fabricMap ? { USE_FABRIC: "" } : {}) },
+    defines: { ZL_MAX: ZONE_LIGHT_MAX, ...(fabricMap ? { USE_FABRIC: "" } : {}), ...(groundMap ? { USE_GROUND_TILE: "" } : {}) },
     uniforms: {
       uBaseColor:      { value: new THREE.Color(baseColor) },
       uShadowColor:    { value: new THREE.Color(shadowColor) },
@@ -321,6 +329,7 @@ export function createNdsMatteMaterial({
       uStoreBounds:    { value: [STREET.store.x0, STREET.store.z0, STREET.store.x1, STREET.store.z1] },
       ...NDS_SHARED_UNIFORMS,
       ...(fabricMap ? { uFabric: { value: fabricMap.cloth }, uFabricMotif: { value: fabricMap.motif } } : {}),
+      ...(groundMap ? { uGround: { value: groundMap }, uGroundAvg: { value: groundMap.userData.avg } } : {}),
     },
     vertexShader: NDS_VERTEX_SHADER,
     fragmentShader: NDS_FRAGMENT_SHADER,
@@ -756,6 +765,119 @@ function createPawStitchTexture() {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// ── 한국 보도블록 바닥 무늬 (제미나이 의뢰 outdoor-paver-round-3, 원본 docs/gemini/outdoor-paver-round-3-answer.js) ──
+// 인도(walk)·골목(alley)·횡단보도 앞 점자블록(tactile). 128px 한 장이 바닥 2×2 단위를 덮고, 셰이더가 월드 x·z 로 반복한다.
+const PAVER_LOOK = Object.freeze({
+  // 큰길 인도: 기존 #EFE6DC 평균 명도 유지 + 은은한 장밋빛 포인트 블록
+  walk: {
+    blocks: ["#F1E8DF", "#EFE6DC", "#ECE2D8", "#F3EBE2"],
+    accent: "#EAD8D3",
+    grout: "#DDD2C6",
+  },
+  // 동네 골목: 기존 #E6DBD0 평균 명도 유지 + 연한 살구 포인트 블록
+  alley: {
+    blocks: ["#E8DDD2", "#E6DBD0", "#E2D6CA", "#EBE1D6"],
+    accent: "#E5D0BD",
+    grout: "#D4C7BA",
+  },
+  // 점자블록: 차분한 파스텔 버터색 바탕 + 한 톤 진한 점·이음매
+  tactile: {
+    base: "#F0D98E",
+    dot: "#E2C46F",
+    grout: "#D6BC70",
+  },
+});
+
+// P-1 보도블록 타일 (4×8 반 칸 엇갈림 벽돌 쌓기, 상하좌우 이음새 없음)
+function drawPaverTile(ctx, S, look) {
+  const cols = 4;
+  const rows = 8;
+  const bw = S / cols;
+  const bh = S / rows;
+  const g = S / 64;
+  const halfG = g / 2;
+
+  ctx.fillStyle = look.grout;
+  ctx.fillRect(0, 0, S, S);
+
+  for (let row = 0; row < rows; row++) {
+    const shift = (row % 2) * (bw / 2);
+    const y = row * bh + halfG;
+    for (let col = 0; col < cols; col++) {
+      const x = col * bw + shift;
+      const isAccent = (row === 2 && col === 1) || (row === 6 && col === 3);
+      ctx.fillStyle = isAccent
+        ? look.accent
+        : look.blocks[(row * 3 + col * 5) % look.blocks.length];
+
+      ctx.fillRect(x + halfG, y, bw - g, bh - g);
+      // 홀수 줄 오른쪽 경계를 넘는 블록은 왼쪽 끝에도 같은 색으로 이어 그리기
+      if (x + bw > S) {
+        ctx.fillRect(x - S + halfG, y, bw - g, bh - g);
+      }
+    }
+  }
+}
+
+// P-2 노란 점형 점자블록 타일 (2×2 정사각 블록, 블록당 4×4 둥근 점)
+function drawTactileTile(ctx, S, look) {
+  const cells = 2;
+  const dots = 4;
+  const cell = S / cells;
+  const g = S / 64;
+  const halfG = g / 2;
+  const inner = cell - g;
+  const step = inner / dots;
+  const r = step * 0.27;
+
+  ctx.fillStyle = look.grout;
+  ctx.fillRect(0, 0, S, S);
+
+  for (let cy = 0; cy < cells; cy++) {
+    for (let cx = 0; cx < cells; cx++) {
+      const bx = cx * cell + halfG;
+      const by = cy * cell + halfG;
+
+      ctx.fillStyle = look.base;
+      ctx.fillRect(bx, by, inner, inner);
+
+      ctx.fillStyle = look.dot;
+      for (let dr = 0; dr < dots; dr++) {
+        for (let dc = 0; dc < dots; dc++) {
+          ctx.beginPath();
+          ctx.arc(bx + (dc + 0.5) * step, by + (dr + 0.5) * step, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+  }
+}
+
+/** 바닥 무늬 텍스처 (브라우저 밖이면 null → 무늬 없이 단색). userData.avg = 평균 색 (인스턴스 색에 결만 곱하려고) */
+function createGroundTileTexture(draw, look) {
+  if (typeof document === "undefined") return null;
+  const S = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = S;
+  canvas.height = S;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  draw(ctx, S, look);
+  const px = ctx.getImageData(0, 0, S, S).data;
+  let r = 0, g = 0, bl = 0;
+  for (let i = 0; i < px.length; i += 4) { r += px[i]; g += px[i + 1]; bl += px[i + 2]; }
+  const n = (px.length / 4) * 255;
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4; // 비스듬히 내려다봐도 줄눈이 뭉개지거나 지글거리지 않게
+  // 셰이더는 sRGB 텍스처를 선형으로 읽는다 → 평균도 선형으로
+  texture.userData.avg = new THREE.Color().setRGB(r / n, g / n, bl / n, THREE.SRGBColorSpace);
   texture.needsUpdate = true;
   return texture;
 }
@@ -1881,12 +2003,19 @@ function shared() {
     faceStarry: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64, style: "boss", expression: "starry" }),
     faceOcto: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 140, 168", blushAlpha: 0.6, style: "octo", topTint: "236, 138, 164" }),
     faceSurprised: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "surprised" }),
+    paverWalk: createGroundTileTexture(drawPaverTile, PAVER_LOOK.walk),
+    paverAlley: createGroundTileTexture(drawPaverTile, PAVER_LOOK.alley),
+    paverTactile: createGroundTileTexture(drawTactileTile, PAVER_LOOK.tactile),
   };
 
   const nds = (extra = {}) => createNdsMatteMaterial({ baseColor: "#FFFFFF", instanced: true, ...extra });
   const mat = {
     std: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045 }),
     plush: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08 }),
+    // 보도·골목·점자블록 바닥 (std 와 같은 명암 + 윗면에 보도블록 무늬). 무늬가 없으면(브라우저 밖) std 와 같다
+    paverWalk: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045, groundMap: tex.paverWalk }),
+    paverAlley: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045, groundMap: tex.paverAlley }),
+    paverTactile: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045, groundMap: tex.paverTactile }),
     // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다) · 손발 박음선 · 발바닥 젤리 패드
     body_p0: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body0 }),
     body_p1: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body1 }),
@@ -3665,6 +3794,13 @@ function weatherFall(b, weather, t, cx, cz) {
     else WEATHER_MODELS.snowFlake(b, x, y, z);
   }
 }
+/** 횡단보도 앞 점자블록 (장면 좌표). 앞 차도 횡단보도 x 26.4~30.8 · 옆 차도 횡단보도 z 18.2~22.6, 연석 안쪽 깊이 1칸 */
+const TACTILE_PADS = Object.freeze([
+  { x0: 26.4, x1: 30.0, z0: 21.9, z1: 22.9 },  // 앞 보도 → 앞 차도 (모퉁이 패드와 안 겹치게 30.0까지)
+  { x0: 26.4, x1: 30.8, z0: 30.3, z1: 31.3 },  // 길 건너 보도 → 앞 차도
+  { x0: 30.1, x1: 31.1, z0: 18.2, z1: 22.6 },  // 앞 보도 모퉁이 → 옆 차도
+  { x0: 38.5, x1: 39.5, z0: 18.2, z1: 22.6 },  // 공원 쪽 보도 → 옆 차도
+]);
 /** 계절 바닥 흩뿌림 자리 (보도 가장자리·잔디·안길, 건물·차도 밖) */
 const SEASON_GROUND_SPOTS = Object.freeze([
   [-24, 19.4], [-15, 21.8], [-6, 19.6], [2, 21.8], [13, 19.4], [22, 21.8],
@@ -5872,18 +6008,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const wx = WEATHER_OUTDOOR[weather] || null; // 비·눈 오는 날 보도·차도·잔디 색
     // 지면 (세이지 잔디) · 차도 · 보도 · 골목 — 전부 STREET 표 한 곳에서 (건물이 길 위에 올라가지 않게)
     b.add("box", "std", wx ? wx.grass : sea.grass, 0, y0 - 0.45, 0, 600, 0.5, 600);
-    const rect = (r, hex, y, hgt) => b.add("box", "std", hex, (r.x0 + r.x1) / 2, y0 + y, (r.z0 + r.z1) / 2, r.x1 - r.x0, hgt, r.z1 - r.z0);
+    const rect = (r, hex, y, hgt, m = "std") => b.add("box", m, hex, (r.x0 + r.x1) / 2, y0 + y, (r.z0 + r.z1) / 2, r.x1 - r.x0, hgt, r.z1 - r.z0);
     for (const r of STREET.roads) rect(r, wx ? wx.road : "#BDB4C8", -0.17, 0.1);
-    for (const r of STREET.walks) rect(r, wx ? wx.walk : "#EFE6DC", -0.12, 0.24);
-    for (const r of STREET.alleys) rect(r, "#E6DBD0", -0.1, 0.2);
+    // 인도·골목: 한국 보도블록 무늬 (제미나이 3차). 비·눈 오는 날 색은 무늬 위에 덮인다
+    for (const r of STREET.walks) rect(r, wx ? wx.walk : "#EFE6DC", -0.12, 0.24, "paverWalk");
+    for (const r of STREET.alleys) rect(r, "#E6DBD0", -0.1, 0.2, "paverAlley");
+    // 횡단보도 앞 노란 점형 점자블록 (연석 바로 안쪽, 횡단보도 폭만큼)
+    for (const r of TACTILE_PADS) rect(r, PAVER_LOOK.tactile.base, 0.006, 0.01, "paverTactile");
     // 차선 (교차로 안은 비운다)
     for (let x = -150; x <= 160; x += 3.2) if (x < 29.5 || x > 40) b.add("box", "std", PALETTE.butter, x, y0 - 0.11, 26.6, 1.6, 0.02, 0.18);
     for (let z = -150; z <= 160; z += 3.2) if (z < 21.5 || z > 31.7) b.add("box", "std", PALETTE.butter, 34.8, y0 - 0.11, z, 0.18, 0.02, 1.6);
-    // 보도 블록 줄눈 + 연석 (차도와 닿는 보도 가장자리마다)
-    for (let x = -27; x <= 30; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.005, 20.4, 0.06, 0.02, 5.1);
-    for (let z = -30; z <= 16; z += 2) b.add("box", "std", "#E2D6CA", 28.6, y0 + 0.005, z, 5.1, 0.02, 0.06);
-    for (let x = -58; x <= 25; x += 2.4) b.add("box", "std", "#DCCFC2", x, y0 + 0.105, -29.75, 0.06, 0.02, 6.5); // 안길 줄눈
-    for (let z = -25; z <= 17; z += 2.4) b.add("box", "std", "#DCCFC2", -42.25, y0 + 0.105, z, 7.5, 0.02, 0.06);
+    // 연석 (차도와 닿는 보도 가장자리마다). 보도 줄눈은 보도블록 무늬가 대신한다 (옛 줄눈 상자 약 70개 제거)
     const curb = (x0, x1, z0, z1) => b.add("box", "std", PALETTE.cream, (x0 + x1) / 2, y0 - 0.06, (z0 + z1) / 2, Math.max(0.2, x1 - x0), 0.12, Math.max(0.2, z1 - z0));
     curb(-300, 31.2, 23, 23); curb(38.4, 300, 23, 23); curb(-300, 31.2, 30.2, 30.2); curb(38.4, 300, 30.2, 30.2);
     curb(31.2, 31.2, -300, 23); curb(31.2, 31.2, 30.2, 300); curb(38.4, 38.4, -300, 23); curb(38.4, 38.4, 30.2, 300);
@@ -5939,16 +6074,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
    * 여기서는 그 사이를 채우는 낮은 것들만: 뒷길 · 쌈지공원(연못·벤치·꽃밭) · 주차장 · 생울타리 · 가로등.
    */
   function farSide(b, y0, night, sea = SEASON_OUTDOOR.summer, walk = "#EFE6DC") {
-    const flat = (x0, x1, z0, z1, hex, y = 0.012) => b.add("plane", "std", hex, (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, x1 - x0, 1, z1 - z0);
+    const flat = (x0, x1, z0, z1, hex, y = 0.012, m = "std") => b.add("plane", m, hex, (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, x1 - x0, 1, z1 - z0);
     const R = STREET.rival;
     // 경쟁점 대지: 건물이 작을 때 남는 자리는 타일 깔린 앞마당 (레벨이 오르면 건물이 채운다)
     flat(R.x0, R.x1, R.z0, R.z1, "#EDE4DA", 0.006);
     for (let x = R.x0 + 1.3; x < R.x1; x += 2.6) b.add("box", "std", "#E2D6CA", x, y0 + 0.012, (R.z0 + R.z1) / 2, 0.06, 0.02, R.z1 - R.z0);
     // 뒷길 (대지 뒤 보행로) + 대지 양옆 샛길
-    flat(-41, 25.5, 52.4, 55, walk);
+    flat(-41, 25.5, 52.4, 55, walk, 0.012, "paverWalk");
     for (let x = -40; x <= 25; x += 2) b.add("box", "std", "#E2D6CA", x, y0 + 0.02, 53.7, 0.06, 0.02, 2.5);
-    flat(-16, -14, 32.9, 52.4, walk);
-    flat(5.2, 6.8, 32.9, 52.4, walk);
+    flat(-16, -14, 32.9, 52.4, walk, 0.012, "paverWalk");
+    flat(5.2, 6.8, 32.9, 52.4, walk, 0.012, "paverWalk");
     // 쌈지공원 (경쟁점 오른쪽): 흙길 원 + 연못 + 벤치 + 꽃밭
     const px = 11.8, pz = 37.5;
     flat(7.2, 16.4, 33.6, 41.4, "#DCEBD2");

@@ -54,3 +54,17 @@ test("날씨: 비·눈 오는 날만 바닥·색이 바뀌고, 내리는 효과�
   const m = src.match(/rain: \{ count: (\d+), speed: ([\d.]+)[^}]*\},\n  snow: \{ count: (\d+), speed: ([\d.]+)/);
   assert.ok(m && +m[1] <= 65 && +m[3] <= 50 && +m[4] <= 1.6, "비 ≤65, 눈 ≤50개, 눈 느리게");
 });
+
+test("보도블록: 인도·골목은 보도블록 무늬 재질, 옛 줄눈 상자 없음, 점자블록은 횡단보도 앞 4곳", () => {
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  assert.match(src, /for \(const r of STREET\.walks\) rect\(r, wx \? wx\.walk : "#EFE6DC", -0\.12, 0\.24, "paverWalk"\)/);
+  assert.match(src, /for \(const r of STREET\.alleys\) rect\(r, "#E6DBD0", -0\.1, 0\.2, "paverAlley"\)/);
+  assert.ok(!src.includes('b.add("box", "std", "#E2D6CA", x, y0 + 0.005, 20.4'), "옛 보도 줄눈 상자 제거");
+  assert.ok(!src.includes("// 안길 줄눈"), "옛 안길 줄눈 상자 제거");
+  const pads = src.slice(src.indexOf("const TACTILE_PADS"), src.indexOf("]);", src.indexOf("const TACTILE_PADS")));
+  assert.equal((pads.match(/\{ x0:/g) || []).length, 4);
+  // 무늬는 셰이더에서 월드 x·z 로 반복(2×2 단위), 윗면에만. 텍스처는 shared() 에서 한 번만
+  assert.match(src, /if \(N\.y > 0\.5\) baseCol \*= texture2D\(uGround, vWorldPos\.xz \* 0\.5\)/);
+  assert.match(src, /paverWalk: createGroundTileTexture\(drawPaverTile, PAVER_LOOK\.walk\)/);
+  assert.ok(!/Math\.random/.test(src.slice(src.indexOf("function drawPaverTile"), src.indexOf("function createGroundTileTexture"))));
+});
