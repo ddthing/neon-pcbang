@@ -45,16 +45,6 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
       headers.set("Cache-Control", "private, no-cache");
       return applySecurityHeaders(new Response(body.body, { status: body.status === 200 ? 200 : body.status, headers }), { isHtml: true });
     }
-    if ((pathname === "/renewal-slice" || pathname === "/renewal-slice.html") && env.ASSETS) {
-      let resp = await env.ASSETS.fetch(request);
-      const loc = resp.headers.get("location");
-      if (resp.status >= 300 && resp.status < 400 && loc) {
-        resp = await env.ASSETS.fetch(new Request(new URL(loc, request.url), request));
-      } else if (pathname === "/renewal-slice" && resp.status === 404) {
-        resp = await env.ASSETS.fetch(new Request(new URL("/renewal-slice.html", request.url), request));
-      }
-      return applySecurityHeaders(resp, { isHtml: true });
-    }
     if (pathname !== "/" && pathname !== "/world.js" && !pathname.startsWith("/api/") && /\.[a-z0-9]+$/i.test(pathname) && env.ASSETS) {
       // 버전 주소(/_v/<빌드>/파일): 첫 화면 HTML 이 게임 코드를 이 주소로 부른다. 파일 안의 상대 import 도
       // 같은 접두어를 따라가므로, 배포마다 주소가 바뀌고 그 사이엔 한 번도 다시 확인하지 않는다(immutable).

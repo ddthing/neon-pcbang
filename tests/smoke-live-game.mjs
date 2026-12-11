@@ -39,8 +39,6 @@ try {
         "omok-rules.mjs",
         "assets/foods/soda_coke.png", "assets/foods/pastry_brioche.png",
         "food-pixels.js", "assets/original/food/jjagyechi.png",
-        "renewal-layout.mjs", "renewal-effects.mjs", "renewal-slice-art.mjs",
-        "renewal-seat-picker.mjs", "renewal-slice.html", "renewal-slice.js",
         "app.js", "pc.css", "sudoku.js", "solitaire.js", "solitaire-engine.mjs",
         "knit-unravel.js", "knit-unravel-engine.mjs", "tycoon-wardrobe.mjs", "pvp-ai.mjs", "pvp.js",
         "omok-rules.mjs", "merge.js", "merge-board.js", "sudoku-board.js", "tetris.js", "tycoons.js", "acidrain.js", "game.js",

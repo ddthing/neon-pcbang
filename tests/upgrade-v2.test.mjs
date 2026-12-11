@@ -201,6 +201,11 @@ test("legacy cafe assets and server modules stay removed and cafe.html has no da
     "../public/cafe-map.mjs",
     "../public/cafe-clock.mjs",
     "../public/snack-menu.json",
+    // Removed with the 2D pixel renewal prototype page (/renewal-slice).
+    "../public/renewal-slice.html",
+    "../public/renewal-slice.js",
+    "../public/renewal-layout.mjs",
+    "../lib/renewal-layout.mjs",
   ];
   for (const rel of unusedLegacyFiles) {
     assert.ok(!existsSync(new URL(rel, import.meta.url)), `Unused legacy file still exists: ${rel}`);
