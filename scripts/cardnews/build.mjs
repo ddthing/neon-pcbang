@@ -56,22 +56,22 @@ export function validateSpec(spec) {
 
 /** spec → 카드 HTML (img 경로는 htmlDir 기준 상대 경로로 바꾼다) */
 export function renderHtml(spec, { imgBase, htmlDir }) {
-  const N = spec.slides.length;
   const src = (f) => esc(relative(htmlDir, resolve(imgBase, f)).split("\\").join("/"));
-  const top = (left, i) => `<div class="top"><span>${esc(left)}</span><span class="pg">${i + 1} / ${N}</span></div>`;
+  // 오른쪽 위: 쪽 번호 대신 공식 계정 아이디(spec.handle) 또는 가게 이름 (사용자 12-11)
+  const top = (left) => `<div class="top"><span>${esc(left)}</span><span class="pg">${esc(spec.handle || spec.account)}</span></div>`;
   const cell = (x) => `<div class="cell"><img src="${src(x.img)}"><span>${esc(cleanName(x.name))}</span></div>`;
   const body = spec.slides.map((s, i) => {
     if (s.type === "cover") {
-      return `<section class="card dark cover tone-${COVER_TONES.includes(spec.coverTone) ? spec.coverTone : "sage"}">${top(spec.account, i)}<h1>${esc(s.title).replace(/\n/g, "<br>")}</h1>`
+      return `<section class="card dark cover tone-${COVER_TONES.includes(spec.coverTone) ? spec.coverTone : "sage"}">${top(spec.kicker)}<h1>${esc(s.title).replace(/\n/g, "<br>")}</h1>`
         + (s.lead ? `<p class="lead">${esc(s.lead).replace(/\n/g, "<br>")}</p>` : "")
         + `<div class="crowd">${(s.images || []).map((f) => `<img src="${src(f)}">`).join("")}</div></section>`;
     }
     if (s.type === "summary") {
-      return `<section class="card dark end">${top(spec.account, i)}<h1>${esc(s.title).replace(/\n/g, "<br>")}</h1>`
+      return `<section class="card dark end">${top(spec.kicker)}<h1>${esc(s.title).replace(/\n/g, "<br>")}</h1>`
         + (s.images?.length ? `<div class="crowd few">${s.images.map((f) => `<img src="${src(f)}">`).join("")}</div>` : "")
         + `<div class="list${(s.rows || []).length <= 4 ? " few" : ""}">${(s.rows || []).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></section>`;
     }
-    const head = `${top(spec.kicker, i)}<h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ""}`;
+    const head = `${top(spec.kicker)}<h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ""}`;
     // look: 왼쪽 모델 크게 + 오른쪽 그 룩의 아이템 칸(옷·모자·소품, 최대 3)
     if (s.type === "look") return `<section class="card">${head}<div class="look"><div class="model"><img src="${src(s.model)}"></div>`
       + `<div class="parts">${s.items.map((x) => `<div class="part"><span class="lab">${esc(x.kind || "")}</span><img src="${src(x.img)}"><b>${esc(cleanName(x.name))}</b></div>`).join("")}</div></div></section>`;
