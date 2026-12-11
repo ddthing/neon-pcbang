@@ -84,7 +84,7 @@ export const EVENT_DEFS = {
   },
   blackout: {
     title: "매장 정전",
-    text: () => "갑자기 전기가 나갔어요. 오른쪽 위 벽에 있는 두꺼비집까지 가서 직접 올려야 해요.",
+    text: () => "갑자기 전기가 나갔어요. 오른쪽 위 벽 두꺼비집에 가서 스위치를 올려요. 수리 다람쥐가 출근해 있으면 대신 올려 줘요.",
     choices: [],
     fallback: null,
   },
@@ -215,12 +215,16 @@ function noteRudeSolved(state) {
   if (state.meta?.stats) state.meta.stats.rudeSolved = (state.meta.stats.rudeSolved || 0) + 1;
 }
 
-/** 배전반(두꺼비집) 물리 복구 -> 정전 해제 */
-export function restoreBlackout(state) {
+/**
+ * 배전반(두꺼비집) 복구 -> 정전 해제.
+ * how: "minigame"(스위치 맞추기 성공, 인기도 보너스) · "quick"(그냥 올리기, 보너스 없음) · "staff"(기술자 알바, 보너스 없음).
+ * 12-11 노션 「정전 복구 미니게임」: 하면 보너스, 안 하면 손해 없음. 칭호 「정전 극복자」는 어느 쪽이든 센다.
+ */
+export function restoreBlackout(state, { how = "minigame", x, y } = {}) {
   if (!state.blackout) return { ok: false };
   state.blackout = false;
   if (state.meta?.stats) state.meta.stats.blackoutFixed = (state.meta.stats.blackoutFixed || 0) + 1; // 칭호 「정전 극복자」
-  const bonusHearts = E().blackout.rewardHearts || 6;
+  const bonusHearts = how === "minigame" ? (E().blackout.rewardHearts || 6) : 0;
   state.hearts += bonusHearts;
   if (state.event?.id === "blackout" && state.event.day === state.day && state.event.status !== "done") {
     done(state, state.event, "blackout_fixed");
@@ -231,13 +235,14 @@ export function restoreBlackout(state) {
     id: "ev-blackout-fixed-" + (++state.nextUid),
     kind: "level",
     icon: "bolt",
-    x: state.boss?.x || 600,
-    y: (state.boss?.y || 62) - 16,
-    text: `전기가 다시 들어왔어요 · 인기도 +${bonusHearts}`,
+    x: x ?? (state.boss?.x || 600),
+    y: (y ?? (state.boss?.y || 62)) - 16,
+    text: how === "staff" ? "수리 다람쥐가 두꺼비집을 올렸어요"
+      : bonusHearts ? `전기가 다시 들어왔어요 · 인기도 +${bonusHearts}` : "전기가 다시 들어왔어요",
     sound: "level",
     fx: "clean",
   });
-  return { ok: true, hearts: bonusHearts };
+  return { ok: true, hearts: bonusHearts, how };
 }
 
 // ── 달력 이벤트 (방학·대회 시즌·날씨) ───────────────────────

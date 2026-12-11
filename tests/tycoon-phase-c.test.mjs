@@ -10,7 +10,7 @@ import {
   assignBossTask, hireOrUpgradeStaff,
   isFloor2Unlocked, unlockFloor2, upgradeFloor2Facility, switchFloor, collectFloor2Revenue,
 } from "../public/tycoon-engine.mjs";
-import { triggerCrisisEvent, chooseEvent, eventEffects, EVENT_DEFS } from "../public/tycoon-events.mjs";
+import { triggerCrisisEvent, chooseEvent, eventEffects, EVENT_DEFS, restoreBlackout } from "../public/tycoon-events.mjs";
 import { isAbsent } from "../public/tycoon-staffmgmt.mjs";
 import { featureUnlocked } from "../public/tycoon-pricing.mjs";
 import { snackOpsUnlocked } from "../public/tycoon-snackbar.mjs";
@@ -161,12 +161,17 @@ test("Phase C: 3 crisis events (absent_staff, patch_rush, blackout + fusebox phy
   assert.equal(s3.blackout, true);
   assert.equal(eventEffects(s3).outage, true);
   assert.equal(assignBossTask(s3, { kind: "fusebox" }).ok, true);
-  for (let i = 0; i < 80; i++) {
+  // 12-11: 도착하면 두꺼비집 미니게임을 여는 이벤트가 나온다 (복구는 미니게임·그냥 올리기에서)
+  let opened = false;
+  for (let i = 0; i < 80 && !opened; i++) {
     stepSimulation(s3, 0.1);
-    if (!s3.blackout) break;
+    opened = (s3.events || []).some((e) => e.kind === "openFusebox");
   }
-  assert.equal(s3.blackout, false, "boss walked to fusebox and restored power");
+  assert.equal(opened, true, "boss walked to fusebox and opened the switch minigame");
+  assert.equal(s3.blackout, true, "도착만으로는 아직 안 올라감");
   assert.ok(Math.hypot(s3.boss.x - FUSEBOX_POINT.x, s3.boss.y - FUSEBOX_POINT.y) <= 32);
+  assert.equal(restoreBlackout(s3, { how: "minigame" }).ok, true);
+  assert.equal(s3.blackout, false);
   assert.equal(s3.event.result, "blackout_fixed");
 });
 

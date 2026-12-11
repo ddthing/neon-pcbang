@@ -819,6 +819,7 @@ function initTycoonV2() {
   let ledgerReceiptOpen = false; // 정산 영수증 항목별 내역을 펼쳤는지 (창을 새로 열 때마다 접힌 채 시작)
   let cookSession = null;
   let cookSessionSeq = 0;
+  let fuseSession = null; // 정전 두꺼비집 스위치 맞추기 (12-11 노션)
   let cloudRankings = [];
   // 시즌제 랭킹 (서버 season: { key, endsAt, rankings, awards }) — 명예의 전당 기본 화면은 이번 시즌
   let cloudSeason = null;
@@ -1698,6 +1699,10 @@ function initTycoonV2() {
         startCookingMinigame(ev.seatId);
         continue;
       }
+      if (ev.kind === "openFusebox") {
+        startFuseMinigame();
+        continue;
+      }
       if (ev.kind === "kioskCoin") {
         renderer.spawnKioskCoin?.(ev.fromX, ev.fromY, ev.toX, ev.toY, ev.gold);
         continue;
@@ -1926,7 +1931,7 @@ function initTycoonV2() {
   let userSpeed = 1;
   const isAutoPaused = () => {
     const onbEl = document.getElementById("tv2-onboarding");
-    return Boolean((userSpeed === 0 && state.dayPhase === "open") || decoration || activeTab || noticeOpen || (cookSession && !cookSession.done) || state.dayPhase === "closing" || (onbEl && !onbEl.hidden) || state.closure || arcadeGameOpen());
+    return Boolean((userSpeed === 0 && state.dayPhase === "open") || decoration || activeTab || noticeOpen || (cookSession && !cookSession.done) || (fuseSession && !fuseSession.done) || state.dayPhase === "closing" || (onbEl && !onbEl.hidden) || state.closure || arcadeGameOpen());
   };
 
   /**
@@ -8494,6 +8499,165 @@ function initTycoonV2() {
     if (wrap) wrap.hidden = true;
   }
 
+  /**
+   * 정전 두꺼비집 미니게임 (12-11 노션 「정전 복구 미니게임」).
+   * 스위치 3개: 움직이는 표시가 초록 칸(40% 이상)에 있을 때 누르면 그 스위치가 올라간다. 빗나가면 그 스위치만 다시.
+   * 다 올리면 복구 + 인기도 보너스. 「그냥 올리기」는 5초 기다려 복구(보너스 없음). 열려 있는 동안 영업 시간은 멈춘다.
+   */
+  const FUSE_SWITCHES = 3;
+  const FUSE_QUICK_SEC = 5;
+  const FUSE_ZONE_W = 42; // %
+  const FUSE_SPEEDS = [62, 78, 94]; // 스위치마다 조금씩 빨라짐 (%/초)
+  function fuseZoneStart() { return 12 + Math.random() * (76 - FUSE_ZONE_W); }
+  function ensureFuseDialog() {
+    let wrap = document.getElementById("tv2-fuse");
+    if (wrap) return wrap;
+    wrap = document.createElement("div");
+    wrap.className = "tv2-cook-wrap tv2-fuse-wrap";
+    wrap.id = "tv2-fuse";
+    wrap.hidden = true;
+    wrap.innerHTML = `
+      <div class="tv2-card tv2-cook-card tv2-fuse-card" role="dialog" aria-label="두꺼비집 스위치 올리기">
+        <div class="tv2-cook-head">
+          <div class="tv2-cook-title-wrap">
+            <span class="tv2-cook-icon" id="tv2-fuse-icon"></span>
+            <div><strong>두꺼비집</strong></div>
+          </div>
+          <div class="tv2-cook-head-right">
+            <button class="tv2-mini-btn" id="tv2-fuse-close" type="button" title="닫기" aria-label="닫기">×</button>
+          </div>
+        </div>
+        <p class="tv2-cook-hint">표시가 초록 칸에 들어왔을 때 눌러서 스위치 3개를 올려요. 빗나가도 그 스위치만 다시 하면 돼요.</p>
+        <div class="tv2-fuse-switches" id="tv2-fuse-switches"></div>
+        <div class="tv2-cook-track tv2-fuse-track"><div class="tv2-cook-zone-good" id="tv2-fuse-zone"></div><div class="tv2-cook-needle" id="tv2-fuse-needle"></div></div>
+        <div class="tv2-fuse-actions">
+          <button class="tv2-btn is-mint tv2-cook-action-btn tv2-fuse-press" id="tv2-fuse-press" type="button">올리기</button>
+          <button class="tv2-btn tv2-cook-action-btn tv2-fuse-quick" id="tv2-fuse-quick" type="button">그냥 올리기 (${FUSE_QUICK_SEC}초)</button>
+        </div>
+        <div class="tv2-cook-timer-bar tv2-fuse-wait" id="tv2-fuse-wait" hidden><i></i></div>
+        <div class="tv2-cook-result" id="tv2-fuse-result" hidden></div>
+      </div>`;
+    (document.getElementById("tv2-cook")?.parentElement || document.getElementById("tycoon-v2-root") || document.body).append(wrap);
+    wrap.querySelector("#tv2-fuse-icon").append(iconEl("bolt", 2));
+    wrap.querySelector("#tv2-fuse-press").addEventListener("click", () => pressFuse());
+    wrap.querySelector("#tv2-fuse-quick").addEventListener("click", () => startFuseQuick());
+    wrap.querySelector("#tv2-fuse-close").addEventListener("click", () => closeFuseMinigame());
+    wrap.addEventListener("click", (e) => { if (e.target === e.currentTarget && fuseSession && !fuseSession.done) closeFuseMinigame(); });
+    return wrap;
+  }
+  function renderFuseSwitches() {
+    const box = document.getElementById("tv2-fuse-switches");
+    if (!box || !fuseSession) return;
+    box.replaceChildren(...fuseSession.on.map((on, i) => {
+      const el = document.createElement("div");
+      el.className = `tv2-fuse-switch${on ? " is-on" : ""}${i === fuseSession.idx && !fuseSession.done ? " is-current" : ""}`;
+      el.dataset.i = String(i);
+      el.innerHTML = `<span class="tv2-fuse-lever"><i></i></span><small>${on ? "켜짐" : "꺼짐"}</small>`;
+      return el;
+    }));
+  }
+  function syncFuseTrack() {
+    if (!fuseSession) return;
+    const zone = document.getElementById("tv2-fuse-zone");
+    const needle = document.getElementById("tv2-fuse-needle");
+    if (zone) { zone.style.left = `${fuseSession.zone}%`; zone.style.width = `${FUSE_ZONE_W}%`; }
+    if (needle) needle.style.left = `${fuseSession.pos}%`;
+  }
+  function startFuseMinigame() {
+    if (!state.blackout || fuseSession || (cookSession && !cookSession.done)) return false;
+    closeSheet();
+    const wrap = ensureFuseDialog();
+    fuseSession = { idx: 0, on: Array(FUSE_SWITCHES).fill(false), pos: 4, dir: 1, zone: fuseZoneStart(), hold: 0, quick: null, done: false };
+    const res = document.getElementById("tv2-fuse-result");
+    if (res) { res.hidden = true; res.textContent = ""; }
+    const wait = document.getElementById("tv2-fuse-wait");
+    if (wait) { wait.hidden = true; wait.firstElementChild.style.width = "0%"; }
+    for (const id of ["tv2-fuse-press", "tv2-fuse-quick"]) { const b = document.getElementById(id); if (b) b.disabled = false; }
+    renderFuseSwitches();
+    syncFuseTrack();
+    wrap.hidden = false;
+    playChime("tap");
+    return true;
+  }
+  function closeFuseMinigame() {
+    fuseSession = null;
+    const wrap = document.getElementById("tv2-fuse");
+    if (wrap) wrap.hidden = true;
+  }
+  function stepFuseMinigame(dt) {
+    const fs = fuseSession;
+    if (!fs || fs.done) return;
+    if (!state.blackout) { closeFuseMinigame(); return; } // 다람쥐가 먼저 올렸거나 하루가 끝남
+    if (fs.quick != null) {
+      fs.quick += dt;
+      const bar = document.getElementById("tv2-fuse-wait")?.firstElementChild;
+      if (bar) bar.style.width = `${Math.min(100, fs.quick / FUSE_QUICK_SEC * 100)}%`;
+      if (fs.quick >= FUSE_QUICK_SEC) finishFuse("quick");
+      return;
+    }
+    if (fs.hold > 0) { fs.hold = Math.max(0, fs.hold - dt); return; }
+    fs.pos += fs.dir * FUSE_SPEEDS[fs.idx] * dt;
+    if (fs.pos >= 98) { fs.pos = 98; fs.dir = -1; }
+    if (fs.pos <= 2) { fs.pos = 2; fs.dir = 1; }
+    syncFuseTrack();
+  }
+  function fuseResult(kind, icon, text) {
+    const res = document.getElementById("tv2-fuse-result");
+    if (!res) return;
+    res.hidden = false;
+    res.className = `tv2-cook-result is-${kind}`;
+    setIconLabel(res, icon, text);
+  }
+  function pressFuse() {
+    const fs = fuseSession;
+    if (!fs || fs.done || fs.quick != null || fs.hold > 0) return;
+    const hit = fs.pos >= fs.zone && fs.pos <= fs.zone + FUSE_ZONE_W;
+    if (!hit) {
+      playChime("miss");
+      fuseResult("miss", "warn", "조금 빗나갔어요 · 이 스위치만 다시");
+      const cur = document.querySelector(`#tv2-fuse-switches .tv2-fuse-switch[data-i="${fs.idx}"]`);
+      if (cur) { cur.classList.remove("is-wrong"); void cur.offsetWidth; cur.classList.add("is-wrong"); }
+      fs.hold = 0.35;
+      return;
+    }
+    fs.on[fs.idx] = true;
+    playChime("clean");
+    if (fs.on.every(Boolean)) { finishFuse("minigame"); return; }
+    fs.idx += 1;
+    fs.zone = fuseZoneStart();
+    fs.pos = fs.dir > 0 ? 2 : 98;
+    fs.hold = 0.45;
+    fuseResult("good", "check", `스위치 ${fs.idx}개 올렸어요`);
+    renderFuseSwitches();
+    syncFuseTrack();
+  }
+  function startFuseQuick() {
+    const fs = fuseSession;
+    if (!fs || fs.done || fs.quick != null) return;
+    fs.quick = 0;
+    for (const id of ["tv2-fuse-press", "tv2-fuse-quick"]) { const b = document.getElementById(id); if (b) b.disabled = true; }
+    const wait = document.getElementById("tv2-fuse-wait");
+    if (wait) wait.hidden = false;
+    fuseResult("good", "bolt", `천천히 올리는 중… ${FUSE_QUICK_SEC}초`);
+  }
+  function finishFuse(how) {
+    const fs = fuseSession;
+    if (!fs || fs.done) return;
+    fs.done = true;
+    const res = restoreBlackout(state, { how });
+    if (how === "minigame") fs.on.fill(true);
+    renderFuseSwitches();
+    for (const id of ["tv2-fuse-press", "tv2-fuse-quick"]) { const b = document.getElementById(id); if (b) b.disabled = true; }
+    if (res.ok) {
+      renderer.queueBossPose("serve_clean");
+      fuseResult(res.hearts ? "perfect" : "good", "bolt", res.hearts ? `전기가 다시 들어왔어요 · 인기도 +${res.hearts}` : "전기가 다시 들어왔어요");
+      flushEvents(); persistLocalSave(state); renderHud();
+    }
+    const card = document.querySelector("#tv2-fuse .tv2-cook-card");
+    if (card && how === "minigame") { card.classList.remove("is-pop"); void card.offsetWidth; card.classList.add("is-pop"); }
+    setTimeout(() => { if (fuseSession === fs) closeFuseMinigame(); }, 1200);
+  }
+
   function finishCookingMinigame(quality, customNote = null, noteIcon = null) {
     if (!cookSession || cookSession.done) return;
     const sess = cookSession;
@@ -8977,11 +9141,7 @@ function initTycoonV2() {
       return false;
     }
     if (target.kind === "fusebox") {
-      if (target.dist <= 44) {
-        const res = restoreBlackout(state);
-        if (res.ok) { renderer.queueBossPose("serve_clean"); flushEvents(); persistLocalSave(state); renderHud(); }
-        return res.ok;
-      }
+      if (target.dist <= 44) return startFuseMinigame();
       return assignBossTask(state, { kind: "fusebox" }).ok;
     }
     if (target.kind === "checkout") {
@@ -9072,6 +9232,7 @@ function initTycoonV2() {
     if (e.key === "Escape") {
       if (ledgerOpen) { e.preventDefault(); if (!e.repeat) dismissLedger(); return; }
       if (cookSession && !cookSession.done) { e.preventDefault(); closeCookingMinigame(); return; }
+      if (fuseSession && !fuseSession.done) { e.preventDefault(); closeFuseMinigame(); return; }
       if (noticeOpen && !state.closure) { e.preventDefault(); hideNotice(); return; }
       if (activeNpc) { e.preventDefault(); closeDialogue(); return; }
       if (activeTab) { e.preventDefault(); closeSheet(); return; }
@@ -9080,6 +9241,10 @@ function initTycoonV2() {
         e.preventDefault();
         openSheet("settings");
       }
+      return;
+    }
+    if (fuseSession) {
+      if (!fuseSession.done && (e.code === "Space" || e.key === "Enter") && !e.repeat) { e.preventDefault(); pressFuse(); }
       return;
     }
     if (cookSession && !cookSession.done) {
@@ -10581,6 +10746,7 @@ function initTycoonV2() {
     lastT = now;
     const paused = isAutoPaused();
     if (cookSession) stepCookingMinigame(dt);
+    if (fuseSession) stepFuseMinigame(dt);
     if (!paused) {
       // 데스크톱 WASD/방향키 연속 이동 (오픈 준비 & 영업 중 모두 즉각 반응)
       if (!cookSession && !activeNpc && !isTextInputFocused() && pressedKeys.size > 0) {
@@ -10603,11 +10769,12 @@ function initTycoonV2() {
       flushEvents();
       if (endOfDay) {
         if (cookSession) closeCookingMinigame();
+        if (fuseSession) closeFuseMinigame();
         showLedgerModal();
       }
     }
     newYearTick(now);
-    const nearestInteractable = (!paused && !cookSession && !activeNpc)
+    const nearestInteractable = (!paused && !cookSession && !fuseSession && !activeNpc)
       ? findNearestInteractable(state)
       : null;
     renderer.render(state, {
@@ -10653,6 +10820,7 @@ function initTycoonV2() {
     hitTest: (clientX, clientY) => renderer.hitTest(clientX, clientY),
     project: (wx, wy, h = 0) => renderer.worldToScreen(wx, wy, h),
     openCook: startCookingMinigame,
+    openFusebox: startFuseMinigame,
     openNpc: (c) => showNpcDialogue(c),
     enterBuild: (id) => enterBuildMode(id),
     resetAll: () => { localStorage.removeItem(CLEAN_FLAG); localStorage.removeItem(SAVE_KEY); },
