@@ -31,10 +31,10 @@ Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 �
 
 ### 에셋 라이선스
 
-- Office Interior Pack by Maru, Bedroom Stuff by Kakapo Pixels, Pixel Top-down Cozy House Tileset by reodesuxz, Character Creator by 5yvalia — 예전 2D 픽셀 화면에 썼고 지금 화면에는 쓰지 않지만, 이전 버전 기록에 남아 있어 출처를 유지합니다.
 - 100 Free Pixel Art Foods! by alexkovacsart는 미니게임(붕어빵 포차·매점 러시) 아이콘에 사용합니다. [원본 에셋](https://alexkovacsart.itch.io/free-pixel-art-foods) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 폰트: 본문 Noto Sans KR — Google Fonts, SIL OFL 1.1 · 포인트 마비옛체(`MabinogiClassic`) — NEXON Korea, `public/fonts/MabinogiClassicR.woff2` 자체 호스팅 + CDN 폴백 (`STYLE_GUIDE.md` 고정 타이포그래피 시스템)
 - 3D 렌더링: [three.js](https://threejs.org/) (MIT). 라이선스 사본은 `public/vendor/three/LICENSE`.
+- 미니게임 창·결과 화면 일부 UI: [Lucian UX/UI Prompt](https://lucianlabs.dev/uxui-prompt) by Seokwoooo (MIT). 가져온 요소마다 파일 첫 줄에 출처·라이선스 주석이 있습니다.
 
 ---
 
