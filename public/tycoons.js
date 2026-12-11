@@ -256,9 +256,7 @@ export function initBungeoppang() {
     paused = false;
     startBtn.textContent = "다시 장사 시작";
     if (finished) {
-      const reward = window.cafeRewardGameEnd?.("bungeoppang", score, { label: "붕어빵 포차 알바" });
-      const gText = reward ? ` · +${reward.awarded} G` : "";
-      statusEl.textContent = `영업 끝! 손님 ${servedCount}명, ${score.toLocaleString()}점이에요.${gText}`;
+      statusEl.textContent = `영업 끝! 손님 ${servedCount}명, ${score.toLocaleString()}점이에요.`;
       const record = submitArcadeScore("bungeoppang", score, { metric: `${servedCount}봉투 완판` });
       showCafeGameResult(dialog, { title: "포차 영업 종료", metric: `${score.toLocaleString()}점 · ${servedCount}명 서빙`, record: score > 0 ? record : null, action: startBtn });
     }
@@ -297,7 +295,6 @@ export function initBungeoppang() {
       paused = false;
       running = true;
       startBtn.textContent = "영업 중 (재시작)";
-      window.cafeWorld?.setActivity("game:bungeoppang");
       statusEl.textContent = "다시 영업 중이에요. 황금빛일 때 꺼내서 내 주세요.";
       renderUi();
       startLoop();
@@ -310,7 +307,6 @@ export function initBungeoppang() {
     paused = false;
     startBtn.textContent = "영업 중 (재시작)";
     selectTool("batter");
-    window.cafeWorld?.setActivity("game:bungeoppang");
     nextCustomer();
     statusEl.textContent = "1. 반죽 붓기 → 2. 앙금 넣기 → 3. 뒤집기 → 4. 황금빛일 때 꺼내 서빙";
     startLoop();
@@ -319,7 +315,6 @@ export function initBungeoppang() {
   dialog.addEventListener("close", () => {
     if (running && remaining > 0) stopGame(false, true);
     else stopGame(false, false);
-    window.cafeWorld?.setActivity("");
   });
 
   resetMolds();
@@ -462,9 +457,7 @@ export function initSnackTycoon() {
     paused = false;
     startBtn.textContent = "알바 다시 시작";
     if (finished) {
-      const reward = window.cafeRewardGameEnd?.("tycoon", score, { label: "알바냥 매점 러시" });
-      const gText = reward ? ` · +${reward.awarded} G` : "";
-      statusEl.textContent = `교대 시간! 배달 ${delivered}건, ${score.toLocaleString()}점이에요.${gText}`;
+      statusEl.textContent = `교대 시간! 배달 ${delivered}건, ${score.toLocaleString()}점이에요.`;
       const record = submitArcadeScore("tycoon", score, { metric: `${delivered}건 조리` });
       showCafeGameResult(dialog, { title: "매점 교대 시간", metric: `${score.toLocaleString()}점 · ${delivered}건 배달`, record: score > 0 ? record : null, action: startBtn });
     }
@@ -490,7 +483,6 @@ export function initSnackTycoon() {
       paused = false;
       running = true;
       startBtn.textContent = "근무 중 (재시작)";
-      window.cafeWorld?.setActivity("game:tycoon");
       statusEl.textContent = "다시 배달 중이에요. 주문서 보고 재료를 맞춰 주세요.";
       render();
       startTycoonLoop();
@@ -503,7 +495,6 @@ export function initSnackTycoon() {
     paused = false;
     for (let i = 0; i < 3; i++) spawnTicket();
     startBtn.textContent = "근무 중 (재시작)";
-    window.cafeWorld?.setActivity("game:tycoon");
     statusEl.textContent = "주문서를 보고 재료를 담은 다음 [배달 출발!]을 눌러요.";
     render();
     startTycoonLoop();
@@ -512,7 +503,6 @@ export function initSnackTycoon() {
   dialog.addEventListener("close", () => {
     if (running && remaining > 0) stopTycoon(false, true);
     else stopTycoon(false, false);
-    window.cafeWorld?.setActivity("");
   });
 
   render();

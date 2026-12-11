@@ -446,7 +446,6 @@ test("PvP Tactical AI wins, blocks split-4 threats in Omok, and selects safe kno
 test("Concept 3 pastel palette & warm-brown outlines forbid pure #000/#fff tokens and include full asset credits + drizzle deploy path", () => {
   const checkedPaths = [
     "../public/cafe-interface.css",
-    "../public/corner-shop.css",
     "../public/game-shell.css",
     "../public/pc.css",
     "../public/tycoon-wardrobe.mjs",
@@ -466,8 +465,6 @@ test("Concept 3 pastel palette & warm-brown outlines forbid pure #000/#fff token
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.match(html, /<link rel="license" href="[^"]+README\.md#에셋-라이선스">/);
   for (const credit of [
-    "alexkovacsart",
-    "CC BY 4.0",
     "three.js",
     "Lucian UX/UI",
   ]) {

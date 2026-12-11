@@ -2097,8 +2097,8 @@ function createPlushBushGeometry(seg = 10, rings = 8) {
 }
 
 /** 봉제인형 발: 바닥은 평평, 앞코는 둥글게 앞으로 (UV 가운데 = 앞코) */
-function createPlushFootGeometry(seg = 10) {
-  const geo = new THREE.SphereGeometry(0.5, seg, 8);
+function createPlushFootGeometry(seg = 10, rings = 8) {
+  const geo = new THREE.SphereGeometry(0.5, seg, rings);
   geo.rotateY(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -2110,8 +2110,8 @@ function createPlushFootGeometry(seg = 10) {
 }
 
 /** 봉제인형 손: 살짝 납작한 벙어리장갑 (UV 가운데 = 손등 앞) */
-function createPlushHandGeometry(seg = 8) {
-  const geo = new THREE.SphereGeometry(0.5, seg, 7);
+function createPlushHandGeometry(seg = 8, rings = 7) {
+  const geo = new THREE.SphereGeometry(0.5, seg, rings);
   geo.rotateY(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -2236,6 +2236,9 @@ function shared() {
     footLo: createPlushFootGeometry(10),
     hand: createPlushHandGeometry(12),
     handLo: createPlushHandGeometry(8),
+    // 멀리 보일 때(CHAR_FAR, 폰 기본 줌): 화면에서 3~4px 인 손발은 분할을 더 줄인다
+    footFar: createPlushFootGeometry(8, 5),
+    handFar: createPlushHandGeometry(6, 5),
     tailCurve: createPlushTailCurveGeometry(12),
     tailCurveLo: createPlushTailCurveGeometry(8),
     star: createPlushStarGeometry(20),
@@ -2280,32 +2283,36 @@ function shared() {
     wood: createWoodGrainTexture(),
     weave: createClothWeaveTexture(),
     pawPad: createPawPadTexture(),
-    body0: createBodyPatternTexture(0),
-    body1: createBodyPatternTexture(1),
-    body2: createBodyPatternTexture(2),
-    body3: createBodyPatternTexture(3),
-    body4: createBodyPatternTexture(4),
-    body5: createBodyPatternTexture(5),
-    // 옷 껍질용: 배털 밝은 타원 없이 무늬만 (옷 배에 흰 그라데이션이 번져 보였다 — 12-08 사용자)
-    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell${i}`, createBodyPatternTexture(i, { belly: false })])),
-    faceCute: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "cute" }),
-    faceBoss: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.58, style: "boss" }),
-    faceMuzzle: createCuteFaceTexture({ lineColor: "#46372c", noseColor: "#5c4335", blushRgba: "238, 152, 156", style: "muzzle" }),
-    facePenguin: createCuteFaceTexture({ lineColor: "#373a42", blushRgba: "242, 166, 179", style: "penguin" }),
-    faceGlasses: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "glasses" }),
-    faceShades: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "shades" }),
-    faceDark: createCuteFaceTexture({ lineColor: "#e6d8cc", noseColor: "#f2a6b3", blushRgba: "217, 120, 133", style: "cute" }),
-    faceBlink: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "blink" }),
-    faceHappy: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "happy" }),
-    faceCool: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", expression: "cool" }),
-    faceSleepy: createCuteFaceTexture({ lineColor: "#4a4339", noseColor: "#e69da8", blushRgba: "242, 166, 179", expression: "sleepy" }),
-    faceWink: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "wink" }),
-    faceStarry: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64, style: "boss", expression: "starry" }),
-    faceOcto: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 140, 168", blushAlpha: 0.6, style: "octo", topTint: "236, 138, 164" }),
-    faceSurprised: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "surprised" }),
     paverWalk: createGroundTileTexture(drawPaverTile, PAVER_LOOK.walk),
     paverAlley: createGroundTileTexture(drawPaverTile, PAVER_LOOK.alley),
     paverTactile: createGroundTileTexture(drawTactileTile, PAVER_LOOK.tactile),
+  };
+  // 얼굴·몸 무늬 텍스처는 처음 쓸 때 만든다 (12-11 성능 점검 4-7): 예전엔 부팅 때 얼굴 56장 + 몸 무늬 12장을 한 번에 그려
+  // CPU 4배 감속 기기에서 0.5초 넘게 멈췄다. 한 화면에 실제로 쓰는 건 16~20장. 256² 캔버스 한 장은 첫 사용 때 그려도 표가 안 난다.
+  const lazyTex = {
+    body0: () => createBodyPatternTexture(0),
+    body1: () => createBodyPatternTexture(1),
+    body2: () => createBodyPatternTexture(2),
+    body3: () => createBodyPatternTexture(3),
+    body4: () => createBodyPatternTexture(4),
+    body5: () => createBodyPatternTexture(5),
+    // 옷 껍질용: 배털 밝은 타원 없이 무늬만 (옷 배에 흰 그라데이션이 번져 보였다 — 12-08 사용자)
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell${i}`, () => createBodyPatternTexture(i, { belly: false })])),
+    faceCute: () => createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "cute" }),
+    faceBoss: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.58, style: "boss" }),
+    faceMuzzle: () => createCuteFaceTexture({ lineColor: "#46372c", noseColor: "#5c4335", blushRgba: "238, 152, 156", style: "muzzle" }),
+    facePenguin: () => createCuteFaceTexture({ lineColor: "#373a42", blushRgba: "242, 166, 179", style: "penguin" }),
+    faceGlasses: () => createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "glasses" }),
+    faceShades: () => createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "shades" }),
+    faceDark: () => createCuteFaceTexture({ lineColor: "#e6d8cc", noseColor: "#f2a6b3", blushRgba: "217, 120, 133", style: "cute" }),
+    faceBlink: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "blink" }),
+    faceHappy: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "happy" }),
+    faceCool: () => createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", expression: "cool" }),
+    faceSleepy: () => createCuteFaceTexture({ lineColor: "#4a4339", noseColor: "#e69da8", blushRgba: "242, 166, 179", expression: "sleepy" }),
+    faceWink: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "wink" }),
+    faceStarry: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64, style: "boss", expression: "starry" }),
+    faceOcto: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 140, 168", blushAlpha: 0.6, style: "octo", topTint: "236, 138, 164" }),
+    faceSurprised: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "surprised" }),
   };
 
   const nds = (extra = {}) => createNdsMatteMaterial({ baseColor: "#FFFFFF", instanced: true, ...extra });
@@ -2319,32 +2326,9 @@ function shared() {
     // 가구 전용 (Batch.furn 일 때 std·plush 대신): 같은 명암에 인스턴스마다 결 종류(instDetail)만 더한다
     furn: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045, detailMap: { wood: tex.wood, weave: tex.weave } }),
     furnPlush: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, detailMap: { wood: tex.wood, weave: tex.weave } }),
-    // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다) · 손발 박음선 · 발바닥 젤리 패드
-    body_p0: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body0 }),
-    body_p1: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body1 }),
-    body_p2: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body2 }),
-    body_p3: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body3 }),
-    body_p4: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body4 }),
-    body_p5: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body5 }),
-    // 옷 껍질: 털 무늬(body_p*) 그대로 + 옷감 아틀라스를 곱한다 (인스턴스마다 instFabric)
-    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell_p${i}`, nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex[`shell${i}`], fabricMap: tex.fabric })])),
+    // 손발 박음선 · 발바닥 젤리 패드
     paw: nds({ shadowStrength: 0.44, aoMinY: -0.6, aoMaxY: 0.6, rimStrength: 0.08, faceMap: tex.paw }),
     paw_pad: nds({ shadowStrength: 0.36, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.06, faceMap: tex.pawPad }),
-    face_cute: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCute, rimStrength: 0.075 }),
-    face_boss: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBoss, rimStrength: 0.085 }),
-    face_muzzle: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceMuzzle, rimStrength: 0.075 }),
-    face_penguin: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.facePenguin, rimStrength: 0.075 }),
-    face_glasses: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceGlasses, rimStrength: 0.075 }),
-    face_shades: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceShades, rimStrength: 0.075 }),
-    face_dark: nds({ shadowStrength: 0.42, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceDark, rimStrength: 0.085 }),
-    face_blink: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBlink, rimStrength: 0.075 }),
-    face_happy: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceHappy, rimStrength: 0.08 }),
-    face_cool: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCool, rimStrength: 0.075 }),
-    face_sleepy: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSleepy, rimStrength: 0.075 }),
-    face_wink: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceWink, rimStrength: 0.085 }),
-    face_starry: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceStarry, rimStrength: 0.085 }),
-    face_octo: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceOcto, rimStrength: 0.08 }),
-    face_surprised: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSurprised, rimStrength: 0.075 }),
     glow: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
     glass: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }),
     ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }),
@@ -2356,6 +2340,34 @@ function shared() {
     flag: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.taegeuk, side: THREE.DoubleSide, toneMapped: false }),
     // 입구 게양대 태극기: 밤 거리(uNightExterior)엔 살짝 어둡게 (syncNdsLighting)
     flagStreet: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.taegeuk, side: THREE.DoubleSide, toneMapped: false }),
+  };
+  // 무늬·표정 재질도 처음 쓸 때 만든다 (그 재질이 읽는 텍스처도 그때 함께). 만든 재질은 ndsMats 에 넣고 지금 조명 값을 맞춘다
+  const ndsMats = [];
+  const lazyMat = {
+    // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다)
+    body_p0: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body0 }),
+    body_p1: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body1 }),
+    body_p2: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body2 }),
+    body_p3: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body3 }),
+    body_p4: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body4 }),
+    body_p5: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body5 }),
+    // 옷 껍질: 털 무늬(body_p*) 그대로 + 옷감 아틀라스를 곱한다 (인스턴스마다 instFabric)
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell_p${i}`, () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex[`shell${i}`], fabricMap: tex.fabric })])),
+    face_cute: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCute, rimStrength: 0.075 }),
+    face_boss: () => nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBoss, rimStrength: 0.085 }),
+    face_muzzle: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceMuzzle, rimStrength: 0.075 }),
+    face_penguin: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.facePenguin, rimStrength: 0.075 }),
+    face_glasses: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceGlasses, rimStrength: 0.075 }),
+    face_shades: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceShades, rimStrength: 0.075 }),
+    face_dark: () => nds({ shadowStrength: 0.42, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceDark, rimStrength: 0.085 }),
+    face_blink: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBlink, rimStrength: 0.075 }),
+    face_happy: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceHappy, rimStrength: 0.08 }),
+    face_cool: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCool, rimStrength: 0.075 }),
+    face_sleepy: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSleepy, rimStrength: 0.075 }),
+    face_wink: () => nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceWink, rimStrength: 0.085 }),
+    face_starry: () => nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceStarry, rimStrength: 0.085 }),
+    face_octo: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceOcto, rimStrength: 0.08 }),
+    face_surprised: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSurprised, rimStrength: 0.075 }),
   };
   // 표정 + 종족 얼굴 무늬(펭귄 흰 얼굴 · 곰·강아지 등 주둥이)를 함께 그린 표정 재질.
   // 예전엔 표정을 고르면 종족 무늬 없는 공용 표정 텍스처가 덮어 펭귄 흰 얼굴이 사라졌다 (사용자 피드백 2026-12-05)
@@ -2380,26 +2392,62 @@ function shared() {
   };
   // 추가 9종의 기본(무늬 없는 종) 얼굴 재질 — 예전 7종은 위에서 하나씩 만든다
   for (const expr of ["heart", "laugh", "tongue", "goofy", "pout", "teary", "sob", "snooze", "angry"]) {
-    tex[`face_${expr}`] = createCuteFaceTexture({ ...EXPR_FACE_OPTS[expr], expression: expr });
-    mat[`face_${expr}`] = nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[`face_${expr}`], rimStrength: 0.075 });
+    lazyTex[`face_${expr}`] = () => createCuteFaceTexture({ ...EXPR_FACE_OPTS[expr], expression: expr });
+    lazyMat[`face_${expr}`] = () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[`face_${expr}`], rimStrength: 0.075 });
   }
   for (const [expr, opts] of Object.entries(EXPR_FACE_OPTS)) {
     for (const variant of ["penguin", "muzzle"]) {
       const key = `face_${expr}_${variant}`;
-      tex[key] = createCuteFaceTexture({ ...opts, ...(variant === "muzzle" ? { lineColor: "#46372c", noseColor: "#5c4335" } : {}), style: variant, expression: expr });
-      mat[key] = nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[key], rimStrength: 0.075 });
+      lazyTex[key] = () => createCuteFaceTexture({ ...opts, ...(variant === "muzzle" ? { lineColor: "#46372c", noseColor: "#5c4335" } : {}), style: variant, expression: expr });
+      lazyMat[key] = () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[key], rimStrength: 0.075 });
     }
   }
-  const ndsMats = Object.values(mat).filter((m) => m.uniforms?.uSceneTint);
+  for (const key of Object.keys(lazyTex)) lazyShared(tex, key, lazyTex[key]);
+  for (const m of Object.values(mat)) if (m.uniforms?.uSceneTint) ndsMats.push(m);
+  for (const key of Object.keys(lazyMat)) {
+    lazyShared(mat, key, () => {
+      const m = lazyMat[key]();
+      // 지금 장면 조명(syncNdsLighting 이 재질마다 넣는 값)을 이미 있는 재질에서 그대로 옮긴다
+      const from = mat.plush.uniforms, to = m.uniforms;
+      to.uLightDir.value.copy(from.uLightDir.value);
+      to.uSceneTint.value.copy(from.uSceneTint.value);
+      to.uShadowTint.value.copy(from.uShadowTint.value);
+      to.uNightExterior.value = from.uNightExterior.value;
+      ndsMats.push(m);
+      return m;
+    });
+  }
   SHARED = { geo, mat, tex, ndsMats };
   return SHARED;
+}
+
+/**
+ * 처음 읽을 때 만들어 그 자리에 값으로 굳히는 속성. 아직 안 읽은 속성은 만들지 않는다 —
+ * 그래서 전부 훑을 때는 Object.values() 대신 madeValues() 를 쓴다 (Object.values 는 읽는 순간 전부 만들어 버린다)
+ */
+function lazyShared(obj, key, make) {
+  Object.defineProperty(obj, key, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const value = make();
+      Object.defineProperty(obj, key, { value, writable: true, configurable: true, enumerable: true });
+      return value;
+    },
+  });
+}
+/** 이미 만들어진 값만 (아직 안 만든 lazyShared 속성은 건너뛴다) */
+function madeValues(obj) {
+  const out = [];
+  for (const d of Object.values(Object.getOwnPropertyDescriptors(obj))) if ("value" in d && d.value) out.push(d.value);
+  return out;
 }
 
 function disposeShared() {
   if (!SHARED) return;
   for (const g of Object.values(SHARED.geo)) g.dispose();
-  for (const m of Object.values(SHARED.mat)) m.dispose();
-  for (const t of Object.values(SHARED.tex)) t?.dispose();
+  for (const m of madeValues(SHARED.mat)) m.dispose();
+  for (const t of madeValues(SHARED.tex)) t.dispose?.();
   SHARED = null;
 }
 
@@ -2633,13 +2681,25 @@ const CHAR_LO = { head: "headLo", foot: "footLo", hand: "handLo", tailCurve: "ta
 // 의상 후드처럼 머리를 감싸는 큰 반구(가장 긴 축 1 이상)는 10분할이면 뒷모습 외곽이 10각으로 각져 보인다 (12-10 사용자
 // 「후드 뒷모습 매끄럽게」). 큰 반구만 분할을 올린다 — 작은 반구(단추·모자 꼭지·소품)는 그대로라 그리기 호출은 최대 +1.
 export const CHAR_DOME_BIG = 1;
-export function charLodGeo(geoName, sx, sy, sz, hi = true) {
+// 멀리 보일 때(far): 게임 화면에서 1유닛이 이 픽셀 미만일 때 — 폰 세로 기본 줌(약 15px/유닛, 캐릭터 키 약 35px).
+// 이때는 공·캡슐·고리·별·하트·손발을 한 단계 더 가벼운 판으로 그린다 (12-11 성능 점검 4-2: 후반 영업 중 프레임당 삼각형
+// 73.8만 중 캐릭터가 29.6만, 그중 고리 192·공 140·캡슐 144 삼각형짜리가 20만). 지름 0.5유닛 공이 화면에서 8px 이라
+// 8각과 10각의 외곽 차이가 0.3px 아래다. 조금만 확대해도(20px/유닛 이상) 원래 판으로 돌아가고, PC 기본 줌(약 31)·미리보기는 해당 없음.
+export const CHAR_FAR_PX_PER_UNIT = 20;
+// far 에서도 큰 부품(가장 긴 축이 이 값 이상: 망토·양털 뭉치 같은 큰 공, 큰 별)은 원본 그대로.
+// 고리(옷깃·목도리·헤드셋 띠)만은 크기와 상관없이 가벼운 판: 관 굵기가 화면에서 1px 이라 16각 → 12각 차이가 0.15px
+export const CHAR_FAR_KEEP = 0.5;
+const CHAR_FAR = { ball: "ballLite", pill: "pillTiny", ring: "ringLite", star: "starLite", heart: "heartLite" };
+const CHAR_FAR_LO = { foot: "footFar", hand: "handFar" };
+export function charLodGeo(geoName, sx, sy, sz, hi = true, far = false) {
   if (geoName === "dome") return Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) >= CHAR_DOME_BIG ? (hi ? "domeHi" : "domeMid") : geoName;
-  if (!hi && CHAR_LO[geoName]) return CHAR_LO[geoName];
+  if (!hi && CHAR_LO[geoName]) return (far && CHAR_FAR_LO[geoName]) || CHAR_LO[geoName];
   const lod = CHAR_LOD[geoName];
-  if (!lod) return geoName;
+  if (!lod && !(far && CHAR_FAR[geoName])) return geoName;
   const m = Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz));
-  return m < CHAR_LOD_TINY ? lod : hi && m >= CHAR_HI_MIN && CHAR_HI[geoName] ? CHAR_HI[geoName] : geoName;
+  if (lod && m < CHAR_LOD_TINY) return lod;
+  if (far && !hi) return (m < CHAR_FAR_KEEP || geoName === "ring") && CHAR_FAR[geoName] ? CHAR_FAR[geoName] : geoName;
+  return hi && m >= CHAR_HI_MIN && CHAR_HI[geoName] ? CHAR_HI[geoName] : geoName;
 }
 
 // 매장 소품 경량판 (PROP_LOD): 정적 디오라마에서 화면에 몇 픽셀인 작은 부품은 면이 적은 도형으로 그린다.
@@ -2687,6 +2747,7 @@ class Batch {
     this.furnitureGhost = false;
     this.charLod = false; // addCharacter 가 그리는 동안만 true (CHAR_LOD)
     this.charHi = true; // 매끈판 사용 (미리보기는 늘 true, 게임 화면은 줌에 따라)
+    this.charFar = false; // 멀리 보일 때 경량판 (게임 화면의 폰 기본 줌에서만 true — CHAR_FAR_PX_PER_UNIT)
     this.fabric = -1; // 옷 껍질(shell_p*)에 넣을 옷감 칸 (addCharacter 가 정함)
     this.furn = false; // 가구를 그리는 동안 true: std·plush 조각을 결 있는 가구 재질(furn·furnPlush)로 보낸다
     this.mute = false; // true 면 add() 를 버린다 (드레스룸 「아이템만」 썸네일: 몸은 빼고 아이템만)
@@ -2769,7 +2830,7 @@ class Batch {
   /** 상자/원통 등 한 조각 추가. pick 이 있으면 Raycaster 피킹 대상 */
   add(geoName, matName, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null) {
     if (this.mute) return;
-    if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz, this.charHi);
+    if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz, this.charHi, this.charFar);
     else if (!this.dynamic) {
       geoName = propLodGeo(geoName, sx, sy, sz);
       if (geoName === "rod") { geoName = "cyl"; sx *= PILL_TO_CYL_R; sy *= PILL_TO_CYL_H; sz *= PILL_TO_CYL_R; }
@@ -5202,7 +5263,7 @@ function newCharRecord() {
   return {
     b: null, gen: -1, n: 0, cap: CHAR_REC_START, phase: (charRecSeq++ % 8) / 8, at: 0, parts: [], picks: [],
     m: new Float32Array(CHAR_REC_START * 16), c: new Float32Array(CHAR_REC_START * 3), f: new Float32Array(CHAR_REC_START),
-    look: null, x: 0, z: 0, yaw: 0, scale: 0, y: 0, hi: false, blink: false, pick: null,
+    look: null, x: 0, z: 0, yaw: 0, scale: 0, y: 0, hi: false, far: false, blink: false, pick: null,
   };
 }
 function growCharRecord(rec) {
@@ -5218,13 +5279,13 @@ function addSeatedCharacter(b, cache, owner, look, x, z, yaw, t, scale, blinkSee
   const blink = charBlinking(t, blinkSeed, look);
   const age = t - rec.at; // 시계가 거꾸로 가도(음수) 새로 계산한다
   if (rec.b === b && rec.gen === b.gen && age >= 0 && age < b.seatedEvery && rec.look === look && rec.x === x && rec.z === z && rec.yaw === yaw
-    && rec.scale === scale && rec.y === y && rec.hi === b.charHi && rec.blink === blink && rec.pick === pick) {
+    && rec.scale === scale && rec.y === y && rec.hi === b.charHi && rec.far === b.charFar && rec.blink === blink && rec.pick === pick) {
     b.replay(rec);
     return;
   }
   // 처음 기억할 때만 시각을 캐릭터마다 엇갈리게 당겨 둔다 — 같은 프레임에 한꺼번에 새로 계산하지 않게
   rec.at = rec.b === null ? t - rec.phase * b.seatedEvery : t;
-  rec.b = b; rec.gen = b.gen; rec.look = look; rec.x = x; rec.z = z; rec.yaw = yaw; rec.scale = scale; rec.y = y; rec.hi = b.charHi; rec.blink = blink; rec.pick = pick;
+  rec.b = b; rec.gen = b.gen; rec.look = look; rec.x = x; rec.z = z; rec.yaw = yaw; rec.scale = scale; rec.y = y; rec.hi = b.charHi; rec.far = b.charFar; rec.blink = blink; rec.pick = pick;
   rec.n = 0;
   _seatOpts.pick = pick; _seatOpts.scale = scale; _seatOpts.blinkSeed = blinkSeed; _seatOpts.y = y;
   b.rec = rec;
@@ -8076,6 +8137,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const b = dynBatch;
     const pxPerUnit = 1 / worldPerPixel();
     b.charHi = pxPerUnit >= CHAR_HI_PX_PER_UNIT;
+    b.charFar = pxPerUnit < CHAR_FAR_PX_PER_UNIT;
     b.seatedEvery = seatedRefreshSec(pxPerUnit);
     b.begin();
     if (floor === 1) {
