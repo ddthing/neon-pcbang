@@ -340,6 +340,8 @@ export function equipPerk(state, id) {
 export function unequipPerk(state, id) {
   const i = state.perksEquipped.indexOf(id);
   if (i < 0) return { ok: false };
+  // 오늘 문 열 때 운영비를 깎아 준 특성(임대·전기)은 영업 중에 뺄 수 없다 — 할인만 받고 매출 특성으로 갈아 끼우는 것 방지
+  if (state.dayPhase === "open" && state.ledger?.openPaid && state.ledger.open?.costPerks?.includes(id)) return { ok: false, reason: "applied" };
   state.perksEquipped.splice(i, 1);
   return { ok: true };
 }

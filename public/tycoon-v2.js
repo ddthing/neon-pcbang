@@ -3823,13 +3823,29 @@ function initTycoonV2() {
       placeBtn.disabled = full || (item.cost > 0 && !coupons && state.gold < item.cost) || upstairs();
     }
 
+    // 열려 있는 동안 키 입력은 이 창만 받는다 (12-11 검수 5-8): 예전엔 Escape 가 뒤 시트까지 닫고 숫자 키가 뒤 시트 탭을 바꿨다
+    const opener = document.activeElement;
     const closeModal = () => {
-      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       prev.dispose();
       back.remove();
+      if (opener?.isConnected) opener.focus?.({ preventScroll: true });
     };
-    const onKey = (e) => { if (e.key === "Escape") closeModal(); };
-    document.addEventListener("keydown", onKey);
+    const onKey = (e) => {
+      e.stopPropagation(); // 창 뒤의 단축키·시트 포커스 가두기로 새지 않게 (Enter·Space 의 버튼 누르기는 그대로 된다)
+      if (e.key === "Escape") { e.preventDefault(); closeModal(); return; }
+      if (e.key === "Tab") {
+        const list = [...card.querySelectorAll(FOCUSABLE)];
+        if (!list.length) return;
+        const first = list[0], last = list[list.length - 1];
+        const cur = document.activeElement;
+        if (!card.contains(cur) || (e.shiftKey && cur === first) || (!e.shiftKey && cur === last)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
     closeX.addEventListener("click", closeModal);
     back.addEventListener("click", (e) => { if (e.target === back) closeModal(); });
     placeBtn.addEventListener("click", () => {
@@ -3847,6 +3863,7 @@ function initTycoonV2() {
     back.append(card);
     (rootEl || document.body).append(back);
     draw();
+    closeX.focus({ preventScroll: true });
   }
 
   function furnitureDraft(tile) {
@@ -4340,7 +4357,7 @@ function initTycoonV2() {
   const SPEND_GUARD_MS = 350;
   let sheetRenderSeq = 0;
   let sheetGuardUntil = 0;
-  const spendSig = () => `${state.gold}|${state.hearts}|${state.meta?.coupons || 0}|${state.staff?.length || 0}`;
+  const spendSig = () => `${state.gold}|${state.hearts}|${state.meta?.coupons || 0}`;
   {
     const sheetEl = document.getElementById("tv2-sheet");
     const swallow = (e) => {
@@ -11093,6 +11110,17 @@ function initTycoonV2() {
   // 프레임 상한: 120Hz 화면에서도 60fps, 멈춘 동안(시트·알림·마감 정산 등)은 30fps.
   // 꾸미기·조리처럼 손으로 다루는 중에는 60fps 그대로 (12-09 성능 점검: 멈춤 중에도 화면 주사율대로 다 그렸다)
   let lastFrameAt = 0;
+  let lastRenderAt = 0;
+  let lastCover = 0;
+  const onbElForCover = document.getElementById("tv2-onboarding");
+  const isOnboardingOpen = () => Boolean(onbElForCover && !onbElForCover.hidden);
+  /** 시트·확인 창·정산·손님 대화가 열린 동안 돌발 이벤트 카드를 숨긴다 (12-11 검수 5-2). 이때는 가게 시간도 멈춰 있어 시한이 줄지 않는다 */
+  function syncEventCover() {
+    const box = document.getElementById("tv2-event");
+    if (!box) return;
+    const covered = Boolean(activeTab || activeNpc || noticeOpen || ledgerOpen);
+    if (box.classList.contains("is-covered") !== covered) box.classList.toggle("is-covered", covered);
+  }
   function tick(now) {
     const slow = isAutoPaused() && !decoration && !(cookSession && !cookSession.done);
     if (now - lastFrameAt < (slow ? 1000 / 30 : 1000 / 60) - 2) {
@@ -11135,7 +11163,15 @@ function initTycoonV2() {
     const nearestInteractable = (!paused && !cookSession && !fuseSession && !activeNpc)
       ? findNearestInteractable(state)
       : null;
-    renderer.render(state, {
+    syncEventCover();
+    // 화면이 덮여 있을 땐 3D를 덜 그린다 (12-11 검수 렌더러-3). 오락기 게임 창(불투명) = 덮일 때 한 장만 그리고 쉼,
+    // 시트·알림·정산·개업 카드·점검 안내(어둡고 흐린 배경 뒤로 비침, 가게 시간은 멈춤) = 초당 5장. 꾸미기·조리·손님 대화는 그대로.
+    const cover = arcadeGameOpen() ? 2
+      : ((activeTab || noticeOpen || ledgerOpen || tabYielded || maintPhase === "on" || isOnboardingOpen()) && !decoration && !cookSession && !fuseSession) ? 1 : 0;
+    const skipRender = cover === 2 ? lastCover === 2 : cover === 1 && lastCover === 1 && now - lastRenderAt < 200;
+    lastCover = cover;
+    if (!skipRender) lastRenderAt = now;
+    if (!skipRender) renderer.render(state, {
       decorate: Boolean(decoration), furnitureDraft: furnitureDraft(decoration?.tile ?? decoration?.hover),
       movingFurnitureUid: decoration?.action === "move" ? decoration.uid : null,
       selectedFurnitureUid: decoration?.uid || null,

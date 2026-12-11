@@ -106,9 +106,13 @@ test("공동 목표: 화면용 값은 도달 구간 아래로 내려가지 않�
 
 test("공동 목표 서버: 기여는 줄지 않고 실제 흐른 시간만큼만 는다", () => {
   const t = at("2026-12-20");
-  // 첫 저장: 목표 시작부터 흐른 시간 + 여유까지
-  assert.equal(clampContribution(XMAS, null, 50, t), 50);
-  assert.equal(clampContribution(XMAS, null, 1_000_000, t), XMAS.perPerson * COOP_LIMITS.maxPerPersonMult, "한 매장 상한");
+  // 첫 보고: 여유(burst)까지만 (12-11: 예전엔 목표 시작부터 흐른 시간을 쳐 줘 새 기기 ID 의 첫 저장이 상한을 통째로 받았다)
+  assert.equal(clampContribution(XMAS, null, 20, t), 20);
+  assert.equal(clampContribution(XMAS, null, 50, t), COOP_LIMITS.burst);
+  assert.equal(clampContribution(XMAS, null, 1_000_000, t), COOP_LIMITS.burst);
+  // 한 매장 상한
+  const cap = XMAS.perPerson * COOP_LIMITS.maxPerPersonMult;
+  assert.equal(clampContribution(XMAS, { amount: cap - 1, updated_at: t - 3_600_000 }, 1_000_000, t), cap);
   // 1분 뒤에 1,000개를 올려도 여유 + 분당 상한까지만
   const prev = { amount: 50, updated_at: t };
   assert.equal(clampContribution(XMAS, prev, 1000, t + 60_000), 50 + COOP_LIMITS.burst + COOP_LIMITS.perMinute);
@@ -121,6 +125,13 @@ test("공동 목표 서버: 저장하면 기여가 쌓이고, 목표치 = 1인�
   await ensureTycoonTable(db);
   const t = at("2026-12-20");
   const save = (id, n, when) => recordCoopContribution(db, id, JSON.stringify({ meta: { coop: { "2026-xmas": n } } }), when);
+  // 서버에 가게가 있어야 기여를 받는다 (first_saved_at 0 = 예전부터 있던 가게)
+  const shop = db.prepare(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, state_json, updated_at, save_version, day, first_saved_at) VALUES (?, '가게', '사장님', '{}', ?, 3, ?, ?)`);
+  await shop.bind("m1", t, 5, 0).run();
+  await shop.bind("m2", t, 5, 0).run();
+  // 첫 보고는 여유까지만, 그 뒤로는 흐른 시간만큼 (누적 보고라 따라잡는다)
+  assert.equal(await save("m1", 200, t - 3_600_000), COOP_LIMITS.burst);
+  assert.equal(await save("m2", 250, t - 3_600_000), COOP_LIMITS.burst);
   assert.equal(await save("m1", 200, t), 200);
   assert.equal(await save("m2", 250, t), 250);
   let p = await coopPayload(db, t, "m1");
@@ -130,11 +141,18 @@ test("공동 목표 서버: 저장하면 기여가 쌓이고, 목표치 = 1인�
   assert.equal(p.mine, 200);
   assert.equal(p.reached, 75, "450/600 = 75%");
   // 활성 사장님이 늘어 목표치가 커져도 도달한 75%는 그대로
-  const ins = db.prepare(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, state_json, updated_at, save_version) VALUES (?, '가게', '사장님', '{}', ?, 3)`);
-  for (let i = 0; i < 30; i++) await ins.bind(`a${i}`, t).run();
+  for (let i = 0; i < 28; i++) await shop.bind(`a${i}`, t, 5, t - 2 * 86_400_000).run();
+  // 방금 만든 일회용 가게(첫 저장 하루 미만)나 1일차 가게는 활성 사장님으로 세지 않는다 (12-11)
+  for (let i = 0; i < 40; i++) await shop.bind(`new${i}`, t, 31, t - 60_000).run();
+  for (let i = 0; i < 40; i++) await shop.bind(`day1-${i}`, t, 1, 0).run();
   p = await coopPayload(db, t + 1000, "m2");
+  assert.equal(p.active, 30);
   assert.equal(p.target, XMAS.perPerson * 30);
   assert.equal(p.reached, 75);
+  // 방금 생긴 가게의 기여는 아직 받지 않는다 (새 기기 ID 를 찍어 내 목표를 채우던 문제), 30분 뒤부터 받는다
+  assert.equal(await save("new0", 999_999, t + 2000), null);
+  assert.equal(await save("ghost", 999_999, t + 2000), null, "서버에 가게가 없는 ID");
+  assert.equal(await save("new0", 999_999, t + COOP_LIMITS.contribMinAgeMs), COOP_LIMITS.burst);
   // 기간 밖 저장은 기여를 받지 않는다
   assert.equal(await save("m3", 10, at("2027-01-02")), null);
   assert.equal(await coopPayload(db, at("2027-02-01")), null, "보상 기간도 끝나면 null");
@@ -150,10 +168,17 @@ test("공동 목표 서버: 저장 응답에 게이지가 실려 온다", async 
     body: JSON.stringify({ member, action: "save", shopName: "케이크", ownerName: "사장님", level: 1, day: 1, totalEarned: 0, newShop: true,
       stateJson: JSON.stringify({ version: 3, level: 1, day: 1, totalEarned: 0, meta: { coop: { "2026-xmas": 12 } } }) }),
   });
-  const res = await tycoonApi(req, db, now, { linkSecret: "x".repeat(32) });
+  const mk = () => new Request(req.url, { method: "POST", headers: req.headers, body: bodyText });
+  const bodyText = await req.clone().text();
+  const first = await (await tycoonApi(mk(), db, now, { linkSecret: "x".repeat(32) })).json();
+  assert.equal(first.coop.id, "2026-xmas");
+  assert.equal(first.coop.mine, 0, "방금 연 가게의 기여는 아직 받지 않는다");
+  // 30분 뒤 저장부터 실린다
+  const later = now + COOP_LIMITS.contribMinAgeMs;
+  const res = await tycoonApi(new Request(req.url, { method: "POST", headers: req.headers,
+    body: JSON.stringify({ ...JSON.parse(bodyText), newShop: undefined, baseAt: first.saved.updatedAt }) }), db, later, { linkSecret: "x".repeat(32) });
   const body = await res.json();
   assert.equal(res.status, 200);
-  assert.equal(body.coop.id, "2026-xmas");
   assert.equal(body.coop.mine, 12);
   assert.equal(body.coop.total, 12);
 });

@@ -255,7 +255,7 @@ export function rivalInfo(state) {
  * 하루가 넘어간 직후(state.day 가 새 날) 호출. 경쟁점의 상태 변화와 수를 처리하고,
  * 알릴 일이 있으면 state.event 를 경쟁점 소식으로 바꾼다.
  */
-export function rivalOvernight(state, rand = Math.random) {
+export function rivalOvernight(state, rand = Math.random, { share: closedShare = null } = {}) {
   const r = ensureRival(state);
   if (r.disabled) return null;
   const day = state.day;
@@ -292,8 +292,9 @@ export function rivalOvernight(state, rand = Math.random) {
     return null;
   }
 
-  // open: 어제 점유율로 우위 판정
-  const share = marketShare(state);
+  // open: 어제 점유율로 우위 판정. completeDay 가 날짜를 넘기기 전에 잰 값을 넘겨준다
+  // (여기서 재면 어제 끝난 캠페인·맞불 대회가 이미 빠져 있다). 직접 부르면 지금 값을 쓴다
+  const share = Number.isFinite(closedShare) ? closedShare : marketShare(state);
   r.lastShare = share;
   r.pressure = Math.max(0, Math.round((r.pressure + dailyPressure(share)) * 100) / 100);
   // 크게 밀리는 경쟁점은 가만히 있지 않는다: 다음 수(가격 전쟁·PC 교체·이벤트)를 내일로 당긴다

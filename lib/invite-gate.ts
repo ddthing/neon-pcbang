@@ -735,7 +735,7 @@ function renderFeedbackSection(
       : "";
     const isQuota429 = !nInfo.sent && (Number(nInfo.status) === 429 || Number(nInfo.code) === 42908);
     const quotaWarn = isQuota429
-      ? `<p class="fb-ntfy-warn"><strong>왜 안 왔나요?</strong> <code>ntfy.sh</code> 무료 공용 서버는 IP당 하루 250건으로 제한되어, Cloudflare Workers 공유 발신 IP의 일일 한도(<code>42908</code>)가 먼저 소진되면 알림이 거절됩니다.<br>해결: ① 아래에 유료 ntfy 토큰 또는 개인 ntfy 서버(<code>https://...</code>)를 입력하거나, ② 무료 <strong>텔레그램 도착 알림</strong>(봇 토큰 + 채팅 ID)을 연결해 주세요. (어느 방식이든 알림에는 분류와 건의 앞 40자 미리보기만 실리고, 가게 이름·기기 정보·이메일은 보내지 않습니다.)</p>`
+      ? `<p class="fb-ntfy-warn"><strong>왜 안 왔나요?</strong> <code>ntfy.sh</code> 무료 공용 서버는 IP당 하루 250건으로 제한되어, Cloudflare Workers 공유 발신 IP의 일일 한도(<code>42908</code>)가 먼저 소진되면 알림이 거절됩니다.<br>해결: ① 아래에 유료 ntfy 토큰 또는 개인 ntfy 서버(<code>https://...</code>)를 입력하거나, ② 무료 <strong>텔레그램 도착 알림</strong>(봇 토큰 + 채팅 ID)을 연결해 주세요. (어느 방식이든 알림에는 가게 이름·분류와 건의 본문 전체가 실리고, 초대 ID·기기 정보·이메일은 보내지 않습니다.)</p>`
       : "";
     diagHtml = `<div class="fb-ntfy-diag"><strong>최근 알림 진단</strong> (${fbEsc(kindText)} · ${fbEsc(atText)})<br><strong>ntfy</strong>: ${fbEsc(nStatus)}${tLine}</div>${quotaWarn}`;
   }
@@ -749,7 +749,7 @@ function renderFeedbackSection(
     <details class="fb-ntfy"${openNtfy ? " open" : ""}>
       <summary>ntfy 도착 알림 설정</summary>
       <div class="fb-ntfy-body">
-        <p class="muted">개인정보와 건의 본문을 보호하기 위해 외부 알림에는 <strong>분류와 내용 앞 40자</strong>만 실리고(가게 이름·초대 ID·기기 정보 제외), 알림을 누르면 이 화면의 해당 건의로 이동합니다. 전체 내용은 /admin에서만 확인합니다.</p>
+        <p class="muted">외부 알림에는 <strong>가게 이름·분류와 건의 본문 전체</strong>(최대 1000자)가 실립니다(초대 ID·기기 정보 제외). 알림을 누르면 이 화면의 해당 건의로 이동합니다. 토픽 이름을 아는 사람은 알림을 볼 수 있으니 토픽을 공유하지 마세요.</p>
         <div class="code-reveal">
           <span class="fb-copy-label">1) 휴대폰 ntfy 앱 '+' 구독용 토픽 이름</span>
           <div class="row">
@@ -1012,6 +1012,27 @@ async function rateLimit(db: DB, request: Request, success: boolean, scope = "ad
   const record = await db.prepare("SELECT count FROM invite_login_attempts WHERE id = ?").bind(key).first<{ count: number }>();
   return (record?.count ?? 0) >= limit;
 }
+/**
+ * 시도를 먼저 세고(한 문장에서 올리고 돌려받는다) 한도를 넘었으면 true. 「확인 후 기록」이면 동시에 보낸 요청이 모두 검사를 통과한다 (12-11 검수).
+ * 맞는 입력이었으면 부른 쪽이 되돌린다 (초대 코드: refundAttempt, 관리자 로그인: rateLimit(success))
+ */
+async function takeAttempt(db: DB, request: Request, scope = "admin-login", limit = 5) {
+  const key = await digest(scope + ":" + clientIpKey(request));
+  const now = Date.now();
+  const until = now + 15 * 60_000;
+  const [, row] = await Promise.all([
+    db.prepare("DELETE FROM invite_login_attempts WHERE reset_at < ?").bind(now).run(),
+    db.prepare(`INSERT INTO invite_login_attempts(id, count, reset_at) VALUES (?, 1, ?)
+      ON CONFLICT(id) DO UPDATE SET count = CASE WHEN reset_at < ? THEN 1 ELSE count + 1 END,
+      reset_at = CASE WHEN reset_at < ? THEN ? ELSE reset_at END
+      RETURNING count`).bind(key, until, now, now, until).first<{ count: number }>(),
+  ]);
+  return (row?.count ?? 0) > limit;
+}
+async function refundAttempt(db: DB, request: Request, scope: string) {
+  const key = await digest(scope + ":" + clientIpKey(request));
+  await db.prepare("UPDATE invite_login_attempts SET count = count - 1 WHERE id = ? AND count > 0").bind(key).run();
+}
 async function blockedLogin(db: DB, request: Request, scope = "admin-login", limit = 5) {
   const ip = clientIpKey(request);
   const key = await digest(scope + ":" + ip);
@@ -1170,26 +1191,33 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         if (await blockedLogin(db, request, REDEEM_SCOPE, REDEEM_LIMIT)) return go("/invite?error=busy");
         // 동의 없이는 코드를 쓰지 않는다 (코드 사용 횟수·입력 시도 제한에도 셈하지 않음)
         if (input.get("agree") !== "yes") return go("/invite?error=agree");
+        // 먼저 세고 검사한다. 맞는 코드면 아래에서 되돌린다
+        if (await takeAttempt(db, request, REDEEM_SCOPE, REDEEM_LIMIT)) return go("/invite?error=busy");
         const code = normalizeInviteCode(input.get("code") || "");
-        if (!code) { await rateLimit(db, request, false, REDEEM_SCOPE, REDEEM_LIMIT); return go("/invite?error=1"); }
+        if (!code) return go("/invite?error=1");
         const now = Date.now();
         const hash = await digest(code);
         const updated = await db.prepare(`UPDATE invite_codes SET uses = uses + 1
           WHERE code_hash = ? AND revoked_at IS NULL AND expires_at > ? AND uses < max_uses`)
           .bind(hash, now).run();
-        if (!updated.meta.changes) { await rateLimit(db, request, false, REDEEM_SCOPE, REDEEM_LIMIT); return go("/invite?error=1"); }
-        const invite = await db.prepare("SELECT id FROM invite_codes WHERE code_hash = ?").bind(hash).first<{ id: string }>();
-        if (!invite) return go("/invite?error=1");
-        return go("/", await createSession(db, "user", invite.id, request, now));
+        if (!updated.meta.changes) return go("/invite?error=1");
+        await refundAttempt(db, request, REDEEM_SCOPE).catch(() => {});
+        try {
+          const invite = await db.prepare("SELECT id FROM invite_codes WHERE code_hash = ?").bind(hash).first<{ id: string }>();
+          if (!invite) throw new Error("invite row missing");
+          return go("/", await createSession(db, "user", invite.id, request, now));
+        } catch (error) {
+          // 세션을 못 만들었으면 방금 쓴 횟수를 돌려놓는다 (1회용 코드가 입장도 못 하고 소모되지 않게)
+          await db.prepare("UPDATE invite_codes SET uses = uses - 1 WHERE code_hash = ? AND uses > 0").bind(hash).run().catch(() => {});
+          throw error;
+        }
       }
       if (path === "/auth/admin-login") {
-        if (await blockedLogin(db, request)) return adminLogin(formSecret, "로그인 시도가 너무 많습니다. 15분 뒤 다시 시도해주세요.");
+        // 먼저 세고 검사한다 (맞는 비밀번호면 아래 rateLimit(success) 가 기록을 지운다)
+        if (await blockedLogin(db, request) || await takeAttempt(db, request)) return adminLogin(formSecret, "로그인 시도가 너무 많습니다. 15분 뒤 다시 시도해주세요.");
         const pass = input.get("password") || "";
         const valid = equal(await digest(pass), await digest(env.NEON_ADMIN_PASSWORD));
-        if (!valid) {
-          await rateLimit(db, request, false);
-          return go("/admin/login?error=1");
-        }
+        if (!valid) return go("/admin/login?error=1");
         await rateLimit(db, request, true);
         return go("/admin", await createSession(db, "admin", null, request));
       }

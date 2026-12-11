@@ -1589,6 +1589,10 @@ export function sceneToWorld(x, z) {
 }
 const SX = (x) => (x - WORLD_W / 2) / TILE;
 const SZ = (y) => (y - WORLD_H / 2) / TILE;
+/** 좌우 한 쌍(-1, 1)을 도는 반복문용. 프레임마다 배열을 새로 만들지 않는다 */
+const SIDE_PAIR = Object.freeze([-1, 1]);
+/** 손님 객체 → 클릭 정보 { kind: "npc", data } (손님이 사라지면 같이 사라진다) */
+const npcPicks = new WeakMap();
 const DIR_YAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
 
 /** 5인 길드 원형 테이블 (월드 px 중심 · 씬 반지름). 엔진의 길드 책상 사각형은 서로 겹쳐서 원형 배치로 다시 그린다 */
@@ -2695,7 +2699,7 @@ class Batch {
     if (!byMat) { byMat = new Map(); this.partIndex.set(geoName, byMat); }
     let p = byMat.get(matName);
     if (!p) {
-      p = { geoName, matName, mesh: null, cap: 0, count: 0, prevCount: 0, picks: [], geo: null, fab: null, det: null };
+      p = { geoName, matName, mesh: null, cap: 0, count: 0, prevCount: 0, picks: [], hasPick: false, geo: null, fab: null, det: null };
       byMat.set(matName, p);
       this.parts.set(`${geoName}|${matName}`, p);
     }
@@ -2755,7 +2759,8 @@ class Batch {
   }
 
   begin() {
-    for (const p of this.parts.values()) { p.count = 0; p.picks.length = 0; }
+    // picks 는 비우지 않는다: 매 프레임 0으로 줄였다 다시 키우면 부품마다 배열을 새로 늘린다. 남는 꼬리는 end() 에서 자른다
+    for (const p of this.parts.values()) { p.count = 0; p.hasPick = false; }
     this.parent = null;
   }
 
@@ -2782,12 +2787,15 @@ class Batch {
     p.mesh.setColorAt(p.count, col(hex));
     if (p.fab) p.fab.array[p.count] = this.fabric;
     if (p.det) p.det.array[p.count] = detail;
-    p.picks[p.count] = this.furniturePick || pick;
+    const pk = this.furniturePick || pick;
+    p.picks[p.count] = pk;
+    if (pk) p.hasPick = true;
     p.count += 1;
   }
 
   end() {
     for (const p of this.parts.values()) {
+      if (p.picks.length > p.count) p.picks.length = p.count; // 지난 프레임보다 줄었을 때만 꼬리를 자른다 (사라진 대상을 붙잡지 않게)
       if (!p.mesh) continue;
       const wasZero = p.prevCount === 0;
       p.prevCount = p.count;
@@ -2808,7 +2816,7 @@ class Batch {
 
   pickables(out) {
     for (const p of this.parts.values()) {
-      if (p.mesh && p.count > 0 && p.picks.some(Boolean)) out.push(p.mesh);
+      if (p.mesh && p.count > 0 && p.hasPick) out.push(p.mesh);
     }
     return out;
   }
@@ -3213,7 +3221,7 @@ function annivFrame(b, itemId, cx, cz, M, P) {
 const PARTY_BALLOONS = ["#F4B5C8", "#FBE7A8", "#BFE6D2", "#D9CBEF", "#C8EAF7"];
 function anniversaryProps(b, night) {
   // 풍선 다발 (입구 기둥 양옆)
-  for (const side of [-1, 1]) {
+  for (const side of SIDE_PAIR) {
     const bx = side * 2.35, bz = 18.35;
     b.add("cyl", "std", PALETTE.plum, bx, 0.12, bz, 0.34, 0.24, 0.34); // 누름돌
     for (let i = 0; i < 5; i++) {
@@ -3369,7 +3377,7 @@ function seasonThemeProps(b, themeId, night) {
     for (let i = 0; i < 5; i++) b.add("ball", "plush", i % 2 ? "#B98A5E" : "#E3C9A0", x + 0.6 + Math.sin(i * 1.3) * 0.16, 0.38, z + 0.05 + Math.cos(i * 1.3) * 0.16, 0.16, 0.14, 0.16);
   } else if (themeId === "seol") {
     // 설: 현수막 양끝 복주머니 + 입구 옆 방패연과 얼레
-    for (const s of [-1, 1]) {
+    for (const s of SIDE_PAIR) {
       b.add("ball", "plush", "#ED8E96", s * 1.86, 3.3, 17.86, 0.3, 0.3, 0.24);
       b.add("cyl", "plush", "#E8BC5D", s * 1.86, 3.48, 17.86, 0.14, 0.08, 0.12);
     }
@@ -3384,21 +3392,21 @@ function seasonThemeProps(b, themeId, night) {
     // 대나무 살: 세로·가로·대각선 2개
     b.add("cyl", "plush", "#D9B78F", x, ky(0, 0.045), kz(0, 0.045), 0.025, 1.08, 0.025, 0, kr);
     b.add("cyl", "plush", "#D9B78F", x, ky(0.02, 0.045), kz(0.02, 0.045), 0.025, 0.88, 0.025, 0, kr, Math.PI / 2);
-    for (const sd of [-1, 1]) b.add("cyl", "plush", "#D9B78F", x, ky(0, 0.05), kz(0, 0.05), 0.02, 1.4, 0.02, 0, kr, sd * Math.atan2(0.9, 1.1));
+    for (const sd of SIDE_PAIR) b.add("cyl", "plush", "#D9B78F", x, ky(0, 0.05), kz(0, 0.05), 0.02, 1.4, 0.02, 0, kr, sd * Math.atan2(0.9, 1.1));
     b.add("cyl", "plush", "#D9B78F", x + 0.75, 0.2, z + 0.1, 0.22, 0.34, 0.22, 0, 0, Math.PI / 2);
   } else if (themeId === "dongji") {
     // 동지: 입구 옆 팥죽 가마솥 (솥 + 팥죽 + 새알심 + 국자)
     softShadow(b, x, z, 1.3, 1.3);
     b.add("cyl", "plush", "#6B5A80", x, 0.3, z, 0.9, 0.6, 0.9);
     // 솥 양옆 손잡이 + 국자 머리 (제미나이 검수 12-08)
-    for (const sd of [-1, 1]) b.add("ring", "plush", "#5A4A6E", x + sd * 0.47, 0.5, z, 0.2, 0.2, 0.35);
+    for (const sd of SIDE_PAIR) b.add("ring", "plush", "#5A4A6E", x + sd * 0.47, 0.5, z, 0.2, 0.2, 0.35);
     b.add("ball", "plush", "#D9B78F", x + 0.19, 0.63, z - 0.1, 0.18, 0.08, 0.18);
     b.add("disc", "plush", "#9B5C5C", x, 0.61, z, 0.8, 0.04, 0.8);
     for (let i = 0; i < 4; i++) b.add("ball", "plush", "#FFF9EE", x + Math.sin(i * 1.7) * 0.2, 0.64, z + Math.cos(i * 1.7) * 0.2, 0.14, 0.1, 0.14);
     b.add("cyl", "plush", "#D9B78F", x + 0.34, 0.86, z - 0.1, 0.06, 0.6, 0.06, 0, 0, -0.5);
   } else if (themeId === "newyear_week") {
     // 새해: 현수막 양끝 복주머니 + 입구 옆 양털 뭉치 인형과 금빛 종
-    for (const s of [-1, 1]) {
+    for (const s of SIDE_PAIR) {
       b.add("ball", "plush", "#ED8E96", s * 1.86, 3.3, 17.86, 0.3, 0.3, 0.24);
       b.add("cyl", "plush", "#E8BC5D", s * 1.86, 3.48, 17.86, 0.14, 0.08, 0.12);
     }
@@ -3435,7 +3443,7 @@ function pcSeatModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
   if (!o.round) {
     if (M === "std") softShadow(b, cx, cz, span + 0.5, depth + 0.45);
     b.add("box", M, PALETTE.woodWarm, cx, 0.74, cz, span * 0.96, 0.08, depth * 0.9);
-    for (const side of [-1, 1]) b.add("box", M, accent, cx + span * 0.44 * side, 0.36, cz, 0.08, 0.7, depth * 0.8);
+    for (const side of SIDE_PAIR) b.add("box", M, accent, cx + span * 0.44 * side, 0.36, cz, 0.08, 0.7, depth * 0.8);
     // 파스텔 파티션 (모니터 뒤)
     b.add("box", M, accent, cx, 0.95, cz - (depth / 2 + 0.05), span * 0.95, 1.0, 0.08);
     b.add("box", M, PALETTE.cream, cx, 1.47, cz - (depth / 2 + 0.05), span, 0.06, 0.12);
@@ -3466,7 +3474,7 @@ function pcSeatModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
     // 1인 집중 부스: 책상 양옆에서 의자 뒤까지 이어지는 칸막이 벽 + 스탠드 조명
     const len = depth + CHAIR_GAP + 0.75;
     const mid = len / 2 - depth / 2;
-    for (const side of [-1, 1]) {
+    for (const side of SIDE_PAIR) {
       b.add("box", M, accent, cx + (span / 2 + 0.06) * side, 0.68, cz + mid, 0.1, 1.36, len);
       b.add("box", M, PALETTE.cream, cx + (span / 2 + 0.06) * side, 1.38, cz + mid, 0.16, 0.06, len + 0.04);
     }
@@ -3706,9 +3714,9 @@ function loungeSofaModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
   if (M === "std") softShadow(b, cx, cz, w + 0.45, 1.35);
   boxAt(b, hex, cx, cz, w, 0.3, 0.88, 0.09, 0, null, P);
   boxAt(b, hex, cx, cz - 0.35, w, 0.58, 0.24, 0.32, 0, null, P);
-  for (const sx of [-1, 1]) b.add("pill", P, hex, cx + sx * (w / 2 - 0.11), 0.54, cz, 0.36, 0.78, 0.46, 0, Math.PI / 2, 0);
+  for (const sx of SIDE_PAIR) b.add("pill", P, hex, cx + sx * (w / 2 - 0.11), 0.54, cz, 0.36, 0.78, 0.46, 0, Math.PI / 2, 0);
   const seatW = w / 2 - 0.18;
-  for (const sx of [-1, 1]) {
+  for (const sx of SIDE_PAIR) {
     boxAt(b, PALETTE.cream, cx + sx * w / 4, cz + 0.04, seatW, 0.12, 0.72, 0.38, 0, null, P);
     b.add("ball", P, PALETTE.white, cx + sx * w / 4, 0.62, cz - 0.14, seatW * 0.9, 0.34, 0.32, 0, 0.2, 0);
   }
@@ -3879,7 +3887,7 @@ function shopPcSignModel(b, cx, cz, w, d, M, P, K, season, o = {}) {
   b.add("cyl", M, PALETTE.plum, cx, 1.45, cz, 0.14, 2.9, 0.14);
   b.add("box", P, PALETTE.lavender, cx, 2.55, cz, 0.16, 1.5, 1.05);
   b.add("box", M, PALETTE.cream, cx, 3.33, cz, 0.22, 0.08, 1.12);
-  for (const side of [-1, 1]) {
+  for (const side of SIDE_PAIR) {
     const fx = cx + side * 0.09;
     b.add("box", M, PALETTE.plum, fx, 2.7, cz, 0.02, 0.56, 0.74);
     b.add("box", lit, day ? "#BFE6F5" : "#A8F0D8", fx + side * 0.006, 2.72, cz, 0.02, 0.42, 0.6);
@@ -4194,6 +4202,11 @@ function weatherOf(state) {
   return weatherIdCache;
 }
 const reducedMotionMq = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+/** 「흔들림 줄이기」 설정이나 기기의 움직임 줄이기가 켜져 있나 (비·눈과 같은 조건 — 계절 입자·말풍선·기분 배지도 이걸 본다) */
+const motionReduced = () => typeof document !== "undefined"
+  && (document.documentElement.classList.contains("tv2-reduce-fx") || Boolean(reducedMotionMq?.matches));
+/** 계절 입자 색 (프레임마다 새로 만들지 않게 밖에 둔다) */
+const SEASON_PARTICLE = Object.freeze({ spring: ["#F5A8C2", "#FAD4E2"], summer: ["#FFE680", "#FFF3B0"], autumn: ["#E69864", "#DF7E66"], winter: [PALETTE.white, "#DCE6F4"] });
 /** 매장 건물 바닥(장면 좌표) — 비·눈은 이 안쪽에 내리지 않는다 */
 const SHOP_ROOF = Object.freeze({ x0: -26, x1: 26, z0: -14, z1: 18.4 });
 const overShop = (x, z) => x > SHOP_ROOF.x0 && x < SHOP_ROOF.x1 && z > SHOP_ROOF.z0 && z < SHOP_ROOF.z1;
@@ -4708,7 +4721,7 @@ function hairAndHatParts(b, look, t = 0, dy = 0, cover = null) {
       // 3: 트윈 만두머리 — 큼직한 양갈래 경단 번 + 파스텔 머리끈
       b.add("ball", "plush", look.hair, -0.2, y(1.4), 0.35, 0.28, 0.21, 0.22, 0, 0, 0.18);
       b.add("ball", "plush", look.hair, 0.2, y(1.4), 0.35, 0.28, 0.21, 0.22, 0, 0, -0.18);
-      for (const s of [-1, 1]) {
+      for (const s of SIDE_PAIR) {
         b.add("ball", "plush", look.hair, s * 0.47, y(1.54), -0.04, 0.35, 0.34, 0.32);
         b.add("ring", "plush", hAcc, s * 0.41, y(1.45), -0.04, 0.24, 0.24, 0.24, 0, Math.PI / 2 - s * 0.4);
       }
@@ -4804,13 +4817,13 @@ function hairAndHatParts(b, look, t = 0, dy = 0, cover = null) {
   if (accHasModel(accN)) {
     charModel(`acc${accN}_face`)?.(b, { look, y, faceZ, species: look.species, t }, CHAR_KIT);
   } else if (look.accessory === 1) {
-    for (const s of [-1, 1]) {
+    for (const s of SIDE_PAIR) {
       b.add("ring", "plush", "#5B4F61", s * 0.19, y(1.07), faceZ, 0.25, 0.25, 0.28);
       b.add("pill", "plush", "#5B4F61", s * 0.34, y(1.08), faceZ - 0.18, 0.032, 0.36, 0.032, 0, Math.PI / 2, s * 0.18);
     }
     b.add("pill", "plush", "#5B4F61", 0, y(1.08), faceZ + 0.005, 0.036, 0.11, 0.036, 0, 0, Math.PI / 2);
   } else if (look.accessory === 2) {
-    for (const s of [-1, 1]) {
+    for (const s of SIDE_PAIR) {
       b.add("ring", "plush", "#F2C6A0", s * 0.195, y(1.07), faceZ, 0.26, 0.22, 0.28);
       b.add("disc", "plush", "#3B3548", s * 0.195, y(1.07), faceZ + 0.004, 0.22, 0.04, 0.18, 0, Math.PI / 2);
       b.add("ball", "glow", "#FFFDF8", s * 0.195 - 0.04, y(1.1), faceZ + 0.025, 0.04, 0.03, 0.02);
@@ -4818,7 +4831,7 @@ function hairAndHatParts(b, look, t = 0, dy = 0, cover = null) {
     }
     b.add("pill", "plush", "#F2C6A0", 0, y(1.09), faceZ + 0.005, 0.042, 0.12, 0.04, 0, 0, Math.PI / 2);
   } else if (look.accessory === 12) {
-    for (const s of [-1, 1]) {
+    for (const s of SIDE_PAIR) {
       const lx = s * 0.195;
       b.add("ball", "plush", "#F29BB5", lx - 0.055, y(1.1), faceZ, 0.14, 0.14, 0.06);
       b.add("ball", "plush", "#F29BB5", lx + 0.055, y(1.1), faceZ, 0.14, 0.14, 0.06);
@@ -4829,7 +4842,7 @@ function hairAndHatParts(b, look, t = 0, dy = 0, cover = null) {
     b.add("pill", "plush", "#E6C265", 0, y(1.09), faceZ + 0.012, 0.04, 0.11, 0.04, 0, 0, Math.PI / 2);
   } else if (look.accessory === 11) {
     // 사탕 홍조 스파클: 볼에 진한 사탕빛 홍조 + 반짝이 별 (12-07, 그리는 코드가 없어 안 보이던 것)
-    for (const s of [-1, 1]) {
+    for (const s of SIDE_PAIR) {
       b.add("ball", "glow", "#F59BB4", s * 0.3, y(0.97), faceZ - 0.035, 0.15, 0.085, 0.05);
       b.add("star", "glow", "#FFE6A3", s * 0.43, y(1.2), faceZ - 0.05, 0.13, 0.13, 0.05, 0, 0, s * 0.3);
     }
@@ -4877,7 +4890,7 @@ function outfitDetailParts(b, look, bodyY, sb, pat) {
     case "overalls":
     case "overalls_daily":
     case "gardener":
-      for (const s of [-1, 1]) {
+      for (const s of SIDE_PAIR) {
         b.add("pill", "plush", sub, s * 0.14 * sb.sx, bodyY + 0.08 * sb.sy, fz - 0.025, 0.078 * sb.sx, 0.22 * sb.sy, 0.075 * sb.sz, 0, -0.18, s * 0.08);
         b.add("ball", "plush", tie, s * 0.14 * sb.sx, bodyY + 0.01 * sb.sy, fz + 0.01, 0.068, 0.068, 0.05);
       }
@@ -4886,7 +4899,7 @@ function outfitDetailParts(b, look, bodyY, sb, pat) {
     case "hoodie":
       b.add("ring", "plush", sub, 0, bodyY + 0.20 * sb.sy, -0.02 * sb.sz, 0.54 * sb.sx, 0.54 * sb.sz, 0.52, 0, Math.PI / 2);
       b.add("ball", "plush", sub, 0, bodyY + 0.17 * sb.sy, -0.31 * sb.sz, 0.28 * sb.sx, 0.16 * sb.sy, 0.16 * sb.sz, 0, 0.3);
-      for (const s of [-1, 1]) {
+      for (const s of SIDE_PAIR) {
         b.add("pill", "plush", acc, s * 0.078 * sb.sx, bodyY + 0.09 * sb.sy, fz - 0.005, 0.038, 0.15 * sb.sy, 0.038, 0, -0.15);
         b.add("ball", "plush", tie, s * 0.078 * sb.sx, bodyY + 0.015 * sb.sy, fz + 0.012, 0.048, 0.048, 0.048);
       }
@@ -4894,14 +4907,14 @@ function outfitDetailParts(b, look, bodyY, sb, pat) {
       break;
     case "raincoat":
       b.add("ring", "plush", acc, 0, bodyY + 0.20 * sb.sy, 0, 0.53 * sb.sx, 0.53 * sb.sz, 0.48, 0, Math.PI / 2);
-      for (const s of [-1, 1]) b.add("box", "plush", sub, s * 0.17 * sb.sx, bodyY - 0.11 * sb.sy, fz - 0.015, 0.11 * sb.sx, 0.08 * sb.sy, 0.05);
+      for (const s of SIDE_PAIR) b.add("box", "plush", sub, s * 0.17 * sb.sx, bodyY - 0.11 * sb.sy, fz - 0.015, 0.11 * sb.sx, 0.08 * sb.sy, 0.05);
       if (!hasCenterPat) {
         for (const dy of [0.10, 0.0, -0.10]) b.add("ball", "plush", acc, 0, bodyY + dy * sb.sy, fz + 0.006, 0.056, 0.056, 0.04);
       }
       break;
     case "school":
     case "idol":
-      for (const s of [-1, 1]) {
+      for (const s of SIDE_PAIR) {
         b.add("pill", "plush", acc, s * 0.108 * sb.sx, bodyY + 0.16 * sb.sy, fz - 0.025, 0.085 * sb.sx, 0.18 * sb.sy, 0.06, 0, -0.2, s * 0.48);
       }
       if (!hasNeckAcc && !hasCenterPat) {
@@ -4909,14 +4922,14 @@ function outfitDetailParts(b, look, bodyY, sb, pat) {
         b.add("earCat", "plush", tie, 0, bodyY + 0.03 * sb.sy, fz, 0.11, 0.16, 0.05, 0, -0.12, Math.PI);
       }
       if (look.outfitStyle === "idol") {
-        for (const s of [-1, 1]) b.add("ball", "plush", acc, s * 0.12 * sb.sx, bodyY - 0.06 * sb.sy, fz + 0.005, 0.058, 0.058, 0.045);
+        for (const s of SIDE_PAIR) b.add("ball", "plush", acc, s * 0.12 * sb.sx, bodyY - 0.06 * sb.sy, fz + 0.005, 0.058, 0.058, 0.045);
       }
       break;
     case "pajama":
     case "chef":
-      for (const s of [-1, 1]) b.add("ball", "plush", acc, s * 0.10 * sb.sx, bodyY + 0.18 * sb.sy, fz - 0.025, 0.14 * sb.sx, 0.08 * sb.sy, 0.09);
+      for (const s of SIDE_PAIR) b.add("ball", "plush", acc, s * 0.10 * sb.sx, bodyY + 0.18 * sb.sy, fz - 0.025, 0.14 * sb.sx, 0.08 * sb.sy, 0.09);
       if (!hasCenterPat && look.outfitStyle === "chef") {
-        for (const s of [-1, 1]) for (const dy of [0.07, -0.05]) b.add("ball", "plush", tie, s * 0.068 * sb.sx, bodyY + dy * sb.sy, fz + 0.008, 0.052, 0.052, 0.04);
+        for (const s of SIDE_PAIR) for (const dy of [0.07, -0.05]) b.add("ball", "plush", tie, s * 0.068 * sb.sx, bodyY + dy * sb.sy, fz + 0.008, 0.052, 0.052, 0.04);
       } else if (!hasCenterPat && look.outfitStyle === "pajama") {
         for (const dy of [0.09, -0.01, -0.11]) b.add("ball", "plush", acc, 0, bodyY + dy * sb.sy, fz + 0.008, 0.054, 0.054, 0.04);
         b.add("box", "plush", acc, 0.15 * sb.sx, bodyY + 0.02 * sb.sy, fz - 0.01, 0.09 * sb.sx, 0.09 * sb.sy, 0.04);
@@ -4940,14 +4953,14 @@ function outfitDetailParts(b, look, bodyY, sb, pat) {
       break;
     case "picnic":
       b.add("ring", "plush", tie, 0, bodyY - 0.04 * sb.sy, 0, 0.64 * sb.sx, 0.60 * sb.sz, 0.44, 0, Math.PI / 2);
-      for (const s of [-1, 1]) b.add("ball", "plush", acc, s * 0.095 * sb.sx, bodyY + 0.18 * sb.sy, fz - 0.025, 0.13 * sb.sx, 0.075 * sb.sy, 0.08);
+      for (const s of SIDE_PAIR) b.add("ball", "plush", acc, s * 0.095 * sb.sx, bodyY + 0.18 * sb.sy, fz - 0.025, 0.13 * sb.sx, 0.075 * sb.sy, 0.08);
       break;
     case "vacation":
-      for (const s of [-1, 1]) b.add("pill", "plush", acc, s * 0.10 * sb.sx, bodyY + 0.15 * sb.sy, fz - 0.025, 0.08 * sb.sx, 0.16 * sb.sy, 0.055, 0, -0.2, s * 0.45);
+      for (const s of SIDE_PAIR) b.add("pill", "plush", acc, s * 0.10 * sb.sx, bodyY + 0.15 * sb.sy, fz - 0.025, 0.08 * sb.sx, 0.16 * sb.sy, 0.055, 0, -0.2, s * 0.45);
       if (!hasCenterPat) for (const dy of [0.05, -0.07]) b.add("ball", "plush", tie, 0, bodyY + dy * sb.sy, fz + 0.008, 0.054, 0.054, 0.04);
       break;
     case "camping":
-      for (const s of [-1, 1]) b.add("box", "plush", acc, s * 0.15 * sb.sx, bodyY - 0.06 * sb.sy, fz - 0.01, 0.10 * sb.sx, 0.10 * sb.sy, 0.05);
+      for (const s of SIDE_PAIR) b.add("box", "plush", acc, s * 0.15 * sb.sx, bodyY - 0.06 * sb.sy, fz - 0.01, 0.10 * sb.sx, 0.10 * sb.sy, 0.05);
       if (!hasNeckAcc) b.add("earCat", "plush", tie, 0, bodyY + 0.12 * sb.sy, fz, 0.18 * sb.sx, 0.13 * sb.sy, 0.06, 0, -0.15, Math.PI);
       break;
     case "halloween":
@@ -4980,7 +4993,7 @@ function outfitSilhouettePart(b, look, bodyY, sb, fz, hasNeckAcc) {
       b.add("star", "plush", tie, 0, bodyY + 0.1 * sb.sy, bz - 0.02, 0.13, 0.13, 0.06, Math.PI);
       break;
     case "picnic": // 목 앞 나비 리본
-      if (!hasNeckAcc) for (const s of [-1, 1]) b.add("ball", "plush", tie, s * 0.045, bodyY + 0.17 * sb.sy, fz - 0.01, 0.08, 0.06, 0.04, 0, 0, s * 0.35);
+      if (!hasNeckAcc) for (const s of SIDE_PAIR) b.add("ball", "plush", tie, s * 0.045, bodyY + 0.17 * sb.sy, fz - 0.01, 0.08, 0.06, 0.04, 0, 0, s * 0.35);
       break;
     case "vacation": // 등 뒤 세일러 뒷깃
       b.add("box", "plush", acc, 0, bodyY + 0.12 * sb.sy, bz - 0.02, 0.34 * sb.sx, 0.15 * sb.sy, 0.035, 0, -0.22);
@@ -5084,7 +5097,7 @@ function defaultFeet(b, c) {
   if (c.sitting) {
     const sitRx = -1.32;
     const fz = 0.30 * sb.sz;
-    for (const side of [-1, 1]) {
+    for (const side of SIDE_PAIR) {
       b.add("foot", "paw", pawCol, side * sb.footX, 0.24, fz, 0.24, 0.24, 0.28, 0, sitRx);
       if (c.hasPawPad) b.add("sole", "paw_pad", pawCol, side * sb.footX, 0.24 - 0.0145, fz + 0.0566, 0.195, 0.23, 1, 0, Math.PI / 2 + sitRx);
     }
@@ -5208,7 +5221,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     // 방한복처럼 두꺼운 옷(껍질 깊이 ~0.39) 안으로 파묻히지 않게 등 뒤로 더 띄운다 (제미나이 검수 12-08)
     b.add("ball", "plush", "#4A3E59", 0, bodyY - 0.02, -0.40 * sb.sz - 0.03, 0.74 * sb.sx, 0.6 * sb.sy, 0.16);
     b.add("ball", "plush", "#9C4257", 0, bodyY + 0.02, -0.37 * sb.sz - 0.02, 0.6 * sb.sx, 0.48 * sb.sy, 0.1);
-    for (const s of [-1, 1]) {
+    for (const s of SIDE_PAIR) {
       b.add("earCat", "plush", "#9C4257", s * 0.3 * sb.sx, bodyY + 0.36 * sb.sy, 0.02, 0.28, 0.34, 0.07, -0.15, s * 0.5, -s * 0.45);
       b.add("pill", "plush", "#4A3E59", s * 0.36 * sb.sx, bodyY + 0.02 * sb.sy, 0.04, 0.1, 0.42 * sb.sy, 0.1, 0, 0, s * 0.12);
     }
@@ -5217,11 +5230,11 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     b.add("ball", "plush", "#E8F4FA", 0.34 * sb.sx, bodyY + 0.14, -0.33 * sb.sz, 0.3, 0.22, 0.08, -0.35, 0, -0.3);
   } else if (look.accessory === 13) {
     b.add("box", "plush", "#F7E3A8", 0, bodyY - 0.03 * sb.sy, 0.33 * sb.sz, 0.38 * sb.sx, 0.38 * sb.sy, 0.07, 0, -0.14);
-    for (const s of [-1, 1]) b.add("pill", "plush", "#E6C265", s * 0.13 * sb.sx, bodyY + 0.12 * sb.sy, 0.31 * sb.sz, 0.065, 0.22 * sb.sy, 0.055);
+    for (const s of SIDE_PAIR) b.add("pill", "plush", "#E6C265", s * 0.13 * sb.sx, bodyY + 0.12 * sb.sy, 0.31 * sb.sz, 0.065, 0.22 * sb.sy, 0.055);
     b.add("box", "plush", "#E6C265", 0, bodyY - 0.11 * sb.sy, 0.36 * sb.sz, 0.22 * sb.sx, 0.11 * sb.sy, 0.04, 0, -0.14);
     for (const dy of [0.1, 0.0]) b.add("ball", "glow", "#FFF3C4", 0, bodyY + dy * sb.sy, 0.37 * sb.sz, 0.055, 0.055, 0.04);
   } else if (look.accessory === 15) {
-    for (const s of [-1, 1]) {
+    for (const s of SIDE_PAIR) {
       b.add("box", "plush", "#4A3E59", s * 0.13 * sb.sx, bodyY + 0.04 * sb.sy, 0.31 * sb.sz, 0.14 * sb.sx, 0.34 * sb.sy, 0.07, 0, -0.12);
       b.add("pill", "plush", "#E6C265", s * 0.24 * sb.sx, bodyY + 0.22 * sb.sy, 0.02, 0.07, 0.14 * sb.sx, 0.08, 0, 0, s * 1.15);
       for (const dy of [0.1, -0.02]) b.add("ball", "plush", "#F7D478", s * 0.09 * sb.sx, bodyY + dy * sb.sy, 0.355 * sb.sz, 0.048, 0.048, 0.04);
@@ -5242,7 +5255,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   (charModel("char_feet") || defaultFeet)(b, { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }, CHAR_KIT);
   const armLookVip = vipCoat ? { ...look, outfit: (look.accessory | 0) === 15 && accHasModel(15) ? "#4A3E59" : HANBOK_SLEEVE } : suitSleeve ? { ...look, outfit: suitSleeve } : null; // VIP 제복·설빔 저고리·크리스마스 옷 소매도 겉옷 색 (드문 경우만 새 객체)
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
-  for (const side of [-1, 1]) {
+  for (const side of SIDE_PAIR) {
     const sw = side < 0 ? armSwing : -armSwing;
     const az = walking ? -side * stepZ * 0.45 : 0.04;
     // 소매 (옷 색, 어깨에서 비스듬히 내려옴) — 손은 소매 끝에 정확히 겹쳐 붙인다
@@ -6030,6 +6043,14 @@ export function createTycoonRenderer(canvas, opts = {}) {
   } catch (err) {
     mainRendererUsers = Math.max(0, mainRendererUsers - 1);
     if (mainRendererUsers <= 0 && previewUsers <= 0) disposeShared();
+    // 그래픽 컨텍스트가 유실된 캔버스에서는 새로 만들 수 없다(같은 캔버스 = 같은 유실된 컨텍스트).
+    // 여기서 그냥 던지면 복구 신호(webglcontextrestored)를 듣는 곳이 없어지므로, 복구되면 부른 쪽이 다시 만들 수 있게 한 번 알려 준다
+    let lost = false;
+    try { lost = Boolean((canvas.getContext("webgl2") || canvas.getContext("webgl"))?.isContextLost()); } catch {}
+    if (lost) {
+      err.contextLost = true;
+      if (typeof opts.onRestorable === "function") canvas.addEventListener("webglcontextrestored", () => opts.onRestorable(), { once: true });
+    }
     throw err;
   }
   gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
@@ -6054,13 +6075,33 @@ export function createTycoonRenderer(canvas, opts = {}) {
   canvas.insertAdjacentElement("afterend", overlay);
   const badges = new Map();
   let badgeFrame = 0;
+  let badgeNow = 0; // 이번 프레임 시각(ms) — 안 쓰는 배지를 프레임 수가 아니라 시간으로 치운다
   let badgesHidden = false;
   let deferredBadges = null;
+  // 배지 크기 캐시: 같은 (클래스, 내용)이면 폭·높이가 같으므로 프레임 중간에 offsetWidth 를 다시 읽지 않는다
+  // (내용을 바꾼 직후에 읽으면 그때마다 강제 레이아웃이 일어났다). 값 = 폭 * 4096 + 높이
+  const badgeSizes = new Map();
+  const BADGE_SIZE_MAX = 600;
+  /** 글꼴이 늦게 오거나 화면 크기가 바뀌면 폭이 달라지므로 전부 다시 잰다 */
+  const resetBadgeSizes = () => {
+    if (disposed) return;
+    badgeSizes.clear();
+    for (const b of badges.values()) { b.w = 0; b.h = 0; b.x = NaN; }
+  };
   if (typeof document !== "undefined" && document.fonts?.ready) {
-    document.fonts.ready.then(() => {
-      if (disposed) return;
-      for (const b of badges.values()) { b.w = 0; b.h = 0; b.x = NaN; }
-    }).catch(() => {});
+    document.fonts.ready.then(resetBadgeSizes).catch(() => {});
+    document.fonts.addEventListener?.("loadingdone", resetBadgeSizes);
+  }
+  /** 배지 폭·높이: 캐시에 있으면 그 값, 없으면 한 번 재서 넣는다 (0 = 아직 화면에 없어 못 잰 것 → 캐시하지 않는다) */
+  function sizeBadge(b, sizeKey) {
+    const known = badgeSizes.get(sizeKey);
+    if (known !== undefined) { b.w = Math.floor(known / 4096); b.h = known % 4096; return; }
+    b.w = b.el.offsetWidth;
+    b.h = b.el.offsetHeight;
+    if (b.w > 0 && b.h > 0) {
+      if (badgeSizes.size >= BADGE_SIZE_MAX) badgeSizes.clear();
+      badgeSizes.set(sizeKey, b.w * 4096 + b.h);
+    }
   }
 
   // 카메라 상태 (아이소메트릭 3/4 쿼터뷰 · 줌/팬/소폭 회전)
@@ -6106,9 +6147,12 @@ export function createTycoonRenderer(canvas, opts = {}) {
     if (!needsResize && camera.sized && dpr === camera.dpr) return false;
     needsResize = false;
     const rect = canvas.getBoundingClientRect();
-    const w = Math.max(300, Math.round(rect.width || window.innerWidth));
-    const h = Math.max(300, Math.round(rect.height || window.innerHeight));
+    // 그림 버퍼는 캔버스가 실제로 보이는 크기 그대로. 예전엔 최소 300으로 올려서 폭 300 미만 화면(280px 폰)에서
+    // 버퍼만 넓어져 배지·터치 좌표가 최대 20px 어긋났다
+    const w = Math.max(1, Math.round(rect.width || window.innerWidth));
+    const h = Math.max(1, Math.round(rect.height || window.innerHeight));
     if (w === camera.vw && h === camera.vh && dpr === camera.dpr && camera.sized) return false;
+    if (w !== camera.vw) resetBadgeSizes(); // 화면 폭에 따라 배지 글자 크기가 달라진다
     camera.vw = w;
     camera.vh = h;
     camera.dpr = dpr;
@@ -6387,7 +6431,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
     if (b.cls !== cls) { b.el.className = `tv3-badge ${cls}`; b.cls = cls; b.html = null; b.w = 0; b.barEl = null; b.barPct = -1; b.barLow = -1; }
     if (b.html !== html || !b.w) {
-      const wasHidden = !b.shown;
+      const sizeKey = `${cls}\n${html}`;
+      // 크기를 이미 아는 내용이면 재려고 잠깐 보이게 했다 숨기는 일도 건너뛴다
+      const wasHidden = !b.shown && !badgeSizes.has(sizeKey);
       if (wasHidden) { b.el.style.visibility = "hidden"; b.el.style.display = ""; }
       if (b.html !== html) {
         b.el.innerHTML = html;
@@ -6400,8 +6446,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         if (b.barPct !== bar.pct) { b.barEl.style.setProperty("--p", `${bar.pct}%`); b.barPct = bar.pct; }
         if (b.barLow !== bar.low) { b.barEl.dataset.low = String(bar.low); b.barLow = bar.low; }
       }
-      b.w = b.el.offsetWidth;
-      b.h = b.el.offsetHeight;
+      sizeBadge(b, sizeKey);
       if (wasHidden) { b.el.style.display = "none"; b.el.style.visibility = ""; }
     } else if (bar && b.barEl) {
       if (b.barPct !== bar.pct) { b.barEl.style.setProperty("--p", `${bar.pct}%`); b.barPct = bar.pct; }
@@ -6456,19 +6501,24 @@ export function createTycoonRenderer(canvas, opts = {}) {
       badges.set(key, b);
     }
     if (b.cls !== cls) { b.el.className = `tv3-badge ${cls}`; b.cls = cls; }
-    if (b.html !== html) { b.el.innerHTML = html; b.html = html; b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; }
+    if (b.html !== html) { b.el.innerHTML = html; b.html = html; sizeBadge(b, `${cls}\n${html}`); }
     if (sx !== b.x || sy !== b.y) { b.el.style.transform = `translate3d(${sx}px, ${sy}px, 0)`; b.x = sx; b.y = sy; }
     if (!b.shown) { b.el.style.display = ""; b.shown = true; }
     b.frame = badgeFrame;
     if (click) hitTargets.push({ x: sx - 6, y: sy - 6, w: Math.max(52, b.w + 12), h: Math.max(52, b.h + 12), ...click });
   }
 
+  // 안 쓰는 배지는 3초 뒤에 지운다. 예전엔 600프레임 기준이라 느린 기기(19fps = 30초)일수록 DOM 이 쌓였다.
+  // 3초 = 번갈아 뜨는 기분 배지가 쉬는 시간(최대 2.4초)보다 길어, 같은 배지를 지웠다 다시 만들지 않는다
+  const BADGE_KEEP_MS = 3000;
+  function sweepBadge(b, key) {
+    if (b.frame === badgeFrame) { b.seen = badgeNow; return; }
+    if (b.shown) { b.el.style.display = "none"; b.shown = false; }
+    if (badgeNow - (b.seen ?? badgeNow) > BADGE_KEEP_MS) { b.el.remove(); badges.delete(key); }
+    else if (b.seen == null) b.seen = badgeNow;
+  }
   function sweepBadges() {
-    for (const [key, b] of badges) {
-      if (b.frame === badgeFrame) continue;
-      if (b.shown) { b.el.style.display = "none"; b.shown = false; }
-      if (badgeFrame - b.frame > 600) { b.el.remove(); badges.delete(key); }
-    }
+    badges.forEach(sweepBadge);
   }
 
   // ── 정적 디오라마 빌드 (바닥 타일은 2-삼각형 plane 인스턴스로 6배 경량화) ───────
@@ -7423,8 +7473,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const [w, d] = vert ? [W, len] : [len, W];
       b.add("box", "plush", "#E9CFDA", cx, 0.03, cz, w, 0.02, d);
       // 금색 테두리 두 줄
-      if (vert) for (const s of [-1, 1]) b.add("box", "std", "#E7C77B", cx + s * (W / 2 - 0.08), 0.045, cz, 0.06, 0.012, d - 0.1);
-      else for (const s of [-1, 1]) b.add("box", "std", "#E7C77B", cx, 0.045, cz + s * (W / 2 - 0.08), w - 0.1, 0.012, 0.06);
+      if (vert) for (const s of SIDE_PAIR) b.add("box", "std", "#E7C77B", cx + s * (W / 2 - 0.08), 0.045, cz, 0.06, 0.012, d - 0.1);
+      else for (const s of SIDE_PAIR) b.add("box", "std", "#E7C77B", cx, 0.045, cz + s * (W / 2 - 0.08), w - 0.1, 0.012, 0.06);
     };
     for (const [x0, y0, x1, y1] of F3_RUNNERS) {
       if (x1 === 176 && !isRankZoneBuilt(state, "streaming_studio")) continue;
@@ -7637,7 +7687,11 @@ export function createTycoonRenderer(canvas, opts = {}) {
     flyingCoins.length = w;
   }
 
-  let floats = [];
+  // 플로팅 숫자는 배지 40개를 돌려 쓴다 (예전엔 숫자마다 새 배지를 만들고 나중에 지웠다)
+  const floats = [];
+  const FLOAT_POOL = 40;
+  const FLOAT_KEYS = Array.from({ length: FLOAT_POOL }, (_, i) => `float:${i}`);
+  const floatSlotUsed = new Array(FLOAT_POOL).fill(false);
   const FLOAT_MS = 1200;
   let floatSeq = 0;
   function spawnFloat(text, wx, wy, { icon = null, kind = "gold" } = {}) {
@@ -7649,16 +7703,31 @@ export function createTycoonRenderer(canvas, opts = {}) {
       if (prev) { prev.sum += Number(m[1]); prev.text = `+${prev.sum}G`; prev.born = t; return; }
     }
     const lane = floats.filter((f) => f.key === key && t - f.born < FLOAT_MS).length;
-    floats.push({ id: ++floatSeq, key, text, icon: icon && hasIcon(icon) ? icon : null, kind, x: wx, y: wy, lane: Math.min(2, lane), born: t, sum: m ? Number(m[1]) : null });
-    if (floats.length > 40) floats = floats.slice(-40);
+    while (floats.length >= FLOAT_POOL) floatSlotUsed[floats.shift().slot] = false;
+    const slot = floatSlotUsed.indexOf(false);
+    floatSlotUsed[slot] = true;
+    floats.push({ id: ++floatSeq, slot, fresh: true, key, text, icon: icon && hasIcon(icon) ? icon : null, kind, x: wx, y: wy, lane: Math.min(2, lane), born: t, sum: m ? Number(m[1]) : null });
   }
   function drawFloats(now) {
-    floats = floats.filter((f) => now - f.born < FLOAT_MS);
+    let live = 0;
+    for (let i = 0; i < floats.length; i++) {
+      const f = floats[i];
+      if (now - f.born < FLOAT_MS) floats[live++] = f;
+      else floatSlotUsed[f.slot] = false;
+    }
+    floats.length = live;
     if (badgesHidden) return;
     for (const f of floats) {
+      const slotKey = FLOAT_KEYS[f.slot];
+      if (f.fresh) {
+        // 돌려 쓰는 배지에 글자가 같은 새 숫자가 와도 톡 튀는 등장 효과가 다시 돌게 내용을 새로 쓰게 한다
+        f.fresh = false;
+        const old = badges.get(slotKey);
+        if (old) old.html = null;
+      }
       const p = (now - f.born) / FLOAT_MS;
       const rise = 34 * Math.min(1, p * 1.4) + f.lane * 22;
-      const b = badge(`float:${f.id}`, `tv3-float is-${f.kind}`, `${ico(f.icon)}<span>${esc(f.text)}</span>`, SX(f.x), 1.8, SZ(f.y), { dy: -rise });
+      const b = badge(slotKey, `tv3-float is-${f.kind}`, `${ico(f.icon)}<span>${esc(f.text)}</span>`, SX(f.x), 1.8, SZ(f.y), { dy: -rise });
       b.el.style.opacity = p > 0.7 ? String(1 - (p - 0.7) / 0.3) : "1";
     }
   }
@@ -7680,7 +7749,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const placed = [];
     const nudgeAt = bubbleNudge === "order" ? list.findIndex((bb) => bb.kind === "order" || bb.kind === "vip")
       : bubbleNudge === "clean" ? list.findIndex((bb) => bb.zoneId) : -1;
-    const bob = Math.sin(now / 260) * 3;
+    const bob = motionReduced() ? 0 : Math.sin(now / 260) * 3; // 흔들림 줄이기면 말풍선이 제자리에 멈춘다
     for (let i = 0; i < list.length; i++) {
       const bb = list[i];
       const p = worldToScreen(bb.wx, bb.wy, 2.3);
@@ -7780,7 +7849,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     resize();
     hitTargets = [];
     badgeFrame += 1;
+    badgeNow = now;
     badgesHidden = hideBadges;
+    const calm = motionReduced();
 
     const hour = Math.floor(state.minutes / 60) % 24;
     const phase = hour >= 19 || hour < 6 ? "night" : hour >= 16 ? "dusk" : "day";
@@ -7795,6 +7866,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     // 1) 정적 디오라마 (상태 키가 바뀔 때만 재구성)
     //    골드로 살 수 있는지(노란 표시)는 매 프레임 그리는 해금 배지만 쓰므로 키에 넣지 않는다
     //    (넣으면 골드가 구역 가격을 넘나들 때마다 정적 장면 전체를 다시 지었다, 12-09 성능 점검)
+    //    무인 키오스크(upgrades.autoKiosk)는 로비 키오스크 모델을 켜므로 키에 넣는다
+    //    (자동 정산 여부만 넣으면 매니저가 이미 있을 때 키오스크를 사도 모델이 바로 안 나타났다)
     let unlockedMask = 0;
     let tierKey = "";
     const zTiers = state.zonePcTier;
@@ -7850,7 +7923,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
     const weather = weatherOf(state);
-    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}${state.upgrades?.autoKiosk ? "k" : ""}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)
@@ -8016,7 +8089,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const cheering = (state.newYear?.cheerUntil || 0) > Date.now();
       (state.customers || []).forEach((c, idx) => {
         const look = c.sheep ? SHEEP_LOOK : c.visitor ? lookForVisitor(c.avatar, c.townId) : lookForAvatar(c.avatar, "customer");
-        const pick = { kind: "npc", data: c };
+        // 손님별 클릭 정보는 손님 객체에 묶어 한 번만 만든다 (state 에는 쓰지 않는다 — 렌더러 안 WeakMap)
+        let pick = npcPicks.get(c);
+        if (!pick) { pick = { kind: "npc", data: c }; npcPicks.set(c, pick); }
         if (c.state === "sitting" && SEAT_LAYOUT.has(c.seatId)) {
           const L = SEAT_LAYOUT.get(c.seatId);
           // 제야의 종: 타종 순간 손님들이 자리에서 들썩이며 함께 새해를 맞는다
@@ -8026,8 +8101,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
           if (c.sheep) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           else if (c.firstGuest) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${c.firstGuest}년 첫 손님 ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           const storyNow = storyPending(state) && storyDef(state.stories.active.id).townId === c.townId;
-          if (storyNow) badge(`story:${c.id}`, "tv3-mood is-story", `${ico("chat")}<span>이야기</span>`, L.chair.x, 2.5, L.chair.z, { dy: Math.floor(now / 420) % 2 });
-          else if (c.regular && specialRegular(state, c.townId)) badge(`name:${c.id}`, "tv3-name is-special", `${ico("star")}<span>${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20, optional: true });
+          if (storyNow) badge(`story:${c.id}`, "tv3-mood is-story", `${ico("chat")}<span>이야기</span>`, L.chair.x, 2.5, L.chair.z, { dy: calm ? 0 : Math.floor(now / 420) % 2 });
+          // 양·새해 첫 손님은 위에서 이미 이름표를 썼다: 같은 키를 또 쓰면 「첫 손님」이 덮이고 매 프레임 두 번 쓴다
+          else if (!c.sheep && !c.firstGuest && c.regular && specialRegular(state, c.townId)) badge(`name:${c.id}`, "tv3-name is-special", `${ico("star")}<span>${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20, optional: true });
           if (c.visitor) {
             // 예고형 방문자: 이름표 + 자리 뒤 촬영 장비 (책상 반대쪽으로 1칸)
             visitorRig(b, c.townId, L.chair.x - Math.sin(L.faceDesk) * 1.15, L.chair.z - Math.cos(L.faceDesk) * 1.15, t);
@@ -8041,7 +8117,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
               // 불만이 쌓인 손님은 가장 큰 이유를 한마디로 말한다 (렉 걸려… / 시끄러워!)
               const gripe = SAT_GRIPES[topGripe(c)];
               if (gripe && (Math.floor(now / 1700) + idx) % 2 === 0) badge(`mood:${c.id}`, "tv3-mood is-gripe", `<i class="tv3-drop"></i><span>${gripe}</span>`, L.chair.x, 2.15, L.chair.z);
-              else if (sat < 48) badge(`mood:${c.id}`, "tv3-mood is-sweat", `<i class="tv3-drop"></i>`, L.chair.x, 2.1, L.chair.z, { dy: Math.floor(now / 320 + idx) % 2 });
+              else if (sat < 48) badge(`mood:${c.id}`, "tv3-mood is-sweat", `<i class="tv3-drop"></i>`, L.chair.x, 2.1, L.chair.z, { dy: calm ? 0 : Math.floor(now / 320 + idx) % 2 });
             }
           }
         } else {
@@ -8170,8 +8246,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
 
     // 계절 파티클 (봄 꽃잎 · 여름 반딧불 · 가을 낙엽 · 겨울 눈 — 부드럽게 시야에 잡히는 크기)
-    const sp = { spring: ["#F5A8C2", "#FAD4E2"], summer: ["#FFE680", "#FFF3B0"], autumn: ["#E69864", "#DF7E66"], winter: [PALETTE.white, "#DCE6F4"] }[season];
-    for (let i = 0; i < 24; i++) {
+    // 흔들림 줄이기면 그리지 않는다 (비·눈과 같은 기준: 공중에 멈춘 입자 대신 입자 없는 풍경)
+    const sp = SEASON_PARTICLE[season];
+    for (let i = 0; i < 24 && !calm; i++) {
       const fall = season === "summer" ? 0 : (t * (0.55 + (i % 4) * 0.18) + i * 1.7) % 4.6;
       const x = -22 + ((i * 7.3 + Math.sin(t * 0.6 + i) * 1.8) % 44 + 44) % 44;
       const z = SZ(BACK_WALL_Y) + 1 + ((i * 5.1) % 28);
@@ -8191,7 +8268,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       const cb = COUNTER_BOX;
       const blink = Math.floor(now / 260) % 2 === 0;
       b.add("box", "ghost", blink ? "#FFE082" : "#FFD166", SX(cb.x + 40), 1.3, SZ(cb.y + 62), 2.2, 0.06, 1.1);
-      badge("cook", "tv3-label is-gold", `${ico("pan")}<span>조리</span>`, SX(cb.x + 40), 1.6, SZ(cb.y + 62), { dy: Math.sin(now / 190) * 3 });
+      badge("cook", "tv3-label is-gold", `${ico("pan")}<span>조리</span>`, SX(cb.x + 40), 1.6, SZ(cb.y + 62), { dy: calm ? 0 : Math.sin(now / 190) * 3 });
     }
 
     // 바깥 비·눈 (1층, 흔들림 줄이기·움직임 줄이기면 없음)
@@ -8491,6 +8568,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     mainRendererUsers = Math.max(0, mainRendererUsers - 1);
     canvas.removeEventListener("webglcontextlost", onContextLost);
     canvas.removeEventListener("webglcontextrestored", onContextRestored);
+    if (typeof document !== "undefined") document.fonts?.removeEventListener?.("loadingdone", resetBadgeSizes);
     ro?.disconnect();
     if (typeof window !== "undefined") window.removeEventListener("resize", onCanvasResize);
     staticBatch.dispose();
@@ -8536,6 +8614,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
     queueBossPose,
     drawBossPortrait,
     dispose,
+    /** 그래픽 컨텍스트 유실 중인가. 유실 중엔 dispose 후 다시 만들지 말고 자동 복구(onContextRestored)를 기다려야 한다 */
+    isContextLost: () => !disposed && Boolean(gl.getContext()?.isContextLost()),
     getLayerStats: () => ({ ...layerStats, badges: badges.size, particles: particles.length }),
   };
 }

@@ -297,8 +297,18 @@ test("되돌린 가게: 아직 안 불러온 기기는 「이 기기 걸로 계�
   assert.equal(ok.status, 200);
   assert.equal(gold(), 80);
 
-  // 플래그는 저장 테이블 열에 있고, 평소 저장은 플래그를 건드리지 않는다
-  assert.equal(sqlite.prepare("SELECT restored_at FROM cafe_tycoon_saves WHERE member_id = ?").get(id).restored_at, restoredAt);
+  // 플래그는 저장 테이블 열에 있다. 되돌린 저장을 불러온 기기가 그 위에 저장하면 「확인됨」(음수)으로 바뀐다 (12-11)
+  assert.equal(sqlite.prepare("SELECT restored_at FROM cafe_tycoon_saves WHERE member_id = ?").get(id).restored_at, -restoredAt);
+  assert.equal((await post({ action: "peek" }, restoredAt + 4 * MIN)).body.restoredAt, null, "확인된 뒤에는 화면에 되돌림을 더 알리지 않는다");
+  // 확인 뒤에도 되돌리기 전 저장을 든 기기(baseAt 이 되돌린 시각보다 이름)는 force 여도 계속 거절
+  const late = await post({ action: "save", ...payload(55, -5007, 40), baseAt: T0 + HOUR, force: true }, restoredAt + 5 * MIN);
+  assert.equal(late.status, 409);
+  assert.equal(late.body.restored, true);
+  assert.equal(gold(), 80);
+  // 폐업 뒤 새 매장(baseAt 없음 + force)은 이제 저장된다 — 예전엔 한 번 되돌린 가게는 영영 409 였다
+  const fresh = await post({ action: "save", ...payload(1, 500, 1), force: true, newShop: true }, restoredAt + 6 * MIN);
+  assert.equal(fresh.status, 200);
+  assert.equal(gold(), 500);
   // 다시 되돌리면 플래그 시각이 새로 바뀐다
   const again = (await listTycoonSaveHistory(db, id))[0];
   await restoreTycoonSave(db, id, again.id, restoredAt + HOUR);

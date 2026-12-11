@@ -29,7 +29,7 @@ import {
 import { ensureWeekly, takeWeekly, weeklyAddDay, weeklyRollover } from "./tycoon-weekly.mjs";
 import { limitedActive, recordMenuMastery, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT, menuMastery } from "./tycoon-menu.mjs";
 import { freshEventsMeta, rollDailyEvent, stepEvents, eventEffects, restoreBlackout, calendarEffects } from "./tycoon-events.mjs";
-import { getNavGrid, findPath, isWalkablePixel, furnitureFootprint, furnitureRotation, blocksFurnitureWalk } from "./tycoon-pathfind.mjs";
+import { getNavGrid, buildNavGrid, reachableTiles, worldToTile, nearestWalkableTile, findPath, isWalkablePixel, furnitureFootprint, furnitureRotation, blocksFurnitureWalk } from "./tycoon-pathfind.mjs";
 import {
   CROWDS, TOWN_CROWD, CURFEW_MINUTES, gameDef, dayPartAt, districtOf, freshMarket, ensureMarket,
   rollArrival, seatAffinity, seatFit, partRate, marketOvernight, bumpSat,
@@ -1054,7 +1054,8 @@ function addEvent(state, ev) {
 /** 보상 지급. inc 가 있으면 장부 수입·누적 매출에 기록 */
 function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y = null, text = null, icon = null, sound = null, fx = null, auto = false, toast = null }) {
   state.gold += gold;
-  state.hearts += hearts;
+  // 인기도는 0 아래로 내려가지 않는다 (방치한 가게가 −7,000대까지 내려가 평점이 영영 바닥에 묶이던 문제)
+  state.hearts = Math.max(0, (state.hearts || 0) + hearts);
   state.exp += exp;
   if (gold > 0 && inc) {
     ledgerIncome(state, inc, gold);
@@ -1136,6 +1137,31 @@ export function canPlaceFurniture(state, itemId, tx, ty, options) {
   return furniturePlacementIssue(state, itemId, tx, ty, options) === null;
 }
 
+/**
+ * 이 배치가 입구에서 좌석·계산대로 가는 길을 새로 끊는가. 길이 없으면 손님이 가구를 뚫고 직선으로 걷는다.
+ * 지금도 닿지 않던 곳은 따지지 않는다 (이미 막힌 배치로 저장된 가게가 가구를 못 옮기게 되면 안 된다).
+ * placeFurniture·moveFurniture 가 확정 직전에 한 번 부른다 (빈칸 찾기처럼 여러 번 도는 furniturePlacementIssue 에는 넣지 않는다).
+ */
+export function furnitureCutsRoute(state, itemId, tx, ty, { rot = 0, ignoreUid = null } = {}) {
+  const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
+  if (!blocksFurnitureWalk(item)) return false;
+  const next = (state.placedFurniture || []).filter((f) => f.uid !== ignoreUid);
+  next.push({ itemId, tx, ty, rot: furnitureRotation(rot) });
+  const gridNow = getStateNavGrid(state);
+  const gridNext = buildNavGrid({ ...state, placedFurniture: next }, NAV_LAYOUT);
+  const before = reachableTiles(gridNow, ENTRANCE.x, ENTRANCE.y);
+  const after = reachableTiles(gridNext, ENTRANCE.x, ENTRANCE.y);
+  const reached = (grid, seen, p) => {
+    const raw = worldToTile(p.x, p.y);
+    const t = nearestWalkableTile(grid, raw.tx, raw.ty);
+    return seen[t.ty * grid.cols + t.tx] === 1;
+  };
+  for (const p of [COUNTER_CHECKOUT_POINT, ...getUnlockedSeats(state)]) {
+    if (reached(gridNow, before, p) && !reached(gridNext, after, p)) return true;
+  }
+  return false;
+}
+
 function refreshFurniturePaths(state, item) {
   if (!blocksFurnitureWalk(item)) return;
   const grid = getStateNavGrid(state);
@@ -1163,6 +1189,7 @@ export function placeFurniture(state, itemId, tx, ty, { rot = 0 } = {}) {
   const useCoupon = item.cost > 0 && (state.meta?.coupons || 0) > 0; // 무료 기념품에는 쿠폰을 쓰지 않는다
   if (!useCoupon && state.gold < item.cost) return { ok: false, reason: "gold" };
   if (!canPlaceFurniture(state, itemId, tx, ty, { rot })) return { ok: false, reason: "blocked" };
+  if (furnitureCutsRoute(state, itemId, tx, ty, { rot })) return { ok: false, reason: "blocked", issue: "route" };
   if (useCoupon) state.meta.coupons -= 1;
   else {
     state.gold -= item.cost;
@@ -1182,6 +1209,7 @@ export function moveFurniture(state, uid, tx, ty, rot) {
   if (!entry) return { ok: false, reason: "invalid" };
   rot = furnitureRotation(rot ?? entry.rot);
   if (!canPlaceFurniture(state, entry.itemId, tx, ty, { rot, ignoreUid: uid })) return { ok: false, reason: "blocked" };
+  if (furnitureCutsRoute(state, entry.itemId, tx, ty, { rot, ignoreUid: uid })) return { ok: false, reason: "blocked", issue: "route" };
   Object.assign(entry, { tx, ty, rot });
   refreshFurniturePaths(state, FURNITURE_CATALOG.find((f) => f.id === entry.itemId));
   return { ok: true, entry };
@@ -1462,6 +1490,8 @@ export function fireStaff(state, uid) {
   state.gold -= severance;
   recordOutsideCash(state, "알바 퇴직금", -severance);
   state.staffRoster.splice(idx, 1);
+  // 관리 기록(피로·숙련·특성)도 지운다 — 남겨 두면 다시 뽑은 새 알바가 물려받고 기록이 계속 쌓인다
+  if (state.staffMgmt && !state.staffRoster.some((r) => (r.mgmtKey || r.type) === mgmtKey)) delete state.staffMgmt[mgmtKey];
   state.staffEntities = (state.staffEntities || []).filter((e) => e.id !== uid);
   if (entry.type === "tech_squirrel") {
     for (const ss of Object.values(state.seatStates || {})) {
@@ -1753,7 +1783,8 @@ export function isRepairActivelyAssigned(state, seatId) {
   if (!ss || ss.need !== "repair") return false;
   if (state.boss?.task?.kind === "repair" && state.boss.task.seatId === seatId) return true;
   for (const stf of state.staffEntities || []) {
-    if (stf.type === "tech_squirrel" && stf.targetSeatId === seatId && !isAbsent(state, "tech_squirrel") && onShift(state, "tech_squirrel")) {
+    const key = stf.mgmtKey || stf.type; // 결근·교대는 알바마다 다르다 (같은 종류 2명)
+    if (stf.type === "tech_squirrel" && stf.targetSeatId === seatId && !isAbsent(state, key) && onShift(state, key)) {
       return true;
     }
   }
@@ -1917,7 +1948,7 @@ export function staffHandlingSeat(state, seatId, kind) {
   const type = STAFF_FOR_KIND[kind];
   if (!type || !seatId) return null;
   const busy = (state.staffEntities || []).some((stf) => stf.type === type && stf.targetSeatId === seatId
-    && !isAbsent(state, type) && onShift(state, type));
+    && !isAbsent(state, stf.mgmtKey || stf.type) && onShift(state, stf.mgmtKey || stf.type));
   if (busy) return type;
   if (kind === "repair" && state.seatStates?.[seatId]?.repairLockedBy === "tech_squirrel") return type;
   return null;
@@ -2478,6 +2509,8 @@ export function evictZoneCustomers(state, zoneId) {
   let evicted = 0;
   for (const c of state.customers || []) {
     if (!seatIds.has(c.seatId) || c.state === "leaving") continue;
+    // 이미 자리를 비우고 계산하러 간 손님은 그대로 계산하게 둔다 (요금이 사라지고, 그 자리에 새로 앉은 손님 좌석까지 비워지던 문제)
+    if ((c.state === "checkout_walk" || c.state === "checkout_wait") && c.pendingCheckout) continue;
     const ss = state.seatStates?.[c.seatId];
     if (ss) {
       ss.occupantId = null;
@@ -2820,7 +2853,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         if (ss.need === "order" && !bossServingOrder) {
           ss.orderWaitSec = (ss.orderWaitSec || 0) + effDt;
           const catEnRoute = (state.staffEntities || []).some(
-            (stf) => stf.type === "cat_server" && stf.targetSeatId === seat.id && !isAbsent(state, "cat_server") && onShift(state, "cat_server"),
+            (stf) => stf.type === "cat_server" && stf.targetSeatId === seat.id && !isAbsent(state, stf.mgmtKey || stf.type) && onShift(state, stf.mgmtKey || stf.type),
           );
           if (ss.recipeId === "cup_ramen" && !catEnRoute && ss.orderWaitSec >= 8 && (state.placedFurniture || []).some((f) => f.itemId === "self_ramen")) {
             resolveSeatAction(state, seat.id, { byStaff: true, now, cookQuality: "good", autoPriceMult: 0.75 });
@@ -3276,6 +3309,8 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
     });
   }
 
+  // 경쟁점 판정에 쓸 오늘 점유율: 날짜가 넘어가면 오늘까지인 캠페인·맞불 대회가 빠지므로 지금 잰다
+  const rivalShareToday = state.rival?.status === "open" ? marketShare(state) : null;
   state.day += 1;
   // 장기 이벤트: 어제 끝난 기념일·방문 정산, 오늘 기념일 시작, 방문 예고 (인기도는 여기서 지급)
   const occasions = occasionsRollover(state, occasionCtx(state), { regularName: (id) => townCharacter(id)?.name || "" });
@@ -3317,7 +3352,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   const marketNight = marketOvernight(state);
   const trendShift = triggerSuddenTrendShift(state); // 주 중반(4~6일차) 하루짜리 돌발 유행
   rollDailyEvent(state);
-  rivalOvernight(state); // 경쟁점 소식이 있으면 오늘의 이벤트를 대신한다
+  rivalOvernight(state, Math.random, { share: rivalShareToday }); // 경쟁점 소식이 있으면 오늘의 이벤트를 대신한다
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,

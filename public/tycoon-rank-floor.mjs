@@ -6,7 +6,7 @@
 import { BALANCE } from "./tycoon-balance.mjs";
 import { RANK_ZONE_PROPOSALS } from "./tycoon-rank-art.mjs";
 import { shopRankDef } from "./tycoon-achievements.mjs";
-import { recordOutsideCash } from "./tycoon-economy.mjs";
+import { recordOutsideCash, payLive } from "./tycoon-economy.mjs";
 import { FINALS, finalsWatching } from "./tycoon-kdays.mjs";
 
 const TILE = 16;
@@ -180,6 +180,12 @@ export function ensureRankFloor(state) {
   for (const st of ARENA_STALLS) f3.stalls[st.id] = Boolean(f3.stalls[st.id]);
   f3.streamed = Number(f3.streamed) || 0;
   f3.matches = Number(f3.matches) || 0;
+  // 1G 미만 자투리 (takeWhole). 이전 세이브에는 없음
+  if (!f3.carry || typeof f3.carry !== "object" || Array.isArray(f3.carry)) f3.carry = {};
+  for (const k of Object.keys(f3.carry)) {
+    const v = Number(f3.carry[k]);
+    f3.carry[k] = Number.isFinite(v) && v >= 0 && v < 1 ? v : 0;
+  }
   return f3;
 }
 
@@ -387,27 +393,17 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
       const stallRev = live ? f3.crowd * stallRate(state) * (gameMin / 60) * (watch ? FINALS.arenaStall : 1) : 0;
       const stallWage = live ? activeStalls(state).length * F3_ECON.stallWage * (seatsN / ARENA_STANDS.length) * (gameMin / 60) : 0;
       if (stallWage > 0) {
-        state.gold -= stallWage;
-        if (state.ledger?.exp) state.ledger.exp.wage = (state.ledger.exp.wage || 0) + stallWage;
+        // 바로 낸 지출은 paidLive 에 올린다 (안 올리면 마감 정산이 한 번 더 뺀다)
+        spendLive(state, "wage", takeWhole(f3, "wage", stallWage));
         f3.todayStallWage = (f3.todayStallWage || 0) + stallWage;
       }
       if (stallRev > 0) {
-        const cogs = stallRev * F3_ECON.stallCogs;
-        state.gold += stallRev - cogs;
-        state.totalEarned = (state.totalEarned || 0) + stallRev;
-        if (state.meta?.stats) state.meta.stats.earned = (state.meta.stats.earned || 0) + stallRev;
-        if (state.ledger?.inc) state.ledger.inc.snack = (state.ledger.inc.snack || 0) + stallRev;
-        if (state.ledger?.exp) state.ledger.exp.cogs = (state.ledger.exp.cogs || 0) + cogs;
+        spendLive(state, "cogs", takeWhole(f3, "cogs", stallRev * F3_ECON.stallCogs));
         f3.todayStall = (f3.todayStall || 0) + stallRev;
       }
+      if (stallRev + snack > 0) earn(state, "snack", takeWhole(f3, "snack", stallRev + snack));
+      if (merch > 0) earn(state, "other", takeWhole(f3, "other", merch));
       if (snack + merch > 0) {
-        state.gold += snack + merch;
-        state.totalEarned = (state.totalEarned || 0) + snack + merch;
-        if (state.meta?.stats) state.meta.stats.earned = (state.meta.stats.earned || 0) + snack + merch;
-        if (state.ledger?.inc) {
-          state.ledger.inc.snack = (state.ledger.inc.snack || 0) + snack;
-          state.ledger.inc.other = (state.ledger.inc.other || 0) + merch;
-        }
         f3.todaySnack = (f3.todaySnack || 0) + snack;
         f3.todayMerch = (f3.todayMerch || 0) + merch;
       }
@@ -416,13 +412,36 @@ export function stepRankFloor(state, gameMin, { feeMult = 1, rng = Math.random }
     f3.todayBy[z.id] = (f3.todayBy[z.id] || 0) + (earned - before);
   }
   if (earned > 0) {
-    state.gold += earned;
-    state.totalEarned = (state.totalEarned || 0) + earned;
-    if (state.meta?.stats) state.meta.stats.earned = (state.meta.stats.earned || 0) + earned;
-    if (state.ledger?.inc) state.ledger.inc.pc = (state.ledger.inc.pc || 0) + earned;
+    earn(state, "pc", takeWhole(f3, "pc", earned));
     f3.todayEarned = (f3.todayEarned || 0) + earned;
   }
   return earned;
+}
+
+/**
+ * 틱마다 생기는 소수 금액을 흐름별(f3.carry)로 모아 두고 1G 단위만 꺼낸다.
+ * 골드와 장부에 정수만 올라가서 영업 중 보유 골드가 소수가 되지 않는다. 자투리는 다음 날로 이어져 사라지지 않는다.
+ */
+function takeWhole(f3, key, amt) {
+  const carry = f3.carry || (f3.carry = {});
+  const v = (carry[key] || 0) + amt;
+  const whole = Math.floor(v + 1e-9);
+  carry[key] = Math.max(0, v - whole);
+  return whole;
+}
+
+function earn(state, incKey, amt) {
+  if (!amt) return;
+  state.gold += amt;
+  state.totalEarned = (state.totalEarned || 0) + amt;
+  if (state.meta?.stats) state.meta.stats.earned = (state.meta.stats.earned || 0) + amt;
+  if (state.ledger?.inc) state.ledger.inc[incKey] = (state.ledger.inc[incKey] || 0) + amt;
+}
+
+function spendLive(state, expKey, amt) {
+  if (!amt) return;
+  if (state.ledger?.exp) payLive(state, expKey, amt);
+  else state.gold -= amt;
 }
 
 /** 마감 때 3층 손님을 모두 돌려보내고 오늘 수입을 돌려준다 */

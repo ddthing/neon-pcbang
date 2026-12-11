@@ -411,3 +411,48 @@ test("설정 화면에 이용약관·개인정보처리방침 메뉴가 있고 �
   // 첫 화면(개업 카드)은 설정 버튼을 가리므로 카드 안에 바로 가는 링크를 둔다
   assert.match(html, /class="tv2-ob-legal"><a class="tv2-link-btn" href="\/terms"[^>]*>이용약관<\/a>.*href="\/privacy"[^>]*>개인정보처리방침<\/a>/);
 });
+
+test("초대 코드 입력 (12-11 검수): 세션을 못 만들면 쓴 횟수를 돌려놓고, 동시에 보낸 틀린 코드는 10번만 검사된다", async () => {
+  await refreshForm("/admin/login");
+  const adminCookie = issuedCookie(await gate(post("/auth/admin-login", { password }, null, { "CF-Connecting-IP": "10.0.2.1" }), env));
+  await refreshForm("/admin", adminCookie);
+  const made = await gate(post("/auth/invite-create", { label: "검수 1211", sheets: "1", count: "1", days: "14" }, adminCookie), env);
+  const html = await refreshForm(made.headers.get("Location"), adminCookie);
+  const code = /검수 1211[\s\S]*?([2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4})/.exec(html)[1];
+  const usesOf = () => sqlite.prepare("SELECT uses FROM invite_codes WHERE label LIKE '검수 1211%'").get().uses;
+  assert.equal(usesOf(), 0);
+
+  // 세션 만들기(batch)만 실패하는 DB: 1회용 코드가 입장도 못 하고 소모되면 안 된다
+  const failing = {
+    prepare: (sql) => db.prepare(sql),
+    async batch(statements) {
+      const results = await db.batch(statements);
+      if (sqlite.prepare("SELECT uses FROM invite_codes WHERE label LIKE '검수 1211%'").get().uses > 0) {
+        // 코드 차감 뒤의 batch = 세션 생성. 넣은 세션을 지우고 실패시킨다
+        sqlite.prepare("DELETE FROM invite_sessions WHERE created_at = (SELECT MAX(created_at) FROM invite_sessions) AND role = 'user'").run();
+        throw new Error("D1 down");
+      }
+      return results;
+    },
+  };
+  await refreshForm("/invite");
+  const attemptsBefore = sqlite.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM invite_login_attempts").get().n;
+  const failed = await gate(post("/auth/redeem", { code }, null, { "CF-Connecting-IP": "10.0.2.2" }), { ...env, DB: failing });
+  assert.equal(failed.status, 503);
+  assert.equal(failed.headers.get("Set-Cookie"), null);
+  assert.equal(usesOf(), 0, "쓴 횟수를 돌려놨다");
+  assert.equal(sqlite.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM invite_login_attempts").get().n, attemptsBefore, "맞는 코드는 틀린 입력으로 세지 않는다");
+  await refreshForm("/invite");
+  assert.equal((await gate(post("/auth/redeem", { code }, null, { "CF-Connecting-IP": "10.0.2.2" }), env)).headers.get("Location"), "/", "같은 코드로 다시 들어갈 수 있다");
+  assert.equal(usesOf(), 1);
+
+  // 한 주소에서 틀린 코드 30개를 동시에: 예전엔 「확인 후 기록」이라 30개가 모두 검사됐다
+  const requests = [];
+  for (let i = 0; i < 30; i++) {
+    await refreshForm("/invite");
+    requests.push(post("/auth/redeem", { code: "ZZZZ-ZZZZ-ZZZ" + "23456789"[i % 8] }, null, { "CF-Connecting-IP": "10.0.2.3" }));
+  }
+  const locations = (await Promise.all(requests.map((r) => gate(r, env)))).map((r) => r.headers.get("Location"));
+  assert.equal(locations.filter((l) => l === "/invite?error=1").length, 10);
+  assert.equal(locations.filter((l) => l === "/invite?error=busy").length, 20);
+});

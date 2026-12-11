@@ -119,6 +119,18 @@ function outageMinutes(state) {
   return m;
 }
 
+/**
+ * 결근 이벤트가 가리키는 알바의 관리 키. ev.staffId 는 종류 id 라서, 같은 종류 첫째를 내보낸 뒤에는
+ * 남은 알바의 키(uid)와 달라 결근이 아무에게도 안 걸렸다. 그 종류의 실제 로스터 한 명을 고르고 ev.staffKey 에 고정한다.
+ */
+function absentKey(state, ev) {
+  if (ev.staffKey) return ev.staffKey;
+  const list = (state.staffRoster || []).filter((r) => r.type === ev.staffId);
+  const entry = list.find((r) => (r.mgmtKey || r.type) === ev.staffId) || list[0];
+  ev.staffKey = entry ? (entry.mgmtKey || entry.type) : ev.staffId;
+  return ev.staffKey;
+}
+
 function hiredStaffIds(state) {
   return Object.entries(state.staffHired || {}).filter(([, lv]) => lv > 0).map(([id]) => id);
 }
@@ -185,7 +197,7 @@ export function triggerCrisisEvent(state, id, opts = {}) {
   if (id === "absent_staff") {
     const hired = hiredStaffIds(state);
     extra.staffId = opts.staffId || hired[0] || "cat_server";
-    const rec = staffRecord(state, extra.staffId);
+    const rec = staffRecord(state, absentKey(state, extra));
     rec.offDay = state.day;
   }
   if (id === "blackout") {
@@ -549,7 +561,7 @@ export function chooseEvent(state, choiceId, rand = Math.random) {
     }
     ev.status = "active";
   } else if (ev.id === "absent_staff") {
-    const rec = staffRecord(state, ev.staffId);
+    const rec = staffRecord(state, absentKey(state, ev));
     if (choiceId === "sub") {
       const cost = E().absent_staff.subCost;
       state.gold -= cost; L.exp.event += cost; L.paidLive += cost;
@@ -584,7 +596,7 @@ export function stepEvents(state, rand = Math.random) {
   const def = EVENT_DEFS[ev.id];
   if (ev.status === "scheduled" && m >= ev.at) {
     if (ev.id === "absent_staff" && ev.staffId) {
-      staffRecord(state, ev.staffId).offDay = state.day;
+      staffRecord(state, absentKey(state, ev)).offDay = state.day;
     }
     if (ev.id === "blackout") {
       state.blackout = true;

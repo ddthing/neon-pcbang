@@ -752,3 +752,31 @@ test("건의 알림 제목은 RFC 2047 base64 라 Workers 헤더(ASCII)로 보�
   assert.equal(Buffer.from(t.slice(10, -2), "base64").toString("utf8"), "별빛 PC방 · 건의");
   assert.equal(calls[0].body, "첫 줄\n둘째 줄");
 });
+
+test("건의 제출: waitUntil 을 받으면 외부 알림을 기다리지 않고 바로 답한다 (12-11 검수)", async () => {
+  const db = makeSqliteDb();
+  applyAllMigrations(db);
+  let release;
+  let calls = 0;
+  const slowFetch = async () => { calls += 1; await new Promise((r) => { release = r; }); return new Response("ok", { status: 200 }); };
+  const background = [];
+  const req = new Request("https://example.test/api/feedback", {
+    method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.77" },
+    body: JSON.stringify({ category: "bug", content: "알림 서버가 느려도 제출은 바로 끝나야 해요." }),
+  });
+  const out = await submitFeedbackApi(req, { DB: db, NEON_NTFY_TOPIC: "t".repeat(40) },
+    { session: { sessionId: "s", role: "user", inviteId: "inv-wait" }, fetchImpl: slowFetch, now: 1700000000000, waitUntil: (p) => background.push(p) });
+  assert.equal(out.status, 201, "알림이 아직 안 끝났는데 응답이 나왔다");
+  assert.equal(out.body.notified, null, "알림 결과는 아직 모른다");
+  assert.equal(background.length, 1);
+  while (!release) await new Promise((r) => setTimeout(r, 2));
+  release();
+  await background[0];
+  assert.ok(calls >= 1);
+});
+
+test("관리 화면 알림 안내 문구가 실제로 나가는 내용(가게 이름·본문 전체)과 같다", () => {
+  const src = fs.readFileSync(path.join(ROOT, "lib/invite-gate.ts"), "utf8");
+  assert.doesNotMatch(src, /앞 40자/);
+  assert.match(src, /가게 이름·분류와 건의 본문 전체/);
+});

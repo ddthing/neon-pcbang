@@ -42,11 +42,10 @@ function makeDb() {
                 return { meta: { changes: 0 } };
               } else if (/DELETE FROM cafe_device_link_attempts/i.test(sql)) {
                 for (const [k, row] of attempts) if (row.reset_at < v[0]) attempts.delete(k);
-              } else if (/INSERT INTO cafe_device_link_attempts/i.test(sql)) {
-                const [id, until, now] = v;
-                const row = attempts.get(id);
-                if (!row || row.reset_at < now) attempts.set(id, { count: 1, reset_at: until });
-                else row.count += 1;
+              } else if (/UPDATE cafe_device_link_attempts SET count = count - 1/i.test(sql)) {
+                // 맞는 코드였을 때 먼저 센 시도를 되돌린다
+                const row = attempts.get(v[0]);
+                if (row && row.count > 0) row.count -= 1;
               } else if (/DELETE FROM cafe_tycoon_rate_limits/i.test(sql)) {
                 for (const [k, row] of rateLimits) if (row.reset_at < v[0]) rateLimits.delete(k);
               } else if (/INSERT INTO cafe_tycoon_rate_limits/i.test(sql)) {
@@ -58,6 +57,14 @@ function makeDb() {
               return { meta: { changes: 1 } };
             },
             async first() {
+              // 틀린 입력 제한은 「먼저 세고 돌려받는다」(INSERT … RETURNING count)
+              if (/INSERT INTO cafe_device_link_attempts/i.test(sql)) {
+                const [id, until, now] = v;
+                const row = attempts.get(id);
+                if (!row || row.reset_at < now) attempts.set(id, { count: 1, reset_at: until });
+                else row.count += 1;
+                return { count: attempts.get(id).count };
+              }
               if (/FROM cafe_tycoon_rate_limits/i.test(sql)) return rateLimits.get(v[0]) || null;
               if (/FROM cafe_tycoon_meta/i.test(sql)) return null;
               if (/FROM cafe_device_link_attempts/i.test(sql)) return attempts.get(v[0]) || null;

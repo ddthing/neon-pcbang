@@ -82,7 +82,19 @@ npx wrangler d1 execute neon-pcbang --remote --command "SELECT level, gold, day,
 npx wrangler d1 time-travel restore neon-pcbang --bookmark=<요약의 bookmark>
 ```
 
+되돌린 **직후 곧바로** 모든 가게의 저장 시각과 되돌림 플래그를 지금으로 올린다(빠뜨리면 켜져 있던 기기들이 되돌리기 전 저장으로 다시 덮어쓴다 — 서버는 `updated_at`이 옛 값이라 그 저장을 「더 최신」으로 받는다).
+
+```powershell
+npx wrangler d1 execute neon-pcbang --remote --command "UPDATE cafe_tycoon_saves SET updated_at = CAST(strftime('%s','now') AS INTEGER)*1000, restored_at = CAST(strftime('%s','now') AS INTEGER)*1000"
+
+# 확인: 두 숫자가 같아야 한다 (전체 가게 수 = 방금 올린 가게 수)
+npx wrangler d1 execute neon-pcbang --remote --command "SELECT COUNT(*) AS total, SUM(restored_at > 0 AND updated_at = restored_at) AS bumped FROM cafe_tycoon_saves"
+```
+
+- 이 뒤로 각 기기는 「서버에 더 최신 가게가 있어요 → 불러오기」만 보게 되고, 불러온 뒤에는 평소처럼 저장된다. A·B의 유저 한 명 되돌리기와 같은 동작이다.
+- `restored_at` 열은 0025 배포 뒤에 있다. 그 전 시점으로 되돌렸으면 `, restored_at = ...` 부분을 빼고 실행한다(그 경우 켜져 있던 기기의 「이 기기 걸로 계속」까지는 막지 못한다).
 - 북마크 대신 시각으로도 된다: `--timestamp=2026-12-09T16:00:00+09:00`.
 - 되돌린 뒤 출력되는 「undo」 북마크를 적어 두면 되돌리기를 다시 취소할 수 있다.
 - **코드도 함께** 되돌려야 한다. DB만 되돌리면 새 코드가 옛 표 구조로 돈다. main에서 문제 커밋을 revert 해 다시 배포한다.
+- **되돌린 뒤 재배포가 `duplicate column name` 으로 막히면**: 일부 열(`save_version`·`equipped_title`·`season_key`·`season_base`·`first_saved_at`·`restored_at`)은 마이그레이션(0015·0017·0021·0025)과 워커(`lib/cafe-tycoon.mjs` `ensureTycoonTable`)가 둘 다 추가한다. 그 마이그레이션 이전 시점으로 되돌리면 `d1_migrations` 기록은 「미적용」으로 돌아가는데, 배포 전까지 돌던 워커가 첫 요청에서 열을 먼저 만들어 버려 마이그레이션의 `ALTER TABLE ... ADD COLUMN` 이 실패한다. 이때는 열이 이미 있는지 확인하고(`PRAGMA table_info(cafe_tycoon_saves)`), 있으면 그 마이그레이션만 적용된 것으로 기록한 뒤 다시 배포한다: `npx wrangler d1 execute neon-pcbang --remote --command "INSERT INTO d1_migrations (name) VALUES ('<막힌 파일 이름>.sql')"`.
 - 모든 유저의 그 이후 진행이 사라지므로 공지 후에 한다. 서버 전체 초기화 시각(`cafe_tycoon_meta.play_reset_at`)은 건드리지 않는다.

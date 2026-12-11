@@ -250,6 +250,33 @@ function simplifyPath(points) {
   return out;
 }
 
+let scratch = null;
+
+/** 한 지점에서 걸어서 닿는 타일 표시 (1 = 닿음). findPath 와 같은 규칙(대각선은 양옆이 뚫려야 함)이라 상하좌우만 봐도 같다 */
+export function reachableTiles(grid, x, y) {
+  const seen = new Uint8Array(grid.cols * grid.rows);
+  const raw = worldToTile(x, y);
+  const start = nearestWalkableTile(grid, raw.tx, raw.ty);
+  if (!isWalkableTile(grid, start.tx, start.ty)) return seen;
+  const stack = [tileIdx(start.tx, start.ty)];
+  seen[stack[0]] = 1;
+  while (stack.length) {
+    const cur = stack.pop();
+    const cx = cur % grid.cols;
+    const cy = (cur - cx) / grid.cols;
+    for (let d = 0; d < 4; d++) {
+      const nx = cx + DIRS[d][0];
+      const ny = cy + DIRS[d][1];
+      if (!isWalkableTile(grid, nx, ny)) continue;
+      const nid = tileIdx(nx, ny);
+      if (seen[nid]) continue;
+      seen[nid] = 1;
+      stack.push(nid);
+    }
+  }
+  return seen;
+}
+
 /**
  * A* 경로 탐색. 월드 픽셀 좌표 배열 `[{ x, y }, ...]` 를 반환한다.
  * 출발점은 제외하고 다음 이동 지점부터 최종 목적지까지 반환.
@@ -272,14 +299,19 @@ export function findPath(grid, sx, sy, tx, ty) {
   }
 
   const size = grid.cols * grid.rows;
-  const gScore = new Int32Array(size).fill(0x3fffffff);
-  const fScore = new Int32Array(size).fill(0x3fffffff);
-  const cameFrom = new Int32Array(size).fill(-1);
-  const closed = new Uint8Array(size);
-  const inOpen = new Uint8Array(size);
+  // 탐색용 배열은 한 벌을 돌려 쓴다 (호출마다 새로 만들면 틱마다 쓰레기가 쌓인다). findPath 는 동기라 겹쳐 불리지 않는다
+  if (!scratch || scratch.size !== size) {
+    scratch = { size, gScore: new Int32Array(size), fScore: new Int32Array(size), cameFrom: new Int32Array(size), closed: new Uint8Array(size), inOpen: new Uint8Array(size), heap: [] };
+  }
+  const { gScore, fScore, cameFrom, closed, inOpen, heap } = scratch;
+  gScore.fill(0x3fffffff);
+  fScore.fill(0x3fffffff);
+  cameFrom.fill(-1);
+  closed.fill(0);
+  inOpen.fill(0);
+  heap.length = 0;
 
   // 최소 힙 (fScore 기준)
-  const heap = [];
   const pushHeap = (id) => {
     heap.push(id);
     let i = heap.length - 1;

@@ -1,6 +1,6 @@
 // 타이쿤 세이브 버전 관리: v2 → v3 마이그레이션, v3 기본값 보정, 저장 크기 가드.
 import { SAVE_VERSION } from "./tycoon-balance.mjs";
-import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone, ensureStaffRoster, ZONES, activeZoneSeats, furniturePlacementIssue } from "./tycoon-engine.mjs";
+import { createCleanState, TOWN_CHARACTERS, DEFAULT_AVATAR, FURNITURE_CATALOG, furnitureOverlapsLockedZone, ensureStaffRoster, ZONES, STAFF_TYPES, activeZoneSeats, furniturePlacementIssue } from "./tycoon-engine.mjs";
 import { freshLedger, freshEcon, recordOutsideCash } from "./tycoon-economy.mjs";
 import { ensureMeta, evaluateAchievements, ensureShopRank } from "./tycoon-achievements.mjs";
 import { ensureSnackPricing } from "./tycoon-snackbar.mjs";
@@ -144,6 +144,26 @@ export function normalizeV3(raw) {
     shopName: raw.shopName, ownerName: raw.ownerName, avatar: raw.avatar || DEFAULT_AVATAR, bossSkin: raw.bossSkin,
   });
   const s = { ...base, ...raw, version: SAVE_VERSION, events: [] };
+  // 숫자·배열 칸이 깨진 세이브(NaN 이 null 로 저장됨, 잘못된 타입)는 예외나 NaN 번짐 대신 기본값으로 되살린다
+  const num = (v, fallback, min = -Infinity) => (typeof v === "number" && Number.isFinite(v) ? Math.max(min, v) : fallback);
+  s.gold = num(raw.gold, base.gold);
+  s.hearts = num(raw.hearts, base.hearts, 0);
+  s.level = Math.floor(num(raw.level, base.level, 1));
+  s.exp = num(raw.exp, 0, 0);
+  s.day = Math.floor(num(raw.day, base.day, 1));
+  s.minutes = num(raw.minutes, base.minutes, 0);
+  s.totalEarned = num(raw.totalEarned, 0, 0);
+  s.seasonIndex = Math.floor(num(raw.seasonIndex, base.seasonIndex, 0));
+  if (Array.isArray(raw.unlockedZones)) {
+    s.unlockedZones = ZONES.map((z) => z.id).filter((id) => raw.unlockedZones.includes(id) || base.unlockedZones.includes(id));
+    // 저장된 순서를 지킨다 (모르는 id 만 버림)
+    s.unlockedZones.sort((a, b) => raw.unlockedZones.indexOf(a) - raw.unlockedZones.indexOf(b));
+  } else s.unlockedZones = [...base.unlockedZones];
+  s.zonePcTier = { ...base.zonePcTier, ...(isObj(raw.zonePcTier) ? raw.zonePcTier : {}) };
+  s.customers = Array.isArray(raw.customers) ? raw.customers.filter(isObj) : [];
+  if (!isObj(raw.friendships)) s.friendships = base.friendships;
+  if (!isObj(s.floors)) s.floors = base.floors;
+  else if (s.floors[2] != null && !isObj(s.floors[2])) s.floors = { ...s.floors, 2: undefined };
   if (typeof s.storeId !== "string" || !/^[\da-f-]{36}$/i.test(s.storeId)) s.storeId = base.storeId;
   s.placedFurniture = normalizeFurniture(raw.placedFurniture, base.placedFurniture);
   s.ledger = { ...freshLedger(), ...(raw.ledger || {}) };
@@ -230,6 +250,9 @@ export function normalizeV3(raw) {
   if (!isObj(raw.noiseEscalation)) delete s.noiseEscalation;
   ensureFloors(s);
   ensureStaffRoster(s);
+  // 로스터에 없는 알바의 관리 기록은 버린다 (해고해도 남던 기록이 세이브에 쌓여 있다). 종류 id 기본 칸은 둔다
+  const liveKeys = new Set([...STAFF_TYPES.map((t) => t.id), ...(s.staffRoster || []).map((r) => r.mgmtKey || r.type)]);
+  for (const key of Object.keys(s.staffMgmt)) if (!liveKeys.has(key)) delete s.staffMgmt[key];
   ensureAdState(s);
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   delete s.boss.cookingSeatId; // 조리 미니게임 잠금은 저장하지 않는다

@@ -49,14 +49,16 @@ function makeDb() {
   return { sqlite, db };
 }
 
-test("3D 바닥 좌석 증설 배지는 영업 준비 중 밀어서 확인을 거치고, 건설 시트 버튼은 바로 실행된다", () => {
+test("3D 바닥 좌석 증설 배지와 건설 시트 버튼 모두 영업 준비 중 밀어서 확인을 거친다", () => {
   const ui = read("public/tycoon-v2.js");
   assert.match(ui, /function confirmSeatExpand\(zoneId, x, y, run\)/);
   assert.match(ui, /function confirmSeatExpand[\s\S]{0,260}state\.dayPhase === "open"/);
   assert.match(ui, /function confirmSeatExpand[\s\S]{0,800}return slideToSpend\(guard, [^\n]*"밀어서 늘리기", run\)/);
   assert.match(ui, /if \(hit\?\.kind === "seat-expand"\) \{\s*confirmSeatExpand\(hit\.zoneId, wx, wy, \(\) => tryExpandSeats\(hit\.zoneId, wx, wy\)\);/);
-  // 건설 시트 내부 버튼은 한 번 클릭으로 바로 증설한다
-  assert.match(ui, /sb\.addEventListener\("click", \(\) => \{ if \(tryExpandSeats\(z\.id\)\) renderSheet\(\); \}\)/);
+  // 건설 시트 버튼도 같은 길을 탄다 (12-11 검수 5-1: 영업 중 한 번 탭에 골드가 나가던 문제). 구역 해금 버튼도 마찬가지
+  assert.match(ui, /sb\.addEventListener\("click", \(\) => \{\s*if \(state\.dayPhase === "open"\) \{ spawnToast\("좌석 증설은 영업 준비 시간에 할 수 있어요", "warn"\); return; \}\s*confirmSeatExpand\(z\.id, [^\n]*\(\) => \{ if \(tryExpandSeats\(z\.id\)\) renderSheet\(\); \}\);/);
+  assert.match(ui, /if \(state\.dayPhase === "open"\) \{ spawnToast\("구역 구매는 영업 준비 시간에 할 수 있어요", "warn"\); return; \}\s*confirmZoneBuy\(z\.id, /);
+  assert.doesNotMatch(ui, /btn\.addEventListener\("click", \(\) => \{\s*if \(unlockZone\(state, z\.id\)\.ok\)/);
 });
 
 test("카운터와 매점·주방 설비 겹침 문구가 '매점·주방 설비와 겹침'으로 통일돼 있다", () => {

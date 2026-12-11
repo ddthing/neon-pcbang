@@ -2541,9 +2541,9 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
   padding: 4px 10px;
   border: 1px solid var(--hud-border);
   border-radius: var(--radius-pill);
-  background: rgba(255, 253, 249, 0.86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  /* 배경 흐림(backdrop-filter)은 쓰지 않는다: 영업 중 배지 11~28개가 매 프레임 뒤 화면을 흐리느라 폰에서 무거웠다.
+     대신 바탕을 조금 더 불투명하게(0.86 → 0.94) 해서 글자 대비를 지킨다 */
+  background: rgba(255, 253, 249, 0.94);
   box-shadow: 0 4px 14px rgba(35, 33, 31, 0.06);
   color: var(--ink-primary);
   font-family: var(--tv2-font-body);
@@ -2552,8 +2552,9 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
   line-height: 1.2;
   white-space: nowrap;
   word-break: keep-all;
-  will-change: transform;
 }
+/* 따라 움직이는 배지(말풍선·이름표·기분·플로팅 숫자)만 미리 레이어로 올린다. 간판·안내 같은 고정 배지에는 걸지 않는다 */
+.tv3-bubble, .tv3-name, .tv3-mood, .tv3-float { will-change: transform; }
 .tv3-badge .tv3-ico { display: inline-flex; line-height: 0; }
 .tv3-badge .tv3-ico svg { display: block; width: 14px; height: 14px; }
 .tv3-name { padding: 3px 9px; font-size: 11px; color: var(--ink-muted); }
@@ -2629,8 +2630,9 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
 .tv3-label { padding: 3px 10px; font-size: 11px; color: var(--ink-muted); }
 .tv3-label.is-gold { color: var(--ink-primary); font-weight: 600; }
 .tv3-label.is-mint { color: var(--hud-good); font-weight: 600; }
-.tv3-label.is-warn { background: var(--hud-bad-soft); border-color: rgba(180, 75, 82, 0.25); color: var(--hud-bad); }
-.tv3-label.is-calm { background: var(--hud-good-soft); border-color: rgba(47, 111, 89, 0.2); color: var(--hud-good); }
+/* 흐림 없이도 글자가 읽히게 연한 색을 밝은 바탕 위에 겹친다 (예전엔 10% 색 + 배경 흐림뿐이었다) */
+.tv3-label.is-warn { background: linear-gradient(var(--hud-bad-soft), var(--hud-bad-soft)), rgba(255, 253, 249, 0.9); border-color: rgba(180, 75, 82, 0.25); color: var(--hud-bad); }
+.tv3-label.is-calm { background: linear-gradient(var(--hud-good-soft), var(--hud-good-soft)), rgba(255, 253, 249, 0.9); border-color: rgba(47, 111, 89, 0.2); color: var(--hud-good); }
 .tv3-unlock {
   flex-direction: column;
   gap: 2px;
@@ -2659,7 +2661,9 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
 .tv3-bubble.is-fusebox {
   border-color: rgba(180, 75, 82, 0.4);
   color: var(--hud-bad);
-  animation: tv3-alert 1.2s ease-in-out infinite;
+  /* 붉은 테두리 링은 한 번 퍼지고 그대로 남는다 (예전엔 1.2초 주기로 계속 깜빡였다 — 차분한 UI 원칙 ① 상시 반복 금지) */
+  box-shadow: 0 0 0 4px rgba(180, 75, 82, 0.24), 0 4px 14px rgba(35, 33, 31, 0.06);
+  animation: tv3-alert 0.4s ease-out 1 both;
 }
 /* 주문 접수 순번 — 1번이 가장 오래 기다린 주문 */
 .tv3-order-no {
@@ -2679,18 +2683,19 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
 .tv3-bubble.is-muted,
 .tv3-edge.is-muted {
   border: 1.5px dashed rgba(35, 33, 31, 0.32);
-  background: rgba(250, 248, 244, 0.86);
+  background: rgba(250, 248, 244, 0.94);
   color: var(--ink-muted);
   box-shadow: none;
   animation: none;
 }
-/* 주문 만료 임박: 붉은 테두리 + 깜빡임 (VIP 차콜 배경보다 우선) */
+/* 주문 만료 임박: 붉은 테두리 + 붉은 링 (VIP 차콜 배경보다 우선). 링은 한 번 퍼지고 그대로 남는다 */
 .tv3-bubble.is-urgent,
 .tv3-edge.is-urgent {
-  background: var(--hud-bad-soft);
+  background: linear-gradient(var(--hud-bad-soft), var(--hud-bad-soft)), rgba(255, 253, 249, 0.9);
   border-color: var(--hud-bad);
   color: var(--hud-bad);
-  animation: tv3-alert 0.8s ease-in-out infinite;
+  box-shadow: 0 0 0 4px rgba(180, 75, 82, 0.24), 0 4px 14px rgba(35, 33, 31, 0.06);
+  animation: tv3-alert 0.4s ease-out 1 both;
 }
 .tv3-bubble.is-vip:not(.is-urgent),
 .tv3-bubble.is-checkout {
@@ -2698,8 +2703,11 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
   border-color: var(--hud-active-bg);
   color: var(--hud-active-ink);
 }
-/* 배지 위치는 인라인 transform(translate3d)으로 잡는다. 여기서 transform·scale 을 건드리면 위치 값까지 덮이거나 곱해져 배지가 화면을 날아다니므로, 위치와 무관한 테두리 링만 깜빡인다. */
-@keyframes tv3-alert { 50% { box-shadow: 0 0 0 4px rgba(180, 75, 82, 0.24), 0 4px 14px rgba(35, 33, 31, 0.06); } }
+/* 배지 위치는 인라인 transform(translate3d)으로 잡는다. 여기서 transform·scale 을 건드리면 위치 값까지 덮이거나 곱해져 배지가 화면을 날아다니므로, 위치와 무관한 테두리 링만 한 번 퍼진다(끝 모양 = 위 규칙의 box-shadow). */
+@keyframes tv3-alert { from { box-shadow: 0 0 0 0 rgba(180, 75, 82, 0), 0 4px 14px rgba(35, 33, 31, 0.06); } }
+/* 흔들림 줄이기·움직임 줄이기: 퍼지는 동작 없이 처음부터 링이 켜진 모양 */
+html.tv2-reduce-fx :is(.tv3-bubble, .tv3-edge):is(.is-repair, .is-fusebox, .is-urgent) { animation: none; }
+@media (prefers-reduced-motion: reduce) { :is(.tv3-bubble, .tv3-edge):is(.is-repair, .is-fusebox, .is-urgent) { animation: none; } }
 .tv3-patience,
 .tv3-fatigue {
   display: block;

@@ -132,7 +132,7 @@ test("정말 다른 기기가 저장했으면 여전히 거절한다", async () 
 
 test("기기: 보내기 직전에 지문을 적고, 새로 보이는 서버 저장이 내 것이면 조용히 맞춘다", () => {
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(ui, /payload\.ownSigs = noteOwnSig\(saveSig\(payload\.stateJson\)\);\s*const res = await fetch\("\.\/api\/tycoon"/);
+  assert.match(ui, /const sig = action === "save" \? saveSig\(payload\.stateJson\) : "";\s*if \(action === "save"\) payload\.ownSigs = noteOwnSig\(sig\);[\s\S]{0,500}res = await fetch\("\.\/api\/tycoon"/);
   assert.match(ui, /isOwnSave\(save\?\.state_json, readOwnSigs\(\)\)\) \{\s*cloudAt = save\.updated_at;/);
 });
 
