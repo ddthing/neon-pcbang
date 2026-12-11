@@ -62,11 +62,11 @@ export function renderHtml(spec, { imgBase, htmlDir }) {
     if (s.type === "cover") {
       return `<section class="card dark cover">${top(spec.account, i)}<h1>${esc(s.title).replace(/\n/g, "<br>")}</h1>`
         + (s.lead ? `<p class="lead">${esc(s.lead).replace(/\n/g, "<br>")}</p>` : "")
-        + `<div class="mosaic">${(s.images || []).map((f) => `<div><img src="${src(f)}"></div>`).join("")}</div></section>`;
+        + `<div class="crowd">${(s.images || []).map((f) => `<img src="${src(f)}">`).join("")}</div></section>`;
     }
     if (s.type === "summary") {
       return `<section class="card dark end">${top(spec.account, i)}<h1>${esc(s.title).replace(/\n/g, "<br>")}</h1>`
-        + (s.images?.length ? `<div class="mosaic">${s.images.map((f) => `<div><img src="${src(f)}"></div>`).join("")}</div>` : "")
+        + (s.images?.length ? `<div class="crowd few">${s.images.map((f) => `<img src="${src(f)}">`).join("")}</div>` : "")
         + `<div class="list${(s.rows || []).length <= 4 ? " few" : ""}">${(s.rows || []).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div></section>`;
     }
     const head = `${top(spec.kicker, i)}<h2>${esc(s.title)}</h2>${s.sub ? `<p class="sub">${esc(s.sub)}</p>` : ""}`;

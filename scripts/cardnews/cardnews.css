@@ -43,3 +43,15 @@ h2 { font-family: Mabi, "Noto Sans KR"; font-weight: 400; font-size: 64px; line-
 .part img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 .part b { font-size: 22px; font-weight: 700; color: #4a4642; margin-top: 6px; white-space: nowrap; }
 .part .lab { left: 14px; top: 12px; font-size: 19px; }
+/* 표지·뒷표지: 칸 없이 캐릭터만 모여 있게 (사용자 12-11). 표지 8명 = 뒷줄 3 + 앞줄 5, 뒷표지 4명 = 한 줄 */
+.crowd { position: relative; margin-top: auto; height: 470px; }
+.crowd img { position: absolute; transform: translateX(-50%); height: 270px; bottom: 0; z-index: 2; }
+.crowd img:nth-child(-n+3) { height: 240px; bottom: 200px; z-index: 1; }
+.crowd img:nth-child(1) { left: 25%; } .crowd img:nth-child(2) { left: 50%; } .crowd img:nth-child(3) { left: 75%; }
+.crowd img:nth-child(4) { left: 10%; } .crowd img:nth-child(5) { left: 30%; } .crowd img:nth-child(6) { left: 50%; }
+.crowd img:nth-child(7) { left: 70%; } .crowd img:nth-child(8) { left: 90%; }
+.crowd.few { height: 290px; }
+.crowd.few img { height: 270px; bottom: 0; z-index: 1; }
+.crowd.few img:nth-child(1) { left: 14%; } .crowd.few img:nth-child(2) { left: 38%; bottom: 14px; }
+.crowd.few img:nth-child(3) { left: 62%; } .crowd.few img:nth-child(4) { left: 86%; bottom: 14px; }
+.end .crowd + .list { margin-top: 24px; }
