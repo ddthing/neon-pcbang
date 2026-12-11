@@ -8267,7 +8267,10 @@ function initTycoonV2() {
     // 순이익 + 전일 대비 + 2일 이상일 때만 7일 추이 스파크라인 (1일차 1~2px 잔여선 아티팩트 방지)
     const net = el("div", "tv2-pl-net" + (sum.net < 0 ? " is-loss" : ""));
     const netLeft = el("div");
-    netLeft.append(el("small", null, "오늘 순이익 (번 돈 − 운영비)"), document.createElement("br"), el("strong", null, signedG(sum.net)));
+    // 라벨은 실제 식(번 돈 − 지출 합계)과 같게: 매점 원가·이벤트 비용이 있는 날은 그것도 적는다 (12-11 뮤즈: 260−78인데 172로 보임)
+    const netVarPart = sum.expTotal - OPENING_COST_KEYS.reduce((a, k) => a + (sum.exp?.[k] || 0), 0);
+    const netLabel = netVarPart ? "오늘 순이익 (번 돈 − 운영비 − 매점 원가·이벤트 비용)" : "오늘 순이익 (번 돈 − 운영비)";
+    netLeft.append(el("small", null, netLabel), document.createElement("br"), el("strong", null, signedG(sum.net)));
     if (sum.prevNet !== null) {
       const diff = sum.net - sum.prevNet;
       netLeft.append(document.createElement("br"), el("small", null, `전일 대비 ${signedG(diff)}`));

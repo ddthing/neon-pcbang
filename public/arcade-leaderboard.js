@@ -1,4 +1,5 @@
 // Shared Real-Time Hall Leaderboard Client Widget & Score Submitter
+import { iconSVG } from "./ui-icons.mjs";
 function getMemberToken() {
   try {
     let token = localStorage.getItem("corner-cafe-member");
@@ -59,7 +60,7 @@ export function mountLeaderboardBox(dialogEl, game, getMode = () => "standard", 
   const details = document.createElement("details");
   details.className = "arcade-rank-box";
   details.innerHTML = `
-    <summary class="mono">🏆 매장 실시간 TOP 5 랭킹</summary>
+    <summary class="mono"><span class="game-food-icon" aria-hidden="true">${iconSVG("crown", 1)}</span> 매장 실시간 TOP 5 랭킹</summary>
     <ol class="arcade-rank-list"><li class="empty">랭킹을 불러오는 중...</li></ol>`;
   inner.append(details);
   const list = details.querySelector(".arcade-rank-list");
@@ -71,7 +72,8 @@ export function mountLeaderboardBox(dialogEl, game, getMode = () => "standard", 
     }
     list.replaceChildren(...entries.slice(0, 5).map((e) => {
       const li = document.createElement("li");
-      const medal = e.rank === 1 ? "🥇" : e.rank === 2 ? "🥈" : e.rank === 3 ? "🥉" : `#${e.rank}`;
+      // 시스템 이모지 메달 대신 「1위」 글자 (12-11 뮤즈: 랭킹 이모지)
+      const medal = `${e.rank}위`;
       const rankSpan = document.createElement("span");
       rankSpan.className = "rk mono";
       rankSpan.textContent = medal;
