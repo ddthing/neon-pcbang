@@ -34,3 +34,18 @@ test("게임 파일 입장 확인: 10분 기억, D1 이 안 되면 입장 쿠키
   assert.match(gate, /STATIC_SESSION_TTL_MS = 10 \* 60_000/);
   assert.match(gate, /if \(wellFormed\) \{[\s\S]*?return null;/);
 });
+
+test("첫 로딩 화면: 인라인 CSS·SVG로 body 맨 앞, 로고+여우+막대, 8초 안내, 게임이 켜지면 사라진다 (12-11)", () => {
+  const body = html.slice(html.indexOf("<body"));
+  assert.ok(body.indexOf('id="tv2-loading"') < body.indexOf('id="tycoon-v2-root"'), "로딩 화면은 게임 루트보다 먼저");
+  const head = html.slice(0, html.indexOf("</head>"));
+  assert.match(head, /<style>[\s\S]*#tv2-loading\{[\s\S]*<\/style>/, "외부 CSS를 기다리지 않게 인라인 스타일");
+  assert.ok(head.indexOf("#tv2-loading{") < head.indexOf("tycoon-v2.css"));
+  assert.match(body, /class="ld-logo" src="\.\/logo\.webp"/);
+  assert.match(body, /class="ld-fox"[\s\S]*?<svg/);
+  assert.match(head, /prefers-reduced-motion:reduce\)\{#tv2-loading/);
+  assert.match(guard, /조금만 기다려 주세요/);
+  assert.match(guard, /if \(ready\(\)\) \{ finish\(\); return; \}/);
+  assert.match(guard, /tv2-boot-fail/);
+  assert.doesNotMatch(guard.slice(guard.indexOf("첫 로딩 화면")), /innerHTML/);
+});

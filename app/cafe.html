@@ -23,6 +23,25 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="manifest" href="./site.webmanifest">
   <link rel="preload" href="./fonts/MabinogiClassicR.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- 첫 로딩 화면 (2026-12-11 노션 「첫 로딩 화면 추가」): 외부 CSS·폰트를 기다리지 않게 인라인. 진행은 boot-guard.js 가 채운다 -->
+  <style>
+    #tv2-loading{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:#f5f3ef;color:#23211f;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;transition:opacity .3s ease,visibility 0s linear .3s}
+    #tv2-loading.is-done{opacity:0;visibility:hidden;pointer-events:none}
+    #tv2-loading .ld-logo{width:min(220px,56vw);height:auto;aspect-ratio:600/448}
+    #tv2-loading .ld-track{position:relative;width:min(300px,76vw);height:10px;margin-top:34px;border-radius:999px;background:rgba(35,33,31,.08)}
+    #tv2-loading .ld-fill{position:absolute;inset:0 auto 0 0;width:calc(var(--p,0)*100%);border-radius:inherit;background:#23211f;transition:width .25s ease-out}
+    #tv2-loading .ld-fox{position:absolute;left:calc(var(--p,0)*100%);bottom:6px;width:52px;height:40px;margin-left:-40px;transition:left .25s ease-out}
+    #tv2-loading .ld-fox svg{display:block;width:100%;height:100%;overflow:visible;animation:ld-bob .36s ease-in-out infinite alternate}
+    #tv2-loading .ld-leg{transform-box:fill-box;transform-origin:50% 0;animation:ld-leg .36s ease-in-out infinite alternate}
+    #tv2-loading .ld-leg.b{animation-direction:alternate-reverse}
+    #tv2-loading .ld-tail{transform-box:fill-box;transform-origin:100% 60%;animation:ld-tail .72s ease-in-out infinite alternate}
+    #tv2-loading .ld-text{margin:0;font-size:13px;font-weight:500;color:#57534e;text-align:center;min-height:1.5em}
+    #tv2-loading .ld-pct{font-variant-numeric:tabular-nums;color:#23211f;font-weight:600}
+    @keyframes ld-bob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+    @keyframes ld-leg{from{transform:rotate(-28deg)}to{transform:rotate(28deg)}}
+    @keyframes ld-tail{from{transform:rotate(-8deg)}to{transform:rotate(10deg)}}
+    @media (prefers-reduced-motion:reduce){#tv2-loading .ld-fox svg,#tv2-loading .ld-leg,#tv2-loading .ld-tail{animation:none}}
+  </style>
   <script src="./boot-guard.js"></script>
   <!-- 본문 글꼴: CSS 안 @import 로 부르면 CSS(197K)를 다 받은 뒤에야 글꼴 CSS 를 찾아 첫 화면이 늦었다 → 나란히 받는다 -->
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -49,6 +68,34 @@
   <title>길모퉁이 PC방</title>
 </head>
 <body class="cafe-fullscreen tycoon-v2-mode">
+  <div id="tv2-loading" role="status" aria-live="polite" aria-label="게임을 불러오는 중">
+    <img class="ld-logo" src="./logo.webp" alt="길모퉁이 PC방" width="220" height="164" decoding="async" fetchpriority="high">
+    <div class="ld-track" aria-hidden="true">
+      <div class="ld-fill"></div>
+      <div class="ld-fox">
+        <svg viewBox="0 0 52 40" aria-hidden="true">
+          <g fill="#F2A477" stroke="#4A3A48" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+            <path class="ld-tail" d="M12 20 C4 16 1 22 2 27 C6 29 11 27 14 24 Z"/>
+            <rect class="ld-leg b" x="15" y="25" width="5" height="10" rx="2.5"/>
+            <rect class="ld-leg b" x="31" y="25" width="5" height="10" rx="2.5"/>
+            <ellipse cx="24" cy="22" rx="13" ry="8.5"/>
+            <rect class="ld-leg" x="19" y="25" width="5" height="10" rx="2.5"/>
+            <rect class="ld-leg" x="35" y="25" width="5" height="10" rx="2.5"/>
+            <path d="M35 6 L37 14 L44 11 Z"/>
+            <path d="M44 6 L42 13 L48 13 Z"/>
+            <circle cx="40" cy="17" r="8.5"/>
+            <path d="M46 18 L51 20 L46 22 Z"/>
+          </g>
+          <path d="M2.6 26.4 C5.5 28.4 9 27.4 10.5 26 C7 25 4 25.4 2.6 26.4 Z" fill="#FFF8F0"/>
+          <ellipse cx="42" cy="21" rx="4.6" ry="3" fill="#FFF8F0"/>
+          <circle cx="42.6" cy="15.6" r="1.4" fill="#4A3A48"/>
+          <circle cx="50.6" cy="20" r="1.2" fill="#4A3A48"/>
+          <ellipse cx="38.5" cy="19.5" rx="1.8" ry="1.1" fill="#EE9BB5" opacity=".7"/>
+        </svg>
+      </div>
+    </div>
+    <p class="ld-text"><span class="ld-msg">가게 문 여는 중…</span> <span class="ld-pct">0%</span></p>
+  </div>
   <div id="tycoon-v2-root" class="is-pregame" role="main">
     <canvas id="tycoon-v2-canvas" aria-label="길모퉁이 PC방 타이쿤 게임 화면"></canvas>
     <div class="tv2-fx-layer" id="tv2-fx-layer" aria-hidden="true"></div>
