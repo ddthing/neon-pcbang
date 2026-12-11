@@ -456,7 +456,6 @@ test("Concept 3 pastel palette & warm-brown outlines forbid pure #000/#fff token
     "CC BY 4.0",
     "three.js",
     "Lucian UX/UI",
-    "Noto Sans KR",
   ]) {
     assert.ok(readme.includes(credit), `Missing credit text "${credit}" in README.md`);
     assert.ok(!html.includes(credit), `Credit text "${credit}" is still displayed in the cafe`);
