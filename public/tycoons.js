@@ -10,6 +10,7 @@ const FOOD_ICON = {
   bungeoppang: "food_bungeoppang",
   jjagyechi: "food_jjagyechi", eolbaksa: "food_eolbaksa", ashatchu: "food_ashatchu",
   rabokki: "mg_cheese_tteok", cheeseskewer: "mg_cheese_skewer",
+  batter: "mix", pat: "mg_redbean", cream: "pudding", pizza: "mg_cheese", flip: "mg_flip",
   jjajang: "mg_jjajang", tteok: "mg_tteok", skewer: "mg_skewer", cheese: "mg_cheese", egg: "pan",
   ice: "ice", bacchus: "food_energy_drink", cider: "mg_cider", peachtea: "mg_peachtea", shot: "coffee",
 };
@@ -44,10 +45,21 @@ export function initBungeoppang() {
   mountLeaderboardBox(dialog, "bungeoppang", () => "standard", (s, m) => `${s.toLocaleString()}점${m ? ` (${m})` : ""}`);
 
   const FILLINGS = {
-    pat: { name: "통팥", color: "#6e2c2b", badge: "🫘 통팥" },
-    cream: { name: "슈크림", color: "#f7d469", badge: "🍮 슈크림" },
-    pizza: { name: "피자치즈", color: "#e85d3f", badge: "🧀 피자" },
+    pat: { name: "통팥", color: "#6e2c2b", badge: "통팥" },
+    cream: { name: "슈크림", color: "#f7d469", badge: "슈크림" },
+    pizza: { name: "피자치즈", color: "#e85d3f", badge: "피자" },
   };
+
+  /** 앙금 아이콘 + 글자 한 덩어리 (봉투·주문서) */
+  function fillChip(k, text) {
+    const chip = document.createElement("span");
+    chip.className = "bungeo-chip";
+    chip.append(foodIcon(k), text);
+    return chip;
+  }
+  dialog.querySelectorAll("[data-bungeo-tool]").forEach((btn) => {
+    if (!btn.querySelector(".game-food-icon")) btn.prepend(foodIcon(btn.dataset.bungeoTool));
+  });
 
   let tool = "batter"; // batter | pat | cream | pizza | flip
   let molds = [];
@@ -103,7 +115,7 @@ export function initBungeoppang() {
       bag[m.filling]++;
       m.stage = "empty"; m.filling = null; m.heat = 0;
       window.cafeAudioPlay?.("pop");
-      statusEl.textContent = `✨ 바삭한 황금 붕어빵을 봉투에 담았어요!`;
+      statusEl.textContent = "바삭한 황금 붕어빵을 봉투에 담았어요!";
       renderUi();
       return;
     }
@@ -155,10 +167,10 @@ export function initBungeoppang() {
       const stageLabel = {
         empty: "빈 철판 (반죽 붓기)",
         batter: "반죽됨 (앙금 넣기)",
-        filled: m.heat >= 2.2 ? `🔥 뒤집기! (${fillBadge})` : `익는 중… (${fillBadge})`,
+        filled: m.heat >= 2.2 ? `지금 뒤집기! (${fillBadge})` : `익는 중… (${fillBadge})`,
         flipped: "노릇하게 굽는 중…",
-        golden: `✨ 황금 완성! 담기 (${fillBadge})`,
-        burnt: "💨 탔어요 (눌러서 버리기)",
+        golden: `황금 완성! 담기 (${fillBadge})`,
+        burnt: "탔어요 (눌러서 버리기)",
       }[m.stage];
       if (slot.btn.dataset.stage !== m.stage) slot.btn.dataset.stage = m.stage;
       const fillVal = m.filling || "";
@@ -171,11 +183,19 @@ export function initBungeoppang() {
     scoreEl.textContent = score.toLocaleString();
     timeEl.textContent = remaining + "초";
     comboEl.textContent = combo + "콤보";
-    bagEl.textContent = `봉투: 🫘통팥 ${bag.pat} · 🍮슈크림 ${bag.cream} · 🧀피자 ${bag.pizza}`;
+    const bagText = Object.keys(FILLINGS).map((k) => `${k}:${bag[k]}`).join("|");
+    if (bagEl.dataset.v !== bagText) {
+      bagEl.dataset.v = bagText;
+      const items = Object.keys(FILLINGS).flatMap((k, i) => [...(i ? [" · "] : []), fillChip(k, `${FILLINGS[k].badge} ${bag[k]}`)]);
+      bagEl.replaceChildren("봉투: ", ...items);
+    }
     if (customer) {
-      const parts = Object.entries(customer.req).filter(([, n]) => n > 0).map(([k, n]) => `${FILLINGS[k].badge} ×${n}`);
-      orderEl.innerHTML = `<strong>${customer.who}</strong><span>주문: ${parts.join(" + ")}</span>`;
-      orderEl.firstElementChild.prepend(foodIcon("bungeoppang"), " ");
+      const who = document.createElement("strong");
+      who.append(foodIcon("bungeoppang"), " ", customer.who);
+      const order = document.createElement("span");
+      const parts = Object.entries(customer.req).filter(([, n]) => n > 0);
+      order.append("주문: ", ...parts.flatMap(([k, n], i) => [...(i ? [" + "] : []), fillChip(k, `${FILLINGS[k].badge} ×${n}`)]));
+      orderEl.replaceChildren(who, order);
       const exact = Object.keys(FILLINGS).every((k) => bag[k] >= customer.req[k]);
       serveBtn.disabled = !running || !exact;
     } else {
@@ -200,7 +220,7 @@ export function initBungeoppang() {
     const pts = count * 120 + combo * 40;
     score += pts;
     window.cafeAudioPlay?.("chime");
-    statusEl.textContent = `🎉 "${customer.who}님 감사합니다!" +${pts}점 · ${combo}콤보`;
+    statusEl.textContent = `"${customer.who}님 감사합니다!" +${pts}점 · ${combo}콤보`;
     nextCustomer();
   });
 
@@ -400,7 +420,7 @@ export function initSnackTycoon() {
       const pts = 130 + combo * 35;
       score += pts;
       window.cafeAudioPlay?.("chime");
-      statusEl.textContent = `🛎️ ${done.seat} [${done.recipe.name}] 나왔어요 +${pts}점`;
+      statusEl.textContent = `${done.seat} [${done.recipe.name}] 나왔어요 +${pts}점`;
       while (tickets.length < 3) spawnTicket();
     } else {
       combo = 0;

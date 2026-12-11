@@ -1626,7 +1626,11 @@ body.tycoon-v2-mode dialog:is(#pvp, #tetris, #bungeoppang, #snack-tycoon, #acidr
 /* 매점 러시·붕어빵 포차 음식 그림 = 본게임 매점 로우폴리 아이콘 (ui-icons.mjs) */
 .game-food-icon { display: inline-flex; flex: none; width: 22px; height: 22px; vertical-align: middle; }
 .game-food-icon svg { width: 100%; height: 100%; }
-body.tycoon-v2-mode #snack-tycoon .tycoon-ing { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+body.tycoon-v2-mode #snack-tycoon .tycoon-ing,
+body.tycoon-v2-mode #bungeoppang [data-bungeo-tool] { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+body.tycoon-v2-mode #bungeoppang :is(.tycoon-order-banner > span, #bungeo-bag) { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+body.tycoon-v2-mode #bungeoppang .bungeo-chip { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+body.tycoon-v2-mode #bungeoppang .bungeo-chip .game-food-icon { width: 18px; height: 18px; }
 body.tycoon-v2-mode dialog:is(#bungeoppang, #snack-tycoon) :is(.tycoon-order-banner, .tycoon-tray-box) {
   border: 1px solid var(--pop-band-line, rgba(35, 33, 31, 0.1));
   border-radius: 12px;

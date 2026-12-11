@@ -331,7 +331,11 @@ test("Every food icon the 붕어빵·매점 러시 minigames request is a low-po
     assert.ok(map[id], `${id} has a FOOD_ICON entry`);
     assert.ok(hasIcon(map[id]), `${id} → ${map[id]} must exist in ui-icons.mjs`);
   }
-  assert.doesNotMatch(tycoons, /label: "[^"]*[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u, "재료 버튼은 이모지 대신 아이콘");
+  assert.doesNotMatch(tycoons, /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u, "붕어빵 포차·매점 러시 글자에 시스템 이모지 없음 (12-11 뮤즈 재검수)");
+  for (const tool of ["batter", "pat", "cream", "pizza", "flip"]) assert.ok(hasIcon(map[tool]), `붕어빵 도구 ${tool}`);
+  const html = readFileSync(new URL("../app/cafe.html", import.meta.url), "utf8");
+  const bungeo = html.slice(html.indexOf('<dialog id="bungeoppang"'), html.indexOf('<dialog id="acidrain"'));
+  assert.doesNotMatch(bungeo, /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u, "붕어빵·매점 러시 창 HTML에 이모지 없음");
   const launcherCss = readFileSync(new URL("cafe-lucian.css", publicRoot), "utf8");
   for (const [, path] of launcherCss.matchAll(/url\("\.\/(assets\/[^"]+)"\)/g)) assert.ok(isPng(path), path);
 });
