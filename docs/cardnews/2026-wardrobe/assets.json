@@ -390,8 +390,5 @@
    "dir": "down"
   }
  ],
- "icons": [
-  "heart",
-  "check"
- ]
+ "_note": "node docs/cardnews/assets.cjs 이 파일 → img/ 로 뽑은 뒤, 4:3 투명 여백을 붙여 img43/ 에 둔다 (spec.json이 img43을 쓴다)"
 }

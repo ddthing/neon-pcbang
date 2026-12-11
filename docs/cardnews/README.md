@@ -2,6 +2,8 @@
 
 길모퉁이 PC방 이벤트·소식 카드뉴스를 같은 디자인으로 만드는 틀이다. 첫 예시는 `2026-xmas/`(크리스마스·동지, 7장).
 
+> **아이템 소개형(정사각 1080×1080, 차콜·뉴트럴, 흰 칸 격자)**은 `scripts/cardnews/build.mjs` + `cardnews.css`(12-09 가구 새단장 캐러셀과 같은 틀)로 만든다. 내용은 spec JSON만 쓴다. 예시 `2026-wardrobe/spec.json`(드레스룸 기본 아이템 42, 8장): `node scripts/cardnews/build.mjs docs/cardnews/2026-wardrobe/spec.json docs/cardnews/2026-wardrobe/out-sq`. 사용자는 아이템 소개엔 이 틀을 더 좋아한다(12-11). 모델 없이 아이템만 뽑을 땐 `assets.json`에 `"itemOnly": "outfit"|"hat"|"acc"`.
+
 ## 폴더
 
 | 파일 | 하는 일 |
