@@ -214,7 +214,7 @@ test("3D renderer: supports body patterns, enlarged facial expressions, and 2D c
   assert.match(src, /webglcontextrestored/);
   const look = lookForAvatar("30241032", "boss", false);
   assert.equal(look.species, "bunny");
-  assert.equal(look.pattern, 3);
+  assert.equal(look.pattern, 0, "몸 무늬는 12-11에 뺐다: 예전 코드의 무늬 값(3)은 그리지 않는다");
   assert.equal(look.expression, 2);
 });
 

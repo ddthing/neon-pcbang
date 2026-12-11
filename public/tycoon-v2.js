@@ -7434,12 +7434,12 @@ function initTycoonV2() {
   function renderDressroomTab(title, body) {
     setIconLabel(title, "wardrobe", "꾸미기 · 드레스룸", 1);
     const DRESSROOM_CATS = [
+      // 머리 → 발 순서 (12-11 사용자). 「무늬」 탭은 의상 무늬인지 얼굴 무늬인지 헷갈려서 뺐다(몸 무늬는 더 그리지 않음)
       { id: "head", label: "종족·헤어" },
       { id: "hairColor", label: "머리색" },
-      { id: "outfit", label: "의상" },
-      { id: "pattern", label: "무늬" },
-      { id: "expression", label: "표정" },
       { id: "headset", label: "모자" },
+      { id: "expression", label: "얼굴" },
+      { id: "outfit", label: "의상" },
       { id: "accessory", label: "악세사리" },
       { id: "title", label: "칭호" },
     ];
@@ -7723,35 +7723,6 @@ function initTycoonV2() {
         }));
       });
       appendPartTiles(tabParts, worn);
-    } else if (dressroomCat === "pattern") {
-      AVATAR_WARDROBE.patterns.forEach((p, idx) => {
-        const thumb = document.createElement("span");
-        thumb.className = "tv2-dr-thumb";
-        if (!p.id) {
-          thumb.append(iconEl("none_slot", 1));
-        } else {
-          const c = document.createElement("canvas");
-          c.width = 46; c.height = 36;
-          const ctx = c.getContext("2d");
-          if (ctx) {
-            ctx.fillStyle = curOutfit?.hi || curOutfit?.body || "#f5ece4";
-            ctx.fillRect(0, 0, 46, 36);
-            ctx.save();
-            ctx.translate(23, 18);
-            ctx.scale(0.42, 0.42);
-            ctx.translate(-128, -128);
-            drawBodyPattern(ctx, 256, 256, p.id, { base: false });
-            ctx.restore();
-          }
-          thumb.append(c);
-        }
-        grid.append(makeItem({
-          label: p.id ? p.name : "해제",
-          active: (wardrobeCfg.pattern || 0) === idx,
-          thumb,
-          onClick: () => { wardrobeCfg.pattern = idx; commitWardrobe(); },
-        }));
-      });
     } else if (dressroomCat === "expression") {
       AVATAR_WARDROBE.expressions.forEach((e, idx) => {
         const thumb = document.createElement("span");
@@ -7906,7 +7877,6 @@ function initTycoonV2() {
       for (const p of HEAD_PRESETS) add("head", p.label.replace(/^사람 · /, ""));
       for (const hc of AVATAR_WARDROBE.hairColors) add("hairColor", hc.name);
       for (const o of AVATAR_WARDROBE.outfits) add("outfit", o.name);
-      for (const pt of AVATAR_WARDROBE.patterns) if (pt.id) add("pattern", pt.name);
       for (const ex of AVATAR_WARDROBE.expressions) add("expression", ex.name);
       for (const h of AVATAR_WARDROBE.headsets) if (h.kind) add("headset", h.name);
       for (const a of AVATAR_WARDROBE.accessories) if (a.id) add("accessory", a.name);
@@ -9950,17 +9920,9 @@ function initTycoonV2() {
         step(() => { obCfg.outfit = (obCfg.outfit + 1) % nOut; }),
         { kind: "color", color: curOutfit.hi || curOutfit.body });
 
-      // 몸 무늬: 「없음」도 순환 선택지 중 하나 (ON/OFF 토글 없이 화살표만)
-      const nPat = AVATAR_WARDROBE.patterns.length;
-      const patIdx = (obCfg.pattern || 0) % nPat;
-      makeRow("pattern", "몸 무늬", AVATAR_WARDROBE.patterns[patIdx].name, patIdx, nPat,
-        step(() => { obCfg.pattern = (patIdx - 1 + nPat) % nPat; }),
-        step(() => { obCfg.pattern = (patIdx + 1) % nPat; }),
-        { kind: "pattern", pat: patIdx, color: curOutfit.hi || curOutfit.body });
-
       const nExpr = AVATAR_WARDROBE.expressions.length;
       const exprIdx = (obCfg.expression || 0) % nExpr;
-      makeRow("expression", "표정", AVATAR_WARDROBE.expressions[exprIdx].name, exprIdx, nExpr,
+      makeRow("expression", "얼굴", AVATAR_WARDROBE.expressions[exprIdx].name, exprIdx, nExpr,
         step(() => { obCfg.expression = (exprIdx - 1 + nExpr) % nExpr; }),
         step(() => { obCfg.expression = (exprIdx + 1) % nExpr; }),
         { kind: "expression", expr: AVATAR_WARDROBE.expressions[exprIdx].style, color: headSkin?.base || "#f7ecee" });
@@ -10541,6 +10503,86 @@ function initTycoonV2() {
   }
 
   checkAppVersion({ isBoot: true });
+  // ── 서버 점검 안내 (12-11 노션 「서버 점검 모드」): /api/status 를 1분마다 묻는다 ──
+  // 예고(notice): 위쪽에 「HH:MM부터 점검」 띠 한 줄 + 저장 한 번 더(시작 1분 전에도 한 번). 점검 중(on): 화면을 덮는 안내 카드.
+  // 움직임 없음(차분한 UI 원칙). 서버가 점검 중엔 저장을 통째로 거절하므로 반쯤 써진 저장은 생기지 않는다.
+  let maintPhase = "off";
+  let maintSavedAt = 0;
+  let maintTimer = 0;
+  const kstClock = (ms) => {
+    const d = new Date(ms + 9 * 3600_000);
+    return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  };
+  function renderMaintenance(st) {
+    let banner = document.getElementById("tv2-maint-banner");
+    if (st.phase === "notice") {
+      if (!banner) {
+        banner = document.createElement("div");
+        banner.id = "tv2-maint-banner";
+        banner.className = "tv2-maint-banner";
+        banner.setAttribute("role", "status");
+        document.body.append(banner);
+      }
+      const mins = Math.max(1, Math.ceil((st.startAt - Date.now()) / 60_000));
+      banner.textContent = `점검 안내 · ${kstClock(st.startAt)}부터 서버 점검이에요 (약 ${mins}분 뒤${st.endAt ? ` · 예상 종료 ${kstClock(st.endAt)}` : ""}). 가게는 자동으로 저장해 둘게요.`;
+    } else banner?.remove();
+    let cover = document.getElementById("tv2-maint-cover");
+    if (st.phase === "on") {
+      if (!cover) {
+        cover = document.createElement("div");
+        cover.id = "tv2-maint-cover";
+        cover.className = "tv2-maint-cover";
+        cover.setAttribute("role", "alertdialog");
+        cover.setAttribute("aria-modal", "true");
+        const card = document.createElement("div");
+        card.className = "tv2-maint-card";
+        const h = document.createElement("h2");
+        h.textContent = "지금은 서버 점검 중이에요";
+        const msg = document.createElement("p");
+        msg.className = "tv2-maint-msg";
+        const end = document.createElement("p");
+        end.className = "tv2-maint-end";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tv2-btn tv2-cta";
+        btn.textContent = "점검 끝났는지 확인";
+        btn.addEventListener("click", () => location.reload());
+        card.append(h, msg, end, btn);
+        cover.append(card);
+        document.body.append(cover);
+        btn.focus();
+      }
+      cover.querySelector(".tv2-maint-msg").textContent = st.message || "";
+      cover.querySelector(".tv2-maint-end").textContent = st.endAt ? `예상 종료 ${kstClock(st.endAt)} (한국 시간) · 저장된 가게는 그대로 있어요` : "저장된 가게는 그대로 있어요";
+    } else cover?.remove();
+  }
+  async function checkMaintenance() {
+    let st;
+    try {
+      const r = await fetch("/api/status", { cache: "no-store", credentials: "same-origin" });
+      if (!r.ok) return;
+      st = await r.json();
+    } catch { return; }
+    if (!st || !["off", "notice", "on"].includes(st.phase)) return;
+    const playing = !rootEl?.classList.contains("is-pregame") && !localSaveFrozen;
+    if (st.phase === "notice" && playing) {
+      const left = st.startAt - Date.now();
+      if (maintPhase !== "notice" || (left < 90_000 && Date.now() - maintSavedAt > 60_000)) {
+        maintSavedAt = Date.now();
+        persistLocalSave(state);
+        syncCloud("save");
+      }
+    }
+    if (st.phase === "on" && maintPhase !== "on" && playing) persistLocalSave(state);
+    maintPhase = st.phase;
+    renderMaintenance(st);
+    clearTimeout(maintTimer);
+    // 시작이 1분 안이면 시작 시각에 맞춰 한 번 더 본다
+    if (st.phase === "notice" && st.startAt - Date.now() < 60_000) maintTimer = setTimeout(checkMaintenance, Math.max(1000, st.startAt - Date.now() + 2000));
+  }
+  checkMaintenance();
+  setInterval(() => { if (!document.hidden) checkMaintenance(); }, 60_000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkMaintenance(); });
   const versionPollId = setInterval(() => { if (!document.hidden) checkAppVersion(); }, 4 * 60_000);
   window.addEventListener("pagehide", (e) => {
     if (!localSaveFrozen && !rootEl?.classList.contains("is-pregame")) persistLocalSave(state);

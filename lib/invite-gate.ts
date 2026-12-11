@@ -11,6 +11,7 @@ import {
 import { clientIpKey } from "./security-headers.mjs";
 import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave, searchTycoonSaves, listTycoonSaveHistory, restoreTycoonSave, listAdminActions, ADMIN_ACTIONS } from "./cafe-tycoon.mjs";
 import { LEGAL_DOCS, LEGAL_VERSION, legalPageBody } from "./legal-page.mjs";
+import { readMaintenance, writeMaintenance, maintenancePhase, maintenanceStatus, maintenanceFromForm, maintenancePageBody, formatKst, kstLocalValue, MAINT_DEFAULT_MESSAGE } from "./maintenance.mjs";
 import {
   FEEDBACK_STATUSES,
   feedbackCategoryLabel,
@@ -340,7 +341,7 @@ async function form(request: Request, db: DB, secret: string, purpose: FormPurpo
   params.delete("csrf");
   return { params };
 }
-function entryDocument(title: string, body: string, status: number, origin = "https://motoongpc.com", variant: "entry" | "legal" = "entry") {
+function entryDocument(title: string, body: string, status: number, origin = "https://motoongpc.com", variant: "entry" | "legal" = "entry", extraHead = "") {
   return htmlResponse(`<!doctype html>
 <html lang="ko">
 <head>
@@ -351,7 +352,7 @@ function entryDocument(title: string, body: string, status: number, origin = "ht
   ${shareMeta(origin)}
   <title>${esc(title)} · 길모퉁이 PC방</title>
   <link rel="preload" href="${entryFont}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="${entryStylesheet}">
+  <link rel="stylesheet" href="${entryStylesheet}">${extraHead}
 </head>
 <body${variant === "legal" ? ' class="is-legal"' : ""}>
   ${variant === "legal" ? "" : `<img class="entry-art" src="${entryBackdrop}" srcset="${entryBackdrop} 1800w, ${entryBackdropHi} 2880w" sizes="100vw" width="1800" height="1125" fetchpriority="high" alt="">`}
@@ -820,6 +821,33 @@ function renderFeedbackSection(
   </section>`;
 }
 
+/** 관리자 화면 「서버 점검」: 예약(지금·N분 뒤) / 끝내기 */
+async function renderMaintenanceSection(db: DB) {
+  const now = Date.now();
+  const m = await readMaintenance(db, now);
+  const phase = maintenancePhase(m, now);
+  const state = phase === "on" ? `<p><strong>점검 중</strong> · ${esc(formatKst(m!.startAt))} 시작${m!.endAt ? ` · 예상 종료 ${esc(formatKst(m!.endAt))}` : ""}</p>`
+    : phase === "notice" ? `<p><strong>점검 예고 중</strong> · ${esc(formatKst(m!.startAt))}에 시작 (게임 안에 안내 띠가 떠 있어요)${m!.endAt ? ` · 예상 종료 ${esc(formatKst(m!.endAt))}` : ""}</p>`
+    : `<p class="hint">지금은 정상 운영 중이에요.</p>`;
+  const endForm = phase === "off" ? "" : `<form method="post" action="/auth/maintenance"><input type="hidden" name="action" value="end">
+      <button type="submit">점검 끝내기 (바로 정상 입장)</button></form>`;
+  return `<section id="maintenance"><h2>서버 점검</h2>
+  ${state}
+  <p class="hint">점검이 시작되면 관리자 말고는 첫 화면에 점검 안내가 뜨고 저장이 멈춰요. 예고 시간 동안 접속 중인 사장님에게 「곧 점검」 띠가 뜨고 게임이 저장을 한 번 더 해 둬요.</p>
+  <form method="post" action="/auth/maintenance"><input type="hidden" name="action" value="start">
+    <div class="admin-fields" style="grid-template-columns:1fr 1fr">
+      <label>시작<select name="startIn">
+        <option value="10">10분 뒤 (예고)</option><option value="5">5분 뒤 (예고)</option><option value="30">30분 뒤 (예고)</option><option value="0">지금 바로</option>
+      </select></label>
+      <label>예상 종료 (한국 시간)<input type="datetime-local" name="endAt" value="${esc(kstLocalValue(now + 70 * 60_000))}"></label>
+    </div>
+    <label>안내 문구<input name="message" maxlength="200" value="${esc(m?.message || MAINT_DEFAULT_MESSAGE)}"></label>
+    <p style="margin-top:10px"><button type="submit">${phase === "off" ? "점검 예약" : "점검 시간 다시 정하기"}</button></p>
+  </form>
+  ${endForm}
+  </section>`;
+}
+
 async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   const secret = env.NEON_INVITE_VAULT_KEY;
   const fbStatusParam = url.searchParams.get("fbStatus") || "all";
@@ -962,6 +990,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   ${await renderSaveMoveSection(db, url)}
   ${await renderSaveRestoreSection(db, url)}
   ${await renderAdminActionsSection(db)}
+  ${await renderMaintenanceSection(db)}
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"
     ? `<p class="hint">정식 공개로 바꾸면 누구나 초대코드 없이 들어올 수 있어요.</p>
@@ -1056,6 +1085,13 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
     const kind = path === "/terms" ? "terms" : "privacy";
     return entryDocument(LEGAL_DOCS[kind].title, legalPageBody(kind), 200, url.origin, "legal");
   }
+  // 서버 점검 상태: 게임이 1분마다 묻는다 (입장 전에도 답한다 — 숨길 정보 없음)
+  if (request.method === "GET" && path === "/api/status") {
+    const m = await readMaintenance(env.DB);
+    return new Response(JSON.stringify(maintenanceStatus(m)), {
+      status: 200, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
   const isAdminRoute = path === "/admin" || path === "/admin/login" || path === "/invite-admin.js" ||
     path.startsWith("/auth/admin-") || path.startsWith("/auth/invite-") || path.startsWith("/auth/feedback-");
   const isAuthRoute = path === "/invite" || path.startsWith("/auth/") || isAdminRoute;
@@ -1090,6 +1126,22 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
           return null;
         }
         throw error;
+      }
+    }
+
+    // 서버 점검 중: 관리자 말고는 첫 화면 = 점검 안내, API = 503. 게임 파일(js·css·그림)은 위에서 이미 통과했다(화면이 없으니 쓸 데가 없다)
+    if (!isAuthRoute) {
+      const maint = await readMaintenance(db);
+      if (maintenancePhase(maint) === "on" && (await currentSession(db, request))?.role !== "admin") {
+        const retry = { "Retry-After": "60", "Cache-Control": "no-store" };
+        if (path.startsWith("/api/") || path === "/world.js") {
+          return new Response(JSON.stringify({ error: "maintenance", ...maintenanceStatus(maint) }), {
+            status: 503, headers: { "Content-Type": "application/json; charset=utf-8", ...retry },
+          });
+        }
+        const res = entryDocument("서버 점검 중", maintenancePageBody(maint), 503, url.origin, "entry", '\n  <meta http-equiv="refresh" content="60">');
+        res.headers.set("Retry-After", "60");
+        return res;
       }
     }
 
@@ -1163,6 +1215,16 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         return go(path === "/auth/admin-logout" ? "/admin/login" : "/invite", clearCookie(request));
       }
       if (!admin) return new Response("Forbidden", { status: 403 });
+      if (path === "/auth/maintenance") {
+        if (input.get("action") === "end") {
+          await writeMaintenance(db, null);
+          return go("/admin#maintenance");
+        }
+        const next = maintenanceFromForm(input);
+        if (!next) return new Response("Bad Request", { status: 400 });
+        await writeMaintenance(db, next);
+        return go("/admin#maintenance");
+      }
       if (path === "/auth/access-mode") {
         const next = input.get("mode");
         if (next !== "public" && next !== "invite") return new Response("Bad Request", { status: 400 });

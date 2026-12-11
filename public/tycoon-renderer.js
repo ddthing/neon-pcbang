@@ -1320,7 +1320,7 @@ export function lookForAvatar(code, role = "customer", catBoss = false) {
       hair: species === "human" ? (AVATAR_WARDROBE.hairColors[cfg.hairColor] || AVATAR_WARDROBE.hairColors[0]).base : null,
       hairStyle: cfg.hair || 0,
       accessory: cfg.accessory || 0,
-      pattern: cfg.pattern || 0,
+      pattern: 0, // 몸 무늬는 12-11에 뺐다 (드레스룸 「무늬」 탭 삭제). 예전 저장의 무늬 값은 읽기만 하고 그리지 않는다
       expression: cfg.expression || 0,
       isBoss: role === "boss",
     });
