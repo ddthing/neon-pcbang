@@ -57,6 +57,14 @@ export function initBungeoppang() {
     chip.append(foodIcon(k), text);
     return chip;
   }
+  // 서빙 버튼도 다른 도구처럼 그린 아이콘 (봉투) — 12-11 뮤즈 재검수: 글자만 있던 것
+  if (!serveBtn.querySelector(".game-food-icon")) {
+    const bagIcon = document.createElement("span");
+    bagIcon.className = "game-food-icon";
+    bagIcon.setAttribute("aria-hidden", "true");
+    bagIcon.innerHTML = iconSVG("acc_bag", 1);
+    serveBtn.prepend(bagIcon, " ");
+  }
   dialog.querySelectorAll("[data-bungeo-tool]").forEach((btn) => {
     if (!btn.querySelector(".game-food-icon")) btn.prepend(foodIcon(btn.dataset.bungeoTool));
   });

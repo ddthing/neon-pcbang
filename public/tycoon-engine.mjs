@@ -1655,6 +1655,7 @@ const NAV_LAYOUT = {
   entrance: ENTRANCE,
   kitchenAnchor: KITCHEN_ANCHOR,
   furnitureCatalog: FURNITURE_CATALOG,
+  activeSeats: activeZoneSeats, // PC 책상을 길찾기 장애물로 막는다 (12-11 「책상 뚫고 지나감」)
 };
 
 export function getStateNavGrid(state) {

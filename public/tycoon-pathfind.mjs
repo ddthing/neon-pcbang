@@ -69,13 +69,31 @@ function blockRectInterior(cells, rect, pad = 0) {
   }
 }
 
+/** 책상 판정 여유 (px): 칸 중심이 책상에서 이만큼 안에 들면 막는다 */
+const DESK_PAD = 6;
+
+/** 좌석 목록 → 책상 판 사각형 (월드 px). 길드 좌석(gd-)은 원형 테이블 하나 */
+export function deskRects(seats) {
+  const out = [];
+  let guild = false;
+  for (const s of seats || []) {
+    if (!Number.isFinite(s?.deskX) || !Number.isFinite(s?.deskY)) continue;
+    if (String(s.id).startsWith("gd-")) { guild = true; continue; }
+    const vertical = s.dir === "left" || s.dir === "right";
+    out.push({ x: s.deskX, y: s.deskY, w: vertical ? 20 : 32, h: vertical ? 32 : 24 });
+  }
+  // 렌더러 GUILD_TABLE (중심 304,306 · 반지름 2.5칸=40px) 안쪽 사각형
+  if (guild) out.push({ x: 304 - 28, y: 306 - 28, w: 56, h: 56 });
+  return out;
+}
+
 /**
  * 현재 매장 상태의 이동 가능 타일 그리드를 생성한다. (0 = 통행 가능, 1 = 장애물)
  * @param {object} state
  * @param {{ zones: Array, counterBox: object, entrance: object, kitchenAnchor: object, furnitureCatalog: Array }} layout
  */
 export function buildNavGrid(state, layout) {
-  const { zones, counterBox, fixedObstacles, entrance, kitchenAnchor, furnitureCatalog } = layout;
+  const { zones, counterBox, fixedObstacles, entrance, kitchenAnchor, furnitureCatalog, activeSeats } = layout;
   const cells = new Uint8Array(COLS * ROWS);
 
   // 1. 외벽 (상단 벽 ty<=2, 하단 벽 ty>=34, 좌우 벽 tx=0 / tx=49)
@@ -116,6 +134,21 @@ export function buildNavGrid(state, layout) {
     blockRectInterior(cells, ob, 0);
   }
 
+  // 3.6 PC 책상 (12-11 노션 「캐릭터가 책상 뚫고 지나감」): 지금 쓰는 좌석의 책상 판을 막는다.
+  //     크기는 렌더러 seatLayout 과 같다(가로 32×24 · 세로 20×32). 좌석(의자) 칸은 5번에서 다시 연다.
+  //     길드 원형 테이블(gd-)은 책상 사각형이 서로 겹쳐 원으로 다시 그리므로 테이블 원을 덮는 사각형으로 막는다.
+  //     책상 가장자리가 칸에 반쯤 걸친 경우도 막도록 사방 DESK_PAD 만큼 넓혀 판정한다.
+  const desks = [];
+  for (const z of zones || []) {
+    if (!unlocked.has(z.id)) continue;
+    const seats = activeSeats ? activeSeats(state, z) : z.seats || [];
+    for (const desk of deskRects(seats)) {
+      desks.push(desk);
+      blockRectInterior(cells, desk, -DESK_PAD);
+    }
+  }
+  const onDesk = (px, py) => desks.some((d) => px >= d.x && px < d.x + d.w && py >= d.y && py < d.y + d.h);
+
   // 4. 배치된 입체 가구 (rug 와 통로용 방음 파티션은 통과 가능, 일반 prop 만 차단)
   const furnMap = new Map((furnitureCatalog || []).map((f) => [f.id, f]));
   for (const p of state?.placedFurniture || []) {
@@ -152,7 +185,9 @@ export function buildNavGrid(state, layout) {
     if (!unlocked.has(z.id)) continue;
     for (const seat of [...(z.seats || []), ...(z.extraSeats || [])]) {
       openPixel(seat.x, seat.y);
-      openPixel(seat.x, Math.min(WORLD_H - 24, seat.y + 12));
+      // 의자 아래 한 칸도 연다. 단 그 칸이 책상 판이면(아래를 보는 좌석) 열지 않는다 — 책상에 구멍이 나던 것
+      const below = Math.min(WORLD_H - 24, seat.y + 12);
+      if (!onDesk(seat.x, below)) openPixel(seat.x, below);
     }
   }
 
@@ -350,7 +385,8 @@ export function navGridKey(state) {
   const props = (state?.placedFurniture || [])
     .map((f) => `${f.itemId}:${f.tx},${f.ty},${furnitureRotation(f.rot)}`)
     .join("|");
-  return `${zones}#${props}`;
+  const exp = Object.entries(state?.seatExpansions || {}).map(([k, v]) => `${k}${v}`).sort().join(",");
+  return `${zones}#${props}#${exp}`;
 }
 
 export function getNavGrid(state, layout) {
