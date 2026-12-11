@@ -3,7 +3,7 @@
 import { BALANCE, SAVE_VERSION } from "./tycoon-balance.mjs";
 import {
   freshLedger, freshEcon, ledgerIncome, payLive, recordOutsideCash, cogsRate, staffDailyWage, payOpeningCosts, payNightCost,
-  previewBooks, applyBooks, averageSat, recordPriceWalkout, buildDailyTargets,
+  previewBooks, applyBooks, averageSat, recordPriceWalkout, buildDailyTargets, openingCosts,
 } from "./tycoon-economy.mjs";
 export { cogsRate };
 import {
@@ -1238,6 +1238,39 @@ export function upgradeZonePcs(state, zoneId) {
   resetWear(state, zoneId); // 새 PC = 새 장비
   award(state, { hearts: 8, exp: 35, x: zone.rect.x + zone.rect.w / 2, y: zone.rect.y + 30, text: `${zone.name} PC Lv.${tier + 1}!`, icon: "star", sound: "level" });
   return { ok: true, tier: tier + 1 };
+}
+
+/**
+ * PC 일괄 업그레이드 미리보기 (12-11 노션 「반복 작업 일괄 처리」 중 PC만, 사용자 결정).
+ * 해금된 구역 중 Lv.3 이 아닌 곳을 한 단계씩 올린다 — 단건 버튼과 같은 가격·같은 효과(묶어서 누르는 것뿐).
+ * 잔고 바닥 방지: 사고 나서 남는 돈이 「올린 뒤 하루 운영비」보다 적으면 살 수 없다
+ * (시뮬: 여유 없이 전부 사면 보통 플레이 잔고가 −233G 까지 내려감).
+ * → { zones:[{id,name,from,to,cost}], total, left, reserve, dailyUp, ok, reason }
+ */
+export function upgradeAllPlan(state) {
+  const zones = [];
+  const tiers = { ...(state.zonePcTier || {}) };
+  for (const z of ZONES) {
+    if (!state.unlockedZones.includes(z.id)) continue;
+    const tier = state.zonePcTier?.[z.id] || 1;
+    if (tier >= 3) continue;
+    zones.push({ id: z.id, name: z.name, from: tier, to: tier + 1, cost: pcUpgradeCost(z, tier) });
+    tiers[z.id] = tier + 1;
+  }
+  const total = zones.reduce((a, z) => a + z.cost, 0);
+  const now = openingCosts(state).total;
+  const reserve = openingCosts({ ...state, zonePcTier: tiers }).total;
+  const left = state.gold - total;
+  const reason = !zones.length ? "max" : zones.length < 2 ? "single" : left < reserve ? "reserve" : null;
+  return { zones, total, left, reserve, dailyUp: reserve - now, ok: !reason, reason };
+}
+
+/** 전 구역 PC 를 한 단계씩 한 번에 올린다. 조건이 안 되면 하나도 사지 않는다 */
+export function upgradeAllZonePcs(state) {
+  const plan = upgradeAllPlan(state);
+  if (!plan.ok) return { ok: false, reason: plan.reason, plan };
+  for (const z of plan.zones) upgradeZonePcs(state, z.id);
+  return { ok: true, total: plan.total, count: plan.zones.length };
 }
 
 /** 장기 스케일링: 낡은 구역 장비 정비 (노후도 0 · 「새로 정비한 장비」 만족 보너스) */
