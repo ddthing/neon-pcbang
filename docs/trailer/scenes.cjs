@@ -22,6 +22,8 @@ module.exports = [
     id: 's3_ops', state: 'full', date: D(18, 30), hud: true, quiet: true, dur: 6.4, auto: 'serve', clock: () => 1110,
     sub: { chunks: ['주문 들어오면', '제가 직접 갖다드려요'], font: 'mabi', in: 0.45, out: 5.8 },
     followBoss: { zoom: 2.35, zoomTo: 2.55, k: 0.06, el: 0.6, az: -0.12, azTo: 0.12 },
+    // 사장님이 가게 끝에서 시작해 온 가게를 돌아다니면 카메라가 헤매서, 스타터 구역 가운데서 시작해 그 구역 주문만 받게 한다. 이름표는 사장님 것만 보인다
+    setup: async (p) => p.evaluate(() => { const s = window.tycoonV2.getState(); Object.assign(s.boss, { x: 500, y: 300, targetX: 500, targetY: 300, path: [], task: null }); window.__trZone = 'starter'; }),
   },
   {
     // 13~19초 알바: 1단계 서빙 고양이를 낮은 각도로 확대해 따라감 (지나가는 청소 곰·수리 다람쥐도 보임)

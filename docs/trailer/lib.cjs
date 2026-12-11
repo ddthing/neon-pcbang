@@ -44,7 +44,7 @@ async function openGame(browser, { state, date, hud = true, quiet = false, slow 
     @font-face{font-family:TrMabi;src:url(/fonts/MabinogiClassicR.woff2)format('woff2')}
     body.tr-nohud #tycoon-v2-root > *:not(#tycoon-v2-canvas):not(.tv3-overlay):not(.tv2-fx-layer), body.tr-nohud > *:not(#tycoon-v2-root):not(#tr-sub):not(#tr-dim):not(#tr-ov):not(#tr-vlog):not(script):not(style) { visibility:hidden !important; }
     body.tr-nohud .tv3-badge:not(.tv3-sign) { visibility:hidden !important; }
-    body.tr-quiet .tv3-bubble, body.tr-quiet .tv3-name, body.tr-quiet .tv3-mood, body.tr-quiet .tv3-label.is-game-pop { visibility:hidden !important; }
+    body.tr-quiet .tv3-bubble, body.tr-quiet .tv3-name:not(.is-boss), body.tr-quiet .tv3-mood, body.tr-quiet .tv3-label.is-game-pop { visibility:hidden !important; }
     body.tr-nohud .tv2-fx-layer, .tv2-levelup { visibility:hidden !important; }
     .tv2-coach { display:none !important; }
     .tv2-modal, .tv2-legend, [class*="tv2-notice"], [class*="tv2-patch"] { }
