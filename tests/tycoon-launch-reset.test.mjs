@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { LAUNCH_AT, applyLaunchReset, loadLaunched, loadServerResetAt, BETA_GRADUATE_TITLE, launchResetPending, resetTycoonSave, resolveEarlyTester, tycoonApi } from "../lib/cafe-tycoon.mjs";
+import { LAUNCH_AT, LAUNCH_RESET_RETRY_MS, applyLaunchReset, loadLaunched, loadServerResetAt, BETA_GRADUATE_TITLE, launchResetPending, resetTycoonSave, resolveEarlyTester, tycoonApi } from "../lib/cafe-tycoon.mjs";
 import { TITLES } from "../public/tycoon-achievements.mjs";
 
 function makeDb() {
@@ -20,10 +20,17 @@ function makeDb() {
       });
       return { ...bound(), bind: (...v) => bound(...v) };
     },
-    async batch(list) {
-      const out = [];
-      for (const s of list) out.push(s._isSelect ? await s.all() : await s.run());
-      return out;
+    async batch(list) { // D1 처럼 한 트랜잭션: 하나라도 실패하면 전부 되돌린다
+      sqlite.exec("BEGIN");
+      try {
+        const out = [];
+        for (const s of list) out.push(s._isSelect ? await s.all() : await s.run());
+        sqlite.exec("COMMIT");
+        return out;
+      } catch (err) {
+        sqlite.exec("ROLLBACK");
+        throw err;
+      }
     },
   };
   for (const f of readdirSync(new URL("../drizzle/", import.meta.url)).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort()) {
@@ -137,4 +144,56 @@ test("「저장 데이터 완전 초기화」는 정식 오픈 때 남긴 베타
   assert.equal(count(sqlite, "cafe_beta_backup_saves"), 1);
   await resetTycoonSave(db, "m1");
   assert.equal(count(sqlite, "cafe_beta_backup_saves"), 0);
+});
+
+// 12-11 전체 검수: 초기화를 잡은 요청이 중간에 죽으면 표시만 남아 모든 저장이 영영 503 이던 것
+test("초기화를 잡은 요청이 중간에 죽어도, 잠시 뒤 다른 요청이 이어받아 끝낸다", async () => {
+  const { sqlite, db } = makeDb();
+  seed(sqlite);
+  const launchAt = LAUNCH_AT + 0.0625;
+  const t = LAUNCH_AT + 5_000;
+  // 첫 요청이 표시만 잡고 죽었다 (지우지도, launched_at 을 넣지도 못함)
+  sqlite.prepare(`INSERT INTO cafe_tycoon_meta (key, value) VALUES ('launch_reset_done', ?)`).run(String(t));
+  assert.equal(await applyLaunchReset(db, t + LAUNCH_RESET_RETRY_MS - 1, launchAt), false, "아직은 진행 중일 수 있어 기다린다");
+  assert.equal(count(sqlite, "cafe_tycoon_saves"), 1);
+  assert.equal(await launchResetPending(db, t + LAUNCH_RESET_RETRY_MS - 1, launchAt), true);
+  const later = t + LAUNCH_RESET_RETRY_MS;
+  assert.equal(await applyLaunchReset(db, later, launchAt), true, "오래된 표시는 이어받는다");
+  assert.equal(count(sqlite, "cafe_tycoon_saves"), 0);
+  assert.equal(count(sqlite, "cafe_beta_backup_saves"), 1);
+  assert.equal(await loadLaunched(db), true);
+  assert.equal(await launchResetPending(db, later, launchAt), false, "저장이 다시 열린다");
+  assert.equal(await applyLaunchReset(db, later + LAUNCH_RESET_RETRY_MS * 5, launchAt), false, "끝난 뒤에는 다시 지우지 않는다");
+});
+
+test("지우기와 정식 전환 기록은 한 묶음: 중간에 실패하면 아무것도 지워지지 않고 다음 요청이 다시 한다", async () => {
+  const { sqlite, db } = makeDb();
+  seed(sqlite);
+  const launchAt = LAUNCH_AT + 0.03125;
+  const t = LAUNCH_AT + 5_000;
+  const realPrepare = db.prepare.bind(db);
+  let broken = true;
+  db.prepare = (sql) => {
+    const st = realPrepare(sql);
+    if (!broken || !/^DELETE FROM cafe_season_results/.test(sql)) return st;
+    const fail = { ...st, async run() { throw new Error("D1_ERROR: boom"); } };
+    return { ...fail, bind: () => fail };
+  };
+  await assert.rejects(() => applyLaunchReset(db, t, launchAt), /boom/);
+  assert.equal(count(sqlite, "cafe_tycoon_saves"), 1, "앞에서 지운 표도 되돌아온다");
+  assert.equal(await loadLaunched(db), false);
+  assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM cafe_tycoon_meta WHERE key = 'launch_reset_done'`).get().n, 0, "표시를 내려 바로 다시 시도할 수 있다");
+  broken = false;
+  assert.equal(await applyLaunchReset(db, t + 1, launchAt), true);
+  assert.equal(count(sqlite, "cafe_tycoon_saves"), 0);
+  assert.equal(await loadLaunched(db), true);
+});
+
+test("아직 만들어지지 않은 표가 있어도 초기화는 끝난다", async () => {
+  const { sqlite, db } = makeDb();
+  seed(sqlite);
+  sqlite.exec("DROP TABLE cafe_pvp_matches");
+  assert.equal(await applyLaunchReset(db, LAUNCH_AT + 5_000, LAUNCH_AT + 0.015625), true);
+  assert.equal(count(sqlite, "cafe_tycoon_saves"), 0);
+  assert.equal(await loadLaunched(db), true);
 });
