@@ -3,7 +3,8 @@
 동네 PC방을 키워 가는 코지 경영 게임입니다. 게임 화면은 Three.js 로우폴리 3D 디오라마이고, 매장 입구 옆 오락기 코너(휴식 오락기)에서 11종의 미니게임과 대전을 즐길 수 있습니다.
 
 - **타이쿤 3D 화면:** [public/tycoon-renderer.js](public/tycoon-renderer.js)가 그리고, 경제·매점·직원·미션 로직은 [public/tycoon-engine.mjs](public/tycoon-engine.mjs) 등 `tycoon-*.mjs` 모듈이 맡습니다. 화면 진입점은 [public/tycoon-v2.js](public/tycoon-v2.js)입니다.
-- **사장님 휴식 오락기 (길모퉁이 OS 2.0 & 미니게임 11종):** 매장 입구 왼쪽 오락기 코너를 누르면 「사장님 휴식 오락기」 시트가 열리고, 게임을 고르면 [public/app.js](public/app.js)가 해당 미니게임 다이얼로그를 불러옵니다(게임 중에는 매장 시간이 멈춤). 실시간 오목·알까기(`모퉁이 대국장`), 테트리스(`모퉁이 블록 드롭`), **코지 솔리테어**, **뜨개 실풀기(Knit Unravel)**, 붕어빵 포차, 매점 러시, 산성비, 지뢰찾기, 벽돌깨기 DX, 2048, 스도쿠(고정/입력 구분·Undo 지원)와 실시간 TOP 5 랭킹([lib/cafe-arcade.mjs](lib/cafe-arcade.mjs))을 제공합니다.
+- **사장님 휴식 오락기 (미니게임 11종):** 매장 입구 왼쪽 오락기 코너를 누르면 「사장님 휴식 오락기」 시트가 열리고, 게임을 고르면 [public/app.js](public/app.js)가 해당 미니게임 다이얼로그를 불러옵니다(게임 중에는 매장 시간이 멈춤). 실시간 오목·알까기(`모퉁이 대국장`), 테트리스(`모퉁이 블록 드롭`), **코지 솔리테어**, **뜨개 실풀기(Knit Unravel)**, 붕어빵 포차, 매점 러시, 산성비, 지뢰찾기, 벽돌깨기 DX, 2048, 스도쿠(고정/입력 구분·Undo 지원)와 실시간 TOP 5 랭킹([lib/cafe-arcade.mjs](lib/cafe-arcade.mjs))을 제공합니다.
+- **설계 문서:** 경제·업적·소음은 [docs/tycoon-v3-design.md](docs/tycoon-v3-design.md), 손님층·상권·경쟁점은 [docs/tycoon-v4-market.md](docs/tycoon-v4-market.md), 기기 연결 코드는 [docs/device-link-plan.md](docs/device-link-plan.md), 3D·UI 규칙은 [STYLE_GUIDE.md](STYLE_GUIDE.md), 작업 인계는 [artifacts/game-progress.md](artifacts/game-progress.md) 맨 위.
 
 ---
 
@@ -30,10 +31,10 @@ Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 �
 
 ### 에셋 라이선스
 
-- Office Interior Pack by Maru, Bedroom Stuff by Kakapo Pixels, Pixel Top-down Cozy House Tileset by reodesuxz, Character Creator by 5yvalia
 - 100 Free Pixel Art Foods! by alexkovacsart는 미니게임(붕어빵 포차·매점 러시) 아이콘에 사용합니다. [원본 에셋](https://alexkovacsart.itch.io/free-pixel-art-foods) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - 폰트: 본문 Noto Sans KR — Google Fonts, SIL OFL 1.1 · 포인트 마비옛체(`MabinogiClassic`) — NEXON Korea, `public/fonts/MabinogiClassicR.woff2` 자체 호스팅 + CDN 폴백 (`STYLE_GUIDE.md` 고정 타이포그래피 시스템)
 - 3D 렌더링: [three.js](https://threejs.org/) (MIT). 라이선스 사본은 `public/vendor/three/LICENSE`.
+- 미니게임 창·결과 화면 일부 UI: [Lucian UX/UI Prompt](https://lucianlabs.dev/uxui-prompt) by Seokwoooo (MIT). 가져온 요소마다 파일 첫 줄에 출처·라이선스 주석이 있습니다.
 
 ---
 
@@ -88,7 +89,11 @@ Three.js는 `public/`에서 번들러 없이 쓰도록 필요한 클래스만 �
 
 ## GitHub에서 배포하기
 
-GitHub에 소스를 올리고 **Actions**에서 Cloudflare Workers로 배포합니다. 방문자 위치와 좌석은 D1에 저장되므로, 정적 파일만 제공하는 GitHub Pages로는 멀티플레이·좌석 예약 기능을 사용할 수 없어요.
+GitHub에 소스를 올리고 **Actions**에서 Cloudflare Workers로 배포합니다. 가게 저장·세이브 이력·기기 연결·시즌 순위·공동 목표·미니게임 랭킹이 D1에 저장되므로, 정적 파일만 제공하는 GitHub Pages로는 운영할 수 없어요.
+
+- **운영:** `main`에 push하면 `.github/workflows/deploy.yml`이 D1 마이그레이션(`drizzle/`)을 적용하고 배포합니다. main 병합 = 운영 배포이므로 테스트가 전부 통과한 뒤에만 합칩니다.
+- **테스트 서버:** `staging` 브랜치에 push하면 `.github/workflows/deploy-staging.yml`이 운영과 분리된 워커·D1(`neon-pcbang-staging`, workers.dev 주소)에 배포합니다. 테스트 서버는 마지막으로 올린 내용 하나만 보여 주므로, 여러 작업을 함께 보려면 `staging`에 합쳐서 올립니다.
+- **되돌리기:** 유저 한 명은 관리자 화면 「세이브 되돌리기」, 그 밖은 [docs/rollback-runbook.md](docs/rollback-runbook.md).
 
 1. Cloudflare에서 빈 D1 데이터베이스를 만들고 이름과 ID를 복사하세요. Workers의 `workers.dev` 하위 도메인이 없다면 설정하세요.
 2. 프로젝트 파일을 GitHub 저장소에 올리세요. 숨김 폴더 `.github`와 `.openai`도 포함하세요.
@@ -111,7 +116,7 @@ GitHub에 소스를 올리고 **Actions**에서 Cloudflare Workers로 배포합�
 
 - 관리자는 `/admin` 상단에서 현재 사이트 상태(베타 초대제 / 정식 공개)를 확인하고 전환할 수 있습니다.
 - **베타 초대제(기본값):** 초대코드로 인증된 사용자와 관리자가 앱을 이용할 수 있습니다. 페이지뿐 아니라 API 및 정적 자원 요청도 서버에서 검사합니다.
-- **정식 공개:** 신규 방문자는 초대코드 없이 바로 앱을 이용할 수 있습니다. 기존 좌석·게임·매점 기능과 방문자 브라우저 데이터는 그대로 유지합니다. 관리자 페이지는 관리자 로그인으로 계속 보호됩니다.
+- **정식 공개:** 신규 방문자는 초대코드 없이 바로 앱을 이용할 수 있습니다. 가게 저장과 미니게임 기록, 방문자 브라우저 데이터는 그대로 유지합니다. 관리자 페이지는 관리자 로그인으로 계속 보호됩니다.
 - 정식 공개로 전환할 때 확인 체크가 필요합니다. 공개 전환 후에도 발급한 코드와 인증 기록은 D1에 남아 있으므로 필요 시 베타 초대제로 되돌릴 수 있습니다.
 - 배포마다 설정이 초기화되지 않도록 D1의 `invite_settings`에 저장합니다. 신규 설치의 기본값은 `invite`이며, `public`은 관리자 승인으로만 선택됩니다.
 
@@ -131,19 +136,11 @@ Node.js 24에서 다음을 실행하고 `http://127.0.0.1:8787`로 접속하세�
 ```sh
 npm ci
 npm run build
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_strange_moira_mactaggert.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_corner_snacks.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0002_invitation_access.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_invite_form_tokens.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0004_invite_code_vault.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0005_cafe_delivery.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0006_cafe_chat.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0007_world_zones_and_avatars.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0008_snack_bar_v2.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0009_arcade_and_pvp.sql
-npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0010_cafe_board.sql
+for f in drizzle/*.sql; do npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file "$f"; done
 npm start
 ```
+
+DB 없이 타이쿤 화면만 빠르게 보려면 `node scripts/dev/static-preview.mjs "$(pwd)" 8791`을 실행하고 `http://127.0.0.1:8791`로 접속하세요(초대 확인·저장 API 없이 실행, 디버그 핸들 `window.tycoonV2`).
 
 로컬 관리자 로그인에는 `NEON_ADMIN_PASSWORD`(16자 이상)가 필요하며, 새 코드를 발급하려면 로컬 전용 `NEON_INVITE_VAULT_KEY`도 Worker 실행 환경에 지정하세요.
 
