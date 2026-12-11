@@ -68,3 +68,17 @@ test("보도블록: 인도·골목은 보도블록 무늬 재질, 옛 줄눈 상
   assert.match(src, /paverWalk: createGroundTileTexture\(drawPaverTile, PAVER_LOOK\.walk\)/);
   assert.ok(!/Math\.random/.test(src.slice(src.indexOf("function drawPaverTile"), src.indexOf("function createGroundTileTexture"))));
 });
+
+test("건물 옆 틈 포장: 골목 보도블록으로, 건물·차도와 겹치지 않음", async () => {
+  const { STREET } = await import("../public/tycoon-renderer.js");
+  const src = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");
+  assert.match(src, /for \(const r of LOT_SIDE_PAVES\) rect\(r, "#E6DBD0", -0\.1, 0\.2, "paverAlley"\)/);
+  const body = src.slice(src.indexOf("const LOT_SIDE_PAVES"), src.indexOf("]);", src.indexOf("const LOT_SIDE_PAVES")));
+  const rects = [...body.matchAll(/\{ x0: (-?[\d.]+), x1: (-?[\d.]+), z0: (-?[\d.]+), z1: (-?[\d.]+) \}/g)].map((m) => m.slice(1).map(Number));
+  assert.ok(rects.length >= 10);
+  const overlap = (a, r) => a[0] < r.x1 - 0.01 && a[1] > r.x0 + 0.01 && a[2] < r.z1 - 0.01 && a[3] > r.z0 + 0.01;
+  for (const a of rects) {
+    assert.ok(a[0] < a[1] && a[2] < a[3]);
+    for (const r of [...STREET.lots, ...STREET.roads, STREET.store]) assert.ok(!overlap(a, r), `${a} 가 ${r.id || "매장"} 과 겹침`);
+  }
+});
