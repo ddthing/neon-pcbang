@@ -152,8 +152,10 @@ test("3D renderer: mobile performance rules (pixel ratio cap, shared resources, 
   const disposeFn = src.slice(src.indexOf("  function dispose()"), src.indexOf("  resize();\n  applyCamera();"));
   for (const call of ["staticBatch.dispose()", "dynBatch.dispose()", "disposeShared()", "gl.dispose()"]) assert.ok(disposeFn.includes(call), call);
   assert.match(src, /for \(const g of Object\.values\(SHARED\.geo\)\) g\.dispose\(\)/);
-  assert.match(src, /for \(const m of Object\.values\(SHARED\.mat\)\) m\.dispose\(\)/);
-  assert.match(src, /for \(const t of Object\.values\(SHARED\.tex\)\) t\?\.dispose\(\)/);
+  // 얼굴·몸 무늬 재질·텍스처는 처음 쓸 때 만든다(12-11 성능 점검 4-7) → 해제는 이미 만든 것만 (Object.values 로 훑으면 그 순간 전부 만들어 버린다)
+  assert.match(src, /for \(const m of madeValues\(SHARED\.mat\)\) m\.dispose\(\)/);
+  assert.match(src, /for \(const t of madeValues\(SHARED\.tex\)\) t\.dispose\?\.\(\)/);
+  assert.doesNotMatch(src, /Object\.values\(SHARED\.(mat|tex)\)/);
   assert.match(read("public/tycoon-v2.js"), /pagehide[\s\S]{0,80}renderer\.dispose/);
 });
 
@@ -202,8 +204,10 @@ test("3D renderer: floating text is HTML badges pinned to 3D positions, not canv
 test("3D renderer: supports body patterns, enlarged facial expressions, and 2D chibi fallback", () => {
   // 몸 무늬는 몸통 표면 텍스처(UV 에 감김) — 몸 앞에 따로 떠 있는 패치 도형이 아니다
   assert.match(src, /export function drawBodyPattern\(ctx, w, h, pat/);
-  for (let p = 0; p < 6; p++) assert.ok(src.includes(`body${p}: createBodyPatternTexture(${p})`), `pattern ${p} texture`);
-  assert.match(src, /bodyMat: `body_p\$\{pat\}`/);
+  // 무늬 텍스처는 처음 쓸 때 만든다 (12-11 성능 점검 4-7: 부팅 때 68장을 한 번에 그리지 않는다)
+  for (let p = 0; p < 6; p++) assert.ok(src.includes(`body${p}: () => createBodyPatternTexture(${p})`), `pattern ${p} texture`);
+  assert.match(src, /cTorso\.bodyMat = BODY_MATS\[pat\]/);
+  assert.match(src, /const BODY_MATS = Object\.freeze\(Array\.from\(\{ length: BODY_PATTERN_COUNT \}, \(_, i\) => `body_p\$\{i\}`\)\);/);
   assert.match(src, /b\.add\("body", c\.bodyMat/);
   assert.ok(!src.includes("function bodyPatternParts("), "no floating pattern patches");
   // 손발: 평평한 바닥 발 · 벙어리장갑 손 + 박음선 텍스처 (그냥 구 X)
@@ -241,7 +245,7 @@ test("3D renderer: outfit fabric atlas (16 garments, multiply on outfit colour, 
   // 셰이더: 옷 껍질만 USE_FABRIC, 인스턴스마다 instFabric, 옷 색에 곱하기
   assert.match(src, /attribute float instFabric;/);
   assert.match(src, /color \*= mix\(vec3\(1\.0\), fab, 0\.9\);/);
-  assert.match(src, /shell_p\$\{i\}`, nds\(\{[^}]*faceMap: tex\[`shell\$\{i\}`\][^}]*fabricMap: tex\.fabric/);
+  assert.match(src, /shell_p\$\{i\}`, \(\) => nds\(\{[^}]*faceMap: tex\[`shell\$\{i\}`\][^}]*fabricMap: tex\.fabric/);
   assert.match(src, /b\.fabric = outfitFabricIndex\(look\.outfitStyle\);/);
   // 바느질·천 결 레이어는 기존 텍스처에 얹기만 한다 (새 텍스처 슬롯은 옷감 아틀라스 하나)
   assert.match(src, /if \(base\) drawBodyDetailLayer\(ctx, w, h\);/);
@@ -291,9 +295,14 @@ test("3D renderer: character body parts go through CHARACTER_MODELS slots (Gemin
   const { CHARACTER_MODELS } = await import("../public/tycoon-character-models.mjs");
   assert.equal(typeof CHARACTER_MODELS, "object");
   for (const id of Object.keys(CHARACTER_MODELS)) assert.match(id, /^(char_(torso|feet|arm)|ear_\w+|tail_\w+|outfit_\w+|hat_\w+|hair_\d+|acc\d+_(face|body|hand))$/, `known slot ${id}`);
-  assert.match(src, /\(charModel\("char_torso"\) \|\| defaultTorso\)\(b, \{/);
-  assert.match(src, /\(charModel\("char_feet"\) \|\| defaultFeet\)\(b, \{/);
-  assert.match(src, /const \{ hx, hy, hz \} = \(charModel\("char_arm"\) \|\| defaultArm\)\(b, \{/);
+  // 부위 모델에 넘기는 정보 묶음은 모듈 칸(_cTorso 등)을 돌려쓴다 — 캐릭터·부위마다 새 객체를 만들지 않는다 (12-11 성능 점검 4-6)
+  assert.match(src, /\(charModel\("char_torso"\) \|\| defaultTorso\)\(b, cTorso, CHAR_KIT\)/);
+  assert.match(src, /\(charModel\("char_feet"\) \|\| defaultFeet\)\(b, cFeet, CHAR_KIT\)/);
+  assert.match(src, /const \{ hx, hy, hz \} = \(charModel\("char_arm"\) \|\| defaultArm\)\(b, cArm, CHAR_KIT\)/);
+  {
+    const body = src.slice(src.indexOf("function addCharacter("), src.indexOf("function itemZone("));
+    assert.doesNotMatch(body, /\(b, \{ look/, "addCharacter builds no per-part context object literal");
+  }
   assert.match(src, /charModel\(`tail_\$\{look\.species\}`\)/);
   assert.match(src, /charModel\(`ear_\$\{look\.species\}`\)/);
   assert.match(src, /charModel\(`outfit_\$\{look\.outfitStyle\}`\)/);

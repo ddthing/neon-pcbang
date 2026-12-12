@@ -107,6 +107,8 @@ const mixHex = (a, b, t) => {
 export const GAME_BACK = Object.freeze(Object.fromEntries(Object.entries(GAME_SCREEN).map(([id, c]) => [id, mixHex(c.ui, "#8E7FA6", 0.45)])));
 /** 축 12: 손님이 앉을 때 모니터 모서리에 게임 아이콘을 잠깐만 (상시 표시 금지, 토글 없음) */
 export const SIT_ICON_MS = 2500;
+/** 손님은 앉았는데 게임 정보가 없는 자리의 모니터 색 (0.9초마다 돌아간다) */
+const SEAT_IDLE_SCREENS = Object.freeze(["#BFE6F5", "#CFF2E4", "#F9D9E6", "#FFF0C2"]);
 
 /** STYLE_GUIDE.md §2 공식 파스텔 봉제인형 컬러 프리셋 */
 export const NDS_PALETTE = {
@@ -1711,9 +1713,12 @@ const LOOK_CACHE = new Map();
 
 /** 아바타 코드 → 3D 치비 외형. role: "boss" | "customer" */
 export function lookForAvatar(code, role = "customer", catBoss = false) {
+  // 손님은 아바타 코드로 바로 찾는다 (매 프레임 손님 수만큼 불리는데 그때마다 열쇠 문자열을 만들었다, 12-11 성능 점검 4-6)
+  const customer = role === "customer" && !catBoss && typeof code === "string";
+  if (customer) { const hit = CUSTOMER_LOOKS.get(code); if (hit) return hit; }
   const key = `${code ?? ""}|${role}|${catBoss ? 1 : 0}`;
   const cached = LOOK_CACHE.get(key);
-  if (cached) return cached;
+  if (cached) { if (customer) rememberCustomerLook(code, cached); return cached; }
   let look;
   if (role === "boss" && catBoss) {
     look = Object.freeze({
@@ -1749,7 +1754,13 @@ export function lookForAvatar(code, role = "customer", catBoss = false) {
     if (oldest !== undefined) LOOK_CACHE.delete(oldest);
   }
   LOOK_CACHE.set(key, look);
+  if (customer) rememberCustomerLook(code, look);
   return look;
+}
+const CUSTOMER_LOOKS = new Map();
+function rememberCustomerLook(code, look) {
+  if (CUSTOMER_LOOKS.size >= 512) CUSTOMER_LOOKS.clear();
+  CUSTOMER_LOOKS.set(code, look);
 }
 
 /** e스포츠 선수 → 손님 외형 + 팀 유니폼(팀 색 후드 · 헤드셋 · 우승 무늬). 직원 탭 초상화와 3층 아레나 경기에 쓴다 */
@@ -4877,7 +4888,11 @@ function hairAndHatParts(b, look, t = 0, dy = 0, cover = null) {
   }
   const hat = look.hat;
   const hatFn = hat && charModel(`hat_${hat.kind}`);
-  if (hatFn) hatFn(b, { look, col: hat.color || PALETTE.lavender, band: hat.band || PALETTE.cream, y, species: look.species, t }, CHAR_KIT);
+  if (hatFn) {
+    const cHat = _cHat;
+    cHat.look = look; cHat.col = hat.color || PALETTE.lavender; cHat.band = hat.band || PALETTE.cream; cHat.y = y; cHat.species = look.species; cHat.t = t;
+    hatFn(b, cHat, CHAR_KIT);
+  }
   else if (hat) {
     const c = hat.color || PALETTE.lavender;
     const band = hat.band || PALETTE.cream;
@@ -4934,7 +4949,9 @@ function hairAndHatParts(b, look, t = 0, dy = 0, cover = null) {
   const faceZ = look.species === "penguin" ? 0.54 : 0.505;
   const accN = look.accessory | 0;
   if (accHasModel(accN)) {
-    charModel(`acc${accN}_face`)?.(b, { look, y, faceZ, species: look.species, t }, CHAR_KIT);
+    const cFace = _cAccFace;
+    cFace.look = look; cFace.y = y; cFace.faceZ = faceZ; cFace.species = look.species; cFace.t = t;
+    charModel(`acc${accN}_face`)?.(b, cFace, CHAR_KIT);
   } else if (look.accessory === 1) {
     for (const s of SIDE_PAIR) {
       b.add("ring", "plush", "#5B4F61", s * 0.19, y(1.07), faceZ, 0.25, 0.25, 0.28);
@@ -5199,14 +5216,23 @@ function tailParts(b, look, bodyY, sb, tailWag) {
 const CHARACTER_MODEL_OVERRIDES = new Map();
 export function setCharacterModelOverrides(models) {
   CHARACTER_MODEL_OVERRIDES.clear();
+  ACC_HAS_MODEL.clear();
   for (const [id, fn] of Object.entries(models || {})) if (typeof fn === "function") CHARACTER_MODEL_OVERRIDES.set(id, fn);
 }
 const charModel = (id) => (CHARACTER_MODEL_OVERRIDES.size && CHARACTER_MODEL_OVERRIDES.get(id)) || CHARACTER_MODELS[id];
 // 소품(21차): acc<n>_face(머리 기준) · acc<n>_body(몸 기준) · acc<n>_hand(손 기준) 중 하나라도 있으면 그 소품은 옛 코드 전체를 건너뛴다
 const ACC_PHASES = ["face", "body", "hand"];
-const accHasModel = (n) => n > 0 && ACC_PHASES.some((ph) => charModel(`acc${n}_${ph}`));
+// 소품 번호마다 한 번만 찾는다 (캐릭터마다 세 번씩 문자열 3개를 만들어 찾던 것). 모델을 바꿔 끼우면(setCharacterModelOverrides) 비운다
+const ACC_HAS_MODEL = new Map();
+const accHasModel = (n) => {
+  if (!(n > 0)) return false;
+  let has = ACC_HAS_MODEL.get(n);
+  if (has === undefined) { has = ACC_PHASES.some((ph) => charModel(`acc${n}_${ph}`)); ACC_HAS_MODEL.set(n, Boolean(has)); }
+  return Boolean(has);
+};
 /** 캐릭터 부위 기본 모델 (CHARACTER_MODELS 에 같은 id 가 없을 때). 제미나이 의뢰서의 「지금 코드」 */
 const CHAR_KIT = Object.freeze({ PALETTE });
+const BODY_MATS = Object.freeze(Array.from({ length: BODY_PATTERN_COUNT }, (_, i) => `body_p${i}`));
 function defaultTorso(b, c) {
   const { sb } = c;
   b.add("body", c.bodyMat, c.look.fur, 0, c.bodyY, 0, 0.56 * sb.sx, 0.62 * sb.sy, 0.56 * sb.sz, 0, 0, 0, c.pick);
@@ -5233,7 +5259,9 @@ function defaultArm(b, c) {
   const ex = sx + Math.sin(tilt) * half, ey = sy - Math.cos(tilt) * half * Math.cos(sw), ez = az + Math.sin(sw) * half;
   const sitLift = sitting ? 0.06 : 0;
   b.add("hand", "paw", c.look.fur, ex, ey - 0.04 + sitLift, ez + 0.02 + (sitting ? 0.1 : 0), 0.19, 0.19, 0.19, 0, sw * 0.6, tilt * 0.5);
-  return { hx: ex + side * 0.03, hy: ey - 0.04 + sitLift, hz: ez + 0.1 + (sitting ? 0.1 : 0) };
+  const out = c.out || {};
+  out.hx = ex + side * 0.03; out.hy = ey - 0.04 + sitLift; out.hz = ez + 0.1 + (sitting ? 0.1 : 0);
+  return out;
 }
 
 /** 눈 깜빡임(2.6~4.7초 간격, 0.14초 동안). 감은 눈 표정은 깜빡이지 않는다 */
@@ -5273,7 +5301,19 @@ function growCharRecord(rec) {
   rec.m = m; rec.c = c; rec.f = f; rec.cap = cap;
 }
 const _seatOpts = { pick: null, scale: 1, blinkSeed: 0, y: 0 };
-function addSeatedCharacter(b, cache, owner, look, x, z, yaw, t, scale, blinkSeed, y = 0, pick = null) {
+// 부위 모델에 넘기는 정보 묶음: 캐릭터·부위마다 새 객체를 만들지 않고 이 칸들을 돌려쓴다 (12-11 성능 점검 4-6).
+// 모델 함수는 받은 묶음을 그 자리에서 읽기만 한다 (붙잡아 두지 않는다)
+const _cTorso = { look: null, sb: null, bodyY: 0, bodyMat: "", pick: null, sitting: false, walking: false, t: 0 };
+const _cOutfit = { look: null, sb: null, bodyY: 0, shape: null, shell: null, fz: 0, sub: "", acc: "", tie: "", hasNeckAcc: false, hasCenterPat: false, t: 0 };
+const _cAccBody = { look: null, sb: null, bodyY: 0, fz: 0, sitting: false, walking: false, t: 0 };
+const _cFeet = { look: null, sb: null, pawCol: "", sitting: false, walking: false, stepZ: 0, stepYL: 0, stepYR: 0, toeTilt: 0, hasPawPad: false };
+const _cArm = { look: null, sb: null, side: 0, sw: 0, az: 0, tilt: 0, sx: 0, sy: 0, sitting: false, walking: false, out: { hx: 0, hy: 0, hz: 0 } };
+const _cAccHand = { look: null, side: 0, hx: 0, hy: 0, hz: 0, sitting: false, walking: false, t: 0 };
+const _cTail = { look: null, sb: null, bodyY: 0, f: "", tz: 0, tailWag: 0 };
+const _cEar = { look: null, f: "", inner: "", hood: false };
+const _cHat = { look: null, col: "", band: "", y: 0, species: "", t: 0 };
+const _cAccFace = { look: null, y: 0, faceZ: 0, species: "", t: 0 };
+function addSeatedCharacter(b, cache, owner, look, x, z, yaw, pose, t, scale, blinkSeed, y = 0, pick = null) {
   let rec = cache.get(owner);
   if (!rec) { rec = newCharRecord(); cache.set(owner, rec); }
   const blink = charBlinking(t, blinkSeed, look);
@@ -5289,7 +5329,7 @@ function addSeatedCharacter(b, cache, owner, look, x, z, yaw, t, scale, blinkSee
   rec.n = 0;
   _seatOpts.pick = pick; _seatOpts.scale = scale; _seatOpts.blinkSeed = blinkSeed; _seatOpts.y = y;
   b.rec = rec;
-  addCharacter(b, look, x, z, yaw, "sit", t, _seatOpts);
+  addCharacter(b, look, x, z, yaw, pose, t, _seatOpts);
   b.rec = null;
   if (rec.parts.length > rec.n) { rec.parts.length = rec.n; rec.picks.length = rec.n; } // 조각이 줄었으면 꼬리를 자른다 (사라진 대상을 붙잡지 않게)
 }
@@ -5328,7 +5368,9 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   // 1) 종별 체형 실루엣 + 속몸통(동물 털) + 별도 3D 의상 껍질(무늬 UV) + 의상별 3D 디테일 + 목 소품
   const bodyY = sitting ? 0.44 : 0.42;
   const pat = Math.max(0, Math.min(BODY_PATTERN_COUNT - 1, look.pattern || 0));
-  (charModel("char_torso") || defaultTorso)(b, { look, sb, bodyY, bodyMat: `body_p${pat}`, pick, sitting, walking, t }, CHAR_KIT);
+  const cTorso = _cTorso;
+  cTorso.look = look; cTorso.sb = sb; cTorso.bodyY = bodyY; cTorso.bodyMat = BODY_MATS[pat]; cTorso.pick = pick; cTorso.sitting = sitting; cTorso.walking = walking; cTorso.t = t;
+  (charModel("char_torso") || defaultTorso)(b, cTorso, CHAR_KIT);
   // 의상마다 껍질 실루엣을 다르게 — 멜빵은 짧고 몸에 붙게, 후드·방한복은 넉넉하게, 잠옷·우비는 길게, 치마형은 아래로 퍼지게
   // (뮤즈 재검수 12-06: 옷 4종의 몸통 실루엣이 같고 색·무늬만 바뀜)
   const shape = OUTFIT_SHAPE[look.outfitStyle] || OUTFIT_SHAPE.default;
@@ -5349,7 +5391,11 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   } else if (outfitFn) {
     const hasNeckAcc = look.accessory === 3 || look.accessory === 4 || look.isBoss;
     const hasCenterPat = pat === 1 || pat === 4 || pat === 5;
-    outfitFn(b, { look, sb, bodyY, shape, shell, fz: 0.33 * sb.sz, sub: look.outfitSub || PALETTE.plum, acc: look.accent || PALETTE.cream, tie: look.tie || PALETTE.butter, hasNeckAcc, hasCenterPat, t }, CHAR_KIT);
+    const cOutfit = _cOutfit;
+    cOutfit.look = look; cOutfit.sb = sb; cOutfit.bodyY = bodyY; cOutfit.shape = shape; cOutfit.shell = shell; cOutfit.fz = 0.33 * sb.sz;
+    cOutfit.sub = look.outfitSub || PALETTE.plum; cOutfit.acc = look.accent || PALETTE.cream; cOutfit.tie = look.tie || PALETTE.butter;
+    cOutfit.hasNeckAcc = hasNeckAcc; cOutfit.hasCenterPat = hasCenterPat; cOutfit.t = t;
+    outfitFn(b, cOutfit, CHAR_KIT);
   } else {
     shell(shape);
     if (!look.apron) b.add("ring", "plush", look.accent || PALETTE.cream, 0, bodyY + 0.175 * sb.sy, 0, 0.52 * sb.sx, 0.52 * sb.sz, 0.36, 0, Math.PI / 2);
@@ -5365,7 +5411,11 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   itemZone(b, opts, "acc");
   const accN = look.accessory | 0;
   const accNew = accHasModel(accN);
-  if (accNew) charModel(`acc${accN}_body`)?.(b, { look, sb, bodyY, fz: 0.33 * sb.sz, sitting, walking, t }, CHAR_KIT);
+  if (accNew) {
+    const cAcc = _cAccBody;
+    cAcc.look = look; cAcc.sb = sb; cAcc.bodyY = bodyY; cAcc.fz = 0.33 * sb.sz; cAcc.sitting = sitting; cAcc.walking = walking; cAcc.t = t;
+    charModel(`acc${accN}_body`)?.(b, cAcc, CHAR_KIT);
+  }
   if (look.accessory === 3 && !accNew) {
     // 포근 겨울 목도리: 분홍 옷·토끼 위에서도 보이게 벽돌빛 니트 + 크림 줄무늬 (12-07)
     b.add("ring", "plush", "#C9705F", 0, bodyY + 0.23 * sb.sy, 0, 0.62 * sb.sx, 0.62 * sb.sz, 0.66, 0, Math.PI / 2);
@@ -5429,7 +5479,10 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const toeTilt = walking ? Math.sin(walkPhase) * 0.22 : 0;
   const pawCol = look.species === "human" ? shoe : look.species === "penguin" ? "#F0B26A" : f;
   const hasPawPad = look.species !== "human" && look.species !== "penguin" && look.species !== "dolphin";
-  (charModel("char_feet") || defaultFeet)(b, { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }, CHAR_KIT);
+  const cFeet = _cFeet;
+  cFeet.look = look; cFeet.sb = sb; cFeet.pawCol = pawCol; cFeet.sitting = sitting; cFeet.walking = walking;
+  cFeet.stepZ = stepZ; cFeet.stepYL = stepYL; cFeet.stepYR = stepYR; cFeet.toeTilt = toeTilt; cFeet.hasPawPad = hasPawPad;
+  (charModel("char_feet") || defaultFeet)(b, cFeet, CHAR_KIT);
   const armLookVip = vipCoat ? { ...look, outfit: (look.accessory | 0) === 15 && accHasModel(15) ? "#4A3E59" : HANBOK_SLEEVE } : suitSleeve ? { ...look, outfit: suitSleeve } : null; // VIP 제복·설빔 저고리·크리스마스 옷 소매도 겉옷 색 (드문 경우만 새 객체)
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
   for (const side of SIDE_PAIR) {
@@ -5438,12 +5491,17 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     // 소매 (옷 색, 어깨에서 비스듬히 내려옴) — 손은 소매 끝에 정확히 겹쳐 붙인다
     const tilt = side * 0.42;
     const sx = side * sb.armX, sy = bodyY + 0.08 * sb.sy;
-    const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, { look: armLookVip || look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
+    const cArm = _cArm;
+    cArm.look = armLookVip || look; cArm.sb = sb; cArm.side = side; cArm.sw = sw; cArm.az = az; cArm.tilt = tilt; cArm.sx = sx; cArm.sy = sy; cArm.sitting = sitting; cArm.walking = walking;
+    // 손 위치는 cArm.out 칸에 적어 돌려준다 (팔마다 새 객체를 만들지 않는다). out 을 안 쓰는 옛 모델이 새 객체를 돌려줘도 된다
+    const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, cArm, CHAR_KIT);
     // 손에 드는 악세사리 (업무 도구를 들고 있으면 생략): 오른손 마이크, 왼손 텀블러·호박 바구니 (12-07, 그리는 코드가 없어 안 보이던 것)
     itemZone(b, opts, "acc");
     if (!opts.tool) {
       if (accNew) {
-        charModel(`acc${accN}_hand`)?.(b, { look, side, hx, hy, hz, sitting, walking, t }, CHAR_KIT);
+        const cHand = _cAccHand;
+        cHand.look = look; cHand.side = side; cHand.hx = hx; cHand.hy = hy; cHand.hz = hz; cHand.sitting = sitting; cHand.walking = walking; cHand.t = t;
+        charModel(`acc${accN}_hand`)?.(b, cHand, CHAR_KIT);
       } else if (side > 0 && look.accessory === 7) {
         b.add("pill", "plush", "#4A3E59", hx, hy + 0.08, hz, 0.09, 0.34, 0.09, 0.25);
         b.add("ring", "plush", "#F29BB5", hx, hy + 0.24, hz + 0.05, 0.17, 0.17, 0.4, Math.PI / 2 + 0.25);
@@ -5470,7 +5528,11 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const tailFn = charModel(`tail_${look.species}`);
   if (partsHideTail(cosmeticParts)) {
     // 의상이 자기 꼬리를 그리면 종족 꼬리는 숨긴다 (의상 미리보기 파츠)
-  } else if (tailFn) tailFn(b, { look, sb, bodyY, f: look.fur, tz: sb.tailZ, tailWag }, CHAR_KIT);
+  } else if (tailFn) {
+    const cTail = _cTail;
+    cTail.look = look; cTail.sb = sb; cTail.bodyY = bodyY; cTail.f = look.fur; cTail.tz = sb.tailZ; cTail.tailWag = tailWag;
+    tailFn(b, cTail, CHAR_KIT);
+  }
   else tailParts(b, look, bodyY, sb, tailWag);
   itemZone(b, opts, "parts");
   if (cosmeticParts?.length) drawCosmeticPartsTail(b, cosmeticParts, look, bodyY, sb, tailWag, t);
@@ -5507,13 +5569,13 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     const k = HOOD_EAR_SCALE;
     compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale + 1.06 * scale * (1 - k) + HOOD_EAR_LIFT * scale, z, scale * k, scale * k, scale * k, yaw + lookAround, 0, headRoll * 1.35);
     const hoodLook = hoodEarLook(look);
-    if (earFn) earFn(b, { look: hoodLook, f: hoodLook.fur, inner: hoodLook.earInnerOverride, hood: true }, CHAR_KIT);
+    if (earFn) { const cEar = _cEar; cEar.look = hoodLook; cEar.f = hoodLook.fur; cEar.inner = hoodLook.earInnerOverride; cEar.hood = true; earFn(b, cEar, CHAR_KIT); }
     else earParts(b, hoodLook);
   } else if (look.hat?.kind === "chefhat" && CHEF_HAT_HIDES_EARS.has(look.species)) {
     // 셰프 모자는 원통이라 고양이·여우 귀가 모자 옆을 반쯤 뚫고 나왔다 (12-09 요리사옷 점검) → 모자 속에 넣는다. 곰·쥐·강아지 귀는 모자 밖이라 그대로
   } else if (partsHideEars(cosmeticParts, look.species)) {
     // 눈사람 실크햇: 토끼·고양이·여우 귀가 옆에서 모자를 뚫어서 모자 속에 넣는다 (12-09 사용자)
-  } else if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
+  } else if (earFn) { const cEar = _cEar; cEar.look = look; cEar.f = look.fur; cEar.inner = EAR_INNER[look.species] || "#F5C6D4"; cEar.hood = false; earFn(b, cEar, CHAR_KIT); }
   else earParts(b, look);
   itemZone(b, opts, "parts");
   if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);
@@ -6158,6 +6220,7 @@ const STAFF_BUSY = {
 };
 const BUBBLE_PRIORITY = { fusebox: -2, checkout: -1, repair: 0, vip: 1, order: 2, clean: 3 };
 const CLOSING_BADGE_LIMIT = 12;
+const BADGE_BOSS_NAME = Object.freeze({ dy: 22, optional: true });
 
 export function bubbleList(state, unlockedSet) {
   const list = [];
@@ -6308,6 +6371,15 @@ export function createTycoonRenderer(canvas, opts = {}) {
   const staffLooks = {};
   // 앉은 캐릭터 조각 기억: 손님 객체(1층) · 좌석 정의(3층) · 회식 방석 자리 → 기억 (state 에 쓰지 않는다)
   const seatedRecs = new WeakMap();
+  // 정적 장면 키 조각: 가구 배치(가구마다 uid·종류·칸·방향 5칸)와 바닥재·조명을 지난 프레임 값으로 기억해 두고, 달라졌을 때만 번호를 올린다
+  const charOpts = { pick: null, tool: null, swing: false, trayHex: undefined, scale: 1, blinkSeed: 0, cosmeticParts: null };
+  const roleSeen = {};
+  const staffTags = new WeakMap();
+  const bossTag = { name: undefined, title: undefined, carrying: undefined, html: "" };
+  const furnSeen = [];
+  let furnVersion = 0;
+  const floorSeen = [];
+  let floorVersion = 0;
   let bossPose = null;
   let disposed = false;
   let lastNow = null;
@@ -8045,13 +8117,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
     //    (넣으면 골드가 구역 가격을 넘나들 때마다 정적 장면 전체를 다시 지었다, 12-09 성능 점검)
     //    무인 키오스크(upgrades.autoKiosk)는 로비 키오스크 모델을 켜므로 키에 넣는다
     //    (자동 정산 여부만 넣으면 매니저가 이미 있을 때 키오스크를 사도 모델이 바로 안 나타났다)
+    //    키 조각은 문자열을 매 프레임 다시 잇지 않는다 (12-11 성능 점검 4-6): 구역 사양·자리 확장은 숫자 하나로,
+    //    가구 배치·바닥재는 지난 프레임 값과 하나씩 견줘 달라졌을 때만 올리는 번호(furnKey·floorKey)로 넣는다
     let unlockedMask = 0;
-    let tierKey = "";
+    //    (구역마다 6비트씩: 사양 단계·확장 단계 모두 64 미만, 구역 8개까지 겹치지 않는다)
+    let tierKey = 0, expandKey = 0;
     const zTiers = state.zonePcTier;
     for (let i = 0; i < ZONES.length; i++) {
       const z = ZONES[i];
       if (unlockedSet.has(z.id)) unlockedMask |= 1 << i;
-      tierKey += `${zTiers?.[z.id] || 1}${seatExpansionLevel(state, z)}`;
+      tierKey = tierKey * 64 + (Number(zTiers?.[z.id]) || 1);
+      expandKey = expandKey * 64 + seatExpansionLevel(state, z);
     }
     const f2 = state.floors?.[2];
     let f2Key = "";
@@ -8072,17 +8148,28 @@ export function createTycoonRenderer(canvas, opts = {}) {
       for (let i = 0; i < ARENA_STALLS.length; i++) f3Key += isStallOn(state, ARENA_STALLS[i].id) ? "S" : "s";
       f3Key += `${isMatchLive(state) ? "L" : ""}${feastOn(state) ? "F" : ""}`;
     }
-    let furnKey = "";
     const pf = state.placedFurniture;
-    if (pf) {
-      for (let i = 0; i < pf.length; i++) {
-        const f = pf[i];
-        furnKey += `${i ? ";" : ""}${f.uid}:${f.itemId}@${f.tx},${f.ty},${furnitureRotation(f.rot)}`;
+    const pfLen = pf ? pf.length : 0;
+    let furnChanged = furnSeen.length !== pfLen * 5;
+    if (furnChanged) furnSeen.length = pfLen * 5;
+    for (let i = 0, o = 0; i < pfLen; i++, o += 5) {
+      const f = pf[i], rot = furnitureRotation(f.rot);
+      if (furnSeen[o] !== f.uid || furnSeen[o + 1] !== f.itemId || furnSeen[o + 2] !== f.tx || furnSeen[o + 3] !== f.ty || furnSeen[o + 4] !== rot) {
+        furnSeen[o] = f.uid; furnSeen[o + 1] = f.itemId; furnSeen[o + 2] = f.tx; furnSeen[o + 3] = f.ty; furnSeen[o + 4] = rot;
+        furnChanged = true;
       }
     }
+    if (furnChanged) furnVersion += 1;
+    const furnKey = furnVersion;
     const fl = state.interior?.floors;
-    let floorKey = fl?.lobby || "";
-    for (let i = 0; i < ZONES.length; i++) floorKey += `,${fl?.[ZONES[i].id] || ""}${state.interior?.lights?.[ZONES[i].id] || ""}`;
+    let floorKey = floorVersion; // 바닥재·조명이 달라졌으면 아래에서 번호를 올린다
+    let floorChanged = floorSeen[0] !== fl?.lobby;
+    floorSeen[0] = fl?.lobby;
+    for (let i = 0, o = 1; i < ZONES.length; i++, o += 2) {
+      const a = fl?.[ZONES[i].id], l = state.interior?.lights?.[ZONES[i].id];
+      if (floorSeen[o] !== a || floorSeen[o + 1] !== l) { floorSeen[o] = a; floorSeen[o + 1] = l; floorChanged = true; }
+    }
+    if (floorChanged) floorKey = floorVersion += 1;
     const rv = state.rival;
     const rivalPromo = rv?.promo && rv.promo.until >= (state.day || 1) ? rv.promo.kind : "";
     const rivalKey = rv && !rv.disabled ? `${rv.status}|${rv.level}|${rv.tier}|${rv.style || ""}|${rivalPromo}` : "";
@@ -8100,7 +8187,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
     const weather = weatherOf(state);
-    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${state.upgrades?.autoKiosk ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}.${expandKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${state.upgrades?.autoKiosk ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)
@@ -8135,8 +8222,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
     // 4) 동적 배치 (캐릭터 · 모니터 화면 · LED · 파티클 · 고스트 표시)
     const b = dynBatch;
+    b.charHi = 1 / worldPerPixel() >= CHAR_HI_PX_PER_UNIT;
     const pxPerUnit = 1 / worldPerPixel();
-    b.charHi = pxPerUnit >= CHAR_HI_PX_PER_UNIT;
     b.charFar = pxPerUnit < CHAR_FAR_PX_PER_UNIT;
     b.seatedEvery = seatedRefreshSec(pxPerUnit);
     b.begin();
@@ -8155,7 +8242,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
           if (blackout) screen = "#5E5370";
           else if (ss?.need === "repair") screen = Math.floor(now / 300) % 2 ? "#8FB4F2" : "#B8D0FA";
           else if (gameCol) screen = guest.specGap > 0 && Math.floor(now / 170 + s.id.charCodeAt(3)) % 5 === 0 ? "#8C8698" : gameCol.screen;
-          else if (ss?.occupantId) screen = ["#BFE6F5", "#CFF2E4", "#F9D9E6", "#FFF0C2"][(s.id.charCodeAt(3) + Math.floor(now / 900)) % 4];
+          else if (ss?.occupantId) screen = SEAT_IDLE_SCREENS[(s.id.charCodeAt(3) + Math.floor(now / 900)) % 4];
           else if (phase === "night") screen = "#8C86B8";
           b.add("box", "glow", screen, L.screen.x, 1.16, L.screen.z, 0.86, 0.5, 0.02, L.faceSeat, 0, 0, L.pick);
           if (gameCol) {
@@ -8215,22 +8302,28 @@ export function createTycoonRenderer(canvas, opts = {}) {
       b.add("ring", "ghost", "#9ED4B1", SX(boss.targetX), 0.04, SZ(boss.targetY), 0.8, 0.8, 0.8, 0, Math.PI / 2);
     }
     b.add("ring", "ghost", "#9ED4B1", SX(boss.x), 0.04, SZ(boss.y), 1.2, 1.2, 1.2, 0, Math.PI / 2);
-    addCharacter(b, bossLook, SX(boss.x), SZ(boss.y), bossYaw, bossMoving ? "walk" : "idle", t, {
-      tool: carrying ? "tray" : bossTool, swing: Boolean(bossTool), trayHex: "#F6C9A8", scale: 1.15, blinkSeed: 0.7,
-      cosmeticParts: state.boss?.cosmeticParts || state.meta?.cosmeticParts || state.cosmeticParts || null,
-    });
+    // 캐릭터 옵션은 칸 하나(charOpts)를 돌려쓴다 — 캐릭터마다 새 객체를 만들지 않는다 (addCharacter 는 그 자리에서 읽기만 한다)
+    charOpts.pick = null; charOpts.tool = carrying ? "tray" : bossTool; charOpts.swing = Boolean(bossTool); charOpts.trayHex = "#F6C9A8"; charOpts.scale = 1.15; charOpts.blinkSeed = 0.7;
+    charOpts.cosmeticParts = state.boss?.cosmeticParts || state.meta?.cosmeticParts || state.cosmeticParts || null;
+    addCharacter(b, bossLook, SX(boss.x), SZ(boss.y), bossYaw, bossMoving ? "walk" : "idle", t, charOpts);
+    charOpts.cosmeticParts = null; charOpts.trayHex = undefined;
     if (bossMoving && now - lastBossDust > 220) {
       lastBossDust = now;
       spawnFx("dust", boss.x, boss.y);
     }
-    const ownerLabel = ownerNameBesideTitle(state.ownerName, state.equippedTitle);
-    const tDef = state.equippedTitle ? titleDef(state.equippedTitle) : null;
-    const titleHtml = tDef ? `<em class="tv3-title-tag is-${tDef.tier}">${esc(tDef.name)}</em>` : "";
-    badge("name:boss", "tv3-name is-boss", `${carrying ? ico(carrying.cookIcon || "bowl") : ""}${titleHtml}${ownerLabel ? `<span>${esc(ownerLabel)}</span>` : ""}`, SX(boss.x), 0, SZ(boss.y), { dy: 22, optional: true });
+    // 사장님 이름표 글자는 이름·칭호·들고 있는 음식이 바뀔 때만 다시 만든다
+    if (bossTag.name !== state.ownerName || bossTag.title !== state.equippedTitle || bossTag.carrying !== carrying) {
+      bossTag.name = state.ownerName; bossTag.title = state.equippedTitle; bossTag.carrying = carrying;
+      const ownerLabel = ownerNameBesideTitle(state.ownerName, state.equippedTitle);
+      const tDef = state.equippedTitle ? titleDef(state.equippedTitle) : null;
+      const titleHtml = tDef ? `<em class="tv3-title-tag is-${tDef.tier}">${esc(tDef.name)}</em>` : "";
+      bossTag.html = `${carrying ? ico(carrying.cookIcon || "bowl") : ""}${titleHtml}${ownerLabel ? `<span>${esc(ownerLabel)}</span>` : ""}`;
+    }
+    badge("name:boss", "tv3-name is-boss", bossTag.html, SX(boss.x), 0, SZ(boss.y), BADGE_BOSS_NAME);
     if (blackout) b.add("disc", "ghost", "#FFEAB0", SX(boss.x), 0.03, SZ(boss.y), 3.4, 0.01, 3.4);
 
     if (floor === 1) {
-      const roleSeen = {};
+      for (const k in roleSeen) roleSeen[k] = 0;
       for (const stf of state.staffEntities || []) {
         roleSeen[stf.type] = (roleSeen[stf.type] || 0) + 1;
         const idxInRole = roleSeen[stf.type];
@@ -8240,21 +8333,32 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const moving = Boolean(stf.targetSeatId || stf.patrolTarget);
         const look = staffLooks[stf.type] || (staffLooks[stf.type] = lookForStaff(stf.type));
         const tool = stf.type === "bear_cleaner" ? "broom" : stf.type === "cat_server" && moving ? "tray" : null;
-        addCharacter(b, look, SX(stf.x), SZ(stf.y), DIR_YAW[stf.dir] ?? 0, moving ? "walk" : "idle", t + stf.x * 0.01 + idxInRole * 0.7, {
-          tool, swing: stf.type === "bear_cleaner" && !moving, scale: 0.92, blinkSeed: 1.3 + stf.type.length * 0.4 + idxInRole,
-        });
+        charOpts.pick = null; charOpts.tool = tool; charOpts.swing = stf.type === "bear_cleaner" && !moving; charOpts.scale = 0.92; charOpts.blinkSeed = 1.3 + stf.type.length * 0.4 + idxInRole;
+        addCharacter(b, look, SX(stf.x), SZ(stf.y), DIR_YAW[stf.dir] ?? 0, moving ? "walk" : "idle", t + stf.x * 0.01 + idxInRole * 0.7, charOpts);
         if (moving && now - lastNpcDust > 260) {
           lastNpcDust = now;
           spawnFx("dust", stf.x, stf.y);
         }
         const fatigue = mgmt?.fatigue || 0;
-        const bar = fatigue >= 40 ? `<i class="tv3-fatigue"></i>` : "";
-        const barVal = fatigue >= 40 ? { pct: Math.round(fatigue), low: fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0 } : null;
-        const statusTag = stf.targetSeatId ? `<em class="tv3-staff-act">이동 중</em>` : "";
-        const numSuffix = idxInRole > 1 ? ` #${idxInRole}` : "";
-        // 일하러 가는 알바의 이름표를 누르면 무엇을 하는 중인지 안내한다 (뮤즈 재검수 12-07: 알바 본인 말풍선 클릭 무반응)
-        const busyClick = stf.targetSeatId && STAFF_BUSY[stf.type] ? { kind: "staff-busy", staff: stf.type } : null;
-        badge(`name:${stf.id || stf.type}`, `tv3-name is-staff is-role-${stf.type}`, `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true, bar: barVal, click: busyClick });
+        // 이름표 글자·옵션은 알바마다 기억해 두고(렌더러 안 WeakMap) 순번·이동 여부·피로 막대가 바뀔 때만 다시 만든다
+        let tag = staffTags.get(stf);
+        if (!tag) { tag = { idx: -1, going: null, tired: null, key: "", cls: "", html: "", bar: { pct: 0, low: 0 }, click: null, opt: { dy: 20, optional: true, bar: null, click: null } }; staffTags.set(stf, tag); }
+        const going = Boolean(stf.targetSeatId), tired = fatigue >= 40;
+        if (tag.idx !== idxInRole || tag.going !== going || tag.tired !== tired || tag.type !== stf.type || tag.id !== stf.id) {
+          tag.idx = idxInRole; tag.going = going; tag.tired = tired; tag.type = stf.type; tag.id = stf.id;
+          const bar = tired ? `<i class="tv3-fatigue"></i>` : "";
+          const statusTag = going ? `<em class="tv3-staff-act">이동 중</em>` : "";
+          const numSuffix = idxInRole > 1 ? ` #${idxInRole}` : "";
+          tag.key = `name:${stf.id || stf.type}`;
+          tag.cls = `tv3-name is-staff is-role-${stf.type}`;
+          tag.html = `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`;
+          // 일하러 가는 알바의 이름표를 누르면 무엇을 하는 중인지 안내한다 (뮤즈 재검수 12-07: 알바 본인 말풍선 클릭 무반응)
+          tag.click = going && STAFF_BUSY[stf.type] ? { kind: "staff-busy", staff: stf.type } : null;
+        }
+        if (tired) { tag.bar.pct = Math.round(fatigue); tag.bar.low = fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0; }
+        tag.opt.bar = tired ? tag.bar : null;
+        tag.opt.click = tag.click;
+        badge(tag.key, tag.cls, tag.html, SX(stf.x), 0, SZ(stf.y), tag.opt);
       }
 
       streetLife(b, t, phase === "night" || blackout);
@@ -8277,7 +8381,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
           // 제야의 종: 타종 순간 손님들이 자리에서 들썩이며 함께 새해를 맞는다
           // (모니터를 본 채 앉은 자세 그대로 자리에서 들썩인다 — 돌아서거나 의자 위에 서면 의자를 뚫는다)
           // 앉은 손님은 조각 기억을 다시 넣는다 (들썩일 때는 높이가 매 프레임 달라 기억이 안 맞으니 늘 새로 계산)
-          addSeatedCharacter(b, seatedRecs, c, look, L.chair.x, L.chair.z, L.faceDesk, t + idx, 0.9, idx * 0.71, cheering ? Math.abs(Math.sin(t * 5.5 + idx * 1.3)) * 0.3 : 0, pick);
+          addSeatedCharacter(b, seatedRecs, c, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, 0.9, idx * 0.71, cheering ? Math.abs(Math.sin(t * 5.5 + idx * 1.3)) * 0.3 : 0, pick);
           if (c.sheep) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           else if (c.firstGuest) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${c.firstGuest}년 첫 손님 ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           const storyNow = storyPending(state) && storyDef(state.stories.active.id).townId === c.townId;
@@ -8302,7 +8406,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
           }
         } else {
           const moving = c.state !== "checkout_wait";
-          addCharacter(b, look, SX(c.x), SZ(c.y), DIR_YAW[c.dir] ?? 0, moving ? "walk" : "idle", t + idx * 0.37, { pick, scale: 0.9, blinkSeed: idx * 0.89 });
+          charOpts.pick = pick; charOpts.tool = null; charOpts.swing = false; charOpts.scale = 0.9; charOpts.blinkSeed = idx * 0.89;
+          addCharacter(b, look, SX(c.x), SZ(c.y), DIR_YAW[c.dir] ?? 0, moving ? "walk" : "idle", t + idx * 0.37, charOpts);
           if (c.visitor) badge(`name:${c.id}`, "tv3-name is-visitor", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, SX(c.x), 0, SZ(c.y), { dy: 20 });
           if (moving && now - lastNpcDust > 260) {
             lastNpcDust = now;
@@ -8325,7 +8430,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
           const sp = z.seats[i];
           const player = team && z.id === "esports_arena" && i < 5 ? team.players[i] : null;
           const look = player ? lookForPlayer(player.avatar, team.color, teamPattern(team)) : lookForAvatar(occ.avatar || "300545", "customer");
-          addSeatedCharacter(b, seatedRecs, sp, look, SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, t + i * 0.6 + zi, 0.9, (i + 1) * 0.37 + zi, sp.seatY || 0);
+          addSeatedCharacter(b, seatedRecs, sp, look, SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, 0.9, (i + 1) * 0.37 + zi, sp.seatY || 0);
         }
       }
       // 선수단 회식: 우리 팀 선수 5명이 상 둘레 방석에 앉는다
@@ -8333,7 +8438,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const e = state.esports, fx = SX(F3_FEAST[0]), fz = SZ(F3_FEAST[1]);
         for (let i = 0; i < FEAST_SEAT_OFFSETS.length; i++) {
           const off = FEAST_SEAT_OFFSETS[i], p = e.players[i];
-          addSeatedCharacter(b, seatedRecs, off, lookForPlayer(p.avatar, e.color, teamPattern(e)), fx + off.x, fz + off.z, off.ry, t + i * 0.7, 0.9, (i + 1) * 0.53, 0.06);
+          addSeatedCharacter(b, seatedRecs, off, lookForPlayer(p.avatar, e.color, teamPattern(e)), fx + off.x, fz + off.z, off.ry, "sit", t + i * 0.7, 0.9, (i + 1) * 0.53, 0.06);
         }
       }
       f3Motion(b, state, now, t);
