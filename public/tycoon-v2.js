@@ -8588,6 +8588,9 @@ function initTycoonV2() {
       });
       grid.append(noneBtn);
 
+      // 등급별로 모아 보여 준다: 일반 → 희귀 → 전설 (같은 등급 안에서는 원래 순서) — 12-13 사용자
+      const TIER_ORDER = { normal: 0, rare: 1, legendary: 2 };
+      allTitles.sort((x, y) => (TIER_ORDER[x.tier] ?? 0) - (TIER_ORDER[y.tier] ?? 0));
       for (const td of allTitles) {
         const owned = unlockedTitles.has(td.id);
         const equipped = state.equippedTitle === td.id;
