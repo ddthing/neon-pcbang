@@ -148,6 +148,28 @@ export function freshEsports() {
 
 const hashId = (id) => { let h = 7; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 
+// 선수 개성 (12-13 사용자 「경기 결과 카드랑 선수 개성 먼저」): 포지션은 겉모습·경기 장면용,
+// 성향은 경기 세트마다 팀 전력 ±1 정도로 작게. 새 난수를 쓰지 않고 선수 id로 정한다 (옛 저장·경기 결과 재현).
+export const ROLES = [
+  { id: "top", name: "탑", move: "버티기" },
+  { id: "jungle", name: "정글", move: "기습" },
+  { id: "mid", name: "미드", move: "한타 마무리" },
+  { id: "adc", name: "원딜", move: "딜 폭발" },
+  { id: "support", name: "서폿", move: "든든한 보호" },
+];
+export const ROLE_BY_ID = Object.fromEntries(ROLES.map((r) => [r.id, r]));
+export const TRAITS = [
+  { id: "clutch", name: "강심장", desc: "3세트 +1" },
+  { id: "nervous", name: "긴장형", desc: "1세트 −1 · 2·3세트 +1" },
+  { id: "grinder", name: "연습벌레", desc: "훈련 +20%" },
+  { id: "mood", name: "분위기메이커", desc: "지난 경기 지면 +1" },
+  { id: "comeback", name: "역전의 명수", desc: "0:1일 때 +1" },
+  { id: "loyal", name: "원클럽맨", desc: "팀에서 56일 넘으면 +1" },
+];
+export const TRAIT_BY_ID = Object.fromEntries(TRAITS.map((t) => [t.id, t]));
+const TRAIT_CFG = { grinderTrain: 1.2, loyalDays: 56 };
+const traitOf = (id) => TRAITS[hashId(`${id}:t`) % TRAITS.length].id;
+
 const normPlayer = (p) => ({
   // 나이 (옛 저장: id로 정해지는 20~24세) · 은퇴 나이 · 최고 실력
   age: clamp(Math.floor(Number(p.age) || 20 + (hashId(p.id) % 5)), 15, 40),
@@ -162,7 +184,21 @@ const normPlayer = (p) => ({
   // 계약 연봉 (옛 저장: 지금 실력 기준) · 계약할 때 실력
   salary: Math.max(1, Math.round(Number(p.salary) || salaryFor(clamp(Number(p.skill) || 20, 1, 99)))),
   signedSkill: clamp(Number(p.signedSkill) || Number(p.skill) || 20, 1, 99),
+  // 포지션은 팀에 들어올 때 비어 있는 자리로 채운다(fillRoles) · 성향은 id로 정해진다
+  role: ROLE_BY_ID[p.role] ? p.role : "",
+  trait: TRAIT_BY_ID[p.trait] ? p.trait : traitOf(p.id),
 });
+
+/** 포지션이 없는 선수에게 팀에서 비어 있는 자리를 준다 (없으면 id로) */
+function fillRoles(e) {
+  const used = new Set(e.players.map((p) => p.role).filter(Boolean));
+  for (const p of e.players) {
+    if (p.role) continue;
+    const free = ROLES.find((r) => !used.has(r.id));
+    p.role = free ? free.id : ROLES[hashId(p.id) % ROLES.length].id;
+    used.add(p.role);
+  }
+}
 
 /** 실력에 맞는 연봉 (계약할 때 기준) */
 export function salaryFor(skill) {
@@ -180,6 +216,7 @@ export function ensureEsports(state) {
   e.talents = (Array.isArray(e.talents) ? e.talents : []).slice(0, 2).map((t) => ({ ...normPlayer(t), until: Number(t.until) || 0 }));
   if (!e.season || typeof e.season !== "object") e.season = { ...base.season };
   e.season = { no: Number(e.season.no) || 1, played: Number(e.season.played) || 0, wins: Number(e.season.wins) || 0 };
+  fillRoles(e);
   e.history = (Array.isArray(e.history) ? e.history : []).slice(-8);
   for (const k of ["banners", "nextId", "lastMatchDay", "lastWinDay", "dayDone"]) e[k] = Math.max(0, Number(e[k]) || 0);
   if (!e.nextId) e.nextId = 1;
@@ -367,6 +404,7 @@ export function recruit(state, kind, talentId = null, rng = Math.random) {
   state.gold -= chk.cost;
   recordOutsideCash(state, `e스포츠 선수 영입`, -chk.cost);
   e.players.push(p);
+  fillRoles(e);
   pushEvent(state, `${p.name} 선수 영입! (실력 ${Math.round(p.skill)} · 잠재력 ${Math.round(p.potential)})`, "level");
   return { ok: true, player: p };
 }
@@ -481,9 +519,16 @@ function playMatch(state, rng) {
   e.feastBuff = false; // 회식 사기는 이번 경기 한 번
   e.feast = null;      // 안 쏜 회식 제안은 다음 경기 전에 사라진다
   let w = 0, l = 0;
+  const sets = [];
   if (power > 0) {
-    const p = winChance(power, opp);
-    while (w < 2 && l < 2) { if (rng() < p) w++; else l++; }
+    const lostLast = e.history.length > 0 && !e.history.at(-1).win;
+    while (w < 2 && l < 2) {
+      const n = w + l + 1;
+      const boost = traitBoosts(state, n, w, l, lostLast);
+      const setWin = rng() < winChance(power + boost.total, opp); // 세트마다 난수 한 번 (예전과 같은 수)
+      if (setWin) w++; else l++;
+      sets.push({ win: setWin, line: setLine(state, n, setWin, boost.who, oppName) });
+    }
   } else l = 2; // 선수가 모자라면 부전패
   const win = w > l;
   let prize = 0;
@@ -506,7 +551,7 @@ function playMatch(state, rng) {
     state.gold += cast;
     if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + cast;
   }
-  const rec = { fed, day: state.day, oppId, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier };
+  const rec = { fed, day: state.day, oppId, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier, sets, mvp: power > 0 ? matchMvp(e, win, state.day) : null };
   e.history.push(rec);
   e.history = e.history.slice(-8);
   e.lastMatchDay = state.day;
@@ -526,6 +571,46 @@ function playMatch(state, rng) {
   return rec;
 }
 
+/** 이번 세트에 성향이 켜진 선수들과 더해지는 전력 (n = 몇 세트째, w:l = 지금까지 점수) */
+export function traitBoosts(state, n, w, l, lostLast) {
+  const e = state.esports;
+  let total = 0;
+  const who = [];
+  for (const p of e.players) {
+    let d = 0;
+    if (p.trait === "clutch" && n === 3) d = 1;
+    else if (p.trait === "nervous") d = n === 1 ? -1 : 1;
+    else if (p.trait === "mood" && lostLast) d = 1;
+    else if (p.trait === "comeback" && w === 0 && l === 1) d = 1;
+    else if (p.trait === "loyal" && (state.day || 1) - p.joinedDay >= TRAIT_CFG.loyalDays) d = 1;
+    if (d) { total += d; if (d > 0) who.push(p); }
+  }
+  return { total, who };
+}
+
+/** 세트 한 줄 장면: 성향이 켜진 선수가 있으면 그 선수, 없으면 날짜로 고른 선수의 포지션 장면 */
+function setLine(state, n, win, who, oppName) {
+  const e = state.esports;
+  const seed = hashId(`${state.day}:${n}`);
+  const tp = who.length ? who[seed % who.length] : null;
+  const p = tp || e.players[seed % e.players.length];
+  const role = ROLE_BY_ID[p.role] || ROLES[0];
+  if (!win) return tp?.trait === "nervous" ? `${p.name} 선수가 몸이 덜 풀렸어요. ${oppName}에 세트를 내줬어요` : `${oppName}의 반격에 ${role.name} 라인이 밀렸어요`;
+  if (tp) {
+    const t = TRAIT_BY_ID[tp.trait];
+    return `${t.name} ${p.name} 선수가 ${n === 3 ? "마지막 세트를" : "세트를"} 가져왔어요`;
+  }
+  return `${role.name} ${p.name} 선수의 ${role.move}!`;
+}
+
+/** 경기 MVP: 이기면 가장 잘하는 선수, 지면 그중 분전한 선수 (같으면 날짜로) */
+function matchMvp(e, win, day) {
+  if (!e.players.length) return null;
+  const best = [...e.players].sort((a, b) => b.skill - a.skill || hashId(`${day}${a.id}`) - hashId(`${day}${b.id}`));
+  const p = win ? best[0] : best[hashId(`${day}`) % Math.min(2, best.length)];
+  return { id: p.id, name: p.name, role: p.role };
+}
+
 /**
  * 하루 마감 (closeShop·completeDay 둘 다 부르므로 하루 한 번만):
  * 훈련 → 손님 재능 발견 → 대회 날이면 리그 경기.
@@ -536,7 +621,7 @@ export function closeEsportsDay(state, rng = Math.random) {
   e.dayDone = state.day;
   const train = ESPORTS.train * (isRankZoneBuilt(state, "streaming_studio") ? ESPORTS.broadcast.train : 1) * (1 + coachTrainBonus(state));
   for (const p of e.players) {
-    const g = ESPORTS.origin[p.origin].grow;
+    const g = ESPORTS.origin[p.origin].grow * (p.trait === "grinder" ? TRAIT_CFG.grinderTrain : 1);
     p.skill = clamp(p.skill + Math.max(0, p.potential - p.skill) * train * g, 1, p.potential);
     p.peak = Math.max(p.peak, p.skill);
   }
@@ -739,6 +824,7 @@ export function signFreeAgent(state, id) {
   state.gold -= fee;
   recordOutsideCash(state, "e스포츠 FA 영입", -fee);
   e.players.push(p);
+  fillRoles(e);
   pushEvent(state, `FA ${p.name} 선수 영입! (실력 ${Math.round(p.skill)} · 연봉 ${p.salary}G/일)`, "level");
   return { ok: true, player: p };
 }

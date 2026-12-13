@@ -3670,6 +3670,24 @@ html.tv2-reduce-fx .tv2-subtab-pill { transition: none; }
 .tv2-esp-dot.is-win { background: #23211f; border: 1.5px solid #23211f; color: #fff; font-weight: 700; }
 .tv2-esp-dot.is-loss { border: 1.5px solid rgba(217, 120, 108, 0.8); color: #C0645A; font-weight: 700; }
 .tv2-esp-season small { font-size: 11px; opacity: 0.6; margin-left: 4px; }
+button.tv2-esp-dot { font: inherit; font-size: 11px; cursor: pointer; padding: 0; }
+.tv2-esp-dot.is-open { outline: 2px solid rgba(35, 33, 31, 0.35); outline-offset: 2px; }
+.tv2-esp-chip.is-link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* 경기 결과 카드 (12-13): 펼치기만, 반복 움직임 없음 */
+.tv2-esp-result { border: 1px solid rgba(35, 33, 31, 0.12); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: rgba(255, 255, 255, 0.7); display: flex; flex-direction: column; gap: 6px; }
+.tv2-esp-result.is-win { border-color: rgba(35, 33, 31, 0.35); }
+.tv2-esp-result-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tv2-esp-result-head b { font-size: 15px; font-weight: 700; }
+.tv2-esp-result-head small, .tv2-esp-result-foot small, .tv2-esp-result-note { font-size: 11px; opacity: 0.65; }
+.tv2-esp-sets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.tv2-esp-sets li { display: flex; gap: 8px; align-items: baseline; }
+.tv2-esp-set-no { flex: none; min-width: 52px; font-weight: 600; opacity: 0.5; }
+.tv2-esp-sets li.is-win .tv2-esp-set-no { opacity: 1; }
+.tv2-esp-result-foot { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tv2-esp-mvp { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #23211f; color: #fff; }
+.tv2-esp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tv2-esp-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(35, 33, 31, 0.06); color: rgba(35, 33, 31, 0.75); }
+.tv2-esp-tag.is-role { background: #23211f; color: #fff; font-weight: 600; }
 .tv2-esp-match { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: rgba(35, 33, 31, 0.04); margin: 4px 0; min-width: 0; }
 .tv2-esp-dday { flex: none; padding: 6px 8px; border-radius: 10px; background: #23211f; color: #fff; font-weight: 700; font-size: 13px; }
 .tv2-esp-vs { flex: 1; min-width: 0; display: grid; gap: 5px; }

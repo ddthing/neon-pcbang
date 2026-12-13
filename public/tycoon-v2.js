@@ -38,6 +38,7 @@ import {
   LEAGUE_TEAMS, LEAGUE_STARS, leagueTeamName, leagueStarName, leagueTeamAce, nextOpponent, oppLabel,
   renameEsports, hasRenamedEsports, resetEsportsNames,
   TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
+  ROLE_BY_ID, TRAIT_BY_ID,
 } from "./tycoon-esports.mjs";
 import { NAME_MAX, NAME_ERROR_TEXT } from "./tycoon-names.mjs";
 import { AUDIO_PREFS_KEY, DEFAULT_PREFS, normalizeAudioPrefs, pickBgm, sfxDef, sfxPitch, sfxAllowed, effectFor } from "./tycoon-audio.mjs";
@@ -6632,6 +6633,14 @@ function initTycoonV2() {
     face.append(cvs);
     const info = mk("div", "tv2-esports-info");
     info.append(mk("b", null, p.name), mk("small", null, sub));
+    // 선수 개성: 포지션 · 성향 (성향 효과는 길게 눌러 보는 대신 칩 제목으로)
+    const role = ROLE_BY_ID[p.role], trait = TRAIT_BY_ID[p.trait];
+    if (role || trait) {
+      const tags = mk("div", "tv2-esp-tags");
+      if (role) tags.append(mk("span", "tv2-esp-tag is-role", role.name));
+      if (trait) { const t = mk("span", "tv2-esp-tag", `${trait.name} · ${trait.desc}`); tags.append(t); }
+      info.append(tags);
+    }
     const bar = mk("div", "tv2-esports-skill");
     const fill = mk("i");
     fill.style.width = `${Math.round(p.skill)}%`;
@@ -6973,6 +6982,7 @@ function initTycoonV2() {
   let esportsPickColor = "lavender"; // 창단 전에 고른 유니폼 색
   // 이름 바꾸기 (12-08 사용자 확정): 우리 팀·우리 선수·리그 팀·리그 선수. 평소엔 접혀 있고 「이름」을 눌러야 열린다
   let esportsNamesOpen = false;
+  let esportsMatchView = 0; // 펼쳐 본 경기 결과 카드 (경기 날짜, 0 = 닫힘)
   let esportsNamesGroup = "mine"; // mine · 0 · 1 · 2 (리그 단계)
   let esportsResetArm = 0;
   let esportsNamesDirty = false; // 이름을 바꿨지만 아직 시트를 다시 그리지 않음 (다음 이름 칸으로 바로 넘어간 경우)
@@ -7071,6 +7081,33 @@ function initTycoonV2() {
     }
     return row;
   }
+  /** 경기 결과 카드: 점수 · 세트별 한 줄 · MVP · 상금 (움직임 없이 펼치기만) */
+  function matchResultCard(e, rec) {
+    const box = mk("div", `tv2-esp-result${rec.win ? " is-win" : ""}`);
+    const head = mk("div", "tv2-esp-result-head");
+    head.append(mk("b", null, rec.forfeit ? "부전패" : `${rec.win ? "승리" : "패배"} ${rec.w}:${rec.l}`), mk("small", null, `${rec.day}일째 · ${ESPORTS.tiers[rec.tier]?.name || ""} · vs ${leagueTeamName(state, rec.oppId) || rec.opp}`));
+    box.append(head);
+    if (Array.isArray(rec.sets) && rec.sets.length) {
+      const ol = mk("ol", "tv2-esp-sets");
+      rec.sets.forEach((st, i) => {
+        const li = mk("li", st.win ? "is-win" : "");
+        li.append(mk("span", "tv2-esp-set-no", `${i + 1}세트 ${st.win ? "승" : "패"}`), mk("span", null, st.line));
+        ol.append(li);
+      });
+      box.append(ol);
+    } else if (!rec.forfeit) box.append(mk("small", "tv2-esp-result-note", "이 경기는 세트 기록이 남기 전에 치렀어요"));
+    const foot = mk("div", "tv2-esp-result-foot");
+    if (rec.mvp) {
+      const cur = e.players.find((p) => p.id === rec.mvp.id);
+      const role = ROLE_BY_ID[rec.mvp.role];
+      foot.append(mk("span", "tv2-esp-mvp", `${rec.win ? "MVP" : "분전"} ${cur?.name || rec.mvp.name}${role ? ` · ${role.name}` : ""}`));
+    }
+    foot.append(mk("small", null, [`전력 ${rec.power} vs ${rec.oppPower}`, rec.win ? `상금 +${fmtG(rec.prize)}` : "", rec.cast ? `중계 +${fmtG(rec.cast)}` : "", rec.fed ? "회식 효과" : ""].filter(Boolean).join(" · ")));
+    box.append(foot);
+    if (rec.seasonEnd) box.append(mk("small", "tv2-esp-result-note", rec.seasonEnd));
+    return box;
+  }
+
   function renderEsportsCard(body) {
     const card = mk("div", "tv2-item-card tv2-brief tv2-esports-card");
     body.append(card);
@@ -7136,10 +7173,19 @@ function initTycoonV2() {
     const seasonGames = e.season.played ? e.history.slice(-e.season.played) : [];
     for (let i = 0; i < ESPORTS.season; i++) {
       const g = i < e.season.played ? seasonGames[i] : null;
-      season.append(mk("span", `tv2-esp-dot${g ? (g.win ? " is-win" : " is-loss") : ""}`, g ? (g.win ? "승" : "패") : `${i + 1}`));
+      if (!g) { season.append(mk("span", "tv2-esp-dot", `${i + 1}`)); continue; }
+      // 지난 경기 점을 누르면 그 경기 결과 카드가 펼쳐진다
+      const dot = mk("button", `tv2-esp-dot${g.win ? " is-win" : " is-loss"}${esportsMatchView === g.day ? " is-open" : ""}`, g.win ? "승" : "패");
+      dot.type = "button";
+      dot.title = `${i + 1}경기 결과 보기`;
+      dot.setAttribute("aria-expanded", String(esportsMatchView === g.day));
+      dot.addEventListener("click", () => { esportsMatchView = esportsMatchView === g.day ? 0 : g.day; after(true); });
+      season.append(dot);
     }
-    season.append(mk("small", null, `3승 승격 · 1승 이하 강등`));
+    season.append(mk("small", null, e.season.played ? "점을 누르면 경기 결과" : `3승 승격 · 1승 이하 강등`));
     card.append(season);
+    const viewRec = esportsMatchView ? e.history.find((h) => h.day === esportsMatchView) : null;
+    if (viewRec) card.append(matchResultCard(e, viewRec));
     if (isStoveOpen(state)) card.append(stoveSection(e));
     // 이긴 날: 선수단 회식 쏘기 (다음 경기 전력 +2, 안 쏴도 손해 없음)
     if (e.feast) {
@@ -7198,7 +7244,19 @@ function initTycoonV2() {
     if (e.coach) chip("owner", `코치 ${e.coach.name} · 훈련 +${Math.round(coachTrainBonus(state) * 100)}%`, true, `연봉 ${ESPORTS.staff.coach.salary}G/일`);
     if (e.caster) chip("sound", `해설 ${e.caster.name} · 경기마다 +${fmtG(casterIncome(state))}`, true, `연봉 ${ESPORTS.staff.caster.salary}G/일`);
     const last = e.history.at(-1);
-    if (last) chip(last.win ? "check" : "warn", last.forfeit ? "지난 경기 부전패" : `지난 경기 ${last.w}:${last.l}${last.win ? ` +${fmtG(last.prize)}` : ""}`, true, last.seasonEnd || "");
+    if (last) {
+      chip(last.win ? "check" : "warn", last.forfeit ? "지난 경기 부전패" : `지난 경기 ${last.w}:${last.l}${last.win ? ` +${fmtG(last.prize)}` : ""}`, true, last.seasonEnd || "");
+      // 시즌이 막 끝나 점이 비었을 때도 지난 경기 결과를 볼 수 있게
+      if (!last.forfeit) {
+        const c = chips.lastElementChild;
+        c.setAttribute("role", "button");
+        c.tabIndex = 0;
+        c.classList.add("is-link");
+        const open = () => { esportsMatchView = esportsMatchView === last.day ? 0 : last.day; after(true); };
+        c.addEventListener("click", open);
+        c.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
+      }
+    }
     const spawn = Math.round((esportsSpawnMult(state) - 1) * 100);
     if (spawn > 0) chip("party", `1층 손님 +${spawn}%`);
     const arena = isRankZoneBuilt(state, "esports_arena");
@@ -7273,7 +7331,7 @@ function initTycoonV2() {
     card.append(mk("h3", "tv2-section-title", "팀 장비"), gearBox);
     card.append(battleSection(e));
     card.append(mk("h3", "tv2-section-title", `팀 유니폼${e.banners ? " · 우승 무늬" : ""}`), esportsColorRow(e.color, (id) => { if (setTeamColor(state, id).ok) persistLocalSave(state); after(true); }));
-    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 중에 가끔 숨은 재능이 보이면 3일 안에 데려와야 해요. 연봉은 계약할 때 정해지고 매일 영업을 시작할 때 인건비로 나가요. 시즌이 끝나면 다음 경기 전까지 스토브리그가 열려서 재계약, FA, 전지훈련, 이적 제안을 처리해요. 선수는 시즌마다 한 살씩 먹고 28세부터 실력이 떨어져요. 30~32세에 은퇴하면 코치나 해설로 남기도 해요.", { cls: "tv2-brief-note" }));
+    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 선수마다 포지션과 성향이 있고, 성향은 세트 상황에 따라 전력을 조금 올리거나 내려요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 중에 가끔 숨은 재능이 보이면 3일 안에 데려와야 해요. 연봉은 계약할 때 정해지고 매일 영업을 시작할 때 인건비로 나가요. 시즌이 끝나면 다음 경기 전까지 스토브리그가 열려서 재계약, FA, 전지훈련, 이적 제안을 처리해요. 선수는 시즌마다 한 살씩 먹고 28세부터 실력이 떨어져요. 30~32세에 은퇴하면 코치나 해설로 남기도 해요.", { cls: "tv2-brief-note" }));
   }
 
   /** 배치 탭 구역 카드: 전용석 지정 */
