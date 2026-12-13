@@ -38,7 +38,7 @@ import {
   LEAGUE_TEAMS, LEAGUE_STARS, leagueTeamName, leagueStarName, leagueTeamAce, nextOpponent, oppLabel,
   renameEsports, hasRenamedEsports, resetEsportsNames,
   TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
-  ROLE_BY_ID, TRAIT_BY_ID,
+  ROLE_BY_ID, TRAIT_BY_ID, TACTICS, TACTIC_BY_ID, OPP_STYLE_BY_ID, oppStyle, tacticDelta, setTactic,
 } from "./tycoon-esports.mjs";
 import { NAME_MAX, NAME_ERROR_TEXT } from "./tycoon-names.mjs";
 import { AUDIO_PREFS_KEY, DEFAULT_PREFS, normalizeAudioPrefs, pickBgm, sfxDef, sfxPitch, sfxAllowed, effectFor } from "./tycoon-audio.mjs";
@@ -7081,12 +7081,36 @@ function initTycoonV2() {
     }
     return row;
   }
+  /** 경기 전 작전: 상대 스타일을 보고 고른다 (고르지 않아도 손해 없음, 바꿀 때까지 유지) */
+  function tacticSection(e, style) {
+    const box = mk("div", "tv2-esp-tactic");
+    const head = mk("div", "tv2-esp-tactic-head");
+    head.append(mk("b", null, "경기 작전"), mk("small", null, `상대 평소 스타일: ${OPP_STYLE_BY_ID[style].name} · 가끔 바꿔 와요`));
+    box.append(head);
+    const row = mk("div", "tv2-esp-tactic-row");
+    for (const t of TACTICS) {
+      const d = tacticDelta(t.id, style);
+      const b = mk("button", "tv2-chip", `${t.name}${d ? ` ${d > 0 ? "+" : "−"}${Math.abs(d)}` : ""}`);
+      b.type = "button";
+      b.title = t.desc;
+      b.setAttribute("aria-pressed", String(e.tactic === t.id));
+      b.addEventListener("click", () => { if (setTactic(state, t.id).ok) persistLocalSave(state); after(true); });
+      row.append(b);
+    }
+    box.append(row, mk("small", "tv2-esp-tactic-note", (TACTIC_BY_ID[e.tactic] || TACTICS[0]).desc));
+    return box;
+  }
+
   /** 경기 결과 카드: 점수 · 세트별 한 줄 · MVP · 상금 (움직임 없이 펼치기만) */
   function matchResultCard(e, rec) {
     const box = mk("div", `tv2-esp-result${rec.win ? " is-win" : ""}`);
     const head = mk("div", "tv2-esp-result-head");
     head.append(mk("b", null, rec.forfeit ? "부전패" : `${rec.win ? "승리" : "패배"} ${rec.w}:${rec.l}`), mk("small", null, `${rec.day}일째 · ${ESPORTS.tiers[rec.tier]?.name || ""} · vs ${leagueTeamName(state, rec.oppId) || rec.opp}`));
     box.append(head);
+    if (rec.tactic && !rec.forfeit) {
+      const t = TACTIC_BY_ID[rec.tactic], st = OPP_STYLE_BY_ID[rec.style];
+      if (t && st) box.append(mk("small", "tv2-esp-result-note", `작전 ${t.name} · 상대 ${st.name}${rec.styleSwitched ? "(바꿔 옴)" : ""}${rec.tDelta ? ` · ${rec.tDelta > 0 ? "적중 +" : "엇갈림 −"}${Math.abs(rec.tDelta)}` : ""}`));
+    }
     if (Array.isArray(rec.sets) && rec.sets.length) {
       const ol = mk("ol", "tv2-esp-sets");
       rec.sets.forEach((st, i) => {
@@ -7219,16 +7243,19 @@ function initTycoonV2() {
       r.append(mk("small", null, label), bar, mk("b", null, v > 0 ? String(Math.round(v)) : "—"));
       return r;
     };
-    vs.append(barRow("우리", power, "is-us"), barRow("상대", tier.opp, "is-them"));
+    const oppId = nextOpponent(state);
+    const style = oppStyle(oppId);
+    const tDelta = power > 0 ? tacticDelta(e.tactic, style) : 0;
+    vs.append(barRow("우리", power + tDelta, "is-us"), barRow("상대", tier.opp, "is-them"));
     const odds = mk("div", "tv2-esp-odds");
-    const winPct = power > 0 ? Math.round(winChance(power, tier.opp) * 100) : 0;
+    const winPct = power > 0 ? Math.round(winChance(power + tDelta, tier.opp) * 100) : 0;
     odds.append(mk("b", null, power > 0 ? `${winPct}%` : "부전패"), mk("small", null, power > 0 ? "한 판 승률" : `선수 ${e.players.length}/${ESPORTS.roster}`));
     match.append(dday, vs, odds);
     card.append(match);
     // 다음 상대 (리그 팀 · 프로는 에이스 선수) — 이름 바꾸기가 그대로 보인다
-    const oppId = nextOpponent(state);
     const ace = leagueTeamAce(oppId);
     card.append(mk("small", "tv2-esp-next", `다음 상대 ${leagueTeamName(state, oppId)}${ace ? ` · 에이스 ${leagueStarName(state, ace)}` : ""}`));
+    card.append(tacticSection(e, style));
     // ⑤ 칩: 상금 · 연봉 · 지난 경기 · 시너지 (켜짐/잠김)
     const chips = mk("div", "tv2-esp-chips");
     const chip = (ico, text, on = true, title = "") => {
@@ -7331,7 +7358,7 @@ function initTycoonV2() {
     card.append(mk("h3", "tv2-section-title", "팀 장비"), gearBox);
     card.append(battleSection(e));
     card.append(mk("h3", "tv2-section-title", `팀 유니폼${e.banners ? " · 우승 무늬" : ""}`), esportsColorRow(e.color, (id) => { if (setTeamColor(state, id).ok) persistLocalSave(state); after(true); }));
-    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 선수마다 포지션과 성향이 있고, 성향은 세트 상황에 따라 전력을 조금 올리거나 내려요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 중에 가끔 숨은 재능이 보이면 3일 안에 데려와야 해요. 연봉은 계약할 때 정해지고 매일 영업을 시작할 때 인건비로 나가요. 시즌이 끝나면 다음 경기 전까지 스토브리그가 열려서 재계약, FA, 전지훈련, 이적 제안을 처리해요. 선수는 시즌마다 한 살씩 먹고 28세부터 실력이 떨어져요. 30~32세에 은퇴하면 코치나 해설로 남기도 해요.", { cls: "tv2-brief-note" }));
+    card.append(infoNote("esports-how", "", "선수는 매일 마감 때 훈련해서 잠재력까지 자라요. 선수마다 포지션과 성향이 있고, 성향은 세트 상황에 따라 전력을 조금 올리거나 내려요. 경기 작전이 상대 스타일과 맞으면 전력 +2, 엇갈리면 −1이에요. 유스는 처음엔 약해도 가장 빨리 크고, 단골 중에 가끔 숨은 재능이 보이면 3일 안에 데려와야 해요. 연봉은 계약할 때 정해지고 매일 영업을 시작할 때 인건비로 나가요. 시즌이 끝나면 다음 경기 전까지 스토브리그가 열려서 재계약, FA, 전지훈련, 이적 제안을 처리해요. 선수는 시즌마다 한 살씩 먹고 28세부터 실력이 떨어져요. 30~32세에 은퇴하면 코치나 해설로 남기도 해요.", { cls: "tv2-brief-note" }));
   }
 
   /** 배치 탭 구역 카드: 전용석 지정 */

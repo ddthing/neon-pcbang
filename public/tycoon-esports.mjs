@@ -143,7 +143,7 @@ const pickTeam = (tier, rng) => pick(LEAGUE_TEAMS[clamp(tier, 0, LEAGUE_TEAMS.le
 const range = (a, b, rng) => Math.round(a + (b - a) * rng());
 
 export function freshEsports() {
-  return { founded: false, name: "", color: "lavender", gear: {}, tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0, names: { teams: {}, players: {} } };
+  return { founded: false, name: "", color: "lavender", gear: {}, tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0, names: { teams: {}, players: {} }, tactic: "balance" };
 }
 
 const hashId = (id) => { let h = 7; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
@@ -229,6 +229,7 @@ export function ensureEsports(state) {
   e.feast = e.feast && typeof e.feast === "object" ? { day: Number(e.feast.day) || 0, cost: Math.max(0, Number(e.feast.cost) || 0) } : null;
   e.feastBuff = Boolean(e.feastBuff);
   e.names = normNames(e.names);
+  if (!TACTIC_BY_ID[e.tactic]) e.tactic = "balance";
   if (e.baseName !== undefined) e.baseName = String(e.baseName);
   e.campBuff = e.campBuff && typeof e.campBuff === "object" ? { season: Number(e.campBuff.season) || 0, power: Number(e.campBuff.power) || 0 } : null;
   return e;
@@ -270,6 +271,48 @@ export function nextOpponent(state) {
   const seed = hashId(`t${Number(e?.foundedDay) || 1}`);
   const n = (seed + (Number(e?.season?.no) || 1) * ESPORTS.season + (Number(e?.season?.played) || 0)) % list.length;
   return list[n].id;
+}
+
+// 경기 전 작전 (12-13 사용자 「e스포츠 다음 거」): 상대 팀마다 스타일이 있고, 작전이 맞으면 세트마다 전력 +2,
+// 엇갈리면 −1. 기본은 「균형」(0). 상대는 가끔(4경기에 1번꼴, 날짜로 정해짐) 스타일을 바꿔 온다.
+// 고르지 않아도 손해 없음 · 고른 작전은 바꿀 때까지 유지 (매 경기 고르라고 조르지 않음).
+export const OPP_STYLES = [
+  { id: "aggro", name: "초반 공격형" },
+  { id: "defense", name: "수비형" },
+  { id: "macro", name: "장기 운영형" },
+];
+export const OPP_STYLE_BY_ID = Object.fromEntries(OPP_STYLES.map((x) => [x.id, x]));
+export const TACTICS = [
+  { id: "balance", name: "균형", desc: "어떤 상대든 그대로", vs: {} },
+  { id: "rush", name: "초반 러시", desc: "장기 운영형에 강함 · 수비형에 약함", vs: { macro: 2, defense: -1 } },
+  { id: "counter", name: "수비 카운터", desc: "초반 공격형에 강함 · 장기 운영형에 약함", vs: { aggro: 2, macro: -1 } },
+  { id: "macro", name: "장기 운영", desc: "수비형에 강함 · 초반 공격형에 약함", vs: { defense: 2, aggro: -1 } },
+];
+export const TACTIC_BY_ID = Object.fromEntries(TACTICS.map((t) => [t.id, t]));
+
+/** 리그 팀의 평소 스타일 (팀 id로 정해짐) */
+export function oppStyle(teamId) {
+  return OPP_STYLES[hashId(`s:${teamId}`) % OPP_STYLES.length].id;
+}
+
+/** 경기 날 상대가 실제로 쓰는 스타일: 4경기에 1번꼴로 다른 스타일 (날짜·팀으로 정해져 난수를 쓰지 않음) */
+export function oppStyleOnDay(teamId, day) {
+  const base = oppStyle(teamId);
+  if (hashId(`sw:${day}:${teamId}`) % 4 !== 0) return base;
+  const i = OPP_STYLES.findIndex((x) => x.id === base);
+  return OPP_STYLES[(i + 1 + (hashId(`sx:${day}`) % 2)) % OPP_STYLES.length].id;
+}
+
+/** 작전 대 상대 스타일: 세트마다 더해지는 전력 */
+export function tacticDelta(tacticId, styleId) {
+  return (TACTIC_BY_ID[tacticId] || TACTICS[0]).vs[styleId] || 0;
+}
+
+export function setTactic(state, id) {
+  const e = state.esports;
+  if (!e?.founded || !TACTIC_BY_ID[id]) return { ok: false };
+  e.tactic = id;
+  return { ok: true };
 }
 
 /** 경기 기록·이적 제안의 상대 이름: id가 있으면 지금 이름(바꾼 이름 반영), 옛 기록은 남은 글자 그대로 */
@@ -520,14 +563,17 @@ function playMatch(state, rng) {
   e.feast = null;      // 안 쏜 회식 제안은 다음 경기 전에 사라진다
   let w = 0, l = 0;
   const sets = [];
+  const style = oppStyleOnDay(oppId, state.day);
+  const tactic = e.tactic || "balance";
+  const tDelta = power > 0 ? tacticDelta(tactic, style) : 0;
   if (power > 0) {
     const lostLast = e.history.length > 0 && !e.history.at(-1).win;
     while (w < 2 && l < 2) {
       const n = w + l + 1;
       const boost = traitBoosts(state, n, w, l, lostLast);
-      const setWin = rng() < winChance(power + boost.total, opp); // 세트마다 난수 한 번 (예전과 같은 수)
+      const setWin = rng() < winChance(power + boost.total + tDelta, opp); // 세트마다 난수 한 번 (예전과 같은 수)
       if (setWin) w++; else l++;
-      sets.push({ win: setWin, line: setLine(state, n, setWin, boost.who, oppName) });
+      sets.push({ win: setWin, line: n === 1 && tDelta && !boost.who.length ? tacticLine(state, setWin, tDelta, tactic, oppName) : setLine(state, n, setWin, boost.who, oppName) });
     }
   } else l = 2; // 선수가 모자라면 부전패
   const win = w > l;
@@ -551,7 +597,7 @@ function playMatch(state, rng) {
     state.gold += cast;
     if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + cast;
   }
-  const rec = { fed, day: state.day, oppId, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier, sets, mvp: power > 0 ? matchMvp(e, win, state.day) : null };
+  const rec = { fed, day: state.day, oppId, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier, sets, mvp: power > 0 ? matchMvp(e, win, state.day) : null, tactic, style, tDelta, styleSwitched: style !== oppStyle(oppId) };
   e.history.push(rec);
   e.history = e.history.slice(-8);
   e.lastMatchDay = state.day;
@@ -586,6 +632,13 @@ export function traitBoosts(state, n, w, l, lostLast) {
     if (d) { total += d; if (d > 0) who.push(p); }
   }
   return { total, who };
+}
+
+/** 작전이 맞았거나 엇갈린 첫 세트 한 줄 */
+function tacticLine(state, win, delta, tactic, oppName) {
+  const t = TACTIC_BY_ID[tactic].name;
+  if (delta > 0) return win ? `${t} 작전 적중! ${oppName}의 계획이 무너졌어요` : `${t} 작전이 맞았지만 ${oppName} 쪽이 버텼어요`;
+  return win ? `${t} 작전이 엇갈렸지만 실력으로 가져왔어요` : `${t} 작전이 읽혔어요. ${oppName}에 세트를 내줬어요`;
 }
 
 /** 세트 한 줄 장면: 성향이 켜진 선수가 있으면 그 선수, 없으면 날짜로 고른 선수의 포지션 장면 */

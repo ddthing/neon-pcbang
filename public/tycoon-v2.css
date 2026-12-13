@@ -3685,6 +3685,12 @@ button.tv2-esp-dot { font: inherit; font-size: 11px; cursor: pointer; padding: 0
 .tv2-esp-sets li.is-win .tv2-esp-set-no { opacity: 1; }
 .tv2-esp-result-foot { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .tv2-esp-mvp { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #23211f; color: #fff; }
+/* 경기 작전 (12-13) */
+.tv2-esp-tactic { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; }
+.tv2-esp-tactic-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tv2-esp-tactic-head b { font-size: 13px; font-weight: 700; }
+.tv2-esp-tactic-head small, .tv2-esp-tactic-note { font-size: 11px; opacity: 0.65; }
+.tv2-esp-tactic-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .tv2-esp-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .tv2-esp-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(35, 33, 31, 0.06); color: rgba(35, 33, 31, 0.75); }
 .tv2-esp-tag.is-role { background: #23211f; color: #fff; font-weight: 600; }
