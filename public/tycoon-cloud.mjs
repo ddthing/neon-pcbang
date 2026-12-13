@@ -133,3 +133,13 @@ export const LINK_ERROR_TEXT = {
   network: "연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요.",
 };
 export const linkErrorText = (code) => LINK_ERROR_TEXT[code] || LINK_ERROR_TEXT.network;
+
+/**
+ * 휴면 가게 정리 안내 (개인정보처리방침 제6조, 서버 lib/cafe-tycoon.mjs DORMANT 와 같은 수치 — 테스트가 지킨다).
+ * 서버 저장이 마지막 저장 뒤 (1년 − 30일)을 넘겼으면 「곧 정리될 뻔했다」는 안내를 띄운다.
+ */
+export const DORMANT_NOTE = Object.freeze({ idleDays: 365, noticeDays: 30 });
+export function dormantNoticeDue(updatedAt, now) {
+  if (!Number.isFinite(updatedAt) || updatedAt <= 0 || !Number.isFinite(now)) return false;
+  return now - updatedAt >= (DORMANT_NOTE.idleDays - DORMANT_NOTE.noticeDays) * 86_400_000;
+}

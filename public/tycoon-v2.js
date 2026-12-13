@@ -93,7 +93,7 @@ import { saveSig, isOwnSave } from "./tycoon-save-sig.mjs";
 import {
   CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, shouldResetLocalForServer, effectiveResetAt,
   cleanLinkCode, formatLinkCode, formatRemain, linkErrorText,
-  linkRemainMs, shouldYieldTab, isTabStale, mergeSaveOpts,
+  linkRemainMs, shouldYieldTab, isTabStale, mergeSaveOpts, DORMANT_NOTE, dormantNoticeDue,
 } from "./tycoon-cloud.mjs";
 import {
   GAMES, CROWDS, DISTRICTS, DAY_PARTS, FIT, TREND, SAT_REASONS, gameDef, dayPartAt, districtOf, partRate, crowdWeights,
@@ -5618,6 +5618,8 @@ function initTycoonV2() {
       legalRow.append(legalLink("/terms", "quest", "이용약관"), legalLink("/privacy", "lock", "개인정보처리방침"));
       body.append(setList, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, unlockLogBtn, patchBtn,
         mk("h3", "tv2-section-title", "약관 및 정책"), legalRow,
+        // 개인정보처리방침 제6조제3항: 휴면 가게 정리 기준을 서비스 화면에 상시 게시한다
+        mk("p", "tv2-pl-note", `서버에 저장된 가게는 ${DORMANT_NOTE.idleDays}일(1년) 동안 접속이 없으면 정리돼요. 한 번이라도 들어오면 다시 1년이 늘어나요.`),
         mk("h3", "tv2-section-title tv2-danger-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);
@@ -10697,6 +10699,18 @@ function initTycoonV2() {
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
     {
+      version: "privacy-1221",
+      date: "2026-12-14",
+      title: "개인정보처리방침 개정 안내",
+      items: [
+        "[안내] 12월 21일부터 개인정보처리방침이 바뀌어요",
+        "[안내] 1년 동안 접속이 없는 가게는 서버에서 정리돼요",
+        "[안내] 한 번이라도 들어오면 다시 1년이 늘어나요",
+        "[안내] 같은 기기에 남은 저장은 그대로 이어서 할 수 있어요",
+        "[안내] 자세한 내용은 설정의 개인정보처리방침에서 볼 수 있어요",
+      ],
+    },
+    {
       version: "launch",
       date: "2026-12-09",
       title: "정식 오픈 안내",
@@ -11213,6 +11227,10 @@ function initTycoonV2() {
         if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
         renderHud();
         spawnToast("정식 오픈까지 함께해 줘서 고마워요. 「개업 공신」 칭호를 드려요", "party");
+      }
+      // 휴면 정리 예정(마지막 저장 뒤 335일 넘음) 가게로 돌아왔다: 방침 제6조제3항 안내. 이번 접속으로 저장되면 1년이 다시 늘어난다
+      if (dormantNoticeDue(data.save?.updated_at, Date.now())) {
+        spawnToast("오랜만이에요! 오래 접속이 없어 곧 정리될 가게였는데, 이번 접속으로 다시 1년 동안 보관돼요");
       }
       // 개업 카드가 아직 떠 있으면 이 기기에는 가게가 없는 것
       const hasLocal = !rootEl?.classList.contains("is-pregame");

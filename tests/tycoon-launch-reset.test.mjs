@@ -86,8 +86,9 @@ test("정식 오픈 칭호 이름은 「개업 공신」, 운영 경로만 예�
 
 test("정식 오픈 안내 팝업: 초기화·칭호·공식 계정(누르면 열림)·인사", async () => {
   const { RELEASE_NOTES } = await import("../scripts/write-version.mjs");
-  const n = RELEASE_NOTES[0];
-  assert.equal(n.version, "launch");
+  // 오픈 뒤 새 노트가 위에 쌓여도 정식 오픈 안내는 목록에 남아 있다
+  const n = RELEASE_NOTES.find((x) => x.version === "launch");
+  assert.ok(n);
   const text = n.items.join("\n");
   for (const re of [/12월 13일 0시/, /처음부터 다시/, /개업 공신/, /X\(트위터\) @motoong_pc/, /많이 즐겨/]) assert.match(text, re);
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");

@@ -9,7 +9,7 @@ import {
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
 import { clientIpKey } from "./security-headers.mjs";
-import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave, searchTycoonSaves, listTycoonSaveHistory, restoreTycoonSave, listAdminActions, ADMIN_ACTIONS } from "./cafe-tycoon.mjs";
+import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave, searchTycoonSaves, listTycoonSaveHistory, restoreTycoonSave, listAdminActions, ADMIN_ACTIONS, DORMANT, dormantSummary } from "./cafe-tycoon.mjs";
 import { LEGAL_DOCS, LEGAL_VERSION, legalPageBody } from "./legal-page.mjs";
 import { readMaintenance, writeMaintenance, maintenancePhase, maintenanceStatus, maintenanceFromForm, maintenancePageBody, formatKst, kstLocalValue, MAINT_DEFAULT_MESSAGE } from "./maintenance.mjs";
 import {
@@ -589,6 +589,31 @@ async function renderAdminActionsSection(db: DB) {
   <p class="hint">「가게 저장 옮기기」·「세이브 되돌리기」를 실행하면 자동으로 한 줄 남아요. 최근 ${ADMIN_ACTIONS.listMax}건을 보여 주고, ${days}일 지난 기록은 지워져요.</p>
   ${table}</section>`;
 }
+type DormantRow = { shop_name: string; owner_name: string; level: number; updated_at: number; removeAt: number };
+// 관리자 전용: 휴면 가게 정리(1년 미접속, 개인정보처리방침 제3조) 현황. 읽기만 한다 — 정리는 서버가 날마다 저절로 한다
+async function renderDormantSection(db: DB) {
+  type Summary = { due: number; soon: number; lastAt: number; lastRemoved: number; list: DormantRow[] };
+  let s: Summary;
+  try {
+    s = await dormantSummary(db) as Summary;
+  } catch (err) {
+    // 게임 표가 아직 없거나 읽기에 실패해도 관리자 화면 전체는 열려야 한다
+    console.error("dormant summary failed", err instanceof Error ? err.message : "err");
+    return `<section id="dormant"><h2>휴면 가게 정리</h2><p class="hint">현황을 읽지 못했어요. 잠시 뒤 새로고침해 주세요.</p></section>`;
+  }
+  const days = (ms: number) => Math.round(ms / 86_400_000);
+  const startDate = seoulDateTime.format(DORMANT.startAt);
+  const table = s.list.length
+    ? `<div class="table-wrap" tabindex="0" role="region" aria-label="곧 정리될 가게"><table><thead><tr><th scope="col">가게</th><th scope="col">사장 이름</th><th scope="col">레벨</th><th scope="col">마지막 저장</th><th scope="col">정리 예정</th></tr></thead><tbody>
+      ${s.list.map((r) => `<tr><td>${esc(r.shop_name)}</td><td>${esc(r.owner_name)}</td><td>${Number(r.level) || 0}</td>
+        <td>${seoulDateTime.format(Number(r.updated_at) || 0)}</td><td>${seoulDateTime.format(Number(r.removeAt) || 0)}</td></tr>`).join("")}
+      </tbody></table></div>`
+    : `<p class="hint">${days(DORMANT.noticeMs)}일 안에 정리될 가게가 없어요.</p>`;
+  return `<section id="dormant"><h2>휴면 가게 정리</h2>
+  <p class="hint">${days(DORMANT.idleMs)}일 동안 저장이 없던 가게는 서버가 하루 한 번 저절로 지워요(${startDate}부터). 베타 참여 명단·약관 동의 기록·건의는 남아요.</p>
+  <p>지금 정리 대상 <b>${s.due}</b>곳 · ${days(DORMANT.noticeMs)}일 안에 대상이 될 가게 <b>${s.soon}</b>곳 · 마지막 정리 ${s.lastAt ? `${seoulDateTime.format(s.lastAt)} (${s.lastRemoved}곳)` : "아직 없음"}</p>
+  ${table}</section>`;
+}
 const inviteIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function inviteMessage(origin: string, code: string) {
@@ -981,6 +1006,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   ${await renderSaveMoveSection(db, url)}
   ${await renderSaveRestoreSection(db, url)}
   ${await renderAdminActionsSection(db)}
+  ${await renderDormantSection(db)}
   ${await renderMaintenanceSection(db)}
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"

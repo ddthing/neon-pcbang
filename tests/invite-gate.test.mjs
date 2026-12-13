@@ -377,7 +377,7 @@ test("이용약관·개인정보처리방침 페이지는 입장 전에도 열�
   assert.equal(TERMS_MD, terms, "lib/legal-docs.mjs 는 원문에서 다시 만들어야 해요 (node scripts/build-legal-docs.mjs)");
   assert.equal(PRIVACY_MD, privacy);
   assert.match(TERMS_MD, /## 부칙\n이 약관은 2026년 12월 8일부터 시행한다\.$/);
-  assert.match(PRIVACY_MD, /## 부칙\n이 방침은 2026년 12월 8일부터 시행한다\.$/);
+  assert.match(PRIVACY_MD, /## 부칙\n① 이 방침은 2026년 12월 8일부터 시행한다\.\n② \(2026년 12월 21일 개정\)/);
   assert.ok(!/텔레그램|Telegram/i.test(PRIVACY_MD), "텔레그램은 쓰지 않는다");
   assert.ok(!/[○\[\]]/.test(TERMS_MD + PRIVACY_MD), "자리표시가 남아 있으면 안 된다");
   const unescape = (h) => h.replace(/<[^>]+>/g, "\n").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
