@@ -912,7 +912,7 @@ export function resignPlayer(state, id) {
   p.salary = e.stove.resign[i].ask;
   p.signedSkill = p.skill;
   e.stove.resign.splice(i, 1);
-  pushEvent(state, `${p.name} 선수와 재계약했어요 (연봉 ${p.salary}G/일)`, "info");
+  pushEvent(state, `${p.name} 선수와 재계약했어요. 일급 ${p.salary}G`, "info");
   return { ok: true };
 }
 
@@ -951,7 +951,7 @@ export function signFreeAgent(state, id) {
   recordOutsideCash(state, "e스포츠 FA 영입", -fee);
   e.players.push(p);
   fillRoles(e);
-  pushEvent(state, `FA ${p.name} 선수 영입! 실력 ${Math.round(p.skill)}, 하루 연봉 ${p.salary}G`, "level");
+  pushEvent(state, `FA ${p.name} 선수 영입! 실력 ${Math.round(p.skill)}, 일급 ${p.salary}G`, "level");
   return { ok: true, player: p };
 }
 

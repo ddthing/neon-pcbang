@@ -6788,7 +6788,7 @@ function initTycoonV2() {
         no.type = "button";
         no.addEventListener("click", () => done(letPlayerGo(state, p.id), "level"));
         btns.append(yes, no);
-        list.append(esportsPlayerRow(p, `연봉 ${r.from} → ${r.ask}G/일${r.star ? " · 많이 컸어요(+15%)" : ""}`, btns, look(p)));
+        list.append(esportsPlayerRow(p, `일급 ${r.from}G에서 ${r.ask}G로${r.star ? " (많이 커서 +15%)" : ""}`, btns, look(p)));
       }
       box.append(mk("h3", "tv2-section-title", "재계약 (안 고르면 자동 재계약)"), list);
     }
@@ -7569,11 +7569,11 @@ function initTycoonV2() {
       chips.append(c);
     };
     chip("gold", `상금 ${fmtG(tier.prize)}`);
-    chip("staff", `연봉 ${fmtG(esportsDailySalary(state))}/일`);
+    chip("staff", `일급 합계 ${fmtG(esportsDailySalary(state))}`);
     if (gearPower(state)) chip("wrench", `장비 +${gearPower(state)}`);
     if (campPower(state)) chip("heart", `호흡 캠프 +${campPower(state)}`);
-    if (e.coach) chip("owner", `코치 ${e.coach.name} · 훈련 +${Math.round(coachTrainBonus(state) * 100)}%`, true, `연봉 ${ESPORTS.staff.coach.salary}G/일`);
-    if (e.caster) chip("sound", `해설 ${e.caster.name} · 경기마다 +${fmtG(casterIncome(state))}`, true, `연봉 ${ESPORTS.staff.caster.salary}G/일`);
+    if (e.coach) chip("owner", `코치 ${e.coach.name} · 훈련 +${Math.round(coachTrainBonus(state) * 100)}%`, true, `일급 ${ESPORTS.staff.coach.salary}G`);
+    if (e.caster) chip("sound", `해설 ${e.caster.name} · 경기마다 +${fmtG(casterIncome(state))}`, true, `일급 ${ESPORTS.staff.caster.salary}G`);
     const last = e.history.at(-1);
     if (last) {
       chip(last.win ? "check" : "warn", last.forfeit ? "지난 경기 부전패" : `지난 경기 ${last.w}:${last.l}${last.win ? ` +${fmtG(last.prize)}` : ""}`, true, last.seasonEnd || "");
