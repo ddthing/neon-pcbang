@@ -4115,6 +4115,32 @@ html.tv2-reduce-fx .tv2-hol-card { animation: none; }
 .tv2-hol-thumb { padding: 0; border: 0; background: none; border-radius: 10px; cursor: pointer; }
 .tv2-hol-thumb .tv2-hol-frame { border-radius: 10px; }
 .tv2-hol-thumb:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+/* 쉬는 날 선택 창 (12-13 「선택지가 너무 안 보여」): 독 바로 위 큰 그림 카드 3장 + 집에 가기 */
+.tv2-hol-panel {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: var(--z-dock);
+  bottom: calc(var(--dock-h) + 20px + env(safe-area-inset-bottom));
+  width: min(440px, calc(100vw - 20px)); padding: 12px; border-radius: 18px;
+  background: rgba(255, 253, 250, 0.96); box-shadow: 0 10px 30px rgba(35, 33, 31, 0.16);
+  color: var(--ink-primary);
+}
+.tv2-hol-panel[hidden] { display: none; }
+.tv2-hol-panel-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 10px; }
+.tv2-hol-panel-head b { font-family: "MabinogiClassic", "Noto Sans KR", sans-serif; font-weight: 400; font-size: 18px; }
+.tv2-hol-panel-head span { font-size: 13px; opacity: 0.6; }
+.tv2-hol-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tv2-hol-pick {
+  display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 8px; border: 1.5px solid #ece4da; border-radius: 14px;
+  background: #fff; color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.tv2-hol-pick:not(:disabled):hover, .tv2-hol-pick:not(:disabled):focus-visible { border-color: var(--ink-primary); }
+.tv2-hol-pick:not(:disabled):active { transform: scale(0.97); }
+.tv2-hol-pick:disabled { cursor: default; opacity: 0.45; }
+.tv2-hol-pick-art { position: relative; aspect-ratio: 3 / 2; border-radius: 9px; overflow: hidden; }
+.tv2-hol-pick-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tv2-hol-home { width: 100%; margin-top: 10px; min-height: 44px; font-size: 15px; }
+.tv2-hol-home.is-primary { background: var(--ink-primary); color: #fffdfa; border-color: var(--ink-primary); }
+html.tv2-reduce-fx .tv2-hol-pick { transition: none; }
 
 
 /* 첫날 화면 둘러보기 — Lucian UX/UI Prompt #197 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#197

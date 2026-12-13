@@ -56,11 +56,12 @@ test("쉬는 날 마감: 운영비 0, 골드·연속 흑자·장부 기록 그�
   assert.equal(holidayAlbum(s).length, 0);
 });
 
-test("UI: 일요일 준비 중 「오늘은 쉬기」 칩, 쉬는 날엔 들를 곳 칩·「집에 가기」, 앨범은 옷차림 그대로 나눠 그리기", () => {
+test("UI: 일요일 준비 중 「오늘은 쉬기」 칩, 쉬는 날엔 큰 그림 카드 선택 창·「집에 가기」, 앨범은 옷차림 그대로 나눠 그리기", () => {
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(ui, /\{ id: "holiday", cls: "is-mint", ico: "moon", prep: true, label: \(\) => "오늘은 쉬기"/);
-  assert.match(ui, /id: `hol-\$\{p\.id\}`/);
-  assert.match(ui, /label: \(\) => "집에 가기"/);
+  assert.match(ui, /function renderHolidayPanel\(\)/);
+  assert.match(ui, /mk\("button", "tv2-hol-pick"/);
+  assert.match(ui, /mk\("button", "tv2-btn tv2-hol-home"/);
   assert.match(ui, /completeDay\(state, \{ nextPhase: "prep", holiday: true \}\)/);
   assert.match(ui, /fillChibiThumb\(slot, photo\.avatar \|\| DEFAULT_AVATAR, \{ role: "boss", catBoss: photo\.catBoss, framing: "full", w, h, cosmeticParts: photo\.parts \|\| \[\] \}\)/);
   assert.match(ui, /renderer\.centerOn\(w\.x, w\.y, \{ free: true \}\)/);
