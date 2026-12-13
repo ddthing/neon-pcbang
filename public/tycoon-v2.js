@@ -118,6 +118,7 @@ import {
 } from "./tycoon-renderer.js";
 import { HOLIDAY, HOLIDAY_PLACES, placeDef, canTakeHoliday, startHoliday, onHoliday, placesLeft, visitPlace, finishHoliday, holidayAlbum } from "./tycoon-holiday.mjs";
 import { HOLIDAY_ART } from "./tycoon-holiday-art.mjs";
+import { isSeedHost, seedFromSearch, applyStagingSeed } from "./tycoon-staging-seed.mjs";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons, hasIcon } from "./ui-icons.mjs";
 // 메뉴 그림: 메뉴 전용 그림(food_<메뉴 id>, ui-icons.mjs)이 있으면 그것, 없으면 조리 아이콘
 const menuIcon = (rec) => (hasIcon(`food_${rec.id}`) ? `food_${rec.id}` : rec.cookIcon || "bowl");
@@ -790,6 +791,11 @@ function initTycoonV2() {
   setPregame(needsOnboarding);
   if (earlyTesterKnown()) grantEarlyTester(state);
   if (loaded) persistLocalSave(state); // 마이그레이션 결과를 즉시 저장
+  // 테스트 서버 전용 검수 시드: ?seed=landmark (운영 호스트에서는 읽지도 않는다)
+  if (typeof location !== "undefined" && isSeedHost(location.hostname) && !state.scenario) {
+    const seedId = seedFromSearch(location.search);
+    if (seedId && applyStagingSeed(state, seedId).ok) persistLocalSave(state);
+  }
   let achvFilter = "all";
   let showNoise = false;
   let hideBadges = false;
