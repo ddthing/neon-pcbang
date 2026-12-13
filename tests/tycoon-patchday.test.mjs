@@ -82,6 +82,6 @@ test("수리 다람쥐가 있으면 문 열 때 알아서 받는다", () => {
 
 test("UI: 오픈 준비 중에도 「패치 받기」 칩만 보인다", () => {
   assert.match(ui, /\{ id: "patch", cls: "is-lavender", ico: "gear", prep: true, label: \(t\) => `패치 받기 · /);
-  assert.match(ui, /if \(\(prep && !patchPending\(state\)\) \|\| state\.closure/);
-  assert.match(ui, /const n = prep && !kind\.prep \? 0 : kind\.count\(snap\);/);
+  assert.match(ui, /if \(\(prep && !hol && !patchPending\(state\) && !canTakeHoliday\(state\)\) \|\| state\.closure/);
+  assert.match(ui, /kind\.holiday \|\| \(prep && !kind\.prep\) \? 0 : kind\.count\(snap\)/);
 });

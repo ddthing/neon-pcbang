@@ -114,8 +114,10 @@ import {
 } from "./tycoon-interior.mjs";
 import {
   createTycoonRenderer, createChibiPreview, createFurniturePreview, renderFurnitureDataUrl,
-  lookForStaff, lookForPlayer, GAME_SCREEN, drawBodyPattern, drawCuteFace,
+  lookForStaff, lookForPlayer, GAME_SCREEN, drawBodyPattern, drawCuteFace, STREET, sceneToWorld,
 } from "./tycoon-renderer.js";
+import { HOLIDAY_PLACES, placeDef, canTakeHoliday, startHoliday, onHoliday, placesLeft, visitPlace, finishHoliday, holidayAlbum } from "./tycoon-holiday.mjs";
+import { HOLIDAY_ART } from "./tycoon-holiday-art.mjs";
 import { iconEl, iconSVG, setIconLabel, hydrateIcons, hasIcon } from "./ui-icons.mjs";
 // 메뉴 그림: 메뉴 전용 그림(food_<메뉴 id>, ui-icons.mjs)이 있으면 그것, 없으면 조리 아이콘
 const menuIcon = (rec) => (hasIcon(`food_${rec.id}`) ? `food_${rec.id}` : rec.cookIcon || "bowl");
@@ -2393,7 +2395,7 @@ function initTycoonV2() {
     previousRating = { storeId: state.storeId, rating, factors };
     const clockEl = document.getElementById("tv2-clock");
     const clockText = isPrep
-      ? ` ${season.name} ${state.day}일 · 준비 중`
+      ? ` ${season.name} ${state.day}일 · ${onHoliday(state) ? "쉬는 날" : "준비 중"}`
       : isClosing ? ` ${season.name} ${state.day}일 · 정산 대기`
       : ` ${season.name} ${state.day}일 · ${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}${paused ? " (일시정지)" : ""}`;
     if (clockEl) {
@@ -2426,7 +2428,7 @@ function initTycoonV2() {
     }
     const openBtn = document.getElementById("tv2-open-shop-btn");
     if (openBtn) {
-      openBtn.hidden = Boolean(state.closure);
+      openBtn.hidden = Boolean(state.closure) || onHoliday(state);
       openBtn.disabled = Boolean(decoration);
       // 영업 시작 버튼에 오늘 운영비를 가격으로 붙인다: 누르면 그만큼 빠지고, 마감 때는 더 빠지지 않는다
       const due = isPrep ? openDue() : 0;
@@ -2517,6 +2519,13 @@ function initTycoonV2() {
     // 패치 데이 (12-13): 오픈 준비 중에도 보이는 유일한 칩. 받으면 그 게임 손님이 몰린다, 안 받아도 오전에 저절로 받아진다
     { id: "patch", cls: "is-lavender", ico: "gear", prep: true, label: (t) => `패치 받기 · ${gameDef(t.patch.game)?.name || "게임"}`, count: (t) => (t.patch ? 1 : 0),
       run: () => { if (assignBossTask(state, { kind: "patchday" }).ok) playChime("tap"); } },
+    // 쉬는 날 (12-13): 일요일 오픈 준비 중에만 「오늘은 쉬기」, 쉬는 날엔 들를 곳 칩 + 「집에 가기」만
+    { id: "holiday", cls: "is-mint", ico: "moon", prep: true, label: () => "오늘은 쉬기", count: () => (canTakeHoliday(state) ? 1 : 0),
+      run: () => askHoliday() },
+    ...HOLIDAY_PLACES.map((p) => ({ id: `hol-${p.id}`, cls: "is-lavender", ico: p.icon, holiday: true, label: () => p.name,
+      count: () => (placesLeft(state).some((x) => x.id === p.id) ? 1 : 0), run: () => visitHolidayPlace(p.id) })),
+    { id: "hol-home", cls: "is-mint", ico: "moon", holiday: true, label: () => "집에 가기", count: () => (onHoliday(state) ? 1 : 0),
+      run: () => endHolidayDay() },
     { id: "blackout", cls: "is-warn", ico: "bolt", label: () => "정전 복구", count: (t) => (t.blackout ? 1 : 0),
       run: () => { if (assignBossTask(state, { kind: "fusebox" }).ok) { renderer.centerOn(600, 62); playChime("tap"); } } },
     { id: "checkout", cls: "is-lavender", ico: "gold", label: (t) => `계산 ${t.checkoutCount}`, count: (t) => t.checkoutCount,
@@ -2537,7 +2546,8 @@ function initTycoonV2() {
     const bar = document.getElementById("tv2-taskbar");
     if (!bar) return;
     const prep = state.dayPhase === "prep";
-    if ((prep && !patchPending(state)) || state.closure || decoration || activeTab || upstairs()) {
+    const hol = onHoliday(state);
+    if ((prep && !hol && !patchPending(state) && !canTakeHoliday(state)) || state.closure || decoration || activeTab || upstairs()) {
       bar.hidden = true;
       return;
     }
@@ -2558,7 +2568,7 @@ function initTycoonV2() {
         taskPills[kind.id] = pill;
         bar.append(pill);
       }
-      const n = prep && !kind.prep ? 0 : kind.count(snap);
+      const n = hol ? (kind.holiday ? kind.count(snap) : 0) : kind.holiday || (prep && !kind.prep) ? 0 : kind.count(snap);
       pill.hidden = n <= 0;
       if (n > 0) {
         any = true;
@@ -8143,6 +8153,7 @@ function initTycoonV2() {
     card.append(stage, info);
     body.append(card);
     if (shopRenameOpen) body.append(shopRenameBox());
+    body.append(holidayAlbumSection());
     startIdleChibi(pCvs, () => [state.avatar, { role: "boss", catBoss: false, dir: "down", pose: "idle", framing: "full" }], 92, 112);
 
     const pHead = document.createElement("h3");
@@ -10837,6 +10848,10 @@ function initTycoonV2() {
     if (!ledgerOpen || state.dayPhase !== "closing" || state.closure) return;
     hideLedgerModal();
     const res = completeDay(state, { nextPhase: "prep" });
+    afterDayClosed(res);
+  });
+  /** 하루를 넘긴 뒤 공통 처리 (영업 마감 정산 · 쉬는 날 집에 가기) */
+  function afterDayClosed(res) {
     flushEvents(); persistLocalSave(state); renderHud(); renderQuests(); renderAchvBadge();
     syncCloud("save").then((ok) => { if (ok) refreshCloudRankings(true); });
     if (res.closure) showClosure();
@@ -10858,7 +10873,107 @@ function initTycoonV2() {
       }
     }
     lastPartKey = "";
-  });
+  }
+
+  // ── 쉬는 날 (12-13 사용자 「주변 상가로 힐링하는 날」) ──
+  function askHoliday() {
+    if (!canTakeHoliday(state)) return;
+    showNotice("오늘은 쉬는 날로 할까요?", [
+      "가게 문을 닫고 동네 가게 2곳을 들러요. 들른 곳마다 휴일 앨범에 사진이 남아요.",
+      "운영비가 들지 않고, 장부·연속 흑자 기록도 그대로예요.",
+    ], [
+      { label: "취소" },
+      { label: "쉬기", cls: "is-mint", onClick: () => {
+        if (!startHoliday(state).ok) return;
+        playChime("tap");
+        persistLocalSave(state);
+        renderHud();
+        spawnToast("오늘은 쉬는 날 · 아래에서 들를 곳을 골라요", "moon");
+      } },
+    ]);
+  }
+  function visitHolidayPlace(placeId) {
+    const p = placeDef(placeId);
+    if (!p) return;
+    const res = visitPlace(state, placeId, { avatar: state.avatar, catBoss: bossSkin(state) === "cat", parts: equippedParts(state) });
+    if (!res.ok) return;
+    const lot = STREET.lots.find((l) => l.id === p.lot);
+    if (lot) { const w = sceneToWorld((lot.x0 + lot.x1) / 2, (lot.z0 + lot.z1) / 2); renderer.centerOn(w.x, w.y, { free: true }); }
+    playChime("tap");
+    persistLocalSave(state);
+    renderHud();
+    const still = document.documentElement.classList.contains("tv2-reduce-fx") || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(() => showHolidayPhoto(res.photo, { fresh: true, left: res.left }), still ? 0 : 450);
+  }
+  function endHolidayDay() {
+    if (!onHoliday(state)) return;
+    finishHoliday(state);
+    const res = completeDay(state, { nextPhase: "prep", holiday: true });
+    afterDayClosed(res);
+    spawnToast("푹 쉬었어요 · 오늘은 다시 영업 준비", "moon");
+  }
+  /** 휴일 사진 한 장: 장면 그림 위에 그날 옷차림의 사장님 (크게) */
+  function holidayPhotoEl(photo, { w = 192, h = 256 } = {}) {
+    const frame = mk("div", "tv2-hol-frame");
+    const art = mk("div", "tv2-hol-art");
+    art.innerHTML = HOLIDAY_ART[photo.place] || "";
+    // 앨범을 열 때 여러 장을 한 번에 구워 멈추지 않게 드레스룸과 같은 나눠 그리기를 쓴다
+    const slot = mk("div", "tv2-hol-boss");
+    fillChibiThumb(slot, photo.avatar || DEFAULT_AVATAR, { role: "boss", catBoss: photo.catBoss, framing: "full", w, h, cosmeticParts: photo.parts || [] });
+    frame.append(art, slot);
+    return frame;
+  }
+  function showHolidayPhoto(photo, { fresh = false, left = 0 } = {}) {
+    const p = placeDef(photo.place);
+    if (!p) return;
+    document.querySelector(".tv2-hol-photo")?.remove();
+    const wrap = mk("div", "tv2-hol-photo");
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-label", `${p.name} 휴일 사진`);
+    const card = mk("div", "tv2-hol-card");
+    const cap = mk("div", "tv2-hol-cap");
+    cap.append(mk("b", null, p.name), mk("span", null, `${photo.day}일차`));
+    const acts = mk("div", "tv2-hol-acts");
+    const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey, true); };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    const ok = mk("button", "tv2-btn", fresh && left > 0 ? "다음 곳 고르기" : "닫기");
+    ok.type = "button";
+    ok.addEventListener("click", close);
+    acts.append(ok);
+    if (fresh && left === 0) {
+      const home = mk("button", "tv2-btn is-mint", "집에 가기");
+      home.type = "button";
+      home.addEventListener("click", () => { close(); endHolidayDay(); });
+      acts.append(home);
+    }
+    card.append(holidayPhotoEl(photo), cap, mk("p", "tv2-hol-line", p.line), acts);
+    wrap.append(card);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
+    document.addEventListener("keydown", onKey, true);
+    (document.getElementById("tycoon-v2-root") || document.body).append(wrap);
+    ok.focus();
+  }
+  /** 프로필 탭: 휴일 앨범 (최근 12장, 누르면 크게) */
+  function holidayAlbumSection() {
+    const box = mk("div", "tv2-hol-album");
+    const all = holidayAlbum(state);
+    box.append(mk("h3", "tv2-section-title", `휴일 앨범 · ${all.length}장`));
+    if (!all.length) {
+      box.append(mk("p", "tv2-pl-note", "일요일 오픈 준비 때 「오늘은 쉬기」를 고르면 들른 곳마다 사진이 남아요."));
+      return box;
+    }
+    const grid = mk("div", "tv2-hol-grid");
+    for (const photo of all.slice(-12).reverse()) {
+      const b = mk("button", "tv2-hol-thumb");
+      b.type = "button";
+      b.setAttribute("aria-label", `${placeDef(photo.place)?.name || ""} ${photo.day}일차 사진`);
+      b.append(holidayPhotoEl(photo, { w: 96, h: 128 }));
+      b.addEventListener("click", () => showHolidayPhoto(photo));
+      grid.append(b);
+    }
+    box.append(grid);
+    return box;
+  }
 
   // Grand Opening Onboarding Card (§3: 5파츠 개별 커스터마이징 · 랜덤 · 직관적 이름 입력 & 실시간 프리뷰)
   const onb = document.getElementById("tv2-onboarding");

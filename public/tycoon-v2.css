@@ -4088,6 +4088,35 @@ html.tv2-reduce-fx .tv2-longtip { animation: none; }
 #tv2-sheet .tv2-menu-pic { grid-row: 1 / span 3; width: 48px; height: 48px; border-radius: 14px; background: #f6efe4; box-shadow: inset 0 0 0 1px rgba(35,33,31,.06); display: grid; place-items: center; }
 #tv2-sheet .tv2-menu-pic svg { width: 38px; height: 38px; }
 
+/* ── 쉬는 날 사진 (12-13): 장면 그림 + 그날 옷차림의 사장님(크게). 열 때 한 번 0.3초 떠오름 ── */
+.tv2-hol-photo {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px;
+  background: rgba(35, 33, 31, 0.32);
+}
+.tv2-hol-card {
+  width: min(360px, 100%); background: #fffdfa; border-radius: 18px; padding: 12px 12px 14px;
+  box-shadow: 0 12px 36px rgba(35, 33, 31, 0.18);
+  animation: tv2-hol-in 0.3s ease-out both;
+}
+@keyframes tv2-hol-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+html.tv2-reduce-fx .tv2-hol-card { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tv2-hol-card { animation: none; } }
+.tv2-hol-frame { position: relative; aspect-ratio: 3 / 2; border-radius: 12px; overflow: hidden; background: #f3ece4; }
+.tv2-hol-art, .tv2-hol-art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tv2-hol-boss { position: absolute; left: 50%; bottom: -4%; height: 92%; aspect-ratio: 3 / 4; transform: translateX(-50%); }
+.tv2-hol-boss img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 4px 6px rgba(35, 33, 31, 0.18)); }
+.tv2-hol-cap { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 2px 2px; color: var(--ink-primary); }
+.tv2-hol-cap b { font-family: "MabinogiClassic", "Noto Sans KR", sans-serif; font-size: 17px; font-weight: 400; }
+.tv2-hol-cap span { font-size: 12px; opacity: 0.6; }
+.tv2-hol-line { margin: 2px 2px 12px; font-size: 14px; color: var(--ink-primary); opacity: 0.82; }
+.tv2-hol-acts { display: flex; gap: 8px; justify-content: flex-end; }
+.tv2-hol-album { margin: 14px 0 6px; }
+.tv2-hol-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tv2-hol-thumb { padding: 0; border: 0; background: none; border-radius: 10px; cursor: pointer; }
+.tv2-hol-thumb .tv2-hol-frame { border-radius: 10px; }
+.tv2-hol-thumb:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+
+
 /* 첫날 화면 둘러보기 — Lucian UX/UI Prompt #197 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#197
    차분한 버전: 맥박 테두리·튕기는 이동·글자 떠오름 없음. 말풍선만 0.3초 한 번 옮겨 간다 */
 .tv2-tour { position: fixed; inset: 0; z-index: var(--z-toast); }

@@ -58,6 +58,7 @@ import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup, fanChan
 import { taxAddDay, taxRollover, taxSeasonName, taxSummary } from "./tycoon-tax.mjs";
 import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
 import { XMAS_FURNITURE, grantXmasDayGift } from "./tycoon-xmas.mjs";
+import { onHoliday } from "./tycoon-holiday.mjs";
 import { EXTEND, issueDef, pickIssue, extendChance, rollPatchDay, activePatch, patchPending, applyPatch, patchSitIssue, PATCH_DAY } from "./tycoon-pcdesk.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -965,6 +966,7 @@ export function equipTitle(state, titleId) {
 /** 오픈 준비(prep) → 실시간 영업(open, 고정 1배속) 전환 */
 export function startBusinessDay(state) {
   if (!state || state.closure || state.dayPhase === "closing") return { ok: false };
+  if (onHoliday(state)) return { ok: false, reason: "holiday" }; // 쉬는 날엔 문을 열지 않는다
   state.dayPhase = "open";
   state.speed = 1;
   const paid = payOpeningCosts(state); // 하루 운영비는 문 열 때 낸다 (마감 때 빠지는 돈 없음)
@@ -3427,23 +3429,27 @@ export function computeDaySummary(state) {
  * 정산 확정 → 다음 날. 반환: { summary, closure, achievements }
  * closure 가 true 면 state.closure 가 채워지고 UI 는 폐업 화면을 띄운다 (day 는 넘기지 않음).
  */
-export function completeDay(state, { nextPhase = "open" } = {}) {
+export function completeDay(state, { nextPhase = "open", holiday = false } = {}) {
   ensureMeta(state);
   closeShop(state);
   // 제야인데 심야 영업을 안 한 가게: 마감 정산 때 짧은 타종으로 대신한다
   const newYear = bellDue(state) ? newYearBell(state, Date.now(), { short: true }) : null;
-  payOpeningCosts(state); // 운영비를 안 낸 날(엔진을 직접 부른 경우)도 마감 전에 낸다
+  // 쉬는 날(tycoon-holiday): 문을 안 열었으니 운영비가 없고, 장부·연속 기록·누적 통계에 하루를 남기지 않는다
+  if (holiday && state.ledger) { state.ledger.openPaid = true; state.ledger.open = null; state.ledger.holiday = true; }
+  else payOpeningCosts(state); // 운영비를 안 낸 날(엔진을 직접 부른 경우)도 마감 전에 낸다
   const summary = computeDaySummary(state);
-  for (const q of summary.quests) {
+  summary.holiday = Boolean(holiday);
+  if (!holiday) for (const q of summary.quests) {
     const sq = state.quests.find((x) => x.id === q.id);
     if (sq && q.ok) {
       sq.claimed = true;
       award(state, { hearts: q.hearts, exp: q.exp });
     }
   }
-  const { closure } = applyBooks(state, summary);
+  const { closure } = holiday ? { closure: false } : applyBooks(state, summary);
 
   // 누적 통계 / 업적 판정용 기록
+  if (!holiday) {
   const m = state.meta.stats;
   m.days += 1;
   if (bossSkin(state) === "cat") m.catDays += 1;
@@ -3464,6 +3470,7 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   if (econ.negSinceDay != null && state.gold >= 0) {
     econ.recoveredFast = state.day - econ.negSinceDay <= 3;
     econ.negSinceDay = null;
+  }
   }
   const achievements = evaluateAchievements(state, { trigger: "dayClose", summary });
   const scenario = state.scenario ? scenarioDayClose(state, summary, { closure }) : null; // 축 14-2 시나리오 판정

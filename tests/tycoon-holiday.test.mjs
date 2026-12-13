@@ -1,0 +1,70 @@
+// 12-13 사용자 「주변 상가로 PC방 휴일을 만들어 힐링하는 날」 · 7일마다 · 앨범(사장님 옷차림 그대로) · 목욕탕·빵집·카페
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createCleanState, completeDay, startBusinessDay } from "../public/tycoon-engine.mjs";
+import { HOLIDAY, HOLIDAY_PLACES, canTakeHoliday, startHoliday, onHoliday, placesLeft, visitPlace, finishHoliday, holidayAlbum } from "../public/tycoon-holiday.mjs";
+
+function sunday() {
+  const s = createCleanState({ dayPhase: "prep" });
+  s.day = 7; // 1일차 = 월요일
+  return s;
+}
+
+test("일요일 오픈 준비 중에만 쉬기를 고를 수 있다", () => {
+  const s = sunday();
+  assert.equal(canTakeHoliday(s), true);
+  const mon = createCleanState({ dayPhase: "prep" });
+  assert.equal(canTakeHoliday(mon), false);
+  const open = sunday(); open.dayPhase = "open";
+  assert.equal(canTakeHoliday(open), false);
+});
+
+test("쉬는 날: 문을 못 열고, 2곳까지 들르며 옷차림 그대로 앨범에 남는다", () => {
+  const s = sunday();
+  assert.equal(startHoliday(s).ok, true);
+  assert.equal(onHoliday(s), true);
+  assert.equal(startBusinessDay(s).ok, false);
+  assert.equal(placesLeft(s).length, HOLIDAY_PLACES.length);
+  const look = { avatar: "abc", catBoss: false, parts: ["hat_x"] };
+  assert.equal(visitPlace(s, "bathhouse", look).ok, true);
+  assert.equal(visitPlace(s, "bathhouse", look).ok, false);
+  assert.equal(visitPlace(s, "cafe", look).ok, true);
+  assert.equal(placesLeft(s).length, 0);
+  assert.equal(visitPlace(s, "bakery", look).ok, false);
+  const album = holidayAlbum(s);
+  assert.equal(album.length, HOLIDAY.visits);
+  assert.deepEqual(album[0], { day: 7, place: "bathhouse", avatar: "abc", catBoss: false, parts: ["hat_x"] });
+});
+
+test("쉬는 날 마감: 운영비 0, 골드·연속 흑자·장부 기록 그대로, 다음 날(월) 준비", () => {
+  const s = sunday();
+  s.econ.profitStreak = 4;
+  const gold = s.gold, hist = s.econ.history.length, days = s.meta.stats.days;
+  startHoliday(s);
+  finishHoliday(s);
+  const res = completeDay(s, { nextPhase: "prep", holiday: true });
+  assert.equal(res.closure, false);
+  assert.equal(res.summary.holiday, true);
+  assert.equal(s.gold, gold);
+  assert.equal(s.econ.profitStreak, 4);
+  assert.equal(s.econ.history.length, hist);
+  assert.equal(s.meta.stats.days, days);
+  assert.equal(s.day, 8);
+  assert.equal(s.dayPhase, "prep");
+  assert.equal(onHoliday(s), false);
+  assert.equal(holidayAlbum(s).length, 0);
+});
+
+test("UI: 일요일 준비 중 「오늘은 쉬기」 칩, 쉬는 날엔 들를 곳 칩·「집에 가기」, 앨범은 옷차림 그대로 나눠 그리기", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /\{ id: "holiday", cls: "is-mint", ico: "moon", prep: true, label: \(\) => "오늘은 쉬기"/);
+  assert.match(ui, /id: `hol-\$\{p\.id\}`/);
+  assert.match(ui, /label: \(\) => "집에 가기"/);
+  assert.match(ui, /completeDay\(state, \{ nextPhase: "prep", holiday: true \}\)/);
+  assert.match(ui, /fillChibiThumb\(slot, photo\.avatar \|\| DEFAULT_AVATAR, \{ role: "boss", catBoss: photo\.catBoss, framing: "full", w, h, cosmeticParts: photo\.parts \|\| \[\] \}\)/);
+  assert.match(ui, /renderer\.centerOn\(w\.x, w\.y, \{ free: true \}\)/);
+  assert.match(ui, /openBtn\.hidden = Boolean\(state\.closure\) \|\| onHoliday\(state\)/);
+  const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  assert.match(css, /html\.tv2-reduce-fx \.tv2-hol-card \{ animation: none; \}/);
+});
