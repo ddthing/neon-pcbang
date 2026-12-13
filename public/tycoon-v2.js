@@ -93,7 +93,7 @@ import { saveSig, isOwnSave } from "./tycoon-save-sig.mjs";
 import {
   CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, shouldResetLocalForServer, effectiveResetAt,
   cleanLinkCode, formatLinkCode, formatRemain, linkErrorText,
-  linkRemainMs, shouldYieldTab, isTabStale, mergeSaveOpts, DORMANT_NOTE, dormantNoticeDue,
+  linkRemainMs, shouldYieldTab, isTabStale, mergeSaveOpts, dormantNoticeDue,
 } from "./tycoon-cloud.mjs";
 import {
   GAMES, CROWDS, DISTRICTS, DAY_PARTS, FIT, TREND, SAT_REASONS, gameDef, dayPartAt, districtOf, partRate, crowdWeights,
@@ -5618,8 +5618,6 @@ function initTycoonV2() {
       legalRow.append(legalLink("/terms", "quest", "이용약관"), legalLink("/privacy", "lock", "개인정보처리방침"));
       body.append(setList, feedbackCard, ...renderLinkSection(), keyTitle, keyNote, resetCamera, tourBtn, unlockLogBtn, patchBtn,
         mk("h3", "tv2-section-title", "약관 및 정책"), legalRow,
-        // 개인정보처리방침 제6조제3항: 휴면 가게 정리 기준을 서비스 화면에 상시 게시한다
-        mk("p", "tv2-pl-note", `서버에 저장된 가게는 ${DORMANT_NOTE.idleDays}일(1년) 동안 접속이 없으면 정리돼요. 한 번이라도 들어오면 다시 1년이 늘어나요.`),
         mk("h3", "tv2-section-title tv2-danger-title", "매장과 기록 삭제"), closeBtn, resetBtn, foot);
     }
     renderSubtabs(body);
@@ -8036,7 +8034,6 @@ function initTycoonV2() {
         card.className = "tv2-item-card tv2-part-card";
         if (!sel) {
           const row = mk("div", "tv2-part-row");
-          row.append(mk("p", "tv2-pl-note", "G 표시 = 골드로 사는 파츠"));
           const tag = mk("span", "tv2-tag", `다른 종족 전용 +${hidden}`);
           tag.title = "종족을 바꾸면 그 종족 전용 파츠가 보여요";
           row.append(tag);
