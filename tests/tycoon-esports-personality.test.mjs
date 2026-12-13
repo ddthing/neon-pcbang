@@ -102,12 +102,20 @@ test("경기 결과 카드: 부전패는 세트·MVP 없이", () => {
 
 test("화면: 시즌 점을 누르면 결과 카드, 선수 줄에 포지션·성향 칩", () => {
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(src, /function matchResultCard\(e, rec\)/);
+  assert.match(src, /function matchResultCard\(e, rec, reveal = false\)/);
   assert.match(src, /esportsMatchView = esportsMatchView === g\.day \? 0 : g\.day/);
   assert.match(src, /tv2-esp-tag is-role/);
   assert.match(src, /function espFace\(e, p, px = 30\)/, "결과 카드·MVP에 선수 얼굴");
   assert.match(src, /function tacticSection[\s\S]{0,1200}tv2-esp-duel/, "작전은 맞대결 그림으로");
   const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
   const block = css.slice(css.indexOf("/* 경기 결과 카드"), css.indexOf(".tv2-esp-tag.is-role"));
-  assert.doesNotMatch(block, /animation|infinite/, "결과 카드는 반복 움직임 없이");
+  assert.doesNotMatch(block, /animation|infinite/, "결과 카드 기본 모양엔 움직임 없음");
+  // 연출은 막 펼칠 때·막 골랐을 때 한 번만, 흔들림 줄이기·움직임 줄이기면 끈다
+  const fx = css.slice(css.indexOf("/* e스포츠 연출"), css.indexOf("/* 경기 결과 카드"));
+  assert.ok(fx.length > 100);
+  assert.doesNotMatch(fx, /infinite|alternate/);
+  for (const m of fx.matchAll(/animation: tv2-esp-[\w-]+ ([\d.]+)s/g)) assert.ok(Number(m[1]) <= 0.4 || m[0].includes("ring") || m[0].includes("confetti"), m[0]);
+  assert.match(fx, /html\.tv2-reduce-fx[^{]*\{ animation: none !important; \}/);
+  assert.match(fx, /prefers-reduced-motion: reduce/);
+  assert.match(src, /esportsRevealDay = 0;/, "다시 그릴 때 반복하지 않음");
 });

@@ -6983,6 +6983,10 @@ function initTycoonV2() {
   // 이름 바꾸기 (12-08 사용자 확정): 우리 팀·우리 선수·리그 팀·리그 선수. 평소엔 접혀 있고 「이름」을 눌러야 열린다
   let esportsNamesOpen = false;
   let esportsMatchView = 0; // 펼쳐 본 경기 결과 카드 (경기 날짜, 0 = 닫힘)
+  // 한 번만 움직이는 연출: 결과 카드를 막 펼쳤을 때 · 작전을 막 골랐을 때 (다시 그려도 반복하지 않음)
+  let esportsRevealDay = 0;
+  let esportsTacticPop = "";
+  let esportsSeenDay = null; // 이번 접속에서 본 마지막 경기 (새 경기가 나면 결과 카드를 한 번 펼쳐 준다)
   let esportsNamesGroup = "mine"; // mine · 0 · 1 · 2 (리그 단계)
   let esportsResetArm = 0;
   let esportsNamesDirty = false; // 이름을 바꿨지만 아직 시트를 다시 그리지 않음 (다음 이름 칸으로 바로 넘어간 경우)
@@ -7104,6 +7108,7 @@ function initTycoonV2() {
     const mid = mk("div", "tv2-esp-duel-mid");
     mid.append(deltaBadge(d), mk("small", null, d > 0 ? "유리" : d < 0 ? "불리" : "보통"));
     duel.append(side(cur.icon, cur.name, "우리 작전"), mid, side(st.icon, st.name, "상대 · 가끔 바뀜"));
+    if (esportsTacticPop) duel.classList.add("is-pop");
     box.append(duel);
     // ② 작전 타일: 아이콘 + 이름 + 이 상대에게 +2 / −1
     const row = mk("div", "tv2-esp-tactic-row");
@@ -7112,8 +7117,13 @@ function initTycoonV2() {
       b.type = "button";
       b.title = t.desc;
       b.setAttribute("aria-pressed", String(cur.id === t.id));
+      if (esportsTacticPop === t.id) b.classList.add("is-pop");
       b.append(iconEl(t.icon, 1.1), mk("span", null, t.name), deltaBadge(tacticDelta(t.id, style)));
-      b.addEventListener("click", () => { if (setTactic(state, t.id).ok) persistLocalSave(state); after(true); });
+      b.addEventListener("click", () => {
+        if (t.id === cur.id) return;
+        if (setTactic(state, t.id).ok) { persistLocalSave(state); esportsTacticPop = t.id; }
+        after(true);
+      });
       row.append(b);
     }
     box.append(row);
@@ -7122,13 +7132,16 @@ function initTycoonV2() {
     ring.title = "왼쪽이 오른쪽을 이겨요";
     ["heart", "fire", "stats", "heart"].forEach((ico, i) => { if (i) ring.append(iconEl("arrow_r", 0.7)); ring.append(iconEl(ico, 0.85)); });
     box.append(ring);
+    esportsTacticPop = "";
     return box;
   }
 
   /** 경기 결과 카드: 점수판 · 세트마다 장면(선수 얼굴 + 한 줄) · MVP 얼굴 (움직임 없이 펼치기만) */
-  function matchResultCard(e, rec) {
-    const box = mk("div", `tv2-esp-result${rec.win ? " is-win" : ""}`);
+  function matchResultCard(e, rec, reveal = false) {
+    const box = mk("div", `tv2-esp-result${rec.win ? " is-win" : ""}${reveal ? " is-reveal" : ""}`);
     const col = TEAM_COLORS.find((c) => c.id === e.color) || TEAM_COLORS[0];
+    box.style.setProperty("--team", col.body);
+    box.style.setProperty("--team-sub", col.sub);
     // 점수판: [우리 엠블럼] 2 : 1 [상대 엠블럼]
     const board = mk("div", "tv2-esp-board");
     const us = mk("span", "tv2-esp-emblem is-sm", e.name.replace("길모퉁이 ", "").slice(0, 1));
@@ -7154,6 +7167,7 @@ function initTycoonV2() {
       const ol = mk("ol", "tv2-esp-sets");
       rec.sets.forEach((st, i) => {
         const li = mk("li", st.win ? "is-win" : "");
+        li.style.setProperty("--i", String(i));
         const mark = mk("span", "tv2-esp-set-mark", st.win ? "승" : "패");
         const p = e.players.find((x) => x.id === st.pid);
         const ico = st.tag && (TRAIT_BY_ID[st.tag]?.icon || (st.tag === "tactic_hit" ? "check" : st.tag === "tactic_miss" ? "warn" : null));
@@ -7168,6 +7182,7 @@ function initTycoonV2() {
       const p = e.players.find((x) => x.id === rec.mvp.id);
       const role = ROLE_BY_ID[rec.mvp.role];
       const mvp = mk("span", "tv2-esp-mvp");
+      mvp.style.setProperty("--i", String(rec.sets?.length || 0));
       mvp.append(iconEl(rec.win ? "crown" : "heart", 0.85), p ? espFace(e, p, 30) : "", mk("b", null, p?.name || rec.mvp.name), mk("small", null, `${rec.win ? "MVP" : "분전"}${role ? ` · ${role.name}` : ""}`));
       foot.append(mvp);
     }
@@ -7178,6 +7193,13 @@ function initTycoonV2() {
     foot.append(money);
     box.append(foot);
     if (rec.seasonEnd) box.append(mk("small", "tv2-esp-result-sub", rec.seasonEnd));
+    // 프로 리그 우승(배너)을 딴 경기만 팀 색 꽃가루 한 번 (큰 연출은 우승 같은 순간만)
+    if (reveal && /우승/.test(rec.seasonEnd || "")) {
+      const burst = mk("div", "tv2-esp-confetti");
+      burst.setAttribute("aria-hidden", "true");
+      for (let k = 0; k < 14; k++) { const c = mk("i"); c.style.setProperty("--k", String(k)); burst.append(c); }
+      box.append(burst);
+    }
     return box;
   }
 
@@ -7252,13 +7274,18 @@ function initTycoonV2() {
       dot.type = "button";
       dot.title = `${i + 1}경기 결과 보기`;
       dot.setAttribute("aria-expanded", String(esportsMatchView === g.day));
-      dot.addEventListener("click", () => { esportsMatchView = esportsMatchView === g.day ? 0 : g.day; after(true); });
+      dot.addEventListener("click", () => { esportsMatchView = esportsMatchView === g.day ? 0 : g.day; esportsRevealDay = esportsMatchView; after(true); });
       season.append(dot);
     }
     season.append(mk("small", null, e.season.played ? "점을 누르면 경기 결과" : `3승 승격 · 1승 이하 강등`));
     card.append(season);
+    // 새 경기가 끝났으면 결과 카드를 한 번 펼쳐 보여 준다 (이번 접속 첫 화면은 그대로)
+    const newest = e.history.at(-1);
+    if (esportsSeenDay === null) esportsSeenDay = newest?.day || 0;
+    else if (newest && newest.day > esportsSeenDay && !newest.forfeit) { esportsSeenDay = newest.day; esportsMatchView = newest.day; esportsRevealDay = newest.day; }
     const viewRec = esportsMatchView ? e.history.find((h) => h.day === esportsMatchView) : null;
-    if (viewRec) card.append(matchResultCard(e, viewRec));
+    if (viewRec) card.append(matchResultCard(e, viewRec, viewRec.day === esportsRevealDay));
+    esportsRevealDay = 0;
     if (isStoveOpen(state)) card.append(stoveSection(e));
     // 이긴 날: 선수단 회식 쏘기 (다음 경기 전력 +2, 안 쏴도 손해 없음)
     if (e.feast) {
@@ -7328,7 +7355,7 @@ function initTycoonV2() {
         c.setAttribute("role", "button");
         c.tabIndex = 0;
         c.classList.add("is-link");
-        const open = () => { esportsMatchView = esportsMatchView === last.day ? 0 : last.day; after(true); };
+        const open = () => { esportsMatchView = esportsMatchView === last.day ? 0 : last.day; esportsRevealDay = esportsMatchView; after(true); };
         c.addEventListener("click", open);
         c.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
       }

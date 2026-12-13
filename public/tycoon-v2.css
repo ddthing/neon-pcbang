@@ -3673,6 +3673,42 @@ html.tv2-reduce-fx .tv2-subtab-pill { transition: none; }
 button.tv2-esp-dot { font: inherit; font-size: 11px; cursor: pointer; padding: 0; }
 .tv2-esp-dot.is-open { outline: 2px solid rgba(35, 33, 31, 0.35); outline-offset: 2px; }
 .tv2-esp-chip.is-link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* e스포츠 연출 (12-13 사용자 「모션 더 풍부하게」): 누를 때·결과를 막 펼칠 때 한 번만, 짧게. 반복 없음 */
+.tv2-esp-result { position: relative; overflow: hidden; }
+.tv2-esp-result.is-reveal { animation: tv2-esp-card-in 0.3s ease-out both; }
+.tv2-esp-result.is-reveal .tv2-esp-board .tv2-esp-emblem { animation: tv2-esp-slide-l 0.32s ease-out both; }
+.tv2-esp-result.is-reveal .tv2-esp-board .tv2-esp-emblem.is-opp { animation-name: tv2-esp-slide-r; }
+.tv2-esp-result.is-reveal .tv2-esp-score b { animation: tv2-esp-pop 0.36s cubic-bezier(.3, 1.4, .5, 1) 0.12s both; }
+.tv2-esp-result.is-reveal .tv2-esp-score b:last-child { animation-delay: 0.2s; }
+.tv2-esp-result.is-reveal .tv2-esp-sets li { animation: tv2-esp-row-in 0.28s ease-out calc(0.3s + var(--i, 0) * 0.22s) both; }
+.tv2-esp-result.is-reveal .tv2-esp-set-mark { animation: tv2-esp-stamp 0.3s cubic-bezier(.3, 1.4, .5, 1) calc(0.38s + var(--i, 0) * 0.22s) both; }
+.tv2-esp-result.is-reveal .tv2-esp-mvp { animation: tv2-esp-pop 0.36s cubic-bezier(.3, 1.4, .5, 1) calc(0.42s + var(--i, 0) * 0.22s) both; }
+.tv2-esp-result.is-reveal.is-win .tv2-esp-mvp { position: relative; }
+.tv2-esp-result.is-reveal.is-win .tv2-esp-mvp::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid var(--team-sub, #23211f); opacity: 0; pointer-events: none; animation: tv2-esp-ring 0.6s ease-out calc(0.6s + var(--i, 0) * 0.22s) both; }
+.tv2-esp-result.is-reveal .tv2-esp-result-money span { animation: tv2-esp-rise 0.3s ease-out calc(0.55s + var(--i, 0) * 0.22s) both; }
+.tv2-esp-result.is-reveal .tv2-esp-result-tactic .tv2-esp-delta { animation: tv2-esp-stamp 0.3s cubic-bezier(.3, 1.4, .5, 1) 0.25s both; }
+.tv2-esp-confetti { position: absolute; inset: 0; pointer-events: none; }
+.tv2-esp-confetti i { position: absolute; top: 34px; left: 50%; width: 7px; height: 10px; border-radius: 2px; background: var(--team, #B9A6E0); opacity: 0; animation: tv2-esp-confetti 0.9s ease-out calc(0.2s + var(--k) * 0.02s) both; --a: calc(var(--k) * 25.7deg); }
+.tv2-esp-confetti i:nth-child(even) { background: var(--team-sub, #8F7BC0); width: 6px; height: 6px; border-radius: 50%; }
+.tv2-esp-duel.is-pop .tv2-esp-duel-side:first-child { animation: tv2-esp-slide-l 0.3s ease-out both; }
+.tv2-esp-duel.is-pop .tv2-esp-duel-mid .tv2-esp-delta { animation: tv2-esp-stamp 0.32s cubic-bezier(.3, 1.4, .5, 1) 0.08s both; }
+.tv2-esp-tactic-tile.is-pop { animation: tv2-esp-pop 0.3s cubic-bezier(.3, 1.4, .5, 1) both; }
+.tv2-esp-tactic-tile.is-pop .tv2-esp-delta { animation: tv2-esp-stamp 0.3s cubic-bezier(.3, 1.4, .5, 1) 0.06s both; }
+@keyframes tv2-esp-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes tv2-esp-slide-l { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes tv2-esp-slide-r { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes tv2-esp-pop { 0% { opacity: 0; transform: scale(0.6); } 70% { opacity: 1; transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes tv2-esp-stamp { 0% { opacity: 0; transform: scale(1.7); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes tv2-esp-row-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+@keyframes tv2-esp-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes tv2-esp-ring { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.35); } }
+@keyframes tv2-esp-confetti { 0% { opacity: 1; transform: translate(-50%, 0) rotate(0); } 100% { opacity: 0; transform: translate(calc(-50% + cos(var(--a)) * 140px), calc(sin(var(--a)) * 90px + 40px)) rotate(calc(var(--k) * 40deg)); } }
+html.tv2-reduce-fx :is(.tv2-esp-result, .tv2-esp-duel, .tv2-esp-tactic-tile), html.tv2-reduce-fx :is(.tv2-esp-result, .tv2-esp-duel, .tv2-esp-tactic-tile) * { animation: none !important; }
+html.tv2-reduce-fx .tv2-esp-confetti, html.tv2-reduce-fx .tv2-esp-mvp::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.tv2-esp-result, .tv2-esp-duel, .tv2-esp-tactic-tile), :is(.tv2-esp-result, .tv2-esp-duel, .tv2-esp-tactic-tile) * { animation: none !important; }
+  .tv2-esp-confetti, .tv2-esp-mvp::after { display: none; }
+}
 /* 경기 결과 카드 (12-13, 그림 위주): 펼치기만, 반복 움직임 없음 */
 .tv2-esp-result { border: 1px solid rgba(35, 33, 31, 0.12); border-radius: 14px; padding: 12px; margin: 0 0 10px; background: rgba(255, 255, 255, 0.75); display: flex; flex-direction: column; gap: 8px; }
 .tv2-esp-result.is-win { border-color: rgba(35, 33, 31, 0.4); }
@@ -4473,3 +4509,4 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
 .tv2-maint-card .tv2-maint-end { font-weight: 600; color: var(--ink-primary); }
 .tv2-maint-card .tv2-btn { margin-top: 6px; min-height: 40px; padding-inline: 20px; }
 .tv2-esp-tag small { opacity: 0.7; font-size: 10px; }
+
