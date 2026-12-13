@@ -7146,37 +7146,31 @@ function initTycoonV2() {
     return box;
   }
 
-  /**
-   * 리그 중계 화면 (12-13 사용자 「포켓몬처럼 배틀 화면」 → 지켜보는 중계로 확정).
-   * 우리 선수 5명 vs 상대 엠블럼, 가운데 힘겨루기 막대가 세트마다 밀고 밀린 뒤 승패가 하나씩 공개된다.
-   * 결과는 경기 날 이미 정해져 있다(rec). 5~6초, 건너뛰기 가능, 흔들림 줄이기면 바로 결과.
-   */
-  /** 시즌 시상식 (시즌 마지막 경기 중계 끝): 시즌 성적 점 · 승격/잔류/강등/우승 도장 · 시즌 MVP 전신 */
+  /** 시즌 시상식 쪽 내용: 시즌 성적 점 · 승격/잔류/강등/우승 도장 · 시즌 MVP 이름 (전신은 위 선수 줄에서 크게) */
   function seasonCeremony(e, rec) {
-    const box = mk("div", `tv2-cast-ceremony is-${rec.seasonMove}`);
+    const box = mk("div", `tv2-cast-page tv2-cast-ceremony is-${rec.seasonMove}`);
     const dots = mk("div", "tv2-esp-season");
-    const games = e.history.filter((h) => h.season === rec.season);
-    for (const g of games) dots.append(mk("span", `tv2-esp-dot ${g.win ? "is-win" : "is-loss"}`, g.win ? "승" : "패"));
+    for (const g of e.history.filter((h) => h.season === rec.season)) dots.append(mk("span", `tv2-esp-dot ${g.win ? "is-win" : "is-loss"}`, g.win ? "승" : "패"));
     const moveIcon = { up: "arrow_r", down: "arrow_l", stay: "check", champion: "crown" }[rec.seasonMove];
     const moveText = { up: "승격", down: "강등", stay: "잔류", champion: "우승" }[rec.seasonMove];
     const stamp = mk("div", "tv2-cast-stamp");
     stamp.append(iconEl(moveIcon, 1), mk("b", null, moveText), mk("small", null, ESPORTS.tiers[e.tier]?.name || ""));
-    // 가로 한 줄: [시즌 MVP 전신] [성적 점 · 도장 · 이름] (중계 창이 길어지지 않게)
-    const info = mk("div", "tv2-cast-ceremony-info");
-    info.append(dots, stamp);
+    box.append(dots, stamp);
     const p = rec.seasonMvp && e.players.find((x) => x.id === rec.seasonMvp.id);
     if (p) {
       const lab = mk("span", "tv2-esp-mvp");
       lab.append(iconEl("crown", 0.85), mk("b", null, p.name), mk("small", null, "시즌 MVP"));
-      info.append(lab);
-      const fig = mk("div", "tv2-cast-season-mvp");
-      fig.append(espChibi(e, p, 90, 118));
-      box.append(fig);
+      box.append(lab);
     }
-    box.append(info);
     return box;
   }
 
+  /**
+   * 리그 중계 화면 (12-13 사용자 「포켓몬처럼 배틀 화면」 → 지켜보는 중계로 확정).
+   * 창 크기는 고정, 아래로 길어지지 않고 쪽을 넘긴다 (12-13 사용자 「휴지처럼 길어지지 말고 눌러서 넘기게」):
+   *   ① 경기(세트마다 힘겨루기 → 승패) → ② 결과(승리/패배 · MVP · 상금) → ③ 시즌 마지막 경기면 시상식.
+   * 결과는 경기 날 이미 정해져 있다(rec). 경기 5~6초, 건너뛰기, 흔들림 줄이기면 바로 결과 쪽.
+   */
   let castClose = null;
   function openEsportsCast(e, rec) {
     castClose?.();
@@ -7190,8 +7184,6 @@ function initTycoonV2() {
     wrap.style.setProperty("--team", col.body);
     wrap.style.setProperty("--team-sub", col.sub);
     const panel = mk("div", "tv2-cast-panel");
-    const skip = mk("button", "tv2-chip tv2-cast-skip", "건너뛰기");
-    skip.type = "button";
     // 양 팀
     const field = mk("div", "tv2-cast-field");
     const usSide = mk("div", "tv2-cast-side");
@@ -7212,10 +7204,16 @@ function initTycoonV2() {
       panel.append(rb);
     }
     field.append(usSide, score, themSide);
-    // 우리 선수 5명 전신: 세트마다 활약한 선수가 앞으로 나온다
+    // 우리 선수 5명 전신: 세트마다 활약한 선수가 앞으로, 결과 쪽은 MVP, 시상식 쪽은 시즌 MVP
     const team = mk("div", "tv2-cast-team");
     for (const p of e.players) team.append(espChibi(e, p, 100, 130));
-    // 힘겨루기 막대
+    const spotlight = (id) => {
+      for (const x of team.children) { x.classList.remove("is-hot"); x.classList.toggle("is-mvp", x.dataset.pid === id); }
+      team.classList.toggle("has-mvp", Boolean(id));
+    };
+    // ① 경기 쪽: 세트 · 힘겨루기 막대 · 한 줄 · 세트 도장
+    const stage = mk("div", "tv2-cast-stage");
+    const play = mk("div", "tv2-cast-page");
     const tug = mk("div", "tv2-cast-tug");
     const fill = mk("i", "tv2-cast-tug-fill");
     const knob = mk("span", "tv2-cast-tug-knob");
@@ -7224,11 +7222,17 @@ function initTycoonV2() {
     const line = mk("p", "tv2-cast-line", "");
     line.setAttribute("aria-live", "polite");
     const marks = mk("div", "tv2-cast-marks");
-    const end = mk("div", "tv2-cast-end");
-    panel.append(skip, field, team, setNo, tug, line, marks, end);
+    play.append(setNo, tug, line, marks);
+    stage.append(play);
+    // 아래 버튼 한 자리: 건너뛰기 → 다음 → 확인
+    const foot = mk("div", "tv2-cast-foot");
+    const btn = mk("button", "tv2-btn tv2-cast-btn", "건너뛰기");
+    btn.type = "button";
+    foot.append(btn);
+    panel.append(field, team, stage, foot);
     wrap.append(panel);
     layer.append(wrap);
-    skip.focus({ preventScroll: true });
+    btn.focus({ preventScroll: true });
 
     const timers = [];
     const at = (ms, fn) => timers.push(setTimeout(fn, ms));
@@ -7246,38 +7250,44 @@ function initTycoonV2() {
       for (const x of team.children) x.classList.toggle("is-hot", x.dataset.pid === st.pid);
       if (!instant) { const n = st.win ? sw : sl; n.classList.remove("is-bump"); void n.offsetWidth; n.classList.add("is-bump"); }
     };
-    const finish = () => {
+    let step = "play";
+    const showPage = (page) => { stage.replaceChildren(page); };
+    // ② 결과 쪽
+    const showResult = () => {
       timers.forEach(clearTimeout);
       timers.length = 0;
-      skip.hidden = true;
-      // 건너뛴 세트까지 채운다
       for (let i = marks.children.length; i < rec.sets.length; i++) showSet(i, rec.sets[i], true);
-      setNo.textContent = "";
-      setTug(rec.win ? 92 : 8);
-      end.replaceChildren();
-      const big = mk("b", `tv2-cast-result${rec.win ? " is-win" : ""}`, rec.revenge ? "복수 성공!" : rec.win ? "승리!" : "패배");
-      end.append(big);
-      // MVP: 선수 줄에서 그 선수만 크게 앞으로 (작은 얼굴 칩 대신)
-      for (const x of team.children) { x.classList.toggle("is-hot", false); x.classList.toggle("is-mvp", x.dataset.pid === rec.mvp?.id); }
-      team.classList.add("has-mvp");
+      step = "result";
+      const page = mk("div", "tv2-cast-page is-result");
+      const done = mk("div", "tv2-cast-marks");
+      for (const st of rec.sets) done.append(mk("span", `tv2-esp-set-mark${st.win ? " is-win" : ""}`, st.win ? "승" : "패"));
+      page.append(done, mk("b", `tv2-cast-result${rec.win ? " is-win" : ""}`, rec.revenge ? "복수 성공!" : rec.win ? "승리!" : "패배"));
+      const row = mk("div", "tv2-cast-row");
       if (rec.mvp) {
         const p = e.players.find((x) => x.id === rec.mvp.id);
         const mvp = mk("span", "tv2-esp-mvp");
         mvp.append(iconEl(rec.win ? "crown" : "heart", 0.85), mk("b", null, p?.name || rec.mvp.name), mk("small", null, rec.win ? "MVP" : "분전"));
-        end.append(mvp);
+        row.append(mvp);
       }
-      if (rec.win && rec.prize) { const m = mk("span", "tv2-cast-prize"); m.append(iconEl("gold", 0.9), mk("b", null, `+${fmtG(rec.prize)}`)); end.append(m); }
-      if (rec.seasonMove) end.append(seasonCeremony(e, rec));
-      else if (rec.seasonEnd) end.append(mk("small", "tv2-cast-season", rec.seasonEnd));
-      const ok = mk("button", "tv2-btn tv2-cta", "확인");
-      ok.type = "button";
-      ok.addEventListener("click", close);
-      end.append(ok);
+      if (rec.win && rec.prize) { const m = mk("span", "tv2-cast-prize"); m.append(iconEl("gold", 0.9), mk("b", null, `+${fmtG(rec.prize)}`)); row.append(m); }
+      page.append(row);
+      showPage(page);
+      spotlight(rec.mvp?.id || null);
       wrap.classList.add("is-done");
-      ok.focus({ preventScroll: true });
-      // 작은 화면: 결과·시상식이 보이게 아래로 (확인 버튼까지)
-      requestAnimationFrame(() => { if (panel.scrollHeight > panel.clientHeight) panel.scrollTo({ top: Math.max(0, end.offsetTop - 120), behavior: "auto" }); });
+      btn.textContent = rec.seasonMove ? "다음" : "확인";
       if (rec.win) playChime("level");
+    };
+    // ③ 시상식 쪽 (시즌 마지막 경기만)
+    const showCeremony = () => {
+      step = "ceremony";
+      showPage(seasonCeremony(e, rec));
+      spotlight(rec.seasonMvp?.id || null);
+      btn.textContent = "확인";
+    };
+    const next = () => {
+      if (step === "play") showResult();
+      else if (step === "result" && rec.seasonMove) showCeremony();
+      else close();
     };
     function close() {
       timers.forEach(clearTimeout);
@@ -7289,14 +7299,14 @@ function initTycoonV2() {
     const onKey = (ev) => {
       if (ev.key !== "Escape") return;
       ev.stopPropagation();
-      if (wrap.classList.contains("is-done")) close(); else finish();
+      close();
     };
     document.addEventListener("keydown", onKey, true);
-    skip.addEventListener("click", finish);
+    btn.addEventListener("click", next);
     castClose = close;
     setTug(50);
-    if (document.documentElement.classList.contains("tv2-reduce-fx") || matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
-    // 세트마다: 밀고 밀리기(결과 쪽으로 기울며 흔들림) → 승패 공개. 세트당 1.5초
+    if (document.documentElement.classList.contains("tv2-reduce-fx") || matchMedia("(prefers-reduced-motion: reduce)").matches) { showResult(); return; }
+    // 세트마다: 밀고 밀리기(결과 쪽으로 기울며 흔들림) → 승패 공개. 세트당 1.7초
     let t = 700;
     rec.sets.forEach((st, i) => {
       const sgn = st.win ? 1 : -1;
@@ -7305,7 +7315,7 @@ function initTycoonV2() {
       at(t + 1150, () => showSet(i, st, false));
       t += 1700;
     });
-    at(t, finish);
+    at(t, showResult);
   }
 
   /** 경기 결과 카드: 점수판 · 세트마다 장면(선수 얼굴 + 한 줄) · MVP 얼굴 (움직임 없이 펼치기만) */

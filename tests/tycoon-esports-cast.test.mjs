@@ -62,9 +62,15 @@ test("중계: 본 경기 표시 — 새 팀은 0, 옛 저장은 지난 경기를
 test("중계 화면: 건너뛰기·Esc, 흔들림 줄이기면 바로 결과, 반복 없음", () => {
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   const fn = src.slice(src.indexOf("function openEsportsCast"), src.indexOf("/** 경기 결과 카드: 점수판"));
+  const css0 = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  assert.match(css0, /\.tv2-cast-stage \{[^}]*height: 150px/, "가운데 칸 높이 고정");
   assert.match(fn, /건너뛰기/);
   assert.match(fn, /Escape/);
-  assert.match(fn, /tv2-reduce-fx[\s\S]{0,120}prefers-reduced-motion[\s\S]{0,40}finish\(\); return;/);
+  assert.match(fn, /tv2-reduce-fx[\s\S]{0,120}prefers-reduced-motion[\s\S]{0,40}showResult\(\); return;/);
+  // 아래로 길어지지 않고 쪽을 넘긴다: 경기 → 결과 → (시즌 끝이면) 시상식, 버튼 한 자리
+  assert.match(fn, /stage\.replaceChildren\(page\)/);
+  assert.match(fn, /rec\.seasonMove \? "다음" : "확인"/);
+  assert.doesNotMatch(fn, /panel\.scrollTo/);
   assert.doesNotMatch(fn, /setInterval/);
   assert.match(src, /newest\.day > e\.seenMatchDay/);
   assert.match(src, /ev\.esportsMatch[\s\S]{0,200}openSheet\("esports"\)/);
