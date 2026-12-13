@@ -58,6 +58,7 @@ import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup, fanChan
 import { taxAddDay, taxRollover, taxSeasonName, taxSummary } from "./tycoon-tax.mjs";
 import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
 import { XMAS_FURNITURE, grantXmasDayGift } from "./tycoon-xmas.mjs";
+import { EXTEND, issueDef, pickIssue, extendChance } from "./tycoon-pcdesk.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility,
@@ -1635,15 +1636,19 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     return { ok: true, kind: "order", gold, cogs, tip, quality: qDef.id };
   }
 
+  if (ss.need === "extend") return resolveExtend(state, seatId, { auto: byStaff });
+
   if (ss.need === "repair") {
+    const issue = issueDef(ss.repairKind);
     ss.need = null;
     ss.repairLockedBy = null;
+    ss.repairKind = null;
     const cust = customerAt(state, seatId);
     if (cust) cust.needChecked = true;
     state.ledger.repaired += 1;
     state.stats.repaired += 1;
     state.meta.stats.repaired += 1;
-    award(state, { hearts: 4, exp: 18, x: seat.x, y: seat.y - 26, text: "수리 완료", icon: "wrench", sound: "clean", fx: "clean", auto: byStaff });
+    award(state, { hearts: 4, exp: 18, x: seat.x, y: seat.y - 26, text: byStaff ? "수리 완료" : issue.fix, icon: issue.icon, sound: "clean", fx: "clean", auto: byStaff });
     moveBoss(16);
     return { ok: true, kind: "repair", gold: 0 };
   }
@@ -1660,6 +1665,29 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     return { ok: true, kind: "clean", gold: 0 };
   }
   return { ok: false };
+}
+
+/**
+ * 시간 충전 (12-13): 「연장?」 손님의 시간을 늘린다. 사장님은 카운터 PC에서, 키오스크가 있으면 손님이 스스로.
+ * 요금은 따로 받지 않는다 — 퇴장 때 쓴 시간만큼 계산되니 더 머문 만큼 더 낸다.
+ */
+export function resolveExtend(state, seatId, { auto = false } = {}) {
+  const ss = state.seatStates?.[seatId];
+  const seat = getSeatDef(seatId);
+  if (!ss || !seat || ss.need !== "extend") return { ok: false };
+  ss.need = null;
+  ss.extendWait = 0;
+  const c = customerAt(state, seatId);
+  if (!c) return { ok: false };
+  const add = (c.baseStay || c.stayDuration) * EXTEND.addRatio;
+  c.stayDuration += add;
+  c.needChecked = false; // 더 머무는 손님은 출출해져 한 번 더 주문하거나(밤샘 라면), PC가 말썽일 수 있다 (확률은 EXTEND.againMult배)
+  c.extendRoll = true;
+  bumpSat(state, c, "extend", EXTEND.sat);
+  const minutes = Math.max(10, Math.round((add * BALANCE.gameMinPerSec) / 10) * 10);
+  state.ledger.extended = (state.ledger.extended || 0) + 1;
+  award(state, { hearts: EXTEND.hearts, exp: 8, x: seat.x, y: seat.y - 26, text: `+${minutes}분 충전`, icon: "alarm", sound: "coin", auto });
+  return { ok: true, kind: "extend", minutes };
 }
 
 /** 영업 중 달성형(count) 미션 보상 수령 */
@@ -1925,6 +1953,7 @@ export function assignBossMove(state, tx, ty) {
   if (state.boss.task?.kind === "repair") releaseRepairLock(state, "boss");
   state.boss.task = null;
   state.boss.carryingRecipeId = null;
+  state.boss.carryingItem = null;
   if ((state.activeFloor || 1) !== 1) {
     const gx = Math.max(24, Math.min(WORLD_W - 24, tx));
     const gy = Math.max(64, Math.min(WORLD_H - 24, ty));
@@ -1976,6 +2005,7 @@ export function bossHoldsSeat(state, seatId) {
 export function assignBossTask(state, task) {
   const kind = task?.kind;
   const grid = getStateNavGrid(state);
+  if (state.boss) state.boss.carryingItem = null; // 들고 있던 예비 헤드셋은 다른 일을 맡으면 내려놓는다
 
   if (kind === "checkout") {
     if (!(state.counterQueue?.length > 0)) return { ok: false, reason: "empty" };
@@ -2010,7 +2040,8 @@ export function assignBossTask(state, task) {
   if (kind === "repair" && ss.need !== "repair") return { ok: false, reason: "state" };
   if (kind === "clean" && (!ss.dirty || ss.occupantId)) return { ok: false, reason: "state" };
   if ((kind === "cook_order" || kind === "deliver_order") && ss.need !== "order") return { ok: false, reason: "state" };
-  if (!["repair", "clean", "cook_order", "deliver_order"].includes(kind)) return { ok: false, reason: "kind" };
+  if (kind === "extend" && ss.need !== "extend") return { ok: false, reason: "state" };
+  if (!["repair", "clean", "cook_order", "deliver_order", "extend"].includes(kind)) return { ok: false, reason: "kind" };
   const staffBusy = kind !== "deliver_order" && staffHandlingSeat(state, seatId, kind);
   if (staffBusy) return { ok: false, reason: "staff", staff: staffBusy };
 
@@ -2023,6 +2054,19 @@ export function assignBossTask(state, task) {
       server.targetSeatId = null;
       server.path = [];
     }
+  }
+
+  // 카운터로 가는 일: 시간 충전, 원격으로 고치는 PC 문제, 예비 헤드셋 챙기기 (12-13)
+  const route = kind === "extend" ? "counter" : kind === "repair" ? issueDef(ss.repairKind).route : null;
+  if (route === "counter" || route === "fetch") {
+    state.boss.carryingRecipeId = null;
+    const path = findPath(grid, state.boss.x, state.boss.y, COUNTER_CHECKOUT_POINT.x, COUNTER_CHECKOUT_POINT.y);
+    const last = path[path.length - 1] || COUNTER_CHECKOUT_POINT;
+    state.boss.task = { kind, seatId, stage: route === "fetch" ? "fetch" : "counter" };
+    state.boss.path = path;
+    state.boss.targetX = last.x;
+    state.boss.targetY = last.y;
+    return { ok: true, kind, seatId, path, route };
   }
 
   if (kind === "cook_order") {
@@ -2122,6 +2166,7 @@ export function moveBossByVector(state, vx, vy, dtSec, speed = BOSS_KEY_SPEED) {
   if (state.boss.task?.kind === "repair") releaseRepairLock(state, "boss");
   state.boss.task = null;
   state.boss.carryingRecipeId = null;
+  state.boss.carryingItem = null;
   state.boss.path = [];
 
   const clampX = (x) => Math.max(20, Math.min(WORLD_W - 20, x));
@@ -2222,7 +2267,9 @@ export function findNearestInteractable(state, maxDist = 68) {
           ? ss.need === "repair"
           : wantKind === "order"
             ? ss.need === "order"
-            : (ss.dirty && !ss.occupantId);
+            : wantKind === "extend"
+              ? ss.need === "extend"
+              : (ss.dirty && !ss.occupantId);
         if (!ok) continue;
         const d = Math.hypot(s.x - bx, s.y - by);
         if (d <= maxDist && (!best || d < best.dist)) {
@@ -2239,6 +2286,8 @@ export function findNearestInteractable(state, maxDist = 68) {
 
   const bestOrder = findBestSeatTask("order");
   if (bestOrder) return bestOrder;
+  const bestExtend = findBestSeatTask("extend");
+  if (bestExtend) return bestExtend;
 
   // 매점 조리대 앞에 서 있을 때 대기 중인 주문이 있으면 [E]로 바로 조리 시작
   if (Math.hypot(KITCHEN_ANCHOR.x - bx, KITCHEN_ANCHOR.y - by) <= 46) {
@@ -2451,6 +2500,10 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
     L.repairRefundGold = (L.repairRefundGold || 0) + fullFee;
     if (peak) L.peakNeglect += 1;
     note = " 환불";
+  } else if (pendingNeed === "extend") {
+    // 충전을 못 해 줘서 그냥 나간 손님 (손해는 더 받을 수 있었던 요금뿐)
+    L.extendMissed = (L.extendMissed || 0) + 1;
+    addEvent(state, { kind: "heart", icon: "alarm", x: seat.x, y: seat.y - 30, text: "연장 놓침" });
   } else if (pendingNeed === "order") {
     if (!walkedOut) { L.lost += 1; recordQuestActivity(state, "lost", { customer: c }); }
     L.lostBy.order += 1;
@@ -2465,6 +2518,8 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
     ss.occupantId = null;
     ss.need = null;
     ss.repairLockedBy = null;
+    ss.repairKind = null;
+    ss.extendWait = 0;
     ss.recipeId = null;
     ss.vip = false;
     ss.progress = 0;
@@ -2725,6 +2780,45 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         state.boss.targetY = state.boss.y;
         if (act.ok) addEvent(state, { kind: "bossPose", pose: "serve_clean" });
       }
+    } else if (kind === "extend") {
+      const ss = state.seatStates[seatId];
+      if (!ss || ss.need !== "extend") {
+        state.boss.task = null;
+      } else if (bossReached || Math.hypot(COUNTER_CHECKOUT_POINT.x - state.boss.x, COUNTER_CHECKOUT_POINT.y - state.boss.y) <= 28) {
+        const act = resolveExtend(state, seatId);
+        state.boss.task = null;
+        state.boss.path = [];
+        state.boss.targetX = state.boss.x;
+        state.boss.targetY = state.boss.y;
+        if (act.ok) addEvent(state, { kind: "bossPose", pose: "serve_clean" });
+      }
+    } else if (kind === "repair" && (state.boss.task.stage === "counter" || state.boss.task.stage === "fetch")) {
+      // 카운터 PC에서 원격으로 고치거나(패치·로그인), 예비 헤드셋을 챙겨 자리로 간다
+      const seat = getSeatDef(seatId);
+      const ss = state.seatStates[seatId];
+      if (!seat || !ss || ss.need !== "repair") {
+        if (ss?.repairLockedBy === "boss") ss.repairLockedBy = null;
+        state.boss.task = null;
+      } else if (bossReached || Math.hypot(COUNTER_CHECKOUT_POINT.x - state.boss.x, COUNTER_CHECKOUT_POINT.y - state.boss.y) <= 28) {
+        if (state.boss.task.stage === "counter") {
+          const act = resolveSeatAction(state, seatId, { byStaff: false, now, skipMove: true });
+          state.boss.task = null;
+          state.boss.path = [];
+          state.boss.targetX = state.boss.x;
+          state.boss.targetY = state.boss.y;
+          if (act.ok) addEvent(state, { kind: "bossPose", pose: "serve_clean" });
+        } else {
+          const goalY = Math.min(WORLD_H - 24, seat.y + 12);
+          const path = findPath(navGrid, state.boss.x, state.boss.y, seat.x, goalY);
+          const last = path[path.length - 1] || { x: seat.x, y: goalY };
+          state.boss.task = { kind: "repair", seatId, stage: "carry" };
+          state.boss.carryingItem = "headset";
+          addEvent(state, { kind: "heart", icon: "hat_headset", x: COUNTER_CHECKOUT_POINT.x, y: COUNTER_CHECKOUT_POINT.y - 30, text: "예비 헤드셋 챙김" });
+          state.boss.path = path;
+          state.boss.targetX = last.x;
+          state.boss.targetY = last.y;
+        }
+      }
     } else if (kind === "repair") {
       // 청소(clean)는 위 stepBossClean 에서 처리
       const seat = getSeatDef(seatId);
@@ -2733,11 +2827,13 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       if (!valid) {
         if (ss?.repairLockedBy === "boss") ss.repairLockedBy = null;
         state.boss.task = null;
+        state.boss.carryingItem = null;
       } else {
         const nearSeat = Math.hypot(seat.x - state.boss.x, Math.min(WORLD_H - 24, seat.y + 12) - state.boss.y) <= 24;
         if (bossReached || nearSeat) {
           const act = resolveSeatAction(state, seatId, { byStaff: false, now, skipMove: true });
           state.boss.task = null;
+          state.boss.carryingItem = null;
           state.boss.path = [];
           state.boss.targetX = state.boss.x;
           state.boss.targetY = state.boss.y;
@@ -2856,7 +2952,9 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
       const task = state.boss?.task;
       const bossServingOrder = ss?.need === "order" && (state.boss?.cookingSeatId === c.seatId || (task?.seatId === c.seatId &&
         (task.kind === "cook_order" || task.kind === "deliver_order")));
-      if (!repairPaused && !bossServingOrder) {
+      // 사장님이 충전하러 카운터로 가는 중이면 손님이 기다려 준다 (12-13)
+      const bossExtending = ss?.need === "extend" && task?.kind === "extend" && task.seatId === c.seatId;
+      if (!repairPaused && !bossServingOrder && !bossExtending) {
         const elapsedScale = ss?.need === "repair" ? (BALANCE.stay.repairTimeScale ?? 0.38) : 1;
         c.elapsed += effDt * elapsedScale;
       }
@@ -2892,8 +2990,9 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
           const roll = Math.random();
           const pDef = CUSTOMER_PERSONAS[c.persona] || null;
           const cDef = CROWDS[c.crowd] || null;
-          const orderChance = Math.min(0.8, BALANCE.orderChance * (pDef?.orderMult || 1) * (cDef?.order || 1) * (gameDef(c.game)?.order || 1) * BALANCE.market.orderNorm);
-          const pRepair = bluescreenChance(state, seat.zoneId) * fx.bluescreenMult * calOf(fx).bluescreenMult * (c.bsMult || 1) * kdayBluescreenMult(state);
+          const again = c.extendRoll ? EXTEND.againMult : 1;
+          const orderChance = again * Math.min(0.8, BALANCE.orderChance * (pDef?.orderMult || 1) * (cDef?.order || 1) * (gameDef(c.game)?.order || 1) * BALANCE.market.orderNorm);
+          const pRepair = again * bluescreenChance(state, seat.zoneId) * fx.bluescreenMult * calOf(fx).bluescreenMult * (c.bsMult || 1) * kdayBluescreenMult(state);
           if (roll < orderChance) {
             // 단골의 "먹고 싶은 메뉴" 요청이 있으면 그 메뉴를 시킨다
             const wanted = c.regularRequest?.status === "pending" && c.regularRequest.id === "menu" ? c.regularRequest.recipeId : null;
@@ -2916,11 +3015,27 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             }
           } else if (roll < orderChance + pRepair) {
             ss.need = "repair";
+            ss.repairKind = pickIssue();
             state.ledger.breakdowns = (state.ledger.breakdowns || 0) + 1;
             ss.repairLockedBy = null;
             addEvent(state, { kind: "fx", fx: "alert", x: seat.x, y: seat.y - 44 });
           }
         }
+      }
+      // 시간 충전 (12-13): 남은 시간이 얼마 안 남으면 한 번 「연장?」. 키오스크가 있으면 손님이 스스로 충전한다
+      if (ss && !c.extendAsked && !ss.need && c.elapsed >= c.stayDuration * EXTEND.at && c.elapsed < c.stayDuration) {
+        c.extendAsked = true;
+        const curfewSoon = c.crowd === "student" && state.minutes >= CURFEW_MINUTES - EXTEND.curfewGapMin;
+        const p = curfewSoon || c.group ? 0 : extendChance({ crowdStay: CROWDS[c.crowd]?.stay || 1, gameStay: gameDef(c.game)?.stay || 1, regular: c.regular });
+        if (p > 0 && Math.random() < p) {
+          c.baseStay = c.baseStay || c.stayDuration;
+          ss.need = "extend";
+          ss.extendWait = 0;
+        }
+      }
+      if (ss?.need === "extend") {
+        ss.extendWait = (ss.extendWait || 0) + effDt;
+        if (hasAutoCheckout(state) && ss.extendWait >= EXTEND.kioskSec) resolveExtend(state, c.seatId, { auto: true });
       }
       // 밤 10시: 청소년 손님은 이용한 만큼만 계산하고 귀가
       if (c.crowd === "student" && state.minutes >= CURFEW_MINUTES && c.elapsed < c.stayDuration && !repairPaused && !bossServingOrder) {

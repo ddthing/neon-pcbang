@@ -60,6 +60,7 @@ import {
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import { MINIGAME_ART } from "./tycoon-minigame-art.mjs";
+import { issueDef } from "./tycoon-pcdesk.mjs";
 import {
   INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts, openingCostChange, OPENING_COST_KEYS, debtLimitFor,
   periodTrend,
@@ -2481,6 +2482,7 @@ function initTycoonV2() {
   const taskPills = {};
   function taskSnapshot() {
     let dirtyCount = 0, dirtyZoneId = null, repairSeat = null, repairCount = 0, orderSeat = null, orderCount = 0;
+    let extendSeat = null, extendCount = 0, extendWait = -1;
     let bestOrderWeight = -Infinity;
     // 매장 말풍선(bubbleList)과 같은 좌석만 센다 — 해금 구역의 실제 좌석 (뮤즈 QA5 하: 칩 2개 vs 말풍선 3개 불일치)
     const seatIds = [];
@@ -2492,6 +2494,10 @@ function initTycoonV2() {
         if (staffHandlingSeat(state, sid, "clean")) continue;
         dirtyCount += 1;
         if (!dirtyZoneId) dirtyZoneId = zid;
+      } else if (ss.need === "extend") {
+        // 시간 충전: 가장 오래 기다린 자리부터 (12-13)
+        extendCount += 1;
+        if (!bossHoldsSeat(state, sid) && (ss.extendWait || 0) > extendWait) { extendWait = ss.extendWait || 0; extendSeat = sid; }
       } else if (ss.need === "repair") {
         repairCount += 1;
         if (!repairSeat && !staffHandlingSeat(state, sid, "repair")) repairSeat = sid;
@@ -2504,13 +2510,15 @@ function initTycoonV2() {
       }
     }
     const checkoutCount = !hasAutoCheckout(state) ? (state.counterQueue?.length || 0) : 0;
-    return { blackout: Boolean(state.blackout), checkoutCount, repairCount, repairSeat, orderCount, orderSeat, dirtyCount, dirtyZoneId };
+    return { blackout: Boolean(state.blackout), checkoutCount, extendCount, extendSeat, repairCount, repairSeat, orderCount, orderSeat, dirtyCount, dirtyZoneId };
   }
   const TASK_KINDS = [
     { id: "blackout", cls: "is-warn", ico: "bolt", label: () => "정전 복구", count: (t) => (t.blackout ? 1 : 0),
       run: () => { if (assignBossTask(state, { kind: "fusebox" }).ok) { renderer.centerOn(600, 62); playChime("tap"); } } },
     { id: "checkout", cls: "is-lavender", ico: "gold", label: (t) => `계산 ${t.checkoutCount}`, count: (t) => t.checkoutCount,
       run: () => { if (assignBossTask(state, { kind: "checkout" }).ok) playChime("tap"); } },
+    { id: "extend", cls: "is-lavender", ico: "alarm", label: (t) => `충전 ${t.extendCount}`, count: (t) => (t.extendSeat ? t.extendCount : 0),
+      run: (t) => { if (bossTaskOrNotice({ kind: "extend", seatId: t.extendSeat }).ok) playChime("tap"); } },
     { id: "repair", cls: "is-warn", ico: "wrench", label: (t) => `수리 ${t.repairCount}`, count: (t) => (t.repairSeat ? t.repairCount : 0),
       run: (t) => {
         const s = getSeatDef(t.repairSeat);
@@ -10098,7 +10106,10 @@ function initTycoonV2() {
       if (target.taskKind === "order") {
         return triggerOrderFlow(target.seatId);
       }
-      if (target.dist <= 44) {
+      // 시간 충전·원격으로 고치는 PC 문제·헤드셋 교체는 카운터를 거쳐야 하니 그 자리에서 바로 처리하지 않는다 (12-13)
+      const ssT = state.seatStates[target.seatId];
+      const inPlace = target.taskKind === "clean" || (target.taskKind === "repair" && issueDef(ssT?.repairKind).route === "seat");
+      if (inPlace && target.dist <= 44) {
         const act = resolveSeatAction(state, target.seatId, { byStaff: false, skipMove: true });
         if (act.ok) {
           renderer.queueBossPose("serve_clean");
@@ -10517,7 +10528,7 @@ function initTycoonV2() {
         }
         return;
       }
-      const kind = ss?.need === "repair" ? "repair" : (ss?.dirty && !ss?.occupantId ? "clean" : null);
+      const kind = ss?.need === "repair" ? "repair" : ss?.need === "extend" ? "extend" : (ss?.dirty && !ss?.occupantId ? "clean" : null);
       if (kind) {
         const act = bossTaskOrNotice({ kind, seatId: hit.seatId });
         if (act.ok) playChime("tap");

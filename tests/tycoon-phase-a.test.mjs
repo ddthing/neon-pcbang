@@ -100,6 +100,7 @@ test("Phase A: dispatching boss to a bluescreen pauses customer timeout and repa
   c.stayDuration = 20;
   c.elapsed = 19.5; // 거의 퇴장 직전!
   c.needChecked = true;
+  c.extendAsked = true; // 이 테스트는 수리만 본다 (12-13 시간 충전 질문은 끔)
   c.sat = 35;
   state.seatStates[seat.id].need = "repair";
 
