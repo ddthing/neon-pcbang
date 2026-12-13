@@ -29,4 +29,7 @@ test("UI: 조각마다 익는 때가 다르고, 안 건지면 타서 저절로 �
   assert.match(ui, /p\.v >= 100\);\s*if \(burnt >= 0\) cookSession\.pickFry\(burnt, true\)/);
   assert.match(ui, /cookSession\.mode === "fry" && \(e\.key === "1"/);
   assert.match(ui, /evaluateCookingFry\(outs, spec\)/);
+  // 건진 결과는 아래 칸 없이 조각 자리에 바로 표시 (12-13 사용자)
+  assert.doesNotMatch(ui, /tv2-fry-tray/);
+  assert.match(ui, /mark\.className = "tv2-fry-mark";\s*mark\.append\(iconEl\(QUALITY_ICON\[q\], 1\)\);\s*p\.el\.append\(mark\);/);
 });

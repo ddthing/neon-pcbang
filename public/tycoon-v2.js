@@ -9724,8 +9724,6 @@ function initTycoonV2() {
         pan.append(b);
         return { el: b, v: start, out: null };
       });
-      const tray = document.createElement("div");
-      tray.className = "tv2-fry-tray";
       const pickFry = (i, burnt = false) => {
         const sess = cookSession;
         if (!sess || sess.id !== id || sess.done) return;
@@ -9735,11 +9733,13 @@ function initTycoonV2() {
         const q = evaluateCookingGauge(p.out, spec);
         p.el.disabled = true;
         p.el.classList.add("is-out", `is-${q}`);
-        const slot = document.createElement("span");
-        slot.className = `tv2-fry-slot is-${q}`;
-        slot.style.setProperty("--fry-c", fryColor(p.out));
-        slot.append(iconEl(QUALITY_ICON[q], 1));
-        tray.append(slot);
+        // 건진 조각은 그 자리에 남고 위에 결과 표시만 붙는다 (12-13 사용자: 아래 빈칸 없애기)
+        p.el.style.setProperty("--fry-c", fryColor(p.out));
+        p.el.classList.remove("is-gold");
+        const mark = document.createElement("span");
+        mark.className = "tv2-fry-mark";
+        mark.append(iconEl(QUALITY_ICON[q], 1));
+        p.el.append(mark);
         playChime(q === "miss" ? "miss" : "tap");
         if (sess.pieces.every((x) => x.out != null)) {
           const outs = sess.pieces.map((x) => x.out);
@@ -9748,7 +9748,7 @@ function initTycoonV2() {
           finishCookingMinigame(quality, quality === "miss" ? (burntN ? "너무 튀겼어요" : "덜 익었어요") : null, quality === "miss" ? "fire" : null);
         }
       };
-      stage.append(timerWrap, pan, tray);
+      stage.append(timerWrap, pan);
       cookSession = {
         id, seatId, spec, mode: "fry", done: false,
         pieces, pickFry, timerFill, timeLimit,

@@ -2421,20 +2421,18 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
 .tv2-fry-piece svg { height: 100%; width: auto; max-width: 100%; display: block; }
 .tv2-fry-piece.is-gold svg { filter: drop-shadow(0 0 2px #fffdf9) drop-shadow(0 0 2px #fffdf9); }
 .tv2-fry-piece:focus-visible { outline: 2px solid #23211f; }
-.tv2-fry-piece.is-out { visibility: hidden; }
-.tv2-fry-tray { display: flex; justify-content: center; gap: 8px; min-height: 34px; }
-.tv2-fry-slot {
-  --fry-c: rgb(214, 146, 62);
-  display: grid; place-items: center; width: 44px; height: 34px; border-radius: 10px;
-  background: var(--fry-c); border: 1px solid rgba(35, 33, 31, 0.15); animation: tv2FryOut 240ms ease-out backwards;
+.tv2-fry-piece.is-out { cursor: default; }
+.tv2-fry-mark {
+  position: absolute; left: 58%; top: 42%; transform: translate(-50%, -50%);
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: #fffdf9; box-shadow: 0 1px 4px rgba(35, 33, 31, 0.18); animation: tv2FryMark 220ms ease-out backwards;
 }
-.tv2-fry-slot.is-miss { opacity: 0.75; }
-@keyframes tv2FryOut { from { transform: translateY(-18px); opacity: 0; } }
+@keyframes tv2FryMark { from { transform: translate(-50%, -50%) scale(0.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .tv2-fuse-dark { transition: none; }
-  .tv2-fuse-switch.is-wrong, .tv2-fry-slot { animation: none; }
+  .tv2-fuse-switch.is-wrong, .tv2-fry-mark { animation: none; }
 }
-html.tv2-reduce-fx .tv2-fuse-switch.is-wrong, html.tv2-reduce-fx .tv2-fry-slot { animation: none; }
+html.tv2-reduce-fx .tv2-fuse-switch.is-wrong, html.tv2-reduce-fx .tv2-fry-mark { animation: none; }
 .tv2-cook-result {
   display: flex;
   align-items: center;
