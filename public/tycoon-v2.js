@@ -7098,6 +7098,16 @@ function initTycoonV2() {
     if (p) requestAnimationFrame(() => paintChibi(cvs, p.avatar, { role: "customer", look: lookForPlayer(p.avatar, e.color, teamPattern(e)), dir: "down", pose: "idle", framing: "bust" }, px, px));
     return face;
   }
+  /** 선수 전신 치비 (중계 화면) */
+  function espChibi(e, p, w, h) {
+    const box = mk("span", "tv2-cast-player");
+    box.dataset.pid = p.id;
+    const cvs = document.createElement("canvas");
+    cvs.setAttribute("aria-hidden", "true");
+    box.append(cvs);
+    requestAnimationFrame(() => paintChibi(cvs, p.avatar, { role: "customer", look: lookForPlayer(p.avatar, e.color, teamPattern(e)), dir: "down", pose: "idle", framing: "full" }, w, h));
+    return box;
+  }
   const deltaBadge = (d) => mk("span", `tv2-esp-delta${d > 0 ? " is-up" : d < 0 ? " is-down" : ""}`, d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0");
 
   /** 경기 전 작전: 우리 작전 아이콘 vs 상대 스타일 아이콘 → 유불리 배지. 글 대신 그림 (12-13 사용자 「더 시각화」) */
@@ -7161,9 +7171,7 @@ function initTycoonV2() {
     const us = mk("span", "tv2-esp-emblem", e.name.replace("길모퉁이 ", "").slice(0, 1));
     us.style.background = col.body;
     us.style.borderColor = col.sub;
-    const faces = mk("div", "tv2-cast-faces");
-    for (const p of e.players) faces.append(espFace(e, p, 34));
-    usSide.append(us, mk("b", null, e.name), faces);
+    usSide.append(us, mk("b", null, e.name));
     const themSide = mk("div", "tv2-cast-side is-opp");
     const them = mk("span", "tv2-esp-emblem is-opp", String(oppName).slice(0, 1));
     themSide.append(them, mk("b", null, oppName));
@@ -7171,6 +7179,9 @@ function initTycoonV2() {
     const sw = mk("b", null, "0"), sl = mk("b", null, "0");
     score.append(sw, mk("span", null, ":"), sl);
     field.append(usSide, score, themSide);
+    // 우리 선수 5명 전신: 세트마다 활약한 선수가 앞으로 나온다
+    const team = mk("div", "tv2-cast-team");
+    for (const p of e.players) team.append(espChibi(e, p, 100, 130));
     // 힘겨루기 막대
     const tug = mk("div", "tv2-cast-tug");
     const fill = mk("i", "tv2-cast-tug-fill");
@@ -7181,7 +7192,7 @@ function initTycoonV2() {
     line.setAttribute("aria-live", "polite");
     const marks = mk("div", "tv2-cast-marks");
     const end = mk("div", "tv2-cast-end");
-    panel.append(skip, field, setNo, tug, line, marks, end);
+    panel.append(skip, field, team, setNo, tug, line, marks, end);
     wrap.append(panel);
     layer.append(wrap);
     skip.focus({ preventScroll: true });
@@ -7199,6 +7210,7 @@ function initTycoonV2() {
       marks.append(mark);
       line.textContent = st.line;
       setTug(st.win ? 88 : 12);
+      for (const x of team.children) x.classList.toggle("is-hot", x.dataset.pid === st.pid);
       if (!instant) { const n = st.win ? sw : sl; n.classList.remove("is-bump"); void n.offsetWidth; n.classList.add("is-bump"); }
     };
     const finish = () => {
@@ -7212,10 +7224,13 @@ function initTycoonV2() {
       end.replaceChildren();
       const big = mk("b", `tv2-cast-result${rec.win ? " is-win" : ""}`, rec.win ? "승리!" : "패배");
       end.append(big);
+      // MVP: 선수 줄에서 그 선수만 크게 앞으로 (작은 얼굴 칩 대신)
+      for (const x of team.children) { x.classList.toggle("is-hot", false); x.classList.toggle("is-mvp", x.dataset.pid === rec.mvp?.id); }
+      team.classList.add("has-mvp");
       if (rec.mvp) {
         const p = e.players.find((x) => x.id === rec.mvp.id);
         const mvp = mk("span", "tv2-esp-mvp");
-        mvp.append(iconEl(rec.win ? "crown" : "heart", 0.85), p ? espFace(e, p, 30) : "", mk("b", null, p?.name || rec.mvp.name), mk("small", null, rec.win ? "MVP" : "분전"));
+        mvp.append(iconEl(rec.win ? "crown" : "heart", 0.85), mk("b", null, p?.name || rec.mvp.name), mk("small", null, rec.win ? "MVP" : "분전"));
         end.append(mvp);
       }
       if (rec.win && rec.prize) { const m = mk("span", "tv2-cast-prize"); m.append(iconEl("gold", 0.9), mk("b", null, `+${fmtG(rec.prize)}`)); end.append(m); }
@@ -7292,7 +7307,7 @@ function initTycoonV2() {
         const mark = mk("span", "tv2-esp-set-mark", st.win ? "승" : "패");
         const p = e.players.find((x) => x.id === st.pid);
         const ico = st.tag && (TRAIT_BY_ID[st.tag]?.icon || (st.tag === "tactic_hit" ? "check" : st.tag === "tactic_miss" ? "warn" : null));
-        li.append(mk("span", "tv2-esp-set-no", `${i + 1}`), mark, p ? espFace(e, p, 28) : mk("span", "tv2-esp-face"), mk("span", "tv2-esp-set-line", st.line));
+        li.append(mk("span", "tv2-esp-set-no", `${i + 1}`), mark, p ? espFace(e, p, 40) : mk("span", "tv2-esp-face"), mk("span", "tv2-esp-set-line", st.line));
         if (ico) li.append(iconEl(ico, 0.8));
         ol.append(li);
       });
@@ -7304,7 +7319,7 @@ function initTycoonV2() {
       const role = ROLE_BY_ID[rec.mvp.role];
       const mvp = mk("span", "tv2-esp-mvp");
       mvp.style.setProperty("--i", String(rec.sets?.length || 0));
-      mvp.append(iconEl(rec.win ? "crown" : "heart", 0.85), p ? espFace(e, p, 30) : "", mk("b", null, p?.name || rec.mvp.name), mk("small", null, `${rec.win ? "MVP" : "분전"}${role ? ` · ${role.name}` : ""}`));
+      mvp.append(iconEl(rec.win ? "crown" : "heart", 0.85), p ? espFace(e, p, 40) : "", mk("b", null, p?.name || rec.mvp.name), mk("small", null, `${rec.win ? "MVP" : "분전"}${role ? ` · ${role.name}` : ""}`));
       foot.append(mvp);
     }
     const money = mk("div", "tv2-esp-result-money");
