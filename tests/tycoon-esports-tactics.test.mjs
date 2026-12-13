@@ -81,4 +81,9 @@ test("작전: 결과 카드에 작전·상대 스타일, 화면에 작전 칩", 
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(src, /function tacticSection\(e, style\)/);
   assert.match(src, /setTactic\(state, t\.id\)/);
+  // 작전 타일 간격 (12-13 사용자 「버튼이 딱 붙어 있다」): 맞대결 그림과 타일 사이·타일끼리 띄움, 좁은 폰은 2칸×2줄
+  const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  assert.match(css, /\.tv2-esp-tactic \{[^}]*gap: 12px/);
+  assert.match(css, /\.tv2-esp-tactic-row \{[^}]*gap: 10px/);
+  assert.match(css, /max-width: 360px\) \{ \.tv2-esp-tactic-row \{ grid-template-columns: repeat\(2, 1fr\)/);
 });
