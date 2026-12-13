@@ -107,6 +107,8 @@ const mixHex = (a, b, t) => {
 export const GAME_BACK = Object.freeze(Object.fromEntries(Object.entries(GAME_SCREEN).map(([id, c]) => [id, mixHex(c.ui, "#8E7FA6", 0.45)])));
 /** 축 12: 손님이 앉을 때 모니터 모서리에 게임 아이콘을 잠깐만 (상시 표시 금지, 토글 없음) */
 export const SIT_ICON_MS = 2500;
+/** 손님은 앉았는데 게임 정보가 없는 자리의 모니터 색 (0.9초마다 돌아간다) */
+const SEAT_IDLE_SCREENS = Object.freeze(["#BFE6F5", "#CFF2E4", "#F9D9E6", "#FFF0C2"]);
 
 /** STYLE_GUIDE.md §2 공식 파스텔 봉제인형 컬러 프리셋 */
 export const NDS_PALETTE = {
@@ -1711,9 +1713,12 @@ const LOOK_CACHE = new Map();
 
 /** 아바타 코드 → 3D 치비 외형. role: "boss" | "customer" */
 export function lookForAvatar(code, role = "customer", catBoss = false) {
+  // 손님은 아바타 코드로 바로 찾는다 (매 프레임 손님 수만큼 불리는데 그때마다 열쇠 문자열을 만들었다, 12-11 성능 점검 4-6)
+  const customer = role === "customer" && !catBoss && typeof code === "string";
+  if (customer) { const hit = CUSTOMER_LOOKS.get(code); if (hit) return hit; }
   const key = `${code ?? ""}|${role}|${catBoss ? 1 : 0}`;
   const cached = LOOK_CACHE.get(key);
-  if (cached) return cached;
+  if (cached) { if (customer) rememberCustomerLook(code, cached); return cached; }
   let look;
   if (role === "boss" && catBoss) {
     look = Object.freeze({
@@ -1749,7 +1754,13 @@ export function lookForAvatar(code, role = "customer", catBoss = false) {
     if (oldest !== undefined) LOOK_CACHE.delete(oldest);
   }
   LOOK_CACHE.set(key, look);
+  if (customer) rememberCustomerLook(code, look);
   return look;
+}
+const CUSTOMER_LOOKS = new Map();
+function rememberCustomerLook(code, look) {
+  if (CUSTOMER_LOOKS.size >= 512) CUSTOMER_LOOKS.clear();
+  CUSTOMER_LOOKS.set(code, look);
 }
 
 /** e스포츠 선수 → 손님 외형 + 팀 유니폼(팀 색 후드 · 헤드셋 · 우승 무늬). 직원 탭 초상화와 3층 아레나 경기에 쓴다 */
@@ -2097,8 +2108,8 @@ function createPlushBushGeometry(seg = 10, rings = 8) {
 }
 
 /** 봉제인형 발: 바닥은 평평, 앞코는 둥글게 앞으로 (UV 가운데 = 앞코) */
-function createPlushFootGeometry(seg = 10) {
-  const geo = new THREE.SphereGeometry(0.5, seg, 8);
+function createPlushFootGeometry(seg = 10, rings = 8) {
+  const geo = new THREE.SphereGeometry(0.5, seg, rings);
   geo.rotateY(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -2110,8 +2121,8 @@ function createPlushFootGeometry(seg = 10) {
 }
 
 /** 봉제인형 손: 살짝 납작한 벙어리장갑 (UV 가운데 = 손등 앞) */
-function createPlushHandGeometry(seg = 8) {
-  const geo = new THREE.SphereGeometry(0.5, seg, 7);
+function createPlushHandGeometry(seg = 8, rings = 7) {
+  const geo = new THREE.SphereGeometry(0.5, seg, rings);
   geo.rotateY(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -2236,6 +2247,9 @@ function shared() {
     footLo: createPlushFootGeometry(10),
     hand: createPlushHandGeometry(12),
     handLo: createPlushHandGeometry(8),
+    // 멀리 보일 때(CHAR_FAR, 폰 기본 줌): 화면에서 3~4px 인 손발은 분할을 더 줄인다
+    footFar: createPlushFootGeometry(8, 5),
+    handFar: createPlushHandGeometry(6, 5),
     tailCurve: createPlushTailCurveGeometry(12),
     tailCurveLo: createPlushTailCurveGeometry(8),
     star: createPlushStarGeometry(20),
@@ -2280,32 +2294,36 @@ function shared() {
     wood: createWoodGrainTexture(),
     weave: createClothWeaveTexture(),
     pawPad: createPawPadTexture(),
-    body0: createBodyPatternTexture(0),
-    body1: createBodyPatternTexture(1),
-    body2: createBodyPatternTexture(2),
-    body3: createBodyPatternTexture(3),
-    body4: createBodyPatternTexture(4),
-    body5: createBodyPatternTexture(5),
-    // 옷 껍질용: 배털 밝은 타원 없이 무늬만 (옷 배에 흰 그라데이션이 번져 보였다 — 12-08 사용자)
-    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell${i}`, createBodyPatternTexture(i, { belly: false })])),
-    faceCute: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "cute" }),
-    faceBoss: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.58, style: "boss" }),
-    faceMuzzle: createCuteFaceTexture({ lineColor: "#46372c", noseColor: "#5c4335", blushRgba: "238, 152, 156", style: "muzzle" }),
-    facePenguin: createCuteFaceTexture({ lineColor: "#373a42", blushRgba: "242, 166, 179", style: "penguin" }),
-    faceGlasses: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "glasses" }),
-    faceShades: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "shades" }),
-    faceDark: createCuteFaceTexture({ lineColor: "#e6d8cc", noseColor: "#f2a6b3", blushRgba: "217, 120, 133", style: "cute" }),
-    faceBlink: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "blink" }),
-    faceHappy: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "happy" }),
-    faceCool: createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", expression: "cool" }),
-    faceSleepy: createCuteFaceTexture({ lineColor: "#4a4339", noseColor: "#e69da8", blushRgba: "242, 166, 179", expression: "sleepy" }),
-    faceWink: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "wink" }),
-    faceStarry: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64, style: "boss", expression: "starry" }),
-    faceOcto: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 140, 168", blushAlpha: 0.6, style: "octo", topTint: "236, 138, 164" }),
-    faceSurprised: createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "surprised" }),
     paverWalk: createGroundTileTexture(drawPaverTile, PAVER_LOOK.walk),
     paverAlley: createGroundTileTexture(drawPaverTile, PAVER_LOOK.alley),
     paverTactile: createGroundTileTexture(drawTactileTile, PAVER_LOOK.tactile),
+  };
+  // 얼굴·몸 무늬 텍스처는 처음 쓸 때 만든다 (12-11 성능 점검 4-7): 예전엔 부팅 때 얼굴 56장 + 몸 무늬 12장을 한 번에 그려
+  // CPU 4배 감속 기기에서 0.5초 넘게 멈췄다. 한 화면에 실제로 쓰는 건 16~20장. 256² 캔버스 한 장은 첫 사용 때 그려도 표가 안 난다.
+  const lazyTex = {
+    body0: () => createBodyPatternTexture(0),
+    body1: () => createBodyPatternTexture(1),
+    body2: () => createBodyPatternTexture(2),
+    body3: () => createBodyPatternTexture(3),
+    body4: () => createBodyPatternTexture(4),
+    body5: () => createBodyPatternTexture(5),
+    // 옷 껍질용: 배털 밝은 타원 없이 무늬만 (옷 배에 흰 그라데이션이 번져 보였다 — 12-08 사용자)
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell${i}`, () => createBodyPatternTexture(i, { belly: false })])),
+    faceCute: () => createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "cute" }),
+    faceBoss: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.58, style: "boss" }),
+    faceMuzzle: () => createCuteFaceTexture({ lineColor: "#46372c", noseColor: "#5c4335", blushRgba: "238, 152, 156", style: "muzzle" }),
+    facePenguin: () => createCuteFaceTexture({ lineColor: "#373a42", blushRgba: "242, 166, 179", style: "penguin" }),
+    faceGlasses: () => createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "glasses" }),
+    faceShades: () => createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", style: "shades" }),
+    faceDark: () => createCuteFaceTexture({ lineColor: "#e6d8cc", noseColor: "#f2a6b3", blushRgba: "217, 120, 133", style: "cute" }),
+    faceBlink: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "blink" }),
+    faceHappy: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "happy" }),
+    faceCool: () => createCuteFaceTexture({ lineColor: "#3e4452", noseColor: "#e68ea0", blushRgba: "242, 166, 179", expression: "cool" }),
+    faceSleepy: () => createCuteFaceTexture({ lineColor: "#4a4339", noseColor: "#e69da8", blushRgba: "242, 166, 179", expression: "sleepy" }),
+    faceWink: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.62, expression: "wink" }),
+    faceStarry: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 156, 180", blushAlpha: 0.64, style: "boss", expression: "starry" }),
+    faceOcto: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "244, 140, 168", blushAlpha: 0.6, style: "octo", topTint: "236, 138, 164" }),
+    faceSurprised: () => createCuteFaceTexture({ lineColor: "#4a3a48", noseColor: "#ee9bb5", blushRgba: "242, 166, 179", expression: "surprised" }),
   };
 
   const nds = (extra = {}) => createNdsMatteMaterial({ baseColor: "#FFFFFF", instanced: true, ...extra });
@@ -2319,32 +2337,9 @@ function shared() {
     // 가구 전용 (Batch.furn 일 때 std·plush 대신): 같은 명암에 인스턴스마다 결 종류(instDetail)만 더한다
     furn: nds({ shadowStrength: 0.62, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.045, detailMap: { wood: tex.wood, weave: tex.weave } }),
     furnPlush: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, detailMap: { wood: tex.wood, weave: tex.weave } }),
-    // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다) · 손발 박음선 · 발바닥 젤리 패드
-    body_p0: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body0 }),
-    body_p1: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body1 }),
-    body_p2: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body2 }),
-    body_p3: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body3 }),
-    body_p4: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body4 }),
-    body_p5: nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body5 }),
-    // 옷 껍질: 털 무늬(body_p*) 그대로 + 옷감 아틀라스를 곱한다 (인스턴스마다 instFabric)
-    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell_p${i}`, nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex[`shell${i}`], fabricMap: tex.fabric })])),
+    // 손발 박음선 · 발바닥 젤리 패드
     paw: nds({ shadowStrength: 0.44, aoMinY: -0.6, aoMaxY: 0.6, rimStrength: 0.08, faceMap: tex.paw }),
     paw_pad: nds({ shadowStrength: 0.36, aoMinY: -0.5, aoMaxY: 0.5, rimStrength: 0.06, faceMap: tex.pawPad }),
-    face_cute: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCute, rimStrength: 0.075 }),
-    face_boss: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBoss, rimStrength: 0.085 }),
-    face_muzzle: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceMuzzle, rimStrength: 0.075 }),
-    face_penguin: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.facePenguin, rimStrength: 0.075 }),
-    face_glasses: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceGlasses, rimStrength: 0.075 }),
-    face_shades: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceShades, rimStrength: 0.075 }),
-    face_dark: nds({ shadowStrength: 0.42, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceDark, rimStrength: 0.085 }),
-    face_blink: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBlink, rimStrength: 0.075 }),
-    face_happy: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceHappy, rimStrength: 0.08 }),
-    face_cool: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCool, rimStrength: 0.075 }),
-    face_sleepy: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSleepy, rimStrength: 0.075 }),
-    face_wink: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceWink, rimStrength: 0.085 }),
-    face_starry: nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceStarry, rimStrength: 0.085 }),
-    face_octo: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceOcto, rimStrength: 0.08 }),
-    face_surprised: nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSurprised, rimStrength: 0.075 }),
     glow: new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
     glass: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }),
     ghost: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }),
@@ -2356,6 +2351,34 @@ function shared() {
     flag: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.taegeuk, side: THREE.DoubleSide, toneMapped: false }),
     // 입구 게양대 태극기: 밤 거리(uNightExterior)엔 살짝 어둡게 (syncNdsLighting)
     flagStreet: new THREE.MeshBasicMaterial({ color: 0xffffff, map: tex.taegeuk, side: THREE.DoubleSide, toneMapped: false }),
+  };
+  // 무늬·표정 재질도 처음 쓸 때 만든다 (그 재질이 읽는 텍스처도 그때 함께). 만든 재질은 ndsMats 에 넣고 지금 조명 값을 맞춘다
+  const ndsMats = [];
+  const lazyMat = {
+    // 몸통 무늬별 재질 (무늬 텍스처가 몸 표면 UV 에 감긴다)
+    body_p0: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body0 }),
+    body_p1: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body1 }),
+    body_p2: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body2 }),
+    body_p3: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body3 }),
+    body_p4: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body4 }),
+    body_p5: () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex.body5 }),
+    // 옷 껍질: 털 무늬(body_p*) 그대로 + 옷감 아틀라스를 곱한다 (인스턴스마다 instFabric)
+    ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`shell_p${i}`, () => nds({ shadowStrength: 0.46, aoMinY: -0.62, aoMaxY: 0.58, rimStrength: 0.08, faceMap: tex[`shell${i}`], fabricMap: tex.fabric })])),
+    face_cute: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCute, rimStrength: 0.075 }),
+    face_boss: () => nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBoss, rimStrength: 0.085 }),
+    face_muzzle: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceMuzzle, rimStrength: 0.075 }),
+    face_penguin: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.facePenguin, rimStrength: 0.075 }),
+    face_glasses: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceGlasses, rimStrength: 0.075 }),
+    face_shades: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceShades, rimStrength: 0.075 }),
+    face_dark: () => nds({ shadowStrength: 0.42, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceDark, rimStrength: 0.085 }),
+    face_blink: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceBlink, rimStrength: 0.075 }),
+    face_happy: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceHappy, rimStrength: 0.08 }),
+    face_cool: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceCool, rimStrength: 0.075 }),
+    face_sleepy: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSleepy, rimStrength: 0.075 }),
+    face_wink: () => nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceWink, rimStrength: 0.085 }),
+    face_starry: () => nds({ shadowStrength: 0.38, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceStarry, rimStrength: 0.085 }),
+    face_octo: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceOcto, rimStrength: 0.08 }),
+    face_surprised: () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex.faceSurprised, rimStrength: 0.075 }),
   };
   // 표정 + 종족 얼굴 무늬(펭귄 흰 얼굴 · 곰·강아지 등 주둥이)를 함께 그린 표정 재질.
   // 예전엔 표정을 고르면 종족 무늬 없는 공용 표정 텍스처가 덮어 펭귄 흰 얼굴이 사라졌다 (사용자 피드백 2026-12-05)
@@ -2380,26 +2403,62 @@ function shared() {
   };
   // 추가 9종의 기본(무늬 없는 종) 얼굴 재질 — 예전 7종은 위에서 하나씩 만든다
   for (const expr of ["heart", "laugh", "tongue", "goofy", "pout", "teary", "sob", "snooze", "angry"]) {
-    tex[`face_${expr}`] = createCuteFaceTexture({ ...EXPR_FACE_OPTS[expr], expression: expr });
-    mat[`face_${expr}`] = nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[`face_${expr}`], rimStrength: 0.075 });
+    lazyTex[`face_${expr}`] = () => createCuteFaceTexture({ ...EXPR_FACE_OPTS[expr], expression: expr });
+    lazyMat[`face_${expr}`] = () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[`face_${expr}`], rimStrength: 0.075 });
   }
   for (const [expr, opts] of Object.entries(EXPR_FACE_OPTS)) {
     for (const variant of ["penguin", "muzzle"]) {
       const key = `face_${expr}_${variant}`;
-      tex[key] = createCuteFaceTexture({ ...opts, ...(variant === "muzzle" ? { lineColor: "#46372c", noseColor: "#5c4335" } : {}), style: variant, expression: expr });
-      mat[key] = nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[key], rimStrength: 0.075 });
+      lazyTex[key] = () => createCuteFaceTexture({ ...opts, ...(variant === "muzzle" ? { lineColor: "#46372c", noseColor: "#5c4335" } : {}), style: variant, expression: expr });
+      lazyMat[key] = () => nds({ shadowStrength: 0.4, aoMinY: -0.8, aoMaxY: 0.7, faceMap: tex[key], rimStrength: 0.075 });
     }
   }
-  const ndsMats = Object.values(mat).filter((m) => m.uniforms?.uSceneTint);
+  for (const key of Object.keys(lazyTex)) lazyShared(tex, key, lazyTex[key]);
+  for (const m of Object.values(mat)) if (m.uniforms?.uSceneTint) ndsMats.push(m);
+  for (const key of Object.keys(lazyMat)) {
+    lazyShared(mat, key, () => {
+      const m = lazyMat[key]();
+      // 지금 장면 조명(syncNdsLighting 이 재질마다 넣는 값)을 이미 있는 재질에서 그대로 옮긴다
+      const from = mat.plush.uniforms, to = m.uniforms;
+      to.uLightDir.value.copy(from.uLightDir.value);
+      to.uSceneTint.value.copy(from.uSceneTint.value);
+      to.uShadowTint.value.copy(from.uShadowTint.value);
+      to.uNightExterior.value = from.uNightExterior.value;
+      ndsMats.push(m);
+      return m;
+    });
+  }
   SHARED = { geo, mat, tex, ndsMats };
   return SHARED;
+}
+
+/**
+ * 처음 읽을 때 만들어 그 자리에 값으로 굳히는 속성. 아직 안 읽은 속성은 만들지 않는다 —
+ * 그래서 전부 훑을 때는 Object.values() 대신 madeValues() 를 쓴다 (Object.values 는 읽는 순간 전부 만들어 버린다)
+ */
+function lazyShared(obj, key, make) {
+  Object.defineProperty(obj, key, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const value = make();
+      Object.defineProperty(obj, key, { value, writable: true, configurable: true, enumerable: true });
+      return value;
+    },
+  });
+}
+/** 이미 만들어진 값만 (아직 안 만든 lazyShared 속성은 건너뛴다) */
+function madeValues(obj) {
+  const out = [];
+  for (const d of Object.values(Object.getOwnPropertyDescriptors(obj))) if ("value" in d && d.value) out.push(d.value);
+  return out;
 }
 
 function disposeShared() {
   if (!SHARED) return;
   for (const g of Object.values(SHARED.geo)) g.dispose();
-  for (const m of Object.values(SHARED.mat)) m.dispose();
-  for (const t of Object.values(SHARED.tex)) t?.dispose();
+  for (const m of madeValues(SHARED.mat)) m.dispose();
+  for (const t of madeValues(SHARED.tex)) t.dispose?.();
   SHARED = null;
 }
 
@@ -2599,7 +2658,6 @@ const _pos = new THREE.Vector3();
 const _scl = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
 const _euler = new THREE.Euler();
-const _local = new THREE.Matrix4();
 const _world = new THREE.Matrix4();
 const _root = new THREE.Matrix4();
 const _proj = new THREE.Vector3();
@@ -2634,13 +2692,25 @@ const CHAR_LO = { head: "headLo", foot: "footLo", hand: "handLo", tailCurve: "ta
 // 의상 후드처럼 머리를 감싸는 큰 반구(가장 긴 축 1 이상)는 10분할이면 뒷모습 외곽이 10각으로 각져 보인다 (12-10 사용자
 // 「후드 뒷모습 매끄럽게」). 큰 반구만 분할을 올린다 — 작은 반구(단추·모자 꼭지·소품)는 그대로라 그리기 호출은 최대 +1.
 export const CHAR_DOME_BIG = 1;
-export function charLodGeo(geoName, sx, sy, sz, hi = true) {
+// 멀리 보일 때(far): 게임 화면에서 1유닛이 이 픽셀 미만일 때 — 폰 세로 기본 줌(약 15px/유닛, 캐릭터 키 약 35px).
+// 이때는 공·캡슐·고리·별·하트·손발을 한 단계 더 가벼운 판으로 그린다 (12-11 성능 점검 4-2: 후반 영업 중 프레임당 삼각형
+// 73.8만 중 캐릭터가 29.6만, 그중 고리 192·공 140·캡슐 144 삼각형짜리가 20만). 지름 0.5유닛 공이 화면에서 8px 이라
+// 8각과 10각의 외곽 차이가 0.3px 아래다. 조금만 확대해도(20px/유닛 이상) 원래 판으로 돌아가고, PC 기본 줌(약 31)·미리보기는 해당 없음.
+export const CHAR_FAR_PX_PER_UNIT = 20;
+// far 에서도 큰 부품(가장 긴 축이 이 값 이상: 망토·양털 뭉치 같은 큰 공, 큰 별)은 원본 그대로.
+// 고리(옷깃·목도리·헤드셋 띠)만은 크기와 상관없이 가벼운 판: 관 굵기가 화면에서 1px 이라 16각 → 12각 차이가 0.15px
+export const CHAR_FAR_KEEP = 0.5;
+const CHAR_FAR = { ball: "ballLite", pill: "pillTiny", ring: "ringLite", star: "starLite", heart: "heartLite" };
+const CHAR_FAR_LO = { foot: "footFar", hand: "handFar" };
+export function charLodGeo(geoName, sx, sy, sz, hi = true, far = false) {
   if (geoName === "dome") return Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz)) >= CHAR_DOME_BIG ? (hi ? "domeHi" : "domeMid") : geoName;
-  if (!hi && CHAR_LO[geoName]) return CHAR_LO[geoName];
+  if (!hi && CHAR_LO[geoName]) return (far && CHAR_FAR_LO[geoName]) || CHAR_LO[geoName];
   const lod = CHAR_LOD[geoName];
-  if (!lod) return geoName;
+  if (!lod && !(far && CHAR_FAR[geoName])) return geoName;
   const m = Math.max(Math.abs(sx), Math.abs(sy), Math.abs(sz));
-  return m < CHAR_LOD_TINY ? lod : hi && m >= CHAR_HI_MIN && CHAR_HI[geoName] ? CHAR_HI[geoName] : geoName;
+  if (lod && m < CHAR_LOD_TINY) return lod;
+  if (far && !hi) return (m < CHAR_FAR_KEEP || geoName === "ring") && CHAR_FAR[geoName] ? CHAR_FAR[geoName] : geoName;
+  return hi && m >= CHAR_HI_MIN && CHAR_HI[geoName] ? CHAR_HI[geoName] : geoName;
 }
 
 // 매장 소품 경량판 (PROP_LOD): 정적 디오라마에서 화면에 몇 픽셀인 작은 부품은 면이 적은 도형으로 그린다.
@@ -2688,10 +2758,14 @@ class Batch {
     this.furnitureGhost = false;
     this.charLod = false; // addCharacter 가 그리는 동안만 true (CHAR_LOD)
     this.charHi = true; // 매끈판 사용 (미리보기는 늘 true, 게임 화면은 줌에 따라)
+    this.charFar = false; // 멀리 보일 때 경량판 (게임 화면의 폰 기본 줌에서만 true — CHAR_FAR_PX_PER_UNIT)
     this.fabric = -1; // 옷 껍질(shell_p*)에 넣을 옷감 칸 (addCharacter 가 정함)
     this.furn = false; // 가구를 그리는 동안 true: std·plush 조각을 결 있는 가구 재질(furn·furnPlush)로 보낸다
     this.mute = false; // true 면 add() 를 버린다 (드레스룸 「아이템만」 썸네일: 몸은 빼고 아이템만)
     this.bounds = null; // { minX, minY, minZ, maxX, maxY, maxZ } 를 주면 그린 조각들의 대략 경계를 넓힌다 (아이템 구도 맞추기)
+    this.rec = null; // 조각 기억(앉은 캐릭터): 값이 있으면 add() 가 넣은 조각을 여기에도 적는다 (addSeatedCharacter)
+    this.seatedEvery = 0; // 앉은 캐릭터 기억을 몇 초마다 새로 계산하나 (게임 화면이 줌에 따라 정한다, 0 = 매번)
+    this.gen = 0; // dispose() 마다 올린다 — 옛 묶음의 부품을 가리키는 기억을 버리게
   }
 
   part(geoName, matName) {
@@ -2767,7 +2841,7 @@ class Batch {
   /** 상자/원통 등 한 조각 추가. pick 이 있으면 Raycaster 피킹 대상 */
   add(geoName, matName, hex, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0, pick = null) {
     if (this.mute) return;
-    if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz, this.charHi);
+    if (this.charLod) geoName = charLodGeo(geoName, sx, sy, sz, this.charHi, this.charFar);
     else if (!this.dynamic) {
       geoName = propLodGeo(geoName, sx, sy, sz);
       if (geoName === "rod") { geoName = "cyl"; sx *= PILL_TO_CYL_R; sy *= PILL_TO_CYL_H; sz *= PILL_TO_CYL_R; }
@@ -2779,18 +2853,75 @@ class Batch {
     }
     const p = this.part(geoName, this.furnitureGhost ? "ghost" : matName);
     this.ensure(p, p.count + 1);
-    compose(_local, x, y, z, sx, sy, sz, ry, rx, rz);
-    if (this.parent) _world.multiplyMatrices(this.parent, _local);
-    else _world.copy(_local);
-    p.mesh.setMatrixAt(p.count, _world);
-    if (this.bounds) growBounds(this.bounds, _world.elements);
-    p.mesh.setColorAt(p.count, col(hex));
+    // 조각 변환(Euler YXZ · 크기 · 위치)을 쿼터니언을 거치지 않고 바로 행렬로 쓴다 — compose() 와 같은 값.
+    // 프레임당 수천 번 불리는 곳이라 Vector3·Euler·Quaternion 을 거치는 값만으로 렌더 JS 의 1/3 이었다 (12-11 성능 점검 4-1)
+    const we = _world.elements;
+    const cy = ry ? Math.cos(ry) : 1, sny = ry ? Math.sin(ry) : 0;
+    let m0, m1, m2, m4, m5, m6, m8, m9, m10;
+    if (rx || rz) {
+      const cx = Math.cos(rx), snx = Math.sin(rx), cz = Math.cos(rz), snz = Math.sin(rz);
+      m0 = (cy * cz + sny * snz * snx) * sx; m1 = cx * snz * sx; m2 = (cy * snz * snx - sny * cz) * sx;
+      m4 = (sny * cz * snx - cy * snz) * sy; m5 = cx * cz * sy; m6 = (sny * snz + cy * cz * snx) * sy;
+      m8 = cx * sny * sz; m9 = -snx * sz; m10 = cx * cy * sz;
+    } else {
+      m0 = cy * sx; m1 = 0; m2 = -sny * sx;
+      m4 = 0; m5 = sy; m6 = 0;
+      m8 = sny * sz; m9 = 0; m10 = cy * sz;
+    }
+    if (this.parent) {
+      const pe = this.parent.elements;
+      const a0 = pe[0], a1 = pe[1], a2 = pe[2], a4 = pe[4], a5 = pe[5], a6 = pe[6], a8 = pe[8], a9 = pe[9], a10 = pe[10];
+      we[0] = a0 * m0 + a4 * m1 + a8 * m2; we[1] = a1 * m0 + a5 * m1 + a9 * m2; we[2] = a2 * m0 + a6 * m1 + a10 * m2;
+      we[4] = a0 * m4 + a4 * m5 + a8 * m6; we[5] = a1 * m4 + a5 * m5 + a9 * m6; we[6] = a2 * m4 + a6 * m5 + a10 * m6;
+      we[8] = a0 * m8 + a4 * m9 + a8 * m10; we[9] = a1 * m8 + a5 * m9 + a9 * m10; we[10] = a2 * m8 + a6 * m9 + a10 * m10;
+      we[12] = a0 * x + a4 * y + a8 * z + pe[12]; we[13] = a1 * x + a5 * y + a9 * z + pe[13]; we[14] = a2 * x + a6 * y + a10 * z + pe[14];
+    } else {
+      we[0] = m0; we[1] = m1; we[2] = m2; we[4] = m4; we[5] = m5; we[6] = m6; we[8] = m8; we[9] = m9; we[10] = m10;
+      we[12] = x; we[13] = y; we[14] = z;
+    }
+    we[3] = 0; we[7] = 0; we[11] = 0; we[15] = 1;
+    const at = p.count, im = p.mesh.instanceMatrix.array, io = at * 16;
+    for (let k = 0; k < 16; k++) im[io + k] = we[k];
+    if (this.bounds) growBounds(this.bounds, we);
+    const hc = col(hex), ic = p.mesh.instanceColor.array;
+    ic[at * 3] = hc.r; ic[at * 3 + 1] = hc.g; ic[at * 3 + 2] = hc.b;
     if (p.fab) p.fab.array[p.count] = this.fabric;
     if (p.det) p.det.array[p.count] = detail;
     const pk = this.furniturePick || pick;
     p.picks[p.count] = pk;
     if (pk) p.hasPick = true;
     p.count += 1;
+    const rec = this.rec;
+    if (rec) {
+      const i = rec.n;
+      if (i >= rec.cap) growCharRecord(rec);
+      rec.parts[i] = p;
+      rec.picks[i] = pk;
+      rec.f[i] = this.fabric;
+      const m = rec.m, o = i * 16;
+      rec.c[i * 3] = hc.r; rec.c[i * 3 + 1] = hc.g; rec.c[i * 3 + 2] = hc.b;
+      for (let k = 0; k < 16; k++) m[o + k] = we[k];
+      rec.n = i + 1;
+    }
+  }
+
+  /** 기억해 둔 조각들을 변환 계산 없이 그대로 다시 넣는다 (같은 순서 · 같은 부품) */
+  replay(rec) {
+    const parts = rec.parts, picks = rec.picks, m = rec.m, c = rec.c, f = rec.f;
+    for (let i = 0, n = rec.n; i < n; i++) {
+      const p = parts[i];
+      if (p.count >= p.cap) this.ensure(p, p.count + 1);
+      const at = p.count, dst = p.mesh.instanceMatrix.array, o = at * 16, s = i * 16;
+      for (let k = 0; k < 16; k++) dst[o + k] = m[s + k];
+      const dc = p.mesh.instanceColor.array;
+      dc[at * 3] = c[i * 3]; dc[at * 3 + 1] = c[i * 3 + 1]; dc[at * 3 + 2] = c[i * 3 + 2];
+      if (p.fab) p.fab.array[at] = f[i];
+      if (p.det) p.det.array[at] = 0;
+      const pk = picks[i];
+      p.picks[at] = pk;
+      if (pk) p.hasPick = true;
+      p.count = at + 1;
+    }
   }
 
   end() {
@@ -2830,6 +2961,7 @@ class Batch {
     }
     this.parts.clear();
     this.partIndex.clear();
+    this.gen += 1;
   }
 }
 
@@ -4756,7 +4888,11 @@ function hairAndHatParts(b, look, t = 0, dy = 0, cover = null) {
   }
   const hat = look.hat;
   const hatFn = hat && charModel(`hat_${hat.kind}`);
-  if (hatFn) hatFn(b, { look, col: hat.color || PALETTE.lavender, band: hat.band || PALETTE.cream, y, species: look.species, t }, CHAR_KIT);
+  if (hatFn) {
+    const cHat = _cHat;
+    cHat.look = look; cHat.col = hat.color || PALETTE.lavender; cHat.band = hat.band || PALETTE.cream; cHat.y = y; cHat.species = look.species; cHat.t = t;
+    hatFn(b, cHat, CHAR_KIT);
+  }
   else if (hat) {
     const c = hat.color || PALETTE.lavender;
     const band = hat.band || PALETTE.cream;
@@ -4813,7 +4949,9 @@ function hairAndHatParts(b, look, t = 0, dy = 0, cover = null) {
   const faceZ = look.species === "penguin" ? 0.54 : 0.505;
   const accN = look.accessory | 0;
   if (accHasModel(accN)) {
-    charModel(`acc${accN}_face`)?.(b, { look, y, faceZ, species: look.species, t }, CHAR_KIT);
+    const cFace = _cAccFace;
+    cFace.look = look; cFace.y = y; cFace.faceZ = faceZ; cFace.species = look.species; cFace.t = t;
+    charModel(`acc${accN}_face`)?.(b, cFace, CHAR_KIT);
   } else if (look.accessory === 1) {
     for (const s of SIDE_PAIR) {
       b.add("ring", "plush", "#5B4F61", s * 0.19, y(1.07), faceZ, 0.25, 0.25, 0.28);
@@ -5078,14 +5216,23 @@ function tailParts(b, look, bodyY, sb, tailWag) {
 const CHARACTER_MODEL_OVERRIDES = new Map();
 export function setCharacterModelOverrides(models) {
   CHARACTER_MODEL_OVERRIDES.clear();
+  ACC_HAS_MODEL.clear();
   for (const [id, fn] of Object.entries(models || {})) if (typeof fn === "function") CHARACTER_MODEL_OVERRIDES.set(id, fn);
 }
 const charModel = (id) => (CHARACTER_MODEL_OVERRIDES.size && CHARACTER_MODEL_OVERRIDES.get(id)) || CHARACTER_MODELS[id];
 // 소품(21차): acc<n>_face(머리 기준) · acc<n>_body(몸 기준) · acc<n>_hand(손 기준) 중 하나라도 있으면 그 소품은 옛 코드 전체를 건너뛴다
 const ACC_PHASES = ["face", "body", "hand"];
-const accHasModel = (n) => n > 0 && ACC_PHASES.some((ph) => charModel(`acc${n}_${ph}`));
+// 소품 번호마다 한 번만 찾는다 (캐릭터마다 세 번씩 문자열 3개를 만들어 찾던 것). 모델을 바꿔 끼우면(setCharacterModelOverrides) 비운다
+const ACC_HAS_MODEL = new Map();
+const accHasModel = (n) => {
+  if (!(n > 0)) return false;
+  let has = ACC_HAS_MODEL.get(n);
+  if (has === undefined) { has = ACC_PHASES.some((ph) => charModel(`acc${n}_${ph}`)); ACC_HAS_MODEL.set(n, Boolean(has)); }
+  return Boolean(has);
+};
 /** 캐릭터 부위 기본 모델 (CHARACTER_MODELS 에 같은 id 가 없을 때). 제미나이 의뢰서의 「지금 코드」 */
 const CHAR_KIT = Object.freeze({ PALETTE });
+const BODY_MATS = Object.freeze(Array.from({ length: BODY_PATTERN_COUNT }, (_, i) => `body_p${i}`));
 function defaultTorso(b, c) {
   const { sb } = c;
   b.add("body", c.bodyMat, c.look.fur, 0, c.bodyY, 0, 0.56 * sb.sx, 0.62 * sb.sy, 0.56 * sb.sz, 0, 0, 0, c.pick);
@@ -5112,7 +5259,79 @@ function defaultArm(b, c) {
   const ex = sx + Math.sin(tilt) * half, ey = sy - Math.cos(tilt) * half * Math.cos(sw), ez = az + Math.sin(sw) * half;
   const sitLift = sitting ? 0.06 : 0;
   b.add("hand", "paw", c.look.fur, ex, ey - 0.04 + sitLift, ez + 0.02 + (sitting ? 0.1 : 0), 0.19, 0.19, 0.19, 0, sw * 0.6, tilt * 0.5);
-  return { hx: ex + side * 0.03, hy: ey - 0.04 + sitLift, hz: ez + 0.1 + (sitting ? 0.1 : 0) };
+  const out = c.out || {};
+  out.hx = ex + side * 0.03; out.hy = ey - 0.04 + sitLift; out.hz = ez + 0.1 + (sitting ? 0.1 : 0);
+  return out;
+}
+
+/** 눈 깜빡임(2.6~4.7초 간격, 0.14초 동안). 감은 눈 표정은 깜빡이지 않는다 */
+function charBlinking(t, lookSeed, look) {
+  const blinkPeriod = 2.6 + (lookSeed % 2.1);
+  const blinkPhase = ((t + lookSeed) % blinkPeriod + blinkPeriod) % blinkPeriod;
+  return blinkPhase < 0.14 && !CLOSED_EYE_EXPRESSIONS.has(look.expression);
+}
+
+/**
+ * 앉은 캐릭터 조각 기억 (2026-12-11 성능 점검 4-1). 앉은 손님은 자리·방향·옷이 그대로인데도 매 프레임 조각 60여 개의
+ * 변환 행렬을 다시 계산했다(후반 매장에서 렌더 JS 의 대부분). 한 번 그린 조각(행렬·색·옷감 칸·클릭 대상)을 적어 두고
+ * 같은 조건이면 그대로 다시 넣는다. 앉은 자세에서 시간에 따라 움직이는 것은 꼬리 살랑(±0.06rad)·귀 흔들림(±0.008)·
+ * 헤드셋 불빛 색뿐이라 seatedRefreshSec 초에 한 번(캐릭터마다 엇갈리게)만 새로 계산한다. 화면에서 작게 보일수록 드물게:
+ * 꼬리 끝이 한 번에 옮겨 가는 거리가 어느 줌에서도 0.2px 아래다 (기본 폰 줌 15px/유닛에서 0.2초 = 0.15px).
+ * 눈 깜빡임·자리·방향·크기·줌 단계(LOD)가 바뀌면 그 프레임에 바로 다시 계산한다. 걷는 캐릭터는 늘 매 프레임.
+ * 기억은 렌더러가 가진 WeakMap(손님 객체 → 기억)에만 둔다 — state 에는 쓰지 않는다.
+ */
+export const SEATED_REFRESH = Object.freeze({ far: 0.2, mid: 0.1, near: 0.05, midPx: 24 });
+/** 화면에서 1유닛이 pxPerUnit 픽셀일 때 앉은 캐릭터를 몇 초마다 새로 계산하나 */
+export function seatedRefreshSec(pxPerUnit) {
+  return pxPerUnit >= CHAR_HI_PX_PER_UNIT ? SEATED_REFRESH.near : pxPerUnit >= SEATED_REFRESH.midPx ? SEATED_REFRESH.mid : SEATED_REFRESH.far;
+}
+const CHAR_REC_START = 96;
+let charRecSeq = 0;
+function newCharRecord() {
+  return {
+    b: null, gen: -1, n: 0, cap: CHAR_REC_START, phase: (charRecSeq++ % 8) / 8, at: 0, parts: [], picks: [],
+    m: new Float32Array(CHAR_REC_START * 16), c: new Float32Array(CHAR_REC_START * 3), f: new Float32Array(CHAR_REC_START),
+    look: null, x: 0, z: 0, yaw: 0, scale: 0, y: 0, hi: false, far: false, blink: false, pick: null,
+  };
+}
+function growCharRecord(rec) {
+  const cap = rec.cap * 2;
+  const m = new Float32Array(cap * 16), c = new Float32Array(cap * 3), f = new Float32Array(cap);
+  m.set(rec.m); c.set(rec.c); f.set(rec.f);
+  rec.m = m; rec.c = c; rec.f = f; rec.cap = cap;
+}
+const _seatOpts = { pick: null, scale: 1, blinkSeed: 0, y: 0 };
+// 부위 모델에 넘기는 정보 묶음: 캐릭터·부위마다 새 객체를 만들지 않고 이 칸들을 돌려쓴다 (12-11 성능 점검 4-6).
+// 모델 함수는 받은 묶음을 그 자리에서 읽기만 한다 (붙잡아 두지 않는다)
+const _cTorso = { look: null, sb: null, bodyY: 0, bodyMat: "", pick: null, sitting: false, walking: false, t: 0 };
+const _cOutfit = { look: null, sb: null, bodyY: 0, shape: null, shell: null, fz: 0, sub: "", acc: "", tie: "", hasNeckAcc: false, hasCenterPat: false, t: 0 };
+const _cAccBody = { look: null, sb: null, bodyY: 0, fz: 0, sitting: false, walking: false, t: 0 };
+const _cFeet = { look: null, sb: null, pawCol: "", sitting: false, walking: false, stepZ: 0, stepYL: 0, stepYR: 0, toeTilt: 0, hasPawPad: false };
+const _cArm = { look: null, sb: null, side: 0, sw: 0, az: 0, tilt: 0, sx: 0, sy: 0, sitting: false, walking: false, out: { hx: 0, hy: 0, hz: 0 } };
+const _cAccHand = { look: null, side: 0, hx: 0, hy: 0, hz: 0, sitting: false, walking: false, t: 0 };
+const _cTail = { look: null, sb: null, bodyY: 0, f: "", tz: 0, tailWag: 0 };
+const _cEar = { look: null, f: "", inner: "", hood: false };
+const _cHat = { look: null, col: "", band: "", y: 0, species: "", t: 0 };
+const _cAccFace = { look: null, y: 0, faceZ: 0, species: "", t: 0 };
+function addSeatedCharacter(b, cache, owner, look, x, z, yaw, pose, t, scale, blinkSeed, y = 0, pick = null) {
+  let rec = cache.get(owner);
+  if (!rec) { rec = newCharRecord(); cache.set(owner, rec); }
+  const blink = charBlinking(t, blinkSeed, look);
+  const age = t - rec.at; // 시계가 거꾸로 가도(음수) 새로 계산한다
+  if (rec.b === b && rec.gen === b.gen && age >= 0 && age < b.seatedEvery && rec.look === look && rec.x === x && rec.z === z && rec.yaw === yaw
+    && rec.scale === scale && rec.y === y && rec.hi === b.charHi && rec.far === b.charFar && rec.blink === blink && rec.pick === pick) {
+    b.replay(rec);
+    return;
+  }
+  // 처음 기억할 때만 시각을 캐릭터마다 엇갈리게 당겨 둔다 — 같은 프레임에 한꺼번에 새로 계산하지 않게
+  rec.at = rec.b === null ? t - rec.phase * b.seatedEvery : t;
+  rec.b = b; rec.gen = b.gen; rec.look = look; rec.x = x; rec.z = z; rec.yaw = yaw; rec.scale = scale; rec.y = y; rec.hi = b.charHi; rec.far = b.charFar; rec.blink = blink; rec.pick = pick;
+  rec.n = 0;
+  _seatOpts.pick = pick; _seatOpts.scale = scale; _seatOpts.blinkSeed = blinkSeed; _seatOpts.y = y;
+  b.rec = rec;
+  addCharacter(b, look, x, z, yaw, pose, t, _seatOpts);
+  b.rec = null;
+  if (rec.parts.length > rec.n) { rec.parts.length = rec.n; rec.picks.length = rec.n; } // 조각이 줄었으면 꼬리를 자른다 (사라진 대상을 붙잡지 않게)
 }
 
 /**
@@ -5149,7 +5368,9 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   // 1) 종별 체형 실루엣 + 속몸통(동물 털) + 별도 3D 의상 껍질(무늬 UV) + 의상별 3D 디테일 + 목 소품
   const bodyY = sitting ? 0.44 : 0.42;
   const pat = Math.max(0, Math.min(BODY_PATTERN_COUNT - 1, look.pattern || 0));
-  (charModel("char_torso") || defaultTorso)(b, { look, sb, bodyY, bodyMat: `body_p${pat}`, pick, sitting, walking, t }, CHAR_KIT);
+  const cTorso = _cTorso;
+  cTorso.look = look; cTorso.sb = sb; cTorso.bodyY = bodyY; cTorso.bodyMat = BODY_MATS[pat]; cTorso.pick = pick; cTorso.sitting = sitting; cTorso.walking = walking; cTorso.t = t;
+  (charModel("char_torso") || defaultTorso)(b, cTorso, CHAR_KIT);
   // 의상마다 껍질 실루엣을 다르게 — 멜빵은 짧고 몸에 붙게, 후드·방한복은 넉넉하게, 잠옷·우비는 길게, 치마형은 아래로 퍼지게
   // (뮤즈 재검수 12-06: 옷 4종의 몸통 실루엣이 같고 색·무늬만 바뀜)
   const shape = OUTFIT_SHAPE[look.outfitStyle] || OUTFIT_SHAPE.default;
@@ -5170,7 +5391,11 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   } else if (outfitFn) {
     const hasNeckAcc = look.accessory === 3 || look.accessory === 4 || look.isBoss;
     const hasCenterPat = pat === 1 || pat === 4 || pat === 5;
-    outfitFn(b, { look, sb, bodyY, shape, shell, fz: 0.33 * sb.sz, sub: look.outfitSub || PALETTE.plum, acc: look.accent || PALETTE.cream, tie: look.tie || PALETTE.butter, hasNeckAcc, hasCenterPat, t }, CHAR_KIT);
+    const cOutfit = _cOutfit;
+    cOutfit.look = look; cOutfit.sb = sb; cOutfit.bodyY = bodyY; cOutfit.shape = shape; cOutfit.shell = shell; cOutfit.fz = 0.33 * sb.sz;
+    cOutfit.sub = look.outfitSub || PALETTE.plum; cOutfit.acc = look.accent || PALETTE.cream; cOutfit.tie = look.tie || PALETTE.butter;
+    cOutfit.hasNeckAcc = hasNeckAcc; cOutfit.hasCenterPat = hasCenterPat; cOutfit.t = t;
+    outfitFn(b, cOutfit, CHAR_KIT);
   } else {
     shell(shape);
     if (!look.apron) b.add("ring", "plush", look.accent || PALETTE.cream, 0, bodyY + 0.175 * sb.sy, 0, 0.52 * sb.sx, 0.52 * sb.sz, 0.36, 0, Math.PI / 2);
@@ -5186,7 +5411,11 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   itemZone(b, opts, "acc");
   const accN = look.accessory | 0;
   const accNew = accHasModel(accN);
-  if (accNew) charModel(`acc${accN}_body`)?.(b, { look, sb, bodyY, fz: 0.33 * sb.sz, sitting, walking, t }, CHAR_KIT);
+  if (accNew) {
+    const cAcc = _cAccBody;
+    cAcc.look = look; cAcc.sb = sb; cAcc.bodyY = bodyY; cAcc.fz = 0.33 * sb.sz; cAcc.sitting = sitting; cAcc.walking = walking; cAcc.t = t;
+    charModel(`acc${accN}_body`)?.(b, cAcc, CHAR_KIT);
+  }
   if (look.accessory === 3 && !accNew) {
     // 포근 겨울 목도리: 분홍 옷·토끼 위에서도 보이게 벽돌빛 니트 + 크림 줄무늬 (12-07)
     b.add("ring", "plush", "#C9705F", 0, bodyY + 0.23 * sb.sy, 0, 0.62 * sb.sx, 0.62 * sb.sz, 0.66, 0, Math.PI / 2);
@@ -5250,7 +5479,10 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const toeTilt = walking ? Math.sin(walkPhase) * 0.22 : 0;
   const pawCol = look.species === "human" ? shoe : look.species === "penguin" ? "#F0B26A" : f;
   const hasPawPad = look.species !== "human" && look.species !== "penguin" && look.species !== "dolphin";
-  (charModel("char_feet") || defaultFeet)(b, { look, sb, pawCol, sitting, walking, stepZ, stepYL, stepYR, toeTilt, hasPawPad }, CHAR_KIT);
+  const cFeet = _cFeet;
+  cFeet.look = look; cFeet.sb = sb; cFeet.pawCol = pawCol; cFeet.sitting = sitting; cFeet.walking = walking;
+  cFeet.stepZ = stepZ; cFeet.stepYL = stepYL; cFeet.stepYR = stepYR; cFeet.toeTilt = toeTilt; cFeet.hasPawPad = hasPawPad;
+  (charModel("char_feet") || defaultFeet)(b, cFeet, CHAR_KIT);
   const armLookVip = vipCoat ? { ...look, outfit: (look.accessory | 0) === 15 && accHasModel(15) ? "#4A3E59" : HANBOK_SLEEVE } : suitSleeve ? { ...look, outfit: suitSleeve } : null; // VIP 제복·설빔 저고리·크리스마스 옷 소매도 겉옷 색 (드문 경우만 새 객체)
   const armSwing = walking ? Math.sin(walkPhase) * 0.54 : sitting ? -0.75 : Math.sin(t * 2.6) * 0.05;
   for (const side of SIDE_PAIR) {
@@ -5259,12 +5491,17 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     // 소매 (옷 색, 어깨에서 비스듬히 내려옴) — 손은 소매 끝에 정확히 겹쳐 붙인다
     const tilt = side * 0.42;
     const sx = side * sb.armX, sy = bodyY + 0.08 * sb.sy;
-    const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, { look: armLookVip || look, sb, side, sw, az, tilt, sx, sy, sitting, walking }, CHAR_KIT);
+    const cArm = _cArm;
+    cArm.look = armLookVip || look; cArm.sb = sb; cArm.side = side; cArm.sw = sw; cArm.az = az; cArm.tilt = tilt; cArm.sx = sx; cArm.sy = sy; cArm.sitting = sitting; cArm.walking = walking;
+    // 손 위치는 cArm.out 칸에 적어 돌려준다 (팔마다 새 객체를 만들지 않는다). out 을 안 쓰는 옛 모델이 새 객체를 돌려줘도 된다
+    const { hx, hy, hz } = (charModel("char_arm") || defaultArm)(b, cArm, CHAR_KIT);
     // 손에 드는 악세사리 (업무 도구를 들고 있으면 생략): 오른손 마이크, 왼손 텀블러·호박 바구니 (12-07, 그리는 코드가 없어 안 보이던 것)
     itemZone(b, opts, "acc");
     if (!opts.tool) {
       if (accNew) {
-        charModel(`acc${accN}_hand`)?.(b, { look, side, hx, hy, hz, sitting, walking, t }, CHAR_KIT);
+        const cHand = _cAccHand;
+        cHand.look = look; cHand.side = side; cHand.hx = hx; cHand.hy = hy; cHand.hz = hz; cHand.sitting = sitting; cHand.walking = walking; cHand.t = t;
+        charModel(`acc${accN}_hand`)?.(b, cHand, CHAR_KIT);
       } else if (side > 0 && look.accessory === 7) {
         b.add("pill", "plush", "#4A3E59", hx, hy + 0.08, hz, 0.09, 0.34, 0.09, 0.25);
         b.add("ring", "plush", "#F29BB5", hx, hy + 0.24, hz + 0.05, 0.17, 0.17, 0.4, Math.PI / 2 + 0.25);
@@ -5291,7 +5528,11 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const tailFn = charModel(`tail_${look.species}`);
   if (partsHideTail(cosmeticParts)) {
     // 의상이 자기 꼬리를 그리면 종족 꼬리는 숨긴다 (의상 미리보기 파츠)
-  } else if (tailFn) tailFn(b, { look, sb, bodyY, f: look.fur, tz: sb.tailZ, tailWag }, CHAR_KIT);
+  } else if (tailFn) {
+    const cTail = _cTail;
+    cTail.look = look; cTail.sb = sb; cTail.bodyY = bodyY; cTail.f = look.fur; cTail.tz = sb.tailZ; cTail.tailWag = tailWag;
+    tailFn(b, cTail, CHAR_KIT);
+  }
   else tailParts(b, look, bodyY, sb, tailWag);
   itemZone(b, opts, "parts");
   if (cosmeticParts?.length) drawCosmeticPartsTail(b, cosmeticParts, look, bodyY, sb, tailWag, t);
@@ -5303,9 +5544,7 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
   const headRoll = walking ? Math.sin(lagT * 11.0) * 0.055 : 0;
   const lookSeed = opts.blinkSeed ?? (hashStr(`${look.species}:${look.fur}`) % 97) * 0.13;
   const lookAround = (!walking && !sitting && Math.sin(t * 0.72 + lookSeed) > 0.76) ? Math.sin((t + lookSeed) * 3.1) * 0.2 : 0;
-  const blinkPeriod = 2.6 + (lookSeed % 2.1); // 2.6~4.7초 간격 자연스러운 깜빡임
-  const blinkPhase = ((t + lookSeed) % blinkPeriod + blinkPeriod) % blinkPeriod;
-  const blinking = blinkPhase < 0.14 && !CLOSED_EYE_EXPRESSIONS.has(look.expression); // 감은 눈 표정은 깜빡이지 않는다
+  const blinking = charBlinking(t, lookSeed, look); // 2.6~4.7초 간격 자연스러운 깜빡임 (감은 눈 표정은 깜빡이지 않는다)
   const headY = (sitting ? 1.04 : 1.06) + (sb.sy - 1) * 0.22;
 
   compose(_root, x, bounce + headLagY * scale, z, scale * bodySx, scale * bodySy, scale * bodySx, yaw + lookAround, 0, headRoll);
@@ -5330,13 +5569,13 @@ function addCharacter(b, look, x, z, yaw, pose, t, opts = {}) {
     const k = HOOD_EAR_SCALE;
     compose(_root, x, bounce + (headY - 1.06 + headLagY + earLagY) * scale + 1.06 * scale * (1 - k) + HOOD_EAR_LIFT * scale, z, scale * k, scale * k, scale * k, yaw + lookAround, 0, headRoll * 1.35);
     const hoodLook = hoodEarLook(look);
-    if (earFn) earFn(b, { look: hoodLook, f: hoodLook.fur, inner: hoodLook.earInnerOverride, hood: true }, CHAR_KIT);
+    if (earFn) { const cEar = _cEar; cEar.look = hoodLook; cEar.f = hoodLook.fur; cEar.inner = hoodLook.earInnerOverride; cEar.hood = true; earFn(b, cEar, CHAR_KIT); }
     else earParts(b, hoodLook);
   } else if (look.hat?.kind === "chefhat" && CHEF_HAT_HIDES_EARS.has(look.species)) {
     // 셰프 모자는 원통이라 고양이·여우 귀가 모자 옆을 반쯤 뚫고 나왔다 (12-09 요리사옷 점검) → 모자 속에 넣는다. 곰·쥐·강아지 귀는 모자 밖이라 그대로
   } else if (partsHideEars(cosmeticParts, look.species)) {
     // 눈사람 실크햇: 토끼·고양이·여우 귀가 옆에서 모자를 뚫어서 모자 속에 넣는다 (12-09 사용자)
-  } else if (earFn) earFn(b, { look, f: look.fur, inner: EAR_INNER[look.species] || "#F5C6D4" }, CHAR_KIT);
+  } else if (earFn) { const cEar = _cEar; cEar.look = look; cEar.f = look.fur; cEar.inner = EAR_INNER[look.species] || "#F5C6D4"; cEar.hood = false; earFn(b, cEar, CHAR_KIT); }
   else earParts(b, look);
   itemZone(b, opts, "parts");
   if (cosmeticParts?.length) drawCosmeticPartsEar(b, cosmeticParts, look, t);
@@ -5981,6 +6220,7 @@ const STAFF_BUSY = {
 };
 const BUBBLE_PRIORITY = { fusebox: -2, checkout: -1, repair: 0, vip: 1, order: 2, clean: 3 };
 const CLOSING_BADGE_LIMIT = 12;
+const BADGE_BOSS_NAME = Object.freeze({ dy: 22, optional: true });
 
 export function bubbleList(state, unlockedSet) {
   const list = [];
@@ -6129,6 +6369,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
   const layerStats = { staticBuilds: 0, lastBuildMs: 0, frames: 0, lastFrameMs: 0, avgFrameMs: 0, drawCalls: 0, triangles: 0 };
   let staticKey = "";
   const staffLooks = {};
+  // 앉은 캐릭터 조각 기억: 손님 객체(1층) · 좌석 정의(3층) · 회식 방석 자리 → 기억 (state 에 쓰지 않는다)
+  const seatedRecs = new WeakMap();
+  // 정적 장면 키 조각: 가구 배치(가구마다 uid·종류·칸·방향 5칸)와 바닥재·조명을 지난 프레임 값으로 기억해 두고, 달라졌을 때만 번호를 올린다
+  const charOpts = { pick: null, tool: null, swing: false, trayHex: undefined, scale: 1, blinkSeed: 0, cosmeticParts: null };
+  const roleSeen = {};
+  const staffTags = new WeakMap();
+  const bossTag = { name: undefined, title: undefined, carrying: undefined, html: "" };
+  const furnSeen = [];
+  let furnVersion = 0;
+  const floorSeen = [];
+  let floorVersion = 0;
   let bossPose = null;
   let disposed = false;
   let lastNow = null;
@@ -7866,13 +8117,17 @@ export function createTycoonRenderer(canvas, opts = {}) {
     //    (넣으면 골드가 구역 가격을 넘나들 때마다 정적 장면 전체를 다시 지었다, 12-09 성능 점검)
     //    무인 키오스크(upgrades.autoKiosk)는 로비 키오스크 모델을 켜므로 키에 넣는다
     //    (자동 정산 여부만 넣으면 매니저가 이미 있을 때 키오스크를 사도 모델이 바로 안 나타났다)
+    //    키 조각은 문자열을 매 프레임 다시 잇지 않는다 (12-11 성능 점검 4-6): 구역 사양·자리 확장은 숫자 하나로,
+    //    가구 배치·바닥재는 지난 프레임 값과 하나씩 견줘 달라졌을 때만 올리는 번호(furnKey·floorKey)로 넣는다
     let unlockedMask = 0;
-    let tierKey = "";
+    //    (구역마다 6비트씩: 사양 단계·확장 단계 모두 64 미만, 구역 8개까지 겹치지 않는다)
+    let tierKey = 0, expandKey = 0;
     const zTiers = state.zonePcTier;
     for (let i = 0; i < ZONES.length; i++) {
       const z = ZONES[i];
       if (unlockedSet.has(z.id)) unlockedMask |= 1 << i;
-      tierKey += `${zTiers?.[z.id] || 1}${seatExpansionLevel(state, z)}`;
+      tierKey = tierKey * 64 + (Number(zTiers?.[z.id]) || 1);
+      expandKey = expandKey * 64 + seatExpansionLevel(state, z);
     }
     const f2 = state.floors?.[2];
     let f2Key = "";
@@ -7893,17 +8148,28 @@ export function createTycoonRenderer(canvas, opts = {}) {
       for (let i = 0; i < ARENA_STALLS.length; i++) f3Key += isStallOn(state, ARENA_STALLS[i].id) ? "S" : "s";
       f3Key += `${isMatchLive(state) ? "L" : ""}${feastOn(state) ? "F" : ""}`;
     }
-    let furnKey = "";
     const pf = state.placedFurniture;
-    if (pf) {
-      for (let i = 0; i < pf.length; i++) {
-        const f = pf[i];
-        furnKey += `${i ? ";" : ""}${f.uid}:${f.itemId}@${f.tx},${f.ty},${furnitureRotation(f.rot)}`;
+    const pfLen = pf ? pf.length : 0;
+    let furnChanged = furnSeen.length !== pfLen * 5;
+    if (furnChanged) furnSeen.length = pfLen * 5;
+    for (let i = 0, o = 0; i < pfLen; i++, o += 5) {
+      const f = pf[i], rot = furnitureRotation(f.rot);
+      if (furnSeen[o] !== f.uid || furnSeen[o + 1] !== f.itemId || furnSeen[o + 2] !== f.tx || furnSeen[o + 3] !== f.ty || furnSeen[o + 4] !== rot) {
+        furnSeen[o] = f.uid; furnSeen[o + 1] = f.itemId; furnSeen[o + 2] = f.tx; furnSeen[o + 3] = f.ty; furnSeen[o + 4] = rot;
+        furnChanged = true;
       }
     }
+    if (furnChanged) furnVersion += 1;
+    const furnKey = furnVersion;
     const fl = state.interior?.floors;
-    let floorKey = fl?.lobby || "";
-    for (let i = 0; i < ZONES.length; i++) floorKey += `,${fl?.[ZONES[i].id] || ""}${state.interior?.lights?.[ZONES[i].id] || ""}`;
+    let floorKey = floorVersion; // 바닥재·조명이 달라졌으면 아래에서 번호를 올린다
+    let floorChanged = floorSeen[0] !== fl?.lobby;
+    floorSeen[0] = fl?.lobby;
+    for (let i = 0, o = 1; i < ZONES.length; i++, o += 2) {
+      const a = fl?.[ZONES[i].id], l = state.interior?.lights?.[ZONES[i].id];
+      if (floorSeen[o] !== a || floorSeen[o + 1] !== l) { floorSeen[o] = a; floorSeen[o + 1] = l; floorChanged = true; }
+    }
+    if (floorChanged) floorKey = floorVersion += 1;
     const rv = state.rival;
     const rivalPromo = rv?.promo && rv.promo.until >= (state.day || 1) ? rv.promo.kind : "";
     const rivalKey = rv && !rv.disabled ? `${rv.status}|${rv.level}|${rv.tier}|${rv.style || ""}|${rivalPromo}` : "";
@@ -7921,7 +8187,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
     const weather = weatherOf(state);
-    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${state.upgrades?.autoKiosk ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}.${expandKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${state.upgrades?.autoKiosk ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)
@@ -7957,6 +8223,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     // 4) 동적 배치 (캐릭터 · 모니터 화면 · LED · 파티클 · 고스트 표시)
     const b = dynBatch;
     b.charHi = 1 / worldPerPixel() >= CHAR_HI_PX_PER_UNIT;
+    const pxPerUnit = 1 / worldPerPixel();
+    b.charFar = pxPerUnit < CHAR_FAR_PX_PER_UNIT;
+    b.seatedEvery = seatedRefreshSec(pxPerUnit);
     b.begin();
     if (floor === 1) {
       // 손님이 하는 게임을 모니터 색으로 (대화창을 안 열어도 매장 구성이 읽힌다). 사양 미달이면 화면이 끊긴다
@@ -7973,7 +8242,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
           if (blackout) screen = "#5E5370";
           else if (ss?.need === "repair") screen = Math.floor(now / 300) % 2 ? "#8FB4F2" : "#B8D0FA";
           else if (gameCol) screen = guest.specGap > 0 && Math.floor(now / 170 + s.id.charCodeAt(3)) % 5 === 0 ? "#8C8698" : gameCol.screen;
-          else if (ss?.occupantId) screen = ["#BFE6F5", "#CFF2E4", "#F9D9E6", "#FFF0C2"][(s.id.charCodeAt(3) + Math.floor(now / 900)) % 4];
+          else if (ss?.occupantId) screen = SEAT_IDLE_SCREENS[(s.id.charCodeAt(3) + Math.floor(now / 900)) % 4];
           else if (phase === "night") screen = "#8C86B8";
           b.add("box", "glow", screen, L.screen.x, 1.16, L.screen.z, 0.86, 0.5, 0.02, L.faceSeat, 0, 0, L.pick);
           if (gameCol) {
@@ -8033,22 +8302,28 @@ export function createTycoonRenderer(canvas, opts = {}) {
       b.add("ring", "ghost", "#9ED4B1", SX(boss.targetX), 0.04, SZ(boss.targetY), 0.8, 0.8, 0.8, 0, Math.PI / 2);
     }
     b.add("ring", "ghost", "#9ED4B1", SX(boss.x), 0.04, SZ(boss.y), 1.2, 1.2, 1.2, 0, Math.PI / 2);
-    addCharacter(b, bossLook, SX(boss.x), SZ(boss.y), bossYaw, bossMoving ? "walk" : "idle", t, {
-      tool: carrying ? "tray" : bossTool, swing: Boolean(bossTool), trayHex: "#F6C9A8", scale: 1.15, blinkSeed: 0.7,
-      cosmeticParts: state.boss?.cosmeticParts || state.meta?.cosmeticParts || state.cosmeticParts || null,
-    });
+    // 캐릭터 옵션은 칸 하나(charOpts)를 돌려쓴다 — 캐릭터마다 새 객체를 만들지 않는다 (addCharacter 는 그 자리에서 읽기만 한다)
+    charOpts.pick = null; charOpts.tool = carrying ? "tray" : bossTool; charOpts.swing = Boolean(bossTool); charOpts.trayHex = "#F6C9A8"; charOpts.scale = 1.15; charOpts.blinkSeed = 0.7;
+    charOpts.cosmeticParts = state.boss?.cosmeticParts || state.meta?.cosmeticParts || state.cosmeticParts || null;
+    addCharacter(b, bossLook, SX(boss.x), SZ(boss.y), bossYaw, bossMoving ? "walk" : "idle", t, charOpts);
+    charOpts.cosmeticParts = null; charOpts.trayHex = undefined;
     if (bossMoving && now - lastBossDust > 220) {
       lastBossDust = now;
       spawnFx("dust", boss.x, boss.y);
     }
-    const ownerLabel = ownerNameBesideTitle(state.ownerName, state.equippedTitle);
-    const tDef = state.equippedTitle ? titleDef(state.equippedTitle) : null;
-    const titleHtml = tDef ? `<em class="tv3-title-tag is-${tDef.tier}">${esc(tDef.name)}</em>` : "";
-    badge("name:boss", "tv3-name is-boss", `${carrying ? ico(carrying.cookIcon || "bowl") : ""}${titleHtml}${ownerLabel ? `<span>${esc(ownerLabel)}</span>` : ""}`, SX(boss.x), 0, SZ(boss.y), { dy: 22, optional: true });
+    // 사장님 이름표 글자는 이름·칭호·들고 있는 음식이 바뀔 때만 다시 만든다
+    if (bossTag.name !== state.ownerName || bossTag.title !== state.equippedTitle || bossTag.carrying !== carrying) {
+      bossTag.name = state.ownerName; bossTag.title = state.equippedTitle; bossTag.carrying = carrying;
+      const ownerLabel = ownerNameBesideTitle(state.ownerName, state.equippedTitle);
+      const tDef = state.equippedTitle ? titleDef(state.equippedTitle) : null;
+      const titleHtml = tDef ? `<em class="tv3-title-tag is-${tDef.tier}">${esc(tDef.name)}</em>` : "";
+      bossTag.html = `${carrying ? ico(carrying.cookIcon || "bowl") : ""}${titleHtml}${ownerLabel ? `<span>${esc(ownerLabel)}</span>` : ""}`;
+    }
+    badge("name:boss", "tv3-name is-boss", bossTag.html, SX(boss.x), 0, SZ(boss.y), BADGE_BOSS_NAME);
     if (blackout) b.add("disc", "ghost", "#FFEAB0", SX(boss.x), 0.03, SZ(boss.y), 3.4, 0.01, 3.4);
 
     if (floor === 1) {
-      const roleSeen = {};
+      for (const k in roleSeen) roleSeen[k] = 0;
       for (const stf of state.staffEntities || []) {
         roleSeen[stf.type] = (roleSeen[stf.type] || 0) + 1;
         const idxInRole = roleSeen[stf.type];
@@ -8058,21 +8333,32 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const moving = Boolean(stf.targetSeatId || stf.patrolTarget);
         const look = staffLooks[stf.type] || (staffLooks[stf.type] = lookForStaff(stf.type));
         const tool = stf.type === "bear_cleaner" ? "broom" : stf.type === "cat_server" && moving ? "tray" : null;
-        addCharacter(b, look, SX(stf.x), SZ(stf.y), DIR_YAW[stf.dir] ?? 0, moving ? "walk" : "idle", t + stf.x * 0.01 + idxInRole * 0.7, {
-          tool, swing: stf.type === "bear_cleaner" && !moving, scale: 0.92, blinkSeed: 1.3 + stf.type.length * 0.4 + idxInRole,
-        });
+        charOpts.pick = null; charOpts.tool = tool; charOpts.swing = stf.type === "bear_cleaner" && !moving; charOpts.scale = 0.92; charOpts.blinkSeed = 1.3 + stf.type.length * 0.4 + idxInRole;
+        addCharacter(b, look, SX(stf.x), SZ(stf.y), DIR_YAW[stf.dir] ?? 0, moving ? "walk" : "idle", t + stf.x * 0.01 + idxInRole * 0.7, charOpts);
         if (moving && now - lastNpcDust > 260) {
           lastNpcDust = now;
           spawnFx("dust", stf.x, stf.y);
         }
         const fatigue = mgmt?.fatigue || 0;
-        const bar = fatigue >= 40 ? `<i class="tv3-fatigue"></i>` : "";
-        const barVal = fatigue >= 40 ? { pct: Math.round(fatigue), low: fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0 } : null;
-        const statusTag = stf.targetSeatId ? `<em class="tv3-staff-act">이동 중</em>` : "";
-        const numSuffix = idxInRole > 1 ? ` #${idxInRole}` : "";
-        // 일하러 가는 알바의 이름표를 누르면 무엇을 하는 중인지 안내한다 (뮤즈 재검수 12-07: 알바 본인 말풍선 클릭 무반응)
-        const busyClick = stf.targetSeatId && STAFF_BUSY[stf.type] ? { kind: "staff-busy", staff: stf.type } : null;
-        badge(`name:${stf.id || stf.type}`, `tv3-name is-staff is-role-${stf.type}`, `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`, SX(stf.x), 0, SZ(stf.y), { dy: 20, optional: true, bar: barVal, click: busyClick });
+        // 이름표 글자·옵션은 알바마다 기억해 두고(렌더러 안 WeakMap) 순번·이동 여부·피로 막대가 바뀔 때만 다시 만든다
+        let tag = staffTags.get(stf);
+        if (!tag) { tag = { idx: -1, going: null, tired: null, key: "", cls: "", html: "", bar: { pct: 0, low: 0 }, click: null, opt: { dy: 20, optional: true, bar: null, click: null } }; staffTags.set(stf, tag); }
+        const going = Boolean(stf.targetSeatId), tired = fatigue >= 40;
+        if (tag.idx !== idxInRole || tag.going !== going || tag.tired !== tired || tag.type !== stf.type || tag.id !== stf.id) {
+          tag.idx = idxInRole; tag.going = going; tag.tired = tired; tag.type = stf.type; tag.id = stf.id;
+          const bar = tired ? `<i class="tv3-fatigue"></i>` : "";
+          const statusTag = going ? `<em class="tv3-staff-act">이동 중</em>` : "";
+          const numSuffix = idxInRole > 1 ? ` #${idxInRole}` : "";
+          tag.key = `name:${stf.id || stf.type}`;
+          tag.cls = `tv3-name is-staff is-role-${stf.type}`;
+          tag.html = `<span>${meta.tag}${numSuffix}</span>${statusTag}${bar}`;
+          // 일하러 가는 알바의 이름표를 누르면 무엇을 하는 중인지 안내한다 (뮤즈 재검수 12-07: 알바 본인 말풍선 클릭 무반응)
+          tag.click = going && STAFF_BUSY[stf.type] ? { kind: "staff-busy", staff: stf.type } : null;
+        }
+        if (tired) { tag.bar.pct = Math.round(fatigue); tag.bar.low = fatigue >= 90 ? 2 : fatigue >= 70 ? 1 : 0; }
+        tag.opt.bar = tired ? tag.bar : null;
+        tag.opt.click = tag.click;
+        badge(tag.key, tag.cls, tag.html, SX(stf.x), 0, SZ(stf.y), tag.opt);
       }
 
       streetLife(b, t, phase === "night" || blackout);
@@ -8094,8 +8380,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
           const L = SEAT_LAYOUT.get(c.seatId);
           // 제야의 종: 타종 순간 손님들이 자리에서 들썩이며 함께 새해를 맞는다
           // (모니터를 본 채 앉은 자세 그대로 자리에서 들썩인다 — 돌아서거나 의자 위에 서면 의자를 뚫는다)
-          if (cheering) addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71, y: Math.abs(Math.sin(t * 5.5 + idx * 1.3)) * 0.3 });
-          else addCharacter(b, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, { pick, scale: 0.9, blinkSeed: idx * 0.71 });
+          // 앉은 손님은 조각 기억을 다시 넣는다 (들썩일 때는 높이가 매 프레임 달라 기억이 안 맞으니 늘 새로 계산)
+          addSeatedCharacter(b, seatedRecs, c, look, L.chair.x, L.chair.z, L.faceDesk, "sit", t + idx, 0.9, idx * 0.71, cheering ? Math.abs(Math.sin(t * 5.5 + idx * 1.3)) * 0.3 : 0, pick);
           if (c.sheep) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           else if (c.firstGuest) badge(`name:${c.id}`, "tv3-name is-newyear", `${ico("star")}<span>${c.firstGuest}년 첫 손님 ${esc(c.name)}</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           const storyNow = storyPending(state) && storyDef(state.stories.active.id).townId === c.townId;
@@ -8120,7 +8406,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
           }
         } else {
           const moving = c.state !== "checkout_wait";
-          addCharacter(b, look, SX(c.x), SZ(c.y), DIR_YAW[c.dir] ?? 0, moving ? "walk" : "idle", t + idx * 0.37, { pick, scale: 0.9, blinkSeed: idx * 0.89 });
+          charOpts.pick = pick; charOpts.tool = null; charOpts.swing = false; charOpts.scale = 0.9; charOpts.blinkSeed = idx * 0.89;
+          addCharacter(b, look, SX(c.x), SZ(c.y), DIR_YAW[c.dir] ?? 0, moving ? "walk" : "idle", t + idx * 0.37, charOpts);
           if (c.visitor) badge(`name:${c.id}`, "tv3-name is-visitor", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)}</span>`, SX(c.x), 0, SZ(c.y), { dy: 20 });
           if (moving && now - lastNpcDust > 260) {
             lastNpcDust = now;
@@ -8143,7 +8430,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
           const sp = z.seats[i];
           const player = team && z.id === "esports_arena" && i < 5 ? team.players[i] : null;
           const look = player ? lookForPlayer(player.avatar, team.color, teamPattern(team)) : lookForAvatar(occ.avatar || "300545", "customer");
-          addCharacter(b, look, SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, { scale: 0.9, blinkSeed: (i + 1) * 0.37 + zi, y: sp.seatY });
+          addSeatedCharacter(b, seatedRecs, sp, look, SX(sp.x), SZ(sp.y), DIR_YAW[sp.dir] ?? 0, "sit", t + i * 0.6 + zi, 0.9, (i + 1) * 0.37 + zi, sp.seatY || 0);
         }
       }
       // 선수단 회식: 우리 팀 선수 5명이 상 둘레 방석에 앉는다
@@ -8151,7 +8438,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const e = state.esports, fx = SX(F3_FEAST[0]), fz = SZ(F3_FEAST[1]);
         for (let i = 0; i < FEAST_SEAT_OFFSETS.length; i++) {
           const off = FEAST_SEAT_OFFSETS[i], p = e.players[i];
-          addCharacter(b, lookForPlayer(p.avatar, e.color, teamPattern(e)), fx + off.x, fz + off.z, off.ry, "sit", t + i * 0.7, { scale: 0.9, blinkSeed: (i + 1) * 0.53, y: 0.06 });
+          addSeatedCharacter(b, seatedRecs, off, lookForPlayer(p.avatar, e.color, teamPattern(e)), fx + off.x, fz + off.z, off.ry, "sit", t + i * 0.7, 0.9, (i + 1) * 0.53, 0.06);
         }
       }
       f3Motion(b, state, now, t);

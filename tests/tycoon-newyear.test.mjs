@@ -10,7 +10,8 @@ import { limitedActive, limitedLabel } from "../public/tycoon-menu.mjs";
 import { normalizeV3 } from "../public/tycoon-save.mjs";
 import { partsForSpecies, ownsPart, buyCosmeticPart } from "../public/tycoon-cosmetic-shop.mjs";
 
-const at = (y, mo, d, h = 12, mi = 0, s = 0) => new Date(y, mo - 1, d, h, mi, s).getTime();
+// 날짜 이벤트는 한국 시각 기준이다 (기기 시간대와 무관하게 같은 결과)
+const at = (y, mo, d, h = 12, mi = 0, s = 0) => Date.UTC(y, mo - 1, d, h - 9, mi, s);
 const EVE = at(2026, 12, 31, 22);
 const JAN1 = at(2027, 1, 1, 10);
 const seat = () => ZONES[0].seats[0];

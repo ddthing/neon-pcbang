@@ -22,12 +22,9 @@ const requestedGames = new Set();
 const ARCADE_STYLESHEETS = [
   "./style.css",
   "./lucian-motion.css",
-  "./motion.css",
   "./pc.css",
   "./merge.css",
   "./game-shell.css",
-  "./lucian-corner.css",
-  "./corner-shop.css",
   "./cafe-interface.css",
   "./cafe-lucian.css",
 ];

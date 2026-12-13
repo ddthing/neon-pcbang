@@ -137,17 +137,15 @@ test("칭호 사다리: 시즌 입상자는 상위 10%, 챔피언은 1위", () =
   assert.ok(s.meta.unlocks.titles.includes("시즌 챔피언"));
 });
 
-test("칭호 사다리: 개업 공신은 정식 전환 때 얼리 테스터에게만 (조건형 아님)", () => {
+test("칭호 사다리: 개업 공신은 서버가 베타 참여를 확인해 줄 때만 (조건형 아님)", () => {
   const s = createCleanState();
   ensureMeta(s);
   s.meta.stats.days = 400;
   evaluateTitleLadder(s, { quiet: true });
-  assert.ok(!s.meta.unlocks.titles.includes("개업 공신"));
-  assert.equal(grantBetaGraduate(s), false, "베타 참여자가 아니면 못 받는다");
-  s.meta.earlyTester = true;
-  evaluateTitleLadder(s, { quiet: true });
   assert.ok(!s.meta.unlocks.titles.includes("개업 공신"), "오래 했다고 받지 않는다");
+  // 오픈 뒤 새로 만든 가게에는 얼리 테스터 표시가 없으므로, 서버 확인(betaGraduate)만으로 준다 (12-13)
   assert.equal(grantBetaGraduate(s), true);
+  assert.equal(grantBetaGraduate(s), false, "두 번 주지 않는다");
   assert.ok(s.meta.unlocks.titles.includes("개업 공신"));
   const back = migrateSave(JSON.parse(serializeSave(s))).state;
   assert.ok(back.meta.betaGraduate === true && back.meta.unlocks.titles.includes("개업 공신"));

@@ -6,9 +6,6 @@
   font-display: swap;
 }
 :root { --display: "TtukttakGamja", "Malgun Gothic", system-ui, sans-serif; }
-body {
-  background: radial-gradient(ellipse at 36% 0%, #3a342e 0%, transparent 47rem), #211f1d;
-}
 
 /* Shared minigame / PC desktop dialog buttons */
 .walk-button {

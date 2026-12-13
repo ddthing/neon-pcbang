@@ -33,12 +33,10 @@ try {
       assert.equal(page.status, 200, "Authenticated URL must serve the game page");
       assert.match(await page.text(), /src="(?:\.|\/_v\/[a-z0-9]+)\/app\.js" type="module"/, "Game page must load the cafe entry point");
       await Promise.all([
-        "style.css", "motion.css", "lucian-motion.css", "merge.css", "lucian-corner.css", "corner-shop.css",
+        "style.css", "lucian-motion.css", "merge.css",
         "cafe-interface.css", "game-shell.css", "audio-engine.js", "lucian-motion.js", "boot-guard.js",
         "cafe-lucian.js", "cafe-lucian.css", "cafe-game-result.js", "arcade-leaderboard.js",
         "omok-rules.mjs",
-        "assets/foods/soda_coke.png", "assets/foods/pastry_brioche.png",
-        "food-pixels.js", "assets/original/food/jjagyechi.png",
         "app.js", "pc.css", "sudoku.js", "solitaire.js", "solitaire-engine.mjs",
         "knit-unravel.js", "knit-unravel-engine.mjs", "tycoon-wardrobe.mjs", "pvp-ai.mjs", "pvp.js",
         "omok-rules.mjs", "merge.js", "merge-board.js", "sudoku-board.js", "tetris.js", "tycoons.js", "acidrain.js", "game.js",

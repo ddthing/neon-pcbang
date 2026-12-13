@@ -219,9 +219,8 @@ export function initArcade() {
         }
         updateHud();
         if (!bricks.length) {
-          const reward = window.cafeRewardGameEnd?.("arcade", score, { winBonus: true, label: `벽돌깨기 라운드 ${round} 클리어` });
           const record = submitArcadeScore("arcade", score, { metric: `R${round}` });
-          setState("next", "다음 라운드", `라운드 클리어!${reward ? ` (+${reward.awarded} G)` : ""} 다음 스테이지로 가요.`);
+          setState("next", "다음 라운드", "라운드 클리어! 다음 스테이지로 가요.");
           showCafeGameResult(action.closest("dialog"), { title: `라운드 ${round} 클리어`, metric: `${score.toLocaleString()}점`, win: true, record, action, nextLabel: "다음 라운드" });
           action.focus();
           return;
@@ -248,8 +247,7 @@ export function initArcade() {
       updateHud();
       if (lives === 0) {
         const record = score >= 120 ? submitArcadeScore("arcade", score, { metric: `R${round}` }) : null;
-        const reward = window.cafeRewardGameEnd?.("arcade", score, { label: "벽돌깨기 플레이" });
-        setState("finished", "다시 도전", `게임 끝. ${score}점${reward ? ` · +${reward.awarded} G` : ""}`);
+        setState("finished", "다시 도전", `게임 끝. ${score}점`);
         showCafeGameResult(action.closest("dialog"), { title: "벽돌깨기 종료", metric: `${score.toLocaleString()}점`, record, action });
       } else {
         resetBalls();
@@ -271,7 +269,6 @@ export function initArcade() {
     if (state !== "aiming" && state !== "ready") return;
     previousTime = 0;
     setState("playing", "일시 정지", "떨어지는 캡슐을 받으면 아이템이 나와요. W 와이드, M 멀티볼, + 보너스 공.");
-    window.cafeWorld?.setActivity("game:arcade");
     canvas.focus();
     frame = requestAnimationFrame(animate);
   }
@@ -289,7 +286,6 @@ export function initArcade() {
     if (state === "paused") {
       previousTime = 0;
       setState("playing", "일시 정지", "다시 시작");
-      window.cafeWorld?.setActivity("game:arcade");
       canvas.focus();
       frame = requestAnimationFrame(animate);
       return;
@@ -304,7 +300,7 @@ export function initArcade() {
     draw();
     canvas.focus();
   });
-  arcade.addEventListener("close", () => { pause(); window.cafeWorld?.setActivity(""); });
+  arcade.addEventListener("close", pause);
   document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
   window.addEventListener("blur", () => keys.clear());
 
@@ -479,9 +475,6 @@ export function initMines() {
     syncClock();
     if (next === "won") {
       window.cafeAudioPlay?.("chime");
-      const tierScore = currentTierKey === "hard" ? 450 : currentTierKey === "medium" ? 250 : 120;
-      const reward = window.cafeRewardGameEnd?.("mines", tierScore, { winBonus: true, label: `지뢰찾기 ${TIERS[currentTierKey].label} 클리어` });
-      if (reward) status.textContent = `${message} (+${reward.awarded} G)`;
       const record = submitArcadeScore("mines", clearSec, {
         mode: currentTierKey,
         metric: `${TIERS[currentTierKey].label} ${formatSeconds(clearSec)}`,
@@ -489,8 +482,6 @@ export function initMines() {
       showCafeGameResult(dialog, { title: "지뢰찾기 클리어", metric: `${TIERS[currentTierKey].label} · ${formatSeconds(clearSec)}`, win: true, record: clearSec > 0 ? record : null, action: "mine-reset" });
     } else {
       window.cafeAudioPlay?.("thud");
-      const reward = window.cafeRewardGameEnd?.("mines", opened * 10, { label: "지뢰찾기 도전" });
-      if (reward) status.textContent = `${message} (+${reward.awarded} G)`;
       showCafeGameResult(dialog, { title: "지뢰찾기 종료", metric: `안전한 칸 ${opened}개 발견`, action: "mine-reset" });
     }
   }
@@ -550,7 +541,6 @@ export function initMines() {
       if (state === "ready") {
         plantMines(cell);
         state = "playing";
-        window.cafeWorld?.setActivity("game:mines");
         syncClock();
       }
       window.cafeAudioPlay?.("tick");
@@ -634,7 +624,6 @@ export function initMines() {
   });
   dialog.addEventListener("close", () => {
     syncClock();
-    window.cafeWorld?.setActivity("");
   });
   new MutationObserver(syncClock).observe(dialog, { attributes: true, attributeFilter: ["open"] });
   document.addEventListener("visibilitychange", syncClock);

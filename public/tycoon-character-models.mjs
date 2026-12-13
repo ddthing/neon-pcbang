@@ -64,7 +64,10 @@ export const CHARACTER_MODELS = {
     const sitFwd = sitting ? 0.1 : 0;
     b.add("ring", "plush", K.PALETTE.cream, ex, ey + sitLift * 0.35, ez + sitFwd * 0.35, 0.17, 0.17, 0.22, 0, Math.PI / 2 + sw, tilt);
     b.add("hand", "paw", c.look.fur, ex + side * 0.015, ey - 0.035 + sitLift, ez + 0.025 + sitFwd, 0.235, 0.235, 0.235, 0, sw * 0.6, tilt * 0.5);
-    return { hx: ex + side * 0.04, hy: ey - 0.035 + sitLift, hz: ez + 0.11 + sitFwd };
+    // 손 위치: 렌더러가 준 칸(c.out)에 적어 돌려준다 — 팔마다 새 객체를 만들지 않는다 (c.out 이 없으면 새 객체)
+    const out = c.out || {};
+    out.hx = ex + side * 0.04; out.hy = ey - 0.035 + sitLift; out.hz = ez + 0.11 + sitFwd;
+    return out;
   },
 
   // ── 18차: 종별 귀·꼬리 (제미나이 결과, 2026-12-08) ──

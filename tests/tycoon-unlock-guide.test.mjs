@@ -64,9 +64,9 @@ test("해마다 도는 행사는 해마다 한 번, 시나리오에서는 안내
   markUnlockSeen(s, ["xmas-2026", "coop-2026-xmas"]);
   assert.deepEqual(pendingUnlockGuides(s, xmas26), []);
   assert.deepEqual(keys(pendingUnlockGuides(s, KST("2027-12-19T10:00:00"))), ["xmas-2027"], "다음 해 크리스마스는 다시");
-  // 제야의 종은 tycoon-newyear.mjs 처럼 기기 현지 시각으로 판단한다
-  assert.equal(keys(pendingUnlockGuides(s, new Date(2026, 11, 31, 20).getTime())).includes("bell-2027"), true, "12-31 저녁 제야의 종");
-  assert.equal(keys(pendingUnlockGuides(s, new Date(2026, 11, 31, 10).getTime())).includes("bell-2027"), false, "낮에는 아직");
+  // 제야의 종은 tycoon-newyear.mjs 처럼 한국 시각으로 판단한다
+  assert.equal(keys(pendingUnlockGuides(s, Date.UTC(2026, 11, 31, 11))).includes("bell-2027"), true, "12-31 저녁 제야의 종");
+  assert.equal(keys(pendingUnlockGuides(s, Date.UTC(2026, 11, 31, 1))).includes("bell-2027"), false, "낮에는 아직");
   assert.equal(guideFor("xmas-2026").id, "xmas");
   assert.equal(guideFor("bell-2027").id, "bell");
   assert.equal(guideFor("nope"), null);

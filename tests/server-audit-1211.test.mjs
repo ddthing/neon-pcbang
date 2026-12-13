@@ -73,7 +73,9 @@ test("저장 경합: 두 기기가 같은 baseAt 으로 동시에 저장하면 �
   const first = await post(db, savePayload(M, {}, { who: "init" }), 1_000_000);
   const baseAt = first.body.saved.updatedAt;
   const gate = holdSaveWrites(setHook);
+  // 요청마다 해시 계산이 스레드풀에서 끝나 도착 순서가 매번 달라진다 → 하나씩 멈춰 세워 waiting 순서를 고정한다
   const pA = post(db, savePayload(M, { baseAt, gold: 111 }, { who: "A" }), 2_000_000);
+  await gate.until(1);
   const pB = post(db, savePayload(M, { baseAt, gold: 222 }, { who: "B" }), 2_000_050);
   await gate.until(2); // 둘 다 「서버 저장 = baseAt」을 읽고 검사를 지났다
   setHook(null);
@@ -111,6 +113,7 @@ test("저장 경합: 같은 기기의 저장 두 개가 겹친 것이면(서버 
   const sigs = [saveSig(two.stateJson), saveSig(one.stateJson)];
   const gate = holdSaveWrites(setHook);
   const p1 = post(db, { ...one, ownSigs: [sigs[1]] }, 2_000_000);
+  await gate.until(1); // 도착 순서 고정 (위와 같은 이유)
   const p2 = post(db, { ...two, ownSigs: sigs }, 2_000_050);
   await gate.until(2);
   setHook(null);
@@ -165,6 +168,7 @@ test("서버 초기화 경합: 초기화 직전에 시작된 저장이 초기화
   const gate = holdSaveWrites(setHook);
   // 자정 직전에 시작된 요청 둘: 있던 가게의 저장, 처음 저장하는 새 가게
   const pOld = post(db, savePayload(old, { baseAt, gold: 777 }), before, { launchAt: LAUNCH_AT });
+  await gate.until(1); // 도착 순서 고정 (위와 같은 이유)
   const pNew = post(db, savePayload(uuid(6), { newShop: true }), before, { launchAt: LAUNCH_AT });
   await gate.until(2);
   setHook(null);

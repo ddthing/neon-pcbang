@@ -1,3 +1,6 @@
+// 이 파일은 실제 DB 구조와 맞지 않는다 (마이그레이션 0009 까지만 반영, 그 뒤로는 손대지 않았다).
+// 표 구조의 원본은 drizzle/*.sql 과 lib/ 의 CREATE TABLE(ensure…Table)이다. 게임 서버 코드는 이 파일을 쓰지 않는다.
+// 여기서 마이그레이션을 만들면(drizzle-kit generate) 지금 표를 되돌리는 잘못된 SQL 이 나오므로 `db:generate` 스크립트는 뺐다 (12-11 검수 1-17).
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const visitors = sqliteTable("cafe_visitors", {

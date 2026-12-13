@@ -197,6 +197,8 @@ export function ownerNameBesideTitle(ownerName, titleId) {
 /** 기능과 함께 없앤 칭호. 옛 저장에 남아 있으면 ensureMeta 가 지운다 */
 export const RETIRED_TITLES = Object.freeze(["골목 단골손님"]);
 export const EARLY_TESTER_TITLE = "얼리 테스터";
+/** 정식 오픈 시각 (2026-12-13 00:00 한국 시간, 서버 LAUNCH_AT 과 같다). 이 뒤로는 어느 가게도 「얼리 테스터」를 갖지 않는다 */
+export const OFFICIAL_LAUNCH_MS = Date.UTC(2026, 11, 12, 15, 0, 0);
 
 /**
  * 베타(초대 코드) 기간에 들어온 사장님 표시. 서버가 확인해 줄 때만 부른다.
@@ -206,14 +208,14 @@ export const EARLY_TESTER_TITLE = "얼리 테스터";
 export function grantBetaGraduate(state) {
   if (!state) return false;
   const meta = ensureMeta(state);
-  if (meta.earlyTester !== true || meta.betaGraduate === true) return false;
+  if (meta.betaGraduate === true) return false; // 서버가 베타 명단으로 확인해 줄 때만 부른다 (오픈 뒤 새 가게에는 얼리 테스터 표시가 없다)
   meta.betaGraduate = true;
   evaluateTitleLadder(state, { quiet: true });
   return true;
 }
 
 export function grantEarlyTester(state) {
-  if (!state) return false;
+  if (!state || Date.now() >= OFFICIAL_LAUNCH_MS) return false;
   const meta = ensureMeta(state);
   const fresh = meta.earlyTester !== true;
   meta.earlyTester = true;
@@ -264,6 +266,8 @@ export function ensureMeta(state) {
   if (!Array.isArray(state.meta.unlocks.titles)) state.meta.unlocks.titles = [];
   if (!state.meta.unlocks.titles.includes("초보 사장님")) state.meta.unlocks.titles.unshift("초보 사장님");
   // 「얼리 테스터」는 서버의 베타 참여 명단이 확인해 준 매장만 가진다 (예전 저장은 누구나 받아 두었다)
+  // 정식 오픈 뒤에는 누구도 갖지 않는다 (오픈 뒤 새로 만든 가게에 베타 참여자라고 붙던 것, 12-13 사용자)
+  if (Date.now() >= OFFICIAL_LAUNCH_MS) delete state.meta.earlyTester;
   if (state.meta.earlyTester !== true) {
     state.meta.unlocks.titles = state.meta.unlocks.titles.filter((t) => t !== EARLY_TESTER_TITLE);
     if (state.equippedTitle === EARLY_TESTER_TITLE) state.equippedTitle = "초보 사장님";

@@ -5,7 +5,8 @@ import { createCleanState, RECIPES } from "../public/tycoon-engine.mjs";
 import { limitedActive, limitedLabel } from "../public/tycoon-menu.mjs";
 import { normalizeV3 } from "../public/tycoon-save.mjs";
 
-const at = (y, mo, d, h = 12) => new Date(y, mo - 1, d, h).getTime();
+// 날짜 이벤트는 한국 시각 기준이다 (기기 시간대와 무관하게 같은 결과)
+const at = (y, mo, d, h = 12) => Date.UTC(y, mo - 1, d, h - 9);
 const patjuk = RECIPES.find((r) => r.id === "dongji_patjuk");
 
 test("dongji opens on 12/21-12/23 of every year (real calendar) and nowhere else", () => {

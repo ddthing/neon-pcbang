@@ -5,11 +5,18 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
-import { tycoonApi } from "../lib/cafe-tycoon.mjs";
+import { tycoonApi, LAUNCH_AT } from "../lib/cafe-tycoon.mjs";
 import { earlyTesterInvite } from "../lib/invite-gate.ts";
 import { createCleanState } from "../public/tycoon-engine.mjs";
 import { serializeSave, migrateSave } from "../public/tycoon-save.mjs";
-import { grantEarlyTester, ensureMeta } from "../public/tycoon-achievements.mjs";
+import { grantEarlyTester, ensureMeta, OFFICIAL_LAUNCH_MS } from "../public/tycoon-achievements.mjs";
+/** 정식 오픈 전 시각에서 돌린다 (얼리 테스터 칭호는 오픈 뒤에는 생기지 않는다) */
+function beforeLaunch(fn) {
+  const real = Date.now;
+  Date.now = () => OFFICIAL_LAUNCH_MS - 60_000;
+  try { return fn(); } finally { Date.now = real; }
+}
+
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -77,7 +84,7 @@ test("새 매장은 얼리 테스터 칭호가 없고, 예전 저장의 기본 �
   assert.equal(old.equippedTitle, "초보 사장님");
 });
 
-test("grantEarlyTester: 처음 한 번만 새로 받고, 저장·불러오기에도 남는다", () => {
+test("grantEarlyTester: 오픈 전에는 처음 한 번만 새로 받고, 저장·불러오기에도 남는다", () => beforeLaunch(() => {
   const s = createCleanState();
   assert.equal(grantEarlyTester(s), true);
   assert.equal(grantEarlyTester(s), false);
@@ -85,6 +92,28 @@ test("grantEarlyTester: 처음 한 번만 새로 받고, 저장·불러오기에
   const { state } = migrateSave(JSON.parse(serializeSave(s)));
   assert.ok(state.meta.unlocks.titles.includes("얼리 테스터"));
   assert.equal(state.equippedTitle, "얼리 테스터");
+}));
+
+// 12-13 사용자: 오픈 뒤 새로 만든 가게에 「얼리 테스터」가 붙으면 안 된다
+test("정식 오픈 뒤에는 얼리 테스터를 새로 받지 못하고, 갖고 있던 것도 빠진다", () => {
+  assert.equal(new Date(OFFICIAL_LAUNCH_MS).toISOString(), new Date(LAUNCH_AT).toISOString());
+  const real = Date.now;
+  try {
+    Date.now = () => OFFICIAL_LAUNCH_MS + 3_600_000;
+    const fresh = createCleanState();
+    assert.equal(grantEarlyTester(fresh), false);
+    assert.ok(!fresh.meta.unlocks.titles.includes("얼리 테스터"));
+    Date.now = () => OFFICIAL_LAUNCH_MS - 60_000;
+    const had = createCleanState();
+    grantEarlyTester(had);
+    const json = serializeSave(had);
+    Date.now = () => OFFICIAL_LAUNCH_MS + 3_600_000;
+    const { state } = migrateSave(JSON.parse(json));
+    assert.ok(!state.meta.unlocks.titles.includes("얼리 테스터"));
+    assert.equal(state.equippedTitle, "초보 사장님");
+  } finally {
+    Date.now = real;
+  }
 });
 
 test("초대 기간에 들어온 기기는 명단에 오르고, 공개 전환·플레이 데이터 초기화 뒤에도 확인된다", async () => {
@@ -119,7 +148,7 @@ test("명단에 없는 매장이 얼리 테스터 칭호를 달고 저장해도 
   const { sqlite, db } = makeDb();
   sqlite.exec("UPDATE invite_settings SET value = 'public' WHERE key = 'site_access'");
   const s = createCleanState({ shopName: "가짜 가게" });
-  grantEarlyTester(s); // 기기에서 임의로 받아 둔 경우
+  beforeLaunch(() => grantEarlyTester(s)); // 기기에서 임의로 받아 둔 경우
   assert.equal(s.equippedTitle, "얼리 테스터");
   const res = await post(db, {
     member: C, action: "save", newShop: true, shopName: s.shopName, ownerName: s.ownerName, avatar: "000000",
