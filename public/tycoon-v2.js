@@ -7127,11 +7127,6 @@ function initTycoonV2() {
       row.append(b);
     }
     box.append(row);
-    // ③ 상성 고리: 수비 > 공격 > 운영 > 수비
-    const ring = mk("div", "tv2-esp-ring");
-    ring.title = "왼쪽이 오른쪽을 이겨요";
-    ["heart", "fire", "stats", "heart"].forEach((ico, i) => { if (i) ring.append(iconEl("arrow_r", 0.7)); ring.append(iconEl(ico, 0.85)); });
-    box.append(ring);
     esportsTacticPop = "";
     return box;
   }
