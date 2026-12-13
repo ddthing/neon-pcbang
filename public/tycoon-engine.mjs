@@ -315,7 +315,7 @@ export const RECIPES = [
   {
     id: "chicken_mayo", name: "치킨마요 덮밥", unlockCost: 680, basePrice: 56, baseExp: 24,
     desc: "든든한 한 끼, 남는 것도 많아요",
-    cookMode: "timing", cookIcon: "drumstick", cookHint: "치킨이 바삭해지는 황금 구간에서 멈춰 주세요",
+    cookMode: "fry", cookIcon: "drumstick", cookHint: "노릇해진 조각부터 톡톡 건져요",
     cookSpeed: 1.0, perfectRange: [39, 61], goodRange: [28, 72],
   },
   {
@@ -379,7 +379,7 @@ export const RECIPES = [
     id: "cheer_chicken", name: "응원 치킨 박스 (대회 시즌 한정)", unlockCost: 980, basePrice: 66, baseExp: 28,
     limited: { event: "esports_season" },
     desc: "대회 중계 보며 나눠 먹는 순살 치킨 박스",
-    cookMode: "timing", cookIcon: "drumstick", cookHint: "바삭하게 튀겨지는 순간을 노려요",
+    cookMode: "fry", cookIcon: "drumstick", cookHint: "노릇해진 조각부터 톡톡 건져요",
     cookSpeed: 1.05, perfectRange: [40, 60], goodRange: [28, 72],
   },
   {
@@ -566,6 +566,18 @@ export function evaluateCookingGauge(value, spec) {
   if (value >= pMin && value <= pMax) return "perfect";
   if (value >= gMin && value <= gMax) return "good";
   return "miss";
+}
+
+/**
+ * 튀김 건지기 (12-13): 기름 속 조각마다 익은 정도(0~100)를 건진 순간 값으로 판정한다.
+ * 전부 황금 구간이면 대성공, 하나까지 놓쳐도 좋음, 둘 이상 놓치면 실패. 건지지 못하고 탄 조각은 100으로 넘긴다.
+ */
+export function evaluateCookingFry(values, spec) {
+  const qs = (values || []).map((v) => evaluateCookingGauge(v, spec));
+  const miss = qs.filter((q) => q === "miss").length;
+  if (!qs.length || miss >= 2) return "miss";
+  if (miss === 0 && qs.every((q) => q === "perfect")) return "perfect";
+  return "good";
 }
 
 export function evaluateCookingSequence({ completed = false, mistakes = 0, remainingSec = 0, timeLimit = 3.5 } = {}) {

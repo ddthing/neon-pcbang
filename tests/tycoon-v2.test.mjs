@@ -170,7 +170,7 @@ test("tycoon engine: customer lifecycle, bluescreen refund, P&L costs, walking s
 
 test("tycoon-v2 cooking minigame: 3 cook modes grade accurately and scale order rewards", () => {
   for (const r of RECIPES) {
-    assert.ok(["timing", "pour", "sequence"].includes(r.cookMode), `valid cookMode for ${r.id}`);
+    assert.ok(["timing", "pour", "sequence", "fry"].includes(r.cookMode), `valid cookMode for ${r.id}`);
   }
   const ramen = getCookingSpec("cup_ramen");
   assert.equal(evaluateCookingGauge(50, ramen), "perfect");

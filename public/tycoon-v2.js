@@ -7,7 +7,7 @@ import {
 import { SHOP_RENAME, SHOP_RENAME_ERROR_TEXT, shopRenameCost, shopRenameCostAt, shopRenameCount, renameShop } from "./tycoon-shop-rename.mjs";
 import {
   WORLD_W, WORLD_H, TILE, COUNTER_BOX, KITCHEN_ANCHOR, ZONES, FURNITURE_CATALOG, RECIPES, STAFF_TYPES, SEASONS, COOK_QUALITY,
-  pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence,
+  pcUpgradeCost, recipeUpgradeCost, recipeSellPrice, getCookingSpecFor, evaluateCookingGauge, evaluateCookingSequence, evaluateCookingFry,
   createCleanState, expForLevel, unlockZone, furniturePlacementIssue, furnitureCutsRoute, placeFurniture, moveFurniture, removeFurniture, furnitureRefund,
   upgradeZonePcs, upgradeAllPlan, upgradeAllZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
@@ -4833,7 +4833,7 @@ function initTycoonV2() {
       setIconLabel(title, "menu", "매점 오픈키친 레시피", 1);
       const grid = document.createElement("div");
       grid.className = "tv2-grid";
-      const modeLabels = { timing: "불조절", pour: "붓기", sequence: "3콤보" };
+      const modeLabels = { timing: "불조절", pour: "붓기", sequence: "3콤보", fry: "건지기" };
       renderSnackOps(body);
       body.append(infoNote("snack-rev", "실제 매출 ≠ 판매가 × 개수", "조리 PERFECT 140% · 실패 60%에 VIP·단골·세트 배율, 알바 자동 서빙 75%까지 곱해져요. 한 건씩 얼마 벌었는지는 서빙할 때 뜨는 「판매 +nG」로 보면 돼요."));
       // 판매 중 / 개발 가능 나눔 (사용자 12-08 「분류·필터·긴 설명 시각화」): 못 파는 메뉴까지 한 줄로 길게 쌓이던 것
@@ -9331,15 +9331,14 @@ function initTycoonV2() {
   }
 
   /**
-   * 정전 두꺼비집 미니게임 (12-11 노션 「정전 복구 미니게임」).
-   * 스위치 3개: 움직이는 표시가 초록 칸(40% 이상)에 있을 때 누르면 그 스위치가 올라간다. 빗나가면 그 스위치만 다시.
-   * 다 올리면 복구 + 인기도 보너스. 「그냥 올리기」는 5초 기다려 복구(보너스 없음). 열려 있는 동안 영업 시간은 멈춘다.
+   * 정전 두꺼비집 미니게임 (12-11 노션 「정전 복구 미니게임」 → 12-13 사용자 「미니게임이 다 비슷비슷」으로 손전등 찾기로 바꿈).
+   * 깜깜한 두꺼비집 스위치 6개 중 3개가 내려가 있다. 손전등(누르거나 끄는 곳을 따라 비춤)으로 비춰 보고 내려간 것만 올린다.
+   * 켜진 스위치를 누르면 도로 내려간다(그것만 다시 올리면 됨). 다 올리면 복구 + 인기도 보너스.
+   * 「그냥 올리기」는 5초 기다려 복구(보너스 없음). 열려 있는 동안 영업 시간은 멈춘다.
    */
-  const FUSE_SWITCHES = 3;
+  const FUSE_SLOTS = 6;
+  const FUSE_DOWN = 3;
   const FUSE_QUICK_SEC = 5;
-  const FUSE_ZONE_W = 42; // %
-  const FUSE_SPEEDS = [62, 78, 94]; // 스위치마다 조금씩 빨라짐 (%/초)
-  function fuseZoneStart() { return 12 + Math.random() * (76 - FUSE_ZONE_W); }
   function ensureFuseDialog() {
     let wrap = document.getElementById("tv2-fuse");
     if (wrap) return wrap;
@@ -9358,11 +9357,12 @@ function initTycoonV2() {
             <button class="tv2-mini-btn" id="tv2-fuse-close" type="button" title="닫기" aria-label="닫기">×</button>
           </div>
         </div>
-        <p class="tv2-cook-hint">표시가 초록 칸에 들어왔을 때 눌러서 스위치 3개를 올려요. 빗나가도 그 스위치만 다시 하면 돼요.</p>
-        <div class="tv2-fuse-switches" id="tv2-fuse-switches"></div>
-        <div class="tv2-cook-track tv2-fuse-track"><div class="tv2-cook-zone-good" id="tv2-fuse-zone"></div><div class="tv2-cook-needle" id="tv2-fuse-needle"></div></div>
+        <p class="tv2-cook-hint">손전등으로 비춰서 내려간 스위치만 올려요</p>
+        <div class="tv2-fuse-box" id="tv2-fuse-box">
+          <div class="tv2-fuse-switches" id="tv2-fuse-switches"></div>
+          <div class="tv2-fuse-dark" aria-hidden="true"></div>
+        </div>
         <div class="tv2-fuse-actions">
-          <button class="tv2-btn is-mint tv2-cook-action-btn tv2-fuse-press" id="tv2-fuse-press" type="button">올리기</button>
           <button class="tv2-btn tv2-cook-action-btn tv2-fuse-quick" id="tv2-fuse-quick" type="button">그냥 올리기 (${FUSE_QUICK_SEC}초)</button>
         </div>
         <div class="tv2-cook-timer-bar tv2-fuse-wait" id="tv2-fuse-wait" hidden><i></i></div>
@@ -9370,43 +9370,61 @@ function initTycoonV2() {
       </div>`;
     (document.getElementById("tv2-cook")?.parentElement || document.getElementById("tycoon-v2-root") || document.body).append(wrap);
     wrap.querySelector("#tv2-fuse-icon").append(iconEl("bolt", 2));
-    wrap.querySelector("#tv2-fuse-press").addEventListener("click", () => pressFuse());
+    const box = wrap.querySelector("#tv2-fuse-box");
+    const aim = (e) => { const r = box.getBoundingClientRect(); moveFuseLight(e.clientX - r.left, e.clientY - r.top); };
+    box.addEventListener("pointermove", aim);
+    box.addEventListener("pointerdown", aim);
+    box.addEventListener("focusin", (e) => {
+      const sw = e.target.closest?.(".tv2-fuse-switch");
+      if (!sw) return;
+      const r = box.getBoundingClientRect(), q = sw.getBoundingClientRect();
+      moveFuseLight(q.left + q.width / 2 - r.left, q.top + q.height / 2 - r.top);
+    });
     wrap.querySelector("#tv2-fuse-quick").addEventListener("click", () => startFuseQuick());
     wrap.querySelector("#tv2-fuse-close").addEventListener("click", () => closeFuseMinigame());
     wrap.addEventListener("click", (e) => { if (e.target === e.currentTarget && fuseSession && !fuseSession.done) closeFuseMinigame(); });
     return wrap;
   }
+  function moveFuseLight(x, y) {
+    const box = document.getElementById("tv2-fuse-box");
+    if (!box) return;
+    box.style.setProperty("--lx", `${Math.round(x)}px`);
+    box.style.setProperty("--ly", `${Math.round(y)}px`);
+  }
   function renderFuseSwitches() {
     const box = document.getElementById("tv2-fuse-switches");
     if (!box || !fuseSession) return;
     box.replaceChildren(...fuseSession.on.map((on, i) => {
-      const el = document.createElement("div");
-      el.className = `tv2-fuse-switch${on ? " is-on" : ""}${i === fuseSession.idx && !fuseSession.done ? " is-current" : ""}`;
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = `tv2-fuse-switch${on ? " is-on" : ""}`;
       el.dataset.i = String(i);
-      el.innerHTML = `<span class="tv2-fuse-lever"><i></i></span><small>${on ? "켜짐" : "꺼짐"}</small>`;
+      el.disabled = fuseSession.done || fuseSession.quick != null;
+      el.setAttribute("aria-label", `${i + 1}번 스위치 ${on ? "켜짐" : "꺼짐"}`);
+      el.innerHTML = "<span class=\"tv2-fuse-lever\"><i></i></span>";
+      el.addEventListener("click", () => pressFuse(i));
       return el;
     }));
-  }
-  function syncFuseTrack() {
-    if (!fuseSession) return;
-    const zone = document.getElementById("tv2-fuse-zone");
-    const needle = document.getElementById("tv2-fuse-needle");
-    if (zone) { zone.style.left = `${fuseSession.zone}%`; zone.style.width = `${FUSE_ZONE_W}%`; }
-    if (needle) needle.style.left = `${fuseSession.pos}%`;
   }
   function startFuseMinigame() {
     if (!state.blackout || fuseSession || (cookSession && !cookSession.done)) return false;
     closeSheet();
     const wrap = ensureFuseDialog();
-    fuseSession = { idx: 0, on: Array(FUSE_SWITCHES).fill(false), pos: 4, dir: 1, zone: fuseZoneStart(), hold: 0, quick: null, done: false };
+    const on = Array(FUSE_SLOTS).fill(true);
+    const order = [...on.keys()].sort(() => Math.random() - 0.5);
+    for (const i of order.slice(0, FUSE_DOWN)) on[i] = false;
+    fuseSession = { on, quick: null, done: false };
     const res = document.getElementById("tv2-fuse-result");
     if (res) { res.hidden = true; res.textContent = ""; }
     const wait = document.getElementById("tv2-fuse-wait");
     if (wait) { wait.hidden = true; wait.firstElementChild.style.width = "0%"; }
-    for (const id of ["tv2-fuse-press", "tv2-fuse-quick"]) { const b = document.getElementById(id); if (b) b.disabled = false; }
+    const quick = document.getElementById("tv2-fuse-quick");
+    if (quick) quick.disabled = false;
+    const box = document.getElementById("tv2-fuse-box");
+    if (box) { box.classList.remove("is-lit"); moveFuseLight(box.clientWidth / 2 || 120, box.clientHeight / 2 || 80); }
     renderFuseSwitches();
-    syncFuseTrack();
     wrap.hidden = false;
+    if (box) moveFuseLight(box.clientWidth / 2, box.clientHeight / 2);
     playChime("tap");
     return true;
   }
@@ -9424,13 +9442,7 @@ function initTycoonV2() {
       const bar = document.getElementById("tv2-fuse-wait")?.firstElementChild;
       if (bar) bar.style.width = `${Math.min(100, fs.quick / FUSE_QUICK_SEC * 100)}%`;
       if (fs.quick >= FUSE_QUICK_SEC) finishFuse("quick");
-      return;
     }
-    if (fs.hold > 0) { fs.hold = Math.max(0, fs.hold - dt); return; }
-    fs.pos += fs.dir * FUSE_SPEEDS[fs.idx] * dt;
-    if (fs.pos >= 98) { fs.pos = 98; fs.dir = -1; }
-    if (fs.pos <= 2) { fs.pos = 2; fs.dir = 1; }
-    syncFuseTrack();
   }
   function fuseResult(kind, icon, text) {
     const res = document.getElementById("tv2-fuse-result");
@@ -9439,34 +9451,31 @@ function initTycoonV2() {
     res.className = `tv2-cook-result is-${kind}`;
     setIconLabel(res, icon, text);
   }
-  function pressFuse() {
+  function pressFuse(i) {
     const fs = fuseSession;
-    if (!fs || fs.done || fs.quick != null || fs.hold > 0) return;
-    const hit = fs.pos >= fs.zone && fs.pos <= fs.zone + FUSE_ZONE_W;
-    if (!hit) {
+    if (!fs || fs.done || fs.quick != null || !(i >= 0 && i < fs.on.length)) return;
+    if (fs.on[i]) {
+      // 켜진 걸 잘못 내림: 그 스위치만 다시 올리면 된다
+      fs.on[i] = false;
       playChime("miss");
-      fuseResult("miss", "warn", "조금 빗나갔어요 · 이 스위치만 다시");
-      const cur = document.querySelector(`#tv2-fuse-switches .tv2-fuse-switch[data-i="${fs.idx}"]`);
-      if (cur) { cur.classList.remove("is-wrong"); void cur.offsetWidth; cur.classList.add("is-wrong"); }
-      fs.hold = 0.35;
+      renderFuseSwitches();
+      const el = document.querySelector(`#tv2-fuse-switches .tv2-fuse-switch[data-i="${i}"]`);
+      if (el) { el.classList.add("is-wrong"); el.focus({ preventScroll: true }); }
       return;
     }
-    fs.on[fs.idx] = true;
+    fs.on[i] = true;
     playChime("clean");
-    if (fs.on.every(Boolean)) { finishFuse("minigame"); return; }
-    fs.idx += 1;
-    fs.zone = fuseZoneStart();
-    fs.pos = fs.dir > 0 ? 2 : 98;
-    fs.hold = 0.45;
-    fuseResult("good", "check", `스위치 ${fs.idx}개 올렸어요`);
     renderFuseSwitches();
-    syncFuseTrack();
+    document.querySelector(`#tv2-fuse-switches .tv2-fuse-switch[data-i="${i}"]`)?.focus({ preventScroll: true });
+    if (fs.on.every(Boolean)) finishFuse("minigame");
   }
   function startFuseQuick() {
     const fs = fuseSession;
     if (!fs || fs.done || fs.quick != null) return;
     fs.quick = 0;
-    for (const id of ["tv2-fuse-press", "tv2-fuse-quick"]) { const b = document.getElementById(id); if (b) b.disabled = true; }
+    const qb = document.getElementById("tv2-fuse-quick");
+    if (qb) qb.disabled = true;
+    renderFuseSwitches();
     const wait = document.getElementById("tv2-fuse-wait");
     if (wait) wait.hidden = false;
     fuseResult("good", "bolt", `천천히 올리는 중… ${FUSE_QUICK_SEC}초`);
@@ -9476,9 +9485,11 @@ function initTycoonV2() {
     if (!fs || fs.done) return;
     fs.done = true;
     const res = restoreBlackout(state, { how });
-    if (how === "minigame") fs.on.fill(true);
+    fs.on.fill(true);
     renderFuseSwitches();
-    for (const id of ["tv2-fuse-press", "tv2-fuse-quick"]) { const b = document.getElementById(id); if (b) b.disabled = true; }
+    document.getElementById("tv2-fuse-box")?.classList.add("is-lit");
+    const qb = document.getElementById("tv2-fuse-quick");
+    if (qb) qb.disabled = true;
     if (res.ok) {
       renderer.queueBossPose("serve_clean");
       fuseResult(res.hearts ? "perfect" : "good", "bolt", res.hearts ? `전기가 다시 들어왔어요 · 인기도 +${res.hearts}` : "전기가 다시 들어왔어요");
@@ -9561,7 +9572,7 @@ function initTycoonV2() {
     closeSheet();
     if (cookSession?.pourTimer) clearInterval(cookSession.pourTimer); // 앞 조리가 안 끝난 채 새로 열려도 붓기 타이머가 남지 않게
     const spec = getCookingSpecFor(state, ss.recipeId);
-    const modeTagMap = { timing: ["fire", "불조절"], pour: ["ice", "붓기"], sequence: ["mix", "3콤보"] };
+    const modeTagMap = { timing: ["fire", "불조절"], pour: ["ice", "붓기"], sequence: ["mix", "3콤보"], fry: ["drumstick", "건지기"] };
     document.getElementById("tv2-cook-icon").replaceChildren(iconEl(menuIcon({ id: ss.recipeId, cookIcon: spec.cookIcon }), 2));
     document.getElementById("tv2-cook-name").textContent = spec.name;
     setIconLabel(document.getElementById("tv2-cook-mode"), ...(modeTagMap[spec.cookMode] || ["pan", "조리"]), 1);
@@ -9695,6 +9706,51 @@ function initTycoonV2() {
         id, seatId, spec, mode: "pour", done: false,
         fill: 0, holding: false, started: false, holdStart: 0, fillAtStart: 0, pourTimer: null, liquid, pctLabel, timerFill, timeLimit, startPour, releasePour,
       };
+    } else if (spec.cookMode === "fry") {
+      // 튀김 건지기 (12-13 사용자 「미니게임이 다 비슷비슷」): 조각마다 다른 때 노릇해지니 골라서 건진다
+      const pan = document.createElement("div");
+      pan.className = "tv2-fry-pan";
+      const starts = [0, -26, -52].sort(() => Math.random() - 0.5);
+      const pieces = starts.map((start, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tv2-fry-piece";
+        b.setAttribute("aria-label", `${i + 1}번 조각 건지기 (키 ${i + 1})`);
+        b.innerHTML = "<span class=\"tv2-fry-meat\"></span><span class=\"tv2-fry-bone\"></span>";
+        b.addEventListener("pointerdown", (e) => { e.preventDefault(); pickFry(i); });
+        pan.append(b);
+        return { el: b, v: start, out: null };
+      });
+      const tray = document.createElement("div");
+      tray.className = "tv2-fry-tray";
+      const pickFry = (i, burnt = false) => {
+        const sess = cookSession;
+        if (!sess || sess.id !== id || sess.done) return;
+        const p = sess.pieces[i];
+        if (!p || p.out != null) return;
+        p.out = burnt ? 100 : Math.max(0, p.v);
+        const q = evaluateCookingGauge(p.out, spec);
+        p.el.disabled = true;
+        p.el.classList.add("is-out", `is-${q}`);
+        const slot = document.createElement("span");
+        slot.className = `tv2-fry-slot is-${q}`;
+        slot.style.setProperty("--fry-c", fryColor(p.out));
+        slot.append(iconEl(QUALITY_ICON[q], 1));
+        tray.append(slot);
+        playChime(q === "miss" ? "miss" : "tap");
+        if (sess.pieces.every((x) => x.out != null)) {
+          const outs = sess.pieces.map((x) => x.out);
+          const quality = evaluateCookingFry(outs, spec);
+          const burntN = outs.filter((v) => v > spec.goodRange[1]).length;
+          finishCookingMinigame(quality, quality === "miss" ? (burntN ? "너무 튀겼어요" : "덜 익었어요") : null, quality === "miss" ? "fire" : null);
+        }
+      };
+      stage.append(timerWrap, pan, tray);
+      cookSession = {
+        id, seatId, spec, mode: "fry", done: false,
+        pieces, pickFry, timerFill, timeLimit,
+      };
+      syncFry(cookSession);
     } else {
       const steps = spec.cookSteps || [["mix", "반죽"], ["pudding", "속재료"], ["fire", "완성"]];
       const seqLimit = spec.cookTimeLimit || 3.4;
@@ -9804,6 +9860,30 @@ function initTycoonV2() {
       cookSession.needle.style.left = `${cookSession.pos.toFixed(1)}%`;
     } else if (cookSession.mode === "pour") {
       syncPourFill(cookSession);
+    } else if (cookSession.mode === "fry") {
+      const rate = 22 * (cookSession.spec.cookSpeed || 1);
+      cookSession.pieces.forEach((p) => { if (p.out == null) p.v += rate * dt; });
+      syncFry(cookSession);
+      // 그냥 두면 타서 저절로 건져진다 (실패 조각)
+      const burnt = cookSession.pieces.findIndex((p) => p.out == null && p.v >= 100);
+      if (burnt >= 0) cookSession.pickFry(burnt, true);
+    }
+  }
+
+  /** 튀김 색: 날것(연한 살구) → 노릇(황금) → 탐(짙은 갈색). 0~100 */
+  const FRY_STOPS = [[0, [241, 222, 196]], [50, [214, 146, 62]], [100, [84, 56, 40]]];
+  function fryColor(v) {
+    const t = Math.max(0, Math.min(100, v));
+    const [a, b] = t <= 50 ? [FRY_STOPS[0], FRY_STOPS[1]] : [FRY_STOPS[1], FRY_STOPS[2]];
+    const k = (t - a[0]) / (b[0] - a[0]);
+    return `rgb(${a[1].map((c, i) => Math.round(c + (b[1][i] - c) * k)).join(",")})`;
+  }
+  function syncFry(sess) {
+    const [pMin, pMax] = sess.spec.perfectRange;
+    for (const p of sess.pieces) {
+      if (p.out != null) continue;
+      p.el.style.setProperty("--fry-c", fryColor(p.v));
+      p.el.classList.toggle("is-gold", p.v >= pMin && p.v <= pMax);
     }
   }
 
@@ -10089,8 +10169,7 @@ function initTycoonV2() {
       return;
     }
     if (fuseSession) {
-      if (!fuseSession.done && (e.code === "Space" || e.key === "Enter") && !e.repeat) { e.preventDefault(); pressFuse(); }
-      return;
+      return; // 스위치는 버튼이라 Tab·Enter 로 누른다 (초점 따라 손전등이 비춤)
     }
     if (cookSession && !cookSession.done) {
       if (cookSession.mode === "timing" && (e.code === "Space" || e.key === "Enter")) {
@@ -10099,6 +10178,9 @@ function initTycoonV2() {
       } else if (cookSession.mode === "pour" && e.code === "Space" && !e.repeat) {
         e.preventDefault();
         cookSession.startPour();
+      } else if (cookSession.mode === "fry" && (e.key === "1" || e.key === "2" || e.key === "3")) {
+        e.preventDefault();
+        cookSession.pickFry(Number(e.key) - 1);
       } else if (cookSession.mode === "sequence" && (e.key === "1" || e.key === "2" || e.key === "3")) {
         e.preventDefault();
         cookSession.tapSlot(Number(e.key) - 1);

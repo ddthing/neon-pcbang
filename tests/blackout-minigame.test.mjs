@@ -65,16 +65,23 @@ test("출근한 수리 다람쥐가 두꺼비집까지 걸어가서 올린다 (�
   assert.equal(s.meta.stats.blackoutFixed, 1);
 });
 
-test("UI: 스위치 3개·초록 칸 40% 이상·그냥 올리기 5초·열려 있는 동안 영업 시간 멈춤", () => {
-  assert.match(ui, /const FUSE_SWITCHES = 3;/);
-  const w = Number(ui.match(/const FUSE_ZONE_W = (\d+);/)[1]);
-  assert.ok(w >= 40);
+test("UI: 손전등 찾기 (스위치 6개 중 3개 내려감)·그냥 올리기 5초·열려 있는 동안 영업 시간 멈춤", () => {
+  assert.match(ui, /const FUSE_SLOTS = 6;/);
+  assert.match(ui, /const FUSE_DOWN = 3;/);
   assert.match(ui, /const FUSE_QUICK_SEC = 5;/);
   assert.match(ui, /\(fuseSession && !fuseSession\.done\)/, "isAutoPaused 에 들어감");
   assert.match(ui, /if \(ev\.kind === "openFusebox"\) \{\s*startFuseMinigame\(\);/);
   assert.match(ui, /if \(target\.dist <= 44\) return startFuseMinigame\(\);/);
-  // 빗나가면 그 스위치만 다시 (앞 스위치를 되돌리지 않음)
-  const press = ui.slice(ui.indexOf("function pressFuse()"), ui.indexOf("function startFuseQuick()"));
-  assert.doesNotMatch(press, /fs\.on\s*=|fs\.idx\s*=\s*0|fill\(false\)/);
+  // 잘못 누르면 그 스위치만 내려가고 나머지는 그대로
+  const press = ui.slice(ui.indexOf("function pressFuse(i)"), ui.indexOf("function startFuseQuick()"));
+  assert.match(press, /fs\.on\[i\] = false/);
+  assert.doesNotMatch(press, /fill\(false\)/);
+  assert.match(press, /fs\.on\.every\(Boolean\)\) finishFuse\("minigame"\)/);
   assert.match(ui, /restoreBlackout\(state, \{ how \}\)/);
+  // 손전등: 누르거나 끄는 곳·키보드 초점을 따라 비춘다, 함은 끌어도 화면이 밀리지 않는다
+  assert.match(ui, /box\.addEventListener\("pointermove", aim\)/);
+  assert.match(ui, /box\.addEventListener\("focusin"/);
+  const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
+  assert.match(css, /\.tv2-fuse-box \{[^}]*touch-action: none/);
+  assert.match(css, /\.tv2-fuse-dark \{[^}]*radial-gradient\(circle \d+px at var\(--lx\) var\(--ly\)/);
 });

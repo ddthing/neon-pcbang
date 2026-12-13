@@ -2379,25 +2379,67 @@ html.tv2-reduce-fx .tv2-hchart-bar { transition: none; }
 @keyframes tv2CookShake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 .tv2-cook-action-btn { min-height: 44px; font-size: 13px; }
 .tv2-cook-action-btn.is-holding { background: var(--hud-active-bg); color: var(--hud-active-ink); }
-/* 정전 두꺼비집 스위치 맞추기 (12-11 노션). 조리 창 틀을 그대로 쓰고 스위치 세 칸만 더한다 */
-.tv2-fuse-switches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* 정전 두꺼비집 손전등 찾기 (12-11 노션 → 12-13 손전등으로 바꿈). 깜깜한 함 위로 손전등 동그라미만 밝다 */
+.tv2-fuse-box {
+  --lx: 50%; --ly: 50%;
+  position: relative; overflow: hidden; border-radius: 14px; padding: 14px;
+  background: #3a3632; border: 1px solid #23211f; touch-action: none; user-select: none;
+}
+.tv2-fuse-switches { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .tv2-fuse-switch {
-  display: grid; justify-items: center; gap: 4px; padding: 8px 4px;
-  border: 1px solid var(--hud-border); border-radius: 12px; background: var(--bg-canvas);
+  display: grid; place-items: center; height: 72px; padding: 0; cursor: pointer;
+  border: 1px solid #4b4641; border-radius: 10px; background: #2c2926;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
-.tv2-fuse-switch.is-current { border-color: var(--ink-primary); }
-.tv2-fuse-switch small { font-size: 11px; color: var(--ink-muted); }
-.tv2-fuse-switch.is-on small { color: var(--hud-good); }
-.tv2-fuse-lever { position: relative; width: 18px; height: 34px; border-radius: 9px; background: var(--hud-subtle-hover); border: 1px solid var(--hud-border-strong); }
-.tv2-fuse-lever i { position: absolute; left: 2px; right: 2px; bottom: 2px; height: 14px; border-radius: 6px; background: var(--ink-muted); transition: bottom 200ms ease, background 200ms ease; }
-.tv2-fuse-switch.is-on .tv2-fuse-lever i { bottom: 16px; background: var(--hud-good); }
-.tv2-fuse-switch.is-wrong { background: var(--hud-bad-soft); animation: tv2CookShake 220ms ease-in-out; }
-.tv2-fuse-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.tv2-fuse-switch:focus-visible { outline: 2px solid #fffdf9; outline-offset: 2px; }
+.tv2-fuse-lever { position: relative; width: 22px; height: 48px; border-radius: 11px; background: #1d1b19; border: 1px solid #55504a; }
+.tv2-fuse-lever i { position: absolute; left: 3px; right: 3px; bottom: 3px; height: 20px; border-radius: 8px; background: #C0645A; transition: bottom 200ms ease, background 200ms ease; }
+.tv2-fuse-switch.is-on .tv2-fuse-lever i { bottom: 23px; background: #8fc7a8; }
+.tv2-fuse-switch.is-wrong { animation: tv2CookShake 220ms ease-in-out; }
+.tv2-fuse-dark {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle 58px at var(--lx) var(--ly), rgba(255, 244, 214, 0.10) 0 45%, #12100f 100%);
+  transition: opacity 300ms ease;
+}
+.tv2-fuse-box.is-lit .tv2-fuse-dark { opacity: 0; }
+.tv2-fuse-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .tv2-fuse-wait i { display: block; height: 100%; width: 0%; background: var(--ink-primary); }
-@media (prefers-reduced-motion: reduce) {
-  .tv2-fuse-lever i { transition: none; }
-  .tv2-fuse-switch.is-wrong { animation: none; }
+/* 튀김 건지기 (12-13): 기름 냄비 속 조각 3개가 각자 익어 간다. 색이 곧 익은 정도, 황금 구간이면 테두리 */
+.tv2-fry-pan {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 16px 12px;
+  border-radius: 999px / 46px; background: radial-gradient(ellipse at 50% 40%, #e9c878 0%, #c99a45 70%, #9c7434 100%);
+  border: 4px solid #4b4641;
 }
+.tv2-fry-piece {
+  --fry-c: rgb(241, 222, 196);
+  position: relative; height: 64px; padding: 0; border: 0; background: none; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; border-radius: 14px;
+}
+.tv2-fry-meat {
+  position: absolute; left: 50%; top: 50%; width: 46px; height: 38px; transform: translate(-58%, -50%) rotate(-24deg);
+  border-radius: 55% 45% 50% 50% / 60% 55% 45% 40%; background: var(--fry-c);
+  box-shadow: inset -4px -5px 0 rgba(35, 33, 31, 0.12);
+}
+.tv2-fry-bone {
+  position: absolute; left: 50%; top: 50%; width: 22px; height: 8px; transform: translate(14px, 6px) rotate(-24deg);
+  border-radius: 4px; background: #fbf6ec; box-shadow: 8px 0 0 -1px #fbf6ec;
+}
+.tv2-fry-piece.is-gold { outline: 3px solid #fffdf9; outline-offset: -2px; }
+.tv2-fry-piece:focus-visible { outline: 2px solid #23211f; }
+.tv2-fry-piece.is-out { visibility: hidden; }
+.tv2-fry-tray { display: flex; justify-content: center; gap: 8px; min-height: 34px; }
+.tv2-fry-slot {
+  --fry-c: rgb(214, 146, 62);
+  display: grid; place-items: center; width: 44px; height: 34px; border-radius: 10px;
+  background: var(--fry-c); border: 1px solid rgba(35, 33, 31, 0.15); animation: tv2FryOut 240ms ease-out backwards;
+}
+.tv2-fry-slot.is-miss { opacity: 0.75; }
+@keyframes tv2FryOut { from { transform: translateY(-18px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tv2-fuse-lever i, .tv2-fuse-dark { transition: none; }
+  .tv2-fuse-switch.is-wrong, .tv2-fry-slot { animation: none; }
+}
+html.tv2-reduce-fx .tv2-fuse-switch.is-wrong, html.tv2-reduce-fx .tv2-fry-slot { animation: none; }
 .tv2-cook-result {
   display: flex;
   align-items: center;
