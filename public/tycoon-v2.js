@@ -2407,7 +2407,7 @@ function initTycoonV2() {
     previousRating = { storeId: state.storeId, rating, factors };
     const clockEl = document.getElementById("tv2-clock");
     const clockText = isPrep
-      ? ` ${season.name} ${state.day}일 · ${onHoliday(state) ? "쉬는 날" : "준비 중"}`
+      ? ` ${season.name} ${state.day}일 ${onHoliday(state) ? "쉬는 날" : "준비 중"}`
       : isClosing ? ` ${season.name} ${state.day}일 · 정산 대기`
       : ` ${season.name} ${state.day}일 · ${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}${paused ? " (일시정지)" : ""}`;
     if (clockEl) {
@@ -2529,7 +2529,7 @@ function initTycoonV2() {
   }
   const TASK_KINDS = [
     // 패치 데이 (12-13): 오픈 준비 중에도 보이는 유일한 칩. 받으면 그 게임 손님이 몰린다, 안 받아도 오전에 저절로 받아진다
-    { id: "patch", cls: "is-lavender", ico: "gear", prep: true, label: (t) => `패치 받기 · ${gameDef(t.patch.game)?.name || "게임"}`, count: (t) => (t.patch ? 1 : 0),
+    { id: "patch", cls: "is-lavender", ico: "gear", prep: true, label: (t) => `${gameDef(t.patch.game)?.name || "게임"} 패치 받기`, count: (t) => (t.patch ? 1 : 0),
       run: () => { if (assignBossTask(state, { kind: "patchday" }).ok) playChime("tap"); } },
     // 쉬는 날 (12-13): 일요일 오픈 준비 중에만 「오늘은 쉬기」. 쉬는 날엔 칩 대신 큰 그림 카드 창(renderHolidayPanel)
     { id: "holiday", cls: "is-mint", ico: "moon", prep: true, label: () => "오늘은 쉬기", count: () => (canTakeHoliday(state) ? 1 : 0),
@@ -7155,7 +7155,7 @@ function initTycoonV2() {
     const side = (ico, name, sub) => { const x = mk("div", "tv2-esp-duel-side"); x.append(iconEl(ico, 1.5), mk("b", null, name), mk("small", null, sub)); return x; };
     const mid = mk("div", "tv2-esp-duel-mid");
     mid.append(deltaBadge(d), mk("small", null, d > 0 ? "유리" : d < 0 ? "불리" : "보통"));
-    duel.append(side(cur.icon, cur.name, "우리 작전"), mid, side(st.icon, st.name, "상대 · 가끔 바뀜"));
+    duel.append(side(cur.icon, cur.name, "우리 작전"), mid, side(st.icon, st.name, "상대가 가끔 바뀌어요"));
     if (esportsTacticPop) duel.classList.add("is-pop");
     box.append(duel);
     // ② 작전 타일: 아이콘 + 이름 + 이 상대에게 +2 / −1
@@ -7368,7 +7368,7 @@ function initTycoonV2() {
     const score = mk("div", "tv2-esp-score");
     score.append(mk("b", rec.win ? "is-win" : "", String(rec.w)), mk("span", null, ":"), mk("b", rec.win ? "" : "is-win", String(rec.l)));
     board.append(us, score, them);
-    box.append(board, mk("small", "tv2-esp-result-sub", `${rec.forfeit ? "부전패" : rec.revenge ? "복수 성공" : rec.win ? "승리" : "패배"} · vs ${oppName} · ${rec.day}일째`));
+    box.append(board, mk("small", "tv2-esp-result-sub", `${rec.day}일째 ${oppName}전 ${rec.forfeit ? "부전패" : rec.revenge ? "복수 성공" : rec.win ? "승리" : "패배"}`));
     if (rec.rival) { const rb = mk("span", "tv2-esp-rival"); rb.append(iconEl("fire", 0.75), mk("b", null, "라이벌전")); box.append(rb); }
     // 작전 맞대결 한 줄 그림
     if (rec.tactic && !rec.forfeit) {
@@ -7494,7 +7494,7 @@ function initTycoonV2() {
       dot.addEventListener("click", () => { esportsMatchView = esportsMatchView === g.day ? 0 : g.day; esportsRevealDay = esportsMatchView; after(true); });
       season.append(dot);
     }
-    season.append(mk("small", null, e.season.played ? "점을 누르면 경기 결과" : `3승 승격 · 1승 이하 강등`));
+    season.append(mk("small", null, e.season.played ? "점을 누르면 경기 결과" : "3승이면 승격, 1승 이하면 강등"));
     card.append(season);
     // 아직 중계를 안 본 경기가 있으면 중계 화면부터 (끝나면 결과 카드가 펼쳐져 있다)
     const newest = e.history.at(-1);
@@ -10916,7 +10916,7 @@ function initTycoonV2() {
       b.disabled = !left.includes(p.id);
       const art = mk("div", "tv2-hol-pick-art");
       art.innerHTML = HOLIDAY_ART[p.id] || "";
-      b.append(art, mk("span", null, went ? `${p.name} · 다녀옴` : p.name));
+      b.append(art, mk("span", null, went ? `${p.name} 다녀왔어요` : p.name));
       b.addEventListener("click", () => visitHolidayPlace(p.id));
       grid.append(b);
     }
@@ -10929,7 +10929,7 @@ function initTycoonV2() {
     if (!canTakeHoliday(state)) return;
     showNotice("오늘은 쉬는 날로 할까요?", [
       "가게 문을 닫고 동네 가게 2곳을 들러요. 들른 곳마다 휴일 앨범에 사진이 남아요.",
-      "운영비가 들지 않고, 장부·연속 흑자 기록도 그대로예요.",
+      "운영비가 들지 않고, 장부와 연속 흑자 기록도 그대로예요.",
     ], [
       { label: "취소" },
       { label: "쉬기", cls: "is-mint", onClick: () => {
@@ -10959,7 +10959,7 @@ function initTycoonV2() {
     finishHoliday(state);
     const res = completeDay(state, { nextPhase: "prep", holiday: true });
     afterDayClosed(res);
-    spawnToast("푹 쉬었어요 · 오늘은 다시 영업 준비", "moon");
+    spawnToast("푹 쉬었어요. 이제 다시 영업 준비해요", "moon");
   }
   /** 휴일 사진 한 장: 장면 그림 위에 그날 옷차림의 사장님 (크게) */
   function holidayPhotoEl(photo, { w = 192, h = 256 } = {}) {
@@ -11007,7 +11007,7 @@ function initTycoonV2() {
   function holidayAlbumSection() {
     const box = mk("div", "tv2-hol-album");
     const all = holidayAlbum(state);
-    box.append(mk("h3", "tv2-section-title", `휴일 앨범 · ${all.length}장`));
+    box.append(mk("h3", "tv2-section-title", `휴일 앨범 ${all.length}장`));
     if (!all.length) {
       box.append(mk("p", "tv2-pl-note", "일요일 오픈 준비 때 「오늘은 쉬기」를 고르면 들른 곳마다 사진이 남아요."));
       return box;

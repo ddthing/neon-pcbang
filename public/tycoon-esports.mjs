@@ -13,6 +13,7 @@
 import { isRankFloorOpen, isRankZoneBuilt, TOURNAMENT_EVERY } from "./tycoon-rank-floor.mjs";
 import { recordOutsideCash } from "./tycoon-economy.mjs";
 import { checkName } from "./tycoon-names.mjs";
+import { josa } from "./tycoon-ko.mjs";
 import { FINALS } from "./tycoon-kdays.mjs";
 
 export const ESPORTS = {
@@ -165,7 +166,7 @@ export const ROLES = [
 export const ROLE_BY_ID = Object.fromEntries(ROLES.map((r) => [r.id, r]));
 export const TRAITS = [
   { id: "clutch", icon: "crown", name: "강심장", desc: "3세트 +1" },
-  { id: "nervous", icon: "drop", name: "긴장형", desc: "1세트 −1 · 뒤로 +1" },
+  { id: "nervous", icon: "drop", name: "긴장형", desc: "1세트는 −1, 그 뒤로는 +1" },
   { id: "grinder", icon: "hammer", name: "연습벌레", desc: "훈련 ×1.2" },
   { id: "mood", icon: "party", name: "분위기메이커", desc: "진 다음 +1" },
   { id: "comeback", icon: "bolt", name: "역전의 명수", desc: "0:1이면 +1" },
@@ -326,9 +327,9 @@ export const OPP_STYLES = [
 export const OPP_STYLE_BY_ID = Object.fromEntries(OPP_STYLES.map((x) => [x.id, x]));
 export const TACTICS = [
   { id: "balance", icon: "star", name: "균형", desc: "어떤 상대든 그대로", vs: {} },
-  { id: "rush", icon: "fire", name: "초반 러시", desc: "장기 운영형에 강함 · 수비형에 약함", vs: { macro: 2, defense: -1 } },
-  { id: "counter", icon: "heart", name: "수비 카운터", desc: "초반 공격형에 강함 · 장기 운영형에 약함", vs: { aggro: 2, macro: -1 } },
-  { id: "macro", icon: "stats", name: "장기 운영", desc: "수비형에 강함 · 초반 공격형에 약함", vs: { defense: 2, aggro: -1 } },
+  { id: "rush", icon: "fire", name: "초반 러시", desc: "장기 운영형에 강하고 수비형에 약해요", vs: { macro: 2, defense: -1 } },
+  { id: "counter", icon: "heart", name: "수비 카운터", desc: "초반 공격형에 강하고 장기 운영형에 약해요", vs: { aggro: 2, macro: -1 } },
+  { id: "macro", icon: "stats", name: "장기 운영", desc: "수비형에 강하고 초반 공격형에 약해요", vs: { defense: 2, aggro: -1 } },
 ];
 export const TACTIC_BY_ID = Object.fromEntries(TACTICS.map((t) => [t.id, t]));
 
@@ -605,8 +606,6 @@ function playMatch(state, rng) {
   const opp = tier.opp + (rng() * 2 - 1) * ESPORTS.oppSpread;
   const oppId = nextOpponent(state);
   const oppName = leagueTeamName(state, oppId);
-  const aceId = leagueTeamAce(oppId);
-  const oppLine = aceId ? `${oppName}(에이스 ${leagueStarName(state, aceId)})` : oppName;
   const power = teamPower(state);
   const fed = Boolean(e.feastBuff);
   e.feastBuff = false; // 회식 사기는 이번 경기 한 번
@@ -662,7 +661,7 @@ function playMatch(state, rng) {
   e.lastMatchDay = state.day;
   // 결과는 알림에 쓰지 않는다: 중계 화면에서 세트마다 공개 (12-13 사용자 「배틀에 긴장감」)
   if (power <= 0) pushEvent(state, `선수가 모자라 부전패했어요 (${e.players.length}/${ESPORTS.roster}명)`, "info");
-  else pushEvent(state, `리그 경기 끝! vs ${oppLine} · 눌러서 중계 보기`, "info", { esportsMatch: rec.day });
+  else pushEvent(state, `${josa(oppName, "와/과")} 리그 경기가 끝났어요. 눌러서 중계를 봐요`, "info", { esportsMatch: rec.day });
   // 시즌 마감: 3승 이상 승격, 1승 이하 강등, 프로 리그 3승 이상은 우승 배너
   if (e.season.played >= ESPORTS.season) {
     const wins = e.season.wins;

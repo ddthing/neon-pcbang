@@ -1686,7 +1686,7 @@ export function finishPatch(state, by = "boss") {
     award(state, {
       hearts: by === "boss" ? PATCH_DAY.hearts : 0, x: COUNTER_CHECKOUT_POINT.x, y: COUNTER_CHECKOUT_POINT.y - 30, icon: "gear",
       text: "전 좌석 패치 완료",
-      toast: by === "staff" ? `수리 다람쥐가 ${name} 패치를 받아 뒀어요 · 오늘 ${name} 손님이 몰려요` : `전 좌석 ${name} 패치 완료 · 오늘 ${name} 손님이 몰려요`,
+      toast: by === "staff" ? `수리 다람쥐가 ${name} 패치를 받아 뒀어요. 오늘은 ${name} 손님이 몰려요` : `모든 자리에 ${name} 패치를 마쳤어요. 오늘은 ${name} 손님이 몰려요`,
     });
   }
   return p;
@@ -3547,7 +3547,7 @@ export function completeDay(state, { nextPhase = "open", holiday = false } = {})
   // 패치 데이: 그 주 신작이 있으면 신작, 아니면 유행 게임에 대규모 업데이트 (12-13)
   const mk = state.market || {};
   const patchDay = rollPatchDay(mk, state.day, (mk.trend?.release?.until >= state.day && mk.trend.release.game) || mk.trend?.hot);
-  if (patchDay) award(state, { toast: `오늘 ${gameDef(patchDay.game)?.name || "인기 게임"} 대규모 패치 날 · 오픈 전에 카운터에서 받아 두면 손님이 몰려요`, icon: "gear" });
+  if (patchDay) award(state, { toast: `오늘은 ${gameDef(patchDay.game)?.name || "인기 게임"} 대규모 패치 날이에요. 문 열기 전에 카운터에서 받아 두면 손님이 몰려요`, icon: "gear" });
   rollDailyEvent(state);
   rivalOvernight(state, Math.random, { share: rivalShareToday }); // 경쟁점 소식이 있으면 오늘의 이벤트를 대신한다
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
