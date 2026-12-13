@@ -118,11 +118,24 @@ test("자리에서 고치는 문제(블루스크린·렉)는 예전처럼, 알�
   assert.equal(b.ss.repairKind, null);
 });
 
-test("UI: 말풍선은 문제 이름·아이콘·「연장? n초」, 할 일 칩 「충전 n」, 키보드로도 카운터를 거친다", () => {
+test("UI: 말풍선은 문제 이름·아이콘·「연장?」(초읽기·붉은 경고 없음), 할 일 칩 「충전 n」, 키보드로도 카운터를 거친다", () => {
   assert.match(renderer, /caption = issue\.label;/);
-  assert.match(renderer, /caption = `연장\? \$\{Math\.max\(0, Math\.ceil\(left\)\)\}초`;/);
+  assert.match(renderer, /caption = "연장\?";/);
+  assert.doesNotMatch(readFileSync(new URL("../public/tycoon-engine.mjs", import.meta.url), "utf8"), /text: "연장 놓침"/);
   assert.match(renderer, /bb\.icon \|\| BUBBLE_ICON\[bb\.kind\]/);
   assert.match(ui, /\{ id: "extend", cls: "is-lavender", ico: "alarm", label: \(t\) => `충전 \$\{t\.extendCount\}`/);
   assert.match(ui, /ss\?\.need === "extend" \? "extend"/);
   assert.match(ui, /issueDef\(ssT\?\.repairKind\)\.route === "seat"/);
+});
+
+test("진단: 알바 없이 손님을 4명 이상 놓치면 알바를 권하고, 알바가 있으면 권하지 않는다", async () => {
+  const { createCleanState, completeDay } = await import("../public/tycoon-engine.mjs");
+  for (const hired of [false, true]) {
+    const s = createCleanState();
+    if (hired) s.staffHired.cat_server = 1;
+    s.ledger.lostBy.order = 3; s.ledger.lostBy.dirty = 1;
+    const out = completeDay(s);
+    const tip = out.summary.diagnostics.some((t) => t.includes("알바를 들이면"));
+    assert.equal(tip, !hired);
+  }
 });

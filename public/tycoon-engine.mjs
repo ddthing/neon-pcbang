@@ -2502,8 +2502,8 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
     note = " 환불";
   } else if (pendingNeed === "extend") {
     // 충전을 못 해 줘서 그냥 나간 손님 (손해는 더 받을 수 있었던 요금뿐)
+    // 놓쳐도 탓하는 글자는 띄우지 않는다 (12-13 사용자 「피곤하거나 숙제처럼 느끼지 않게」)
     L.extendMissed = (L.extendMissed || 0) + 1;
-    addEvent(state, { kind: "heart", icon: "alarm", x: seat.x, y: seat.y - 30, text: "연장 놓침" });
   } else if (pendingNeed === "order") {
     if (!walkedOut) { L.lost += 1; recordQuestActivity(state, "lost", { customer: c }); }
     L.lostBy.order += 1;

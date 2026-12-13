@@ -6273,10 +6273,8 @@ export function bubbleList(state, unlockedSet) {
       // 주문 만료 임박: 손님이 곧 자리를 뜨거나(남은 체류 8초 이하) 불만으로 나가기 직전이면 경고
       let urgent = false;
       if (kind === "extend" && cust) {
-        // 시간 충전: 손님이 나가기까지 남은 초를 같이 보여 준다. 3초 이하면 붉게
-        const left = (cust.stayDuration || 0) - (cust.elapsed || 0);
-        urgent = left <= 3;
-        caption = `연장? ${Math.max(0, Math.ceil(left))}초`;
+        // 시간 충전: 받으면 덤, 놓쳐도 손해 없는 일이라 남은 초·붉은 경고로 재촉하지 않는다 (12-13 사용자)
+        caption = "연장?";
       } else if (kind !== "repair" && cust) {
         const leftSec = (cust.stayDuration || 0) - (cust.elapsed || 0);
         const walkAt = BALANCE.sat?.walkoutAt ?? 30;

@@ -337,6 +337,9 @@ function diagnose(s) {
   if (s.fullTurned >= 3) out.push(`자리가 꽉 차서 그냥 돌아간 손님 ${s.fullTurned}명. 자리를 늘릴 때예요`);
   if (s.stockouts > 0) out.push(`재료가 떨어져 급하게 ${s.stockouts}번 채웠어요 (원가 55%). 아침에 넉넉히 사 두세요`);
   if (s.inc.snack >= 100 && s.cogsRatio > 0.42) out.push(`매점 원가율이 ${Math.round(s.cogsRatio * 100)}%예요. 비싼 메뉴 레시피를 올려 보세요`);
+  // 손으로 다 챙기느라 바쁜 사장님께: 알바는 길게 보면 손해가 아니다 (12-13 사용자 「숙제처럼 느끼지 않게」)
+  const handMissed = (s.lostBy?.order || 0) + (s.lostBy?.repair || 0) + (s.lostBy?.dirty || 0);
+  if (s.noStaff && handMissed >= 4) out.push(`손이 모자라 놓친 손님 ${handMissed}명. 알바를 들이면 알아서 챙겨요`);
   if (s.incTotal > 0 && s.exp.wage > s.incTotal * 0.35) out.push("인건비가 매출의 35%를 넘었어요. 일에 비해 알바가 많은 것 같아요");
   if (s.incTotal > 0 && s.exp.rent > s.incTotal * 0.4) out.push("임대료에 비해 매출이 적어요. 자리가 더 빨리 돌게 해 보세요");
   if (s.avgSat !== null && s.avgSat < 60) out.push(`평균 만족도 ${s.avgSat}%. 손님이 부르면 더 빨리 가 보세요`);
@@ -551,6 +554,7 @@ export function previewBooks(state, closeQuests = []) {
   };
   s.targetComparison = compareSettlementToTargets(state, s);
   s.priceLost = s.targetComparison.priceLost;
+  s.noStaff = !Object.values(state.staffHired || {}).some(Boolean); // 알바 권유 진단용
   s.diagnostics = diagnose(s);
   return s;
 }
