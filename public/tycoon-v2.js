@@ -11200,18 +11200,19 @@ function initTycoonV2() {
       if (!ok || epoch !== syncEpoch || localSaveFrozen) return;
       if (syncServerResetAt(data.resetAt)) return;
       if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
-      if (data.earlyTester === true) {
+      if (data.earlyTester === true || data.betaGraduate === true) {
         try { localStorage.setItem(EARLY_FLAG_KEY, "1"); } catch {}
-        if (grantEarlyTester(state)) {
-          if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
-          renderHud();
-          spawnToast(`베타에 함께해 줘서 고마워요. 「${EARLY_TESTER_TITLE}」 칭호를 드려요`, "party");
-        }
-        if (data.betaGraduate === true && grantBetaGraduate(state)) {
-          if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
-          renderHud();
-          spawnToast("정식 오픈까지 함께해 줘서 고마워요. 「개업 공신」 칭호를 드려요", "party");
-        }
+      }
+      if (data.earlyTester === true && grantEarlyTester(state)) {
+        if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
+        renderHud();
+        spawnToast(`베타에 함께해 줘서 고마워요. 「${EARLY_TESTER_TITLE}」 칭호를 드려요`, "party");
+      }
+      // 「개업 공신」은 오픈 뒤 새로 만든 가게에도 준다 (얼리 테스터 칭호는 오픈 뒤에는 없다)
+      if (data.betaGraduate === true && grantBetaGraduate(state)) {
+        if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
+        renderHud();
+        spawnToast("정식 오픈까지 함께해 줘서 고마워요. 「개업 공신」 칭호를 드려요", "party");
       }
       // 개업 카드가 아직 떠 있으면 이 기기에는 가게가 없는 것
       const hasLocal = !rootEl?.classList.contains("is-pregame");

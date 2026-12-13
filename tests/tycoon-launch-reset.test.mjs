@@ -197,3 +197,57 @@ test("아직 만들어지지 않은 표가 있어도 초기화는 끝난다", as
   assert.equal(count(sqlite, "cafe_tycoon_saves"), 0);
   assert.equal(await loadLaunched(db), true);
 });
+
+// 12-13 사용자 「다 지워」: 0시 초기화 뒤 「조금 열린」 동안 만든 가게를 완전 공개(10시)에 한 번 더 비운다
+test("완전 공개(10시) 2차 초기화: 0시~10시 가게를 백업 후 비우고, 명단은 그대로 두며, 한 번만 한다", async () => {
+  const { OPEN_RESET_AT, OPEN_BACKUP_TABLE, applyOpenReset } = await import("../lib/cafe-tycoon.mjs");
+  assert.equal(new Date(OPEN_RESET_AT).toISOString(), "2026-12-13T01:00:00.000Z");
+  const { sqlite, db } = makeDb();
+  seed(sqlite);
+  const code = (id, uses) => sqlite.prepare(`INSERT INTO invite_codes (id, code_hash, created_at, expires_at, max_uses, uses) VALUES (?, ?, 1, 9, 5, ?)`).run(id, `h-${id}`, uses);
+  const openAt = OPEN_RESET_AT + 0.5; // 이 인스턴스의 「끝남」 기억에 걸리지 않게 운영 시각과 살짝 다르게
+  // 0시 초기화 전이면 10시 초기화도 하지 않는다
+  assert.equal(await applyOpenReset(db, openAt + 1, openAt), false);
+  assert.equal(await applyLaunchReset(db, LAUNCH_AT + 5_000, LAUNCH_AT + 0.5), true);
+  // 0시~10시: SSO 같은 새 가게, 그 사이 초대 코드를 쓴 사람
+  sqlite.prepare(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, state_json, updated_at, total_earned) VALUES ('sso', 'SSO', '사장', '{}', ?, 2849)`).run(LAUNCH_AT + 5 * 3_600_000);
+  code("late", 1);
+  const testers = count(sqlite, "cafe_early_testers");
+  assert.equal(await applyOpenReset(db, openAt - 1, openAt), false, "10시 전");
+  assert.equal(count(sqlite, "cafe_tycoon_saves"), 1);
+  assert.equal(await launchResetPending(db, openAt + 10, LAUNCH_AT + 0.5, openAt), true, "10시가 지났는데 아직 안 비웠으면 저장을 받지 않는다");
+  assert.equal(await applyOpenReset(db, openAt + 10, openAt), true);
+  assert.equal(count(sqlite, "cafe_tycoon_saves"), 0, "랭킹이 읽는 표가 비었다");
+  assert.equal(count(sqlite, OPEN_BACKUP_TABLE), 1, "지우기 전에 백업");
+  assert.equal(count(sqlite, "cafe_early_testers"), testers, "베타 명단은 늘지도 줄지도 않는다 (오픈 뒤 초대 코드는 개업 공신이 아님)");
+  assert.equal(await loadServerResetAt(db), openAt + 10, "기기들이 로컬 저장을 비우도록 초기화 시각이 바뀐다");
+  assert.equal(await loadLaunched(db), true);
+  assert.equal(await launchResetPending(db, openAt + 20, LAUNCH_AT + 0.5, openAt), false);
+  // 두 번 하지 않는다: 10시 뒤 새로 만든 가게는 남는다
+  sqlite.prepare(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, state_json, updated_at) VALUES ('after', '새 가게', '사장', '{}', ?)`).run(openAt + 100);
+  assert.equal(await applyOpenReset(db, openAt + 200_000, openAt), false);
+  assert.equal(count(sqlite, "cafe_tycoon_saves"), 1);
+  // 운영 경로는 두 시각을 모두 넘긴다
+  const route = readFileSync(new URL("../app/api/tycoon/route.ts", import.meta.url), "utf8");
+  assert.equal(route.match(/openAt: OPEN_RESET_AT/g)?.length, 2);
+});
+
+test("정식 오픈 뒤 불러오기: 베타 참여자에게 얼리 테스터는 주지 않고 개업 공신만, 저장해도 랭킹 칭호에 얼리 테스터가 실리지 않는다", async () => {
+  const { sqlite, db } = makeDb();
+  const member = "11111111-2222-4333-8444-555555555555";
+  sqlite.prepare(`INSERT INTO cafe_tycoon_meta (key, value) VALUES ('launched_at', ?)`).run(String(LAUNCH_AT));
+  const call = (body) => tycoonApi(new Request("https://x.test/api/tycoon", {
+    method: "POST",
+    headers: { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.7" },
+    body: JSON.stringify({ member, ...body }),
+  }), db, LAUNCH_AT + 5 * 3_600_000, { earlyInvite: () => ({ inviteId: "inv-1", open: false }) });
+  sqlite.prepare(`INSERT INTO cafe_early_testers (key, created_at) VALUES ('i:inv-1', 1)`).run();
+  const load = await (await call({ action: "load" })).json();
+  assert.equal(load.earlyTester, false);
+  assert.equal(load.betaGraduate, true);
+  const res = await call({ action: "save", newShop: true, shopName: "SSO", ownerName: "사장", stateJson: JSON.stringify({ v: 3, equippedTitle: "얼리 테스터" }) });
+  assert.ok(res.status === 200, `save ${res.status} ${await res.clone().text()}`);
+  const row = sqlite.prepare(`SELECT equipped_title FROM cafe_tycoon_saves`).get();
+  assert.ok(row, "저장이 써졌다");
+  assert.notEqual(row.equipped_title, "얼리 테스터");
+});

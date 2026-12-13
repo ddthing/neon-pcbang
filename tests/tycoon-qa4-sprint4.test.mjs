@@ -10,6 +10,13 @@ import {
 import { createCleanState, equipTitle, startNewStore } from "../public/tycoon-engine.mjs";
 import { serializeSave, migrateSave } from "../public/tycoon-save.mjs";
 import { lookForAvatar } from "../public/tycoon-renderer.js";
+import { OFFICIAL_LAUNCH_MS } from "../public/tycoon-achievements.mjs";
+/** 정식 오픈 전 시각에서 돌린다 (얼리 테스터 칭호는 오픈 뒤에는 생기지 않는다) */
+function beforeLaunch(fn) {
+  const real = Date.now;
+  Date.now = () => OFFICIAL_LAUNCH_MS - 60_000;
+  try { return fn(); } finally { Date.now = real; }
+}
 
 test("S4-1: 11종 종족 × 악세사리 0..15 아바타 코드 왕복 및 3D 외형 변환 무결성", () => {
   assert.equal(AVATAR_WARDROBE.skins.length, 11);
@@ -69,7 +76,7 @@ test("S4-2: 업적 달성 시 기존 보상 유지 + 연동 코스메틱 4종 �
   assert.ok(rewardLabel(getAchievement("M-02").reward).includes("PC방 알바 앞치마"));
 });
 
-test("S4-3: 3등급 칭호 장착 검증 및 세이브·새 매장 이월 보존", () => {
+test("S4-3: 3등급 칭호 장착 검증 및 세이브·새 매장 이월 보존", () => beforeLaunch(() => {
   const s = createCleanState();
   assert.equal(s.equippedTitle, "초보 사장님");
   assert.ok(s.meta.unlocks.titles.includes("초보 사장님"));
@@ -95,4 +102,4 @@ test("S4-3: 3등급 칭호 장착 검증 및 세이브·새 매장 이월 보존
   const nextStore = startNewStore(restored);
   assert.equal(nextStore.equippedTitle, "길모퉁이 재벌");
   assert.ok(TITLES.some((t) => t.tier === "rare"));
-});
+}));
