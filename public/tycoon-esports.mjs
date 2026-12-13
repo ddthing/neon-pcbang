@@ -55,6 +55,9 @@ export const ESPORTS = {
   feast: { cost: [150, 250, 400], power: 2 },
   // 라이벌 (12-13): 같은 리그에서 우리에게 가장 많이 이긴 팀(상대 전적 열세). 라이벌전에 이기면 상금 ×1.5
   rival: { prize: 1.5 },
+  // 팬 (12-13): 이기면 늘고 지면 조금 준다. 팬은 1층에 팀 유니폼을 입고 놀러 온다(손님 중 팬 비율 · 만족도 +4),
+  // 팬이 많을수록 손님도 조금 더 온다 (250명마다 +1%, 최대 +8%)
+  fans: { win: 30, sweep: 15, rivalMult: 2, loss: 10, up: 60, champion: 150, max: 3000, sharePer: 1 / 5000, shareMax: 0.2, sat: 4, spawnPer: 250, spawnMax: 0.08 },
   // 나이: 시즌마다 +1, 28세부터 시즌마다 (나이−27)×2 하락, 은퇴 나이 30~32
   age: {
     start: { scout: [21, 25], youth: [16, 18], talent: [18, 23], fa: [22, 26] },
@@ -145,7 +148,7 @@ const pickTeam = (tier, rng) => pick(LEAGUE_TEAMS[clamp(tier, 0, LEAGUE_TEAMS.le
 const range = (a, b, rng) => Math.round(a + (b - a) * rng());
 
 export function freshEsports() {
-  return { founded: false, name: "", color: "lavender", gear: {}, tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0, names: { teams: {}, players: {} }, tactic: "balance" };
+  return { founded: false, name: "", color: "lavender", gear: {}, tier: 0, players: [], talents: [], season: { no: 1, played: 0, wins: 0 }, history: [], banners: 0, nextId: 1, lastMatchDay: 0, lastWinDay: 0, dayDone: 0, names: { teams: {}, players: {} }, tactic: "balance", fans: 0 };
 }
 
 const hashId = (id) => { let h = 7; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
@@ -234,6 +237,7 @@ export function ensureEsports(state) {
   e.names = normNames(e.names);
   if (!TACTIC_BY_ID[e.tactic]) e.tactic = "balance";
   e.h2h = normH2h(e.h2h);
+  e.fans = clamp(Math.floor(Number(e.fans) || 0), 0, ESPORTS.fans.max);
   // 중계를 본 마지막 경기 (옛 저장은 지난 경기를 본 것으로)
   e.seenMatchDay = e.seenMatchDay === undefined ? e.history.at(-1)?.day || 0 : Math.max(0, Number(e.seenMatchDay) || 0);
   if (e.baseName !== undefined) e.baseName = String(e.baseName);
@@ -579,10 +583,18 @@ export function isLeagueDay(state) {
   return (state.day || 1) % TOURNAMENT_EVERY === 0;
 }
 
+/** 새 손님이 우리 팀 팬일 확률 (팬 수에 비례, 최대 20%) */
+export function fanChance(state) {
+  const e = state?.esports;
+  if (!e?.founded || !e.fans) return 0;
+  return Math.min(ESPORTS.fans.shareMax, e.fans * ESPORTS.fans.sharePer);
+}
+
 export function esportsSpawnMult(state) {
   const e = state?.esports;
   if (!e?.founded) return 1;
   let m = 1 + Math.min(ESPORTS.bannerSpawnMax, e.banners * ESPORTS.bannerSpawn);
+  m *= 1 + Math.min(ESPORTS.fans.spawnMax, Math.floor((e.fans || 0) / ESPORTS.fans.spawnPer) * 0.01);
   if (e.lastWinDay && e.lastWinDay === (state.day || 0) - 1) m *= 1 + ESPORTS.winSpawn;
   return m;
 }
@@ -636,6 +648,8 @@ function playMatch(state, rng) {
     const r = e.h2h[oppId] || (e.h2h[oppId] = { w: 0, l: 0 });
     if (win) r.w += 1; else r.l += 1;
   }
+  const F = ESPORTS.fans;
+  let fansDelta = power <= 0 ? 0 : win ? (F.win + (l === 0 ? F.sweep : 0)) * (rival ? F.rivalMult : 1) : -F.loss;
   // 해설: 경기가 열리면(부전패 제외) 이기든 지든 중계 수입
   const cast = power > 0 ? casterIncome(state) : 0;
   if (cast) {
@@ -665,10 +679,14 @@ function playMatch(state, rng) {
     rec.seasonEnd = note;
     rec.seasonMove = e.tier > tier0 ? "up" : e.tier < tier0 ? "down" : tier0 === ESPORTS.tiers.length - 1 && wins >= 3 ? "champion" : "stay";
     rec.seasonWins = wins;
+    if (power > 0) fansDelta += rec.seasonMove === "champion" ? F.champion : rec.seasonMove === "up" ? F.up : 0;
     e.season = { no: e.season.no + 1, played: 0, wins: 0 };
     if (power <= 0) pushEvent(state, note, "level"); // 경기가 열렸으면 시즌 결과도 중계 끝에 보여 준다
     openStove(state, rng);
   }
+  const before = e.fans || 0;
+  e.fans = clamp(before + fansDelta, 0, F.max);
+  rec.fans = e.fans - before;
   return rec;
 }
 

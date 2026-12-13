@@ -54,7 +54,7 @@ import {
   upgradeFloor2Facility, switchFloor, collectFloor2Revenue, stepFloor2,
 } from "./tycoon-floors.mjs";
 import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen, isRankZoneActive } from "./tycoon-rank-floor.mjs";
-import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup } from "./tycoon-esports.mjs";
+import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup, fanChance, ESPORTS } from "./tycoon-esports.mjs";
 import { taxAddDay, taxRollover, taxSeasonName, taxSummary } from "./tycoon-tax.mjs";
 import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
 import { XMAS_FURNITURE, grantXmasDayGift } from "./tycoon-xmas.mjs";
@@ -2389,7 +2389,11 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
       ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `seol:${state.kdays.seol.year}:deokdam`, t: `설 덕담 · ${town.name}` });
     }
   }
+  // e스포츠 팬: 팀 유니폼을 입고 온다 (렌더러가 c.fan으로 옷을 바꾼다). 팬이 없으면 난수를 쓰지 않는다
+  const fc = guest || sheep || storyTown || group ? 0 : fanChance(state);
+  if (fc > 0 && Math.random() < fc) c.fan = true;
   if (sat == null) {
+    if (c.fan) bumpSat(state, c, "fan", ESPORTS.fans.sat);
     bumpSat(state, c, "decor", decorSat);
     if (regular) bumpSat(state, c, "regular", BALANCE.sat.regularBonus);
     // 장기 스케일링: 이름난 가게일수록 기대치가 높고, 갓 정비한 장비는 반긴다

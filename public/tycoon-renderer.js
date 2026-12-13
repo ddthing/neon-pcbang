@@ -1787,6 +1787,19 @@ export function lookForPlayer(code, colorId, pattern = 0) {
   return look;
 }
 
+/** e스포츠 팬 손님 (12-13): 주민 얼굴 그대로 + 우리 팀 색 응원 후드 (선수와 달리 헤드셋 없음) */
+const FAN_LOOK_CACHE = new Map();
+export function lookForFan(code, colorId) {
+  const key = `${code}|${colorId}`;
+  const hit = FAN_LOOK_CACHE.get(key);
+  if (hit) return hit;
+  const c = TEAM_COLOR_BY_ID[colorId] || TEAM_COLORS[0];
+  const look = Object.freeze({ ...lookForAvatar(code, "customer"), outfit: c.body, outfitStyle: "hoodie", outfitSub: c.sub, accent: c.trim, tie: c.trim });
+  if (FAN_LOOK_CACHE.size >= 128) FAN_LOOK_CACHE.delete(FAN_LOOK_CACHE.keys().next().value);
+  FAN_LOOK_CACHE.set(key, look);
+  return look;
+}
+
 /**
  * 예고형 방문자(유튜버·스트리머) 외형: 주민 얼굴에 방송용 후드와 고양이 귀 헤드셋(RGB)을 씌워 한눈에 구분되게 한다.
  * 방문자 등급마다 후드 색이 다르다 (유튜버 민트 · 중견 스트리머 코랄 · 대형 스트리머 버터+플럼).
@@ -8371,8 +8384,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
         badge("taxman", "tv3-name is-staff is-taxman", `${ico("stats")}<span>문어 세무사${tx.bill ? (scheming ? " · 수상한 제안" : " · 신고 기간") : ""}</span>`, TAXMAN_SPOT.x, 0, TAXMAN_SPOT.z, { dy: 20, click: TAXMAN_PICK });
       }
       const cheering = (state.newYear?.cheerUntil || 0) > Date.now();
+      const fanColor = state.esports?.color || "lavender";
       (state.customers || []).forEach((c, idx) => {
-        const look = c.sheep ? SHEEP_LOOK : c.visitor ? lookForVisitor(c.avatar, c.townId) : lookForAvatar(c.avatar, "customer");
+        const look = c.sheep ? SHEEP_LOOK : c.visitor ? lookForVisitor(c.avatar, c.townId) : c.fan ? lookForFan(c.avatar, fanColor) : lookForAvatar(c.avatar, "customer");
         // 손님별 클릭 정보는 손님 객체에 묶어 한 번만 만든다 (state 에는 쓰지 않는다 — 렌더러 안 WeakMap)
         let pick = npcPicks.get(c);
         if (!pick) { pick = { kind: "npc", data: c }; npcPicks.set(c, pick); }

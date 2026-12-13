@@ -7270,6 +7270,7 @@ function initTycoonV2() {
         row.append(mvp);
       }
       if (rec.win && rec.prize) { const m = mk("span", "tv2-cast-prize"); m.append(iconEl("gold", 0.9), mk("b", null, `+${fmtG(rec.prize)}`)); row.append(m); }
+      if (rec.fans) { const m = mk("span", `tv2-cast-prize${rec.fans < 0 ? " is-down" : ""}`); m.title = "팬"; m.append(iconEl(rec.fans > 0 ? "heart" : "heart_empty", 0.9), mk("b", null, `${rec.fans > 0 ? "+" : "−"}${Math.abs(rec.fans)}`)); row.append(m); }
       page.append(row);
       showPage(page);
       spotlight(rec.mvp?.id || null);
@@ -7554,6 +7555,7 @@ function initTycoonV2() {
         c.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
       }
     }
+    if (e.fans) chip("heart", `팬 ${e.fans.toLocaleString("ko-KR")}명`, true, "팬은 팀 유니폼을 입고 가게에 와요");
     const spawn = Math.round((esportsSpawnMult(state) - 1) * 100);
     if (spawn > 0) chip("party", `1층 손님 +${spawn}%`);
     const arena = isRankZoneBuilt(state, "esports_arena");

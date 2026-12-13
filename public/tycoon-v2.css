@@ -3752,6 +3752,7 @@ html.tv2-reduce-fx .tv2-esp-confetti, html.tv2-reduce-fx .tv2-esp-mvp::after { d
 .tv2-cast-result.is-win { color: #23211f; }
 .tv2-cast-page.is-result .tv2-esp-mvp { animation: tv2-esp-pop 0.35s cubic-bezier(.3, 1.4, .5, 1) 0.15s both; }
 .tv2-cast-prize { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; animation: tv2-esp-rise 0.3s ease-out 0.3s both; }
+.tv2-cast-prize.is-down { color: #C0645A; }
 .tv2-cast-season { font-size: 12px; opacity: 0.75; text-align: center; }
 html.tv2-reduce-fx .tv2-cast, html.tv2-reduce-fx .tv2-cast * { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .tv2-cast, .tv2-cast * { animation: none !important; transition: none !important; } }
