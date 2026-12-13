@@ -1377,7 +1377,7 @@ function initTycoonV2() {
     stack.style.top = bottom > 0 ? `${Math.round(bottom + 8)}px` : "";
   }
 
-  function spawnToast(text, icon = "sparkle") {
+  function spawnToast(text, icon = "sparkle", opts = {}) {
     const layer = document.getElementById("tv2-fx-layer");
     if (!layer) return;
     let stack = layer.querySelector(".tv2-toast-stack");
@@ -1428,7 +1428,7 @@ function initTycoonV2() {
       el.classList.remove("is-drag");
       if (Math.abs(dx) > 60) { dismissToast(t, dx > 0 ? 1 : -1); return; }
       el.style.setProperty("--dx", "0px");
-      if (e.type === "pointerup" && Math.abs(dx) < 6) { dismissToast(t); return; }
+      if (e.type === "pointerup" && Math.abs(dx) < 6) { dismissToast(t); opts.onTap?.(); return; }
       toastHold(t, false);
     };
     el.addEventListener("pointerup", end);
@@ -1870,6 +1870,11 @@ function initTycoonV2() {
       }
       if (ev.kind === "kioskCoin") {
         renderer.spawnKioskCoin?.(ev.fromX, ev.fromY, ev.toX, ev.toY, ev.gold);
+        continue;
+      }
+      if (ev.esportsMatch) {
+        // 리그 경기 알림: 결과는 숨기고, 누르면 e스포츠 팀 → 중계 화면
+        spawnToast(ev.text, "joystick", { onTap: () => openSheet("esports") });
         continue;
       }
       if (ev.kind === "achv") {
@@ -6986,7 +6991,6 @@ function initTycoonV2() {
   // 한 번만 움직이는 연출: 결과 카드를 막 펼쳤을 때 · 작전을 막 골랐을 때 (다시 그려도 반복하지 않음)
   let esportsRevealDay = 0;
   let esportsTacticPop = "";
-  let esportsSeenDay = null; // 이번 접속에서 본 마지막 경기 (새 경기가 나면 결과 카드를 한 번 펼쳐 준다)
   let esportsNamesGroup = "mine"; // mine · 0 · 1 · 2 (리그 단계)
   let esportsResetArm = 0;
   let esportsNamesDirty = false; // 이름을 바꿨지만 아직 시트를 다시 그리지 않음 (다음 이름 칸으로 바로 넘어간 경우)
@@ -7129,6 +7133,128 @@ function initTycoonV2() {
     box.append(row);
     esportsTacticPop = "";
     return box;
+  }
+
+  /**
+   * 리그 중계 화면 (12-13 사용자 「포켓몬처럼 배틀 화면」 → 지켜보는 중계로 확정).
+   * 우리 선수 5명 vs 상대 엠블럼, 가운데 힘겨루기 막대가 세트마다 밀고 밀린 뒤 승패가 하나씩 공개된다.
+   * 결과는 경기 날 이미 정해져 있다(rec). 5~6초, 건너뛰기 가능, 흔들림 줄이기면 바로 결과.
+   */
+  let castClose = null;
+  function openEsportsCast(e, rec) {
+    castClose?.();
+    const layer = document.getElementById("tycoon-v2-root") || document.body;
+    const col = TEAM_COLORS.find((c) => c.id === e.color) || TEAM_COLORS[0];
+    const oppName = leagueTeamName(state, rec.oppId) || rec.opp;
+    const wrap = mk("div", "tv2-cast");
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.setAttribute("aria-label", `리그 중계 vs ${oppName}`);
+    wrap.style.setProperty("--team", col.body);
+    wrap.style.setProperty("--team-sub", col.sub);
+    const panel = mk("div", "tv2-cast-panel");
+    const skip = mk("button", "tv2-chip tv2-cast-skip", "건너뛰기");
+    skip.type = "button";
+    // 양 팀
+    const field = mk("div", "tv2-cast-field");
+    const usSide = mk("div", "tv2-cast-side");
+    const us = mk("span", "tv2-esp-emblem", e.name.replace("길모퉁이 ", "").slice(0, 1));
+    us.style.background = col.body;
+    us.style.borderColor = col.sub;
+    const faces = mk("div", "tv2-cast-faces");
+    for (const p of e.players) faces.append(espFace(e, p, 34));
+    usSide.append(us, mk("b", null, e.name), faces);
+    const themSide = mk("div", "tv2-cast-side is-opp");
+    const them = mk("span", "tv2-esp-emblem is-opp", String(oppName).slice(0, 1));
+    themSide.append(them, mk("b", null, oppName));
+    const score = mk("div", "tv2-cast-score");
+    const sw = mk("b", null, "0"), sl = mk("b", null, "0");
+    score.append(sw, mk("span", null, ":"), sl);
+    field.append(usSide, score, themSide);
+    // 힘겨루기 막대
+    const tug = mk("div", "tv2-cast-tug");
+    const fill = mk("i", "tv2-cast-tug-fill");
+    const knob = mk("span", "tv2-cast-tug-knob");
+    tug.append(fill, knob);
+    const setNo = mk("div", "tv2-cast-setno", "");
+    const line = mk("p", "tv2-cast-line", "");
+    line.setAttribute("aria-live", "polite");
+    const marks = mk("div", "tv2-cast-marks");
+    const end = mk("div", "tv2-cast-end");
+    panel.append(skip, field, setNo, tug, line, marks, end);
+    wrap.append(panel);
+    layer.append(wrap);
+    skip.focus({ preventScroll: true });
+
+    const timers = [];
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const setTug = (v) => { const x = Math.max(4, Math.min(96, v)); fill.style.width = `${x}%`; knob.style.left = `${x}%`; };
+    let w = 0, l = 0;
+    const showSet = (i, st, instant) => {
+      if (st.win) w++; else l++;
+      sw.textContent = String(w);
+      sl.textContent = String(l);
+      const mark = mk("span", `tv2-esp-set-mark${st.win ? " is-win" : ""}`, st.win ? "승" : "패");
+      if (!instant) mark.classList.add("is-stamp");
+      marks.append(mark);
+      line.textContent = st.line;
+      setTug(st.win ? 88 : 12);
+      if (!instant) { const n = st.win ? sw : sl; n.classList.remove("is-bump"); void n.offsetWidth; n.classList.add("is-bump"); }
+    };
+    const finish = () => {
+      timers.forEach(clearTimeout);
+      timers.length = 0;
+      skip.hidden = true;
+      // 건너뛴 세트까지 채운다
+      for (let i = marks.children.length; i < rec.sets.length; i++) showSet(i, rec.sets[i], true);
+      setNo.textContent = "";
+      setTug(rec.win ? 92 : 8);
+      end.replaceChildren();
+      const big = mk("b", `tv2-cast-result${rec.win ? " is-win" : ""}`, rec.win ? "승리!" : "패배");
+      end.append(big);
+      if (rec.mvp) {
+        const p = e.players.find((x) => x.id === rec.mvp.id);
+        const mvp = mk("span", "tv2-esp-mvp");
+        mvp.append(iconEl(rec.win ? "crown" : "heart", 0.85), p ? espFace(e, p, 30) : "", mk("b", null, p?.name || rec.mvp.name), mk("small", null, rec.win ? "MVP" : "분전"));
+        end.append(mvp);
+      }
+      if (rec.win && rec.prize) { const m = mk("span", "tv2-cast-prize"); m.append(iconEl("gold", 0.9), mk("b", null, `+${fmtG(rec.prize)}`)); end.append(m); }
+      if (rec.seasonEnd) end.append(mk("small", "tv2-cast-season", rec.seasonEnd));
+      const ok = mk("button", "tv2-btn tv2-cta", "확인");
+      ok.type = "button";
+      ok.addEventListener("click", close);
+      end.append(ok);
+      wrap.classList.add("is-done");
+      ok.focus({ preventScroll: true });
+      if (rec.win) playChime("level");
+    };
+    function close() {
+      timers.forEach(clearTimeout);
+      document.removeEventListener("keydown", onKey, true);
+      wrap.remove();
+      castClose = null;
+      after(true);
+    }
+    const onKey = (ev) => {
+      if (ev.key !== "Escape") return;
+      ev.stopPropagation();
+      if (wrap.classList.contains("is-done")) close(); else finish();
+    };
+    document.addEventListener("keydown", onKey, true);
+    skip.addEventListener("click", finish);
+    castClose = close;
+    setTug(50);
+    if (document.documentElement.classList.contains("tv2-reduce-fx") || matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
+    // 세트마다: 밀고 밀리기(결과 쪽으로 기울며 흔들림) → 승패 공개. 세트당 1.5초
+    let t = 700;
+    rec.sets.forEach((st, i) => {
+      const sgn = st.win ? 1 : -1;
+      at(t, () => { setNo.textContent = `${i + 1}세트`; setTug(50); });
+      [-6, 8, -10, 12].forEach((d, k) => at(t + 250 + k * 220, () => setTug(50 + d * (k % 2 ? sgn : -sgn) * 0.9 + (k > 1 ? sgn * 4 : 0))));
+      at(t + 1150, () => showSet(i, st, false));
+      t += 1700;
+    });
+    at(t, finish);
   }
 
   /** 경기 결과 카드: 점수판 · 세트마다 장면(선수 얼굴 + 한 줄) · MVP 얼굴 (움직임 없이 펼치기만) */
@@ -7274,10 +7400,13 @@ function initTycoonV2() {
     }
     season.append(mk("small", null, e.season.played ? "점을 누르면 경기 결과" : `3승 승격 · 1승 이하 강등`));
     card.append(season);
-    // 새 경기가 끝났으면 결과 카드를 한 번 펼쳐 보여 준다 (이번 접속 첫 화면은 그대로)
+    // 아직 중계를 안 본 경기가 있으면 중계 화면부터 (끝나면 결과 카드가 펼쳐져 있다)
     const newest = e.history.at(-1);
-    if (esportsSeenDay === null) esportsSeenDay = newest?.day || 0;
-    else if (newest && newest.day > esportsSeenDay && !newest.forfeit) { esportsSeenDay = newest.day; esportsMatchView = newest.day; esportsRevealDay = newest.day; }
+    if (newest && newest.day > e.seenMatchDay) {
+      e.seenMatchDay = newest.day;
+      persistLocalSave(state);
+      if (!newest.forfeit) { esportsMatchView = newest.day; requestAnimationFrame(() => openEsportsCast(e, newest)); }
+    }
     const viewRec = esportsMatchView ? e.history.find((h) => h.day === esportsMatchView) : null;
     if (viewRec) card.append(matchResultCard(e, viewRec, viewRec.day === esportsRevealDay));
     esportsRevealDay = 0;

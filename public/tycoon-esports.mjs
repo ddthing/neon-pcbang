@@ -230,6 +230,8 @@ export function ensureEsports(state) {
   e.feastBuff = Boolean(e.feastBuff);
   e.names = normNames(e.names);
   if (!TACTIC_BY_ID[e.tactic]) e.tactic = "balance";
+  // 중계를 본 마지막 경기 (옛 저장은 지난 경기를 본 것으로)
+  e.seenMatchDay = e.seenMatchDay === undefined ? e.history.at(-1)?.day || 0 : Math.max(0, Number(e.seenMatchDay) || 0);
   if (e.baseName !== undefined) e.baseName = String(e.baseName);
   e.campBuff = e.campBuff && typeof e.campBuff === "object" ? { season: Number(e.campBuff.season) || 0, power: Number(e.campBuff.power) || 0 } : null;
   return e;
@@ -392,9 +394,9 @@ export function foundTeam(state, rng = Math.random, color = null) {
   return { ok: true };
 }
 
-function pushEvent(state, text, kind = "level") {
+function pushEvent(state, text, kind = "level", extra = {}) {
   if (!state.events) state.events = [];
-  state.events.push({ id: "ev-esp-" + (++state.nextUid), kind, icon: "star", x: 400, y: 300, text, sound: kind === "level" ? "level" : undefined });
+  state.events.push({ id: "ev-esp-" + (++state.nextUid), kind, icon: "star", x: 400, y: 300, text, sound: kind === "level" ? "level" : undefined, ...extra });
 }
 
 const ageIn = ([a, b], rng) => range(a, b, rng);
@@ -602,7 +604,9 @@ function playMatch(state, rng) {
   e.history.push(rec);
   e.history = e.history.slice(-8);
   e.lastMatchDay = state.day;
-  pushEvent(state, power <= 0 ? `선수가 모자라 부전패했어요 (${e.players.length}/${ESPORTS.roster}명)` : win ? `리그 승리! ${oppLine}에 ${w}:${l} · 상금 +${prize}G · 회식을 쏠 수 있어요` : `리그 패배… ${oppLine}에 ${w}:${l}`, win ? "level" : "info");
+  // 결과는 알림에 쓰지 않는다: 중계 화면에서 세트마다 공개 (12-13 사용자 「배틀에 긴장감」)
+  if (power <= 0) pushEvent(state, `선수가 모자라 부전패했어요 (${e.players.length}/${ESPORTS.roster}명)`, "info");
+  else pushEvent(state, `리그 경기 끝! vs ${oppLine} · 눌러서 중계 보기`, "info", { esportsMatch: rec.day });
   // 시즌 마감: 3승 이상 승격, 1승 이하 강등, 프로 리그 3승 이상은 우승 배너
   if (e.season.played >= ESPORTS.season) {
     const wins = e.season.wins;
@@ -612,7 +616,7 @@ function playMatch(state, rng) {
     else if (wins <= 1 && e.tier > 0) { e.tier -= 1; note += ` · ${ESPORTS.tiers[e.tier].name}로 내려가요`; }
     rec.seasonEnd = note;
     e.season = { no: e.season.no + 1, played: 0, wins: 0 };
-    pushEvent(state, note, "level");
+    if (power <= 0) pushEvent(state, note, "level"); // 경기가 열렸으면 시즌 결과도 중계 끝에 보여 준다
     openStove(state, rng);
   }
   return rec;
