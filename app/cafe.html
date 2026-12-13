@@ -43,6 +43,27 @@
     @media (prefers-reduced-motion:reduce){#tv2-loading .ld-fox svg,#tv2-loading .ld-leg,#tv2-loading .ld-tail{animation:none}}
   </style>
   <script src="./boot-guard.js"></script>
+  <!-- 첫 입장 약관 동의 (2026-12-13): 동의 → 로딩 화면 → 게임. 동의한 기기는 consent-gate.js 가 바로 넘긴다 -->
+  <style>
+    #tv2-consent{display:none}
+    html.tv2-need-consent #tv2-consent{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:24px;background:#f5f3ef;color:#23211f;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;transition:opacity .25s ease}
+    #tv2-consent.is-done{opacity:0;pointer-events:none}
+    #tv2-consent .cs-box{display:flex;flex-direction:column;align-items:center;gap:14px;width:min(360px,100%);text-align:center}
+    #tv2-consent .cs-logo{width:min(180px,48vw);height:auto;aspect-ratio:600/448}
+    #tv2-consent h1{margin:4px 0 0;font-family:"MabinogiClassic","Noto Sans KR",sans-serif;font-size:22px;font-weight:400;letter-spacing:-.01em}
+    #tv2-consent .cs-lead{margin:0;font-size:14px;line-height:1.6;color:#57534e;word-break:keep-all}
+    #tv2-consent .cs-agree{display:flex;align-items:flex-start;gap:10px;width:100%;margin-top:6px;padding:14px 16px;border-radius:14px;background:#fff;box-shadow:0 1px 0 rgba(35,33,31,.06),0 6px 20px rgba(35,33,31,.06);text-align:left;font-size:14px;line-height:1.55;cursor:pointer}
+    #tv2-consent .cs-agree input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#23211f;cursor:pointer}
+    #tv2-consent .cs-agree a{color:#23211f;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+    #tv2-consent .cs-agree em{font-style:normal;color:#78716c}
+    #tv2-consent .cs-go{width:100%;min-height:48px;border:0;border-radius:999px;background:#23211f;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:transform .2s ease,opacity .2s ease}
+    #tv2-consent .cs-go:disabled{opacity:.35;cursor:default}
+    #tv2-consent .cs-go:not(:disabled):active{transform:scale(.98)}
+    #tv2-consent .cs-go:focus-visible,#tv2-consent .cs-agree input:focus-visible{outline:2px solid #23211f;outline-offset:3px}
+    #tv2-consent .cs-err{margin:0;font-size:13px;color:#b42318}
+    @media (prefers-reduced-motion:reduce){#tv2-consent,#tv2-consent .cs-go{transition:none}}
+  </style>
+  <script src="./consent-gate.js"></script>
   <!-- 본문 글꼴: CSS 안 @import 로 부르면 CSS(197K)를 다 받은 뒤에야 글꼴 CSS 를 찾아 첫 화면이 늦었다 → 나란히 받는다 -->
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;display=swap">
@@ -95,6 +116,17 @@
       </div>
     </div>
     <p class="ld-text"><span class="ld-msg">가게 문 여는 중…</span> <span class="ld-pct">0%</span></p>
+  </div>
+  <div id="tv2-consent" role="dialog" aria-modal="true" aria-labelledby="tv2-consent-title" aria-describedby="tv2-consent-lead">
+    <div class="cs-box">
+      <img class="cs-logo" src="./logo.webp" alt="" width="180" height="134" decoding="async">
+      <h1 id="tv2-consent-title">길모퉁이 PC방에 어서 오세요</h1>
+      <p class="cs-lead" id="tv2-consent-lead">가게 문을 열기 전에 이용약관과 개인정보처리방침을 확인해 주세요.</p>
+      <label class="cs-agree"><input type="checkbox" id="tv2-consent-check">
+        <span><a href="/terms" target="_blank" rel="noopener">이용약관</a> 및 <a href="/privacy" target="_blank" rel="noopener">개인정보처리방침</a>에 동의합니다. <em>(필수)</em></span></label>
+      <button type="button" class="cs-go" id="tv2-consent-go" disabled>동의하고 시작하기</button>
+      <p class="cs-err" id="tv2-consent-err" role="alert" hidden></p>
+    </div>
   </div>
   <div id="tycoon-v2-root" class="is-pregame" role="main">
     <canvas id="tycoon-v2-canvas" aria-label="길모퉁이 PC방 타이쿤 게임 화면"></canvas>

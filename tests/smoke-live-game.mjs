@@ -34,7 +34,7 @@ try {
       assert.match(await page.text(), /src="(?:\.|\/_v\/[a-z0-9]+)\/app\.js" type="module"/, "Game page must load the cafe entry point");
       await Promise.all([
         "style.css", "lucian-motion.css", "merge.css",
-        "cafe-interface.css", "game-shell.css", "audio-engine.js", "lucian-motion.js", "boot-guard.js",
+        "cafe-interface.css", "game-shell.css", "audio-engine.js", "lucian-motion.js", "boot-guard.js", "consent-gate.js",
         "cafe-lucian.js", "cafe-lucian.css", "cafe-game-result.js", "arcade-leaderboard.js",
         "omok-rules.mjs",
         "app.js", "pc.css", "sudoku.js", "solitaire.js", "solitaire-engine.mjs",

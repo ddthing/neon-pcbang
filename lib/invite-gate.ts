@@ -994,6 +994,38 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   </section>`, 200, (title, body, status) => page(title, body, status, true));
 }
 
+const CONSENT_LIMIT = 20; // 같은 주소에서 15분에 동의 기록 20번까지 (한 집·학교 와이파이를 넉넉히, 표 채우기 공격은 막는다)
+/**
+ * GET  → { agreed, version }: 이 기기의 입장 세션(초대코드 때 동의)이 지금 판에 동의했는지. 기기 쪽 기록은 게임이 따로 본다.
+ * POST → 동의 시각을 한 줄 남긴다 (초대 ID·세션 ID가 있으면 연결, 개인정보 추가 수집 없음).
+ */
+async function consentApi(db: DB, request: Request) {
+  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+  const reply = (body: object, status = 200) => new Response(JSON.stringify(body), { status, headers });
+  const session = await currentSession(db, request);
+  if (request.method === "GET" || request.method === "HEAD") {
+    let agreed = session?.role === "admin";
+    if (!agreed && session) {
+      const row = await db.prepare(`SELECT 1 AS hit FROM legal_consents
+        WHERE terms_version = ? AND privacy_version = ? AND (session_id = ? OR (invite_id IS NOT NULL AND invite_id = ?)) LIMIT 1`)
+        .bind(LEGAL_VERSION, LEGAL_VERSION, session.id, session.invite_id).first();
+      agreed = Boolean(row);
+    }
+    return reply({ agreed, version: LEGAL_VERSION });
+  }
+  if (request.method !== "POST") return reply({ error: "method" }, 405);
+  const url = new URL(request.url);
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) return reply({ error: "origin" }, 403);
+  let body: { agree?: unknown; version?: unknown } = {};
+  try { body = await request.json(); } catch { return reply({ error: "request" }, 400); }
+  if (body.agree !== true || body.version !== LEGAL_VERSION) return reply({ error: "version", version: LEGAL_VERSION }, 400);
+  if (await takeAttempt(db, request, "legal-consent", CONSENT_LIMIT)) return reply({ error: "rate_limit" }, 429);
+  await db.prepare(`INSERT INTO legal_consents (id, invite_id, session_id, terms_version, privacy_version, agreed_at)
+    VALUES (?, ?, ?, ?, ?, ?)`).bind(crypto.randomUUID(), session?.invite_id ?? null, session?.id ?? null, LEGAL_VERSION, LEGAL_VERSION, Date.now()).run();
+  return reply({ ok: true, version: LEGAL_VERSION });
+}
+
 async function rateLimit(db: DB, request: Request, success: boolean, scope = "admin-login", limit = 5) {
   const ip = clientIpKey(request);
   const key = await digest(scope + ":" + ip);
@@ -1152,6 +1184,10 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         return res;
       }
     }
+
+    // 첫 입장 약관·처리방침 동의 (12-13 노션 「공개 입장 첫 화면에 약관 동의 단계」): 공개 입장에는 초대코드 화면이 없어
+    // 게임 첫 화면(consent-gate.js)이 묻고 여기에 기록한다. 초대 모드·공개 모드 모두 같은 길
+    if (path === "/api/consent") return await consentApi(db, request);
 
     // 게임 화면(/)·API 도 정적 파일처럼 15초 기억한 접속 모드를 쓴다 (요청마다 D1 1번 아낌, 12-09 성능 점검).
     // 초대코드·관리자 경로는 매번 새로 읽는다.
