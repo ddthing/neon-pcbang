@@ -59,6 +59,7 @@ import {
 } from "./tycoon-scenarios.mjs";
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
+import { MINIGAME_ART } from "./tycoon-minigame-art.mjs";
 import {
   INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts, openingCostChange, OPENING_COST_KEYS, debtLimitFor,
   periodTrend,
@@ -9359,6 +9360,7 @@ function initTycoonV2() {
         </div>
         <p class="tv2-cook-hint">손전등으로 비춰서 내려간 스위치만 올려요</p>
         <div class="tv2-fuse-box" id="tv2-fuse-box">
+          <span class="tv2-fuse-box-art" aria-hidden="true">${MINIGAME_ART.fuseBox}</span>
           <div class="tv2-fuse-switches" id="tv2-fuse-switches"></div>
           <div class="tv2-fuse-dark" aria-hidden="true"></div>
         </div>
@@ -9401,7 +9403,7 @@ function initTycoonV2() {
       el.dataset.i = String(i);
       el.disabled = fuseSession.done || fuseSession.quick != null;
       el.setAttribute("aria-label", `${i + 1}번 스위치 ${on ? "켜짐" : "꺼짐"}`);
-      el.innerHTML = "<span class=\"tv2-fuse-lever\"><i></i></span>";
+      el.innerHTML = on ? MINIGAME_ART.fuseSwitchUp : MINIGAME_ART.fuseSwitchDown;
       el.addEventListener("click", () => pressFuse(i));
       return el;
     }));
@@ -9710,13 +9712,14 @@ function initTycoonV2() {
       // 튀김 건지기 (12-13 사용자 「미니게임이 다 비슷비슷」): 조각마다 다른 때 노릇해지니 골라서 건진다
       const pan = document.createElement("div");
       pan.className = "tv2-fry-pan";
+      pan.innerHTML = `<span class="tv2-fry-pan-art" aria-hidden="true">${MINIGAME_ART.fryPan}</span>`;
       const starts = [0, -26, -52].sort(() => Math.random() - 0.5);
       const pieces = starts.map((start, i) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "tv2-fry-piece";
         b.setAttribute("aria-label", `${i + 1}번 조각 건지기 (키 ${i + 1})`);
-        b.innerHTML = "<span class=\"tv2-fry-meat\"></span><span class=\"tv2-fry-bone\"></span>";
+        b.innerHTML = MINIGAME_ART.fryPiece;
         b.addEventListener("pointerdown", (e) => { e.preventDefault(); pickFry(i); });
         pan.append(b);
         return { el: b, v: start, out: null };
