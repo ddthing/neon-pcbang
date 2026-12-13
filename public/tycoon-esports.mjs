@@ -53,6 +53,8 @@ export const ESPORTS = {
   winSpawn: 0.05,
   // 선수단 회식 (12-07 사용자 확정, 매점 응원 메뉴): 이긴 날 사장님이 쏘는 선택지. 다음 경기 전력 +2, 안 쏴도 손해 없음
   feast: { cost: [150, 250, 400], power: 2 },
+  // 라이벌 (12-13): 같은 리그에서 우리에게 가장 많이 이긴 팀(상대 전적 열세). 라이벌전에 이기면 상금 ×1.5
+  rival: { prize: 1.5 },
   // 나이: 시즌마다 +1, 28세부터 시즌마다 (나이−27)×2 하락, 은퇴 나이 30~32
   age: {
     start: { scout: [21, 25], youth: [16, 18], talent: [18, 23], fa: [22, 26] },
@@ -187,6 +189,7 @@ const normPlayer = (p) => ({
   // 포지션은 팀에 들어올 때 비어 있는 자리로 채운다(fillRoles) · 성향은 id로 정해진다
   role: ROLE_BY_ID[p.role] ? p.role : "",
   trait: TRAIT_BY_ID[p.trait] ? p.trait : traitOf(p.id),
+  seasonMvps: Math.max(0, Math.floor(Number(p.seasonMvps) || 0)),
 });
 
 /** 포지션이 없는 선수에게 팀에서 비어 있는 자리를 준다 (없으면 id로) */
@@ -230,11 +233,44 @@ export function ensureEsports(state) {
   e.feastBuff = Boolean(e.feastBuff);
   e.names = normNames(e.names);
   if (!TACTIC_BY_ID[e.tactic]) e.tactic = "balance";
+  e.h2h = normH2h(e.h2h);
   // 중계를 본 마지막 경기 (옛 저장은 지난 경기를 본 것으로)
   e.seenMatchDay = e.seenMatchDay === undefined ? e.history.at(-1)?.day || 0 : Math.max(0, Number(e.seenMatchDay) || 0);
   if (e.baseName !== undefined) e.baseName = String(e.baseName);
   e.campBuff = e.campBuff && typeof e.campBuff === "object" ? { season: Number(e.campBuff.season) || 0, power: Number(e.campBuff.power) || 0 } : null;
   return e;
+}
+
+/** 리그 팀별 상대 전적 { teamId: { w, l } } */
+function normH2h(h) {
+  const out = {};
+  if (!h || typeof h !== "object") return out;
+  for (const id of Object.keys(h)) {
+    if (!LEAGUE_TEAM_BY_ID[id]) continue;
+    out[id] = { w: Math.max(0, Math.floor(Number(h[id]?.w) || 0)), l: Math.max(0, Math.floor(Number(h[id]?.l) || 0)) };
+  }
+  return out;
+}
+
+/** 지금 리그의 라이벌: 상대 전적에서 가장 많이 밀리는 팀 (밀리는 팀이 없으면 없음) */
+export function rivalId(state) {
+  const e = state?.esports;
+  if (!e?.founded) return null;
+  const list = LEAGUE_TEAMS[clamp(Math.floor(Number(e.tier) || 0), 0, LEAGUE_TEAMS.length - 1)];
+  let best = null, gap = 0;
+  for (const t of list) {
+    const r = e.h2h?.[t.id];
+    if (!r) continue;
+    const d = r.l - r.w;
+    if (d > gap || (d === gap && d > 0 && r.l > (e.h2h[best]?.l || 0))) { best = t.id; gap = d; }
+  }
+  return gap > 0 ? best : null;
+}
+
+/** 상대 전적 (없으면 0승 0패) */
+export function headToHead(state, teamId) {
+  const r = state?.esports?.h2h?.[teamId];
+  return { w: r?.w || 0, l: r?.l || 0 };
 }
 
 function normNames(n) {
@@ -568,6 +604,7 @@ function playMatch(state, rng) {
   const style = oppStyleOnDay(oppId, state.day);
   const tactic = e.tactic || "balance";
   const tDelta = power > 0 ? tacticDelta(tactic, style) : 0;
+  const rival = power > 0 && rivalId(state) === oppId;
   if (power > 0) {
     const lostLast = e.history.length > 0 && !e.history.at(-1).win;
     while (w < 2 && l < 2) {
@@ -585,6 +622,7 @@ function playMatch(state, rng) {
     prize = tier.prize;
     if (isRankZoneBuilt(state, "esports_arena")) prize *= ESPORTS.home.prize;
     if (isRankZoneBuilt(state, "streaming_studio")) prize *= ESPORTS.broadcast.prize;
+    if (rival) prize *= ESPORTS.rival.prize;
     prize = Math.round(prize);
     state.gold += prize;
     if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + prize;
@@ -594,13 +632,17 @@ function playMatch(state, rng) {
   }
   e.season.played += 1;
   if (win) e.season.wins += 1;
+  if (power > 0) {
+    const r = e.h2h[oppId] || (e.h2h[oppId] = { w: 0, l: 0 });
+    if (win) r.w += 1; else r.l += 1;
+  }
   // 해설: 경기가 열리면(부전패 제외) 이기든 지든 중계 수입
   const cast = power > 0 ? casterIncome(state) : 0;
   if (cast) {
     state.gold += cast;
     if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + cast;
   }
-  const rec = { fed, day: state.day, oppId, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier, sets, mvp: power > 0 ? matchMvp(e, win, state.day) : null, tactic, style, tDelta, styleSwitched: style !== oppStyle(oppId) };
+  const rec = { fed, day: state.day, oppId, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier, sets, mvp: power > 0 ? matchMvp(e, win, state.day) : null, tactic, style, tDelta, styleSwitched: style !== oppStyle(oppId), season: e.season.no, rival, h2h: power > 0 ? { ...e.h2h[oppId] } : null, revenge: rival && win && rivalId(state) !== oppId };
   e.history.push(rec);
   e.history = e.history.slice(-8);
   e.lastMatchDay = state.day;
@@ -610,11 +652,19 @@ function playMatch(state, rng) {
   // 시즌 마감: 3승 이상 승격, 1승 이하 강등, 프로 리그 3승 이상은 우승 배너
   if (e.season.played >= ESPORTS.season) {
     const wins = e.season.wins;
+    const tier0 = e.tier;
+    // 시즌 시상식: 이번 시즌 경기 MVP를 가장 많이 받은 선수 (같으면 실력)
+    const count = {};
+    for (const h of e.history) if (h.season === e.season.no && h.mvp) count[h.mvp.id] = (count[h.mvp.id] || 0) + 1;
+    const top = e.players.filter((p) => count[p.id]).sort((a, b) => count[b.id] - count[a.id] || b.skill - a.skill)[0];
+    if (top) { top.seasonMvps += 1; rec.seasonMvp = { id: top.id, name: top.name, n: count[top.id] }; }
     let note = `시즌 ${e.season.no} 종료 (${wins}승 ${ESPORTS.season - wins}패)`;
     if (e.tier === ESPORTS.tiers.length - 1 && wins >= 3) { e.banners += 1; note += " · 프로 리그 우승! 우승 배너를 받았어요"; }
     if (wins >= 3 && e.tier < ESPORTS.tiers.length - 1) { e.tier += 1; note += ` · ${ESPORTS.tiers[e.tier].name}로 올라가요`; }
     else if (wins <= 1 && e.tier > 0) { e.tier -= 1; note += ` · ${ESPORTS.tiers[e.tier].name}로 내려가요`; }
     rec.seasonEnd = note;
+    rec.seasonMove = e.tier > tier0 ? "up" : e.tier < tier0 ? "down" : tier0 === ESPORTS.tiers.length - 1 && wins >= 3 ? "champion" : "stay";
+    rec.seasonWins = wins;
     e.season = { no: e.season.no + 1, played: 0, wins: 0 };
     if (power <= 0) pushEvent(state, note, "level"); // 경기가 열렸으면 시즌 결과도 중계 끝에 보여 준다
     openStove(state, rng);

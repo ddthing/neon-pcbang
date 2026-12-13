@@ -38,7 +38,7 @@ import {
   LEAGUE_TEAMS, LEAGUE_STARS, leagueTeamName, leagueStarName, leagueTeamAce, nextOpponent, oppLabel,
   renameEsports, hasRenamedEsports, resetEsportsNames,
   TEAM_COLORS, setTeamColor, teamPattern, gearInfo, canBuyGear, buyGear, gearPower,
-  ROLE_BY_ID, TRAIT_BY_ID, TACTICS, TACTIC_BY_ID, OPP_STYLE_BY_ID, oppStyle, tacticDelta, setTactic,
+  ROLE_BY_ID, TRAIT_BY_ID, rivalId, headToHead, TACTICS, TACTIC_BY_ID, OPP_STYLE_BY_ID, oppStyle, tacticDelta, setTactic,
 } from "./tycoon-esports.mjs";
 import { NAME_MAX, NAME_ERROR_TEXT } from "./tycoon-names.mjs";
 import { AUDIO_PREFS_KEY, DEFAULT_PREFS, normalizeAudioPrefs, pickBgm, sfxDef, sfxPitch, sfxAllowed, effectFor } from "./tycoon-audio.mjs";
@@ -6643,6 +6643,7 @@ function initTycoonV2() {
     if (role || trait) {
       const tags = mk("div", "tv2-esp-tags");
       if (role) tags.append(mk("span", "tv2-esp-tag is-role", role.name));
+      if (p.seasonMvps) { const m = mk("span", "tv2-esp-tag is-mvp"); m.title = "시즌 MVP"; m.append(iconEl("crown", 0.7), mk("b", null, `×${p.seasonMvps}`)); tags.append(m); }
       if (trait) { const t = mk("span", "tv2-esp-tag"); t.title = trait.desc; t.append(iconEl(trait.icon, 0.7), mk("b", null, trait.name), mk("small", null, trait.desc)); tags.append(t); }
       info.append(tags);
     }
@@ -7150,6 +7151,32 @@ function initTycoonV2() {
    * 우리 선수 5명 vs 상대 엠블럼, 가운데 힘겨루기 막대가 세트마다 밀고 밀린 뒤 승패가 하나씩 공개된다.
    * 결과는 경기 날 이미 정해져 있다(rec). 5~6초, 건너뛰기 가능, 흔들림 줄이기면 바로 결과.
    */
+  /** 시즌 시상식 (시즌 마지막 경기 중계 끝): 시즌 성적 점 · 승격/잔류/강등/우승 도장 · 시즌 MVP 전신 */
+  function seasonCeremony(e, rec) {
+    const box = mk("div", `tv2-cast-ceremony is-${rec.seasonMove}`);
+    const dots = mk("div", "tv2-esp-season");
+    const games = e.history.filter((h) => h.season === rec.season);
+    for (const g of games) dots.append(mk("span", `tv2-esp-dot ${g.win ? "is-win" : "is-loss"}`, g.win ? "승" : "패"));
+    const moveIcon = { up: "arrow_r", down: "arrow_l", stay: "check", champion: "crown" }[rec.seasonMove];
+    const moveText = { up: "승격", down: "강등", stay: "잔류", champion: "우승" }[rec.seasonMove];
+    const stamp = mk("div", "tv2-cast-stamp");
+    stamp.append(iconEl(moveIcon, 1), mk("b", null, moveText), mk("small", null, ESPORTS.tiers[e.tier]?.name || ""));
+    // 가로 한 줄: [시즌 MVP 전신] [성적 점 · 도장 · 이름] (중계 창이 길어지지 않게)
+    const info = mk("div", "tv2-cast-ceremony-info");
+    info.append(dots, stamp);
+    const p = rec.seasonMvp && e.players.find((x) => x.id === rec.seasonMvp.id);
+    if (p) {
+      const lab = mk("span", "tv2-esp-mvp");
+      lab.append(iconEl("crown", 0.85), mk("b", null, p.name), mk("small", null, "시즌 MVP"));
+      info.append(lab);
+      const fig = mk("div", "tv2-cast-season-mvp");
+      fig.append(espChibi(e, p, 90, 118));
+      box.append(fig);
+    }
+    box.append(info);
+    return box;
+  }
+
   let castClose = null;
   function openEsportsCast(e, rec) {
     castClose?.();
@@ -7178,6 +7205,12 @@ function initTycoonV2() {
     const score = mk("div", "tv2-cast-score");
     const sw = mk("b", null, "0"), sl = mk("b", null, "0");
     score.append(sw, mk("span", null, ":"), sl);
+    if (rec.rival) {
+      panel.classList.add("is-rival");
+      const rb = mk("span", "tv2-esp-rival is-big");
+      rb.append(iconEl("fire", 0.9), mk("b", null, "라이벌전"));
+      panel.append(rb);
+    }
     field.append(usSide, score, themSide);
     // 우리 선수 5명 전신: 세트마다 활약한 선수가 앞으로 나온다
     const team = mk("div", "tv2-cast-team");
@@ -7222,7 +7255,7 @@ function initTycoonV2() {
       setNo.textContent = "";
       setTug(rec.win ? 92 : 8);
       end.replaceChildren();
-      const big = mk("b", `tv2-cast-result${rec.win ? " is-win" : ""}`, rec.win ? "승리!" : "패배");
+      const big = mk("b", `tv2-cast-result${rec.win ? " is-win" : ""}`, rec.revenge ? "복수 성공!" : rec.win ? "승리!" : "패배");
       end.append(big);
       // MVP: 선수 줄에서 그 선수만 크게 앞으로 (작은 얼굴 칩 대신)
       for (const x of team.children) { x.classList.toggle("is-hot", false); x.classList.toggle("is-mvp", x.dataset.pid === rec.mvp?.id); }
@@ -7234,13 +7267,16 @@ function initTycoonV2() {
         end.append(mvp);
       }
       if (rec.win && rec.prize) { const m = mk("span", "tv2-cast-prize"); m.append(iconEl("gold", 0.9), mk("b", null, `+${fmtG(rec.prize)}`)); end.append(m); }
-      if (rec.seasonEnd) end.append(mk("small", "tv2-cast-season", rec.seasonEnd));
+      if (rec.seasonMove) end.append(seasonCeremony(e, rec));
+      else if (rec.seasonEnd) end.append(mk("small", "tv2-cast-season", rec.seasonEnd));
       const ok = mk("button", "tv2-btn tv2-cta", "확인");
       ok.type = "button";
       ok.addEventListener("click", close);
       end.append(ok);
       wrap.classList.add("is-done");
       ok.focus({ preventScroll: true });
+      // 작은 화면: 결과·시상식이 보이게 아래로 (확인 버튼까지)
+      requestAnimationFrame(() => { if (panel.scrollHeight > panel.clientHeight) panel.scrollTo({ top: Math.max(0, end.offsetTop - 120), behavior: "auto" }); });
       if (rec.win) playChime("level");
     };
     function close() {
@@ -7288,7 +7324,8 @@ function initTycoonV2() {
     const score = mk("div", "tv2-esp-score");
     score.append(mk("b", rec.win ? "is-win" : "", String(rec.w)), mk("span", null, ":"), mk("b", rec.win ? "" : "is-win", String(rec.l)));
     board.append(us, score, them);
-    box.append(board, mk("small", "tv2-esp-result-sub", `${rec.forfeit ? "부전패" : rec.win ? "승리" : "패배"} · vs ${oppName} · ${rec.day}일째`));
+    box.append(board, mk("small", "tv2-esp-result-sub", `${rec.forfeit ? "부전패" : rec.revenge ? "복수 성공" : rec.win ? "승리" : "패배"} · vs ${oppName} · ${rec.day}일째`));
+    if (rec.rival) { const rb = mk("span", "tv2-esp-rival"); rb.append(iconEl("fire", 0.75), mk("b", null, "라이벌전")); box.append(rb); }
     // 작전 맞대결 한 줄 그림
     if (rec.tactic && !rec.forfeit) {
       const t = TACTIC_BY_ID[rec.tactic], st = OPP_STYLE_BY_ID[rec.style];
@@ -7469,7 +7506,15 @@ function initTycoonV2() {
     card.append(match);
     // 다음 상대 (리그 팀 · 프로는 에이스 선수) — 이름 바꾸기가 그대로 보인다
     const ace = leagueTeamAce(oppId);
-    card.append(mk("small", "tv2-esp-next", `다음 상대 ${leagueTeamName(state, oppId)}${ace ? ` · 에이스 ${leagueStarName(state, ace)}` : ""}`));
+    const next = mk("div", "tv2-esp-next");
+    next.append(mk("small", null, `다음 상대 ${leagueTeamName(state, oppId)}${ace ? ` · 에이스 ${leagueStarName(state, ace)}` : ""}`));
+    if (rivalId(state) === oppId) {
+      const hh = headToHead(state, oppId);
+      const tag = mk("span", "tv2-esp-rival");
+      tag.append(iconEl("fire", 0.75), mk("b", null, "라이벌"), mk("small", null, `${hh.w}승 ${hh.l}패`));
+      next.append(tag);
+    }
+    card.append(next);
     card.append(tacticSection(e, style));
     // ⑤ 칩: 상금 · 연봉 · 지난 경기 · 시너지 (켜짐/잠김)
     const chips = mk("div", "tv2-esp-chips");
