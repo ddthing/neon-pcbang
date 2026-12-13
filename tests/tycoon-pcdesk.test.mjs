@@ -139,3 +139,11 @@ test("진단: 알바 없이 손님을 4명 이상 놓치면 알바를 권하고,
     assert.equal(tip, !hired);
   }
 });
+
+test("초반 주문 완화: 1~5일 ×0.7, 6~7일 ×0.85, 8일부터 그대로 (12-13 사용자 2안)", async () => {
+  const { BALANCE } = await import("../public/tycoon-balance.mjs");
+  assert.deepEqual({ ...BALANCE.earlyOrderEase }, { untilDay: 5, mult: 0.7, rampUntil: 7, rampMult: 0.85 });
+  const engineSrc = readFileSync(new URL("../public/tycoon-engine.mjs", import.meta.url), "utf8");
+  assert.match(engineSrc, /const early = dayNo <= ease\.untilDay \? ease\.mult : dayNo <= ease\.rampUntil \? ease\.rampMult : 1;/);
+  assert.match(engineSrc, /const orderChance = again \* early \* Math\.min\(0\.8,/);
+});

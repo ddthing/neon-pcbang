@@ -3046,7 +3046,9 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
           const pDef = CUSTOMER_PERSONAS[c.persona] || null;
           const cDef = CROWDS[c.crowd] || null;
           const again = c.extendRoll ? EXTEND.againMult : 1;
-          const orderChance = again * Math.min(0.8, BALANCE.orderChance * (pDef?.orderMult || 1) * (cDef?.order || 1) * (gameDef(c.game)?.order || 1) * BALANCE.market.orderNorm);
+          const ease = BALANCE.earlyOrderEase, dayNo = state.day || 1;
+          const early = dayNo <= ease.untilDay ? ease.mult : dayNo <= ease.rampUntil ? ease.rampMult : 1;
+          const orderChance = again * early * Math.min(0.8, BALANCE.orderChance * (pDef?.orderMult || 1) * (cDef?.order || 1) * (gameDef(c.game)?.order || 1) * BALANCE.market.orderNorm);
           const pRepair = again * bluescreenChance(state, seat.zoneId) * fx.bluescreenMult * calOf(fx).bluescreenMult * (c.bsMult || 1) * kdayBluescreenMult(state);
           if (roll < orderChance) {
             // 단골의 "먹고 싶은 메뉴" 요청이 있으면 그 메뉴를 시킨다

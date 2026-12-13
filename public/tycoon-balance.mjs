@@ -11,6 +11,9 @@ export const BALANCE = Object.freeze({
   /** 티어별 블루스크린 확률 */
   bluescreenChance: [0.16, 0.09, 0.04],
   orderChance: 0.5,
+  // 초반(알바 들이기 전) 손이 바쁘지 않게: 1~5일째는 주문이 30% 덜 뜬다 (12-13 뮤즈 체감 「일 쌓이면 손 바쁨」 → 사용자 2안)
+  // 6~7일째는 중간(0.85)으로 이어서 6일째에 갑자기 바빠지는 턱을 없앤다
+  earlyOrderEase: { untilDay: 5, mult: 0.7, rampUntil: 7, rampMult: 0.85 },
   cogsRate: 0.40,
   masterRecipeCogsCut: 0.08,
   regularOrderMult: 1.1,
