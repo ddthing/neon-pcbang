@@ -159,12 +159,12 @@ export const ROLES = [
 ];
 export const ROLE_BY_ID = Object.fromEntries(ROLES.map((r) => [r.id, r]));
 export const TRAITS = [
-  { id: "clutch", name: "강심장", desc: "3세트 +1" },
-  { id: "nervous", name: "긴장형", desc: "1세트 −1 · 2·3세트 +1" },
-  { id: "grinder", name: "연습벌레", desc: "훈련 +20%" },
-  { id: "mood", name: "분위기메이커", desc: "지난 경기 지면 +1" },
-  { id: "comeback", name: "역전의 명수", desc: "0:1일 때 +1" },
-  { id: "loyal", name: "원클럽맨", desc: "팀에서 56일 넘으면 +1" },
+  { id: "clutch", icon: "crown", name: "강심장", desc: "3세트 +1" },
+  { id: "nervous", icon: "drop", name: "긴장형", desc: "1세트 −1 · 뒤로 +1" },
+  { id: "grinder", icon: "hammer", name: "연습벌레", desc: "훈련 ×1.2" },
+  { id: "mood", icon: "party", name: "분위기메이커", desc: "진 다음 +1" },
+  { id: "comeback", icon: "bolt", name: "역전의 명수", desc: "0:1이면 +1" },
+  { id: "loyal", icon: "paw", name: "원클럽맨", desc: "56일 넘으면 +1" },
 ];
 export const TRAIT_BY_ID = Object.fromEntries(TRAITS.map((t) => [t.id, t]));
 const TRAIT_CFG = { grinderTrain: 1.2, loyalDays: 56 };
@@ -277,16 +277,16 @@ export function nextOpponent(state) {
 // 엇갈리면 −1. 기본은 「균형」(0). 상대는 가끔(4경기에 1번꼴, 날짜로 정해짐) 스타일을 바꿔 온다.
 // 고르지 않아도 손해 없음 · 고른 작전은 바꿀 때까지 유지 (매 경기 고르라고 조르지 않음).
 export const OPP_STYLES = [
-  { id: "aggro", name: "초반 공격형" },
-  { id: "defense", name: "수비형" },
-  { id: "macro", name: "장기 운영형" },
+  { id: "aggro", icon: "fire", name: "초반 공격형" },
+  { id: "defense", icon: "heart", name: "수비형" },
+  { id: "macro", icon: "stats", name: "장기 운영형" },
 ];
 export const OPP_STYLE_BY_ID = Object.fromEntries(OPP_STYLES.map((x) => [x.id, x]));
 export const TACTICS = [
-  { id: "balance", name: "균형", desc: "어떤 상대든 그대로", vs: {} },
-  { id: "rush", name: "초반 러시", desc: "장기 운영형에 강함 · 수비형에 약함", vs: { macro: 2, defense: -1 } },
-  { id: "counter", name: "수비 카운터", desc: "초반 공격형에 강함 · 장기 운영형에 약함", vs: { aggro: 2, macro: -1 } },
-  { id: "macro", name: "장기 운영", desc: "수비형에 강함 · 초반 공격형에 약함", vs: { defense: 2, aggro: -1 } },
+  { id: "balance", icon: "star", name: "균형", desc: "어떤 상대든 그대로", vs: {} },
+  { id: "rush", icon: "fire", name: "초반 러시", desc: "장기 운영형에 강함 · 수비형에 약함", vs: { macro: 2, defense: -1 } },
+  { id: "counter", icon: "heart", name: "수비 카운터", desc: "초반 공격형에 강함 · 장기 운영형에 약함", vs: { aggro: 2, macro: -1 } },
+  { id: "macro", icon: "stats", name: "장기 운영", desc: "수비형에 강함 · 초반 공격형에 약함", vs: { defense: 2, aggro: -1 } },
 ];
 export const TACTIC_BY_ID = Object.fromEntries(TACTICS.map((t) => [t.id, t]));
 
@@ -573,7 +573,8 @@ function playMatch(state, rng) {
       const boost = traitBoosts(state, n, w, l, lostLast);
       const setWin = rng() < winChance(power + boost.total + tDelta, opp); // 세트마다 난수 한 번 (예전과 같은 수)
       if (setWin) w++; else l++;
-      sets.push({ win: setWin, line: n === 1 && tDelta && !boost.who.length ? tacticLine(state, setWin, tDelta, tactic, oppName) : setLine(state, n, setWin, boost.who, oppName) });
+      const scene = n === 1 && tDelta && !boost.who.length && !boost.neg.length ? { line: tacticLine(state, setWin, tDelta, tactic, oppName), tag: tDelta > 0 ? "tactic_hit" : "tactic_miss" } : setLine(state, n, setWin, boost.who, oppName, boost.neg);
+      sets.push({ win: setWin, ...scene });
     }
   } else l = 2; // 선수가 모자라면 부전패
   const win = w > l;
@@ -621,7 +622,7 @@ function playMatch(state, rng) {
 export function traitBoosts(state, n, w, l, lostLast) {
   const e = state.esports;
   let total = 0;
-  const who = [];
+  const who = [], neg = [];
   for (const p of e.players) {
     let d = 0;
     if (p.trait === "clutch" && n === 3) d = 1;
@@ -629,9 +630,9 @@ export function traitBoosts(state, n, w, l, lostLast) {
     else if (p.trait === "mood" && lostLast) d = 1;
     else if (p.trait === "comeback" && w === 0 && l === 1) d = 1;
     else if (p.trait === "loyal" && (state.day || 1) - p.joinedDay >= TRAIT_CFG.loyalDays) d = 1;
-    if (d) { total += d; if (d > 0) who.push(p); }
+    if (d) { total += d; (d > 0 ? who : neg).push(p); }
   }
-  return { total, who };
+  return { total, who, neg };
 }
 
 /** 작전이 맞았거나 엇갈린 첫 세트 한 줄 */
@@ -642,18 +643,19 @@ function tacticLine(state, win, delta, tactic, oppName) {
 }
 
 /** 세트 한 줄 장면: 성향이 켜진 선수가 있으면 그 선수, 없으면 날짜로 고른 선수의 포지션 장면 */
-function setLine(state, n, win, who, oppName) {
+function setLine(state, n, win, who, oppName, neg = []) {
   const e = state.esports;
   const seed = hashId(`${state.day}:${n}`);
+  if (!win && neg.length) {
+    const p = neg[seed % neg.length];
+    return { line: `${p.name} 선수가 몸이 덜 풀렸어요`, pid: p.id, tag: "nervous" };
+  }
   const tp = who.length ? who[seed % who.length] : null;
   const p = tp || e.players[seed % e.players.length];
   const role = ROLE_BY_ID[p.role] || ROLES[0];
-  if (!win) return tp?.trait === "nervous" ? `${p.name} 선수가 몸이 덜 풀렸어요. ${oppName}에 세트를 내줬어요` : `${oppName}의 반격에 ${role.name} 라인이 밀렸어요`;
-  if (tp) {
-    const t = TRAIT_BY_ID[tp.trait];
-    return `${t.name} ${p.name} 선수가 ${n === 3 ? "마지막 세트를" : "세트를"} 가져왔어요`;
-  }
-  return `${role.name} ${p.name} 선수의 ${role.move}!`;
+  if (!win) return { line: `${oppName}의 반격에 ${role.name} 라인이 밀렸어요`, pid: p.id };
+  if (tp) return { line: `${TRAIT_BY_ID[tp.trait].name} ${p.name} 선수가 ${n === 3 ? "마지막 세트를" : "세트를"} 가져왔어요`, pid: p.id, tag: tp.trait };
+  return { line: `${role.name} ${p.name} 선수의 ${role.move}!`, pid: p.id };
 }
 
 /** 경기 MVP: 이기면 가장 잘하는 선수, 지면 그중 분전한 선수 (같으면 날짜로) */

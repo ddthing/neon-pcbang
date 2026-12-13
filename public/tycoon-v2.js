@@ -6638,7 +6638,7 @@ function initTycoonV2() {
     if (role || trait) {
       const tags = mk("div", "tv2-esp-tags");
       if (role) tags.append(mk("span", "tv2-esp-tag is-role", role.name));
-      if (trait) { const t = mk("span", "tv2-esp-tag", `${trait.name} · ${trait.desc}`); tags.append(t); }
+      if (trait) { const t = mk("span", "tv2-esp-tag"); t.title = trait.desc; t.append(iconEl(trait.icon, 0.7), mk("b", null, trait.name), mk("small", null, trait.desc)); tags.append(t); }
       info.append(tags);
     }
     const bar = mk("div", "tv2-esports-skill");
@@ -7081,54 +7081,103 @@ function initTycoonV2() {
     }
     return row;
   }
-  /** 경기 전 작전: 상대 스타일을 보고 고른다 (고르지 않아도 손해 없음, 바꿀 때까지 유지) */
+  /** 작은 선수 얼굴 (결과 카드·MVP) */
+  function espFace(e, p, px = 30) {
+    const face = mk("span", "tv2-esp-face");
+    const cvs = document.createElement("canvas");
+    cvs.setAttribute("aria-hidden", "true");
+    face.append(cvs);
+    if (p) requestAnimationFrame(() => paintChibi(cvs, p.avatar, { role: "customer", look: lookForPlayer(p.avatar, e.color, teamPattern(e)), dir: "down", pose: "idle", framing: "bust" }, px, px));
+    return face;
+  }
+  const deltaBadge = (d) => mk("span", `tv2-esp-delta${d > 0 ? " is-up" : d < 0 ? " is-down" : ""}`, d > 0 ? `+${d}` : d < 0 ? `−${-d}` : "±0");
+
+  /** 경기 전 작전: 우리 작전 아이콘 vs 상대 스타일 아이콘 → 유불리 배지. 글 대신 그림 (12-13 사용자 「더 시각화」) */
   function tacticSection(e, style) {
     const box = mk("div", "tv2-esp-tactic");
-    const head = mk("div", "tv2-esp-tactic-head");
-    head.append(mk("b", null, "경기 작전"), mk("small", null, `상대 평소 스타일: ${OPP_STYLE_BY_ID[style].name} · 가끔 바꿔 와요`));
-    box.append(head);
+    const cur = TACTIC_BY_ID[e.tactic] || TACTICS[0];
+    const st = OPP_STYLE_BY_ID[style];
+    const d = tacticDelta(cur.id, style);
+    // ① 맞대결: [우리 작전] 유불리 [상대 스타일]
+    const duel = mk("div", "tv2-esp-duel");
+    const side = (ico, name, sub) => { const x = mk("div", "tv2-esp-duel-side"); x.append(iconEl(ico, 1.5), mk("b", null, name), mk("small", null, sub)); return x; };
+    const mid = mk("div", "tv2-esp-duel-mid");
+    mid.append(deltaBadge(d), mk("small", null, d > 0 ? "유리" : d < 0 ? "불리" : "보통"));
+    duel.append(side(cur.icon, cur.name, "우리 작전"), mid, side(st.icon, st.name, "상대 · 가끔 바뀜"));
+    box.append(duel);
+    // ② 작전 타일: 아이콘 + 이름 + 이 상대에게 +2 / −1
     const row = mk("div", "tv2-esp-tactic-row");
     for (const t of TACTICS) {
-      const d = tacticDelta(t.id, style);
-      const b = mk("button", "tv2-chip", `${t.name}${d ? ` ${d > 0 ? "+" : "−"}${Math.abs(d)}` : ""}`);
+      const b = mk("button", "tv2-esp-tactic-tile");
       b.type = "button";
       b.title = t.desc;
-      b.setAttribute("aria-pressed", String(e.tactic === t.id));
+      b.setAttribute("aria-pressed", String(cur.id === t.id));
+      b.append(iconEl(t.icon, 1.1), mk("span", null, t.name), deltaBadge(tacticDelta(t.id, style)));
       b.addEventListener("click", () => { if (setTactic(state, t.id).ok) persistLocalSave(state); after(true); });
       row.append(b);
     }
-    box.append(row, mk("small", "tv2-esp-tactic-note", (TACTIC_BY_ID[e.tactic] || TACTICS[0]).desc));
+    box.append(row);
+    // ③ 상성 고리: 수비 > 공격 > 운영 > 수비
+    const ring = mk("div", "tv2-esp-ring");
+    ring.title = "왼쪽이 오른쪽을 이겨요";
+    ["heart", "fire", "stats", "heart"].forEach((ico, i) => { if (i) ring.append(iconEl("arrow_r", 0.7)); ring.append(iconEl(ico, 0.85)); });
+    box.append(ring);
     return box;
   }
 
-  /** 경기 결과 카드: 점수 · 세트별 한 줄 · MVP · 상금 (움직임 없이 펼치기만) */
+  /** 경기 결과 카드: 점수판 · 세트마다 장면(선수 얼굴 + 한 줄) · MVP 얼굴 (움직임 없이 펼치기만) */
   function matchResultCard(e, rec) {
     const box = mk("div", `tv2-esp-result${rec.win ? " is-win" : ""}`);
-    const head = mk("div", "tv2-esp-result-head");
-    head.append(mk("b", null, rec.forfeit ? "부전패" : `${rec.win ? "승리" : "패배"} ${rec.w}:${rec.l}`), mk("small", null, `${rec.day}일째 · ${ESPORTS.tiers[rec.tier]?.name || ""} · vs ${leagueTeamName(state, rec.oppId) || rec.opp}`));
-    box.append(head);
+    const col = TEAM_COLORS.find((c) => c.id === e.color) || TEAM_COLORS[0];
+    // 점수판: [우리 엠블럼] 2 : 1 [상대 엠블럼]
+    const board = mk("div", "tv2-esp-board");
+    const us = mk("span", "tv2-esp-emblem is-sm", e.name.replace("길모퉁이 ", "").slice(0, 1));
+    us.style.background = col.body;
+    us.style.borderColor = col.sub;
+    const oppName = leagueTeamName(state, rec.oppId) || rec.opp;
+    const them = mk("span", "tv2-esp-emblem is-sm is-opp", String(oppName).slice(0, 1));
+    const score = mk("div", "tv2-esp-score");
+    score.append(mk("b", rec.win ? "is-win" : "", String(rec.w)), mk("span", null, ":"), mk("b", rec.win ? "" : "is-win", String(rec.l)));
+    board.append(us, score, them);
+    box.append(board, mk("small", "tv2-esp-result-sub", `${rec.forfeit ? "부전패" : rec.win ? "승리" : "패배"} · vs ${oppName} · ${rec.day}일째`));
+    // 작전 맞대결 한 줄 그림
     if (rec.tactic && !rec.forfeit) {
       const t = TACTIC_BY_ID[rec.tactic], st = OPP_STYLE_BY_ID[rec.style];
-      if (t && st) box.append(mk("small", "tv2-esp-result-note", `작전 ${t.name} · 상대 ${st.name}${rec.styleSwitched ? "(바꿔 옴)" : ""}${rec.tDelta ? ` · ${rec.tDelta > 0 ? "적중 +" : "엇갈림 −"}${Math.abs(rec.tDelta)}` : ""}`));
+      if (t && st) {
+        const tl = mk("div", "tv2-esp-result-tactic");
+        tl.append(iconEl(t.icon, 0.9), mk("span", null, "vs"), iconEl(st.icon, 0.9), deltaBadge(rec.tDelta || 0));
+        if (rec.styleSwitched) tl.append(mk("small", null, "상대가 스타일을 바꿔 옴"));
+        box.append(tl);
+      }
     }
     if (Array.isArray(rec.sets) && rec.sets.length) {
       const ol = mk("ol", "tv2-esp-sets");
       rec.sets.forEach((st, i) => {
         const li = mk("li", st.win ? "is-win" : "");
-        li.append(mk("span", "tv2-esp-set-no", `${i + 1}세트 ${st.win ? "승" : "패"}`), mk("span", null, st.line));
+        const mark = mk("span", "tv2-esp-set-mark", st.win ? "승" : "패");
+        const p = e.players.find((x) => x.id === st.pid);
+        const ico = st.tag && (TRAIT_BY_ID[st.tag]?.icon || (st.tag === "tactic_hit" ? "check" : st.tag === "tactic_miss" ? "warn" : null));
+        li.append(mk("span", "tv2-esp-set-no", `${i + 1}`), mark, p ? espFace(e, p, 28) : mk("span", "tv2-esp-face"), mk("span", "tv2-esp-set-line", st.line));
+        if (ico) li.append(iconEl(ico, 0.8));
         ol.append(li);
       });
       box.append(ol);
-    } else if (!rec.forfeit) box.append(mk("small", "tv2-esp-result-note", "이 경기는 세트 기록이 남기 전에 치렀어요"));
+    }
     const foot = mk("div", "tv2-esp-result-foot");
     if (rec.mvp) {
-      const cur = e.players.find((p) => p.id === rec.mvp.id);
+      const p = e.players.find((x) => x.id === rec.mvp.id);
       const role = ROLE_BY_ID[rec.mvp.role];
-      foot.append(mk("span", "tv2-esp-mvp", `${rec.win ? "MVP" : "분전"} ${cur?.name || rec.mvp.name}${role ? ` · ${role.name}` : ""}`));
+      const mvp = mk("span", "tv2-esp-mvp");
+      mvp.append(iconEl(rec.win ? "crown" : "heart", 0.85), p ? espFace(e, p, 30) : "", mk("b", null, p?.name || rec.mvp.name), mk("small", null, `${rec.win ? "MVP" : "분전"}${role ? ` · ${role.name}` : ""}`));
+      foot.append(mvp);
     }
-    foot.append(mk("small", null, [`전력 ${rec.power} vs ${rec.oppPower}`, rec.win ? `상금 +${fmtG(rec.prize)}` : "", rec.cast ? `중계 +${fmtG(rec.cast)}` : "", rec.fed ? "회식 효과" : ""].filter(Boolean).join(" · ")));
+    const money = mk("div", "tv2-esp-result-money");
+    if (rec.win) { const m = mk("span"); m.append(iconEl("gold", 0.8), mk("b", null, `+${fmtG(rec.prize)}`)); money.append(m); }
+    if (rec.cast) { const m = mk("span"); m.append(iconEl("sound", 0.8), mk("b", null, `+${fmtG(rec.cast)}`)); money.append(m); }
+    if (rec.fed) { const m = mk("span"); m.append(iconEl("party", 0.8)); money.append(m); }
+    foot.append(money);
     box.append(foot);
-    if (rec.seasonEnd) box.append(mk("small", "tv2-esp-result-note", rec.seasonEnd));
+    if (rec.seasonEnd) box.append(mk("small", "tv2-esp-result-sub", rec.seasonEnd));
     return box;
   }
 

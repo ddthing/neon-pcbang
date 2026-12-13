@@ -83,6 +83,7 @@ test("경기 결과 카드: 세트별 한 줄과 MVP가 기록에 남는다", ()
   assert.equal(rec.sets.length, rec.w + rec.l);
   assert.equal(rec.sets.filter((x) => x.win).length, rec.w);
   for (const st of rec.sets) assert.ok(typeof st.line === "string" && st.line.length > 4 && st.line.length <= 48);
+  for (const st of rec.sets) if (!String(st.tag || "").startsWith("tactic")) assert.ok(s.esports.players.some((p) => p.id === st.pid), "세트 장면에 얼굴을 그릴 선수");
   assert.ok(s.esports.players.some((p) => p.id === rec.mvp.id));
   // 저장해도 남는다
   const again = migrateSave(JSON.parse(serializeSave(s))).state;
@@ -104,6 +105,8 @@ test("화면: 시즌 점을 누르면 결과 카드, 선수 줄에 포지션·�
   assert.match(src, /function matchResultCard\(e, rec\)/);
   assert.match(src, /esportsMatchView = esportsMatchView === g\.day \? 0 : g\.day/);
   assert.match(src, /tv2-esp-tag is-role/);
+  assert.match(src, /function espFace\(e, p, px = 30\)/, "결과 카드·MVP에 선수 얼굴");
+  assert.match(src, /function tacticSection[\s\S]{0,1200}tv2-esp-duel/, "작전은 맞대결 그림으로");
   const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
   const block = css.slice(css.indexOf("/* 경기 결과 카드"), css.indexOf(".tv2-esp-tag.is-role"));
   assert.doesNotMatch(block, /animation|infinite/, "결과 카드는 반복 움직임 없이");
