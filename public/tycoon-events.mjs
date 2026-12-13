@@ -250,7 +250,7 @@ export function restoreBlackout(state, { how = "minigame", x, y } = {}) {
     x: x ?? (state.boss?.x || 600),
     y: (y ?? (state.boss?.y || 62)) - 16,
     text: how === "staff" ? "수리 다람쥐가 두꺼비집을 올렸어요"
-      : bonusHearts ? `전기가 다시 들어왔어요 · 인기도 +${bonusHearts}` : "전기가 다시 들어왔어요",
+      : bonusHearts ? `전기가 다시 들어왔어요! 인기도 +${bonusHearts}` : "전기가 다시 들어왔어요",
     sound: "level",
     fx: "clean",
   });

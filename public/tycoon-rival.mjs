@@ -227,8 +227,8 @@ const promoText = (r, day) => {
   const left = r.promo.until - day + 1;
   if (r.promo.kind === "pricewar") return `가격 인하 전쟁 중 (요금 ×${RIVAL.priceWar.price}, ${left}일 남음)`;
   if (r.promo.kind === "opening") return `개업 할인 중 (요금 ×${RIVAL.openingPromo.price}, ${left}일 남음)`;
-  if (r.promo.kind === "tourney") return `유행 게임 대회 중 (${left}일 남음) · 같은 날 우리도 대회 이벤트를 열면 맞불`;
-  if (r.promo.kind === "mishap") return `${r.promo.note || "사고"} (${left}일 남음) · 지금이 치고 나갈 기회`;
+  if (r.promo.kind === "tourney") return `유행 게임 대회 중이에요 (${left}일 남음). 같은 날 우리도 대회 이벤트를 열면 맞불을 놓을 수 있어요`;
+  if (r.promo.kind === "mishap") return `${r.promo.note || "사고"} (${left}일 남음). 지금이 치고 나갈 기회예요`;
   return `이벤트 진행 중 (${left}일 남음)`;
 };
 
@@ -381,7 +381,7 @@ export function rivalNewsText(ev) {
     case "open": return `'${n}'이(가) 문을 열었어요. ${RIVAL.openingPromo.days}일 동안 개업 할인(요금 ×${RIVAL.openingPromo.price})으로 손님을 끌어가요. 점유율이 ${Math.round(RIVAL.winShare * 100)}%를 넘는 날마다 우위가 1씩 쌓이고, 살짝 앞선 날은 조금씩 쌓여요. ${RIVAL.winDays}이 차면 이겨요.`;
     case "upgrade": return `'${n}'이(가) PC를 Lv.${ev.tier}로 바꿨어요. 우리 사양이 밀리면 손님을 뺏겨요.`;
     case "event": return `'${n}'에서 ${RIVAL.eventPromo.days}일 동안 경품 이벤트를 해요. 그동안은 손님이 좀 빠질 거예요.`;
-    case "closed": return `'${n}'이(가) 결국 문을 닫았어요! 이제 골목 손님은 우리 차지예요. 인기도 +${RIVAL.reward.hearts} · +${RIVAL.reward.gold}G${ev.firstWin ? " · 특성 포인트 +1" : ""}. 근데 ${RIVAL.nextRivalAfterDays}일쯤 뒤에 더 큰 체인점이 들어온다는 소문이…`;
+    case "closed": return `'${n}'이(가) 결국 문을 닫았어요! 이제 골목 손님은 우리 차지예요. 인기도 +${RIVAL.reward.hearts}, ${RIVAL.reward.gold}G${ev.firstWin ? ", 특성 포인트 +1" : ""} 보상을 받았어요. 그런데 ${RIVAL.nextRivalAfterDays}일쯤 뒤에 더 큰 체인점이 들어온다는 소문이…`;
     default: return `'${n}' 소식이 있어요.`;
   }
 }

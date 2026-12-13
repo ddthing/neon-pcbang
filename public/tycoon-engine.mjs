@@ -59,6 +59,7 @@ import { taxAddDay, taxRollover, taxSeasonName, taxSummary } from "./tycoon-tax.
 import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
 import { XMAS_FURNITURE, grantXmasDayGift } from "./tycoon-xmas.mjs";
 import { onHoliday } from "./tycoon-holiday.mjs";
+import { josa, hasBatchim } from "./tycoon-ko.mjs";
 import { EXTEND, issueDef, pickIssue, extendChance, rollPatchDay, activePatch, patchPending, applyPatch, patchSitIssue, PATCH_DAY } from "./tycoon-pcdesk.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
@@ -671,7 +672,7 @@ export function advanceStory(state, choiceIdx) {
   const regs = state.meta.unlocks.regulars;
   if (!regs.includes(e.townId)) regs.push(e.townId);
   if (e.gift && !state.meta.unlocks.furniture.includes(e.gift)) state.meta.unlocks.furniture.push(e.gift);
-  award(state, { hearts: e.hearts, toast: `${e.storyTitle} 완결 · 인기도 +${e.hearts}`, icon: "heart" });
+  award(state, { hearts: e.hearts, toast: `「${e.storyTitle}」 이야기가 끝났어요. 인기도 +${e.hearts}`, icon: "heart" });
   ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `story:${e.storyId}`, t: `${e.storyTitle} · ${e.title}` });
   evaluateAchievements(state);
   return res;
@@ -686,7 +687,7 @@ export function newYearBell(state, now = Date.now(), opts = {}) {
   const ev = ringBell(state, now, opts);
   if (!ev) return null;
   if (ev.first) {
-    award(state, { hearts: ev.hearts, toast: `제야의 종 · 인기도 +${ev.hearts}`, icon: "party" });
+    award(state, { hearts: ev.hearts, toast: `제야의 종이 울렸어요. 인기도 +${ev.hearts}`, icon: "party" });
     ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `newyear:${ev.year}:bell`, t: `${ev.year}년 제야의 종을 함께 들음` });
   }
   return ev;
@@ -697,8 +698,8 @@ export function newYearBell(state, now = Date.now(), opts = {}) {
 export function crackBureom(state) {
   if (!crackDue(state)) return { ok: false, reason: "closed" };
   markCracked(state);
-  award(state, { hearts: BOREUM.crackHearts, toast: `부럼 깨기 · 인기도 +${BOREUM.crackHearts}`, icon: "heart" });
-  ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `boreum:${state.kdays.boreum.year}:crack`, t: `${state.kdays.boreum.year}년 정월대보름 · 부럼을 깸` });
+  award(state, { hearts: BOREUM.crackHearts, toast: `부럼을 깼어요. 인기도 +${BOREUM.crackHearts}`, icon: "heart" });
+  ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `boreum:${state.kdays.boreum.year}:crack`, t: `${state.kdays.boreum.year}년 정월대보름에 부럼을 깼어요` });
   return { ok: true, hearts: BOREUM.crackHearts };
 }
 
@@ -723,7 +724,7 @@ export function giveSebae(state) {
     if (rec.offDay === state.day) rec.offDay = null;
   }
   markSebae(state);
-  ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `seol:${state.kdays.seol.year}:sebae`, t: `${state.kdays.seol.year}년 설 · 알바 ${keys.length}명에게 세뱃돈` });
+  ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `seol:${state.kdays.seol.year}:sebae`, t: `${state.kdays.seol.year}년 설에 알바 ${keys.length}명에게 세뱃돈을 줬어요` });
   return { ok: true, cost, count: keys.length };
 }
 
@@ -1467,7 +1468,7 @@ export function hireAdditionalStaff(state, typeId) {
     workTimer: 0,
   });
   syncStaffHired(state);
-  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${def.name} 채용 · 인기도 +10`, icon: "paw", sound: "level" });
+  award(state, { hearts: 10, exp: 35, x: 452, y: 472, text: `${josa(def.name, "을/를")} 뽑았어요! 인기도 +10`, icon: "paw", sound: "level" });
   evaluateAchievements(state);
   return { ok: true, entry, level: 1, count: list.length + 1 };
 }
@@ -1520,7 +1521,7 @@ export function fireStaff(state, uid) {
   state.staffFiredToday[entry.type] = state.day || 1;
   syncStaffHired(state);
   const def = STAFF_TYPES.find((s) => s.id === entry.type);
-  addEvent(state, { kind: "heart", icon: "warn", x: 452, y: 472, text: `${def?.name || "직원"} 퇴직 · ${severance}G`, sound: "tap" });
+  addEvent(state, { kind: "heart", icon: "warn", x: 452, y: 472, text: `${josa(def?.name || "직원", "이/가")} 그만뒀어요. 퇴직금 ${severance}G`, sound: "tap" });
   return { ok: true, severance, owedToday, typeId: entry.type };
 }
 
@@ -1611,7 +1612,7 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
     const comboSuffix = !byStaff && state.combo >= 2 ? ` (${state.combo}콤보)` : "";
     const qualityPrefix = autoPriceMult < 1 ? "셀프 조리 " : qDef.id === "perfect" ? "PERFECT " : qDef.id === "miss" ? "살짝 탐 " : "";
     // 사장님이 직접 서빙한 판매는 화면 하단 토스트로도 금액을 남긴다 (QA5 재검수: 붓기 결과에 G 표시 없음)
-    const qualityNote = qDef.id === "perfect" ? " · PERFECT 140%" : qDef.id === "miss" ? " · 조리 실패 60%" : "";
+    const qualityNote = qDef.id === "perfect" ? " (PERFECT라 140%)" : qDef.id === "miss" ? " (살짝 타서 60%)" : "";
     const saleToast = byStaff ? null : `${rec.name} 판매 +${gold}G${qualityNote}`;
     award(state, { toast: saleToast, gold, hearts, exp: rec.baseExp, inc: "snack", x: seat.x, y: seat.y - 26, text: autoPriceMult < 1 ? `셀프 +${gold}G` : byStaff ? `+${gold}G` : `${qualityPrefix}+${gold}G${comboSuffix}`, icon: byStaff ? "bowl" : ({ perfect: "sparkle", good: "check", miss: "poof" })[qDef.id], sound: qDef.sound, fx: "coin", auto: byStaff });
     payLive(state, "cogs", cogs);
@@ -1726,7 +1727,7 @@ export function claimQuest(state, questId) {
 export function claimWeeklyQuest(state, id) {
   const r = takeWeekly(state, id);
   if (!r) return { ok: false };
-  award(state, { gold: r.gold, hearts: r.hearts, exp: r.exp, inc: "quest", x: 160, y: 120, toast: `주간 미션 달성 · ${r.title} +${r.gold}G`, text: `주간 미션 +${r.gold}G`, icon: "quest", sound: "level" });
+  award(state, { gold: r.gold, hearts: r.hearts, exp: r.exp, inc: "quest", x: 160, y: 120, toast: `주간 미션 「${r.title}」 달성! +${r.gold}G`, text: `주간 미션 +${r.gold}G`, icon: "quest", sound: "level" });
   return { ok: true, ...r };
 }
 
@@ -2468,21 +2469,21 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
     needChecked: false,
     sat: clampSat(sat ?? BALANCE.sat.start),
   };
-  if (sheep) award(state, { hearts: NEWYEAR.sheepHearts, toast: `양의 해 손님 ${town.name} 방문 · 인기도 +${NEWYEAR.sheepHearts}`, icon: "heart" });
+  if (sheep) award(state, { hearts: NEWYEAR.sheepHearts, toast: `양의 해 손님 ${josa(town.name, "이/가")} 왔어요! 인기도 +${NEWYEAR.sheepHearts}`, icon: "heart" });
   // 타종 뒤 첫 손님: 새해 첫 손님으로 기록하고, 동네 주민이면 단골이 된다
   if (!guest && !sheep && !group && claimFirstGuest(state, town.name)) {
     c.firstGuest = state.newYear.year;
     const regs = state.meta?.unlocks?.regulars;
     if (Array.isArray(regs) && TOWN_CHARACTERS.some((t) => t.id === town.id) && !regs.includes(town.id)) { regs.push(town.id); c.regular = true; }
-    award(state, { hearts: NEWYEAR.firstGuestHearts, toast: `${state.newYear.year}년 첫 손님 ${town.name} · 인기도 +${NEWYEAR.firstGuestHearts}`, icon: "heart" });
-    ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `newyear:${state.newYear.year}:first`, t: `${state.newYear.year}년 첫 손님 · ${town.name}` });
+    award(state, { hearts: NEWYEAR.firstGuestHearts, toast: `${state.newYear.year}년 첫 손님은 ${town.name}${hasBatchim(town.name) ? "이에요" : "예요"}! 인기도 +${NEWYEAR.firstGuestHearts}`, icon: "heart" });
+    ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `newyear:${state.newYear.year}:first`, t: `${state.newYear.year}년 첫 손님 ${town.name}` });
   }
   // 설 연휴: 처음 온 단골이 덕담을 남긴다 (연휴 중 1번)
   if (regular && !guest && !group) {
     const line = claimDeokdam(state, town.name);
     if (line) {
-      award(state, { hearts: SEOL.deokdamHearts, toast: `${town.name}의 덕담 · 인기도 +${SEOL.deokdamHearts}`, icon: "heart" });
-      ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `seol:${state.kdays.seol.year}:deokdam`, t: `설 덕담 · ${town.name}` });
+      award(state, { hearts: SEOL.deokdamHearts, toast: `${josa(town.name, "이/가")} 덕담을 해 줬어요. 인기도 +${SEOL.deokdamHearts}`, icon: "heart" });
+      ensureOccasions(state, occasionCtx(state)).timeline.push({ d: state.day || 1, key: `seol:${state.kdays.seol.year}:deokdam`, t: `${town.name}의 설 덕담` });
     }
   }
   // e스포츠 팬: 팀 유니폼을 입고 온다 (렌더러가 c.fan으로 옷을 바꾼다). 팬이 없으면 난수를 쓰지 않는다
@@ -2633,7 +2634,7 @@ export function evictZoneCustomers(state, zoneId) {
     evicted += 1;
   }
   state.meta.stats.strictEvicts = (state.meta.stats.strictEvicts || 0) + Math.max(1, evicted);
-  addEvent(state, { kind: "heart", icon: "bolt", x: z ? z.rect.x + z.rect.w / 2 : 400, y: z ? z.rect.y + 40 : 280, text: "원격 강제종료 · 전원 퇴장!", sound: "tap", fx: "alert" });
+  addEvent(state, { kind: "heart", icon: "bolt", x: z ? z.rect.x + z.rect.w / 2 : 400, y: z ? z.rect.y + 40 : 280, text: "원격으로 강제종료했어요. 모두 나가요!", sound: "tap", fx: "alert" });
   evaluateAchievements(state);
   return { ok: true, evicted };
 }
@@ -3099,7 +3100,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         if (ss && ss.need === "order") { ss.need = null; ss.recipeId = null; ss.vip = false; }
         if (state.market.curfewDay !== state.day) {
           state.market.curfewDay = state.day;
-          addEvent(state, { kind: "level", icon: "moon", x: WORLD_W / 2, y: 200, text: "밤 10시 · 청소년 손님 귀가 시간", sound: "tap" });
+          addEvent(state, { kind: "level", icon: "moon", x: WORLD_W / 2, y: 200, text: "밤 10시, 청소년 손님은 집에 갈 시간이에요", sound: "tap" });
         }
         c.stayDuration = Math.max(0.1, c.elapsed);
       }
@@ -3524,22 +3525,22 @@ export function completeDay(state, { nextPhase = "open", holiday = false } = {})
   const tax = taxRollover(state, { rankTier: shopRankTier(state) });
   if (tax.filed) {
     const f = tax.filed;
-    award(state, { toast: f.paid + f.fee + f.penalty > 0 ? `세금 자동 신고 완료 · −${f.paid + f.fee + f.penalty}G${f.penalty ? " (가산세 포함)" : ""}` : "세금 자동 신고 완료 · 낼 세금 없음", icon: "stats" });
+    award(state, { toast: f.paid + f.fee + f.penalty > 0 ? `세금을 자동으로 신고했어요. −${f.paid + f.fee + f.penalty}G${f.penalty ? " (가산세 포함)" : ""}` : "세금을 자동으로 신고했어요. 낼 세금은 없어요", icon: "stats" });
   }
   if (tax.billed) award(state, { toast: `${taxSeasonName(tax.billed)} 세금 정산서가 왔어요. 3일 안에 경영 탭에서 신고하세요`, icon: "stats" });
   // 정산서 오기 전날 한 줄 예고 (12-09 사용자): 시즌마다 1번, 낼 세금이 있을 때만. 예상은 지금 잔고 기준(15% 한도 적용)
   const taxNext = taxSummary(state);
   if (taxNext.kind === "season" && taxNext.daysToBill === 1 && taxNext.estimate > 0) {
-    award(state, { toast: `내일 마감 때 세금 정산서가 와요 · 예상 약 ${taxNext.estimate}G`, icon: "stats" });
+    award(state, { toast: `내일 마감 때 세금 정산서가 와요. ${taxNext.estimate}G쯤 나올 것 같아요`, icon: "stats" });
   }
   // 크리스마스 시즌(실제 12/18~12/31): 영업 마감마다 한정 파츠·데코를 하나씩 (팔지 않음)
   const xmas = grantXmasDayGift(state);
-  if (xmas) award(state, { toast: `크리스마스 선물 · ${xmas.name}${xmas.kind === "part" ? " (옷장)" : " (배치 탭)"}${xmas.left ? ` · 남은 선물 ${xmas.left}개` : " · 선물을 모두 받았어요"}`, icon: "party" });
+  if (xmas) award(state, { toast: `크리스마스 선물 ${josa(xmas.name, "이/가")} ${xmas.kind === "part" ? "옷장" : "배치 탭"}에 들어왔어요. ${xmas.left ? `남은 선물은 ${xmas.left}개예요` : "선물을 모두 받았어요"}`, icon: "party" });
   state.quests = rollQuests(state.level, state.day, summary, questFeatures(state));
   // 주가 바뀌면 달성하고 못 받은 주간 미션 보상을 지급하고 새 주 미션을 뽑는다
   const weekly = weeklyRollover(state);
   for (const p of weekly.paid) {
-    award(state, { gold: p.gold, hearts: p.hearts, exp: p.exp, inc: "quest", toast: `지난주 미션 보상 · ${p.title} +${p.gold}G`, icon: "quest" });
+    award(state, { gold: p.gold, hearts: p.hearts, exp: p.exp, inc: "quest", toast: `지난주 미션 「${p.title}」 보상 +${p.gold}G`, icon: "quest" });
   }
   rollTrends(state);
   const marketNight = marketOvernight(state);

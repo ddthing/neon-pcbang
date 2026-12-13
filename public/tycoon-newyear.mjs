@@ -198,6 +198,6 @@ export function newYearBanner(state, now = Date.now()) {
     }
     return { kind: "eve", strong: n.week ? "새해" : "오늘 밤", text: "제야의 종" };
   }
-  if (n.week) return { kind: "week", strong: `${n.year}`, text: `${zodiacOf(n.year)}의 해 · 새해 복 많이 받으세요` };
+  if (n.week) return { kind: "week", strong: `${n.year}`, text: `${zodiacOf(n.year)}의 해예요. 새해 복 많이 받으세요` };
   return null;
 }

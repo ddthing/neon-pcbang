@@ -261,7 +261,7 @@ export function occasionsRollover(state, ctx = {}, { regularName = () => "" } = 
       if (Array.isArray(regs) && !regs.includes(def.id)) regs.push(def.id);
     }
     o.timeline.push({ d: o.visit.day, key: def.id, t: `${def.kind} ${def.name} 방문 (준비 ${n}/3)` });
-    out.awards.push({ hearts, text: `${def.name} 방송 반응 · 인기도 +${hearts}` });
+    out.awards.push({ hearts, text: `${def.name} 방송 반응이 좋아요! 인기도 +${hearts}` });
     out.ended.push({ kind: "visit", id: def.id, name: def.name, role: def.kind, score: n, ready: { ...r }, hearts, buffPct: Math.round(V.buff[n] * 100), buffDays: V.buffDays, joined });
     o.nextVisitDay = o.visit.day + V.everyDays;
     o.visit = null;
@@ -290,7 +290,7 @@ export function occasionsRollover(state, ctx = {}, { regularName = () => "" } = 
     o.timeline.push({ d: day, key, t: def.title });
     const furn = state.meta?.unlocks?.furniture;
     if (Array.isArray(furn) && !furn.includes(def.frame)) furn.push(def.frame);
-    out.awards.push({ hearts: def.hearts, text: `${def.title} · 인기도 +${def.hearts}` });
+    out.awards.push({ hearts: def.hearts, text: `${def.title}! 인기도 +${def.hearts}` });
     out.started.push({ kind: "anniv", key, title: def.title, hearts: def.hearts, frame: def.frame });
   }
 
@@ -335,7 +335,7 @@ export function occasionForecast(state) {
     list.push({ kind: "visit", id: def.id, title: `${def.kind} ${def.name} 방문`, name: def.name, role: def.kind, dday: Math.max(0, o.visit.day - day) });
   }
   if (o.buff && day <= o.buff.until) {
-    list.push({ kind: "buff", title: `방송 효과 · 손님 +${Math.round(o.buff.mult * 100)}%`, dday: 0, left: o.buff.until - day + 1 });
+    list.push({ kind: "buff", title: `방송 효과로 손님 +${Math.round(o.buff.mult * 100)}%`, dday: 0, left: o.buff.until - day + 1 });
   }
   return list.sort((a, b) => a.dday - b.dday);
 }

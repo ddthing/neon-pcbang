@@ -491,7 +491,7 @@ export function recruit(state, kind, talentId = null, rng = Math.random) {
   recordOutsideCash(state, `e스포츠 선수 영입`, -chk.cost);
   e.players.push(p);
   fillRoles(e);
-  pushEvent(state, `${p.name} 선수 영입! (실력 ${Math.round(p.skill)} · 잠재력 ${Math.round(p.potential)})`, "level");
+  pushEvent(state, `${p.name} 선수 영입! 실력 ${Math.round(p.skill)}, 잠재력 ${Math.round(p.potential)}`, "level");
   return { ok: true, player: p };
 }
 
@@ -671,10 +671,10 @@ function playMatch(state, rng) {
     for (const h of e.history) if (h.season === e.season.no && h.mvp) count[h.mvp.id] = (count[h.mvp.id] || 0) + 1;
     const top = e.players.filter((p) => count[p.id]).sort((a, b) => count[b.id] - count[a.id] || b.skill - a.skill)[0];
     if (top) { top.seasonMvps += 1; rec.seasonMvp = { id: top.id, name: top.name, n: count[top.id] }; }
-    let note = `시즌 ${e.season.no} 종료 (${wins}승 ${ESPORTS.season - wins}패)`;
-    if (e.tier === ESPORTS.tiers.length - 1 && wins >= 3) { e.banners += 1; note += " · 프로 리그 우승! 우승 배너를 받았어요"; }
-    if (wins >= 3 && e.tier < ESPORTS.tiers.length - 1) { e.tier += 1; note += ` · ${ESPORTS.tiers[e.tier].name}로 올라가요`; }
-    else if (wins <= 1 && e.tier > 0) { e.tier -= 1; note += ` · ${ESPORTS.tiers[e.tier].name}로 내려가요`; }
+    let note = `${josa(`시즌 ${e.season.no}`, "이/가")} 끝났어요 (${wins}승 ${ESPORTS.season - wins}패).`;
+    if (e.tier === ESPORTS.tiers.length - 1 && wins >= 3) { e.banners += 1; note += " 프로 리그 우승! 우승 배너를 받았어요"; }
+    if (wins >= 3 && e.tier < ESPORTS.tiers.length - 1) { e.tier += 1; note += ` ${ESPORTS.tiers[e.tier].name}로 올라가요`; }
+    else if (wins <= 1 && e.tier > 0) { e.tier -= 1; note += ` ${ESPORTS.tiers[e.tier].name}로 내려가요`; }
     rec.seasonEnd = note;
     rec.seasonMove = e.tier > tier0 ? "up" : e.tier < tier0 ? "down" : tier0 === ESPORTS.tiers.length - 1 && wins >= 3 ? "champion" : "stay";
     rec.seasonWins = wins;
@@ -951,7 +951,7 @@ export function signFreeAgent(state, id) {
   recordOutsideCash(state, "e스포츠 FA 영입", -fee);
   e.players.push(p);
   fillRoles(e);
-  pushEvent(state, `FA ${p.name} 선수 영입! (실력 ${Math.round(p.skill)} · 연봉 ${p.salary}G/일)`, "level");
+  pushEvent(state, `FA ${p.name} 선수 영입! 실력 ${Math.round(p.skill)}, 하루 연봉 ${p.salary}G`, "level");
   return { ok: true, player: p };
 }
 
@@ -1011,7 +1011,7 @@ export function acceptOffer(state, id) {
   releasePlayer(state, id);
   state.gold += o.fee;
   recordOutsideCash(state, "e스포츠 이적료", o.fee);
-  pushEvent(state, `${p.name} 선수를 ${oppLabel(state, o)}에 보냈어요 · 이적료 +${o.fee}G`, "level");
+  pushEvent(state, `${p.name} 선수를 ${oppLabel(state, o)}에 보냈어요. 이적료 +${o.fee}G`, "level");
   return { ok: true, fee: o.fee };
 }
 
