@@ -58,7 +58,7 @@ import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup, fanChan
 import { taxAddDay, taxRollover, taxSeasonName, taxSummary } from "./tycoon-tax.mjs";
 import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
 import { XMAS_FURNITURE, grantXmasDayGift } from "./tycoon-xmas.mjs";
-import { EXTEND, issueDef, pickIssue, extendChance } from "./tycoon-pcdesk.mjs";
+import { EXTEND, issueDef, pickIssue, extendChance, rollPatchDay, activePatch, patchPending, applyPatch, patchSitIssue, PATCH_DAY } from "./tycoon-pcdesk.mjs";
 export {
   STAIRS_POINT, FUSEBOX_POINT, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   isFloor2Unlocked, canUnlockFloor2, unlockFloor2, upgradeFloor2Facility,
@@ -969,6 +969,8 @@ export function startBusinessDay(state) {
   state.speed = 1;
   const paid = payOpeningCosts(state); // 하루 운영비는 문 열 때 낸다 (마감 때 빠지는 돈 없음)
   occasionsOnOpen(state, occasionCtx(state)); // 방문 당일이면 준비 체크리스트 확정
+  // 패치를 안 받고 열었는데 수리 다람쥐가 있으면 문 열 때 알아서 받는다
+  if (patchPending(state) && state.staffHired?.tech_squirrel) finishPatch(state, "staff");
   state.spawnCooldown = Math.min(state.spawnCooldown || 1.0, 1.0);
   return { ok: true, day: state.day, paid: paid?.total || 0 };
 }
@@ -1671,6 +1673,23 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
  * 시간 충전 (12-13): 「연장?」 손님의 시간을 늘린다. 사장님은 카운터 PC에서, 키오스크가 있으면 손님이 스스로.
  * 요금은 따로 받지 않는다 — 퇴장 때 쓴 시간만큼 계산되니 더 머문 만큼 더 낸다.
  */
+/** 패치 데이: 전 좌석 패치 끝. by = boss(카운터) | staff(다람쥐가 문 열 때) | auto(오전에 저절로) */
+export function finishPatch(state, by = "boss") {
+  const p = applyPatch(state, by);
+  if (!p) return null;
+  const name = gameDef(p.game)?.name || "게임";
+  if (by === "auto") {
+    addEvent(state, { kind: "toast", icon: "gear", toast: `${name} 패치가 다 받아졌어요` });
+  } else {
+    award(state, {
+      hearts: by === "boss" ? PATCH_DAY.hearts : 0, x: COUNTER_CHECKOUT_POINT.x, y: COUNTER_CHECKOUT_POINT.y - 30, icon: "gear",
+      text: "전 좌석 패치 완료",
+      toast: by === "staff" ? `수리 다람쥐가 ${name} 패치를 받아 뒀어요 · 오늘 ${name} 손님이 몰려요` : `전 좌석 ${name} 패치 완료 · 오늘 ${name} 손님이 몰려요`,
+    });
+  }
+  return p;
+}
+
 export function resolveExtend(state, seatId, { auto = false } = {}) {
   const ss = state.seatStates?.[seatId];
   const seat = getSeatDef(seatId);
@@ -2014,6 +2033,20 @@ export function assignBossTask(state, task) {
     const path = findPath(grid, state.boss.x, state.boss.y, COUNTER_CHECKOUT_POINT.x, COUNTER_CHECKOUT_POINT.y);
     const last = path[path.length - 1] || COUNTER_CHECKOUT_POINT;
     state.boss.task = { kind: "checkout" };
+    state.boss.path = path;
+    state.boss.targetX = last.x;
+    state.boss.targetY = last.y;
+    return { ok: true, kind, path };
+  }
+
+  if (kind === "patchday") {
+    // 패치 데이: 카운터 PC에서 전 좌석 패치를 건다
+    if (!patchPending(state)) return { ok: false, reason: "state" };
+    releaseRepairLock(state, "boss");
+    state.boss.carryingRecipeId = null;
+    const path = findPath(grid, state.boss.x, state.boss.y, COUNTER_CHECKOUT_POINT.x, COUNTER_CHECKOUT_POINT.y);
+    const last = path[path.length - 1] || COUNTER_CHECKOUT_POINT;
+    state.boss.task = { kind: "patchday" };
     state.boss.path = path;
     state.boss.targetX = last.x;
     state.boss.targetY = last.y;
@@ -2693,6 +2726,14 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     bossReached = true;
   }
   stepBossClean(state, bossReached, now);
+  // 패치 받기는 오픈 준비 중(시계가 멈춰 있을 때)에도 카운터에 닿으면 끝난다
+  if (state.boss.task?.kind === "patchday" && (bossReached || Math.hypot(COUNTER_CHECKOUT_POINT.x - state.boss.x, COUNTER_CHECKOUT_POINT.y - state.boss.y) <= 28)) {
+    state.boss.task = null;
+    state.boss.path = [];
+    state.boss.targetX = state.boss.x;
+    state.boss.targetY = state.boss.y;
+    if (finishPatch(state, "boss")) addEvent(state, { kind: "bossPose", pose: "serve_clean" });
+  }
 
   // 영업 준비가 아닌데 오늘 운영비를 안 냈으면 지금 낸다 (준비 단계 없이 바로 여는 날 · 옛 세이브)
   if (state.dayPhase !== "prep" && !state.ledger?.openPaid) payOpeningCosts(state);
@@ -2719,6 +2760,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     if (bellDue(state)) newYearBell(state, now); // 제야의 종: 게임 속 자정을 넘기는 순간
   }
 
+  if (patchPending(state) && state.minutes >= PATCH_DAY.autoAt) finishPatch(state, "auto");
   stepEvents(state);
   const fx = eventEffects(state);
   fx.calendarNow = calendarNow(state);
@@ -2976,6 +3018,17 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             bumpSat(state, c, "order", -BALANCE.sat.neglectPer5Min.order * kioskCut * orderDecayScale * (gameMin / 5));
           }
         } else if (ss.need === "repair" && !repairPaused) bumpSat(state, c, "repair", -BALANCE.sat.neglectPer5Min.repair * (gameMin / 5));
+        // 패치 데이에 패치를 안 받았으면 그 게임 손님 일부가 앉자마자 「패치 대기」 (카운터에서 원격으로 풀어 준다)
+        if (!c.patchChecked && !ss.need) {
+          c.patchChecked = true;
+          if (patchSitIssue(state, c)) {
+            ss.need = "repair";
+            ss.repairKind = "patch";
+            ss.repairLockedBy = null;
+            state.ledger.patchWaits = (state.ledger.patchWaits || 0) + 1;
+            addEvent(state, { kind: "fx", fx: "alert", x: seat.x, y: seat.y - 44 });
+          }
+        }
         // 세트 메뉴 후속 주문
         if (c.followUp && !ss.need && c.elapsed >= c.followUp.at && c.elapsed < c.stayDuration * 0.9) {
           ss.need = "order";
@@ -3482,12 +3535,16 @@ export function completeDay(state, { nextPhase = "open" } = {}) {
   rollTrends(state);
   const marketNight = marketOvernight(state);
   const trendShift = triggerSuddenTrendShift(state); // 주 중반(4~6일차) 하루짜리 돌발 유행
+  // 패치 데이: 그 주 신작이 있으면 신작, 아니면 유행 게임에 대규모 업데이트 (12-13)
+  const mk = state.market || {};
+  const patchDay = rollPatchDay(mk, state.day, (mk.trend?.release?.until >= state.day && mk.trend.release.game) || mk.trend?.hot);
+  if (patchDay) award(state, { toast: `오늘 ${gameDef(patchDay.game)?.name || "인기 게임"} 대규모 패치 날 · 오픈 전에 카운터에서 받아 두면 손님이 몰려요`, icon: "gear" });
   rollDailyEvent(state);
   rivalOvernight(state, Math.random, { share: rivalShareToday }); // 경쟁점 소식이 있으면 오늘의 이벤트를 대신한다
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
-    rankUps, trendShift, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax, xmas, scenario,
+    rankUps, trendShift, patchDay, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax, xmas, scenario,
   };
 }
 

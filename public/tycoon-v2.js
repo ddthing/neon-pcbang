@@ -60,7 +60,7 @@ import {
 import { limitedActive, limitedLabel, menuMastery, MASTERY_ORDER_PER_LV, MASTERY_REGULAR_LV, MASTERY_REGULAR_SAT } from "./tycoon-menu.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import { MINIGAME_ART } from "./tycoon-minigame-art.mjs";
-import { issueDef } from "./tycoon-pcdesk.mjs";
+import { issueDef, activePatch, patchPending } from "./tycoon-pcdesk.mjs";
 import {
   INCOME_KEYS, EXPENSE_KEYS, INCOME_LABELS, EXPENSE_LABELS, cogsRate, canTakeLoan, takeLoan, computeFixedCosts, openingDue, openingCosts, openingCostChange, OPENING_COST_KEYS, debtLimitFor,
   periodTrend,
@@ -2510,9 +2510,13 @@ function initTycoonV2() {
       }
     }
     const checkoutCount = !hasAutoCheckout(state) ? (state.counterQueue?.length || 0) : 0;
-    return { blackout: Boolean(state.blackout), checkoutCount, extendCount, extendSeat, repairCount, repairSeat, orderCount, orderSeat, dirtyCount, dirtyZoneId };
+    const patch = patchPending(state) && state.boss?.task?.kind !== "patchday" ? activePatch(state) : null;
+    return { patch, blackout: Boolean(state.blackout), checkoutCount, extendCount, extendSeat, repairCount, repairSeat, orderCount, orderSeat, dirtyCount, dirtyZoneId };
   }
   const TASK_KINDS = [
+    // 패치 데이 (12-13): 오픈 준비 중에도 보이는 유일한 칩. 받으면 그 게임 손님이 몰린다, 안 받아도 오전에 저절로 받아진다
+    { id: "patch", cls: "is-lavender", ico: "gear", prep: true, label: (t) => `패치 받기 · ${gameDef(t.patch.game)?.name || "게임"}`, count: (t) => (t.patch ? 1 : 0),
+      run: () => { if (assignBossTask(state, { kind: "patchday" }).ok) playChime("tap"); } },
     { id: "blackout", cls: "is-warn", ico: "bolt", label: () => "정전 복구", count: (t) => (t.blackout ? 1 : 0),
       run: () => { if (assignBossTask(state, { kind: "fusebox" }).ok) { renderer.centerOn(600, 62); playChime("tap"); } } },
     { id: "checkout", cls: "is-lavender", ico: "gold", label: (t) => `계산 ${t.checkoutCount}`, count: (t) => t.checkoutCount,
@@ -2532,7 +2536,8 @@ function initTycoonV2() {
   function renderTaskbar() {
     const bar = document.getElementById("tv2-taskbar");
     if (!bar) return;
-    if (state.dayPhase === "prep" || state.closure || decoration || activeTab || upstairs()) {
+    const prep = state.dayPhase === "prep";
+    if ((prep && !patchPending(state)) || state.closure || decoration || activeTab || upstairs()) {
       bar.hidden = true;
       return;
     }
@@ -2553,7 +2558,7 @@ function initTycoonV2() {
         taskPills[kind.id] = pill;
         bar.append(pill);
       }
-      const n = kind.count(snap);
+      const n = prep && !kind.prep ? 0 : kind.count(snap);
       pill.hidden = n <= 0;
       if (n > 0) {
         any = true;

@@ -41,3 +41,64 @@ export function extendChance({ crowdStay = 1, gameStay = 1, regular = false } = 
   const lean = Math.max(0.6, Math.min(1.5, crowdStay * gameStay));
   return Math.min(0.7, EXTEND.chance * lean * (regular ? 1.25 : 1));
 }
+
+// ③ 패치 데이 (12-13 사용자 「패치 데이 만들어」): 가끔 아침에 유행 게임 대규모 업데이트가 나온다.
+//    오픈 준비 중에 카운터 PC에서 「전 좌석 패치」를 받아 두면 그 게임 손님이 몰린다(덤).
+//    안 받아도 손해는 작게: 그 게임 손님 일부가 앉자마자 「패치 대기」를 띄우고, 오전 중(10:30)엔 저절로 다 받아진다.
+//    수리 다람쥐가 있으면 문 열 때 알아서 받는다. 재촉·벌점 없음 (12-13 「숙제처럼 느끼지 않게」).
+//    날짜는 난수 대신 날짜 해시로 정한다 — 모두 같은 날 패치가 나오고(진짜 패치처럼), 다른 난수 순서를 흔들지 않는다.
+export const PATCH_DAY = Object.freeze({
+  firstDay: 4,     // 4일차부터
+  minGap: 5,       // 패치 사이 최소 5일
+  chance: 0.35,    // 조건이 되는 날 중 패치가 나오는 비율
+  weight: 1.35,    // 받아 둔 날 그 게임 손님 가중치
+  sitIssue: 0.45,  // 안 받았을 때 그 게임 손님이 「패치 대기」를 띄우는 비율
+  autoAt: 10.5 * 60, // 이 시각이면 저절로 다 받아진다 (분)
+  hearts: 3,
+});
+
+const hash01 = (s) => {
+  let h = 2166136261;
+  for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 10007) / 10007;
+};
+
+/** 날이 바뀔 때 부른다. gameId = 오늘 패치가 나올 게임(그 주 유행·신작) */
+export function rollPatchDay(market, day, gameId) {
+  if (!market || !gameId) return null;
+  const prev = market.patch;
+  if (prev?.day === day) return prev;
+  if (day < PATCH_DAY.firstDay || (prev && day - prev.day < PATCH_DAY.minGap)) return null;
+  if (hash01(`patch:${day}`) >= PATCH_DAY.chance) return null;
+  market.patch = { day, game: gameId, done: false, early: false, by: null };
+  return market.patch;
+}
+
+export function activePatch(state) {
+  const p = state?.market?.patch;
+  return p && p.day === (state.day || 1) ? p : null;
+}
+
+export const patchPending = (state) => { const p = activePatch(state); return Boolean(p && !p.done); };
+
+/** 받기. by: "boss" | "staff" | "auto" */
+export function applyPatch(state, by = "boss") {
+  const p = activePatch(state);
+  if (!p || p.done) return null;
+  p.done = true;
+  p.by = by;
+  p.early = state.dayPhase === "prep";
+  return p;
+}
+
+/** 받아 둔 날 그 게임의 인기 배율 */
+export function patchWeight(state, gameId) {
+  const p = activePatch(state);
+  return p && p.done && p.game === gameId ? PATCH_DAY.weight : 1;
+}
+
+/** 안 받은 날, 이 손님이 앉자마자 「패치 대기」를 띄울까 (손님 id 해시라 난수 순서를 흔들지 않는다) */
+export function patchSitIssue(state, c) {
+  const p = activePatch(state);
+  return Boolean(p && !p.done && c?.game === p.game && hash01(`sit:${c.id}`) < PATCH_DAY.sitIssue);
+}

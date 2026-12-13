@@ -5,6 +5,7 @@ import { ZONES, RECIPES, getSeatDef, isRecipeAvailable } from "./tycoon-engine.m
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { BALANCE } from "./tycoon-balance.mjs";
 import { computeNoise } from "./tycoon-noise.mjs";
+import { patchWeight } from "./tycoon-pcdesk.mjs";
 import { pickRegularMenu } from "./tycoon-menu.mjs";
 
 /**
@@ -254,6 +255,9 @@ export function triggerSuddenTrendShift(state, rand = Math.random) {
 
 /** 오늘 이 게임의 인기 배율 */
 export function trendWeight(state, gameId) {
+  return baseTrendWeight(state, gameId) * patchWeight(state, gameId); // 패치 데이에 받아 두면 그 게임 손님이 몰린다
+}
+function baseTrendWeight(state, gameId) {
   const t = state.market?.trend;
   if (!t) return 1;
   const released = activeRelease(state)?.game === gameId;
