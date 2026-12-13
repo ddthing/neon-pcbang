@@ -31,6 +31,10 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
     // When Worker-first static asset routing is enabled, explicitly forward assets.
     const pathname = reqUrl.pathname;
     // 의상 미리보기(붙여 넣은 제미나이 코드를 그 브라우저에서 돌려 보는 도구)는 테스트 서버·로컬에서만 연다
+    // 검수 시드(?seed=landmark)는 테스트 서버·로컬 전용: 운영 호스트에선 파일 자체를 내주지 않는다
+    if (pathname === "/tycoon-staging-seed.mjs" && !isOutfitLabHost(reqUrl.hostname)) {
+      return applySecurityHeaders(new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
+    }
     if (pathname.startsWith("/outfit-lab") && !isOutfitLabHost(reqUrl.hostname)) {
       return applySecurityHeaders(new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
     }

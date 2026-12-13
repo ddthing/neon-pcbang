@@ -32,5 +32,14 @@ test("지역 대표 시드: 평소 판정으로 승급하고 e스포츠가 열�
 
 test("게임은 시드 호스트일 때만 ?seed= 를 읽는다", () => {
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(src, /isSeedHost\(location\.hostname\) && !state\.scenario\)/);
+  assert.match(src, /isStagingSeedHost\(location\.hostname\) && \/\[\?&\]seed=\//);
+  // 정적 import 금지: 운영에서 파일을 받지도 않게 동적 import 만
+  assert.doesNotMatch(src, /^import .*tycoon-staging-seed/m);
+  assert.match(src, /import\("\.\/tycoon-staging-seed\.mjs"\)/);
+  // 게임 쪽 호스트 판정 = 모듈 판정
+  const fn = new Function("return " + src.match(/function isStagingSeedHost\(h\) \{[\s\S]*?\n\}/)[0])();
+  for (const h of ["neon-pcbang-staging.x.workers.dev", "localhost", "127.0.0.1", "neon-pcbang.x.workers.dev", "neonpcbang.com"]) assert.equal(fn(h), isSeedHost(h), h);
+  // 워커: 운영 호스트에선 파일 404
+  const worker = readFileSync(new URL("../worker/index.ts", import.meta.url), "utf8");
+  assert.match(worker, /pathname === "\/tycoon-staging-seed\.mjs" && !isOutfitLabHost\(reqUrl\.hostname\)/);
 });

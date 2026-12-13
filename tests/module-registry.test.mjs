@@ -20,7 +20,10 @@ test("every file the game page links (cafe.html <link>/<script>/modulepreload) i
 test("every tycoon module in public/ is in the live smoke list and the no-emoji list", () => {
   const mods = readdirSync(new URL("public/", root)).filter((f) => /^(tycoon-.+\.m?js|tycoon-v2\.css|ui-icons\.mjs|pixel-icons\.mjs)$/.test(f));
   assert.ok(mods.includes("tycoon-market.mjs") && mods.includes("tycoon-rival.mjs"));
-  const notSmoke = mods.filter((f) => !smoke.includes(`"${f}"`));
+  // 테스트 서버 전용 모듈은 운영 점검 목록에 넣지 않는다(운영 워커가 404 를 준다)
+  const STAGING_ONLY = ["tycoon-staging-seed.mjs"];
+  for (const f of STAGING_ONLY) assert.ok(!smoke.includes(`"${f}"`), f + " must stay out of the live smoke list");
+  const notSmoke = mods.filter((f) => !STAGING_ONLY.includes(f) && !smoke.includes(`"${f}"`));
   const notEmoji = mods.filter((f) => !emoji.includes(`"public/${f}"`));
   assert.deepEqual(notSmoke, [], "add these to tests/smoke-live-game.mjs");
   assert.deepEqual(notEmoji, [], "add these to the no-emoji list in tests/tycoon-v3-phase3.test.mjs");
