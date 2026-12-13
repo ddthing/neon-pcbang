@@ -109,3 +109,12 @@ test("첫 화면: 동의 화면이 로딩 화면보다 먼저(동기 스크립�
   assert.match(js, /d\.agreed === true/, "초대코드 때 동의한 기기는 서버 답으로 넘어간다");
   assert.match(js, /prefers-reduced-motion/);
 });
+
+// 12-13 사용자 「동의하니까 화면 안 넘어가」: DOMContentLoaded 는 게임 모듈을 다 받고 실행한 뒤에야 와서 폰 첫 접속 내내 버튼이 먹지 않았다
+test("동의 버튼은 게임 모듈을 기다리지 않고 화면에 보이는 즉시 눌린다 (문서 위임)", () => {
+  const js = read("public/consent-gate.js");
+  assert.doesNotMatch(js, /addEventListener\("DOMContentLoaded"/);
+  assert.match(js, /document\.addEventListener\("click"/);
+  assert.match(js, /document\.addEventListener\("change"/);
+  assert.match(js, /closest\("#tv2-consent-go"\)/);
+});

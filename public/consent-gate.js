@@ -33,40 +33,45 @@
       .catch(function () {});
   } catch (e) {}
 
-  function wire() {
-    var box = card();
-    if (!box) return;
-    var check = document.getElementById("tv2-consent-check");
-    var go = document.getElementById("tv2-consent-go");
-    var err = document.getElementById("tv2-consent-err");
-    var busy = false;
-    function sync() { go.disabled = busy || !check.checked; }
-    check.addEventListener("change", sync);
-    sync();
-    go.addEventListener("click", function () {
-      if (busy || !check.checked) return;
-      busy = true;
-      sync();
-      err.hidden = true;
-      fetch("/api/consent", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ agree: true, version: VERSION }),
-      }).then(function (r) {
-        if (!r.ok) throw new Error(String(r.status));
-        close();
-      }).catch(function (e) {
-        busy = false;
-        sync();
-        err.textContent = e && e.message === "429"
-          ? "잠시 뒤에 다시 눌러 주세요."
-          : "동의 기록을 보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.";
-        err.hidden = false;
-      });
-    });
-    if (root.classList.contains("tv2-need-consent")) { try { check.focus({ preventScroll: true }); } catch (e) {} }
+  // 버튼은 화면에 보이는 즉시 눌려야 한다. DOMContentLoaded 는 게임 모듈(three.js 등)을 다 받고 실행한 뒤에야 와서,
+  // 폰 첫 접속에선 그동안 「동의하고 시작하기」가 먹지 않았다 (12-13 사용자 「동의하니까 화면 안 넘어가」). 문서에 위임해 둔다
+  var busy = false;
+  function el(id) { return document.getElementById(id); }
+  function sync() {
+    var go = el("tv2-consent-go"), check = el("tv2-consent-check");
+    if (go && check) go.disabled = busy || !check.checked;
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
-  else wire();
+  document.addEventListener("change", function (e) { if (e.target && e.target.id === "tv2-consent-check") sync(); });
+  document.addEventListener("click", function (e) {
+    var go = e.target && e.target.closest ? e.target.closest("#tv2-consent-go") : null;
+    var check = el("tv2-consent-check");
+    var err = el("tv2-consent-err");
+    if (!go || busy || !check || !check.checked) return;
+    busy = true;
+    sync();
+    if (err) err.hidden = true;
+    fetch("/api/consent", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ agree: true, version: VERSION }),
+    }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      close();
+    }).catch(function (x) {
+      busy = false;
+      sync();
+      if (!err) return;
+      err.textContent = x && x.message === "429"
+        ? "잠시 뒤에 다시 눌러 주세요."
+        : "동의 기록을 보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.";
+      err.hidden = false;
+    });
+  });
+  // 뒤로 가기 등으로 체크가 남은 채 그려졌을 때 버튼 상태를 맞춘다 (카드는 body 맨 앞이라 짧게 기다리면 생긴다)
+  var tries = 0;
+  (function first() {
+    if (el("tv2-consent-go")) { sync(); return; }
+    if (++tries < 200) setTimeout(first, 25);
+  })();
 })();
