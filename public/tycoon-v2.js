@@ -11678,13 +11678,13 @@ function initTycoonV2() {
     renderHud();
   }
 
-  function showUpdateBanner(newVer) {
+  function showUpdateBanner() {
     if (updateBannerDismissed || document.getElementById("tv2-update-banner")) return;
     const banner = mk("aside", "tv2-card tv2-update-banner");
     banner.id = "tv2-update-banner";
     banner.setAttribute("role", "status");
     banner.append(
-      mk("span", null, `새 업데이트가 있어요 (${newVer})`),
+      mk("span", null, "새 업데이트가 있어요"),
       mkBtn("새로고침해서 적용", "is-mint", () => {
         if (!localSaveFrozen && !rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
         location.reload();
@@ -11724,7 +11724,7 @@ function initTycoonV2() {
     }
     // 새로고침 안내도 새 패치노트가 있을 때만 (조용한 배포는 다음 접속 때 자연히 적용)
     const noteNow = (Array.isArray(data.notes) && data.notes[0]?.version) || "";
-    if (data.version && data.version !== bootVersion && noteNow !== bootNote) showUpdateBanner(data.version);
+    if (data.version && data.version !== bootVersion && noteNow !== bootNote) showUpdateBanner();
   }
 
   checkAppVersion({ isBoot: true });
