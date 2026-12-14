@@ -8092,7 +8092,7 @@ function initTycoonV2() {
   }
 
   function renderProfileTab(title, body) {
-    setIconLabel(title, "owner", "사장님 정보 · 영구 특성", 1);
+    setIconLabel(title, "owner", "사장님 정보와 영구 특성", 1);
     const m = state.meta;
     const sum = achievementSummary(state);
     const unlockedTitles = new Set(m?.unlocks?.titles || []);
@@ -8168,8 +8168,8 @@ function initTycoonV2() {
 
     const pHead = document.createElement("h3");
     pHead.className = "tv2-section-title";
-    pHead.textContent = `영구 특성 · 포인트 ${m.perks.points} · 슬롯 ${state.perksEquipped.length}/${perkSlots(state)}`;
-    const swapNote = mk("p", "tv2-pl-note", canSwapPerks(state) ? "지금 교체 가능 · 장착한 것만 효과" : "교체: 오픈 준비 · 09–10시");
+    pHead.textContent = `영구 특성 (포인트 ${m.perks.points}, 슬롯 ${state.perksEquipped.length}/${perkSlots(state)})`;
+    const swapNote = mk("p", "tv2-pl-note", canSwapPerks(state) ? "지금 바꿀 수 있어요. 장착한 것만 효과가 있어요" : "오픈 준비 시간(09~10시)에 바꿀 수 있어요");
     const slots = document.createElement("div");
     slots.className = "tv2-slots";
     for (let i = 0; i < BALANCE.perkSlotsMax; i++) {
@@ -8192,7 +8192,7 @@ function initTycoonV2() {
       const head = document.createElement("div");
       head.className = "tv2-item-head";
       head.innerHTML = `<span></span><span></span>`;
-      head.children[0].textContent = p.build ? `${p.name} · 운영 방식` : p.name;
+      head.children[0].textContent = p.build ? `${p.name} (운영 방식)` : p.name;
       head.children[1].textContent = equipped ? "장착 중" : owned ? "해금" : "잠김";
       const desc = document.createElement("p");
       desc.textContent = p.desc;
@@ -8223,10 +8223,10 @@ function initTycoonV2() {
 
   // ── 전용 드레스룸 · 외형 + 칭호 ──
   function renderDressroomTab(title, body) {
-    setIconLabel(title, "wardrobe", "꾸미기 · 드레스룸", 1);
+    setIconLabel(title, "wardrobe", "꾸미기 드레스룸", 1);
     const DRESSROOM_CATS = [
       // 머리 → 발 순서 (12-11 사용자). 「무늬」 탭은 의상 무늬인지 얼굴 무늬인지 헷갈려서 뺐다(몸 무늬는 더 그리지 않음)
-      { id: "head", label: "종족·헤어" },
+      { id: "head", label: "종족과 헤어" },
       { id: "hairColor", label: "머리색" },
       { id: "headset", label: "모자" },
       { id: "expression", label: "얼굴" },
@@ -8355,7 +8355,7 @@ function initTycoonV2() {
     const lockTextFor = (item) => {
       if (isCosmeticUnlocked(state, item)) return "";
       const achvDef = item?.unlockAchv ? getAchievement(item.unlockAchv) : null;
-      return achvDef ? `업적 '${achvDef.title}'을 달성하면 열려요 · 지금은 미리보기만` : "아직 잠긴 꾸미기예요 · 지금은 미리보기만";
+      return achvDef ? `업적 '${achvDef.title}'${pickJosa(achvDef.title, "을/를")} 달성하면 열려요. 지금은 미리보기만 돼요` : "아직 잠긴 꾸미기예요. 지금은 미리보기만 돼요";
     };
 
     const grid = document.createElement("div");
@@ -8402,7 +8402,7 @@ function initTycoonV2() {
           dir: PART_BACK_SLOTS.has(part.slot) ? "up" : "down", cosmeticParts: [part.id], itemOnly: "parts",
         });
         const btn = makeItem({
-          label: `${part.name}${part.species ? " · 전용" : ""}`,
+          label: `${part.name}${part.species ? " (전용)" : ""}`,
           active: previewHere ? partPreviewId === part.id : worn.includes(part.id),
           locked: !owned,
           lockReason: owned ? "" : `${partPrice(part).toLocaleString("ko-KR")}G에 살 수 있어요`,
@@ -8653,7 +8653,7 @@ function initTycoonV2() {
       // 다른 탭에서 눌러 본 파츠를 입혀 보는 중 — 장착·구매한 것으로 착각하지 않게 한 줄
       const p = partsForSpecies(species, state).find((x) => x.id === partPreviewId);
       const where = p && (DRESSROOM_CATS.find((c) => c.id === partTab(p))?.label || "모자");
-      if (p) body.append(mk("p", "tv2-pl-note", `${p.name} 미리보기 중 · ${ownsPart(state, p.id) ? "장착은" : "구매는"} ${where} 탭에서`));
+      if (p) body.append(mk("p", "tv2-pl-note", `${p.name} 미리보기 중이에요. ${ownsPart(state, p.id) ? "장착은" : "구매는"} ${where} 탭에서 해요`));
     }
     if (lockBannerMsg) {
       const lockNote = document.createElement("div");
@@ -8708,16 +8708,16 @@ function initTycoonV2() {
           chip.className = "tv2-chip";
           chip.textContent = `${c.label} ${n || 0}`;
           chip.setAttribute("aria-pressed", String(cur));
-          chip.setAttribute("aria-label", cur ? `지금 칸 ${c.label}에서 ${n || 0}개` : `${c.label}에서 ${n}개 찾음 · 그 칸으로`);
+          chip.setAttribute("aria-label", cur ? `지금 칸 ${c.label}에서 ${n || 0}개` : `${c.label}에서 ${n}개 찾았어요. 누르면 그 칸으로 가요`);
           if (!cur) chip.addEventListener("click", () => { dressroomCat = c.id; renderSheet(); });
           dressHits.append(chip);
         }
       }
       dressHits.hidden = !dressHits.childElementCount;
       dressEmpty.hidden = !q || here > 0;
-      dressEmpty.textContent = dressHits.childElementCount > 1 ? "이 칸엔 없어요 · 위 칸을 눌러 보세요" : `「${q}」에 맞는 꾸미기가 없어요`;
+      dressEmpty.textContent = dressHits.childElementCount > 1 ? "이 칸엔 없어요. 위 칸을 눌러 보세요" : `「${q}」에 맞는 꾸미기가 없어요`;
     };
-    itemSearchBox("dress", filterDress, "꾸미기 이름·초성", tabs);
+    itemSearchBox("dress", filterDress, "꾸미기 이름, 초성(ㅂㄴ)", tabs);
     tabs.after(dressHits);
     grid.before(dressEmpty);
     filterDress();
@@ -11064,13 +11064,13 @@ function initTycoonV2() {
       if (shopMsg) {
         shopMsg.textContent = !sValid
           ? "공백만 넣거나 <, >, @ 같은 특수문자는 쓸 수 없어요"
-          : sRaw.trim() ? `"${sRaw.trim()}" 간판으로 개업해요` : "한글·영문·숫자·공백·-만 쓸 수 있어요. 비우면 기본 이름이에요";
+          : sRaw.trim() ? `"${sRaw.trim()}" 간판으로 개업해요` : "한글, 영문, 숫자, 띄어쓰기, 줄표(-)만 쓸 수 있어요. 비우면 기본 이름이에요";
         shopMsg.classList.toggle("is-error", !sValid);
       }
       if (ownerMsg) {
         ownerMsg.textContent = !oValid
           ? "공백만 넣거나 <, >, @ 같은 특수문자는 쓸 수 없어요"
-          : oRaw.trim() ? `"${oRaw.trim()}" 명찰이 머리 위에 표시돼요` : "한글·영문·숫자·공백·-만 쓸 수 있어요. 비우면 기본 이름이에요";
+          : oRaw.trim() ? `"${oRaw.trim()}" 명찰이 머리 위에 표시돼요` : "한글, 영문, 숫자, 띄어쓰기, 줄표(-)만 쓸 수 있어요. 비우면 기본 이름이에요";
         ownerMsg.classList.toggle("is-error", !oValid);
       }
       if (signboardEl) signboardEl.textContent = (sValid && sRaw.trim()) || "길모퉁이 PC방";
@@ -11260,7 +11260,7 @@ function initTycoonV2() {
       }
       // 첫날 화면 둘러보기(건너뛸 수 있음)가 끝난 뒤에 개업 알림을 띄운다
       setTimeout(() => startTour(() => {
-        spawnToast(`${state.shopName} 오픈 준비 중 · 다 꾸몄으면 영업 시작을 눌러 주세요`, "party");
+        spawnToast(`${state.shopName} 오픈 준비 중이에요. 다 꾸몄으면 영업 시작을 눌러 주세요`, "party");
         setTimeout(() => spawnToast("개업 선물로 특성 포인트 1개를 받았어요. 왼쪽 위 사장님 프로필에서 운영 방식을 골라 보세요", "gift"), 2600);
       }), 600);
     });
@@ -11275,7 +11275,7 @@ function initTycoonV2() {
   renderQuests();
   renderAchvBadge();
   if (consumeServerResetNotice()) {
-    const msg = "정식 오픈했어요 · 베타 기록을 비우고 새 매장을 준비했어요";
+    const msg = "정식 오픈했어요. 베타 기록을 비우고 새 매장을 준비했어요";
     spawnToast(msg, "party");
     const obModal = onb?.querySelector(".tv2-ob-modal");
     if (needsOnboarding && obModal && !obModal.querySelector("#tv2-beta-reset-banner")) {
