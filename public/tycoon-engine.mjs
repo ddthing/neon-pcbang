@@ -932,6 +932,7 @@ export function startNewStore(prev, { shopName, ownerName, dayPhase = "open", di
   const meta = ensureMeta(prev);
   meta.stats.stores = (meta.stats.stores || 1) + 1;
   meta.migrationNotice = false;
+  if (meta.holiday) meta.holiday.today = null; // 쉬는 날 도중 폐업해도 새 가게로 넘기지 않는다 (앨범은 남김)
   const next = createCleanState({
     shopName: shopName || prev.shopName,
     ownerName: ownerName || prev.ownerName,
@@ -964,6 +965,11 @@ export function equipTitle(state, titleId) {
   return { ok: true, equippedTitle: titleId };
 }
 
+const squirrelKeys = (state) => {
+  const keys = (state.staffRoster || []).filter((r) => r.type === "tech_squirrel").map((r) => r.mgmtKey || r.type);
+  return keys.length ? keys : ["tech_squirrel"];
+};
+
 /** 오픈 준비(prep) → 실시간 영업(open, 고정 1배속) 전환 */
 export function startBusinessDay(state) {
   if (!state || state.closure || state.dayPhase === "closing") return { ok: false };
@@ -973,7 +979,9 @@ export function startBusinessDay(state) {
   const paid = payOpeningCosts(state); // 하루 운영비는 문 열 때 낸다 (마감 때 빠지는 돈 없음)
   occasionsOnOpen(state, occasionCtx(state)); // 방문 당일이면 준비 체크리스트 확정
   // 패치를 안 받고 열었는데 수리 다람쥐가 있으면 문 열 때 알아서 받는다
-  if (patchPending(state) && state.staffHired?.tech_squirrel) finishPatch(state, "staff");
+  // (12-14 검수) 그날 출근해서 문 여는 시간에 일하는 다람쥐만
+  if (patchPending(state) && state.staffHired?.tech_squirrel
+    && squirrelKeys(state).some((k) => onShift(state, k))) finishPatch(state, "staff");
   state.spawnCooldown = Math.min(state.spawnCooldown || 1.0, 1.0);
   return { ok: true, day: state.day, paid: paid?.total || 0 };
 }
@@ -1680,6 +1688,14 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
 export function finishPatch(state, by = "boss") {
   const p = applyPatch(state, by);
   if (!p) return null;
+  // 이미 「패치 대기」로 멈춘 자리도 같이 풀린다 (안 받아도 손해는 작게, 12-14 검수)
+  for (const ss of Object.values(state.seatStates || {})) {
+    if (ss?.need === "repair" && ss.repairKind === "patch") {
+      ss.need = null;
+      ss.repairLockedBy = null;
+      ss.repairKind = null;
+    }
+  }
   const name = gameDef(p.game)?.name || "게임";
   if (by === "auto") {
     addEvent(state, { kind: "toast", icon: "gear", toast: `${name} 패치가 다 받아졌어요` });
@@ -3398,6 +3414,7 @@ export function closeShop(state) {
   if (state.boss) {
     state.boss.task = null;
     state.boss.carryingRecipeId = null;
+    state.boss.carryingItem = null; // 들고 가던 예비 헤드셋도 마감 때 내려놓는다
     state.boss.path = [];
   }
   for (const stf of state.staffEntities || []) {
@@ -3494,10 +3511,10 @@ export function completeDay(state, { nextPhase = "open", holiday = false } = {})
   const absentNext = staffOvernight(state);
   const snackNight = snackOvernight(state);
   weeklyAddDay(state); // 오늘 장부를 이번 주 합계에 (주간 미션)
-  // 세금 신고 (축 11): 오늘 매출·순이익·지출 항목을 이번 시즌 기록에
+  // 세금 신고 (축 11): 오늘 매출·순이익·지출 항목을 이번 시즌 기록에. 쉬는 날은 영업일 대신 쉰 날로 센다
   {
     const L = state.ledger || {};
-    taxAddDay(state, {
+    taxAddDay(state, holiday ? { holiday: true } : {
       rev: Object.values(L.inc || {}).reduce((a, v) => a + (Number(v) || 0), 0),
       net: summary.net || 0, wage: L.exp?.wage || 0, outsideLog: L.outsideLog,
     });
@@ -3507,7 +3524,7 @@ export function completeDay(state, { nextPhase = "open", holiday = false } = {})
   const rivalShareToday = state.rival?.status === "open" ? marketShare(state) : null;
   state.day += 1;
   // 장기 이벤트: 어제 끝난 기념일·방문 정산, 오늘 기념일 시작, 방문 예고 (인기도는 여기서 지급)
-  const occasions = occasionsRollover(state, occasionCtx(state), { regularName: (id) => townCharacter(id)?.name || "" });
+  const occasions = occasionsRollover(state, occasionCtx(state), { regularName: (id) => townCharacter(id)?.name || "", holiday });
   for (const a of occasions.awards) award(state, { hearts: a.hearts, toast: a.text, icon: "party" });
   occasions.stories = storiesRollover(state, occasionCtx(state)).announced; // 단골 연재 스토리 예고
   resetDailyAdBuffs(state);

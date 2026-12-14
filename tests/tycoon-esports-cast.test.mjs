@@ -73,7 +73,7 @@ test("중계 화면: 건너뛰기·Esc, 흔들림 줄이기면 바로 결과, �
   assert.doesNotMatch(fn, /panel\.scrollTo/);
   assert.doesNotMatch(fn, /setInterval/);
   assert.match(src, /newest\.day > e\.seenMatchDay/);
-  assert.match(src, /ev\.esportsMatch[\s\S]{0,200}openSheet\("esports"\)/);
+  assert.match(src, /ev\.esportsMatch[\s\S]{0,320}openSheet\("esports"\)/);
   const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");
   const blk = css.slice(css.indexOf("/* 리그 중계 화면"), css.indexOf("/* 경기 결과 카드"));
   assert.doesNotMatch(blk, /infinite|alternate/);

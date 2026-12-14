@@ -6537,8 +6537,16 @@ export function createTycoonRenderer(canvas, opts = {}) {
 
   // 줌아웃으로 매장 전체가 보일 땐 가운데 고정, 확대할수록 팬 가능 범위가 넓어진다 (빈 바깥만 보이는 일 방지)
   const FLOOR_ZC = (SZ(BACK_WALL_Y) + 17.5) / 2;
+  // 쉬는 날 동네 구경 때 카메라가 갈 수 있는 범위: 동네 건물 대지 전체 + 여백 (끝없이 밀리지 않게, 12-14 검수)
+  const TOWN_BOX = STREET.lots.reduce((b, l) => ({
+    x0: Math.min(b.x0, l.x0), x1: Math.max(b.x1, l.x1), z0: Math.min(b.z0, l.z0), z1: Math.max(b.z1, l.z1),
+  }), { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
   function clampTarget() {
-    if (camera.freeLook) return; // 쉬는 날 동네 가게 구경: 매장 밖까지 간다 (resetSmartCamera 가 풀어 준다)
+    if (camera.freeLook) { // 쉬는 날 동네 가게 구경: 매장 밖까지 가되 동네 안에서만 (resetSmartCamera 가 풀어 준다)
+      camera.target.x = Math.max(TOWN_BOX.x0 - 4, Math.min(TOWN_BOX.x1 + 4, camera.target.x));
+      camera.target.z = Math.max(TOWN_BOX.z0 - 4, Math.min(TOWN_BOX.z1 + 4, camera.target.z));
+      return;
+    }
     // 화면 좌표(오른쪽 rx · 위쪽 ry)에서 매장 투영 범위를 넘지 않게 자른 뒤 바닥 좌표로 되돌린다
     const z = Math.max(camera.zoom, camera.zoomGoal);
     const halfH = VIEW_HALF / z, halfW = halfH * (camera.vw / camera.vh);
