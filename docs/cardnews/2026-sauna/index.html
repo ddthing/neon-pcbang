@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="../cardnews.css">
+<style>
+/* 쉬는 날 동네 목욕탕 홍보 1장 (사우나 안). 나무 벽 = --bean2 결, 벤치 = --bean */
+#s1 { background:
+  repeating-linear-gradient(90deg, transparent 0 132px, rgba(140,90,78,.13) 132px 136px),
+  linear-gradient(180deg, var(--bean2) 0%, #f7efe8 60%, var(--bean2) 100%); }
+#s1 .badge { background:var(--bean); color:var(--paper); }
+#s1 .bw { top:150px; }
+#s1 h1 { top:250px; font-size:96px; line-height:1.15; color:var(--ink); }
+#s1 .sub { top:500px; font-size:38px; line-height:1.5; font-weight:500; color:var(--soft); }
+#s1 .sub b { color:var(--bean); font-weight:900; }
+
+/* 김: 멈춘 부드러운 구름 */
+#s1 .steam i { position:absolute; border-radius:50%; background:rgba(255,255,255,.55); filter:blur(18px); }
+
+/* 사우나 벤치 두 단 */
+#s1 .bench { left:-20px; right:-20px; height:58px; background:var(--bean); border-radius:14px;
+  box-shadow: inset 0 -12px 0 rgba(35,33,31,.14); }
+#s1 .bench.b1 { top:930px; }
+#s1 .bench.b2 { top:1218px; height:160px; border-radius:14px 14px 0 0; }
+#s1 .bench.b2::before { content:""; position:absolute; left:0; right:0; top:58px; height:4px; background:rgba(35,33,31,.12); }
+
+/* 캐릭터: 뒤 단 둘, 앞 단 둘 */
+#s1 .ch { position:absolute; }
+#s1 .ch.back { height:300px; top:640px; }
+#s1 .ch.front { height:370px; top:856px; z-index:2; }
+
+/* 식혜 */
+#s1 .sik { left:480px; top:1092px; width:120px; height:120px; background:var(--paper); z-index:3; }
+#s1 .sik img { width:74%; }
+
+/* 받는 것 이름표 */
+#s1 .tags { top:1268px; display:flex; justify-content:center; gap:20px; z-index:3; }
+#s1 .tags span { background:var(--paper); color:var(--ink); font-size:32px; font-weight:900; padding:12px 30px; border-radius:99px; }
+#s1 .brand, #s1 .pg { z-index:3; }
+</style>
+</head>
+<body>
+
+<section class="card" id="s1">
+  <div class="brand">길모퉁이 PC방</div>
+  <div class="pg">일요일 쉬는 날</div>
+
+  <div class="steam">
+    <i style="left:60px;top:560px;width:260px;height:150px"></i>
+    <i style="left:760px;top:600px;width:300px;height:170px"></i>
+    <i style="left:380px;top:640px;width:340px;height:140px"></i>
+    <i style="left:-40px;top:300px;width:200px;height:140px"></i>
+    <i style="left:900px;top:240px;width:220px;height:150px"></i>
+  </div>
+
+  <div class="abs center bw"><span class="badge mb cx">동네 목욕탕</span></div>
+  <h1 class="abs center mb">오늘은 가게 문 닫고<br>사우나 한 판</h1>
+  <p class="abs center sub">쉬는 날 목욕탕에 처음 들르면<br><b>양머리 수건</b>과 <b>목욕 가운</b>을 받아요.</p>
+
+
+  <div class="bench b1 abs"></div>
+  <img class="ch back" src="img/sauna_cat.png" style="left:236px">
+  <img class="ch back" src="img/sauna_bunny.png" style="left:566px">
+  <div class="bench b2 abs"></div>
+  <img class="ch front" src="img/sauna_bear.png" style="left:84px">
+  <img class="ch front" src="img/sauna_dog.png" style="left:666px">
+
+  <div class="abs circle sik"><img src="img/svg_food_heat_sikhye.svg"></div>
+
+  <div class="abs center tags"><span>양머리 수건</span><span>목욕 가운</span></div>
+</section>
+
+</body>
+</html>

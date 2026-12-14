@@ -1,0 +1,56 @@
+{
+  "chars": [
+    {
+      "name": "sauna_bear",
+      "code": "20000001",
+      "parts": [
+        "cp_bath_sheep_towel",
+        "cp_bath_robe"
+      ],
+      "canvas": [
+        1200,
+        1360
+      ]
+    },
+    {
+      "name": "sauna_cat",
+      "code": "10000003",
+      "parts": [
+        "cp_bath_sheep_towel",
+        "cp_bath_robe"
+      ],
+      "canvas": [
+        1200,
+        1360
+      ]
+    },
+    {
+      "name": "sauna_bunny",
+      "code": "30000000",
+      "parts": [
+        "cp_bath_sheep_towel",
+        "cp_bath_robe"
+      ],
+      "canvas": [
+        1200,
+        1360
+      ]
+    },
+    {
+      "name": "sauna_dog",
+      "code": "70000008",
+      "parts": [
+        "cp_bath_sheep_towel",
+        "cp_bath_robe"
+      ],
+      "canvas": [
+        1200,
+        1360
+      ]
+    }
+  ],
+  "icons": [
+    "food_heat_sikhye",
+    "drop"
+  ]
+}
