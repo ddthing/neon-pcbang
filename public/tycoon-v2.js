@@ -3273,7 +3273,7 @@ function initTycoonV2() {
   };
   function awardDetail(cat, v) {
     if (v == null) return "";
-    if (cat === "sat") return `한 해 평균 만족도는 ${Math.round(v)}이에요`;
+    if (cat === "sat") return `한 해 평균 만족도는 ${josa(String(Math.round(v)), "이에요/예요")}`;
     if (cat === "keep") return `온 손님 가운데 ${Math.round(v * 100)}%를 지켰어요`;
     if (cat === "share") return `경쟁점과 나눈 손님 가운데 ${Math.round(v * 100)}%가 우리 가게로 왔어요`;
     return `단골은 ${v}명이에요`;
@@ -3465,7 +3465,7 @@ function initTycoonV2() {
       });
     }
     if (canTakeShark(state).ok) actions.push({ label: SHARK_TEXT.name, onClick: confirmShark });
-    actions.push({ label: "대출 없이 버티기", cls: "is-mint" });
+    actions.push({ label: "대출 없이 버티기", cls: "is-mint", onClick: () => showAwards() }); // 마감 정산이 적자여도 시상식 카드는 이어서 보여 준다
     showNotice("적자 경고", [
       `잔고가 ${fmtG(state.gold)}예요. ${fmtG(debtLimitFor(state))} 이하로 하루를 마치면 문을 닫아야 해요.`,
       canTakeLoan(state)
@@ -11392,6 +11392,7 @@ function initTycoonV2() {
   if (!needsOnboarding) {
     if (state.closure) showClosure();
     else if (state.meta?.migrationNotice) showMigrationNotice();
+    else if (state.awards?.pending) setTimeout(() => showAwards(), 600); // 보기 전에 창을 닫았으면 다음 접속 때 보여 준다
     if (state.meta?.questSwapNotice) {
       spawnToast(`업데이트로 없어진 미션 ${state.meta.questSwapNotice}개만 새 미션으로 바꿨어요 · 나머지 진행은 그대로예요`, "sparkle");
       delete state.meta.questSwapNotice;

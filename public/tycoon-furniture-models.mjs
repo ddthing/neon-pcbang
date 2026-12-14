@@ -4615,7 +4615,7 @@ export const FURNITURE_MODELS = {
     }
   },
 
-  // 19차(12-14) 시상식 트로피 3종 (의뢰서 docs/gemini/furniture-round-19-awards.md, 원본 furniture-round-19-awards-answer.js). 아직 카탈로그 없음(이름 문구 승인 뒤)
+  // 19차(12-14) 시상식 트로피 3종 (의뢰서 docs/gemini/furniture-round-19-awards.md, 원본 furniture-round-19-awards-answer.js). 카탈로그는 tycoon-awards.mjs AWARD_FURNITURE
   award_gold(b, cx, cz, w, d, M, P, K, season) {
     const { woodWarm, woodDeep, cream, pink, butter, leaf } = K.PALETTE;
     const body = "#F4D27A";

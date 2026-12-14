@@ -27,7 +27,7 @@ const SEEDS = {
 /** ?seed=awards (12-14 시상식 검수): 한 해치 기록을 채우고 바로 시상해서, 다음 화면에 시상식 카드가 뜨게 한다 */
 function seedAwards(state) {
   const a = ensureAwards(state);
-  if (a.pending) return { ok: true, already: true };
+  if (a.pending || a.history.length) return { ok: true, already: true }; // 다시 불러도 트로피를 또 주지 않는다
   Object.assign(a.cur, { days: 27, satSum: 77 * 27, satDays: 27, shareSum: 0.7 * 27, shareDays: 27, guests: 600, lost: 30 });
   const result = judgeAwards(state);
   return { ok: Boolean(result), medals: result?.medals };

@@ -285,6 +285,7 @@ export function isFurnitureUnlocked(state, itemOrId) {
   const def = typeof itemOrId === "string" ? FURNITURE_CATALOG.find((f) => f.id === itemOrId) : itemOrId;
   if (!def) return false;
   if (def.reqRankTier != null && shopRankTier(state) < def.reqRankTier) return false;
+  if (def.award) return awardTrophyCount(state, def.id) > 0; // 시상식 트로피: 받은 개수가 있어야 열린다
   return !def.reward || Boolean(state.meta?.unlocks?.furniture?.includes(def.id));
 }
 
