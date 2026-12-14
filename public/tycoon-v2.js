@@ -11369,6 +11369,7 @@ function initTycoonV2() {
     renderHud();
     const still = document.documentElement.classList.contains("tv2-reduce-fx") || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     holPhotoTimer = setTimeout(() => { holPhotoTimer = 0; if (onHoliday(state)) showHolidayPhoto(res.photo, { fresh: true, left: res.left }); }, still ? 0 : 450);
+    if (res.gotTowel) spawnToast("목욕탕에서 양머리 수건과 목욕 가운을 받았어요. 꾸미기에서 입어 볼 수 있어요", "gift");
   }
   function endHolidayDay() {
     if (!onHoliday(state)) return;

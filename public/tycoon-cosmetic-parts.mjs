@@ -292,6 +292,31 @@ export const COSMETIC_PARTS_CATALOG = [
     limited: true,
     desc: "2027 양의 해 기념. 몽글몽글한 양털 뭉치에 작은 뿔이 달린 포근한 모자",
   },
+  // ── 쉬는 날 한정 (12-14 사용자 「아이템 없는거 다 만들어야지」): 팔지 않고 쉬는 날 동네 목욕탕에 처음 들르면 받는다 ──
+  {
+    id: "cp_bath_robe",
+    name: "목욕 가운",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 0,
+    limited: true,
+    desc: "하늘색 끈을 묶는 폭신한 하얀 타월 가운",
+  },
+  {
+    id: "cp_bath_sheep_towel",
+    name: "양머리 수건",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 0,
+    limited: true,
+    desc: "목욕탕에서 받은 수건을 양 귀처럼 돌돌 말아 쓴 모자",
+  },
   {
     id: "cp_national_taegeuk_flag",
     name: "손 태극기",
@@ -757,7 +782,7 @@ export const PART_HIDES_EARS = Object.freeze({
   cp_xmas_snowman_hat: new Set(["bunny", "cat", "tiger"]),
 });
 /** 후드·넓은 버섯 갓: 모든 종족의 귀를 숨긴다 (의상 1~4차, 12-10) */
-export const PART_HIDES_EARS_ALL = new Set(["cp_aut_redcap_hat", "cp_sea_orca_hood", "cp_sea_otter_hood", "cp_sea_penguin_hood", "cp_sea_whale_hood", "cp_spr_berry_hood", "cp_spr_frog_hood", "cp_win_bear_hood", "cp_win_sheep_hood"]);
+export const PART_HIDES_EARS_ALL = new Set(["cp_aut_redcap_hat", "cp_sea_orca_hood", "cp_sea_otter_hood", "cp_sea_penguin_hood", "cp_sea_whale_hood", "cp_spr_berry_hood", "cp_spr_frog_hood", "cp_win_bear_hood", "cp_win_sheep_hood", "cp_bath_sheep_towel"]);
 /** 의상이 자기 꼬리를 그려서 종족 꼬리를 숨기는 파츠 (의상 1~4차, 12-10) */
 export const PART_HIDES_TAIL = new Set(["cp_aut_fox_cloak", "cp_aut_squirrel_coat", "cp_sea_orca_coat", "cp_sea_otter_coat", "cp_sea_penguin_coat", "cp_sea_whale_coat", "cp_win_bear_duffle"]);
 /** 몸 전체를 덮는 의상의 소매색 (= 겉옷 껍질 색). 끼면 원래 옷 장식은 빠지고 껍질은 겉옷 안으로 숨는다 */
@@ -777,6 +802,7 @@ export const PART_SLEEVE = Object.freeze({
   cp_sea_otter_coat: "#9C7458",
   cp_sea_penguin_coat: "#5B4E6B",
   cp_aut_eringi_coat: "#FFF7EB",
+  cp_bath_robe: "#FFFDF8",
   cp_aut_squirrel_coat: "#D9A856",
   cp_aut_maple_cape: "#D9776A",
   cp_aut_fox_cloak: "#EFA45E"
@@ -1091,6 +1117,19 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
           b.add("earCat", "plush", C.butter, s * 0.12 * sb.sx, bodyY + 0.14 * sb.sy, fz * 1.2, 0.16, 0.16, 0.08, s * 0.25, -0.2, -s * 1.35);
         }
         b.add("earCat", "plush", C.plum, 0, bodyY - 0.14 * sb.sy, bz - 0.08 * sb.sz, 0.2 * sb.sx, 0.22 * sb.sy, 0.12, 0, -0.85, Math.PI);
+        break;
+      }
+      case "cp_bath_robe": {
+        // 목욕 가운 (제미나이 의상 6차): 무릎까지 살짝 긴 하얀 타월 가운, 크림 밑단, 하늘색 V넥 칼라와 허리끈, 비킨 리본 매듭, 앞 주머니
+        b.add("outfitShell", "plush", C.white, 0, bodyY - 0.02 * sb.sy, 0, 0.84 * sb.sx, 0.66 * sb.sy, 0.84 * sb.sz);
+        b.add("ring", "plush", C.cream, 0, bodyY - 0.23 * sb.sy, 0, 0.86 * sb.sx, 0.86 * sb.sz, 0.5, 0, Math.PI / 2, 0);
+        b.add("pill", "plush", C.sky, -0.09 * sb.sx, bodyY + 0.11 * sb.sy, fz + 0.02, 0.11 * sb.sx, 0.28 * sb.sy, 0.08 * sb.sz, 0, 0, 0.42);
+        b.add("pill", "plush", C.sky, 0.09 * sb.sx, bodyY + 0.11 * sb.sy, fz + 0.03, 0.11 * sb.sx, 0.28 * sb.sy, 0.08 * sb.sz, 0, 0, -0.42);
+        b.add("ring", "plush", C.sky, 0, bodyY - 0.03 * sb.sy, 0, 0.82 * sb.sx, 0.82 * sb.sz, 0.65, 0, Math.PI / 2, 0);
+        b.add("ball", "plush", C.ice, -0.1 * sb.sx, bodyY - 0.03 * sb.sy, fz + 0.06, 0.11 * sb.sx, 0.1 * sb.sy, 0.09 * sb.sz);
+        b.add("box", "plush", C.sky, -0.14 * sb.sx, bodyY - 0.13 * sb.sy, fz + 0.055, 0.06 * sb.sx, 0.18 * sb.sy, 0.04 * sb.sz, 0, 0, -0.2);
+        b.add("box", "plush", C.sky, -0.06 * sb.sx, bodyY - 0.13 * sb.sy, fz + 0.055, 0.06 * sb.sx, 0.18 * sb.sy, 0.04 * sb.sz, 0, 0, 0.22);
+        b.add("box", "plush", C.sky, 0.16 * sb.sx, bodyY - 0.12 * sb.sy, fz + 0.025, 0.14 * sb.sx, 0.13 * sb.sy, 0.05 * sb.sz, 0.35, 0, 0);
         break;
       }
       case "cp_aut_eringi_coat": {
@@ -1490,6 +1529,19 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
         b.add("pill", "plush", C.coral, 0, y(1.94), -0.02, 0.13, 0.9, 0.09, spin, Math.PI / 2);
         b.add("pill", "plush", C.butter, 0, y(1.94), -0.02, 0.13, 0.9, 0.09, spin + Math.PI / 2, Math.PI / 2);
         b.add("ball", "plush", C.white, 0, y(1.96), -0.02, 0.15, 0.15, 0.15);
+        break;
+      }
+      case "cp_bath_sheep_towel": {
+        // 찜질방 양머리 (제미나이 의상 6차, 6b차): 정수리부터 이마 위까지 감싸는 수건, 이마 둘레 접힌 띠, 양옆 관자놀이 높이의 돌돌 만 수건 말이
+        const towel = C.pink, fold = "#F9D3E0";
+        b.add("dome", "plush", towel, 0, y(1.19), -0.04, 1.38, 1.02, 1.34);
+        b.add("ring", "plush", fold, 0, y(1.22), -0.02, 1.36, 1.32, 0.9, 0, Math.PI / 2, 0);
+        for (const s of [-1, 1]) {
+          // 동글동글한 수건 말이 (6b차: 앞쪽 위 카메라에서 말린 면이 보이게 기울임)
+          b.add("ring", "plush", towel, s * 0.62, y(1.25), 0.06, 0.46, 0.46, 1.8, s * 1.15, -0.25, 0);
+          b.add("ring", "plush", fold, s * 0.67, y(1.26), 0.08, 0.3, 0.3, 1.5, s * 1.15, -0.25, 0);
+          b.add("ball", "plush", C.cream, s * 0.69, y(1.26), 0.09, 0.18, 0.18, 0.18);
+        }
         break;
       }
       case "cp_newyear_wool_hat": {
