@@ -23,7 +23,7 @@ test("달라진 항목만, 어제보다 얼마나 다른지", () => {
   s.day = 20;
   const c = openingCosts(s);
   yesterday(s, { ...c, maint: c.maint - 74, rent: c.rent });
-  assert.deepEqual(openingCostChange(s), { total: 74, parts: [{ key: "maint", label: "유지비 (PC·방음·위층)", delta: 74 }] });
+  assert.deepEqual(openingCostChange(s), { total: 74, parts: [{ key: "maint", label: "유지비 (PC, 방음, 위층)", delta: 74 }] });
   // 어제 줄이 오래된 날이면 비교하지 않는다
   s.econ.history.at(-1).d = 10;
   assert.equal(openingCostChange(s), null);

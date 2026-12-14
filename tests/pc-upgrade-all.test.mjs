@@ -76,8 +76,8 @@ test("장부: 일괄 구매도 단건처럼 「산 것 · PC 업그레이드」 
 test("화면: 가게 꾸리기 탭에 일괄 버튼 + 확인 창(구역별·합계·산 뒤 잔고·운영비 증가)", () => {
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(src, /\.\.\.upgradeAllRow\(\), \.\.\.serviceAllRow\(\)/);
-  assert.match(src, /PC 일괄 업그레이드 · \$\{plan\.zones\.length\}개 구역/);
-  assert.match(src, /합계 \$\{fmtG\(plan\.total\)\} · 산 뒤 잔고 \$\{fmtG\(plan\.left\)\}/);
+  assert.match(src, /PC 한꺼번에 업그레이드 \(\$\{plan\.zones\.length\}개 구역/);
+  assert.match(src, /합계 \$\{fmtG\(plan\.total\)\}, 사고 나면 \$\{fmtG\(plan\.left\)\} 남아요/);
   assert.match(src, /내일부터 하루 운영비 \$\{fmtG\(plan\.reserve\)\} \(전기·유지비 \+\$\{fmtG\(plan\.dailyUp\)\}\)/);
   assert.match(src, /사고 나서 하루 운영비 \$\{fmtG\(plan\.reserve\)\}는 남아야 해요/);
 });

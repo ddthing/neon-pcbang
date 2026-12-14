@@ -11,7 +11,7 @@ export const FLOOR2_UNLOCK_COST = 1200;
 
 export const FLOORS = [
   { id: 1, name: "1층 PC방", desc: "6구역 63석 PC방 & 매점 오픈키친" },
-  { id: 2, name: "2층 복합 놀이공간", desc: "가챠샵 · 인형뽑기 · 오락실 · 코인노래방" },
+  { id: 2, name: "2층 복합 놀이공간", desc: "가챠샵, 인형뽑기, 오락실, 코인노래방" },
 ];
 
 export const FLOOR2_FACILITIES = [

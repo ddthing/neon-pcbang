@@ -46,7 +46,7 @@ export const SHARK = Object.freeze({ amount: 500, perDay: 100, days: 7 }); // �
 export const SHARK_TEXT = Object.freeze({
   name: "수상한 명함",
   pitch: "「사장님, 급하시죠? 서류 없이 바로 됩니다. 이자요? 에이, 그런 건 나중에…」",
-  terms: () => `빌리는 돈 ${SHARK.amount} G · 내일부터 ${SHARK.days}일 동안 매일 ${SHARK.perDay} G (영업 시작 때 빠져나감) · 총 ${SHARK.perDay * SHARK.days} G 상환 = 이자 ${SHARK.perDay * SHARK.days - SHARK.amount} G (7일에 ${Math.round(((SHARK.perDay * SHARK.days) / SHARK.amount - 1) * 100)}%, 은행 긴급 대출의 약 ${sharkVsBank()}배)`,
+  terms: () => `빌리는 돈 ${SHARK.amount}G. 내일부터 ${SHARK.days}일 동안 영업을 시작할 때마다 ${SHARK.perDay}G씩, 모두 ${SHARK.perDay * SHARK.days}G를 갚아요. 이자는 ${SHARK.perDay * SHARK.days - SHARK.amount}G (7일에 ${Math.round(((SHARK.perDay * SHARK.days) / SHARK.amount - 1) * 100)}%, 은행 긴급 대출의 약 ${sharkVsBank()}배)`,
 });
 // 은행 긴급 대출(400 G 빌려 480 G) 대비 이자율 배수 — 화면에 비교로 보여 준다
 function sharkVsBank() {
@@ -174,11 +174,11 @@ export function scenarioProgressText(state) {
   const def = scenarioDef(sc.id);
   const dayNo = Math.min(def.days, Math.max(1, scenarioDayNo(state)));
   const g = (n) => `${Math.round(n).toLocaleString("ko-KR")} G`;
-  if (def.id === "solo_week") return `${dayNo}/${def.days}일 · 순이익 ${g(sc.progress.net)} / ${g(def.goal)}`;
-  if (def.id === "snack_rent") return `${dayNo}/${def.days}일 · 매점 ≥ 임대료 ${sc.progress.snackDays}/${def.goal}일`;
+  if (def.id === "solo_week") return `${dayNo}/${def.days}일째, 순이익 ${g(sc.progress.net)} / ${g(def.goal)}`;
+  if (def.id === "snack_rent") return `${dayNo}/${def.days}일째, 매점이 임대료를 넘은 날 ${sc.progress.snackDays}/${def.goal}일`;
   const old = sc.debts.old?.remaining || 0;
   const shark = sc.debts.shark?.remaining || 0;
-  return `${dayNo}/${def.days}일 · 남은 빚 ${g(old + shark)} · 목표 보유 ${g(def.goal)}`;
+  return `${dayNo}/${def.days}일째, 남은 빚 ${g(old + shark)}, 목표 ${g(def.goal)} 모으기`;
 }
 
 /** 본편에 결과 기록 + 칭호 지급. 처음 깬 것이면 true */

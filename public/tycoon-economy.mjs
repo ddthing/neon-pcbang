@@ -20,7 +20,7 @@ export const INCOME_LABELS = {
   pc: "PC 요금", snack: "매점 매출", floor2: "2층 놀이공간", tip: "팁", quest: "미션·출석", other: "이벤트·기타",
 };
 export const EXPENSE_LABELS = {
-  rent: "임대료", power: "전기세", maint: "유지비 (PC·방음·위층)", wage: "알바 일급",
+  rent: "임대료", power: "전기세", maint: "유지비 (PC, 방음, 위층)", wage: "알바 일급",
   cogs: "매점 원가", event: "이벤트 비용", interest: "마이너스 이자", loan: "대출 상환",
 };
 

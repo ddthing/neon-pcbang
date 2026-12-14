@@ -21,9 +21,9 @@ export function taxCap(state) {
 }
 
 export const TAX_DEDUCTIONS = [
-  { id: "invest", name: "PC·구역 투자", desc: "PC 업그레이드·구역 확장·좌석 증설·장비 정비" },
+  { id: "invest", name: "PC·구역 투자", desc: "PC 업그레이드, 구역 확장, 자리 늘리기, 장비 정비" },
   { id: "wage", name: "알바 인건비", desc: "이번 시즌 알바 일급" },
-  { id: "decor", name: "가구·인테리어", desc: "가구 배치·바닥·벽지 시공" },
+  { id: "decor", name: "가구·인테리어", desc: "가구 배치, 바닥과 벽지 시공" },
 ];
 const SEASON_NAMES = ["봄", "여름", "가을", "겨울"];
 const INVEST_RE = /^(PC 업그레이드|구역 확장|좌석 증설|장비 정비|2층 개방|2층 시설|무인 키오스크|백업 회선)$|증설$/;

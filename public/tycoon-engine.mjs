@@ -142,7 +142,7 @@ export const ZONES = [
     name: "스타터 홀",
     cost: BALANCE.zoneCost.starter,
     mult: 1.0,
-    desc: `포근한 6석 기본 PC존 & 오픈키친 (시간당 ${R.starter}G · 임대료 ${BALANCE.rent.starter}G/일)`,
+    desc: `포근한 6석 기본 PC존과 오픈키친. 시간당 ${R.starter}G, 임대료는 하루 ${BALANCE.rent.starter}G`,
     rect: { x: 416, y: 224, w: 176, h: 192 },
     style: "starter",
     seats: [
@@ -157,7 +157,7 @@ export const ZONES = [
     name: "5인 길드 원형 테이블",
     cost: BALANCE.zoneCost.guild,
     mult: 1.55,
-    desc: `다 같이 모여 게임하는 5인 팔각 테이블 (시간당 ${R.guild}G · 임대료 +${BALANCE.rent.guild}G/일)`,
+    desc: `다 같이 모여 게임하는 5인 팔각 테이블. 시간당 ${R.guild}G, 임대료는 하루 ${BALANCE.rent.guild}G 더`,
     rect: { x: 224, y: 224, w: 160, h: 160 },
     style: "guild",
     seats: [
@@ -174,7 +174,7 @@ export const ZONES = [
     name: "2인 커플존",
     cost: BALANCE.zoneCost.couple,
     mult: 1.45,
-    desc: `민트 파스텔 커플 트윈 부스 (4석 · 시간당 ${R.couple}G · 임대료 +${BALANCE.rent.couple}G/일)`,
+    desc: `민트 파스텔 커플 트윈 부스 4석. 시간당 ${R.couple}G, 임대료는 하루 ${BALANCE.rent.couple}G 더`,
     rect: { x: 624, y: 64, w: 160, h: 240 },
     style: "couple",
     seats: [
@@ -188,7 +188,7 @@ export const ZONES = [
     name: "1인 집중 부스",
     cost: BALANCE.zoneCost.solo,
     mult: 1.35,
-    desc: `프라이빗 파스텔 핑크 1인실 (4석 · 시간당 ${R.solo}G · 임대료 +${BALANCE.rent.solo}G/일)`,
+    desc: `프라이빗 파스텔 핑크 1인실 4석. 시간당 ${R.solo}G, 임대료는 하루 ${BALANCE.rent.solo}G 더`,
     rect: { x: 16, y: 64, w: 176, h: 240 },
     style: "solo",
     seats: [
@@ -201,7 +201,7 @@ export const ZONES = [
     name: "6인 그룹 아일랜드",
     cost: BALANCE.zoneCost.island,
     mult: 1.65,
-    desc: `북측 대형 6인 아일랜드석 & LAN 허브 (시간당 ${R.island}G · 임대료 +${BALANCE.rent.island}G/일)`,
+    desc: `북쪽 대형 6인 아일랜드석과 LAN 허브. 시간당 ${R.island}G, 임대료는 하루 ${BALANCE.rent.island}G 더`,
     rect: { x: 224, y: 64, w: 368, h: 128 },
     style: "island",
     seats: [
@@ -215,7 +215,7 @@ export const ZONES = [
     name: "VIP 파티 라운지",
     cost: BALANCE.zoneCost.vip,
     mult: 1.85,
-    desc: `하트·별·곰돌이 러그와 최상급 6인 파티룸 (시간당 ${R.vip}G · 임대료 +${BALANCE.rent.vip}G/일)`,
+    desc: `하트, 별, 곰돌이 러그를 깐 최상급 6인 파티룸. 시간당 ${R.vip}G, 임대료는 하루 ${BALANCE.rent.vip}G 더`,
     rect: { x: 16, y: 336, w: 176, h: 192 },
     style: "vip",
     seats: [
@@ -243,19 +243,19 @@ export const FURNITURE_CATALOG = [
   { id: "self_kiosk", name: "셀프 키오스크", category: "prop", cost: 320, decor: 6, w: 1, h: 2, reward: true, stats: ["주문대기 −20%"], desc: "주문 대기로 깎이는 만족도 −20%" },
   { id: "red_carpet", name: "VIP 레드카펫", category: "rug", cost: 300, decor: 30, w: 2, h: 2, reward: true, stats: ["데코 +30"], desc: "고급스러운 레드카펫 (인테리어 +30)" },
   { id: "rest_sofa", name: "휴게실 소파", category: "prop", cost: 240, decor: 12, w: 2, h: 1, reward: true, stats: ["피로회복 ×2"], desc: "배치하면 알바 피로 회복 속도 ×2" },
-  { id: "sound_panel", name: "흡음 패널", category: "prop", cost: 200, decor: 6, w: 1, h: 2, radiusTiles: 3, reward: true, stats: ["반경 3칸", "소음 −1", "유지 10G"], desc: "3타일 안 구역의 소음 방출 −1 · 유지비 10G/일" },
+  { id: "sound_panel", name: "흡음 패널", category: "prop", cost: 200, decor: 6, w: 1, h: 2, radiusTiles: 3, reward: true, stats: ["반경 3칸", "소음 −1", "유지 10G"], desc: "3칸 안 구역의 소음을 1 줄여요. 유지비는 하루 10G" },
   // ── Phase 2 소음 대응 가구 ──
-  { id: "partition", name: "방음 파티션", category: "prop", cost: 140, decor: 2, w: 1, h: 2, absorb: 0.45, radiusTiles: 3, stats: ["소음흡수 45%", "유지 6G"], desc: "두 구역 사이에 두면 소음 45% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
-  { id: "partition2", name: "방음 파티션 II", category: "prop", cost: 260, decor: 4, w: 1, h: 2, absorb: 0.65, radiusTiles: 3, reward: true, stats: ["소음흡수 65%", "유지 6G"], desc: "소음 65% 흡수 · 유지비 6G/일 · 놓인 구역 알바 이동 −8%" },
-  { id: "white_noise", name: "화이트노이즈 기계", category: "prop", cost: 120, decor: 2, w: 1, h: 1, radiusTiles: 4, stats: ["소음허용 +1", "전기 6G"], desc: "놓인 구역의 소음 허용치 +1 · 전기 +6G/일" },
+  { id: "partition", name: "방음 파티션", category: "prop", cost: 140, decor: 2, w: 1, h: 2, absorb: 0.45, radiusTiles: 3, stats: ["소음흡수 45%", "유지 6G"], desc: "두 구역 사이에 두면 소음을 45% 막아요. 유지비는 하루 6G, 그 구역 알바는 8% 느려져요" },
+  { id: "partition2", name: "방음 파티션 II", category: "prop", cost: 260, decor: 4, w: 1, h: 2, absorb: 0.65, radiusTiles: 3, reward: true, stats: ["소음흡수 65%", "유지 6G"], desc: "소음을 65% 막아요. 유지비는 하루 6G, 그 구역 알바는 8% 느려져요" },
+  { id: "white_noise", name: "화이트노이즈 기계", category: "prop", cost: 120, decor: 2, w: 1, h: 1, radiusTiles: 4, stats: ["소음허용 +1", "전기 6G"], desc: "놓인 구역이 소음을 1 더 견뎌요. 전기세는 하루 6G 더" },
   // ── D-2 기능성 아이템 & D-1 인테리어 소품 ──
   { id: "charger_station", name: "충전기 대여함", category: "prop", cost: 120, decor: 5, w: 1, h: 1, stats: ["대여 +5G", "유지 0G"], desc: "나가는 손님 35%가 충전기를 빌려 가요 (+5G)" },
   { id: "air_purifier", name: "공기청정기", category: "prop", cost: 180, decor: 8, w: 1, h: 1, radiusTiles: 4, stats: ["반경 4칸", "오염 −35%", "전기 4G"], desc: "주변 좌석 오염 속도 35% 감소" },
   { id: "self_ramen", name: "셀프 라면 조리기", category: "prop", cost: 340, decor: 6, w: 1, h: 2, stats: ["라면 자동", "가격 0.75×", "유지 6G"], desc: "컵라면 주문이 8초 밀리면 알아서 끓여 내요 (수익 0.75배)" },
-  { id: "massage_chair", name: "안마의자석", category: "prop", cost: 420, decor: 14, w: 2, h: 2, radiusTiles: 3, stats: ["반경 3칸", "요금 +12%", "만족 +4"], desc: "주변 좌석 요금 +12%(최대 +24%) · 만족도 +4" },
+  { id: "massage_chair", name: "안마의자석", category: "prop", cost: 420, decor: 14, w: 2, h: 2, radiusTiles: 3, stats: ["반경 3칸", "요금 +12%", "만족 +4"], desc: "주변 자리 요금 +12% (최대 +24%), 만족도 +4" },
   { id: "neon_sign", name: "RGB 네온 간판", category: "prop", cost: 220, decor: 18, w: 2, h: 1, stats: ["데코 +18", "야간유입 +10%", "전기 5G"], desc: "18시 이후 손님 유입 +10% (최대 +20%)" },
   { id: "figure_case", name: "피규어 진열장", category: "prop", cost: 260, decor: 22, w: 1, h: 2, radiusTiles: 4, stats: ["반경 4칸", "게이머 만족 +6"], desc: "주변 학생·게이머 손님 만족도 +6" },
-  { id: "cat_tower", name: "상주 고양이·캣타워", category: "prop", cost: 300, decor: 26, w: 2, h: 2, radiusTiles: 5, stats: ["반경 5칸", "만족 +3", "팁 +8%"], desc: "주변 만족도 +3 · 팁 확률 +8%" },
+  { id: "cat_tower", name: "상주 고양이·캣타워", category: "prop", cost: 300, decor: 26, w: 2, h: 2, radiusTiles: 5, stats: ["반경 5칸", "만족 +3", "팁 +8%"], desc: "주변 만족도 +3, 팁 확률 +8%" },
   { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "계절마다 모습이 바뀌고 제철 데코 +10" },
   // ── 가게 기념일 한정 기념 액자 (tycoon-occasions.mjs · 기념일에 해금, 무료, 종류별 1개) ──
   ...ANNIV_FURNITURE,
@@ -607,7 +607,7 @@ export const STAFF_TYPES = [
   { id: "cat_server", name: "알바냥", role: "자동 서빙", avatar: "100b60", baseCost: BALANCE.hireCost.cat_server, stepCost: BALANCE.hireStepCost.cat_server, maxLv: 3, wage: BALANCE.wage.cat_server, speed: 92, desc: "직접 돌아다니며 주문을 날라요" },
   { id: "bear_cleaner", name: "청소 곰돌이", role: "자동 청소", avatar: "200c70", baseCost: BALANCE.hireCost.bear_cleaner, stepCost: BALANCE.hireStepCost.bear_cleaner, maxLv: 3, wage: BALANCE.wage.bear_cleaner, speed: 92, desc: "손님이 떠난 자리를 찾아가 깨끗이 치워요" },
   { id: "tech_squirrel", name: "수리 다람쥐", role: "PC 수리", avatar: "800886", baseCost: BALANCE.hireCost.tech_squirrel, stepCost: BALANCE.hireStepCost.tech_squirrel, maxLv: 3, wage: BALANCE.wage.tech_squirrel, speed: 92, desc: "블루스크린 뜬 PC를 금방 고쳐요" },
-  { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: BALANCE.hireCost.dog_manager, stepCost: BALANCE.hireStepCost.dog_manager, maxLv: 3, wage: BALANCE.wage.dog_manager, speed: 88, desc: "동시 손님 +1/Lv · 손님 유입 가속 · 팁 +20%/Lv" },
+  { id: "dog_manager", name: "매니저 강아지", role: "경영/홍보", avatar: "741a14", baseCost: BALANCE.hireCost.dog_manager, stepCost: BALANCE.hireStepCost.dog_manager, maxLv: 3, wage: BALANCE.wage.dog_manager, speed: 88, desc: "레벨마다 동시 손님 +1, 팁 +20%. 손님도 더 빨리 와요" },
 ];
 
 export { staffDailyWage };

@@ -83,7 +83,7 @@ test("14-6 사채: only in that scenario, only after the bank loan, fixed number
   s.day += 1;
   assert.equal(scenarioDailyCharges(s).shark, SHARK.perDay);
   // 화면 문구: 고금리 숫자를 그대로, 수상한 말투로
-  assert.match(SHARK_TEXT.terms(), /총 700 G 상환 = 이자 200 G \(7일에 40%/);
+  assert.match(SHARK_TEXT.terms(), /모두 700G를 갚아요\. 이자는 200G \(7일에 40%/);
   assert.match(SHARK_TEXT.pitch, /서류 없이/);
   const src = readFileSync(new URL("../public/tycoon-scenarios.mjs", import.meta.url), "utf8");
   assert.doesNotMatch(src, /Math\.random/, "결과는 확률이 아니라 확정 숫자");

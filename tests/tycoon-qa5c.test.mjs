@@ -56,7 +56,7 @@ test("오후 제보: 가구 보유 수량, 일반 화면에서 가구 누르면 
 test("4차 잔여: 랭킹 시상대, 정산서 메뉴별 판매 전체", () => {
   const ui = read("public/tycoon-v2.js");
   assert.match(ui, /"tv2-podium"/);
-  assert.match(ui, /메뉴별 판매 \$\{ms\.items\.length\}종/);
+  assert.match(ui, /메뉴 \$\{ms\.items\.length\}가지를 팔았어요/);
 });
 
 test("화면 스크립트가 문법 오류 없이 읽힌다 (글자 검사 테스트만으로는 못 잡는다)", async () => {

@@ -8,6 +8,7 @@ import { hasPerk } from "./tycoon-achievements.mjs";
 import { noiseSensitivity, zoneEmitMult, bumpSat } from "./tycoon-market.mjs";
 import { floorEmitMult } from "./tycoon-interior.mjs";
 import { furnitureFootprint } from "./tycoon-pathfind.mjs";
+import { josa } from "./tycoon-ko.mjs";
 
 const N = () => BALANCE.noise;
 let furnitureById = null;
@@ -105,7 +106,7 @@ export function noisePathSegments(state) {
       const [quiet, loud] = (cfg.tol[a.id] || 3) <= (cfg.tol[b.id] || 3) ? [a, b] : [b, a];
       out.push({
         from: loud.id, to: quiet.id,
-        label: `${ZONE_SHORT[quiet.id] || quiet.id}·${ZONE_SHORT[loud.id] || loud.id} 사이`,
+        label: `${josa(ZONE_SHORT[quiet.id] || quiet.id, "와/과")} ${ZONE_SHORT[loud.id] || loud.id} 사이`,
         weight: Math.max(ea, eb) * fall,
         a: center(a.rect), b: center(b.rect),
       });

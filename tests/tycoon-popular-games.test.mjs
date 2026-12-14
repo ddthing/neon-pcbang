@@ -84,7 +84,7 @@ test("신작 출시: 출시일(계절 둘째 날) 2일 전부터 예고, 예고�
   assert.equal(s.market.trend.release.game, n.game, "예고한 게임 출시");
   assert.equal(releaseNotice(s), null);
   const ui = read("public/tycoon-v2.js");
-  assert.match(ui, /kind: "release", key: rn\.game, title: `신작 출시 · \$\{g\.name\}/, "준비 화면 배너 한 줄");
+  assert.match(ui, /kind: "release", key: rn\.game, title: `신작 \$\{g\.name\} 출시/, "준비 화면 배너 한 줄");
 });
 
 test("표시: 앉을 때만 2~3초 아이콘(토글 없음) · 모니터 뒷면 게임 색 · 경영 탭 인기 게임 카드 1장(평소 한 줄)", () => {

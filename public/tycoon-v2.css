@@ -3550,6 +3550,7 @@ html.tv2-reduce-fx .tv2-subtab-pill { transition: none; }
 .tv2-info-btn:focus-visible { outline: 2px solid #23211f; outline-offset: 2px; }
 .tv2-info-detail { margin: 0; padding: 6px 12px; font-size: 12px; line-height: 1.5; color: var(--ink-muted); }
 .tv2-info-detail[hidden] { display: none; }
+.tv2-info-detail.is-lines { white-space: pre-line; }
 .tv2-info-line > span { min-width: 0; }
 .tv2-lock-line, .tv2-lock-tag { display: inline-flex; align-items: center; gap: 6px; }
 .tv2-trend-tags { display: flex; flex-wrap: wrap; gap: 6px; }

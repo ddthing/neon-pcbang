@@ -53,14 +53,14 @@ export const UNLOCK_GUIDES = Object.freeze([
     open: (s) => lv(s) >= at("staffMgmt"),
     title: "알바 교대·교육",
     line: "직원 탭에서 알바마다 일하는 시간대를 나누고 교육을 보낼 수 있어요.",
-    detail: ["주간·피크·심야로 나눠 두면 바쁜 시간에 손이 모자라지 않아요.", "교육을 보내면 특성이 하나 붙어요. 대신 다음 날 하루 쉬어요."],
+    detail: ["주간, 피크, 심야로 나눠 두면 바쁜 시간에 손이 모자라지 않아요.", "교육을 보내면 특성이 하나 붙어요. 대신 다음 날 하루 쉬어요."],
   },
   {
     id: "lv-floor2", icon: "build", tab: "build",
     open: (s) => lv(s) >= at("floor2"),
     title: "2층 놀이공간",
     line: `가게 › 배치에서 ${FLOOR2_UNLOCK_COST.toLocaleString("ko-KR")}G로 2층을 열 수 있어요.`,
-    detail: ["2층에는 가챠샵·인형뽑기·오락실·코인노래방을 들일 수 있어요.", "층 버튼으로 1층과 2층을 오가요."],
+    detail: ["2층에는 가챠샵, 인형뽑기, 오락실, 코인노래방을 들일 수 있어요.", "층 버튼으로 1층과 2층을 오가요."],
   },
   {
     id: "lv-missions", icon: "quest", tab: null,
@@ -138,7 +138,7 @@ export const UNLOCK_GUIDES = Object.freeze([
     open: (s, now) => { const g = coopGoalAt(now); return g?.phase === "active" ? `coop-${g.goal.id}` : null; },
     title: "서버 공동 목표",
     line: "모든 사장님이 함께 채우는 목표예요. 정해진 한정 메뉴를 팔면 함께 쌓여요.",
-    detail: ["25·50·75·100%마다 작은 보상이 있고, 100%면 함께한 사장님 모두 한정 칭호를 받아요.", "기여가 적어도 보상은 똑같이 받아요. 못 채워도 벌칙은 없어요.", "진행도는 화면 위 행사 알림에서 볼 수 있어요."],
+    detail: ["25, 50, 75, 100%마다 작은 보상이 있고, 100%면 함께한 사장님 모두 한정 칭호를 받아요.", "기여가 적어도 보상은 똑같이 받아요. 못 채워도 벌칙은 없어요.", "진행도는 화면 위 행사 알림에서 볼 수 있어요."],
   },
   {
     // 실제 12-31 저녁(NEWYEAR.eveFromHour 시)부터
