@@ -163,3 +163,12 @@ test("계절 시즌: 하루 전 예고가 달력에 잡히고 한정 메뉴가 �
   assert.equal(limitedActive(at(1, 4), menu("heat_week")), true);
   assert.equal(limitedActive(at(1, 4, "town"), menu("heat_week")), false);
 });
+
+test("서아 이야기: 남는 결말에도 방송석 선물이 있고 가구 목록에 들어간다", async () => {
+  const { STORY_FURNITURE } = await import("../public/tycoon-stories.mjs");
+  const seoa = STORIES.find((s) => s.gift.id === "story_seoa_sign");
+  assert.equal(seoa.stayGift.id, "story_seoa_booth");
+  const ids = STORY_FURNITURE.map((f) => f.id);
+  assert.ok(ids.includes("story_seoa_booth") && ids.includes("story_seoa_sign"));
+  assert.equal(new Set(ids).size, ids.length);
+});
