@@ -88,6 +88,7 @@ import {
 import { STORY, storyForecast, storyScene, storyShelf, specialRegular } from "./tycoon-stories.mjs";
 import { normalizeCoopView, claimCoopStages, coopDaysLeft } from "./tycoon-coop.mjs";
 import { NEWYEAR, NEWYEAR_GREETINGS, zodiacOf, syncNewYear, newYearPhase, newYearBanner, drainNewYear } from "./tycoon-newyear.mjs";
+import { claimSorryGift } from "./tycoon-sorry-gift.mjs";
 import { KDAYS, SEOL, BOREUM, NATIONAL, FINALS, finalsWatching, crackDue, syncKdays, kdayBanner, dongjiBowls, dongjiWard, drainKdays, sebaeDue, finalsMatch, finalsTeams, finalsNotice } from "./tycoon-kdays.mjs";
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent, releaseNotice } from "./tycoon-events.mjs";
@@ -3225,6 +3226,16 @@ function initTycoonV2() {
     }
   }
 
+  // 사과 선물 (tycoon-sorry-gift.mjs): 서버 저장을 받아 와서 가게가 바뀔 수 있으니 서버 확인이 끝난 뒤(늦어도 8초 뒤)에 준다
+  let sorryGiftReadyAt = TEST_SERVER_NO_SAVE ? 0 : performance.now() + 8000;
+  function sorryGiftTick(nowMs, wall) {
+    if (sorryGiftReadyAt < 0 || nowMs < sorryGiftReadyAt || rootEl?.classList.contains("is-pregame")) return;
+    const got = claimSorryGift(state, wall);
+    if (!got.length) { sorryGiftReadyAt = -1; return; }
+    sorryGiftReadyAt = -1;
+    persistLocalSave(state);
+    showLegendTitle({ kicker: "사장님께 드리는 사과", title: "기다려 주셔서 고마워요", lines: ["서버 문제로 한동안 가게에 못 들어오셨어요. 정말 죄송해요", "한입 사과 모자와 사과탕후루 옷을 드려요", "꾸미기에서 입어 볼 수 있어요"], chime: "heart", gift: true, theme: "anniv", icon: "gift" });
+  }
   let nyTickAt = 0;
   let nyBellUntil = 0; // 타종 연출이 끝나는 시각 (performance.now 기준)
   let nySawEve = false; // 이 화면을 연 채로 12/31 저녁을 지나고 있는지 (실제 0시 타종용)
@@ -3233,6 +3244,7 @@ function initTycoonV2() {
     if (nowMs - nyTickAt < 250) return;
     nyTickAt = nowMs;
     const wall = Date.now();
+    sorryGiftTick(nowMs, wall);
     const n = syncNewYear(state, wall);
     if (syncKdays(state, wall).active) renderOccasionBanner(state.dayPhase !== "open"); // 팥죽 그릇 수에 따라 배너 숫자 갱신
     const kevs = drainKdays(state);
@@ -12301,6 +12313,7 @@ function initTycoonV2() {
   if (!TEST_SERVER_NO_SAVE) {
     const epoch = syncEpoch;
     tycoonPost({ action: "load" }).then(({ ok, data }) => {
+      if (sorryGiftReadyAt > 0) sorryGiftReadyAt = performance.now() + 1500; // 서버 확인 끝: 저장을 바꾸면 새로고침되니 잠깐 뒤에
       // 「개업 공신」은 가게가 바뀌어도(개업 카드로 새 가게를 열어도) 받아야 하니 epoch 확인보다 먼저 기억해 둔다 (12-14 테스터 제보)
       if (ok && data?.betaGraduate === true) { betaGraduateConfirmed = true; applyBetaGraduate(); }
       if (!ok || epoch !== syncEpoch || localSaveFrozen) return;
