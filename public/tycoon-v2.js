@@ -2195,6 +2195,7 @@ function initTycoonV2() {
           reputation: computeReputation(state),
           totalEarned: ownerTotalEarned(state), // v3: v3 이후 매출만 (레거시 누적은 meta.legacy). 2호점이 있으면 모든 가게 합
           stateJson: serializeSave(state),
+          caps: ["branches"], // 이 기기는 2호점 저장을 안다 (서버가 옛 버전 기기의 덮어쓰기를 막는 표시)
           ...(Number.isFinite(cloudAt) ? { baseAt: cloudAt } : {}),
           ...(Number.isFinite(knownServerResetAt) ? { seenResetAt: knownServerResetAt } : {}),
           ...(force ? { force: true } : {}),

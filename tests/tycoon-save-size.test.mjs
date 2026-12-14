@@ -167,3 +167,26 @@ test("가구를 빈칸 없이 채운 가게도 서버 한도 안에 든다 (12-1
   // e스포츠·휴일 사진 등 다른 기록을 꽉 채워도 30KB 안쪽이다. 그만큼 남겨 둔다
   assert.ok(raw.length + 40_000 < STATE_JSON_LIMIT, `${raw.length}자`);
 });
+
+test("2호점 저장은 2호점을 아는 기기만 덮어쓴다 (옛 버전 기기는 force 여도 409 update)", async () => {
+  const db = makeDb();
+  const t = Date.UTC(2026, 11, 14, 3);
+  const withBranch = { version: 3, day: 20, totalEarned: 5000, branches: [{ id: "b2", openedDay: 18, shop: { totalEarned: 800 } }] };
+  // 새 기기: 2호점 저장을 올린다
+  const first = await rawSave(db, withBranch, { caps: ["branches"], newShop: true, totalEarned: 5800 }, t);
+  assert.equal(first.status, 200);
+  assert.equal(first.body.saved.totalEarned, 5800, "랭킹은 두 가게 합");
+  // 옛 기기: 2호점이 없는 저장으로 덮으려 하면 거절 (force 여도)
+  const old = await rawSave(db, { version: 3, day: 21, totalEarned: 5100 }, { force: true, ownSigs: [] }, t + 600_000);
+  assert.equal(old.status, 409);
+  assert.equal(old.body.error, "update");
+  // 옛 기기가 2호점 저장을 그대로 들고 와도 거절 (한 가게 매출만 보내 랭킹이 새 매장으로 보이는 것을 막음)
+  const oldKeep = await rawSave(db, { ...withBranch, day: 21 }, { force: true }, t + 700_000);
+  assert.equal(oldKeep.body.error, "update");
+  // 새 기기는 2호점을 닫은 저장(branches 빈 목록)도 올릴 수 있다
+  const closed = await rawSave(db, { version: 3, day: 21, totalEarned: 5200, branches: [] }, { caps: ["branches"], force: true }, t + 800_000);
+  assert.equal(closed.status, 200);
+  // 2호점이 없는 가게는 옛 기기도 지금처럼 저장된다
+  const plain = await rawSave(db, { version: 3, day: 22, totalEarned: 5300 }, { force: true }, t + 900_000);
+  assert.equal(plain.status, 200);
+});
