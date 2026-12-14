@@ -304,7 +304,9 @@ export function iconFacets(id) {
     const outline = part.o !== false;
     if (outline) out.push({ kind: "outline", d: d(part.p), fill: part.c });
     if (part.t === "flat") {
-      if (!outline) out.push({ kind: "facet", d: d(part.p), fill: part.c });
+      // 외곽선 위를 같은 면으로 덮는다: 면 분할 다각형(P)처럼 테두리 안쪽 절반이 가려져 모든 아이콘의 테두리 굵기가 같아진다
+      // (12-14 사용자 「운영 아이콘 네모만 선이 굵다」: 덮지 않으면 같은 2.1 이 두 배로 보였다)
+      out.push({ kind: "facet", d: d(part.p), fill: part.c });
       continue;
     }
     const [cx, cy] = part.cx != null ? [part.cx, part.cy] : centroid(part.p);
