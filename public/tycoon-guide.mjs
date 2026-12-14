@@ -12,6 +12,7 @@
 import { ledgerIncome } from "./tycoon-economy.mjs";
 import { ZONES, STAFF_TYPES, pcUpgradeCost } from "./tycoon-engine.mjs";
 import { FLOOR2_UNLOCK_COST, floor2LevelRequired, isFloor2Unlocked } from "./tycoon-floors.mjs";
+import { featureLock } from "./tycoon-unlocks.mjs";
 import { RIVAL } from "./tycoon-rival.mjs";
 
 export const GUIDE_STEPS = Object.freeze([
@@ -181,10 +182,14 @@ export const MID_TERM_MILESTONES = Object.freeze([
   { id: "third_zone", actionTarget: "build", read: (state, { opened, nextZone }) =>
     opened.length < 3 ? expansionGoal(state, nextZone) : null },
   { id: "floor2_level", actionTarget: "build", read: (state) => {
+    if (isFloor2Unlocked(state)) return null;
     const target = floor2LevelRequired();
     const current = state.level || 1;
-    if (current >= target || isFloor2Unlocked(state)) return null;
-    return { title: `매장 Lv.${target} 달성`, hint: "손님을 받고 미션을 깨다 보면 2층을 열 수 있어요.", current, target };
+    if (current < target) return { title: `매장 Lv.${target} 달성`, hint: "손님을 받고 미션을 깨다 보면 2층을 열 수 있어요.", current, target };
+    // 12-14 해금 일정: 레벨은 됐는데 일차가 모자라면 날짜를 목표로 (문구 사용자 승인)
+    const lock = featureLock(state, "floor2");
+    if (lock?.reason !== "day") return null;
+    return { title: `${lock.day}일째까지 영업하기`, hint: `${lock.day}일째부터 2층을 열 수 있어요`, current: state.day || 1, target: lock.day };
   } },
   { id: "floor2_open", actionTarget: "build", read: (state) => isFloor2Unlocked(state) ? null
     : goldGoal(state, "2층 복합 놀이공간 열기", `배치에서 2층을 열려면 ${FLOOR2_UNLOCK_COST}G가 필요해요.`, FLOOR2_UNLOCK_COST) },

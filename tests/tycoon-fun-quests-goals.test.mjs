@@ -95,6 +95,10 @@ test("mid-term guidance advances immediately after onboarding, opening a zone, a
   assert.equal(unlockZone(state, "couple").ok, true);
   assert.equal(nextMilestoneGoal(state).id, "floor2_level");
   state.level = 5;
+  const waitDay = nextMilestoneGoal(state); // 12-14 해금 일정: 레벨이 닿아도 9일째 전에는 날짜가 목표
+  assert.equal(waitDay.id, "floor2_level");
+  assert.equal(waitDay.title, "9일째까지 영업하기");
+  state.day = 9;
   assert.equal(nextMilestoneGoal(state).id, "floor2_open");
   assert.ok(nextMilestoneGoal({}).title, "legacy saves can get a next goal");
 });

@@ -108,7 +108,7 @@ import {
 } from "./tycoon-ads.mjs";
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
 import { pendingUnlockGuides, markUnlockSeen, seenUnlockGuides } from "./tycoon-unlock-guide.mjs";
-import { featureOpen } from "./tycoon-unlocks.mjs";
+import { featureOpen, featureLock, unlockLevelOf } from "./tycoon-unlocks.mjs";
 import {
   FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
   LIGHT_STYLES, PREMIUM_SETS, SET_BONUS, lightPrice, lightOf, buyLight, completedSet, styleUnlocked, styleLockText,
@@ -4745,9 +4745,12 @@ function initTycoonV2() {
         });
       } else {
         const chk = canUnlockFloor2(state);
-        f2Btn.textContent = (state.level || 1) < reqLv
+        const f2Lock = featureLock(state, "floor2");
+        f2Btn.textContent = f2Lock?.reason === "level"
           ? `매장 Lv.${reqLv} 필요 (지금 Lv.${state.level})`
-          : `2층 확장 공사 (${FLOOR2_UNLOCK_COST} G)`;
+          : f2Lock?.reason === "day"
+            ? `${f2Lock.day}일째에 열려요 (지금 ${state.day || 1}일째)`
+            : `2층 확장 공사 (${FLOOR2_UNLOCK_COST} G)`;
         f2Btn.disabled = !chk.ok;
         f2Btn.addEventListener("click", () => {
           if (unlockFloor2(state).ok) {
@@ -7731,10 +7734,13 @@ function initTycoonV2() {
     box.append(whyChip(`만족도 ${sat}%`, sat >= 80 ? "is-up" : sat < 48 ? "is-down" : ""));
     for (const r of list) box.append(whyChip(`${r.label} ${signed(r.delta)}`, r.delta > 0 ? "is-up" : "is-down"));
   }
+  // 12-14 해금 일정: 레벨이 모자라면 레벨을, 레벨은 됐는데 일차가 모자라면 날짜를 알려 준다 (문구 사용자 승인)
   const lockedNote = (key, what) => {
     const el = mk("p", "tv2-pl-note tv2-lock-line");
-    el.append(iconEl("lock", 0.9), mk("span", null, `${what} · Lv.${BALANCE.unlockLevel[key]}`));
-    el.title = `매장 Lv.${BALANCE.unlockLevel[key]}에 열려요 (지금 Lv.${state.level})`;
+    const lock = featureLock(state, key);
+    const text = lock?.reason === "day" ? `${josa(what, "은/는")} ${lock.day}일째에 열려요` : `${josa(what, "은/는")} 매장 Lv.${unlockLevelOf(key)}에 열려요`;
+    el.append(iconEl("lock", 0.9), mk("span", null, text));
+    el.title = text;
     return el;
   };
 
@@ -7861,7 +7867,8 @@ function initTycoonV2() {
     const profBonus = prof.lv > 0 ? `, 속도 +${Math.round((prof.speedMult - 1) * 100)}%, 피로 −${Math.round((1 - prof.fatigueMult) * 100)}%` : "";
     card.append(mk("small", "tv2-ops-status", profText + profBonus), profBar);
     if (!featureOpen(state, "staffMgmt")) {
-      card.append(mk("small", "tv2-ops-status", `교대·교육은 Lv.${BALANCE.unlockLevel.staffMgmt}부터`));
+      const lock = featureLock(state, "staffMgmt");
+      card.append(mk("small", "tv2-ops-status", lock?.reason === "day" ? `교대와 교육은 ${lock.day}일째부터 열려요` : `교대와 교육은 매장 Lv.${unlockLevelOf("staffMgmt")}부터 열려요`));
       return;
     }
     const shifts = mk("div", "tv2-ops-btns");
