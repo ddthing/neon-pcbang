@@ -174,6 +174,13 @@ function page(title: string, body: string, status = 200, adminTools = false) {
   .admin-fields{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;align-items:end}
   .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--chip);font-size:12px;font-weight:600;color:var(--muted)}
   .pill.is-on{background:var(--good-soft);color:var(--good)}
+  .admin-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:18px 0 4px;padding:4px;border-radius:14px;background:var(--chip);position:sticky;top:8px;z-index:5}
+  .admin-tabs a{text-align:center;padding:9px 6px;border-radius:10px;font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;white-space:nowrap}
+  .admin-header .row{flex-wrap:wrap}
+  main.admin{min-width:0;max-width:100%}body:has(main.admin){grid-template-columns:minmax(0,1fr);justify-items:center}
+  .admin table.reject-table{min-width:0}.reject-table td{width:52px;text-align:right;vertical-align:top}.reject-table thead th+th{text-align:right}.reject-table th[scope="row"]{font-weight:600;white-space:normal}
+  .admin-tabs a:hover{color:#23211f}
+  .admin-tabs a.is-on{background:#fff;color:#23211f;box-shadow:0 1px 3px rgba(35,33,31,.12)}
   .admin .quiet{background:var(--chip);color:var(--ink)}.admin .quiet:hover{background:#e5e0d8}
   .admin .table-wrap{overflow:auto}.admin table{min-width:620px}.admin .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
   .admin summary{cursor:pointer;color:var(--muted);font-size:13px}.admin td a{font-size:13px}
@@ -225,7 +232,7 @@ function page(title: string, body: string, status = 200, adminTools = false) {
   .fb-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#57534e;cursor:pointer}
   .fb-check input{width:auto;min-height:0;margin:0}
   .fb-empty{margin:8px 0;color:#66605a;font-size:14px}
-  @media(max-width:640px){body{padding:10px}.stats{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:20px}.admin-fields{grid-template-columns:1fr 1fr}.admin-fields>div:first-child{grid-column:1 / -1}.fb-ntfy-grid{grid-template-columns:1fr}}
+  @media(max-width:640px){.admin-tabs{grid-template-columns:1fr 1fr}body{padding:10px}.stats{grid-template-columns:1fr 1fr 1fr}.stat b{font-size:20px}.admin-fields{grid-template-columns:1fr 1fr}.admin-fields>div:first-child{grid-column:1 / -1}.fb-ntfy-grid{grid-template-columns:1fr}}
   </style>${adminTools ? '<script defer src="/invite-admin.js"></script>' : ""}</head><body><main${adminTools ? ' class="admin"' : ""}>${body}</main></body></html>`, status,
     "style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net" + (adminTools ? "; script-src 'self'" : ""));
 }
@@ -614,7 +621,7 @@ async function renderDormantSection(db: DB) {
   <p>지금 정리 대상 <b>${s.due}</b>곳 · ${days(DORMANT.noticeMs)}일 안에 대상이 될 가게 <b>${s.soon}</b>곳 · 마지막 정리 ${s.lastAt ? `${seoulDateTime.format(s.lastAt)} (${s.lastRemoved}곳)` : "아직 없음"}</p>
   ${table}</section>`;
 }
-// 관리자 전용: 저장 거절 이유별 횟수 (최근 7일, 한국 날짜). 읽기만 한다
+// 관리자 전용: 저장 거절 이유별 횟수 (최근 7일, 한국 날짜). 읽기만 한다. 0인 이유는 줄을 만들지 않아 짧게 보인다
 async function renderSaveRejectSection(db: DB) {
   type Day = { date: string; counts: Record<string, number>; maxChars: number };
   let days: Day[];
@@ -625,15 +632,18 @@ async function renderSaveRejectSection(db: DB) {
     return `<section id="save-rejects"><h2>저장 거절</h2><p class="hint">현황을 읽지 못했어요. 잠시 뒤 새로고침해 주세요.</p></section>`;
   }
   const reasons = SAVE_REJECT.reasons as ReadonlyArray<{ id: string; label: string; hint: string }>;
-  const total = days.reduce((a, d) => a + Object.values(d.counts).reduce((x, v) => x + v, 0), 0);
-  const head = reasons.map((r) => `<th scope="col" title="${esc(r.hint)}">${esc(r.label)}</th>`).join("");
-  const rows = days.map((d) => `<tr><th scope="row">${esc(d.date.slice(5).replace("-", "/"))}</th>${reasons.map((r) => `<td>${Number(d.counts[r.id]) || 0}</td>`).join("")}<td>${d.maxChars ? `${Math.round(d.maxChars / 1000)}K자` : "-"}</td></tr>`).join("");
-  const notes = reasons.map((r) => `<li><b>${esc(r.label)}</b>: ${esc(r.hint)}</li>`).join("");
-  return `<section id="save-rejects"><h2>저장 거절</h2>
-  <p class="hint">서버가 게임 저장을 받지 않은 횟수를 이유별로 세요. 거절된 동안 그 가게는 랭킹이 오르지 않아요. 최근 ${SAVE_REJECT.keepDays}일, 한국 날짜 기준이에요.</p>
-  <p>최근 ${SAVE_REJECT.keepDays}일 합계 <b>${total}</b>번</p>
-  <div class="table-wrap" tabindex="0" role="region" aria-label="저장 거절 이유별 횟수"><table><thead><tr><th scope="col">날짜</th>${head}<th scope="col">가장 큰 저장</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <ul class="hint">${notes}</ul></section>`;
+  const sum = (id: string, list: Day[]) => list.reduce((a, d) => a + (Number(d.counts[id]) || 0), 0);
+  const total = reasons.reduce((a, r) => a + sum(r.id, days), 0);
+  const maxChars = Math.max(0, ...days.map((d) => Number(d.maxChars) || 0));
+  const intro = `<p class="hint">서버가 게임 저장을 받지 않은 횟수예요. 거절된 동안 그 가게는 랭킹이 오르지 않아요. 한국 날짜 기준이에요.</p>`;
+  if (!total) {
+    return `<section id="save-rejects"><h2>저장 거절</h2>${intro}<p>최근 ${SAVE_REJECT.keepDays}일 동안 거절된 저장이 없어요.</p></section>`;
+  }
+  const rows = reasons.filter((r) => sum(r.id, days)).map((r) => `<tr><th scope="row">${esc(r.label)}<br><small class="muted">${esc(r.hint)}</small></th>
+    <td>${sum(r.id, days.slice(0, 1))}</td><td>${sum(r.id, days.slice(1, 2))}</td><td><b>${sum(r.id, days)}</b></td></tr>`).join("");
+  return `<section id="save-rejects"><h2>저장 거절</h2>${intro}
+  <p>최근 ${SAVE_REJECT.keepDays}일 합계 <b>${total}</b>번${maxChars ? `, 가장 큰 저장 ${Math.round(maxChars / 1000)}K자 (한도 200K자)` : ""}</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="저장 거절 이유별 횟수"><table class="reject-table"><thead><tr><th scope="col">이유</th><th scope="col">오늘</th><th scope="col">어제</th><th scope="col">${SAVE_REJECT.keepDays}일</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 const inviteIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -872,7 +882,7 @@ async function renderMaintenanceSection(db: DB) {
   ${state}
   <p class="hint">점검이 시작되면 관리자 말고는 첫 화면에 점검 안내가 뜨고 저장이 멈춰요. 예고 시간 동안 접속 중인 사장님에게 「곧 점검」 띠가 뜨고 게임이 저장을 한 번 더 해 둬요.</p>
   <form method="post" action="/auth/maintenance"><input type="hidden" name="action" value="start">
-    <div class="admin-fields" style="grid-template-columns:1fr 1fr">
+    <div class="admin-fields" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
       <label>시작<select name="startIn">
         <option value="10">10분 뒤 (예고)</option><option value="5">5분 뒤 (예고)</option><option value="30">30분 뒤 (예고)</option><option value="0">지금 바로</option>
       </select></label>
@@ -885,11 +895,32 @@ async function renderMaintenanceSection(db: DB) {
   </section>`;
 }
 
+/**
+ * 관리자 화면은 탭으로 나눠 한 번에 한 묶음만 보여 준다 (12-14 사용자 「아래로만 줄줄 길어져서 관리가 힘듦」).
+ * 주소에 tab 이 없으면 작업 뒤 돌아온 주소의 값(검색어·메시지)으로 어느 탭인지 고른다.
+ */
+const ADMIN_TABS = [
+  { id: "feedback", label: "건의함" },
+  { id: "save", label: "게임 저장" },
+  { id: "server", label: "서버" },
+  { id: "invite", label: "초대와 공개" },
+] as const;
+type AdminTab = (typeof ADMIN_TABS)[number]["id"];
+function adminTabOf(url: URL): AdminTab {
+  const q = url.searchParams;
+  const asked = q.get("tab");
+  if (ADMIN_TABS.some((t) => t.id === asked)) return asked as AdminTab;
+  if (["moveFrom", "moveTo", "moveMsg", "restoreQ", "restoreMsg", "restoreMember"].some((k) => q.has(k))) return "save";
+  if (["page", "code", "batch"].some((k) => q.has(k))) return "invite";
+  return "feedback";
+}
+
 async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   const secret = env.NEON_INVITE_VAULT_KEY;
   const fbStatusParam = url.searchParams.get("fbStatus") || "all";
   const fbMsgParam = url.searchParams.get("fbMsg") || "";
   const fbOpenNtfy = url.searchParams.get("openNtfy") === "1";
+  const tab = adminTabOf(url);
   const [feedbackData, ntfyCfg, lastNotify] = await Promise.all([
     listFeedbackForAdmin(db, { status: fbStatusParam, limit: 60 }),
     resolveNtfyConfig(db, env),
@@ -981,10 +1012,10 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   return pageWithForm(env.NEON_ADMIN_PASSWORD || "", "초대코드 관리", `
   <header class="admin-header"><div><p class="eyebrow">길모퉁이 PC방 · 관리자</p><h1>초대코드 관리</h1></div>
   <div class="row"><span class="pill${mode === "invite" ? " is-on" : ""}">${mode === "public" ? "정식 공개 중" : "베타 초대제"}</span>
-  <a class="button quiet" href="#feedback-list">건의함 (${Number(feedbackData.counts.received || 0)})</a>
   <a class="button quiet" href="/">PC방으로</a>
   <form method="post" action="/auth/admin-logout"><button class="quiet">로그아웃</button></form></div></header>
-  <div class="stats" aria-label="요약">
+  <nav class="admin-tabs" aria-label="관리 메뉴">${ADMIN_TABS.map((t) => `<a href="/admin?tab=${t.id}"${t.id === tab ? ' class="is-on" aria-current="page"' : ""}>${t.label}${t.id === "feedback" ? ` (${Number(feedbackData.counts.received || 0)})` : ""}</a>`).join("")}</nav>
+  ${tab === "invite" ? `<div class="stats" aria-label="요약">
     <div class="stat"><b>${stats?.live ?? 0}</b><span>지금 쓸 수 있는 코드</span></div>
     <div class="stat"><b>${stats?.members ?? 0}</b><span>입장한 기기</span></div>
     <div class="stat"><b>${stats?.closed ?? 0}</b><span>회수·만료된 코드</span></div>
@@ -1023,13 +1054,6 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
         <button type="submit">발급 목록 전체 삭제</button>
       </form>
     </div></details>` : ""}</section>
-  ${renderFeedbackSection(feedbackData, ntfyCfg, lastNotify, fbMsgParam, fbOpenNtfy)}
-  ${await renderSaveMoveSection(db, url)}
-  ${await renderSaveRestoreSection(db, url)}
-  ${await renderAdminActionsSection(db)}
-  ${await renderSaveRejectSection(db)}
-  ${await renderDormantSection(db)}
-  ${await renderMaintenanceSection(db)}
   <section id="access-settings"><h2>사이트 공개 설정</h2>
   ${mode === "invite"
     ? `<p class="hint">정식 공개로 바꾸면 누구나 초대코드 없이 들어올 수 있어요.</p>
@@ -1039,7 +1063,14 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
     : `<p class="hint">초대제로 돌아가면 초대 인증을 받은 기기만 들어올 수 있어요.</p>
        <form method="post" action="/auth/access-mode"><input type="hidden" name="mode" value="invite">
        <button type="submit" class="quiet">베타 초대제로 전환</button></form>`}
-  </section>`, 200, (title, body, status) => page(title, body, status, true));
+  </section>` : ""}
+  ${tab === "feedback" ? renderFeedbackSection(feedbackData, ntfyCfg, lastNotify, fbMsgParam, fbOpenNtfy) : ""}
+  ${tab === "save" ? `${await renderSaveRejectSection(db)}
+  ${await renderSaveRestoreSection(db, url)}
+  ${await renderSaveMoveSection(db, url)}
+  ${await renderAdminActionsSection(db)}` : ""}
+  ${tab === "server" ? `${await renderMaintenanceSection(db)}
+  ${await renderDormantSection(db)}` : ""}`, 200, (title, body, status) => page(title, body, status, true));
 }
 
 const CONSENT_LIMIT = 20; // 같은 주소에서 15분에 동의 기록 20번까지 (한 집·학교 와이파이를 넉넉히, 표 채우기 공격은 막는다)
@@ -1317,12 +1348,12 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
       if (path === "/auth/maintenance") {
         if (input.get("action") === "end") {
           await writeMaintenance(db, null);
-          return go("/admin#maintenance");
+          return go("/admin?tab=server#maintenance");
         }
         const next = maintenanceFromForm(input);
         if (!next) return new Response("Bad Request", { status: 400 });
         await writeMaintenance(db, next);
-        return go("/admin#maintenance");
+        return go("/admin?tab=server#maintenance");
       }
       if (path === "/auth/access-mode") {
         const next = input.get("mode");
@@ -1330,12 +1361,12 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         if (next === "public" && input.get("confirm") !== "yes") return new Response("Confirmation Required", { status: 400 });
         await db.prepare("UPDATE invite_settings SET value = ? WHERE key = 'site_access'").bind(next).run();
         invalidateGateCache(db);
-        return go("/admin");
+        return go("/admin?tab=invite#access-settings");
       }
       if (path === "/auth/invite-create") {
         const secret = env.NEON_INVITE_VAULT_KEY;
         if (!vaultConfigured(secret)) {
-          return page("발급 오류", '<h1>코드 보관 설정을 확인해 주세요</h1><p><a href="/admin">관리 화면으로 돌아가기</a></p>', 503);
+          return page("발급 오류", '<h1>코드 보관 설정을 확인해 주세요</h1><p><a href="/admin?tab=invite">관리 화면으로 돌아가기</a></p>', 503);
         }
         const label = (input.get("label") || "").trim().slice(0, 40);
         const count = Number(input.get("count"));
@@ -1343,7 +1374,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         const sheets = Number(input.get("sheets") || 1);
         if (!Number.isInteger(count) || count < 1 || count > 100 || !Number.isInteger(days) || days < 1 || days > 365
           || !Number.isInteger(sheets) || sheets < 1 || sheets > 50) {
-          return page("입력 오류", '<h1>입력값을 확인해주세요</h1><p><a href="/admin">돌아가기</a></p>', 400);
+          return page("입력 오류", '<h1>입력값을 확인해주세요</h1><p><a href="/admin?tab=invite">돌아가기</a></p>', 400);
         }
         // 여러 장을 한 번에 발급하면 같은 발급 시각을 묶음 번호로 쓴다 (스키마 변경 없이 묶음 보기)
         const now = Date.now();
@@ -1369,7 +1400,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
         if (!inviteIdPattern.test(id)) return new Response("Bad Request", { status: 400 });
         await db.prepare("UPDATE invite_codes SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL").bind(Date.now(), id).run();
         invalidateGateCache(db);
-        return go("/admin");
+        return go("/admin?tab=invite#invite-list");
       }
       if (path === "/auth/invite-delete") {
         const id = input.get("id") || "";
@@ -1380,7 +1411,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
           db.prepare("DELETE FROM invite_codes WHERE id = ?").bind(id),
         ]);
         invalidateGateCache(db);
-        return go("/admin");
+        return go("/admin?tab=invite#invite-list");
       }
       if (path === "/auth/invite-purge") {
         const scope = input.get("scope");
@@ -1405,7 +1436,7 @@ export async function gate(request: Request, env: GateEnv): Promise<Response | n
           ]);
         }
         invalidateGateCache(db);
-        return go("/admin");
+        return go("/admin?tab=invite#invite-list");
       }
       if (path === "/auth/admin-save-move") {
         const back = (m: string) => go(`/admin?moveMsg=${m}#save-move`);

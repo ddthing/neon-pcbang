@@ -87,3 +87,11 @@ test("관리자 화면에 「저장 거절」 칸이 있다", () => {
   const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(ui, /action: "save-skip", reason: "size", chars: payload\.stateJson\.length/);
 });
+
+test("관리자 화면은 탭으로 나눠 한 묶음씩 보인다 (12-14 사용자 「아래로만 줄줄 길어져서 관리가 힘듦」)", () => {
+  const src = readFileSync(new URL("../lib/invite-gate.ts", import.meta.url), "utf8");
+  assert.match(src, /\{ id: "feedback", label: "건의함" \},\n  \{ id: "save", label: "게임 저장" \},\n  \{ id: "server", label: "서버" \},\n  \{ id: "invite", label: "초대와 공개" \},/);
+  assert.match(src, /\$\{tab === "save" \? `\$\{await renderSaveRejectSection\(db\)\}/);
+  assert.match(src, /\$\{tab === "server" \? `\$\{await renderMaintenanceSection\(db\)\}/);
+  assert.match(src, /return go\("\/admin\?tab=server#maintenance"\);/);
+});
