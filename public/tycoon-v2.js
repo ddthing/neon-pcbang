@@ -3931,7 +3931,7 @@ function initTycoonV2() {
       activeTab = null;
       openSheet("feedback");
     });
-    fbOpenBtn.setAttribute("aria-label", "건의함 · 버그·건의 보내기");
+    fbOpenBtn.setAttribute("aria-label", "건의함에 버그나 건의 보내기");
     setIconLabel(fbOpenBtn, "chat", "건의 보내기");
     fbEntry.append(fbCopy, fbOpenBtn);
     return fbEntry;
@@ -5649,7 +5649,7 @@ function initTycoonV2() {
       const rankName = shopRankSummary(state)?.name || "골목 가게";
       autoBox.append(
         mk("span", null, `같이 보내는 정보: ${state.shopName || "내 PC방"}, Lv.${state.level || 1} (${rankName}), 기기와 빌드`),
-        mk("span", null, "초대코드로 인증한 사장님만 보낼 수 있어요. 1분에 1번, 10분에 5번까지예요."),
+        mk("span", null, "1분에 1번, 10분에 5번까지 보낼 수 있어요."),
       );
 
       wrap.append(intro, catTitle, catRow, field, autoBox);
@@ -11749,7 +11749,7 @@ function initTycoonV2() {
       date: "2026-12-14",
       title: "건의하기 고침과 PC방 가구",
       items: [
-        "[수정] 초대코드 없이 들어온 손님도 건의를 보낼 수 있어요",
+        "[수정] 이제 초대코드가 없어도 누구나 건의를 보낼 수 있어요",
         "[안내] 그동안 건의가 안 보내졌다면 지금 다시 보내 주세요",
         "[신규] 호출벨, 프린터, 게이밍 의자 같은 PC방 가구 6종이 생겼어요",
         "[신규] 담요 대여함과 심야 요금판으로 밤샘 손님을 챙겨요",

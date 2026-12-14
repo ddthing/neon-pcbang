@@ -21,8 +21,8 @@ const STATUS_MAP = Object.fromEntries(FEEDBACK_STATUSES.map((s) => [s.id, s.labe
 const CATEGORY_MAP = Object.fromEntries(FEEDBACK_CATEGORIES.map((c) => [c.id, c.label]));
 
 export const FEEDBACK_ERROR_TEXT = Object.freeze({
-  invite_required: "초대코드로 입장한 손님만 건의를 보낼 수 있어요.",
-  invitation_required: "초대코드로 입장한 손님만 건의를 보낼 수 있어요.",
+  invite_required: "기기 정보를 읽지 못해서 못 보냈어요. 새로고침하고 다시 보내 주세요.",
+  invitation_required: "기기 정보를 읽지 못해서 못 보냈어요. 새로고침하고 다시 보내 주세요.",
   invalid_category: "분류(버그/건의/기타)를 골라 주세요.",
   empty_content: "건의 내용을 5자 이상 적어 주세요.",
   too_short: "5자 이상, 조금만 더 자세히 적어 주세요.",

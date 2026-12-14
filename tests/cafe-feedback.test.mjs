@@ -211,7 +211,7 @@ test("validateFeedbackDraft enforces categories and 5..1000 length", () => {
   assert.equal(validateFeedbackDraft({ category: "suggestion", content: "가".repeat(1001) }).error, "too_long");
   const valid = validateFeedbackDraft({ category: "bug", content: "  로그인 화면이 가끔 느려요  " });
   assert.deepEqual(valid, { ok: true, category: "bug", content: "로그인 화면이 가끔 느려요" });
-  assert.ok(feedbackErrorText("invite_required").includes("초대코드"));
+  assert.ok(feedbackErrorText("invite_required").includes("새로고침"));
 });
 
 test("invite-only enforcement holds even when site_access is public", async () => {
@@ -665,7 +665,7 @@ test("feedback sources stay free of email/Gmail sending, emojis, THREE, and pure
   assert.ok(uiSrc.includes('fetch("./api/feedback"'));
   assert.ok(uiSrc.includes('buildFeedbackEntryCard("settings")'));
   assert.ok(uiSrc.includes('buildFeedbackEntryCard("board")'));
-  assert.ok(uiSrc.includes("건의함 · 버그·건의 보내기"));
+  assert.ok(uiSrc.includes("건의함에 버그나 건의 보내기"));
 });
 
 test("feedbackNotifyTitle names the sender shop, feedbackNotifyMessage keeps full content", () => {
