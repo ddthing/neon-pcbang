@@ -4705,7 +4705,8 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
   cursor: pointer;
 }
 .tv2-status:hover { background: var(--hud-subtle-hover); }
-.tv2-status[aria-expanded="true"] { background: var(--hud-active-bg); border-color: var(--hud-active-bg); color: var(--hud-active-ink); }
+/* 펼친 상황 줄은 차콜이 아니라 한 톤 진한 회색 (12-14 디자인 점검: 차콜 알약이 「마감」과 경쟁했음) */
+.tv2-status[aria-expanded="true"] { background: var(--hud-subtle-hover); border-color: var(--hud-border-strong); color: var(--ink-primary); }
 .tv2-status-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv2-status-caret { margin-left: auto; opacity: 0.6; }
 .tv2-status-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -4750,3 +4751,29 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
   .tv2-dr-tabs:not(.is-searching) > * { border-bottom: 1px solid var(--hud-border-strong); }
   .tv2-dr-tabs:not(.is-searching) .tv2-chip { padding: 5px 2px; }
 }
+
+/* 「지금 가게」 창이 열린 동안: 작업 알약·이벤트 카드는 잠깐 숨김 (창 아래에 깔려 읽히지 않던 것, 12-14 디자인 점검) */
+#tycoon-v2-root.is-now-open :is(.tv2-taskbar, .tv2-event) { visibility: hidden; }
+/* 12-14 디자인 점검 반영 */
+/* 상단 수치 위계: 골드가 제일 굵고, 시계와 상황 줄은 한 단계 아래 */
+body.tycoon-v2-mode #tv2-gold { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+body.tycoon-v2-mode .tv2-hud-right .tv2-clock { font-weight: 600; }
+.tv2-status-text { font-weight: 500; }
+/* 「오늘 −G」는 영업 중 운영비가 먼저 빠져서 대부분 음수다. 정상 흐름이라 빨갛게 재촉하지 않는다 */
+.tv2-today.is-loss { color: var(--ink-muted); }
+/* 상황 줄 점은 꺾쇠 바로 앞(알림 배지 자리), 펼치면 꺾쇠가 아래를 본다 */
+.tv2-status-dot:not([hidden]) { margin-left: auto; }
+.tv2-status-dot:not([hidden]) + .tv2-status-caret { margin-left: 5px; }
+.tv2-status-caret { display: inline-block; }
+.tv2-status[aria-expanded="true"] .tv2-status-caret { transform: rotate(90deg); }
+/* 「지금 가게」 창: 제목이 소제목보다 무겁게, 머리 삼각형은 위를 보며 접기 표시 */
+.tv2-quests .tv2-quest-head > span:first-child { font-family: var(--font-accent); font-size: 13px; font-weight: 600; }
+.tv2-now-sub { font-weight: 600; }
+.tv2-quests:not(.is-collapsed) .tv2-quest-caret { transform: rotate(180deg); }
+/* 내 가게 목록: 이름 한 줄, 상권과 금액 둘째 줄 */
+.tv2-branch-row p { display: grid; gap: 2px; }
+.tv2-branch-row p b { font-size: 13px; font-weight: 600; }
+.tv2-branch-sub { font-size: 12px; color: var(--ink-muted); }
+.tv2-branch-net { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink-primary); }
+.tv2-branch-net.is-loss { color: var(--hud-bad); }
+.tv2-branch-row > small { font-size: 11px; }

@@ -2711,10 +2711,22 @@ function initTycoonV2() {
     if (!box) return;
     const willOpen = open ?? box.classList.contains("is-collapsed");
     if (willOpen) {
+      // 상황 줄 바로 아래에 붙이고(데스크톱은 누른 줄과 같은 왼쪽 끝에서, 화면 밖으로는 안 나가게), 독 위에서 끝난다 (12-14 디자인 점검)
       const tb = document.querySelector(".tv2-topbar")?.getBoundingClientRect();
-      if (tb?.height) box.style.top = `${Math.round(tb.bottom + 6)}px`;
+      const trig = document.getElementById("tv2-status")?.getBoundingClientRect();
+      const top = Math.round((tb?.height ? tb.bottom : 64) + 6);
+      box.style.top = `${top}px`;
+      if (trig?.width && innerWidth > 768) {
+        const w = Math.min(320, innerWidth - 20);
+        box.style.left = `${Math.round(Math.max(10, Math.min(trig.left, innerWidth - w - 10)))}px`;
+      } else box.style.left = "";
+      const dock = document.querySelector(".tv2-dock")?.getBoundingClientRect();
+      const bottom = dock?.height ? dock.top - 10 : innerHeight - 16;
+      box.style.maxHeight = `${Math.max(160, Math.round(bottom - top))}px`;
     }
     box.classList.toggle("is-collapsed", !willOpen);
+    // 열려 있는 동안 작업 알약과 이벤트 카드가 창 위를 덮지 않게 잠깐 숨긴다
+    document.getElementById("tycoon-v2-root")?.classList.toggle("is-now-open", willOpen);
     document.getElementById("tv2-status")?.setAttribute("aria-expanded", String(willOpen));
     renderQuests();
     syncQuestBottom();
@@ -6350,7 +6362,13 @@ function initTycoonV2() {
     if (!body) return;
     for (const r of rows) {
       const row = mk("div", "tv2-branch-row" + (r.here ? " is-here" : ""));
-      row.append(mk("p", null, `${r.name}, ${r.district} 상권, 어제 ${signedG(r.net)}`));
+      // 이름은 굵게 한 줄, 상권과 어제 금액은 둘째 줄 (금액이 줄바꿈으로 갈라지지 않게, 손해는 결산서처럼 빨강)
+      const info = mk("p", null);
+      const money = mk("span", "tv2-branch-net" + (r.net < 0 ? " is-loss" : ""), signedG(r.net));
+      const sub = mk("small", "tv2-branch-sub", `${r.district} 상권, 어제 `);
+      sub.append(money);
+      info.append(mk("b", null, r.name), sub);
+      row.append(info);
       if (r.here) row.append(mk("span", "tv2-tag", "지금 여기"));
       else if (prep) row.append(mkBtn("이 가게로 가기", "is-mint", () => { hideNotice(); goToBranch(r.id); }));
       else row.append(mk("small", null, "영업이 끝나면 옮길 수 있어요"));
@@ -8248,7 +8266,7 @@ function initTycoonV2() {
         }));
       }
     } else {
-      actions.append(mkBtn("확인", "is-mint", () => {
+      actions.append(mkBtn("확인", "", () => { // 안내를 닫는 보조 동작이라 흰 버튼 (12-14 디자인 점검: 차콜은 「오픈」 하나만)
         if (show.kind === "release") state.eventsMeta.releaseSeen = state.eventsMeta.releaseSeason;
         else dismissEvent(state);
         lastCardKey = "";
@@ -9448,12 +9466,12 @@ function initTycoonV2() {
     calcRow("=", "오늘 잔고", sum.projectedGold, "is-total" + (sum.projectedGold < 0 ? " is-loss" : ""));
 
     box.append(calc, net, receipt);
-    // 2호점: 맨 위에 두 가게 합계 한 줄 (비워 둔 가게 몫은 오늘 마감 때 들어올 돈)
+    // 2호점: 순이익 아래에 두 가게 합계 한 줄 (비워 둔 가게 몫은 오늘 마감 때 들어올 돈)
     const others = branchesOf(state);
     if (others.length) {
       const away = others.reduce((a, b) => a + awayDailyIncome(b.shop), 0);
       const parts = [`여기 ${signedG(sum.net)}`, ...others.map((b) => `${branchLabel(b.id)} ${signedG(awayDailyIncome(b.shop))}`)];
-      box.prepend(el("p", "tv2-pl-note tv2-branch-total", `두 가게 합계 ${signedG(sum.net + away)} (${parts.join(", ")})`));
+      net.after(el("p", "tv2-pl-note tv2-branch-total", `두 가게 합계 ${signedG(sum.net + away)} (${parts.join(", ")})`)); // 「오늘 순이익」 바로 아래 각주 (12-14 디자인 점검)
     }
 
     // 오늘 목표 대비 실적 (개점 때 정한 목표) + 가격 때문에 떠난 손님
