@@ -17,6 +17,7 @@ import { coopGoalAt } from "./tycoon-coop.mjs";
 import { TAX } from "./tycoon-tax.mjs";
 import { FLOOR2_UNLOCK_COST } from "./tycoon-floors.mjs";
 import { newYearPhase } from "./tycoon-newyear.mjs";
+import { canOpenBranch } from "./tycoon-branches.mjs";
 
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 const lv = (s) => s?.level || 1;
@@ -103,6 +104,14 @@ export const UNLOCK_GUIDES = Object.freeze([
     title: `가게 등급 「${rankName(3)}」`,
     line: "3층과 등급 전용 가구가 열렸어요.",
     detail: ["3층에 스트리머 스튜디오를 지을 수 있어요 (층 버튼 3층).", "「지역 대표 크리에이터 세트」 가구가 가게 › 배치에 있어요.", PERK_LINE],
+  },
+  {
+    // 2호점 (docs/second-shop-plan.md): 등급과 구역 조건을 채우면. 돈과 준비 시간은 조건이 아니다
+    id: "branch", icon: "build", tab: "stats",
+    open: (s) => !s.activeBranch && !["rank", "zones", "max"].includes(canOpenBranch({ ...s, dayPhase: "prep", gold: Infinity }).reason),
+    title: "2호점",
+    line: "가게 등급 시트에서 두 번째 가게를 낼 수 있어요.",
+    detail: ["개업 자금은 25,000 G예요. 골드는 두 가게가 같이 써요.", "비워 둔 가게는 망하지 않고, 평소 벌이의 6할쯤을 알아서 벌어 둬요."],
   },
   {
     id: "esports", icon: "joystick", tab: "esports",

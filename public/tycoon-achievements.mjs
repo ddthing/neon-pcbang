@@ -46,6 +46,7 @@ export const TITLES = [
   { id: "동네 산책러", name: "동네 산책러", tier: "normal", desc: "쉬는 날 사진을 10장 모은 사장님" },
   { id: "레시피 박사", name: "레시피 박사", tier: "legendary", desc: "숨은 레시피를 모두 찾아낸 사장님" },
   { id: "튀김 장인", name: "튀김 장인", tier: "rare", desc: "세 조각을 모두 노릇하게 건져 낸 사장님" },
+  { id: "2호점 사장님", name: "2호점 사장님", tier: "rare", desc: "두 번째 가게를 연 사장님" },
   { id: "심야의 제왕", name: "심야의 제왕", tier: "legendary", desc: "새벽 PC방 매출 1,000G를 돌파한 밤의 주인" },
   { id: "24시 무정전", name: "24시 무정전", tier: "legendary", desc: "풀세팅 전 구역 무고장·무클레임 완주" },
   { id: "체인점 킬러", name: "체인점 킬러", tier: "legendary", desc: "경쟁 PC방 3곳을 연달아 제압" },
@@ -440,6 +441,9 @@ export const ACHIEVEMENTS = [
     progress: (s) => s.meta.stats.extends || 0, reward: { type: "perk" }, retro: true },
   { id: "M-18", cat: "milestone", title: "패치 완료", desc: "패치 데이에 패치를 5번 받아요", goal: 5,
     progress: (s) => s.meta.stats.patches || 0, reward: { type: "perk" }, retro: true },
+  // 2호점(tycoon-branches): 가게를 연 표시(activeBranch)는 2호점을 닫아도 남는다
+  { id: "M-19", cat: "milestone", title: "2호점 사장님", desc: "두 번째 가게를 열어요", goal: 1,
+    progress: (s) => (s.activeBranch || s.branches?.length ? 1 : 0), reward: { type: "title", id: "2호점 사장님" }, retro: true },
   { id: "C-15", cat: "challenge", title: "첫 우승컵", desc: "리그에서 우승해요", goal: 1,
     progress: (s) => s.esports?.banners || 0, reward: { type: "perk", also: { type: "title", id: "우승 감독" } }, retro: true },
   { id: "C-16", cat: "challenge", title: "꿈의 무대", desc: "최고 리그까지 올라가요", goal: 1,

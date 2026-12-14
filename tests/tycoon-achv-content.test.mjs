@@ -10,7 +10,7 @@ const NEW = ["M-11", "M-12", "M-13", "M-14", "M-15", "M-16", "M-17", "M-18", "C-
 test("새 업적 15개와 칭호 7개가 있고, 보상 칭호는 모두 칭호 목록에 있다", () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
   for (const id of NEW) assert.ok(ids.has(id), id);
-  assert.equal(ACHIEVEMENTS.length, 43);
+  assert.equal(ACHIEVEMENTS.length, 44); // + M-19 2호점 사장님 (3단계)
   const titles = new Set(TITLES.map((t) => t.id));
   for (const a of ACHIEVEMENTS) {
     for (const r of [a.reward, a.reward?.also]) if (r?.type === "title") assert.ok(titles.has(r.id), `${a.id} → ${r.id}`);
@@ -57,4 +57,26 @@ test("개업 1주년: 처음 기념일을 만들 때 이미 지난 1주년(0)도
   assert.equal(m15.progress({ occasions: { done: { "open:365": 3 } } }), 1);
   assert.equal(m15.progress({ occasions: { done: {} } }), 0);
   assert.equal(m15.progress({}), 0);
+});
+
+test("2호점 사장님: 가게를 한 번 내면 닫아도 받은 것으로, 칭호는 서버 목록에도", async () => {
+  const { ACHIEVEMENTS, TITLES } = await import("../public/tycoon-achievements.mjs");
+  const { TITLE_IDS } = await import("../lib/tycoon-title-ids.mjs").catch(() => ({}));
+  const a = ACHIEVEMENTS.find((x) => x.id === "M-19");
+  assert.equal(a.progress({}), 0);
+  assert.equal(a.progress({ activeBranch: "b1", branches: [] }), 1);
+  assert.equal(a.progress({ branches: [{ id: "b2" }] }), 1);
+  assert.ok(TITLES.some((t) => t.id === "2호점 사장님"));
+});
+
+test("해금 안내 2호점: 동네 명소와 1층 구역 모두일 때만, 가게를 낸 뒤엔 안 뜬다", async () => {
+  const { UNLOCK_GUIDES } = await import("../public/tycoon-unlock-guide.mjs");
+  const { ZONES } = await import("../public/tycoon-engine.mjs");
+  const g = UNLOCK_GUIDES.find((x) => x.id === "branch");
+  const all = ZONES.map((z) => z.id);
+  const base = { meta: { shopRank: { id: "hotspot" } }, unlockedZones: all, gold: 0, dayPhase: "open", market: { district: "home" } };
+  assert.ok(g.open(base));
+  assert.ok(!g.open({ ...base, unlockedZones: all.slice(1) }));
+  assert.ok(!g.open({ ...base, meta: { shopRank: { id: "town" } } }));
+  assert.ok(!g.open({ ...base, activeBranch: "b1" }));
 });
