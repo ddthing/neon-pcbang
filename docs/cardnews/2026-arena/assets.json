@@ -1,0 +1,47 @@
+{
+  "chars": [
+    {
+      "name": "mint_1",
+      "code": "10000001",
+      "team": "mint",
+      "canvas": [
+        1200,
+        1360
+      ]
+    },
+    {
+      "name": "mint_2",
+      "code": "30000002",
+      "team": "mint",
+      "canvas": [
+        1200,
+        1360
+      ]
+    },
+    {
+      "name": "coral_1",
+      "code": "20000002",
+      "team": "coral",
+      "canvas": [
+        1200,
+        1360
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "coral_2",
+      "code": "70000001",
+      "team": "coral",
+      "canvas": [
+        1200,
+        1360
+      ]
+    }
+  ],
+  "icons": [
+    "dice",
+    "joystick",
+    "gold",
+    "crown"
+  ]
+}

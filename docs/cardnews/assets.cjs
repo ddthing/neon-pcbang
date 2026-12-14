@@ -10,6 +10,7 @@
 //   "furniture": [ { "name": "xmas_tree", "itemId": "xmas_tree" } ],
 //   "icons": [ "gift", "heart", "food_xmas_cake" ]
 // }
+// "team": "mint" 를 주면 e스포츠 선수 모습(팀 색 후드·헤드셋, TEAM_COLORS id), "pattern": 우승 무늬 번호.
 // 아바타 코드 8자리: 종족·머리·머리색·의상·모자·악세사리·무늬·표정 (public/tycoon-wardrobe.mjs normalizeAvatarCode).
 // 이벤트 파츠를 입힐 땐 모자(5번째)·악세사리(6번째)를 0으로 둬야 기본 모자·안경이 겹치지 않는다.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
@@ -26,7 +27,7 @@ const PORT = process.env.PORT || 8791;
       for (let y = 0; y < t.height; y++) for (let x2 = 0; x2 < t.width; x2++) if (d[(y * t.width + x2) * 4 + 3] > 8) { if (x2 < l) l = x2; if (x2 > r) r = x2; if (y < tp) tp = y; if (y > bt) bt = y; }
       if (r < l) return t.toDataURL(); const z = document.createElement('canvas'); z.width = r - l + 1; z.height = bt - tp + 1; z.getContext('2d').drawImage(t, -l, -tp); return z.toDataURL(); };
     for (const c of list.chars || []) { const cv = document.createElement('canvas'); cv.width = c.canvas?.[0] || 600; cv.height = c.canvas?.[1] || (c.framing === 'bust' ? 600 : 720);
-      R.createChibiPreview(cv).render(c.code, { role: 'boss', dir: c.dir || 'down', framing: c.framing, cosmeticParts: c.parts || [] }); o[c.name + '.png'] = trim(cv); }
+      R.createChibiPreview(cv).render(c.code, { role: 'boss', dir: c.dir || 'down', framing: c.framing, cosmeticParts: c.parts || [], look: c.team ? R.lookForPlayer(c.code, c.team, c.pattern || 0) : null }); o[c.name + '.png'] = trim(cv); }
     for (const f of list.furniture || []) { const cv = document.createElement('canvas'); cv.width = 800; cv.height = 800;
       R.createFurniturePreview(cv).render({ itemId: f.itemId, withBoss: !!f.withBoss, bossCode: f.bossCode }); o[(f.name || f.itemId) + '.png'] = trim(cv); }
     for (const id of list.icons || []) o['svg_' + id + '.svg'] = I.iconSVG(id, 12);

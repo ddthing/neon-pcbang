@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="../cardnews.css">
+<style>
+/* 3층 아레나 유저 배틀 홍보 1장. 바탕 차콜, 왼쪽 우리 팀(민트) vs 오른쪽 상대 팀(코랄) */
+#a1 { background:var(--ink); color:var(--paper); }
+#a1 .bw { top:146px; }
+#a1 .badge { background:var(--paper); color:var(--ink); }
+#a1 h1 { top:236px; font-size:92px; line-height:1.15; }
+#a1 .sub { top:470px; font-size:36px; line-height:1.5; font-weight:500; opacity:.75; }
+
+/* 무대: 양쪽 반원 받침 */
+#a1 .stage { top:600px; height:470px; left:0; right:0; }
+#a1 .pad { position:absolute; bottom:0; width:640px; height:250px; border-radius:50%; }
+#a1 .pad.l { left:-120px; background:var(--ever); }
+#a1 .pad.r { right:-120px; background:var(--coral); }
+#a1 .ch { position:absolute; bottom:84px; }
+#a1 .ch.b { height:280px; bottom:160px; }
+#a1 .ch.f { height:350px; z-index:2; }
+#a1 .flip { transform:scaleX(-1); }
+#a1 .tn { position:absolute; bottom:22px; z-index:3; font-size:30px; font-weight:900; padding:10px 26px; border-radius:99px; }
+#a1 .tn.l { left:150px; background:var(--ever2); color:var(--ever); }
+#a1 .tn.r { right:150px; background:var(--coral2); color:var(--coral); }
+#a1 .vs { left:50%; top:790px; width:150px; height:150px; transform:translateX(-50%); background:var(--paper); color:var(--ink); font-size:56px; z-index:3; }
+
+/* 숫자 칸 4개 */
+#a1 .stats { left:64px; right:64px; top:1110px; display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+#a1 .stats > div { background:rgba(249,248,245,.08); border-radius:28px; padding:22px 0 20px; display:flex; flex-direction:column; align-items:center; }
+#a1 .stats img { width:58px; height:58px; }
+#a1 .stats b { font-family:"MabinogiClassic"; font-weight:400; font-size:50px; margin-top:6px; line-height:1.1; }
+#a1 .stats span { font-size:26px; font-weight:700; opacity:.7; margin-top:4px; }
+</style>
+</head>
+<body>
+
+<section class="card" id="a1">
+  <div class="brand">길모퉁이 PC방</div>
+  <div class="pg">3층 아레나</div>
+
+  <div class="abs center bw"><span class="badge mb cx">유저 배틀</span></div>
+  <h1 class="abs center mb">다른 사장님 팀과<br>한판 붙어요</h1>
+  <p class="abs center sub">전력이 비슷한 세 팀 중에서 골라 도전해요.</p>
+
+  <div class="abs stage">
+    <span class="tn l">우리 팀</span><span class="tn r">상대 팀</span>
+    <div class="pad l"></div><div class="pad r"></div>
+    <img class="ch b" src="img/mint_2.png" style="left:262px">
+    <img class="ch f" src="img/mint_1.png" style="left:6px">
+    <img class="ch b flip" src="img/coral_2.png" style="right:262px">
+    <img class="ch f flip" src="img/coral_1.png" style="right:6px">
+  </div>
+  <div class="abs circle vs mb cx">VS</div>
+
+  <div class="abs stats">
+    <div><img src="img/svg_dice.svg"><b>3번</b><span>하루 도전</span></div>
+    <div><img src="img/svg_joystick.svg"><b>2선승</b><span>세 판 중</span></div>
+    <div><img src="img/svg_gold.svg"><b>320G</b><span>프로 리그 상금</span></div>
+    <div><img src="img/svg_crown.svg"><b>주간</b><span>순위 경쟁</span></div>
+  </div>
+</section>
+
+</body>
+</html>
