@@ -4777,3 +4777,12 @@ body.tycoon-v2-mode .tv2-hud-right .tv2-clock { font-weight: 600; }
 .tv2-branch-net { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink-primary); }
 .tv2-branch-net.is-loss { color: var(--hud-bad); }
 .tv2-branch-row > small { font-size: 11px; }
+/* 「다음 추천」 카드 (화면 정리 4단계): 코치 카드와 같은 자리, 작은 머리글과 ×, 값은 버튼 밖 */
+.tv2-reco .tv2-coach-head { padding-right: 8px; }
+.tv2-reco-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv2-reco-kicker { flex: none; font-size: 11px; font-weight: 600; color: var(--ink-muted); }
+.tv2-reco-close { flex: none; width: 32px; min-width: 32px; min-height: 32px; margin: -6px 0; padding: 0; border-color: transparent; background: transparent; box-shadow: none; }
+.tv2-reco-close { font-size: 18px; line-height: 1; color: var(--ink-muted); }
+.tv2-reco p { margin: 10px 0; }
+.tv2-reco-foot { align-items: center; justify-content: space-between; }
+.tv2-reco-cost { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-primary); }

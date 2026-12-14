@@ -108,6 +108,7 @@ import {
   ADS_ENABLED, AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
 } from "./tycoon-ads.mjs";
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
+import { nextRecommendation, dismissReco } from "./tycoon-recommend.mjs";
 import { pendingUnlockGuides, markUnlockSeen, seenUnlockGuides } from "./tycoon-unlock-guide.mjs";
 import {
   FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
@@ -1545,6 +1546,7 @@ function initTycoonV2() {
     persistLocalSave(state);
     const root = document.getElementById("tycoon-v2-root");
     if (!root) return;
+    closeReco(); // 아래 카드 자리는 하나: 안내가 먼저, 추천은 그 뒤
     coachEl = document.createElement("aside");
     coachEl.className = "tv2-card tv2-coach";
     coachEl.dataset.hint = hint.id;
@@ -1596,6 +1598,7 @@ function initTycoonV2() {
     const root = document.getElementById("tycoon-v2-root");
     if (!root) return;
     const { key, guide } = list[0];
+    closeReco();
     const done = (keys) => { markUnlockSeen(state, keys); persistLocalSave(state); closeUnlockCard(); };
     unlockEl = document.createElement("aside");
     unlockEl.className = "tv2-card tv2-coach tv2-unlock";
@@ -1627,6 +1630,39 @@ function initTycoonV2() {
     actions.append(ok);
     unlockEl.append(head, line, more, actions);
     root.append(unlockEl);
+  }
+
+  /**
+   * 「다음 추천」 카드 (화면 정리 4단계, 사용자 승인 12-14, tycoon-recommend.mjs).
+   * 영업 준비 중, 아래 카드 자리가 비었을 때만. 버튼은 바로 사지 않고 그 시트를 연다. ×를 누르면 다음 날까지 안 뜬다.
+   * 차분한 UI 원칙: 나타날 때 코치 카드와 같은 0.22초 한 번, 반복 움직임 없음.
+   */
+  let recoEl = null;
+  function closeReco() { recoEl?.remove(); recoEl = null; }
+  function checkReco() {
+    const blocked = Boolean(unlockEl || coachEl || tourEl || decoration || activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen)
+      || rootEl?.classList.contains("is-pregame") || document.getElementById("tv2-onboarding")?.hidden === false
+      || Boolean(document.querySelector("#tv2-fx-layer .tv2-levelup")) || eventCardShown();
+    const reco = blocked ? null : nextRecommendation(state, { guideOn: guideActive(state) });
+    if (!reco) { if (recoEl && !blocked) closeReco(); return; }
+    if (recoEl?.dataset.reco === reco.id) return;
+    closeReco();
+    const root = document.getElementById("tycoon-v2-root");
+    if (!root) return;
+    recoEl = document.createElement("aside");
+    recoEl.className = "tv2-card tv2-coach tv2-reco";
+    recoEl.dataset.reco = reco.id;
+    recoEl.setAttribute("role", "status");
+    const head = mk("div", "tv2-coach-head");
+    const x = mkBtn("×", "tv2-reco-close", () => { dismissReco(state); persistLocalSave(state); closeReco(); });
+    x.setAttribute("aria-label", "오늘은 그만 보기");
+    // 해금 안내 카드와 같은 머리: 제목, 오른쪽에 작은 「다음 추천」과 ×
+    head.append(mk("strong", "tv2-reco-title", reco.title), mk("small", "tv2-reco-kicker", "다음 추천"), x);
+    const line = mk("p", null, reco.line);
+    const foot = mk("div", "tv2-coach-actions tv2-reco-foot");
+    foot.append(mk("span", "tv2-reco-cost mono", fmtG(reco.cost)), mkBtn("보러 가기", "", () => { closeReco(); openSheet(reco.tab); }));
+    recoEl.append(head, line, foot);
+    root.append(recoEl);
   }
 
   /**
@@ -2575,6 +2611,7 @@ function initTycoonV2() {
     }
     const snap = taskSnapshot();
     let any = false;
+    let shown = 0; // 지금 할 일 알약은 우선순위(TASK_KINDS 순서)대로 최대 3개 (화면 정리 4단계, 12-14). 나머지는 가게 말풍선으로 처리
     for (const kind of TASK_KINDS) {
       let pill = taskPills[kind.id];
       if (!pill || pill.parentNode !== bar) {
@@ -2590,8 +2627,9 @@ function initTycoonV2() {
         taskPills[kind.id] = pill;
         bar.append(pill);
       }
-      const n = prep && !kind.prep ? 0 : kind.count(snap);
+      const n = prep && !kind.prep ? 0 : shown >= 3 ? 0 : kind.count(snap);
       pill.hidden = n <= 0;
+      if (n > 0) shown += 1;
       if (n > 0) {
         any = true;
         const text = kind.label(snap);
@@ -12161,7 +12199,7 @@ function initTycoonV2() {
       if (id && state.meta?.hints) delete state.meta.hints[id];
       clearTimeout(coachTimer); coachEl.remove(); coachEl = null;
     }
-    const card = eventCardShown() ? box : (unlockEl || coachEl);
+    const card = eventCardShown() ? box : (unlockEl || coachEl || recoEl);
     const h = card ? Math.round(card.offsetHeight) + 10 : 0;
     if (h !== lastSlotH) { lastSlotH = h; rootEl?.style.setProperty("--tv2-slot-h", `${h}px`); }
   }
@@ -12243,6 +12281,7 @@ function initTycoonV2() {
       renderGuide();
       checkUnlockGuides();
       checkCoachHints();
+      checkReco();
     }
     if (now - lastSave > 8000) {
       lastSave = now;
