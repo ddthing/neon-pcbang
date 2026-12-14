@@ -21,6 +21,7 @@ import { normalizeGuide } from "./tycoon-guide.mjs";
 import { normalizeUnlockSeen } from "./tycoon-unlock-guide.mjs";
 import { furnitureRotation, furnitureFootprint } from "./tycoon-pathfind.mjs";
 import { ensureAdState } from "./tycoon-ads.mjs";
+import { normalizeBranches } from "./tycoon-branches.mjs";
 
 /** 이보다 커지면 추이 기록부터 줄인다. 서버 한도(80,000자)보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 60_000;
@@ -281,6 +282,7 @@ export function normalizeV3(raw) {
       }
     }
   }
+  normalizeBranches(s); // 2호점 (tycoon-branches)
   return s;
 }
 
