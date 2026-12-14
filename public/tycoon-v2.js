@@ -1181,7 +1181,7 @@ function initTycoonV2() {
   }
 
   /** 레벨업 연출: 가운데 배너 + 새로 열린 기능 (뮤즈 QA5 하: 레벨이 조용히 오름) */
-  const LEVEL_UNLOCK_LABELS = { pricing: "매점 가격 조정", snackOps: "매점 운영 (재고·원가)", staffMgmt: "알바 교대와 교육", floor2: "2층 놀이공간 확장", night: "심야 영업" };
+  const LEVEL_UNLOCK_LABELS = { pricing: "매점 가격 조정", snackOps: "매점 운영 (재고와 원가)", staffMgmt: "알바 교대와 교육", floor2: "2층 놀이공간 확장", night: "심야 영업" };
   function levelUnlocksAt(lv) {
     const out = Object.entries(BALANCE.unlockLevel || {}).filter(([, at]) => at === lv).map(([k]) => LEVEL_UNLOCK_LABELS[k] || k);
     if (lv === 5) out.push("실버 미션 (보상 ↑)");
@@ -1218,7 +1218,7 @@ function initTycoonV2() {
     const unlocks = levelUnlocksAt(lv);
     if (unlocks.length) {
       const ul = document.createElement("ul");
-      for (const u of unlocks) ul.append(mk("li", null, `새로 열림 · ${u}`));
+      for (const u of unlocks) ul.append(mk("li", null, `${u}${pickJosa(u.replace(/\s*\([^)]*\)$/, ""), "이/가")} 열렸어요`));
       el.append(ul);
     }
     el.addEventListener("click", () => el.remove());
@@ -3225,7 +3225,7 @@ function initTycoonV2() {
       if (ev.kind === "bell") { showBell(ev); nyBellUntil = nowMs + (ev.short ? 2 : 5) * 1500 + 1700; }
       else if (ev.kind === "gift" && ev.parts.length) {
         // 타종 연출과 겹치면 종이 끝난 뒤에 보여 준다
-        const card = { kicker: `${ev.year} ${zodiacOf(ev.year)}의 해`, title: "새해 선물", lines: ["복주머니 · 양털 모자를 받았어요", "새해 첫 주에는 떡국을 팔 수 있어요"], chime: "fanfare", gift: true, theme: "newyear", icon: "moon" };
+        const card = { kicker: `${ev.year} ${zodiacOf(ev.year)}의 해`, title: "새해 선물", lines: ["복주머니와 양털 모자를 받았어요", "새해 첫 주에는 떡국을 팔 수 있어요"], chime: "fanfare", gift: true, theme: "newyear", icon: "moon" };
         const wait = Math.max(0, nyBellUntil - nowMs, evs.some((e) => e.kind === "bell") ? 9200 : 0);
         if (wait) setTimeout(() => showLegendTitle(card), wait); else showLegendTitle(card);
       }
@@ -6654,7 +6654,7 @@ function initTycoonV2() {
     }
     switchToState(next);
     playChime("level");
-    showNotice(`시나리오 · ${def.name} (${def.levelLabel})`, [def.desc, `목표: ${def.goalText}`, `깨면 칭호 「${def.title.id}」${pickJosa(def.title.id, "을/를")} 본편에 드려요. 실패해도 본편에는 아무 영향이 없고, 언제든 다시 도전할 수 있어요.`], [{ label: "시작", cls: "is-mint" }]);
+    showNotice(`${def.name} 시나리오 (${def.levelLabel})`, [def.desc, `목표는 ${def.goalText.replace(/^(.*?)(\s*\([^)]*\))?$/, (_, m, paren = "") => `${m}${pickJosa(m, "이에요/예요")}${paren}`)}`, `깨면 칭호 「${def.title.id}」${pickJosa(def.title.id, "을/를")} 본편에 드려요. 실패해도 본편에는 아무 영향이 없고, 언제든 다시 도전할 수 있어요.`], [{ label: "시작", cls: "is-mint" }]);
   }
   function leaveScenario({ keep = false } = {}) {
     if (!state.scenario) return;
@@ -6690,7 +6690,7 @@ function initTycoonV2() {
     const def = scenarioDef(state.scenario.id);
     if (r.status === "cleared") {
       playChime("fanfare");
-      showNotice(`시나리오 성공 · ${def.name}`, [`${scenarioProgressText(state)}`, `칭호 「${def.title.id}」${pickJosa(def.title.id, "을/를")} 본편에 드려요.`], [{ label: "본편으로 돌아가기", cls: "is-mint", onClick: () => leaveScenario() }]);
+      showNotice(`${def.name} 시나리오를 깼어요`, [`${scenarioProgressText(state)}`, `칭호 「${def.title.id}」${pickJosa(def.title.id, "을/를")} 본편에 드려요.`], [{ label: "본편으로 돌아가기", cls: "is-mint", onClick: () => leaveScenario() }]);
     } else if (r.status === "bankrupt" && canRescue(state)) {
       playChime("miss");
       showNotice("파산 위기", [`잔고가 부채 한도에 닿았어요 (${fmtG(state.gold)}).`, "회생을 신청하면 한 번 더 기회가 있어요: 잔고를 0 G로 맞추고, 사채는 남은 원금만 이자 없이 7일에 나눠 갚아요. 묵은 빚과 마감일은 그대로예요."], [
@@ -9150,7 +9150,7 @@ function initTycoonV2() {
     box.replaceChildren();
     const sp = specialRegular(state, c.townId);
     document.getElementById("tv2-dialogue")?.classList.toggle("is-special", Boolean(sp));
-    if (sp) document.getElementById("tv2-dlg-role").textContent = `특별 단골 · ${sp.title}`;
+    if (sp) document.getElementById("tv2-dlg-role").textContent = `특별 단골 「${sp.title}」`;
     if (!sc) return;
     textEl.textContent = `"${sc.text}"`;
     box.append(mk("small", "tv2-dlg-story-tag", `${sc.title} · ${sc.index + 1}/${sc.total}`));
