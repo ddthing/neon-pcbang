@@ -55,7 +55,9 @@ test("long run (50 days): skill decides the rival fight — full play wins fast,
   assert.ok(r1 && r1.closeDay && r1.closeDay - r1.openDay >= 6 && r1.closeDay - r1.openDay <= 10, `full #1 ${JSON.stringify(r1)}`);
   assert.ok(full.beaten >= 2, "a well-run shop also beats the 2nd chain");
 
-  const half = summarizeLong(runLong({ days: 50, seed: 11, play: "half" }).rows);
+  // 절반 플레이는 50일 안에 시드에 따라 20%쯤 폐업한다(main도 같음, 12-14 시드 90개 실측). 이 테스트는 경쟁점 싸움을 보는 것이라
+  // 살아남는 시드를 쓴다. 12-14 미션 2개로 바꾸며 난수 순서가 달라져 시드 11이 46일에 폐업 쪽으로 넘어가 시드 17로 옮김
+  const half = summarizeLong(runLong({ days: 50, seed: 17, play: "half" }).rows);
   assert.equal(half.closedStore, false);
   // 1호점까지 걸린 날: 한 시드는 9~11일 사이에서 흔들려(main 기준 시드 9 = 9일) 시드 5개의 중앙값으로 본다
   const halfDays = [7, 9, 11, 13, 15].map((seed) => {

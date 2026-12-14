@@ -16,15 +16,16 @@ const withRandom = (...values) => () => values.shift() ?? 0;
 const questStates = (...ids) => ids.map((id) => ({ id, claimed: false }));
 const restore = (state) => migrateSave(JSON.parse(serializeSave(state))).state;
 
-test("quest rolls are deterministic, retain each tier's IDs, and mix three distinct branches every day", () => {
+test("quest rolls are deterministic, retain each tier's IDs, and pick core + one rotating branch every day", () => {
   for (const [level, prefix, tier] of [[1, "b_", 0], [5, "s_", 1], [10, "g_", 2]]) {
     const seen = new Set();
     for (let day = 7; day <= 36; day += 1) { // 실버·골드는 5·7일째부터 (BALANCE.unlockDay)
       const picked = rollQuests(level, day, null, { night: true });
       assert.deepEqual(rollQuests(level, day, null, { night: true }), picked);
       assert.ok(!rollQuests(level, day).some(({ id }) => questDef(id).requires === "night"), "심야 미해금이면 심야 미션 없음");
-      assert.equal(picked.length, 3);
-      assert.equal(new Set(picked.map(({ id }) => questDef(id).branch)).size, 3);
+      assert.equal(picked.length, 2, "하루 2개: 기본 1 + 갈래 1 (12-14 개선 계획 ③)");
+      assert.equal(questDef(picked[0].id).branch, "core");
+      assert.notEqual(questDef(picked[1].id).branch, "core");
       for (const { id } of picked) {
         assert.ok(id.startsWith(prefix));
         seen.add(id);

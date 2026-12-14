@@ -13,7 +13,7 @@ import { RANK_FURNITURE_ITEMS } from "./tycoon-rank-art.mjs";
 import { DEX_FURNITURE } from "./tycoon-collection-data.mjs";
 import { scenarioDayClose, scenarioRule, canRescue } from "./tycoon-scenarios.mjs";
 import { SCALING, rankExpectSat, rankFeeMult, addWear, wearBluescreenMult, isFreshGear, serviceCost, canService, resetWear } from "./tycoon-scaling.mjs";
-import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity } from "./tycoon-quests.mjs";
+import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity, questReward } from "./tycoon-quests.mjs";
 import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
 import {
   freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight, marketingEffects,
@@ -1719,7 +1719,8 @@ export function claimQuest(state, questId) {
   if (!q || !def || q.claimed || def.kind !== "count") return { ok: false };
   if ((def.read(state.ledger) || 0) < (q.goal ?? def.goal)) return { ok: false };
   q.claimed = true;
-  award(state, { gold: def.gold, hearts: def.hearts, exp: def.exp, inc: "quest", x: 160, y: 120, text: `미션 달성 +${def.gold}G`, icon: "quest", sound: "level" });
+  const rw = questReward(def);
+  award(state, { gold: rw.gold, hearts: rw.hearts, exp: rw.exp, inc: "quest", x: 160, y: 120, text: `미션 달성 +${rw.gold}G`, icon: "quest", sound: "level" });
   return { ok: true };
 }
 

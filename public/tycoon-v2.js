@@ -935,6 +935,8 @@ function initTycoonV2() {
   let partPreviewId = null; // 꾸미기 파츠 탭에서 눌러 본 파츠 (안 산 것도 미리보기)
   let audioCtx = null;
   let ledgerOpen = false;
+  /** 알림 없이 들어온 업적·도감·칭호 단계 (이벤트 id). 업적 화면을 열면 비운다. 저장 안 함 */
+  const recordFresh = new Set();
   const achvFresh = new Map(); // 새로 달성한 업적 id → 업적 화면에 처음 보인 시각(아직 못 봤으면 null). 빛이 끝나면 지움, 저장 안 함
   let ledgerReceiptOpen = false; // 정산 영수증 항목별 내역을 펼쳤는지 (창을 새로 열 때마다 접힌 채 시작)
   let cookSession = null;
@@ -1901,10 +1903,14 @@ function initTycoonV2() {
       }
       if (ev.kind === "achv") {
         if (typeof ev.id === "string" && ev.id.startsWith("ev-achv-")) achvFresh.set(ev.id.slice(8), null);
-        spawnToast(ev.text, "achv");
+        // 12-14 개선 계획 ③: 업적·도감·칭호 단계는 알림 없이 게시판 탭에 점만 찍는다 (가게 등급·전설 칭호 같은 큰 일만 알림)
+        const quiet = typeof ev.id === "string" && /^ev-(achv|dex|title)-/.test(ev.id) && !ev.legendTitle;
+        if (quiet) recordFresh.add(ev.id);
+        else spawnToast(ev.text, "achv");
         if (ev.legendTitle) showLegendTitle(ev.legendTitle);
         renderAchvBadge();
         if (activeTab === "achv") renderSheet();
+        if (quiet) continue; // 소리도 내지 않는다
       } else if (ev.auto) {
         const m = /\+(\d+)G/.exec(ev.text || "");
         if (m) tickerAdd(Number(m[1]));
@@ -3246,8 +3252,10 @@ function initTycoonV2() {
     const badge = document.getElementById("tv2-achv-badge");
     if (!badge) return;
     const pts = newPerkPointCount(state);
-    badge.hidden = pts <= 0;
-    badge.textContent = String(pts);
+    const dot = pts <= 0 && recordFresh.size > 0;
+    badge.hidden = pts <= 0 && !dot;
+    badge.classList.toggle("is-dot", dot);
+    badge.textContent = pts > 0 ? String(pts) : "";
   }
 
   // ── 범용 알림 모달 (마이그레이션 안내 · 적자 경고 · 폐업) ──
@@ -3529,7 +3537,7 @@ function initTycoonV2() {
       const chip = mkBtn(SUBTAB_LABEL[id] || id, id === activeTab ? "is-mint" : "", () => { if (id !== activeTab) openSheet(id); });
       chip.setAttribute("role", "tab");
       chip.setAttribute("aria-selected", String(id === activeTab));
-      if (id === "achv") { const n = document.getElementById("tv2-achv-badge"); if (n && !n.hidden) chip.append(mk("b", "tv2-tab-badge", n.textContent)); }
+      if (id === "achv") { const n = document.getElementById("tv2-achv-badge"); if (n && !n.hidden) chip.append(mk("b", "tv2-tab-badge" + (n.classList.contains("is-dot") ? " is-dot" : ""), n.textContent)); }
       row.append(chip);
     }
     body.prepend(row);
@@ -3613,6 +3621,7 @@ function initTycoonV2() {
       // 열어 봤으면 알림은 끈다 — 포인트를 새로 받아야 다시 뜬다
       if (!state.meta.hints) state.meta.hints = {};
       let seenNow = markPerkPointsSeen(state);
+      if (tabId === "achv" && recordFresh.size) { recordFresh.clear(); renderAchvBadge(); }
       if (tabId === "profile" && !state.meta.hints.profileSeen) { state.meta.hints.profileSeen = true; seenNow = true; }
       if (seenNow) {
         persistLocalSave(state);

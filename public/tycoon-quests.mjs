@@ -120,12 +120,27 @@ export function questAvailable(def, features = {}) {
   return !def?.requires || !!features[def.requires];
 }
 
-/** 일차·레벨로 결정되는 3개 (같은 날 다시 뽑아도 동일) */
+/**
+ * 하루 미션 수와 보상 배율 (12-14 개선 계획 ③, docs/tycoon-improve-plan.md).
+ * 3개(기본 1 + 갈래 2) → 2개(기본 1 + 갈래 1). 빠진 것은 갈래 미션 하나라서 그 몫을 남은 갈래 미션에 그대로 얹는다(×2).
+ * 기본 미션 보상은 그대로. 40일 8시드 모의(①만 들어간 상태 대비): 미션 수입 완벽 대응 +5.4%, 절반 대응 −3.7%,
+ * 40일 순익 완벽 +3.3%, 절반 −0.7%. 모의는 기본 미션(PERFECT 조리 등)을 거의 못 깨므로 기본 몫은 손대지 않았다.
+ */
+export const DAILY_QUEST_COUNT = 2;
+export const BRANCH_REWARD_MULT = 2;
+
+/** 미션 하나의 실제 보상 (갈래 미션은 정의 값 × 2) */
+export function questReward(def) {
+  const k = def?.branch && def.branch !== "core" ? BRANCH_REWARD_MULT : 1;
+  return { gold: Math.round((def?.gold || 0) * k), hearts: Math.round((def?.hearts || 0) * k), exp: Math.round((def?.exp || 0) * k) };
+}
+
+/** 일차·레벨로 결정되는 2개: 기본 1개 + 날마다 돌아가는 갈래 1개 (같은 날 다시 뽑아도 동일) */
 export function rollQuests(level, day, previous = null, features = {}) {
   const pool = QUEST_POOL.filter((q) => q.tier === questTier(level, day) && questAvailable(q, features));
   const index = Math.max(0, Math.floor(day || 1) - 1);
   const omitted = index % EXTRA_BRANCHES.length;
-  const branches = ["core", ...EXTRA_BRANCHES.filter((_, i) => i !== omitted)];
+  const branches = ["core", EXTRA_BRANCHES[(index + 1) % EXTRA_BRANCHES.length]];
   return branches.map((branch) => {
     const options = pool.filter((quest) => quest.branch === branch);
     const rotation = branch === "core" ? index : Math.floor(index / EXTRA_BRANCHES.length) + omitted;
@@ -158,7 +173,7 @@ export function listQuests(state) {
     const goal = q.goal ?? def.goal;
     const cur = def.kind === "count" ? Math.min(goal, Math.floor(def.read(state.ledger) || 0)) : null;
     return {
-      ...def, goal, title: titleFor(def, q), claimed: q.claimed,
+      ...def, ...questReward(def), goal, title: titleFor(def, q), claimed: q.claimed,
       progress: cur, ready: def.kind === "count" && !q.claimed && cur >= goal,
     };
   }).filter(Boolean);
@@ -171,6 +186,6 @@ export function judgeCloseQuests(state, preview) {
     if (!def || q.claimed) return null;
     const count = def.kind === "count";
     if (count && (def.read(state.ledger) || 0) < (q.goal ?? def.goal)) return null;
-    return { id: def.id, title: titleFor(def, q), ok: count || Boolean(def.check(preview, q, state.ledger)), gold: def.gold, hearts: def.hearts, exp: def.exp };
+    return { id: def.id, title: titleFor(def, q), ok: count || Boolean(def.check(preview, q, state.ledger)), ...questReward(def) };
   }).filter(Boolean);
 }

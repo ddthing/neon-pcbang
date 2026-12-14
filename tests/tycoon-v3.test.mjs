@@ -238,7 +238,7 @@ test("v3 attendance uses the real date: once per day, streak, coupon every 7th d
 
 test("v3 quests: tiered pool, count quests are claimable, close quests are judged and paid at close", () => {
   for (const tier of [0, 1, 2]) assert.ok(QUEST_POOL.filter((q) => q.tier === tier).length >= 4);
-  assert.equal(new Set(rollQuests(1, 5).map((q) => q.id)).size, 3);
+  assert.equal(new Set(rollQuests(1, 5).map((q) => q.id)).size, 2, "하루 2개 (12-14 개선 계획 ③)");
   assert.ok(rollQuests(12, 7).every((q) => q.id.startsWith("g_")));
   assert.ok(rollQuests(12, 3).every((q) => q.id.startsWith("b_")), "레벨이 높아도 첫 주 초반은 브론즈 (BALANCE.unlockDay)");
 
@@ -418,4 +418,15 @@ test("v3 modules contain no system emoji (Phase 3 extends this to all UI files)"
     const src = readFileSync(new URL(`public/${f}`, root), "utf8");
     assert.equal(pictographic.test(src), false, f);
   }
+});
+
+test("하루 미션 2개(12-14 개선 계획 ③): 빠진 갈래 미션 몫을 남은 갈래 미션 보상에 얹는다", async () => {
+  const { questReward, BRANCH_REWARD_MULT } = await import("../public/tycoon-quests.mjs");
+  const core = QUEST_POOL.find((q) => q.branch === "core");
+  const branch = QUEST_POOL.find((q) => q.branch && q.branch !== "core");
+  assert.deepEqual(questReward(core), { gold: core.gold, hearts: core.hearts, exp: core.exp }, "기본 미션은 그대로");
+  assert.equal(questReward(branch).gold, Math.round(branch.gold * BRANCH_REWARD_MULT));
+  const s = createCleanState();
+  s.quests = [{ id: branch.id, claimed: false }];
+  assert.equal(listQuests(s)[0].gold, questReward(branch).gold, "화면에 보이는 보상도 같은 값");
 });

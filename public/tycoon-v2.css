@@ -3390,6 +3390,9 @@ html.tv2-reduce-fx #tv2-level.is-levelup { animation: none; }
 /* 하단 5탭 묶음의 화면 전환 칩 (가게: 배치·경영 / 게시판: 이웃·랭킹·업적) */
 .tv2-subtabs .tv2-btn { position: relative; }
 .tv2-subtabs .tv2-tab-badge { position: static; margin-left: 4px; }
+/* 12-14: 알림 없이 들어온 업적·도감·칭호 단계는 숫자 없는 점 하나 */
+.tv2-tab-badge.is-dot { min-width: 8px; width: 8px; height: 8px; padding: 0; top: 6px; right: 6px; }
+.tv2-subtabs .tv2-tab-badge.is-dot { display: inline-block; vertical-align: middle; }
 .tv2-ctrl-row #tv2-view-btn[aria-pressed="true"] { background: var(--hud-active-bg); color: var(--hud-active-ink); }
 
 /* 브리핑 · 이번 주 달력 (날씨 + 방학·대회 이름) */
