@@ -1,7 +1,7 @@
 # 길모퉁이 PC방 타이쿤 — 진행 기록
 
 ## ▶ 다음 작업자 인계 (최신 · 2026-12-14)
-- 12-14 운영 흰 화면 수정: 운영 /version.json 이 12-08 내용(e961634)에 묶여 게임 파일 주소 /_v/e961634/ 가 6일째 그대로였다. 그 주소는 1년 캐시라 브라우저마다 옛 파일과 새 파일이 섞여 흰 화면이 났다. 워커가 배포 때 묶인 version.json 으로 버전 이름을 정하고 /version.json 도 직접 내주게 고쳤다. 정적 파일 쪽이 왜 옛 내용인지는 Cloudflare 캐시로 추정만 했다.
+- 12-14 운영 흰 화면 수정: 운영 /version.json 이 12-08 내용(e961634)에 묶여 게임 파일 주소 /_v/e961634/ 가 6일째 그대로였다. 그 주소는 1년 캐시라 브라우저마다 옛 파일과 새 파일이 섞여 흰 화면이 났다. 워커가 배포 때 묶인 version.json 으로 버전 이름을 정하고 /version.json 도 직접 내주게 고쳤다. 진짜 원인은 Cloudflare 자동 빌드(Workers Builds)가 GitHub 배포 뒤에 다시 배포하며 저장소의 옛 version.json 을 올린 것. 빌드 단계(run-framework.mjs)에서 CI면 version.json 을 새로 쓰게 했다.
 
 - **[12-14 클로드] 건의하기를 초대코드 없는 손님도 보내게 (브랜치 `claude/nifty-newton-srr1ct`)**: 사용자 제보 「건의하기 버튼이 옛날 초대코드 있는 사람만 보낼 수 있대」. 원인은 `lib/cafe-feedback.mjs` `submitFeedbackApi`가 초대 세션이 없으면 401로 막던 것. 정식 공개 뒤엔 대부분 세션이 없으니, 세션이 없으면 게임이 이미 보내는 기기 ID(`memberId`)로 받는다. 저장 줄의 초대ID는 `public`, 연속 전송 제한은 기기 기준 60초 1번과 10분 5번, 주소 기준 10분 10번 그대로. 기기 ID도 없으면 예전처럼 막는다. 업데이트 소식 `pcbang-1214`(사용자 승인 문구)로 공지, 운영 반영. 테스트 `tests/cafe-feedback.test.mjs` 마지막 항목.
 - **[12-14 클로드] PC방다운 가구 6종 반영 (브랜치 `claude/nifty-newton-srr1ct`, 테스트 1035개)**: 제미나이 21차 모델(원본 `docs/gemini/furniture-round-21-pcbang-items-answer.js`, 부품 11~27개)을 `tycoon-furniture-models.mjs`에 넣고 `FURNITURE_CATALOG`에 6종 추가. 수치는 `BALANCE.pcbangItems`(사용자 확정): 호출벨 3칸 주문 대기 감소 ×0.85(키오스크와 ×0.68), 프린터 학생과 대학생 30% +4G(잉크 4G), 게이밍 의자 2칸 체류 ×1.08, 헤드셋 3칸 직장인과 밤샘 만족 +4, 심야 요금판 22시 이후 밤샘 가중치 ×1.3(1개만), 담요 대여함 밤샘 40% +6G(세탁 4G). 시뮬(30일, 완벽 플레이, 8시드): 6종 직접 수입 하루 약 +39G, 유지비 8G. 테스트 `tests/tycoon-pcbang-items.test.mjs`. 게임 문구는 사용자 승인안으로 바꿈(12-14), 테스트 서버와 운영에 반영(사용자 「운영에도 바로 넣어」). 남은 것: 뮤즈 검수.

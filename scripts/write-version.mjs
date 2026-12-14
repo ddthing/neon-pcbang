@@ -3,7 +3,8 @@ import { writeFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 
 function resolveVersion() {
-  const sha = (process.env.GITHUB_SHA || "").trim();
+  // GitHub Actions 는 GITHUB_SHA, Cloudflare 자동 빌드(Workers Builds)는 WORKERS_CI_COMMIT_SHA
+  const sha = (process.env.GITHUB_SHA || process.env.WORKERS_CI_COMMIT_SHA || "").trim();
   if (sha) return sha.slice(0, 7);
   try {
     return execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim() || "dev";
