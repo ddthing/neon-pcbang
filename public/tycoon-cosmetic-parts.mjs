@@ -320,7 +320,7 @@ export const COSMETIC_PARTS_CATALOG = [
   // ── 사과 선물 한정 2종 (12-14 사용자 「서버 오류로 접속이 안 됐던 것 사과의 의미로」): 팔지 않고 기간 안에 접속하면 받는다 (tycoon-sorry-gift.mjs) ──
   {
     id: "cp_sorry_apple_hat",
-    name: "한입 사과 모자",
+    name: "사과 모자",
     scope: "universal",
     species: null,
     speciesLabel: "공용",
@@ -328,7 +328,7 @@ export const COSMETIC_PARTS_CATALOG = [
     anchor: "head",
     suggestedCost: 0,
     limited: true,
-    desc: "한입 베어 문 자리에서 꼬마 지렁이가 빼꼼 내다보는 빨간 사과 모자",
+    desc: "한입 먹은 사과에서 지렁이가 나왔어요",
   },
   {
     id: "cp_sorry_tanghulu_suit",
@@ -340,7 +340,7 @@ export const COSMETIC_PARTS_CATALOG = [
     anchor: "body",
     suggestedCost: 0,
     limited: true,
-    desc: "반짝이는 설탕 옷을 입힌 빨간 사과탕후루. 등 뒤로 꼬치가 쏙 나와 있어요",
+    desc: "설탕을 입힌 사과탕후루 옷이에요",
   },
   {
     id: "cp_national_taegeuk_flag",
@@ -828,7 +828,7 @@ export const PART_SLEEVE = Object.freeze({
   cp_sea_penguin_coat: "#5B4E6B",
   cp_aut_eringi_coat: "#FFF7EB",
   cp_bath_robe: "#FFFDF8",
-  cp_sorry_tanghulu_suit: "#E0646C",
+  cp_sorry_tanghulu_suit: "#E2706F",
   cp_aut_squirrel_coat: "#D9A856",
   cp_aut_maple_cape: "#D9776A",
   cp_aut_fox_cloak: "#EFA45E"
@@ -1146,22 +1146,21 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
         break;
       }
       case "cp_sorry_tanghulu_suit": {
-        // 사과탕후루 옷 (12-14 사과 선물): 빨간 사과 몸통 + 한 겹 큰 반투명 설탕 옷 + 왼쪽 위 굳은 설탕 빛 2줄
-        // + 밑단에 맺힌 설탕 방울 + 목 앞 초록 잎 두 장과 꼭지 + 몸을 꿰고 등 아래로 비스듬히 나온 나무 꼬치 (꼬리 자리)
-        b.add("outfitShell", "plush", "#E0646C", 0, bodyY - 0.01 * sb.sy, 0, 0.84 * sb.sx, 0.64 * sb.sy, 0.84 * sb.sz);
-        b.add("outfitShell", "glass", C.white, 0, bodyY - 0.01 * sb.sy, 0, 0.9 * sb.sx, 0.68 * sb.sy, 0.9 * sb.sz);
-        b.add("ring", "plush", "#C94F58", 0, bodyY + 0.21 * sb.sy, 0, 0.64 * sb.sx, 0.64 * sb.sz, 0.6, 0, Math.PI / 2, 0);
-        b.add("pill", "glow", "#FFF3F1", -0.2 * sb.sx, bodyY + 0.07 * sb.sy, fz * 1.13, 0.06, 0.2 * sb.sy, 0.04, -0.4, -0.2, 0.35);
-        b.add("ball", "glow", "#FFF3F1", -0.12 * sb.sx, bodyY + 0.15 * sb.sy, fz * 1.12, 0.06, 0.06, 0.04);
-        for (const [dx, k] of [[-0.3, 0.9], [-0.1, 1.05], [0.14, 1.0], [0.32, 0.85]]) {
-          b.add("ball", "glass", C.white, dx * sb.sx, bodyY - 0.27 * sb.sy, fz * k, 0.1, 0.13, 0.1);
+        // 사과탕후루 옷 (클로드 안에 제미나이 색과 꼬치를 합침, 12-14 사용자 선택): 모자와 같은 빨간 사과 몸통 + 목 진한 테두리
+        // + 왼쪽 위 굳은 설탕 빛 자국(흰 천 조각) + 밑단 설탕 방울 + 목 앞 잎 두 장과 꼭지 + 등 아래로 길게 뻗은 나무 꼬치 (꼬리 자리)
+        b.add("outfitShell", "plush", "#E2706F", 0, bodyY - 0.01 * sb.sy, 0, 0.84 * sb.sx, 0.64 * sb.sy, 0.84 * sb.sz);
+        b.add("ring", "plush", "#C9585A", 0, bodyY + 0.21 * sb.sy, 0, 0.64 * sb.sx, 0.64 * sb.sz, 0.6, 0, Math.PI / 2, 0);
+        b.add("pill", "plush", C.white, -0.2 * sb.sx, bodyY + 0.06 * sb.sy, fz * 1.12, 0.07, 0.2 * sb.sy, 0.05, -0.4, -0.2, 0.35);
+        b.add("ball", "plush", C.white, -0.12 * sb.sx, bodyY + 0.15 * sb.sy, fz * 1.1, 0.07, 0.07, 0.05);
+        for (const [dx, k] of [[-0.3, 0.92], [-0.1, 1.06], [0.14, 1.02], [0.32, 0.88]]) {
+          b.add("ball", "plush", C.cream, dx * sb.sx, bodyY - 0.27 * sb.sy, fz * k, 0.1, 0.12, 0.09);
         }
         for (const s of [-1, 1]) {
-          b.add("earCat", "plush", C.leafGreen, s * 0.11 * sb.sx, bodyY + 0.2 * sb.sy, fz * 1.03, 0.16, 0.24, 0.07, s * 0.3, -0.25, -s * 1.1);
+          b.add("earCat", "plush", C.carrotLeaf, s * 0.11 * sb.sx, bodyY + 0.2 * sb.sy, fz * 1.03, 0.16, 0.24, 0.07, s * 0.3, -0.25, -s * 1.1);
         }
         b.add("cyl", "plush", C.cocoa, 0, bodyY + 0.22 * sb.sy, fz * 1.06, 0.06, 0.12, 0.06, 0, -0.3, 0);
-        b.add("cyl", "plush", C.woodWarm, 0, bodyY - 0.15 * sb.sy, bz - 0.05, 0.07, 0.52, 0.07, 0, 0.85, 0);
-        b.add("cone", "plush", C.woodWarm, 0, bodyY - 0.15 * sb.sy - 0.2, bz - 0.28, 0.07, 0.1, 0.07, 0, 0.85 + Math.PI, 0);
+        b.add("cyl", "plush", C.woodWarm, 0, bodyY - 0.13 * sb.sy, bz - 0.18 * sb.sz, 0.08, 0.5, 0.08, 0, -1.87, 0);
+        b.add("cone", "plush", C.woodDeep, 0, bodyY - 0.228 * sb.sy, bz - 0.496 * sb.sz, 0.085, 0.16, 0.085, 0, -1.87, 0);
         break;
       }
       case "cp_bath_robe": {
@@ -1577,31 +1576,20 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
         break;
       }
       case "cp_sorry_apple_hat": {
-        // 한입 사과 모자 (12-14 사과 선물): 정수리에 얹은 빨간 사과 + 꼭지 우묵 + 갈색 꼭지·초록 잎
-        // + 오른쪽 앞 한입 베어 문 자리(크림 과육·씨 2개) + 그 자리에서 살짝 고개를 내민 분홍 꼬마 지렁이 (움직이지 않음)
-        const ay = 1.66;
-        b.add("ball", "plush", "#E0646C", 0, y(ay), -0.02, 1.12, 0.92, 1.06);
-        b.add("dome", "plush", "#C94F58", 0, y(ay + 0.4), -0.02, 0.3, 0.06, 0.3);
-        b.add("cyl", "plush", C.cocoa, 0.02, y(ay + 0.55), -0.02, 0.07, 0.24, 0.07, 0, 0, -0.18);
-        b.add("earCat", "plush", C.leafGreen, -0.16, y(ay + 0.58), -0.02, 0.22, 0.3, 0.07, 0.4, 0, 1.15);
-        const a = 0.72; // 베어 문 자리 방향 (앞에서 오른쪽으로)
-        const dx = Math.sin(a), dz = Math.cos(a), sx = Math.cos(a), sz = -Math.sin(a);
-        const at = (r, up = 0, side = 0) => [dx * r * 0.56 + sx * side, y(ay - 0.04 + up), -0.02 + dz * r * 0.53 + sz * side];
-        const [fx, fy, fzz] = at(0.84);
-        b.add("ball", "plush", "#F6E6BE", fx, fy, fzz, 0.48, 0.42, 0.16, a);
-        for (const s of [-1, 1]) {
-          const [kx, ky, kz] = at(0.9, -0.11, s * 0.1);
-          b.add("pill", "plush", C.cocoa, kx, ky, kz, 0.045, 0.075, 0.04, a, 0, s * 0.3);
-        }
-        const [wx1, wy1, wz1] = at(0.98, 0.0, 0.03);
-        b.add("ball", "plush", "#F2A3AE", wx1, wy1, wz1, 0.15, 0.14, 0.15);
-        const [wx2, wy2, wz2] = at(1.08, 0.1, 0.05);
-        b.add("ball", "plush", "#EB96A3", wx2, wy2, wz2, 0.14, 0.14, 0.14);
-        const [hx, hy, hz] = at(1.12, 0.24, 0.04);
-        b.add("ball", "plush", "#F2A3AE", hx, hy, hz, 0.19, 0.18, 0.18);
-        for (const s of [-1, 1]) {
-          b.add("ball", "plush", C.plum, hx + dx * 0.085 + sx * s * 0.045, hy + 0.02, hz + dz * 0.085 + sz * s * 0.045, 0.035, 0.05, 0.03, a);
-        }
+        // 사과 모자 (제미나이 의상 7차, 12-14 사용자 선택): 넓적한 빨간 사과 + 꼭대기 오목한 그늘, 갈색 꼭지와 큰 잎
+        // + 앞 오른쪽 한입 베어 문 크림 과육(이빨 자국 굴곡) + 그 자리에서 고개 내민 분홍 꼬마 지렁이 (움직이지 않음)
+        b.add("ball", "plush", "#E2706F", 0, y(1.56), -0.02, 1.48, 0.92, 1.38);
+        b.add("disc", "plush", "#C9585A", 0, y(2.01), -0.02, 0.36, 0.06, 0.34);
+        b.add("pill", "plush", C.cocoa, 0.02, y(2.14), -0.02, 0.16, 0.34, 0.16, 0, 0, -0.18);
+        b.add("earCat", "plush", C.carrotLeaf, -0.2, y(2.11), 0.02, 0.36, 0.44, 0.1, -0.25, 0.15, 0.98);
+        b.add("ball", "plush", "#F6E6BE", 0.44, y(1.62), 0.46, 0.38, 0.38, 0.18, 0.68, -0.18, 0);
+        b.add("ball", "plush", "#F6E6BE", 0.34, y(1.74), 0.51, 0.22, 0.2, 0.14, 0.68, -0.18, 0);
+        b.add("ball", "plush", "#F6E6BE", 0.55, y(1.53), 0.41, 0.22, 0.2, 0.14, 0.68, -0.18, 0);
+        b.add("ball", "plush", "#E892A0", 0.46, y(1.62), 0.51, 0.17, 0.16, 0.17);
+        b.add("ball", "plush", "#F2A3AE", 0.54, y(1.68), 0.58, 0.18, 0.17, 0.18);
+        b.add("ball", "plush", "#F7B4BE", 0.6, y(1.77), 0.64, 0.23, 0.21, 0.22);
+        b.add("ball", "plush", C.plum, 0.56, y(1.79), 0.74, 0.065, 0.065, 0.05);
+        b.add("ball", "plush", C.plum, 0.67, y(1.79), 0.73, 0.065, 0.065, 0.05);
         break;
       }
       case "cp_bath_sheep_towel": {
