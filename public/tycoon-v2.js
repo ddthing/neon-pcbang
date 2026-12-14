@@ -1641,7 +1641,7 @@ function initTycoonV2() {
     { sel: "#tv2-profile-btn .tv2-res-row", title: "번 돈과 가게 인기", text: "골드·인기도·평점이 여기 보여요. 사장님 얼굴을 누르면 운영 방식 특성을 고를 수 있어요." },
     { sel: ".tv2-hud-right", title: "영업 시작 버튼", text: "꾸미기를 마쳤으면 오른쪽 위 영업 버튼을 눌러요. 영업 중엔 속도를 바꾸거나 잠깐 멈출 수 있어요." },
     { sel: ".tv2-dock", title: "관리 메뉴", text: "구역과 PC를 사고, 메뉴를 정하고, 알바를 뽑는 곳이에요. 사장님 옷은 「꾸미기」에서 갈아입어요." },
-    { sel: "#tv2-quests, .tv2-guide:not([hidden])", title: "오늘 할 일", text: "할 일은 여기서 하나씩 알려 줄게요. 이 안내는 설정에서 다시 볼 수 있어요." },
+    { sel: "#tv2-status, .tv2-guide:not([hidden])", title: "오늘 할 일", text: "할 일은 여기서 하나씩 알려 줄게요. 이 안내는 설정에서 다시 볼 수 있어요." },
   ];
   let tourEl = null;
   function startTour(onEnd) {
@@ -1781,11 +1781,14 @@ function initTycoonV2() {
   const questsBoxEl = document.getElementById("tv2-quests");
   const syncQuestBottom = () => {
     const qb = questsBoxEl?.getBoundingClientRect();
-    cachedQuestBottom = qb?.height ? Math.round(qb.bottom + 8) : 0;
+    const tb = document.querySelector(".tv2-topbar")?.getBoundingClientRect();
+    cachedQuestBottom = qb?.height ? Math.round(qb.bottom + 8) : tb?.height ? Math.round(tb.bottom + 8) : 0;
   };
   const questRo = typeof ResizeObserver !== "undefined" && questsBoxEl
     ? new ResizeObserver(syncQuestBottom) : null;
   questRo?.observe(questsBoxEl);
+  const topbarEl = document.querySelector(".tv2-topbar");
+  if (topbarEl) questRo?.observe(topbarEl); // 「지금 가게」 창이 닫혀 있으면 첫날 안내는 위쪽 두 줄 아래 (화면 정리 2단계)
   window.addEventListener("resize", syncQuestBottom);
   function renderGuide() {
     const wasFinished = Boolean(state.guide?.finished);
@@ -2464,6 +2467,7 @@ function initTycoonV2() {
     }
     renderDayPartPill(isPrep);
     renderOccasionBanner(isPrep);
+    renderTopStatus(isPrep);
     renderSpeedPill();
     renderTaskbar();
     if (activeNpc) renderDlgWhy(activeNpc);
@@ -2611,6 +2615,7 @@ function initTycoonV2() {
     if (key === lastPartKey) return;
     lastPartKey = key;
     const top = crowdWeights(state).sort((a, b) => b[1] - a[1])[0];
+    nowGuests = isPrep ? "" : `지금 손님: ${part.name}에 ${josa(CROWDS[top[0]].label, "이/가")} 많아요`;
     pill.hidden = false;
     pill.classList.toggle("is-peak", !isPrep && Boolean(part.peak));
     const main = isPrep ? `${dist.name} 오픈 준비` : `${part.name} · ${CROWDS[top[0]].label}`;
@@ -2652,6 +2657,69 @@ function initTycoonV2() {
     if (tx.kind === "bill") list.push({ kind: "tax", title: `세금 신고 ${tx.daysLeft}일 남음`, dday: 0, due: tx.due });
     return list.sort((a, b) => a.dday - b.dday);
   }
+  // ── 화면 정리 2단계 (docs/ui-refresh-plan.md 5절, 문구는 12-14 사용자 승인 표) ──
+  let nowGuests = "";
+  let nowAhead = [];
+  let nowAheadToday = false;
+  let topStatusKey = "";
+  /** 위쪽 두 줄: 가게 이름 아래 「상권, 날씨」, 골드 아래 「오늘 ±G」, 둘째 줄 상황 줄과 「지금 가게」 창 */
+  function renderTopStatus(isPrep) {
+    const weatherId = calendarNow(state).weather;
+    const sub = `${districtOf(state).name}, ${CALENDAR_EVENTS[weatherId]?.title || "맑음"}`;
+    const L = state.ledger;
+    const net = L ? Object.values(L.inc || {}).reduce((a, v) => a + (Number(v) || 0), 0) - Object.values(L.exp || {}).reduce((a, v) => a + (Number(v) || 0), 0) : 0;
+    const today = isPrep ? "" : `오늘 ${signedG(net)}`;
+    let seats = 0, used = 0, waiting = 0, broken = 0;
+    for (const z of ZONES) {
+      if (!state.unlockedZones.includes(z.id)) continue;
+      for (const st of activeZoneSeats(state, z)) {
+        seats += 1;
+        const ss = state.seatStates?.[st.id];
+        if (!ss) continue;
+        if (ss.occupantId) used += 1;
+        if (ss.need === "order" || ss.need === "extend") waiting += 1;
+        else if (ss.need === "repair") broken += 1;
+      }
+    }
+    if (!hasAutoCheckout(state)) waiting += state.counterQueue?.length || 0;
+    const status = isPrep ? `오픈 준비, 좌석 ${seats}석`
+      : [`좌석 ${used}/${seats}`, waiting ? `대기 ${waiting}` : "", broken ? `고장 ${broken}` : ""].filter(Boolean).join(", ");
+    const key = `${sub}|${today}|${status}|${nowGuests}|${nowAhead.join("/")}|${nowAheadToday}`;
+    if (key === topStatusKey) return;
+    topStatusKey = key;
+    const subEl = document.getElementById("tv2-shop-sub");
+    if (subEl) subEl.textContent = sub;
+    const todayEl = document.getElementById("tv2-today");
+    if (todayEl) { todayEl.textContent = today; todayEl.classList.toggle("is-loss", net < 0); }
+    const statusText = document.getElementById("tv2-status-text");
+    if (statusText) statusText.textContent = status;
+    const dot = document.getElementById("tv2-status-dot");
+    if (dot) dot.hidden = !nowAheadToday;
+    const extra = document.getElementById("tv2-now-extra");
+    if (!extra) return;
+    extra.replaceChildren();
+    if (nowGuests) extra.append(mk("p", "tv2-now-line", nowGuests));
+    nowAhead.forEach((t, i) => {
+      const b = mk("button", "tv2-now-line is-link", i === 0 ? `다가오는 일: ${t}` : t);
+      b.type = "button";
+      b.addEventListener("click", (e) => { e.stopPropagation(); openSheet(state.scenario ? "stats" : "occasions"); playChime("tap"); });
+      extra.append(b);
+    });
+  }
+  function toggleNowPanel(open) {
+    const box = document.getElementById("tv2-quests");
+    if (!box) return;
+    const willOpen = open ?? box.classList.contains("is-collapsed");
+    if (willOpen) {
+      const tb = document.querySelector(".tv2-topbar")?.getBoundingClientRect();
+      if (tb?.height) box.style.top = `${Math.round(tb.bottom + 6)}px`;
+    }
+    box.classList.toggle("is-collapsed", !willOpen);
+    document.getElementById("tv2-status")?.setAttribute("aria-expanded", String(willOpen));
+    renderQuests();
+    syncQuestBottom();
+  }
+
   function renderOccasionBanner(isPrep) {
     const el = document.getElementById("tv2-occasion");
     if (!el) return;
@@ -2662,6 +2730,8 @@ function initTycoonV2() {
       if (key === lastOccasionKey) return;
       lastOccasionKey = key;
       el.hidden = false;
+      nowAhead = [`${def.name}, ${scenarioProgressText(state)}`];
+      nowAheadToday = false;
       el.replaceChildren(iconEl("quest", 1), mk("b", null, `시나리오 · ${def.name}`), mk("span", null, scenarioProgressText(state)));
       el.classList.remove("is-today");
       el.title = "눌러서 시나리오 보기";
@@ -2675,6 +2745,8 @@ function initTycoonV2() {
       if (nyKey === lastOccasionKey) return;
       lastOccasionKey = nyKey;
       el.hidden = false;
+      nowAhead = [`${ny.strong} ${ny.text}`];
+      nowAheadToday = true;
       el.replaceChildren(iconEl(ny.kind === "week" ? "party" : ny.kind === "countdown" ? "alarm" : ny.kind === "dongji" ? "bowl" : ny.kind === "seol" ? "party" : ny.kind === "national" ? "star" : ny.kind === "finals" ? "joystick" : "moon", 1), mk("b", null, ny.strong), mk("span", null, ny.text));
       el.classList.toggle("is-today", ny.kind === "countdown");
       el.title = "눌러서 행사 보기";
@@ -2687,6 +2759,9 @@ function initTycoonV2() {
     if (key === lastOccasionKey) return;
     lastOccasionKey = key;
     el.hidden = !list.length;
+    // 「지금 가게」 창의 다가오는 일: 칩처럼 점(·)으로 잇지 않고 쉼표로 (12-14 승인 문구)
+    nowAhead = list.slice(0, 4).map((f) => `${f.kind === "buff" ? `${f.left}일 남음` : f.dday === 0 ? "오늘" : `D-${f.dday}`} ${String(f.title).replace(/\s*·\s*/g, ", ")}`);
+    nowAheadToday = list.some((f) => f.dday === 0 && f.kind !== "buff");
     if (!list.length) return;
     const top = list.find((f) => f.kind !== "buff") || list[0];
     const when = top.kind === "buff" ? `${top.left}일 남음` : top.dday === 0 ? "오늘" : `D-${top.dday}`;
@@ -3151,7 +3226,7 @@ function initTycoonV2() {
     const key = JSON.stringify([state.day, collapsed, goalKey, weeklyKey, quests.map(({ id, title, goal, progress, claimed }) => [id, title, goal, progress, claimed])]);
     if (key === questRenderKey) return;
     questRenderKey = key;
-    title.textContent = collapsed ? `오늘의 미션 (${done}/${quests.length})` : "오늘의 미션";
+    title.textContent = `오늘의 미션 (${done}/${quests.length})`;
     list.replaceChildren();
     for (const q of quests) {
       const row = document.createElement("div");
@@ -10925,8 +11000,9 @@ function initTycoonV2() {
     const button = e.target.closest("button");
     if (button && !button.disabled && performance.now() - lastChime > 60) playChime("tap");
   });
+  document.getElementById("tv2-status")?.addEventListener("click", () => { toggleNowPanel(); playChime("tap"); });
   document.getElementById("tv2-quest-head")?.addEventListener("click", () => {
-    document.getElementById("tv2-quests")?.classList.toggle("is-collapsed");
+    toggleNowPanel(false);
     renderQuests();
   });
   document.querySelectorAll("[data-tab]").forEach((t) => t.addEventListener("click", () => onDockTab(t)));

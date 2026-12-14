@@ -151,14 +151,19 @@
             <strong id="tv2-shop-name">길모퉁이 PC방</strong>
             <span class="tv2-lv-badge mono" id="tv2-level">Lv.1</span>
           </div>
+          <small class="tv2-shop-sub" id="tv2-shop-sub"></small>
           <div class="tv2-exp-bar"><i id="tv2-exp" style="width:0%"></i></div>
         </div>
         <div class="tv2-res-row">
-          <span class="tv2-pill tv2-pill-gold mono" id="tv2-gold-pill"><i class="lp-icon" data-icon="gold" data-s="1"></i><b id="tv2-gold">300 G</b><b class="tv2-ticker" id="tv2-ticker" aria-live="off" hidden></b></span>
+          <span class="tv2-gold-col">
+            <span class="tv2-pill tv2-pill-gold mono" id="tv2-gold-pill"><i class="lp-icon" data-icon="gold" data-s="1"></i><b id="tv2-gold">300 G</b><b class="tv2-ticker" id="tv2-ticker" aria-live="off" hidden></b></span>
+            <small class="tv2-today mono" id="tv2-today"></small>
+          </span>
           <span class="tv2-pill tv2-pill-heart mono" title="매장 인기도"><i class="lp-icon" data-icon="heart" data-s="1"></i><b id="tv2-hearts">30</b></span>
           <span class="tv2-pill tv2-pill-rep mono" title="매장 평점"><i class="lp-icon" data-icon="star" data-s="1"></i><b id="tv2-rep">2.3</b></span>
         </div>
       </div>
+      <button class="tv2-mini-btn tv2-top-gear" id="tv2-settings-btn" type="button" title="설정 및 초기화" aria-label="설정"><i class="lp-icon" data-icon="gear" data-s="1"></i></button>
 
       <div class="tv2-card tv2-hud-right">
         <div class="tv2-time-row">
@@ -169,21 +174,24 @@
             <button type="button" data-speed="2" aria-label="2배속" title="2배속">2×</button>
           </span>
         </div>
+        <!-- 화면 정리 2단계 (docs/ui-refresh-plan.md 5절): 지금 상황 한 줄. 누르면 「지금 가게」(오늘의 미션, 지금 손님, 다가오는 일) -->
+        <button class="tv2-status" id="tv2-status" type="button" aria-expanded="false" aria-controls="tv2-quests"><span class="tv2-status-text" id="tv2-status-text"></span><i class="tv2-status-dot" id="tv2-status-dot" hidden aria-hidden="true"></i><span class="tv2-status-caret" aria-hidden="true">›</span></button>
         <div class="tv2-ctrl-row">
           <button class="tv2-btn is-lavender tv2-floor-btn" id="tv2-floor-btn" type="button" hidden>2F 이동</button>
           <button class="tv2-btn is-mint tv2-open-btn" id="tv2-open-shop-btn" type="button" hidden><span>영업 시작</span></button>
           <button class="tv2-mini-btn" id="tv2-view-btn" type="button" aria-label="보기 모드" aria-pressed="false" title="보기 모드 (HUD 숨기고 가게 구경)"><i class="lp-icon" data-icon="eye" data-s="1"></i></button>
-          <button class="tv2-mini-btn" id="tv2-settings-btn" type="button" title="설정 및 초기화" aria-label="설정"><i class="lp-icon" data-icon="gear" data-s="1"></i></button>
         </div>
       </div>
     </header>
 
-    <aside class="tv2-card tv2-quests" id="tv2-quests" aria-label="오늘의 미션">
+    <aside class="tv2-card tv2-quests is-collapsed" id="tv2-quests" aria-label="지금 가게">
       <div class="tv2-quest-head" id="tv2-quest-head">
-        <i class="lp-icon" data-icon="quest" data-s="1"></i><span id="tv2-quest-title">오늘의 미션</span>
+        <span>지금 가게</span>
         <span class="tv2-quest-caret" aria-hidden="true"></span>
       </div>
+      <p class="tv2-now-sub"><i class="lp-icon" data-icon="quest" data-s="1"></i><span id="tv2-quest-title">오늘의 미션</span></p>
       <div class="tv2-quest-list" id="tv2-quest-list"></div>
+      <div class="tv2-now-extra" id="tv2-now-extra"></div>
     </aside>
 
     <button class="tv2-peak" id="tv2-peak" type="button" hidden></button>
