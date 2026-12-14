@@ -22,6 +22,7 @@ import { normalizeUnlockSeen } from "./tycoon-unlock-guide.mjs";
 import { furnitureRotation, furnitureFootprint } from "./tycoon-pathfind.mjs";
 import { ensureAdState } from "./tycoon-ads.mjs";
 import { grandfatherUnlocks } from "./tycoon-unlocks.mjs";
+import { ensureAwards } from "./tycoon-awards.mjs";
 
 /** 이보다 커지면 추이 기록부터 줄인다. 서버 한도(80,000자)보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 60_000;
@@ -195,6 +196,7 @@ export function normalizeV3(raw) {
   // e스포츠 팀 (12-07, 이전 세이브에는 없음)
   s.esports = isObj(raw.esports) ? raw.esports : undefined;
   ensureEsports(s);
+  ensureAwards(s); // 시상식 (tycoon-awards.mjs)
   // 장기 이벤트 (가게 기념일·예고형 방문, 이전 세이브에는 없음 → 지난 기념일은 지난 것으로 두고 오늘부터 기록)
   s.occasions = isObj(raw.occasions) ? raw.occasions : undefined;
   ensureOccasions(s, { guests: s.meta?.stats?.guests || 0, regulars: s.meta?.unlocks?.regulars || [], rankTier: ["alley", "town", "hotspot", "landmark", "national"].indexOf(s.meta?.shopRank?.id) });

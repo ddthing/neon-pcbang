@@ -15,6 +15,7 @@ import { scenarioDayClose, scenarioRule, canRescue } from "./tycoon-scenarios.mj
 import { SCALING, rankExpectSat, rankFeeMult, addWear, wearBluescreenMult, isFreshGear, serviceCost, canService, resetWear } from "./tycoon-scaling.mjs";
 import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity, questReward } from "./tycoon-quests.mjs";
 import { UNLOCK_DAY_RULE } from "./tycoon-unlocks.mjs";
+import { freshAwards, awardsDayClose, awardsSpawnMult } from "./tycoon-awards.mjs";
 import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
 import {
   freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight, marketingEffects,
@@ -902,6 +903,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     event: null,
     eventsMeta: freshEventsMeta(),
     esports: freshEsports(),
+    awards: freshAwards(), // 올해의 동네 PC방 시상식 (tycoon-awards.mjs)
     noiseAcc: 0,
     // Phase C: 수동 정산 → 키오스크 자동화, 정전, 2층 복합 놀이공간
     upgrades: { autoKiosk: false },
@@ -2941,7 +2943,7 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
     }
     // 유입 간격 = 기본 간격 ÷ (시간대 × 상권 배율). 점심·하교·퇴근에 몰리고 오전·심야 전은 한산하다
     const base = BALANCE.spawn.offPeak / Math.max(0.2, partRate(state));
-    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state) * esportsSpawnMult(state) * occasionEffects(state).spawnMult * kdayEffects(state, { arena: isRankZoneActive(state, "esports_arena") }).spawnMult);
+    const rate = spawnRateMult(state, state.unlockedZones || ["starter"], fx.spawnMult * calOf(fx).spawnMult * (shopRankBonus(state).spawnMult || 1) * rankFloorSpawnMult(state) * esportsSpawnMult(state) * awardsSpawnMult(state) * occasionEffects(state).spawnMult * kdayEffects(state, { arena: isRankZoneActive(state, "esports_arena") }).spawnMult);
     state.spawnCooldown = Math.max(BALANCE.spawn.min, base - managerLv * BALANCE.spawn.managerCutPerLv) / Math.max(0.2, rate) * (1 + familyExtra);
   }
 
@@ -3508,6 +3510,11 @@ export function completeDay(state, { nextPhase = "open", holiday = false } = {})
 
   // 경쟁점 판정에 쓸 오늘 점유율: 날짜가 넘어가면 오늘까지인 캠페인·맞불 대회가 빠지므로 지금 잰다
   const rivalShareToday = state.rival?.status === "open" ? marketShare(state) : null;
+  // 시상식 (28일마다): 쉬는 날은 기록 없이 판정만. 경쟁점을 이겨 문 닫게 한 뒤는 점유율 100%로 센다
+  const awards = awardsDayClose(state, summary, {
+    holiday,
+    rivalShare: rivalShareToday ?? (state.rival?.status === "closed" && (state.rival?.defeated || 0) > 0 ? 1 : null),
+  });
   state.day += 1;
   // 장기 이벤트: 어제 끝난 기념일·방문 정산, 오늘 기념일 시작, 방문 예고 (인기도는 여기서 지급)
   const occasions = occasionsRollover(state, occasionCtx(state), { regularName: (id) => townCharacter(id)?.name || "" });
@@ -3557,7 +3564,7 @@ export function completeDay(state, { nextPhase = "open", holiday = false } = {})
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
-    rankUps, trendShift, patchDay, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax, xmas, scenario,
+    rankUps, trendShift, patchDay, weeklyPaid: weekly.paid, weekRolled: weekly.rolled, occasions, newYear, tax, xmas, scenario, awards,
   };
 }
 
