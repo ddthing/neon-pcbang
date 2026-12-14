@@ -39,7 +39,7 @@ test("ward: -2% PC trouble per bowl, capped at -20%, resets each game day, bonus
   assert.equal(recordDongjiBowl(s, "cup_ramen"), 0);
   for (let i = 0; i < 3; i++) recordDongjiBowl(s, "dongji_patjuk");
   assert.equal(Math.round(dongjiWard(s) * 100), 6);
-  assert.equal(kdayBanner(s).text, "팥죽 · PC 고장 -6%");
+  assert.equal(kdayBanner(s).text, "팥죽, PC 고장 -6%");
   for (let i = 0; i < 20; i++) recordDongjiBowl(s, "dongji_patjuk");
   assert.equal(dongjiWard(s), KDAYS.dongji.wardMax);
   assert.ok(Math.abs(kdayBluescreenMult(s) - 0.8) < 1e-9);
@@ -166,7 +166,7 @@ test("daeboreum: one real day 14 days after seol; ogokbap 58G; cracking once giv
   syncKdays(s, at(2027, 2, 21));
   assert.equal(limitedActive(s, rice), true);
   assert.equal(kdayBluescreenMult(s), 1); // 안 깨도 손해 없음
-  assert.equal(kdayBanner(s).text, "부럼 깨기 · 오곡밥 판매");
+  assert.equal(kdayBanner(s).text, "부럼 깨기와 오곡밥 판매");
   const hearts = s.hearts || 0;
   assert.equal(crackDue(s), true);
   assert.deepEqual([crackBureom(s).ok, (s.hearts || 0) - hearts], [true, 30]);

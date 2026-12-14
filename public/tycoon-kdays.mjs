@@ -389,11 +389,11 @@ export function kdayBanner(state) {
   if (!k || !k.active) return null;
   if (k.active === "dongji") {
     const pct = Math.round(dongjiWard(state) * 100);
-    return { kind: "dongji", strong: "동지", text: pct ? `팥죽 · PC 고장 -${pct}%` : "팥죽 한정 판매" };
+    return { kind: "dongji", strong: "동지", text: pct ? `팥죽, PC 고장 -${pct}%` : "팥죽 한정 판매" };
   }
   if (NATIONAL[k.active]) return { kind: "national", strong: NATIONAL[k.active].title, text: "태극기를 달았어요" };
-  if (k.active === "daeboreum") return { kind: "daeboreum", strong: "정월대보름", text: k.boreum.cracked ? `오곡밥 · PC 고장 -${Math.round(BOREUM.crackWard * 100)}%` : "부럼 깨기 · 오곡밥 판매" };
+  if (k.active === "daeboreum") return { kind: "daeboreum", strong: "정월대보름", text: k.boreum.cracked ? `오곡밥, PC 고장 -${Math.round(BOREUM.crackWard * 100)}%` : "부럼 깨기와 오곡밥 판매" };
   if (k.active === "finals") return { kind: "finals", strong: "협곡 결승", text: k.finals?.done ? "결승이 끝났어요" : "오늘 저녁 다 같이 봐요" };
-  if (k.active === "seol") return { kind: "seol", strong: k.seol.main ? "설날" : "설 연휴", text: k.seol.main ? "가족 손님이 와요 · 떡국 판매" : "손님이 조금 더 와요 · 떡국 판매" };
+  if (k.active === "seol") return { kind: "seol", strong: k.seol.main ? "설날" : "설 연휴", text: k.seol.main ? "가족 손님이 오고 떡국을 팔아요" : "손님이 조금 더 오고 떡국을 팔아요" };
   return null;
 }
