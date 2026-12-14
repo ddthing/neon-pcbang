@@ -9,7 +9,7 @@ import {
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
 import { clientIpKey } from "./security-headers.mjs";
-import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave, searchTycoonSaves, listTycoonSaveHistory, restoreTycoonSave, listAdminActions, ADMIN_ACTIONS, DORMANT, dormantSummary } from "./cafe-tycoon.mjs";
+import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave, searchTycoonSaves, listTycoonSaveHistory, restoreTycoonSave, listAdminActions, ADMIN_ACTIONS, DORMANT, dormantSummary, SAVE_REJECT, saveRejectSummary } from "./cafe-tycoon.mjs";
 import { LEGAL_DOCS, LEGAL_VERSION, legalPageBody } from "./legal-page.mjs";
 import { readMaintenance, writeMaintenance, maintenancePhase, maintenanceStatus, maintenanceFromForm, maintenancePageBody, formatKst, kstLocalValue, MAINT_DEFAULT_MESSAGE } from "./maintenance.mjs";
 import {
@@ -614,6 +614,27 @@ async function renderDormantSection(db: DB) {
   <p>지금 정리 대상 <b>${s.due}</b>곳 · ${days(DORMANT.noticeMs)}일 안에 대상이 될 가게 <b>${s.soon}</b>곳 · 마지막 정리 ${s.lastAt ? `${seoulDateTime.format(s.lastAt)} (${s.lastRemoved}곳)` : "아직 없음"}</p>
   ${table}</section>`;
 }
+// 관리자 전용: 저장 거절 이유별 횟수 (최근 7일, 한국 날짜). 읽기만 한다
+async function renderSaveRejectSection(db: DB) {
+  type Day = { date: string; counts: Record<string, number>; maxChars: number };
+  let days: Day[];
+  try {
+    days = await saveRejectSummary(db) as Day[];
+  } catch (err) {
+    console.error("save reject summary failed", err instanceof Error ? err.message : "err");
+    return `<section id="save-rejects"><h2>저장 거절</h2><p class="hint">현황을 읽지 못했어요. 잠시 뒤 새로고침해 주세요.</p></section>`;
+  }
+  const reasons = SAVE_REJECT.reasons as ReadonlyArray<{ id: string; label: string; hint: string }>;
+  const total = days.reduce((a, d) => a + Object.values(d.counts).reduce((x, v) => x + v, 0), 0);
+  const head = reasons.map((r) => `<th scope="col" title="${esc(r.hint)}">${esc(r.label)}</th>`).join("");
+  const rows = days.map((d) => `<tr><th scope="row">${esc(d.date.slice(5).replace("-", "/"))}</th>${reasons.map((r) => `<td>${Number(d.counts[r.id]) || 0}</td>`).join("")}<td>${d.maxChars ? `${Math.round(d.maxChars / 1000)}K자` : "-"}</td></tr>`).join("");
+  const notes = reasons.map((r) => `<li><b>${esc(r.label)}</b>: ${esc(r.hint)}</li>`).join("");
+  return `<section id="save-rejects"><h2>저장 거절</h2>
+  <p class="hint">서버가 게임 저장을 받지 않은 횟수를 이유별로 세요. 거절된 동안 그 가게는 랭킹이 오르지 않아요. 최근 ${SAVE_REJECT.keepDays}일, 한국 날짜 기준이에요.</p>
+  <p>최근 ${SAVE_REJECT.keepDays}일 합계 <b>${total}</b>번</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="저장 거절 이유별 횟수"><table><thead><tr><th scope="col">날짜</th>${head}<th scope="col">가장 큰 저장</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <ul class="hint">${notes}</ul></section>`;
+}
 const inviteIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function inviteMessage(origin: string, code: string) {
@@ -1006,6 +1027,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   ${await renderSaveMoveSection(db, url)}
   ${await renderSaveRestoreSection(db, url)}
   ${await renderAdminActionsSection(db)}
+  ${await renderSaveRejectSection(db)}
   ${await renderDormantSection(db)}
   ${await renderMaintenanceSection(db)}
   <section id="access-settings"><h2>사이트 공개 설정</h2>
