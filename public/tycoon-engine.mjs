@@ -15,7 +15,7 @@ import { scenarioDayClose, scenarioRule, canRescue } from "./tycoon-scenarios.mj
 import { SCALING, rankExpectSat, rankFeeMult, addWear, wearBluescreenMult, isFreshGear, serviceCost, canService, resetWear } from "./tycoon-scaling.mjs";
 import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity, questReward } from "./tycoon-quests.mjs";
 import { UNLOCK_DAY_RULE } from "./tycoon-unlocks.mjs";
-import { freshAwards, awardsDayClose, awardsSpawnMult } from "./tycoon-awards.mjs";
+import { freshAwards, awardsDayClose, awardsSpawnMult, AWARD_FURNITURE, awardTrophyCount } from "./tycoon-awards.mjs";
 import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
 import {
   freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight, marketingEffects,
@@ -262,6 +262,8 @@ export const FURNITURE_CATALOG = [
   { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "계절마다 모습이 바뀌고 제철 데코 +10" },
   // ── 가게 기념일 한정 기념 액자 (tycoon-occasions.mjs · 기념일에 해금, 무료, 종류별 1개) ──
   ...ANNIV_FURNITURE,
+  // ── 시상식 트로피 (tycoon-awards.mjs · 해마다 그해 가장 좋은 메달 하나, 무료, 받은 개수만큼) ──
+  ...AWARD_FURNITURE,
   // ── 단골 연재 스토리 선물 (tycoon-stories.mjs · 떠나는 결말에서 해금, 무료, 1개) ──
   ...STORY_FURNITURE,
   ...DEX_FURNITURE,
@@ -1208,12 +1210,19 @@ function refreshFurniturePaths(state, item) {
   }
 }
 
+/** 한 가게에 놓을 수 있는 개수 (0 = 제한 없음). 시상식 트로피는 받은 개수만큼 */
+export function furnitureLimit(state, item) {
+  if (item?.award) return awardTrophyCount(state, item.id);
+  return item?.limit || 0;
+}
+
 /** 쿠폰이 있으면 다음 가구 1개 무료 */
 export function placeFurniture(state, itemId, tx, ty, { rot = 0 } = {}) {
   const item = FURNITURE_CATALOG.find((f) => f.id === itemId);
   if (!item) return { ok: false, reason: "invalid" };
   if (!isFurnitureUnlocked(state, item)) return { ok: false, reason: "locked" };
-  if (item.limit && (state.placedFurniture || []).filter((f) => f.itemId === itemId).length >= item.limit) return { ok: false, reason: "limit" };
+  const limit = furnitureLimit(state, item);
+  if (limit && (state.placedFurniture || []).filter((f) => f.itemId === itemId).length >= limit) return { ok: false, reason: "limit" };
   const useCoupon = item.cost > 0 && (state.meta?.coupons || 0) > 0; // 무료 기념품에는 쿠폰을 쓰지 않는다
   if (!useCoupon && state.gold < item.cost) return { ok: false, reason: "gold" };
   if (!canPlaceFurniture(state, itemId, tx, ty, { rot })) return { ok: false, reason: "blocked" };

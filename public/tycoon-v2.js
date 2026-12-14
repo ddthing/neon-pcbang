@@ -12,7 +12,7 @@ import {
   upgradeZonePcs, upgradeAllPlan, upgradeAllZonePcs, serviceZonePcs, serviceAllPlan, serviceAllZonePcs, zoneServiceCost, unlockOrUpgradeRecipe, hireOrUpgradeStaff, resolveSeatAction, claimQuest, claimWeeklyQuest, claimAttendance,
   STAFF_MULTI_MULT, maxStaffCount, staffRosterOf, hireAdditionalStaff, upgradeStaffInstance, staffInstanceDailyWage, staffFireSeverance, fireStaff, ensureStaffRoster,
   talkToNpc, giftNpc, stepSimulation, bossSkin, DEFAULT_AVATAR, computeDaySummary, completeDay, advanceStory, newYearBell, makeNewYearWish, crackBureom, giveSebae, sebaeStaff, townCharacter, computeDecorScore, computeReputation, reputationFactors, isPeakTime,
-  isFurnitureUnlocked, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
+  isFurnitureUnlocked, furnitureLimit, staffDailyWage, startNewStore, closeStoreVoluntarily, beginDaySettlement, isRecipeAvailable,
   assignBossMove, assignBossTask, assignZoneClean, staffHandlingSeat, bossHoldsSeat, startBusinessDay, moveBossByVector, findNearestInteractable, findPlacedFurnitureAt,
   CUSTOMER_PERSONAS, FLOOR2_FACILITIES, FLOOR2_UNLOCK_COST,
   hasAutoCheckout, buyAutoKiosk, resolveCounterCheckout,
@@ -3292,6 +3292,8 @@ function initTycoonV2() {
     }
     if (!lines.length) lines.push("올해는 상을 받지 못했어요. 내년에 다시 도전해 봐요");
     if (r.golds > 0) lines.push("금상을 받아서 내년 한 해 동안 손님이 조금 더 찾아와요");
+    const trophy = r.trophy && FURNITURE_CATALOG.find((f) => f.id === r.trophy);
+    if (trophy) lines.push(`${josa(trophy.name, "을/를")} 받았어요. 꾸미기에서 가게에 놓아 보세요`);
     // 다음 해 도움말: 금상을 못 받은 부문 가운데 메달이 낮은 순서로 둘까지 (경쟁점이 없던 해의 인기상은 뺀다)
     const tips = AWARD_CATS.filter((cat) => r.medals?.[cat] != null && r.medals[cat] < 3)
       .sort((x, y) => r.medals[x] - r.medals[y]).slice(0, 2).map((cat) => AWARD_HINTS[cat]);
@@ -3983,7 +3985,8 @@ function initTycoonV2() {
       placeBtn.textContent = src ? `업적 보상 · ${src.cat === "hidden" ? "???" : src.title}` : "업적 보상";
       placeBtn.disabled = true;
     } else {
-      const full = item.limit && state.placedFurniture.filter((f) => f.itemId === item.id).length >= item.limit;
+      const lim = furnitureLimit(state, item);
+      const full = lim && state.placedFurniture.filter((f) => f.itemId === item.id).length >= lim;
       placeBtn.textContent = full ? "이미 놓았어요" : !item.cost ? "바닥에 배치하기 (무료)" : coupons ? "쿠폰으로 무료 배치" : "바닥에 배치하기";
       placeBtn.disabled = full || (item.cost > 0 && !coupons && state.gold < item.cost) || upstairs();
     }
@@ -4694,7 +4697,7 @@ function initTycoonV2() {
           btn.textContent = "업적 보상";
           if (src) btn.title = `업적 「${src.cat === "hidden" ? "???" : src.title}」을 달성하면 받아요`;
           btn.disabled = true;
-        } else if (item.limit && owned >= item.limit) {
+        } else if (furnitureLimit(state, item) && owned >= furnitureLimit(state, item)) {
           btn.textContent = "배치됨";
           btn.title = "이미 놓았어요. 꾸미기 모드에서 옮길 수 있어요";
           btn.disabled = true;
@@ -4711,7 +4714,7 @@ function initTycoonV2() {
         return card;
       };
       for (const item of FURNITURE_CATALOG) {
-        if (item.anniv && !isFurnitureUnlocked(state, item)) continue; // 기념 액자는 기념일에 받은 것만 보인다
+        if ((item.anniv || item.award) && !isFurnitureUnlocked(state, item)) continue; // 기념 액자와 시상식 트로피는 받은 것만 보인다
         furnCards.push({ def: item, el: null });
       }
       const fHeadText = fHead.textContent;

@@ -64,6 +64,7 @@ export const TARGET_IDS = [
   "rk_landmark_banner_stand",
   "rk_national_fountain", "rk_national_stage_arch", "rk_national_holo_monolith", "rk_national_royal_lounge",
   "anniv_open100", "anniv_guests1000", "anniv_regular365", "anniv_national365", "dex_menu", "dex_title", "story_coco_plant", "story_jihoon_cab", "story_seoa_sign",
+  "award_gold", "award_silver", "award_bronze",
   "f2_gacha", "f2_claw", "f2_arcade", "f2_karaoke", "f2_backdrop", "f2_sign",
   "wall_frame", "wall_trophy", "wall_clock", "wall_window", "wall_garland", "wall_signboard",
   "shop_entrance", "shop_pc_sign", "wall_shelf", "wall_case", "shop_stairs", "shop_fusebox",  "town_flower", "town_mart", "town_snack", "town_laundry", "town_cafe", "town_academy", "town_house", "town_bathhouse", "town_villa", "town_rooftop", "town_brick", "town_post", "town_hanok",
@@ -88,6 +89,7 @@ export const ROUNDS = [
   { no: 15, title: "매장 둘레 이웃 건물", ids: ["town_flower", "town_mart", "town_snack", "town_laundry", "town_cafe", "town_academy", "town_house", "town_bathhouse", "town_villa", "town_rooftop", "town_brick", "town_post", "town_hanok"] },
   { no: 16, title: "새 이웃 건물 — 빵집·교회·약국·서점", ids: ["town_bakery", "town_church", "town_pharmacy", "town_bookstore"] },
   { no: 17, title: "잠긴 구역 소품·길가", ids: ["build_cover_desk", "build_ladder", "build_sawhorse", "build_pcbox", "street_tree", "street_lamp"] },
+  { no: 19, title: "시상식 트로피", ids: ["award_gold", "award_silver", "award_bronze"] },
 ];
 
 /** 카탈로그에 없는 매장 고정 설비 (의뢰서 표에 쓸 정보 · 렌더러 PREVIEW_FIXTURES 와 맞춘다) */

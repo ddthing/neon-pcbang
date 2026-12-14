@@ -100,3 +100,43 @@ test("화면: 시상식 카드와 경영 탭 칸은 승인 문구를 쓰고, 보
   assert.match(src, /state\.awards\.pending = null;/);
   assert.match(src, /renderShopRankCard\(body\);\s*renderAwardsCard\(body\);/);
 });
+
+test("시상식 트로피: 그해 가장 좋은 메달 하나, 같은 등급은 받은 개수만큼 놓고, 메달이 없으면 없다", async () => {
+  const { FURNITURE_CATALOG, isFurnitureUnlocked, furnitureLimit, placeFurniture } = await import("../public/tycoon-engine.mjs");
+  const { AWARD_FURNITURE, awardTrophyCount } = await import("../public/tycoon-awards.mjs");
+  for (const t of AWARD_FURNITURE) {
+    const def = FURNITURE_CATALOG.find((f) => f.id === t.id);
+    assert.ok(def && def.cost === 0 && def.reward && def.award, t.id);
+  }
+  const s = createCleanState();
+  const gold = FURNITURE_CATALOG.find((f) => f.id === "award_gold");
+  assert.equal(isFurnitureUnlocked(s, gold), false, "받기 전엔 잠김");
+  const runYear = (sat, lost = 1) => { for (let i = 0; i < AWARDS.yearDays; i += 1) { s.day = (s.awards.year - 1) * AWARDS.yearDays + i + 1; awardsDayClose(s, day({ avgSat: sat, lost })); } };
+  runYear(90);
+  assert.equal(s.awards.history[0].trophy, "award_gold");
+  assert.equal(isFurnitureUnlocked(s, gold), true);
+  assert.equal(furnitureLimit(s, gold), 1);
+  runYear(90);
+  assert.equal(awardTrophyCount(s, "award_gold"), 2, "두 해 금상이면 둘");
+  assert.equal(furnitureLimit(s, gold), 2);
+  runYear(10, 20); // 만족도 낮고 손님도 많이 놓침, 경쟁점 없음, 단골 없음 → 메달 없음
+  assert.equal(s.awards.history[2].trophy, null);
+  assert.equal(awardTrophyCount(s, "award_silver") + awardTrophyCount(s, "award_bronze"), 0);
+  // 놓기 제한: 받은 개수까지만
+  s.placedFurniture = [{ itemId: "award_gold" }, { itemId: "award_gold" }];
+  assert.equal(placeFurniture(s, "award_gold", 5, 5).reason, "limit");
+  // 저장 왕복과 망가진 값 정리
+  const back = migrateSave(JSON.parse(serializeSave(s))).state;
+  assert.equal(awardTrophyCount(back, "award_gold"), 2);
+  const broken = { awards: { trophies: { award_gold: "x", award_silver: -3, bogus: 5 } } };
+  ensureAwards(broken);
+  assert.deepEqual(broken.awards.trophies, {});
+});
+
+test("트로피 화면: 받은 것만 가구 목록에 보이고, 시상식 카드에 받은 트로피 줄이 있다", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(src, /\(item\.anniv \|\| item\.award\) && !isFurnitureUnlocked\(state, item\)/);
+  assert.ok(src.includes("받았어요. 꾸미기에서 가게에 놓아 보세요"));
+  assert.doesNotMatch(src, /item\.limit && /, "놓기 제한은 furnitureLimit 한 곳");
+});
