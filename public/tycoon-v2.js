@@ -8463,7 +8463,7 @@ function initTycoonV2() {
         fillChibiThumb(thumb, previewHex, { role: "boss", catBoss: false, framing: "bust", w: 96, h: 96 });
         const active = wardrobeCfg.skin === p.skin && (p.skin !== 0 || wardrobeCfg.hair === p.hair);
         grid.append(makeItem({
-          label: p.label.replace(/^사람 · /, ""),
+          label: p.label.replace(/^사람 \((.*)\)$/, "$1"),
           active,
           thumb,
           onClick: () => { wardrobeCfg.skin = p.skin; wardrobeCfg.hair = p.hair; commitWardrobe(); },
@@ -8667,7 +8667,7 @@ function initTycoonV2() {
     const dressPool = () => {
       const out = [];
       const add = (cat, name, tags = "") => { if (name) out.push({ cat, name, tags }); };
-      for (const p of HEAD_PRESETS) add("head", p.label.replace(/^사람 · /, ""));
+      for (const p of HEAD_PRESETS) add("head", p.label.replace(/^사람 \((.*)\)$/, "$1"));
       for (const hc of AVATAR_WARDROBE.hairColors) add("hairColor", hc.name);
       for (const o of AVATAR_WARDROBE.outfits) add("outfit", o.name);
       for (const ex of AVATAR_WARDROBE.expressions) add("expression", ex.name);
