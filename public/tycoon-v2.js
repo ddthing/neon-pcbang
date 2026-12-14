@@ -303,6 +303,10 @@ function ensureEarlyProof() {
   }
 }
 
+/** 서버가 이번 접속에서 베타 참여자(「개업 공신」)라고 확인해 줬는가. 개업 카드로 새 가게를 열 때도 칭호를 이어 준다 */
+let betaGraduateConfirmed = false;
+const BETA_GRADUATE_TOAST = "정식 오픈까지 함께해 줘서 고마워요. 「개업 공신」 칭호를 드려요";
+
 function earlyTesterKnown() {
   try { return localStorage.getItem(EARLY_FLAG_KEY) === "1"; } catch { return false; }
 }
@@ -11237,6 +11241,7 @@ function initTycoonV2() {
         district: obDistrict, relaxed: obRelaxed,
       });
       if (earlyTesterKnown()) grantEarlyTester(state);
+      const gotBetaTitle = betaGraduateConfirmed && grantBetaGraduate(state);
       state.meta.perks.points += 1; // 개업 선물: 운영 방식 특성을 하나 고를 수 있다
       startGuide(state); // 첫날 안내 (개업 카드로 연 새 매장만)
       lastPartKey = "";
@@ -11262,6 +11267,7 @@ function initTycoonV2() {
       setTimeout(() => startTour(() => {
         spawnToast(`${state.shopName} 오픈 준비 중이에요. 다 꾸몄으면 영업 시작을 눌러 주세요`, "party");
         setTimeout(() => spawnToast("개업 선물로 특성 포인트 1개를 받았어요. 왼쪽 위 사장님 프로필에서 운영 방식을 골라 보세요", "gift"), 2600);
+        if (gotBetaTitle) setTimeout(() => spawnToast(BETA_GRADUATE_TOAST, "party"), 5200);
       }), 600);
     });
     showObStep(1);
@@ -11832,9 +11838,20 @@ function initTycoonV2() {
     }
   });
 
+  /** 서버가 확인해 준 「개업 공신」을 지금 가게에 단다. 개업 카드가 떠 있을 땐 가게를 연 다음에 준다 */
+  function applyBetaGraduate() {
+    if (!betaGraduateConfirmed || rootEl?.classList.contains("is-pregame")) return;
+    if (!grantBetaGraduate(state)) return;
+    persistLocalSave(state);
+    renderHud();
+    spawnToast(BETA_GRADUATE_TOAST, "party");
+  }
+
   if (!TEST_SERVER_NO_SAVE) {
     const epoch = syncEpoch;
     tycoonPost({ action: "load" }).then(({ ok, data }) => {
+      // 「개업 공신」은 가게가 바뀌어도(개업 카드로 새 가게를 열어도) 받아야 하니 epoch 확인보다 먼저 기억해 둔다 (12-14 테스터 제보)
+      if (ok && data?.betaGraduate === true) { betaGraduateConfirmed = true; applyBetaGraduate(); }
       if (!ok || epoch !== syncEpoch || localSaveFrozen) return;
       if (syncServerResetAt(data.resetAt)) return;
       if (Array.isArray(data.rankings)) cloudRankings = data.rankings;
@@ -11845,12 +11862,6 @@ function initTycoonV2() {
         if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
         renderHud();
         spawnToast(`베타에 함께해 줘서 고마워요. 「${EARLY_TESTER_TITLE}」 칭호를 드려요`, "party");
-      }
-      // 「개업 공신」은 오픈 뒤 새로 만든 가게에도 준다 (얼리 테스터 칭호는 오픈 뒤에는 없다)
-      if (data.betaGraduate === true && grantBetaGraduate(state)) {
-        if (!rootEl?.classList.contains("is-pregame")) persistLocalSave(state);
-        renderHud();
-        spawnToast("정식 오픈까지 함께해 줘서 고마워요. 「개업 공신」 칭호를 드려요", "party");
       }
       // 휴면 정리 예정(마지막 저장 뒤 335일 넘음) 가게로 돌아왔다: 방침 제6조제3항 안내. 이번 접속으로 저장되면 1년이 다시 늘어난다
       if (dormantNoticeDue(data.save?.updated_at, Date.now())) {
