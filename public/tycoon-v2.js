@@ -9261,7 +9261,7 @@ function initTycoonV2() {
         if (res.ending) {
           const e = res.ending;
           closeDialogue();
-          showNotice(`${e.storyTitle} · ${e.title}`, [e.text, `인기도 +${e.hearts} · ${c.name}님이 특별 단골이 됐어요.${e.kind === "stay" ? " 앞으로 더 자주 찾아와요." : ` 선물 「${e.giftName}」은 가게 → 가구에서 무료로 놓을 수 있어요.`}`], [{ label: "확인", cls: "is-mint" }]);
+          showNotice(`${e.storyTitle} · ${e.title}`, [e.text, `인기도 +${e.hearts} · ${c.name}님이 특별 단골이 됐어요.${e.kind === "stay" ? " 앞으로 더 자주 찾아와요." : ""}${e.giftName ? ` 선물 「${e.giftName}」은 가게 → 가구에서 무료로 놓을 수 있어요.` : ""}`], [{ label: "확인", cls: "is-mint" }]);
           playChime("fanfare");
         } else showNpcDialogue(c);
       }));
@@ -10092,7 +10092,7 @@ function initTycoonV2() {
       const liquid = document.createElement("div");
       liquid.className = "tv2-cook-liquid";
       if (spec.id === "eolbaksa" || spec.id === "energy_drink") liquid.style.background = "linear-gradient(180deg, #f8e185 0%, #e7b848 100%)";
-      else if (spec.id === "ashatchu" || spec.id === "iced_americano") liquid.style.background = "linear-gradient(180deg, #b88462 0%, #734c3a 100%)";
+      else if (spec.id === "ashatchu" || spec.id === "iced_americano" || spec.id === "hot_americano") liquid.style.background = "linear-gradient(180deg, #b88462 0%, #734c3a 100%)";
       cup.append(liquid, zGood, zPerf);
 
       const meta = document.createElement("div");

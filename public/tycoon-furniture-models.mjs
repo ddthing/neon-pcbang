@@ -4742,4 +4742,81 @@ export const FURNITURE_MODELS = {
     b.add("box", P, lavender, cx - 0.05, 0.25, cz + 0.075, 0.045, 0.12, 0.02, 0, 0, -0.25);
     b.add("box", P, lavender, cx + 0.05, 0.25, cz + 0.075, 0.045, 0.12, 0.02, 0, 0, 0.25);
   },
+
+  // 20차 (제미나이 12-14, 의뢰서 docs/gemini/furniture-round-20-story-event.md): 서아 이야기 남는 결말 선물 + 패치 러시 날 빌려 온 쿨링팬
+
+  story_seoa_booth(b, cx, cz, w, d, M, P, K, season) {
+    const G = M === "std" ? "glow" : M;
+    const { cream } = K.PALETTE;
+    const lav = "#A993D1";
+    const plum = "#5B4E6B";
+    const pink = "#F296A6";
+
+    if (M === "std") K.softShadow(b, cx, cz, 0.88, 0.72);
+
+    // 2단 방송 책상 (자두색 밑단 + 연보라 몸통 + 크림 상판 + 분홍 장패드)
+    b.add("box", M, plum, cx, 0.04, cz - 0.04, 0.82, 0.08, 0.62);
+    b.add("box", M, lav, cx, 0.27, cz - 0.04, 0.78, 0.38, 0.56);
+    b.add("box", M, cream, cx, 0.49, cz - 0.04, 0.86, 0.06, 0.66);
+    b.add("box", P, pink, cx - 0.02, 0.528, cz + 0.04, 0.5, 0.016, 0.34);
+
+    // 책상 앞면 방송 램프 (글자 없이 둥근 분홍 불빛 + 크림 띠)
+    b.add("box", M, plum, cx, 0.28, cz + 0.25, 0.32, 0.14, 0.04);
+    b.add("disc", G, pink, cx - 0.075, 0.28, cz + 0.275, 0.085, 0.02, 0.085, 0, Math.PI / 2, 0);
+    b.add("box", M, cream, cx + 0.055, 0.28, cz + 0.274, 0.12, 0.045, 0.015);
+
+    // 모니터 + 하늘색 화면 + 윗면 고양이 귀 장식
+    b.add("disc", M, plum, cx + 0.02, 0.535, cz - 0.22, 0.22, 0.03, 0.18);
+    b.add("cyl", M, plum, cx + 0.02, 0.64, cz - 0.24, 0.05, 0.2, 0.05);
+    b.add("box", M, plum, cx + 0.02, 0.86, cz - 0.22, 0.48, 0.32, 0.06);
+    b.add("box", G, "#C8EAF7", cx + 0.02, 0.86, cz - 0.185, 0.42, 0.26, 0.02);
+    b.add("cone", M, pink, cx - 0.14, 1.06, cz - 0.22, 0.11, 0.11, 0.06, 0, 0, 0.18);
+    b.add("cone", M, pink, cx + 0.18, 1.06, cz - 0.22, 0.11, 0.11, 0.06, 0, 0, -0.18);
+
+    // 뒤쪽 링 조명 (스탠드 + 어두운 테두리 + 빛나는 링)
+    b.add("disc", M, plum, cx - 0.3, 0.535, cz - 0.24, 0.16, 0.03, 0.16);
+    b.add("cyl", M, plum, cx - 0.3, 0.88, cz - 0.24, 0.04, 0.68, 0.04);
+    b.add("ring", M, plum, cx - 0.3, 1.32, cz - 0.24, 0.34, 0.34, 0.55, 0.35, 0, 0);
+    b.add("ring", G, "#FFE7B0", cx - 0.3, 1.32, cz - 0.225, 0.3, 0.3, 0.45, 0.35, 0, 0);
+
+    // 앞쪽 스탠드 마이크 + 동그란 팝 필터
+    b.add("disc", M, plum, cx + 0.26, 0.535, cz + 0.08, 0.16, 0.03, 0.16);
+    b.add("cyl", M, plum, cx + 0.26, 0.67, cz + 0.08, 0.035, 0.24, 0.035);
+    b.add("pill", P, pink, cx + 0.26, 0.83, cz + 0.08, 0.12, 0.18, 0.12);
+    b.add("cyl", M, plum, cx + 0.23, 0.77, cz + 0.13, 0.02, 0.12, 0.02, 0, 0.6, 0.3);
+    b.add("disc", P, plum, cx + 0.2, 0.83, cz + 0.17, 0.13, 0.02, 0.13, -0.4, Math.PI / 2, 0);
+
+    // 책상 위 소품 (키보드, 오디오 믹서 + 노브, 머그컵)
+    b.add("box", M, cream, cx - 0.02, 0.545, cz + 0.05, 0.32, 0.03, 0.12);
+    b.add("box", M, lav, cx - 0.28, 0.55, cz + 0.06, 0.15, 0.05, 0.18);
+    b.add("ball", M, pink, cx - 0.31, 0.585, cz + 0.09, 0.035, 0.03, 0.035);
+    b.add("ball", M, pink, cx - 0.25, 0.585, cz + 0.09, 0.035, 0.03, 0.035);
+    b.add("cyl", M, cream, cx + 0.33, 0.57, cz - 0.12, 0.09, 0.1, 0.09);
+  },
+
+  event_cool_fan(b, cx, cz, w, d, M, P, K, season) {
+    const { cream, mint, butter, plum } = K.PALETTE;
+    const mintDeep = "#8FC9B5";
+
+    if (M === "std") K.softShadow(b, cx, cz, 0.68, 0.68);
+
+    // 2단 둥근 받침대 + 기둥
+    b.add("disc", M, cream, cx, 0.05, cz, 0.56, 0.1, 0.56);
+    b.add("disc", M, mint, cx, 0.115, cz, 0.42, 0.03, 0.42);
+    b.add("cyl", M, cream, cx, 0.43, cz - 0.04, 0.09, 0.62, 0.09);
+
+    // 대형 원형 팬 머리 (뒤 모터통 + 바깥 링 + 가운데 축 + 정지 날개 3장 + 윗손잡이)
+    b.add("cyl", M, mintDeep, cx, 0.96, cz - 0.08, 0.28, 0.2, 0.28, 0, Math.PI / 2, 0);
+    b.add("ring", M, mint, cx, 0.96, cz + 0.02, 0.66, 0.66, 1.3);
+    b.add("dome", M, cream, cx, 0.96, cz + 0.04, 0.18, 0.12, 0.18, 0, Math.PI / 2, 0);
+    for (let i = 0; i < 3; i++) {
+      const a = i * ((Math.PI * 2) / 3) + 0.35;
+      b.add("pill", M, mintDeep, cx + Math.sin(a) * 0.15, 0.96 + Math.cos(a) * 0.15, cz + 0.02, 0.16, 0.26, 0.05, 0, 0, -a);
+    }
+    b.add("band", M, mintDeep, cx, 1.31, cz + 0.02, 0.22, 0.16, 0.16);
+
+    // 받침대에 끈으로 매단 노란 대여 꼬리표
+    b.add("cyl", P, plum, cx + 0.2, 0.14, cz + 0.18, 0.015, 0.1, 0.015, 0, 0.4, -0.5);
+    b.add("box", M, butter, cx + 0.26, 0.1, cz + 0.24, 0.14, 0.03, 0.1, 0.4, 0.35, 0);
+  },
 };

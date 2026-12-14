@@ -369,6 +369,13 @@ export const RECIPES = [
     cookMode: "pour", cookIcon: "coffee", cookHint: "얼음 컵이 황금 라인까지 차면 떼세요",
     cookSpeed: 0.58, perfectRange: [70, 84], goodRange: [54, 92],
   },
+  {
+    // 밤비 대사 「사장님, 따뜻한 커피 하나요」에 맞춰 넣은 뜨거운 커피 (12-14)
+    id: "hot_americano", name: "따뜻한 아메리카노", unlockCost: 150, basePrice: 26, baseExp: 12,
+    desc: "김이 모락모락 나는 머그잔 커피",
+    cookMode: "pour", cookIcon: "coffee", cookHint: "머그잔이 황금 라인까지 차면 떼세요",
+    cookSpeed: 0.58, perfectRange: [70, 84], goodRange: [54, 92],
+  },
   // ── 기간 한정 메뉴 (축 3): 달력 이벤트가 열린 날에만 주문·강화 (tycoon-menu.mjs) ──
   {
     id: "summer_bingsu", name: "팥빙수 (여름방학 한정)", unlockCost: 700, basePrice: 58, baseExp: 24,

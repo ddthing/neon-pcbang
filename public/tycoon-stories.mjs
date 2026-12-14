@@ -100,6 +100,8 @@ export const STORIES = [
       leave: { title: "명예 단골", text: "서아는 대회 해설자가 됐어요. 떠나기 전, 사인 보드를 걸어 두고 갔어요. 중계에서 가끔 가게 얘기를 해요." },
     },
     gift: { id: "story_seoa_sign", name: "서아의 사인 보드", desc: "서아가 떠나며 남긴 사인 보드. 「길모퉁이 최고!」" },
+    // 남는 결말 대사 「방송석은 이제 가게 명물이에요」에 맞춘 선물 (12-14)
+    stayGift: { id: "story_seoa_booth", name: "서아의 방송석", desc: "서아가 「길모퉁이 방송」을 하는 자리. 마이크와 작은 조명이 놓여 있어요" },
   },
 ];
 
@@ -108,10 +110,10 @@ export function storyDef(id) {
 }
 
 /** 가구 카탈로그에 들어갈 스토리 선물 (무료 · 떠나는 결말에서 해금 · 1개만) */
-export const STORY_FURNITURE = STORIES.map((s) => ({
-  id: s.gift.id, name: s.gift.name, category: "prop", cost: 0, decor: STORY.giftDecor, w: 1, h: 1,
-  reward: true, limit: 1, story: s.id, stats: [`데코 +${STORY.giftDecor}`, "이야기 한정"], desc: s.gift.desc,
-}));
+export const STORY_FURNITURE = STORIES.flatMap((s) => [s.gift, s.stayGift].filter(Boolean).map((g) => ({
+  id: g.id, name: g.name, category: "prop", cost: 0, decor: STORY.giftDecor, w: 1, h: 1,
+  reward: true, limit: 1, story: s.id, stats: [`데코 +${STORY.giftDecor}`, "이야기 한정"], desc: g.desc,
+})));
 
 const int = (v, fb = 0) => (Number.isFinite(Number(v)) && v !== null ? Math.floor(Number(v)) : fb);
 
@@ -201,8 +203,13 @@ export function chooseStory(state, choiceIdx) {
   const end = def.endings[kind];
   return {
     ok: true, reply: choice.reply,
-    ending: { kind, title: end.title, text: end.text, hearts: STORY.hearts, gift: kind === "leave" ? def.gift.id : null, giftName: kind === "leave" ? def.gift.name : null, townId: def.townId, storyId: def.id, storyTitle: def.title },
+    ending: { kind, title: end.title, text: end.text, hearts: STORY.hearts, gift: endGift(def, kind)?.id || null, giftName: endGift(def, kind)?.name || null, townId: def.townId, storyId: def.id, storyTitle: def.title },
   };
+}
+
+/** 결말 선물: 떠나면 gift, 남으면 stayGift(있는 이야기만) */
+function endGift(def, kind) {
+  return kind === "leave" ? def.gift : def.stayGift || null;
 }
 
 /** 특별 단골(금테) 여부와 결말 */

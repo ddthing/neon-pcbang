@@ -12,7 +12,7 @@ export const CROWD_PRICE_SENSITIVITY = Object.freeze({ student: 1.4, univ: 1.2, 
 
 export const RECIPE_CATEGORY = {
   cup_ramen: "noodle", jjagyechi: "noodle", chicken_mayo: "noodle", night_ramen: "noodle",
-  iced_tea: "drink", eolbaksa: "drink", ashatchu: "drink", energy_drink: "drink", iced_americano: "drink",
+  iced_tea: "drink", eolbaksa: "drink", ashatchu: "drink", energy_drink: "drink", iced_americano: "drink", hot_americano: "drink",
   bungeoppang: "dessert", seasonal_special: "dessert", winter_hotteok: "dessert",
   summer_bingsu: "dessert", winter_odeng: "noodle", cheer_chicken: "noodle", cheer_ade: "drink",
   spring_strawberry_latte: "drink", spring_egg_sandwich: "dessert",

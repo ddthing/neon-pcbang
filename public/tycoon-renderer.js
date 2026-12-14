@@ -3422,6 +3422,13 @@ function entranceTheme(state) {
   return state.newYear?.week ? "newyear_week" : state.kdays?.active === "dongji" ? "dongji" : state.kdays?.active === "seol" ? "seol" : state.kdays?.active === "daeboreum" ? "daeboreum" : state.kdays?.active === "samil" || state.kdays?.active === "gwangbok" ? "national" : state.kdays?.active === "finals" ? "finals" : activeSeasonTheme(state);
 }
 
+/** 패치 러시 날 「임시 쿨링팬 빌리기」를 골랐으면 그날 하루 스타터 홀 PC 줄 옆에 대형 쿨링팬 (제미나이 가구 20차 event_cool_fan) */
+const COOL_FAN_SPOTS = [[578, 246], [578, 274]];
+function coolFanDay(state) {
+  const ev = state.event;
+  return Boolean(ev && ev.day === state.day && ev.id === "patch_rush" && ev.choice === "cool" && ev.status !== "scheduled");
+}
+
 /** 단골 연재 스토리 선물 3종 (tycoon-stories.mjs STORY_FURNITURE) */
 function storyGift(b, itemId, cx, cz, M, P) {
   if (M === "std") softShadow(b, cx, cz, 0.9, 0.9);
@@ -3651,9 +3658,9 @@ function drawPcSeat(b, L, o) {
 }
 
 /** 매장 고정 소품을 같은 이름 가구의 새 모델로 그린다 (모델이 없으면 false → 옛 도우미로 그림) */
-function modelAt(b, itemId, x, z, ry = 0, pick = null) {
+function modelAt(b, itemId, x, z, ry = 0, pick = null, size = null) {
   const fn = FURNITURE_MODELS[itemId];
-  const def = fn && getFurnitureDef(itemId);
+  const def = fn && (size || getFurnitureDef(itemId));
   if (!def) return false;
   compose(_root, x, 0, z, 1, 1, 1, ry);
   b.parent = _root;
@@ -5786,7 +5793,7 @@ const FURNITURE_HEIGHT = {
   figure_case: 1.72, partition: 1.72, partition2: 1.72, sound_panel: 1.72, vending: 1.75,
   self_kiosk: 1.85, garland_set: 1.9, floor_lamp: 2.0,
   anniv_open100: 1.45, anniv_guests1000: 1.45, anniv_regular365: 1.45, anniv_national365: 1.45, dex_menu: 1.45, dex_title: 1.45,
-  story_coco_plant: 1.35, story_jihoon_cab: 1.4, story_seoa_sign: 1.7,
+  story_coco_plant: 1.35, story_jihoon_cab: 1.4, story_seoa_sign: 1.7, story_seoa_booth: 1.5,
   award_gold: 1.4, award_silver: 1.25, award_bronze: 1.1,
   ...XMAS_FURNITURE_HEIGHT,
   ...RANK_FURNITURE_HEIGHT,
@@ -7892,6 +7899,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       shellWalls(b, phase, state.shopName || "", preview && preview.kind !== "light" && preview.areaId === null ? preview.styleId : wallOf(state));
       seatsAndZones(b, state, unlockedSet, phase === "night");
       lobbyProps(b, state);
+      if (coolFanDay(state)) for (const [px, py] of COOL_FAN_SPOTS) modelAt(b, "event_cool_fan", SX(px), SZ(py), 0, FIXED_PROP, { w: 0.8, h: 0.8 });
       placedFurniture(b, state, movingUid, state.seasonIndex || 0);
     }
     staticBatch.end();
@@ -8226,7 +8234,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
       setFocusRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     } else setFocusRect({ x: 0, y: BACK_WALL_Y, w: WORLD_W, h: WORLD_H - BACK_WALL_Y });
     const weather = weatherOf(state);
-    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}.${expandKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${state.upgrades?.autoKiosk ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
+    const key = `${floor}|${phase}|${season}|${weather}|${unlockedMask}|${tierKey}.${expandKey}|${furnKey}|${f2Key}${f3Key}|${isFloor2Unlocked(state) ? 1 : 0}|${hasAutoCheckout(state) ? 1 : 0}|${state.upgrades?.autoKiosk ? 1 : 0}|${rivalKey}|${state.occasions?.anniv?.day === (state.day || 1) ? state.occasions.anniv.key : ""}${entranceTheme(state)}|${coolFanDay(state) ? "fan" : ""}|${wallOf(state)}:${floorKey}|${previewInterior?.kind || ""}${previewInterior?.areaId}:${previewInterior?.styleId}|${movingFurnitureUid}`;
     if (key !== staticKey) { staticKey = key; rebuildStatic(state, phase, unlockedSet, previewInterior, movingFurnitureUid); }
 
     // 2) NDS 소프트 매트 조명 · 시간대 색보정 · 배경 톤 (순흑 금지)
