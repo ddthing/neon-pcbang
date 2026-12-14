@@ -26,6 +26,7 @@ import {
 } from "./tycoon-engine.mjs";
 import { floorOf, wallOf, lightOf } from "./tycoon-interior.mjs";
 import { issueDef } from "./tycoon-pcdesk.mjs";
+import { josa } from "./tycoon-ko.mjs";
 import { FURNITURE_MODELS } from "./tycoon-furniture-models.mjs";
 import { CHARACTER_MODELS } from "./tycoon-character-models.mjs";
 import { furnitureFootprint, furnitureRotation } from "./tycoon-pathfind.mjs";
@@ -8421,7 +8422,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
           if (c.visitor) {
             // 예고형 방문자: 이름표 + 자리 뒤 촬영 장비 (책상 반대쪽으로 1칸)
             visitorRig(b, c.townId, L.chair.x - Math.sin(L.faceDesk) * 1.15, L.chair.z - Math.cos(L.faceDesk) * 1.15, t);
-            badge(`name:${c.id}`, "tv3-name is-visitor", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)} · 방송 중</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
+            badge(`name:${c.id}`, "tv3-name is-visitor", `${ico("star")}<span>${esc(c.role)} ${esc(c.name)} 방송 중</span>`, L.chair.x, 0, L.chair.z, { dy: 20 });
           }
           const ss = state.seatStates?.[c.seatId];
           if (!ss?.need) {
@@ -8606,8 +8607,8 @@ export function createTycoonRenderer(canvas, opts = {}) {
         rivalAt = now;
         const ri = rivalInfo(state);
         rivalHtml = !ri || ri.status === "none" || ri.status === "closed" ? ""
-          : ri.status === "announced" ? `<span>길 건너 · ${esc(ri.name)}</span><em>공사 중 D-${ri.daysToOpen}</em>`
-          : `<span>길 건너 · ${esc(ri.name)}</span><em>내 점유율 ${Math.round(ri.share * 100)}%</em>`;
+          : ri.status === "announced" ? `<span>길 건너 ${esc(ri.name)}</span><em>공사 중 D-${ri.daysToOpen}</em>`
+          : `<span>길 건너 ${esc(ri.name)}</span><em>내 점유율 ${Math.round(ri.share * 100)}%</em>`;
       }
       if (rivalHtml) {
         const rvSignY = (6.35 + Math.min(2, Math.max(0, (rv?.level || 1) - 1)) * 0.32) * RS;
@@ -8656,9 +8657,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const cx = SX(r.x + r.w / 2), cz = SZ(r.y + r.h / 2);
         if (!isRankZoneBuilt(state, z.id)) {
           if (tier < z.reqTier) {
-            badge(`f3:${z.id}`, "tv3-label", `${ico("lock")}<span>${esc(z.name)} · ${esc(z.rankName)} 등급에 열려요</span>`, cx, 1.7, cz);
+            badge(`f3:${z.id}`, "tv3-label", `${ico("lock")}<span>${esc(josa(z.name, "은/는"))} ${esc(z.rankName)} 등급에 열려요</span>`, cx, 1.7, cz);
           } else {
-            badge(`f3:${z.id}`, `tv3-unlock${state.gold >= z.cost ? " is-afford" : ""}`, `${ico("hammer")}<b>${esc(z.name)}</b><em>${z.cost.toLocaleString("ko-KR")} G · ${z.seats.length}석</em>`, cx, 1.7, cz, { click: { kind: "rank-zone-build", zoneId: z.id } });
+            badge(`f3:${z.id}`, `tv3-unlock${state.gold >= z.cost ? " is-afford" : ""}`, `${ico("hammer")}<b>${esc(z.name)}</b><em>${z.cost.toLocaleString("ko-KR")} G, ${z.seats.length}석</em>`, cx, 1.7, cz, { click: { kind: "rank-zone-build", zoneId: z.id } });
           }
           continue;
         }
@@ -8667,10 +8668,10 @@ export function createTycoonRenderer(canvas, opts = {}) {
         const live = z.id === "streaming_studio"
           ? (n > 0 ? `방송 중 ${n}/${booths}` : "방송 쉬는 중")
           : finalsWatching(state)
-            ? `결승 단체 관람 중 · 관중 ${standCrowd(state)}/${standSeatCount(state)}`
-            : `${matchCaption(state) || (tourney ? "대회 날" : "팀 연습")} ${n}/${z.seats.length} · 관중 ${standCrowd(state)}/${standSeatCount(state)}`;
+            ? `결승 단체 관람 중, 관중 ${standCrowd(state)}/${standSeatCount(state)}`
+            : `${matchCaption(state) || (tourney ? "대회 날" : "팀 연습")} ${n}/${z.seats.length}, 관중 ${standCrowd(state)}/${standSeatCount(state)}`;
         const paused = !isRankZoneActive(state, z.id);
-        badge(`f3:${z.id}`, `tv3-label${!paused && ((tourney || finalsWatching(state)) && z.id === "esports_arena") ? " is-gold" : ""}`, `<span>${esc(z.name)} · ${paused ? "등급이 내려가 쉬는 중" : live}</span>`, cx, 3.2, SZ(r.y + 8));
+        badge(`f3:${z.id}`, `tv3-label${!paused && ((tourney || finalsWatching(state)) && z.id === "esports_arena") ? " is-gold" : ""}`, `<span>${esc(z.name)} ${paused ? "등급이 내려가 쉬는 중" : live}</span>`, cx, 3.2, SZ(r.y + 8));
         // 증설 배지: 다음에 열릴 자리 위 (영업 중에는 숨김, 1층 좌석 증설과 같은 규칙)
         const info = rankExpandInfo(state, z.id);
         if (!paused && info && !info.maxed && state.dayPhase !== "open") {
@@ -8698,7 +8699,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
         if (lv === 0) {
           if (state.dayPhase === "open") continue;
           const cost = facilityUpgradeCost(def, 0);
-          badge(`f2:${def.id}`, `tv3-unlock${state.gold >= cost ? " is-afford" : ""}`, `${ico("hammer")}<b>${esc(def.name)} 설치</b><em>${cost.toLocaleString("ko-KR")} G · ${esc(def.subtitle)}</em>`, cx, 1.7, cz, { click: { kind: "floor2-upgrade", facilityId: def.id } });
+          badge(`f2:${def.id}`, `tv3-unlock${state.gold >= cost ? " is-afford" : ""}`, `${ico("hammer")}<b>${esc(def.name)} 설치</b><em>${cost.toLocaleString("ko-KR")} G, ${esc(def.subtitle)}</em>`, cx, 1.7, cz, { click: { kind: "floor2-upgrade", facilityId: def.id } });
         } else {
           badge(`f2:${def.id}`, "tv3-label", `<span>${esc(def.name)} Lv.${lv}</span>`, cx, 2.6, SZ(r.y + 10));
           if (lv < def.maxLv) {

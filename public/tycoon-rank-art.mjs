@@ -399,7 +399,7 @@ export const RANK_ZONE_PROPOSALS = [
     rug: "#E5DDF5",
     accent: "#B8A4DF",
     constTheme: { tarp: "#E6DFF4", strip: "#A88FD8", deck: "#C5B4E3" },
-    desc: "크로마키 벽면·흡음 폼·듀얼 모니터·링라이트가 갖춰진 4석 개인 방송 스튜디오",
+    desc: "크로마키 벽면, 흡음 폼, 듀얼 모니터, 링라이트를 갖춘 4석 개인 방송 스튜디오",
     placementNote: "1층 6구역은 통로 2칸 정렬로 가득 차 있어, 2층 확장 또는 3층 크리에이터 층 좌측 배치를 권장합니다.",
   },
   {
@@ -418,7 +418,7 @@ export const RANK_ZONE_PROPOSALS = [
     rug: "#FBEAC6",
     accent: "#E8BC5D",
     constTheme: { tarp: "#F5EBD6", strip: "#DFB86B", deck: "#ECD39D" },
-    desc: "5대5 마주보기 무대·대형 중계 스크린 아치·우승 트로피 단상이 있는 10석 경기장",
+    desc: "5대5 마주보기 무대와 대형 중계 스크린 아치, 우승 트로피 단상이 있는 10석 경기장",
     placementNote: "신규 3층 메인 홀(스튜디오존과 2칸 통로 분리) 또는 전국구 전용 별관 배치를 권장합니다.",
   },
 ];

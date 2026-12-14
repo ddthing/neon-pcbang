@@ -19,12 +19,12 @@ test("붓기 판매가: PERFECT ×1.4 · 보통 ×1 · 실패 ×0.6 (복숭아 �
   assert.ok(sale("perfect").tip > 0);
 });
 
-test("매점 먹자리 설비 위에서는 헤더가 '배치 가능'이 아니라 겹침 이유를 보여 준다", () => {
+test("매점 먹자리 설비 위에서는 헤더가 '놓을 수 있어요'가 아니라 겹침 이유를 보여 준다", () => {
   const s = createCleanState();
   s.unlockedZones = ["starter", "guild", "couple", "solo", "island", "vip"];
   assert.equal(furniturePlacementIssue(s, "paw_trail", 44, 21), "fixture");
   assert.match(js, /fixture: "매점·주방 설비와 겹침"/);
-  assert.match(js, /draft\.issue \? FURNITURE_ISSUES\[draft\.issue\] \|\| "놓을 수 없는 자리" : "배치 가능"/);
+  assert.match(js, /draft\.issue \? FURNITURE_ISSUES\[draft\.issue\] \|\| "놓을 수 없는 자리" : "놓을 수 있어요"/);
 });
 
 test("가구 칩은 10초 뒤 프레임 루프에서도 닫힌다", () => {

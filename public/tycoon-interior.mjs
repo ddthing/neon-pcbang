@@ -12,16 +12,16 @@ export const FLOOR_STYLES = [
   { id: "plain", name: "기본 흰 타일", price: 0, decor: 0, desc: "처음 들어올 때 깔려 있던 수수한 타일" },
   { id: "pastel", name: "파스텔 체크", price: 200, decor: 6, desc: "구역 색에 맞춘 말랑한 체크 타일" },
   // 모던·무난 계열 (사용자 피드백 2026-12-05: 무늬가 요란하지 않은 마감재)
-  { id: "concrete", name: "폴리싱 콘크리트", price: 300, decor: 8, desc: "무늬 없이 매끈한 연회색 바닥 · 모던" },
+  { id: "concrete", name: "폴리싱 콘크리트", price: 300, decor: 8, desc: "무늬 없이 매끈한 연회색 모던 바닥" },
   { id: "wood", name: "원목 마루", price: 450, decor: 10, desc: "엇갈려 깐 따뜻한 원목 마루" },
-  { id: "oak_wide", name: "라이트 오크", price: 650, decor: 13, desc: "결이 차분한 밝은 오크 와이드 마루 · 모던" },
-  { id: "carpet", name: "폭신 카펫", price: 900, decor: 16, emitMult: 0.85, desc: "발소리를 먹는 카펫 · 그 구역 소음 −15%" },
-  { id: "greige_tile", name: "그레이지 타일", price: 1100, decor: 19, desc: "따뜻한 회베이지 대형 타일 · 모던" },
+  { id: "oak_wide", name: "라이트 오크", price: 650, decor: 13, desc: "결이 차분한 밝은 오크 와이드 마루, 모던 스타일" },
+  { id: "carpet", name: "폭신 카펫", price: 900, decor: 16, emitMult: 0.85, desc: "발소리를 먹는 카펫. 그 구역 소음 −15%" },
+  { id: "greige_tile", name: "그레이지 타일", price: 1100, decor: 19, desc: "따뜻한 회베이지 대형 타일, 모던 스타일" },
   { id: "herringbone", name: "헤링본 마루", price: 1400, decor: 22, desc: "V자로 엮은 카페풍 마루" },
   { id: "terrazzo", name: "테라조 타일", price: 2500, decor: 30, desc: "알록달록 조각이 박힌 돌 타일" },
   { id: "marble", name: "대리석", price: 4000, decor: 40, desc: "결이 흐르는 큰 대리석 판" },
   // 프리미엄 (축 13, 12-08 사용자 확정: 1차 3종 · 가격 B). 색만 다른 게 아니라 입체·조명 반응이 다르다
-  { id: "rgb_tile", name: "RGB 게이밍 네온 타일", price: 2500, decor: 34, premium: "rgb", desc: "라벤더 슬레이트 타일 · 네온 줄이 밤에 빛나요" },
+  { id: "rgb_tile", name: "RGB 게이밍 네온 타일", price: 2500, decor: 34, premium: "rgb", desc: "라벤더 슬레이트 타일. 네온 줄이 밤에 빛나요" },
   { id: "checker_plate", name: "로프트 콘크리트", price: 2500, decor: 34, premium: "industrial", desc: "큰 콘크리트 판 모서리에 리벳이 박힌 로프트 바닥" },
   { id: "daecheong", name: "꿀색 대청마루", price: 2500, decor: 34, premium: "hanok", desc: "꿀색 마루널 사이로 귀틀이 지나가는 한옥 마루" },
 ];
@@ -29,15 +29,15 @@ export const FLOOR_STYLES = [
 /** 벽지 (매장 전체 한 번에). */
 export const WALL_STYLES = [
   { id: "plain", name: "기본 흰 벽", price: 0, decor: 0, desc: "아무것도 안 바른 흰 벽" },
-  { id: "greige", name: "웜 그레이지 페인트", price: 200, decor: 4, desc: "차분한 회베이지 단색 벽 · 모던" },
+  { id: "greige", name: "웜 그레이지 페인트", price: 200, decor: 4, desc: "차분한 회베이지 단색 모던 벽" },
   { id: "pastel", name: "라벤더 페인트", price: 300, decor: 5, desc: "연보라 벽 + 분홍 웨인스코팅" },
-  { id: "white_wood", name: "화이트 & 우드", price: 500, decor: 8, desc: "무늬 없는 흰 벽 + 원목 걸레받이 · 모던" },
+  { id: "white_wood", name: "화이트 & 우드", price: 500, decor: 8, desc: "무늬 없는 흰 벽에 원목 걸레받이, 모던 스타일" },
   { id: "stripe", name: "캔디 스트라이프", price: 700, decor: 10, desc: "민트·크림 세로 줄무늬" },
-  { id: "microcement", name: "마이크로시멘트", price: 1000, decor: 13, desc: "은은한 회색 미장 벽 · 모던" },
+  { id: "microcement", name: "마이크로시멘트", price: 1000, decor: 13, desc: "은은한 회색 미장 모던 벽" },
   { id: "dots", name: "물방울 벽지", price: 1200, decor: 14, desc: "버터색 물방울이 콕콕" },
   { id: "panel", name: "원목 패널", price: 2000, decor: 20, desc: "허리 위까지 올라오는 원목 판넬" },
   { id: "stars", name: "별빛 벽지", price: 3200, decor: 28, desc: "보랏빛 밤하늘에 반짝이는 별" },
-  { id: "rgb_panel", name: "RGB 게이밍 패널", price: 3000, decor: 26, premium: "rgb", desc: "라벤더 흡음 패널 + LED 띠 · 밤에 빛나요" },
+  { id: "rgb_panel", name: "RGB 게이밍 패널", price: 3000, decor: 26, premium: "rgb", desc: "라벤더 흡음 패널에 LED 띠. 밤에 빛나요" },
   { id: "brick", name: "테라코타 벽돌", price: 3000, decor: 26, premium: "industrial", desc: "분홍빛 테라코타 벽돌 + 철제 하단" },
   { id: "hanok_lattice", name: "창살 한지 벽", price: 3000, decor: 26, premium: "hanok", desc: "한지 위로 가는 띠살이 짜인 벽" },
 ];
@@ -45,10 +45,10 @@ export const WALL_STYLES = [
 /** 구역 조명 (축 13 1단계, 12-08 사용자 동의): 구역마다 하나, 밤(18시 이후) 분위기가 바뀐다. 수치 효과는 인테리어 점수만 */
 export const LIGHT_STYLES = [
   { id: "none", name: "기본 천장등", price: 0, decor: 0, desc: "처음부터 달린 밋밋한 천장등" },
-  { id: "warm", name: "따뜻한 전구", price: 300, decor: 3, desc: "노란 전구색 펜던트 · 밤에 포근해짐" },
-  { id: "iron", name: "철제 펜던트", price: 600, decor: 6, premium: "industrial", desc: "넓은 철갓 펜던트 · 밤에 아래만 환하게" },
-  { id: "hanji", name: "한지 등", price: 600, decor: 6, premium: "hanok", desc: "나무 틀 한지 등 · 밤에 은은하게" },
-  { id: "rgb", name: "RGB 게이밍 조명", price: 800, decor: 8, premium: "rgb", desc: "색이 바뀌는 링 조명 · 밤에 화려하게" },
+  { id: "warm", name: "따뜻한 전구", price: 300, decor: 3, desc: "노란 전구색 펜던트. 밤이 되면 포근해져요" },
+  { id: "iron", name: "철제 펜던트", price: 600, decor: 6, premium: "industrial", desc: "넓은 철갓 펜던트. 밤엔 아래만 환하게 비춰요" },
+  { id: "hanji", name: "한지 등", price: 600, decor: 6, premium: "hanok", desc: "나무 틀 한지 등. 밤엔 은은하게 비춰요" },
+  { id: "rgb", name: "RGB 게이밍 조명", price: 800, decor: 8, premium: "rgb", desc: "색이 바뀌는 링 조명. 밤엔 화려하게 빛나요" },
 ];
 
 /** 프리미엄 세트: 벽 + 어느 구역 하나의 바닥·조명을 같은 라인으로 맞추면 인테리어 점수 + (덤 수준) */
