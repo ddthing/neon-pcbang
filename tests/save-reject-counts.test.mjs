@@ -57,16 +57,33 @@ test("다른 기기 충돌과 크기 초과를 이유별로 센다, 정상 저�
   assert.ok(days[0].maxChars > STATE_JSON_LIMIT);
 });
 
-test("기기가 건너뛴 큰 저장(save-skip)은 「크기 초과 (기기)」로, 가장 큰 크기도 남긴다", async () => {
+test("기기가 건너뛴 큰 저장(save-skip)은 가게가 있는 기기만, 기기마다 하루 한 번 센다", async () => {
   const db = makeDb();
   const t = Date.UTC(2026, 11, 14, 3);
-  assert.equal((await tycoonApi(post({ member: A, action: "save-skip", reason: "size", chars: 210_000 }), db, t)).status, 200);
-  assert.equal((await tycoonApi(post({ member: A, action: "save-skip", reason: "size", chars: 90_000 }), db, t)).status, 200);
+  const B = "33333333-3333-4333-8333-333333333333";
+  const NOBODY = "44444444-4444-4444-8444-444444444444";
+  assert.equal((await tycoonApi(post(saveBody()), db, t)).status, 200);
+  assert.equal((await tycoonApi(post(saveBody({ member: B }), "10.0.0.8"), db, t)).status, 200);
+  const skip = (member, chars) => tycoonApi(post({ member, action: "save-skip", reason: "size", chars }), db, t);
+  assert.equal((await skip(A, 210_000)).status, 200);
+  assert.equal((await skip(A, 230_000)).status, 200); // 같은 기기 같은 날: 안 셈
+  assert.equal((await skip(B, 90_000)).status, 200);
+  assert.equal((await skip(NOBODY, 9_000_000)).status, 200); // 서버에 가게 없는 ID: 안 셈
   const days = await saveRejectSummary(db, t);
   assert.deepEqual(today(days), { client_size: 2 });
   assert.equal(days[0].maxChars, 210_000);
-  // 저장 표에는 아무것도 안 생긴다
-  assert.equal((await tycoonApi(post({ member: A, action: "load" }), db, t)).status, 200);
+});
+
+test("거절이 몰려도 D1 쓰기는 10초에 한 번만, 숫자는 빠짐없이 더한다", async () => {
+  const db = makeDb();
+  await saveRejectSummary(db); // 표 만들기 (쓰기 수에서 뺀다)
+  let writes = 0;
+  const batch = db.batch.bind(db);
+  db.batch = async (list) => { writes += 1; return batch(list); };
+  const t = Date.UTC(2026, 11, 14, 3);
+  for (let i = 0; i < 50; i++) await recordSaveReject(db, "rate_limit", t + i * 100);
+  assert.ok(writes <= 2, `쓰기 ${writes}번`);
+  assert.deepEqual(today(await saveRejectSummary(db, t + 5_000)), { rate_limit: 50 });
 });
 
 test("한국 날짜로 나누고, 7일 지난 기록은 지운다", async () => {
