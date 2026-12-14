@@ -5787,6 +5787,7 @@ const FURNITURE_HEIGHT = {
   self_kiosk: 1.85, garland_set: 1.9, floor_lamp: 2.0,
   anniv_open100: 1.45, anniv_guests1000: 1.45, anniv_regular365: 1.45, anniv_national365: 1.45, dex_menu: 1.45, dex_title: 1.45,
   story_coco_plant: 1.35, story_jihoon_cab: 1.4, story_seoa_sign: 1.7,
+  award_gold: 1.4, award_silver: 1.25, award_bronze: 1.1,
   ...XMAS_FURNITURE_HEIGHT,
   ...RANK_FURNITURE_HEIGHT,
 };
