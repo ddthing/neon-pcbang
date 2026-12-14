@@ -3,7 +3,7 @@
 // 다른 유저와 겨루지 않고 내 가게 기록만 본다. 못 받아도 벌칙은 없다. 골드 보상은 없다(사용자 12-14: 돈이 남는 문제를 키우지 않게).
 // 금상이 하나라도 있으면 다음 1년 동안 손님이 조금 더 온다(BONUS_SPAWN).
 // 쉬는 날은 기록에 넣지 않지만, 28일째가 쉬는 날이어도 시상식은 그날 마감에 연다.
-// 순수 모듈: 엔진이 하루 마감 때 부른다. 화면 문구는 아직 없다(사용자 문구 승인 뒤 tycoon-v2.js 에서).
+// 순수 모듈: 엔진이 하루 마감 때 부른다. 화면(시상식 카드, 경영 탭 칸)은 tycoon-v2.js, 문구는 사용자 승인(12-14).
 
 import { regularIds } from "./tycoon-achievements.mjs";
 
@@ -11,6 +11,7 @@ export const AWARDS = Object.freeze({
   yearDays: 28,
   bonusSpawn: 1.03,
   keepHistory: 10,
+  minDays: 14,        // 한 해 기록이 이보다 짧으면 시상하지 않는다
   // 부문별 동, 은, 금 문턱 (값이 이 이상이면 그 메달). 56일 모의 16판 x 세 플레이 방식으로 맞춤 (12-14):
   //   만족도 full 77 / mid 74 / half 64, 손님 지킴 full 99% / mid 97% / half 68%, 점유율 full 75~86% / mid 70~80% / half 54~80%.
   //   매출 성장과 흑자일 비율은 누구나 금이라 뺐다.
@@ -36,15 +37,26 @@ export const AWARD_FURNITURE = Object.freeze([
   reward: true, award: t.tier, stats: [`데코 +${t.decor}`, "기념 한정"], desc: t.desc,
 })));
 
-/** 받은 트로피 개수 = 그 가구를 놓을 수 있는 개수 */
+/** 받은 트로피 개수 = 그 가구를 놓을 수 있는 개수. 기념 액자처럼 가게를 새로 차려도 남게 meta 에 둔다 (교차 리뷰 12-14) */
 export function awardTrophyCount(state, itemId) {
-  return Math.max(0, Math.floor(Number(state?.awards?.trophies?.[itemId]) || 0));
+  return Math.max(0, Math.floor(Number(state?.meta?.awardTrophies?.[itemId]) || 0));
+}
+
+/** meta.awardTrophies 정리. 예전 테스트 서버 저장의 awards.trophies 는 여기로 옮긴다 */
+function ensureTrophies(state, legacy) {
+  state.meta ||= {};
+  const src = { ...(legacy && typeof legacy === "object" && !Array.isArray(legacy) ? legacy : {}) };
+  const cur = state.meta.awardTrophies;
+  if (cur && typeof cur === "object" && !Array.isArray(cur)) for (const [k, v] of Object.entries(cur)) src[k] = Math.max(num(src[k]), num(v));
+  const out = {};
+  for (const id of Object.values(AWARD_TROPHY_IDS)) { const n = Math.floor(num(src[id])); if (n > 0) out[id] = n; }
+  state.meta.awardTrophies = out;
 }
 
 const freshYear = () => ({ days: 0, satSum: 0, satDays: 0, shareSum: 0, shareDays: 0, guests: 0, lost: 0 });
 
 export function freshAwards() {
-  return { year: 1, cur: freshYear(), bonusYear: 0, history: [], pending: null, trophies: {} };
+  return { year: 1, cur: freshYear(), bonusYear: 0, history: [], pending: null };
 }
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -53,7 +65,7 @@ const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
 export function ensureAwards(state) {
   if (!state) return null;
   let a = state.awards;
-  if (!a || typeof a !== "object" || Array.isArray(a)) { state.awards = freshAwards(); return state.awards; }
+  if (!a || typeof a !== "object" || Array.isArray(a)) { state.awards = freshAwards(); ensureTrophies(state); return state.awards; }
   if (!a.cur || typeof a.cur !== "object") a.cur = freshYear();
   const keys = Object.keys(freshYear());
   for (const k of Object.keys(a.cur)) if (!keys.includes(k)) delete a.cur[k];
@@ -63,9 +75,8 @@ export function ensureAwards(state) {
   if (!Array.isArray(a.history)) a.history = [];
   a.history = a.history.filter((h) => h && typeof h === "object").slice(-AWARDS.keepHistory);
   if (!a.pending || typeof a.pending !== "object") a.pending = null;
-  const tr = a.trophies && typeof a.trophies === "object" && !Array.isArray(a.trophies) ? a.trophies : {};
-  a.trophies = {};
-  for (const id of Object.values(AWARD_TROPHY_IDS)) { const n = Math.floor(num(tr[id])); if (n > 0) a.trophies[id] = n; }
+  ensureTrophies(state, a.trophies);
+  delete a.trophies;
   return a;
 }
 
@@ -108,6 +119,8 @@ export function awardsDayClose(state, summary, { holiday = false, rivalShare = n
     if (rivalShare != null && Number.isFinite(rivalShare)) { c.shareSum += Math.max(0, Math.min(1, rivalShare)); c.shareDays += 1; }
   }
   if (dayOfYear !== AWARDS.yearDays) return null;
+  // 기록이 반년(14일)도 안 되는 해는 시상하지 않고 조용히 넘긴다: 시상식이 생기기 전 저장은 한 해 중간에서 시작한다 (교차 리뷰 12-14)
+  if (c.days < AWARDS.minDays) { a.year += 1; a.cur = freshYear(); return null; }
   return judgeAwards(state);
 }
 
@@ -122,8 +135,8 @@ export function judgeAwards(state) {
   const best = Math.max(0, ...AWARD_CATS.map((cat) => medals[cat] || 0));
   const trophy = AWARD_TROPHY_IDS[best] || null;
   if (trophy) {
-    a.trophies[trophy] = awardTrophyCount(state, trophy) + 1;
-    state.meta ||= {};
+    ensureTrophies(state);
+    state.meta.awardTrophies[trophy] = awardTrophyCount(state, trophy) + 1;
     state.meta.unlocks ||= {};
     if (!Array.isArray(state.meta.unlocks.furniture)) state.meta.unlocks.furniture = [];
     if (!state.meta.unlocks.furniture.includes(trophy)) state.meta.unlocks.furniture.push(trophy);

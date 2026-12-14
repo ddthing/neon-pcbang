@@ -58,7 +58,8 @@ test("금상이 있으면 다음 해에만 손님 배율, 그다음 해에 금�
   assert.equal(s.awards.history[0].medals.sat, 3);
   assert.equal(awardsSpawnMult(s), AWARDS.bonusSpawn, "2년차에 보너스");
   runYear(10);
-  if (s.awards.history[1].golds === 0) assert.equal(awardsSpawnMult(s), 1, "금상 없는 해 다음엔 꺼짐");
+  assert.equal(s.awards.history[1].golds, 0);
+  assert.equal(awardsSpawnMult(s), 1, "금상 없는 해 다음엔 꺼짐");
   assert.equal(s.gold, g0, "골드 보상 없음");
 });
 
@@ -122,15 +123,18 @@ test("시상식 트로피: 그해 가장 좋은 메달 하나, 같은 등급은 
   runYear(10, 20); // 만족도 낮고 손님도 많이 놓침, 경쟁점 없음, 단골 없음 → 메달 없음
   assert.equal(s.awards.history[2].trophy, null);
   assert.equal(awardTrophyCount(s, "award_silver") + awardTrophyCount(s, "award_bronze"), 0);
-  // 놓기 제한: 받은 개수까지만
+  // 놓기 제한: 받은 개수까지만 (하나 덜 놓았을 땐 제한에 안 걸린다)
+  s.placedFurniture = [{ itemId: "award_gold" }];
+  assert.notEqual(placeFurniture(s, "award_gold", 5, 5).reason, "limit");
   s.placedFurniture = [{ itemId: "award_gold" }, { itemId: "award_gold" }];
   assert.equal(placeFurniture(s, "award_gold", 5, 5).reason, "limit");
   // 저장 왕복과 망가진 값 정리
   const back = migrateSave(JSON.parse(serializeSave(s))).state;
   assert.equal(awardTrophyCount(back, "award_gold"), 2);
-  const broken = { awards: { trophies: { award_gold: "x", award_silver: -3, bogus: 5 } } };
+  const broken = { meta: { awardTrophies: { award_gold: "x", award_silver: -3, bogus: 5 } }, awards: { trophies: { award_bronze: 2 } } };
   ensureAwards(broken);
-  assert.deepEqual(broken.awards.trophies, {});
+  assert.deepEqual(broken.meta.awardTrophies, { award_bronze: 2 }, "망가진 값은 버리고 예전 테스트 서버 저장의 awards.trophies 는 meta 로 옮긴다");
+  assert.equal(broken.awards.trophies, undefined);
 });
 
 test("트로피 화면: 받은 것만 가구 목록에 보이고, 시상식 카드에 받은 트로피 줄이 있다", async () => {
@@ -139,4 +143,45 @@ test("트로피 화면: 받은 것만 가구 목록에 보이고, 시상식 카�
   assert.match(src, /\(item\.anniv \|\| item\.award\) && !isFurnitureUnlocked\(state, item\)/);
   assert.ok(src.includes("받았어요. 꾸미기에서 가게에 놓아 보세요"));
   assert.doesNotMatch(src, /item\.limit && /, "놓기 제한은 furnitureLimit 한 곳");
+});
+
+test("교차 리뷰 12-14: 새 가게를 차려도 트로피 개수가 남고, 개수가 0이면 잠겨서 무한히 놓을 수 없다", async () => {
+  const e = await import("../public/tycoon-engine.mjs");
+  const { applyStagingSeed } = await import("../public/tycoon-staging-seed.mjs");
+  const s = createCleanState();
+  applyStagingSeed(s, "awards");
+  const gold = e.FURNITURE_CATALOG.find((f) => f.id === "award_gold");
+  assert.equal(e.furnitureLimit(s, gold), 1);
+  const n = e.startNewStore(s);
+  const st = n.state || n;
+  assert.equal(e.isFurnitureUnlocked(st, gold), true, "기념 액자처럼 새 가게에도 남는다");
+  assert.equal(e.furnitureLimit(st, gold), 1, "개수도 그대로");
+  // 해금 목록엔 있는데 개수가 0이면 잠김 (망가진 저장)
+  st.meta.awardTrophies = {};
+  assert.equal(e.isFurnitureUnlocked(st, gold), false);
+  assert.equal(e.placeFurniture(st, "award_gold", 5, 5).reason, "locked");
+  // 검수 시드는 다시 불러도 트로피를 또 주지 않는다 (카드를 본 뒤에도)
+  const t = createCleanState();
+  applyStagingSeed(t, "awards");
+  t.awards.pending = null;
+  applyStagingSeed(t, "awards");
+  assert.equal(t.meta.awardTrophies.award_gold, 1);
+});
+
+test("교차 리뷰 12-14: 기록이 반년도 안 되는 해(시상식 전 저장)는 시상하지 않고 넘긴다", () => {
+  const s = createCleanState();
+  s.day = 100; // 시상식이 생기기 전 저장: 올해 기록이 100일째부터 시작
+  for (let d = 100; d <= 112; d += 1) { s.day = d; awardsDayClose(s, day()); }
+  assert.equal(s.awards.history.length, 0, "13일 기록으로는 시상하지 않음");
+  assert.equal(s.awards.pending, null);
+  assert.equal(s.awards.year, 2, "다음 해로 넘어감");
+  for (let d = 113; d <= 140; d += 1) { s.day = d; awardsDayClose(s, day()); }
+  assert.equal(s.awards.history.length, 1, "다음 해는 정상 시상");
+});
+
+test("만족도 수치 조사: 72예요, 77이에요", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(src, /josa\(String\(Math\.round\(v\)\), "이에요\/예요"\)/);
+  assert.match(src, /else if \(state\.awards\?\.pending\) setTimeout\(\(\) => showAwards\(\)/, "다음 접속 때 다시 보여 준다");
 });
