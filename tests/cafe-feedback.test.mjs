@@ -780,3 +780,35 @@ test("관리 화면 알림 안내 문구가 실제로 나가는 내용(가게 �
   assert.doesNotMatch(src, /앞 40자/);
   assert.match(src, /가게 이름·분류와 건의 본문 전체/);
 });
+
+test("정식 공개 뒤 초대코드 없는 손님도 게임 기기 ID로 건의를 보낼 수 있다 (12-14 제보)", async () => {
+  const db = makeSqliteDb();
+  applyAllMigrations(db);
+  const env = { DB: db };
+  const okFetch = async () => new Response("ok", { status: 200 });
+  const member = "8f14e45f-ceea-467a-9575-1a2b3c4d5e6f";
+  const send = (content, now, { memberId = member, ip = "198.51.100.7" } = {}) => submitFeedbackApi(
+    new Request("https://example.test/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip },
+      body: JSON.stringify({ category: "suggestion", content, memberId }),
+    }),
+    env,
+    { session: null, fetchImpl: okFetch, now },
+  );
+
+  const first = await send("초대코드 없이 들어온 손님의 건의입니다.", 1700000000000);
+  assert.equal(first.status, 201);
+  const row = await db.prepare("SELECT invite_id, member_id FROM cafe_feedback").first();
+  assert.equal(row.invite_id, "public");
+  assert.equal(row.member_id, await feedbackMemberHash(member));
+
+  // 같은 기기는 60초 안에 또 못 보낸다
+  const again = await send("곧바로 다시 보내는 건의입니다.", 1700000010000);
+  assert.equal(again.status, 429);
+
+  // 기기 ID도 없으면 예전처럼 막는다
+  const anon = await send("기기 ID 없는 요청입니다.", 1700000100000, { memberId: "", ip: "198.51.100.8" });
+  assert.equal(anon.status, 401);
+  assert.equal(anon.body.error, "invite_required");
+});
