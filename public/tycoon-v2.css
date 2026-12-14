@@ -4786,3 +4786,13 @@ body.tycoon-v2-mode .tv2-hud-right .tv2-clock { font-weight: 600; }
 .tv2-reco p { margin: 10px 0; }
 .tv2-reco-foot { align-items: center; justify-content: space-between; }
 .tv2-reco-cost { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink-primary); }
+/* 화면 정리 5단계: 가게 이름 옆 ▾ (가게가 둘일 때만). 누르기 쉬운 크기, 모양은 글자 옆 작은 표시 */
+.tv2-shop-switch { flex: none; display: inline-grid; place-items: center; width: 22px; height: 28px; margin: -6px -5px; padding: 0; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-muted); font-size: 12px; line-height: 1; cursor: pointer; }
+.tv2-shop-switch:hover { background: var(--hud-subtle); color: var(--ink-primary); }
+.tv2-shop-switch:focus-visible { outline: 2px solid #23211f; outline-offset: 1px; }
+.tv2-shop-switch[hidden] { display: none; }
+/* 디자인 규칙 점검 (STYLE_GUIDE 6장: 본문 11~13px, 굵기 500~600) */
+body.tycoon-v2-mode #tv2-gold { font-size: 13px; font-weight: 600; }
+body.tycoon-v2-mode .tv2-hud-right .tv2-clock { font-weight: 500; }
+.tv2-seg .tv2-cat-count { font-size: 11px; }
+.tv2-reco-cost { font-size: 13px; font-weight: 600; }

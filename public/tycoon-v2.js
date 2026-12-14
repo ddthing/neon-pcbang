@@ -2430,6 +2430,8 @@ function initTycoonV2() {
     const isClosing = state.dayPhase === "closing";
     const paused = !isPrep && isAutoPaused();
     document.getElementById("tv2-shop-name").textContent = state.shopName;
+    const sw = document.getElementById("tv2-shop-switch");
+    if (sw) sw.hidden = Boolean(state.scenario) || shopCount(state) < 2;
     document.getElementById("tv2-level").textContent = `Lv.${state.level}`;
     syncExpBar();
     document.getElementById("tv2-gold").textContent = state.gold < 0 ? `적자 ${fmtG(state.gold)}` : fmtG(state.gold);
@@ -10982,12 +10984,16 @@ function initTycoonV2() {
     userSpeed = 1;
     spawnToast(`${state.day}일차 영업 시작!`, "play");
   }
-  // 2호점: 가게가 둘이면 가게 이름을 눌러 가게 목록 (사장님 정보 시트 대신)
-  document.getElementById("tv2-shop-name")?.addEventListener("click", (e) => {
+  // 2호점 (화면 정리 5단계): 가게가 둘이면 가게 이름 옆 ▾ 가 보이고, 이름이나 ▾ 를 누르면 가게 목록 (사장님 정보 시트 대신)
+  const shopListFrom = (e) => {
     if (state.scenario || shopCount(state) < 2) return;
     e.stopPropagation();
     openShopList();
-  });
+  };
+  document.getElementById("tv2-shop-name")?.addEventListener("click", shopListFrom);
+  const shopSwitch = document.getElementById("tv2-shop-switch");
+  shopSwitch?.addEventListener("click", shopListFrom);
+  shopSwitch?.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }); // 바깥 사장님 정보 카드의 Enter 처리로 새지 않게
   const profBtn = document.getElementById("tv2-profile-btn");
   if (profBtn) {
     profBtn.addEventListener("click", () => openSheet("profile"));
