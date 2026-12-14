@@ -133,7 +133,7 @@ test("게임: 1분마다 /api/status, 예고 띠·저장 한 번 더·점검 중
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(src, /fetch\("\/api\/status", \{ cache: "no-store"/);
   assert.match(src, /setInterval\(\(\) => \{ if \(!document\.hidden\) checkMaintenance\(\); \}, 60_000\)/);
-  assert.match(src, /부터 서버 점검이에요/);
+  assert.match(src, /부터 서버 점검이 있어요/);
   assert.match(src, /syncCloud\("save"\);/);
   assert.doesNotMatch(src.slice(src.indexOf("function checkMaintenance")), /^\s*syncCloud\("save", \{ force: true \}\);\s*$/m);
   const css = readFileSync(new URL("../public/tycoon-v2.css", import.meta.url), "utf8");

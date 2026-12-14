@@ -46,7 +46,7 @@ export const VISITORS = [
     lines: ["구독자 여러분, 오늘은 동네 PC방 탐방!", "여기 분위기 영상에 잘 담기겠다~"] },
   { id: "visitor:streamer", tier: 3, name: "라온", role: "중견 스트리머", kind: "중견 스트리머", persona: "pro_gamer", avatar: "364d34", heartsMult: 1, decorGoal: 250,
     lines: ["오늘 방송은 여기서 켭니다!", "채팅창이 여기 어디냐고 난리예요"] },
-  { id: "visitor:star", tier: 4, name: "하늘", role: "대형 스트리머", kind: "방송 촬영·대형 스트리머", persona: "pro_gamer", avatar: "a126d2", heartsMult: 2, decorGoal: 400,
+  { id: "visitor:star", tier: 4, name: "하늘", role: "대형 스트리머", kind: "방송 촬영 온 대형 스트리머", persona: "pro_gamer", avatar: "a126d2", heartsMult: 2, decorGoal: 400,
     lines: ["전국구 PC방은 역시 다르네요!", "오늘 촬영분 조회수 좀 나오겠는데요"] },
 ];
 
@@ -74,7 +74,7 @@ export function anniversaryDef(key) {
 
 /** 가구 카탈로그에 들어갈 기념 액자 (무료 · 기념일에 해금 · 종류별 1개만) */
 export const ANNIV_FURNITURE = ANNIVERSARIES.map((a, i) => ({
-  id: a.frame, name: `기념 액자 · ${a.engrave}`, category: "prop", cost: 0, decor: OCCASIONS.frameDecor, w: 1, h: 1,
+  id: a.frame, name: `기념 액자 (${a.engrave})`, category: "prop", cost: 0, decor: OCCASIONS.frameDecor, w: 1, h: 1,
   reward: true, limit: 1, anniv: a.key, variant: i,
   stats: [`데코 +${OCCASIONS.frameDecor}`, "기념 한정"], desc: `${a.title}에 받은 기념 액자. 세상에 딱 하나뿐이에요`,
 }));
@@ -176,7 +176,7 @@ export function visitChecklist(state, ctx = {}) {
   const locked = v.ready;
   return [
     { id: "sat", label: `준비 3일 평균 만족도 ${V.satGoal}% 이상`, value: sat == null ? "기록 없음" : `${sat}%`, ok: locked ? locked.sat : sat != null && sat >= V.satGoal },
-    { id: "stock", label: `방문 당일 매점 재고 종류별 ${V.stockGoal}개 이상`, value: autoStock(state) ? "자동 발주 · 품절 없음" : `가장 적은 재고 ${minStock}개`, ok: locked ? locked.stock : stockOk(state) },
+    { id: "stock", label: `방문 당일 매점 재고 종류별 ${V.stockGoal}개 이상`, value: autoStock(state) ? "자동 발주라 품절이 없어요" : `가장 적은 재고 ${minStock}개`, ok: locked ? locked.stock : stockOk(state) },
     { id: "decor", label: `꾸미기 점수 ${def.decorGoal}점 이상`, value: `${decor}점`, ok: locked ? locked.decor : decor >= def.decorGoal },
   ];
 }
