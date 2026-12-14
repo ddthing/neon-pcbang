@@ -2225,6 +2225,13 @@ function initTycoonV2() {
         if (!oversizeWarned) {
           oversizeWarned = true;
           spawnToast("저장 용량이 커서 클라우드 백업을 건너뛰었어요", "warn");
+          // 관리자 화면 「저장 거절」에 크기만 알린다 (창마다 한 번, 저장 본문은 보내지 않음)
+          fetch("./api/tycoon", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ member: memberId, action: "save-skip", reason: "size", chars: payload.stateJson.length }),
+            signal: timeoutSignal(),
+          }).catch(() => {});
         }
         return false;
       }
