@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createCleanState, completeDay, startBusinessDay } from "../public/tycoon-engine.mjs";
-import { HOLIDAY, HOLIDAY_PLACES, canTakeHoliday, startHoliday, onHoliday, placesLeft, visitPlace, finishHoliday, holidayAlbum } from "../public/tycoon-holiday.mjs";
+import { HOLIDAY, HOLIDAY_PLACES, canTakeHoliday, startHoliday, onHoliday, placesLeft, visitPlace, finishHoliday, holidayAlbum, BATH_TOWEL } from "../public/tycoon-holiday.mjs";
 
 function sunday() {
   const s = createCleanState({ dayPhase: "prep" });
@@ -34,7 +34,23 @@ test("쉬는 날: 문을 못 열고, 2곳까지 들르며 옷차림 그대로 �
   assert.equal(visitPlace(s, "bakery", look).ok, false);
   const album = holidayAlbum(s);
   assert.equal(album.length, HOLIDAY.visits);
-  assert.deepEqual(album[0], { day: 7, place: "bathhouse", avatar: "abc", catBoss: false, parts: ["hat_x"] });
+  // 목욕탕 사진은 양머리 수건을 쓴 모습 (모르는 파츠 hat_x 는 머리 칸이 아니라 그대로 남는다), 카페는 옷차림 그대로
+  assert.deepEqual(album[0], { day: 7, place: "bathhouse", avatar: "abc", catBoss: false, parts: ["hat_x", BATH_TOWEL] });
+  assert.deepEqual(album[1].parts, ["hat_x"]);
+});
+
+test("쉬는 날 목욕탕: 양머리 수건은 처음 한 번만 받고, 머리에 쓴 것 대신 사진에 남는다", () => {
+  const s = sunday();
+  s.meta.unlocks = { ...(s.meta.unlocks || {}), cosmetics: ["cp_newyear_wool_hat"] };
+  startHoliday(s);
+  const r = visitPlace(s, "bathhouse", { avatar: "abc", parts: ["cp_newyear_wool_hat", "cp_newyear_lucky_pouch"] });
+  assert.equal(r.gotTowel, true);
+  assert.ok(s.meta.unlocks.cosmetics.includes(BATH_TOWEL));
+  assert.deepEqual(r.photo.parts, ["cp_newyear_lucky_pouch", BATH_TOWEL]);
+  const s2 = sunday();
+  s2.meta.unlocks = { ...(s2.meta.unlocks || {}), cosmetics: [BATH_TOWEL] };
+  startHoliday(s2);
+  assert.equal(visitPlace(s2, "bathhouse", {}).gotTowel, false, "이미 있으면 다시 안 준다");
 });
 
 test("쉬는 날 마감: 운영비 0, 골드·연속 흑자·장부 기록 그대로, 다음 날(월) 준비", () => {

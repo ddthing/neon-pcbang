@@ -4,6 +4,10 @@
 // 동네 가게 2곳을 들르면 그때그때 사장님 옷차림 그대로 「휴일 앨범」 사진이 남는다(가게를 새로 열어도 meta에 남음).
 // 순수 모듈 — DOM 없음.
 import { weekdayOf } from "./tycoon-weekly.mjs";
+import { COSMETIC_PART_BY_ID } from "./tycoon-cosmetic-parts.mjs";
+
+/** 목욕탕 한정 아이템: 처음 들르면 받고, 목욕탕 사진은 이걸 쓴 모습으로 남는다 (12-14 사용자 승인) */
+export const BATH_TOWEL = "cp_bath_sheep_towel";
 
 export const HOLIDAY = Object.freeze({ weekday: "sun", visits: 2, albumMax: 60 });
 
@@ -61,14 +65,23 @@ export function visitPlace(state, placeId, look = {}) {
   const p = placeDef(placeId);
   if (!t || !p || !placesLeft(state).some((x) => x.id === placeId)) return { ok: false };
   t.visited.push(placeId);
+  let parts = Array.isArray(look.parts) ? [...look.parts] : [];
+  let gotTowel = false;
+  if (placeId === "bathhouse") {
+    // 머리에 쓴 것 대신 양머리 수건 (평소 옷차림은 그대로 둔다)
+    parts = [...parts.filter((id) => COSMETIC_PART_BY_ID.get(id)?.slot !== "head"), BATH_TOWEL];
+    const owned = state.meta?.unlocks?.cosmetics;
+    if (Array.isArray(owned) && !owned.includes(BATH_TOWEL)) { owned.push(BATH_TOWEL); gotTowel = true; }
+    else if (state.meta && !Array.isArray(owned)) { state.meta.unlocks = { ...(state.meta.unlocks || {}), cosmetics: [BATH_TOWEL] }; gotTowel = true; }
+  }
   const photo = {
     day: t.day, place: placeId,
-    avatar: look.avatar || null, catBoss: Boolean(look.catBoss), parts: Array.isArray(look.parts) ? [...look.parts] : [],
+    avatar: look.avatar || null, catBoss: Boolean(look.catBoss), parts,
   };
   const album = hol(state).album;
   album.push(photo);
   if (album.length > HOLIDAY.albumMax) album.splice(0, album.length - HOLIDAY.albumMax);
-  return { ok: true, photo, left: placesLeft(state).length };
+  return { ok: true, photo, left: placesLeft(state).length, gotTowel };
 }
 
 /** 쉬는 날 끝 (UI가 이어서 completeDay(state, { holiday: true })) */

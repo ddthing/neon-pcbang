@@ -292,6 +292,19 @@ export const COSMETIC_PARTS_CATALOG = [
     limited: true,
     desc: "2027 양의 해 기념. 몽글몽글한 양털 뭉치에 작은 뿔이 달린 포근한 모자",
   },
+  // ── 쉬는 날 한정 (12-14 사용자 「아이템 없는거 다 만들어야지」): 팔지 않고 쉬는 날 동네 목욕탕에 처음 들르면 받는다 ──
+  {
+    id: "cp_bath_sheep_towel",
+    name: "양머리 수건",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "head",
+    anchor: "head",
+    suggestedCost: 0,
+    limited: true,
+    desc: "목욕탕에서 받은 수건을 양 귀처럼 돌돌 말아 쓴 모자",
+  },
   {
     id: "cp_national_taegeuk_flag",
     name: "손 태극기",
@@ -757,7 +770,7 @@ export const PART_HIDES_EARS = Object.freeze({
   cp_xmas_snowman_hat: new Set(["bunny", "cat", "tiger"]),
 });
 /** 후드·넓은 버섯 갓: 모든 종족의 귀를 숨긴다 (의상 1~4차, 12-10) */
-export const PART_HIDES_EARS_ALL = new Set(["cp_aut_redcap_hat", "cp_sea_orca_hood", "cp_sea_otter_hood", "cp_sea_penguin_hood", "cp_sea_whale_hood", "cp_spr_berry_hood", "cp_spr_frog_hood", "cp_win_bear_hood", "cp_win_sheep_hood"]);
+export const PART_HIDES_EARS_ALL = new Set(["cp_aut_redcap_hat", "cp_sea_orca_hood", "cp_sea_otter_hood", "cp_sea_penguin_hood", "cp_sea_whale_hood", "cp_spr_berry_hood", "cp_spr_frog_hood", "cp_win_bear_hood", "cp_win_sheep_hood", "cp_bath_sheep_towel"]);
 /** 의상이 자기 꼬리를 그려서 종족 꼬리를 숨기는 파츠 (의상 1~4차, 12-10) */
 export const PART_HIDES_TAIL = new Set(["cp_aut_fox_cloak", "cp_aut_squirrel_coat", "cp_sea_orca_coat", "cp_sea_otter_coat", "cp_sea_penguin_coat", "cp_sea_whale_coat", "cp_win_bear_duffle"]);
 /** 몸 전체를 덮는 의상의 소매색 (= 겉옷 껍질 색). 끼면 원래 옷 장식은 빠지고 껍질은 겉옷 안으로 숨는다 */
@@ -1490,6 +1503,18 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
         b.add("pill", "plush", C.coral, 0, y(1.94), -0.02, 0.13, 0.9, 0.09, spin, Math.PI / 2);
         b.add("pill", "plush", C.butter, 0, y(1.94), -0.02, 0.13, 0.9, 0.09, spin + Math.PI / 2, Math.PI / 2);
         b.add("ball", "plush", C.white, 0, y(1.96), -0.02, 0.15, 0.15, 0.15);
+        break;
+      }
+      case "cp_bath_sheep_towel": {
+        // 찜질방 양머리: 연분홍 수건이 이마까지 정수리를 푹 감싸고, 이마에 접힌 띠 한 줄, 귀 자리 양옆에 돌돌 만 수건 말이(양 귀) 두 개
+        const towel = C.pink, fold = "#F9D3E0";
+        b.add("dome", "plush", towel, 0, y(1.16), -0.05, 1.22, 1.22, 1.24);
+        b.add("pill", "plush", fold, 0, y(1.2), faceZ - 0.04, 0.16, 1.0, 0.16, 0, 0, Math.PI / 2);
+        for (const s of [-1, 1]) {
+          b.add("ball", "plush", towel, s * 0.6, y(1.2), -0.04, 0.42, 0.5, 0.5);
+          b.add("ball", "plush", fold, s * 0.72, y(1.2), -0.04, 0.24, 0.36, 0.36);
+          b.add("ball", "plush", towel, s * 0.8, y(1.2), -0.04, 0.08, 0.14, 0.14);
+        }
         break;
       }
       case "cp_newyear_wool_hat": {
