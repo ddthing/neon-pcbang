@@ -1532,14 +1532,15 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
         break;
       }
       case "cp_bath_sheep_towel": {
-        // 찜질방 양머리 (제미나이 의상 6차): 정수리부터 이마 위까지 감싸는 수건, 이마 둘레 접힌 띠, 양옆 관자놀이 높이의 돌돌 만 뭉치와 말린 단면
+        // 찜질방 양머리 (제미나이 의상 6차, 6b차): 정수리부터 이마 위까지 감싸는 수건, 이마 둘레 접힌 띠, 양옆 관자놀이 높이의 돌돌 만 수건 말이
         const towel = C.pink, fold = "#F9D3E0";
         b.add("dome", "plush", towel, 0, y(1.19), -0.04, 1.38, 1.02, 1.34);
         b.add("ring", "plush", fold, 0, y(1.22), -0.02, 1.36, 1.32, 0.9, 0, Math.PI / 2, 0);
         for (const s of [-1, 1]) {
-          b.add("cyl", "plush", towel, s * 0.66, y(1.24), -0.04, 0.48, 0.34, 0.48, 0, 0, Math.PI / 2);
-          b.add("disc", "plush", C.cream, s * 0.835, y(1.24), -0.04, 0.34, 0.04, 0.34, 0, 0, Math.PI / 2);
-          b.add("disc", "plush", C.pinkDeep, s * 0.855, y(1.24), -0.04, 0.14, 0.04, 0.14, 0, 0, Math.PI / 2);
+          // 동글동글한 수건 말이 (6b차: 앞쪽 위 카메라에서 말린 면이 보이게 기울임)
+          b.add("ring", "plush", towel, s * 0.62, y(1.25), 0.06, 0.46, 0.46, 1.8, s * 1.15, -0.25, 0);
+          b.add("ring", "plush", fold, s * 0.67, y(1.26), 0.08, 0.3, 0.3, 1.5, s * 1.15, -0.25, 0);
+          b.add("ball", "plush", C.cream, s * 0.69, y(1.26), 0.09, 0.18, 0.18, 0.18);
         }
         break;
       }
