@@ -675,9 +675,11 @@ html.tv2-reduce-fx .tv2-exp-bar > i { transition: none; }
   font-weight: 600;
 }
 
+/* 화면 정리 1단계 (12-14, docs/ui-refresh-plan.md 4절): 돌발 이벤트 카드도 코치·해금 안내와 같은 아래 카드 자리 하나를 쓴다.
+   가게 한가운데를 가리지 않고, 한 번에 하나만 뜬다 (이벤트가 먼저, 해금 안내가 떠 있으면 그 뒤로 줄 선다) */
 .tv2-event {
   position: fixed;
-  top: calc(max(12px, env(safe-area-inset-top)) + 64px);
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--dock-h) + 12px);
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--z-toast);
@@ -689,6 +691,7 @@ html.tv2-reduce-fx .tv2-exp-bar > i { transition: none; }
 }
 /* 시트·확인 창·대화 창이 열린 동안은 숨긴다 (제목·닫기 버튼을 가리거나 시트 위에서 눌리지 않게). 그동안 가게 시간도 멈춰 있어 선택 시한은 줄지 않는다 */
 .tv2-event.is-covered { visibility: hidden; pointer-events: none; }
+.tv2-event.is-queued { visibility: hidden; pointer-events: none; }
 .tv2-event strong { font-size: 13px; }
 .tv2-event p { margin: 0; font-size: 12px; color: var(--ink-muted); }
 .tv2-event small { font-size: 11px; color: var(--ink-muted); }
@@ -2450,10 +2453,11 @@ html.tv2-reduce-fx .tv2-fuse-switch.is-wrong, html.tv2-reduce-fx .tv2-fry-mark {
 .tv2-cook-result.is-miss { background: var(--hud-bad-soft); color: var(--hud-bad); border: 1px solid rgba(180, 75, 82, 0.35); animation: tv2CookShake 240ms ease-in-out; }
 
 /* ═════════ 작업 바로가기 필 & 알바 상태 배지 ═════════ */
+/* 아래 카드 자리에 안내가 떠 있으면 할 일 알약은 그 위로 올라간다 (--tv2-slot-h = 떠 있는 카드 높이 + 간격) */
 .tv2-taskbar {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--dock-h) + 22px + env(safe-area-inset-bottom));
+  bottom: calc(var(--dock-h) + 22px + env(safe-area-inset-bottom) + var(--tv2-slot-h, 0px));
   transform: translateX(-50%);
   z-index: var(--z-dock);
   display: flex;
@@ -2786,7 +2790,6 @@ html.tv2-reduce-fx :is(.tv3-bubble, .tv3-edge):is(.is-repair, .is-fusebox, .is-u
   .tv2-peak { top: calc(max(10px, env(safe-area-inset-top)) + 104px); }
   .tv2-quests { width: min(198px, calc(100vw - 178px)); }
   .tv2-peak { font-size: 11px; padding: 3px 10px; }
-  .tv2-event { top: calc(max(10px, env(safe-area-inset-top)) + 150px); }
   .tv2-grid, .tv2-grid.is-staff { grid-template-columns: 1fr; }
   .tv2-dock {
     width: min(372px, calc(100vw - 16px));
@@ -3444,7 +3447,6 @@ html.tv2-reduce-fx #tv2-level.is-levelup { animation: none; }
   #tv2-open-shop-btn::after { content: attr(data-short); }
   .tv2-quests,
   .tv2-peak { top: calc(max(10px, env(safe-area-inset-top)) + 106px); }
-  .tv2-event { top: calc(max(10px, env(safe-area-inset-top)) + 152px); }
 }
 @media (max-width: 380px) {
   .tv2-clock { font-size: 13.5px; }

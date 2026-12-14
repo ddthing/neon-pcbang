@@ -1532,6 +1532,7 @@ function initTycoonV2() {
     if (unlockEl) return; // 해금 안내 카드가 떠 있으면 그 뒤로
     // 시트·요리·대화·정산이 열려 있으면 그 뒤에 가려진 채 사라지므로 닫힐 때까지 미룬다
     if (activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen) return;
+    if (eventCardShown()) return; // 아래 카드 자리는 하나: 돌발 이벤트가 먼저
     const meta = state.meta;
     if (!meta) return;
     meta.hints = meta.hints || {};
@@ -1545,6 +1546,7 @@ function initTycoonV2() {
     if (!root) return;
     coachEl = document.createElement("aside");
     coachEl.className = "tv2-card tv2-coach";
+    coachEl.dataset.hint = hint.id;
     coachEl.setAttribute("role", "status");
     const head = document.createElement("div");
     head.className = "tv2-coach-head";
@@ -1584,6 +1586,7 @@ function initTycoonV2() {
     if (activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen || state.closure) return;
     if (guideActive(state)) return;
     if (document.querySelector("#tv2-fx-layer .tv2-levelup")) return; // 레벨업·축하 카드가 먼저
+    if (eventCardShown()) return; // 아래 카드 자리는 하나: 돌발 이벤트·신작 소식이 먼저
     const list = pendingUnlockGuides(state);
     if (!list.length) { unlockShown = 0; return; }
     showUnlockCard(list);
@@ -11908,6 +11911,29 @@ function initTycoonV2() {
     if (!box) return;
     const covered = Boolean(activeTab || activeNpc || noticeOpen || ledgerOpen);
     if (box.classList.contains("is-covered") !== covered) box.classList.toggle("is-covered", covered);
+    syncNoticeSlot(box);
+  }
+  /**
+   * 아래 카드 자리 하나 (화면 정리 1단계, 12-14): 돌발 이벤트 · 해금 안내 · 코치 카드가 겹쳐 뜨지 않게 한 번에 하나만.
+   * 순서: 해금 안내가 이미 떠 있으면 이벤트 카드는 그 뒤로 줄 서고(영업 준비 중 신작 소식 등, 시한 없음),
+   * 이벤트가 뜨면 코치 카드는 접었다가(본 것으로 남기지 않음) 자리가 비면 다시 뜬다. 할 일 알약은 떠 있는 카드 위로 올린다.
+   */
+  let lastSlotH = -1;
+  function syncNoticeSlot(box) {
+    const queued = Boolean(unlockEl) && !box.hidden;
+    if (box.classList.contains("is-queued") !== queued) box.classList.toggle("is-queued", queued);
+    if (coachEl && eventCardShown()) {
+      const id = coachEl.dataset.hint;
+      if (id && state.meta?.hints) delete state.meta.hints[id];
+      clearTimeout(coachTimer); coachEl.remove(); coachEl = null;
+    }
+    const card = eventCardShown() ? box : (unlockEl || coachEl);
+    const h = card ? Math.round(card.offsetHeight) + 10 : 0;
+    if (h !== lastSlotH) { lastSlotH = h; rootEl?.style.setProperty("--tv2-slot-h", `${h}px`); }
+  }
+  function eventCardShown() {
+    const box = document.getElementById("tv2-event");
+    return Boolean(box && !box.hidden && !box.classList.contains("is-covered") && !box.classList.contains("is-queued"));
   }
   function tick(now) {
     const slow = isAutoPaused() && !decoration && !(cookSession && !cookSession.done);
