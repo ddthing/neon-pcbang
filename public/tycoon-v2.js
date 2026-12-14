@@ -1180,7 +1180,7 @@ function initTycoonV2() {
   }
 
   /** 레벨업 연출: 가운데 배너 + 새로 열린 기능 (뮤즈 QA5 하: 레벨이 조용히 오름) */
-  const LEVEL_UNLOCK_LABELS = { pricing: "매점 가격 조정", snackOps: "매점 운영 (재고·원가)", staffMgmt: "알바 교대·교육", floor2: "2층 놀이공간 확장", night: "심야 영업" };
+  const LEVEL_UNLOCK_LABELS = { pricing: "매점 가격 조정", snackOps: "매점 운영 (재고·원가)", staffMgmt: "알바 교대와 교육", floor2: "2층 놀이공간 확장", night: "심야 영업" };
   function levelUnlocksAt(lv) {
     const out = Object.entries(BALANCE.unlockLevel || {}).filter(([, at]) => at === lv).map(([k]) => LEVEL_UNLOCK_LABELS[k] || k);
     if (lv === 5) out.push("실버 미션 (보상 ↑)");
@@ -2682,7 +2682,7 @@ function initTycoonV2() {
       }
     }
     if (!hasAutoCheckout(state)) waiting += state.counterQueue?.length || 0;
-    const status = isPrep ? `오픈 준비, 좌석 ${seats}석`
+    const status = isPrep ? `좌석 ${seats}석`
       : [`좌석 ${used}/${seats}`, waiting ? `대기 ${waiting}` : "", broken ? `고장 ${broken}` : ""].filter(Boolean).join(", ");
     const key = `${sub}|${today}|${status}|${nowGuests}|${nowAhead.join("/")}|${nowAheadToday}`;
     if (key === topStatusKey) return;
@@ -6322,7 +6322,7 @@ function initTycoonV2() {
     const askLine = (name) => `「${name}」${pickJosa(name, "을/를")} ${d.name} 상권에 열까요? 개업 자금 ${fmtG(BRANCH.openCost)}가 나가요.`;
     const actions = [{ label: "취소" }];
     if (lack <= 0) {
-      actions.unshift({ label: `${fmtG(BRANCH.openCost)}로 개업하기`, cls: "is-mint", onClick: () => {
+      actions.unshift({ label: "개업하기", cls: "is-mint", onClick: () => {
         const name = (input.value || "").trim().slice(0, 14) || defName;
         const res = openBranch(state, { shopName: name, district: d.id });
         if (!res.ok) return;
@@ -6385,7 +6385,7 @@ function initTycoonV2() {
     playChime("tap");
     const { days, earned } = res.away;
     if (days <= 0) return;
-    const where = branchLabel(id);
+    const where = res.state.shopName || branchLabel(id); // 목록에 나오는 가게 이름 그대로
     showNotice("자리 비운 동안", [earned > 0
       ? `${days}일 동안 ${where}에서 ${fmtG(earned)}를 벌었어요.`
       : `${days}일 동안 ${josa(where, "은/는")} 조용히 문을 지켰어요.`], [{ label: "확인" }]);
