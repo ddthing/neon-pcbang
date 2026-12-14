@@ -4799,3 +4799,17 @@ body.tycoon-v2-mode .tv2-hud-right .tv2-clock { font-weight: 500; }
 /* 「지금 가게」 창 「다가오는 일」 작은 제목 (이번 주 미션 제목과 같은 모양) */
 .tv2-now-head { display: block; padding: 8px 0 2px; border-top: 1px solid var(--hud-border); font-size: 11px; font-weight: 600; color: var(--ink-muted); }
 .tv2-now-head + .tv2-now-line { border-top: 0; }
+/* 제목 옆 ⓘ (짧은 줄 없는 설명) */
+.tv2-section-title.has-info { display: flex; align-items: center; gap: 6px; }
+.tv2-section-title.has-info .tv2-info-btn { flex: none; }
+/* 2호점 동네 고르기: 동네마다 이름과 설명을 한 칸에 (12-14 디자인 점검) */
+.tv2-district-pick { display: grid; gap: 6px; margin-top: 10px; }
+.tv2-district-opt { display: grid; gap: 2px; width: 100%; padding: 10px 12px; border: 1px solid var(--hud-border-strong); border-radius: 12px; background: #fffdf9; color: var(--ink-primary); font: inherit; text-align: left; cursor: pointer; }
+.tv2-district-opt:hover { background: var(--hud-subtle); }
+.tv2-district-opt:focus-visible { outline: 2px solid #23211f; outline-offset: 1px; }
+.tv2-district-opt b { font-size: 13px; font-weight: 600; }
+.tv2-district-opt small { font-size: 12px; color: var(--ink-muted); line-height: 1.45; word-break: keep-all; }
+/* 내 가게 목록 「지금 여기」: 버튼처럼 보이지 않게 테두리 없는 태그 (랭킹 2호점 태그와 같은 모양) */
+.tv2-here-tag { flex: none; padding: 1px 8px; border-radius: 999px; background: rgba(35, 33, 31, 0.08); color: #23211f; font-size: 11px; font-weight: 600; }
+/* 폰 배속 버튼: 폭은 자리가 없어 그대로, 높이는 누르기 쉽게 */
+@media (max-width: 768px) { .tv2-speed button { min-height: 30px; } }

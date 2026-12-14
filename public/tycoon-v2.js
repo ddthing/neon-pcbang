@@ -6029,6 +6029,20 @@ function initTycoonV2() {
     return wrap;
   };
   /**
+   * 짧은 줄 없이 ⓘ 만 있는 설명은 빈 줄로 따로 두지 않고 섹션 제목 옆에 붙인다 (매점 시트 「i」만 있는 빈 줄 버그).
+   * 짧은 줄이 있으면 그대로 둔다. 펼친 설명은 제목 바로 아래에 열린다.
+   */
+  const infoOnTitle = (title, note) => {
+    const line = note.querySelector(".tv2-info-line");
+    if (!title || !line || line.querySelector("span")) return note;
+    const btn = line.querySelector(".tv2-info-btn");
+    title.classList.add("has-info");
+    title.append(btn);
+    line.remove();
+    title.after(note);
+    return null;
+  };
+  /**
    * 사장님 휴식 오락기: 매장 입구 옆 오락기 코너를 누르면 열린다 (예전엔 설정 → 손님용 PC 바탕화면이었다).
    * 게임 창은 app.js 의 window.cafeOpenGame(id)가 열고 게임 코드를 처음 한 번만 불러온다.
    * 게임 창이 열려 있는 동안 매장 시간은 멈춘다 (isAutoPaused).
@@ -6351,10 +6365,19 @@ function initTycoonV2() {
   function openBranchDistrict() {
     const here = districtOf(state).id;
     const options = DISTRICTS.filter((d) => d.id !== here);
-    showNotice("2호점 내기", ["어느 동네에 낼까요? 1호점과 다른 동네만 고를 수 있어요.", ...options.map((d) => `${d.name}: ${d.desc}`)], [
-      ...options.map((d) => ({ label: d.name, onClick: () => openBranchConfirm(d) })),
-      { label: "취소" },
-    ]);
+    // 동네마다 이름과 설명을 한 칸에 (설명 따로, 버튼 따로 짝 맞춰 읽지 않게, 12-14 디자인 점검). 취소는 아래 버튼 하나
+    showNotice("2호점 내기", ["어느 동네에 낼까요? 1호점과 다른 동네만 고를 수 있어요."], [{ label: "취소" }]);
+    const body = document.getElementById("tv2-notice-body");
+    if (!body) return;
+    const pick = mk("div", "tv2-district-pick");
+    for (const d of options) {
+      const b = mk("button", "tv2-district-opt");
+      b.type = "button";
+      b.append(mk("b", null, d.name), mk("small", null, d.desc));
+      b.addEventListener("click", () => { hideNotice(); openBranchConfirm(d); });
+      pick.append(b);
+    }
+    body.append(pick);
   }
 
   /** 개업 2: 이름 짓고 확인 */
@@ -6411,7 +6434,7 @@ function initTycoonV2() {
       sub.append(money);
       info.append(mk("b", null, r.name), sub);
       row.append(info);
-      if (r.here) row.append(mk("span", "tv2-tag", "지금 여기"));
+      if (r.here) row.append(mk("span", "tv2-here-tag", "지금 여기"));
       else if (prep) row.append(mkBtn("옮기기", "is-mint", () => { hideNotice(); goToBranch(r.id); }));
       else row.append(mk("small", null, "영업이 끝나면 옮길 수 있어요"));
       body.append(row);
@@ -6428,9 +6451,10 @@ function initTycoonV2() {
     const { days, earned } = res.away;
     if (days <= 0) return;
     const where = res.state.shopName || branchLabel(id); // 목록에 나오는 가게 이름 그대로
-    showNotice("자리 비운 동안", [earned > 0
+    // 정보성 알림이라 가운데 창 대신 알림 한 줄 (큰 사건만 가운데 창, ui-refresh-plan 4절)
+    spawnToast(earned > 0
       ? `${days}일 동안 ${where}에서 ${fmtG(earned)}를 벌었어요.`
-      : `${days}일 동안 ${josa(where, "은/는")} 조용히 문을 지켰어요.`], [{ label: "확인" }]);
+      : `${days}일 동안 ${josa(where, "은/는")} 조용히 문을 지켰어요.`, earned > 0 ? "gold" : "moon");
   }
 
   /** 경영 탭: 능동 마케팅 (SNS 홍보 · 쿠폰 · 전단지) */
@@ -8023,7 +8047,8 @@ function initTycoonV2() {
 
   /** 매점 탭: 메뉴 가격 ±20% · 오늘 메뉴별 판매 */
   function renderMenuPricing(body) {
-    body.append(mk("h3", "tv2-section-title", "메뉴 가격 (±20%)"));
+    const priceTitle = mk("h3", "tv2-section-title", "메뉴 가격 (±20%)");
+    body.append(priceTitle);
     if (!snackOpsUnlocked(state)) { body.append(lockedNote("snackOps", "메뉴 가격 조정")); return; }
     const owned = RECIPES.filter((r) => (state.recipes[r.id] || 0) > 0 && isRecipeAvailable(state, r));
     const sales = menuSalesSummary(state);
@@ -8047,7 +8072,9 @@ function initTycoonV2() {
       list.append(line);
     }
     const priceLost = state.ledger?.lostBy?.price || 0;
-    body.append(list, infoNote("menu-price", priceLost ? `가격 때문에 주문 포기 ${priceLost}명` : "", "값을 올리면 한 그릇당 마진은 늘지만 학생·대학생 손님은 주문을 접기도 해요. 직장인이나 밤샘 손님은 가격을 덜 따져요.", { warn: priceLost > 0 }));
+    body.append(list);
+    const priceNote = infoOnTitle(priceTitle, infoNote("menu-price", priceLost ? `가격 때문에 주문 포기 ${priceLost}명` : "", "값을 올리면 한 그릇당 마진은 늘지만 학생·대학생 손님은 주문을 접기도 해요. 직장인이나 밤샘 손님은 가격을 덜 따져요.", { warn: priceLost > 0 }));
+    if (priceNote) body.append(priceNote);
   }
 
   /** 매점 탭: 재고 모드 · 대량 구매 · 트렌드 · 세트 */
@@ -8186,7 +8213,8 @@ function initTycoonV2() {
 
   /** 경영 탭: 요금제 · 프로모션 · 심야 영업 · 백업 회선 */
   function renderPricingOps(body) {
-    body.append(mk("h3", "tv2-section-title", "요금제, 프로모션, 심야 영업"));
+    const feeTitle = mk("h3", "tv2-section-title", "요금제, 프로모션, 심야 영업");
+    body.append(feeTitle);
     if (!featureUnlocked(state, "pricing")) { body.append(lockedNote("pricing", "요금제")); return; }
     const list = mk("div", "tv2-ops-list");
     for (const z of ZONES) {
@@ -8211,7 +8239,8 @@ function initTycoonV2() {
       line.append(btns);
       list.append(line);
     }
-    body.append(list, infoNote("pricing", "", "요금을 올리면 손님당 매출은 늘지만 유입이 줄어요. VIP는 가격에 둔감하고, 스타터 홀은 민감해요."));
+    body.append(list);
+    infoOnTitle(feeTitle, infoNote("pricing", "", "요금을 올리면 손님당 매출은 늘지만 유입이 줄어요. VIP는 가격에 둔감하고, 스타터 홀은 민감해요."));
 
     const promo = state.pricing.promo;
     const promoRow = mk("div", "tv2-ops-row");
