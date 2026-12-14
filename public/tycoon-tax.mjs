@@ -67,9 +67,11 @@ export function taxRate(rev) {
 }
 
 /** 정산 마감 때 오늘 장부를 이번 시즌 기록에 더한다 (completeDay, 날짜 넘기기 전) */
-export function taxAddDay(state, { rev = 0, net = 0, wage = 0, outsideLog = [] } = {}) {
+export function taxAddDay(state, { rev = 0, net = 0, wage = 0, outsideLog = [], holiday = false } = {}) {
   const t = ensureTax(state);
   const c = t.cur;
+  // 쉬는 날은 영업일로 세지 않고, 장부 정리 환급의 「흑자 6일」에서 그만큼 빼 준다 (쉬어도 손해 없게, 12-14 검수)
+  if (holiday) { c.holidays = (c.holidays | 0) + 1; return; }
   c.rev += Math.max(0, Math.round(rev));
   c.net += Math.round(net);
   c.days += 1;
@@ -108,7 +110,7 @@ export function taxRollover(state, { rankTier = 0, rand = Math.random } = {}) {
       const rate = taxRate(c.rev);
       t.bill = {
         week: c.week, season: c.season, rev: c.rev, net: c.net, rate, days: c.days,
-        books: c.profitDays >= TAX.books.profitDays,
+        books: c.profitDays >= TAX.books.profitDays - (c.holidays | 0),
         eligible: { invest: c.invest, wage: c.wage, decor: c.decor },
         picked: {}, dueDay: state.day + TAX.fileDays - 1,
         offer: rankTier >= TAX.octopus.minRankTier && Math.round(Math.max(0, c.net) * rate) > 0,

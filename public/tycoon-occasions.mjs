@@ -236,10 +236,12 @@ const GUESTBOOK = ["사장님, 축하해요! 앞으로도 매일 올게요", "�
  * 하루 넘김 (엔진 completeDay 가 날짜를 올린 직후 호출).
  * 반환: { awards:[{hearts,text}], ended:[...], started:[...], announced:[...] } — 인기도 지급·화면 연출은 호출한 쪽이 한다.
  */
-export function occasionsRollover(state, ctx = {}, { regularName = () => "" } = {}) {
+export function occasionsRollover(state, ctx = {}, { regularName = () => "", holiday = false } = {}) {
   const o = ensureOccasions(state, ctx);
   const day = state.day || 1;
   const out = { awards: [], ended: [], started: [], announced: [] };
+  // 어제가 쉬는 날이었으면 방문 손님은 문 여는 오늘로 미룬다 (문 안 연 날 보상이 나가지 않게, 12-14 검수)
+  if (holiday && o.visit && o.visit.day === day - 1) { o.visit.day = day; o.visit.ready = null; }
 
   // 1) 어제 끝난 것 정리
   if (o.anniv && o.anniv.day < day) {

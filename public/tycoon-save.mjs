@@ -25,7 +25,7 @@ import { grandfatherUnlocks } from "./tycoon-unlocks.mjs";
 import { ensureAwards } from "./tycoon-awards.mjs";
 import { normalizeBranches } from "./tycoon-branches.mjs";
 
-/** 이보다 커지면 추이 기록부터 줄인다. 서버 한도(80,000자)보다 여유를 둔다 */
+/** 이보다 커지면 추이 기록부터 줄인다. 서버 한도(200,000자)보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 60_000;
 
 const STORE_FIELDS = [

@@ -152,14 +152,21 @@ function statChip(text, cls = "", icon = "") {
 }
 /** "설명 (시간당 10G · 임대료 160G/일)" → [설명, ["시간당 10G", "임대료 160G/일"]] */
 function splitDescStats(desc) {
-  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(String(desc || ""));
-  return m ? [m[1], m[2].split(/\s*·\s*/).filter(Boolean)] : [String(desc || ""), []];
+  const d = String(desc || "");
+  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(d);
+  if (m) return [m[1], m[2].split(/\s*·\s*/).filter(Boolean)];
+  // 12-14 문장형 「설명. 시간당 10G, 임대료는 하루 160G」: 마지막 문장이 숫자 항목을 쉼표로 이은 꼴이면 칩으로
+  const s = /^(.*\S)\.\s+([^.]+)$/.exec(d);
+  const parts = s ? s[2].split(/\s*,\s*/).filter(Boolean) : [];
+  return parts.length && parts.every((x) => /\d/.test(x)) ? [s[1], parts] : [d, []];
 }
 
 /** 알바 카드: 설명 한 줄 + 효과·일급 칩. 「a · b · c」 꼴 설명은 통째로 칩이 된다 */
 function staffFactsHTML(st) {
-  const listy = !/[.!]/.test(st.desc) && st.desc.includes(" · ");
-  const perks = listy ? st.desc.split(/\s*·\s*/).map((x) => statChip(x, "is-up")).join("") : "";
+  // 「a · b」 또는 12-14 문장형 「a, b. c」처럼 짧은 항목을 이은 설명은 칩으로
+  const items = st.desc.split(/\s*(?:·|,|\.\s)\s*/).map((x) => x.replace(/[.!]$/, "")).filter(Boolean);
+  const listy = items.length > 1 && items.every((x) => x.length <= 14);
+  const perks = listy ? items.map((x) => statChip(x, "is-up")).join("") : "";
   const extra = st.id === "dog_manager" ? "" : statChip("2번째 +50%", "is-down") + statChip("3번째 +100%", "is-down");
   return `${listy ? "" : `<p>${st.desc}</p>`}<div class="tv2-stat-row">${perks}${statChip(`일급 ${st.wage}G`, "", "gold")}${extra}</div>`;
 }
@@ -1903,7 +1910,8 @@ function initTycoonV2() {
       }
       if (ev.esportsMatch) {
         // 리그 경기 알림: 결과는 숨기고, 누르면 e스포츠 팀 → 중계 화면
-        spawnToast(ev.text, "joystick", { onTap: () => openSheet("esports") });
+        // 이미 e스포츠 시트를 보고 있으면 그대로 둔다 (openSheet 는 같은 탭이면 닫는다)
+        spawnToast(ev.text, "joystick", { onTap: () => { if (activeTab !== "esports") openSheet("esports"); } });
         continue;
       }
       if (ev.kind === "achv") {
@@ -1937,7 +1945,7 @@ function initTycoonV2() {
     if (String(ev.id || "").startsWith("ev-shoprank")) return "rankup";
     if (ev.legendTitle) return "title";
     if (ev.icon === "quest") return "quest";
-    if (text.includes("채용")) return "hire";
+    if (text.includes("채용") || text.includes("뽑았어요")) return "hire"; // 12-13 문구 「○○을 뽑았어요!」
     if (text.includes("퇴직")) return "release";
     if (ev.fx === "coin" && (ev.icon === "sparkle" || ev.icon === "check" || ev.icon === "bowl")) return ev.icon === "sparkle" ? "cook" : "serve";
     return ev.sound;
@@ -6837,9 +6845,10 @@ function initTycoonV2() {
       const now = [lost > 0 ? whyChip(`손님 −${lost}% 뺏김`, "is-down") : whyChip("손님 안 뺏김", "is-up")];
       if (ri.share >= RIVAL.counterShare) now.push(whyChip("곧 반격", "is-down"));
       if (ri.promo) {
-        const [pHead, ...pTip] = ri.promo.split(" · ");
+        // 첫 문장만 칩, 나머지 문장은 길게 누르면 보이는 설명으로 (12-14 문장형 문구)
+        const [pHead, ...pTip] = ri.promo.split(/\.\s+/);
         const pc = whyChip(pHead, "is-down");
-        if (pTip.length) pc.title = pTip.join(" · ");
+        if (pTip.length) pc.title = pTip.join(". ");
         now.push(pc);
       }
       if (ri.match) now.push(whyChip(ri.match === "price" ? "맞불 할인 중" : "서비스 쿠폰 중", "is-key"));
@@ -7396,10 +7405,11 @@ function initTycoonV2() {
     const stamp = mk("div", "tv2-cast-stamp");
     stamp.append(iconEl(moveIcon, 1), mk("b", null, moveText), mk("small", null, ESPORTS.tiers[e.tier]?.name || ""));
     box.append(dots, stamp);
-    const p = rec.seasonMvp && e.players.find((x) => x.id === rec.seasonMvp.id);
-    if (p) {
+    // 시즌 MVP가 같은 마감에 은퇴했어도 기록에 남은 이름으로 보여 준다
+    const mvpName = rec.seasonMvp && (e.players.find((x) => x.id === rec.seasonMvp.id)?.name || rec.seasonMvp.name);
+    if (mvpName) {
       const lab = mk("span", "tv2-esp-mvp");
-      lab.append(iconEl("crown", 0.85), mk("b", null, p.name), mk("small", null, "시즌 MVP"));
+      lab.append(iconEl("crown", 0.85), mk("b", null, mvpName), mk("small", null, "시즌 MVP"));
       box.append(lab);
     }
     return box;
@@ -7414,6 +7424,7 @@ function initTycoonV2() {
   let castClose = null;
   function openEsportsCast(e, rec) {
     castClose?.();
+    if (!Array.isArray(rec.sets)) rec = { ...rec, sets: [] }; // 옛 버전에서 치른 경기 기록 (세트 정보 없음)
     const layer = document.getElementById("tycoon-v2-root") || document.body;
     const col = TEAM_COLORS.find((c) => c.id === e.color) || TEAM_COLORS[0];
     const oppName = leagueTeamName(state, rec.oppId) || rec.opp;
@@ -7538,9 +7549,10 @@ function initTycoonV2() {
       after(true);
     }
     const onKey = (ev) => {
-      if (ev.key !== "Escape") return;
-      ev.stopPropagation();
-      close();
+      // 중계 중엔 키가 뒤 화면(시트 단축키·꾸미기 B·Tab 이동)으로 가지 않는다 (12-14 검수)
+      if (ev.key === "Tab") { ev.preventDefault(); ev.stopPropagation(); btn.focus({ preventScroll: true }); return; }
+      if (ev.key === "Escape") { ev.stopPropagation(); close(); return; }
+      if (ev.target !== btn) ev.stopPropagation();
     };
     document.addEventListener("keydown", onKey, true);
     btn.addEventListener("click", next);
@@ -7708,7 +7720,7 @@ function initTycoonV2() {
     if (newest && newest.day > e.seenMatchDay) {
       e.seenMatchDay = newest.day;
       persistLocalSave(state);
-      if (!newest.forfeit) { esportsMatchView = newest.day; requestAnimationFrame(() => openEsportsCast(e, newest)); }
+      if (!newest.forfeit && Array.isArray(newest.sets) && newest.sets.length) { esportsMatchView = newest.day; requestAnimationFrame(() => openEsportsCast(e, newest)); }
     }
     const viewRec = esportsMatchView ? e.history.find((h) => h.day === esportsMatchView) : null;
     if (viewRec) card.append(matchResultCard(e, viewRec, viewRec.day === esportsRevealDay));
@@ -9975,6 +9987,7 @@ function initTycoonV2() {
         b.setAttribute("aria-label", `${i + 1}번 조각 건지기 (키 ${i + 1})`);
         b.innerHTML = MINIGAME_ART.fryPiece;
         b.addEventListener("pointerdown", (e) => { e.preventDefault(); pickFry(i); });
+        b.addEventListener("click", (e) => { if (e.detail === 0) pickFry(i); }); // 키보드 Enter·Space (포인터 클릭은 위에서 이미 처리)
         pan.append(b);
         return { el: b, v: start, out: null };
       });
@@ -10395,7 +10408,7 @@ function initTycoonV2() {
   };
   const isModalBlocking = () => {
     const onbEl = document.getElementById("tv2-onboarding");
-    return Boolean((cookSession && !cookSession.done) || noticeOpen || ledgerOpen || state.closure || (onbEl && !onbEl.hidden));
+    return Boolean((cookSession && !cookSession.done) || noticeOpen || ledgerOpen || castClose || state.closure || (onbEl && !onbEl.hidden));
   };
 
   // 붓기를 누른 채 창·탭을 벗어나면 뗀 신호가 안 와서 돌아왔을 때 컵이 넘쳐 있었다 → 판정 없이 붓기만 멈춘다 (다시 누르면 이어서 붓는다)
@@ -10520,7 +10533,7 @@ function initTycoonV2() {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
-  const isOverlayOpen = () => Boolean(activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen);
+  const isOverlayOpen = () => Boolean(activeTab || activeNpc || cookSession || noticeOpen || ledgerOpen || castClose);
 
   // 3D 카메라: 우클릭 드래그 = 소폭 회전 (브라우저 메뉴 대신)
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -11167,9 +11180,10 @@ function initTycoonV2() {
       } },
     ]);
   }
+  let holPhotoClose = null, holPhotoTimer = 0;
   function visitHolidayPlace(placeId) {
     const p = placeDef(placeId);
-    if (!p) return;
+    if (!p || holPhotoTimer || holPhotoClose) return; // 사진 창이 뜨는 중이거나 떠 있으면 다음 곳을 받지 않는다 (연타 방지)
     const res = visitPlace(state, placeId, { avatar: state.avatar, catBoss: bossSkin(state) === "cat", parts: equippedParts(state) });
     if (!res.ok) return;
     const lot = STREET.lots.find((l) => l.id === p.lot);
@@ -11178,7 +11192,7 @@ function initTycoonV2() {
     persistLocalSave(state);
     renderHud();
     const still = document.documentElement.classList.contains("tv2-reduce-fx") || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    setTimeout(() => showHolidayPhoto(res.photo, { fresh: true, left: res.left }), still ? 0 : 450);
+    holPhotoTimer = setTimeout(() => { holPhotoTimer = 0; showHolidayPhoto(res.photo, { fresh: true, left: res.left }); }, still ? 0 : 450);
   }
   function endHolidayDay() {
     if (!onHoliday(state)) return;
@@ -11201,7 +11215,7 @@ function initTycoonV2() {
   function showHolidayPhoto(photo, { fresh = false, left = 0 } = {}) {
     const p = placeDef(photo.place);
     if (!p) return;
-    document.querySelector(".tv2-hol-photo")?.remove();
+    holPhotoClose?.(); // 앞 사진 창은 키 처리까지 같이 닫는다
     const wrap = mk("div", "tv2-hol-photo");
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-label", `${p.name} 휴일 사진`);
@@ -11209,7 +11223,8 @@ function initTycoonV2() {
     const cap = mk("div", "tv2-hol-cap");
     cap.append(mk("b", null, p.name), mk("span", null, `${photo.day}일차`));
     const acts = mk("div", "tv2-hol-acts");
-    const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey, true); renderHolidayPanel(); };
+    const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey, true); if (holPhotoClose === close) holPhotoClose = null; renderHolidayPanel(); };
+    holPhotoClose = close;
     const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     const ok = mk("button", "tv2-btn", fresh && left > 0 ? "다음 곳 고르기" : "닫기");
     ok.type = "button";
@@ -11550,6 +11565,18 @@ function initTycoonV2() {
   }
   // C-5: 인게임 패치노트 + /version.json 자동 업데이트 감지
   const FALLBACK_PATCH_NOTES = [
+    {
+      version: "holiday-1214",
+      date: "2026-12-14",
+      title: "쉬는 날과 패치 데이",
+      items: [
+        "[신규] 일요일엔 문을 닫고 목욕탕, 빵집, 카페 중 두 곳에 놀러 가요. 사진도 남아요",
+        "[신규] 가끔 게임 패치 날이 와요. 문 열기 전에 카운터에서 받아 두면 손님이 몰려요",
+        "[신규] 시간을 연장하는 손님이 생기고 PC가 고장 나기도 해요. 자리나 카운터에서 고쳐요",
+        "[신규] e스포츠에 작전과 중계, 라이벌전이 생겼고 미니게임도 두 개 늘었어요",
+        "[개선] 첫 주는 주문이 덜 들어와요. 연장 손님은 놓쳐도 괜찮아요",
+      ],
+    },
     {
       version: "privacy-1221",
       date: "2026-12-14",

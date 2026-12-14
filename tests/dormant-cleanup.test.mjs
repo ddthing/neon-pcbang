@@ -134,3 +134,41 @@ test("개인정보처리방침: 1년 파기 기준·개정 시행일이 적혀 �
   assert.equal(new Date(DORMANT.startAt + 9 * 3_600_000).toISOString().slice(0, 10), "2026-12-21", "정리는 방침 시행일부터");
   assert.equal(LEGAL_VERSION, "2026-12-08");
 });
+
+test("(12-14 검수) 대상을 고른 뒤 정리 전에 돌아온 유저는 이력·시즌 기록도 남는다", async () => {
+  resetDormantMemoryForTest();
+  const { sqlite, db } = makeDb();
+  await resetTycoonSave(db, "warmup");
+  insertShop(sqlite, "back", NOW - DORMANT.idleMs - DAY, "돌아온 가게");
+  insertShop(sqlite, "gone", NOW - DORMANT.idleMs - 2 * DAY, "떠난 가게");
+  for (const id of ["back", "gone"]) {
+    sqlite.prepare(`INSERT INTO cafe_tycoon_save_history (member_id, taken_at, reason, shop_name, owner_name, avatar, level, gold, hearts, day, season, reputation, total_earned, state_json, saved_at, save_version, equipped_title, first_saved_at)
+      VALUES (?, 1, 'auto', '가게', '사장', '', 1, 1, 1, 1, 1, 1, 1, '{}', 1, 3, '', 1)`).run(id);
+  }
+  // 정리 batch 직전에 「back」 유저가 돌아와 저장한다
+  const batch = db.batch.bind(db);
+  db.batch = async (list) => {
+    sqlite.prepare("UPDATE cafe_tycoon_saves SET updated_at = ? WHERE member_id = 'back'").run(NOW);
+    db.batch = batch;
+    return batch(list);
+  };
+  assert.equal(await sweepDormantSaves(db, NOW), 1);
+  assert.deepEqual(ids(sqlite), ["back"]);
+  const hist = sqlite.prepare("SELECT member_id FROM cafe_tycoon_save_history ORDER BY member_id").all().map((r) => r.member_id);
+  assert.deepEqual(hist, ["back"]);
+});
+
+test("(12-14 검수) 오락기 순위표도 1년 넘게 점수를 안 낸 줄은 지운다 (최고 기록 시각이 아니라 마지막 제출 시각 기준)", async () => {
+  resetDormantMemoryForTest();
+  const { sqlite, db } = makeDb();
+  await resetTycoonSave(db, "warmup");
+  sqlite.exec("ALTER TABLE cafe_leaderboard ADD COLUMN seen_at INTEGER");
+  const ins = sqlite.prepare(`INSERT INTO cafe_leaderboard (id, game, mode, member_id, nickname, score, metric, updated_at, seen_at) VALUES (?, 'tetris', 'standard', ?, ?, 10, '', ?, ?)`);
+  const old = NOW - DORMANT.idleMs - DAY;
+  ins.run("a", "m-old", "옛 단골", old, old);
+  ins.run("b", "m-active", "요즘 단골", old, NOW - DAY); // 최고 기록은 오래됐지만 요즘도 한다
+  ins.run("c", "m-legacy", "옛 줄", old, null);
+  await sweepDormantSaves(db, NOW);
+  const left = sqlite.prepare("SELECT member_id FROM cafe_leaderboard ORDER BY member_id").all().map((r) => r.member_id);
+  assert.deepEqual(left, ["m-active"]);
+});
