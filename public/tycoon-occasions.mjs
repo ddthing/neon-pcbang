@@ -115,6 +115,7 @@ export function ensureOccasions(state, ctx = {}) {
   if (o.anniv) o.anniv = { key: o.anniv.key, day: int(o.anniv.day), sale: o.anniv.sale === "on" || o.anniv.sale === "off" ? o.anniv.sale : null };
   o.firstRegularDay = int(o.firstRegularDay);
   o.nationalDay = int(o.nationalDay);
+  if (o.openDay !== undefined) { o.openDay = int(o.openDay); if (o.openDay == null || o.openDay < 1) delete o.openDay; }
   if (o.visit && (!visitorDef(o.visit.id) || !Number.isFinite(o.visit.day))) o.visit = null;
   if (o.visit) {
     const r = o.visit.ready;
@@ -137,7 +138,8 @@ function noteOrigins(state, ctx) {
 
 /** 날짜가 정해진 기념일의 당일 (없으면 null) */
 function fixedDay(o, a) {
-  if (a.type === "open") return a.days;
+  // 개업 n일: 1호점은 1일차가 개업일, 2호점은 openDay(tycoon-branches openBranch)가 개업일
+  if (a.type === "open") return (Number.isInteger(o.openDay) && o.openDay >= 1 ? o.openDay - 1 : 0) + a.days;
   if (a.type === "regular") return o.firstRegularDay == null ? null : o.firstRegularDay + a.days;
   if (a.type === "national") return o.nationalDay == null ? null : o.nationalDay + a.days;
   return null;
@@ -153,7 +155,10 @@ function stockOk(state) {
   return kinds.length > 0 && kinds.every((k) => (st[k] || 0) >= OCCASIONS.visit.stockGoal);
 }
 function prepSat(state, visitDay) {
-  const rows = (state.econ?.history || []).filter((h) => h.d >= visitDay - OCCASIONS.noticeDays && h.d < visitDay && h.sat != null);
+  const hist = (state.econ?.history || []).filter((h) => h.sat != null);
+  let rows = hist.filter((h) => h.d >= visitDay - OCCASIONS.noticeDays && h.d < visitDay);
+  // 비워 둔 가게(2호점)는 돌아올 때 방문일만 미뤄지고 장부 날짜는 그대로라 창이 비는 수가 있다: 그땐 최근 기록으로 (검수 9)
+  if (!rows.length) rows = hist.filter((h) => h.d < visitDay).slice(-OCCASIONS.noticeDays);
   if (!rows.length) return null;
   return Math.round(rows.reduce((s, h) => s + h.sat, 0) / rows.length);
 }

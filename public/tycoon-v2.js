@@ -92,6 +92,7 @@ import { KDAYS, SEOL, BOREUM, NATIONAL, FINALS, finalsWatching, crackDue, syncKd
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent, releaseNotice } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
+import { ownerTotalEarned } from "./tycoon-branches.mjs";
 import { saveSig, isOwnSave } from "./tycoon-save-sig.mjs";
 import {
   CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, shouldResetLocalForServer, effectiveResetAt,
@@ -2192,7 +2193,7 @@ function initTycoonV2() {
           day: state.day,
           season: SEASONS[state.seasonIndex % SEASONS.length].id,
           reputation: computeReputation(state),
-          totalEarned: state.totalEarned, // v3: 이 매장의 v3 이후 매출만 (레거시 누적은 meta.legacy)
+          totalEarned: ownerTotalEarned(state), // v3: v3 이후 매출만 (레거시 누적은 meta.legacy). 2호점이 있으면 모든 가게 합
           stateJson: serializeSave(state),
           ...(Number.isFinite(cloudAt) ? { baseAt: cloudAt } : {}),
           ...(Number.isFinite(knownServerResetAt) ? { seenResetAt: knownServerResetAt } : {}),

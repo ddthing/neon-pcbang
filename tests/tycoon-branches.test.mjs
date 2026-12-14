@@ -158,7 +158,7 @@ const APPROVED_SHIFT = new Set([
   "rival.announceDay", "rival.nextMoveDay", "rival.openDay", "rival.promo.until", "rival.campaign.until", "rival.match.day",
   "snack.trends.day", "stories.active.cameDay", "tax.bill.dueDay", "pricing.active.startDay", "pricing.active.untilDay", "pricing.promo.day",
   "ads.buffs.guestBoostDay", "ads.buffs.cookBoostDay", "ads.buffs.interestWaiverDay", "ads.buffs.wageWaiverDay", "staffMgmt.records.*.offDay",
-  "guide.day",
+  "guide.day", "eventsMeta.releaseSeason", "occasions.openDay", "marketing.cooldownUntil{}",
 ]);
 test("미루는 날짜 칸은 확인한 목록 안에서만 (오래 돌린 가게)", () => {
   const a = grownShop(25);
@@ -200,7 +200,7 @@ test("저장을 불러와도 2호점이 남고, 깨진 항목은 버린다", () 
   assert.equal(bad.branches[0].awayEarned, 0);
 });
 
-test("폐업: 다른 가게가 있으면 그 가게로 옮기고, 새 매장을 열어도 비워 둔 가게는 지킨다", () => {
+test("폐업: 다른 가게가 있으면 그 가게로 옮기고, 달력·사장님 기록은 그대로, 빚은 0으로 (검수 1)", () => {
   const a = grownShop(2);
   openBranch(a, { district: "academy" });
   const c = closeActiveBranch(a);
@@ -208,7 +208,95 @@ test("폐업: 다른 가게가 있으면 그 가게로 옮기고, 새 매장을 
   assert.equal(c.state.activeBranch, "b2");
   assert.deepEqual(c.state.branches, []);
   assert.equal(closeActiveBranch(c.state).reason, "last");
+  a.esports = { team: "길모퉁이", fans: 120 };
+  a.seasonIndex = 3;
+  a.gold = -700;
+  a.closure = { reason: "debt", day: a.day };
+  const day = a.day;
   const n = startNewStore(a, {});
-  assert.equal(n.branches.length, 1, "새 매장을 열어도 2호점은 남는다");
-  assert.equal(n.activeBranch, a.activeBranch);
+  assert.equal(n.activeBranch, "b2", "닫은 가게 대신 2호점으로 옮겨 간다");
+  assert.deepEqual(n.branches, []);
+  assert.equal(n.day, day, "달력이 1일로 돌아가지 않는다");
+  assert.equal(n.seasonIndex, 3);
+  assert.equal(n.esports.fans, 120, "e스포츠 팀은 사장님 몫");
+  assert.equal(n.gold, 0, "빚은 닫은 가게 정리로 갚고 0부터");
+  assert.equal(n.closure, null);
+  // 마지막 가게면 지금처럼 새 매장
+  const solo = startNewStore(n, {});
+  assert.equal(solo.day, 1);
+  assert.equal(solo.branches, undefined);
+});
+
+test("랭킹 누적 매출은 모든 가게 합이고, 서버도 같은 값을 읽는다 (검수 2)", async () => {
+  const { ownerTotalEarned } = await import("../public/tycoon-branches.mjs");
+  const { clampRankProgress } = await import("../lib/cafe-tycoon.mjs");
+  const a = grownShop(5);
+  openBranch(a, { district: "academy" });
+  a.totalEarned = 40_000;
+  a.branches[0].shop.totalEarned = 9_000;
+  assert.equal(ownerTotalEarned(a), 49_000);
+  const r = switchBranch(a, "b2");
+  assert.equal(ownerTotalEarned(r.state), 49_000, "가게를 옮겨도 합은 그대로 (서버가 새 매장으로 착각하지 않음)");
+  // 두 가게면 하루 상한도 두 배
+  const prev = { day: 10, total_earned: 100_000, updated_at: 0 };
+  const one = clampRankProgress({ day: 11, totalEarned: 160_000 }, prev, 10 ** 9, null, 1);
+  const two = clampRankProgress({ day: 11, totalEarned: 160_000 }, prev, 10 ** 9, null, 2);
+  assert.ok(two.totalEarned > one.totalEarned);
+});
+
+test("사장님 한 명에게 한 번인 보상은 2호점에서 다시 받지 않는다 (검수 3, 4)", () => {
+  const a = grownShop(5);
+  a.meta.stats.guests = 6000;
+  a.meta.shopRank.reached = { ...a.meta.shopRank.reached, landmark: 3 };
+  openBranch(a, { district: "academy" });
+  const occ = a.branches[0].shop.occasions;
+  assert.equal(occ.done["guests:1000"], 0);
+  assert.equal(occ.done["guests:5000"], 0);
+  assert.equal(occ.done["guests:10000"], undefined, "아직 못 넘은 기념일은 남는다");
+  assert.equal(occ.done["regular:365"], 0, "첫 단골 1주년은 1호점이 맡는다");
+  assert.equal(occ.openDay, a.day, "2호점 개업 n일은 2호점 개업일부터");
+  assert.ok(a.meta.rankRewarded.landmark != null, "1호점에서 받은 등급 보상이 기록된다");
+  // 1호점에서 1만 명을 넘긴 뒤 옮기면 2호점은 그 기념일을 다시 주지 않는다
+  a.occasions.done["guests:10000"] = a.day;
+  const r = switchBranch(a, "b2");
+  assert.equal(r.state.occasions.done["guests:10000"], 0);
+});
+
+test("옮긴 날 장부는 새 잔고로, 하루 횟수는 사장님 몫 (검수 6, 8)", () => {
+  const a = grownShop(5);
+  openBranch(a, { district: "academy" });
+  a.ads = { ...(a.ads || {}), todayCount: 3 };
+  a.lab = { day: a.day, tries: 2 };
+  const r = switchBranch(a, "b2");
+  assert.equal(r.state.ledger.openingGold, r.state.gold);
+  assert.equal(r.state.ads.todayCount, 3, "광고 횟수가 가게를 옮겨도 이어진다");
+  assert.equal(r.state.lab.tries, 2);
+  r.state.meta.marker = 1;
+  assert.equal(a.meta.marker, undefined, "새 state 가 넘겨준 state 와 칸을 나눠 쓰지 않는다");
+});
+
+test("비워 둔 가게 수입은 영업 이익만 (미션 보상·이벤트·대출은 빼고, 검수 5)", () => {
+  const shop = { econ: { history: [
+    { d: 1, net: 900, i: [500, 200, 0, 50, 400, 300], e: [100, 50, 20, 80, 30, 0, 0, 0] },
+  ] } };
+  // 영업 이익 = (500+200+0+50) − (100+50+20+80+30) = 470 → × 0.6
+  assert.equal(awayDailyIncome(shop), Math.round(470 * BRANCH.awayRate));
+  assert.equal(awayDailyIncome({ econ: { history: [{ d: 1, net: 100 }] } }), Math.round(100 * BRANCH.awayRate), "칸별 기록이 없는 옛 줄은 순이익");
+});
+
+test("날짜 표 칸(광고 쿨다운)과 신작 시즌도 함께 미룬다 (검수 9)", () => {
+  const shop = { marketing: { cooldownUntil: { flyer: 12, sns: 15 } }, eventsMeta: { releaseSeason: 9, releaseUntil: 14 } };
+  shiftShopDays(shop, 5);
+  assert.deepEqual(shop.marketing.cooldownUntil, { flyer: 17, sns: 20 });
+  assert.equal(shop.eventsMeta.releaseSeason, 14);
+  assert.equal(shop.eventsMeta.releaseUntil, 19);
+});
+
+test("팀 경기장은 어느 가게에 지어도 팀 전력에 들어간다 (검수 7)", async () => {
+  const { teamPower } = await import("../public/tycoon-esports.mjs");
+  const players = Array.from({ length: 5 }, (_, i) => ({ id: `p${i}`, skill: 50 }));
+  const base = { esports: { founded: true, players }, floors: {} };
+  const without = teamPower(base);
+  const away = { ...base, branches: [{ id: "b2", shop: { floors: { 3: { built: { esports_arena: true } } } } }] };
+  assert.ok(teamPower(away) > without, "2호점에 지은 경기장도 홈경기 보너스");
 });

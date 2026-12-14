@@ -6,6 +6,7 @@
 // 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
 import { createCleanState, ZONES } from "./tycoon-engine.mjs";
 import { shopRankDef } from "./tycoon-achievements.mjs";
+import { freshLedger, INCOME_KEYS, EXPENSE_KEYS } from "./tycoon-economy.mjs";
 
 export const BRANCH = Object.freeze({
   max: 2, // 가게 수 상한 (1호점 포함)
@@ -20,6 +21,8 @@ export const OWNER_KEYS = Object.freeze([
   "version", "ownerName", "avatar", "bossSkin", "equippedTitle", "gold", "level", "exp",
   "day", "seasonIndex", "minutes", "dayPhase", "speed", "meta", "perksEquipped", "esports",
   "quests", "weekly", "newYear", "kdays", "relaxed", "guide", "events", "branches", "activeBranch",
+  // 하루 횟수 제한은 사장님 한 명 기준 (가게를 옮겨 다니며 두 배로 쓰지 않게, 검수 8)
+  "ads", "lab",
 ]);
 /** meta 안에서 가게 몫인 칸 (가게 등급은 가게마다) */
 export const SHOP_META_KEYS = Object.freeze(["shopRank"]);
@@ -30,6 +33,15 @@ const TRANSIENT_KEYS = ["customers", "counterQueue", "events", "scenario"];
 const SHIFT_KEY = /^(day|until)$|Day$|Until$/;
 /** 기록(지나간 날의 장부·연표)은 미루지 않는다. 화면에 「n일차」로 보이는 지난 기록이라서 */
 const SHIFT_SKIP = new Set(["econ.history", "occasions.timeline", "occasions.done", "ledger", "stats", "tax.history", "tax.filed"]);
+/** 이름 규칙에 안 걸리는 날짜 칸 (검수 9) */
+const SHIFT_EXTRA = new Set(["eventsMeta.releaseSeason"]);
+/** 값이 { id: 날짜 } 표인 칸: 이름이 Until/Day 로 끝나는 객체 (예: marketing.cooldownUntil[광고 id]) */
+const SHIFT_MAP = /Until$|Day$/;
+/** 비워 둔 가게 하루 수입에 넣는 칸: 영업 수입과 영업 비용만 (미션 보상·이벤트·이자·대출은 빼서, 검수 5) */
+const AWAY_INCOME = ["pc", "snack", "floor2", "tip"].map((k) => INCOME_KEYS.indexOf(k));
+const AWAY_EXPENSE = ["rent", "power", "maint", "wage", "cogs"].map((k) => EXPENSE_KEYS.indexOf(k));
+/** 사장님 한 명에게 한 번만 있는 기념일 (누적 손님은 사장님 통계, 첫 단골도 사장님의 단골) */
+const OWNER_ANNIV = /^(guests|regular):/;
 
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
 const BRANCH_ID = /^b[1-9]$/;
@@ -58,8 +70,10 @@ export function shiftShopDays(shop, n) {
     if (!isObj(node)) return;
     for (const [k, v] of Object.entries(node)) {
       const p = path ? `${path}.${k}` : k;
-      if (SHIFT_KEY.test(k) && Number.isInteger(v) && v >= 1) { node[k] = v + n; moved.push(p); }
-      else if (v && typeof v === "object") walk(v, p);
+      if ((SHIFT_KEY.test(k) || SHIFT_EXTRA.has(p)) && Number.isInteger(v) && v >= 1) { node[k] = v + n; moved.push(p); }
+      else if (SHIFT_MAP.test(k) && isObj(v) && Object.values(v).every((x) => Number.isFinite(x))) {
+        for (const [id, x] of Object.entries(v)) if (Number.isInteger(x) && x >= 1) { v[id] = x + n; moved.push(`${p}{}`); }
+      } else if (v && typeof v === "object") walk(v, p);
     }
   };
   walk(shop, "");
@@ -83,7 +97,7 @@ export function shopPart(state) {
 /** 가게 몫과 사장님 몫을 합쳐 지금 하는 가게 state 로 */
 function joinShop(owner, shop) {
   const { shopMeta, ...rest } = shop;
-  const meta = { ...owner.meta };
+  const meta = { ...(owner.meta || {}) };
   for (const k of SHOP_META_KEYS) {
     if (shopMeta && shopMeta[k] !== undefined) meta[k] = shopMeta[k];
     else delete meta[k];
@@ -91,10 +105,28 @@ function joinShop(owner, shop) {
   return { ...rest, ...owner, meta };
 }
 
+/** 사장님 몫 (깊은 복사: 새 state 가 넘겨준 state 와 칸을 나눠 쓰지 않게, 검수 12) */
 function ownerPart(state) {
   const owner = {};
-  for (const k of OWNER_KEYS) if (state[k] !== undefined) owner[k] = state[k];
-  return owner;
+  for (const k of OWNER_KEYS) if (state[k] !== undefined && k !== "branches") owner[k] = state[k];
+  return JSON.parse(JSON.stringify(owner));
+}
+
+/** 가게 등급 승급 보상을 받은 등급 (사장님 몫 meta.rankRewarded). 지금 가게에서 오른 등급을 채워 넣는다 (검수 4) */
+function noteRankRewards(state) {
+  if (!state.meta) return;
+  const got = isObj(state.meta.rankRewarded) ? state.meta.rankRewarded : (state.meta.rankRewarded = {});
+  for (const [id, d] of Object.entries(state.meta.shopRank?.reached || {})) if (got[id] == null) got[id] = Number.isInteger(d) ? d : 0;
+}
+
+/** 사장님 한 명에게 한 번인 기념일(누적 손님·첫 단골)을 다른 가게 기념일 기록에도 「지난 것」으로 (검수 3) */
+function carryOwnerAnniversaries(fromOcc, toOcc) {
+  if (!isObj(toOcc)) return;
+  if (!isObj(toOcc.done)) toOcc.done = {};
+  for (const [k, d] of Object.entries(isObj(fromOcc?.done) ? fromOcc.done : {})) {
+    if (OWNER_ANNIV.test(k) && d != null && toOcc.done[k] == null) toOcc.done[k] = 0;
+  }
+  if (Array.isArray(toOcc.queue)) toOcc.queue = toOcc.queue.filter((k) => toOcc.done[k] == null);
 }
 
 /** 2호점을 낼 수 있는가 */
@@ -126,6 +158,16 @@ export function openBranch(state, { shopName, district } = {}) {
   // 새 가게는 1일차 기준으로 만들어졌다: 오늘로 미룬다 (개업일·경쟁점 일정이 오늘부터 시작)
   shiftShopDays(shop, (state.day || 1) - 1);
   shop.shopMeta = { shopRank: { id: "alley", reached: { alley: state.day || 1 } } };
+  // 기념일: 개업 n일은 이 가게 개업일부터 센다(openDay). 누적 손님·첫 단골은 사장님 몫이라 이미 지난 건 다시 주지 않는다
+  const occ = isObj(shop.occasions) ? shop.occasions : (shop.occasions = {});
+  occ.openDay = state.day || 1;
+  occ.done = {};
+  const guests = state.meta?.stats?.guests || 0;
+  for (const k of Object.keys(isObj(state.occasions?.done) ? state.occasions.done : {})) if (OWNER_ANNIV.test(k)) occ.done[k] = 0;
+  for (const n of [1000, 5000, 10000]) if (guests >= n) occ.done[`guests:${n}`] = 0;
+  occ.done["regular:365"] = 0; // 첫 단골 1주년은 1호점이 맡는다
+  occ.queue = [];
+  noteRankRewards(state);
   const used = new Set([activeBranchId(state), ...branchesOf(state).map((b) => b.id)]);
   let n = 1;
   while (used.has(`b${n}`)) n += 1;
@@ -151,21 +193,32 @@ export function switchBranch(state, toId) {
   const leaving = { id: fromId, shop: shopPart(state), openedDay: state.branchOpened || 1, awayDays: 0, awayEarned: 0 };
   const shop = JSON.parse(JSON.stringify(target.shop));
   shiftShopDays(shop, target.awayDays || 0);
+  carryOwnerAnniversaries(state.occasions, shop.occasions);
   const next = joinShop(owner, shop);
   next.customers = [];
   next.counterQueue = [];
   next.events = [];
+  next.ledger = freshLedger(next.gold); // 오늘 장부는 옮긴 뒤 잔고로 새로 (검수 6)
+  noteRankRewards(state);
+  if (state.meta?.rankRewarded) next.meta.rankRewarded = { ...state.meta.rankRewarded };
   next.branches = [...list.filter((b) => b.id !== toId), leaving].sort((a, b) => a.id.localeCompare(b.id));
   next.activeBranch = toId;
   next.branchOpened = target.openedDay || 1; // 이름이 Day 로 끝나면 날짜 미루기에 걸린다
   return { ok: true, state: next, away: { days: target.awayDays || 0, earned: target.awayEarned || 0 } };
 }
 
-/** 비워 둔 가게 하루 수입 (최근 7일 평균 순이익 × awayRate, 마이너스면 0) */
+/** 장부 한 줄의 영업 이익 (영업 수입 − 영업 비용). 칸별 기록이 없는 옛 줄은 순이익 */
+function operatingNet(h) {
+  if (!Array.isArray(h?.i) || !Array.isArray(h?.e)) return Number(h?.net) || 0;
+  const sum = (arr, idx) => idx.reduce((a, i) => a + (Number(arr[i]) || 0), 0);
+  return sum(h.i, AWAY_INCOME) - sum(h.e, AWAY_EXPENSE);
+}
+
+/** 비워 둔 가게 하루 수입 (최근 7일 평균 영업 이익 × awayRate, 마이너스면 0) */
 export function awayDailyIncome(shop) {
   const hist = (shop?.econ?.history || []).slice(-BRANCH.avgDays);
   if (!hist.length) return 0;
-  const avg = hist.reduce((a, h) => a + (Number(h?.net) || 0), 0) / hist.length;
+  const avg = hist.reduce((a, h) => a + operatingNet(h), 0) / hist.length;
   return Math.max(0, Math.round(avg * BRANCH.awayRate));
 }
 
@@ -205,6 +258,7 @@ export function closeActiveBranch(state) {
 
 /** 불러온 저장의 branches 칸을 안전하게 (모양이 깨진 항목은 버린다) */
 export function normalizeBranches(state) {
+  if (state.activeBranch !== undefined && !BRANCH_ID.test(state.activeBranch || "")) state.activeBranch = "b1";
   const seen = new Set([activeBranchId(state)]);
   state.branches = branchesOf(state).filter((b) => {
     if (!isObj(b) || !BRANCH_ID.test(b.id || "") || seen.has(b.id) || !isObj(b.shop)) return false;

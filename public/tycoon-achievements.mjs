@@ -682,7 +682,11 @@ export function evaluateShopRank(state) {
     if (!rankReqProgress(state, next).every((r) => r.met)) break;
     rank.id = next.id;
     rank.reached[next.id] = state.day || 1;
-    if (next.reward) applyReward(state, next.reward, { retro: false });
+    // 승급 보상은 사장님 한 명에 등급마다 한 번 (2호점이 같은 등급에 올라도 다시 주지 않는다. meta.rankRewarded = tycoon-branches)
+    const rewarded = state.meta.rankRewarded;
+    const paid = rewarded && typeof rewarded === "object" && rewarded[next.id] != null;
+    if (next.reward && !paid) applyReward(state, next.reward, { retro: false });
+    if (rewarded && typeof rewarded === "object" && !paid) rewarded[next.id] = state.day || 1;
     promoted.push(next);
     if (!state.events) state.events = [];
     state.events.push({

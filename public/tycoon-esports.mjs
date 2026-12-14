@@ -11,6 +11,9 @@
 //   스토브리그에 NPC 팀 이적 제안(팔면 목돈)과 상대 팀 에이스 이적 시장.
 // 유저 배틀은 다음 차수.
 import { isRankFloorOpen, isRankZoneBuilt, TOURNAMENT_EVERY } from "./tycoon-rank-floor.mjs";
+/** 팀 시설(경기장·방송실)은 사장님 가게 중 한 곳에만 지어도 팀이 쓴다 (2호점, tycoon-branches 검수 7) */
+const teamZoneBuilt = (state, id) => isRankZoneBuilt(state, id)
+  || (Array.isArray(state?.branches) && state.branches.some((b) => isRankZoneBuilt(b?.shop, id)));
 import { recordOutsideCash } from "./tycoon-economy.mjs";
 import { checkName } from "./tycoon-names.mjs";
 import { josa } from "./tycoon-ko.mjs";
@@ -566,7 +569,7 @@ export function teamPower(state) {
   const e = state?.esports;
   if (!e?.founded || e.players.length < ESPORTS.roster) return 0;
   const avg = e.players.reduce((a, p) => a + p.skill, 0) / e.players.length;
-  return avg + gearPower(state) + campPower(state) + (e.feastBuff ? ESPORTS.feast.power : 0) + (isRankZoneBuilt(state, "esports_arena") ? ESPORTS.home.power : 0);
+  return avg + gearPower(state) + campPower(state) + (e.feastBuff ? ESPORTS.feast.power : 0) + (teamZoneBuilt(state, "esports_arena") ? ESPORTS.home.power : 0);
 }
 
 export function winChance(power, opp) {
@@ -631,8 +634,8 @@ function playMatch(state, rng) {
   let prize = 0;
   if (win) {
     prize = tier.prize;
-    if (isRankZoneBuilt(state, "esports_arena")) prize *= ESPORTS.home.prize;
-    if (isRankZoneBuilt(state, "streaming_studio")) prize *= ESPORTS.broadcast.prize;
+    if (teamZoneBuilt(state, "esports_arena")) prize *= ESPORTS.home.prize;
+    if (teamZoneBuilt(state, "streaming_studio")) prize *= ESPORTS.broadcast.prize;
     if (rival) prize *= ESPORTS.rival.prize;
     prize = Math.round(prize);
     state.gold += prize;
@@ -745,7 +748,7 @@ export function closeEsportsDay(state, rng = Math.random) {
   const e = state.esports;
   if (!e?.founded || e.dayDone === state.day) return null;
   e.dayDone = state.day;
-  const train = ESPORTS.train * (isRankZoneBuilt(state, "streaming_studio") ? ESPORTS.broadcast.train : 1) * (1 + coachTrainBonus(state));
+  const train = ESPORTS.train * (teamZoneBuilt(state, "streaming_studio") ? ESPORTS.broadcast.train : 1) * (1 + coachTrainBonus(state));
   for (const p of e.players) {
     const g = ESPORTS.origin[p.origin].grow * (p.trait === "grinder" ? TRAIT_CFG.grinderTrain : 1);
     p.skill = clamp(p.skill + Math.max(0, p.potential - p.skill) * train * g, 1, p.potential);
@@ -806,7 +809,7 @@ export function casterIncome(state) {
   const d = ESPORTS.staff.caster;
   if (!c) return 0;
   const finals = state.kdays?.active === "finals" ? FINALS.caster : 1; // 협곡 결승 날 중계
-  return Math.round((d.base + c.peak * d.perPeak) * (isRankZoneBuilt(state, "streaming_studio") ? d.studio : 1) * finals);
+  return Math.round((d.base + c.peak * d.perPeak) * (teamZoneBuilt(state, "streaming_studio") ? d.studio : 1) * finals);
 }
 
 /** 시즌이 끝날 때: 한 살 더, 28세부터 하락, 은퇴 나이면 은퇴 명단으로 */
