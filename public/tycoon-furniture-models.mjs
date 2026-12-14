@@ -5009,7 +5009,9 @@ export const FURNITURE_MODELS = {
     const sx = cx - 0.12;
     b.add("box", M, woodDeep, sx, 0.04, cz - 0.06, 0.58, 0.08, 0.54);
     b.add("box", M, woodWarm, sx - 0.26, 0.5, cz - 0.06, 0.06, 0.86, 0.5);
-    b.add("box", M, woodWarm, sx + 0.26, 0.5, cz - 0.06, 0.06, 0.86, 0.5);
+    // 오른쪽(카메라 쪽 옆면)은 막힌 판 대신 기둥 둘: 옆에서도 담요가 보이게 (클로드 12-14, 사용자 요청)
+    b.add("box", M, woodWarm, sx + 0.26, 0.5, cz + 0.16, 0.06, 0.86, 0.06);
+    b.add("box", M, woodWarm, sx + 0.26, 0.5, cz - 0.28, 0.06, 0.86, 0.06);
     b.add("box", M, woodDeep, sx, 0.5, cz - 0.29, 0.52, 0.86, 0.04);
     b.add("box", M, woodWarm, sx, 0.35, cz - 0.06, 0.52, 0.045, 0.48);
     b.add("box", M, woodWarm, sx, 0.64, cz - 0.06, 0.52, 0.045, 0.48);
@@ -5017,16 +5019,16 @@ export const FURNITURE_MODELS = {
 
     // 아래 칸: 개켜 둔 라벤더 담요 (둥근 앞단)
     b.add("box", P, lavender, sx, 0.17, cz - 0.05, 0.42, 0.16, 0.36);
-    b.add("pill", P, lavender, sx, 0.17, cz + 0.13, 0.16, 0.4, 0.14, 0, 0, Math.PI / 2);
+    b.add("pill", P, lavender, sx, 0.17, cz + 0.17, 0.16, 0.4, 0.14, 0, 0, Math.PI / 2);
 
     // 가운데 칸: 개켜 둔 민트 담요
     b.add("box", P, mint, sx, 0.46, cz - 0.05, 0.42, 0.16, 0.36);
-    b.add("pill", P, mint, sx, 0.46, cz + 0.13, 0.16, 0.4, 0.14, 0, 0, Math.PI / 2);
+    b.add("pill", P, mint, sx, 0.46, cz + 0.17, 0.16, 0.4, 0.14, 0, 0, Math.PI / 2);
 
     // 맨 위 칸: 반쯤 접혀 앞으로 늘어진 피치 담요
     b.add("box", P, peach, sx, 0.74, cz - 0.04, 0.42, 0.14, 0.38);
-    b.add("pill", P, peach, sx, 0.74, cz + 0.15, 0.14, 0.4, 0.14, 0, 0, Math.PI / 2);
-    b.add("box", P, peach, sx + 0.04, 0.62, cz + 0.19, 0.3, 0.22, 0.06, 0, -0.12, 0);
+    b.add("pill", P, peach, sx, 0.74, cz + 0.17, 0.14, 0.4, 0.14, 0, 0, Math.PI / 2);
+    b.add("box", P, peach, sx + 0.08, 0.63, cz + 0.22, 0.2, 0.12, 0.05, 0, -0.12, 0); // 늘어진 끝은 짧게: 가운데 민트 담요를 가리지 않게
 
     // 오른쪽 바닥 작은 원형 바구니 + 돌돌 만 크림 담요
     b.add("cyl", M, woodDeep, cx + 0.31, 0.14, cz + 0.08, 0.26, 0.26, 0.26);
