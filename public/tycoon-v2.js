@@ -11368,10 +11368,11 @@ function initTycoonV2() {
     persistLocalSave(state);
     renderHud();
     const still = document.documentElement.classList.contains("tv2-reduce-fx") || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    holPhotoTimer = setTimeout(() => { holPhotoTimer = 0; showHolidayPhoto(res.photo, { fresh: true, left: res.left }); }, still ? 0 : 450);
+    holPhotoTimer = setTimeout(() => { holPhotoTimer = 0; if (onHoliday(state)) showHolidayPhoto(res.photo, { fresh: true, left: res.left }); }, still ? 0 : 450);
   }
   function endHolidayDay() {
     if (!onHoliday(state)) return;
+    if (holPhotoTimer) { clearTimeout(holPhotoTimer); holPhotoTimer = 0; } // 뜨려던 사진은 하루가 끝났으니 띄우지 않는다
     finishHoliday(state);
     const res = completeDay(state, { nextPhase: "prep", holiday: true });
     afterDayClosed(res);
@@ -11400,7 +11401,6 @@ function initTycoonV2() {
     cap.append(mk("b", null, p.name), mk("span", null, `${photo.day}일차`));
     const acts = mk("div", "tv2-hol-acts");
     const close = () => { wrap.remove(); document.removeEventListener("keydown", onKey, true); if (holPhotoClose === close) holPhotoClose = null; renderHolidayPanel(); };
-    holPhotoClose = close;
     const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     const ok = mk("button", "tv2-btn", fresh && left > 0 ? "다음 곳 고르기" : "닫기");
     ok.type = "button";
@@ -11417,6 +11417,7 @@ function initTycoonV2() {
     wrap.addEventListener("click", (e) => { if (e.target === wrap) close(); });
     document.addEventListener("keydown", onKey, true);
     (document.getElementById("tycoon-v2-root") || document.body).append(wrap);
+    holPhotoClose = close; // 창이 붙은 뒤에만 (그림을 만들다 실패하면 다음 곳을 영영 못 고르는 일이 없게)
     renderHolidayPanel();
     ok.focus();
   }
