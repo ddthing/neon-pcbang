@@ -95,18 +95,19 @@ function isoCube(cx, top, w, h, base, lightC, darkC) {
 }
 
 /** 등각 큐브 (얇은 안쪽 선): 면마다 굵은 외곽선을 두르면 안쪽 모서리가 두 겹으로 겹쳐 굵어 보인다 (12-14 사용자 「운영 아이콘 네모만 선이 굵다」).
- *  면은 외곽선 없이 칠하고, 안쪽 모서리 셋은 가는 선, 바깥 육각형만 다른 아이콘과 같은 굵기로 */
+ *  바깥 육각형 외곽선을 먼저 그리고 면을 덮은 뒤, 안쪽 모서리 셋은 가는 선으로 */
 function isoCubeSoft(cx, top, w, h, base, lightC, darkC) {
   const hw = w / 2, q = w / 4;
   const T = [cx, top], R = [cx + hw, top + q], C = [cx, top + 2 * q], Lf = [cx - hw, top + q];
   const RB = [cx + hw, top + q + h], B = [cx, top + 2 * q + h], LB = [cx - hw, top + q + h];
+  // 다른 아이콘(망치 머리 등)과 같은 방법: 외곽선을 먼저 그리고 면을 덮어 안쪽 절반을 가린다 → 보이는 테두리 굵기가 같아진다
   return [
+    F(lightC, [T, R, RB, B, LB, Lf]),
     F(lightC, [T, R, C, Lf], { o: false }),
     F(base, [Lf, C, B, LB], { o: false }),
     F(darkC, [C, R, RB, B], { o: false }),
-    L(K.ink, [Lf, C, R], 1),
-    L(K.ink, [C, B], 1),
-    L(K.ink, [T, R, RB, B, LB, Lf, T, R], 2.1),
+    L(K.ink, [Lf, C, R], 0.8),
+    L(K.ink, [C, B], 0.8),
   ];
 }
 
