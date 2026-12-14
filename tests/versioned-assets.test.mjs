@@ -36,3 +36,13 @@ test("worker serves versioned paths immutable and keeps cache rules on 304", () 
   assert.match(src, /assetResponse\.status === 200 \|\| assetResponse\.status === 304/);
   assert.match(src, /versionGamePage\(response, env\)/);
 });
+
+// 12-14 흰 화면: 정적 파일로 읽던 version.json 이 12-08 내용 그대로 나와 버전 주소가 6일간 안 바뀌었다.
+// 워커가 배포 때 묶인 빌드 정보를 먼저 쓰고, /version.json 도 그 내용으로 직접 내준다.
+test("worker takes the build version from the bundled version.json, not the asset store", () => {
+  const src = read("worker/index.ts");
+  assert.match(src, /import BUILD_INFO from "\.\.\/public\/version\.json"/);
+  const fn = src.slice(src.indexOf("function buildVersion("));
+  assert.ok(fn.indexOf("BUILD_INFO") > -1 && fn.indexOf("BUILD_INFO") < fn.indexOf("env.ASSETS.fetch"), "bundled version wins over ASSETS");
+  assert.match(src, /pathname === "\/version\.json"[\s\S]{0,300}JSON\.stringify\(BUILD_INFO/);
+});

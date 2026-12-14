@@ -4,6 +4,9 @@ import { applySecurityHeaders, MAIN_HTML_CSP } from "../lib/security-headers.mjs
 import { VERSIONED_PATH, versionGameHtml } from "../lib/versioned-assets.mjs";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
+// 배포 직전 write-version.mjs 가 쓴 빌드 정보를 워커 코드에 직접 묶는다. 정적 파일로 읽던 version.json 이
+// 12-08 내용 그대로 나와서(서버 쪽 캐시) 버전 주소가 6일 동안 안 바뀌었고, 옛 파일과 새 파일이 섞여 흰 화면이 났다(12-14).
+import BUILD_INFO from "../public/version.json";
 
 export { applySecurityHeaders, MAIN_HTML_CSP };
 
@@ -63,10 +66,12 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
         const current = versioned[1] === await buildVersion(env);
         return applySecurityHeaders(assetResponse, { cacheControl: current ? "private, max-age=31536000, immutable" : "private, no-cache" });
       }
-      const assetResponse = await env.ASSETS.fetch(request);
-      if (pathname === "/version.json" && assetResponse.status === 200) {
-        return applySecurityHeaders(assetResponse, { cacheControl: "no-cache, no-store, must-revalidate" });
+      if (pathname === "/version.json" && (request.method === "GET" || request.method === "HEAD")) {
+        const cacheControl = "no-cache, no-store, must-revalidate";
+        const body = request.method === "HEAD" ? null : JSON.stringify(BUILD_INFO, null, 2) + "\n";
+        return applySecurityHeaders(new Response(body, { status: 200, headers: { "Content-Type": "application/json; charset=utf-8" } }), { cacheControl });
       }
+      const assetResponse = await env.ASSETS.fetch(request);
       // 304 에도 같은 캐시 규칙을 붙인다 (안 붙이면 다시 확인한 뒤 플랫폼 기본값 max-age=0 으로 바뀌어 7일 캐시가 풀렸다)
       if (assetResponse.status === 200 || assetResponse.status === 304) {
         const longLived = pathname.startsWith("/vendor/three/") || pathname.startsWith("/fonts/");
@@ -114,13 +119,15 @@ async function serve(request: Request, env: Cloudflare.Env, ctx: ExecutionContex
 }
 
 let buildVersionPromise: Promise<string> | null = null;
-/** 이 배포의 빌드 이름(version.json, 워커와 같은 배포에 묶여 있다). 못 읽으면 "" (그럼 주소를 바꾸지 않는다) */
 /** 의상 미리보기를 여는 주소: 테스트 서버 워커(neon-pcbang-staging.*.workers.dev)와 로컬만. 운영 도메인은 404 */
 function isOutfitLabHost(hostname: string): boolean {
   return hostname.startsWith("neon-pcbang-staging.") || hostname === "localhost" || hostname === "127.0.0.1";
 }
 
+/** 이 배포의 빌드 이름. 워커에 묶인 version.json 이 먼저, 없으면 정적 파일. 못 읽으면 "" (그럼 주소를 바꾸지 않는다) */
 function buildVersion(env: Cloudflare.Env): Promise<string> {
+  const bundled = String((BUILD_INFO as { version?: unknown }).version || "");
+  if (/^[a-z0-9]{1,40}$/i.test(bundled)) return Promise.resolve(bundled.toLowerCase());
   if (!env.ASSETS) return Promise.resolve("");
   buildVersionPromise ??= env.ASSETS.fetch(new Request("https://assets.local/version.json"))
     .then(async (res) => {
