@@ -1,0 +1,219 @@
+// 2호점 (docs/second-shop-plan.md). 순수 모듈: DOM 없음.
+// 사장님 기록(골드·달력·업적·칭호·e스포츠 팀)은 하나, 가게(구역·가구·알바·경쟁점·세금)는 가게마다 따로.
+// 지금 하는 가게는 state 전체, 비워 둔 가게는 state.branches 에 한 덩어리로 들어간다.
+// 비워 둔 가게는 시간이 멈춘다: 돌아올 때 그 가게의 날짜 칸을 비운 날수만큼 미뤄 떠날 때 모습 그대로 잇는다.
+// 돈은 그동안 매일 최근 7일 평균 순이익의 일부를 번다 (마이너스는 0).
+// 엔진과 서로 import 하지만 최상위에서는 상대 모듈 값을 쓰지 않는다.
+import { createCleanState, ZONES } from "./tycoon-engine.mjs";
+import { shopRankDef } from "./tycoon-achievements.mjs";
+
+export const BRANCH = Object.freeze({
+  max: 2, // 가게 수 상한 (1호점 포함)
+  openCost: 25_000,
+  awayRate: 0.6, // 비워 둔 가게 하루 수입 = 최근 7일 평균 순이익 × awayRate
+  avgDays: 7,
+  minRankTier: 2, // 「동네 명소」
+});
+
+/** 사장님 몫: 가게를 옮겨도 따라다닌다. 나머지 칸은 전부 가게 몫 */
+export const OWNER_KEYS = Object.freeze([
+  "version", "ownerName", "avatar", "bossSkin", "equippedTitle", "gold", "level", "exp",
+  "day", "seasonIndex", "minutes", "dayPhase", "speed", "meta", "perksEquipped", "esports",
+  "quests", "weekly", "newYear", "kdays", "relaxed", "guide", "events", "branches", "activeBranch",
+]);
+/** meta 안에서 가게 몫인 칸 (가게 등급은 가게마다) */
+export const SHOP_META_KEYS = Object.freeze(["shopRank"]);
+/** 영업이 끝난 뒤엔 비어 있어야 하는 칸 (비워 둘 때 버린다) */
+const TRANSIENT_KEYS = ["customers", "counterQueue", "events", "scenario"];
+
+/** 날짜 칸: 이름이 day/until 이거나 ...Day/...Until 로 끝나는 정수 */
+const SHIFT_KEY = /^(day|until)$|Day$|Until$/;
+/** 기록(지나간 날의 장부·연표)은 미루지 않는다. 화면에 「n일차」로 보이는 지난 기록이라서 */
+const SHIFT_SKIP = new Set(["econ.history", "occasions.timeline", "occasions.done", "ledger", "stats", "tax.history", "tax.filed"]);
+
+const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+const BRANCH_ID = /^b[1-9]$/;
+
+export function branchesOf(state) {
+  return Array.isArray(state?.branches) ? state.branches : [];
+}
+export const activeBranchId = (state) => (BRANCH_ID.test(state?.activeBranch || "") ? state.activeBranch : "b1");
+export const shopCount = (state) => 1 + branchesOf(state).length;
+
+/** 랭킹에 올리는 사장님 누적 매출: 모든 가게 합 */
+export function ownerTotalEarned(state) {
+  return branchesOf(state).reduce((sum, b) => sum + (Number(b.shop?.totalEarned) || 0), Number(state?.totalEarned) || 0);
+}
+
+/**
+ * 가게 상태의 날짜 칸을 n일 미룬다 (비워 둔 동안 멈춰 있던 가게를 오늘로 데려올 때).
+ * 미룬 칸의 경로 목록을 돌려준다 (테스트가 새로 생긴 날짜 칸을 알아채게).
+ */
+export function shiftShopDays(shop, n) {
+  const moved = [];
+  if (!isObj(shop) || !Number.isInteger(n) || n === 0) return moved;
+  const walk = (node, path) => {
+    if (SHIFT_SKIP.has(path)) return;
+    if (Array.isArray(node)) { node.forEach((x) => walk(x, `${path}[]`)); return; }
+    if (!isObj(node)) return;
+    for (const [k, v] of Object.entries(node)) {
+      const p = path ? `${path}.${k}` : k;
+      if (SHIFT_KEY.test(k) && Number.isInteger(v) && v >= 1) { node[k] = v + n; moved.push(p); }
+      else if (v && typeof v === "object") walk(v, p);
+    }
+  };
+  walk(shop, "");
+  return moved;
+}
+
+/** state 에서 가게 몫만 떼어 낸다 (비워 둘 가게) */
+export function shopPart(state) {
+  const shop = {};
+  for (const [k, v] of Object.entries(state)) {
+    if (OWNER_KEYS.includes(k) || TRANSIENT_KEYS.includes(k)) continue;
+    shop[k] = v;
+  }
+  shop.customers = [];
+  shop.counterQueue = [];
+  shop.shopMeta = {};
+  for (const k of SHOP_META_KEYS) if (state.meta?.[k] !== undefined) shop.shopMeta[k] = state.meta[k];
+  return JSON.parse(JSON.stringify(shop));
+}
+
+/** 가게 몫과 사장님 몫을 합쳐 지금 하는 가게 state 로 */
+function joinShop(owner, shop) {
+  const { shopMeta, ...rest } = shop;
+  const meta = { ...owner.meta };
+  for (const k of SHOP_META_KEYS) {
+    if (shopMeta && shopMeta[k] !== undefined) meta[k] = shopMeta[k];
+    else delete meta[k];
+  }
+  return { ...rest, ...owner, meta };
+}
+
+function ownerPart(state) {
+  const owner = {};
+  for (const k of OWNER_KEYS) if (state[k] !== undefined) owner[k] = state[k];
+  return owner;
+}
+
+/** 2호점을 낼 수 있는가 */
+export function canOpenBranch(state) {
+  if (!state || state.scenario) return { ok: false, reason: "scenario" };
+  if (shopCount(state) >= BRANCH.max) return { ok: false, reason: "max" };
+  if ((shopRankDef(state.meta?.shopRank?.id).tier || 0) < BRANCH.minRankTier) return { ok: false, reason: "rank" };
+  const all = ZONES.every((z) => (state.unlockedZones || []).includes(z.id));
+  if (!all) return { ok: false, reason: "zones" };
+  if (state.dayPhase !== "prep") return { ok: false, reason: "phase" };
+  if ((state.gold || 0) < BRANCH.openCost) return { ok: false, reason: "gold" };
+  return { ok: true };
+}
+
+/**
+ * 2호점 내기. 새 가게는 비워 둔 가게로 들어가고, 옮겨 가는 건 switchBranch 로 따로 한다.
+ * district = 1호점과 다른 상권 id
+ */
+export function openBranch(state, { shopName, district } = {}) {
+  const can = canOpenBranch(state);
+  if (!can.ok) return can;
+  if (!district || district === (state.market?.district || "home")) return { ok: false, reason: "district" };
+  const fresh = createCleanState({
+    shopName: String(shopName || `${state.shopName} 2호점`).slice(0, 14),
+    ownerName: state.ownerName, avatar: state.avatar, bossSkin: state.bossSkin,
+    dayPhase: "prep", district, relaxed: Boolean(state.relaxed),
+  });
+  const shop = shopPart(fresh);
+  // 새 가게는 1일차 기준으로 만들어졌다: 오늘로 미룬다 (개업일·경쟁점 일정이 오늘부터 시작)
+  shiftShopDays(shop, (state.day || 1) - 1);
+  shop.shopMeta = { shopRank: { id: "alley", reached: { alley: state.day || 1 } } };
+  const used = new Set([activeBranchId(state), ...branchesOf(state).map((b) => b.id)]);
+  let n = 1;
+  while (used.has(`b${n}`)) n += 1;
+  const id = `b${n}`;
+  state.gold -= BRANCH.openCost;
+  if (!state.activeBranch) state.activeBranch = "b1";
+  state.branches = [...branchesOf(state), { id, shop, openedDay: state.day || 1, awayDays: 0, awayEarned: 0 }];
+  return { ok: true, id };
+}
+
+/**
+ * 가게 옮기기 (준비 시간에만). 새 state 를 돌려준다 (넘겨준 state 는 그대로).
+ * away = 갈 가게가 비어 있던 동안의 정산 { days, earned }
+ */
+export function switchBranch(state, toId) {
+  if (!state || state.scenario) return { ok: false, reason: "scenario" };
+  if (state.dayPhase !== "prep") return { ok: false, reason: "phase" };
+  const list = branchesOf(state);
+  const target = list.find((b) => b.id === toId);
+  if (!target || !isObj(target.shop)) return { ok: false, reason: "missing" };
+  const fromId = activeBranchId(state);
+  const owner = ownerPart(state);
+  const leaving = { id: fromId, shop: shopPart(state), openedDay: state.branchOpened || 1, awayDays: 0, awayEarned: 0 };
+  const shop = JSON.parse(JSON.stringify(target.shop));
+  shiftShopDays(shop, target.awayDays || 0);
+  const next = joinShop(owner, shop);
+  next.customers = [];
+  next.counterQueue = [];
+  next.events = [];
+  next.branches = [...list.filter((b) => b.id !== toId), leaving].sort((a, b) => a.id.localeCompare(b.id));
+  next.activeBranch = toId;
+  next.branchOpened = target.openedDay || 1; // 이름이 Day 로 끝나면 날짜 미루기에 걸린다
+  return { ok: true, state: next, away: { days: target.awayDays || 0, earned: target.awayEarned || 0 } };
+}
+
+/** 비워 둔 가게 하루 수입 (최근 7일 평균 순이익 × awayRate, 마이너스면 0) */
+export function awayDailyIncome(shop) {
+  const hist = (shop?.econ?.history || []).slice(-BRANCH.avgDays);
+  if (!hist.length) return 0;
+  const avg = hist.reduce((a, h) => a + (Number(h?.net) || 0), 0) / hist.length;
+  return Math.max(0, Math.round(avg * BRANCH.awayRate));
+}
+
+/**
+ * 하루 마감 때 (completeDay) 비워 둔 가게 정산. 쉬는 날은 두 가게 모두 쉬므로 수입이 없다.
+ * 돌려주는 값: 오늘 번 합계
+ */
+export function settleAwayBranches(state, { holiday = false } = {}) {
+  let total = 0;
+  for (const b of branchesOf(state)) {
+    if (!isObj(b.shop)) continue;
+    b.awayDays = (b.awayDays || 0) + 1;
+    if (holiday) continue;
+    const inc = awayDailyIncome(b.shop);
+    if (!inc) continue;
+    b.awayEarned = (b.awayEarned || 0) + inc;
+    b.shop.totalEarned = (Number(b.shop.totalEarned) || 0) + inc;
+    total += inc;
+  }
+  if (total) state.gold += total;
+  return total;
+}
+
+/**
+ * 지금 가게를 닫는다 (폐업). 다른 가게가 있으면 그 가게로 옮겨 가고 지금 가게는 지운다.
+ * 다른 가게가 없으면 { ok: false } (지금처럼 새 매장으로).
+ */
+export function closeActiveBranch(state) {
+  const list = branchesOf(state);
+  if (!list.length) return { ok: false, reason: "last" };
+  const prep = { ...state, dayPhase: "prep", scenario: undefined };
+  const moved = switchBranch(prep, list[0].id);
+  if (!moved.ok) return moved;
+  moved.state.branches = moved.state.branches.filter((b) => b.id !== activeBranchId(state));
+  return moved;
+}
+
+/** 불러온 저장의 branches 칸을 안전하게 (모양이 깨진 항목은 버린다) */
+export function normalizeBranches(state) {
+  const seen = new Set([activeBranchId(state)]);
+  state.branches = branchesOf(state).filter((b) => {
+    if (!isObj(b) || !BRANCH_ID.test(b.id || "") || seen.has(b.id) || !isObj(b.shop)) return false;
+    seen.add(b.id);
+    b.awayDays = Number.isInteger(b.awayDays) && b.awayDays >= 0 ? b.awayDays : 0;
+    b.awayEarned = Number.isFinite(b.awayEarned) && b.awayEarned >= 0 ? Math.round(b.awayEarned) : 0;
+    b.openedDay = Number.isInteger(b.openedDay) && b.openedDay >= 1 ? b.openedDay : 1;
+    return true;
+  }).slice(0, BRANCH.max - 1);
+  if (!state.branches.length && !state.activeBranch) delete state.branches;
+  return state;
+}

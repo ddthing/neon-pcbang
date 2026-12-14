@@ -56,6 +56,7 @@ import {
   upgradeFloor2Facility, switchFloor, collectFloor2Revenue, stepFloor2,
 } from "./tycoon-floors.mjs";
 import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen, isRankZoneActive } from "./tycoon-rank-floor.mjs";
+import { settleAwayBranches } from "./tycoon-branches.mjs";
 import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup, fanChance, ESPORTS } from "./tycoon-esports.mjs";
 import { taxAddDay, taxRollover, taxSeasonName, taxSummary } from "./tycoon-tax.mjs";
 import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
@@ -951,6 +952,11 @@ export function startNewStore(prev, { shopName, ownerName, dayPhase = "open", di
   // 이긴 경쟁점 수는 새 매장에서도 이어진다 (다음 경쟁점이 더 세다)
   next.rival.defeated = prev.rival?.defeated || 0;
   next.friendships = prev.friendships || {};
+  // 2호점(tycoon-branches): 지금 가게만 새로 열고, 비워 둔 다른 가게는 그대로 둔다
+  if (Array.isArray(prev.branches) && prev.branches.length) {
+    next.branches = prev.branches;
+    next.activeBranch = prev.activeBranch;
+  }
   return next;
 }
 
@@ -3530,6 +3536,8 @@ export function completeDay(state, { nextPhase = "open", holiday = false } = {})
   state.dayPhase = nextPhase === "prep" ? "prep" : "open";
   state.speed = 1;
   for (const ss of Object.values(state.seatStates)) if (ss && !ss.occupantId) ss.dirty = false;
+  // 2호점: 비워 둔 가게의 하루 수입 (tycoon-branches). 새 장부를 열기 전에 넣어 오늘 장부 시작 잔고에 들어간다
+  if (state.branches?.length) settleAwayBranches(state, { holiday });
   state.ledger = freshLedger(state.gold);
   // 세금: 기한 지난 정산서 자동 신고 → 새 시즌이면 정산서 (납부 기록은 오늘 장부에)
   const tax = taxRollover(state, { rankTier: shopRankTier(state) });
