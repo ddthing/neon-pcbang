@@ -133,7 +133,7 @@ test("beta invitation and public launch use one-time database-backed form tokens
   const now = Date.now();
   sqlite.prepare("INSERT INTO invite_codes (id, code_hash, label, created_at, expires_at) VALUES (?, ?, ?, ?, ?)")
     .run(crypto.randomUUID(), createHash("sha256").update(legacy).digest("hex"), "Legacy invite", now, now + 86400000);
-  await refreshForm("/admin",adminCookie);
+  await refreshForm("/admin?tab=invite",adminCookie);
   const created=await gate(post("/auth/invite-create",{label:"Tester A",count:"1",days:"30"},adminCookie),env);
   assert.equal(created.status,303);
   const reveal = created.headers.get("Location");
@@ -144,7 +144,7 @@ test("beta invitation and public launch use one-time database-backed form tokens
   assert.equal((await gate(get(reveal), env)).headers.get("Location"), "/admin/login");
   assert.equal((await gate(get("/invite-admin.js"), env)).status, 403);
   assert.equal(await gate(get("/invite-admin.js", adminCookie), env), null);
-  const list = await refreshForm("/admin", adminCookie);
+  const list = await refreshForm("/admin?tab=invite", adminCookie);
   assert.ok(!list.includes(code));
   assert.match(list, /이전 발급분 · 원문 없음/);
   const reopened = await refreshForm(reveal, adminCookie);
@@ -184,16 +184,16 @@ test("beta invitation and public launch use one-time database-backed form tokens
   await refreshForm("/invite");
   assert.equal((await gate(post("/auth/redeem",{code}),env)).headers.get("Location"),"/invite?error=1");
 
-  await refreshForm("/admin",adminCookie);
+  await refreshForm("/admin?tab=invite",adminCookie);
   assert.equal((await gate(post("/auth/access-mode",{mode:"public"},adminCookie),env)).status,400);
-  await refreshForm("/admin",adminCookie);
-  assert.equal((await gate(post("/auth/access-mode",{mode:"public",confirm:"yes"},adminCookie),env)).headers.get("Location"),"/admin");
+  await refreshForm("/admin?tab=invite",adminCookie);
+  assert.equal((await gate(post("/auth/access-mode",{mode:"public",confirm:"yes"},adminCookie),env)).headers.get("Location"),"/admin?tab=invite#access-settings");
   assert.equal(await gate(get("/"),env),null);
   assert.equal((await gate(get("/admin"),env)).headers.get("Location"),"/admin/login");
-  await refreshForm("/admin",adminCookie);
-  assert.equal((await gate(post("/auth/access-mode",{mode:"invite"},adminCookie),env)).headers.get("Location"),"/admin");
+  await refreshForm("/admin?tab=invite",adminCookie);
+  assert.equal((await gate(post("/auth/access-mode",{mode:"invite"},adminCookie),env)).headers.get("Location"),"/admin?tab=invite#access-settings");
 
-  await refreshForm("/admin",adminCookie);
+  await refreshForm("/admin?tab=invite",adminCookie);
   const invite=await db.prepare("SELECT id FROM invite_codes WHERE label = 'Tester A'").first();
   await gate(post("/auth/invite-revoke",{id:invite.id},adminCookie),env);
   assert.equal((await gate(get("/",userCookie),env)).headers.get("Location"),"/invite");
@@ -204,7 +204,7 @@ test("beta recruiting: bulk issue, typo-tolerant short codes, and redeem attempt
   await refreshForm("/admin/login");
   const login = await gate(post("/auth/admin-login", { password }, null, { "CF-Connecting-IP": "10.0.0.9" }), env);
   const adminCookie = issuedCookie(login);
-  await refreshForm("/admin", adminCookie);
+  await refreshForm("/admin?tab=invite", adminCookie);
   const made = await gate(post("/auth/invite-create", { label: "베타 1차", sheets: "3", count: "1", days: "14" }, adminCookie), env);
   const loc = made.headers.get("Location");
   assert.match(loc, /^\/admin\?batch=\d+#invite-code$/);
@@ -286,21 +286,21 @@ test("admin invite delete & bulk purge remove codes, vault rows, and user sessio
   const adminCookie = issuedCookie(loginRes);
 
   // Create 3 new codes + 1 legacy revoked code + 1 expired code
-  const { csrf: c1 } = await getCsrf("/admin", adminCookie);
+  const { csrf: c1 } = await getCsrf("/admin?tab=invite", adminCookie);
   const madeActive = await gate(submit("/auth/invite-create", { label: "유지코드", count: "2", days: "14" }, adminCookie, c1), fkEnv);
   const activeReveal = await getCsrf(madeActive.headers.get("Location"), adminCookie);
   const activeCode = activeReveal.body.match(/value="([2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2})"/)?.[1];
 
-  const { csrf: c2 } = await getCsrf("/admin", adminCookie);
+  const { csrf: c2 } = await getCsrf("/admin?tab=invite", adminCookie);
   const madeTarget = await gate(submit("/auth/invite-create", { label: "개별삭제대상", count: "1", days: "14" }, adminCookie, c2), fkEnv);
   const targetId = madeTarget.headers.get("Location").match(/code=([0-9a-f-]+)/)?.[1];
   const targetReveal = await getCsrf(madeTarget.headers.get("Location"), adminCookie);
   const targetCode = targetReveal.body.match(/value="([2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2})"/)?.[1];
 
-  const { csrf: c3 } = await getCsrf("/admin", adminCookie);
+  const { csrf: c3 } = await getCsrf("/admin?tab=invite", adminCookie);
   const madeRevoked = await gate(submit("/auth/invite-create", { label: "회수삭제대상", count: "1", days: "14" }, adminCookie, c3), fkEnv);
   const revokedId = madeRevoked.headers.get("Location").match(/code=([0-9a-f-]+)/)?.[1];
-  const { csrf: revCsrf } = await getCsrf("/admin", adminCookie);
+  const { csrf: revCsrf } = await getCsrf("/admin?tab=invite", adminCookie);
   await gate(submit("/auth/invite-revoke", { id: revokedId }, adminCookie, revCsrf), fkEnv);
 
   const now = Date.now();
@@ -318,27 +318,27 @@ test("admin invite delete & bulk purge remove codes, vault rows, and user sessio
   const userTargetCookie = issuedCookie(await gate(submit("/auth/redeem", { code: targetCode }, null, invCsrf2), fkEnv));
 
   // Validation & authorization checks
-  const { csrf: badUserCsrf } = await getCsrf("/admin", adminCookie);
+  const { csrf: badUserCsrf } = await getCsrf("/admin?tab=invite", adminCookie);
   assert.equal((await gate(submit("/auth/invite-delete", { id: targetId }, userActiveCookie, badUserCsrf), fkEnv)).status, 403);
-  const { csrf: badIdCsrf } = await getCsrf("/admin", adminCookie);
+  const { csrf: badIdCsrf } = await getCsrf("/admin?tab=invite", adminCookie);
   assert.equal((await gate(submit("/auth/invite-delete", { id: "not-a-uuid" }, adminCookie, badIdCsrf), fkEnv)).status, 400);
-  const { csrf: badPurgeCsrf } = await getCsrf("/admin", adminCookie);
+  const { csrf: badPurgeCsrf } = await getCsrf("/admin?tab=invite", adminCookie);
   assert.equal((await gate(submit("/auth/invite-purge", { scope: "closed" }, adminCookie, badPurgeCsrf), fkEnv)).status, 400);
-  const { csrf: badScopeCsrf } = await getCsrf("/admin", adminCookie);
+  const { csrf: badScopeCsrf } = await getCsrf("/admin?tab=invite", adminCookie);
   assert.equal((await gate(submit("/auth/invite-purge", { scope: "invalid", confirm: "yes" }, adminCookie, badScopeCsrf), fkEnv)).status, 400);
 
   // 1) Individual delete on a code with vault + user session, plus a legacy code without vault
-  const { csrf: delCsrf1 } = await getCsrf("/admin", adminCookie);
+  const { csrf: delCsrf1 } = await getCsrf("/admin?tab=invite", adminCookie);
   const del1 = await gate(submit("/auth/invite-delete", { id: targetId }, adminCookie, delCsrf1), fkEnv);
-  assert.equal(del1.headers.get("Location"), "/admin");
+  assert.equal(del1.headers.get("Location"), "/admin?tab=invite#invite-list");
   assert.equal((await gate(get("/", userTargetCookie), fkEnv)).headers.get("Location"), "/invite");
   assert.equal(fkSqlite.prepare("SELECT COUNT(*) AS c FROM invite_codes WHERE id = ?").get(targetId).c, 0);
   assert.equal(fkSqlite.prepare("SELECT COUNT(*) AS c FROM invite_code_vault WHERE invite_id = ?").get(targetId).c, 0);
 
-  const { csrf: delCsrf2 } = await getCsrf("/admin", adminCookie);
+  const { csrf: delCsrf2 } = await getCsrf("/admin?tab=invite", adminCookie);
   const del2 = await gate(submit("/auth/invite-delete", { id: legacyId }, adminCookie, delCsrf2), fkEnv);
-  assert.equal(del2.headers.get("Location"), "/admin");
-  const afterDel = await getCsrf("/admin", adminCookie);
+  assert.equal(del2.headers.get("Location"), "/admin?tab=invite#invite-list");
+  const afterDel = await getCsrf("/admin?tab=invite", adminCookie);
   assert.ok(!afterDel.body.includes("개별삭제대상"));
   assert.ok(!afterDel.body.includes("오리알초대"));
   assert.match(afterDel.body, /action="\/auth\/invite-delete"/);
@@ -346,23 +346,23 @@ test("admin invite delete & bulk purge remove codes, vault rows, and user sessio
 
   // 2) Purge closed only: removes revokedId + expiredId while keeping activeCode & userActiveCookie
   const purgeClosed = await gate(submit("/auth/invite-purge", { scope: "closed", confirm: "yes" }, adminCookie, afterDel.csrf), fkEnv);
-  assert.equal(purgeClosed.headers.get("Location"), "/admin");
+  assert.equal(purgeClosed.headers.get("Location"), "/admin?tab=invite#invite-list");
   assert.equal(fkSqlite.prepare("SELECT COUNT(*) AS c FROM invite_codes").get().c, 1);
   assert.equal(await gate(get("/", userActiveCookie), fkEnv), null, "active user session must survive closed purge");
-  const afterClosedPurge = await getCsrf("/admin", adminCookie);
+  const afterClosedPurge = await getCsrf("/admin?tab=invite", adminCookie);
   assert.ok(afterClosedPurge.body.includes("유지코드"));
   assert.ok(!afterClosedPurge.body.includes("회수삭제대상"));
   assert.ok(!afterClosedPurge.body.includes("만료코드"));
 
   // 3) Purge all: wipes remaining codes, vault, and user sessions, but keeps admin session & invite_settings
   const purgeAll = await gate(submit("/auth/invite-purge", { scope: "all", confirm: "yes" }, adminCookie, afterClosedPurge.csrf), fkEnv);
-  assert.equal(purgeAll.headers.get("Location"), "/admin");
+  assert.equal(purgeAll.headers.get("Location"), "/admin?tab=invite#invite-list");
   assert.equal(fkSqlite.prepare("SELECT COUNT(*) AS c FROM invite_codes").get().c, 0);
   assert.equal(fkSqlite.prepare("SELECT COUNT(*) AS c FROM invite_code_vault").get().c, 0);
   assert.equal(fkSqlite.prepare("SELECT COUNT(*) AS c FROM invite_sessions WHERE role = 'user'").get().c, 0);
   assert.equal(fkSqlite.prepare("SELECT COUNT(*) AS c FROM invite_sessions WHERE role = 'admin'").get().c, 1);
   assert.equal((await gate(get("/", userActiveCookie), fkEnv)).headers.get("Location"), "/invite");
-  const emptyAdmin = await getCsrf("/admin", adminCookie);
+  const emptyAdmin = await getCsrf("/admin?tab=invite", adminCookie);
   assert.match(emptyAdmin.body, /아직 발급한 코드가 없어요\./);
 });
 
@@ -415,7 +415,7 @@ test("설정 화면에 이용약관·개인정보처리방침 메뉴가 있고 �
 test("초대 코드 입력 (12-11 검수): 세션을 못 만들면 쓴 횟수를 돌려놓고, 동시에 보낸 틀린 코드는 10번만 검사된다", async () => {
   await refreshForm("/admin/login");
   const adminCookie = issuedCookie(await gate(post("/auth/admin-login", { password }, null, { "CF-Connecting-IP": "10.0.2.1" }), env));
-  await refreshForm("/admin", adminCookie);
+  await refreshForm("/admin?tab=invite", adminCookie);
   const made = await gate(post("/auth/invite-create", { label: "검수 1211", sheets: "1", count: "1", days: "14" }, adminCookie), env);
   const html = await refreshForm(made.headers.get("Location"), adminCookie);
   const code = /검수 1211[\s\S]*?([2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4})/.exec(html)[1];

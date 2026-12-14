@@ -139,7 +139,7 @@ async function loginAdmin(db, env) {
 
 async function createAndRedeemInvite(db, env, adminCookie) {
   const adminPage = await gate(
-    new Request("https://example.test/admin", { headers: { Cookie: adminCookie } }),
+    new Request("https://example.test/admin?tab=invite", { headers: { Cookie: adminCookie } }),
     env,
   );
   const html = await adminPage.text();

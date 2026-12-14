@@ -233,7 +233,7 @@ test("관리자 화면 「세이브 되돌리기」: 검색 → 이력 → 확�
   assert.equal(noConfirm.headers.get("Location"), `/admin?restoreMsg=confirm&restoreQ=${encodeURIComponent("테스트점")}&restoreMember=${id}#save-restore`);
   assert.equal(sqlite.prepare("SELECT gold FROM cafe_tycoon_saves").get().gold, -5007);
 
-  const again = await csrfOf("/admin", admin);
+  const again = await csrfOf("/admin?tab=save", admin);
   const done = await gate(submit("/auth/admin-save-restore", { member: id, snap: String(snap.id), q: "테스트점", confirm: "yes" }, admin, again.csrf), env);
   assert.match(done.headers.get("Location"), /restoreMsg=restored/);
   assert.equal(sqlite.prepare("SELECT gold FROM cafe_tycoon_saves").get().gold, 60);

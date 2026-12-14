@@ -75,7 +75,7 @@ test("점검: 예고 중엔 입장 그대로 → 점검 중엔 첫 화면·API �
   await form("/admin/login");
   const login = await gate(post("/auth/admin-login", { password }), env);
   const admin = login.headers.get("Set-Cookie").split(";")[0];
-  const panel = await form("/admin", admin);
+  const panel = await form("/admin?tab=server", admin);
   assert.match(panel, /<section id="maintenance"><h2>서버 점검<\/h2>/);
   assert.match(panel, /지금은 정상 운영 중이에요/);
 
@@ -83,14 +83,14 @@ test("점검: 예고 중엔 입장 그대로 → 점검 중엔 첫 화면·API �
   assert.equal((await gate(post("/auth/maintenance", { action: "start", startIn: "0" }), env)).status, 403);
 
   // 10분 뒤 예약 = 예고
-  await form("/admin", admin);
+  await form("/admin?tab=server", admin);
   const r1 = await gate(post("/auth/maintenance", { action: "start", startIn: "10", endAt: "", message: "새 기능 넣는 중" }, admin), env);
-  assert.equal(r1.headers.get("Location"), "/admin#maintenance");
+  assert.equal(r1.headers.get("Location"), "/admin?tab=server#maintenance");
   const notice = await (await gate(get("/api/status"), env)).json();
   assert.equal(notice.phase, "notice");
   assert.equal(notice.message, "새 기능 넣는 중");
   assert.equal(await gate(get("/"), env), null, "예고 중엔 그대로 들어온다");
-  assert.match(await form("/admin", admin), /점검 예고 중/);
+  assert.match(await form("/admin?tab=server", admin), /점검 예고 중/);
 
   // 지금 바로 = 점검 중
   const r2 = await gate(post("/auth/maintenance", { action: "start", startIn: "0", endAt: "2099-01-01T09:00", message: "새 기능 넣는 중" }, admin), env);
@@ -110,11 +110,11 @@ test("점검: 예고 중엔 입장 그대로 → 점검 중엔 첫 화면·API �
   assert.equal(await gate(get("/app.js"), env), null, "게임 파일은 그대로 (캐시 깨짐 방지)");
   assert.equal(await gate(get("/terms"), env).then((r) => r.status), 200, "약관은 점검 중에도 열린다");
   assert.equal(await gate(get("/", admin), env), null, "관리자는 점검 중에도 들어가 확인할 수 있다");
-  assert.match(await form("/admin", admin), /<strong>점검 중<\/strong>/);
+  assert.match(await form("/admin?tab=server", admin), /<strong>점검 중<\/strong>/);
 
   // 끝내기
   const r3 = await gate(post("/auth/maintenance", { action: "end" }, admin), env);
-  assert.equal(r3.headers.get("Location"), "/admin#maintenance");
+  assert.equal(r3.headers.get("Location"), "/admin?tab=server#maintenance");
   assert.equal(await gate(get("/"), env), null, "끄면 바로 정상 입장");
   assert.deepEqual(await (await gate(get("/api/status"), env)).json(), { phase: "off" });
 });
