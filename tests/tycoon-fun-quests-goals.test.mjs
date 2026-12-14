@@ -19,7 +19,7 @@ const restore = (state) => migrateSave(JSON.parse(serializeSave(state))).state;
 test("quest rolls are deterministic, retain each tier's IDs, and mix three distinct branches every day", () => {
   for (const [level, prefix, tier] of [[1, "b_", 0], [5, "s_", 1], [10, "g_", 2]]) {
     const seen = new Set();
-    for (let day = 1; day <= 30; day += 1) {
+    for (let day = 7; day <= 36; day += 1) { // 실버·골드는 5·7일째부터 (BALANCE.unlockDay)
       const picked = rollQuests(level, day, null, { night: true });
       assert.deepEqual(rollQuests(level, day, null, { night: true }), picked);
       assert.ok(!rollQuests(level, day).some(({ id }) => questDef(id).requires === "night"), "심야 미해금이면 심야 미션 없음");

@@ -3,6 +3,7 @@ import { BALANCE } from "./tycoon-balance.mjs";
 import { recordOutsideCash, payLive, staffWageRows } from "./tycoon-economy.mjs";
 import { STAFF_TYPES } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
+import { featureOpen } from "./tycoon-unlocks.mjs";
 
 const S = () => BALANCE.staff;
 
@@ -238,7 +239,7 @@ function settleShiftRaise(state, key, rec, prev) {
 }
 
 export function setShift(state, typeId, shift) {
-  if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) return { ok: false, reason: "level" };
+  if (!featureOpen(state, "staffMgmt")) return { ok: false, reason: "level" };
   if (!SHIFTS[shift]) return { ok: false };
   if (!resolveHiredLv(state, typeId)) return { ok: false, reason: "hire" };
   const rec = staffRecord(state, typeId);
@@ -250,7 +251,7 @@ export function setShift(state, typeId, shift) {
 
 /** 시간대 막대에서 블록 하나를 켜고 끈다. 최소 한 블록은 남긴다. */
 export function toggleShiftBlock(state, typeId, blockId) {
-  if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) return { ok: false, reason: "level" };
+  if (!featureOpen(state, "staffMgmt")) return { ok: false, reason: "level" };
   if (!ALL_BLOCKS.includes(blockId)) return { ok: false };
   if (!resolveHiredLv(state, typeId)) return { ok: false, reason: "hire" };
   const rec = staffRecord(state, typeId);
@@ -274,7 +275,7 @@ export function trainCost(state, typeId) {
 
 /** 교육: 비용 지불 + 다음 날 결근(일급 없음), 특성은 즉시 부여 */
 export function trainStaff(state, typeId, trait) {
-  if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) return { ok: false, reason: "level" };
+  if (!featureOpen(state, "staffMgmt")) return { ok: false, reason: "level" };
   if (!TRAITS[trait]) return { ok: false };
   if (!resolveHiredLv(state, typeId)) return { ok: false, reason: "hire" };
   const rec = staffRecord(state, typeId);

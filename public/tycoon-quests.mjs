@@ -2,6 +2,7 @@
 // kind "count": 영업 중 직접 수령 또는 마감 때 자동 지급 / kind "close": 마감 때 판정
 import { dayPartAt, isHotGame } from "./tycoon-market.mjs";
 import { RECIPE_CATEGORY } from "./tycoon-snackbar.mjs";
+import { featureOpen } from "./tycoon-unlocks.mjs";
 
 const sales = (entries) => (entries.pc || 0) + (entries.snack || 0) + (entries.floor2 || 0);
 const scopedCount = (id, tier, branch, title, goal, read) => ({
@@ -104,8 +105,10 @@ export function questDef(id) {
   return QUEST_POOL.find((q) => q.id === id);
 }
 
-export function questTier(level) {
-  return level >= 10 ? 2 : level >= 5 ? 1 : 0;
+export function questTier(level, day = Infinity) {
+  // 12-14 해금 일정: 실버는 5일째, 골드는 7일째부터 (BALANCE.unlockDay). 일차를 안 주면 레벨로만 본다
+  const st = { level, day };
+  return featureOpen(st, "missionsGold") ? 2 : featureOpen(st, "missions") ? 1 : 0;
 }
 
 /** 지금 열려 있는 기능(심야 영업 허가 등). 잠긴 기능이 필요한 미션은 뽑지 않는다 (사용자 제보 12-06: 심야 미해금인데 심야 매출 미션) */
@@ -119,7 +122,7 @@ export function questAvailable(def, features = {}) {
 
 /** 일차·레벨로 결정되는 3개 (같은 날 다시 뽑아도 동일) */
 export function rollQuests(level, day, previous = null, features = {}) {
-  const pool = QUEST_POOL.filter((q) => q.tier === questTier(level) && questAvailable(q, features));
+  const pool = QUEST_POOL.filter((q) => q.tier === questTier(level, day) && questAvailable(q, features));
   const index = Math.max(0, Math.floor(day || 1) - 1);
   const omitted = index % EXTRA_BRANCHES.length;
   const branches = ["core", ...EXTRA_BRANCHES.filter((_, i) => i !== omitted)];

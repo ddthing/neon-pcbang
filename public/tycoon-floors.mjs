@@ -4,6 +4,7 @@
 import { BALANCE } from "./tycoon-balance.mjs";
 import { recordOutsideCash } from "./tycoon-economy.mjs";
 import { isRankFloorOpen, ensureRankFloor } from "./tycoon-rank-floor.mjs";
+import { featureOpen } from "./tycoon-unlocks.mjs";
 
 export const STAIRS_POINT = { x: 240, y: 468 };
 export const FUSEBOX_POINT = { x: 600, y: 62 };
@@ -115,7 +116,7 @@ export function floor2LevelRequired() {
 
 export function canUnlockFloor2(state) {
   if (!state || isFloor2Unlocked(state)) return { ok: false, reason: "already" };
-  if ((state.level || 1) < floor2LevelRequired()) return { ok: false, reason: "level" };
+  if (!featureOpen(state, "floor2")) return { ok: false, reason: "level" };
   if ((state.gold || 0) < FLOOR2_UNLOCK_COST) return { ok: false, reason: "gold" };
   return { ok: true };
 }

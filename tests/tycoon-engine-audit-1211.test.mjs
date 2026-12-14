@@ -19,7 +19,7 @@ function withRandom(fn, rnd) {
 }
 function staffed({ shift = "night" } = {}) {
   const s = E.createCleanState({ dayPhase: "prep" });
-  s.level = 20; s.gold = 100000;
+  s.level = 20; s.day = 20; s.gold = 100000;
   E.hireOrUpgradeStaff(s, "cat_server");
   assert.ok(S.setShift(s, "cat_server", shift).ok);
   return s;

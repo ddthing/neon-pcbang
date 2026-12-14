@@ -108,6 +108,7 @@ import {
 } from "./tycoon-ads.mjs";
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
 import { pendingUnlockGuides, markUnlockSeen, seenUnlockGuides } from "./tycoon-unlock-guide.mjs";
+import { featureOpen } from "./tycoon-unlocks.mjs";
 import {
   FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
   LIGHT_STYLES, PREMIUM_SETS, SET_BONUS, lightPrice, lightOf, buyLight, completedSet, styleUnlocked, styleLockText,
@@ -1180,10 +1181,11 @@ function initTycoonV2() {
 
   /** 레벨업 연출: 가운데 배너 + 새로 열린 기능 (뮤즈 QA5 하: 레벨이 조용히 오름) */
   const LEVEL_UNLOCK_LABELS = { pricing: "매점 가격 조정", snackOps: "매점 운영 (재고·원가)", staffMgmt: "알바 교대·교육", floor2: "2층 놀이공간 확장", night: "심야 영업" };
+  // 12-14 해금 일정: 레벨이 닿아도 일차가 모자라면 아직 안 열리므로 배너에 넣지 않는다 (그날이 오면 해금 안내 카드가 알린다)
   function levelUnlocksAt(lv) {
-    const out = Object.entries(BALANCE.unlockLevel || {}).filter(([, at]) => at === lv).map(([k]) => LEVEL_UNLOCK_LABELS[k] || k);
-    if (lv === 5) out.push("실버 미션 (보상 ↑)");
-    if (lv === 10) out.push("골드 미션 (보상 ↑)");
+    const out = Object.entries(BALANCE.unlockLevel || {}).filter(([k, at]) => at === lv && featureOpen(state, k)).map(([k]) => LEVEL_UNLOCK_LABELS[k] || k);
+    if (lv === 5 && featureOpen(state, "missions")) out.push("실버 미션 (보상 ↑)");
+    if (lv === 10 && featureOpen(state, "missionsGold")) out.push("골드 미션 (보상 ↑)");
     return out;
   }
   /**
@@ -7858,7 +7860,7 @@ function initTycoonV2() {
       : `숙련도 Lv.${prof.lv} ${prof.label} (XP ${prof.xp}/${prof.nextXp})`;
     const profBonus = prof.lv > 0 ? `, 속도 +${Math.round((prof.speedMult - 1) * 100)}%, 피로 −${Math.round((1 - prof.fatigueMult) * 100)}%` : "";
     card.append(mk("small", "tv2-ops-status", profText + profBonus), profBar);
-    if ((state.level || 1) < BALANCE.unlockLevel.staffMgmt) {
+    if (!featureOpen(state, "staffMgmt")) {
       card.append(mk("small", "tv2-ops-status", `교대·교육은 Lv.${BALANCE.unlockLevel.staffMgmt}부터`));
       return;
     }

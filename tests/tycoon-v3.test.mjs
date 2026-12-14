@@ -239,7 +239,8 @@ test("v3 attendance uses the real date: once per day, streak, coupon every 7th d
 test("v3 quests: tiered pool, count quests are claimable, close quests are judged and paid at close", () => {
   for (const tier of [0, 1, 2]) assert.ok(QUEST_POOL.filter((q) => q.tier === tier).length >= 4);
   assert.equal(new Set(rollQuests(1, 5).map((q) => q.id)).size, 3);
-  assert.ok(rollQuests(12, 3).every((q) => q.id.startsWith("g_")));
+  assert.ok(rollQuests(12, 7).every((q) => q.id.startsWith("g_")));
+  assert.ok(rollQuests(12, 3).every((q) => q.id.startsWith("b_")), "레벨이 높아도 첫 주 초반은 브론즈 (BALANCE.unlockDay)");
 
   const s = createCleanState();
   s.quests = [{ id: "b_serve6", claimed: false }, { id: "b_sat70", claimed: false }];

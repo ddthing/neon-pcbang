@@ -29,7 +29,7 @@ test("completed count quests are credited at closing, excluding manually claimed
 test("sales and loss targets use the previous day, persist, and share their claim and display rules", () => {
   const state = createCleanState();
   const yesterday = { inc: { pc: 180, snack: 146, quest: 100 }, guests: 18, lost: 12 };
-  state.quests = [4, 5].flatMap((day) => rollQuests(5, day, yesterday));
+  state.quests = [10, 11].flatMap((day) => rollQuests(5, day, yesterday)); // 실버는 5일째부터 (BALANCE.unlockDay)
   const sales = listQuests(state).find((q) => q.id === "s_rev1500");
   assert.equal(sales.goal, 380);
   assert.match(sales.title, /380G/);

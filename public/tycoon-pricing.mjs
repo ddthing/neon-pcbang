@@ -4,6 +4,7 @@ import { freshLedger, recordOutsideCash } from "./tycoon-economy.mjs";
 import { ZONES, activeZoneSeats, totalSeatExpansions } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
 import { rivalSpawnMult, rivalMatch, RIVAL } from "./tycoon-rival.mjs";
+import { featureOpen } from "./tycoon-unlocks.mjs";
 
 const P = () => BALANCE.pricing;
 
@@ -75,7 +76,8 @@ export function freshLicenses() {
   return { night: false, backupLine: false };
 }
 
-export const featureUnlocked = (state, key) => (state.level || 1) >= BALANCE.unlockLevel[key];
+/** 레벨과 일차를 함께 본다 (tycoon-unlocks.mjs) */
+export const featureUnlocked = (state, key) => featureOpen(state, key);
 
 const round1 = (v) => Math.round(v * 10) / 10;
 

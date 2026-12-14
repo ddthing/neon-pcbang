@@ -3,6 +3,7 @@ import { BALANCE } from "./tycoon-balance.mjs";
 import { RECIPES } from "./tycoon-engine.mjs";
 import { cogsRate, freshLedger } from "./tycoon-economy.mjs";
 import { masteryOrderMult, LIMITED_ORDER_WEIGHT } from "./tycoon-menu.mjs";
+import { featureOpen } from "./tycoon-unlocks.mjs";
 
 const K = () => BALANCE.snack;
 
@@ -98,7 +99,7 @@ export function menuSalesSummary(state) {
   return { items, totals };
 }
 
-export const snackOpsUnlocked = (state) => (state.level || 1) >= BALANCE.unlockLevel.snackOps;
+export const snackOpsUnlocked = (state) => featureOpen(state, "snackOps");
 
 export function setStockMode(state, mode) {
   if (mode !== "auto" && mode !== "bulk") return { ok: false };

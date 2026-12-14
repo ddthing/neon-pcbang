@@ -17,10 +17,9 @@ import { coopGoalAt } from "./tycoon-coop.mjs";
 import { TAX } from "./tycoon-tax.mjs";
 import { FLOOR2_UNLOCK_COST } from "./tycoon-floors.mjs";
 import { newYearPhase } from "./tycoon-newyear.mjs";
+import { featureOpen } from "./tycoon-unlocks.mjs";
 
 const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
-const lv = (s) => s?.level || 1;
-const at = (key) => BALANCE.unlockLevel?.[key] || 99;
 export function rankTier(state) {
   return Math.max(0, SHOP_RANKS.findIndex((r) => r.id === state?.meta?.shopRank?.id));
 }
@@ -36,49 +35,49 @@ const PERK_LINE = "운영 방식 특성을 하나 더 고를 수 있어요 (사�
 export const UNLOCK_GUIDES = Object.freeze([
   {
     id: "lv-pricing", icon: "gold", tab: "stats",
-    open: (s) => lv(s) >= at("pricing"),
+    open: (s) => featureOpen(s, "pricing"),
     title: "요금제",
     line: "가게 › 경영에서 PC 요금과 해피아워를 정할 수 있어요.",
     detail: ["요금을 올리면 한 명당 수입이 늘지만, 비싸다고 느낀 손님은 만족도가 떨어져요.", "해피아워는 손님이 뜸한 시간에 걸어 두면 좋아요."],
   },
   {
     id: "lv-snackops", icon: "bowl", tab: "menu",
-    open: (s) => lv(s) >= at("snackOps"),
+    open: (s) => featureOpen(s, "snackOps"),
     title: "매점 운영",
     line: "매점 탭에서 메뉴 가격, 재고 미리 사 두기, 세트 메뉴를 다룰 수 있어요.",
     detail: ["재고를 한꺼번에 사 두면 원가가 싸져요.", "요즘 잘 팔리는 메뉴(트렌드)도 매점 탭에 보여요."],
   },
   {
     id: "lv-staffmgmt", icon: "staff", tab: "staff",
-    open: (s) => lv(s) >= at("staffMgmt"),
+    open: (s) => featureOpen(s, "staffMgmt"),
     title: "알바 교대·교육",
     line: "직원 탭에서 알바마다 일하는 시간대를 나누고 교육을 보낼 수 있어요.",
     detail: ["주간, 피크, 심야로 나눠 두면 바쁜 시간에 손이 모자라지 않아요.", "교육을 보내면 특성이 하나 붙어요. 대신 다음 날 하루 쉬어요."],
   },
   {
     id: "lv-floor2", icon: "build", tab: "build",
-    open: (s) => lv(s) >= at("floor2"),
+    open: (s) => featureOpen(s, "floor2"),
     title: "2층 놀이공간",
     line: `가게 › 배치에서 ${FLOOR2_UNLOCK_COST.toLocaleString("ko-KR")}G로 2층을 열 수 있어요.`,
     detail: ["2층에는 가챠샵, 인형뽑기, 오락실, 코인노래방을 들일 수 있어요.", "층 버튼으로 1층과 2층을 오가요."],
   },
   {
     id: "lv-missions", icon: "quest", tab: null,
-    open: (s) => lv(s) >= 5,
+    open: (s) => featureOpen(s, "missions"),
     title: "실버 미션",
     line: "오늘의 미션이 한 단계 어려워지고 보상이 늘어요.",
     detail: ["Lv.10이 되면 골드 미션으로 한 번 더 올라가요."],
   },
   {
     id: "lv-night", icon: "moon", tab: "stats",
-    open: (s) => lv(s) >= at("night"),
+    open: (s) => featureOpen(s, "night"),
     title: "심야 영업",
     line: `가게 › 경영에서 심야 영업 허가(${BALANCE.night?.license ?? 0}G)를 사면 새벽 2시까지 문을 열 수 있어요.`,
     detail: ["심야에 영업할지, 심야 정액권을 팔지는 매일 고를 수 있어요.", "자정을 넘기면 알바 심야 수당이 나가요."],
   },
   {
     id: "lv-missions-gold", icon: "quest", tab: null,
-    open: (s) => lv(s) >= 10,
+    open: (s) => featureOpen(s, "missionsGold"),
     title: "골드 미션",
     line: "오늘의 미션이 가장 어려운 단계가 되고 보상도 가장 커요.",
     detail: [],
@@ -182,14 +181,24 @@ export function ensureUnlockSeen(state, now = Date.now()) {
   return seen;
 }
 
-/** 아직 안 본, 지금 열려 있는 안내 (표 순서) — [{ key, guide }]. 시나리오(따로 하는 가게)에서는 안내하지 않는다 */
-export function pendingUnlockGuides(state, now = Date.now()) {
+/**
+ * 아직 안 본, 지금 열려 있는 안내 (표 순서) — [{ key, guide }]. 시나리오(따로 하는 가게)에서는 안내하지 않는다.
+ * 기능 안내는 하루 한 장(12-14 개선 계획 ①): 오늘 이미 하나 봤으면 내일로 미룬다. 기능은 이미 열려 있어 손해는 없다.
+ * 실제 달력에 맞춘 행사(yearly)는 그날 지나가면 의미가 없어서 이 제한을 받지 않는다. perDay: 0 이면 제한 없음.
+ */
+export function pendingUnlockGuides(state, now = Date.now(), { perDay = 1 } = {}) {
   if (!state?.meta || state.scenario) return [];
   const seen = ensureUnlockSeen(state, now) || {};
+  const today = Math.max(1, (state.day || 1) | 0);
+  let room = perDay > 0
+    ? Math.max(0, perDay - Object.entries(seen).filter(([k, d]) => d === today && !guideFor(k)?.yearly).length)
+    : Infinity;
   const out = [];
   for (const g of UNLOCK_GUIDES) {
     const k = openKey(g, state, now);
-    if (k && !(k in seen)) out.push({ key: k, guide: g });
+    if (!k || k in seen) continue;
+    if (!g.yearly) { if (room <= 0) continue; room -= 1; }
+    out.push({ key: k, guide: g });
   }
   return out;
 }

@@ -23,21 +23,54 @@ const veteran = (patch = {}) => {
   return s;
 };
 
-test("새 가게: 빈 기록에서 시작해 레벨이 오르면 그 기능만 차례로 안내한다", () => {
+test("새 가게: 빈 기록에서 시작해 레벨과 일차가 닿으면 그 기능만 차례로 안내한다", () => {
   const s = freshShop();
   assert.deepEqual(pendingUnlockGuides(s, PLAIN), [], "Lv.1 새 가게는 안내할 게 없다");
   assert.deepEqual(s.meta.unlockSeen, {});
   s.level = BALANCE.unlockLevel.pricing;
+  assert.deepEqual(pendingUnlockGuides(s, PLAIN), [], "레벨만 닿고 1일째면 아직 (요금제는 2일째)");
+  s.day = 2;
   assert.deepEqual(keys(pendingUnlockGuides(s, PLAIN)), ["lv-pricing"]);
-  s.level = 6; // 한 번에 여러 개가 열리면 표 순서대로 줄 선다
-  assert.deepEqual(keys(pendingUnlockGuides(s, PLAIN)), ["lv-pricing", "lv-snackops", "lv-staffmgmt", "lv-floor2", "lv-missions", "lv-night"]);
+  s.level = 6; s.day = 30; // 한 번에 여러 개가 열리면 표 순서대로 줄 선다 (제한 없이 보면)
+  assert.deepEqual(keys(pendingUnlockGuides(s, PLAIN, { perDay: 0 })), ["lv-pricing", "lv-snackops", "lv-staffmgmt", "lv-floor2", "lv-missions", "lv-night"]);
+  assert.deepEqual(keys(pendingUnlockGuides(s, PLAIN)), ["lv-pricing"], "기본은 하루 한 장");
   markUnlockSeen(s, "lv-pricing", 4);
   assert.equal(s.meta.unlockSeen["lv-pricing"], 4, "본 날(게임 일차)을 남긴다");
-  assert.equal(pendingUnlockGuides(s, PLAIN)[0].key, "lv-snackops");
-  markUnlockSeen(s, keys(pendingUnlockGuides(s, PLAIN))); // 모두 건너뛰기
-  assert.deepEqual(pendingUnlockGuides(s, PLAIN), []);
+  assert.equal(pendingUnlockGuides(s, PLAIN)[0].key, "lv-snackops", "오늘(30일) 본 게 없으면 다음 것");
+  markUnlockSeen(s, keys(pendingUnlockGuides(s, PLAIN, { perDay: 0 }))); // 모두 건너뛰기
+  assert.deepEqual(pendingUnlockGuides(s, PLAIN, { perDay: 0 }), []);
   markUnlockSeen(s, "lv-pricing", 9);
   assert.equal(s.meta.unlockSeen["lv-pricing"], 4, "이미 본 날은 덮어쓰지 않는다");
+});
+
+test("해금 일정(12-14): 첫 주에 하루 하나씩, 2층은 9일째, 안내 카드는 하루 한 장", () => {
+  const s = freshShop();
+  s.level = 12; // 레벨은 넉넉해도 일차가 문이 된다 (실측: 1일 끝 Lv.4, 3일 끝 Lv.7~9)
+  const opened = {};
+  for (let day = 1; day <= 10; day += 1) {
+    s.day = day;
+    const list = pendingUnlockGuides(s, PLAIN).filter((x) => x.key.startsWith("lv-"));
+    assert.ok(list.length <= 1, `${day}일째 안내는 한 장까지`);
+    for (const x of list) { opened[x.key] = day; markUnlockSeen(s, x.key, day); }
+    assert.deepEqual(pendingUnlockGuides(s, PLAIN).filter((x) => x.key.startsWith("lv-")), [], `${day}일째 본 뒤엔 더 없음`);
+  }
+  assert.deepEqual(opened, {
+    "lv-pricing": 2, "lv-snackops": 3, "lv-staffmgmt": 4, "lv-missions": 5, "lv-night": 6, "lv-missions-gold": 7, "lv-floor2": 9,
+  });
+});
+
+test("해금 일정: 한 번 열린 기능(안내 기록)은 날짜가 모자라도 다시 잠그지 않는다", async () => {
+  const { featureOpen, featureLock } = await import("../public/tycoon-unlocks.mjs");
+  const s = freshShop();
+  s.level = 7; s.day = 3;
+  assert.equal(featureOpen(s, "floor2"), false);
+  assert.deepEqual(featureLock(s, "floor2"), { reason: "day", day: BALANCE.unlockDay.floor2 });
+  s.level = 1;
+  assert.deepEqual(featureLock(s, "floor2"), { reason: "level", level: BALANCE.unlockLevel.floor2 }, "레벨이 모자라면 레벨부터");
+  s.level = 7;
+  s.meta.unlockSeen = { "lv-floor2": 0 }; // 예전 규칙으로 이미 열려서 안내를 받은 가게
+  assert.equal(featureOpen(s, "floor2"), true);
+  assert.equal(featureLock(s, "floor2"), null);
 });
 
 test("기존 가게(사용자 승인): 처음 볼 때 이미 열린 것은 본 것(0)으로 채우고 새로 열리는 것만 안내", () => {
@@ -50,7 +83,8 @@ test("기존 가게(사용자 승인): 처음 볼 때 이미 열린 것은 본 �
   s.level = 10;
   assert.deepEqual(keys(pendingUnlockGuides(s, PLAIN)), ["lv-missions-gold"]);
   s.meta.shopRank.id = "landmark";
-  assert.deepEqual(keys(pendingUnlockGuides(s, PLAIN)), ["lv-missions-gold", "rank-landmark", "esports"], "지역 대표 → 3층·e스포츠 팀");
+  assert.deepEqual(keys(pendingUnlockGuides(s, PLAIN, { perDay: 0 })), ["lv-missions-gold", "rank-landmark", "esports"], "지역 대표 → 3층·e스포츠 팀");
+  assert.deepEqual(keys(pendingUnlockGuides(s, PLAIN)), ["lv-missions-gold"], "카드는 하루 한 장, 나머지는 다음 날");
   // 모아보기: 자동으로 채운 것도 표 순서로
   const log = seenUnlockGuides(s).map((x) => x.key);
   assert.deepEqual(log, ["lv-pricing", "lv-snackops", "lv-staffmgmt", "lv-floor2", "lv-missions", "lv-night", "rank-town", "rank-hotspot", "tax"]);

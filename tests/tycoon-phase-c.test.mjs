@@ -29,9 +29,13 @@ test("Phase C: early unlock pacing brings pricing to Lv.2 and snackOps to Lv.3",
   const s = createCleanState();
   assert.equal(featureUnlocked(s, "pricing"), false);
   s.level = 2;
+  assert.equal(featureUnlocked(s, "pricing"), false, "레벨이 닿아도 2일째 전에는 닫혀 있다");
+  s.day = 2;
   assert.equal(featureUnlocked(s, "pricing"), true);
   assert.equal(snackOpsUnlocked(s), false);
   s.level = 3;
+  assert.equal(snackOpsUnlocked(s), false);
+  s.day = 3;
   assert.equal(snackOpsUnlocked(s), true);
 });
 
@@ -182,6 +186,8 @@ test("Phase C: Floor 1 <-> Floor 2 multi-map expansion, 4 facilities, P&L revenu
 
   s.level = 5;
   s.gold = 5000;
+  assert.equal(unlockFloor2(s).ok, false, "2층은 9일째부터");
+  s.day = 9;
   assert.equal(unlockFloor2(s).ok, true);
   assert.equal(isFloor2Unlocked(s), true);
   assert.equal(s.floors[2].facilities.gacha, 1, "gacha Lv.1 included on Floor 2 unlock");

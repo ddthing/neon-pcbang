@@ -91,6 +91,13 @@ export const BALANCE = Object.freeze({
   // ══════════ Phase 2 & C ══════════
   /** 기능 해금 레벨 (초반 템포 개선: 요금제 Lv.2 · 매점 운영 Lv.3 · 알바 관리 Lv.4 · 2층 확장 Lv.5 · 심야 Lv.6) */
   unlockLevel: { pricing: 2, snackOps: 3, staffMgmt: 4, floor2: 5, night: 6 },
+  /**
+   * 기능 해금 일차 (12-14 개선 계획 ①, docs/tycoon-improve-plan.md). 레벨과 일차를 둘 다 채워야 열린다.
+   * 레벨이 빨라서(1일 끝 Lv.4, 3일 끝 Lv.7~9) 위 다섯 개가 1~3일째에 몰려 열리던 것을 첫 주에 하루 하나씩 편다.
+   * 2층은 7일째 경쟁점 예고와 겹치지 않게 9일째. missions = 실버 미션, missionsGold = 골드 미션.
+   * 한 번 열린 기능(해금 안내 meta.unlockSeen 에 남은 것)은 날짜가 모자라도 다시 잠그지 않는다 (tycoon-unlocks.mjs).
+   */
+  unlockDay: { pricing: 2, snackOps: 3, staffMgmt: 4, missions: 5, night: 6, missionsGold: 7, floor2: 9 },
 
   /** 수동 정산 → 키오스크 자동화 */
   autoKioskCost: 450,
