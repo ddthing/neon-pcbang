@@ -260,12 +260,12 @@ export const FURNITURE_CATALOG = [
   { id: "figure_case", name: "피규어 진열장", category: "prop", cost: 260, decor: 22, w: 1, h: 2, radiusTiles: 4, stats: ["반경 4칸", "게이머 만족 +6"], desc: "주변 학생·게이머 손님 만족도 +6" },
   { id: "cat_tower", name: "상주 고양이·캣타워", category: "prop", cost: 300, decor: 26, w: 2, h: 2, radiusTiles: 5, stats: ["반경 5칸", "만족 +3", "팁 +8%"], desc: "주변 만족도 +3, 팁 확률 +8%" },
   // ── PC방다운 가구 (가구 21차 · 제미나이 모델, 수치 사용자 확정 2026-12-14 · BALANCE.pcbangItems) ──
-  { id: "call_bell", name: "좌석 호출벨", category: "prop", cost: 90, decor: 3, w: 1, h: 1, radiusTiles: 3, stats: ["반경 3칸", "주문대기 −15%"], desc: "주변 자리에서 주문을 기다릴 때 깎이는 만족도 −15%" },
-  { id: "print_station", name: "출력용 프린터", category: "prop", cost: 150, decor: 4, w: 1, h: 1, stats: ["출력 +4G", "잉크 4G"], desc: "나가는 학생과 대학생 30%가 과제를 뽑아 가요 (+4G)" },
-  { id: "gaming_chair", name: "게이밍 의자 세트", category: "prop", cost: 260, decor: 8, w: 1, h: 1, radiusTiles: 2, stats: ["반경 2칸", "머무는 시간 +8%"], desc: "주변 자리 손님이 조금 더 오래 머물러요 (+8%)" },
-  { id: "headset_stand", name: "헤드셋 거치대", category: "prop", cost: 160, decor: 6, w: 1, h: 1, radiusTiles: 3, stats: ["반경 3칸", "직장인, 밤샘 만족 +4"], desc: "주변 직장인과 밤샘 게이머 손님 만족도 +4" },
-  { id: "night_pass_board", name: "심야 정액 요금판", category: "prop", cost: 180, decor: 10, w: 1, h: 1, stats: ["밤샘 손님 +30%"], desc: "22시 이후 밤샘 게이머가 더 많이 와요 (+30%, 1개만 효과)" },
-  { id: "blanket_box", name: "담요 대여함", category: "prop", cost: 140, decor: 5, w: 1, h: 1, stats: ["대여 +6G", "세탁 4G"], desc: "나가는 밤샘 게이머 40%가 담요를 빌려 가요 (+6G)" },
+  { id: "call_bell", name: "좌석 호출벨", category: "prop", cost: 90, decor: 3, w: 1, h: 1, radiusTiles: 3, stats: ["반경 3칸", "주문 대기 −15%"], desc: "근처 손님이 주문을 기다려도 기분이 덜 상해요 (15%)" },
+  { id: "print_station", name: "출력용 프린터", category: "prop", cost: 150, decor: 4, w: 1, h: 1, stats: ["출력 +4G", "잉크 4G"], desc: "학생과 대학생 손님이 나가는 길에 과제를 뽑아 가기도 해요 (+4G)" },
+  { id: "gaming_chair", name: "게이밍 의자 세트", category: "prop", cost: 260, decor: 8, w: 1, h: 1, radiusTiles: 2, stats: ["반경 2칸", "머무는 시간 +8%"], desc: "근처 손님이 조금 더 오래 앉아 있어요 (+8%)" },
+  { id: "headset_stand", name: "헤드셋 거치대", category: "prop", cost: 160, decor: 6, w: 1, h: 1, radiusTiles: 3, stats: ["반경 3칸", "직장인과 밤샘 손님 +4"], desc: "근처에 앉은 직장인과 밤샘 게이머가 더 좋아해요 (만족도 +4)" },
+  { id: "night_pass_board", name: "심야 정액 요금판", category: "prop", cost: 180, decor: 10, w: 1, h: 1, stats: ["밤샘 손님 +30%"], desc: "밤 10시가 넘으면 밤샘 게이머가 더 많이 찾아와요 (+30%). 여러 개 놓아도 효과는 한 번이에요" },
+  { id: "blanket_box", name: "담요 대여함", category: "prop", cost: 140, decor: 5, w: 1, h: 1, stats: ["대여 +6G", "세탁 4G"], desc: "밤샘 게이머 손님이 나가는 길에 담요를 빌려 가기도 해요 (+6G)" },
   { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "계절마다 모습이 바뀌고 제철 데코 +10" },
   // ── 가게 기념일 한정 기념 액자 (tycoon-occasions.mjs · 기념일에 해금, 무료, 종류별 1개) ──
   ...ANNIV_FURNITURE,
