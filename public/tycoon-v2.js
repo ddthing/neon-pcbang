@@ -9789,6 +9789,8 @@ function initTycoonV2() {
         if (sess.pieces.every((x) => x.out != null)) {
           const outs = sess.pieces.map((x) => x.out);
           const quality = evaluateCookingFry(outs, spec);
+          // 업적 「바삭바삭」: 세 조각을 모두 노릇하게
+          if (quality === "perfect" && state.meta?.stats) state.meta.stats.fryPerfect = (state.meta.stats.fryPerfect || 0) + 1;
           const burntN = outs.filter((v) => v > spec.goodRange[1]).length;
           finishCookingMinigame(quality, quality === "miss" ? (burntN ? "너무 튀겼어요" : "덜 익었어요") : null, quality === "miss" ? "fire" : null);
         }

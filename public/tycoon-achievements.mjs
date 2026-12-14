@@ -6,6 +6,8 @@ import { DEX_TITLES, DEX_BOOKS } from "./tycoon-collection-data.mjs";
 import { SCENARIOS } from "./tycoon-scenarios.mjs";
 import { evaluateCollections } from "./tycoon-collection.mjs";
 import { COOP_TITLES } from "./tycoon-coop.mjs";
+import { RANK_FLOOR_ZONES, isRankZoneBuilt } from "./tycoon-rank-floor.mjs";
+import { HIDDEN_RECIPES, isHiddenFound } from "./tycoon-lab.mjs";
 
 // ── 특성 ──────────────────────────────────────────────────
 export const PERKS = [
@@ -37,6 +39,13 @@ export const TITLES = [
   { id: "무인 매장", name: "무인 매장", tier: "rare", desc: "손 하나 까딱 않고 흑자를 낸 자동화의 달인" },
   { id: "지역 대표 사장님", name: "지역 대표 사장님", tier: "legendary", desc: "가게를 지역 대표 PC방으로 키워 낸 사장님" },
   { id: "전국구 사장님", name: "전국구 사장님", tier: "legendary", desc: "가게를 전국구 PC방으로 키워 낸 사장님" },
+  { id: "팬클럽 회장", name: "팬클럽 회장", tier: "rare", desc: "e스포츠 팀 팬 1,000명을 모은 사장님" },
+  { id: "우승 감독", name: "우승 감독", tier: "legendary", desc: "프로 리그 우승컵을 들어 올린 감독" },
+  { id: "복수의 화신", name: "복수의 화신", tier: "rare", desc: "라이벌에게 진 빚을 바로 갚아 준 사장님" },
+  { id: "1년 차 사장님", name: "1년 차 사장님", tier: "rare", desc: "개업 1주년을 맞은 사장님" },
+  { id: "동네 산책러", name: "동네 산책러", tier: "normal", desc: "쉬는 날 사진을 10장 모은 사장님" },
+  { id: "레시피 박사", name: "레시피 박사", tier: "legendary", desc: "숨은 레시피를 모두 찾아낸 사장님" },
+  { id: "튀김 장인", name: "튀김 장인", tier: "rare", desc: "세 조각을 모두 노릇하게 건져 낸 사장님" },
   { id: "심야의 제왕", name: "심야의 제왕", tier: "legendary", desc: "새벽 PC방 매출 1,000G를 돌파한 밤의 주인" },
   { id: "24시 무정전", name: "24시 무정전", tier: "legendary", desc: "풀세팅 전 구역 무고장·무클레임 완주" },
   { id: "체인점 킬러", name: "체인점 킬러", tier: "legendary", desc: "경쟁 PC방 3곳을 연달아 제압" },
@@ -353,6 +362,8 @@ export function unequipPerk(state, id) {
 // ── 업적 정의 ─────────────────────────────────────────────
 // progress(state) → 현재값 (goal 과 비교) | dayCheck(state, summary) → bool (정산 시 판정)
 const zonesOpen = (s) => (s.unlockedZones || []).length;
+const hiddenFound = (s) => HIDDEN_RECIPES.filter((h) => isHiddenFound(s, h.id)).length;
+const ESPORTS_TOP_TIER = 2; // tycoon-esports.mjs ESPORTS.tiers 의 마지막 (프로 리그)
 const staffKinds = (s) => STAFF_TYPES.filter((t) => (s.staffHired?.[t.id] || 0) > 0).length;
 const maxRecipeLv = (s) => Math.max(0, ...Object.values(s.recipes || {}));
 const maxFriend = (s) => Math.max(0, ...Object.values(s.friendships || {}).map((f) => f.hearts || 0));
@@ -412,6 +423,34 @@ export const ACHIEVEMENTS = [
   { id: "C-14", cat: "challenge", title: "체인점 킬러", desc: "경쟁 PC방 3곳을 연달아 폐업시키기", goal: 3,
     progress: (s) => s.meta.stats.rivalsBeaten || 0, reward: { type: "perk", also: { type: "title", id: "체인점 킬러" } } },
 
+  // 12-14 새 콘텐츠 업적 (사용자 승인 표). 놀다 보면 저절로 깨지는 것 위주, 매일 챙기는 연속 조건 없음
+  { id: "M-11", cat: "milestone", title: "우리 팀 창단", desc: "e스포츠 팀을 만들어요", goal: 1,
+    progress: (s) => (s.esports?.founded ? 1 : 0), reward: { type: "perk" }, retro: true },
+  { id: "M-12", cat: "milestone", title: "팬클럽 결성", desc: "팬 1,000명을 모아요", goal: 1000,
+    progress: (s) => s.esports?.fans || 0, reward: { type: "title", id: "팬클럽 회장" }, retro: true },
+  { id: "M-13", cat: "milestone", title: "3층 완공", desc: "3층 구역을 모두 지어요", get goal() { return RANK_FLOOR_ZONES.length; }, // 모듈 순환을 피해 읽을 때 센다
+    progress: (s) => RANK_FLOOR_ZONES.filter((z) => isRankZoneBuilt(s, z.id)).length, reward: { type: "perk" }, retro: true },
+  { id: "M-14", cat: "milestone", title: "지역 대표", desc: "가게 등급 「지역 대표」에 올라요", goal: 3,
+    progress: (s) => shopRankDef(s.meta?.shopRank?.id).tier || 0, reward: { type: "perk" }, retro: true },
+  { id: "M-15", cat: "milestone", title: "개업 1주년", desc: "개업 1주년 기념일을 맞아요", goal: 1,
+    progress: (s) => ((s.occasions?.done?.["open:365"] || 0) > 0 ? 1 : 0), reward: { type: "title", id: "1년 차 사장님" }, retro: true },
+  { id: "M-16", cat: "milestone", title: "추억 앨범", desc: "쉬는 날 사진을 10장 모아요", goal: 10,
+    progress: (s) => (Array.isArray(s.meta?.holiday?.album) ? s.meta.holiday.album.length : 0), reward: { type: "title", id: "동네 산책러" }, retro: true },
+  { id: "M-17", cat: "milestone", title: "시간 연장 장인", desc: "손님 시간을 100번 충전해 줘요", goal: 100,
+    progress: (s) => s.meta.stats.extends || 0, reward: { type: "perk" }, retro: true },
+  { id: "M-18", cat: "milestone", title: "패치 완료", desc: "패치 데이에 패치를 5번 받아요", goal: 5,
+    progress: (s) => s.meta.stats.patches || 0, reward: { type: "perk" }, retro: true },
+  { id: "C-15", cat: "challenge", title: "첫 우승컵", desc: "리그에서 우승해요", goal: 1,
+    progress: (s) => s.esports?.banners || 0, reward: { type: "perk", also: { type: "title", id: "우승 감독" } }, retro: true },
+  { id: "C-16", cat: "challenge", title: "꿈의 무대", desc: "최고 리그까지 올라가요", goal: 1,
+    progress: (s) => (s.esports?.founded && (s.esports.tier || 0) >= ESPORTS_TOP_TIER ? 1 : 0), reward: { type: "perk" }, retro: true },
+  { id: "C-17", cat: "challenge", title: "방송 대박", desc: "스트리머 방문을 준비 3/3으로 맞이해요", goal: 1,
+    progress: (s) => ((s.occasions?.timeline || []).some((e) => / 방문 \(준비 3\/3\)$/.test(e.t || "")) ? 1 : 0), reward: { type: "perk" }, retro: true },
+  { id: "C-18", cat: "challenge", title: "비밀 레시피", desc: "실험실에서 숨은 레시피를 3개 찾아요", goal: 3,
+    progress: hiddenFound, reward: { type: "perk" }, retro: true },
+  { id: "C-19", cat: "challenge", title: "바삭바삭", desc: "치킨 건지기에서 세 조각을 모두 노릇하게 건져요", goal: 1,
+    progress: (s) => s.meta.stats.fryPerfect || 0, reward: { type: "title", id: "튀김 장인" }, retro: true },
+
   // 히든
   { id: "H-01", cat: "hidden", title: "토끼가 사장", desc: "기본 토끼 사장님 모습으로 30일 영업", hint: "사장님의 모습을 바꾸지 않고 오래 버텨 보세요", goal: 30,
     progress: (s) => s.meta.stats.catDays, reward: { type: "regular", id: "town:mochi" } },
@@ -424,6 +463,10 @@ export const ACHIEVEMENTS = [
     reward: { type: "perk", also: { type: "title", id: "무인 매장" } } },
   { id: "H-05", cat: "hidden", title: "새벽의 라면", desc: "자정이 넘은 심야에 김치 컵라면을 직접 PERFECT 조리", hint: "모두가 잠든 시간, 라면 한 그릇", goal: 1,
     progress: (s) => s.meta.stats.midnightRamen, reward: { type: "recipe", id: "night_ramen" } },
+  { id: "H-06", cat: "hidden", title: "복수는 달콤해", desc: "라이벌에게 진 뒤 다음 라이벌전에서 이겨요", hint: "지고만 있을 순 없죠", goal: 1,
+    progress: (s) => ((s.esports?.history || []).some((r) => r?.revenge) ? 1 : 0), reward: { type: "title", id: "복수의 화신" }, retro: true },
+  { id: "H-07", cat: "hidden", title: "레시피 박사", desc: "숨은 레시피를 모두 찾아요", hint: "실험실 재료를 이리저리 섞어 보세요", get goal() { return HIDDEN_RECIPES.length; },
+    progress: hiddenFound, reward: { type: "title", id: "레시피 박사" }, retro: true },
 ];
 
 export function getAchievement(id) {

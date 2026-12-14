@@ -1693,6 +1693,8 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
 export function finishPatch(state, by = "boss") {
   const p = applyPatch(state, by);
   if (!p) return null;
+  // 업적 「패치 완료」: 사장님이나 알바가 받은 패치만 (오전에 저절로 끝난 건 세지 않음)
+  if (by !== "auto" && state.meta?.stats) state.meta.stats.patches = (state.meta.stats.patches || 0) + 1;
   const name = gameDef(p.game)?.name || "게임";
   if (by === "auto") {
     addEvent(state, { kind: "toast", icon: "gear", toast: `${name} 패치가 다 받아졌어요` });
@@ -1721,6 +1723,7 @@ export function resolveExtend(state, seatId, { auto = false } = {}) {
   bumpSat(state, c, "extend", EXTEND.sat);
   const minutes = Math.max(10, Math.round((add * BALANCE.gameMinPerSec) / 10) * 10);
   state.ledger.extended = (state.ledger.extended || 0) + 1;
+  if (state.meta?.stats) state.meta.stats.extends = (state.meta.stats.extends || 0) + 1; // 업적 「시간 연장 장인」
   award(state, { hearts: EXTEND.hearts, exp: 8, x: seat.x, y: seat.y - 26, text: `+${minutes}분 충전`, icon: "alarm", sound: "coin", auto });
   return { ok: true, kind: "extend", minutes };
 }

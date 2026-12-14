@@ -1,0 +1,51 @@
+// 12-14 새 콘텐츠 업적 15개 (사용자 승인 표). 2호점 업적은 2호점 화면 단계에서 넣는다.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCleanState, finishPatch } from "../public/tycoon-engine.mjs";
+import { ACHIEVEMENTS, TITLES, evaluateAchievements } from "../public/tycoon-achievements.mjs";
+import { HIDDEN_RECIPES } from "../public/tycoon-lab.mjs";
+
+const NEW = ["M-11", "M-12", "M-13", "M-14", "M-15", "M-16", "M-17", "M-18", "C-15", "C-16", "C-17", "C-18", "C-19", "H-06", "H-07"];
+
+test("새 업적 15개와 칭호 7개가 있고, 보상 칭호는 모두 칭호 목록에 있다", () => {
+  const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
+  for (const id of NEW) assert.ok(ids.has(id), id);
+  assert.equal(ACHIEVEMENTS.length, 43);
+  const titles = new Set(TITLES.map((t) => t.id));
+  for (const a of ACHIEVEMENTS) {
+    for (const r of [a.reward, a.reward?.also]) if (r?.type === "title") assert.ok(titles.has(r.id), `${a.id} → ${r.id}`);
+  }
+  for (const id of NEW) {
+    const a = ACHIEVEMENTS.find((x) => x.id === id);
+    assert.doesNotMatch(`${a.title}${a.desc}`, /·|—/, "가운데 점·줄표 없이");
+    assert.ok(a.retro, `${id} 는 이미 이룬 가게에도 불러올 때 주어진다`);
+  }
+});
+
+test("이미 이룬 기록이 있으면 불러올 때 바로 달성 (기록 있는 12개)", () => {
+  const s = createCleanState();
+  s.esports = { ...(s.esports || {}), founded: true, fans: 1200, banners: 1, tier: 2, history: [{ revenge: true }] };
+  s.meta.holiday = { today: null, album: Array.from({ length: 10 }, (_, i) => ({ d: i })) };
+  s.meta.unlocks.recipes = [...(s.meta.unlocks.recipes || []), ...HIDDEN_RECIPES.map((h) => h.id)];
+  s.occasions = { ...(s.occasions || {}), done: { "open:365": 365 }, timeline: [{ d: 30, key: "x", t: "스트리머 누구 방문 (준비 3/3)" }] };
+  s.meta.shopRank = { id: "landmark", reached: { alley: 1, landmark: 40 } };
+  s.floors = { ...(s.floors || {}), 3: { ...(s.floors?.[3] || {}), built: { esports_arena: true, streaming_studio: true } } };
+  const got = evaluateAchievements(s, { trigger: "retro" }).map((a) => a.id);
+  for (const id of ["M-11", "M-12", "M-13", "M-14", "M-15", "M-16", "C-15", "C-16", "C-17", "C-18", "H-06", "H-07"]) assert.ok(got.includes(id), id);
+  assert.ok(s.meta.unlocks.titles.includes("레시피 박사"));
+});
+
+test("새로 세는 기록: 시간 충전, 패치(저절로 끝난 건 빼고), 튀김 대성공", () => {
+  const s = createCleanState();
+  s.market = { ...(s.market || {}), patch: { day: s.day, game: "lol", done: false } };
+  finishPatch(s, "boss");
+  assert.equal(s.meta.stats.patches, 1);
+  s.market.patch = { day: s.day, game: "lol", done: false };
+  finishPatch(s, "auto");
+  assert.equal(s.meta.stats.patches, 1, "오전에 저절로 끝난 패치는 세지 않는다");
+  s.meta.stats.extends = 100;
+  s.meta.stats.patches = 5;
+  s.meta.stats.fryPerfect = 1;
+  const got = evaluateAchievements(s, { trigger: "tick" }).map((a) => a.id);
+  for (const id of ["M-17", "M-18", "C-19"]) assert.ok(got.includes(id), id);
+});
