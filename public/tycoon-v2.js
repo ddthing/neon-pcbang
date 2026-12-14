@@ -109,6 +109,7 @@ import {
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
 import { pendingUnlockGuides, markUnlockSeen, seenUnlockGuides } from "./tycoon-unlock-guide.mjs";
 import { featureOpen, featureLock, unlockLevelOf } from "./tycoon-unlocks.mjs";
+import { AWARDS, AWARD_CATS, awardsSpawnMult } from "./tycoon-awards.mjs";
 import {
   FLOOR_STYLES, WALL_STYLES, interiorAreas, floorPrice, wallPrice, floorOf, wallOf, interiorDecor, buyFloor, buyWallpaper,
   LIGHT_STYLES, PREMIUM_SETS, SET_BONUS, lightPrice, lightOf, buyLight, completedSet, styleUnlocked, styleLockText,
@@ -804,7 +805,7 @@ function initTycoonV2() {
   if (typeof location !== "undefined" && isStagingSeedHost(location.hostname) && /[?&]seed=/.test(location.search || "") && !state.scenario) {
     import("./tycoon-staging-seed.mjs").then((m) => {
       const seedId = m.seedFromSearch(location.search);
-      if (seedId && m.applyStagingSeed(state, seedId).ok) { persistLocalSave(state); renderHud(); }
+      if (seedId && m.applyStagingSeed(state, seedId).ok) { persistLocalSave(state); renderHud(); if (seedId === "awards") setTimeout(() => showAwards(), 800); }
     }).catch(() => {});
   }
   let achvFilter = "all";
@@ -3261,6 +3262,60 @@ function initTycoonV2() {
 
   // ── 범용 알림 모달 (마이그레이션 안내 · 적자 경고 · 폐업) ──
   let noticeOpen = false;
+  // ── 올해의 동네 PC방 시상식 (12-14 개선 계획 ②, 문구 사용자 승인 12-14) ──
+  const AWARD_NAMES = { sat: "손님 만족상", keep: "빈틈없는 가게상", share: "동네 인기상", regulars: "단골 사랑상" };
+  const MEDAL_NAMES = ["", "동상", "은상", "금상"];
+  const AWARD_HINTS = {
+    sat: "깨끗하고 쾌적한 자리가 만족도를 올려 줘요",
+    keep: "자리가 모자라거나 오래 기다리면 손님이 돌아가요",
+    share: "광고와 행사로 경쟁점 손님을 데려올 수 있어요",
+    regulars: "손님과 이야기를 나누면 단골이 생겨요",
+  };
+  function awardDetail(cat, v) {
+    if (v == null) return "";
+    if (cat === "sat") return `한 해 평균 만족도는 ${Math.round(v)}이에요`;
+    if (cat === "keep") return `온 손님 가운데 ${Math.round(v * 100)}%를 지켰어요`;
+    if (cat === "share") return `경쟁점과 나눈 손님 가운데 ${Math.round(v * 100)}%가 우리 가게로 왔어요`;
+    return `단골은 ${v}명이에요`;
+  }
+  /** 시상식 카드: 하루 마감 뒤(또는 다음 접속 때) 한 번 보여 주고 pending 을 비운다 */
+  function showAwards() {
+    const r = state.awards?.pending;
+    if (!r || noticeOpen) return false;
+    const lines = [];
+    for (const cat of AWARD_CATS) {
+      const m = r.medals?.[cat];
+      if (m >= 1) lines.push(`${AWARD_NAMES[cat]} ${MEDAL_NAMES[m]}을 받았어요. ${awardDetail(cat, r.values?.[cat])}`);
+    }
+    if (!lines.length) lines.push("올해는 상을 받지 못했어요. 내년에 다시 도전해 봐요");
+    if (r.golds > 0) lines.push("금상을 받아서 내년 한 해 동안 손님이 조금 더 찾아와요");
+    // 다음 해 도움말: 금상을 못 받은 부문 가운데 메달이 낮은 순서로 둘까지 (경쟁점이 없던 해의 인기상은 뺀다)
+    const tips = AWARD_CATS.filter((cat) => r.medals?.[cat] != null && r.medals[cat] < 3)
+      .sort((x, y) => r.medals[x] - r.medals[y]).slice(0, 2).map((cat) => AWARD_HINTS[cat]);
+    lines.push(...tips);
+    state.awards.pending = null;
+    persistLocalSave(state);
+    showNotice("올해의 동네 PC방 시상식이 열렸어요", lines, [{ label: "확인", cls: "is-mint" }]);
+    if (r.golds > 0) playChime("fanfare");
+    return true;
+  }
+  /** 경영 탭 성장: 가게 등급 아래 시상식 칸 */
+  function renderAwardsCard(body) {
+    if (state.scenario) return;
+    body.append(mk("h3", "tv2-section-title", "올해의 동네 PC방 시상식"));
+    const card = mk("div", "tv2-item-card");
+    card.append(mk("p", "tv2-pl-note", `시상식은 ${AWARDS.yearDays}일마다 열려요`));
+    const last = state.awards?.history?.[state.awards.history.length - 1];
+    if (last) {
+      if (last.golds > 0) card.append(mk("p", "tv2-pl-note", `작년 시상식 금상 ${last.golds}개`));
+      const chips = AWARD_CATS.filter((cat) => last.medals?.[cat] >= 1)
+        .map((cat) => whyChip(`${AWARD_NAMES[cat]} ${MEDAL_NAMES[last.medals[cat]]}`, last.medals[cat] === 3 ? "is-up" : ""));
+      if (chips.length) { const row = mk("div", "tv2-stat-row"); row.append(...chips); card.append(row); }
+      if (awardsSpawnMult(state) > 1) card.append(mk("p", "tv2-pl-note", "금상을 받아서 내년 한 해 동안 손님이 조금 더 찾아와요"));
+    }
+    body.append(card);
+  }
+
   function showNotice(title, paragraphs, actions) {
     const wrap = document.getElementById("tv2-notice");
     if (!wrap) return;
@@ -5327,6 +5382,7 @@ function initTycoonV2() {
       {
         const body = statSecs.grow;
         renderShopRankCard(body);
+        renderAwardsCard(body);
         renderDexCard(body);
         renderScenarioCard(body);
       }
@@ -10890,7 +10946,7 @@ function initTycoonV2() {
     if (res.closure) showClosure();
     else if (state.scenario && res.scenario && res.scenario.status !== "playing") announceScenario(res.scenario);
     else if (state.gold < 0) showDebtWarning();
-    else document.getElementById("tv2-open-shop-btn")?.focus();
+    else if (!showAwards()) document.getElementById("tv2-open-shop-btn")?.focus();
     if (!res.closure) {
       renderer.resetSmartCamera();
       const names = (res.absentNext || []).map((id) => STAFF_TYPES.find((s) => s.id === id)?.name).filter(Boolean);

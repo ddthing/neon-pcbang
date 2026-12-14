@@ -88,7 +88,12 @@ export function awardsDayClose(state, summary, { holiday = false, rivalShare = n
     if (rivalShare != null && Number.isFinite(rivalShare)) { c.shareSum += Math.max(0, Math.min(1, rivalShare)); c.shareDays += 1; }
   }
   if (dayOfYear !== AWARDS.yearDays) return null;
+  return judgeAwards(state);
+}
 
+/** 지금까지 쌓인 한 해 기록으로 시상하고 다음 해로 넘긴다 (awardsDayClose 와 테스트 서버 검수 시드가 부른다) */
+export function judgeAwards(state) {
+  const a = ensureAwards(state);
   const values = awardValues(state);
   const medals = {};
   for (const cat of AWARD_CATS) medals[cat] = medalFor(cat, values[cat]);

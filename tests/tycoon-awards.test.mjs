@@ -81,3 +81,22 @@ test("엔진 하루 마감과 저장: 28일째 completeDay 가 결과를 돌려�
   assert.deepEqual(broken.awards.history, []);
   assert.equal(broken.awards.cur.days, 0);
 });
+
+test("테스트 서버 검수 시드 ?seed=awards 는 바로 시상식 결과를 만든다", async () => {
+  const { applyStagingSeed } = await import("../public/tycoon-staging-seed.mjs");
+  const s = createCleanState();
+  const r = applyStagingSeed(s, "awards");
+  assert.ok(r.ok);
+  assert.equal(s.awards.pending.medals.sat, 3);
+  assert.equal(s.awards.year, 2);
+  assert.ok(applyStagingSeed(s, "awards").already, "두 번 불러도 한 번만");
+});
+
+test("화면: 시상식 카드와 경영 탭 칸은 승인 문구를 쓰고, 보여 준 뒤 pending 을 비운다", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const src = await readFile(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  for (const t of ["올해의 동네 PC방 시상식이 열렸어요", "손님 만족상", "빈틈없는 가게상", "동네 인기상", "단골 사랑상",
+    "올해는 상을 받지 못했어요. 내년에 다시 도전해 봐요", "금상을 받아서 내년 한 해 동안 손님이 조금 더 찾아와요", "일마다 열려요"]) assert.ok(src.includes(t), t);
+  assert.match(src, /state\.awards\.pending = null;/);
+  assert.match(src, /renderShopRankCard\(body\);\s*renderAwardsCard\(body\);/);
+});

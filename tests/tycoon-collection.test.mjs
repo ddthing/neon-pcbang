@@ -100,7 +100,7 @@ test("dex: every limited menu can come back, real-date ones rerun in the game wi
 
 test("dex: one-line card in the 경영 tab, details only on press, frame drawn by the renderer", () => {
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
-  assert.match(src, /renderShopRankCard\(body\);\n\s*renderDexCard\(body\);/);
+  assert.match(src, /renderShopRankCard\(body\);\n\s*(?:renderAwardsCard\(body\);\n\s*)?renderDexCard\(body\);/);
   assert.match(src, /const dexUi = \{ open: false/);
   assert.match(src, /if \(!dexUi\.open\) \{ body\.append\(card\); return; \}/);
   const r = readFileSync(new URL("../public/tycoon-renderer.js", import.meta.url), "utf8");

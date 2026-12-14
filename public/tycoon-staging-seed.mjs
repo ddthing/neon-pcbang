@@ -6,6 +6,7 @@ import { evaluateShopRank, shopRankDef } from "./tycoon-achievements.mjs";
 import { ZONES, TOWN_CHARACTERS } from "./tycoon-engine.mjs";
 import { INCOME_KEYS, EXPENSE_KEYS } from "./tycoon-economy.mjs";
 import { ESPORTS } from "./tycoon-esports.mjs";
+import { ensureAwards, judgeAwards } from "./tycoon-awards.mjs";
 
 export function isSeedHost(hostname) {
   const h = String(hostname || "");
@@ -20,12 +21,23 @@ export function seedFromSearch(search) {
 
 const SEEDS = {
   landmark: { earned: 50000, sat: 75, regulars: 3, zones: 5, rivals: 1, gold: ESPORTS.foundCost * 2 },
+  awards: {},
 };
+
+/** ?seed=awards (12-14 시상식 검수): 한 해치 기록을 채우고 바로 시상해서, 다음 화면에 시상식 카드가 뜨게 한다 */
+function seedAwards(state) {
+  const a = ensureAwards(state);
+  if (a.pending) return { ok: true, already: true };
+  Object.assign(a.cur, { days: 27, satSum: 77 * 27, satDays: 27, shareSum: 0.7 * 27, shareDays: 27, guests: 600, lost: 30 });
+  const result = judgeAwards(state);
+  return { ok: Boolean(result), medals: result?.medals };
+}
 
 /** 지역 대표 조건을 채우고 평소 판정으로 승급시킨다. 이미 그 위면 아무것도 안 한다. */
 export function applyStagingSeed(state, id = "landmark") {
   const seed = SEEDS[id];
   if (!state || !seed) return { ok: false, reason: "unknown" };
+  if (id === "awards") return seedAwards(state);
   const goalTier = shopRankDef(id).tier;
   if (shopRankDef(state.meta?.shopRank?.id).tier >= goalTier) return { ok: true, already: true };
   state.meta ||= {};
