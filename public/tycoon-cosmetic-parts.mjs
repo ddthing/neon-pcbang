@@ -294,6 +294,18 @@ export const COSMETIC_PARTS_CATALOG = [
   },
   // ── 쉬는 날 한정 (12-14 사용자 「아이템 없는거 다 만들어야지」): 팔지 않고 쉬는 날 동네 목욕탕에 처음 들르면 받는다 ──
   {
+    id: "cp_bath_robe",
+    name: "목욕 가운",
+    scope: "universal",
+    species: null,
+    speciesLabel: "공용",
+    slot: "body",
+    anchor: "body",
+    suggestedCost: 0,
+    limited: true,
+    desc: "하늘색 끈을 묶는 폭신한 하얀 타월 가운",
+  },
+  {
     id: "cp_bath_sheep_towel",
     name: "양머리 수건",
     scope: "universal",
@@ -790,6 +802,7 @@ export const PART_SLEEVE = Object.freeze({
   cp_sea_otter_coat: "#9C7458",
   cp_sea_penguin_coat: "#5B4E6B",
   cp_aut_eringi_coat: "#FFF7EB",
+  cp_bath_robe: "#FFFDF8",
   cp_aut_squirrel_coat: "#D9A856",
   cp_aut_maple_cape: "#D9776A",
   cp_aut_fox_cloak: "#EFA45E"
@@ -1104,6 +1117,19 @@ export function drawCosmeticPartsBody(b, partIds, look, bodyY, sb, t = 0) {
           b.add("earCat", "plush", C.butter, s * 0.12 * sb.sx, bodyY + 0.14 * sb.sy, fz * 1.2, 0.16, 0.16, 0.08, s * 0.25, -0.2, -s * 1.35);
         }
         b.add("earCat", "plush", C.plum, 0, bodyY - 0.14 * sb.sy, bz - 0.08 * sb.sz, 0.2 * sb.sx, 0.22 * sb.sy, 0.12, 0, -0.85, Math.PI);
+        break;
+      }
+      case "cp_bath_robe": {
+        // 목욕 가운 (제미나이 의상 6차): 무릎까지 살짝 긴 하얀 타월 가운, 크림 밑단, 하늘색 V넥 칼라와 허리끈, 비킨 리본 매듭, 앞 주머니
+        b.add("outfitShell", "plush", C.white, 0, bodyY - 0.02 * sb.sy, 0, 0.84 * sb.sx, 0.66 * sb.sy, 0.84 * sb.sz);
+        b.add("ring", "plush", C.cream, 0, bodyY - 0.23 * sb.sy, 0, 0.86 * sb.sx, 0.86 * sb.sz, 0.5, 0, Math.PI / 2, 0);
+        b.add("pill", "plush", C.sky, -0.09 * sb.sx, bodyY + 0.11 * sb.sy, fz + 0.02, 0.11 * sb.sx, 0.28 * sb.sy, 0.08 * sb.sz, 0, 0, 0.42);
+        b.add("pill", "plush", C.sky, 0.09 * sb.sx, bodyY + 0.11 * sb.sy, fz + 0.03, 0.11 * sb.sx, 0.28 * sb.sy, 0.08 * sb.sz, 0, 0, -0.42);
+        b.add("ring", "plush", C.sky, 0, bodyY - 0.03 * sb.sy, 0, 0.82 * sb.sx, 0.82 * sb.sz, 0.65, 0, Math.PI / 2, 0);
+        b.add("ball", "plush", C.ice, -0.1 * sb.sx, bodyY - 0.03 * sb.sy, fz + 0.06, 0.11 * sb.sx, 0.1 * sb.sy, 0.09 * sb.sz);
+        b.add("box", "plush", C.sky, -0.14 * sb.sx, bodyY - 0.13 * sb.sy, fz + 0.055, 0.06 * sb.sx, 0.18 * sb.sy, 0.04 * sb.sz, 0, 0, -0.2);
+        b.add("box", "plush", C.sky, -0.06 * sb.sx, bodyY - 0.13 * sb.sy, fz + 0.055, 0.06 * sb.sx, 0.18 * sb.sy, 0.04 * sb.sz, 0, 0, 0.22);
+        b.add("box", "plush", C.sky, 0.16 * sb.sx, bodyY - 0.12 * sb.sy, fz + 0.025, 0.14 * sb.sx, 0.13 * sb.sy, 0.05 * sb.sz, 0.35, 0, 0);
         break;
       }
       case "cp_aut_eringi_coat": {
@@ -1506,14 +1532,14 @@ export function drawCosmeticPartsHead(b, partIds, look, t = 0, dy = 0) {
         break;
       }
       case "cp_bath_sheep_towel": {
-        // 찜질방 양머리: 연분홍 수건이 이마까지 정수리를 푹 감싸고, 이마에 접힌 띠 한 줄, 귀 자리 양옆에 돌돌 만 수건 말이(양 귀) 두 개
+        // 찜질방 양머리 (제미나이 의상 6차): 정수리부터 이마 위까지 감싸는 수건, 이마 둘레 접힌 띠, 양옆 관자놀이 높이의 돌돌 만 뭉치와 말린 단면
         const towel = C.pink, fold = "#F9D3E0";
-        b.add("dome", "plush", towel, 0, y(1.16), -0.05, 1.22, 1.22, 1.24);
-        b.add("pill", "plush", fold, 0, y(1.2), faceZ - 0.04, 0.16, 1.0, 0.16, 0, 0, Math.PI / 2);
+        b.add("dome", "plush", towel, 0, y(1.19), -0.04, 1.38, 1.02, 1.34);
+        b.add("ring", "plush", fold, 0, y(1.22), -0.02, 1.36, 1.32, 0.9, 0, Math.PI / 2, 0);
         for (const s of [-1, 1]) {
-          b.add("ball", "plush", towel, s * 0.6, y(1.2), -0.04, 0.42, 0.5, 0.5);
-          b.add("ball", "plush", fold, s * 0.72, y(1.2), -0.04, 0.24, 0.36, 0.36);
-          b.add("ball", "plush", towel, s * 0.8, y(1.2), -0.04, 0.08, 0.14, 0.14);
+          b.add("cyl", "plush", towel, s * 0.66, y(1.24), -0.04, 0.48, 0.34, 0.48, 0, 0, Math.PI / 2);
+          b.add("disc", "plush", C.cream, s * 0.835, y(1.24), -0.04, 0.34, 0.04, 0.34, 0, 0, Math.PI / 2);
+          b.add("disc", "plush", C.pinkDeep, s * 0.855, y(1.24), -0.04, 0.14, 0.04, 0.14, 0, 0, Math.PI / 2);
         }
         break;
       }

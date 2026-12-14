@@ -8,6 +8,7 @@ import { COSMETIC_PART_BY_ID } from "./tycoon-cosmetic-parts.mjs";
 
 /** 목욕탕 한정 아이템: 처음 들르면 받고, 목욕탕 사진은 이걸 쓴 모습으로 남는다 (12-14 사용자 승인) */
 export const BATH_TOWEL = "cp_bath_sheep_towel";
+export const BATH_ROBE = "cp_bath_robe";
 
 export const HOLIDAY = Object.freeze({ weekday: "sun", visits: 2, albumMax: 60 });
 
@@ -68,11 +69,14 @@ export function visitPlace(state, placeId, look = {}) {
   let parts = Array.isArray(look.parts) ? [...look.parts] : [];
   let gotTowel = false;
   if (placeId === "bathhouse") {
-    // 머리에 쓴 것 대신 양머리 수건 (평소 옷차림은 그대로 둔다)
-    parts = [...parts.filter((id) => COSMETIC_PART_BY_ID.get(id)?.slot !== "head"), BATH_TOWEL];
+    // 머리에 쓴 것 대신 양머리 수건, 몸에 입은 옷 대신 목욕 가운 (목도리·소품은 그대로)
+    const swap = { head: BATH_TOWEL, body: BATH_ROBE };
+    parts = [...parts.filter((id) => !swap[COSMETIC_PART_BY_ID.get(id)?.slot]), BATH_TOWEL, BATH_ROBE];
+    if (state.meta && !Array.isArray(state.meta.unlocks?.cosmetics)) state.meta.unlocks = { ...(state.meta.unlocks || {}), cosmetics: [] };
     const owned = state.meta?.unlocks?.cosmetics;
-    if (Array.isArray(owned) && !owned.includes(BATH_TOWEL)) { owned.push(BATH_TOWEL); gotTowel = true; }
-    else if (state.meta && !Array.isArray(owned)) { state.meta.unlocks = { ...(state.meta.unlocks || {}), cosmetics: [BATH_TOWEL] }; gotTowel = true; }
+    for (const id of [BATH_TOWEL, BATH_ROBE]) {
+      if (owned && !owned.includes(id)) { owned.push(id); gotTowel = true; }
+    }
   }
   const photo = {
     day: t.day, place: placeId,

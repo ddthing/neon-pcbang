@@ -58,8 +58,8 @@ function assertValidCalls(calls, validGeos, validMats, label) {
 
 test("cosmetic catalog defines 38 universal (300-900G) and 11 non-limited species parts (500-1200G)", () => {
   // 상시 20 + 신년 한정 2 + 설 한정 1 + 국경일 1 + 크리스마스 한정 6 + 의상 1~4차 29 (12-10, 도토리 모자는 전 종족판으로 공용 전환) + 쉬는 날 목욕탕 한정 1 (12-14)
-  assert.equal(COSMETIC_PARTS_CATALOG.length, 60);
-  assert.equal(COSMETIC_PART_BY_ID.size, 60);
+  assert.equal(COSMETIC_PARTS_CATALOG.length, 61);
+  assert.equal(COSMETIC_PART_BY_ID.size, 61);
   assert.equal(COSMETIC_UNIVERSAL_PARTS.filter((p) => !p.limited).length, 38);
   assert.equal(COSMETIC_SPECIES_PARTS.length, 11);
 
