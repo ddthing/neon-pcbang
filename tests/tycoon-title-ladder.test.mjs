@@ -167,3 +167,13 @@ test("칭호 표기 통일: 모든 칭호가 조건·지급 문구를 갖고, �
   assert.equal(titleCondition("야행성 사장"), "자정 넘겨 영업한 날 10일");
   assert.equal(titleCondition("단골 제조기"), "단골 5명 만들기");
 });
+
+test("개업 공신: 개업 카드로 새 가게를 열어도 서버가 확인해 준 칭호를 이어 받는다 (12-14 테스터 제보)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const js = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  // 불러오기 응답은 가게가 바뀌었어도(epoch 다름) 개업 공신 확인만큼은 기억한다
+  assert.match(js, /data\?\.betaGraduate === true\) \{ betaGraduateConfirmed = true; applyBetaGraduate\(\); \}\s*\n\s*if \(!ok \|\| epoch !== syncEpoch/);
+  // 개업 카드 중에는 달지 않고, 가게를 연 다음 새 가게에 단다
+  assert.match(js, /function applyBetaGraduate\(\) \{\s*\n\s*if \(!betaGraduateConfirmed \|\| rootEl\?\.classList\.contains\("is-pregame"\)\) return;/);
+  assert.match(js, /state = createCleanState\(\{[\s\S]{0,400}const gotBetaTitle = betaGraduateConfirmed && grantBetaGraduate\(state\);/);
+});
