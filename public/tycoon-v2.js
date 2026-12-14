@@ -3234,7 +3234,7 @@ function initTycoonV2() {
     if (!got.length) { sorryGiftReadyAt = -1; return; }
     sorryGiftReadyAt = -1;
     persistLocalSave(state);
-    showLegendTitle({ kicker: "알려 드려요", title: "잠시 접속이 원활하지 않았어요", lines: ["몇 시간 동안 서버 오류가 있었어요", "사과의 뜻으로 사과 모자와 사과탕후루 옷을 드려요", "꾸미기에서 입을 수 있어요"], chime: "heart", gift: true, theme: "anniv", icon: "gift" });
+    showLegendTitle({ kicker: "알려 드려요", title: "기다려 주셔서 고마워요", lines: ["몇 시간 동안 서버 오류가 있었어요", "사과의 뜻으로 사과 모자와 사과탕후루 옷을 드려요", "꾸미기에서 입을 수 있어요"], chime: "heart", gift: true, theme: "anniv", icon: "gift" });
   }
   let nyTickAt = 0;
   let nyBellUntil = 0; // 타종 연출이 끝나는 시각 (performance.now 기준)

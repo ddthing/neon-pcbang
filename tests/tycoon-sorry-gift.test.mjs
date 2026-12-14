@@ -57,5 +57,5 @@ test("사과 선물: 게임 화면이 서버 확인 뒤에 주고 선물 카드�
   const src = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
   assert.match(src, /import \{ claimSorryGift \} from "\.\/tycoon-sorry-gift\.mjs";/);
   assert.match(src, /sorryGiftTick\(nowMs, wall\);/);
-  assert.match(src, /kicker: "알려 드려요", title: "잠시 접속이 원활하지 않았어요"/);
+  assert.match(src, /kicker: "알려 드려요", title: "기다려 주셔서 고마워요"/);
 });
