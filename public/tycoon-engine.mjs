@@ -56,7 +56,7 @@ import {
   upgradeFloor2Facility, switchFloor, collectFloor2Revenue, stepFloor2,
 } from "./tycoon-floors.mjs";
 import { stepRankFloor, closeRankFloor, rankFloorSpawnMult, isRankFloorOpen, isRankZoneActive } from "./tycoon-rank-floor.mjs";
-import { settleAwayBranches } from "./tycoon-branches.mjs";
+import { settleAwayBranches, closeActiveBranch } from "./tycoon-branches.mjs";
 import { closeEsportsDay, esportsSpawnMult, freshEsports, setTownLookup, fanChance, ESPORTS } from "./tycoon-esports.mjs";
 import { taxAddDay, taxRollover, taxSeasonName, taxSummary } from "./tycoon-tax.mjs";
 import { COOP_GOALS, recordCoopSale } from "./tycoon-coop.mjs";
@@ -937,6 +937,18 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
 
 /** 폐업 후 새 매장: 업적·특성·해금·누적 통계·친밀도는 유지 */
 export function startNewStore(prev, { shopName, ownerName, dayPhase = "open", district = null, relaxed = null } = {}) {
+  // 2호점(tycoon-branches, 계획서 「폐업 후 새 매장」): 다른 가게가 있으면 지금 가게만 닫고 그 가게로 옮겨 간다.
+  // 달력·사장님 기록·e스포츠 팀은 그대로. 빚은 닫은 가게를 정리하며 갚은 것으로 보고 잔고는 0부터 (검수 1: 새 매장으로 다시 시작하면 달력이 1일로 돌아가던 것)
+  if (Array.isArray(prev.branches) && prev.branches.length) {
+    const moved = closeActiveBranch(prev);
+    if (moved.ok) {
+      const next = moved.state;
+      next.closure = null;
+      next.gold = Math.max(0, Math.round(next.gold || 0));
+      next.ledger = freshLedger(next.gold);
+      return next;
+    }
+  }
   const meta = ensureMeta(prev);
   meta.stats.stores = (meta.stats.stores || 1) + 1;
   meta.migrationNotice = false;
@@ -955,11 +967,6 @@ export function startNewStore(prev, { shopName, ownerName, dayPhase = "open", di
   // 이긴 경쟁점 수는 새 매장에서도 이어진다 (다음 경쟁점이 더 세다)
   next.rival.defeated = prev.rival?.defeated || 0;
   next.friendships = prev.friendships || {};
-  // 2호점(tycoon-branches): 지금 가게만 새로 열고, 비워 둔 다른 가게는 그대로 둔다
-  if (Array.isArray(prev.branches) && prev.branches.length) {
-    next.branches = prev.branches;
-    next.activeBranch = prev.activeBranch;
-  }
   return next;
 }
 
@@ -1700,6 +1707,8 @@ export function resolveSeatAction(state, seatId, { byStaff = false, now = Date.n
 export function finishPatch(state, by = "boss") {
   const p = applyPatch(state, by);
   if (!p) return null;
+  // 업적 「패치 완료」: 사장님이나 알바가 받은 패치만 (오전에 저절로 끝난 건 세지 않음)
+  if (by !== "auto" && state.meta?.stats) state.meta.stats.patches = (state.meta.stats.patches || 0) + 1;
   const name = gameDef(p.game)?.name || "게임";
   if (by === "auto") {
     addEvent(state, { kind: "toast", icon: "gear", toast: `${name} 패치가 다 받아졌어요` });
@@ -1728,6 +1737,7 @@ export function resolveExtend(state, seatId, { auto = false } = {}) {
   bumpSat(state, c, "extend", EXTEND.sat);
   const minutes = Math.max(10, Math.round((add * BALANCE.gameMinPerSec) / 10) * 10);
   state.ledger.extended = (state.ledger.extended || 0) + 1;
+  if (state.meta?.stats) state.meta.stats.extends = (state.meta.stats.extends || 0) + 1; // 업적 「시간 연장 장인」
   award(state, { hearts: EXTEND.hearts, exp: 8, x: seat.x, y: seat.y - 26, text: `+${minutes}분 충전`, icon: "alarm", sound: "coin", auto });
   return { ok: true, kind: "extend", minutes };
 }
