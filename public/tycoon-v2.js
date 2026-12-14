@@ -1605,7 +1605,7 @@ function initTycoonV2() {
     unlockEl.setAttribute("role", "dialog");
     unlockEl.setAttribute("aria-label", `새로 열림: ${guide.title}`);
     const head = mk("div", "tv2-coach-head");
-    head.append(iconEl(guide.icon, 1), mk("strong", null, guide.title), mk("small", "tv2-unlock-count", unlockShown + list.length > 1 ? `새로 열림 · ${unlockShown + 1}/${unlockShown + list.length}` : "새로 열림"));
+    head.append(iconEl(guide.icon, 1), mk("strong", null, guide.title), mk("small", "tv2-unlock-count", unlockShown + list.length > 1 ? `새로 열림 ${unlockShown + 1}/${unlockShown + list.length}` : "새로 열림"));
     const line = mk("p", null, guide.line);
     const more = mk("ul", "tv2-unlock-more");
     for (const t of guide.detail || []) more.append(mk("li", null, t));
@@ -2655,7 +2655,7 @@ function initTycoonV2() {
     if (key === lastPartKey) return;
     lastPartKey = key;
     const top = crowdWeights(state).sort((a, b) => b[1] - a[1])[0];
-    nowGuests = isPrep ? "" : `지금 손님: ${part.name}에 ${josa(CROWDS[top[0]].label, "이/가")} 많아요`;
+    nowGuests = isPrep ? "" : `지금은 ${part.name}${pickJosa(part.name, "이라/라")} ${josa(CROWDS[top[0]].label, "이/가")} 많아요`;
     pill.hidden = false;
     pill.classList.toggle("is-peak", !isPrep && Boolean(part.peak));
     const main = isPrep ? `${dist.name} 오픈 준비` : `${part.name} · ${CROWDS[top[0]].label}`;
@@ -2739,8 +2739,9 @@ function initTycoonV2() {
     if (!extra) return;
     extra.replaceChildren();
     if (nowGuests) extra.append(mk("p", "tv2-now-line", nowGuests));
-    nowAhead.forEach((t, i) => {
-      const b = mk("button", "tv2-now-line is-link", i === 0 ? `다가오는 일: ${t}` : t);
+    if (nowAhead.length) extra.append(mk("small", "tv2-now-head", "다가오는 일"));
+    nowAhead.forEach((t) => {
+      const b = mk("button", "tv2-now-line is-link", t);
       b.type = "button";
       b.addEventListener("click", (e) => { e.stopPropagation(); openSheet(state.scenario ? "stats" : "occasions"); playChime("tap"); });
       extra.append(b);
@@ -3278,7 +3279,7 @@ function initTycoonV2() {
     const key = JSON.stringify([state.day, collapsed, goalKey, weeklyKey, quests.map(({ id, title, goal, progress, claimed }) => [id, title, goal, progress, claimed])]);
     if (key === questRenderKey) return;
     questRenderKey = key;
-    title.textContent = `오늘의 미션 (${done}/${quests.length})`;
+    title.textContent = `오늘의 미션 ${done}/${quests.length}`;
     list.replaceChildren();
     for (const q of quests) {
       const row = document.createElement("div");
@@ -3291,8 +3292,8 @@ function initTycoonV2() {
       meta.className = "tv2-quest-meta";
       const status = document.createElement("span");
       status.textContent = q.claimed ? "받음"
-        : q.kind === "close" ? `마감 때 판정해요 (+${q.gold}G)`
-          : `${q.progress.toLocaleString("ko-KR")}/${q.goal.toLocaleString("ko-KR")} · +${q.gold}G`;
+        : q.kind === "close" ? `마감 때 판정해요. 보상 ${q.gold}G`
+          : `${q.progress.toLocaleString("ko-KR")}/${q.goal.toLocaleString("ko-KR")}, 보상 ${q.gold}G`;
       meta.append(status);
       if (ready) {
         const btn = document.createElement("button");
@@ -3320,13 +3321,14 @@ function initTycoonV2() {
     };
     // 주간 미션 (축 5): 이번 주 누적 목표. 다음 주로 넘어갈 때 달성분은 자동 지급
     const wk = el("div", "tv2-weekly");
-    wk.append(el("small", "tv2-weekly-head", `이번 주 미션 (${weekly.daysLeft}일 남음)`));
+    wk.append(el("small", "tv2-weekly-head", `이번 주 미션, ${weekly.daysLeft}일 남았어요`));
     for (const q of weekly.quests) {
       const row = el("div", "tv2-weekly-item" + (q.claimed ? " is-done" : ""));
       const pct = Math.round((q.progress / q.goal) * 100);
       row.append(el("span", null, `${q.claimed ? "✓ " : ""}${q.title.replace(/^이번 주 /, "")} ${q.goal.toLocaleString("ko-KR")}${q.unit}`));
       if (q.ready) {
-        const btn = el("button", "tv2-btn is-mint", `+${q.gold}G 받기`);
+        row.append(el("small", null, `보상 ${q.gold}G`)); // 바뀌는 값은 버튼 밖 (STYLE_GUIDE 6장)
+        const btn = el("button", "tv2-btn is-mint", "받기");
         btn.type = "button";
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -3335,7 +3337,7 @@ function initTycoonV2() {
         });
         row.append(btn);
       } else {
-        row.append(el("small", null, q.claimed ? "받음" : `${pct}% · +${q.gold}G`));
+        row.append(el("small", null, q.claimed ? "받음" : `${pct}%, 보상 ${q.gold}G`));
       }
       wk.append(row);
     }
@@ -6410,7 +6412,7 @@ function initTycoonV2() {
       info.append(mk("b", null, r.name), sub);
       row.append(info);
       if (r.here) row.append(mk("span", "tv2-tag", "지금 여기"));
-      else if (prep) row.append(mkBtn("이 가게로 가기", "is-mint", () => { hideNotice(); goToBranch(r.id); }));
+      else if (prep) row.append(mkBtn("옮기기", "is-mint", () => { hideNotice(); goToBranch(r.id); }));
       else row.append(mk("small", null, "영업이 끝나면 옮길 수 있어요"));
       body.append(row);
     }
@@ -9510,8 +9512,8 @@ function initTycoonV2() {
     const others = branchesOf(state);
     if (others.length) {
       const away = others.reduce((a, b) => a + awayDailyIncome(b.shop), 0);
-      const parts = [`여기 ${signedG(sum.net)}`, ...others.map((b) => `${branchLabel(b.id)} ${signedG(awayDailyIncome(b.shop))}`)];
-      net.after(el("p", "tv2-pl-note tv2-branch-total", `두 가게 합계 ${signedG(sum.net + away)} (${parts.join(", ")})`)); // 「오늘 순이익」 바로 아래 각주 (12-14 디자인 점검)
+      const parts = [`여기서 ${signedG(sum.net)}`, ...others.map((b) => `${branchLabel(b.id)}에서 ${signedG(awayDailyIncome(b.shop))}`)];
+      net.after(el("p", "tv2-pl-note tv2-branch-total", `두 가게를 합치면 ${signedG(sum.net + away)}예요. ${parts.join(", ")}를 벌었어요.`)); // 「오늘 순이익」 바로 아래 각주 (12-14 디자인 점검)
     }
 
     // 오늘 목표 대비 실적 (개점 때 정한 목표) + 가격 때문에 떠난 손님
