@@ -14,6 +14,7 @@ import { DEX_FURNITURE } from "./tycoon-collection-data.mjs";
 import { scenarioDayClose, scenarioRule, canRescue } from "./tycoon-scenarios.mjs";
 import { SCALING, rankExpectSat, rankFeeMult, addWear, wearBluescreenMult, isFreshGear, serviceCost, canService, resetWear } from "./tycoon-scaling.mjs";
 import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity, questReward } from "./tycoon-quests.mjs";
+import { UNLOCK_DAY_RULE } from "./tycoon-unlocks.mjs";
 import { applyNoise, zonesWithPartitions, zoneContaining, noiseEscalation } from "./tycoon-noise.mjs";
 import {
   freshPricing, freshLicenses, zoneDemand, spawnRateMult, arrivalTerms, feeMult, dayEndMinutes, isNight, marketingEffects,
@@ -918,6 +919,7 @@ export function createCleanState({ shopName = "길모퉁이 PC방", ownerName = 
     ads: freshAdState(1),
   };
   ensureMeta(state);
+  state.meta.unlockDayRule = UNLOCK_DAY_RULE; // 새 가게는 해금 날짜 규칙을 처음부터 따른다 (tycoon-unlocks.mjs)
   ensureMarket(state);
   ensureOccasions(state, occasionCtx(state)); // 가게 기념일·예고형 방문 (tycoon-occasions.mjs)
   ensureStories(state); // 단골 연재 스토리 (tycoon-stories.mjs)

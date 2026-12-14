@@ -148,3 +148,30 @@ test("화면: 영업 준비 중에만, 다른 창·축하 카드 뒤로 한 장�
   assert.match(ui, /해금 안내 모아보기/);
   assert.match(ui, /activeTab === "unlocks"/);
 });
+
+test("해금 일정: 날짜 규칙 전 저장은 레벨로 이미 열려 있던 기능을 계속 열어 둔다 (새 가게는 예외 없음)", async () => {
+  const { featureOpen, UNLOCK_DAY_RULE } = await import("../public/tycoon-unlocks.mjs");
+  const fresh = freshShop();
+  assert.equal(fresh.meta.unlockDayRule, UNLOCK_DAY_RULE, "새 가게는 표시를 달고 시작");
+  // 규칙 전 가게: 3일째 Lv.8, 심야 허가까지 샀고 해금 안내 기록은 없다
+  const old = freshShop();
+  old.day = 3; old.level = 8; old.licenses.night = true;
+  delete old.meta.unlockDayRule; delete old.meta.unlockSeen;
+  const raw = JSON.parse(serializeSave(old));
+  const loaded = migrateSave(raw).state;
+  for (const k of ["pricing", "snackOps", "staffMgmt", "floor2", "night", "missions"]) assert.equal(featureOpen(loaded, k), true, k);
+  assert.equal(featureOpen(loaded, "missionsGold"), false, "그때 레벨로 안 열렸던 것은 날짜 규칙을 따른다 (Lv.10)");
+  const { rollQuests, questFeatures } = await import("../public/tycoon-quests.mjs");
+  assert.ok(rollQuests(loaded.level, loaded.day, null, questFeatures(loaded)).every((q) => q.id.startsWith("s_")), "쓰던 실버 미션도 그대로");
+  assert.ok(rollQuests(8, 3, null, questFeatures({ level: 8, day: 3, meta: {} })).every((q) => q.id.startsWith("b_")), "규칙 뒤 가게는 5일째 전 브론즈");
+  assert.equal(loaded.meta.unlockDayRule, UNLOCK_DAY_RULE);
+  // 다시 저장하고 읽어도 유지, 새 가게(같은 meta)도 레벨 1이라 바로 열리지는 않는다
+  const again = migrateSave(JSON.parse(serializeSave(loaded))).state;
+  assert.equal(featureOpen(again, "night"), true);
+  // 규칙 뒤 새 가게: 같은 조건이어도 날짜가 문
+  const now = freshShop();
+  now.day = 3; now.level = 8;
+  const loadedNew = migrateSave(JSON.parse(serializeSave(now))).state;
+  assert.equal(featureOpen(loadedNew, "night"), false);
+  assert.equal(featureOpen(loadedNew, "snackOps"), true);
+});

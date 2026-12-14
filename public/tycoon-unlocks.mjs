@@ -17,9 +17,31 @@ const EXTRA_LEVEL = { missions: 5, missionsGold: 10 };
 export const unlockLevelOf = (key) => BALANCE.unlockLevel?.[key] ?? EXTRA_LEVEL[key] ?? 99;
 export const unlockDayOf = (key) => BALANCE.unlockDay?.[key] ?? 1;
 
-/** 예전에 열린 적이 있어서(해금 안내 기록) 날짜 조건을 건너뛰는지 */
+/**
+ * 날짜 규칙 표시. 이 값이 없는 저장은 날짜 규칙이 생기기 전 가게라서, 그때 레벨로 이미 열려 있던 기능을
+ * meta.unlockKeep 에 남겨 계속 열어 둔다 (쓰던 심야 영업·요금제·교대가 하루아침에 잠기지 않게).
+ * 새 가게(createCleanState)는 처음부터 표시를 달고 시작해 이 예외를 받지 않는다.
+ */
+export const UNLOCK_DAY_RULE = 1;
+
+/** 저장을 읽을 때(migrateSave) 한 번: 날짜 규칙 전 가게면 레벨로 열려 있던 기능을 남긴다. 값도 정리한다 */
+export function grandfatherUnlocks(state) {
+  const m = state?.meta;
+  if (!m || typeof m !== "object") return;
+  const keep = new Set((Array.isArray(m.unlockKeep) ? m.unlockKeep : []).filter((k) => k in FEATURE_GUIDE_ID));
+  if (m.unlockDayRule !== UNLOCK_DAY_RULE) {
+    for (const key of Object.keys(FEATURE_GUIDE_ID)) if ((state.level || 1) >= unlockLevelOf(key)) keep.add(key);
+    m.unlockDayRule = UNLOCK_DAY_RULE;
+  }
+  if (keep.size) m.unlockKeep = [...keep];
+  else delete m.unlockKeep;
+}
+
+/** 예전에 열린 적이 있어서(해금 안내 기록, 날짜 규칙 전 가게) 날짜 조건을 건너뛰는지 */
 function openedBefore(state, key) {
-  const seen = state?.meta?.unlockSeen;
+  const m = state?.meta;
+  if (Array.isArray(m?.unlockKeep) && m.unlockKeep.includes(key)) return true;
+  const seen = m?.unlockSeen;
   const id = FEATURE_GUIDE_ID[key];
   return Boolean(id && seen && typeof seen === "object" && Object.prototype.hasOwnProperty.call(seen, id));
 }

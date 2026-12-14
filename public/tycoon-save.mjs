@@ -21,6 +21,7 @@ import { normalizeGuide } from "./tycoon-guide.mjs";
 import { normalizeUnlockSeen } from "./tycoon-unlock-guide.mjs";
 import { furnitureRotation, furnitureFootprint } from "./tycoon-pathfind.mjs";
 import { ensureAdState } from "./tycoon-ads.mjs";
+import { grandfatherUnlocks } from "./tycoon-unlocks.mjs";
 
 /** 이보다 커지면 추이 기록부터 줄인다. 서버 한도(80,000자)보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 60_000;
@@ -262,6 +263,7 @@ export function normalizeV3(raw) {
   const unlockSeen = normalizeUnlockSeen(s.meta.unlockSeen);
   if (unlockSeen) s.meta.unlockSeen = unlockSeen;
   else delete s.meta.unlockSeen;
+  grandfatherUnlocks(s); // 해금 날짜 규칙(12-14) 전 저장: 레벨로 이미 열려 있던 기능은 계속 열어 둔다
   if (typeof raw.equippedTitle !== "string") s.equippedTitle = "초보 사장님";
   else if (raw.equippedTitle && !s.meta.unlocks.titles.includes(raw.equippedTitle)) s.equippedTitle = "초보 사장님";
   else s.equippedTitle = raw.equippedTitle;
