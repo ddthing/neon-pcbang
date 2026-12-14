@@ -4451,6 +4451,7 @@ function initTycoonV2() {
   const FURN_CAT = {
     induction: "facility", pro_cooler: "facility", self_kiosk: "facility", sound_panel: "facility", partition: "facility",
     partition2: "facility", white_noise: "facility", charger_station: "facility", air_purifier: "facility", self_ramen: "facility", vending: "facility",
+    call_bell: "facility", print_station: "facility", blanket_box: "facility", night_pass_board: "decor",
     plant_pot: "decor", floor_lamp: "decor", garland_set: "decor", neon_sign: "decor", season_prop: "decor", golden_ladle: "decor",
   };
   function furnitureCategory(def) { return FURN_CAT[def.id] || (def.reqRankTier != null || def.category === "rug" ? "decor" : "furniture"); }

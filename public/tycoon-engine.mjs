@@ -259,6 +259,13 @@ export const FURNITURE_CATALOG = [
   { id: "neon_sign", name: "RGB 네온 간판", category: "prop", cost: 220, decor: 18, w: 2, h: 1, stats: ["데코 +18", "야간유입 +10%", "전기 5G"], desc: "18시 이후 손님 유입 +10% (최대 +20%)" },
   { id: "figure_case", name: "피규어 진열장", category: "prop", cost: 260, decor: 22, w: 1, h: 2, radiusTiles: 4, stats: ["반경 4칸", "게이머 만족 +6"], desc: "주변 학생·게이머 손님 만족도 +6" },
   { id: "cat_tower", name: "상주 고양이·캣타워", category: "prop", cost: 300, decor: 26, w: 2, h: 2, radiusTiles: 5, stats: ["반경 5칸", "만족 +3", "팁 +8%"], desc: "주변 만족도 +3, 팁 확률 +8%" },
+  // ── PC방다운 가구 (가구 21차 · 제미나이 모델, 수치 사용자 확정 2026-12-14 · BALANCE.pcbangItems) ──
+  { id: "call_bell", name: "좌석 호출벨", category: "prop", cost: 90, decor: 3, w: 1, h: 1, radiusTiles: 3, stats: ["반경 3칸", "주문대기 −15%"], desc: "주변 자리에서 주문을 기다릴 때 깎이는 만족도 −15%" },
+  { id: "print_station", name: "출력용 프린터", category: "prop", cost: 150, decor: 4, w: 1, h: 1, stats: ["출력 +4G", "잉크 4G"], desc: "나가는 학생과 대학생 30%가 과제를 뽑아 가요 (+4G)" },
+  { id: "gaming_chair", name: "게이밍 의자 세트", category: "prop", cost: 260, decor: 8, w: 1, h: 1, radiusTiles: 2, stats: ["반경 2칸", "머무는 시간 +8%"], desc: "주변 자리 손님이 조금 더 오래 머물러요 (+8%)" },
+  { id: "headset_stand", name: "헤드셋 거치대", category: "prop", cost: 160, decor: 6, w: 1, h: 1, radiusTiles: 3, stats: ["반경 3칸", "직장인, 밤샘 만족 +4"], desc: "주변 직장인과 밤샘 게이머 손님 만족도 +4" },
+  { id: "night_pass_board", name: "심야 정액 요금판", category: "prop", cost: 180, decor: 10, w: 1, h: 1, stats: ["밤샘 손님 +30%"], desc: "22시 이후 밤샘 게이머가 더 많이 와요 (+30%, 1개만 효과)" },
+  { id: "blanket_box", name: "담요 대여함", category: "prop", cost: 140, decor: 5, w: 1, h: 1, stats: ["대여 +6G", "세탁 4G"], desc: "나가는 밤샘 게이머 40%가 담요를 빌려 가요 (+6G)" },
   { id: "season_prop", name: "계절 테마 소품", category: "prop", cost: 150, decor: 16, w: 1, h: 1, stats: ["데코 +16", "제철 +10"], desc: "계절마다 모습이 바뀌고 제철 데코 +10" },
   // ── 가게 기념일 한정 기념 액자 (tycoon-occasions.mjs · 기념일에 해금, 무료, 종류별 1개) ──
   ...ANNIV_FURNITURE,
@@ -2494,7 +2501,8 @@ export function spawnCustomerAt(state, seat, { sat = null, group = false, profil
   const terms = arrivalTerms(state);
   const stay = (BALANCE.stay.min + Math.random() * BALANCE.stay.spread) * (terms.pass ? BALANCE.night.passStayMult : 1)
     * crowd.stay * (game?.stay || 1) * BALANCE.market.stayNorm * (hasPerk(state, "turnover") ? BALANCE.builds.turnover.stay : 1)
-    * (calendarNow(state).stayMult || 1);
+    * (calendarNow(state).stayMult || 1)
+    * (furnitureNearSeat(state, seat, "gaming_chair") > 0 ? BALANCE.pcbangItems.chairStayMult : 1);
   const c = {
     id: uid,
     townId: town.id,
@@ -2620,6 +2628,17 @@ function checkoutCustomer(state, c, seat, usedSec = null, { forceAuto = false, w
   }
   if (!walkedOut && fee > 0 && (state.placedFurniture || []).some((f) => f.itemId === "charger_station") && Math.random() < 0.35) {
     award(state, { gold: 5, inc: "other", x: seat.x, y: seat.y - 34, text: "충전 +5G", icon: "bolt", sound: "coin", auto: true });
+  }
+  // 가구 21차: 출력용 프린터(학생·대학생), 담요 대여함(밤샘 게이머). 충전기처럼 작은 글자 한 번만
+  if (!walkedOut && fee > 0) {
+    const PI = BALANCE.pcbangItems;
+    const has = (id) => (state.placedFurniture || []).some((f) => f.itemId === id);
+    if ((c.crowd === "student" || c.crowd === "univ") && has("print_station") && Math.random() < PI.printChance) {
+      award(state, { gold: PI.printGold, inc: "other", x: seat.x, y: seat.y - 46, text: `출력 +${PI.printGold}G`, icon: "gold", sound: "coin", auto: true });
+    }
+    if (c.crowd === "owl" && has("blanket_box") && Math.random() < PI.blanketChance) {
+      award(state, { gold: PI.blanketGold, inc: "other", x: seat.x, y: seat.y - 46, text: `담요 +${PI.blanketGold}G`, icon: "gold", sound: "coin", auto: true });
+    }
   }
 
   // 초반 수동 정산 모드(키오스크·매니저 미보유) && 정상 과금 시 카운터로 걸어가 계산 대기 (satSum은 정산 완료 시 반영)
@@ -3038,6 +3057,9 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
         c.bsMult = fit.bluescreen;
         if (furnitureNearSeat(state, seat, "massage_chair") > 0) bumpSat(state, c, "decor", 4);
         if (furnitureNearSeat(state, seat, "cat_tower") > 0) bumpSat(state, c, "decor", 3);
+        if ((c.crowd === "worker" || c.crowd === "owl") && furnitureNearSeat(state, seat, "headset_stand") > 0) {
+          bumpSat(state, c, "decor", BALANCE.pcbangItems.headsetSat);
+        }
         if ((c.crowd === "student" || c.crowd === "univ" || c.persona === "pro_gamer") && furnitureNearSeat(state, seat, "figure_case") > 0) {
           bumpSat(state, c, "decor", 6);
         }
@@ -3072,7 +3094,8 @@ export function stepSimulation(state, dtSec, now = Date.now()) {
             resolveSeatAction(state, seat.id, { byStaff: true, now, cookQuality: "good", autoPriceMult: 0.75 });
           } else {
             const orderDecayScale = catEnRoute ? 0.35 : 1;
-            bumpSat(state, c, "order", -BALANCE.sat.neglectPer5Min.order * kioskCut * orderDecayScale * (gameMin / 5));
+            const bellCut = furnitureNearSeat(state, seat, "call_bell") > 0 ? BALANCE.pcbangItems.bellOrderCut : 1;
+            bumpSat(state, c, "order", -BALANCE.sat.neglectPer5Min.order * kioskCut * bellCut * orderDecayScale * (gameMin / 5));
           }
         } else if (ss.need === "repair" && !repairPaused) bumpSat(state, c, "repair", -BALANCE.sat.neglectPer5Min.repair * (gameMin / 5));
         // 패치 데이에 패치를 안 받았으면 그 게임 손님 일부가 앉자마자 「패치 대기」 (카운터에서 원격으로 풀어 준다)
