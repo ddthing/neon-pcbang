@@ -24,10 +24,27 @@ export const AWARDS = Object.freeze({
 
 export const AWARD_CATS = Object.freeze(["sat", "keep", "share", "regulars"]);
 
+// 시상식 트로피 (기념 가구, 문구 사용자 승인 12-14): 해마다 그해 가장 좋은 메달 하나를 받고, 같은 등급은 받은 개수만큼 놓는다.
+// 모델은 제미나이 19차(tycoon-furniture-models.mjs award_*). 돈으로 못 사고 무료.
+export const AWARD_TROPHY_IDS = Object.freeze({ 3: "award_gold", 2: "award_silver", 1: "award_bronze" });
+export const AWARD_FURNITURE = Object.freeze([
+  { id: "award_gold", tier: 3, name: "금상 트로피", decor: 12, desc: "동네 PC방 시상식에서 받은 금상 트로피예요. 한 해 동안 애쓴 보람이 담겨 있어요" },
+  { id: "award_silver", tier: 2, name: "은상 트로피", decor: 10, desc: "동네 PC방 시상식에서 받은 은상 트로피예요. 손님들도 한 번씩 들여다봐요" },
+  { id: "award_bronze", tier: 1, name: "동상 상패", decor: 8, desc: "동네 PC방 시상식에서 받은 상패예요. 꾸준히 꾸려 온 한 해가 담겨 있어요" },
+].map((t) => Object.freeze({
+  id: t.id, name: t.name, category: "prop", cost: 0, decor: t.decor, w: 1, h: 1,
+  reward: true, award: t.tier, stats: [`데코 +${t.decor}`, "기념 한정"], desc: t.desc,
+})));
+
+/** 받은 트로피 개수 = 그 가구를 놓을 수 있는 개수 */
+export function awardTrophyCount(state, itemId) {
+  return Math.max(0, Math.floor(Number(state?.awards?.trophies?.[itemId]) || 0));
+}
+
 const freshYear = () => ({ days: 0, satSum: 0, satDays: 0, shareSum: 0, shareDays: 0, guests: 0, lost: 0 });
 
 export function freshAwards() {
-  return { year: 1, cur: freshYear(), bonusYear: 0, history: [], pending: null };
+  return { year: 1, cur: freshYear(), bonusYear: 0, history: [], pending: null, trophies: {} };
 }
 
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -46,6 +63,9 @@ export function ensureAwards(state) {
   if (!Array.isArray(a.history)) a.history = [];
   a.history = a.history.filter((h) => h && typeof h === "object").slice(-AWARDS.keepHistory);
   if (!a.pending || typeof a.pending !== "object") a.pending = null;
+  const tr = a.trophies && typeof a.trophies === "object" && !Array.isArray(a.trophies) ? a.trophies : {};
+  a.trophies = {};
+  for (const id of Object.values(AWARD_TROPHY_IDS)) { const n = Math.floor(num(tr[id])); if (n > 0) a.trophies[id] = n; }
   return a;
 }
 
@@ -98,7 +118,17 @@ export function judgeAwards(state) {
   const medals = {};
   for (const cat of AWARD_CATS) medals[cat] = medalFor(cat, values[cat]);
   const golds = AWARD_CATS.filter((cat) => medals[cat] === 3).length;
-  const result = { year: a.year, day: state.day, medals, values, golds };
+  // 그해 가장 좋은 메달의 트로피 하나 (메달이 없으면 없음)
+  const best = Math.max(0, ...AWARD_CATS.map((cat) => medals[cat] || 0));
+  const trophy = AWARD_TROPHY_IDS[best] || null;
+  if (trophy) {
+    a.trophies[trophy] = awardTrophyCount(state, trophy) + 1;
+    state.meta ||= {};
+    state.meta.unlocks ||= {};
+    if (!Array.isArray(state.meta.unlocks.furniture)) state.meta.unlocks.furniture = [];
+    if (!state.meta.unlocks.furniture.includes(trophy)) state.meta.unlocks.furniture.push(trophy);
+  }
+  const result = { year: a.year, day: state.day, medals, values, golds, trophy };
   a.history.push(result);
   if (a.history.length > AWARDS.keepHistory) a.history.splice(0, a.history.length - AWARDS.keepHistory);
   a.pending = result; // 화면이 시상식 카드를 보여 주고 비운다
