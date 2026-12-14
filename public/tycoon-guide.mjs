@@ -176,7 +176,7 @@ export const MID_TERM_MILESTONES = Object.freeze([
     const staffed = state.staffRoster?.length || Object.values(state.staffHired || {}).some((level) => level > 0);
     if (staffed) return null;
     const first = STAFF_TYPES[0];
-    return goldGoal(state, "첫 직원 채용", `직원 탭에서 ${first.name} 채용에 ${first.baseCost}G가 필요해요.`, first.baseCost);
+    return goldGoal(state, "첫 직원 채용", `가게 › 알바에서 ${first.name} 채용에 ${first.baseCost}G가 필요해요.`, first.baseCost);
   } },
   { id: "third_zone", actionTarget: "build", read: (state, { opened, nextZone }) =>
     opened.length < 3 ? expansionGoal(state, nextZone) : null },

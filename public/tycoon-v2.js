@@ -3600,7 +3600,7 @@ function initTycoonV2() {
     syncBackdrop();
   }
 
-  /** 하단 5탭 묶음: 한 탭 안의 화면은 시트 위 칩으로 오간다 */
+  /** 하단 4탭 묶음(12-14 직원 탭을 가게 › 알바, 게시판 › e스포츠 팀으로 합침): 한 탭 안의 화면은 시트 위 칩으로 오간다 */
   const SUBTAB_LABEL = { build: "배치", stats: "경영", board: "랭킹", achv: "업적", staff: "알바", esports: "e스포츠 팀" };
   const tabGroupOf = (btn) => (btn?.dataset.group || "").split(" ").filter(Boolean);
   function sheetGroup(tabId) {
@@ -4343,11 +4343,11 @@ function initTycoonV2() {
   const SHOP_CAT_KEY = "tv2.shopCategory";
   let shopCategory = (() => { try { const v = localStorage.getItem(SHOP_CAT_KEY); return SHOP_CATS.some(([id]) => id === v) ? v : "zone"; } catch { return "zone"; } })();
   function shopCategoryTabs(counts, onPick) {
-    const row = mk("div", "tv2-interior-chips tv2-shop-cats");
+    const row = mk("div", "tv2-seg tv2-shop-cats");
     row.setAttribute("role", "tablist");
     row.setAttribute("aria-label", "가게 분류");
     for (const [id, name] of SHOP_CATS) {
-      const chip = mkBtn("", id === shopCategory ? "is-mint" : "", () => {
+      const chip = mkBtn("", id === shopCategory ? "is-on" : "", () => {
         if (id === shopCategory) return;
         shopCategory = id;
         try { localStorage.setItem(SHOP_CAT_KEY, id); } catch { /* 저장 불가 기기 */ }
@@ -5322,9 +5322,9 @@ function initTycoonV2() {
       const seasonMode = rankView === "season" && cloudSeason;
       const earnedOf = (rk) => Number(seasonMode ? rk.season_earned : rk.total_earned) || 0;
       if (cloudSeason) {
-        const seg = mk("div", "tv2-subtabs tv2-rank-view");
+        const seg = mk("div", "tv2-seg tv2-rank-view");
         for (const [id, label] of [["season", "이번 시즌"], ["total", "누적 매출"]]) {
-          const b = mk("button", "tv2-btn" + (rankView === id ? " is-mint" : ""), label);
+          const b = mk("button", "tv2-btn" + (rankView === id ? " is-on" : ""), label);
           b.type = "button";
           b.addEventListener("click", () => { if (rankView !== id) { rankView = id; renderSheet(); } });
           seg.append(b);
@@ -8031,7 +8031,7 @@ function initTycoonV2() {
     body.append(infoNote("snack-sets", `세트는 ${BALANCE.snack.maxSets}개까지, 짝 메뉴 ${Math.round((1 - BALANCE.snack.setDiscount) * 100)}% 할인`, `첫 메뉴를 먹은 손님 ${Math.round(BALANCE.snack.setFollowChance * 100)}%가 짝 메뉴를 추가 주문하고, 만족도 +${BALANCE.snack.setSat}.`), sets);
   }
 
-  /** 직원 탭 카드: 피로도 · 교대 · 교육 */
+  /** 알바 화면(가게 › 알바) 카드: 피로도 · 교대 · 교육 */
   // 영업 중에 근무 시간을 늘리면 그만큼 일급 차액을 바로 낸다 (개점 뒤 교대를 바꿔 일급을 피하던 것, 12-11 검수)
   function shiftChanged(r) {
     if (r.ok && r.charged > 0) spawnToast(`근무 시간이 늘어 일급 ${fmtG(r.charged)}을 더 냈어요`, "staff");

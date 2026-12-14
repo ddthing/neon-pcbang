@@ -890,8 +890,8 @@ html.tv2-reduce-fx :is(.tv2-open-btn, .tv2-btn, .tv2-tab, .tv3-bubble).is-nudge 
   padding: 6px;
   border-radius: var(--radius-pill);
   display: inline-grid;
-  /* 5칸 같은 폭 (예전 7칸 격자에 5탭만 남아 한쪽으로 쏠리고 칸 폭도 제각각이었다 — 사용자 지적 12-06) */
-  grid-template-columns: repeat(5, 84px);
+  /* 4칸 같은 폭 (12-14 직원 탭을 가게·게시판에 합쳐 5칸 → 4칸, 칸이 넓어진 만큼 아이콘·글자를 키움) */
+  grid-template-columns: repeat(4, 96px);
   justify-content: center;
   gap: 4px;
 }
@@ -916,8 +916,8 @@ html.tv2-reduce-fx :is(.tv2-open-btn, .tv2-btn, .tv2-tab, .tv3-bubble).is-nudge 
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
-.tv2-tab .lp-icon svg { width: 16px; height: 16px; }
-.tv2-tab span { font-size: 12px; font-weight: 500; line-height: 1; }
+.tv2-tab .lp-icon svg { width: 18px; height: 18px; }
+.tv2-tab span { font-size: 13px; font-weight: 500; line-height: 1; }
 .tv2-tab:hover {
   background: var(--hud-subtle);
   color: var(--ink-primary);
@@ -2794,7 +2794,7 @@ html.tv2-reduce-fx :is(.tv3-bubble, .tv3-edge):is(.is-repair, .is-fusebox, .is-u
   .tv2-dock {
     width: min(372px, calc(100vw - 16px));
     padding: 5px;
-    grid-template-columns: repeat(5, minmax(52px, 1fr));
+    grid-template-columns: repeat(4, minmax(60px, 1fr));
     gap: 2px;
   }
   .tv2-tab {
@@ -2803,8 +2803,8 @@ html.tv2-reduce-fx :is(.tv3-bubble, .tv3-edge):is(.is-repair, .is-fusebox, .is-u
     min-height: 46px;
     padding: 4px 2px;
   }
-  .tv2-tab .lp-icon svg { width: 16px; height: 16px; }
-  .tv2-tab span { font-size: 11px; }
+  .tv2-tab .lp-icon svg { width: 19px; height: 19px; }
+  .tv2-tab span { font-size: 12px; }
   .tv2-sheet-head h2 { font-size: 13px; }
   .tv2-sheet-body { padding: 12px 12px 16px; }
   .tv3-badge { font-size: 11px; }
@@ -4726,4 +4726,27 @@ html.tv2-reduce-fx :is(.tv2-btn, .tv2-mini-btn, .tv2-dlg-close):active:not(:disa
   /* 폰: 상황 줄은 셋째 줄에 혼자 (12-14 사용자 「글자 잘려 보이잖아」: 둘째 줄에 넣으면 시계·배속·버튼에 밀려 잘렸다) */
   .tv2-hud-right { flex-wrap: wrap; row-gap: 5px; }
   .tv2-hud-right .tv2-status { order: 3; flex: 1 1 100%; }
+}
+
+/* ═════════ 12-14 탭 모양 통일 (사용자 「탭 모양도 통일시켜」) ═════════
+   화면을 바꾸는 탭은 두 모양뿐: 시트 맨 위 단계(배치·경영·알바 등)는 알약 세그먼트, 그 아래 단계(가게 분류, 경영 오늘·추이,
+   매점 판매 중·개발 가능, 인테리어 바닥·벽지·조명, 랭킹 이번 시즌·누적, 옷장 종류)는 전부 밑줄 탭.
+   목록을 거르는 필터(업적 진행 상태, 데코 세부)만 테두리 칩으로 남는다. 개수는 글자 옆 작은 방울 */
+/* 글자 길이만큼 칸을 나눠 「인테리어 30」도 360px 폰에서 안 잘린다. flex: none 이 없으면 시트 본문(세로 flex) 안에서 줄이 눌려 아래 글과 겹친다 */
+.tv2-seg.tv2-shop-cats { display: flex; flex: none; gap: 0; padding: 0; min-height: 40px; margin: 0 0 8px; overflow: visible; }
+.tv2-seg.tv2-shop-cats .tv2-btn { flex: 1 1 auto; min-width: 0; position: static; padding: 6px 4px; gap: 3px; font-size: 12.5px; }
+.tv2-seg .tv2-cat-count { position: static; min-width: 0; padding: 0 5px; border: 0; font-size: 10px; line-height: 15px; }
+.tv2-seg .tv2-btn:not(.is-on) .tv2-cat-count { background: transparent; color: var(--ink-muted); padding: 0 1px; }
+.tv2-seg.tv2-shop-cats.is-searching { display: flex; border-bottom: 0; }
+.tv2-seg.tv2-rank-view { margin: 0 0 8px; }
+/* 옷장 종류 7칸도 밑줄 탭. 좁은 화면 두 줄(4칸씩)은 줄마다 밑줄이 깔린다 */
+.tv2-dr-tabs { gap: 0; padding: 0; margin-bottom: 6px; }
+.tv2-dr-tabs:not(.is-searching) { border-bottom: 1px solid var(--hud-border-strong); }
+.tv2-dr-tabs .tv2-chip { min-height: 38px; padding: 5px 10px; border: 0; border-radius: 0; background: transparent; color: var(--ink-muted); box-shadow: none; }
+.tv2-dr-tabs .tv2-chip:hover:not(:disabled):not([aria-pressed="true"]) { background: transparent; color: var(--ink-primary); }
+.tv2-dr-tabs .tv2-chip[aria-pressed="true"] { background: transparent; border: 0; box-shadow: inset 0 -2.5px 0 #23211f; color: var(--ink-primary); font-weight: 700; }
+@media (max-width: 560px) {
+  .tv2-dr-tabs:not(.is-searching) { gap: 0; border-bottom: 0; }
+  .tv2-dr-tabs:not(.is-searching) > * { border-bottom: 1px solid var(--hud-border-strong); }
+  .tv2-dr-tabs:not(.is-searching) .tv2-chip { padding: 5px 2px; }
 }
