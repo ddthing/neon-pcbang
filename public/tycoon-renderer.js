@@ -3422,7 +3422,7 @@ function entranceTheme(state) {
   return state.newYear?.week ? "newyear_week" : state.kdays?.active === "dongji" ? "dongji" : state.kdays?.active === "seol" ? "seol" : state.kdays?.active === "daeboreum" ? "daeboreum" : state.kdays?.active === "samil" || state.kdays?.active === "gwangbok" ? "national" : state.kdays?.active === "finals" ? "finals" : activeSeasonTheme(state);
 }
 
-/** 패치 러시 날 「임시 쿨링팬 빌리기」를 골랐으면 그날 하루 스타터 홀 PC 줄 옆에 대형 쿨링팬 (제미나이 19차 event_cool_fan) */
+/** 패치 러시 날 「임시 쿨링팬 빌리기」를 골랐으면 그날 하루 스타터 홀 PC 줄 옆에 대형 쿨링팬 (제미나이 가구 20차 event_cool_fan) */
 const COOL_FAN_SPOTS = [[578, 246], [578, 274]];
 function coolFanDay(state) {
   const ev = state.event;

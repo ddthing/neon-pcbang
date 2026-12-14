@@ -4615,7 +4615,7 @@ export const FURNITURE_MODELS = {
     }
   },
 
-  // 19차 (제미나이 12-14): 서아 이야기 남는 결말 선물 + 패치 러시 날 빌려 온 쿨링팬
+  // 20차 (제미나이 12-14, 의뢰서 docs/gemini/furniture-round-20-story-event.md): 서아 이야기 남는 결말 선물 + 패치 러시 날 빌려 온 쿨링팬
 
   story_seoa_booth(b, cx, cz, w, d, M, P, K, season) {
     const G = M === "std" ? "glow" : M;
