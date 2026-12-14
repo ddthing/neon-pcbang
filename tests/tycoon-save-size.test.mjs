@@ -67,6 +67,10 @@ test("손님이 앉아 3만 자가 넘는 저장도 받아서 랭킹 매출이 �
   const mid = await save(db, 12_000, 60_000, t + 1_200_000);
   assert.equal(mid.status, 200);
   assert.equal(mid.body.saved.totalEarned, 12_000);
+  // 가구를 빈칸 없이 채운 가게 크기(약 105KB)도 받는다 (12-14)
+  const full = await save(db, 15_000, 110_000, t + 1_800_000);
+  assert.equal(full.status, 200, JSON.stringify(full.body));
+  assert.equal(full.body.saved.totalEarned, 15_000);
 });
 
 test("한도를 넘는 저장은 여전히 멀쩡한 서버 저장을 덮어쓰지 않는다", async () => {
@@ -147,4 +151,19 @@ test("같은 IP 저장 한도: 정상 유저 여러 명이 몰려도 안 걸리�
   const { RATE_LIMITS } = await import("../lib/cafe-tycoon.mjs");
   assert.equal(RATE_LIMITS.writeMax, 120);
   assert.equal(RATE_LIMITS.newStoreMax, 30);
+});
+
+test("가구를 빈칸 없이 채운 가게도 서버 한도 안에 든다 (12-14: 가구 969개면 가구만 77KB라 예전 80KB 한도를 넘었다)", async () => {
+  const eng = await import("../public/tycoon-engine.mjs");
+  const { serializeSave } = await import("../public/tycoon-save.mjs");
+  const st = eng.createCleanState({ dayPhase: "prep" });
+  st.unlockedZones = eng.ZONES.map((z) => z.id);
+  const small = eng.FURNITURE_CATALOG.filter((f) => (f.w || 1) * (f.h || 1) === 1);
+  for (let ty = 0; ty < eng.WORLD_H; ty++) for (let tx = 0; tx < eng.WORLD_W; tx++) {
+    for (const f of small) { st.gold = 1e8; if (eng.placeFurniture(st, f.id, tx, ty, { rot: 0 }).ok) break; }
+  }
+  const raw = serializeSave(st);
+  assert.ok(st.placedFurniture.length > 500, `가구 ${st.placedFurniture.length}개`);
+  // e스포츠·휴일 사진 등 다른 기록을 꽉 채워도 30KB 안쪽이다. 그만큼 남겨 둔다
+  assert.ok(raw.length + 40_000 < STATE_JSON_LIMIT, `${raw.length}자`);
 });
