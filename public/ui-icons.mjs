@@ -94,6 +94,23 @@ function isoCube(cx, top, w, h, base, lightC, darkC) {
   ];
 }
 
+/** 등각 큐브 (얇은 안쪽 선): 면마다 굵은 외곽선을 두르면 안쪽 모서리가 두 겹으로 겹쳐 굵어 보인다 (12-14 사용자 「운영 아이콘 네모만 선이 굵다」).
+ *  바깥 육각형 외곽선을 먼저 그리고 면을 덮은 뒤, 안쪽 모서리 셋은 가는 선으로 */
+function isoCubeSoft(cx, top, w, h, base, lightC, darkC) {
+  const hw = w / 2, q = w / 4;
+  const T = [cx, top], R = [cx + hw, top + q], C = [cx, top + 2 * q], Lf = [cx - hw, top + q];
+  const RB = [cx + hw, top + q + h], B = [cx, top + 2 * q + h], LB = [cx - hw, top + q + h];
+  // 다른 아이콘(망치 머리 등)과 같은 방법: 외곽선을 먼저 그리고 면을 덮어 안쪽 절반을 가린다 → 보이는 테두리 굵기가 같아진다
+  return [
+    F(lightC, [T, R, RB, B, LB, Lf]),
+    F(lightC, [T, R, C, Lf], { o: false }),
+    F(base, [Lf, C, B, LB], { o: false }),
+    F(darkC, [C, R, RB, B], { o: false }),
+    L(K.ink, [Lf, C, R], 0.8),
+    L(K.ink, [C, B], 0.8),
+  ];
+}
+
 const heartShape = pts(12, 21, 3.2, 12.6, 2.3, 8, 4.2, 4.3, 8, 3.2, 12, 6.4, 16, 3.2, 19.8, 4.3, 21.7, 8, 20.8, 12.6);
 const speaker = P(K.lavender, pts(3, 9, 7.5, 9, 12.5, 4, 12.5, 20, 7.5, 15, 3, 15), { cx: 8, cy: 12 });
 const bowlBody = (c) => P(c, pts(3, 11, 21, 11, 19.5, 16, 15.5, 20.5, 8.5, 20.5, 4.5, 16), { cx: 12, cy: 12.5 });
@@ -153,7 +170,7 @@ export const ICONS = {
   quest: [P(K.wood, rect(4.5, 4, 15, 17.5)), F(K.ivory, rect(6.8, 6.4, 10.4, 12.8)), L(K.inkSoft, pts(8.6, 10, 15.4, 10), 1.3), L(K.inkSoft, pts(8.6, 13, 15.4, 13), 1.3), L(K.inkSoft, pts(8.6, 16, 13, 16), 1.3), F(K.lavender, rect(9.3, 2.4, 5.4, 3.2))],
   party: [P(K.pink, pts(3.5, 21, 9.5, 5, 19, 14.5), { cx: 10.5, cy: 13.5 }), L(K.butter, pts(6.6, 13, 12.6, 18.2), 1.6), D(K.butter, 14, 4, 1.4), D(K.mintDeep, 19, 7.5, 1.4), D(K.lavenderDeep, 17.5, 2.6, 1.1), D(K.coral, 21, 12, 1.1)],
   // ── 독바 · 시트 제목용 (크게 쓰는 아이콘) ──
-  build: [...isoCube(10, 7, 14, 7, K.mint, "#E4F4EC", K.mintDeep), F(K.wood, pts(15.2, 7.6, 17.2, 6.6, 22, 16.6, 20, 17.6)), P(K.lavenderDeep, pts(12.4, 4.6, 18.6, 1.6, 20.4, 5.2, 14.2, 8.2))],
+  build: [...isoCubeSoft(10, 7, 14, 7, K.mint, "#E4F4EC", K.mintDeep), F(K.wood, pts(15.2, 7.6, 17.2, 6.6, 22, 16.6, 20, 17.6)), P(K.lavenderDeep, pts(12.4, 4.6, 18.6, 1.6, 20.4, 5.2, 14.2, 8.2))],
   menu: [L(K.inkSoft, pts(8.5, 6.8, 9.5, 4.6, 8.5, 2.4), 1.3), L(K.inkSoft, pts(12.5, 6.8, 13.5, 4.6, 12.5, 2.4), 1.3), L(K.inkSoft, pts(16.5, 6.8, 17.5, 4.6, 16.5, 2.4), 1.3), P(K.butter, pts(4.2, 11, 7, 8.6, 17, 8.6, 19.8, 11), { o: false }), bowlBody(K.pink)],
   staff: [P(K.lavender, pts(4.5, 21.5, 5.6, 15.4, 9, 12.6, 15, 12.6, 18.4, 15.4, 19.5, 21.5), { cx: 12, cy: 17 }), P(K.peach, ngon(7.8, 3.8, 2.2, 6)), P(K.peach, ngon(16.2, 3.8, 2.2, 6)), P(K.peach, ngon(12, 7.6, 4.8, 8, -Math.PI / 8)), D(K.ink, 10.3, 7.8, 0.9), D(K.ink, 13.7, 7.8, 0.9)],
   wardrobe: [P(K.sky, pts(7, 4, 3, 7, 5, 11.8, 7, 10.8)), P(K.sky, pts(17, 4, 21, 7, 19, 11.8, 17, 10.8)), P(K.sky, rect(7, 4, 10, 17.5)), F(K.ivory, pts(10, 4, 14, 4, 12, 7.4)), D(K.lavenderDeep, 12, 11.5, 1), D(K.lavenderDeep, 12, 15, 1)],
@@ -287,7 +304,9 @@ export function iconFacets(id) {
     const outline = part.o !== false;
     if (outline) out.push({ kind: "outline", d: d(part.p), fill: part.c });
     if (part.t === "flat") {
-      if (!outline) out.push({ kind: "facet", d: d(part.p), fill: part.c });
+      // 외곽선 위를 같은 면으로 덮는다: 면 분할 다각형(P)처럼 테두리 안쪽 절반이 가려져 모든 아이콘의 테두리 굵기가 같아진다
+      // (12-14 사용자 「운영 아이콘 네모만 선이 굵다」: 덮지 않으면 같은 2.1 이 두 배로 보였다)
+      out.push({ kind: "facet", d: d(part.p), fill: part.c });
       continue;
     }
     const [cx, cy] = part.cx != null ? [part.cx, part.cy] : centroid(part.p);

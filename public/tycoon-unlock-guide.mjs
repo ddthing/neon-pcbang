@@ -51,8 +51,8 @@ export const UNLOCK_GUIDES = Object.freeze([
   {
     id: "lv-staffmgmt", icon: "staff", tab: "staff",
     open: (s) => featureOpen(s, "staffMgmt"),
-    title: "알바 교대·교육",
-    line: "직원 탭에서 알바마다 일하는 시간대를 나누고 교육을 보낼 수 있어요.",
+    title: "알바 교대와 교육",
+    line: "가게 › 알바에서 일하는 시간대를 나누고 교육을 보낼 수 있어요.",
     detail: ["주간, 피크, 심야로 나눠 두면 바쁜 시간에 손이 모자라지 않아요.", "교육을 보내면 특성이 하나 붙어요. 대신 다음 날 하루 쉬어요."],
   },
   {
@@ -116,7 +116,7 @@ export const UNLOCK_GUIDES = Object.freeze([
     id: "esports", icon: "joystick", tab: "esports",
     open: (s) => isRankFloorOpen(s),
     title: "e스포츠 팀",
-    line: "직원 › e스포츠 팀에서 우리 가게 팀을 만들고 선수를 뽑을 수 있어요.",
+    line: "게시판 › e스포츠 팀에서 우리 가게 팀을 만들고 선수를 뽑을 수 있어요.",
     detail: ["팀은 리그 경기에 나가 상금을 벌어 와요.", "3층에 스튜디오나 아레나를 지으면 팀에 도움이 돼요."],
   },
   {

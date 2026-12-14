@@ -149,12 +149,17 @@
         <div class="tv2-shop-meta">
           <div class="tv2-shop-row">
             <strong id="tv2-shop-name">길모퉁이 PC방</strong>
+            <button class="tv2-shop-switch" id="tv2-shop-switch" type="button" aria-label="내 가게" aria-haspopup="dialog" hidden><span aria-hidden="true">▾</span></button>
             <span class="tv2-lv-badge mono" id="tv2-level">Lv.1</span>
           </div>
+          <small class="tv2-shop-sub" id="tv2-shop-sub"></small>
           <div class="tv2-exp-bar"><i id="tv2-exp" style="width:0%"></i></div>
         </div>
         <div class="tv2-res-row">
-          <span class="tv2-pill tv2-pill-gold mono" id="tv2-gold-pill"><i class="lp-icon" data-icon="gold" data-s="1"></i><b id="tv2-gold">300 G</b><b class="tv2-ticker" id="tv2-ticker" aria-live="off" hidden></b></span>
+          <span class="tv2-gold-col">
+            <span class="tv2-pill tv2-pill-gold mono" id="tv2-gold-pill"><i class="lp-icon" data-icon="gold" data-s="1"></i><b id="tv2-gold">300 G</b><b class="tv2-ticker" id="tv2-ticker" aria-live="off" hidden></b></span>
+            <small class="tv2-today mono" id="tv2-today"></small>
+          </span>
           <span class="tv2-pill tv2-pill-heart mono" title="매장 인기도"><i class="lp-icon" data-icon="heart" data-s="1"></i><b id="tv2-hearts">30</b></span>
           <span class="tv2-pill tv2-pill-rep mono" title="매장 평점"><i class="lp-icon" data-icon="star" data-s="1"></i><b id="tv2-rep">2.3</b></span>
         </div>
@@ -169,6 +174,8 @@
             <button type="button" data-speed="2" aria-label="2배속" title="2배속">2×</button>
           </span>
         </div>
+        <!-- 화면 정리 2단계 (docs/ui-refresh-plan.md 5절): 지금 상황 한 줄. 누르면 「지금 가게」(오늘의 미션, 지금 손님, 다가오는 일) -->
+        <button class="tv2-status" id="tv2-status" type="button" aria-expanded="false" aria-controls="tv2-quests"><span class="tv2-status-text" id="tv2-status-text"></span><i class="tv2-status-dot" id="tv2-status-dot" hidden role="img" aria-label="오늘 다가오는 일이 있어요"></i><span class="tv2-status-caret" aria-hidden="true">›</span></button>
         <div class="tv2-ctrl-row">
           <button class="tv2-btn is-lavender tv2-floor-btn" id="tv2-floor-btn" type="button" hidden>2F 이동</button>
           <button class="tv2-btn is-mint tv2-open-btn" id="tv2-open-shop-btn" type="button" hidden><span>영업 시작</span></button>
@@ -178,12 +185,14 @@
       </div>
     </header>
 
-    <aside class="tv2-card tv2-quests" id="tv2-quests" aria-label="오늘의 미션">
+    <aside class="tv2-card tv2-quests is-collapsed" id="tv2-quests" aria-label="지금 가게">
       <div class="tv2-quest-head" id="tv2-quest-head">
-        <i class="lp-icon" data-icon="quest" data-s="1"></i><span id="tv2-quest-title">오늘의 미션</span>
+        <span>지금 가게</span>
         <span class="tv2-quest-caret" aria-hidden="true"></span>
       </div>
+      <p class="tv2-now-sub"><i class="lp-icon" data-icon="quest" data-s="1"></i><span id="tv2-quest-title">오늘의 미션</span></p>
       <div class="tv2-quest-list" id="tv2-quest-list"></div>
+      <div class="tv2-now-extra" id="tv2-now-extra"></div>
     </aside>
 
     <button class="tv2-peak" id="tv2-peak" type="button" hidden></button>
@@ -217,13 +226,12 @@
     <div class="tv2-taskbar" id="tv2-taskbar" aria-label="대기 작업 바로 처리" hidden></div>
 
     <nav class="tv2-card tv2-dock" aria-label="타이쿤 핵심 관리 메뉴">
-      <!-- 하단 5탭 (뮤즈 4차 검수 · 사용자 승인 12-06): 가게(배치·경영) · 매점 · 직원 · 꾸미기 · 게시판(랭킹·업적) -->
+      <!-- 하단 4탭 (12-14 UI 3단계): 가게(배치·경영·알바) · 매점 · 꾸미기 · 게시판(랭킹·업적·e스포츠 팀) -->
       <span class="tv2-dock-pill" aria-hidden="true"></span>
-      <button class="tv2-tab" type="button" data-tab="build" data-group="build stats" aria-pressed="false"><i class="lp-icon" data-icon="build" data-s="1"></i><span>가게</span></button>
+      <button class="tv2-tab" type="button" data-tab="build" data-group="build stats staff" aria-pressed="false"><i class="lp-icon" data-icon="build" data-s="1"></i><span>가게</span></button>
       <button class="tv2-tab" type="button" data-tab="menu" data-group="menu" aria-pressed="false"><i class="lp-icon" data-icon="menu" data-s="1"></i><span>매점</span></button>
-      <button class="tv2-tab" type="button" data-tab="staff" data-group="staff esports" aria-pressed="false"><i class="lp-icon" data-icon="staff" data-s="1"></i><span>직원</span></button>
       <button class="tv2-tab" type="button" data-tab="wardrobe" data-group="wardrobe" aria-pressed="false"><i class="lp-icon" data-icon="wardrobe" data-s="1"></i><span>꾸미기</span></button>
-      <button class="tv2-tab" type="button" data-tab="board" data-group="board achv" aria-pressed="false"><i class="lp-icon" data-icon="achv" data-s="1"></i><span>게시판</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
+      <button class="tv2-tab" type="button" data-tab="board" data-group="board achv esports" aria-pressed="false"><i class="lp-icon" data-icon="achv" data-s="1"></i><span>게시판</span><b class="tv2-tab-badge" id="tv2-achv-badge" hidden></b></button>
     </nav>
 
     <section class="tv2-card tv2-sheet" id="tv2-sheet" role="dialog" aria-labelledby="tv2-sheet-title" tabindex="-1" hidden>
