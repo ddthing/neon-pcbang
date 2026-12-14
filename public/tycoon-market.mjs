@@ -287,7 +287,10 @@ function weightedPick(entries, rand) {
 export function crowdWeights(state, minutes = state.minutes) {
   const part = dayPartAt(minutes);
   const dist = districtOf(state);
-  return Object.keys(CROWDS).map((id) => [id, (part.crowd[id] || 0) * (dist.crowd[id] || 1)]);
+  // 심야 정액 요금판(가구 21차): 22시 이후 밤샘 게이머 가중치 ×1.3, 1개만 효과
+  const PI = BALANCE.pcbangItems;
+  const owlBoost = minutes / 60 >= PI.nightBoardFromHour && (state?.placedFurniture || []).some((f) => f.itemId === "night_pass_board") ? PI.nightBoardOwlMult : 1;
+  return Object.keys(CROWDS).map((id) => [id, (part.crowd[id] || 0) * (dist.crowd[id] || 1) * (id === "owl" ? owlBoost : 1)]);
 }
 
 /** 지금 유입 배율 (시간대 × 상권) */

@@ -123,7 +123,16 @@ export const BALANCE = Object.freeze({
     complaintFeeMult: 0.6,
   },
   /** 소음·기능성 가구 일일 유지비 (P&L exp.maint / exp.power) */
-  furnitureUpkeep: { partition: 6, partition2: 6, sound_panel: 10, self_ramen: 6, massage_chair: 5 },
+  furnitureUpkeep: { partition: 6, partition2: 6, sound_panel: 10, self_ramen: 6, massage_chair: 5, print_station: 4, blanket_box: 4 },
+  /** PC방다운 가구 6종 (가구 21차, 수치 사용자 확정 2026-12-14) */
+  pcbangItems: {
+    bellOrderCut: 0.85,       // 좌석 호출벨: 3칸 안 주문 대기 만족도 감소 ×0.85 (셀프 키오스크 0.8과 곱하면 0.68)
+    printChance: 0.3, printGold: 4,     // 출력용 프린터: 나가는 학생·대학생
+    chairStayMult: 1.08,      // 게이밍 의자 세트: 2칸 안 체류 (겹쳐도 1번)
+    headsetSat: 4,            // 헤드셋 거치대: 3칸 안 직장인·밤샘 게이머 만족
+    nightBoardOwlMult: 1.3, nightBoardFromHour: 22, // 심야 정액 요금판: 22시 이후 밤샘 게이머 가중치 (1개만)
+    blanketChance: 0.4, blanketGold: 6, // 담요 대여함: 나가는 밤샘 게이머
+  },
   furniturePower: { white_noise: 6, air_purifier: 4, neon_sign: 5 },
 
   // ── 요금제 ────────────────────────────────────────────
