@@ -49,3 +49,12 @@ test("새로 세는 기록: 시간 충전, 패치(저절로 끝난 건 빼고), 
   const got = evaluateAchievements(s, { trigger: "tick" }).map((a) => a.id);
   for (const id of ["M-17", "M-18", "C-19"]) assert.ok(got.includes(id), id);
 });
+
+test("개업 1주년: 처음 기념일을 만들 때 이미 지난 1주년(0)도 받은 것으로 친다 (검수 3)", async () => {
+  const { ACHIEVEMENTS } = await import("../public/tycoon-achievements.mjs");
+  const m15 = ACHIEVEMENTS.find((a) => a.id === "M-15");
+  assert.equal(m15.progress({ occasions: { done: { "open:365": 0 } } }), 1);
+  assert.equal(m15.progress({ occasions: { done: { "open:365": 3 } } }), 1);
+  assert.equal(m15.progress({ occasions: { done: {} } }), 0);
+  assert.equal(m15.progress({}), 0);
+});

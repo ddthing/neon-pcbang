@@ -433,7 +433,7 @@ export const ACHIEVEMENTS = [
   { id: "M-14", cat: "milestone", title: "지역 대표", desc: "가게 등급 「지역 대표」에 올라요", goal: 3,
     progress: (s) => shopRankDef(s.meta?.shopRank?.id).tier || 0, reward: { type: "perk" }, retro: true },
   { id: "M-15", cat: "milestone", title: "개업 1주년", desc: "개업 1주년 기념일을 맞아요", goal: 1,
-    progress: (s) => ((s.occasions?.done?.["open:365"] || 0) > 0 ? 1 : 0), reward: { type: "title", id: "1년 차 사장님" }, retro: true },
+    progress: (s) => (s.occasions?.done && Object.hasOwn(s.occasions.done, "open:365") ? 1 : 0), reward: { type: "title", id: "1년 차 사장님" }, retro: true },
   { id: "M-16", cat: "milestone", title: "추억 앨범", desc: "쉬는 날 사진을 10장 모아요", goal: 10,
     progress: (s) => (Array.isArray(s.meta?.holiday?.album) ? s.meta.holiday.album.length : 0), reward: { type: "title", id: "동네 산책러" }, retro: true },
   { id: "M-17", cat: "milestone", title: "시간 연장 장인", desc: "손님 시간을 100번 충전해 줘요", goal: 100,

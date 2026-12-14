@@ -190,3 +190,11 @@ test("2호점 저장은 2호점을 아는 기기만 덮어쓴다 (옛 버전 기
   const plain = await rawSave(db, { version: 3, day: 22, totalEarned: 5300 }, { force: true }, t + 900_000);
   assert.equal(plain.status, 200);
 });
+
+test("2호점 하나를 닫은 저장도 옛 기기 저장을 막는다 (검수 1)", async () => {
+  const { hasBranches } = await import("../lib/cafe-tycoon.mjs");
+  assert.equal(hasBranches('{"branches":[],"activeBranch":"b2","meta":{"closedEarned":5000}}'), true);
+  assert.equal(hasBranches('{"meta":{"closedEarned":120}}'), true);
+  assert.equal(hasBranches('{"meta":{"closedEarned":0},"shopName":"\\"activeBranch\\":\\""}'), false);
+  assert.equal(hasBranches('{"day":3,"gold":100}'), false);
+});

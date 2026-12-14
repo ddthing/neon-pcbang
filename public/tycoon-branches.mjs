@@ -38,8 +38,12 @@ const SHIFT_EXTRA = new Set(["eventsMeta.releaseSeason"]);
 /** 값이 { id: 날짜 } 표인 칸: 이름이 Until/Day 로 끝나는 객체 (예: marketing.cooldownUntil[광고 id]) */
 const SHIFT_MAP = /Until$|Day$/;
 /** 비워 둔 가게 하루 수입에 넣는 칸: 영업 수입과 영업 비용만 (미션 보상·이벤트·이자·대출은 빼서, 검수 5) */
-const AWAY_INCOME = ["pc", "snack", "floor2", "tip"].map((k) => INCOME_KEYS.indexOf(k));
-const AWAY_EXPENSE = ["rent", "power", "maint", "wage", "cogs"].map((k) => EXPENSE_KEYS.indexOf(k));
+/** 모듈 순환(economy 를 먼저 불러올 때)에도 안 터지게 처음 쓸 때 센다 */
+let awayCols = null;
+const awayIdx = () => (awayCols ??= {
+  i: ["pc", "snack", "floor2", "tip"].map((k) => INCOME_KEYS.indexOf(k)),
+  e: ["rent", "power", "maint", "wage", "cogs"].map((k) => EXPENSE_KEYS.indexOf(k)),
+});
 /** 사장님 한 명에게 한 번만 있는 기념일 (누적 손님은 사장님 통계, 첫 단골도 사장님의 단골) */
 const OWNER_ANNIV = /^(guests|regular):/;
 
@@ -215,7 +219,8 @@ export function switchBranch(state, toId) {
 function operatingNet(h) {
   if (!Array.isArray(h?.i) || !Array.isArray(h?.e)) return Number(h?.net) || 0;
   const sum = (arr, idx) => idx.reduce((a, i) => a + (Number(arr[i]) || 0), 0);
-  return sum(h.i, AWAY_INCOME) - sum(h.e, AWAY_EXPENSE);
+  const c = awayIdx();
+  return sum(h.i, c.i) - sum(h.e, c.e);
 }
 
 /** 비워 둔 가게 하루 수입 (최근 7일 평균 영업 이익 × awayRate, 마이너스면 0) */
