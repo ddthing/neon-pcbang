@@ -52,9 +52,10 @@ export function branchesOf(state) {
 export const activeBranchId = (state) => (BRANCH_ID.test(state?.activeBranch || "") ? state.activeBranch : "b1");
 export const shopCount = (state) => 1 + branchesOf(state).length;
 
-/** 랭킹에 올리는 사장님 누적 매출: 모든 가게 합 */
+/** 랭킹에 올리는 사장님 누적 매출: 모든 가게 합 + 닫은 가게가 벌었던 돈(meta.closedEarned) */
 export function ownerTotalEarned(state) {
-  return branchesOf(state).reduce((sum, b) => sum + (Number(b.shop?.totalEarned) || 0), Number(state?.totalEarned) || 0);
+  const closed = Number(state?.meta?.closedEarned) || 0;
+  return branchesOf(state).reduce((sum, b) => sum + (Number(b.shop?.totalEarned) || 0), (Number(state?.totalEarned) || 0) + closed);
 }
 
 /**
@@ -167,6 +168,8 @@ export function openBranch(state, { shopName, district } = {}) {
   for (const n of [1000, 5000, 10000]) if (guests >= n) occ.done[`guests:${n}`] = 0;
   occ.done["regular:365"] = 0; // 첫 단골 1주년은 1호점이 맡는다
   occ.queue = [];
+  // 1호점도 개업 n일을 자기 날수로 센다: 비워 둔 동안 openDay 가 같이 미뤄져야 기념일을 잃지 않는다 (재검수 1)
+  if (isObj(state.occasions) && !Number.isInteger(state.occasions.openDay)) state.occasions.openDay = 1;
   noteRankRewards(state);
   const used = new Set([activeBranchId(state), ...branchesOf(state).map((b) => b.id)]);
   let n = 1;
@@ -199,8 +202,9 @@ export function switchBranch(state, toId) {
   next.counterQueue = [];
   next.events = [];
   next.ledger = freshLedger(next.gold); // 오늘 장부는 옮긴 뒤 잔고로 새로 (검수 6)
-  noteRankRewards(state);
-  if (state.meta?.rankRewarded) next.meta.rankRewarded = { ...state.meta.rankRewarded };
+  // 떠나는 가게에서 오른 등급도 보상 받은 것으로 (넘겨준 state 는 건드리지 않고 새 state 에만, 재검수 7)
+  next.meta.rankRewarded = { ...(isObj(state.meta?.rankRewarded) ? state.meta.rankRewarded : {}) };
+  for (const [id, d] of Object.entries(state.meta?.shopRank?.reached || {})) if (next.meta.rankRewarded[id] == null) next.meta.rankRewarded[id] = Number.isInteger(d) ? d : 0;
   next.branches = [...list.filter((b) => b.id !== toId), leaving].sort((a, b) => a.id.localeCompare(b.id));
   next.activeBranch = toId;
   next.branchOpened = target.openedDay || 1; // 이름이 Day 로 끝나면 날짜 미루기에 걸린다
@@ -253,12 +257,21 @@ export function closeActiveBranch(state) {
   const moved = switchBranch(prep, list[0].id);
   if (!moved.ok) return moved;
   moved.state.branches = moved.state.branches.filter((b) => b.id !== activeBranchId(state));
+  // 닫은 가게가 번 돈은 사장님 누적 매출에 남긴다 (랭킹이 새 매장으로 착각하지 않게, 재검수 2)
+  const m = moved.state.meta;
+  m.closedEarned = (Number(m.closedEarned) || 0) + Math.max(0, Number(state.totalEarned) || 0);
   return moved;
 }
 
 /** 불러온 저장의 branches 칸을 안전하게 (모양이 깨진 항목은 버린다) */
 export function normalizeBranches(state) {
-  if (state.activeBranch !== undefined && !BRANCH_ID.test(state.activeBranch || "")) state.activeBranch = "b1";
+  if (state.activeBranch !== undefined && !BRANCH_ID.test(state.activeBranch || "")) {
+    // 깨진 값이면 비워 둔 가게와 겹치지 않는 번호로 (b1 을 덮어 진짜 b1 가게를 버리지 않게, 재검수 7)
+    const taken = new Set(branchesOf(state).map((b) => b?.id));
+    let n = 1;
+    while (taken.has(`b${n}`)) n += 1;
+    state.activeBranch = `b${n}`;
+  }
   const seen = new Set([activeBranchId(state)]);
   state.branches = branchesOf(state).filter((b) => {
     if (!isObj(b) || !BRANCH_ID.test(b.id || "") || seen.has(b.id) || !isObj(b.shop)) return false;

@@ -158,7 +158,7 @@ function prepSat(state, visitDay) {
   const hist = (state.econ?.history || []).filter((h) => h.sat != null);
   let rows = hist.filter((h) => h.d >= visitDay - OCCASIONS.noticeDays && h.d < visitDay);
   // 비워 둔 가게(2호점)는 돌아올 때 방문일만 미뤄지고 장부 날짜는 그대로라 창이 비는 수가 있다: 그땐 최근 기록으로 (검수 9)
-  if (!rows.length) rows = hist.filter((h) => h.d < visitDay).slice(-OCCASIONS.noticeDays);
+  if (!rows.length && Array.isArray(state.branches) && state.branches.length) rows = hist.filter((h) => h.d < visitDay).slice(-OCCASIONS.noticeDays);
   if (!rows.length) return null;
   return Math.round(rows.reduce((s, h) => s + h.sat, 0) / rows.length);
 }

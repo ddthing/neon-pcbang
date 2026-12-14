@@ -300,3 +300,51 @@ test("팀 경기장은 어느 가게에 지어도 팀 전력에 들어간다 (�
   const away = { ...base, branches: [{ id: "b2", shop: { floors: { 3: { built: { esports_arena: true } } } } }] };
   assert.ok(teamPower(away) > without, "2호점에 지은 경기장도 홈경기 보너스");
 });
+
+test("1호점도 개업 n일을 자기 날수로: 오래 비워 둬도 기념일을 잃지 않는다 (재검수 1)", () => {
+  const a = grownShop(3);
+  openBranch(a, { district: "academy" });
+  assert.equal(a.occasions.openDay, 1);
+  const away = switchBranch(a, "b2").state;
+  // 2호점에서 120일 보낸 뒤 1호점으로
+  away.branches[0].awayDays = 120;
+  const back = switchBranch(away, "b1").state;
+  assert.equal(back.occasions.openDay, 121, "개업일이 비운 날수만큼 미뤄진다");
+  assert.equal(back.occasions.done["open:100"], undefined, "100일 기념일이 지나간 것으로 버려지지 않는다");
+});
+
+test("가게를 닫아도 랭킹 누적 매출은 줄지 않는다 (재검수 2)", () => {
+  const a = grownShop(3);
+  openBranch(a, { district: "academy" });
+  a.totalEarned = 30_000;
+  a.branches[0].shop.totalEarned = 5_000;
+  const before = ownerTotalEarned(a);
+  const c = closeActiveBranch(a);
+  assert.equal(ownerTotalEarned(c.state), before);
+});
+
+test("switchBranch 는 넘겨준 state 를 바꾸지 않고, 깨진 activeBranch 는 진짜 b1 가게를 지킨다 (재검수 7)", () => {
+  const a = grownShop(3);
+  openBranch(a, { district: "academy" });
+  const snap = JSON.stringify(a);
+  switchBranch(a, "b2");
+  assert.equal(JSON.stringify(a), snap);
+  const b = switchBranch(a, "b2").state; // 지금 b2, 비워 둔 b1
+  b.activeBranch = "zz";
+  normalizeBranches(b);
+  assert.equal(b.branches.length, 1, "b1 가게가 버려지지 않는다");
+  assert.notEqual(b.activeBranch, "b1");
+});
+
+test("서버는 번호와 개업일이 맞는 가게만, 연 뒤 지난 날수만큼만 매출을 인정한다 (재검수 4)", async () => {
+  const { parseStateMeta } = await import("../lib/cafe-tycoon.mjs");
+  const base = { version: 3, day: 50, totalEarned: 10_000 };
+  const fake = parseStateMeta(JSON.stringify({ ...base, branches: [{ shop: { totalEarned: 9e8 } }] }));
+  assert.equal(fake.shops, 1, "번호·개업일 없는 가짜 가게는 가게로 치지 않는다");
+  assert.equal(fake.parsedTotalEarned, 10_000);
+  const real = parseStateMeta(JSON.stringify({ ...base, branches: [{ id: "b2", openedDay: 48, shop: { totalEarned: 9e8 } }] }));
+  assert.equal(real.shops, 2);
+  assert.equal(real.parsedTotalEarned, 10_000 + 3 * 20_000, "연 지 3일이면 3일치 상한까지만");
+  const future = parseStateMeta(JSON.stringify({ ...base, branches: [{ id: "b2", openedDay: 80, shop: { totalEarned: 5 } }] }));
+  assert.equal(future.shops, 1, "오늘보다 늦게 연 가게는 없는 것으로");
+});
