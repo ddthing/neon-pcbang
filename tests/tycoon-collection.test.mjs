@@ -19,7 +19,7 @@ test("dex: three books counted from persistent records, unreachable titles left 
   const sum = dexSummary(s);
   assert.deepEqual(sum.map((d) => d.id), ["regular", "menu", "title"]);
   assert.equal(dexProgress(s, "regular").total, TOWN_CHARACTERS.length);
-  assert.equal(dexProgress(s, "menu").total, RECIPES.length);
+  assert.equal(dexProgress(s, "menu").total, RECIPES.filter((r) => r.limited?.real !== "coop").length);
   const pool = dexTitlePool().map((t) => t.id);
   for (const id of DEX_TITLE_EXCLUDE) assert.ok(!pool.includes(id), id);
   for (const t of DEX_TITLES) assert.ok(!pool.includes(t.id), t.id);
@@ -85,7 +85,8 @@ test("dex: every limited menu can come back, real-date ones rerun in the game wi
   };
   const real = RECIPES.filter((r) => r.limited?.real);
   assert.ok(real.length >= 3);
-  for (const r of RECIPES.filter((x) => x.limited)) assert.ok(opens(r), `${r.id} 는 게임 1년(4계절) 안에 다시 열려야 한다`);
+  assert.ok(!dexEntries(s, "menu").some((e) => e.id === "xmas_cake"), "복각 없는 공동 목표 케이크는 도감에서 뺀다");
+  for (const r of RECIPES.filter((x) => x.limited && x.limited.real !== "coop")) assert.ok(opens(r), `${r.id} 는 게임 1년(4계절) 안에 다시 열려야 한다`);
   const winter = ["spring", "summer", "autumn", "winter"].indexOf("winter");
   s.seasonIndex = winter; s.day = winter * 7 + 1;
   const bowl = real.find((r) => r.id === "dongji_patjuk");

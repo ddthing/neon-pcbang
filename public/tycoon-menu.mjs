@@ -10,7 +10,8 @@ import { coopMenuOpen } from "./tycoon-coop.mjs";
 
 // 축 14-5 복각: 실제 달력 날짜에만 여는 메뉴는 그날을 놓치면 1년을 기다려야 해서 메뉴 도감을 못 채울 수 있다.
 // 아직 한 번도 못 판 사장님에게는 게임 속 그 계절(REAL_RERUN)에도 연다. 한 번 팔면 다시 실제 날짜에만 연다.
-export const REAL_RERUN = Object.freeze({ newyear: "winter", daeboreum: "winter", dongji: "winter", coop: "winter" });
+// 12-15 사용자: 크리스마스 케이크(coop)는 복각하지 않는다. 공동 목표 기간(12/18~12/31)에만 판다.
+export const REAL_RERUN = Object.freeze({ newyear: "winter", daeboreum: "winter", dongji: "winter" });
 const SEASON_KO = { spring: "봄", summer: "여름", autumn: "가을", winter: "겨울" };
 /** 복각 계절 이름 ("겨울") 또는 "" */
 export function realRerunSeason(def) {

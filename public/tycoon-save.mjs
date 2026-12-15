@@ -142,6 +142,23 @@ export function migrateZoneLayout(state) {
 }
 
 /** v3 세이브의 누락 필드를 기본값으로 채움 (향후 필드 추가에도 사용) */
+/**
+ * 12-15 사용자: 크리스마스 케이크가 복각으로 이벤트 전에 팔린 기록을 한 번 지운다.
+ * 메뉴 숙련(menuMastery.xmas_cake)을 공동 목표 기간에 판 수(meta.coop["2026-xmas"])로 맞춰 이벤트 판매만 남긴다.
+ * 레시피 강화 단계(state.recipes)는 골드를 낸 것이라 그대로 둔다.
+ */
+export function resetPreEventCake(s) {
+  const meta = s.meta;
+  if (!meta || meta.cakeReset2026) return;
+  const eventQty = Math.max(0, Math.floor(Number(meta.coop?.["2026-xmas"]) || 0));
+  const m = meta.menuMastery;
+  if (m && typeof m === "object" && !Array.isArray(m) && m.xmas_cake != null) {
+    if (eventQty > 0) m.xmas_cake = Math.min(Math.floor(Number(m.xmas_cake) || 0), eventQty);
+    else delete m.xmas_cake;
+  }
+  meta.cakeReset2026 = 1;
+}
+
 export function normalizeV3(raw) {
   const base = createCleanState({
     shopName: raw.shopName, ownerName: raw.ownerName, avatar: raw.avatar || DEFAULT_AVATAR, bossSkin: raw.bossSkin,
@@ -261,6 +278,7 @@ export function normalizeV3(raw) {
   s.boss = { ...base.boss, ...(raw.boss || {}), path: [], task: raw.boss?.task || null };
   delete s.boss.cookingSeatId; // 조리 미니게임 잠금은 저장하지 않는다
   ensureMeta(s);
+  resetPreEventCake(s);
   ensureShopRank(s);
   // 해금 안내 본 기록 (tycoon-unlock-guide.mjs). 없거나 망가졌으면 비워 두고, 게임 화면이 처음 볼 때 준비한다
   const unlockSeen = normalizeUnlockSeen(s.meta.unlockSeen);
