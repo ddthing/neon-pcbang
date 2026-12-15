@@ -108,7 +108,7 @@ import { RIVAL, rivalInfo, startCampaign, rivalSpawnMult } from "./tycoon-rival.
 import {
   ADS_ENABLED, AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
 } from "./tycoon-ads.mjs";
-import { PROMO_EMBED_ORIGIN, playerCommand, pickPromo, promoEmbedUrl, readPlayerMessage, createWatchTracker } from "./tycoon-promo.mjs";
+import { PROMO_EMBED_ORIGIN, playerCommand, promoOpen, pickPromo, promoEmbedUrl, readPlayerMessage, createWatchTracker } from "./tycoon-promo.mjs";
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
 import { nextRecommendation, dismissReco } from "./tycoon-recommend.mjs";
 import { pendingUnlockGuides, markUnlockSeen, seenUnlockGuides } from "./tycoon-unlock-guide.mjs";
@@ -3833,7 +3833,7 @@ function initTycoonV2() {
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   function openSheet(tabId) {
     furnChipClose?.();
-    if (tabId === "ads" && !ADS_ENABLED) return; // 광고 심사 승인 전엔 광고 시트를 열지 않는다
+    if (tabId === "ads" && !promoReady()) return; // 방침 시행(12-22) 전엔 혜택 시트를 열지 않는다
     exitBuildMode();
     if (activeTab === tabId) {
       closeSheet();
@@ -9325,6 +9325,10 @@ function initTycoonV2() {
     document.querySelector("#tv2-notice-actions button")?.focus();
   }
 
+  function promoReady() {
+    return ADS_ENABLED && promoOpen(Date.now(), location.hostname);
+  }
+
   // 홍보 영상 횟수 알리기 (누가 봤는지는 보내지 않는다). 실패해도 게임에는 영향 없음
   function sendPromoEvent(promoId, kind) {
     try {
@@ -9801,7 +9805,7 @@ function initTycoonV2() {
     if (sum.exp.wage > 0 || sum.wageWaiverAmt > 0) {
       addWaiverBtn("wage_waiver", `영상 보고 알바 급여 최대 ${AD_LIMITS.wageWaiverCap}G 돌려받기`, { hasWage: true });
     }
-    if (ADS_ENABLED && adLedgerRow.childElementCount) balance.append(adLedgerRow);
+    if (promoReady() && adLedgerRow.childElementCount) balance.append(adLedgerRow);
     if (balance.childElementCount) box.append(balance);
 
     document.getElementById("tv2-ledger-next").textContent = sum.closure ? "정산 확정 (폐업)" : "정산 확정";
@@ -11254,8 +11258,12 @@ function initTycoonV2() {
   // 영상 보고 혜택 (12-15 사용자 「디자인 위계」): 배치, 경영 탭에서 빼고 위쪽 보기, 설정 버튼 옆 작은 선물 버튼 하나로
   const promoBtn = document.getElementById("tv2-promo-btn");
   if (promoBtn && ADS_ENABLED) {
-    promoBtn.hidden = false;
     promoBtn.addEventListener("click", () => openSheet("ads"));
+    // 개인정보처리방침 시행(한국 12-22 0시) 전에는 숨겨 두고, 게임을 켜 둔 채 그 시각이 지나면 보인다
+    const showPromo = () => { promoBtn.hidden = !promoReady(); return !promoBtn.hidden; };
+    if (!showPromo()) {
+      const t = setInterval(() => { if (showPromo()) clearInterval(t); }, 60_000);
+    }
   }
   document.getElementById("tv2-view-btn")?.addEventListener("click", (e) => {
     hideBadges = !hideBadges;

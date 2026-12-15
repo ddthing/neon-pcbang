@@ -9,7 +9,7 @@ import { AVATAR_WARDROBE, isCosmeticUnlocked } from "./tycoon-wardrobe.mjs";
 export const ADS_ENABLED = true;
 
 export const AD_LIMITS = {
-  maxPerDay: 6,
+  maxPerDay: 3, // 12-15 사용자: 하루 6번에서 3번으로 (숙제처럼 느껴지지 않게)
   cooldownMs: 5 * 60_000,
   interestWaiverCap: 50,
   wageWaiverCap: 150,
