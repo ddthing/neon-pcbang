@@ -9376,6 +9376,8 @@ function initTycoonV2() {
     shield.className = "tv2-promo-shield";
     shield.setAttribute("aria-hidden", "true");
     frameBox.append(frame, shield);
+    // 브라우저가 자동재생을 막았으면 영상을 눌러 그 자리에서 재생한다 (유튜브로 넘어가지 않는다)
+    shield.addEventListener("click", () => send("playVideo"));
     const bar = document.createElement("div");
     bar.className = "tv2-ad-progress";
     const fill = document.createElement("i");
