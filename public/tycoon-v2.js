@@ -108,7 +108,7 @@ import { RIVAL, rivalInfo, startCampaign, rivalSpawnMult } from "./tycoon-rival.
 import {
   ADS_ENABLED, AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
 } from "./tycoon-ads.mjs";
-import { PROMO_EMBED_ORIGIN, pickPromo, promoEmbedUrl, readPlayerMessage, createWatchTracker } from "./tycoon-promo.mjs";
+import { PROMO_EMBED_ORIGIN, playerCommand, pickPromo, promoEmbedUrl, readPlayerMessage, createWatchTracker } from "./tycoon-promo.mjs";
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
 import { nextRecommendation, dismissReco } from "./tycoon-recommend.mjs";
 import { pendingUnlockGuides, markUnlockSeen, seenUnlockGuides } from "./tycoon-unlock-guide.mjs";
@@ -9371,18 +9371,29 @@ function initTycoonV2() {
     frame.allow = "autoplay; encrypted-media; picture-in-picture";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.src = src;
-    frameBox.append(frame);
+    // 영상을 눌러도 유튜브로 넘어가지 않게 덮개를 씌운다 (조작은 아래 소리 버튼만)
+    const shield = document.createElement("div");
+    shield.className = "tv2-promo-shield";
+    shield.setAttribute("aria-hidden", "true");
+    frameBox.append(frame, shield);
     const bar = document.createElement("div");
     bar.className = "tv2-ad-progress";
     const fill = document.createElement("i");
     bar.append(fill);
     const status = mk("p", "tv2-ad-status", "영상을 불러오는 중이에요");
-    const noteEl = mk("p", "tv2-pl-note", "영상은 유튜브에서 재생돼요. 재생하면 유튜브가 접속 정보를 받아요");
+    const noteEl = mk("p", "tv2-pl-note", "영상은 유튜브 플레이어로 나와요. 이때 유튜브가 접속 정보를 받아요");
     const row = document.createElement("div");
     row.className = "tv2-row";
     const cancelBtn = mkBtn("닫기", "", () => {});
     const claimBtn = mkBtn("혜택 받기", "tv2-cta", () => {}, true);
-    row.append(cancelBtn);
+    let muted = true;
+    const soundBtn = mkBtn("소리 켜기", "", () => {
+      muted = !muted;
+      send(muted ? "mute" : "unMute");
+      if (!muted) send("playVideo");
+      soundBtn.textContent = muted ? "소리 켜기" : "소리 끄기";
+    });
+    row.append(cancelBtn, soundBtn);
     if (promo.link) {
       const go = mkBtn("게임 보러 가기", "", () => {
         sendPromoEvent(promo.id, "click");
@@ -9409,6 +9420,9 @@ function initTycoonV2() {
     };
     window.addEventListener("message", onMsg);
     // 플레이어에게 「상태를 보내 달라」고 알린다 (유튜브 스크립트 없이 쓰는 방법)
+    const send = (func) => {
+      try { frame.contentWindow?.postMessage(playerCommand(func), PROMO_EMBED_ORIGIN); } catch { /* 무시 */ }
+    };
     const listen = () => {
       try { frame.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: "tv2-promo", channel: "widget" }), PROMO_EMBED_ORIGIN); } catch { /* 무시 */ }
     };
@@ -9447,7 +9461,9 @@ function initTycoonV2() {
         claimBtn.disabled = false;
         claimBtn.focus({ preventScroll: true });
       } else {
-        status.textContent = tracker.state === 1 ? "끝까지 보면 혜택을 받아요" : "영상을 눌러 재생해 주세요";
+        // 브라우저가 자동재생을 멈춰 두면 다시 재생을 부탁한다
+        if (tracker.state !== 1 && tracker.state !== 0 && tracker.state !== 3) send("playVideo");
+        status.textContent = tracker.state === 1 ? "끝까지 보면 혜택을 받아요" : "영상을 불러오는 중이에요";
       }
     }, 500);
     cancelBtn.addEventListener("click", closeCancel);
