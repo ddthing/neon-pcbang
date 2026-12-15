@@ -44,6 +44,7 @@ test("S5-1: 비현금 광고 보상 6종 효과 및 직접 골드 미지급 검�
 
   // 4) cosmetic_box: 미해금 코스메틱 순차 해금 -> 전부 보유 시 칭호 해금 (현금 0)
   t += AD_LIMITS.cooldownMs;
+  s.ads.todayCount = 0; // 하루 3번 한도(12-15)는 다른 테스트가 본다. 여기선 효과만 본다
   r = applyAdReward(s, "cosmetic_box", t);
   assert.equal(r.ok, true);
   assert.equal(s.gold, baseGold);
@@ -99,13 +100,13 @@ test("S5-3: 5분 쿨다운 · 1일 6회 · 항목별 한도 · 중단 무보상 
   t += AD_LIMITS.cooldownMs;
   assert.equal(canWatchAd(s, "guest_boost", t).reason, "reward_limit");
 
-  // 일일 6회 채우기
-  const ids = ["cook_boost", "instant_clean", "instant_clean", "cosmetic_box", "wage_waiver"];
+  // 일일 3회 채우기 (12-15 사용자: 6번에서 3번으로)
+  const ids = ["cook_boost", "instant_clean"];
   for (const id of ids) {
     assert.equal(applyAdReward(s, id, t).ok, true, id);
     t += AD_LIMITS.cooldownMs;
   }
-  assert.equal(s.ads.todayCount, 6);
+  assert.equal(s.ads.todayCount, 3);
   assert.equal(canWatchAd(s, "cook_boost", t).reason, "daily_limit");
 
   // 다음 날 정산 시 일일 횟수·버프 초기화

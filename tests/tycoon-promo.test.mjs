@@ -97,3 +97,17 @@ test("promo: 게임 화면은 광고 모의 창 대신 홍보 영상 창을 쓰�
   const gate = read("../lib/invite-gate.ts");
   assert.match(gate, /renderPromoSection\(db\)/);
 });
+
+test("promo: 하루 3번, 운영은 방침 시행일(한국 12-22 0시)부터 열고 방침과 공지가 함께 있다", async () => {
+  const { AD_LIMITS } = await import("../public/tycoon-ads.mjs");
+  const { promoOpen, PROMO_START_AT } = await import("../public/tycoon-promo.mjs");
+  const { PRIVACY_MD } = await import("../lib/legal-docs.mjs");
+  assert.equal(AD_LIMITS.maxPerDay, 3);
+  assert.equal(new Date(PROMO_START_AT + 9 * 3600_000).toISOString().slice(0, 16), "2026-12-22T00:00");
+  assert.equal(promoOpen(PROMO_START_AT - 1, "motoongpc.com"), false);
+  assert.equal(promoOpen(PROMO_START_AT, "motoongpc.com"), true);
+  assert.equal(promoOpen(0, "neon-pcbang-staging.ddinngdoong.workers.dev"), true, "테스트 서버는 바로 연다");
+  assert.match(PRIVACY_MD, /⑤ 서비스는 다른 게임의 홍보 영상을 보여 주기 위하여 Google LLC가 제공하는 YouTube/);
+  assert.match(PRIVACY_MD, /2026년 12월 22일부터 시행한다/);
+  assert.match(read("../scripts/write-version.mjs"), /version: "privacy-1222"/);
+});

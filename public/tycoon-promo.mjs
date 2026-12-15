@@ -18,6 +18,17 @@ export function playerCommand(func, args = []) {
   return JSON.stringify({ event: "command", func, args });
 }
 
+/**
+ * 운영에서 영상 혜택을 여는 시각: 개인정보처리방침 개정(유튜브 플레이어, 제8조제5항) 시행일인 한국 2026-12-22 0시.
+ * 방침은 시행 7일 전에 공지해야 해서(제12조) 그 전에는 버튼을 숨긴다. 테스트 서버와 로컬은 바로 연다.
+ */
+export const PROMO_START_AT = Date.UTC(2026, 11, 21, 15, 0, 0);
+export function promoOpen(now = Date.now(), hostname = "") {
+  const h = String(hostname || "");
+  if (h.startsWith("neon-pcbang-staging.") || h === "localhost" || h === "127.0.0.1") return true;
+  return now >= PROMO_START_AT;
+}
+
 export const PROMO_EVENT_KINDS = Object.freeze(["play", "complete", "click"]);
 const PROMO_IDS = new Set(PROMOS.map((p) => p.id));
 export function isPromoId(id) {
