@@ -19,6 +19,8 @@ test("promo: 냥다방 머지 영상을 틀고, 우리 영상은 상대에게 �
   const url = promoEmbedUrl(PROMOS[0], "https://motoongpc.com");
   assert.ok(url.startsWith(`${PROMO_EMBED_ORIGIN}/embed/Q5gOzcSXFTM?`));
   assert.match(url, /enablejsapi=1/);
+  // 12-15 사용자 「자동재생되게 해, 유튜브 넘어가지 말고」
+  for (const kv of ["autoplay=1", "mute=1", "controls=0", "disablekb=1", "fs=0"]) assert.ok(url.includes(kv), kv);
   assert.match(url, /origin=https%3A%2F%2Fmotoongpc\.com/);
   assert.equal(promoEmbedUrl({ videoId: "bad id" }), "");
   assert.match(MAIN_HTML_CSP, /frame-src https:\/\/www\.youtube-nocookie\.com(;|$)/);
@@ -89,6 +91,9 @@ test("promo: 게임 화면은 광고 모의 창 대신 홍보 영상 창을 쓰�
   assert.ok(!ui.includes("showMockAdModal"));
   assert.ok(!/심사 중 모의/.test(ui));
   assert.match(ui, /if \(e\.source !== frame\.contentWindow\) return;/);
+  assert.match(ui, /shield\.className = "tv2-promo-shield"/);
+  assert.ok(!ui.includes("영상을 눌러 재생해 주세요"));
+  assert.match(read("../public/tycoon-v2.css"), /\.tv2-promo-shield \{ position: absolute; inset: 0; \}/);
   const gate = read("../lib/invite-gate.ts");
   assert.match(gate, /renderPromoSection\(db\)/);
 });

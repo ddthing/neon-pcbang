@@ -13,6 +13,11 @@ export const PROMOS = Object.freeze([
   Object.freeze({ id: "nyang-merge", name: "냥다방 머지", videoId: "Q5gOzcSXFTM", link: "" }),
 ]);
 
+/** 플레이어에 보낼 명령 (유튜브 스크립트 없이 postMessage 로) */
+export function playerCommand(func, args = []) {
+  return JSON.stringify({ event: "command", func, args });
+}
+
 export const PROMO_EVENT_KINDS = Object.freeze(["play", "complete", "click"]);
 const PROMO_IDS = new Set(PROMOS.map((p) => p.id));
 export function isPromoId(id) {
@@ -26,10 +31,17 @@ export function pickPromo(seq = 0) {
   return PROMOS[i];
 }
 
-/** iframe 주소. origin 을 넘겨야 플레이어가 재생 상태를 보내 준다 */
+/**
+ * iframe 주소. origin 을 넘겨야 플레이어가 재생 상태를 보내 준다.
+ * 12-15 사용자 「자동재생되게 해, 유튜브 넘어가지 말고」: 소리 없이 바로 재생(브라우저가 소리 있는 자동재생을 막는다),
+ * 유튜브 조작 버튼과 키보드, 전체 화면을 끈다. 화면을 눌러 유튜브로 넘어가는 건 게임 쪽 덮개가 막는다.
+ */
 export function promoEmbedUrl(promo, origin = "") {
   if (!promo || !/^[\w-]{11}$/.test(promo.videoId)) return "";
-  const q = new URLSearchParams({ enablejsapi: "1", playsinline: "1", rel: "0", modestbranding: "1", autoplay: "1", mute: "0" });
+  const q = new URLSearchParams({
+    enablejsapi: "1", playsinline: "1", rel: "0", modestbranding: "1", autoplay: "1", mute: "1",
+    controls: "0", disablekb: "1", fs: "0", iv_load_policy: "3", loop: "0",
+  });
   if (/^https?:\/\/[^/]+$/.test(origin)) q.set("origin", origin);
   return `${PROMO_EMBED_ORIGIN}/embed/${promo.videoId}?${q}`;
 }
