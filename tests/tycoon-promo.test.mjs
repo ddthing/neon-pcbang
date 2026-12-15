@@ -111,3 +111,9 @@ test("promo: 하루 3번, 운영은 방침 시행일(한국 12-22 0시)부터 �
   assert.match(PRIVACY_MD, /2026년 12월 22일부터 시행한다/);
   assert.match(read("../scripts/write-version.mjs"), /version: "privacy-1222"/);
 });
+
+test("promo: 방침 개정 공지는 업데이트 소식 맨 위라서 접속하면 창이 뜬다", () => {
+  const src = read("../scripts/write-version.mjs");
+  const first = /version: "([^"]+)"/.exec(src.slice(src.indexOf("[")))[1];
+  assert.equal(first, "privacy-1222");
+});
