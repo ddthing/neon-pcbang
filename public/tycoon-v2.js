@@ -9385,16 +9385,14 @@ function initTycoonV2() {
     const status = mk("p", "tv2-ad-status", "영상을 불러오는 중이에요");
     const row = document.createElement("div");
     row.className = "tv2-row";
-    const cancelBtn = mkBtn("닫기", "", () => {});
+    // 12-15 사용자 「닫기, 소리 켜기 굳이 필요함?」: 소리 없이 틀고, 닫기는 오른쪽 위 ✕와 바깥 누르기로
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "tv2-mini-btn tv2-ad-close";
+    cancelBtn.setAttribute("aria-label", "닫기");
+    cancelBtn.textContent = "×";
+    head.append(cancelBtn);
     const claimBtn = mkBtn("혜택 받기", "tv2-cta", () => {}, true);
-    let muted = true;
-    const soundBtn = mkBtn("소리 켜기", "", () => {
-      muted = !muted;
-      send(muted ? "mute" : "unMute");
-      if (!muted) send("playVideo");
-      soundBtn.textContent = muted ? "소리 켜기" : "소리 끄기";
-    });
-    row.append(cancelBtn, soundBtn);
     if (promo.link) {
       const go = mkBtn("게임 보러 가기", "", () => {
         sendPromoEvent(promo.id, "click");
@@ -9469,6 +9467,7 @@ function initTycoonV2() {
       }
     }, 500);
     cancelBtn.addEventListener("click", closeCancel);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) closeCancel(); });
     claimBtn.addEventListener("click", () => {
       if (done || !ready) return;
       done = true;
