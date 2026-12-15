@@ -108,6 +108,7 @@ import { RIVAL, rivalInfo, startCampaign, rivalSpawnMult } from "./tycoon-rival.
 import {
   ADS_ENABLED, AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
 } from "./tycoon-ads.mjs";
+import { PROMO_EMBED_ORIGIN, pickPromo, promoEmbedUrl, readPlayerMessage, createWatchTracker } from "./tycoon-promo.mjs";
 import { GUIDE_STEPS, startGuide, updateGuide, skipGuide, guideActive, guideFocus, nextMilestoneGoal } from "./tycoon-guide.mjs";
 import { nextRecommendation, dismissReco } from "./tycoon-recommend.mjs";
 import { pendingUnlockGuides, markUnlockSeen, seenUnlockGuides } from "./tycoon-unlock-guide.mjs";
@@ -5091,8 +5092,8 @@ function initTycoonV2() {
       decoBtn.setAttribute("aria-label", "가구 옮기기 모드: 매장에 놓인 가구를 여러 개 옮기고 돌리기");
       decoBtn.title = "매장에 놓인 가구를 옮기고 돌려요";
       setIconLabel(decoBtn, "build", "옮기기");
-      const adEntryBtn = mkBtn("광고 보고 혜택", "", () => { activeTab = null; openSheet("ads"); });
-      setIconLabel(adEntryBtn, "gift", "광고 보고 혜택");
+      const adEntryBtn = mkBtn("영상 보고 혜택", "", () => { activeTab = null; openSheet("ads"); });
+      setIconLabel(adEntryBtn, "gift", "영상 보고 혜택");
       const topBuildRow = document.createElement("div");
       topBuildRow.className = "tv2-build-top"; // 필터 칩이 아니라 실행 버튼 — 칩 줄과 모양을 구분한다
       if (ADS_ENABLED) topBuildRow.append(adEntryBtn); // 광고 심사 승인 전엔 숨김
@@ -5409,7 +5410,7 @@ function initTycoonV2() {
       const adStatsBtn = document.createElement("button");
       adStatsBtn.type = "button";
       adStatsBtn.className = "tv2-btn";
-      setIconLabel(adStatsBtn, "gift", "광고 보고 혜택");
+      setIconLabel(adStatsBtn, "gift", "영상 보고 혜택");
       adStatsBtn.addEventListener("click", () => { activeTab = null; openSheet("ads"); });
       actionRow.append(attBtn, closeDayBtn);
       if (ADS_ENABLED) actionRow.append(adStatsBtn); // 광고 심사 승인 전엔 숨김
@@ -9335,45 +9336,90 @@ function initTycoonV2() {
     document.querySelector("#tv2-notice-actions button")?.focus();
   }
 
-  function showMockAdModal({ reward, complete, cancel }) {
+  // 홍보 영상 횟수 알리기 (누가 봤는지는 보내지 않는다). 실패해도 게임에는 영향 없음
+  function sendPromoEvent(promoId, kind) {
+    try {
+      fetch("/api/promo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ promoId, kind }), keepalive: true, credentials: "same-origin" }).catch(() => {});
+    } catch { /* 무시 */ }
+  }
+
+  // 서로 게임 홍보 영상 (tycoon-promo.mjs). 끝까지 보면 혜택 받기 버튼이 열린다
+  function showPromoVideoModal({ reward, complete, cancel }) {
     const root = document.getElementById("tycoon-v2-root");
-    if (!root) { cancel?.(); return; }
+    const ads = ensureAdState(state);
+    const promo = pickPromo((ads.log || []).filter((e) => e.ok).length);
+    const src = promoEmbedUrl(promo, location.origin);
+    if (!root || !src) { cancel?.(); return; }
     document.getElementById("tv2-ad-modal")?.remove();
     const wrap = document.createElement("div");
     wrap.id = "tv2-ad-modal";
     wrap.className = "tv2-ad-backdrop";
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-modal", "true");
+    wrap.setAttribute("aria-label", "다른 게임 구경하기");
 
     const card = document.createElement("div");
     card.className = "tv2-card tv2-ad-card";
     const head = document.createElement("div");
     head.className = "tv2-ad-head";
-    head.append(iconEl(reward.icon || "gift", 1), mk("strong", null, "보상형 광고 미리보기 (심사 중 모의)"));
-    const titleEl = mk("p", "tv2-ad-name", `${reward.name} — ${reward.desc}`);
-    const noteEl = mk("p", "tv2-pl-note", "끝까지 보면 보상을 받아요. 골드는 안 줘요");
+    head.append(iconEl(reward.icon || "gift", 1), mk("strong", null, "다른 게임 구경하기"));
+    const titleEl = mk("p", "tv2-ad-name", `${promo.name} 영상이에요. 끝까지 보면 「${reward.name}」 혜택을 받아요`);
+    const frameBox = document.createElement("div");
+    frameBox.className = "tv2-promo-frame";
+    const frame = document.createElement("iframe");
+    frame.title = `${promo.name} 홍보 영상`;
+    frame.allow = "autoplay; encrypted-media; picture-in-picture";
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.src = src;
+    frameBox.append(frame);
     const bar = document.createElement("div");
     bar.className = "tv2-ad-progress";
     const fill = document.createElement("i");
     bar.append(fill);
-    const status = mk("p", "tv2-ad-status", "3초 후 보상 수령 가능");
+    const status = mk("p", "tv2-ad-status", "영상을 불러오는 중이에요");
+    const noteEl = mk("p", "tv2-pl-note", "영상은 유튜브에서 재생돼요. 재생하면 유튜브가 접속 정보를 받아요");
     const row = document.createElement("div");
     row.className = "tv2-row";
-    const cancelBtn = mkBtn("닫기 (보상 없음)", "", () => {});
-    const claimBtn = mkBtn("보상 받기 (3초)", "tv2-cta", () => {}, true);
-    row.append(cancelBtn, claimBtn);
-    card.append(head, titleEl, noteEl, bar, status, row);
+    const cancelBtn = mkBtn("닫기", "", () => {});
+    const claimBtn = mkBtn("혜택 받기", "tv2-cta", () => {}, true);
+    row.append(cancelBtn);
+    if (promo.link) {
+      const go = mkBtn("게임 보러 가기", "", () => {
+        sendPromoEvent(promo.id, "click");
+        window.open(promo.link, "_blank", "noopener,noreferrer");
+      });
+      row.append(go);
+    }
+    row.append(claimBtn);
+    card.append(head, titleEl, frameBox, bar, status, noteEl, row);
     wrap.append(card);
     root.append(wrap);
 
-    let remain = 3;
+    const tracker = createWatchTracker();
     let done = false;
+    let ready = false;
+    let played = false;
+    const started = Date.now();
+    const onMsg = (e) => {
+      if (e.source !== frame.contentWindow) return;
+      const info = readPlayerMessage(e.origin, e.data);
+      if (!info) return;
+      tracker.feed(info);
+      if (info.state === 1 && !played) { played = true; sendPromoEvent(promo.id, "play"); }
+    };
+    window.addEventListener("message", onMsg);
+    // 플레이어에게 「상태를 보내 달라」고 알린다 (유튜브 스크립트 없이 쓰는 방법)
+    const listen = () => {
+      try { frame.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: "tv2-promo", channel: "widget" }), PROMO_EMBED_ORIGIN); } catch { /* 무시 */ }
+    };
+    frame.addEventListener("load", listen);
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeCancel(); }
     };
     document.addEventListener("keydown", onKey, true);
     const cleanup = () => {
       clearInterval(timer);
+      window.removeEventListener("message", onMsg);
       document.removeEventListener("keydown", onKey, true);
       wrap.remove();
     };
@@ -9384,23 +9430,29 @@ function initTycoonV2() {
       cancel?.();
     };
     const timer = setInterval(() => {
-      remain -= 1;
-      const pct = Math.min(100, Math.round(((3 - remain) / 3) * 100));
-      fill.style.width = `${pct}%`;
-      if (remain <= 0) {
-        clearInterval(timer);
-        status.textContent = "다 봤어요. 아래 버튼을 누르면 혜택을 받아요.";
+      if (!tracker.seen) {
+        listen();
+        if (Date.now() - started > 10_000) {
+          status.textContent = "영상을 불러오지 못했어요. 잠시 뒤 다시 해 보세요";
+        }
+        return;
+      }
+      fill.style.width = `${Math.round(tracker.progress() * 100)}%`;
+      if (ready) return;
+      if (tracker.done()) {
+        ready = true;
+        fill.style.width = "100%";
+        sendPromoEvent(promo.id, "complete");
+        status.textContent = "다 봤어요. 아래 버튼을 누르면 혜택을 받아요";
         claimBtn.disabled = false;
-        claimBtn.textContent = "보상 받기";
         claimBtn.focus({ preventScroll: true });
       } else {
-        status.textContent = `${remain}초 후 보상 수령 가능`;
-        claimBtn.textContent = `보상 받기 (${remain}초)`;
+        status.textContent = tracker.state === 1 ? "끝까지 보면 혜택을 받아요" : "영상을 눌러 재생해 주세요";
       }
-    }, 1000);
+    }, 500);
     cancelBtn.addEventListener("click", closeCancel);
     claimBtn.addEventListener("click", () => {
-      if (done || remain > 0) return;
+      if (done || !ready) return;
       done = true;
       cleanup();
       complete?.();
@@ -9413,18 +9465,18 @@ function initTycoonV2() {
     const chk = canWatchAd(state, rewardId, now, ctx);
     if (!chk.ok) {
       const msg = chk.reason === "daily_limit"
-        ? `오늘 광고 보상은 다 받았어요. 하루 ${AD_LIMITS.maxPerDay}번까지예요`
+        ? `오늘 영상 혜택은 다 받았어요. 하루 ${AD_LIMITS.maxPerDay}번까지예요`
         : chk.reason === "reward_limit"
           ? "이 혜택은 오늘 최대 횟수를 이미 받았어요"
           : chk.reason === "cooldown"
-            ? `다음 광고까지 ${Math.max(1, Math.ceil((chk.remainMs || 0) / 1000))}초 남았어요`
+            ? `다음 영상까지 ${Math.max(1, Math.ceil((chk.remainMs || 0) / 1000))}초 남았어요`
             : "지금은 이 혜택을 받을 수 없어요";
       spawnToast(msg, "warn");
       return;
     }
     requestRewardedAd({
       rewardId,
-      onShowMock: showMockAdModal,
+      onShowMock: showPromoVideoModal,
       onComplete: () => {
         const res = applyAdReward(state, rewardId, Date.now(), { force: true, ctx });
         if (res.ok) {
@@ -9434,7 +9486,7 @@ function initTycoonV2() {
           if (activeTab) renderSheet();
           spawnToast(res.detail, chk.def?.icon || "gift");
         } else {
-          spawnToast("광고 보상 조건이 안 맞아요", "warn");
+          spawnToast("지금은 이 혜택을 받을 수 없어요", "warn");
         }
       },
       onFail: (reason) => {
@@ -9442,8 +9494,8 @@ function initTycoonV2() {
         persistLocalSave(state);
         spawnToast(
           reason === "cancelled"
-            ? "광고를 중간에 닫아서 보상이 없어요"
-            : "광고를 불러오지 못했어요. 광고 차단기가 켜져 있는지 봐 주세요",
+            ? "영상을 끝까지 보지 않아서 혜택은 없어요"
+            : "영상을 불러오지 못했어요. 잠시 뒤 다시 해 보세요",
           "warn",
         );
       },
@@ -9451,15 +9503,15 @@ function initTycoonV2() {
   }
 
   function renderAdsSheet(title, body) {
-    setIconLabel(title, "gift", "선택형 광고 혜택", 1);
+    setIconLabel(title, "gift", "영상 보고 혜택", 1);
     const ads = ensureAdState(state);
     const sameDay = ads.day === state.day;
     const todayUsed = sameDay ? ads.todayCount : 0;
     const cdMs = getRemainingCooldownMs(state, Date.now());
     const cdSec = Math.ceil(cdMs / 1000);
     const statusText = cdMs > 0
-      ? `오늘 ${todayUsed}/${AD_LIMITS.maxPerDay}회 봤어요. 다음 광고까지 ${Math.floor(cdSec / 60)}분 ${cdSec % 60}초`
-      : `오늘 ${todayUsed}/${AD_LIMITS.maxPerDay}회 봤어요. 5분마다 골라 볼 수 있어요`;
+      ? `오늘 ${todayUsed}/${AD_LIMITS.maxPerDay}번 봤어요. 다음 영상까지 ${Math.floor(cdSec / 60)}분 ${cdSec % 60}초`
+      : `오늘 ${todayUsed}/${AD_LIMITS.maxPerDay}번 봤어요. 5분마다 골라 볼 수 있어요`;
     body.append(mk("p", "tv2-pl-note", `${statusText}. 혜택은 정산서에서 볼 수 있어요`));
 
     const grid = document.createElement("div");
@@ -9481,7 +9533,7 @@ function initTycoonV2() {
       btn.className = "tv2-btn" + (chk.ok ? " is-mint" : "");
       btn.disabled = !chk.ok;
       btn.textContent = chk.ok
-        ? "광고 보고 혜택 받기"
+        ? "영상 보고 혜택 받기"
         : chk.reason === "daily_limit"
           ? `일일 한도 도달 (${AD_LIMITS.maxPerDay}회)`
           : chk.reason === "reward_limit"
@@ -9741,7 +9793,7 @@ function initTycoonV2() {
       adLedgerRow.append(b);
     };
     if (sum.exp.wage > 0 || sum.wageWaiverAmt > 0) {
-      addWaiverBtn("wage_waiver", `광고 보고 알바 급여 최대 ${AD_LIMITS.wageWaiverCap}G 돌려받기`, { hasWage: true });
+      addWaiverBtn("wage_waiver", `영상 보고 알바 급여 최대 ${AD_LIMITS.wageWaiverCap}G 돌려받기`, { hasWage: true });
     }
     if (ADS_ENABLED && adLedgerRow.childElementCount) balance.append(adLedgerRow);
     if (balance.childElementCount) box.append(balance);
