@@ -5092,18 +5092,13 @@ function initTycoonV2() {
       decoBtn.setAttribute("aria-label", "가구 옮기기 모드: 매장에 놓인 가구를 여러 개 옮기고 돌리기");
       decoBtn.title = "매장에 놓인 가구를 옮기고 돌려요";
       setIconLabel(decoBtn, "build", "옮기기");
-      const adEntryBtn = mkBtn("영상 보고 혜택", "", () => { activeTab = null; openSheet("ads"); });
-      setIconLabel(adEntryBtn, "gift", "영상 보고 혜택");
-      const topBuildRow = document.createElement("div");
-      topBuildRow.className = "tv2-build-top"; // 필터 칩이 아니라 실행 버튼 — 칩 줄과 모양을 구분한다
-      if (ADS_ENABLED) topBuildRow.append(adEntryBtn); // 광고 심사 승인 전엔 숨김
       const catCounts = { zone: ZONES.length, finish: FLOOR_STYLES.length + WALL_STYLES.length + LIGHT_STYLES.length };
       for (const x of furnCards) { const c = furnitureCategory(x.def); catCounts[c] = (catCounts[c] || 0) + 1; }
       const sheetChips = shopCategoryTabs(catCounts, renderSheet);
       // 돋보기 단추는 제목줄 도구 칸에, 검색칸은 분류 탭 줄 자리에 열린다
       const furnSearch = itemSearchBox("furn", filterFurn, "가구 이름, 초성(ㅅㅍ), 용도", sheetChips);
       sheetTools?.append(furnSearch.toggle, decoBtn);
-      body.append(...(ADS_ENABLED ? [topBuildRow] : []), sheetChips, decorChips, buildOther);
+      body.append(sheetChips, decorChips, buildOther);
       if (shopCategory === "zone") {
         buildOther.append(zHead, zNote, ...upgradeAllRow(), ...serviceAllRow(), zGrid, eHead, eGrid);
         renderNoisePanel(buildOther);
@@ -5407,13 +5402,7 @@ function initTycoonV2() {
       closeDayBtn.textContent = inPrep ? "영업 시작 후 조기 마감 가능"
         : state.dayPhase === "closing" ? "정산 다시 열기" : "오늘 영업 조기 마감";
       closeDayBtn.addEventListener("click", () => { closeSheet(); requestDaySettlement(); });
-      const adStatsBtn = document.createElement("button");
-      adStatsBtn.type = "button";
-      adStatsBtn.className = "tv2-btn";
-      setIconLabel(adStatsBtn, "gift", "영상 보고 혜택");
-      adStatsBtn.addEventListener("click", () => { activeTab = null; openSheet("ads"); });
       actionRow.append(attBtn, closeDayBtn);
-      if (ADS_ENABLED) actionRow.append(adStatsBtn); // 광고 심사 승인 전엔 숨김
       if (canTakeLoan(state)) {
         const loanBtn = document.createElement("button");
         loanBtn.type = "button";
@@ -11262,6 +11251,12 @@ function initTycoonV2() {
     sheet.addEventListener("contextmenu", (e) => { if (e.target.closest?.("#tv2-sheet-body [title]")) e.preventDefault(); });
     document.getElementById("tv2-sheet-body")?.addEventListener("scroll", hide, { passive: true });
   })();
+  // 영상 보고 혜택 (12-15 사용자 「디자인 위계」): 배치, 경영 탭에서 빼고 위쪽 보기, 설정 버튼 옆 작은 선물 버튼 하나로
+  const promoBtn = document.getElementById("tv2-promo-btn");
+  if (promoBtn && ADS_ENABLED) {
+    promoBtn.hidden = false;
+    promoBtn.addEventListener("click", () => openSheet("ads"));
+  }
   document.getElementById("tv2-view-btn")?.addEventListener("click", (e) => {
     hideBadges = !hideBadges;
     e.currentTarget.setAttribute("aria-pressed", String(hideBadges));
