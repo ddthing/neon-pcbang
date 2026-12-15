@@ -57,9 +57,9 @@ function assertValidCalls(calls, validGeos, validMats, label) {
 }
 
 test("cosmetic catalog defines 38 universal (300-900G) and 11 non-limited species parts (500-1200G)", () => {
-  // 상시 20 + 신년 한정 2 + 설 한정 1 + 국경일 1 + 크리스마스 한정 6 + 의상 1~4차 29 (12-10, 도토리 모자는 전 종족판으로 공용 전환) + 쉬는 날 목욕탕 한정 1 (12-14)
-  assert.equal(COSMETIC_PARTS_CATALOG.length, 61);
-  assert.equal(COSMETIC_PART_BY_ID.size, 61);
+  // 상시 20 + 신년 한정 2 + 설 한정 1 + 국경일 1 + 크리스마스 한정 6 + 의상 1~4차 29 (12-10, 도토리 모자는 전 종족판으로 공용 전환) + 쉬는 날 목욕탕 한정 1 (12-14) + 사과 선물 한정 2 (12-14)
+  assert.equal(COSMETIC_PARTS_CATALOG.length, 63);
+  assert.equal(COSMETIC_PART_BY_ID.size, 63);
   assert.equal(COSMETIC_UNIVERSAL_PARTS.filter((p) => !p.limited).length, 38);
   assert.equal(COSMETIC_SPECIES_PARTS.length, 11);
 
@@ -73,7 +73,7 @@ test("cosmetic catalog defines 38 universal (300-900G) and 11 non-limited specie
     assert.ok(!seenIds.has(p.id), `duplicate id ${p.id}`);
     seenIds.add(p.id);
     assert.equal(COSMETIC_PART_BY_ID.get(p.id), p);
-    assert.equal(p.limited, /^cp_(newyear|seol|national|xmas|bath)_/.test(p.id), `${p.id} limited only for holiday gifts`);
+    assert.equal(p.limited, /^cp_(newyear|seol|national|xmas|bath|sorry)_/.test(p.id), `${p.id} limited only for holiday gifts`);
     assert.ok(validSlots.has(p.slot), `${p.id} invalid slot ${p.slot}`);
     assert.ok(validAnchors.has(p.anchor), `${p.id} invalid anchor ${p.anchor}`);
     assert.ok(p.name && p.desc);

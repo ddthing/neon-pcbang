@@ -38,7 +38,9 @@ test("23차 헤어(7~13): 부품 8개 이하, plush 만, 머리색·포인트 �
   for (let i = 7; i < W.hairs.length; i++) {
     for (const [hasHat, extra] of [[false, {}], [true, {}], [false, { headPart: true }], [true, { hood: true }], [false, { headPart: true, hood: true }]]) {
       const parts = partsOf(`hair_${i}`, hasHat, extra);
-      assert.ok(parts.length >= 2 && parts.length <= 8, `hair_${i} 부품 ${parts.length}`);
+      // 양갈래 땋기만 10개: 끝 공을 머리 색으로 바꾸고 작은 머리끈 고리를 따로 달았다 (12-15 사용자)
+      const maxParts = i === 10 ? 10 : 8;
+      assert.ok(parts.length >= 2 && parts.length <= maxParts, `hair_${i} 부품 ${parts.length}`);
       assert.equal(parts[0].geo, "head", `hair_${i} 첫 부품은 머리 덮개`);
       for (const p of parts) {
         assert.equal(p.mat, "plush");

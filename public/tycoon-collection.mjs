@@ -31,7 +31,8 @@ export function dexEntries(state, bookId) {
     return TOWN_CHARACTERS.map((c) => ({ id: c.id, name: c.name, got: have.has(c.id), hint: c.role || "" }));
   }
   if (bookId === "menu") {
-    return RECIPES.map((r) => ({ id: r.id, name: r.name.replace(/\s*\(숨은 레시피\)$/, ""), got: menuMastery(state, r.id).qty > 0, hint: menuHint(r), secret: Boolean(r.hidden) }));
+    // 12-15: 공동 목표 메뉴(크리스마스 케이크)는 복각하지 않아 놓치면 못 채우니 도감에서 뺀다 (칭호 「산타의 일손」처럼)
+    return RECIPES.filter((r) => r.limited?.real !== "coop").map((r) => ({ id: r.id, name: r.name.replace(/\s*\(숨은 레시피\)$/, ""), got: menuMastery(state, r.id).qty > 0, hint: menuHint(r), secret: Boolean(r.hidden) }));
   }
   if (bookId === "title") {
     const owned = new Set(state?.meta?.unlocks?.titles || []);

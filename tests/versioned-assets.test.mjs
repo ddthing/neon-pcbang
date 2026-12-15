@@ -46,3 +46,11 @@ test("worker takes the build version from the bundled version.json, not the asse
   assert.ok(fn.indexOf("BUILD_INFO") > -1 && fn.indexOf("BUILD_INFO") < fn.indexOf("env.ASSETS.fetch"), "bundled version wins over ASSETS");
   assert.match(src, /pathname === "\/version\.json"[\s\S]{0,300}JSON\.stringify\(BUILD_INFO/);
 });
+
+// 12-14: Cloudflare 자동 빌드가 GitHub 배포 뒤에 다시 배포하며 저장소의 옛 version.json 을 올렸다.
+test("every CI build writes a fresh version.json first, including Cloudflare Workers Builds", () => {
+  const run = read("scripts/run-framework.mjs");
+  assert.match(run, /command === "build" && \(process\.env\.CI \|\| process\.env\.WORKERS_CI\)/);
+  assert.match(run, /write-version\.mjs/);
+  assert.match(read("scripts/write-version.mjs"), /WORKERS_CI_COMMIT_SHA/);
+});

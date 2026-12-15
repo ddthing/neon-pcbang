@@ -758,14 +758,16 @@ export const CHARACTER_MODELS = {
     }
   },
 
-  // 10: 양갈래 땋기 (8개, 귀 뒤에서 어깨 앞으로 내려오는 굵은 3단 공 + 끝 c.acc 머리끈)
+  // 10: 양갈래 땋기 (10개, 귀 뒤에서 어깨 앞으로 내려오는 굵은 3단 공 + 둘째와 끝 사이 얇은 c.acc 머리끈)
+  // 12-15 사용자: 끝 공이 머리끈 색(c.acc)이라 머리 색을 바꿔도 맨 아래만 색이 고정돼 보였다 → 끝은 머리 색, 끈은 작은 고리로
   hair_10(b, c, K) {
     b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
     b.add("ball", "plush", c.hc, 0, c.y(1.42), 0.35, 0.56, 0.22, 0.24);
     for (const s of [-1, 1]) {
       b.add("ball", "plush", c.hc, s * 0.54, c.y(1.04), -0.02, 0.28, 0.28, 0.28);
       b.add("ball", "plush", c.hc, s * 0.5, c.y(0.84), 0.12, 0.25, 0.26, 0.25);
-      b.add("ball", "plush", c.acc, s * 0.45, c.y(0.67), 0.22, 0.2, 0.2, 0.2);
+      b.add("ring", "plush", c.acc, s * 0.47, c.y(0.725), 0.18, 0.21, 0.21, 0.75, 0, Math.PI / 2);
+      b.add("ball", "plush", c.hc, s * 0.45, c.y(0.64), 0.22, 0.2, 0.21, 0.2);
     }
   },
 
@@ -798,16 +800,18 @@ export const CHARACTER_MODELS = {
     b.add("ball", "plush", c.hc, 0, c.y(1.62), -0.06, 0.76, 0.46, 0.66);
   },
 
-  // 12: 트윈테일 (8개, 모자 쓰면 묶은 위치 낮추고 바깥으로)
+  // 12: 트윈테일 (8개, 모자 쓰면 묶은 위치 낮추고 바깥으로, 꼬리는 짧게)
   hair_12(b, c, K) {
     const ty = c.hasHat ? 1.2 : 1.48;
     const tx = c.hasHat ? 0.58 : 0.54;
     b.add("head", "plush", c.hc, 0, c.y(1.145), -0.05, 0.665, 0.65, 0.655);
     b.add("ball", "plush", c.hc, 0, c.y(1.41), 0.36, 0.58, 0.22, 0.24);
     for (const s of [-1, 1]) {
-      b.add("ring", "plush", c.acc, s * tx, c.y(ty), -0.06, 0.24, 0.24, 0.34, Math.PI / 2, 0, -s * 0.45);
-      b.add("ball", "plush", c.hc, s * (tx + 0.14), c.y(ty - 0.04), -0.08, 0.3, 0.3, 0.3);
-      b.add("pill", "plush", c.hc, s * (tx + 0.2), c.y(ty - 0.34), -0.08, 0.34, c.hasHat ? 0.46 : 0.58, 0.32, 0, 0, s * 0.12);
+      b.add("ring", "plush", c.acc, s * (tx + 0.04), c.y(ty), -0.07, 0.22, 0.22, 0.4, 0, Math.PI / 2, s * 0.35);
+      // 12-15 사용자: 동그라미 아래 원통처럼 보였다 → 묶은 자리에서 부풀었다가 끝이 뾰족하게 모이는 물방울 꼬리
+      const len = c.hasHat ? 0.8 : 1;
+      b.add("ball", "plush", c.hc, s * (tx + 0.14), c.y(ty - 0.27 * len), -0.08, 0.32, 0.5 * len, 0.3, 0, 0, s * 0.18);
+      b.add("earCat", "plush", c.hc, s * (tx + 0.2), c.y(ty - 0.6 * len), -0.08, 0.26, 0.36 * len, 0.24, 0, 0, s * 2.9);
     }
   },
 

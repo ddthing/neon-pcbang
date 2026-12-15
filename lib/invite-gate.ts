@@ -9,6 +9,7 @@ import {
   updateFeedbackStatus,
 } from "./cafe-feedback.mjs";
 import { clientIpKey } from "./security-headers.mjs";
+import { promoSummary } from "./cafe-promo.mjs";
 import { SAVE_MOVE, findTycoonSavesByShop, moveTycoonSave, searchTycoonSaves, listTycoonSaveHistory, restoreTycoonSave, listAdminActions, ADMIN_ACTIONS, DORMANT, dormantSummary, SAVE_REJECT, saveRejectSummary } from "./cafe-tycoon.mjs";
 import { LEGAL_DOCS, LEGAL_VERSION, legalPageBody } from "./legal-page.mjs";
 import { readMaintenance, writeMaintenance, maintenancePhase, maintenanceStatus, maintenanceFromForm, maintenancePageBody, formatKst, kstLocalValue, MAINT_DEFAULT_MESSAGE } from "./maintenance.mjs";
@@ -645,6 +646,23 @@ async function renderSaveRejectSection(db: DB) {
   <p>최근 ${SAVE_REJECT.keepDays}일 합계 <b>${total}</b>번${maxChars ? `, 가장 큰 저장 ${Math.round(maxChars / 1000)}K자 (한도 200K자)` : ""}</p>
   <div class="table-wrap" tabindex="0" role="region" aria-label="저장 거절 이유별 횟수"><table class="reject-table"><thead><tr><th scope="col">이유</th><th scope="col">오늘</th><th scope="col">어제</th><th scope="col">${SAVE_REJECT.keepDays}일</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
+/** 서로 게임 홍보 영상 횟수 (12-15). 누가 봤는지는 남기지 않는다 */
+async function renderPromoSection(db: DB) {
+  type Counts = { play: number; complete: number; click: number };
+  type Row = { id: string; name: string; today: Counts; week: Counts; total: Counts };
+  let list: Row[];
+  try {
+    list = await promoSummary(db) as Row[];
+  } catch (err) {
+    console.error("promo summary failed", err instanceof Error ? err.message : "err");
+    return `<section id="promo-stats"><h2>홍보 영상</h2><p class="hint">현황을 읽지 못했어요. 잠시 뒤 새로고침해 주세요.</p></section>`;
+  }
+  const cell = (c: Counts) => `${c.play} / <b>${c.complete}</b> / ${c.click}`;
+  const rows = list.map((r) => `<tr><th scope="row">${esc(r.name)}</th><td>${cell(r.today)}</td><td>${cell(r.week)}</td><td>${cell(r.total)}</td></tr>`).join("");
+  return `<section id="promo-stats"><h2>홍보 영상</h2>
+  <p class="hint">게임 안에서 튼 다른 게임 홍보 영상 횟수예요. 칸마다 재생 시작, 끝까지 본 수, 게임 보러 가기를 누른 수 순서예요. 한국 날짜 기준이고 30일까지 남아요.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="홍보 영상 횟수"><table class="reject-table"><thead><tr><th scope="col">영상</th><th scope="col">오늘</th><th scope="col">7일</th><th scope="col">30일</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
 const inviteIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function inviteMessage(origin: string, code: string) {
@@ -1070,6 +1088,7 @@ async function adminPanel(db: DB, url: URL, env: GateEnv = {}) {
   ${await renderSaveMoveSection(db, url)}
   ${await renderAdminActionsSection(db)}` : ""}
   ${tab === "server" ? `${await renderMaintenanceSection(db)}
+  ${await renderPromoSection(db)}
   ${await renderDormantSection(db)}` : ""}`, 200, (title, body, status) => page(title, body, status, true));
 }
 

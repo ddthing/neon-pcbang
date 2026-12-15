@@ -3,10 +3,10 @@
 import { AVATAR_WARDROBE, isCosmeticUnlocked } from "./tycoon-wardrobe.mjs";
 
 /**
- * 광고 화면 노출 스위치. 광고 회사 심사가 승인될 때까지 false — 광고 버튼·시트·정산서 감면 버튼을 모두 숨긴다
- * (사용자 결정 12-08: 「심사 승인났다고 하기 전까지 탭 숨겨두자」). 보상·저장 로직은 그대로 둔다.
+ * 혜택 화면 노출 스위치. 12-08 광고 심사 전이라 숨겼다가, 12-15 사용자 「서로 게임 홍보 영상」으로 다시 켠다.
+ * 광고 회사 대신 다른 게임 홍보 영상(tycoon-promo.mjs)을 틀고, 끝까지 보면 혜택을 준다.
  */
-export const ADS_ENABLED = false;
+export const ADS_ENABLED = true;
 
 export const AD_LIMITS = {
   maxPerDay: 6,

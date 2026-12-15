@@ -182,3 +182,32 @@ test("공동 목표 서버: 저장 응답에 게이지가 실려 온다", async 
   assert.equal(body.coop.mine, 12);
   assert.equal(body.coop.total, 12);
 });
+
+test("12-15 크리스마스 케이크는 복각하지 않고, 이벤트 전 판매 기록은 한 번 지운다", async () => {
+  const { REAL_RERUN, limitedActive } = await import("../public/tycoon-menu.mjs");
+  const { resetPreEventCake, normalizeV3 } = await import("../public/tycoon-save.mjs");
+  assert.equal(REAL_RERUN.coop, undefined);
+  assert.equal(REAL_RERUN.dongji, "winter", "다른 실제 날짜 메뉴 복각은 그대로");
+  const cake = RECIPES.find((r) => r.id === "xmas_cake");
+  if (!coopMenuOpen("xmas_cake")) assert.ok(!limitedActive(createCleanState(), cake), "기간 밖엔 닫힘");
+
+  const a = createCleanState(); ensureMeta(a);
+  a.meta.menuMastery = { xmas_cake: 40, ramen: 9 };
+  resetPreEventCake(a);
+  assert.equal(a.meta.menuMastery.xmas_cake, undefined, "이벤트 전 판매만 있으면 지운다");
+  assert.equal(a.meta.menuMastery.ramen, 9);
+  a.meta.menuMastery.xmas_cake = 3; // 플래그가 있으면 다시 지우지 않는다
+  resetPreEventCake(a);
+  assert.equal(a.meta.menuMastery.xmas_cake, 3);
+
+  const b = createCleanState(); ensureMeta(b);
+  b.meta.menuMastery = { xmas_cake: 50 }; b.meta.coop = { "2026-xmas": 7 };
+  resetPreEventCake(b);
+  assert.equal(b.meta.menuMastery.xmas_cake, 7, "이벤트 기간 판매 수만 남긴다");
+
+  const raw = JSON.parse(JSON.stringify(createCleanState()));
+  raw.meta = { ...(raw.meta || {}), menuMastery: { xmas_cake: 12 } };
+  const s = normalizeV3(raw);
+  assert.equal(s.meta.menuMastery.xmas_cake, undefined);
+  assert.equal(s.meta.cakeReset2026, 1);
+});
