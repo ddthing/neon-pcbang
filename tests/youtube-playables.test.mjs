@@ -47,7 +47,9 @@ test("묶음 만들기: 규칙을 지키고, 게임에 안 쓰는 파일은 빠�
     const r = build({ out: join(dir, "out"), zip: join(dir, "p.zip") });
     assert.deepEqual(r.errors, []);
     assert.ok(r.total < 30 * 1024 * 1024);
-    for (const f of ["index.html", "playables.js", "tycoon-v2.js", "noto-sans-kr.css", "fonts/MabinogiClassicR.woff2", "fonts/noto-sans-kr/OFL.txt"]) assert.ok(existsSync(join(dir, "out", f)), f);
+    for (const f of ["index.html", "playables.js", "tycoon-v2.js", "noto-sans-kr.css", "fonts/MabinogiClassicR.woff2", "fonts/noto-sans-kr/OFL.txt", "fonts/MabinogiClassic-NOTICE.txt"]) assert.ok(existsSync(join(dir, "out", f)), f);
+    // 마비옛체는 원본 파일 그대로 (라이선스: 수정 금지)
+    assert.ok(readFileSync(join(dir, "out", "fonts/MabinogiClassicR.woff2")).equals(readFileSync(new URL("../public/fonts/MabinogiClassicR.woff2", import.meta.url))));
     for (const f of ["tycoon-staging-seed.mjs", "invite-admin.js", "outfit-lab.html"]) assert.ok(!existsSync(join(dir, "out", f)), f);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

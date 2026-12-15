@@ -20,6 +20,8 @@ export const LIMITS = { fileMax: 30 * MiB, fileWarn: 512 * 1024, totalMax: 250 *
 export const EXCLUDE = [
   /^invite-/, /^outfit-lab\./, /^tycoon-staging-seed\.mjs$/, /^og-image\.jpg$/, /^site\.webmanifest$/,
 ];
+export const MABINOGI_NOTICE = "마비옛체 (MabinogiClassicR.woff2)\nCopyright (c) NEXON Korea Corporation. All rights reserved.\n넥슨 글꼴 라이선스에 따라 원본 파일을 고치지 않고 함께 넣었습니다.\n\nNoto Sans KR: SIL Open Font License 1.1 (fonts/noto-sans-kr/OFL.txt)\n";
+
 /** 게임 코드: playables.js 가 유튜브 저장을 받은 뒤 이 순서대로 불러온다 (cafe.html 의 순서 그대로) */
 export const GAME_SCRIPTS = [
   { src: "./audio-engine.js" },
@@ -145,6 +147,8 @@ export function build({ out = join(root, "dist", "playables"), zip = join(root, 
   mkdirSync(join(out, "fonts", "noto-sans-kr"), { recursive: true });
   for (const f of readdirSync(join(fontSrc, "noto-sans-kr"))) copyFileSync(join(fontSrc, "noto-sans-kr", f), join(out, "fonts", "noto-sans-kr", f));
   copyFileSync(join(fontSrc, "noto-sans-kr.css"), join(out, "noto-sans-kr.css"));
+  // 마비옛체: 넥슨 글꼴 라이선스는 묶어 배포할 수 있지만 저작권 안내를 함께 넣고 파일은 고치지 않는다 (원본 그대로 복사)
+  writeFileSync(join(out, "fonts", "MabinogiClassic-NOTICE.txt"), MABINOGI_NOTICE);
   writeFileSync(join(out, "index.html"), playablesHtml(readFileSync(join(root, "app", "cafe.html"), "utf8")));
 
   // 첫 로딩에 받는 파일 (대략): 페이지, 처음 쓰는 CSS, 게임 코드와 그 모듈들, three, 마비옛체
