@@ -9383,7 +9383,6 @@ function initTycoonV2() {
     const fill = document.createElement("i");
     bar.append(fill);
     const status = mk("p", "tv2-ad-status", "영상을 불러오는 중이에요");
-    const noteEl = mk("p", "tv2-pl-note", "영상은 유튜브 플레이어로 나와요. 이때 유튜브가 접속 정보를 받아요");
     const row = document.createElement("div");
     row.className = "tv2-row";
     const cancelBtn = mkBtn("닫기", "", () => {});
@@ -9404,7 +9403,8 @@ function initTycoonV2() {
       row.append(go);
     }
     row.append(claimBtn);
-    card.append(head, titleEl, frameBox, bar, status, noteEl, row);
+    // 12-15 사용자 「아래 문구 빼고 윗줄이랑 영상만」: 진행 막대, 상태 글, 유튜브 안내는 화면에 넣지 않는다 (다 보면 혜택 받기 버튼이 열린다)
+    card.append(head, titleEl, frameBox, row);
     wrap.append(card);
     root.append(wrap);
 
