@@ -4831,3 +4831,7 @@ body.tycoon-v2-mode .tv2-hud-right .tv2-clock { font-weight: 500; }
 .tv2-promo-shield { position: absolute; inset: 0; }
 .tv2-ad-close { margin-left: auto; }
 #tv2-ad-modal .tv2-row .tv2-cta { flex: 1; }
+
+/* 유튜브 플레이어블 버전 (public/playables.js 가 html 에 is-playables 를 단다): 따로 약관 링크를 두지 않는다(유튜브 약관을 따른다) */
+html.is-playables .tv2-legal-links { display: none; }
+html.is-playables a[href]:not([href^="#"]) { pointer-events: none; color: inherit; text-decoration: none; }
