@@ -19,7 +19,10 @@ test("모션 줄이기 설정에서는 전환 애니메이션을 끈다", () => 
   assert.match(css, /prefers-reduced-motion[\s\S]*\.tv2-sheet-body\.is-swap > \*[^{]*\{\s*animation:\s*none/);
 });
 
-test("꾸미기·광고 버튼은 칩이 아닌 버튼 줄", () => {
-  assert.match(js, /tv2-build-top/);
-  assert.match(css, /\.tv2-build-top\s*\{[^}]*grid-template-columns/);
+test("영상 보고 혜택은 배치 탭이 아니라 위쪽 작은 선물 버튼 하나로 (12-15 사용자 「디자인 위계」)", () => {
+  assert.ok(!js.includes("tv2-build-top"), "배치 탭에 혜택 버튼 줄을 다시 두지 않는다");
+  assert.ok(!/adEntryBtn|adStatsBtn/.test(js));
+  const html = readFileSync(new URL("../app/cafe.html", import.meta.url), "utf8");
+  assert.match(html, /id="tv2-promo-btn" type="button" hidden aria-label="영상 보고 혜택"/);
+  assert.match(js, /promoBtn\.addEventListener\("click", \(\) => openSheet\("ads"\)\)/);
 });
