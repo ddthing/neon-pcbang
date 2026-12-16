@@ -212,6 +212,10 @@ async function submitFeedbackPost(category, content, memberToken) {
 // 테스트 서버 모드: true 면 접속할 때마다 모든 플레이 기록을 지우고 저장하지 않는다.
 // v4 부터 false — 며칠에 걸친 유행·경쟁점 흐름이 이어지도록 진행을 저장한다.
 const TEST_SERVER_NO_SAVE = false;
+// 유튜브 플레이어블 버전 (scripts/build-playables.mjs 가 만든 묶음, public/playables.js 가 켠다): 우리 서버에 아무것도 보내지 않는
+// 혼자 하는 게임. 저장은 그대로 localStorage 로 쓰고, playables.js 가 그 내용을 유튜브 저장(ytgame.game.saveData)으로 옮긴다
+const PLAYABLES = Boolean(globalThis.__PLAYABLES__);
+const NO_CLOUD = TEST_SERVER_NO_SAVE || PLAYABLES;
 
 const CLEAN_FLAG = "gilmotungi-tycoon-v2-clean";
 const SAVE_KEY = "gilmotungi-tycoon-v2-save";
@@ -798,11 +802,17 @@ function initTycoonV2() {
   if (!canvas) return;
   document.body.classList.add("tycoon-v2-mode");
   const rootEl = document.getElementById("tycoon-v2-root");
+  if (PLAYABLES) {
+    // 유튜브 버전: 게시판 탭은 업적부터 (서버 랭킹이 없다)
+    document.documentElement.classList.add("is-playables");
+    const boardTab = document.querySelector('.tv2-dock [data-tab="board"]');
+    if (boardTab) { boardTab.dataset.tab = "achv"; boardTab.dataset.group = "achv esports"; }
+  }
   const setPregame = (flag) => { rootEl?.classList.toggle("is-pregame", Boolean(flag)); };
 
   const didResetLegacy = resetLegacyClientStorage();
   const memberId = ensureMemberId();
-  const earlyProof = TEST_SERVER_NO_SAVE ? null : ensureEarlyProof();
+  const earlyProof = NO_CLOUD ? null : ensureEarlyProof();
   let sfxOn = true;
   try { sfxOn = localStorage.getItem(SFX_KEY) !== "0"; } catch {}
 
@@ -995,7 +1005,7 @@ function initTycoonV2() {
     return rk.shop_name === state?.shopName && rk.owner_name === state?.ownerName;
   }
   async function refreshCloudRankings(force = false) {
-    if (TEST_SERVER_NO_SAVE || localSaveFrozen) return cloudRankings;
+    if (NO_CLOUD || localSaveFrozen) return cloudRankings;
     const now = Date.now();
     if (!force && now - lastRankingFetch < 30_000) return cloudRankings;
     if (rankingFetchInFlight) return rankingFetchInFlight;
@@ -2097,7 +2107,7 @@ function initTycoonV2() {
 
   async function peekCloud() {
     const hasLocal = !rootEl?.classList.contains("is-pregame");
-    if (TEST_SERVER_NO_SAVE || localSaveFrozen || (!hasLocal && (cloudNewer || !Number.isFinite(cloudAt)))) return;
+    if (NO_CLOUD || localSaveFrozen || (!hasLocal && (cloudNewer || !Number.isFinite(cloudAt)))) return;
     const now = Date.now();
     if (now - lastPeek < 20_000) return;
     lastPeek = now;
@@ -2221,7 +2231,7 @@ function initTycoonV2() {
 
   /** 탭을 숨기거나 닫을 때: 마지막 서버 저장 뒤로 바뀐 게 있으면 한 번 올린다 (12-11 검수 2-7) */
   function pushCloudOnHide() {
-    if (TEST_SERVER_NO_SAVE || tabYielded || localSaveFrozen || cloudBusy) return;
+    if (NO_CLOUD || tabYielded || localSaveFrozen || cloudBusy) return;
     if (rootEl?.classList.contains("is-pregame") || state.scenario || cloudNewer) return;
     let sig = "";
     try { sig = saveSig(serializeSave(state)); } catch { return; }
@@ -2233,7 +2243,7 @@ function initTycoonV2() {
   async function syncCloudNow(action = "save", { force = false, newShop = false, keepalive = false } = {}) {
     cloudNetFail = false;
     if (tabYielded) return false;
-    if (TEST_SERVER_NO_SAVE && action !== "reset") return false;
+    if (NO_CLOUD && (PLAYABLES || action !== "reset")) return false;
     if (state.scenario && action !== "reset") return false; // 시나리오 판은 서버·랭킹에 올리지 않는다
     // 다른 기기가 더 진행한 상태에서는 사용자가 고르기 전까지 올리지 않는다 (서버가 어차피 거절한다)
     if (action === "save" && cloudNewer && !force) return false;
@@ -3228,9 +3238,10 @@ function initTycoonV2() {
   }
 
   // 사과 선물 (tycoon-sorry-gift.mjs): 서버 저장을 받아 와서 가게가 바뀔 수 있으니 서버 확인이 끝난 뒤(늦어도 8초 뒤)에 준다
-  let sorryGiftReadyAt = TEST_SERVER_NO_SAVE ? 0 : performance.now() + 8000;
+  let sorryGiftReadyAt = NO_CLOUD ? 0 : performance.now() + 8000;
   function sorryGiftTick(nowMs, wall) {
-    if (sorryGiftReadyAt < 0 || nowMs < sorryGiftReadyAt || rootEl?.classList.contains("is-pregame")) return;
+    // 유튜브 플레이어블: 서버 오류를 겪은 적 없는 유저라 사과 선물을 주지 않는다
+    if (PLAYABLES || sorryGiftReadyAt < 0 || nowMs < sorryGiftReadyAt || rootEl?.classList.contains("is-pregame")) return;
     const got = claimSorryGift(state, wall);
     if (!got.length) { sorryGiftReadyAt = -1; return; }
     sorryGiftReadyAt = -1;
@@ -3833,6 +3844,7 @@ function initTycoonV2() {
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
   function openSheet(tabId) {
     furnChipClose?.();
+    if (PLAYABLES && tabId === "board") tabId = "achv"; // 유튜브 버전엔 서버 랭킹이 없다
     if (tabId === "ads" && !promoReady()) return; // 방침 시행(12-22) 전엔 혜택 시트를 열지 않는다
     exitBuildMode();
     if (activeTab === tabId) {
@@ -3930,6 +3942,7 @@ function initTycoonV2() {
   }
 
   function buildFeedbackEntryCard(backTab) {
+    if (PLAYABLES) return document.createDocumentFragment(); // 유튜브 버전: 우리 서버로 보내는 건의함은 없다
     const fbEntry = mk("div", "tv2-fb-entry");
     const fbCopy = mk("div", "tv2-fb-entry-copy");
     fbCopy.append(
@@ -5981,7 +5994,7 @@ function initTycoonV2() {
   }
 
   function renderLinkSection() {
-    if (TEST_SERVER_NO_SAVE) return [];
+    if (NO_CLOUD) return [];
     const title = mk("h3", "tv2-section-title", "다른 기기에서 이어하기");
     const box = mk("div", "tv2-link");
     // 다시 그려도 보던 위치와 코드 입력칸의 포커스를 지킨다 (코드를 치는 중에 「코드 받기」 응답·만료 타이머가 오면 포커스가 날아갔다)
@@ -9326,11 +9339,13 @@ function initTycoonV2() {
   }
 
   function promoReady() {
+    if (PLAYABLES) return ADS_ENABLED; // 유튜브 버전: 유튜브 보상형 광고 (tycoon-ads.mjs requestRewardedAd)
     return ADS_ENABLED && promoOpen(Date.now(), location.hostname);
   }
 
   // 홍보 영상 횟수 알리기 (누가 봤는지는 보내지 않는다). 실패해도 게임에는 영향 없음
   function sendPromoEvent(promoId, kind) {
+    if (PLAYABLES) return;
     try {
       fetch("/api/promo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ promoId, kind }), keepalive: true, credentials: "same-origin" }).catch(() => {});
     } catch { /* 무시 */ }
@@ -11703,7 +11718,7 @@ function initTycoonV2() {
     const obLinkCode = document.getElementById("tv2-ob-link-code");
     const obLinkGo = document.getElementById("tv2-ob-link-go");
     const obLinkMsg = document.getElementById("tv2-ob-link-msg");
-    if (TEST_SERVER_NO_SAVE && obLink) obLink.hidden = true;
+    if (NO_CLOUD && obLink) obLink.hidden = true;
     obLink?.addEventListener("click", () => {
       if (!obLinkBox) return;
       obLinkBox.hidden = !obLinkBox.hidden;
@@ -12246,6 +12261,7 @@ function initTycoonV2() {
   }
 
   async function checkAppVersion({ isBoot = false } = {}) {
+    if (PLAYABLES) return; // 유튜브 버전: 새 버전은 유튜브가 바꿔 준다. 서버에 묻지 않는다
     const nowMs = Date.now();
     if (!isBoot && nowMs - lastVersionCheck < 60_000) return;
     lastVersionCheck = nowMs;
@@ -12329,6 +12345,7 @@ function initTycoonV2() {
     } else cover?.remove();
   }
   async function checkMaintenance() {
+    if (PLAYABLES) return;
     let st;
     try {
       const r = await fetch("/api/status", { cache: "no-store", credentials: "same-origin" });
@@ -12382,7 +12399,7 @@ function initTycoonV2() {
     spawnToast(BETA_GRADUATE_TOAST, "party");
   }
 
-  if (!TEST_SERVER_NO_SAVE) {
+  if (!NO_CLOUD) {
     const epoch = syncEpoch;
     tycoonPost({ action: "load" }).then(({ ok, data }) => {
       if (sorryGiftReadyAt > 0) sorryGiftReadyAt = performance.now() + 1500; // 서버 확인 끝: 저장을 바꾸면 새로고침되니 잠깐 뒤에

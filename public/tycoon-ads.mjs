@@ -183,8 +183,14 @@ export function applyAdReward(state, rewardId, now = Date.now(), opts = {}) {
   return { ok: true, reward: chk.def, detail, rewardData };
 }
 
+/** 유튜브 보상형 광고에 넘기는 보상 종류 id (사용자 정보 없이 읽을 수 있는 고정 문자열, 종류마다 하나) */
+export function youtubeRewardId(rewardId) {
+  return `pcbang-${String(rewardId).replace(/_/g, "-")}`;
+}
+
 /**
  * 보상형 광고 재생 요청:
+ * - 유튜브 플레이어블 버전이면 유튜브 보상형 광고 (위 youtubeRewardId)
  * - AdinPlay SDK(window.aiptag.cmd.player + adplayer.startRewardedVideo)가 활성화되어 있으면 실제 광고 호출
  * - 심사 중이거나 미연동 환경이면 모의 보상형 광고 미리보기(onShowMock) 호출
  * - 중단(cancelled) · 차단(adblock) 시 onComplete 를 호출하지 않으므로 보상이 절대 지급되지 않는다.
@@ -193,6 +199,30 @@ export function requestRewardedAd({ rewardId, onShowMock, onComplete, onFail } =
   const reward = adRewardDef(rewardId);
   if (!reward) {
     onFail?.("invalid");
+    return;
+  }
+
+  // 유튜브 플레이어블 버전: 유튜브 보상형 광고 (ytgame.ads.requestRewardedAd, 보상 종류마다 고정 id). 끝까지 봐야 true
+  const yt = typeof globalThis !== "undefined" && globalThis.__PLAYABLES__ ? globalThis.ytgame : null;
+  if (yt?.ads && typeof yt.ads.requestRewardedAd === "function") {
+    let settled = false;
+    const finish = (ok, reason = null) => {
+      if (settled) return;
+      settled = true;
+      if (ok) onComplete?.({ provider: "youtube", reward });
+      else onFail?.(reason || "unavailable");
+    };
+    try {
+      Promise.resolve(yt.ads.requestRewardedAd(youtubeRewardId(rewardId)))
+        .then((earned) => finish(earned === true, earned === true ? null : "cancelled"))
+        .catch(() => finish(false, "unavailable"));
+    } catch {
+      finish(false, "unavailable");
+    }
+    return;
+  }
+  if (typeof globalThis !== "undefined" && globalThis.__PLAYABLES__) {
+    onFail?.("unavailable"); // 유튜브 버전에서는 다른 광고나 홍보 영상(바깥 주소)을 틀지 않는다
     return;
   }
 
