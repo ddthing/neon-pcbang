@@ -106,6 +106,7 @@ function readTemplate(src, i, offset, out) {
   const start = i;
   let j = i + 1, text = "";
   const exprs = [];
+  const ranges = [];
   const n = src.length;
   while (j < n && src[j] !== "`") {
     if (src[j] === "\\") { text += unescape1(src, j); j += escLen(src, j); continue; }
@@ -126,11 +127,12 @@ function readTemplate(src, i, offset, out) {
       for (const inner of scanJs(code, offset + j + 2)) out.push(inner);
       text += `{${exprs.length}}`;
       exprs.push(code.trim());
+      ranges.push({ s: offset + j + 2, e: offset + k - 1 });
       j = k; continue;
     }
     text += src[j]; j++;
   }
-  out.push({ kind: "tpl", text, exprs, start: start + offset, end: j + 1 + offset });
+  out.push({ kind: "tpl", text, exprs, ranges, start: start + offset, end: j + 1 + offset });
   return { end: j + 1 };
 }
 
@@ -203,6 +205,7 @@ export function extractJs(path, src) {
     ctx.isKey = s.kind === "str" && /^\s*:/.test(src.slice(s.end, s.end + 20)) && !/\?\s*$/.test(src.slice(Math.max(0, s.start - 60), s.start));
     const where = ctx.prop || ctx.fn || "top";
     rows.push({
+      tok: s,
       key: `${short}.${slug(where)}.${hash6(s.text)}`,
       ko: s.text,
       loc: `${path}:${line(s.start)}`,

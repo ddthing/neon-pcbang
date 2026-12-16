@@ -3602,7 +3602,7 @@ v2.top.2394e1,사용 중,public/tycoon-v2.js:4311,,,UI,In Use
 v2.top.0b2e34,시공 {0},public/tycoon-v2.js:4311,,{0}=fmtG(price),UI,Install {0}
 v2.top.c2b7bb,가구 목록,public/tycoon-v2.js:4319 외 1곳,호출 tray.setAttribute,,UI,Furniture List
 v2.top.3a9d97,맞는 가구가 없어요,public/tycoon-v2.js:4333,호출 mk,,UI,No matching furniture
-v2.top.fd00ba,"가구 이름, 초성(ㅅㅍ), 용도",public/tycoon-v2.js:4334 외 1곳,호출 itemSearchBox,,UI,"Furniture name, initials, or use"
+v2.top.fd00ba,"가구 이름, 초성(ㅅㅍ), 용도",public/tycoon-v2.js:4334 외 1곳,호출 itemSearchBox,,UI,Furniture name or use
 v2.top.3198d0,바닥 {0},public/tycoon-v2.js:4340,호출 mk,{0}=st.name,UI,Floor {0}
 v2.top.248749,벽지 {0},public/tycoon-v2.js:4346,호출 mk,{0}=st.name,UI,Wallpaper {0}
 v2.top.e5f8d6,조명 {0},public/tycoon-v2.js:4353,호출 mk,{0}=st.name,UI,Lighting {0}
@@ -3709,7 +3709,7 @@ v2.top.b2cf3c,등급 세트,public/tycoon-v2.js:4941,,,UI,Tier Sets
 v2.top.c6e5d9,에서 열려요,public/tycoon-v2.js:4941,,,UI, unlocks
 v2.top.3d770b, 등급,public/tycoon-v2.js:4941,,,UI, Tier
 v2.top.d927ae,가구 검색 결과 {0}개,public/tycoon-v2.js:4948,,{0}=shown.size,UI,{0} furniture search results
-v2.top.b17936,"「{0}」에 맞는 가구가 없어요. 이름 일부나 초성(ㅅㅍ), 용도(조명, 러그)로 찾아보세요",public/tycoon-v2.js:4950,,{0}=q,UI,"No furniture matches “{0}”. Try part of a name, initials, or a use (lighting, rug)"
+v2.top.b17936,"「{0}」에 맞는 가구가 없어요. 이름 일부나 초성(ㅅㅍ), 용도(조명, 러그)로 찾아보세요",public/tycoon-v2.js:4950,,{0}=q,UI,"No furniture matches “{0}”. Try part of a name or a use (lighting, rug)"
 v2.top.8e43ed,자동화 설비와 위층,public/tycoon-v2.js:4955,,,UI,Automation & Upper Floors
 v2.top.bebc99,가동 중,public/tycoon-v2.js:4964,,,UI,Running
 v2.top.5b0081,"<div class=""tv2-item-head""><span>무인 결제 키오스크</span><span>{0}</span></div><p>손님이 자리에서 일어나면 카운터를 거치지 않고 요금이 알아서 정산돼요. 매니저를 고용해도 똑같이 자동 정산돼요.</p>",public/tycoon-v2.js:4964,,"{0}=autoOn ? ""가동 중"" : `${kCost}G`",UI,"<div class=""tv2-item-head""><span>Self-Service Payment Kiosk</span><span>{0}</span></div><p>When customers get up from their seats, their fee is settled automatically without going through the counter. It settles automatically the same way even if you hire a manager.</p>"
@@ -4555,7 +4555,7 @@ v2.top.c5dc01,지금 칸 {0}에서 {1}개,public/tycoon-v2.js:9119,,{0}=c.label;
 v2.top.78dbf2,{0}에서 {1}개 찾았어요. 누르면 그 칸으로 가요,public/tycoon-v2.js:9119,,{0}=c.label; {1}=n,UI,Found {1} in {0}. Tap to go to that tab
 v2.top.b6082a,이 칸엔 없어요. 위 칸을 눌러 보세요,public/tycoon-v2.js:9126,,,UI,None in this tab. Try tapping a tab above
 v2.top.65af3c,「{0}」에 맞는 꾸미기가 없어요,public/tycoon-v2.js:9126,,{0}=q,UI,No customization items match 「{0}」
-v2.top.6fac08,"꾸미기 이름, 초성(ㅂㄴ)",public/tycoon-v2.js:9128,호출 itemSearchBox,,UI,Item name or Korean initials (ㅂㄴ)
+v2.top.6fac08,"꾸미기 이름, 초성(ㅂㄴ)",public/tycoon-v2.js:9128,호출 itemSearchBox,,UI,Item name
 v2.renderAchievementsTab.81136e,업적 도감 ({0}/{1}),public/tycoon-v2.js:9144,함수 renderAchievementsTab,{0}=sum.done; {1}=sum.total,UI,Achievement Album ({0}/{1})
 v2.renderAchievementsTab.20930b, · 남은 포인트 {0},public/tycoon-v2.js:9150,함수 renderAchievementsTab,{0}=pts,UI, · Points left: {0}
 v2.renderAchievementsTab.1cdacc,특성 슬롯 {0}/{1}{2},public/tycoon-v2.js:9150,"함수 renderAchievementsTab, 호출 mk","{0}=state.perksEquipped.length; {1}=perkSlots(state); {2}=pts > 0 ? ` · 남은 포인트 ${pts}` : """"",UI,Trait slots {0}/{1}{2}
@@ -4920,7 +4920,7 @@ v2.title.68979a,시나리오 · 도감 · 아이템 검색,public/tycoon-v2.js:1
 v2.items.9d4e6d,[신규] 연습 시나리오 3종이 생겼어요. 본 가게와 따로 저장돼요 (경영 탭),public/tycoon-v2.js:11964,속성 items,,UI,[New] 3 practice scenarios are here. They save separately from your main shop (Management tab)
 v2.top.4ebc2f,[신규] 단골·메뉴·칭호 도감을 채우면 칭호와 기념 액자를 줘요,public/tycoon-v2.js:11965,,,UI,"[New] Fill the regulars, menu, and title albums to earn titles and commemorative frames"
 v2.top.13c674,[신규] 가게 이름을 바꿀 수 있어요. 첫 번째는 무료예요,public/tycoon-v2.js:11966,,,UI,[New] You can rename your shop. The first rename is free
-v2.top.627147,"[신규] 가구·꾸미기를 이름이나 초성(ㅅㅍ)으로 찾고, 핀으로 고정해요",public/tycoon-v2.js:11967,,,UI,"[New] Search furniture and decor by name or initial consonants (ㅅㅍ), and pin your favorites"
+v2.top.627147,"[신규] 가구·꾸미기를 이름이나 초성(ㅅㅍ)으로 찾고, 핀으로 고정해요",public/tycoon-v2.js:11967,,,UI,"[New] Search furniture and decor by name, and pin your favorites"
 v2.top.eba694,"[개선] 3층에 응원 매대·선수단 회식이 보이고, 단골 대화가 다양해져요",public/tycoon-v2.js:11968,,,UI,"[Improved] The 3rd floor now shows a cheering stand and team dinners, and regulars have more varied conversations"
 v2.title.1848fe,새로고침 수정 · 선물 상자 · 조명,public/tycoon-v2.js:11974,속성 title,,UI,Refresh Fix · Gift Boxes · Lighting
 v2.items.e1a229,[수정] 새로고침하면 화면이 안 켜지던 문제를 고쳤어요,public/tycoon-v2.js:11976,속성 items,,UI,[Fixed] Fixed an issue where the screen wouldn't turn on after refreshing
@@ -5222,13 +5222,13 @@ tycoons.name.7d880b,치즈,public/tycoons.js:347,"함수 initSnackTycoon, 속성
 tycoons.name.51ae2f,반숙계란,public/tycoons.js:348,"함수 initSnackTycoon, 속성 name",,UI,Soft-Boiled Egg
 tycoons.name.131b96,얼음컵,public/tycoons.js:349,"함수 initSnackTycoon, 속성 name",,UI,Cup of Ice
 tycoons.name.8874bb,박카스,public/tycoons.js:350,"함수 initSnackTycoon, 속성 name",,UI,Bacchus
-tycoons.name.acdfff,사이다,public/tycoons.js:351,"함수 initSnackTycoon, 속성 name",,UI,Cider
+tycoons.name.acdfff,사이다,public/tycoons.js:351,"함수 initSnackTycoon, 속성 name",,UI,Lemon-lime Soda
 tycoons.name.6e14fa,복숭아티,public/tycoons.js:352,"함수 initSnackTycoon, 속성 name",,UI,Peach Tea
 tycoons.name.f124c8,샷추가,public/tycoons.js:353,"함수 initSnackTycoon, 속성 name",,UI,Extra Shot
 tycoons.name.f750d3,짜계치,public/tycoons.js:357,"함수 initSnackTycoon, 속성 name",,UI,Jjagyechi
 tycoons.hint.0544ac,짜장면 + 치즈 + 반숙계란,public/tycoons.js:357,"함수 initSnackTycoon, 속성 hint",,UI,Jjajangmyeon + Cheese + Soft-Boiled Egg
 tycoons.name.36eb00,얼박사,public/tycoons.js:358,"함수 initSnackTycoon, 속성 name",,UI,Iced Energy Soda
-tycoons.hint.76dfd8,얼음컵 + 박카스 + 사이다,public/tycoons.js:358,"함수 initSnackTycoon, 속성 hint",,UI,Cup of Ice + Bacchus + Cider
+tycoons.hint.76dfd8,얼음컵 + 박카스 + 사이다,public/tycoons.js:358,"함수 initSnackTycoon, 속성 hint",,UI,Cup of Ice + Bacchus + Lemon-lime Soda
 tycoons.name.a1c51d,아샷추,public/tycoons.js:359,"함수 initSnackTycoon, 속성 name",,UI,Ashotchu
 tycoons.hint.ef1976,얼음컵 + 복숭아티 + 샷추가,public/tycoons.js:359,"함수 initSnackTycoon, 속성 hint",,UI,Cup of Ice + Peach Tea + Extra Shot
 tycoons.name.70bf60,치즈떡볶이,public/tycoons.js:360,"함수 initSnackTycoon, 속성 name",,UI,Cheese Tteokbokki

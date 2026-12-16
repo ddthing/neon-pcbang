@@ -3240,7 +3240,8 @@ function initTycoonV2() {
   // 사과 선물 (tycoon-sorry-gift.mjs): 서버 저장을 받아 와서 가게가 바뀔 수 있으니 서버 확인이 끝난 뒤(늦어도 8초 뒤)에 준다
   let sorryGiftReadyAt = NO_CLOUD ? 0 : performance.now() + 8000;
   function sorryGiftTick(nowMs, wall) {
-    if (sorryGiftReadyAt < 0 || nowMs < sorryGiftReadyAt || rootEl?.classList.contains("is-pregame")) return;
+    // 유튜브 플레이어블: 서버 오류를 겪은 적 없는 유저라 사과 선물을 주지 않는다
+    if (PLAYABLES || sorryGiftReadyAt < 0 || nowMs < sorryGiftReadyAt || rootEl?.classList.contains("is-pregame")) return;
     const got = claimSorryGift(state, wall);
     if (!got.length) { sorryGiftReadyAt = -1; return; }
     sorryGiftReadyAt = -1;

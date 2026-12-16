@@ -210,11 +210,67 @@
     if (!ready) { setTimeout(waitGameReady, 150); return; }
     if (inYouTube) { try { yt.game.gameReady(); } catch (e) {} }
   }
+  // ── 7. 언어: 유튜브가 알려 준 언어(getLanguage)가 한국어면 한국어판, 아니면 영어판(./en/). 유튜브 밖에서는 ?lang=en 으로 확인 ──
+  var lang = "ko";
+  function pickLanguage() {
+    var fromUrl = /[?&]lang=(en|ko)\b/.exec(location.search);
+    if (!inYouTube || !yt.system || typeof yt.system.getLanguage !== "function") return Promise.resolve(fromUrl ? fromUrl[1] : "ko");
+    return Promise.resolve()
+      .then(function () { return yt.system.getLanguage(); })
+      .then(function (code) { return /^ko\b/i.test(String(code || "")) ? "ko" : "en"; }, function () { return "en"; });
+  }
+  var HANGUL = /[\uAC00-\uD7A3\u3131-\u318E]/;
+  function trText(t) {
+    if (!t || !HANGUL.test(t)) return t;
+    var map = window.__PL_EN_HTML || {}, key = t.replace(/\s+/g, " ").trim();
+    if (Object.prototype.hasOwnProperty.call(map, key)) return /^\s*/.exec(t)[0] + map[key] + /\s*$/.exec(t)[0];
+    var terms = window.__PL_EN_TERMS || [];
+    for (var i = 0; i < terms.length; i++) if (t.indexOf(terms[i][0]) >= 0) t = t.split(terms[i][0]).join(terms[i][1]);
+    return t;
+  }
+  var ATTRS = ["placeholder", "title", "aria-label", "alt"];
+  function trNode(n) {
+    if (n.nodeType === 3) { var v = n.nodeValue, t = trText(v); if (t !== v) n.nodeValue = t; return; }
+    if (n.nodeType !== 1 || n.tagName === "SCRIPT" || n.tagName === "STYLE") return;
+    for (var a = 0; a < ATTRS.length; a++) {
+      var av = n.getAttribute(ATTRS[a]);
+      if (av && HANGUL.test(av)) { var at = trText(av); if (at !== av) n.setAttribute(ATTRS[a], at); }
+    }
+    for (var c = n.firstChild; c; c = c.nextSibling) trNode(c);
+  }
+  function startEnglishDom() {
+    document.documentElement.lang = "en";
+    var st = document.createElement("style");
+    st.textContent = window.__PL_EN_CSS || "";
+    document.head.appendChild(st);
+    if (document.title && HANGUL.test(document.title)) document.title = trText(document.title);
+    trNode(document.documentElement);
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (m.type === "characterData") trNode(m.target);
+        else if (m.type === "attributes") trNode(m.target);
+        else for (var j = 0; j < m.addedNodes.length; j++) trNode(m.addedNodes[j]);
+      }
+    }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  }
   function loadGameScripts() {
+    pickLanguage().then(function (l) {
+      lang = l;
+      window.__PLAYABLES_LANG__ = l;
+      if (l !== "en") { injectScripts(""); return; }
+      var d = document.createElement("script");
+      d.src = "./en/i18n-dom.js";
+      d.onload = function () { startEnglishDom(); injectScripts("en/"); };
+      d.onerror = function () { lang = "ko"; injectScripts(""); };
+      document.head.appendChild(d);
+    });
+  }
+  function injectScripts(dir) {
     var list = window.__PLAYABLES_SCRIPTS__ || [];
     list.forEach(function (item) {
       var s = document.createElement("script");
-      s.src = item.src;
+      s.src = dir ? item.src.replace(/^\.\//, "./" + dir) : item.src;
       if (item.module) s.type = "module";
       else s.async = false; // 순서대로
       document.head.appendChild(s);
