@@ -40,7 +40,8 @@ export function loadEnglish(path = join(root, "i18n", "ko-strings-en.csv")) {
   for (const r of rows) {
     const [key, ko, , , , cat, en] = r;
     if (!key || !en || en.includes("EN-BLOCKLIST")) continue;
-    if (String(cat).startsWith("데이터") || cat === "개발용") continue;
+    // 데이터 키 줄의 영어는 화면용(DOM_TERMS)으로만 쓴다: 코드에서는 isDataUse 가 늘 한국어로 둔다 (칭호 id 가 곧 칭호 이름)
+    if (cat === "개발용") continue;
     map.set(key, { ko, en });
   }
   return map;
@@ -95,9 +96,11 @@ export function translateJs(path, src, english, protect) {
     }
     return out + src.slice(pos, to);
   };
+  const at = EN_AT[path.split("/").pop()] || {};
   const renderTok = (t) => {
     const row = rowAt.get(t.start);
-    const tr = row && !protect.has(row.ko) && !isDataUse(src, row) ? english.get(row.key) : null;
+    const own = row && Object.prototype.hasOwnProperty.call(at, src.slice(t.start, t.end)) ? { en: at[src.slice(t.start, t.end)] } : null;
+    const tr = own || (row && !protect.has(row.ko) && !isDataUse(src, row) ? english.get(row.key) : null);
     if (row && !tr) kept++;
     if (t.kind === "str") {
       if (!tr) return src.slice(t.start, t.end);
@@ -144,6 +147,18 @@ export function domTerms(english, protect) {
   return [...byKo].filter(([ko]) => [...ko].length >= 2 && !ko.includes("/") && HANGUL.test(ko)).sort((a, b) => b[0].length - a[0].length);
 }
 
+/**
+ * 같은 글자라도 자리마다 뜻이 달라 키 하나로는 번역할 수 없는 곳: 파일 → { 원래 코드 조각(따옴표 포함): 영어 }.
+ * 예: 「{0}일」은 기간(3 days)이기도 하고 달력 날짜(Day 4)이기도 하다 (뮤즈 검수 12-16)
+ */
+export const EN_AT = {
+  "tycoon-v2.js": {
+    "`${d.day}일`": "Day {0}", // 이번 주 달력 칸
+    "`${r.day}일`": "Day {0}", // 최근 매출 막대 아래
+    "`${state.day}일차`": "{0}", // 사장 정보: 「Day」 칸 값
+  },
+};
+
 /** 영어판에서만 고치는 곳 (찾지 못하면 빌드 실패) */
 export const EN_PATCHES = {
   // 조사: 영어에는 없다
@@ -153,6 +168,9 @@ export const EN_PATCHES = {
     ['if (text.includes("채용") || text.includes("뽑았어요")) return "hire";', 'if (/채용|뽑았어요|\\bhire/i.test(text)) return "hire";'],
     ['if (text.includes("퇴직")) return "release";', 'if (/퇴직|retire|resign/i.test(text)) return "release";'],
   ],
+  // 칭호 옆 이름: 칭호 이름은 저장 id 라 코드에선 한국어(「초보 사장님」)이고 화면에서 Rookie Owner 가 된다.
+  // 기본 이름은 영어판에서 Owner 라, 「Rookie Owner Owner」처럼 겹치지 않게 두 말을 같은 것으로 본다
+  "tycoon-achievements.mjs": [['return tName === name || tName.endsWith(` ${name}`) ? "" : name;', 'const same = (n) => tName === n || tName.endsWith(` ${n}`);\n  return same(name) || (/^(Owner|사장님)$/.test(name) && (same("Owner") || same("사장님"))) ? "" : name;']],
   // 이름 금칙어: 영어 욕설 더하기 (한국어 목록은 그대로)
   "tycoon-names.mjs": [['"fuck", "shit", "bitch", "asshole",', '"fuck", "shit", "bitch", "asshole", "cunt", "dick", "pussy", "nigger", "nigga", "faggot", "retard", "whore", "slut", "bastard", "motherfucker", "cock", "wanker", "twat", "nazi", "hitler",']],
 };
@@ -166,4 +184,8 @@ export function applyPatches(name, code) {
 }
 
 /** 영어판 CSS 덧붙임 (CSS 안 한글 content) */
-export const EN_CSS = `html[lang="en"] .tv2-pl-details summary::after{content:"More"}html[lang="en"] .tv2-pl-details[open] summary::after{content:"Less"}`;
+export const EN_CSS = `html[lang="en"] .tv2-pl-details summary::after{content:"More"}html[lang="en"] .tv2-pl-details[open] summary::after{content:"Less"}`
+  // 영어가 한국어보다 길어 잘리던 곳 (뮤즈 검수 12-16 D): 인테리어 이름은 두 줄까지, 한정 배지는 한 줄, 손님 말풍선은 조금 넓게
+  + `html[lang="en"] .tv2-swatch-meta strong{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}`
+  + `html[lang="en"] .tv2-menu-limited{white-space:nowrap;font-size:10px}`
+  + `html[lang="en"] .tv3-bubble{max-width:160px}`;

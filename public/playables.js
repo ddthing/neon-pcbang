@@ -254,11 +254,30 @@
       }
     }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   }
+  // 로딩 화면 로고(logo.webp)는 한글 글씨 그림이라, 언어를 고르기 전에는 숨기고 영어면 글자 제목으로 바꾼다 (뮤즈 검수 12-16)
+  var logoWait = document.createElement("style");
+  logoWait.textContent = "html.pl-lang-wait #tv2-loading .ld-logo{visibility:hidden}"
+    + "#tv2-loading .ld-logo-en{font-family:MabinogiClassic,'Noto Sans KR',sans-serif;font-size:34px;line-height:1.2;color:#23211f;text-align:center;margin:0 0 18px}";
+  document.head.appendChild(logoWait);
+  document.documentElement.classList.add("pl-lang-wait");
+  function showLogo() { document.documentElement.classList.remove("pl-lang-wait"); }
+  function englishLogo() {
+    var img = document.querySelector("#tv2-loading img.ld-logo");
+    if (img) {
+      var t = document.createElement("div");
+      t.className = "ld-logo ld-logo-en";
+      t.textContent = "Corner PC Bang";
+      img.replaceWith(t);
+    }
+    var box = document.getElementById("tv2-loading");
+    if (box) box.setAttribute("aria-label", "Loading the game");
+  }
   function loadGameScripts() {
     pickLanguage().then(function (l) {
       lang = l;
       window.__PLAYABLES_LANG__ = l;
-      if (l !== "en") { injectScripts(""); return; }
+      if (l !== "en") { showLogo(); injectScripts(""); return; }
+      englishLogo(); showLogo();
       var d = document.createElement("script");
       d.src = "./en/i18n-dom.js";
       d.onload = function () { startEnglishDom(); injectScripts("en/"); };

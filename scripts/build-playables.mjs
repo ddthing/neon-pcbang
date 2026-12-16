@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync, 
 import { join, relative, dirname, extname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { loadEnglish, protectedTexts, translateJs, applyPatches, htmlMap, domTerms, EN_CSS } from "./playables-i18n.mjs";
+import { loadEnglish, protectedTexts, translateJs, applyPatches, htmlMap, domTerms, EN_CSS, EN_AT } from "./playables-i18n.mjs";
 import { gameFiles } from "./i18n-extract.mjs";
 
 export const SDK_URL = "https://www.youtube.com/game_api/v1";
@@ -141,6 +141,11 @@ export function buildEnglish(out) {
   const protect = protectedTexts();
   const game = new Map(gameFiles().map((f) => [f.path.replace(/^public\//, ""), f]));
   let done = 0, kept = 0;
+  // 자리별 번역(EN_AT)의 코드 조각이 사라졌으면 조용히 한국어로 남지 않게 빌드를 멈춘다
+  for (const [f, at] of Object.entries(EN_AT)) {
+    const src = readFileSync(game.get(f).abs, "utf8");
+    for (const snip of Object.keys(at)) if (!src.includes(snip)) throw new Error(`영어판 자리별 번역을 찾지 못했어요: ${f} ${snip}`);
+  }
   for (const f of walk(out)) {
     if (!/\.m?js$/.test(f) || f === "playables.js" || f.startsWith("en/")) continue;
     let code = readFileSync(join(out, f), "utf8");

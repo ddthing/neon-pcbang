@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { translateJs, applyPatches, EN_PATCHES, parseCsv, loadEnglish, domTerms } from "../scripts/playables-i18n.mjs";
+import { translateJs, applyPatches, EN_PATCHES, EN_AT, parseCsv, loadEnglish, domTerms } from "../scripts/playables-i18n.mjs";
 import { extractJs } from "../scripts/i18n-extract.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -63,4 +63,25 @@ test("playables.js: 언어는 getLanguage 로만 고른다, 사과 선물은 유
   assert.ok(!/navigator\.languages?/.test(pl));
   assert.match(pl, /\.\/en\/i18n-dom\.js/);
   assert.match(read("public/tycoon-v2.js"), /if \(PLAYABLES \|\| sorryGiftReadyAt < 0/);
+});
+
+test("뮤즈 영어 검수(12-16): 요일, 칭호 이름, 버튼 이름, 자리별 번역", () => {
+  const rows = new Map(parseCsv(read("i18n/ko-strings-en.csv")).slice(1).map((r) => [r[0], r]));
+  // 요일 약자: 목(Neck) 오역과 월 빈칸
+  const days = [...rows.values()].filter((r) => r[0].startsWith("weekly.short.")).map((r) => r[6]);
+  assert.deepEqual(days, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+  // 칭호는 이름이 곧 저장 id: 코드는 한국어 그대로, 화면용 영어는 꼭 있어야 한다 (DOM 글자 바꾸기)
+  const english = loadEnglish();
+  const terms = new Map(domTerms(english, new Set([...english.values()].map((e) => e.ko))));
+  for (const r of rows.values()) if (r[0].startsWith("achievements.id.") || r[0].startsWith("engine.reputationFactors.")) assert.ok(terms.get(r[1]), r[0]);
+  // 버튼은 「Open」, 탭은 Build 와 Customize: 옛 이름과 「」 묶음표가 영어 칸에 남지 않는다
+  for (const r of rows.values()) {
+    if (!r[6]) continue;
+    assert.ok(!/「|」|Start Business|Open for Business|\bDecorate\b/.test(r[6]), r[0] + ": " + r[6]);
+  }
+  // 같은 「{0}일」도 달력 칸에서는 날짜(Day 4)로
+  assert.equal(EN_AT["tycoon-v2.js"]["`${d.day}일`"], "Day {0}");
+  for (const snip of Object.keys(EN_AT["tycoon-v2.js"])) assert.ok(read("public/tycoon-v2.js").includes(snip), snip);
+  const out = translateJs("public/x.js", "const a = `${d.day}일`; const b = `${n}일`;", new Map([["x.top.088c16", { ko: "{0}일", en: "{0} Days" }]]), new Set());
+  assert.ok(out.code.includes("`${n} Days`"));
 });
