@@ -386,10 +386,10 @@ achievements.desc.71fa2b,가게를 전국구 PC방으로 키워 낸 사장님,pu
 achievements.id.7a9c69,팬클럽 회장,public/tycoon-achievements.mjs:42 외 1곳,속성 id,,데이터 키(번역 금지),Fan Club President
 achievements.name.7a9c69,팬클럽 회장,public/tycoon-achievements.mjs:42,속성 name,,"칭호, 업적 이름",Fan Club President
 achievements.desc.0e5d01,"e스포츠 팀 팬 1,000명을 모은 사장님",public/tycoon-achievements.mjs:42,속성 desc,,UI,"The Owner who gathered 1,000 fans for the esports team"
-achievements.id.202694,우승 감독,public/tycoon-achievements.mjs:43 외 1곳,속성 id,,데이터 키(번역 금지),Championship Coach
+achievements.id.202694,우승 감독,public/tycoon-achievements.mjs:43 외 1곳,속성 id,,데이터 키(번역 금지),Champion Coach
 achievements.name.202694,우승 감독,public/tycoon-achievements.mjs:43,속성 name,,"칭호, 업적 이름",Championship Coach
 achievements.desc.a2f369,프로 리그 우승컵을 들어 올린 감독,public/tycoon-achievements.mjs:43,속성 desc,,UI,The coach who lifted the pro league championship trophy
-achievements.id.fcac43,복수의 화신,public/tycoon-achievements.mjs:44 외 1곳,속성 id,,데이터 키(번역 금지),Avatar of Revenge
+achievements.id.fcac43,복수의 화신,public/tycoon-achievements.mjs:44 외 1곳,속성 id,,데이터 키(번역 금지),Vengeance Incarnate
 achievements.name.fcac43,복수의 화신,public/tycoon-achievements.mjs:44,속성 name,,"칭호, 업적 이름",Avatar of Revenge
 achievements.desc.9694e1,라이벌에게 진 빚을 바로 갚아 준 사장님,public/tycoon-achievements.mjs:44,속성 desc,,UI,The Owner who settled the score with a rival right away
 achievements.id.5ac379,1년 차 사장님,public/tycoon-achievements.mjs:45 외 1곳,속성 id,,데이터 키(번역 금지),First-Year Owner
@@ -401,7 +401,7 @@ achievements.desc.e3294d,쉬는 날 사진을 10장 모은 사장님,public/tyco
 achievements.id.9a3134,레시피 박사,public/tycoon-achievements.mjs:47 외 1곳,속성 id,,데이터 키(번역 금지),Recipe PhD
 achievements.name.9a3134,레시피 박사,public/tycoon-achievements.mjs:47,속성 name,,"칭호, 업적 이름",Recipe PhD
 achievements.desc.e51e22,숨은 레시피를 모두 찾아낸 사장님,public/tycoon-achievements.mjs:47,속성 desc,,UI,The Owner who found every hidden recipe
-achievements.id.9014af,튀김 장인,public/tycoon-achievements.mjs:48 외 1곳,속성 id,,데이터 키(번역 금지),Frying Master
+achievements.id.9014af,튀김 장인,public/tycoon-achievements.mjs:48 외 1곳,속성 id,,데이터 키(번역 금지),Fry Master
 achievements.name.9014af,튀김 장인,public/tycoon-achievements.mjs:48,속성 name,,"칭호, 업적 이름",Frying Master
 achievements.desc.4ab1c6,세 조각을 모두 노릇하게 건져 낸 사장님,public/tycoon-achievements.mjs:48,속성 desc,,UI,The Owner who pulled all three pieces out golden brown
 achievements.id.cd1e5f,2호점 사장님,public/tycoon-achievements.mjs:49 외 1곳,속성 id,,데이터 키(번역 금지),Second Shop Owner
@@ -419,13 +419,13 @@ achievements.desc.f6131c,경쟁 PC방 3곳을 연달아 제압,public/tycoon-ach
 achievements.id.639cfc,길모퉁이 재벌,public/tycoon-achievements.mjs:53 외 1곳,속성 id,,데이터 키(번역 금지),Corner Tycoon
 achievements.name.639cfc,길모퉁이 재벌,public/tycoon-achievements.mjs:53,속성 name,,"칭호, 업적 이름",Corner Tycoon
 achievements.desc.b2cd46,"누적 매출 100,000G를 이룬 전설",public/tycoon-achievements.mjs:53,속성 desc,,UI,"A legend who reached 100,000 G in total sales"
-achievements.id.31e692,흑자 장인,public/tycoon-achievements.mjs:68,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Profit Pro
+achievements.id.31e692,흑자 장인,public/tycoon-achievements.mjs:68,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Profit Master
 achievements.desc.39ba02,7일 내리 흑자 내기,public/tycoon-achievements.mjs:68,"함수 bestMenuSold, 속성 desc",,UI,Turn a profit 7 days in a row
 achievements.id.757e0d,동네 부자,public/tycoon-achievements.mjs:69,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Neighborhood Rich
 achievements.desc.1dc233,누적 매출 10만 G,public/tycoon-achievements.mjs:69,"함수 bestMenuSold, 속성 desc",,UI,"Reach 100,000 G in total sales"
 achievements.id.acdd57,백만장자 사장,public/tycoon-achievements.mjs:70,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Millionaire Owner
 achievements.desc.76f62d,누적 매출 100만 G,public/tycoon-achievements.mjs:70,"함수 bestMenuSold, 속성 desc",,UI,"Reach 1,000,000 G in total sales"
-achievements.id.9a4716,청소부 사장,public/tycoon-achievements.mjs:72,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Janitor Owner
+achievements.id.9a4716,청소부 사장,public/tycoon-achievements.mjs:72,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Cleaning Owner
 achievements.desc.e0b487,사장님이 직접 자리 100번 치우기 (알바 청소 제외),public/tycoon-achievements.mjs:72,"함수 bestMenuSold, 속성 desc",,UI,The Owner personally cleans seats 100 times (part-timer cleaning doesn't count)
 achievements.id.895390,서빙왕,public/tycoon-achievements.mjs:73,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Serving King
 achievements.desc.5f97e6,"주문 1,000번 갖다주기",public/tycoon-achievements.mjs:73,"함수 bestMenuSold, 속성 desc",,UI,"Deliver 1,000 orders"
@@ -437,25 +437,25 @@ achievements.id.011f82,풀하우스,public/tycoon-achievements.mjs:77,"함수 be
 achievements.desc.440dfe,모든 자리가 꽉 찬 날 하루,public/tycoon-achievements.mjs:77,"함수 bestMenuSold, 속성 desc",,UI,Have a day with every seat full
 achievements.id.267a07,단골 제조기,public/tycoon-achievements.mjs:78,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Regular Maker
 achievements.desc.ac4cce,단골 5명 만들기,public/tycoon-achievements.mjs:78,"함수 bestMenuSold, 속성 desc",,UI,Make 5 regulars
-achievements.id.352b1f,단골 부자,public/tycoon-achievements.mjs:79,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Rich in Regulars
+achievements.id.352b1f,단골 부자,public/tycoon-achievements.mjs:79,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Regulars' Favorite
 achievements.desc.1676fa,단골 10명 만들기,public/tycoon-achievements.mjs:79,"함수 bestMenuSold, 속성 desc",,UI,Make 10 regulars
-achievements.id.adc220,동네 명물,public/tycoon-achievements.mjs:80,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Local Landmark
+achievements.id.adc220,동네 명물,public/tycoon-achievements.mjs:80,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Neighborhood Landmark
 achievements.desc.e1f2bc,동네 주민 14명 모두 단골로,public/tycoon-achievements.mjs:80,"함수 bestMenuSold, 속성 desc",,UI,Turn all 14 neighborhood residents into regulars
 achievements.id.0b866f,옆집 울리기,public/tycoon-achievements.mjs:82,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Next-Door Nemesis
 achievements.desc.04ad1d,옆 가게를 이긴 날 1일 (점유율 60% 이상),public/tycoon-achievements.mjs:82,"함수 bestMenuSold, 속성 desc",,UI,Beat the shop next door for 1 day (60%+ market share)
-achievements.id.cc7b8a,상권 깡패,public/tycoon-achievements.mjs:83,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Market Bully
+achievements.id.cc7b8a,상권 깡패,public/tycoon-achievements.mjs:83,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Commercial District Bully
 achievements.desc.6453b0,옆 가게를 이긴 날 10일 (점유율 60% 이상),public/tycoon-achievements.mjs:83,"함수 bestMenuSold, 속성 desc",,UI,Beat the shop next door for 10 days (60%+ market share)
-achievements.id.cf34dc,상권 제패자,public/tycoon-achievements.mjs:84,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Market Conqueror
+achievements.id.cf34dc,상권 제패자,public/tycoon-achievements.mjs:84,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Commercial District Conqueror
 achievements.desc.f73c49,옆 가게를 이긴 날 30일 (점유율 60% 이상),public/tycoon-achievements.mjs:84,"함수 bestMenuSold, 속성 desc",,UI,Beat the shop next door for 30 days (60%+ market share)
 achievements.id.62490c,무사고 사장,public/tycoon-achievements.mjs:86,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Accident-Free Owner
 achievements.desc.c1d0a4,고장도 사고도 없이 영업한 날 7일,public/tycoon-achievements.mjs:86,"함수 bestMenuSold, 속성 desc",,UI,Stay open 7 days with no breakdowns or incidents
-achievements.id.16a364,존버 사장,public/tycoon-achievements.mjs:87,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Hang-In-There Owner
+achievements.id.16a364,존버 사장,public/tycoon-achievements.mjs:87,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Diamond Hands Owner
 achievements.desc.3ea46e,잔고 −400G 아래로 떨어졌다가 다시 일어서기,public/tycoon-achievements.mjs:87,"함수 bestMenuSold, 속성 desc",,UI,"Fall below −400 G in balance, then get back on your feet"
 achievements.id.3bba71,불사조,public/tycoon-achievements.mjs:89,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Phoenix
 achievements.desc.3cf108,잔고 −400G 아래로 떨어졌던 가게를 전국구로 키우기,public/tycoon-achievements.mjs:89,"함수 bestMenuSold, 속성 desc",,UI,Grow a shop that fell below −400 G into a Nationwide PC bang
-achievements.id.bbf0fd,야행성 사장,public/tycoon-achievements.mjs:92,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Night Owl Owner
+achievements.id.bbf0fd,야행성 사장,public/tycoon-achievements.mjs:92,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Nocturnal Owner
 achievements.desc.f4bcbc,자정 넘겨 영업한 날 10일,public/tycoon-achievements.mjs:92,"함수 bestMenuSold, 속성 desc",,UI,Stay open past midnight for 10 days
-achievements.id.b614d9,밤샘 장인,public/tycoon-achievements.mjs:93,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),All-Nighter Pro
+achievements.id.b614d9,밤샘 장인,public/tycoon-achievements.mjs:93,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),All-Nighter Master
 achievements.desc.9a655d,자정 넘겨 영업한 날 50일,public/tycoon-achievements.mjs:93,"함수 bestMenuSold, 속성 desc",,UI,Stay open past midnight for 50 days
 achievements.id.122c27,정전 극복자,public/tycoon-achievements.mjs:94,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Blackout Survivor
 achievements.desc.8f4368,정전 5번 복구하기,public/tycoon-achievements.mjs:94,"함수 bestMenuSold, 속성 desc",,UI,Restore power after 5 outages
@@ -463,7 +463,7 @@ achievements.id.80c49f,무대출의 왕,public/tycoon-achievements.mjs:95,"함�
 achievements.desc.4a7241,대출 없이 전국구까지 키우기,public/tycoon-achievements.mjs:95,"함수 bestMenuSold, 속성 desc",,UI,Grow to Nationwide without taking a loan
 achievements.id.9ba5f8,성실 납세자,public/tycoon-achievements.mjs:98,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Honest Taxpayer
 achievements.desc.0d117f,세금 붙은 시즌을 탈세 없이 직접 신고 6번 (줄여 적으면 처음부터),public/tycoon-achievements.mjs:98,"함수 bestMenuSold, 속성 desc",,UI,File taxes yourself 6 times in taxed seasons without evading (underreporting resets the count)
-achievements.id.57c738,진상 킬러,public/tycoon-achievements.mjs:99,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Troublemaker Tamer
+achievements.id.57c738,진상 킬러,public/tycoon-achievements.mjs:99,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Troublemaker Slayer
 achievements.desc.6ad8e6,진상 손님 30번 해결하기,public/tycoon-achievements.mjs:99,"함수 bestMenuSold, 속성 desc",,UI,Deal with rude customers 30 times
 achievements.id.c0fd7d,시즌 입상자,public/tycoon-achievements.mjs:101,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Season Finalist
 achievements.desc.7143bd,시즌 랭킹 상위 10% 안에 들기,public/tycoon-achievements.mjs:101,"함수 bestMenuSold, 속성 desc",,UI,Place in the top 10% of the season rankings
@@ -962,7 +962,7 @@ economy.loan.0079e4,대출 상환,public/tycoon-economy.mjs:24,속성 loan,,UI,L
 economy.top.f12898,장기 임대 −10%,public/tycoon-economy.mjs:185,호출 rentFactors.push,,UI,Long-Term Lease −10%
 economy.top.f36fe5,저전력 BIOS −15%,public/tycoon-economy.mjs:191,호출 powerFactors.push,,UI,Low-Power BIOS −15%
 economy.diagnose.1dbbd6,청소가 밀려 입장 전에 손님 {0}명이 돌아갔어요,public/tycoon-economy.mjs:310,함수 diagnose,{0}=lb.dirty,UI,"Cleaning fell behind, and {0} customers turned away before entering"
-economy.diagnose.80292b,블루스크린 방치로 {0}명에게 PC 요금을 환불했어요,public/tycoon-economy.mjs:311,함수 diagnose,{0}=lb.repair,UI,"Blue screens were left unattended, so PC fees were refunded to {0} customers"
+economy.diagnose.80292b,블루스크린 방치로 {0}명에게 PC 요금을 환불했어요,public/tycoon-economy.mjs:311,함수 diagnose,{0}=lb.repair,UI,"Blue screens were left unattended, so PC fees were refunded (customers: {0})"
 economy.diagnose.347126,주문을 못 받은 손님 {0}명이 불만을 안고 떠났어요,public/tycoon-economy.mjs:312,함수 diagnose,{0}=lb.order,UI,{0} customers whose orders weren't taken left unhappy
 economy.diagnose.4d1473,매점 가격 때문에 손님 {0}명이 주문을 포기했어요,public/tycoon-economy.mjs:313,함수 diagnose,{0}=lb.price,UI,{0} customers gave up ordering because of snack bar prices
 economy.diagnose.b798a2,만족도가 바닥난 손님 {0}명이 중간에 자리를 떴어요,public/tycoon-economy.mjs:314,함수 diagnose,{0}=lb.walkout || 0,UI,{0} customers whose satisfaction hit rock bottom left midway
@@ -4786,7 +4786,7 @@ v2.top.12e6eb,카운터·자판기·휴게 공간은 기본 시설이라 옮기�
 v2.top.3e7fcf,매장 바닥을 누르면 그쪽으로 가요,public/tycoon-v2.js:11115,호출 spawnToast,,UI,Tap the shop floor to walk there
 v2.showOpeningReceipt.6921d6,오늘 운영비 영수증,public/tycoon-v2.js:11148,"함수 showOpeningReceipt, 호출 showNotice",,UI,Today's Operating Cost Receipt
 v2.label.9bae9e,영업 시작,public/tycoon-v2.js:11151,"함수 showOpeningReceipt, 속성 label",,UI,Open
-v2.line.afaf65,{0} {1}일 오늘 운영비,public/tycoon-v2.js:11165,"함수 line, 호출 mk",{0}=season.name; {1}=state.day,UI,Operating costs for {0} {1}
+v2.line.afaf65,{0} {1}일 오늘 운영비,public/tycoon-v2.js:11165,"함수 line, 호출 mk",{0}=season.name; {1}=state.day,UI,"Operating costs for {0}, Day {1}"
 v2.line.0ac2d1,{0} (개업 첫 3일 면제),public/tycoon-v2.js:11166,함수 line,{0}=EXPENSE_LABELS.rent,UI,{0} (waived for the first 3 days after opening)
 v2.line.3dcb27,합계,public/tycoon-v2.js:11171,"함수 line, 호출 line",,UI,Total
 v2.sg.31572d,어제보다 {0} ({1}),public/tycoon-v2.js:11176,"함수 sg, 호출 mk","{0}=sg(change.total); {1}=change.parts.map((x) => `${x.label.replace(/ \(.*\)$/, """")} ${sg(x.delta)}`).join("", "")",UI,{0} vs. yesterday ({1})
