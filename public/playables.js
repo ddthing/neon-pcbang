@@ -271,6 +271,12 @@
     }
     var box = document.getElementById("tv2-loading");
     if (box) box.setAttribute("aria-label", "Loading the game");
+    // 영어 표(i18n-dom.js)가 오기 전에도 보이는 글자: 탭 제목, 로딩 문구, 화면 읽기용 이름 (뮤즈 재검수 12-16)
+    document.title = "Corner PC Bang";
+    var msg = document.querySelector("#tv2-loading .ld-msg");
+    if (msg && HANGUL.test(msg.textContent)) msg.textContent = "Opening the shop…";
+    var cv = document.getElementById("tycoon-v2-canvas");
+    if (cv) cv.setAttribute("aria-label", "Corner PC Bang Tycoon game screen");
   }
   function loadGameScripts() {
     pickLanguage().then(function (l) {
