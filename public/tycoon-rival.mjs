@@ -351,6 +351,20 @@ export function rivalOvernight(state, rand = Math.random, { share: closedShare =
 }
 
 /** 가격 전쟁 대응. 반환 result 는 이벤트 결과 키 */
+/**
+ * 시나리오 「길 건너 맞불」: 개업 날 바로 경쟁점이 문을 연다. 입점 예고와 개업을 평소 순서대로 한 번에 거친다
+ * (성격·평판·가격·개업 할인이 평소 첫 경쟁점과 같게). 화면에는 개업 소식이 오늘의 이벤트로 뜬다.
+ */
+export function openRivalNow(state, rand = Math.random) {
+  const r = ensureRival(state);
+  if (r.disabled || r.status === "open") return false;
+  r.announceDay = state.day || 1;
+  rivalOvernight(state, rand);
+  state.rival.openDay = state.day || 1; // ensureRival 이 매번 새 객체를 만드니 state.rival 로 다시 잡는다
+  rivalOvernight(state, rand);
+  return state.rival.status === "open";
+}
+
 export function respondPriceWar(state, choice) {
   const r = ensureRival(state);
   const until = active(r.promo, state.day) ? r.promo.until : state.day + RIVAL.priceWar.days - 1;

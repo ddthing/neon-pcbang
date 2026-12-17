@@ -11,7 +11,7 @@ import {
 } from "./tycoon-achievements.mjs";
 import { RANK_FURNITURE_ITEMS } from "./tycoon-rank-art.mjs";
 import { DEX_FURNITURE } from "./tycoon-collection-data.mjs";
-import { scenarioDayClose, scenarioRule, canRescue } from "./tycoon-scenarios.mjs";
+import { scenarioDayClose, scenarioLateCheck, scenarioRule, canRescue } from "./tycoon-scenarios.mjs";
 import { SCALING, rankExpectSat, rankFeeMult, addWear, wearBluescreenMult, isFreshGear, serviceCost, canService, resetWear } from "./tycoon-scaling.mjs";
 import { rollQuests, questDef, questFeatures, judgeCloseQuests, recordQuestActivity, questReward } from "./tycoon-quests.mjs";
 import { UNLOCK_DAY_RULE } from "./tycoon-unlocks.mjs";
@@ -1138,6 +1138,7 @@ function award(state, { gold = 0, hearts = 0, exp = 0, inc = null, x = null, y =
 export function unlockZone(state, zoneId) {
   const zone = getZoneDef(zoneId);
   if (!zone || state.unlockedZones.includes(zoneId)) return { ok: false, reason: "already" };
+  if (scenarioRule(state, "noZone")) return { ok: false, reason: "scenario" }; // 시나리오 「작은 홀 하나로」
   if (state.gold < zone.cost) return { ok: false, reason: "gold" };
   state.gold -= zone.cost;
   recordOutsideCash(state, "구역 확장", -zone.cost);
@@ -3554,7 +3555,7 @@ export function completeDay(state, { nextPhase = "open", holiday = false } = {})
   }
   }
   const achievements = evaluateAchievements(state, { trigger: "dayClose", summary });
-  const scenario = state.scenario ? scenarioDayClose(state, summary, { closure }) : null; // 축 14-2 시나리오 판정
+  let scenario = state.scenario ? scenarioDayClose(state, summary, { closure }) : null; // 축 14-2 시나리오 판정
   // 시나리오에서 처음 파산하면 가게를 닫지 않고 다음 날로 넘긴다: 화면이 회생·재도전을 고르게 한다 (14-6 가드레일 ③)
   const scenarioRescuable = closure && scenario?.status === "bankrupt" && canRescue(state);
 
@@ -3636,6 +3637,7 @@ export function completeDay(state, { nextPhase = "open", holiday = false } = {})
   if (patchDay) award(state, { toast: `오늘은 ${gameDef(patchDay.game)?.name || "인기 게임"} 대규모 패치 날이에요. 문 열기 전에 카운터에서 받아 두면 손님이 몰려요`, icon: "gear" });
   rollDailyEvent(state);
   rivalOvernight(state, Math.random, { share: rivalShareToday }); // 경쟁점 소식이 있으면 오늘의 이벤트를 대신한다
+  if (scenario) scenario = scenarioLateCheck(state, scenario); // 「길 건너 맞불」「명소 달리기」: 등급·경쟁점이 바뀐 뒤에 본다
   state.ledger.targets = buildDailyTargets(state); // 오늘 목표는 개점 시점에 고정
   return {
     summary, closure: false, achievements, absentNext, wastedUnits: snackNight.wastedUnits, trendChanged: marketNight.trendChanged,
