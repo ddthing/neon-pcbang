@@ -1684,7 +1684,13 @@ function initTycoonV2() {
     head.append(mk("strong", "tv2-reco-title", reco.title), mk("small", "tv2-reco-kicker", "다음 추천"), x);
     const line = mk("p", null, reco.line);
     const foot = mk("div", "tv2-coach-actions tv2-reco-foot");
-    foot.append(mk("span", "tv2-reco-cost mono", fmtG(reco.cost)), mkBtn("보러 가기", "", () => { closeReco(); openSheet(reco.tab); }));
+    foot.append(mk("span", "tv2-reco-cost mono", fmtG(reco.cost)), mkBtn("보러 가기", "", () => {
+      closeReco();
+      if (reco.focus === "kiosk") shopCategory = "zone"; // 키오스크 카드는 배치 시트 「구역」 칸 아래에 있다
+      openSheet(reco.tab);
+      // 키오스크처럼 시트 아래쪽에 있는 것은 그 카드까지 바로 내려 준다 (부드럽게 굴리지 않고 한 번에)
+      if (reco.focus) requestAnimationFrame(() => document.querySelector(`[data-reco-target="${reco.focus}"]`)?.scrollIntoView({ block: "center" }));
+    }));
     recoEl.append(head, line, foot);
     root.append(recoEl);
   }
@@ -4960,6 +4966,7 @@ function initTycoonV2() {
       // 1) 무인 결제 키오스크 카드 (초반 수동 정산 → 자동 정산)
       const kCard = document.createElement("div");
       kCard.className = "tv2-item-card";
+      kCard.dataset.recoTarget = "kiosk"; // 「다음 추천」의 보러 가기가 여기로 내려온다
       const autoOn = hasAutoCheckout(state);
       const kCost = BALANCE.autoKioskCost || 450;
       kCard.innerHTML = `<div class="tv2-item-head"><span>무인 결제 키오스크</span><span>${autoOn ? "가동 중" : `${kCost}G`}</span></div><p>손님이 자리에서 일어나면 카운터를 거치지 않고 요금이 알아서 정산돼요. 매니저를 고용해도 똑같이 자동 정산돼요.</p>`;
