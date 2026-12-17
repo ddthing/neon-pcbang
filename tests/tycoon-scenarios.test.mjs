@@ -245,3 +245,9 @@ test("scenario list shows the best record and the UI wires the new rules", () =>
   assert.match(ui, /def\.rivalNow\) openRivalNow\(next\)/);
   assert.match(ui, /district: def\.district/);
 });
+
+test("scenario card stays hidden for new shops until 동네 명소 (사용자 12-17)", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /if \(state\.scenario \|\| shopRankTier\(state\) >= 2\) return true;/);
+  assert.match(ui, /function renderScenarioCard\(body\) \{\n    if \(!scenarioCardVisible\(\)\) return;/);
+});

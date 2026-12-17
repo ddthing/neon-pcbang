@@ -6811,7 +6811,14 @@ function initTycoonV2() {
       ]);
     }
   }
+  /** 시나리오 칸은 가게가 「동네 명소」가 된 뒤에 보인다 (12-17 사용자 「초반부터 나오면 안 돼」). 이미 해 본 사람은 그대로 보인다 */
+  function scenarioCardVisible() {
+    if (state.scenario || shopRankTier(state) >= 2) return true;
+    const rec = state.meta?.scenarios;
+    return Boolean((rec && Object.keys(rec).length) || readScenarioSave());
+  }
   function renderScenarioCard(body) {
+    if (!scenarioCardVisible()) return;
     const card = mk("div", "tv2-item-card tv2-tax tv2-scn");
     const head = mk("button", "tv2-tax-head");
     head.type = "button";
