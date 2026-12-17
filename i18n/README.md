@@ -12,15 +12,15 @@
 
 ## 개수
 
-모두 5130줄, 그중 변수가 들어간 문구 987줄.
+모두 5164줄, 그중 변수가 들어간 문구 991줄.
 
 | 분류 | 줄 |
 | --- | --- |
-| UI | 4182 |
+| UI | 4210 |
 | 미니게임 | 310 |
-| 대사 | 232 |
+| 대사 | 233 |
 | 아이템명 | 227 |
-| 데이터 키(번역 금지) | 67 |
+| 데이터 키(번역 금지) | 72 |
 | 칭호, 업적 이름 | 45 |
 | 칭호 | 45 |
 | 이름 | 22 |
@@ -29,7 +29,7 @@
 
 | 파일 | 줄 |
 | --- | --- |
-| public/tycoon-v2.js | 1861 |
+| public/tycoon-v2.js | 1863 |
 | public/tycoon-engine.mjs | 447 |
 | public/tycoon-achievements.mjs | 308 |
 | app/cafe.html | 251 |
@@ -47,6 +47,7 @@
 | public/tycoon-unlock-guide.mjs | 64 |
 | public/acidrain.js | 61 |
 | public/pvp.js | 60 |
+| public/tycoon-scenarios.mjs | 54 |
 | public/tycoon-occasions.mjs | 50 |
 | public/game.js | 49 |
 | public/tycoon-guide.mjs | 43 |
@@ -59,7 +60,6 @@
 | public/tycoon-weekly.mjs | 32 |
 | public/tycoon-collection-data.mjs | 31 |
 | public/tycoon-quests.mjs | 30 |
-| public/tycoon-scenarios.mjs | 24 |
 | public/tycoon-feedback.mjs | 23 |
 | public/tycoon-floors.mjs | 23 |
 | public/tycoon-synth.mjs | 23 |
@@ -81,12 +81,12 @@
 | public/cafe-lucian.js | 8 |
 | public/tycoon-awards.mjs | 8 |
 | public/tycoon-cosmetic-shop.mjs | 8 |
+| public/tycoon-recommend.mjs | 8 |
 | public/tycoon-collection.mjs | 7 |
 | public/tycoon-noise.mjs | 7 |
 | public/tycoon-snackbar.mjs | 7 |
 | public/boot-guard.js | 6 |
 | public/tycoon-holiday.mjs | 6 |
-| public/tycoon-recommend.mjs | 6 |
 | public/tycoon-shop-rename.mjs | 6 |
 | public/arcade-leaderboard.js | 5 |
 | public/cafe-game-result.js | 5 |
