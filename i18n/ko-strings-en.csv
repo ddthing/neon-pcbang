@@ -4111,7 +4111,6 @@ v2.top.9a9b9d,이 판 기록은 지워지고 본편으로 돌아가요. 본편�
 v2.top.91bbec,밀어서 포기,public/tycoon-v2.js:6843,호출 slideConfirm,,UI,Slide to Give Up
 v2.top.5af463,본편으로,public/tycoon-v2.js:6844,호출 mkBtn,,UI,To Main Game
 v2.top.1e4134,본편으로 가도 이 판은 저장돼서 나중에 이어할 수 있어요.,public/tycoon-v2.js:6846,호출 mk,,UI,"Even if you go to the main game, this run is saved so you can continue later."
-v2.top.21d68e,성공 ({0}일),public/tycoon-v2.js:6855,,{0}=rec.bestDays,UI,Cleared ({0} days)
 v2.top.956f2f,잠김,public/tycoon-v2.js:6855 외 2곳,,,UI,Locked
 v2.top.3485ea,{0} 목표: {1}. 보상: 칭호 「{2}」,public/tycoon-v2.js:6856,,{0}=def.desc; {1}=def.goalText; {2}=def.title.id,UI,{0} Goal: {1}. Reward: title “{2}”
 v2.top.689059,앞 시나리오를 깨면 열려요,public/tycoon-v2.js:6856,,,UI,Clear the previous scenario to unlock
@@ -5509,3 +5508,38 @@ html.knitboostslot.fe3a9e,+1 슬롯,app/cafe.html:641,"태그 button, id knit-bo
 html.knitboostglove.40b44e,만능 손,app/cafe.html:642,"태그 button, id knit-boost-glove",,UI,Magic Hand
 html.knitboostscissors.7cfb75,가위,app/cafe.html:643,"태그 button, id knit-boost-scissors",,UI,Scissors
 html.knitstatus.c89075,맨 위 통로와 이어진 실패를 눌러 상단 뜨개 그림을 풀어내세요.,app/cafe.html:645,"태그 p, id knit-status",,UI,Tap a spool connected to the top channel to unravel the knitting picture above.
+recommend.title.2d33c9,무인 결제 키오스크 들이기,public/tycoon-recommend.mjs:34,"함수 recoCandidates, 속성 title",,UI,Get a Self-Checkout Kiosk
+recommend.line.b3c804,손님이 나갈 때 계산대를 누르지 않아도 요금이 알아서 정산돼요.,public/tycoon-recommend.mjs:35,"함수 recoCandidates, 속성 line",,대사,"Customers pay on their own when they leave, so you don't have to tap the counter."
+scenarios.levelLabel.bf849f,매우 어려움,public/tycoon-scenarios.mjs:42 외 4곳,속성 levelLabel,,UI,Very Hard
+scenarios.name.525a06,길 건너 맞불,public/tycoon-scenarios.mjs:42,속성 name,,UI,Rival Across the Street
+scenarios.desc.fa60a3,개업 날 길 건너에 PC방이 하나 더 생겼어요.,public/tycoon-scenarios.mjs:43,속성 desc,,UI,"On opening day, another PC bang opened across the street."
+scenarios.goalText.3bc895,21일 안에 길 건너 가게 이기기,public/tycoon-scenarios.mjs:44,속성 goalText,,UI,Beat the shop across the street within 21 days
+scenarios.id.a1d1a0,골목 대장,public/tycoon-scenarios.mjs:46,속성 id,,데이터 키(번역 금지),Boss of the Block
+scenarios.desc.3679b8,개업 날 생긴 길 건너 가게를 이겨 낸 사장님 (시나리오),public/tycoon-scenarios.mjs:46,속성 desc,,UI,The Owner who beat the shop that opened across the street on day one (Scenario)
+scenarios.name.92bec3,만족도 장인,public/tycoon-scenarios.mjs:49,속성 name,,UI,Satisfaction Pro
+scenarios.desc.43423f,손님이 기분 좋게 나가는 날을 늘려 봐요.,public/tycoon-scenarios.mjs:50,속성 desc,,UI,"Send customers home happy, day after day."
+scenarios.goalText.806731,14일 중 8일은 평균 만족도 74 넘기기,public/tycoon-scenarios.mjs:51,속성 goalText,,UI,Reach an average satisfaction of 74 or more on 8 of 14 days
+scenarios.id.aaa67e,손님 바라기,public/tycoon-scenarios.mjs:53,속성 id,,데이터 키(번역 금지),All About the Customers
+scenarios.desc.5a4d54,평균 만족도 74를 여드레 넘긴 사장님 (시나리오),public/tycoon-scenarios.mjs:53,속성 desc,,UI,The Owner who kept average satisfaction at 74 or more for eight days (Scenario)
+scenarios.name.c61fba,작은 홀 하나로,public/tycoon-scenarios.mjs:56,속성 name,,UI,Just One Small Hall
+scenarios.desc.6e9c83,구역을 늘리지 않고 처음 홀 하나로만 장사해요.,public/tycoon-scenarios.mjs:57,속성 desc,,UI,Run the shop with only your first hall. No new zones.
+scenarios.goalText.6ad414,"14일 동안 매출 15,500 G 모으기",public/tycoon-scenarios.mjs:58,속성 goalText,,UI,"Earn 15,500 G in revenue over 14 days"
+scenarios.id.f8027f,작은 가게 큰 손,public/tycoon-scenarios.mjs:60,속성 id,,데이터 키(번역 금지),"Small Shop, Big Earner"
+scenarios.desc.bab5ec,홀 하나로 큰 매출을 낸 사장님 (시나리오),public/tycoon-scenarios.mjs:60,속성 desc,,UI,The Owner who made big revenue with a single hall (Scenario)
+scenarios.name.980d75,오피스가 혼자,public/tycoon-scenarios.mjs:63,속성 name,,UI,Solo in the Office District
+scenarios.desc.1f2a32,임대료 비싼 오피스가에서 알바 없이 혼자 장사해요.,public/tycoon-scenarios.mjs:64,속성 desc,,UI,"Run the shop alone, with no part-timers, in the high-rent office district."
+scenarios.goalText.96b77b,"10일 동안 순이익 5,000 G 남기기",public/tycoon-scenarios.mjs:65,속성 goalText,,UI,"Make 5,000 G in net profit over 10 days"
+scenarios.id.f078b2,점심 장사의 신,public/tycoon-scenarios.mjs:67,속성 id,,데이터 키(번역 금지),Lunch Rush Legend
+scenarios.desc.5898dd,오피스가에서 알바 없이 돈을 남긴 사장님 (시나리오),public/tycoon-scenarios.mjs:67,속성 desc,,UI,The Owner who turned a profit in the office district without part-timers (Scenario)
+scenarios.name.8da31d,명소 달리기,public/tycoon-scenarios.mjs:70,속성 name,,UI,Hotspot Sprint
+scenarios.desc.9a6720,새 가게로 동네 명소까지 가 봐요. 걸린 날짜가 기록으로 남아요.,public/tycoon-scenarios.mjs:71,속성 desc,,UI,Take a new shop all the way to Local Hotspot. The days it takes are saved as your record.
+scenarios.goalText.bbd841,14일 안에 동네 명소 되기,public/tycoon-scenarios.mjs:72,속성 goalText,,UI,Become a Local Hotspot within 14 days
+scenarios.id.082ede,소문난 집,public/tycoon-scenarios.mjs:74,속성 id,,데이터 키(번역 금지),Talk of the Town
+scenarios.desc.44907a,새 가게를 14일 안에 동네 명소로 키운 사장님 (시나리오),public/tycoon-scenarios.mjs:74,속성 desc,,UI,The Owner who grew a new shop into a Local Hotspot within 14 days (Scenario)
+scenarios.g.047007,"{0}/{1}일째, 만족도 {2} 넘긴 날 {3}/{4}일",public/tycoon-scenarios.mjs:253,함수 g,{0}=dayNo; {1}=def.days; {2}=def.satLine; {3}=sc.progress.satDays || 0; {4}=def.goal,UI,"Day {0}/{1}, days at satisfaction {2}+: {3}/{4}"
+scenarios.g.77f50e,"{0}/{1}일째, 매출 {2} / {3}",public/tycoon-scenarios.mjs:254,함수 g,{0}=dayNo; {1}=def.days; {2}=g(sc.progress.revenue || 0); {3}=g(def.goal),UI,"Day {0}/{1}, revenue {2} / {3}"
+scenarios.g.41ba4a,"{0}/{1}일째, 길 건너 가게와 겨루는 중",public/tycoon-scenarios.mjs:255,함수 g,{0}=dayNo; {1}=def.days,UI,"Day {0}/{1}, competing with the shop across the street"
+scenarios.g.056f24,"{0}/{1}일째, 동네 명소까지 가는 중",public/tycoon-scenarios.mjs:256,함수 g,{0}=dayNo; {1}=def.days,UI,"Day {0}/{1}, on the way to Local Hotspot"
+v2.top.53f301,이 시나리오에서는 구역을 늘릴 수 없어요,public/tycoon-v2.js:4778,호출 btn.setAttribute,,UI,Zones can't be added in this scenario
+v2.top.87ff04,"성공, 최단 {0}일",public/tycoon-v2.js:6872,,{0}=rec.bestDays,UI,"Cleared, best {0} days"
+v2.guard.53f301,이 시나리오에서는 구역을 늘릴 수 없어요,public/tycoon-v2.js:10535,"함수 guard, 호출 spawnToast",,UI,Zones can't be added in this scenario
