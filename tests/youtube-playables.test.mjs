@@ -98,3 +98,13 @@ test("playables.js: 유튜브 규칙 (화면 숨김 API 대신 onPause, 저장�
   // 웹사이트는 이 파일을 읽지 않는다
   assert.ok(!read("app/cafe.html").includes("playables.js"));
 });
+
+test("테스트 서버 /yt-test/: 테스트 서버에서만 묶음을 올리고 열어 준다", () => {
+  const worker = readFileSync(new URL("../worker/index.ts", import.meta.url), "utf8");
+  const staging = readFileSync(new URL("../.github/workflows/deploy-staging.yml", import.meta.url), "utf8");
+  const prod = readFileSync(new URL("../.github/workflows/deploy.yml", import.meta.url), "utf8");
+  assert.match(staging, /node scripts\/staging-playables\.mjs/);
+  assert.doesNotMatch(prod, /staging-playables/);
+  assert.match(worker, /pathname\.startsWith\("\/yt-test\/"\)\) && !isOutfitLabHost\(reqUrl\.hostname\)/);
+  assert.match(worker, /script-src 'self' 'unsafe-inline'/);
+});
