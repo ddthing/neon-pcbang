@@ -104,7 +104,7 @@ import {
   GAMES, CROWDS, DISTRICTS, DAY_PARTS, FIT, TREND, SAT_REASONS, gameDef, dayPartAt, districtOf, partRate, crowdWeights,
   activeRelease, setZoneTheme, themeUnlocked, missedSummary, whyList, activeTrendShift, mainGameOf, playingNow, LEAGUE_GAME,
 } from "./tycoon-market.mjs";
-import { RIVAL, rivalInfo, startCampaign, rivalSpawnMult } from "./tycoon-rival.mjs";
+import { RIVAL, rivalInfo, startCampaign, rivalSpawnMult, openRivalNow } from "./tycoon-rival.mjs";
 import {
   ADS_ENABLED, AD_LIMITS, AD_REWARDS, ensureAdState, getRemainingCooldownMs, canWatchAd, applyAdReward, recordAdEvent, requestRewardedAd,
 } from "./tycoon-ads.mjs";
@@ -1684,7 +1684,13 @@ function initTycoonV2() {
     head.append(mk("strong", "tv2-reco-title", reco.title), mk("small", "tv2-reco-kicker", "다음 추천"), x);
     const line = mk("p", null, reco.line);
     const foot = mk("div", "tv2-coach-actions tv2-reco-foot");
-    foot.append(mk("span", "tv2-reco-cost mono", fmtG(reco.cost)), mkBtn("보러 가기", "", () => { closeReco(); openSheet(reco.tab); }));
+    foot.append(mk("span", "tv2-reco-cost mono", fmtG(reco.cost)), mkBtn("보러 가기", "", () => {
+      closeReco();
+      if (reco.focus === "kiosk") shopCategory = "zone"; // 키오스크 카드는 배치 시트 「구역」 칸 아래에 있다
+      openSheet(reco.tab);
+      // 키오스크처럼 시트 아래쪽에 있는 것은 그 카드까지 바로 내려 준다 (부드럽게 굴리지 않고 한 번에)
+      if (reco.focus) requestAnimationFrame(() => document.querySelector(`[data-reco-target="${reco.focus}"]`)?.scrollIntoView({ block: "center" }));
+    }));
     recoEl.append(head, line, foot);
     root.append(recoEl);
   }
@@ -4768,8 +4774,9 @@ function initTycoonV2() {
         btn.className = "tv2-btn" + (unlocked ? " is-mint" : "");
         if (!unlocked) {
           btn.textContent = `구역 해금 (${z.cost} G)`;
-          btn.disabled = state.gold < z.cost;
-          goldShort(btn, z.cost);
+          btn.disabled = state.gold < z.cost || scenarioRule(state, "noZone");
+          if (scenarioRule(state, "noZone")) btn.setAttribute("aria-label", "이 시나리오에서는 구역을 늘릴 수 없어요");
+          else goldShort(btn, z.cost);
           // 매장 바닥의 구역 표지와 같은 규칙: 영업 준비 중에만, 밀어서 확정 (12-11 검수 5-1. 시트 뒤 플로팅 글자는 안 보여 토스트로 알린다)
           btn.addEventListener("click", () => {
             if (state.dayPhase === "open") { spawnToast("구역 구매는 영업 준비 시간에 할 수 있어요", "warn"); return; }
@@ -4960,6 +4967,7 @@ function initTycoonV2() {
       // 1) 무인 결제 키오스크 카드 (초반 수동 정산 → 자동 정산)
       const kCard = document.createElement("div");
       kCard.className = "tv2-item-card";
+      kCard.dataset.recoTarget = "kiosk"; // 「다음 추천」의 보러 가기가 여기로 내려온다
       const autoOn = hasAutoCheckout(state);
       const kCost = BALANCE.autoKioskCost || 450;
       kCard.innerHTML = `<div class="tv2-item-head"><span>무인 결제 키오스크</span><span>${autoOn ? "가동 중" : `${kCost}G`}</span></div><p>손님이 자리에서 일어나면 카운터를 거치지 않고 요금이 알아서 정산돼요. 매니저를 고용해도 똑같이 자동 정산돼요.</p>`;
@@ -6754,8 +6762,9 @@ function initTycoonV2() {
     if (!next || next.scenario.id !== id) {
       next = applyScenarioSetup(createCleanState({
         shopName: state.shopName, ownerName: state.ownerName, avatar: state.avatar, bossSkin: state.bossSkin, dayPhase: "prep",
-        equippedTitle: state.equippedTitle,
+        equippedTitle: state.equippedTitle, ...(def.district ? { district: def.district } : {}),
       }), id);
+      if (def.rivalNow) openRivalNow(next); // 「길 건너 맞불」: 개업 날 바로 경쟁점이 문을 연다
     }
     switchToState(next);
     playChime("level");
@@ -6810,7 +6819,14 @@ function initTycoonV2() {
       ]);
     }
   }
+  /** 시나리오 칸은 가게가 「동네 명소」가 된 뒤에 보인다 (12-17 사용자 「초반부터 나오면 안 돼」). 이미 해 본 사람은 그대로 보인다 */
+  function scenarioCardVisible() {
+    if (state.scenario || shopRankTier(state) >= 2) return true;
+    const rec = state.meta?.scenarios;
+    return Boolean((rec && Object.keys(rec).length) || readScenarioSave());
+  }
   function renderScenarioCard(body) {
+    if (!scenarioCardVisible()) return;
     const card = mk("div", "tv2-item-card tv2-tax tv2-scn");
     const head = mk("button", "tv2-tax-head");
     head.type = "button";
@@ -6853,7 +6869,7 @@ function initTycoonV2() {
       const rec = state.meta?.scenarios?.[def.id];
       const item = mk("div", "tv2-scn-item" + (open ? "" : " is-locked"));
       const top = mk("div", "tv2-tax-row");
-      top.append(mk("span", null, `${def.levelLabel} · ${def.name}`), mk("b", null, rec?.cleared ? `성공 (${rec.bestDays}일)` : open ? `${def.days}일` : "잠김"));
+      top.append(mk("span", null, `${def.levelLabel} · ${def.name}`), mk("b", null, rec?.cleared ? `성공, 최단 ${rec.bestDays}일` : open ? `${def.days}일` : "잠김"));
       item.append(top, mk("p", "tv2-tax-sub", open ? `${def.desc} 목표: ${def.goalText}. 보상: 칭호 「${def.title.id}」` : "앞 시나리오를 깨면 열려요"));
       if (open) {
         const resume = saved?.scenario?.id === def.id;
@@ -10516,6 +10532,7 @@ function initTycoonV2() {
     const z = ZONES.find((zz) => zz.id === zoneId);
     if (!z) return false;
     const guard = () => {
+      if (scenarioRule(state, "noZone")) { spawnToast("이 시나리오에서는 구역을 늘릴 수 없어요", "warn"); return false; }
       if (state.dayPhase === "open") { spawnFloat(x, y, "구역 구매는 영업 준비 시간에 할 수 있어요", "gold", "lock"); return false; }
       if (state.gold < z.cost) { spawnFloat(x, y, "골드가 부족해요", "heart"); return false; }
       return true;

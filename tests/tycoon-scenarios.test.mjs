@@ -7,15 +7,17 @@ import { TITLES, evaluateAchievements } from "../public/tycoon-achievements.mjs"
 import { previewBooks, applyBooks, canTakeLoan, takeLoan, takeShark } from "../public/tycoon-economy.mjs";
 import {
   SCENARIOS, SHARK, SHARK_TEXT, applyScenarioSetup, isScenarioUnlocked, scenarioDayClose, scenarioDailyCharges, canTakeShark, canRescue, rescueScenario,
-  recordScenarioResult, scenarioProgressText,
+  recordScenarioResult, scenarioProgressText, scenarioLateCheck, scenarioDef,
 } from "../public/tycoon-scenarios.mjs";
+import { openRivalNow } from "../public/tycoon-rival.mjs";
+import { unlockZone } from "../public/tycoon-engine.mjs";
 import { TITLE_IDS } from "../lib/tycoon-title-ids.mjs";
 
 const scn = (id) => applyScenarioSetup(createCleanState({ dayPhase: "prep" }), id);
 const day = (s, net, extra = {}) => { const r = scenarioDayClose(s, { net, inc: { snack: extra.snack || 0 }, exp: { rent: extra.rent || 0 } }, { closure: Boolean(extra.closure) }); s.day += 1; return r; };
 
 test("scenarios: easy first, then in order; titles are real ranking titles", () => {
-  assert.deepEqual(SCENARIOS.map((d) => d.levelLabel), ["쉬움", "보통", "어려움"]);
+  assert.deepEqual(SCENARIOS.map((d) => d.levelLabel), ["쉬움", "보통", "어려움", "매우 어려움", "매우 어려움", "매우 어려움", "매우 어려움", "매우 어려움"]);
   const main = createCleanState();
   assert.equal(isScenarioUnlocked(main, "solo_week"), true);
   assert.equal(isScenarioUnlocked(main, "snack_rent"), false);
@@ -132,4 +134,120 @@ test("UI: separate save slot, no cloud/ranking upload, one card in the 경영 ta
   assert.match(js, /if \(state\.scenario && action !== "reset"\) return false;/);
   assert.match(js, /renderDexCard\(body\);\n\s*renderScenarioCard\(body\);/);
   assert.match(js, /if \(state\.scenario\) \{ announceScenario\(\{ status: "failed" \}\); return; \}/, "시나리오 판 폐업은 새 매장을 열지 않는다");
+});
+
+
+// ── 12-17 고인물 도전 (매우 어려움 5개) ──
+const HARD = ["rival_day1", "sat_days", "one_room", "office_solo", "hotspot_run"];
+const dayS = (s, summary) => { const r = scenarioDayClose(s, { net: 0, inc: {}, exp: {}, ...summary }); s.day += 1; return r; };
+
+test("hard scenarios: all five open together once 빚더미 is cleared", () => {
+  const main = createCleanState();
+  main.meta.scenarios = { solo_week: { cleared: true }, snack_rent: { cleared: true } };
+  for (const id of HARD) assert.equal(isScenarioUnlocked(main, id), false, id);
+  main.meta.scenarios.debt_start = { cleared: true };
+  for (const id of HARD) assert.equal(isScenarioUnlocked(main, id), true, id);
+  for (const id of HARD) assert.equal(scenarioDef(id).levelLabel, "매우 어려움");
+});
+
+test("hard scenario texts: no middle dots or dashes (AGENTS.md 글쓰기 규칙)", () => {
+  for (const id of HARD) {
+    const d = scenarioDef(id);
+    for (const t of [d.name, d.desc, d.goalText, d.title.id]) assert.doesNotMatch(t, /[·—–]| - /, `${id}: ${t}`);
+  }
+});
+
+test("작은 홀 하나로: zone expansion is blocked, revenue adds up to the goal", () => {
+  const s = scn("one_room");
+  s.gold = 99999;
+  assert.equal(unlockZone(s, "couple").reason, "scenario");
+  const goal = scenarioDef("one_room").goal;
+  assert.equal(dayS(s, { incTotal: goal - 1 }).status, "playing");
+  assert.equal(dayS(s, { incTotal: 1 }).status, "cleared");
+  assert.equal(s.scenario.clearedDay, 2);
+  assert.match(scenarioProgressText(s), /매출/);
+});
+
+test("오피스가 혼자: no staff, net over 10 days decides", () => {
+  const s = applyScenarioSetup(createCleanState({ dayPhase: "prep", district: scenarioDef("office_solo").district }), "office_solo");
+  assert.equal(s.market.district, "office");
+  assert.equal(hireAdditionalStaff(s, "bear_cleaner").reason, "scenario");
+  for (let i = 0; i < 9; i++) assert.equal(dayS(s, { net: 600 }).status, "playing");
+  assert.equal(dayS(s, { net: 600 }).status, "cleared", "10일 6,000 G ≥ 5,000 G");
+  const f = scn("office_solo");
+  for (let i = 0; i < 10; i++) dayS(f, { net: 100 });
+  assert.equal(f.scenario.status, "failed");
+});
+
+test("만족도 장인: only days at or above the line count, not in a row", () => {
+  const d = scenarioDef("sat_days");
+  const s = scn("sat_days");
+  for (let i = 0; i < d.goal - 1; i++) { dayS(s, { avgSat: d.satLine }); if (i < 3) dayS(s, { avgSat: d.satLine - 1 }); }
+  assert.equal(s.scenario.progress.satDays, d.goal - 1);
+  assert.equal(s.scenario.status, "playing");
+  assert.equal(dayS(s, { avgSat: d.satLine + 5 }).status, "cleared");
+  const n = scn("sat_days");
+  dayS(n, { avgSat: null });
+  assert.equal(n.scenario.progress.satDays, 0, "손님 없는 날은 세지 않는다");
+});
+
+test("길 건너 맞불: rival opens on day 1; win is judged after the night, failing only after the last day", () => {
+  const s = scn("rival_day1");
+  assert.equal(openRivalNow(s), true);
+  assert.equal(s.rival.status, "open");
+  assert.equal(s.rival.level, 1);
+  const days = scenarioDef("rival_day1").days;
+  for (let i = 0; i < days - 1; i++) {
+    let r = dayS(s, {});
+    r = scenarioLateCheck(s, r);
+    assert.equal(r.status, "playing");
+  }
+  let r = dayS(s, {});
+  s.rival.defeated = 1; // 마지막 날 밤에 문을 닫았다
+  r = scenarioLateCheck(s, r);
+  assert.equal(r.status, "cleared");
+  assert.equal(s.scenario.clearedDay, days);
+  const f = scn("rival_day1");
+  openRivalNow(f);
+  for (let i = 0; i < days; i++) scenarioLateCheck(f, dayS(f, {}));
+  assert.equal(f.scenario.status, "failed");
+});
+
+test("명소 달리기: clears once the shop rank reaches 동네 명소", () => {
+  const s = scn("hotspot_run");
+  scenarioLateCheck(s, dayS(s, {}));
+  assert.equal(s.scenario.status, "playing");
+  s.meta.shopRank = { id: "hotspot" };
+  assert.equal(scenarioLateCheck(s, dayS(s, {})).status, "cleared");
+  assert.equal(s.scenario.clearedDay, 2);
+});
+
+test("hard scenarios run through completeDay without errors", () => {
+  for (const id of HARD) {
+    const s = scn(id);
+    if (scenarioDef(id).rivalNow) openRivalNow(s);
+    s.dayPhase = "closing";
+    const res = completeDay(s);
+    assert.equal(res.scenario?.status, "playing", id);
+  }
+});
+
+test("unknown scenario id is ignored by the day judge", () => {
+  const s = scn("solo_week");
+  s.scenario.id = "from_the_future";
+  assert.equal(scenarioDayClose(s, { net: 0 }), null);
+});
+
+test("scenario list shows the best record and the UI wires the new rules", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /최단 \$\{rec\.bestDays\}일/);
+  assert.match(ui, /scenarioRule\(state, "noZone"\)/);
+  assert.match(ui, /def\.rivalNow\) openRivalNow\(next\)/);
+  assert.match(ui, /district: def\.district/);
+});
+
+test("scenario card stays hidden for new shops until 동네 명소 (사용자 12-17)", () => {
+  const ui = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(ui, /if \(state\.scenario \|\| shopRankTier\(state\) >= 2\) return true;/);
+  assert.match(ui, /function renderScenarioCard\(body\) \{\n    if \(!scenarioCardVisible\(\)\) return;/);
 });

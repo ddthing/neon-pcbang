@@ -36,6 +36,43 @@ export const SCENARIOS = Object.freeze([
     rules: {},
     title: { id: "재기의 아이콘", tier: "legendary", desc: "빚더미 가게를 흑자로 돌려 낸 사장님 (시나리오)" },
   },
+  // ── 12-17 고인물 도전 (매우 어려움): 「빚더미 가게 살리기」를 깨면 한꺼번에 열린다. 문구는 사용자 승인(12-17) 그대로 ──
+  // judge: 판정 방식. late = 경쟁점 폐업·가게 등급은 정산 뒤(밤사이)에 바뀌므로 하루 마감 끝에 scenarioLateCheck 가 본다.
+  {
+    id: "rival_day1", level: 4, levelLabel: "매우 어려움", name: "길 건너 맞불", days: 21, after: "debt_start",
+    desc: "개업 날 길 건너에 PC방이 하나 더 생겼어요.",
+    goalText: "21일 안에 길 건너 가게 이기기", goal: 1, judge: "rival", late: true, rivalNow: true,
+    rules: {},
+    title: { id: "골목 대장", tier: "legendary", desc: "개업 날 생긴 길 건너 가게를 이겨 낸 사장님 (시나리오)" },
+  },
+  {
+    id: "sat_days", level: 4, levelLabel: "매우 어려움", name: "만족도 장인", days: 14, after: "debt_start",
+    desc: "손님이 기분 좋게 나가는 날을 늘려 봐요.",
+    goalText: "14일 중 8일은 평균 만족도 74 넘기기", goal: 8, satLine: 74, judge: "satDays",
+    rules: {},
+    title: { id: "손님 바라기", tier: "legendary", desc: "평균 만족도 74를 여드레 넘긴 사장님 (시나리오)" },
+  },
+  {
+    id: "one_room", level: 4, levelLabel: "매우 어려움", name: "작은 홀 하나로", days: 14, after: "debt_start",
+    desc: "구역을 늘리지 않고 처음 홀 하나로만 장사해요.",
+    goalText: "14일 동안 매출 15,500 G 모으기", goal: 15500, judge: "revenue",
+    rules: { noZone: true },
+    title: { id: "작은 가게 큰 손", tier: "legendary", desc: "홀 하나로 큰 매출을 낸 사장님 (시나리오)" },
+  },
+  {
+    id: "office_solo", level: 4, levelLabel: "매우 어려움", name: "오피스가 혼자", days: 10, after: "debt_start",
+    desc: "임대료 비싼 오피스가에서 알바 없이 혼자 장사해요.",
+    goalText: "10일 동안 순이익 5,000 G 남기기", goal: 5000, judge: "net", district: "office",
+    rules: { noStaff: true },
+    title: { id: "점심 장사의 신", tier: "legendary", desc: "오피스가에서 알바 없이 돈을 남긴 사장님 (시나리오)" },
+  },
+  {
+    id: "hotspot_run", level: 4, levelLabel: "매우 어려움", name: "명소 달리기", days: 14, after: "debt_start",
+    desc: "새 가게로 동네 명소까지 가 봐요. 걸린 날짜가 기록으로 남아요.",
+    goalText: "14일 안에 동네 명소 되기", goal: 1, judge: "rank", late: true, rankIds: ["hotspot", "landmark", "national"],
+    rules: {},
+    title: { id: "소문난 집", tier: "legendary", desc: "새 가게를 14일 안에 동네 명소로 키운 사장님 (시나리오)" },
+  },
 ]);
 
 // ── 14-6 사금융 (시나리오 「빚더미 가게 살리기」 전용) ─────────────────
@@ -65,7 +102,8 @@ export function scenarioDef(id) {
 export function isScenarioUnlocked(mainState, id) {
   const i = SCENARIOS.findIndex((s) => s.id === id);
   if (i <= 0) return i === 0;
-  return Boolean(mainState?.meta?.scenarios?.[SCENARIOS[i - 1].id]?.cleared);
+  const prev = SCENARIOS[i].after || SCENARIOS[i - 1].id; // 매우 어려움 5개는 모두 「빚더미」 하나만 보면 열린다
+  return Boolean(mainState?.meta?.scenarios?.[prev]?.cleared);
 }
 
 /** 시나리오 상태 만들기: createCleanState 로 만든 새 가게(본편과 다른 meta)에 시작 조건을 얹는다 */
@@ -74,7 +112,7 @@ export function applyScenarioSetup(state, id) {
   if (!def) return state;
   state.scenario = {
     id, startDay: state.day || 1, status: "playing", rescued: false,
-    progress: { net: 0, snackDays: 0 },
+    progress: { net: 0, snackDays: 0, satDays: 0, revenue: 0 },
     debts: { old: def.oldDebt ? { remaining: def.oldDebt.perDay * def.oldDebt.days, perDay: def.oldDebt.perDay } : null, shark: null },
     sharkUsed: false,
   };
@@ -150,9 +188,13 @@ export function scenarioDayClose(state, summary, { closure = false } = {}) {
   const sc = state?.scenario;
   if (!sc || sc.status !== "playing") return null;
   const def = scenarioDef(sc.id);
+  if (!def) return null; // 모르는 시나리오(새 버전 저장을 옛 정의로 연 경우 등)는 판정하지 않는다
   const dayNo = scenarioDayNo(state);
   sc.progress.net = Math.round((sc.progress.net || 0) + (summary?.net || 0));
   if ((summary?.exp?.rent || 0) > 0 && (summary?.inc?.snack || 0) >= summary.exp.rent) sc.progress.snackDays = (sc.progress.snackDays || 0) + 1;
+  if (def.satLine && Number.isFinite(summary?.avgSat) && summary.avgSat >= def.satLine) sc.progress.satDays = (sc.progress.satDays || 0) + 1;
+  sc.progress.revenue = Math.round((sc.progress.revenue || 0) + Math.max(0, summary?.incTotal || 0));
+  const late = Boolean(def.late);
   let status = "playing";
   if (closure) status = "bankrupt";
   else if (def.id === "solo_week") { if (dayNo >= def.days) status = sc.progress.net >= def.goal ? "cleared" : "failed"; }
@@ -162,9 +204,40 @@ export function scenarioDayClose(state, summary, { closure = false } = {}) {
     if (debtFree && state.gold >= def.goal) status = "cleared";
     else if (dayNo >= def.days) status = "failed";
   }
+  else if (def.judge === "net") { if (dayNo >= def.days) status = sc.progress.net >= def.goal ? "cleared" : "failed"; }
+  else if (def.judge === "satDays" || def.judge === "revenue") {
+    const key = def.judge === "satDays" ? "satDays" : "revenue";
+    if ((sc.progress[key] || 0) >= def.goal) status = "cleared";
+    else if (dayNo >= def.days) status = "failed";
+  }
+  // late 판정(경쟁점·등급)은 여기서 끝내지 않는다: 마지막 날 밤 경쟁점이 문을 닫을 수도 있다
+  sc.status = status;
+  if (late) sc.lateDayNo = dayNo;
+  if (status === "cleared") sc.clearedDay = dayNo;
+  return { status, dayNo };
+}
+
+/**
+ * 하루 마감 맨 끝(가게 등급 판정·경쟁점 밤사이 처리 뒤)에 completeDay 가 부른다.
+ * 「길 건너 맞불」「명소 달리기」만 여기서 깨거나 실패한다. 날짜는 이미 넘어갔으니 scenarioDayClose 가 적어 둔 날로 센다.
+ */
+export function scenarioLateCheck(state, prev) {
+  const sc = state?.scenario;
+  if (!sc || sc.status !== "playing") return prev;
+  const def = scenarioDef(sc.id);
+  if (!def?.late || !sc.lateDayNo) return prev;
+  const dayNo = sc.lateDayNo;
+  let status = "playing";
+  if (lateGoalMet(state, def)) status = "cleared";
+  else if (dayNo >= def.days) status = "failed";
   sc.status = status;
   if (status === "cleared") sc.clearedDay = dayNo;
   return { status, dayNo };
+}
+function lateGoalMet(state, def) {
+  if (def.judge === "rival") return (state.rival?.defeated || 0) >= def.goal;
+  if (def.judge === "rank") return def.rankIds.includes(state.meta?.shopRank?.id);
+  return false;
 }
 
 /** 진행 한 줄: "3/7일 · 순이익 1,020 / 1,500 G" */
@@ -176,6 +249,11 @@ export function scenarioProgressText(state) {
   const g = (n) => `${Math.round(n).toLocaleString("ko-KR")} G`;
   if (def.id === "solo_week") return `${dayNo}/${def.days}일째, 순이익 ${g(sc.progress.net)} / ${g(def.goal)}`;
   if (def.id === "snack_rent") return `${dayNo}/${def.days}일째, 매점이 임대료를 넘은 날 ${sc.progress.snackDays}/${def.goal}일`;
+  if (def.judge === "net") return `${dayNo}/${def.days}일째, 순이익 ${g(sc.progress.net)} / ${g(def.goal)}`;
+  if (def.judge === "satDays") return `${dayNo}/${def.days}일째, 만족도 ${def.satLine} 넘긴 날 ${sc.progress.satDays || 0}/${def.goal}일`;
+  if (def.judge === "revenue") return `${dayNo}/${def.days}일째, 매출 ${g(sc.progress.revenue || 0)} / ${g(def.goal)}`;
+  if (def.judge === "rival") return `${dayNo}/${def.days}일째, 길 건너 가게와 겨루는 중`;
+  if (def.judge === "rank") return `${dayNo}/${def.days}일째, 동네 명소까지 가는 중`;
   const old = sc.debts.old?.remaining || 0;
   const shark = sc.debts.shark?.remaining || 0;
   return `${dayNo}/${def.days}일째, 남은 빚 ${g(old + shark)}, 목표 ${g(def.goal)} 모으기`;
