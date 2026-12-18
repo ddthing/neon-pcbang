@@ -115,5 +115,9 @@ test("promo: 하루 3번, 운영은 방침 시행일(한국 12-22 0시)부터 �
 test("promo: 방침 개정 공지는 업데이트 소식 맨 위라서 접속하면 창이 뜬다", () => {
   const src = read("../scripts/write-version.mjs");
   const first = /version: "([^"]+)"/.exec(src.slice(src.indexOf("[")))[1];
-  assert.equal(first, "privacy-1222");
+  // 12-18: 새 업데이트가 맨 위로 오면 그 항목 마지막 줄에 방침 개정 안내를 한 줄 넣는다 (창에는 맨 위 항목만 보인다)
+  if (first !== "privacy-1222") {
+    const top = src.slice(src.indexOf("["), src.indexOf("},", src.indexOf("[")));
+    assert.match(top, /12월 22일부터 개인정보처리방침이 바뀌어요/);
+  }
 });
