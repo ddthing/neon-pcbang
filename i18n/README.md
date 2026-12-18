@@ -12,26 +12,26 @@
 
 ## 개수
 
-모두 5164줄, 그중 변수가 들어간 문구 991줄.
+모두 5178줄, 그중 변수가 들어간 문구 996줄.
 
 | 분류 | 줄 |
 | --- | --- |
-| UI | 4210 |
+| UI | 4218 |
 | 미니게임 | 310 |
 | 대사 | 233 |
 | 아이템명 | 227 |
-| 데이터 키(번역 금지) | 72 |
-| 칭호, 업적 이름 | 45 |
-| 칭호 | 45 |
+| 데이터 키(번역 금지) | 74 |
+| 칭호, 업적 이름 | 47 |
+| 칭호 | 47 |
 | 이름 | 22 |
 
 ## 파일별 (많은 순)
 
 | 파일 | 줄 |
 | --- | --- |
-| public/tycoon-v2.js | 1863 |
+| public/tycoon-v2.js | 1867 |
 | public/tycoon-engine.mjs | 447 |
-| public/tycoon-achievements.mjs | 308 |
+| public/tycoon-achievements.mjs | 318 |
 | app/cafe.html | 251 |
 | public/tycoon-renderer.js | 178 |
 | public/tycoon-esports.mjs | 156 |

@@ -432,3 +432,48 @@ test("가게가 여럿이면 저장이 커도 지금 가게 장부 기록을 지
   assert.ok(raw.length > SAVE_SOFT_LIMIT || hist > 0);
   assert.equal(JSON.parse(raw).econ.history.length, Math.min(14, hist));
 });
+
+test("3, 4호점 칭호와 화면 문구 (12-18 사용자 승인)", async () => {
+  const { ACHIEVEMENTS, TITLES, evaluateAchievements } = await import("../public/tycoon-achievements.mjs");
+  const { TITLE_IDS } = await import("../lib/tycoon-title-ids.mjs").catch(() => ({}));
+  for (const id of ["3호점 사장님", "온 동네 사장님"]) {
+    assert.ok(TITLES.some((t) => t.id === id), id);
+    if (TITLE_IDS) assert.ok([...TITLE_IDS].includes(id), `서버 칭호 목록에 ${id}`);
+  }
+  const m20 = ACHIEVEMENTS.find((a) => a.id === "M-20");
+  const m21 = ACHIEVEMENTS.find((a) => a.id === "M-21");
+  assert.equal(m20.progress({ branches: [{}, {}] }), 3);
+  assert.equal(m21.progress({ branches: [{}, {}, {}] }), 4);
+  assert.equal(m21.progress({}), 1);
+  void evaluateAchievements;
+  const { readFileSync } = await import("node:fs");
+  const v2 = readFileSync(new URL("../public/tycoon-v2.js", import.meta.url), "utf8");
+  assert.match(v2, /\$\{shopCount\(state\) \+ 1\}호점 내기/);
+  assert.match(v2, /」도 동네 명소가 되고 1층 구역을 다 열면 낼 수 있어요/);
+  assert.match(v2, /아직 가게가 없는 동네만 고를 수 있어요\./);
+  assert.match(v2, /\["두", "세", "네"\]/);
+  assert.match(v2, /\$\{1 \+ Math\.min\(3, Number\(rk\.branch\)\)\}호점/);
+  const guide = readFileSync(new URL("../public/tycoon-unlock-guide.mjs", import.meta.url), "utf8");
+  assert.match(guide, /동네마다 하나씩, 4곳까지예요/);
+  assert.match(guide, /4호점이 120,000 G예요/);
+});
+
+test("랭킹 branch 칸은 비워 둔 가게 수 (SQLite)", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { RANKING_SQL } = await import("../lib/cafe-tycoon.mjs");
+  const col = RANKING_SQL.match(/\(\(length\(state_json\).*?AS branch/)[0];
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE t (state_json TEXT)");
+  const s = grownShop(2);
+  s.gold = 1_000_000;
+  const rows = [serializeSave(s)];
+  openBranch(s, { district: "academy" });
+  rows.push(serializeSave(s));
+  settle(s.branches[0]);
+  openBranch(s, { district: "office" });
+  settle(s.branches[1]);
+  openBranch(s, { district: "campus" });
+  rows.push(serializeSave(s));
+  for (const r of rows) db.prepare("INSERT INTO t VALUES (?)").run(r);
+  assert.deepEqual(db.prepare(`SELECT ${col} FROM t`).all().map((r) => r.branch), [0, 1, 3]);
+});

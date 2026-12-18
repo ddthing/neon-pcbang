@@ -47,6 +47,8 @@ export const TITLES = [
   { id: "레시피 박사", name: "레시피 박사", tier: "legendary", desc: "숨은 레시피를 모두 찾아낸 사장님" },
   { id: "튀김 장인", name: "튀김 장인", tier: "rare", desc: "세 조각을 모두 노릇하게 건져 낸 사장님" },
   { id: "2호점 사장님", name: "2호점 사장님", tier: "rare", desc: "두 번째 가게를 연 사장님" },
+  { id: "3호점 사장님", name: "3호점 사장님", tier: "rare", desc: "세 번째 가게를 연 사장님" },
+  { id: "온 동네 사장님", name: "온 동네 사장님", tier: "legendary", desc: "네 동네에 모두 가게를 낸 사장님" },
   { id: "심야의 제왕", name: "심야의 제왕", tier: "legendary", desc: "새벽 PC방 매출 1,000G를 돌파한 밤의 주인" },
   { id: "24시 무정전", name: "24시 무정전", tier: "legendary", desc: "풀세팅 전 구역 무고장·무클레임 완주" },
   { id: "체인점 킬러", name: "체인점 킬러", tier: "legendary", desc: "경쟁 PC방 3곳을 연달아 제압" },
@@ -444,6 +446,11 @@ export const ACHIEVEMENTS = [
   // 2호점(tycoon-branches): 가게를 연 표시(activeBranch)는 2호점을 닫아도 남는다
   { id: "M-19", cat: "milestone", title: "2호점 사장님", desc: "두 번째 가게를 열어요", goal: 1,
     progress: (s) => (s.activeBranch || s.branches?.length ? 1 : 0), reward: { type: "title", id: "2호점 사장님" }, retro: true },
+  // 3, 4호점: 지금 가진 가게 수로 센다 (가게를 닫으면 다시 열어야)
+  { id: "M-20", cat: "milestone", title: "3호점 사장님", desc: "세 번째 가게를 열어요", goal: 3,
+    progress: (s) => 1 + (Array.isArray(s.branches) ? s.branches.length : 0), reward: { type: "title", id: "3호점 사장님" }, retro: true },
+  { id: "M-21", cat: "milestone", title: "온 동네 사장님", desc: "네 동네에 모두 가게를 내요", goal: 4,
+    progress: (s) => 1 + (Array.isArray(s.branches) ? s.branches.length : 0), reward: { type: "title", id: "온 동네 사장님" }, retro: true },
   { id: "C-15", cat: "challenge", title: "첫 우승컵", desc: "리그에서 우승해요", goal: 1,
     progress: (s) => s.esports?.banners || 0, reward: { type: "perk", also: { type: "title", id: "우승 감독" } }, retro: true },
   { id: "C-16", cat: "challenge", title: "꿈의 무대", desc: "최고 리그까지 올라가요", goal: 1,

@@ -108,9 +108,9 @@ export const UNLOCK_GUIDES = Object.freeze([
     // 2호점 (docs/second-shop-plan.md): 등급과 구역 조건을 채우면. 돈과 준비 시간은 조건이 아니다
     id: "branch", icon: "build", tab: "stats",
     open: (s) => !s.activeBranch && !["rank", "zones", "max"].includes(canOpenBranch({ ...s, dayPhase: "prep", gold: Infinity }).reason),
-    title: "2호점",
-    line: "가게 등급 시트에서 두 번째 가게를 낼 수 있어요.",
-    detail: ["개업 자금은 25,000 G예요. 골드는 두 가게가 같이 써요.", "비워 둔 가게는 망하지 않고, 평소 벌이의 6할쯤을 알아서 벌어 둬요."],
+    title: "새 가게",
+    line: "가게 등급 시트에서 새 가게를 낼 수 있어요. 동네마다 하나씩, 4곳까지예요.",
+    detail: ["개업 자금은 2호점이 25,000 G, 3호점이 60,000 G, 4호점이 120,000 G예요. 골드는 모든 가게가 같이 써요.", "비워 둔 가게는 망하지 않고, 평소 벌이의 6할쯤을 알아서 벌어 둬요."],
   },
   {
     id: "esports", icon: "joystick", tab: "esports",
