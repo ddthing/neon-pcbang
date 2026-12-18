@@ -34,7 +34,16 @@ export const RIVAL = {
   // 내 약점 노리기: 내 평균 요금이 이보다 비싸면 가격 전쟁을, 내 PC 등급이 같거나 높으면 PC 교체를 더 자주 고른다
   weakness: { priceAbove: 1.05, priceWeight: 1.6, tierWeight: 1.5 },
   repGrowsWhenBehindOnly: true, // 12-07 후반 검토: 이기고 있는 경쟁점은 평판이 더 오르지 않는다
+  // 가게가 여럿이면 다른 가게에서 이긴 경쟁점도 다음 경쟁점 세기에 센다 (12-18, docs/second-shop-plan.md 15절).
+  // 가게를 매일 옮겨 다니며 약한 경쟁점만 상대하는 쪽이 한 가게에 머무는 쪽보다 크게 앞서지 않게. 가게 하나면 그대로
+  levelFromOtherShops: 0, // 사용자 결정 전이라 꺼 둠 (1이면 다른 가게 승리를 모두 셈)
 };
+
+/** 지금 가지고 있는 다른 가게(비워 둔 가게)들이 이긴 경쟁점 수. 닫은 가게, 새 매장 전 기록은 세지 않는다 */
+function otherShopsDefeated(state) {
+  const list = Array.isArray(state?.branches) ? state.branches : [];
+  return list.reduce((a, b) => a + Math.max(0, Number(b?.shop?.rival?.defeated) || 0), 0);
+}
 
 /**
  * 경쟁점 성격. 입점 예고 때 정해지고(직전 경쟁점과 다른 성격), 고르는 수의 비중과 시작 조건이 다르다.
@@ -263,7 +272,7 @@ export function rivalOvernight(state, rand = Math.random, { share: closedShare =
   if (r.status === "none" || r.status === "closed") {
     if (day >= r.announceDay) {
       r.status = "announced";
-      r.level = r.defeated + 1;
+      r.level = r.defeated + 1 + Math.floor(otherShopsDefeated(state) * RIVAL.levelFromOtherShops);
       r.name = NAMES[(r.level - 1) % NAMES.length];
       // 성격: 직전 경쟁점과 겹치지 않게 고른다
       let si = Math.floor(rand() * STYLE_ORDER.length) % STYLE_ORDER.length;

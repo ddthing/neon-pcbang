@@ -61,6 +61,17 @@ export function ensureTax(state) {
   return t;
 }
 
+/**
+ * 세율 구간을 정할 매출. 가게가 여럿이면 그 주에 이 가게를 연 날(쉬는 날 포함)의 하루 평균 × 7 (12-18, docs/second-shop-plan.md 15절).
+ * 가게를 하루씩 옮겨 다니면 가게마다 주 매출이 작게 잡혀 0% 구간에 드는 것을 막는다. 가게 하나면 그대로
+ */
+export function bracketRev(state, c) {
+  const rev = Math.max(0, Number(c?.rev) || 0);
+  if (!(Array.isArray(state?.branches) && state.branches.length)) return rev;
+  const open = (c?.days | 0) + (c?.holidays | 0);
+  return open > 0 && open < 7 ? Math.round((rev * 7) / open) : rev;
+}
+
 export function taxRate(rev) {
   for (const [cap, rate] of TAX.brackets) if (rev < cap) return rate;
   return TAX.brackets[TAX.brackets.length - 1][1];
@@ -101,13 +112,17 @@ export function billAmount(state, bill = state.tax?.bill) {
 
 /** 하루가 넘어간 뒤(completeDay, day += 1 이후): 기한 지난 정산서 자동 신고 → 새 시즌이면 정산서 발행 */
 export function taxRollover(state, { rankTier = 0, rand = Math.random } = {}) {
-  const t = ensureTax(state);
+  let t = ensureTax(state);
   const out = { filed: null, billed: null };
   if (t.bill && state.day > t.bill.dueDay) out.filed = fileTax(state, { auto: true, rand });
+  t = state.tax; // fileTax 가 ensureTax 로 state.tax 를 새 객체로 바꾼다
   if (weekOf(state.day) !== t.cur.week) {
     const c = t.cur;
+    // 아직 안 낸 정산서가 있으면 새 정산서로 덮기 전에 자동 신고한다 (12-18 버그: 가게를 비워 두면 그 가게 날짜는 멈추는데
+    // 시즌은 달력으로 넘어가서, 돌아온 날 새 정산서가 안 낸 정산서를 덮어 세금이 사라졌다. 가게 하나면 기한이 먼저 와서 생기지 않는다)
+    if (c.days > 0 && t.bill && !out.filed) { out.filed = fileTax(state, { auto: true, rand }); t = state.tax; }
     if (c.days > 0) {
-      const rate = taxRate(c.rev);
+      const rate = taxRate(bracketRev(state, c));
       t.bill = {
         week: c.week, season: c.season, rev: c.rev, net: c.net, rate, days: c.days,
         books: c.profitDays >= TAX.books.profitDays - (c.holidays | 0),
@@ -222,7 +237,8 @@ export function taxSummary(state) {
     return { kind: "bill", due: a.due, daysLeft: Math.max(0, t.bill.dueDay - state.day + 1), bill: t.bill, amount: a };
   }
   const c = t.cur;
-  const raw = Math.round(Math.max(0, c.net) * taxRate(c.rev));
+  const rate = taxRate(bracketRev(state, c));
+  const raw = Math.round(Math.max(0, c.net) * rate);
   const est = Math.min(raw, taxCap(state)); // 지금 잔고 기준 (한도 적용)
-  return { kind: "season", estimate: est, estimateRaw: raw, rate: taxRate(c.rev), daysToBill: 7 - ((Math.max(1, state.day | 0) - 1) % 7), cur: c };
+  return { kind: "season", estimate: est, estimateRaw: raw, rate, daysToBill: 7 - ((Math.max(1, state.day | 0) - 1) % 7), cur: c };
 }
