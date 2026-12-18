@@ -159,7 +159,7 @@ const APPROVED_SHIFT = new Set([
   "rival.announceDay", "rival.nextMoveDay", "rival.openDay", "rival.promo.until", "rival.campaign.until", "rival.match.day",
   "snack.trends.day", "stories.active.cameDay", "tax.bill.dueDay", "pricing.active.startDay", "pricing.active.untilDay", "pricing.promo.day",
   "ads.buffs.guestBoostDay", "ads.buffs.cookBoostDay", "ads.buffs.interestWaiverDay", "ads.buffs.wageWaiverDay", "staffMgmt.records.*.offDay",
-  "guide.day", "eventsMeta.releaseSeason", "occasions.openDay", "marketing.cooldownUntil{}",
+  "guide.day", "eventsMeta.releaseSeason", "occasions.openDay", "marketing.cooldownUntil{}", "stories.active.from",
 ]);
 test("미루는 날짜 칸은 확인한 목록 안에서만 (오래 돌린 가게)", () => {
   const a = grownShop(25);

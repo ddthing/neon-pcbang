@@ -434,7 +434,7 @@ export function serializeSave(state) {
     ledger: state.ledger ? { ...state.ledger, satWhy: roundMap(state.ledger.satWhy) } : state.ledger,
     staffEntities: (state.staffEntities || []).map(({ path, ...st }) => st),
     floors: state.floors ? { 2: { ...state.floors[2], guests: [] }, ...(state.floors[3] ? { 3: state.floors[3] } : {}) } : state.floors,
-    econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
+    econ: state.econ ? { ...state.econ, history: histLen > 0 ? (state.econ.history || []).slice(-histLen) : [] } : state.econ, // slice(-0)은 전부를 돌려준다 (12-18 점검)
   });
   let out = pack(14);
   const soft = saveSoftLimit(state);

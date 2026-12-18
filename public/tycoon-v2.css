@@ -2655,6 +2655,7 @@ html.tv2-reduce-fx .tv2-fuse-switch.is-wrong, html.tv2-reduce-fx .tv2-fry-mark {
 
 .tv3-bubble {
   z-index: 1;
+  font-variant-numeric: tabular-nums; /* 숫자가 바뀌어도 폭이 같아 크기를 다시 재지 않는다 */
   flex-wrap: wrap;
   justify-content: center;
   max-width: 116px;

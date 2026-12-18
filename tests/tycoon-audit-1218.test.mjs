@@ -1,0 +1,143 @@
+// 12-18 섹션별 점검에서 고친 버그 13개가 다시 생기지 않게 지킨다
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createCleanState, stepSimulation, hireOrUpgradeStaff, completeDay, startNewStore } from "../public/tycoon-engine.mjs";
+import { openingCosts, computeFixedCosts } from "../public/tycoon-economy.mjs";
+import { staffRecord } from "../public/tycoon-staffmgmt.mjs";
+import * as F from "../public/tycoon-floors.mjs";
+import * as T from "../public/tycoon-tax.mjs";
+import * as ES from "../public/tycoon-esports.mjs";
+import { serializeSave } from "../public/tycoon-save.mjs";
+import { shiftShopDays } from "../public/tycoon-branches.mjs";
+
+const src = (p) => readFileSync(new URL(`../public/${p}`, import.meta.url), "utf8");
+
+function floor2Day(every) {
+  const s = createCleanState();
+  s.gold = 0;
+  const f2 = F.ensureFloors(s);
+  f2.unlocked = true;
+  for (const k of ["gacha", "claw", "arcade", "karaoke"]) f2.facilities[k] = 3;
+  const ticks = Math.round((15 * 60) / 0.46);
+  for (let i = 0; i < ticks; i++) {
+    F.stepFloor2(s, 0.1, 0.46);
+    if (every && i % every === 0) F.collectFloor2Revenue(s, { bonus: true });
+  }
+  F.collectFloor2Revenue(s, { bonus: false });
+  return s;
+}
+
+test("2층: 수거를 자주 눌러도 자동 입금이 빈 금고에서 돈을 만들지 않는다", () => {
+  const passive = floor2Day(0).gold;
+  const busy = floor2Day(2);
+  assert.ok(busy.gold <= Math.ceil(passive * 1.25), `연타 ${busy.gold} 가 그냥 둔 ${passive} 의 1.2배를 크게 넘으면 안 된다`);
+  assert.equal(busy.totalEarned, busy.gold, "들어온 돈은 모두 누적 매출에 잡힌다");
+});
+
+test("세금: 잔고 한도에 걸려 아낀 게 없으면 줄여 적은 몫도 0 (가산세가 쌓이지 않는다)", () => {
+  const mk = (evade, gold) => {
+    const s = { day: 8, seasonIndex: 1, gold, ledger: { outsideLog: [] } };
+    const t = T.ensureTax(s);
+    t.bill = { week: 0, season: 0, rev: 40000, net: 70000, rate: 0.15, days: 7, books: false, eligible: {}, picked: {}, dueDay: 10, offer: true, evaded: false };
+    if (evade) T.acceptEvasion(s);
+    return { a: T.billAmount(s), s };
+  };
+  const capped = mk(true, 20000);
+  assert.equal(capped.a.due, 3000);
+  assert.equal(capped.a.evaded, 0);
+  T.fileTax(capped.s, { rand: () => 1 });
+  assert.equal(capped.s.tax.evadedSum, 0);
+  // 한도에 안 걸리면 예전처럼 줄여 적은 만큼 덜 내고 그만큼 기록된다
+  const rich = mk(true, 1_000_000);
+  const honest = mk(false, 1_000_000);
+  assert.ok(rich.a.evaded > 0);
+  assert.equal(rich.a.due, honest.a.due - rich.a.evaded);
+  assert.equal(rich.a.full - rich.a.capCut, rich.a.due);
+});
+
+test("알바 결근 이벤트가 영업 뒤에 나면 그 알바 일급을 돌려준다", () => {
+  const s = createCleanState();
+  s.gold = 5000;
+  assert.ok(hireOrUpgradeStaff(s, "cat_server").ok);
+  completeDay(s);
+  s.event = { id: "absent_staff", day: s.day, status: "scheduled", at: 9 * 60, staffId: "cat_server" };
+  for (let i = 0; i < 5; i++) stepSimulation(s, 0.1, i * 100);
+  assert.equal(s.ledger.exp.wage, openingCosts(s).wage, "낸 일급 = 결근을 알았을 때의 일급");
+  assert.equal(s.ledger.exp.wage, 0);
+});
+
+test("야간 수당은 자정 뒤에도 일하는 알바 몫만", () => {
+  const s = createCleanState();
+  s.gold = 5000;
+  hireOrUpgradeStaff(s, "cat_server");
+  staffRecord(s, "cat_server").shift = "day";
+  assert.equal(computeFixedCosts(s).nightBase, 0);
+  staffRecord(s, "cat_server").shift = "full";
+  assert.ok(computeFixedCosts(s).nightBase > 0);
+});
+
+test("e스포츠 상금과 중계 수입도 누적 매출에 들어간다", () => {
+  const s = createCleanState();
+  s.gold = 1e6;
+  const e = ES.ensureEsports(s);
+  e.founded = true;
+  for (let i = 0; i < ES.ESPORTS.roster; i++) ES.recruit(s, "scout", null, () => 0.5);
+  s.day = 7;
+  const te0 = s.totalEarned, st0 = s.meta.stats.earned, inc0 = s.ledger.inc.other;
+  ES.closeEsportsDay(s, () => 0);
+  const inc = s.ledger.inc.other - inc0;
+  assert.ok(inc > 0);
+  assert.equal(s.totalEarned - te0, inc);
+  assert.equal(s.meta.stats.earned - st0, inc);
+});
+
+test("저장이 커서 마지막 단계까지 가면 지난 장부를 비운다 (slice(-0) 함정)", () => {
+  const s = createCleanState();
+  s.econ.history = Array.from({ length: 14 }, (_, i) => ({ day: i + 1, net: 1, i: [1], e: [1], pad: "x".repeat(12000) }));
+  const out = JSON.parse(serializeSave(s));
+  assert.equal(out.econ.history.length, 0);
+});
+
+test("마지막 가게까지 닫고 새로 시작하면 닫은 가게 매출이 랭킹에 남지 않는다", () => {
+  const s = createCleanState();
+  s.meta.closedEarned = 5000;
+  const next = startNewStore(s, { dayPhase: "prep" });
+  assert.equal(next.meta.closedEarned, 0);
+});
+
+test("가게를 비워 둔 사이: 이야기 시작일은 미루고, 시상 기록은 그대로", () => {
+  const shop = {
+    stories: { active: { id: "x", from: 11, scene: 0, cameDay: 0 } },
+    awards: { year: 1, history: [{ day: 7, year: 1 }], pending: { day: 7 } },
+  };
+  shiftShopDays(shop, 5);
+  assert.equal(shop.stories.active.from, 16);
+  assert.equal(shop.awards.history[0].day, 7);
+  assert.equal(shop.awards.pending.day, 7);
+});
+
+test("가게 옮기기와 한 가게 닫기는 서버 기준 시각을 지키고 force 로 올리지 않는다", () => {
+  const v2 = src("tycoon-v2.js");
+  assert.match(v2, /replaceState\(res\.state, \{ keepCloud: true \}\)/);
+  assert.equal((v2.match(/closeStoreVoluntarily\(state, \{ dayPhase: "prep" \}\)\);/g) || []).length, 1, "새 매장으로 가는 자발적 폐업만 기준 시각을 비운다");
+  assert.match(v2, /syncCloud\("save", keepCloud \? \{\} : \{ force: true \}\)/);
+  assert.match(v2, /if \(!keepCloud\) \{\s+writeResetAt\(null\);\s+cloudAt = null;/);
+});
+
+test("게임 루프는 한 프레임 오류로 멈추지 않는다", () => {
+  const v2 = src("tycoon-v2.js");
+  assert.match(v2, /function tick\(now\) \{\s+try \{\s+tickFrame\(now\);\s+\} catch \(err\) \{[\s\S]{0,200}rafId = requestAnimationFrame\(tick\);/);
+});
+
+test("바뀐 게 없으면 로컬 저장을 다시 쓰지 않는다", () => {
+  assert.match(src("tycoon-v2.js"), /tabOwnerClaimed && raw === lastLocalRaw\) return;/);
+});
+
+test("렌더러: 인스턴스 버퍼는 쓴 칸만 올리고, 말풍선 숫자는 크기 기억을 같이 쓴다", () => {
+  const r = src("tycoon-renderer.js");
+  assert.match(r, /function markUsed\(attr, count\)[\s\S]{0,200}addUpdateRange\(0, count \* attr\.itemSize\)/);
+  assert.doesNotMatch(r, /instanceMatrix\.needsUpdate = true/);
+  assert.match(r, /html\.replace\(\/\\d\/g, "0"\)/);
+  assert.match(src("tycoon-v2.css"), /\.tv3-bubble \{[^}]*tabular-nums/);
+});

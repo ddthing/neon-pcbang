@@ -24,12 +24,12 @@ function realRerunOpen(state, def) {
   return calendarEventsForDay(state).seasonId === season;
 }
 
-/** 지금 열려 있는 한정 메뉴인지 */
-export function limitedActive(state, def) {
+/** 지금 열려 있는 한정 메뉴인지 (now: 공동 목표 기간을 볼 실제 시각, 테스트에서 고정용) */
+export function limitedActive(state, def, now = Date.now()) {
   const lim = def?.limited;
   if (!lim) return true;
   if (lim.real === "newyear" && (Boolean(state?.newYear?.week) || state?.kdays?.active === "seol")) return true; // 설 연휴에도 떡국 // 실제 달력 1/1~1/7 (tycoon-newyear.mjs)
-  if (lim.real === "coop" && coopMenuOpen(def.id)) return true; // 서버 공동 목표 기간 (tycoon-coop.mjs, 실제 달력 KST)
+  if (lim.real === "coop" && coopMenuOpen(def.id, now)) return true; // 서버 공동 목표 기간 (tycoon-coop.mjs, 실제 달력 KST)
   if (lim.real && state?.kdays?.active === lim.real) return true; // 실제 달력 날짜 이벤트 (tycoon-kdays.mjs)
   if (lim.real) return realRerunOpen(state, def);
   if (lim.event === "esports_season" && state?.kdays?.active === "finals") return true; // 협곡 결승 날엔 응원 메뉴도 판다

@@ -4,7 +4,7 @@
 import { BALANCE } from "./tycoon-balance.mjs";
 import { ZONES, SEASONS, STAFF_TYPES, shopRankTier, spawnCustomerAt, evictZoneCustomers, activeZoneSeats, zoneSeatSlots } from "./tycoon-engine.mjs";
 import { hasPerk } from "./tycoon-achievements.mjs";
-import { staffRecord } from "./tycoon-staffmgmt.mjs";
+import { staffRecord, refundAbsentWage } from "./tycoon-staffmgmt.mjs";
 import { weekdayOf } from "./tycoon-weekly.mjs";
 import { startRelease, activeRelease, gameDef, pickReleaseGame, bumpSat as bumpSatWhy } from "./tycoon-market.mjs";
 import { RIVAL, respondPriceWar, rivalNewsText } from "./tycoon-rival.mjs";
@@ -596,7 +596,9 @@ export function stepEvents(state, rand = Math.random) {
   const def = EVENT_DEFS[ev.id];
   if (ev.status === "scheduled" && m >= ev.at) {
     if (ev.id === "absent_staff" && ev.staffId) {
-      staffRecord(state, absentKey(state, ev)).offDay = state.day;
+      const key = absentKey(state, ev);
+      staffRecord(state, key).offDay = state.day;
+      refundAbsentWage(state, key);
     }
     if (ev.id === "blackout") {
       state.blackout = true;
