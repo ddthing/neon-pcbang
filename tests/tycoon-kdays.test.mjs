@@ -192,7 +192,7 @@ test("national days: 3/1 and 8/15 only decorate (flag part gift once), never cha
   s.meta.unlocks.cosmetics = s.meta.unlocks.cosmetics || [];
   syncKdays(s, at(2027, 3, 1));
   assert.deepEqual([kdayEffects(s).spawnMult, kdayBluescreenMult(s), Object.keys(kdayEffects(s).crowdMult).length], [1, 1, 0]);
-  assert.ok(RECIPES.filter((r) => r.limited?.real).every((r) => !limitedActive(s, r))); // 한정 메뉴·매출 연결 없음
+  assert.ok(RECIPES.filter((r) => r.limited?.real).every((r) => !limitedActive(s, r, at(2027, 3, 1)))); // 한정 메뉴·매출 연결 없음 (실제 시각도 3/1로 고정)
   assert.deepEqual(kdayBanner(s), { kind: "national", strong: "삼일절", text: "태극기를 달았어요" });
   assert.ok(s.meta.unlocks.cosmetics.includes(NATIONAL_PART));
   assert.deepEqual(drainKdays(s).map((e) => e.kind), ["national-gift"]);
