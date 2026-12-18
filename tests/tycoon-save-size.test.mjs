@@ -53,6 +53,7 @@ test("한도는 서버와 기기가 같고, 줄이기 시작하는 크기는 그
   assert.equal(STATE_JSON_LIMIT, CLOUD_STATE_LIMIT);
   assert.ok(SAVE_SOFT_LIMIT < CLOUD_STATE_LIMIT);
   assert.ok(STATE_JSON_LIMIT >= 80_000);
+  assert.ok(STATE_JSON_LIMIT >= 4 * 105_000, "가구를 꽉 채운 가게 4곳 (3, 4호점, 12-18)");
 });
 
 test("손님이 앉아 3만 자가 넘는 저장도 받아서 랭킹 매출이 올라간다", async () => {

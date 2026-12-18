@@ -25,8 +25,10 @@ import { grandfatherUnlocks } from "./tycoon-unlocks.mjs";
 import { ensureAwards } from "./tycoon-awards.mjs";
 import { normalizeBranches } from "./tycoon-branches.mjs";
 
-/** 이보다 커지면 추이 기록부터 줄인다. 서버 한도(200,000자)보다 여유를 둔다 */
+/** 이보다 커지면 추이 기록부터 줄인다. 서버 한도(450,000자)보다 여유를 둔다 */
 export const SAVE_SOFT_LIMIT = 60_000;
+/** 가게가 여럿이면 가게마다 그만큼 더 (3, 4호점, 12-18). 비워 둔 가게 수입은 최근 7일 기록으로 매겨서 기록을 일찍 지우면 안 된다 */
+export const saveSoftLimit = (state) => SAVE_SOFT_LIMIT * (1 + (Array.isArray(state?.branches) ? Math.min(3, state.branches.length) : 0));
 
 const STORE_FIELDS = [
   "shopName", "ownerName", "avatar", "bossSkin", "gold", "hearts", "level", "exp", "day", "seasonIndex",
@@ -435,7 +437,8 @@ export function serializeSave(state) {
     econ: state.econ ? { ...state.econ, history: (state.econ.history || []).slice(-histLen) } : state.econ,
   });
   let out = pack(14);
-  if (out.length > SAVE_SOFT_LIMIT) out = pack(7);
-  if (out.length > SAVE_SOFT_LIMIT) out = pack(0);
+  const soft = saveSoftLimit(state);
+  if (out.length > soft) out = pack(7);
+  if (out.length > soft) out = pack(0);
   return out;
 }

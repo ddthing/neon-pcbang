@@ -2270,7 +2270,7 @@ function initTycoonV2() {
           reputation: computeReputation(state),
           totalEarned: ownerTotalEarned(state), // v3: v3 이후 매출만 (레거시 누적은 meta.legacy). 2호점이 있으면 모든 가게 합
           stateJson: serializeSave(state),
-          caps: ["branches"], // 이 기기는 2호점 저장을 안다 (서버가 옛 버전 기기의 덮어쓰기를 막는 표시)
+          caps: ["branches", "branches4"], // 이 기기는 2호점, 그리고 3, 4호점 저장을 안다 (서버가 옛 버전 기기의 덮어쓰기를 막는 표시)
           ...(Number.isFinite(cloudAt) ? { baseAt: cloudAt } : {}),
           ...(Number.isFinite(knownServerResetAt) ? { seenResetAt: knownServerResetAt } : {}),
           ...(force ? { force: true } : {}),
@@ -6465,7 +6465,7 @@ function initTycoonV2() {
   function renderBranchOpenRow(card, tier) {
     if (state.scenario || shopCount(state) >= BRANCH.max || tier < 1) return;
     const can = canOpenBranch(state);
-    const locked = can.reason === "rank" || can.reason === "zones";
+    const locked = ["rank", "zones", "branchRank", "branchZones"].includes(can.reason); // 3, 4호점은 앞서 연 가게도 자리 잡아야 (문구는 승인 뒤에)
     const day = !locked && can.reason === "phase";
     const row = mk("div", "tv2-branch-open");
     row.append(mkBtn("2호점 내기", locked || day ? "" : "is-mint", () => openBranchDistrict(), locked || day));
@@ -6532,7 +6532,7 @@ function initTycoonV2() {
       { id: hereId, name: state.shopName, district: districtOf(state).name, net: lastNet(state), here: true },
       ...branchesOf(state).map((b) => ({
         id: b.id, name: b.shop.shopName || branchLabel(b.id), district: districtOf(b.shop).name,
-        net: b.awayDays > 0 ? awayDailyIncome(b.shop) : lastNet(b.shop), here: false,
+        net: b.awayDays > 0 ? awayDailyIncome(b.shop, shopCount(state)) : lastNet(b.shop), here: false,
       })),
     ].sort((a, b) => a.id.localeCompare(b.id));
     showNotice("내 가게", [], [{ label: "닫기" }]);
@@ -9743,8 +9743,8 @@ function initTycoonV2() {
     // 2호점: 순이익 아래에 두 가게 합계 한 줄 (비워 둔 가게 몫은 오늘 마감 때 들어올 돈)
     const others = branchesOf(state);
     if (others.length) {
-      const away = others.reduce((a, b) => a + awayDailyIncome(b.shop), 0);
-      const parts = [`여기서 ${signedG(sum.net)}`, ...others.map((b) => `${branchLabel(b.id)}에서 ${signedG(awayDailyIncome(b.shop))}`)];
+      const away = others.reduce((a, b) => a + awayDailyIncome(b.shop, shopCount(state)), 0);
+      const parts = [`여기서 ${signedG(sum.net)}`, ...others.map((b) => `${branchLabel(b.id)}에서 ${signedG(awayDailyIncome(b.shop, shopCount(state)))}`)];
       net.after(el("p", "tv2-pl-note tv2-branch-total", `두 가게를 합치면 ${signedG(sum.net + away)}예요. ${parts.join(", ")}를 벌었어요.`)); // 「오늘 순이익」 바로 아래 각주 (12-14 디자인 점검)
     }
 

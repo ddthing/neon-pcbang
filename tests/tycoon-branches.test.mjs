@@ -7,6 +7,7 @@ import { applyStagingSeed } from "../public/tycoon-staging-seed.mjs";
 import {
   BRANCH, OWNER_KEYS, canOpenBranch, openBranch, switchBranch, settleAwayBranches, awayDailyIncome,
   shiftShopDays, shopPart, ownerTotalEarned, closeActiveBranch, normalizeBranches,
+  nextOpenCost, awayRateFor, usedDistricts, shopCount,
 } from "../public/tycoon-branches.mjs";
 
 let clock = 0;
@@ -35,7 +36,7 @@ function grownShop(days = 12) {
 }
 const reload = (s) => migrateSave(JSON.parse(serializeSave(s))).state;
 
-test("2호점 조건: 동네 명소, 1층 구역 전부, 개업 자금, 준비 시간, 가게 2개까지", () => {
+test("2호점 조건: 동네 명소, 1층 구역 전부, 개업 자금, 준비 시간", () => {
   const s = grownShop(2);
   assert.deepEqual(canOpenBranch(s), { ok: true });
   assert.equal(canOpenBranch({ ...s, gold: BRANCH.openCost - 1 }).reason, "gold");
@@ -44,7 +45,7 @@ test("2호점 조건: 동네 명소, 1층 구역 전부, 개업 자금, 준비 �
   assert.equal(canOpenBranch({ ...s, meta: { ...s.meta, shopRank: { id: "town" } } }).reason, "rank");
   assert.equal(openBranch(s, { district: s.market.district }).reason, "district", "1호점과 같은 상권은 안 된다");
   assert.equal(openBranch(s, { district: "academy" }).ok, true);
-  assert.equal(canOpenBranch(s).reason, "max");
+  assert.equal(canOpenBranch(s).reason, "branchRank", "3호점은 2호점이 자리 잡은 뒤에");
 });
 
 test("2호점을 내면 개업 자금이 빠지고, 오늘 개업한 빈 매장이 비워 둔 가게로 들어간다", () => {
@@ -193,8 +194,9 @@ test("저장을 불러와도 2호점이 남고, 깨진 항목은 버린다", () 
   const r = reload(a);
   assert.equal(r.branches.length, 1);
   assert.equal(r.branches[0].shop.market.district, "academy");
-  const bad = normalizeBranches({ activeBranch: "b1", branches: [{ id: "b1", shop: {} }, { id: "x", shop: {} }, { id: "b2", shop: null }, { id: "b3", shop: {}, awayDays: -2, awayEarned: NaN }, { id: "b4", shop: {} }] });
-  assert.equal(bad.branches.length, 1);
+  const bad = normalizeBranches({ activeBranch: "b1", branches: [{ id: "b1", shop: {} }, { id: "x", shop: {} }, { id: "b2", shop: null }, { id: "b3", shop: {}, awayDays: -2, awayEarned: NaN }, { id: "b4", shop: {} }, { id: "b5", shop: {} }, { id: "b6", shop: {} }] });
+  assert.equal(bad.branches.length, 3, "비워 둔 가게는 3곳까지 (가게 4곳)");
+  assert.deepEqual(bad.branches.map((b) => b.id), ["b3", "b4", "b5"]);
   assert.equal(bad.branches[0].id, "b3");
   assert.equal(bad.branches[0].awayDays, 0);
   assert.equal(bad.branches[0].awayEarned, 0);
@@ -347,4 +349,86 @@ test("서버는 번호와 개업일이 맞는 가게만, 연 뒤 지난 날수�
   assert.equal(real.parsedTotalEarned, 10_000 + 3 * 20_000, "연 지 3일이면 3일치 상한까지만");
   const future = parseStateMeta(JSON.stringify({ ...base, branches: [{ id: "b2", openedDay: 80, shop: { totalEarned: 5 } }] }));
   assert.equal(future.shops, 1, "오늘보다 늦게 연 가게는 없는 것으로");
+});
+
+// 3, 4호점 (docs/second-shop-plan.md 14절)
+/** 비워 둔 가게를 「자리 잡은」 상태로: 동네 명소에 올랐고 1층 구역을 다 열었다 */
+function settle(b) {
+  b.shop.unlockedZones = ZONES.map((z) => z.id);
+  b.shop.shopMeta.shopRank = { id: "hotspot", reached: { ...b.shop.shopMeta.shopRank.reached, hotspot: 1 } };
+}
+
+test("3, 4호점: 앞서 연 가게가 모두 자리 잡아야 열고, 상권마다 하나, 4곳까지", () => {
+  const s = grownShop(2);
+  s.gold = 1_000_000;
+  assert.equal(openBranch(s, { district: "academy" }).ok, true);
+  assert.equal(canOpenBranch(s).reason, "branchRank");
+  s.branches[0].shop.shopMeta.shopRank = { id: "hotspot", reached: { alley: 1, hotspot: 2 } };
+  assert.equal(canOpenBranch(s).reason, "branchZones", "2호점도 1층 구역을 다 열어야");
+  settle(s.branches[0]);
+  assert.deepEqual(canOpenBranch(s), { ok: true });
+  assert.equal(openBranch(s, { district: "academy" }).reason, "district", "2호점 상권에는 못 낸다");
+  assert.equal(openBranch(s, { district: "home" }).reason, "district", "1호점 상권에도 못 낸다");
+  const gold = s.gold;
+  const r3 = openBranch(s, { district: "office" });
+  assert.equal(r3.id, "b3");
+  assert.equal(s.gold, gold - BRANCH.openCosts[1]);
+  assert.match(s.branches[1].shop.shopName, /3호점$/);
+  settle(s.branches[1]);
+  const g4 = s.gold;
+  assert.equal(openBranch(s, { district: "campus" }).id, "b4");
+  assert.equal(s.gold, g4 - BRANCH.openCosts[2]);
+  assert.equal(shopCount(s), 4);
+  assert.equal(canOpenBranch(s).reason, "max");
+  assert.deepEqual(usedDistricts(s).sort(), ["academy", "campus", "home", "office"]);
+  const back = reload(s);
+  assert.equal(back.branches.length, 3, "불러와도 가게 4곳이 남는다");
+});
+
+test("개업 자금은 가게가 늘수록 오르고, 비워 둔 가게 수입 비율은 가게 수에 따라", () => {
+  const s = grownShop(2);
+  assert.equal(nextOpenCost(s), BRANCH.openCosts[0]);
+  assert.equal(BRANCH.openCost, BRANCH.openCosts[0]);
+  assert.ok(BRANCH.openCosts[0] < BRANCH.openCosts[1] && BRANCH.openCosts[1] < BRANCH.openCosts[2]);
+  s.gold = 1_000_000;
+  openBranch(s, { district: "academy" });
+  assert.equal(nextOpenCost(s), BRANCH.openCosts[1]);
+  assert.equal(awayRateFor(2), BRANCH.awayRate);
+  for (const n of [2, 3, 4]) assert.equal(awayRateFor(n), BRANCH.awayRates[n - 2]);
+  const shop = { econ: { history: [{ net: 1000 }] } };
+  assert.equal(awayDailyIncome(shop, 4), Math.round(1000 * BRANCH.awayRates[2]));
+});
+
+test("가게 3곳 이상 저장은 가게 4곳을 아는 기기만 저장한다 (서버)", async () => {
+  const { hasManyBranches, needsManyBranchCap, clientHasCap } = await import("../lib/cafe-tycoon.mjs");
+  const s = grownShop(2);
+  s.gold = 1_000_000;
+  openBranch(s, { district: "academy" });
+  const two = serializeSave(s);
+  assert.equal(hasManyBranches(two), false, "2호점까지는 예전 기기도 된다");
+  settle(s.branches[0]);
+  openBranch(s, { district: "office" });
+  const three = serializeSave(s);
+  assert.equal(hasManyBranches(three), true);
+  assert.equal(needsManyBranchCap({ state_json: three }, { stateJson: two }), true);
+  assert.equal(needsManyBranchCap({ state_json: two }, { stateJson: two }), false);
+  assert.equal(clientHasCap({ caps: ["branches", "branches4"] }, "branches4"), true);
+});
+
+test("가게가 여럿이면 저장이 커도 지금 가게 장부 기록을 지우지 않는다 (비워 두면 7일 기록으로 번다)", async () => {
+  const { saveSoftLimit, SAVE_SOFT_LIMIT } = await import("../public/tycoon-save.mjs");
+  const s = grownShop(9);
+  assert.equal(saveSoftLimit(s), SAVE_SOFT_LIMIT);
+  s.gold = 1_000_000;
+  openBranch(s, { district: "academy" });
+  settle(s.branches[0]);
+  openBranch(s, { district: "office" });
+  settle(s.branches[1]);
+  openBranch(s, { district: "campus" });
+  assert.equal(saveSoftLimit(s), SAVE_SOFT_LIMIT * 4);
+  const hist = s.econ.history.length;
+  assert.ok(hist >= 7);
+  const raw = serializeSave(s);
+  assert.ok(raw.length > SAVE_SOFT_LIMIT || hist > 0);
+  assert.equal(JSON.parse(raw).econ.history.length, Math.min(14, hist));
 });
