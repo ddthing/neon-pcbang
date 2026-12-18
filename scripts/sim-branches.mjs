@@ -30,6 +30,7 @@ export function runBranches({ days = 240, seed = 3, play = "full", policy = "sta
     let s = createCleanState({ district: "home" });
     const opened = [];
     const exp = {}; const inc = {}; let away = 0;
+    const tr = { net: 0, away: 0, invest: 0, other: 0, days: 0, rivalOpen: 0, events: 0 }; // 가게를 다 연 뒤만 (차이 원인 보기)
     let now = 0;
     const seen = new Map();
     for (let d = 0; d < days; d++) {
@@ -58,11 +59,19 @@ export function runBranches({ days = 240, seed = 3, play = "full", policy = "sta
       } while (!res.endOfDay);
       const awayBefore = branchesOf(s).reduce((a, b) => a + (b.awayEarned || 0), 0);
       const goldBefore = s.gold;
+      const allOpen = opened.length >= maxShops - 1 || policy === "one";
       const out = completeDay(s);
       for (const [k, v] of Object.entries(out.summary.exp || {})) exp[k] = (exp[k] || 0) + (Number(v) || 0);
       for (const [k, v] of Object.entries(out.summary.inc || {})) inc[k] = (inc[k] || 0) + (Number(v) || 0);
-      away += branchesOf(s).reduce((a, b) => a + (b.awayEarned || 0), 0) - awayBefore;
-      void goldBefore;
+      const awayToday = branchesOf(s).reduce((a, b) => a + (b.awayEarned || 0), 0) - awayBefore;
+      away += awayToday;
+      if (allOpen) {
+        tr.days += 1; tr.net += out.summary.net || 0; tr.away += awayToday;
+        tr.other += (s.gold - goldBefore) - awayToday; // 마감 정산이 잔고에 준 영향 (세금, 대출 등 포함)
+        tr.events += Number(out.summary.exp?.event) || 0;
+        tr.tax = (tr.tax || 0) - ((s.ledger?.outsideLog || []).find((x) => x.label === "세금 납부")?.amt || 0);
+        if (s.rival?.status === "open") tr.rivalOpen += 1;
+      }
       s.events.length = 0;
       if (out.closure) break;
       seen.clear();
@@ -111,6 +120,7 @@ export function runBranches({ days = 240, seed = 3, play = "full", policy = "sta
       }
 
       s.dayPhase = "open";
+      const goldInvest = s.gold;
       // 투자 (runLong 과 같은 순서)
       const buffer = full ? 400 : 600;
       const nextZone = ZONES.find((z) => !s.unlockedZones.includes(z.id));
@@ -124,8 +134,10 @@ export function runBranches({ days = 240, seed = 3, play = "full", policy = "sta
       }
       for (const z of open) if (wearRatio(s, z.id) >= (full ? 0.5 : 0.8) && s.gold >= zoneServiceCost(s, z.id) + buffer) serviceZonePcs(s, z.id);
       if (canStartCampaign(s).ok && s.gold >= campaignCost(s) + (full ? 1500 : 4000)) startCampaign(s);
+      if (opened.length >= maxShops - 1 || policy === "one") tr.invest += goldInvest - s.gold;
     }
-    return { gold: s.gold, earned: ownerTotalEarned(s), opened, shops: shopCount(s), day: s.day, size: JSON.stringify(s).length, exp, inc, away };
+    const taxes = [s, ...branchesOf(s).map((b) => b.shop)].map((x) => ({ paid: x.tax?.paidTotal || 0, filings: x.tax?.filings || 0, cur: x.tax?.cur, bill: x.tax?.bill ? { week: x.tax.bill.week, dueDay: x.tax.bill.dueDay, rate: x.tax.bill.rate, net: x.tax.bill.net } : null, day: x.day }));
+    return { gold: s.gold, earned: ownerTotalEarned(s), opened, shops: shopCount(s), day: s.day, size: JSON.stringify(s).length, exp, inc, away, tr, taxes };
   } finally {
     Math.random = origRandom;
   }

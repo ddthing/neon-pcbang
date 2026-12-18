@@ -477,3 +477,50 @@ test("랭킹 branch 칸은 비워 둔 가게 수 (SQLite)", async () => {
   for (const r of rows) db.prepare("INSERT INTO t VALUES (?)").run(r);
   assert.deepEqual(db.prepare(`SELECT ${col} FROM t`).all().map((r) => r.branch), [0, 1, 3]);
 });
+
+test("가게가 여럿이면 다른 가게에서 이긴 경쟁점도 다음 경쟁점 세기에 센다 (가게 하나면 그대로)", async () => {
+  const { RIVAL, rivalOvernight } = await import("../public/tycoon-rival.mjs");
+  const announce = (st) => {
+    st.rival = { ...(st.rival || {}), status: "closed", announceDay: st.day, defeated: 2 };
+    rivalOvernight(st, () => 0.1);
+    return st.rival.level;
+  };
+  const one = grownShop(2);
+  assert.equal(announce(one), 3, "가게 하나: 이긴 수 + 1");
+  const many = grownShop(2);
+  many.gold = 1_000_000;
+  openBranch(many, { district: "academy" });
+  many.branches[0].shop.rival = { ...(many.branches[0].shop.rival || {}), defeated: 4 };
+  assert.equal(announce(many), 3 + Math.floor(4 * RIVAL.levelFromOtherShops));
+  // 닫은 가게, 새 매장 전 기록(사장님 통계)은 세지 않는다
+  const fresh = grownShop(2);
+  fresh.meta.stats.rivalsBeaten = 9;
+  assert.equal(announce(fresh), 3);
+});
+
+test("세율 구간: 가게가 여럿이면 그 가게를 연 날의 하루 평균으로 (가게 하나, 쉬는 날은 그대로)", async () => {
+  const { bracketRev, taxRate } = await import("../public/tycoon-tax.mjs");
+  const one = { branches: [] };
+  assert.equal(bracketRev(one, { rev: 6000, days: 2 }), 6000, "가게 하나면 주 매출 그대로");
+  const many = { branches: [{ id: "b2" }] };
+  assert.equal(bracketRev(many, { rev: 6000, days: 2 }), 21000, "이틀에 6,000이면 한 주 21,000으로 본다");
+  assert.equal(taxRate(bracketRev(many, { rev: 6000, days: 2 })), taxRate(21000));
+  assert.equal(bracketRev(many, { rev: 18000, days: 6, holidays: 1 }), 18000, "쉬는 날까지 7일이면 그대로");
+  assert.equal(bracketRev(many, { rev: 0, days: 0 }), 0);
+});
+
+test("비워 둔 가게에 안 낸 정산서가 있어도 새 시즌 정산서가 덮지 않고 먼저 낸다 (12-18 세금 사라짐 버그)", async () => {
+  const { taxRollover, ensureTax } = await import("../public/tycoon-tax.mjs");
+  const s = createCleanState({ dayPhase: "prep" });
+  s.gold = 100_000;
+  s.day = 15; // 3주째 (week 2)
+  const t = ensureTax(s);
+  // 1주째 정산서가 아직 기한 전인 채로 남아 있고 (가게를 비워 둔 동안 기한도 같이 미뤄졌다), 2주째 기록도 있다
+  t.bill = { week: 0, season: 0, rev: 25_000, net: 10_000, rate: 0.1, days: 7, books: false, eligible: {}, picked: {}, dueDay: 30, offer: false, evaded: false };
+  t.cur = { ...t.cur, week: 1, rev: 9000, net: 3000, days: 2 };
+  const paidBefore = t.paidTotal;
+  const out = taxRollover(s, { rand: () => 0.99 });
+  assert.ok(out.filed, "안 낸 정산서를 먼저 낸다");
+  assert.ok(s.tax.paidTotal > paidBefore);
+  assert.equal(s.tax.bill.week, 1, "그다음 새 정산서");
+});
