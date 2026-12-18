@@ -640,6 +640,8 @@ function playMatch(state, rng) {
     prize = Math.round(prize);
     state.gold += prize;
     if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + prize;
+    state.totalEarned = (Number(state.totalEarned) || 0) + prize; // 다른 수입처럼 누적 매출에도 넣는다 (12-18 점검)
+    if (state.meta?.stats) state.meta.stats.earned = (state.meta.stats.earned || 0) + prize;
     e.lastWinDay = state.day;
     for (const pl of e.players) pl.wins += 1;
     e.feast = { day: state.day, cost: feastCost(state) };
@@ -657,6 +659,8 @@ function playMatch(state, rng) {
   if (cast) {
     state.gold += cast;
     if (state.ledger?.inc) state.ledger.inc.other = (state.ledger.inc.other || 0) + cast;
+    state.totalEarned = (Number(state.totalEarned) || 0) + cast; // 다른 수입처럼 누적 매출에도 넣는다 (12-18 점검)
+    if (state.meta?.stats) state.meta.stats.earned = (state.meta.stats.earned || 0) + cast;
   }
   const rec = { fed, day: state.day, oppId, opp: oppName, oppPower: Math.round(opp), power: Math.round(power), w, l, win, prize, cast, forfeit: power <= 0, tier: e.tier, sets, mvp: power > 0 ? matchMvp(e, win, state.day) : null, tactic, style, tDelta, styleSwitched: style !== oppStyle(oppId), season: e.season.no, rival, h2h: power > 0 ? { ...e.h2h[oppId] } : null, revenge: rival && win && rivalId(state) !== oppId };
   e.history.push(rec);

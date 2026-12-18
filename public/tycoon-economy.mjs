@@ -168,8 +168,12 @@ export function computeFixedCosts(state) {
 
   // 일급: 로스터 다중 고용 누진 배율(1.0 / 1.5 / 2.0) · 교대 · 결근 · 당일 해고자 일급 보전 · 심야 영업 수당
   let wage = state.firedWageToday || 0;
-  for (const row of staffWageRows(state)) wage += row.base * wageFactor(state, row.key);
-  const staffWage = wage; // 심야 수당 기준 (선수 연봉 제외)
+  let staffWage = 0; // 심야 수당 기준: 자정 뒤(night 블록)에도 일하는 알바 일급만 (주간 전담·해고자·선수 연봉 제외, 12-18 점검)
+  for (const row of staffWageRows(state)) {
+    const w = row.base * wageFactor(state, row.key);
+    wage += w;
+    if (w && shiftBlocks(state, row.key).includes("night")) staffWage += w;
+  }
   wage += esportsDailySalary(state); // e스포츠 선수 연봉
 
   const d = districtOf(state);

@@ -238,6 +238,23 @@ function settleShiftRaise(state, key, rec, prev) {
   return due > 0 ? { ok: true, charged: due } : null;
 }
 
+/**
+ * 영업 중에 결근이 정해진 알바의 오늘 일급을 돌려준다. 일급은 문 열 때 미리 냈으므로
+ * 「알바 결근」 이벤트(9시)가 영업 시작 뒤에 나면 오지 않은 알바 몫까지 빠져나가던 문제 (12-18 점검).
+ * 돌려준 금액을 돌려준다 (없으면 0). 같은 날 두 번 돌려주지 않는다
+ */
+export function refundAbsentWage(state, key) {
+  const L = state?.ledger;
+  const open = L?.open;
+  if (!L?.openPaid || !open?.wageFactor || !(open.wageFactor[key] > 0)) return 0;
+  const base = staffWageRows(state).find((r) => r.key === key)?.base || 0;
+  const back = Math.round(base * open.wageFactor[key] * (open.grace?.fixed ?? 1));
+  open.wageFactor[key] = 0;
+  if (open.wageBlocks) open.wageBlocks[key] = [];
+  if (back > 0) payLive(state, "wage", -back);
+  return back;
+}
+
 export function setShift(state, typeId, shift) {
   if (!featureOpen(state, "staffMgmt")) return { ok: false, reason: "level" };
   if (!SHIFTS[shift]) return { ok: false };

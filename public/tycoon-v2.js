@@ -487,6 +487,8 @@ function persistLocalSave(state) {
   if (TEST_SERVER_NO_SAVE || localSaveFrozen) return;
   let raw;
   try { raw = serializeSave(state); } catch { return; }
+  // 멈춰 있어 바뀐 게 없으면 다시 쓰지 않는다 (8초마다 큰 저장을 통째로 쓰던 것, 12-18 점검)
+  if (!state?.scenario && tabOwnerClaimed && raw === lastLocalRaw) return;
   try {
     localStorage.setItem(CLEAN_FLAG, "1");
     // 처음 저장할 때 「이 창이 주인」이라고 적는다 → 먼저 열려 있던 다른 창은 물러난다
@@ -3597,18 +3599,25 @@ function initTycoonV2() {
     if (pendingPatchNotes) setTimeout(() => { if (pendingPatchNotes) openPatchNotesModal({ force: false }); }, 150);
   }
 
-  function replaceState(next) {
+  /**
+   * 상태를 통째로 바꾼다. 새 매장(서버에 처음 쓰는 저장)은 서버 기준 시각을 비우고 force 로 올린다.
+   * keepCloud: 같은 사장님의 다른 가게로 옮기거나 한 가게만 닫는 경우. 서버 기준 시각(baseAt)을 그대로 두고
+   * 평소 저장으로 올려서, 다른 기기가 그사이 더 진행했으면 서버가 거절하게 한다 (12-18 점검: 가게 옮기기가 다른 기기 진행을 덮어쓰던 문제)
+   */
+  function replaceState(next, { keepCloud = false } = {}) {
     exitBuildMode();
     syncEpoch += 1;
-    writeResetAt(null);
-    cloudAt = null;
-    writeCloudAt(null);
+    if (!keepCloud) {
+      writeResetAt(null);
+      cloudAt = null;
+      writeCloudAt(null);
+    }
     state = next;
     wardrobeCfg = normalizeAvatarCode(state.avatar, 0);
     persistLocalSave(state);
     renderHud(); renderQuests(); renderAchvBadge();
     if (activeTab) renderSheet();
-    syncCloud("save", { force: true });
+    syncCloud("save", keepCloud ? {} : { force: true });
   }
 
   function openNewStore(reasonText) {
@@ -3636,7 +3645,7 @@ function initTycoonV2() {
     if (back) {
       const backName = back.shop?.shopName || branchLabel(back.id);
       showNotice("폐업", [`잔고가 부채 한도에 닿아 ${state.shopName} 문을 닫았어요. 남은 ${josa(backName, "으로/로")} 돌아가요. 사장님 지갑은 0 G부터 다시 시작해요.`], [
-        { label: "확인", cls: "is-mint", onClick: () => replaceState(startNewStore(state, { dayPhase: "prep" })) },
+        { label: "확인", cls: "is-mint", onClick: () => replaceState(startNewStore(state, { dayPhase: "prep" }), { keepCloud: true }) },
       ]);
       return;
     }
@@ -5763,7 +5772,7 @@ function initTycoonV2() {
             { label: "취소" },
             { label: `문 닫고 ${josa(backName, "으로/로")} 가기`, cls: "is-mint", onClick: () => {
               closeSheet();
-              replaceState(closeStoreVoluntarily(state, { dayPhase: "prep" }));
+              replaceState(closeStoreVoluntarily(state, { dayPhase: "prep" }), { keepCloud: true });
             } },
           ]);
           return;
@@ -6564,7 +6573,7 @@ function initTycoonV2() {
     const res = switchBranch(state, id);
     if (!res.ok) return;
     if (activeTab) closeSheet(); // 다른 가게 화면으로 바뀌니 보던 시트는 닫는다
-    replaceState(res.state);
+    replaceState(res.state, { keepCloud: true });
     playChime("tap");
     const { days, earned } = res.away;
     if (days <= 0) return;
@@ -12507,7 +12516,17 @@ function initTycoonV2() {
     const box = document.getElementById("tv2-event");
     return Boolean(box && !box.hidden && !box.classList.contains("is-covered") && !box.classList.contains("is-queued"));
   }
+  // 한 프레임에서 오류가 나도 게임 루프가 멈추지 않게 감싼다 (오류는 창마다 한 번만 남긴다, 12-18 점검)
+  let tickErrorLogged = false;
   function tick(now) {
+    try {
+      tickFrame(now);
+    } catch (err) {
+      if (!tickErrorLogged) { tickErrorLogged = true; console.error("[tycoon] frame error", err); }
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+  function tickFrame(now) {
     const slow = isAutoPaused() && !decoration && !(cookSession && !cookSession.done);
     // 시간 기준 상한: 지난 프레임 「시각」이 아니라 목표 간격만큼만 앞으로 당겨, 90Hz·144Hz 화면에서도 평균 60fps(멈춤 중 30fps)가 나온다
     // (예전엔 주사율의 약수로만 떨어져 90Hz → 45fps, 144Hz → 48fps였다 · 12-11 검수)

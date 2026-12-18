@@ -47,9 +47,9 @@ const TRANSIENT_KEYS = ["customers", "counterQueue", "events", "scenario"];
 /** 날짜 칸: 이름이 day/until 이거나 ...Day/...Until 로 끝나는 정수 */
 const SHIFT_KEY = /^(day|until)$|Day$|Until$/;
 /** 기록(지나간 날의 장부·연표)은 미루지 않는다. 화면에 「n일차」로 보이는 지난 기록이라서 */
-const SHIFT_SKIP = new Set(["econ.history", "occasions.timeline", "occasions.done", "ledger", "stats", "tax.history", "tax.filed"]);
+const SHIFT_SKIP = new Set(["econ.history", "occasions.timeline", "occasions.done", "ledger", "stats", "tax.history", "tax.filed", "awards.history", "awards.pending"]); // 시상 기록은 지난 날짜라 옮기지 않는다 (12-18 점검)
 /** 이름 규칙에 안 걸리는 날짜 칸 (검수 9) */
-const SHIFT_EXTRA = new Set(["eventsMeta.releaseSeason"]);
+const SHIFT_EXTRA = new Set(["eventsMeta.releaseSeason", "stories.active.from"]); // 이야기 시작일 (12-18 점검)
 /** 값이 { id: 날짜 } 표인 칸: 이름이 Until/Day 로 끝나는 객체 (예: marketing.cooldownUntil[광고 id]) */
 const SHIFT_MAP = /Until$|Day$/;
 /** 비워 둔 가게 하루 수입에 넣는 칸: 영업 수입과 영업 비용만 (미션 보상·이벤트·이자·대출은 빼서, 검수 5) */

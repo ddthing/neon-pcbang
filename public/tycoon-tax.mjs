@@ -102,12 +102,16 @@ export function billAmount(state, bill = state.tax?.bill) {
   const picks = TAX_DEDUCTIONS.filter((d) => bill.eligible[d.id] && (bill.picked[d.id] || state.tax?.hired)).length;
   const deduct = Math.round(base * TAX.deduct * picks);
   const books = bill.books ? Math.round((base - deduct) * TAX.books.refund) : 0;
-  let due = base - deduct - books;
-  const evaded = bill.evaded ? Math.round(due * TAX.evade.cut) : 0;
-  due -= evaded;
-  const full = Math.max(0, due);
-  const capCut = Math.max(0, full - taxCap(state));
-  return { base, deduct, picks, books, evaded, full, capCut, due: full - capCut };
+  const honest = Math.max(0, base - deduct - books);
+  const cap = taxCap(state);
+  const cut = bill.evaded ? Math.round(honest * TAX.evade.cut) : 0;
+  const due = Math.min(Math.max(0, honest - cut), cap);
+  // evaded = 줄여 적어서 실제로 덜 낸 몫. 잔고 한도 때문에 어차피 면제될 몫은 넣지 않는다
+  // (한도에 걸린 가게가 아낀 것도 없이 가산세만 크게 쌓이던 문제, 12-18 점검)
+  const evaded = Math.min(honest, cap) - due;
+  const full = honest - evaded;
+  const capCut = full - due;
+  return { base, deduct, picks, books, evaded, full, capCut, due };
 }
 
 /** 하루가 넘어간 뒤(completeDay, day += 1 이후): 기한 지난 정산서 자동 신고 → 새 시즌이면 정산서 발행 */

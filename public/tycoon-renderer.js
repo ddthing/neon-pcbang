@@ -2761,6 +2761,17 @@ function growBounds(bd, e) {
   if (e[14] + r > bd.maxZ) bd.maxZ = e[14] + r;
 }
 
+/**
+ * 인스턴스 칸 중 실제로 쓴 앞부분(count개)만 GPU에 다시 올린다.
+ * needsUpdate 만 켜면 용량(cap) 전체를 매 프레임 올린다 (바쁜 가게에서 조용한 가게로 옮기면 약 5배, 12-18 점검)
+ */
+function markUsed(attr, count) {
+  if (count <= 0) return; // 안 그리는 부품은 올릴 것도 없다
+  attr.clearUpdateRanges();
+  attr.addUpdateRange(0, count * attr.itemSize);
+  attr.needsUpdate = true;
+}
+
 class Batch {
   constructor(scene, { dynamic = false } = {}) {
     this.scene = scene;
@@ -2948,10 +2959,10 @@ class Batch {
       if (p.count === 0 && wasZero) { p.mesh.visible = false; continue; }
       p.mesh.count = p.count;
       p.mesh.visible = p.count > 0;
-      p.mesh.instanceMatrix.needsUpdate = true;
-      if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true;
-      if (p.fab) p.fab.needsUpdate = true;
-      if (p.det) p.det.needsUpdate = true;
+      markUsed(p.mesh.instanceMatrix, p.count);
+      if (p.mesh.instanceColor) markUsed(p.mesh.instanceColor, p.count);
+      if (p.fab) markUsed(p.fab, p.count);
+      if (p.det) markUsed(p.det, p.count);
       if (!this.dynamic) {
         p.mesh.boundingSphere = null;
         p.mesh.boundingBox = null;
@@ -6727,7 +6738,9 @@ export function createTycoonRenderer(canvas, opts = {}) {
     }
     if (b.cls !== cls) { b.el.className = `tv3-badge ${cls}`; b.cls = cls; b.html = null; b.w = 0; b.barEl = null; b.barPct = -1; b.barLow = -1; }
     if (b.html !== html || !b.w) {
-      const sizeKey = `${cls}\n${html}`;
+      // 말풍선 숫자(주문 순번·남은 초)는 글자 폭이 같으니(tabular-nums) 숫자를 0으로 바꿔 크기 기억을 같이 쓴다.
+      // 숫자가 바뀔 때마다 새로 재면 프레임 중간에 화면 계산이 강제로 일어났다 (12-18 점검)
+      const sizeKey = cls.includes("tv3-bubble") ? `${cls}\n${html.replace(/\d/g, "0")}` : `${cls}\n${html}`;
       // 크기를 이미 아는 내용이면 재려고 잠깐 보이게 했다 숨기는 일도 건너뛴다
       const wasHidden = !b.shown && !badgeSizes.has(sizeKey);
       if (wasHidden) { b.el.style.visibility = "hidden"; b.el.style.display = ""; }

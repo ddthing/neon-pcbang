@@ -274,25 +274,28 @@ export function stepFloor2(state, effDt, gameMin) {
 
   // 자동 정산 흐름: 일정 금액(60G) 쌓이면 절반은 자동 입금, 절반은 직접 수거 보너스 박스로 누적
   if (f2.revenueAcc >= 60) {
-    const autoPay = 30;
+    // 방금 「수거」해서 금고가 비어 있으면 그만큼만 입금한다 (빈 금고에서 30G가 새로 생기던 문제, 12-18 점검)
+    const autoPay = Math.min(30, Math.floor(f2.pendingGold || 0));
     f2.revenueAcc -= 60;
     f2.pendingGold = Math.max(0, f2.pendingGold - autoPay);
-    state.gold += autoPay;
-    state.totalEarned += autoPay;
-    if (state.meta?.stats) state.meta.stats.earned += autoPay;
-    if (state.ledger?.inc) state.ledger.inc.floor2 = (state.ledger.inc.floor2 || 0) + autoPay;
     state.hearts += 1;
-    if (!state.events) state.events = [];
-    state.events.push({
-      id: "ev-f2-auto-" + (++state.nextUid),
-      kind: "gold",
-      icon: "gold",
-      auto: true,
-      x: 400,
-      y: 260,
-      text: `+${autoPay}G`,
-      sound: "coin",
-    });
+    if (autoPay > 0) {
+      state.gold += autoPay;
+      state.totalEarned += autoPay;
+      if (state.meta?.stats) state.meta.stats.earned += autoPay;
+      if (state.ledger?.inc) state.ledger.inc.floor2 = (state.ledger.inc.floor2 || 0) + autoPay;
+      if (!state.events) state.events = [];
+      state.events.push({
+        id: "ev-f2-auto-" + (++state.nextUid),
+        kind: "gold",
+        icon: "gold",
+        auto: true,
+        x: 400,
+        y: 260,
+        text: `+${autoPay}G`,
+        sound: "coin",
+      });
+    }
   }
 
   // 2층 구경/이용 손님 AI (최대 6명)

@@ -966,6 +966,8 @@ export function startNewStore(prev, { shopName, ownerName, dayPhase = "open", di
   const meta = ensureMeta(prev);
   meta.stats.stores = (meta.stats.stores || 1) + 1;
   meta.migrationNotice = false;
+  // 마지막 가게까지 닫고 새로 시작하면 랭킹 매출도 0부터 (닫은 가게 매출이 새 매장 랭킹에 남던 문제, 12-18 점검)
+  if (meta.closedEarned) meta.closedEarned = 0;
   if (meta.holiday) meta.holiday.today = null; // 쉬는 날 도중 폐업해도 새 가게로 넘기지 않는다 (앨범은 남김)
   const next = createCleanState({
     shopName: shopName || prev.shopName,
