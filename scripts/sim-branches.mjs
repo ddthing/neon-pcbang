@@ -2,7 +2,7 @@
 // 가게 여러 곳(2~4호점) 밸런스 시뮬레이터 (docs/second-shop-plan.md 14절).
 //   node scripts/sim-branches.mjs [days=240] [seeds=6] [play=full|mid]
 // 하루 흐름은 scripts/sim-balance.mjs 의 runLong 과 같고, 가게를 옮길 수 있게 state 를 바꿔 끼운다.
-// 시뮬레이션은 단골 조건을 못 채우므로 「동네 명소」는 1호점은 30일, 새 가게는 구역 3곳을 연 날 올려 둔다.
+// 시뮬레이션은 단골 조건을 못 채우므로 「동네 명소」는 1호점은 30일, 새 가게는 구역 3곳과 그 가게 누적 매출 15,000G를 채운 날 올려 둔다.
 import {
   createCleanState, stepSimulation, resolveSeatAction, completeDay, claimQuest,
   unlockZone, hireOrUpgradeStaff, ZONES, STAFF_TYPES,
@@ -79,7 +79,9 @@ export function runBranches({ days = 240, seed = 3, play = "full", policy = "sta
       // 등급 (측정용): 단골 조건 대신
       const isFirst = (s.activeBranch || "b1") === "b1";
       const rk = s.meta.shopRank;
-      if ((rk.reached?.hotspot == null) && ((isFirst && s.day >= 30) || (!isFirst && s.unlockedZones.length >= 3))) {
+      // 새 가게는 자기 매출로 센다 (12-18 사용자 결정 「가게별로 세기」): 이 가게 누적 매출 15,000G도 채워야 한다. OLDRANK=1 이면 예전 기준
+      const ownEarnedOk = process.env.OLDRANK === "1" || (Number(s.totalEarned) || 0) >= 15000;
+      if ((rk.reached?.hotspot == null) && ((isFirst && s.day >= 30) || (!isFirst && s.unlockedZones.length >= 3 && ownEarnedOk))) {
         s.meta.shopRank = { id: "hotspot", reached: { ...rk.reached, hotspot: s.day } };
       }
 

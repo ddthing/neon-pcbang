@@ -428,7 +428,6 @@ achievements.desc.b2cd46,"누적 매출 100,000G를 이룬 전설",public/tycoon
 achievements.id.31e692,흑자 장인,public/tycoon-achievements.mjs:68,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Profit Master
 achievements.desc.39ba02,7일 내리 흑자 내기,public/tycoon-achievements.mjs:68,"함수 bestMenuSold, 속성 desc",,UI,Turn a profit 7 days in a row
 achievements.id.757e0d,동네 부자,public/tycoon-achievements.mjs:69,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Neighborhood Rich
-achievements.desc.1dc233,누적 매출 10만 G,public/tycoon-achievements.mjs:69,"함수 bestMenuSold, 속성 desc",,UI,"Reach 100,000 G in total sales"
 achievements.id.acdd57,백만장자 사장,public/tycoon-achievements.mjs:70,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Millionaire Owner
 achievements.desc.76f62d,누적 매출 100만 G,public/tycoon-achievements.mjs:70,"함수 bestMenuSold, 속성 desc",,UI,"Reach 1,000,000 G in total sales"
 achievements.id.9a4716,청소부 사장,public/tycoon-achievements.mjs:72,"함수 bestMenuSold, 속성 id",,데이터 키(번역 금지),Cleaning Owner
@@ -493,11 +492,9 @@ achievements.ensureMeta.cac0d4,초보 사장님,public/tycoon-achievements.mjs:2
 achievements.top.cac0d4,초보 사장님,public/tycoon-achievements.mjs:283 외 1곳,,,UI,Rookie Owner
 achievements.title.287ee0,동네 PC방,public/tycoon-achievements.mjs:374,"함수 maxFriend, 속성 title",,칭호,Neighborhood PC Bang
 achievements.desc.7fb62e,누적 손님 100명,public/tycoon-achievements.mjs:374,"함수 maxFriend, 속성 desc",,UI,100 total customers
-achievements.title.a7f62a,라면 장인,public/tycoon-achievements.mjs:376,"함수 maxFriend, 속성 title",,칭호,Ramyeon Artisan
 achievements.desc.6225ea,누적 서빙 300회,public/tycoon-achievements.mjs:376,"함수 maxFriend, 속성 desc",,UI,Serve customers 300 times in total
 achievements.title.c1f0c7,확장의 시작,public/tycoon-achievements.mjs:378,"함수 maxFriend, 속성 title",,칭호,Start of Expansion
 achievements.desc.760f32,구역 3개 운영,public/tycoon-achievements.mjs:378,"함수 maxFriend, 속성 desc",,UI,Run 3 zones
-achievements.title.f2dc36,풀 하우스,public/tycoon-achievements.mjs:380,"함수 maxFriend, 속성 title",,칭호,Full House
 achievements.desc.89c4d6,6개 구역 모두 운영,public/tycoon-achievements.mjs:380,"함수 maxFriend, 속성 desc",,UI,Run all 6 zones
 achievements.title.2e527b,첫 만 골드,public/tycoon-achievements.mjs:382,"함수 maxFriend, 속성 title",,칭호,First Ten Thousand Gold
 achievements.desc.e0f4dd,"누적 매출 10,000G",public/tycoon-achievements.mjs:382,"함수 maxFriend, 속성 desc",,UI,"10,000 G in total sales"
@@ -506,7 +503,6 @@ achievements.desc.aa8dfe,"누적 매출 100,000G",public/tycoon-achievements.mjs
 achievements.title.d468e8,알바 패밀리,public/tycoon-achievements.mjs:386,"함수 maxFriend, 속성 title",,칭호,Part-Timer Family
 achievements.desc.b31563,알바 4종 모두 고용,public/tycoon-achievements.mjs:386,"함수 maxFriend, 속성 desc",,UI,Hire all 4 part-timer types
 achievements.title.7fc1ed,100일 영업,public/tycoon-achievements.mjs:388,"함수 maxFriend, 속성 title",,칭호,100 Days Open
-achievements.desc.db3da7,한 매장에서 100일차 도달,public/tycoon-achievements.mjs:388,"함수 maxFriend, 속성 desc",,UI,Reach day 100 at a single shop
 achievements.title.808425,레시피 마스터,public/tycoon-achievements.mjs:390,"함수 maxFriend, 속성 title",,칭호,Recipe Master
 achievements.desc.20cb13,레시피 1종 Lv.5,public/tycoon-achievements.mjs:390,"함수 maxFriend, 속성 desc",,UI,Get 1 recipe to Lv.5
 achievements.label.102a4d,Lv.5 레시피 원가율 −8%p,public/tycoon-achievements.mjs:391,"함수 maxFriend, 속성 label",,"칭호, 업적 이름",Lv.5 recipe cost ratio −8%p
@@ -2790,10 +2786,6 @@ rival.name.07c6b4,고사양형,public/tycoon-rival.mjs:50,속성 name,,UI,High-S
 rival.desc.3239e2,PC 사양으로 승부해요. 요금은 조금 비싸요,public/tycoon-rival.mjs:50,속성 desc,,UI,Competes on PC specs. Prices are a bit higher.
 rival.name.416f35,이벤트형,public/tycoon-rival.mjs:55,속성 name,,UI,Event
 rival.desc.124f60,경품·대회로 손님을 몰아가요,public/tycoon-rival.mjs:55,속성 desc,,UI,Draws crowds with prizes and tournaments.
-rival.top.d4a1bd,정전으로 반나절 문을 닫았어요,public/tycoon-rival.mjs:61,,,UI,Closed for half a day due to a blackout
-rival.top.f5ad5c,위생 악평 리뷰가 퍼졌어요,public/tycoon-rival.mjs:61,,,UI,A bad hygiene review spread
-rival.top.76099b,에어컨이 고장 나 손님이 빠져나갔어요,public/tycoon-rival.mjs:61,,,UI,The AC broke and customers left
-rival.top.5e091d,와이파이 장애로 게임이 끊겨요,public/tycoon-rival.mjs:61,,,UI,Wi-Fi trouble keeps dropping games
 rival.campaignActive.fa36e1,번개 PC존,public/tycoon-rival.mjs:129,함수 campaignActive,,UI,Lightning PC Zone
 rival.campaignActive.3ee8ff,제로핑 PC방,public/tycoon-rival.mjs:129,함수 campaignActive,,UI,Zero Ping PC Bang
 rival.campaignActive.2a229b,풀옵 게임라운지,public/tycoon-rival.mjs:129,함수 campaignActive,,UI,Max-Settings Game Lounge
@@ -3835,7 +3827,6 @@ v2.top.5f2725,적자 {0}예요. {1}가 되면 폐업해요,public/tycoon-v2.js:5
 v2.top.d710ab,"부채 한도 {0} (하루 운영비 1일치, 최소 500G)",public/tycoon-v2.js:5431,,{0}=fmtG(debtLimitFor(state)),UI,"Debt limit {0} (one day's operating costs, minimum 500 G)"
 v2.top.ebbd4a,대출 상환 남음 {0} (영업 시작 때 하루 {1}G),public/tycoon-v2.js:5432,,{0}=fmtG(loan.remaining); {1}=loan.perDay,UI,Loan repayment remaining: {0} ({1} G per day when you open)
 v2.top.0fb58b,긴급 대출 사용함,public/tycoon-v2.js:5432,,,UI,Emergency Loan Used
-v2.top.d2046d,긴급 대출 미사용 (매장당 1회),public/tycoon-v2.js:5432,,,UI,Emergency Loan Unused (once per shop)
 v2.top.c5949e,"예전 기록: 누적 매출 {0}, {1}일차, Lv.{2}. 랭킹에는 새 버전부터 번 매출만 들어가요.",public/tycoon-v2.js:5440,,{0}=fmtG(legacy.totalEarned); {1}=legacy.day; {2}=legacy.level,UI,"Old record: total revenue {0}, Day {1}, Lv.{2}. Only revenue earned from the new version counts toward rankings."
 v2.top.d09f99,계절 테마 변경,public/tycoon-v2.js:5445,,,UI,Change Seasonal Theme
 v2.top.830237,매출 명예의 전당,public/tycoon-v2.js:5462,,,UI,Revenue Hall of Fame
@@ -5557,3 +5548,12 @@ scenarios.g.056f24,"{0}/{1}일째, 동네 명소까지 가는 중",public/tycoon
 v2.top.53f301,이 시나리오에서는 구역을 늘릴 수 없어요,public/tycoon-v2.js:4778,호출 btn.setAttribute,,UI,You can't add zones in this scenario
 v2.top.87ff04,"성공, 최단 {0}일",public/tycoon-v2.js:6872,,{0}=rec.bestDays,UI,"Cleared, best {0}d"
 v2.guard.53f301,이 시나리오에서는 구역을 늘릴 수 없어요,public/tycoon-v2.js:10535,"함수 guard, 호출 spawnToast",,UI,You can't add zones in this scenario
+achievements.desc.4f9d2d,누적 매출 5만 G,public/tycoon-achievements.mjs:71,"함수 bestMenuSold, 속성 desc",,UI,"Reach 50,000 G in total sales"
+achievements.title.405d7b,부지런한 서빙,public/tycoon-achievements.mjs:379,"함수 maxFriend, 속성 title",,칭호,Busy Server
+achievements.title.292d11,온 가게 개장,public/tycoon-achievements.mjs:383,"함수 maxFriend, 속성 title",,칭호,Every Zone Open
+achievements.desc.a8cdde,100일차 도달,public/tycoon-achievements.mjs:391,"함수 maxFriend, 속성 desc",,UI,Reach Day 100
+v2.top.91d0c7,긴급 대출 미사용 (한 번만 받을 수 있어요),public/tycoon-v2.js:5450,,,UI,Emergency Loan Unused (available only once)
+rival.otherShopsDefeated.d4a1bd,정전으로 반나절 문을 닫았어요,public/tycoon-rival.mjs:70,함수 otherShopsDefeated,,UI,Closed for half a day due to a blackout
+rival.otherShopsDefeated.f5ad5c,위생 악평 리뷰가 퍼졌어요,public/tycoon-rival.mjs:70,함수 otherShopsDefeated,,UI,A bad hygiene review spread
+rival.otherShopsDefeated.76099b,에어컨이 고장 나 손님이 빠져나갔어요,public/tycoon-rival.mjs:70,함수 otherShopsDefeated,,UI,The AC broke and customers left
+rival.otherShopsDefeated.5e091d,와이파이 장애로 게임이 끊겨요,public/tycoon-rival.mjs:70,함수 otherShopsDefeated,,UI,Wi-Fi trouble keeps dropping games

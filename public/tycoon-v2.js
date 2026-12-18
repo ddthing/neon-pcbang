@@ -71,7 +71,7 @@ import {
   grantEarlyTester, grantBetaGraduate, EARLY_TESTER_TITLE, grantSeasonAwards,
 } from "./tycoon-achievements.mjs";
 import { listQuests } from "./tycoon-quests.mjs";
-import { furnitureUpkeepTotal, takeShark } from "./tycoon-economy.mjs";
+import { furnitureUpkeepTotal, takeShark, ownerLoanUsed } from "./tycoon-economy.mjs";
 import { computeNoise, partitionPaths, noisePathSegments, zoneNoiseProfile } from "./tycoon-noise.mjs";
 import { scalingSummary, wearRatio, wearLabel, canService, wearBluescreenMult, rankFeeMult } from "./tycoon-scaling.mjs";
 import {
@@ -5447,7 +5447,7 @@ function initTycoonV2() {
       loanInfo.textContent = [
         state.relaxed ? "느긋 모드: 빚이 쌓여도 문 닫지 않아요"
           : state.gold < 0 ? `적자 ${fmtG(state.gold)}예요. ${fmtG(debtLimitFor(state))}가 되면 폐업해요` : `부채 한도 ${fmtG(debtLimitFor(state))} (하루 운영비 1일치, 최소 500G)`,
-        loan ? `대출 상환 남음 ${fmtG(loan.remaining)} (영업 시작 때 하루 ${loan.perDay}G)` : (state.econ?.loanUsed ? "긴급 대출 사용함" : "긴급 대출 미사용 (매장당 1회)"),
+        loan ? `대출 상환 남음 ${fmtG(loan.remaining)} (영업 시작 때 하루 ${loan.perDay}G)` : (ownerLoanUsed(state) ? "긴급 대출 사용함" : "긴급 대출 미사용 (한 번만 받을 수 있어요)"),
       ].join(" · ");
 
       const legacy = state.meta.legacy;

@@ -29,7 +29,8 @@ test("칭호 사다리: 동네 명물 목표는 동네 주민 수와 같다 (달
 test("칭호 사다리: 26종 목표 수치가 확정안과 같다", () => {
   const goals = Object.fromEntries(TITLE_LADDER.map((t) => [t.id, t.goal]));
   assert.deepEqual(goals, {
-    "흑자 장인": 7, "동네 부자": 100000, "백만장자 사장": 1000000,
+    "흑자 장인": 7, "동네 부자": 50000, // 12-18 사용자 결정: 10만 → 5만 (길모퉁이 재벌과 겹침)
+    "백만장자 사장": 1000000,
     "청소부 사장": 100, "서빙왕": 1000, "청소왕": 500, "라면 장인": 5000,
     "풀하우스": 1, "단골 제조기": 5, "단골 부자": 10, "동네 명물": 14,
     "옆집 울리기": 1, "상권 깡패": 10, "상권 제패자": 30,
@@ -53,7 +54,7 @@ test("칭호 사다리: 조건을 채우면 칭호만 받고, 전설만 축하 �
   assert.equal(s.meta.perks.points, perks, "특성 포인트는 주지 않는다");
   assert.deepEqual(s.events.filter((e) => e.legendTitle).map((e) => e.legendTitle), ["백만장자 사장"]);
   assert.equal(evaluateTitleLadder(s).length, 0, "두 번 주지 않는다");
-  assert.deepEqual(titleLadderProgress(s, "동네 부자"), { cur: 100000, goal: 100000, done: true });
+  assert.deepEqual(titleLadderProgress(s, "동네 부자"), { cur: 50000, goal: 50000, done: true });
 });
 
 test("칭호 사다리: 청소는 사장님 손으로 치운 것만, 진행도·retro 는 조용히", () => {
