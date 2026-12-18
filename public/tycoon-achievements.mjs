@@ -68,7 +68,7 @@ const bestMenuSold = (s) => Math.max(0, ...Object.values(s.meta?.menuMastery || 
 export const TITLE_LADDER = [
   // 돈
   { id: "흑자 장인", line: "money", tier: "normal", goal: 7, desc: "7일 내리 흑자 내기", value: (s) => s.econ?.profitStreak || 0 },
-  { id: "동네 부자", line: "money", tier: "rare", goal: 100000, desc: "누적 매출 10만 G", value: (s) => st(s, "earned") },
+  { id: "동네 부자", line: "money", tier: "rare", goal: 50000, desc: "누적 매출 5만 G", value: (s) => st(s, "earned") }, // 10만 G는 길모퉁이 재벌(전설)과 같은 순간이라 5만 G로 (사용자 결정 12-18)
   { id: "백만장자 사장", line: "money", tier: "legendary", goal: 1000000, desc: "누적 매출 100만 G", value: (s) => st(s, "earned") },
   // 일
   { id: "청소부 사장", line: "work", tier: "normal", goal: 100, desc: "사장님이 직접 자리 100번 치우기 (알바 청소 제외)", value: (s) => st(s, "bossCleaned") },
@@ -95,9 +95,10 @@ export const TITLE_LADDER = [
   { id: "밤샘 장인", line: "pattern", tier: "rare", goal: 50, desc: "자정 넘겨 영업한 날 50일", value: (s) => st(s, "nightDays") },
   { id: "정전 극복자", line: "pattern", tier: "rare", goal: 5, desc: "정전 5번 복구하기", value: (s) => st(s, "blackoutFixed") },
   { id: "무대출의 왕", line: "pattern", tier: "legendary", hidden: true, goal: 1, desc: "대출 없이 전국구까지 키우기",
-    value: (s) => (!s.econ?.loanUsed && rankTier(s) >= 4 ? 1 : 0) },
+    // 대출 기록은 사장님 기준: 다른 가게에서 받은 대출도 센다 (사용자 결정 12-18)
+    value: (s) => (!(s.econ?.loanUsed || s.meta?.loanUsed || (s.branches || []).some((b) => b?.shop?.econ?.loanUsed)) && rankTier(s) >= 4 ? 1 : 0) },
   // 축 11 세금 (12-09 사용자 채택, 수치는 시뮬 기준: 보통 손놀림 50~57일·느슨하게 71일째)
-  { id: "성실 납세자", line: "pattern", tier: "rare", goal: 6, desc: "세금 붙은 시즌을 탈세 없이 직접 신고 6번 (줄여 적으면 처음부터)", value: (s) => s.tax?.honest || 0 },
+  { id: "성실 납세자", line: "pattern", tier: "rare", goal: 6, desc: "세금 붙은 시즌을 탈세 없이 직접 신고 6번 (줄여 적으면 처음부터)", value: (s) => s.meta?.taxHonest ?? s.tax?.honest ?? 0 }, // 사장님 기준 (meta.taxHonest, 사용자 결정 12-18). 예전 저장은 이 가게 기록
   { id: "진상 킬러", line: "pattern", tier: "legendary", hidden: true, goal: 30, desc: "진상 손님 30번 해결하기", value: (s) => st(s, "rudeSolved") },
   // 시즌·기념 (시즌 칭호는 grantSeasonAwards, 개업 공신은 정식 전환 때 서버가 알려 주면 grantBetaGraduate)
   { id: "시즌 입상자", line: "season", tier: "rare", goal: 1, desc: "시즌 랭킹 상위 10% 안에 들기", value: (s) => Object.keys(s.meta?.seasonTop || {}).length },
@@ -375,11 +376,11 @@ export const ACHIEVEMENTS = [
   // 마일스톤 (누적)
   { id: "M-01", cat: "milestone", title: "동네 PC방", desc: "누적 손님 100명", goal: 100,
     progress: (s) => s.meta.stats.guests, reward: { type: "regular", id: "town:minji" }, retro: false },
-  { id: "M-02", cat: "milestone", title: "라면 장인", desc: "누적 서빙 300회", goal: 300,
+  { id: "M-02", cat: "milestone", title: "부지런한 서빙", desc: "누적 서빙 300회", goal: 300,
     progress: (s) => s.meta.stats.served, reward: { type: "furniture", id: "induction", cosmetic: "gold_apron" }, retro: true },
   { id: "M-03", cat: "milestone", title: "확장의 시작", desc: "구역 3개 운영", goal: 3,
     progress: zonesOpen, reward: { type: "perk" }, retro: true },
-  { id: "M-04", cat: "milestone", title: "풀 하우스", desc: "6개 구역 모두 운영", goal: 6,
+  { id: "M-04", cat: "milestone", title: "온 가게 개장", desc: "6개 구역 모두 운영", goal: 6,
     progress: zonesOpen, reward: { type: "perk", also: { type: "furniture", id: "red_carpet" }, cosmetic: "vip_uniform" }, retro: true },
   { id: "M-05", cat: "milestone", title: "첫 만 골드", desc: "누적 매출 10,000G", goal: 10000,
     progress: (s) => s.meta.stats.earned, reward: { type: "perk" }, retro: true },
@@ -387,7 +388,7 @@ export const ACHIEVEMENTS = [
     progress: (s) => s.meta.stats.earned, reward: { type: "perk", also: { type: "title", id: "길모퉁이 재벌" } }, retro: true },
   { id: "M-07", cat: "milestone", title: "알바 패밀리", desc: "알바 4종 모두 고용", goal: 4,
     progress: staffKinds, reward: { type: "furniture", id: "rest_sofa" }, retro: true },
-  { id: "M-08", cat: "milestone", title: "100일 영업", desc: "한 매장에서 100일차 도달", goal: 100,
+  { id: "M-08", cat: "milestone", title: "100일 영업", desc: "100일차 도달", goal: 100,
     progress: (s) => s.day, reward: { type: "perk", also: { type: "regular", id: "town:coco" } }, retro: true },
   { id: "M-09", cat: "milestone", title: "레시피 마스터", desc: "레시피 1종 Lv.5", goal: 5,
     progress: maxRecipeLv, reward: { type: "buff", id: "masterRecipe", label: "Lv.5 레시피 원가율 −8%p" }, retro: true },
@@ -601,6 +602,17 @@ const recentAvgSat = (s, days = 7) => {
 };
 const recentNet = (s, days = 7) => recentHistory(s, days).reduce((a, x) => a + (x.net || 0), 0);
 const earnedTotal = (s) => s.meta?.stats?.earned || 0;
+/**
+ * 새로 낸 가게(2~4호점)는 등급 조건을 자기 기록으로 센다: 이 가게 매출, 이 가게 단골, 이 가게 경쟁점 승리 (사용자 결정 12-18).
+ * 1호점(b1)과 가게가 하나인 사장님은 예전처럼 사장님 기록을 쓴다 (이미 쌓은 진행이 줄지 않게)
+ */
+const ownShopRank = (s) => typeof s?.activeBranch === "string" && s.activeBranch !== "b1";
+const rankEarned = (s) => (ownShopRank(s) ? Number(s.totalEarned) || 0 : earnedTotal(s));
+const rankRegulars = (s) => {
+  if (!ownShopRank(s)) return regularCount(s);
+  return Object.values(s?.friendships || {}).filter((f) => (f?.hearts || 0) >= REGULAR_FRIEND_HEARTS).length;
+};
+const rankRivals = (s) => (ownShopRank(s) ? s.rival?.defeated || 0 : s.meta?.stats?.rivalsBeaten || 0);
 /** 단골 손님 수: 단골로 해금된 주민 + 친밀도 3 이상인 주민 (중복 없이) */
 export const REGULAR_FRIEND_HEARTS = 3;
 /** 단골이 된 주민 id 집합 (도감·등급·칭호가 같은 기준을 쓴다) */
@@ -623,9 +635,9 @@ export const SHOP_RANKS = [
   {
     id: "town", name: "동네 가게", tier: 1, desc: "동네 사람들이 이름을 알기 시작한 PC방",
     reqs: [
-      { id: "earned", label: "누적 매출", goal: 3000, value: earnedTotal },
+      { id: "earned", label: "누적 매출", goal: 3000, value: rankEarned },
       { id: "sat", label: SAT_LABEL, goal: 60, value: (s) => recentAvgSat(s, 7) },
-      { id: "regulars", label: REG_LABEL, goal: 1, value: regularCount },
+      { id: "regulars", label: REG_LABEL, goal: 1, value: rankRegulars },
     ],
     reward: { type: "perk" },
     bonus: { spawnMult: 1.08, capBonus: 2, heartsPerDay: 0 },
@@ -633,9 +645,9 @@ export const SHOP_RANKS = [
   {
     id: "hotspot", name: "동네 명소", tier: 2, desc: "동네 사람들이 약속 장소로 고르는 PC방",
     reqs: [
-      { id: "earned", label: "누적 매출", goal: 15000, value: earnedTotal },
+      { id: "earned", label: "누적 매출", goal: 15000, value: rankEarned },
       { id: "sat", label: SAT_LABEL, goal: 66, value: (s) => recentAvgSat(s, 7) },
-      { id: "regulars", label: REG_LABEL, goal: 2, value: regularCount },
+      { id: "regulars", label: REG_LABEL, goal: 2, value: rankRegulars },
       { id: "zones", label: "운영 구역", goal: 3, value: zonesOpen },
     ],
     reward: { type: "perk" },
@@ -644,11 +656,11 @@ export const SHOP_RANKS = [
   {
     id: "landmark", name: "지역 대표", tier: 3, desc: "옆 동네에서도 찾아오는 이 지역 대표 PC방",
     reqs: [
-      { id: "earned", label: "누적 매출", goal: 50000, value: earnedTotal },
+      { id: "earned", label: "누적 매출", goal: 50000, value: rankEarned },
       { id: "sat", label: SAT_LABEL, goal: 72, value: (s) => recentAvgSat(s, 7) },
-      { id: "regulars", label: REG_LABEL, goal: 3, value: regularCount },
+      { id: "regulars", label: REG_LABEL, goal: 3, value: rankRegulars },
       { id: "zones", label: "운영 구역", goal: 5, value: zonesOpen },
-      { id: "rivals", label: "경쟁점 승리", goal: 1, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },
+      { id: "rivals", label: "경쟁점 승리", goal: 1, value: rankRivals },
     ],
     reward: { type: "perk", also: { type: "title", id: "지역 대표 사장님" } },
     bonus: { spawnMult: 1.35, capBonus: 9, heartsPerDay: 2 },
@@ -656,11 +668,11 @@ export const SHOP_RANKS = [
   {
     id: "national", name: "전국구", tier: 4, desc: "전국에서 원정 오는 이름난 PC방",
     reqs: [
-      { id: "earned", label: "누적 매출", goal: 200000, value: earnedTotal },
+      { id: "earned", label: "누적 매출", goal: 200000, value: rankEarned },
       { id: "sat", label: SAT_LABEL, goal: 76, value: (s) => recentAvgSat(s, 7) },
-      { id: "regulars", label: REG_LABEL, goal: 5, value: regularCount },
+      { id: "regulars", label: REG_LABEL, goal: 5, value: rankRegulars },
       { id: "zones", label: "운영 구역", goal: 6, value: zonesOpen },
-      { id: "rivals", label: "경쟁점 승리", goal: 2, value: (s) => s.meta?.stats?.rivalsBeaten || 0 },
+      { id: "rivals", label: "경쟁점 승리", goal: 2, value: rankRivals },
     ],
     reward: { type: "perk", also: { type: "title", id: "전국구 사장님" } },
     bonus: { spawnMult: 1.5, capBonus: 14, heartsPerDay: 3 },

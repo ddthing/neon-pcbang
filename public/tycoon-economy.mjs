@@ -602,8 +602,17 @@ export function applyBooks(state, s) {
   return { closure: s.closure, targets, targetComparison, menuSales, priceLost: targetComparison.priceLost };
 }
 
+/**
+ * 긴급 대출은 사장님 한 명에 한 번 (가게마다 한 번씩 받던 것, 사용자 결정 12-18).
+ * meta.loanUsed 가 사장님 기록, 예전 저장은 가게별 econ.loanUsed 도 본다
+ */
+export function ownerLoanUsed(state) {
+  return Boolean(state?.econ?.loanUsed || state?.meta?.loanUsed
+    || (Array.isArray(state?.branches) && state.branches.some((b) => b?.shop?.econ?.loanUsed)));
+}
+
 export function canTakeLoan(state) {
-  return state.gold < 0 && !state.econ?.loanUsed && !state.closure;
+  return state.gold < 0 && !ownerLoanUsed(state) && !state.closure;
 }
 
 export function takeLoan(state) {
@@ -613,6 +622,7 @@ export function takeLoan(state) {
   recordOutsideCash(state, "긴급 대출", L.amount);
   state.econ.loan = { remaining: L.perDay * L.days, perDay: L.perDay };
   state.econ.loanUsed = true;
+  if (state.meta) state.meta.loanUsed = true;
   return { ok: true, amount: L.amount, total: L.perDay * L.days };
 }
 

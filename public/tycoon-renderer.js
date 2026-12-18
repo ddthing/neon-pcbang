@@ -8059,7 +8059,7 @@ export function createTycoonRenderer(canvas, opts = {}) {
     const placed = [];
     const nudgeAt = bubbleNudge === "order" ? list.findIndex((bb) => bb.kind === "order" || bb.kind === "vip")
       : bubbleNudge === "clean" ? list.findIndex((bb) => bb.zoneId) : -1;
-    const bob = motionReduced() ? 0 : Math.sin(now / 260) * 3; // 흔들림 줄이기면 말풍선이 제자리에 멈춘다
+    const bob = 0; // 말풍선은 늘 제자리 (상시 반복 움직임 금지, 사용자 결정 12-18)
     for (let i = 0; i < list.length; i++) {
       const bb = list[i];
       const p = worldToScreen(bb.wx, bb.wy, 2.3);

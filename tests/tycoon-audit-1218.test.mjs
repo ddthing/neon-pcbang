@@ -141,3 +141,71 @@ test("렌더러: 인스턴스 버퍼는 쓴 칸만 올리고, 말풍선 숫자�
   assert.match(r, /html\.replace\(\/\\d\/g, "0"\)/);
   assert.match(src("tycoon-v2.css"), /\.tv3-bubble \{[^}]*tabular-nums/);
 });
+
+// ── 12-18 사용자 결정 4가지 ──
+import { canTakeLoan, takeLoan, ownerLoanUsed } from "../public/tycoon-economy.mjs";
+import { shopRankSummary, TITLE_LADDER } from "../public/tycoon-achievements.mjs";
+import { settleAwayBranches } from "../public/tycoon-branches.mjs";
+
+test("동네 부자는 5만 G (길모퉁이 재벌 10만 G와 겹치지 않게)", () => {
+  assert.equal(TITLE_LADDER.find((t) => t.id === "동네 부자").goal, 50000);
+});
+
+test("비워 둔 가게 수입도 사장님 누적 매출(업적, 칭호)에 들어간다", () => {
+  const s = createCleanState();
+  const before = s.meta.stats.earned;
+  s.branches = [{ id: "b2", shop: { econ: { history: Array.from({ length: 7 }, () => ({ net: 1000 })) }, totalEarned: 0 }, openedDay: 1, awayDays: 0, awayEarned: 0 }];
+  const got = settleAwayBranches(s);
+  assert.ok(got > 0);
+  assert.equal(s.meta.stats.earned - before, got);
+});
+
+test("새로 낸 가게는 등급 조건을 자기 매출, 자기 단골, 자기 경쟁점 승리로 센다", () => {
+  const s = createCleanState();
+  s.meta.stats.earned = 500000;
+  s.meta.stats.rivalsBeaten = 5;
+  s.meta.unlocks.regulars = ["a", "b", "c"];
+  s.totalEarned = 1200;
+  const req = (st, id) => shopRankSummary(st).reqs.find((r) => r.id === id).value;
+  assert.equal(req(s, "earned"), 500000, "가게가 하나면 사장님 기록");
+  s.activeBranch = "b1";
+  assert.equal(req(s, "earned"), 500000, "1호점도 사장님 기록 (쌓은 진행이 줄지 않게)");
+  s.activeBranch = "b2";
+  assert.equal(req(s, "earned"), 1200);
+  assert.equal(req(s, "regulars"), 0, "사장님 단골 목록은 새 가게 단골이 아니다");
+  s.friendships = { x: { hearts: 3 }, y: { hearts: 1 } };
+  assert.equal(req(s, "regulars"), 1);
+});
+
+test("긴급 대출은 사장님 한 명에 한 번, 다른 가게에서 받은 대출도 센다", () => {
+  const s = createCleanState();
+  s.gold = -100;
+  assert.ok(canTakeLoan(s));
+  takeLoan(s);
+  assert.equal(s.meta.loanUsed, true);
+  const other = createCleanState();
+  other.gold = -100;
+  other.meta.loanUsed = true;
+  assert.ok(!canTakeLoan(other), "다른 가게로 옮겨도 다시 못 받는다");
+  const old = createCleanState();
+  old.gold = -100;
+  old.branches = [{ id: "b1", shop: { econ: { loanUsed: true } } }];
+  assert.ok(ownerLoanUsed(old) && !canTakeLoan(old), "예전 저장: 비워 둔 가게의 대출 기록도 본다");
+});
+
+test("성실 납세 횟수는 사장님 기준으로 이어진다", () => {
+  const mk = () => {
+    const s = createCleanState();
+    s.gold = 1_000_000;
+    const t = T.ensureTax(s);
+    t.bill = { week: 0, season: 0, rev: 40000, net: 70000, rate: 0.15, days: 7, books: false, eligible: {}, picked: {}, dueDay: 10, offer: false, evaded: false };
+    return s;
+  };
+  const s = mk();
+  s.tax.honest = 4; // 예전 저장: 이 가게 기록에서 이어서 센다
+  T.fileTax(s, { rand: () => 1 });
+  assert.equal(s.meta.taxHonest, 5);
+  const ladder = TITLE_LADDER.find((t) => t.id === "성실 납세자");
+  s.tax.honest = 0; // 다른 가게로 옮겨도
+  assert.equal(ladder.value(s), 5);
+});

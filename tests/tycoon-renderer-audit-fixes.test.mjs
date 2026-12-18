@@ -17,7 +17,7 @@ test("흔들림 줄이기: 계절 입자·말풍선·기분 배지가 비·눈�
   assert.match(src, /const motionReduced = \(\) => typeof document !== "undefined"\n {2}&& \(document\.documentElement\.classList\.contains\("tv2-reduce-fx"\) \|\| Boolean\(reducedMotionMq\?\.matches\)\);/);
   assert.match(src, /const calm = motionReduced\(\);/);
   assert.ok(!/SEASON_PARTICLE/.test(src), "매장 안 계절 입자는 뺐다 (12-11 사용자 결정: 상시 움직임 금지)");
-  assert.match(src, /const bob = motionReduced\(\) \? 0 : Math\.sin\(now \/ 260\) \* 3;/, "말풍선 흔들림");
+  assert.match(src, /const bob = 0; \/\/ 말풍선은 늘 제자리/, "말풍선은 늘 멈춤 (사용자 결정 12-18)");
   assert.match(src, /dy: calm \? 0 : Math\.floor\(now \/ 420\) % 2/, "이야기 배지");
   assert.match(src, /dy: calm \? 0 : Math\.floor\(now \/ 320 \+ idx\) % 2/, "땀 배지");
   assert.match(src, /dy: calm \? 0 : Math\.sin\(now \/ 190\) \* 3/, "조리 배지");

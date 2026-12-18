@@ -276,7 +276,11 @@ export function settleAwayBranches(state, { holiday = false } = {}) {
     b.shop.totalEarned = (Number(b.shop.totalEarned) || 0) + inc;
     total += inc;
   }
-  if (total) state.gold += total;
+  if (total) {
+    state.gold += total;
+    // 업적, 칭호, 1호점 등급이 보는 사장님 누적 매출에도 넣는다 (랭킹 매출과 같게, 사용자 결정 12-18)
+    if (state.meta?.stats) state.meta.stats.earned = (Number(state.meta.stats.earned) || 0) + total;
+  }
   return total;
 }
 

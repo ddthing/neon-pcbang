@@ -209,11 +209,15 @@ export function fileTax(state, { auto = false, rand = Math.random } = {}) {
     t.streak = 0;
     t.loyalSum = 0;
     t.honest = 0;
+    if (state.meta) state.meta.taxHonest = 0; // 성실 납세 칭호는 사장님 기준으로 센다 (어느 가게에서 줄여 적어도 처음부터, 사용자 결정 12-18)
   } else {
     t.streak += 1;
     t.loyalSum += paid;
     // 자동 신고·세금 0 시즌은 세지 않지만 끊지도 않는다 (매 시즌 챙기라는 압박 없이 누적)
-    if (!auto && a.base > 0) t.honest += 1;
+    if (!auto && a.base > 0) {
+      if (state.meta) state.meta.taxHonest = (state.meta.taxHonest ?? t.honest) + 1;
+      t.honest += 1;
+    }
   }
   // 성실 납세: 4시즌 연속(탈세 없이) 신고하면 그 4시즌 세금의 10% 환급
   let loyal = 0;
