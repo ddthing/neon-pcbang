@@ -407,6 +407,12 @@ achievements.desc.4ab1c6,세 조각을 모두 노릇하게 건져 낸 사장님,
 achievements.id.cd1e5f,2호점 사장님,public/tycoon-achievements.mjs:49 외 1곳,속성 id,,데이터 키(번역 금지),Second Shop Owner
 achievements.name.cd1e5f,2호점 사장님,public/tycoon-achievements.mjs:49,속성 name,,"칭호, 업적 이름",Second Shop Owner
 achievements.desc.798cd4,두 번째 가게를 연 사장님,public/tycoon-achievements.mjs:49,속성 desc,,UI,The Owner who opened a second shop
+achievements.id.7f0998,3호점 사장님,public/tycoon-achievements.mjs:50 외 1곳,속성 id,,데이터 키(번역 금지),Third Shop Owner
+achievements.name.7f0998,3호점 사장님,public/tycoon-achievements.mjs:50,속성 name,,"칭호, 업적 이름",Third Shop Owner
+achievements.desc.857c32,세 번째 가게를 연 사장님,public/tycoon-achievements.mjs:50,속성 desc,,UI,The Owner who opened a third shop
+achievements.id.362fd1,온 동네 사장님,public/tycoon-achievements.mjs:51 외 1곳,속성 id,,데이터 키(번역 금지),Owner of Every Neighborhood
+achievements.name.362fd1,온 동네 사장님,public/tycoon-achievements.mjs:51,속성 name,,"칭호, 업적 이름",Owner of Every Neighborhood
+achievements.desc.e42e1f,네 동네에 모두 가게를 낸 사장님,public/tycoon-achievements.mjs:51,속성 desc,,UI,The Owner with a shop in all four neighborhoods
 achievements.id.2c2b36,심야의 제왕,public/tycoon-achievements.mjs:50 외 1곳,속성 id,,데이터 키(번역 금지),Ruler of the Late Night
 achievements.name.2c2b36,심야의 제왕,public/tycoon-achievements.mjs:50,속성 name,,"칭호, 업적 이름",Ruler of the Late Night
 achievements.desc.a0c0fa,"새벽 PC방 매출 1,000G를 돌파한 밤의 주인",public/tycoon-achievements.mjs:50,속성 desc,,UI,"The ruler of the night who topped 1,000 G in early-morning PC bang sales"
@@ -550,6 +556,10 @@ achievements.title.e094ef,패치 완료,public/tycoon-achievements.mjs:442,"함�
 achievements.desc.593c3c,패치 데이에 패치를 5번 받아요,public/tycoon-achievements.mjs:442,"함수 maxFriend, 속성 desc",,UI,Receive patches 5 times on patch days
 achievements.title.cd1e5f,2호점 사장님,public/tycoon-achievements.mjs:445,"함수 maxFriend, 속성 title",,칭호,Second Shop Owner
 achievements.desc.2e50d0,두 번째 가게를 열어요,public/tycoon-achievements.mjs:445,"함수 maxFriend, 속성 desc",,UI,Open a second shop
+achievements.title.7f0998,3호점 사장님,public/tycoon-achievements.mjs:450,"함수 maxFriend, 속성 title",,칭호,Third Shop Owner
+achievements.desc.ed4c92,세 번째 가게를 열어요,public/tycoon-achievements.mjs:450,"함수 maxFriend, 속성 desc",,UI,Open a third shop
+achievements.title.362fd1,온 동네 사장님,public/tycoon-achievements.mjs:452,"함수 maxFriend, 속성 title",,칭호,Owner of Every Neighborhood
+achievements.desc.fc0952,네 동네에 모두 가게를 내요,public/tycoon-achievements.mjs:452,"함수 maxFriend, 속성 desc",,UI,Open a shop in all four neighborhoods
 achievements.title.4518b2,첫 우승컵,public/tycoon-achievements.mjs:447,"함수 maxFriend, 속성 title",,칭호,First Championship Trophy
 achievements.desc.bb4195,리그에서 우승해요,public/tycoon-achievements.mjs:447,"함수 maxFriend, 속성 desc",,UI,Win the league
 achievements.title.c60e61,꿈의 무대,public/tycoon-achievements.mjs:449,"함수 maxFriend, 속성 title",,칭호,Stage of Dreams
@@ -676,7 +686,7 @@ awards.name.affe55,동상 상패,public/tycoon-awards.mjs:34,속성 name,,UI,Bro
 awards.desc.81cb24,동네 PC방 시상식에서 받은 상패예요. 꾸준히 꾸려 온 한 해가 담겨 있어요,public/tycoon-awards.mjs:34,속성 desc,,UI,A plaque from the neighborhood PC bang awards. It holds a year of steady effort
 awards.stats.8d4933,데코 +{0},public/tycoon-awards.mjs:37,속성 stats,{0}=t.decor,UI,Decor +{0}
 awards.top.3d723f,기념 한정,public/tycoon-awards.mjs:37,호출 Object.freeze,,UI,Anniversary Limited
-branches.openBranch.a78a69,{0} 2호점,public/tycoon-branches.mjs:158,함수 openBranch,{0}=state.shopName,UI,{0} Second Shop
+branches.openBranch.6fe034,{0} {1}호점,public/tycoon-branches.mjs:187,함수 openBranch,{0}=state.shopName; {1}=shopCount(state) + 1,UI,{0} Shop {1}
 chatter.budget_student.bf8412,어? {item} 새로 들어왔네요! 사진 찍어도 돼요?,public/tycoon-chatter.mjs:19,속성 budget_student,,대사,Oh? You got a new {item}! Can I take a photo?
 chatter.top.39b513,{item} 생긴 거 보고 친구한테 바로 자랑했어요,public/tycoon-chatter.mjs:19,,,대사,I saw the {item} and bragged about it to my friend right away
 chatter.pro_gamer.311bf7,{item} 놓으니까 자리 분위기가 달라졌네요,public/tycoon-chatter.mjs:20,속성 pro_gamer,,대사,Putting in the {item} really changed the vibe of this seat
@@ -3081,9 +3091,9 @@ unlock-guide.rankName.2bcc0b,세금 신고를 문어 세무사에게 맡길 수 
 unlock-guide.line.cb9662,3층과 등급 전용 가구가 열렸어요.,public/tycoon-unlock-guide.mjs:104,"함수 rankName, 속성 line",,대사,The 3rd floor and rank-exclusive furniture are now open.
 unlock-guide.detail.eb3426,3층에 스트리머 스튜디오를 지을 수 있어요 (층 버튼 3층).,public/tycoon-unlock-guide.mjs:105,"함수 rankName, 속성 detail",,UI,You can build a streamer studio on the 3rd floor (3rd floor button).
 unlock-guide.rankName.d385a4,「지역 대표 크리에이터 세트」 가구가 가게 › 배치에 있어요.,public/tycoon-unlock-guide.mjs:105,함수 rankName,,UI,The “Regional Star Creator Set” furniture is in Shop › Build.
-unlock-guide.title.84b0d3,2호점,public/tycoon-unlock-guide.mjs:111,"함수 rankName, 속성 title",,UI,Second Shop
-unlock-guide.line.a2245f,가게 등급 시트에서 두 번째 가게를 낼 수 있어요.,public/tycoon-unlock-guide.mjs:112,"함수 rankName, 속성 line",,대사,You can open a second shop from the shop rank sheet.
-unlock-guide.detail.9fec1d,"개업 자금은 25,000 G예요. 골드는 두 가게가 같이 써요.",public/tycoon-unlock-guide.mjs:113,"함수 rankName, 속성 detail",,UI,"Startup funds are 25,000 G. Both shops share Gold."
+unlock-guide.title.8543d7,새 가게,public/tycoon-unlock-guide.mjs:111,"함수 rankName, 속성 title",,UI,New Shops
+unlock-guide.line.9c1198,"가게 등급 시트에서 새 가게를 낼 수 있어요. 동네마다 하나씩, 4곳까지예요.",public/tycoon-unlock-guide.mjs:112,"함수 rankName, 속성 line",,대사,"You can open a new shop from the shop rank sheet. One per neighborhood, up to 4 shops."
+unlock-guide.detail.b3d89a,"개업 자금은 2호점이 25,000 G, 3호점이 60,000 G, 4호점이 120,000 G예요. 골드는 모든 가게가 같이 써요.",public/tycoon-unlock-guide.mjs:113,"함수 rankName, 속성 detail",,UI,"Startup funds are 25,000 G for Shop 2, 60,000 G for Shop 3 and 120,000 G for Shop 4. All your shops share Gold."
 unlock-guide.rankName.fc8abb,"비워 둔 가게는 망하지 않고, 평소 벌이의 6할쯤을 알아서 벌어 둬요.",public/tycoon-unlock-guide.mjs:113,함수 rankName,,UI,"A shop you leave unattended won't go under, and it'll earn about 60% of its usual income on its own."
 unlock-guide.title.5768d3,e스포츠 팀,public/tycoon-unlock-guide.mjs:118,"함수 rankName, 속성 title",,UI,Esports Team
 unlock-guide.line.f64e36,게시판 › e스포츠 팀에서 우리 가게 팀을 만들고 선수를 뽑을 수 있어요.,public/tycoon-unlock-guide.mjs:119,"함수 rankName, 속성 line",,대사,"In Board › Esports Team, you can create your shop's team and recruit players."
@@ -3834,7 +3844,7 @@ v2.top.719957,이번 시즌,public/tycoon-v2.js:5483,,,UI,This Season
 v2.top.5fb302,누적 매출,public/tycoon-v2.js:5483,,,UI,Total Sales
 v2.top.a5a708,{0}월 시즌 {1}일 남음 (TOP10 칭호),public/tycoon-v2.js:5493,호출 mk,{0}=Number(m); {1}=left,UI,Month {0} season: {1} days left (TOP 10 title)
 v2.shopLabel.6a3f7c,사장님,public/tycoon-v2.js:5499,함수 shopLabel,,UI,Owner
-v2.rankLine.84b0d3,2호점,public/tycoon-v2.js:5506,"함수 rankLine, 호출 mk",,UI,Second Shop
+v2.rankLine.5c4e59,{0}호점,public/tycoon-v2.js:5515,"함수 rankLine, 호출 mk","{0}=1 + Math.min(3, Number(rk.branch))",UI,{0} Shops
 v2.top.ad50ad,내 가게,public/tycoon-v2.js:5516,호출 mk,,UI,My Shop
 v2.top.43bfa0,내 순위,public/tycoon-v2.js:5537,호출 mk,,UI,My Rank
 v2.top.30897b,내 가게는 10위 밖이에요 (정산 때 바뀌어요),public/tycoon-v2.js:5538,,,UI,My shop is outside the top 10 (updates at settlement)
@@ -4014,17 +4024,18 @@ v2.top.9d745b,유입 +{0}%,public/tycoon-v2.js:6421,호출 extra.push,{0}=Math.r
 v2.top.de5958,미달성,public/tycoon-v2.js:6432,,,UI,Not Met
 v2.top.1d879b,최고 등급이에요. 이제 전국에서 손님이 찾아와요.,public/tycoon-v2.js:6445,호출 mk,,UI,This is the highest rank. Customers now come from all over the country.
 v2.branchLabel.5c4e59,{0}호점,public/tycoon-v2.js:6452,함수 branchLabel,"{0}=String(id || ""b1"").slice(1)",UI,Shop {0}
-v2.renderBranchOpenRow.cb81d9,2호점 내기,public/tycoon-v2.js:6462,"함수 renderBranchOpenRow, 호출 mkBtn",,UI,Open a Second Shop
+v2.renderBranchOpenRow.07118a,{0}호점 내기,public/tycoon-v2.js:6471,"함수 renderBranchOpenRow, 호출 mkBtn",{0}=shopCount(state) + 1,UI,Open Shop {0}
+v2.renderBranchOpenRow.6a47cb,「{0}」도 동네 명소가 되고 1층 구역을 다 열면 낼 수 있어요,public/tycoon-v2.js:6474,함수 renderBranchOpenRow,{0}=behindName,UI,"""{0}"" also needs to reach Local Hotspot and open every 1F zone first"
 v2.renderBranchOpenRow.e98fc6,동네 명소가 되고 1층 구역을 다 열면 낼 수 있어요,public/tycoon-v2.js:6463,"함수 renderBranchOpenRow, 호출 mk",,UI,Reach Local Hotspot and open every 1F zone to unlock this
 v2.renderBranchOpenRow.c0797f,영업이 끝나면 낼 수 있어요,public/tycoon-v2.js:6464,"함수 renderBranchOpenRow, 호출 mk",,UI,You can open one after closing for the day
-v2.openBranchDistrict.cb81d9,2호점 내기,public/tycoon-v2.js:6473,"함수 openBranchDistrict, 호출 showNotice",,UI,Open a Second Shop
-v2.openBranchDistrict.b78b2f,어느 동네에 낼까요? 1호점과 다른 동네만 고를 수 있어요.,public/tycoon-v2.js:6473,함수 openBranchDistrict,,UI,Which neighborhood? You can only pick a different neighborhood from your first shop.
-v2.openBranchConfirm.a78a69,{0} 2호점,public/tycoon-v2.js:6489,함수 openBranchConfirm,{0}=state.shopName,UI,{0} Second Shop
+v2.openBranchDistrict.07118a,{0}호점 내기,public/tycoon-v2.js:6483,함수 openBranchDistrict,{0}=shopCount(state) + 1,UI,Open Shop {0}
+v2.openBranchDistrict.f1c07d,어느 동네에 낼까요? 아직 가게가 없는 동네만 고를 수 있어요.,public/tycoon-v2.js:6485,함수 openBranchDistrict,,UI,Which neighborhood? You can only pick one that has no shop yet.
+v2.openBranchConfirm.6fe034,{0} {1}호점,public/tycoon-v2.js:6503,함수 openBranchConfirm,{0}=state.shopName; {1}=no,UI,{0} Shop {1}
 v2.askLine.c57d3d,을/를,public/tycoon-v2.js:6491,"함수 askLine, 호출 pickJosa",,UI,
 v2.askLine.d3ce21,「{0}」{1} {2} 상권에 열까요? 개업 자금 {3}가 나가요.,public/tycoon-v2.js:6491,함수 askLine,"{0}=name; {1}=pickJosa(name, ""을/를""); {2}=d.name; {3}=fmtG(BRANCH.openCost)",UI,Open “{0}”{1} in the {2} district? It costs {3} in startup funds.
 v2.label.b8f42a,개업하기,public/tycoon-v2.js:6494,속성 label,,UI,Open Shop
 v2.top.7c4842,{0} 개업!,public/tycoon-v2.js:6499,호출 spawnFloat,{0}=name,UI,{0} is open!
-v2.top.cb81d9,2호점 내기,public/tycoon-v2.js:6504,호출 showNotice,,UI,Open a Second Shop
+v2.top.07118a,{0}호점 내기,public/tycoon-v2.js:6518,호출 showNotice,{0}=no,UI,Open Shop {0}
 v2.top.8d47be,가게 이름 (기본은 「{0}」),public/tycoon-v2.js:6507,호출 mk,{0}=defName,UI,Shop name (default: “{0}”)
 v2.top.b14453,개업 자금이 {0} 모자라요,public/tycoon-v2.js:6515,호출 mk,{0}=fmtG(lack),UI,You're {0} short on startup funds
 v2.openShopList.ad50ad,내 가게,public/tycoon-v2.js:6529,"함수 openShopList, 호출 showNotice",,UI,My Shop
@@ -4656,7 +4667,10 @@ v2.top.1dc6ea,느긋 모드 조정,public/tycoon-v2.js:9722,호출 calcRow,,UI,R
 v2.top.0daa9a,오늘 잔고,public/tycoon-v2.js:9723,호출 calcRow,,UI,Today's Balance
 v2.top.4024dc,여기서 {0},public/tycoon-v2.js:9730,,{0}=signedG(sum.net),UI,Here: {0}
 v2.top.3d3196,{0}에서 {1},public/tycoon-v2.js:9730,,{0}=branchLabel(b.id); {1}=signedG(awayDailyIncome(b.shop)),UI,At {0}: {1}
-v2.top.fed537,두 가게를 합치면 {0}예요. {1}를 벌었어요.,public/tycoon-v2.js:9731,호출 el,"{0}=signedG(sum.net + away); {1}=parts.join("", "")",UI,"Combined, the two shops make {0}. You earned {1}."
+v2.top.402adc,두,public/tycoon-v2.js:9753,,,UI,two
+v2.top.c5e4d0,세,public/tycoon-v2.js:9753,호출 el,,UI,three
+v2.top.4bc5d6,네,public/tycoon-v2.js:9753,호출 el,,UI,four
+v2.top.f2a7f9,{0} 가게를 합치면 {1}예요. {2}를 벌었어요.,public/tycoon-v2.js:9753,호출 el,"{0}=[""두"", ""세"", ""네""][Math.min(3, others.length) - 1]; {1}=signedG(sum.net + away); {2}=parts.join("", "")",UI,"Combined, your {0} shops make {1}. You earned {2}."
 v2.cell.e0dfe4,목표 {0} 중 {1},public/tycoon-v2.js:9741,"함수 cell, 호출 el",{0}=fmt(m.goal); {1}=pct,UI,{1} / {0} goal
 v2.cell.191145,매출,public/tycoon-v2.js:9750,"함수 cell, 호출 cell",,UI,Sales
 v2.cell.f7aa9b,손님,public/tycoon-v2.js:9751,"함수 cell, 호출 cell",,UI,Customer

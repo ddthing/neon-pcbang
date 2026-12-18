@@ -9,12 +9,27 @@ import { shopRankDef } from "./tycoon-achievements.mjs";
 import { freshLedger, INCOME_KEYS, EXPENSE_KEYS } from "./tycoon-economy.mjs";
 
 export const BRANCH = Object.freeze({
-  max: 2, // 가게 수 상한 (1호점 포함)
-  openCost: 25_000,
-  awayRate: 0.6, // 비워 둔 가게 하루 수입 = 최근 7일 평균 순이익 × awayRate
+  max: 4, // 가게 수 상한 (1호점 포함). 상권이 4곳이라 상권마다 하나
+  // 개업 자금: [2호점, 3호점, 4호점]. 시뮬레이션으로 맞춘 값 (docs/second-shop-plan.md 14절)
+  openCosts: [25_000, 60_000, 120_000],
+  openCost: 25_000, // 2호점 (옛 이름, 화면·테스트 호환)
+  // 비워 둔 가게 하루 수입 = 최근 7일 평균 순이익 × 비율. 가게 수(전체)별로 [2곳, 3곳, 4곳]
+  awayRates: [0.6, 0.6, 0.6],
+  awayRate: 0.6, // 2곳일 때 (옛 이름)
   avgDays: 7,
   minRankTier: 2, // 「동네 명소」
 });
+
+/** 다음 가게 개업 자금 (지금 가게 수 기준) */
+export function nextOpenCost(state) {
+  const i = Math.max(0, Math.min(BRANCH.openCosts.length - 1, shopCount(state) - 1));
+  return BRANCH.openCosts[i];
+}
+/** 가게가 n곳일 때 비워 둔 가게 한 곳의 수입 비율 */
+export function awayRateFor(n) {
+  const i = Math.max(0, Math.min(BRANCH.awayRates.length - 1, (n || 2) - 2));
+  return BRANCH.awayRates[i];
+}
 
 /** 사장님 몫: 가게를 옮겨도 따라다닌다. 나머지 칸은 전부 가게 몫 */
 export const OWNER_KEYS = Object.freeze([
@@ -134,16 +149,29 @@ function carryOwnerAnniversaries(fromOcc, toOcc) {
   if (Array.isArray(toOcc.queue)) toOcc.queue = toOcc.queue.filter((k) => toOcc.done[k] == null);
 }
 
-/** 2호점을 낼 수 있는가 */
+/** 가게가 「동네 명소」에 한 번이라도 올랐는가 (지금 가게는 meta.shopRank, 비워 둔 가게는 shopMeta.shopRank) */
+const rankReached = (rank) => Object.keys(isObj(rank?.reached) ? rank.reached : {}).concat(rank?.id || [])
+  .some((id) => (shopRankDef(id).tier || 0) >= BRANCH.minRankTier);
+const allZones = (zones) => ZONES.every((z) => (zones || []).includes(z.id));
+
+/** 다음 가게를 낼 수 있는가. 이미 연 가게가 모두 「동네 명소」에 오르고 1층 구역을 다 열어야 한다 */
 export function canOpenBranch(state) {
   if (!state || state.scenario) return { ok: false, reason: "scenario" };
   if (shopCount(state) >= BRANCH.max) return { ok: false, reason: "max" };
   if ((shopRankDef(state.meta?.shopRank?.id).tier || 0) < BRANCH.minRankTier) return { ok: false, reason: "rank" };
-  const all = ZONES.every((z) => (state.unlockedZones || []).includes(z.id));
-  if (!all) return { ok: false, reason: "zones" };
+  if (!allZones(state.unlockedZones)) return { ok: false, reason: "zones" };
+  for (const b of branchesOf(state)) {
+    if (!rankReached(b.shop?.shopMeta?.shopRank)) return { ok: false, reason: "branchRank", id: b.id };
+    if (!allZones(b.shop?.unlockedZones)) return { ok: false, reason: "branchZones", id: b.id };
+  }
   if (state.dayPhase !== "prep") return { ok: false, reason: "phase" };
-  if ((state.gold || 0) < BRANCH.openCost) return { ok: false, reason: "gold" };
+  if ((state.gold || 0) < nextOpenCost(state)) return { ok: false, reason: "gold" };
   return { ok: true };
+}
+
+/** 이미 가게가 있는 상권 id 목록 */
+export function usedDistricts(state) {
+  return [state?.market?.district || "home", ...branchesOf(state).map((b) => b.shop?.market?.district || "home")];
 }
 
 /**
@@ -153,9 +181,10 @@ export function canOpenBranch(state) {
 export function openBranch(state, { shopName, district } = {}) {
   const can = canOpenBranch(state);
   if (!can.ok) return can;
-  if (!district || district === (state.market?.district || "home")) return { ok: false, reason: "district" };
+  if (!district || usedDistricts(state).includes(district)) return { ok: false, reason: "district" };
+  const cost = nextOpenCost(state);
   const fresh = createCleanState({
-    shopName: String(shopName || `${state.shopName} 2호점`).slice(0, 14),
+    shopName: String(shopName || `${state.shopName} ${shopCount(state) + 1}호점`).slice(0, 14),
     ownerName: state.ownerName, avatar: state.avatar, bossSkin: state.bossSkin,
     dayPhase: "prep", district, relaxed: Boolean(state.relaxed),
   });
@@ -179,7 +208,7 @@ export function openBranch(state, { shopName, district } = {}) {
   let n = 1;
   while (used.has(`b${n}`)) n += 1;
   const id = `b${n}`;
-  state.gold -= BRANCH.openCost;
+  state.gold -= cost;
   if (!state.activeBranch) state.activeBranch = "b1";
   state.branches = [...branchesOf(state), { id, shop, openedDay: state.day || 1, awayDays: 0, awayEarned: 0 }];
   return { ok: true, id };
@@ -224,11 +253,11 @@ function operatingNet(h) {
 }
 
 /** 비워 둔 가게 하루 수입 (최근 7일 평균 영업 이익 × awayRate, 마이너스면 0) */
-export function awayDailyIncome(shop) {
+export function awayDailyIncome(shop, shops = 2) {
   const hist = (shop?.econ?.history || []).slice(-BRANCH.avgDays);
   if (!hist.length) return 0;
   const avg = hist.reduce((a, h) => a + operatingNet(h), 0) / hist.length;
-  return Math.max(0, Math.round(avg * BRANCH.awayRate));
+  return Math.max(0, Math.round(avg * awayRateFor(shops)));
 }
 
 /**
@@ -241,7 +270,7 @@ export function settleAwayBranches(state, { holiday = false } = {}) {
     if (!isObj(b.shop)) continue;
     b.awayDays = (b.awayDays || 0) + 1;
     if (holiday) continue;
-    const inc = awayDailyIncome(b.shop);
+    const inc = awayDailyIncome(b.shop, shopCount(state));
     if (!inc) continue;
     b.awayEarned = (b.awayEarned || 0) + inc;
     b.shop.totalEarned = (Number(b.shop.totalEarned) || 0) + inc;

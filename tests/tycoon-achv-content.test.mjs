@@ -10,7 +10,7 @@ const NEW = ["M-11", "M-12", "M-13", "M-14", "M-15", "M-16", "M-17", "M-18", "C-
 test("새 업적 15개와 칭호 7개가 있고, 보상 칭호는 모두 칭호 목록에 있다", () => {
   const ids = new Set(ACHIEVEMENTS.map((a) => a.id));
   for (const id of NEW) assert.ok(ids.has(id), id);
-  assert.equal(ACHIEVEMENTS.length, 44); // + M-19 2호점 사장님 (3단계)
+  assert.equal(ACHIEVEMENTS.length, 46); // + M-19 2호점 사장님 (3단계), M-20 3호점 사장님, M-21 온 동네 사장님 (12-18)
   const titles = new Set(TITLES.map((t) => t.id));
   for (const a of ACHIEVEMENTS) {
     for (const r of [a.reward, a.reward?.also]) if (r?.type === "title") assert.ok(titles.has(r.id), `${a.id} → ${r.id}`);

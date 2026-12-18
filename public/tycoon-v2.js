@@ -93,7 +93,7 @@ import { KDAYS, SEOL, BOREUM, NATIONAL, FINALS, finalsWatching, crackDue, syncKd
 import { OCCASIONS, occasionForecast, occasionTimeline, visitChecklist, chooseAnnivSale, anniversaryDef } from "./tycoon-occasions.mjs";
 import { EVENT_DEFS, CALENDAR_EVENTS, calendarAhead, calendarEventName, chooseEvent, dismissEvent, eventResultText, isReleaseActive, triggerCrisisEvent, releaseNotice } from "./tycoon-events.mjs";
 import { migrateSave, serializeSave } from "./tycoon-save.mjs";
-import { ownerTotalEarned, BRANCH, canOpenBranch, openBranch, switchBranch, branchesOf, shopCount, activeBranchId, awayDailyIncome } from "./tycoon-branches.mjs";
+import { ownerTotalEarned, BRANCH, canOpenBranch, openBranch, switchBranch, branchesOf, shopCount, activeBranchId, awayDailyIncome, nextOpenCost, usedDistricts } from "./tycoon-branches.mjs";
 import { saveSig, isOwnSave } from "./tycoon-save-sig.mjs";
 import {
   CLOUD_STATE_LIMIT, parseCloudSave, cloudDecision, shouldResetLocalForServer, effectiveResetAt,
@@ -2270,7 +2270,7 @@ function initTycoonV2() {
           reputation: computeReputation(state),
           totalEarned: ownerTotalEarned(state), // v3: v3 이후 매출만 (레거시 누적은 meta.legacy). 2호점이 있으면 모든 가게 합
           stateJson: serializeSave(state),
-          caps: ["branches"], // 이 기기는 2호점 저장을 안다 (서버가 옛 버전 기기의 덮어쓰기를 막는 표시)
+          caps: ["branches", "branches4"], // 이 기기는 2호점, 그리고 3, 4호점 저장을 안다 (서버가 옛 버전 기기의 덮어쓰기를 막는 표시)
           ...(Number.isFinite(cloudAt) ? { baseAt: cloudAt } : {}),
           ...(Number.isFinite(knownServerResetAt) ? { seenResetAt: knownServerResetAt } : {}),
           ...(force ? { force: true } : {}),
@@ -5512,7 +5512,7 @@ function initTycoonV2() {
         const rkTitleId = rk.equipped_title || (isMe ? state.equippedTitle : "");
         const rkTitle = rkTitleId ? titleDef(rkTitleId) : null;
         p.append(mk("b", "tv2-rank-no", `${i + 1}`), mk("span", "tv2-rank-name", shopLabel(rk)));
-        if (Number(rk.branch) > 0) p.append(mk("small", "tv2-rank-branch", "2호점")); // 두 가게 사장님 (서버 branch 칸)
+        if (Number(rk.branch) > 0) p.append(mk("small", "tv2-rank-branch", `${1 + Math.min(3, Number(rk.branch))}호점`)); // 가게 여럿인 사장님 (서버 branch 칸 = 비워 둔 가게 수)
         if (rkTitle) {
           const tag = document.createElement("em");
           tag.className = `tv3-title-tag is-${rkTitle.tier || "normal"}`;
@@ -6461,25 +6461,28 @@ function initTycoonV2() {
   const branchLabel = (id) => `${String(id || "b1").slice(1)}호점`;
   const lastNet = (shop) => { const h = shop?.econ?.history; return Array.isArray(h) && h.length ? Number(h[h.length - 1].net) || 0 : 0; };
 
-  /** 가게 등급 카드 아래 「2호점 내기」. 골목 가게 때는 안 보이고, 조건이 모자라면 잠긴 채 한 줄 안내 */
+  /** 가게 등급 카드 아래 「n호점 내기」(2~4호점). 골목 가게 때는 안 보이고, 조건이 모자라면 잠긴 채 한 줄 안내 */
   function renderBranchOpenRow(card, tier) {
     if (state.scenario || shopCount(state) >= BRANCH.max || tier < 1) return;
     const can = canOpenBranch(state);
-    const locked = can.reason === "rank" || can.reason === "zones";
+    const locked = ["rank", "zones", "branchRank", "branchZones"].includes(can.reason); // 3, 4호점은 앞서 연 가게도 자리 잡아야 (문구는 승인 뒤에)
     const day = !locked && can.reason === "phase";
     const row = mk("div", "tv2-branch-open");
-    row.append(mkBtn("2호점 내기", locked || day ? "" : "is-mint", () => openBranchDistrict(), locked || day));
-    if (locked) row.append(mk("p", "tv2-brief-note", "동네 명소가 되고 1층 구역을 다 열면 낼 수 있어요"));
+    row.append(mkBtn(`${shopCount(state) + 1}호점 내기`, locked || day ? "" : "is-mint", () => openBranchDistrict(), locked || day));
+    const behind = can.id ? branchesOf(state).find((b) => b.id === can.id) : null;
+    const behindName = behind ? (behind.shop.shopName || branchLabel(behind.id)) : "";
+    if (locked) row.append(mk("p", "tv2-brief-note", behindName ? `「${behindName}」도 동네 명소가 되고 1층 구역을 다 열면 낼 수 있어요` : "동네 명소가 되고 1층 구역을 다 열면 낼 수 있어요"));
     else if (day) row.append(mk("p", "tv2-brief-note", "영업이 끝나면 낼 수 있어요"));
     card.append(row);
   }
 
-  /** 개업 1: 동네 고르기 (1호점 상권은 빼고) */
+  /** 개업 1: 동네 고르기 (가게가 있는 상권은 빼고) */
   function openBranchDistrict() {
-    const here = districtOf(state).id;
-    const options = DISTRICTS.filter((d) => d.id !== here);
+    const used = usedDistricts(state);
+    const options = DISTRICTS.filter((d) => !used.includes(d.id));
+    const title = `${shopCount(state) + 1}호점 내기`;
     // 동네마다 이름과 설명을 한 칸에 (설명 따로, 버튼 따로 짝 맞춰 읽지 않게, 12-14 디자인 점검). 취소는 아래 버튼 하나
-    showNotice("2호점 내기", ["어느 동네에 낼까요? 1호점과 다른 동네만 고를 수 있어요."], [{ label: "취소" }]);
+    showNotice(title, ["어느 동네에 낼까요? 아직 가게가 없는 동네만 고를 수 있어요."], [{ label: "취소" }]);
     const body = document.getElementById("tv2-notice-body");
     if (!body) return;
     const pick = mk("div", "tv2-district-pick");
@@ -6495,9 +6498,11 @@ function initTycoonV2() {
 
   /** 개업 2: 이름 짓고 확인 */
   function openBranchConfirm(d) {
-    const defName = `${state.shopName} 2호점`.slice(0, 14);
-    const lack = BRANCH.openCost - (state.gold || 0);
-    const askLine = (name) => `「${name}」${pickJosa(name, "을/를")} ${d.name} 상권에 열까요? 개업 자금 ${fmtG(BRANCH.openCost)}가 나가요.`;
+    const no = shopCount(state) + 1;
+    const cost = nextOpenCost(state);
+    const defName = `${state.shopName} ${no}호점`.slice(0, 14);
+    const lack = cost - (state.gold || 0);
+    const askLine = (name) => `「${name}」${pickJosa(name, "을/를")} ${d.name} 상권에 열까요? 개업 자금 ${fmtG(cost)}가 나가요.`;
     const actions = [{ label: "취소" }];
     if (lack <= 0) {
       actions.unshift({ label: "개업하기", cls: "is-mint", onClick: () => {
@@ -6510,7 +6515,7 @@ function initTycoonV2() {
         openShopList();
       } });
     }
-    showNotice("2호점 내기", [askLine(defName)], actions);
+    showNotice(`${no}호점 내기`, [askLine(defName)], actions);
     const body = document.getElementById("tv2-notice-body");
     const ask = body?.firstElementChild;
     const label = mk("label", "tv2-branch-name", `가게 이름 (기본은 「${defName}」)`);
@@ -6532,7 +6537,7 @@ function initTycoonV2() {
       { id: hereId, name: state.shopName, district: districtOf(state).name, net: lastNet(state), here: true },
       ...branchesOf(state).map((b) => ({
         id: b.id, name: b.shop.shopName || branchLabel(b.id), district: districtOf(b.shop).name,
-        net: b.awayDays > 0 ? awayDailyIncome(b.shop) : lastNet(b.shop), here: false,
+        net: b.awayDays > 0 ? awayDailyIncome(b.shop, shopCount(state)) : lastNet(b.shop), here: false,
       })),
     ].sort((a, b) => a.id.localeCompare(b.id));
     showNotice("내 가게", [], [{ label: "닫기" }]);
@@ -9743,9 +9748,9 @@ function initTycoonV2() {
     // 2호점: 순이익 아래에 두 가게 합계 한 줄 (비워 둔 가게 몫은 오늘 마감 때 들어올 돈)
     const others = branchesOf(state);
     if (others.length) {
-      const away = others.reduce((a, b) => a + awayDailyIncome(b.shop), 0);
-      const parts = [`여기서 ${signedG(sum.net)}`, ...others.map((b) => `${branchLabel(b.id)}에서 ${signedG(awayDailyIncome(b.shop))}`)];
-      net.after(el("p", "tv2-pl-note tv2-branch-total", `두 가게를 합치면 ${signedG(sum.net + away)}예요. ${parts.join(", ")}를 벌었어요.`)); // 「오늘 순이익」 바로 아래 각주 (12-14 디자인 점검)
+      const away = others.reduce((a, b) => a + awayDailyIncome(b.shop, shopCount(state)), 0);
+      const parts = [`여기서 ${signedG(sum.net)}`, ...others.map((b) => `${branchLabel(b.id)}에서 ${signedG(awayDailyIncome(b.shop, shopCount(state)))}`)];
+      net.after(el("p", "tv2-pl-note tv2-branch-total", `${["두", "세", "네"][Math.min(3, others.length) - 1]} 가게를 합치면 ${signedG(sum.net + away)}예요. ${parts.join(", ")}를 벌었어요.`)); // 「오늘 순이익」 바로 아래 각주 (12-14 디자인 점검)
     }
 
     // 오늘 목표 대비 실적 (개점 때 정한 목표) + 가격 때문에 떠난 손님
