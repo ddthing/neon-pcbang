@@ -376,10 +376,45 @@ test("12-19 시즌 기준점 복구 마이그레이션: 여러 가게 저장에�
   ins.run("restarted", 5, 2_000, '{"activeBranch":"b1","day":5}', 0, 1); // 그 뒤 새 매장: 건드리지 않음
   hist.run("restarted", DEC1 + 11 * DAY, 130, 3_000_000);
   ins.run("newcomer", 40, 90_000, '{"activeBranch":"b1","day":40}', 0, DEC1 + DAY); // 12월에 처음 온 가게: 0이 맞다
-  sqlite.exec(read("drizzle/0028_season_base_repair.sql"));
+  sqlite.exec(read("drizzle/0028_rank_repair_1219.sql"));
   const base = (id) => sqlite.prepare("SELECT season_base FROM cafe_tycoon_saves WHERE member_id = ?").get(id).season_base;
   assert.equal(base("hit"), 3_000_000);
   assert.equal(base("solo"), 0);
   assert.equal(base("restarted"), 0);
   assert.equal(base("newcomer"), 0);
+});
+
+test("12-19 즉시 복구: 깎인 랭킹 매출과 일차를 이력의 값으로, 저장 본문의 진짜 합을 넘지 않게", () => {
+  const { sqlite } = makeDb();
+  const files = readdirSync(new URL("../drizzle/", import.meta.url)).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
+  for (const f of files.filter((f) => Number(f.slice(0, 4)) < 28)) sqlite.exec(read(`drizzle/${f}`));
+  const DEC1 = 1796050800000;
+  const ins = sqlite.prepare(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, avatar, level, gold, hearts, day, season, reputation,
+    total_earned, state_json, updated_at, save_version, equipped_title, season_key, season_base, first_saved_at)
+    VALUES (?, 's', 'o', '000000', 5, 0, 0, ?, 'spring', 3, ?, ?, 0, 3, '', '2026-12', ?, 1)`);
+  const hist = sqlite.prepare(`INSERT INTO cafe_tycoon_save_history (member_id, taken_at, reason, shop_name, owner_name, avatar, level, gold, hearts, day, season,
+    reputation, total_earned, state_json, saved_at, save_version, equipped_title, first_saved_at)
+    VALUES (?, ?, 'auto', 's', 'o', '000000', 5, 0, 0, ?, 'spring', 3, ?, '{}', 0, 3, '', 0)`);
+  const state = (day, te, branches, closed = 0) => JSON.stringify({ day, totalEarned: te, activeBranch: "b1", branches: branches.map((v, i) => ({ id: `b${i + 2}`, shop: { totalEarned: v } })), meta: { closedEarned: closed } });
+  // 문의 재현: 진짜 합 2,290,000 (1호점 1,800,000 + 2호점 490,000), 이력엔 깎이기 전 2,290,000 / 130일, 랭킹 열은 160,000 / 4일
+  ins.run("hit", 4, 160_000, state(130, 1_800_000, [490_000]), 2_200_000);
+  hist.run("hit", DEC1 + 15 * DAY, 125, 2_200_000);
+  hist.run("hit", DEC1 + 17 * DAY, 130, 2_290_000);
+  hist.run("hit", DEC1 + 18 * DAY, 4, 160_000);
+  // 이력 값이 진짜 합보다 크면 진짜 합까지만
+  ins.run("cap", 4, 100_000, state(90, 500_000, [100_000]), 0);
+  hist.run("cap", DEC1 + 17 * DAY, 90, 900_000);
+  // 그 뒤 새 매장(저장 본문 일차가 작다): 옛 이력으로 올리지 않는다
+  ins.run("restarted", 3, 2_000, state(3, 2_000, [500]), 0);
+  hist.run("restarted", DEC1 + 17 * DAY, 130, 2_290_000);
+  // 가게 하나 저장은 건드리지 않는다
+  ins.run("solo", 4, 160_000, JSON.stringify({ day: 130, totalEarned: 2_290_000 }), 0);
+  hist.run("solo", DEC1 + 17 * DAY, 130, 2_290_000);
+  sqlite.exec(read("drizzle/0028_rank_repair_1219.sql"));
+  const row = (id) => ({ ...sqlite.prepare("SELECT day, total_earned AS te, total_earned - season_base AS season FROM cafe_tycoon_saves WHERE member_id = ?").get(id) });
+  assert.deepEqual(row("hit"), { day: 130, te: 2_290_000, season: 90_000 }, "랭킹, 일차, 시즌 매출이 깎이기 전으로");
+  assert.equal(row("cap").te, 600_000);
+  assert.equal(row("cap").day, 90);
+  assert.deepEqual([row("restarted").day, row("restarted").te], [3, 2_000]);
+  assert.deepEqual([row("solo").day, row("solo").te], [4, 160_000]);
 });
