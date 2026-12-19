@@ -1,7 +1,7 @@
 // 세이브 이력·유저 한 명 되돌리기 (2026-12-09): 버그로 망가진 유저 저장을 터미널 없이 관리자 화면에서 되돌린다.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { gate } from "../lib/invite-gate.ts";
 import {
@@ -340,4 +340,46 @@ test("마이그레이션 0025: 저장 테이블에 restored_at 플래그 열 (�
   const col = (s) => s.prepare("PRAGMA table_info(cafe_tycoon_saves)").all().find((c) => c.name === "restored_at");
   assert.deepEqual([col(sqlite).type, col(sqlite).notnull, col(sqlite).dflt_value], [col(fromMigration).type, col(fromMigration).notnull, col(fromMigration).dflt_value]);
   assert.equal(sqlite.prepare("SELECT restored_at FROM cafe_tycoon_saves").get().restored_at, 0);
+});
+
+test("시즌 기준점: 일차가 그대로면 매출이 잠깐 줄어도 지키고, 새 매장(일차 줄어듦)일 때만 0으로 (12-19)", async () => {
+  const { sqlite, db } = makeDb();
+  const id = "season-base-keep";
+  const p = (day, te) => ({ ...payload(5, 100, day), totalEarned: te, stateJson: JSON.stringify({ version: 3, level: 5, gold: 100, day, totalEarned: te }) });
+  await upsertTycoonSave(db, id, p(10, 10_000), T0, { prev: null });
+  sqlite.prepare("UPDATE cafe_tycoon_saves SET season_base = 8000 WHERE member_id = ?").run(id);
+  await upsertTycoonSave(db, id, p(10, 7_000), T0 + MIN, { prev: null });
+  const base = () => sqlite.prepare("SELECT season_base FROM cafe_tycoon_saves WHERE member_id = ?").get(id).season_base;
+  assert.equal(base(), 8000, "가게를 옮기다 매출이 잠깐 줄어도 시즌 기준점은 그대로");
+  await upsertTycoonSave(db, id, p(1, 100), T0 + 2 * MIN, { prev: null });
+  assert.equal(base(), 0, "새 매장은 0부터");
+});
+
+test("12-19 시즌 기준점 복구 마이그레이션: 여러 가게 저장에서 0이 된 기준점만 12월 첫 이력 매출로", () => {
+  const { sqlite } = makeDb();
+  const files = readdirSync(new URL("../drizzle/", import.meta.url)).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
+  for (const f of files.filter((f) => Number(f.slice(0, 4)) < 28)) sqlite.exec(read(`drizzle/${f}`));
+  const cols = sqlite.prepare("PRAGMA table_info(cafe_tycoon_saves)").all().map((c) => c.name);
+  assert.ok(cols.includes("season_base") && cols.includes("first_saved_at"), "표 모양")
+  const DEC1 = 1796050800000;
+  const ins = sqlite.prepare(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, avatar, level, gold, hearts, day, season, reputation,
+    total_earned, state_json, updated_at, save_version, equipped_title, season_key, season_base, first_saved_at)
+    VALUES (?, 's', 'o', '000000', 5, 0, 0, ?, 'spring', 3, ?, ?, 0, 3, '', '2026-12', ?, ?)`);
+  const hist = sqlite.prepare(`INSERT INTO cafe_tycoon_save_history (member_id, taken_at, reason, shop_name, owner_name, avatar, level, gold, hearts, day, season,
+    reputation, total_earned, state_json, saved_at, save_version, equipped_title, first_saved_at)
+    VALUES (?, ?, 'auto', 's', 'o', '000000', 5, 0, 0, ?, 'spring', 3, ?, '{}', 0, 3, '', 0)`);
+  ins.run("hit", 140, 3_800_000, '{"activeBranch":"b1"}', 0, 1);
+  hist.run("hit", DEC1 + 11 * DAY, 130, 3_000_000);
+  hist.run("hit", DEC1 + 15 * DAY, 135, 160_000); // 깎였던 때 이력은 쓰지 않는다
+  ins.run("solo", 140, 3_800_000, "{}", 0, 1); // 가게 하나: 건드리지 않음
+  hist.run("solo", DEC1 + 11 * DAY, 130, 3_000_000);
+  ins.run("restarted", 5, 2_000, '{"activeBranch":"b1"}', 0, 1); // 그 뒤 새 매장: 건드리지 않음
+  hist.run("restarted", DEC1 + 11 * DAY, 130, 3_000_000);
+  ins.run("newcomer", 40, 90_000, '{"activeBranch":"b1"}', 0, DEC1 + DAY); // 12월에 처음 온 가게: 0이 맞다
+  sqlite.exec(read("drizzle/0028_season_base_repair.sql"));
+  const base = (id) => sqlite.prepare("SELECT season_base FROM cafe_tycoon_saves WHERE member_id = ?").get(id).season_base;
+  assert.equal(base("hit"), 3_000_000);
+  assert.equal(base("solo"), 0);
+  assert.equal(base("restarted"), 0);
+  assert.equal(base("newcomer"), 0);
 });

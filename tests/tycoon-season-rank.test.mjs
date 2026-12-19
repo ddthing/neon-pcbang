@@ -48,10 +48,10 @@ async function post(db, body, now) {
   const req = new Request("https://motoongpc.com/api/tycoon", { method: "POST", body: JSON.stringify(body) });
   return (await tycoonApi(req, db, now)).json();
 }
-const save = (db, member, earned, now, title = "") => post(db, {
+const save = (db, member, earned, now, title = "", day = 3) => post(db, {
   member, action: "save", seenResetAt: 9e15, shopName: member === A ? "에이가게" : "비가게", ownerName: "사장님", avatar: "000000",
-  level: 5, day: 3, totalEarned: earned,
-  stateJson: JSON.stringify({ version: 3, totalEarned: earned, level: 5, day: 3, equippedTitle: title }),
+  level: 5, day, totalEarned: earned,
+  stateJson: JSON.stringify({ version: 3, totalEarned: earned, level: 5, day, equippedTitle: title }),
 }, now);
 
 test("season key and end follow KST months", () => {
@@ -107,8 +107,8 @@ test("season titles reach the ranking only for the shop that earned them, and ne
   assert.equal(titles["에이가게"], "2026년 12월 시즌 1위");
   assert.equal(titles["비가게"], "");
 
-  // 새 매장(누적 매출이 기준점 아래로) → 새 매장 매출을 이번 시즌에 그대로 센다
-  await save(db, A, 200, JAN + 20);
+  // 새 매장(일차가 1로, 누적 매출이 기준점 아래로) → 새 매장 매출을 이번 시즌에 그대로 센다
+  await save(db, A, 200, JAN + 20, "", 1);
   const r = await post(db, { member: A, action: "rankings" }, JAN + 30);
   assert.equal(r.season.rankings.find((x) => x.isMine).season_earned, 200);
 });
