@@ -346,7 +346,7 @@ test("서버는 번호와 개업일이 맞는 가게만, 연 뒤 지난 날수�
   assert.equal(fake.parsedTotalEarned, 10_000);
   const real = parseStateMeta(JSON.stringify({ ...base, branches: [{ id: "b2", openedDay: 48, shop: { totalEarned: 9e8 } }] }));
   assert.equal(real.shops, 2);
-  assert.equal(real.parsedTotalEarned, 10_000 + 3 * 20_000, "연 지 3일이면 3일치 상한까지만");
+  assert.equal(real.parsedTotalEarned, 10_000 + 3 * 30_000, "연 지 3일이면 3일치 상한까지만 (하루 3만 G, 12-19)");
   const future = parseStateMeta(JSON.stringify({ ...base, branches: [{ id: "b2", openedDay: 80, shop: { totalEarned: 5 } }] }));
   assert.equal(future.shops, 1, "오늘보다 늦게 연 가게는 없는 것으로");
 });

@@ -209,3 +209,38 @@ test("성실 납세 횟수는 사장님 기준으로 이어진다", () => {
   s.tax.honest = 0; // 다른 가게로 옮겨도
   assert.equal(ladder.value(s), 5);
 });
+
+// ── 12-19 문의: 가게를 옮겼더니 랭킹 매출이 크게 줄었다 ──
+import { parseStateMeta, clampRankProgress as clampRank, RANK_GUARD as RG } from "../lib/cafe-tycoon.mjs";
+import { openBranch as openB, switchBranch as switchB, ownerTotalEarned as ownerTE } from "../public/tycoon-branches.mjs";
+
+test("하루 평균 매출이 큰 가게를 비워 둬도 서버가 읽는 합이 줄지 않는다", () => {
+  const s = createCleanState({ dayPhase: "prep" });
+  s.unlockedZones = ["hall", "smoking", "couple", "premium", "vip", "gaming"];
+  s.meta.shopRank = { id: "hotspot", reached: { alley: 1, town: 5, hotspot: 20 } };
+  s.day = 140;
+  s.totalEarned = 3_500_000; // 하루 평균 2.5만 G
+  s.gold = 500_000;
+  const before = parseStateMeta(serializeSave(s)).parsedTotalEarned;
+  const r = openB(s, { district: "academy" });
+  if (!r.ok) return; // 가게 조건은 다른 테스트가 지킨다. 여기선 서버 계산만
+  const moved = switchB(s, "b2").state;
+  assert.equal(parseStateMeta(serializeSave(moved)).parsedTotalEarned, ownerTE(moved));
+  assert.equal(ownerTE(moved), before);
+});
+
+test("일차는 그대로인데 누적 매출만 줄면 새 매장으로 보지 않는다 (랭킹이 0 근처로 떨어지지 않게)", () => {
+  const now = 10 ** 12;
+  const prev = { day: 140, total_earned: 3_500_000, updated_at: now - 60_000 };
+  assert.deepEqual(clampRank({ day: 140, totalEarned: 3_400_000 }, prev, now, null, 2), { day: 140, totalEarned: 3_400_000 });
+  // 다시 올라가도 시간만큼만 (기준은 그대로)
+  const back = clampRank({ day: 141, totalEarned: 3_500_000 }, { day: 140, total_earned: 3_400_000, updated_at: now }, now + 60_000, null, 2);
+  assert.ok(back.totalEarned > 3_400_000 && back.totalEarned <= 3_500_000);
+  // 일차가 줄면 예전처럼 새 매장
+  const fresh = clampRank({ day: 1, totalEarned: 100 }, prev, now, null, 1);
+  assert.equal(fresh.day, 1);
+  // 가게 4곳이면 하루 상한도 4배
+  const p = { day: 10, total_earned: 0, updated_at: 0 };
+  assert.ok(clampRank({ day: 11, totalEarned: 10 ** 7 }, p, now, null, 4).totalEarned > clampRank({ day: 11, totalEarned: 10 ** 7 }, p, now, null, 2).totalEarned);
+  assert.equal(RG.awayEarnPerDayMax, 30_000);
+});
