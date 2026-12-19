@@ -371,6 +371,9 @@ test("12-19 시즌 기준점 복구 마이그레이션: 여러 가게 저장에�
   ins.run("hit", 4, 160_000, '{"activeBranch":"b1","day":140}', 0, 1); // 랭킹 열은 버그로 깎여 있다 (일차 4, 16만 G)
   hist.run("hit", DEC1 + 11 * DAY, 130, 3_000_000);
   hist.run("hit", DEC1 + 15 * DAY, 135, 160_000); // 깎였던 때 이력은 쓰지 않는다
+  sqlite.prepare("UPDATE cafe_tycoon_save_history SET shop_name = 'ENDZONE 2호점' WHERE member_id = 'hit'").run();
+  ins.run("other", 4, 160_000, '{"activeBranch":"b1","day":140}', 0, 1); // 같은 버그를 겪은 다른 사람: 이번엔 건드리지 않음
+  hist.run("other", DEC1 + 11 * DAY, 130, 3_000_000);
   ins.run("solo", 140, 3_800_000, "{}", 0, 1); // 가게 하나: 건드리지 않음
   hist.run("solo", DEC1 + 11 * DAY, 130, 3_000_000);
   ins.run("restarted", 5, 2_000, '{"activeBranch":"b1","day":5}', 0, 1); // 그 뒤 새 매장: 건드리지 않음
@@ -382,6 +385,7 @@ test("12-19 시즌 기준점 복구 마이그레이션: 여러 가게 저장에�
   assert.equal(base("solo"), 0);
   assert.equal(base("restarted"), 0);
   assert.equal(base("newcomer"), 0);
+  assert.equal(base("other"), 0, "1위 한 명만");
 });
 
 test("12-19 즉시 복구: 깎인 랭킹 매출과 일차를 이력의 값으로, 저장 본문의 진짜 합을 넘지 않게", () => {
@@ -395,15 +399,15 @@ test("12-19 즉시 복구: 깎인 랭킹 매출과 일차를 이력의 값으로
   const hist = sqlite.prepare(`INSERT INTO cafe_tycoon_save_history (member_id, taken_at, reason, shop_name, owner_name, avatar, level, gold, hearts, day, season,
     reputation, total_earned, state_json, saved_at, save_version, equipped_title, first_saved_at)
     VALUES (?, ?, 'auto', 's', 'o', '000000', 5, 0, 0, ?, 'spring', 3, ?, '{}', 0, 3, '', 0)`);
-  const state = (day, te, branches, closed = 0) => JSON.stringify({ day, totalEarned: te, activeBranch: "b1", branches: branches.map((v, i) => ({ id: `b${i + 2}`, shop: { totalEarned: v } })), meta: { closedEarned: closed } });
+  const state = (day, te, branches, closed = 0, name = "남의 가게") => JSON.stringify({ day, totalEarned: te, activeBranch: "b1", branches: branches.map((v, i) => ({ id: `b${i + 2}`, shop: { totalEarned: v, shopName: `${name} ${i + 2}호점` } })), meta: { closedEarned: closed } });
   // 문의 재현: 진짜 합 2,290,000 (1호점 1,800,000 + 2호점 490,000), 이력엔 깎이기 전 2,290,000 / 130일, 랭킹 열은 160,000 / 4일
-  ins.run("hit", 4, 160_000, state(130, 1_800_000, [490_000]), 2_200_000);
+  ins.run("hit", 4, 160_000, state(130, 1_800_000, [490_000], 0, "ENDZONE"), 2_200_000); // 1호점으로 옮겨 지금 이름엔 2호점이 없다
   hist.run("hit", DEC1 + 15 * DAY, 125, 2_200_000);
   hist.run("hit", DEC1 + 17 * DAY, 130, 2_290_000);
   hist.run("hit", DEC1 + 18 * DAY, 4, 160_000);
-  // 이력 값이 진짜 합보다 크면 진짜 합까지만
-  ins.run("cap", 4, 100_000, state(90, 500_000, [100_000]), 0);
-  hist.run("cap", DEC1 + 17 * DAY, 90, 900_000);
+  // 같은 버그를 겪은 다른 사람은 이번 복구 대상이 아니다
+  ins.run("other", 4, 100_000, state(90, 500_000, [100_000]), 0);
+  hist.run("other", DEC1 + 17 * DAY, 90, 600_000);
   // 그 뒤 새 매장(저장 본문 일차가 작다): 옛 이력으로 올리지 않는다
   ins.run("restarted", 3, 2_000, state(3, 2_000, [500]), 0);
   hist.run("restarted", DEC1 + 17 * DAY, 130, 2_290_000);
@@ -413,8 +417,32 @@ test("12-19 즉시 복구: 깎인 랭킹 매출과 일차를 이력의 값으로
   sqlite.exec(read("drizzle/0028_rank_repair_1219.sql"));
   const row = (id) => ({ ...sqlite.prepare("SELECT day, total_earned AS te, total_earned - season_base AS season FROM cafe_tycoon_saves WHERE member_id = ?").get(id) });
   assert.deepEqual(row("hit"), { day: 130, te: 2_290_000, season: 90_000 }, "랭킹, 일차, 시즌 매출이 깎이기 전으로");
-  assert.equal(row("cap").te, 600_000);
-  assert.equal(row("cap").day, 90);
+  assert.deepEqual([row("other").day, row("other").te], [4, 100_000], "1위 한 명만");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = '_rank_repair_1219_target'").get().n, 0, "임시 표는 지운다");
   assert.deepEqual([row("restarted").day, row("restarted").te], [3, 2_000]);
   assert.deepEqual([row("solo").day, row("solo").te], [4, 160_000]);
+});
+
+test("12-19 즉시 복구: 진짜 합을 넘지 않게, 같은 이름이 둘이면 아무도 건드리지 않음", () => {
+  const setup = (names) => {
+    const { sqlite } = makeDb();
+    const files = readdirSync(new URL("../drizzle/", import.meta.url)).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort();
+    for (const f of files.filter((f) => Number(f.slice(0, 4)) < 28)) sqlite.exec(read(`drizzle/${f}`));
+    const ins = sqlite.prepare(`INSERT INTO cafe_tycoon_saves (member_id, shop_name, owner_name, avatar, level, gold, hearts, day, season, reputation,
+      total_earned, state_json, updated_at, save_version, equipped_title, season_key, season_base, first_saved_at)
+      VALUES (?, ?, 'o', '000000', 5, 0, 0, 4, 'spring', 3, 100_000, ?, 0, 3, '', '2026-12', 0, 1)`);
+    const hist = sqlite.prepare(`INSERT INTO cafe_tycoon_save_history (member_id, taken_at, reason, shop_name, owner_name, avatar, level, gold, hearts, day, season,
+      reputation, total_earned, state_json, saved_at, save_version, equipped_title, first_saved_at)
+      VALUES (?, 1796050800000 + 17 * 86400000, 'auto', 's', 'o', '000000', 5, 0, 0, 90, 'spring', 3, 900_000, '{}', 0, 3, '', 0)`);
+    names.forEach((n, i) => {
+      ins.run(`m${i}`, n, JSON.stringify({ day: 90, totalEarned: 500_000, activeBranch: "b1", branches: [{ id: "b2", shop: { totalEarned: 100_000 } }] }));
+      hist.run(`m${i}`);
+    });
+    sqlite.exec(read("drizzle/0028_rank_repair_1219.sql"));
+    return (id) => sqlite.prepare("SELECT total_earned AS te FROM cafe_tycoon_saves WHERE member_id = ?").get(id).te;
+  };
+  const one = setup(["ENDZONE 2호점"]);
+  assert.equal(one("m0"), 600_000, "이력 90만이어도 저장 본문의 진짜 합 60만까지만");
+  const two = setup(["ENDZONE 2호점", "ENDZONE 2호점"]);
+  assert.deepEqual([two("m0"), two("m1")], [100_000, 100_000]);
 });

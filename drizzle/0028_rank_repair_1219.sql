@@ -1,4 +1,14 @@
 -- 12-19 문의 「2호점에서 1호점으로 옮겼더니 랭킹이 내려감」 뒤처리 (한 번만, 두 단계).
+-- 대상은 문의한 1위 한 명뿐이다 (12-19 사용자 「계산식 잘못해서 떨어진 1위만 복구」).
+-- 랭킹에 「ENDZONE 2호점」으로 보이던 가게다. 1호점으로 옮긴 뒤엔 가게 이름이 바뀌므로 지금 저장, 세이브 이력,
+-- 저장 본문의 비워 둔 가게 이름 중 하나라도 맞으면 그 사람으로 본다. 같은 이름이 둘 이상이면 아무도 건드리지 않는다.
+CREATE TABLE IF NOT EXISTS _rank_repair_1219_target (member_id TEXT PRIMARY KEY NOT NULL);
+INSERT OR IGNORE INTO _rank_repair_1219_target (member_id)
+  SELECT member_id FROM cafe_tycoon_saves WHERE shop_name = 'ENDZONE 2호점'
+  UNION SELECT member_id FROM cafe_tycoon_save_history WHERE shop_name = 'ENDZONE 2호점'
+  UNION SELECT s.member_id FROM cafe_tycoon_saves s, json_each(s.state_json, '$.branches') b
+    WHERE json_valid(s.state_json) AND json_extract(b.value, '$.shop.shopName') = 'ENDZONE 2호점';
+DELETE FROM _rank_repair_1219_target WHERE (SELECT COUNT(*) FROM _rank_repair_1219_target) <> 1;
 --
 -- 1단계: 깎인 랭킹 매출과 일차를 바로 되돌린다.
 -- 가게를 옮길 때 서버가 새 매장으로 착각해 랭킹 열(total_earned, day)을 시간 상한까지 잘랐다. 저장 본문(state_json)은 멀쩡하다.
@@ -21,7 +31,8 @@ SET total_earned = MIN(
           AND h.day <= CAST(json_extract(cafe_tycoon_saves.state_json, '$.day') AS INTEGER)),
       CAST(json_extract(cafe_tycoon_saves.state_json, '$.day') AS INTEGER)
     ))
-WHERE state_json LIKE '%"activeBranch":"%'
+WHERE member_id IN (SELECT member_id FROM _rank_repair_1219_target)
+  AND state_json LIKE '%"activeBranch":"%'
   AND (SELECT MAX(h.total_earned) FROM cafe_tycoon_save_history h
         WHERE h.member_id = cafe_tycoon_saves.member_id
           AND h.day <= CAST(json_extract(cafe_tycoon_saves.state_json, '$.day') AS INTEGER)) > total_earned
@@ -45,7 +56,8 @@ SET season_base = (
   WHERE h.member_id = cafe_tycoon_saves.member_id AND h.taken_at >= 1796050800000
   ORDER BY h.taken_at ASC, h.id ASC LIMIT 1
 )
-WHERE season_key = '2026-12'
+WHERE member_id IN (SELECT member_id FROM _rank_repair_1219_target)
+  AND season_key = '2026-12'
   AND season_base = 0
   AND total_earned > 0
   AND first_saved_at < 1796050800000
@@ -60,3 +72,5 @@ WHERE season_key = '2026-12'
         ORDER BY h2.taken_at ASC, h2.id ASC LIMIT 1
       )
   );
+
+DROP TABLE _rank_repair_1219_target;
