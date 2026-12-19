@@ -42,7 +42,7 @@ jobs:
           -----END PUBLIC KEY-----
           KEY
           sed -i 's/^ *//' pub.pem
-          npx --yes wrangler@4.92.0 d1 execute DB --remote --json --command "$(cat "$GITHUB_WORKSPACE/scripts/sql/rank-bug-1219-check.sql")" > out.json
+          npx --yes wrangler@4.92.0 d1 execute DB --remote --json --command="$(grep -v '^ *--' "$GITHUB_WORKSPACE/scripts/sql/rank-bug-1219-check.sql" | tr '\n' ' ')" > out.json
           node -e 'const r=JSON.parse(require("fs").readFileSync("out.json","utf8"));console.log("rows:",(r[0]&&r[0].results||[]).length)'
           openssl rand -hex 32 > k.txt
           openssl enc -aes-256-cbc -pbkdf2 -salt -in out.json -out out.enc -pass file:k.txt
