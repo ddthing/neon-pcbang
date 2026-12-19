@@ -244,3 +244,12 @@ test("일차는 그대로인데 누적 매출만 줄면 새 매장으로 보지 
   assert.ok(clampRank({ day: 11, totalEarned: 10 ** 7 }, p, now, null, 4).totalEarned > clampRank({ day: 11, totalEarned: 10 ** 7 }, p, now, null, 2).totalEarned);
   assert.equal(RG.awayEarnPerDayMax, 30_000);
 });
+
+test("서버: 비워 둔 가게 상한은 가게 수만큼, 닫은 가게 매출은 가게 수와 따로", () => {
+  const base = { version: 3, day: 50, totalEarned: 10_000 };
+  const two = parseStateMeta(JSON.stringify({ ...base, branches: [{ id: "b1", openedDay: 1, awayEarned: 0, shop: { totalEarned: 2_500_000 } }] }));
+  assert.equal(two.parsedTotalEarned, 10_000 + 2_500_000, "하루 평균 5만 G인 1호점도 비워 둔 동안 그대로 (50일 × 3만 × 2곳)");
+  const closed = parseStateMeta(JSON.stringify({ ...base, meta: { closedEarned: 900_000 } }));
+  assert.equal(closed.closedEarned, 900_000);
+  assert.match(readFileSync(new URL("../lib/cafe-tycoon.mjs", import.meta.url), "utf8"), /day \* 30_000 \* meta\.shops\) \+ \(meta\.closedEarned \|\| 0\)/);
+});
