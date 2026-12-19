@@ -368,14 +368,14 @@ test("12-19 시즌 기준점 복구 마이그레이션: 여러 가게 저장에�
   const hist = sqlite.prepare(`INSERT INTO cafe_tycoon_save_history (member_id, taken_at, reason, shop_name, owner_name, avatar, level, gold, hearts, day, season,
     reputation, total_earned, state_json, saved_at, save_version, equipped_title, first_saved_at)
     VALUES (?, ?, 'auto', 's', 'o', '000000', 5, 0, 0, ?, 'spring', 3, ?, '{}', 0, 3, '', 0)`);
-  ins.run("hit", 140, 3_800_000, '{"activeBranch":"b1"}', 0, 1);
+  ins.run("hit", 4, 160_000, '{"activeBranch":"b1","day":140}', 0, 1); // 랭킹 열은 버그로 깎여 있다 (일차 4, 16만 G)
   hist.run("hit", DEC1 + 11 * DAY, 130, 3_000_000);
   hist.run("hit", DEC1 + 15 * DAY, 135, 160_000); // 깎였던 때 이력은 쓰지 않는다
   ins.run("solo", 140, 3_800_000, "{}", 0, 1); // 가게 하나: 건드리지 않음
   hist.run("solo", DEC1 + 11 * DAY, 130, 3_000_000);
-  ins.run("restarted", 5, 2_000, '{"activeBranch":"b1"}', 0, 1); // 그 뒤 새 매장: 건드리지 않음
+  ins.run("restarted", 5, 2_000, '{"activeBranch":"b1","day":5}', 0, 1); // 그 뒤 새 매장: 건드리지 않음
   hist.run("restarted", DEC1 + 11 * DAY, 130, 3_000_000);
-  ins.run("newcomer", 40, 90_000, '{"activeBranch":"b1"}', 0, DEC1 + DAY); // 12월에 처음 온 가게: 0이 맞다
+  ins.run("newcomer", 40, 90_000, '{"activeBranch":"b1","day":40}', 0, DEC1 + DAY); // 12월에 처음 온 가게: 0이 맞다
   sqlite.exec(read("drizzle/0028_season_base_repair.sql"));
   const base = (id) => sqlite.prepare("SELECT season_base FROM cafe_tycoon_saves WHERE member_id = ?").get(id).season_base;
   assert.equal(base("hit"), 3_000_000);

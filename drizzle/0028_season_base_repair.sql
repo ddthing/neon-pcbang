@@ -4,7 +4,8 @@
 -- 고치는 줄: 12월 시즌, 기준점 0, 12월 전부터 있던 가게, 가게를 여럿 가진 저장(activeBranch).
 -- 기준점은 12월에 남은 가장 오래된 세이브 이력의 누적 매출로 잡는다(이력은 7일치라 12-12 무렵, 2호점이 나오기 전).
 -- 진짜 기준점(12-01)보다 크게 잡혀 시즌 매출이 실제보다 조금 적게 보일 수는 있어도 부풀지는 않는다.
--- 그 이력보다 지금 일차나 매출이 작으면(그 뒤 새 매장으로 다시 시작) 건드리지 않는다.
+-- 그 이력보다 저장 본문의 일차가 작으면(그 뒤 새 매장으로 다시 시작) 건드리지 않는다.
+-- 랭킹 열(day, total_earned)은 이 버그로 깎여 있을 수 있어 비교에 쓰지 않고, 깎이지 않은 저장 본문의 일차를 본다.
 -- 1796050800000 = 2026-12-01 00:00 KST
 UPDATE cafe_tycoon_saves
 SET season_base = (
@@ -20,7 +21,7 @@ WHERE season_key = '2026-12'
   AND EXISTS (
     SELECT 1 FROM cafe_tycoon_save_history h
     WHERE h.member_id = cafe_tycoon_saves.member_id AND h.taken_at >= 1796050800000
-      AND h.total_earned <= cafe_tycoon_saves.total_earned AND h.day <= cafe_tycoon_saves.day
+      AND h.day <= CAST(json_extract(cafe_tycoon_saves.state_json, '$.day') AS INTEGER)
       AND h.id = (
         SELECT h2.id FROM cafe_tycoon_save_history h2
         WHERE h2.member_id = cafe_tycoon_saves.member_id AND h2.taken_at >= 1796050800000
