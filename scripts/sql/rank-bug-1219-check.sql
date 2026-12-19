@@ -8,6 +8,9 @@ WITH s AS (
     CAST(COALESCE(json_extract(state_json, '$.totalEarned'), 0) AS INTEGER)
       + COALESCE((SELECT SUM(CAST(json_extract(b.value, '$.shop.totalEarned') AS INTEGER)) FROM json_each(state_json, '$.branches') b), 0)
       + CAST(COALESCE(json_extract(state_json, '$.meta.closedEarned'), 0) AS INTEGER) AS real_te,
+    (SELECT MIN(h.total_earned) FROM cafe_tycoon_save_history h WHERE h.member_id = cafe_tycoon_saves.member_id AND h.taken_at >= 1796050800000) AS dec_hist_min,
+    (SELECT h.total_earned FROM cafe_tycoon_save_history h WHERE h.member_id = cafe_tycoon_saves.member_id AND h.taken_at >= 1796050800000 ORDER BY h.taken_at ASC, h.id ASC LIMIT 1) AS dec_hist_first,
+    (SELECT datetime(MIN(h.taken_at)/1000, 'unixepoch', '+9 hours') FROM cafe_tycoon_save_history h WHERE h.member_id = cafe_tycoon_saves.member_id) AS hist_from_kst,
     season_key
   FROM cafe_tycoon_saves
   WHERE state_json LIKE '%"activeBranch":"%'
@@ -17,7 +20,7 @@ WITH s AS (
     (SELECT MAX(h.day) FROM cafe_tycoon_save_history h WHERE h.member_id = s.member_id AND h.day <= s.real_day) AS hist_day
   FROM s
 )
-SELECT shop_name, owner_name, level, rank_te, rank_day, hist_te, hist_day, real_te, real_day,
+SELECT shop_name, owner_name, level, dec_hist_first, dec_hist_min, hist_from_kst, season_key, season_base, first_saved_at, rank_te, rank_day, hist_te, hist_day, real_te, real_day,
   MIN(hist_te, real_te) - rank_te AS missing_te,
   CASE WHEN season_key = '2026-12' AND season_base = 0 AND rank_te > 0 AND first_saved_at < 1796050800000 THEN 1 ELSE 0 END AS season_zeroed,
   datetime(updated_at / 1000, 'unixepoch', '+9 hours') AS updated_kst
