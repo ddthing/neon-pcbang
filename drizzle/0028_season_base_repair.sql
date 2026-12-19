@@ -1,0 +1,29 @@
+-- 12-19 문의 「2호점에서 1호점으로 옮겼더니 랭킹이 내려감」 뒤처리 (한 번만).
+-- 가게를 옮길 때 서버가 누적 매출이 줄었다고 보고 새 매장으로 착각해 12월 시즌 기준점(season_base)을 0으로 만들었다.
+-- 그대로 두면 매출이 돌아온 뒤 시즌 매출이 누적 매출 전체로 커진다.
+-- 고치는 줄: 12월 시즌, 기준점 0, 12월 전부터 있던 가게, 가게를 여럿 가진 저장(activeBranch).
+-- 기준점은 12월에 남은 가장 오래된 세이브 이력의 누적 매출로 잡는다(이력은 7일치라 12-12 무렵, 2호점이 나오기 전).
+-- 진짜 기준점(12-01)보다 크게 잡혀 시즌 매출이 실제보다 조금 적게 보일 수는 있어도 부풀지는 않는다.
+-- 그 이력보다 지금 일차나 매출이 작으면(그 뒤 새 매장으로 다시 시작) 건드리지 않는다.
+-- 1796050800000 = 2026-12-01 00:00 KST
+UPDATE cafe_tycoon_saves
+SET season_base = (
+  SELECT h.total_earned FROM cafe_tycoon_save_history h
+  WHERE h.member_id = cafe_tycoon_saves.member_id AND h.taken_at >= 1796050800000
+  ORDER BY h.taken_at ASC, h.id ASC LIMIT 1
+)
+WHERE season_key = '2026-12'
+  AND season_base = 0
+  AND total_earned > 0
+  AND first_saved_at < 1796050800000
+  AND state_json LIKE '%"activeBranch":"%'
+  AND EXISTS (
+    SELECT 1 FROM cafe_tycoon_save_history h
+    WHERE h.member_id = cafe_tycoon_saves.member_id AND h.taken_at >= 1796050800000
+      AND h.total_earned <= cafe_tycoon_saves.total_earned AND h.day <= cafe_tycoon_saves.day
+      AND h.id = (
+        SELECT h2.id FROM cafe_tycoon_save_history h2
+        WHERE h2.member_id = cafe_tycoon_saves.member_id AND h2.taken_at >= 1796050800000
+        ORDER BY h2.taken_at ASC, h2.id ASC LIMIT 1
+      )
+  );
